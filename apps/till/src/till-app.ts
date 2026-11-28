@@ -579,7 +579,7 @@ import {
 } from "./built-in-screens.js";
 import type { FormFactor, CapabilityFlag, DeviceKind, NavigationScreen } from "./layout.js";
 import { SessionActivity } from "./session-activity.js";
-import { keepOpenMoved, MenuStatePoll, zoneKeepOpenMoved } from "./state/menu-state-poll.js";
+import { keepOpenMoved, MenuStatePoll } from "./state/menu-state-poll.js";
 import { EquipmentPoll } from "./state/equipment-poll.js";
 import {
   checkTimeOffered,
@@ -5687,7 +5687,7 @@ export class TillApp extends LitElement {
             periodName: null,
             periodOccurrenceKey: null,
             keepOpen: null,
-            zoneKeepOpen: null,
+            closedZoneName: null,
           },
         });
         if (handheld) this.profileServiceZones = [];
@@ -5754,7 +5754,7 @@ export class TillApp extends LitElement {
             periodName: null,
             periodOccurrenceKey: null,
             keepOpen: null,
-            zoneKeepOpen: null,
+            closedZoneName: null,
           },
         },
         false,
@@ -6506,8 +6506,8 @@ export class TillApp extends LitElement {
         state.service.zoneOpen !== this.counterService?.zoneOpen ||
         state.service.periodName !== this.counterService?.periodName ||
         state.service.periodOccurrenceKey !== this.counterService?.periodOccurrenceKey ||
-        keepOpenMoved(state.service.keepOpen, this.counterService?.keepOpen) ||
-        zoneKeepOpenMoved(state.service.zoneKeepOpen, this.counterService?.zoneKeepOpen);
+        state.service.closedZoneName !== this.counterService?.closedZoneName ||
+        keepOpenMoved(state.service.keepOpen, this.counterService?.keepOpen);
       this.#polledOccurrences.set(zoneId, state.service.periodOccurrenceKey);
       const busy = this.#counterMenuBusy();
       const counterMoved =
@@ -6536,8 +6536,8 @@ export class TillApp extends LitElement {
         state.service.zoneOpen !== this.tableService?.zoneOpen ||
         state.service.periodName !== this.tableService?.periodName ||
         state.service.periodOccurrenceKey !== this.tableService?.periodOccurrenceKey ||
-        keepOpenMoved(state.service.keepOpen, this.tableService?.keepOpen) ||
-        zoneKeepOpenMoved(state.service.zoneKeepOpen, this.tableService?.zoneKeepOpen);
+        state.service.closedZoneName !== this.tableService?.closedZoneName ||
+        keepOpenMoved(state.service.keepOpen, this.tableService?.keepOpen);
       if (
         !menusMoved(this.tableMenus, state.menus) &&
         state.liveFields === this.#tableOffers.liveFields &&
@@ -12732,7 +12732,7 @@ export class TillApp extends LitElement {
                 periodName: null,
                 periodOccurrenceKey: null,
                 keepOpen: null,
-                zoneKeepOpen: null,
+                closedZoneName: null,
               },
             },
             false,
@@ -12755,7 +12755,7 @@ export class TillApp extends LitElement {
               periodName: null,
               periodOccurrenceKey: null,
               keepOpen: null,
-              zoneKeepOpen: null,
+              closedZoneName: null,
             },
           },
           false,
@@ -24451,11 +24451,6 @@ export class TillApp extends LitElement {
         @menu-filters-selected=${(e: CustomEvent<{ filters: MenuFilters }>) =>
           this.#selectFilters(e.detail.filters)}
         @counter-zone-selected=${(event: Event) => this.#requestLeave(() => this.#onCounterZoneSelected(event))}
-        @keep-open-changed=${(e: CustomEvent<{ zoneId: string }>) => {
-          e.stopPropagation();
-          void this.#menuPoll.readNow(e.detail.zoneId);
-          void this.#refreshFloorZones();
-        }}
         @menu-selected=${(e: CustomEvent<{ id: string }>) => this.#onMenuSelected(e)}
       >
         ${
