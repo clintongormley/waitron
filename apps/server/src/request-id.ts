@@ -46,6 +46,7 @@ const ID_ROUTES = new Set([
   "/api/transactions/:saleId/receipt-print/retry",
   "/api/transactions/:saleId/reprint",
   "/api/transactions/:saleId/deliveries",
+  "/api/transactions/:saleId/deliveries/:deliveryId/retry",
   "/api/transactions/:saleId/deliveries/:deliveryId/to-receipt",
   "/management-api/orders/:id",
   "/management-api/orders/:id/reprint",
