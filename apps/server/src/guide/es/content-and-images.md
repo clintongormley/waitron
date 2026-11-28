@@ -135,8 +135,8 @@ Pedir de nuevo el ticket original conserva el trabajo de impresión existente. P
 hoja cuando haya terminado, abre **Imprimir/Reimprimir**, elige una impresora para **Recibo** y pulsa
 **Imprimir una copia en {printer}**. La copia lleva el mismo número de factura y la marca de duplicado.
 
-Las comandas de estación y los comprobantes del número de recogida también usan tu idioma del
-contenido predeterminado en sus cabeceras. Con español salen en español; con otros idiomas, en
+Las comandas de estación y los comprobantes del número de recogida también usan tu idioma
+principal en sus cabeceras. Con español salen en español; con otros idiomas, en
 inglés hasta que esté disponible su traducción de estación. El papel nuevo y las reimpresiones de
 estación siguen el cambio al momento; un reenvío conserva sus cabeceras originales. Los nombres de
 platos, las notas y las instrucciones sobre alergias conservan su texto registrado. Consulta [el papel de estación](kitchen-service.md#paper-language).
@@ -145,7 +145,7 @@ platos, las notas y las instrucciones sobre alergias conservan su texto registra
 
 Para varias fotos, abre la **Biblioteca de imágenes** y suéltalas en cualquier parte de la página, o
 selecciona **Elegir fotos** en la parte superior de la página. Las subidas empiezan enseguida. Un archivo llamado
-`patatas-bravas.jpg` empieza como **Patatas bravas** en tu idioma de contenido predeterminado. La
+`patatas-bravas.jpg` empieza como **Patatas bravas** en tu idioma principal. La
 línea de progreso cuenta las fotos subidas; una foto nueva lleva una insignia **Nueva**. Si falla una
 subida, ves el nombre de su archivo y el motivo, y las demás subidas continúan.
 
@@ -153,7 +153,7 @@ Para revisar un nombre antes de subir, elige **Subir fotos**. En la ventana de s
 sobre **Foto**, o elige un archivo JPEG, PNG o WebP. Ves su vista previa, el nombre del archivo y su
 tamaño, y puedes usar **Elegir otra** para cambiar la selección. Su nombre sugerido sale del nombre
 del archivo; cámbialo antes de **Guardar** si hace falta. Al elegir otro archivo se conserva un
-nombre que hayas escrito tú. El nombre es obligatorio en tu idioma de contenido predeterminado; los
+nombre que hayas escrito tú. El nombre es obligatorio en tu idioma principal; los
 nombres en tus otros idiomas de contenido son opcionales.
 
 Waitron guarda una copia más pequeña de cada fotografía en lugar del archivo que elegiste. Una foto

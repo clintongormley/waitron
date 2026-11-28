@@ -318,9 +318,10 @@ export class VenueLanguagesPanel extends LitElement {
     const opening = this.#opening;
     const draft = this.draft;
     if (!opening || !draft || this.busy) return;
-    const original = originalLanguages(opening).filter((code) => !this.#removed.has(code));
+    const initial = originalLanguages(opening);
+    const original = initial.filter((code) => !this.#removed.has(code));
     const added = this.#additions.flatMap(({ language, version }) =>
-      version ? [language, version] : language ? [language] : [],
+      version ? [language, version] : language && !initial.includes(language) ? [language] : [],
     );
     const codes = [...new Set([...original, ...added])];
     const enabled = new Set([...codes, ...codes.map(contentLanguageCode)]);
@@ -335,6 +336,8 @@ export class VenueLanguagesPanel extends LitElement {
   }
 
   #updateAddition(id: number, next?: Addition): void {
+    const previous = this.#additions.find((row) => row.id === id);
+    if (next?.language && next.language !== previous?.language) this.#removed.delete(next.language);
     this.#additions = next
       ? this.#additions.map((row) => (row.id === id ? next : row))
       : this.#additions.filter((row) => row.id !== id);
@@ -509,7 +512,7 @@ export class VenueLanguagesPanel extends LitElement {
     return html`<div class="effects" data-test="language-effects">
       <strong>${t("venue_languages.effects")}</strong>
       ${
-        kitchen !== wordingLanguage(opening.kitchenLanguages, oldMain, "en")
+        kitchen !== opening.kitchenLanguage
           ? html`<p>
               <b>${t("venue_languages.kitchen")}:</b> ${fill(
                 kitchen === main
@@ -541,7 +544,10 @@ export class VenueLanguagesPanel extends LitElement {
           (code) =>
             html`<p>
               <b>${contentName(code)}:</b>
-              ${fill("venue_languages.added", { language: contentName(code), main: contentName(main) })}
+              ${fill(code === main ? "venue_languages.added_main" : "venue_languages.added", {
+                language: contentName(code),
+                main: contentName(main),
+              })}
             </p>`,
         )}
       ${opening.content.languages

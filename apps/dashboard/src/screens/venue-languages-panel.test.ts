@@ -3,6 +3,7 @@ import { resolveInstalledContentLanguageNote } from "@waitron/country-packs";
 import { setHelpMode, type WtButton } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { DashboardApi } from "../api/client.js";
+import type { VenueLanguages, VenueLanguagesChange } from "../api/venue-api.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import {
   cleanupWidgets,
@@ -18,9 +19,10 @@ type Panel = HTMLElement & {
   canTranslate: boolean;
   updateComplete: Promise<unknown>;
 };
-const saved = {
+const saved: VenueLanguages = {
   content: { defaultLanguage: "es", languages: ["es", "ca", "fr"] },
   contentRules: { required: ["es"], official: ["es", "ca", "gl", "eu"] },
+  kitchenLanguage: "es",
   kitchenLanguages: ["en", "es"],
   requiredNote: resolveInstalledContentLanguageNote({ country: "ES", area: "Madrid" }),
 };
@@ -35,9 +37,12 @@ afterEach(() => {
   setLocale(originalLocale);
 });
 
-async function mount(readOnly = false, canTranslate = true, theme?: Theme) {
-  const state = { model: structuredClone(saved) };
-  const putVenueLanguages = vi.fn(async () => structuredClone(state.model));
+async function mount(readOnly = false, canTranslate = true, theme?: Theme, model = saved) {
+  const state = { model: structuredClone(model) };
+  const putVenueLanguages = vi.fn(async (request: VenueLanguagesChange) => {
+    state.model = { ...state.model, content: request.content.value };
+    return structuredClone(state.model);
+  });
   const api = {
     liveData: new LiveData(),
     getVenueLanguages: async () => structuredClone(state.model),
@@ -147,6 +152,102 @@ it("stages a regional version with its base and stages removal with Undo", async
       value: { defaultLanguage: "es", languages: ["es", "ca", "fr", "en", "en-GB"] },
     },
   });
+});
+
+it("can remove a saved language again after choosing it in an add row", async () => {
+  const { el, api } = await mount();
+  find(el, "[data-test=edit]").click();
+  await el.updateComplete;
+  find(el, "[data-test=remove-fr]").click();
+  await el.updateComplete;
+  find(el, "[data-test=add-language]").click();
+  await el.updateComplete;
+  await change(el, "language", "fr");
+  expect(find<WtButton>(el, "[data-test=save]").disabled).toBe(true);
+
+  find(el, "[data-test=remove-fr]").click();
+  await el.updateComplete;
+  find(el, "[data-test=undo-fr]");
+  find(el, "[data-test=save]").click();
+  await expect.poll(() => api.putVenueLanguages.mock.calls.length).toBe(1);
+  expect(api.putVenueLanguages).toHaveBeenCalledWith({
+    content: { expected: saved.content, value: { defaultLanguage: "es", languages: ["es", "ca"] } },
+  });
+});
+
+it("keeps a foreign-language notice until enough base languages are saved", async () => {
+  const model = {
+    ...saved,
+    content: { defaultLanguage: "es", languages: ["es", "en", "en-GB"] },
+    contentRules: {
+      ...saved.contentRules,
+      foreignLanguageNotice: { minimumForeign: 2, text: { en: "Offer two foreign languages." } },
+    },
+  };
+  const { el, api, state } = await mount(false, true, undefined, model);
+  const notice = () => el.shadowRoot!.querySelector("[data-test=foreign-language-notice]");
+  expect(notice()?.textContent).toBe("Offer two foreign languages.");
+  state.model.content = { ...model.content, languages: [...model.content.languages, "fr"] };
+  api.liveData.invalidate([{ type: "settings.venue" }]);
+  await expect.poll(notice).toBeNull();
+  state.model.content = model.content;
+  api.liveData.invalidate([{ type: "settings.venue" }]);
+  await expect.poll(() => notice()?.textContent).toBe("Offer two foreign languages.");
+});
+
+it("offers to restore all missing required languages in one Save", async () => {
+  const model = {
+    ...saved,
+    content: { defaultLanguage: "en", languages: ["en"] },
+    contentRules: { ...saved.contentRules, required: ["es", "ca"] },
+  };
+  const { el, api } = await mount(false, true, undefined, model);
+  find(el, "[data-test=edit]").click();
+  await el.updateComplete;
+  const effects = find(el, "[data-test=language-effects]").textContent;
+  expect(effects).toContain("Spanish");
+  expect(effects).toContain("Catalan");
+  find(el, "[data-test=save]").click();
+  await expect.poll(() => api.putVenueLanguages.mock.calls.length).toBe(1);
+  expect(api.putVenueLanguages).toHaveBeenCalledWith({
+    content: {
+      expected: model.content,
+      value: { defaultLanguage: "en", languages: ["en", "es", "ca"] },
+    },
+  });
+});
+
+it("does not say the new main language's blank names use that same language", async () => {
+  const { el } = await mount();
+  find(el, "[data-test=edit]").click();
+  await el.updateComplete;
+  find(el, "[data-test=add-language]").click();
+  await el.updateComplete;
+  await change(el, "language", "de");
+  await change(el, "defaultLanguage", "de");
+  const effects = find(el, "[data-test=language-effects]").textContent;
+  expect(effects).toContain("Customers can choose German");
+  expect(effects).not.toContain("Blank names show in German until translated");
+});
+
+it("refreshes the card after a save whose answer predates a later write", async () => {
+  const { el, api, state } = await mount();
+  find(el, "[data-test=edit]").click();
+  await el.updateComplete;
+  await change(el, "defaultLanguage", "ca");
+  api.putVenueLanguages.mockImplementationOnce(async ({ content }) => {
+    const answer = { ...saved, content: content.value };
+    state.model = {
+      ...answer,
+      content: { ...answer.content, languages: [...answer.content.languages, "it"] },
+    };
+    return answer;
+  });
+  find(el, "[data-test=save]").click();
+  await expect.poll(() => el.shadowRoot!.querySelector("wt-modal")).toBeNull();
+  await expect
+    .poll(() => find(el, "[data-test=customer-languages]").textContent)
+    .toContain("Italian");
 });
 
 it("keeps a stale draft visible and reopens on the settings saved elsewhere", async () => {

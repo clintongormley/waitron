@@ -97,7 +97,7 @@ bigger: each of the four text sizes grows by the same percentage. 100% is Waitro
 the largest. Spacing stays as it is, and so does the smallest size of a
 button, a till's product buttons included, so a long name that no longer fits takes another line.
 
-On a till or handheld whose venue's [default content language](content-and-images.md#languages) is
+On a till or handheld whose venue's [main language](content-and-images.md#languages) is
 Spanish, a word of eight letters or more in a
 product name, on a product button or a bill line, can break at a syllable with a hyphen; a shorter
 word is never hyphenated. In a language the browser does not hyphenate, English among them, a word

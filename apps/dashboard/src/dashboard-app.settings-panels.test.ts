@@ -120,6 +120,7 @@ function stubApi(role = "manager", permissions = ["test.use", "venue.view"]): Da
       content: { defaultLanguage: "es", languages: ["es", "en"] },
       contentRules: { required: ["es"], official: ["es"] },
       requiredNote: null,
+      kitchenLanguage: "es",
       kitchenLanguages: ["en", "es"],
     }),
     getContentTranslationGaps: vi.fn().mockResolvedValue([{ language: "en", count: 3 }]),

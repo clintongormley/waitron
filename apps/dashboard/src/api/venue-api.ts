@@ -197,6 +197,7 @@ export interface VenueDefaults {
 export interface VenueLanguages {
   content: ContentLanguages;
   contentRules: ContentLanguageRules;
+  kitchenLanguage: string;
   kitchenLanguages: readonly string[];
   requiredNote: RequiredContentLanguageNote | null;
 }

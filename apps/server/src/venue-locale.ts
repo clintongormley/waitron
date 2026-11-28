@@ -10,6 +10,7 @@ import {
 import { contentLanguagesOr, readSavedContentLanguages } from "@waitron/menu";
 import type { ReceiptLanguageRules } from "@waitron/country";
 import {
+  resolveInstalledContentLanguageNote,
   resolveInstalledContentLanguageRules,
   resolveInstalledCountryLocale,
   resolveInstalledReceiptLanguageRules,
@@ -18,7 +19,6 @@ import {
   contentLanguageCode,
   FALLBACK_LOCALE,
   SUPPORTED_LOCALE_CODES,
-  type ContentLanguageRules,
   type SupportedLocale,
 } from "@waitron/shared";
 import type { Logger } from "./logger.js";
@@ -50,8 +50,12 @@ export async function readVenueLocale(db: Database): Promise<SupportedLocale> {
 }
 
 /** The content languages the venue's country pack keeps enabled for its area. */
-export async function readVenueContentLanguageRules(db: Database): Promise<ContentLanguageRules> {
-  return resolveInstalledContentLanguageRules(await readVenueGeography(db));
+export async function readVenueContentLanguagePolicy(db: Database) {
+  const geography = await readVenueGeography(db);
+  return {
+    contentLanguageRules: resolveInstalledContentLanguageRules(geography),
+    contentLanguageNote: resolveInstalledContentLanguageNote(geography),
+  };
 }
 
 /** The receipt languages the venue's country pack offers, and the one its region fixes, if any,

@@ -5,8 +5,10 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { venueFiscalSelection } from "@waitron/provisioning";
 import { ALL_MODULES } from "./modules.js";
+import { readKitchenLanguage } from "./kitchen-language.js";
 import { setupVenue, type Venue } from "./testing/venue-fixtures.js";
 import { mountVenueSettingsApi } from "./venue-settings-api.js";
+import { readVenueContentLanguagePolicy } from "./venue-locale.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const path = "/management-api/venue-languages";
@@ -20,13 +22,16 @@ beforeEach(async () => {
   await withTransaction(suite.db, (tx) =>
     saveVenueFields(tx, { defaultContentLanguage: "es", contentLanguages: ["es", "en"] }, null),
   );
+  const { contentLanguageNote } = await readVenueContentLanguagePolicy(suite.db);
   app = new Hono();
   mountVenueSettingsApi(
     app,
     {
       db: suite.db,
       fiscal: venueFiscalSelection(ALL_MODULES, "ES-common").contribution!,
+      venueLocale: "es-ES",
       contentLanguageRules: { required: ["es"], official: ["es", "ca", "gl", "eu"] },
+      contentLanguageNote,
     },
     () => {},
   );
@@ -75,6 +80,35 @@ it("refuses a stale draft without overwriting the language choices saved elsewhe
   expect(stale.status).toBe(409);
   expect((await stale.json()).error.code).toBe("venue.detail_changed");
   expect(await stored()).toEqual(before);
+});
+
+it("reports the kitchen wording before and after the first saved content languages", async () => {
+  await withTransaction(suite.db, (tx) =>
+    saveVenueFields(tx, { defaultContentLanguage: null, contentLanguages: null }, null),
+  );
+  const opened = await read();
+  expect(opened.status).toBe(200);
+  expect(await opened.json()).toMatchObject({
+    content: { defaultLanguage: "es", languages: ["es"] },
+    kitchenLanguage: "en",
+  });
+  expect(await withTransaction(suite.db, readKitchenLanguage)).toBe("en-GB");
+  const saved = await write({
+    content: { expected: { defaultLanguage: "es", languages: ["es"] }, value: spanish },
+  });
+  expect(saved.status).toBe(200);
+  expect((await saved.json()).kitchenLanguage).toBe("es");
+  expect(await withTransaction(suite.db, readKitchenLanguage)).toBe("es-ES");
+});
+
+it("answers the required-language explanation for the same area as its rules", async () => {
+  await withTransaction(suite.db, (tx) => saveVenueFields(tx, { province: "Barcelona" }, null));
+  const answer = await read();
+  expect(answer.status).toBe(200);
+  expect(await answer.json()).toMatchObject({
+    contentRules: { required: ["es"] },
+    requiredNote: { area: { en: "Spain" } },
+  });
 });
 
 it.each([

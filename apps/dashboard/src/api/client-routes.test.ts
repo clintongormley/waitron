@@ -235,6 +235,7 @@ describe("DashboardApi routes", () => {
       content: config,
       contentRules: { required: ["es"], official: ["es"] },
       requiredNote: null,
+      kitchenLanguage: "es",
       kitchenLanguages: ["en", "es"],
     };
     const change = {

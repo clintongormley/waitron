@@ -448,8 +448,7 @@
             "startContentSuggestions",
             "getContentSuggestions",
             "discardContentSuggestion",
-            "saveContentTranslations",
-            "updateContentLanguages"
+            "saveContentTranslations"
           ],
           "EmailThemeApi": [
             "getEmailInbox",
@@ -699,6 +698,8 @@
             "confirmVenueZone",
             "addressLookup",
             "getVenueDetails",
+            "getVenueLanguages",
+            "putVenueLanguages",
             "patchVenueDetails",
             "renameTaxpayer",
             "changeTaxpayerDomicile",

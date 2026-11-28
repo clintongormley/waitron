@@ -133,7 +133,7 @@ Requesting the original receipt again keeps its existing print job. To print ano
 it has completed, open **Print/Reprint**, choose a printer for **Receipt**, then press
 **Print a copy on {printer}**. The copy carries the same invoice number and a duplicate mark.
 
-Station tickets and collection-number slips also use your default content language for their
+Station tickets and collection-number slips also use your main language for their
 headings. Spanish prints Spanish; other defaults use English until their station wording is
 available. New paper and station reprints follow a default change immediately, while a resend
 keeps its original headings. Recorded dish names, notes and allergy instructions keep their own
@@ -143,7 +143,7 @@ text. See [station paper](kitchen-service.md#paper-language).
 
 For several photos, open **Image library** and drop them anywhere on the page, or select
 **Choose photos** at the top of the page. Uploads start immediately. A file named
-`patatas-bravas.jpg` starts as **Patatas bravas** in your default content language. The progress line counts uploaded photos;
+`patatas-bravas.jpg` starts as **Patatas bravas** in your main language. The progress line counts uploaded photos;
 a new photo has a **New** badge. If one upload fails, you see its file name and the reason, and
 the other uploads continue.
 
@@ -151,7 +151,7 @@ To check a name before uploading, choose **Upload photos**. In the upload window
 onto **Photo**, or choose a JPEG, PNG or WebP file. You see its preview, file name and size, and
 can use **Choose another** to replace the selection. Its suggested name comes from the file name;
 change it before **Save** if needed. Choosing another file keeps a name you typed yourself.
-The name is required in your default content language; names in your other content languages
+The name is required in your main language; names in your other content languages
 are optional.
 
 Waitron keeps a smaller copy of each photograph rather than the file you chose. A phone photo is

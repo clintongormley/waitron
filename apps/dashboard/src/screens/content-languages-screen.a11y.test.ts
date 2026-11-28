@@ -20,10 +20,6 @@ const NO_RULES = { required: [], official: [] };
 const VALENCIA = {
   required: ["ca", "es"],
   official: ["es", "ca", "gl", "eu"],
-  foreignLanguageNotice: {
-    minimumForeign: 1,
-    text: { en: "Offer one foreign language too.", es: "Ofrece también un idioma extranjero." },
-  },
 };
 
 function stubApi(

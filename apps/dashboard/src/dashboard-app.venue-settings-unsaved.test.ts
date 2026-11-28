@@ -92,6 +92,7 @@ async function mount(
           content: { defaultLanguage: "es", languages: ["es", "en"] },
           contentRules: { required: ["es"], official: ["es"] },
           requiredNote: null,
+          kitchenLanguage: "es",
           kitchenLanguages: ["en", "es"],
         }),
         getContentTranslationGaps: async () => [],

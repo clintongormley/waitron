@@ -984,6 +984,7 @@ export const en = {
   "venue_languages.no_version": "None",
   "venue_languages.added":
     "Customers can choose {language} on the online menu. Blank names show in {main} until translated.",
+  "venue_languages.added_main": "Customers can choose {language} on the online menu.",
   "venue_languages.removed":
     "Customers can no longer choose it. Its names are kept if you add it back.",
   "venue_languages.title": "Languages",
@@ -6027,6 +6028,7 @@ export const es: Record<StringKey, string> = {
   "venue_languages.no_version": "Ninguna",
   "venue_languages.added":
     "Los clientes pueden elegir {language} en la carta en línea. Los nombres sin traducir se muestran en {main}.",
+  "venue_languages.added_main": "Los clientes pueden elegir {language} en la carta en línea.",
   "venue_languages.removed":
     "Los clientes ya no pueden elegirlo. Si vuelves a añadirlo, se conservan sus nombres.",
   "venue_languages.title": "Idiomas",

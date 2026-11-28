@@ -284,7 +284,6 @@
   "src/venue-theme-startup.test.ts": 10.1,
   "src/widgets/about-dialog.a11y.test.ts": 10.9,
   "src/widgets/about-dialog.test.ts": 2.8,
-  "src/widgets/add-content-language.test.ts": 2.6,
   "src/widgets/add-to-menus.a11y.test.ts": 2.3,
   "src/widgets/add-to-menus.save-state.test.ts": 1.8,
   "src/widgets/add-to-menus.test.ts": 1.2,

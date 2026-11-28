@@ -9,7 +9,6 @@ import {
   savedContentLanguagesIn,
 } from "@waitron/menu";
 import {
-  readTaxpayer,
   readVenue,
   readVenueSettings,
   saveVenueFields,
@@ -18,10 +17,9 @@ import {
   type Database,
   type Transaction,
   type Venue,
-  type VenueSettings,
 } from "@waitron/db";
-import type { ReceiptLanguageRules } from "@waitron/country";
-import { getCountryPack, resolveInstalledContentLanguageNote } from "@waitron/country-packs";
+import type { ReceiptLanguageRules, RequiredContentLanguageNote } from "@waitron/country";
+import { getCountryPack } from "@waitron/country-packs";
 import type { FiscalContribution } from "@waitron/fiscal";
 import { authorizeManager, requireFreshManagementSignIn } from "@waitron/identity";
 import {
@@ -44,7 +42,7 @@ import {
 } from "@waitron/shared";
 import { createErrorBoundary, readJsonBody, requireManagementSession } from "@waitron/server-kit";
 import { queueBankAccountChangedMail } from "./bank-account-mail.js";
-import { KITCHEN_TICKET_WORDS } from "./i18n/kitchen-ticket.js";
+import { KITCHEN_TICKET_WORDS, kitchenLanguageFor } from "./i18n/kitchen-ticket.js";
 import type { Logger } from "./logger.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { readVenueReceiptLanguageRules } from "./venue-locale.js";
@@ -263,6 +261,7 @@ export function mountVenueSettingsApi(
     readBackupDeadlines?: () => VenueClockPreview["backupDeadlines"];
     venueLocale?: string;
     contentLanguageRules?: ContentLanguageRules;
+    contentLanguageNote?: RequiredContentLanguageNote | null;
   },
   log: Logger,
 ): void {
@@ -279,22 +278,20 @@ export function mountVenueSettingsApi(
       return fn(tx, authorizedBy);
     });
   const contentRules = deps.contentLanguageRules ?? { required: [], official: [] };
-  const contentOf = (doc: VenueSettings) =>
-    contentLanguagesOr(savedContentLanguagesIn(doc), deps.venueLocale ?? FALLBACK_LOCALE);
-  const languageAnswer = async (tx: Transaction, doc: VenueSettings, content = contentOf(doc)) => ({
-    content,
+  const contentFor = (configured: ContentLanguages | undefined) =>
+    contentLanguagesOr(configured, deps.venueLocale ?? FALLBACK_LOCALE);
+  const languageAnswer = (configured: ContentLanguages | undefined) => ({
+    content: contentFor(configured),
     contentRules,
-    requiredNote: resolveInstalledContentLanguageNote({
-      country: (await readTaxpayer(tx))?.country,
-      area: doc.province,
-    }),
+    requiredNote: deps.contentLanguageNote ?? null,
+    kitchenLanguage: kitchenLanguageFor(configured?.defaultLanguage ?? FALLBACK_LOCALE),
     kitchenLanguages: Object.keys(KITCHEN_TICKET_WORDS),
   });
   app.get("/management-api/venue-languages", (c) =>
     run(c, log, async () => {
       const answer = await gated(
         requireManagementSession(c),
-        async (tx) => languageAnswer(tx, (await readVenueSettings(tx)).doc),
+        async (tx) => languageAnswer(savedContentLanguagesIn((await readVenueSettings(tx)).doc)),
         "venue.view",
       );
       return c.json(answer);
@@ -311,7 +308,7 @@ export function mountVenueSettingsApi(
         const expected = contentLanguageRequest(request.expected);
         const requested = contentLanguageRequest(request.value);
         const { doc } = await readVenueSettings(tx);
-        if (!sameContentLanguages(contentOf(doc), expected))
+        if (!sameContentLanguages(contentFor(savedContentLanguagesIn(doc)), expected))
           throw new AppError("venue.detail_changed", { field: "languages" });
         const content = checkedContentLanguages(requested, contentRules.required);
         await saveVenueFields(
@@ -322,7 +319,7 @@ export function mountVenueSettingsApi(
           },
           personId,
         );
-        return languageAnswer(tx, doc, content);
+        return languageAnswer(content);
       });
       return c.json(answer);
     }),

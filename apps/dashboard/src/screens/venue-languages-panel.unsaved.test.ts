@@ -33,6 +33,7 @@ it("asks before leaving a changed Languages window and discards without saving",
     content: { defaultLanguage: "es", languages: ["es", "en"] },
     contentRules: { required: ["es"], official: ["es"] },
     requiredNote: null,
+    kitchenLanguage: "es",
     kitchenLanguages: ["en", "es"],
   };
   const putVenueLanguages = vi.fn();
