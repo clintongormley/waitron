@@ -52,10 +52,11 @@ export async function sentDetailsButton(
   await more!.updateComplete;
   const trigger = more!.shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!;
   expect(trigger.checkVisibility(), `More for ${lineId} is visible`).toBe(true);
-  if (trigger.getAttribute("aria-expanded") !== "true") await userEvent.click(trigger);
+  // A scripted click on the real trigger: each pointer press costs these suites a frame wait, and
+  // the sheet's own pointer path is tested in sent-row-open.test.ts.
+  if (trigger.getAttribute("aria-expanded") !== "true") trigger.click();
+  await more!.updateComplete;
   expect(trigger.getAttribute("aria-expanded"), `More for ${lineId} opened`).toBe("true");
-  // The sheet slides in; a pointer press waits for it to stop, so wait for that here once.
-  await Promise.all(more!.shadowRoot!.getAnimations().map((animation) => animation.finished));
   const details = row.querySelector<HTMLButtonElement>("[data-sent-details]");
   expect(details, `Dish details for ${lineId} is offered`).not.toBeNull();
   expect(details!.checkVisibility(), `Dish details for ${lineId} is visible`).toBe(true);
@@ -68,8 +69,16 @@ export async function openSentDetails(
   lineId: string,
   kind?: SentRowKind,
 ): Promise<void> {
-  await userEvent.click(await sentDetailsButton(panel, lineId, kind));
+  const details = await sentDetailsButton(panel, lineId, kind);
+  const more = details.closest<LitElement>("[data-sent-more]")!;
+  // Wait for the sheet's slide to end in one step; a pointer press would wait on it frame by frame.
+  await Promise.all(more.shadowRoot!.getAnimations().map((animation) => animation.finished));
+  await userEvent.click(details);
   await panel.updateComplete;
+  expect(
+    more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open"),
+    `More's sheet for ${lineId} closed`,
+  ).toBe(false);
 }
 
 /** The open row's Serve button of `serve`'s kind, after opening `lineId`'s row. */

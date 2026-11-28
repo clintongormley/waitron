@@ -683,9 +683,9 @@ it("keeps the box open with its buttons disabled while busy, and sends nothing",
   await el.updateComplete;
   expect(opened(el)).toEqual([["bravas", null, ["Serve 1", "Serve 2"]]]);
   const buttons = [
-    ...root(el).querySelectorAll<HTMLElement & { disabled: boolean }>(
-      "li[data-open] :is([data-sent-serve], [data-sent-more], [data-sent-details])",
-    ),
+    ...root(el).querySelectorAll<
+      HTMLElement & { disabled: boolean; updateComplete?: Promise<unknown> }
+    >("li[data-open] :is([data-sent-serve], [data-sent-more], [data-sent-details])"),
   ];
   expect(buttons.map((button) => [button.localName, button.disabled])).toEqual([
     ["wt-button", true],
@@ -694,7 +694,7 @@ it("keeps the box open with its buttons disabled while busy, and sends nothing",
     ["button", true],
   ]);
   for (const control of buttons.slice(0, 3)) {
-    await (control as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+    await control.updateComplete;
     expect(control.shadowRoot!.querySelector<HTMLButtonElement>("button")!.disabled).toBe(true);
   }
   for (const button of buttons) button.click();
