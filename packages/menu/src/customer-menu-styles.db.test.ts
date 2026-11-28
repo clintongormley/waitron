@@ -53,11 +53,13 @@ async function fixture() {
     });
     const dinner = await createMenu(tx, { name: "Dinner" });
     const brunch = await createMenu(tx, { name: "Brunch" });
+    const breakfast = await createMenu(tx, { name: "Breakfast" });
     const archived = await createMenu(tx, { name: "Old terrace" });
     const assign = (menuId: string, styleId: string) =>
       tx.update(menus).set({ customerMenuStyleId: styleId }).where(eq(menus.id, menuId));
     await assign(editing.id, terraceId);
     await assign(dinner.id, terraceId);
+    await assign(breakfast.id, defaultId);
     await assign(archived.id, terraceId);
     await deactivateMenu(tx, archived.id);
     return {
@@ -67,6 +69,7 @@ async function fixture() {
       menuId: editing.id,
       dinner,
       brunch,
+      breakfast,
       set,
       archived,
     };
@@ -103,9 +106,10 @@ describe("readCustomerMenuStyles", () => {
         isDefault: true,
         appearance: defaultAppearance,
         affectedMenus: [
+          { id: f.breakfast.id, name: "Breakfast" },
           { id: f.brunch.id, name: "Brunch" },
-          { id: f.set.id, name: "Lunch special" },
         ],
+        defaultMenus: [{ id: f.brunch.id, name: "Brunch" }],
       },
       {
         id: f.terraceId,
