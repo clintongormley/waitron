@@ -1,7 +1,7 @@
 import { expect, vi } from "vitest";
 import { createRequest } from "@waitron/dashboard-kit";
 import { DashboardApi } from "../api/client.js";
-import { type VenueDefaults } from "../api/venue-api.js";
+import { type VenueDefaults, type VenueLanguages } from "../api/venue-api.js";
 import { type SalesOverview } from "../api/reporting-api.js";
 import type { DashboardApp } from "../dashboard-app.js";
 import "../dashboard-app.js";
@@ -76,6 +76,7 @@ export async function mountReceiptApp(
   const permissions = options.permissions ?? ["venue.configure", "venue.view"];
   history.replaceState(null, "", options.path ?? "/venue-operations/department/bar/view/receipt");
   const model = venueServiceModel(options.departments, options.zones);
+  const content = { defaultLanguage: "es", languages: ["es", "ca"] };
   const fetchImpl = vi.fn(async (path: string, init: RequestInit) => {
     const answer = options.respond?.(path, init);
     if (answer) return answer;
@@ -113,7 +114,7 @@ export async function mountReceiptApp(
       },
       "/management-api/google/config": { configured: false },
       "/legal/about": { release: null, build: "test" },
-      "/api/content-languages": { defaultLanguage: "es", languages: ["es", "ca"] },
+      "/api/content-languages": content,
       "/management-api/reports/overdue-orders": { orders: [] },
       "/management-api/reports/overview": {
         businessDay: "2026-08-30",
@@ -138,6 +139,13 @@ export async function mountReceiptApp(
       "/management-api/receipt": { receipt: {}, venueAddress: [] },
       "/management-api/receipt-settings": { settings: {} },
       "/management-api/venue-details": venueDetailsFixture(),
+      "/management-api/venue-languages": {
+        content,
+        contentRules: { required: ["es"], official: ["es"] },
+        requiredNote: null,
+        kitchenLanguage: "es",
+        kitchenLanguages: ["en", "es"],
+      } satisfies VenueLanguages,
       "/management-api/venue-defaults": {
         receiptLanguage: "es-ES",
         receiptLanguageChoices: ["es-ES"],
