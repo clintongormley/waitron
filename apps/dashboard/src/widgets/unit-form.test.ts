@@ -54,6 +54,22 @@ async function shownPrecision(el: UnitForm): Promise<string | undefined> {
 }
 
 describe("unit-form", () => {
+  it("gives the first group room below the title and uses the small group-label size", async () => {
+    const before = [window.innerWidth, window.innerHeight] as const;
+    try {
+      await page.viewport(1440, 844);
+      const { el } = await mountWidget<UnitForm>("dashboard-unit-form", { open: true });
+      const title = el.shadowRoot!.querySelector("wt-modal")!.shadowRoot!.querySelector("h2")!;
+      const label = el.shadowRoot!.querySelector("legend")!;
+      expect
+        .soft(label.getBoundingClientRect().top - title.getBoundingClientRect().bottom)
+        .toBeGreaterThanOrEqual(20);
+      expect(getComputedStyle(label).fontSize).toBe("12px");
+    } finally {
+      await page.viewport(...before);
+    }
+  });
+
   it("aligns the staff and receipt abbreviations in the desktop editor", async () => {
     const before = [window.innerWidth, window.innerHeight] as const;
     try {

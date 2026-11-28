@@ -125,6 +125,9 @@ export class UnitsScreen extends LitElement {
         flex: 1;
         min-inline-size: 0;
       }
+      .in-use-search {
+        --wt-field-max-width: none;
+      }
       .in-use-toolbar wt-button {
         flex: none;
       }

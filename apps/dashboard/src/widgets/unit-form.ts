@@ -88,12 +88,12 @@ export class UnitForm extends LitElement {
         border: 0;
       }
       fieldset:first-of-type {
-        margin-block-start: var(--wt-space-2);
+        margin-block-start: calc(var(--wt-space-4) + var(--wt-space-1));
       }
       legend {
         padding: 0;
         color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-md);
+        font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-bold);
         letter-spacing: var(--wt-letter-spacing-caps);
         text-transform: uppercase;

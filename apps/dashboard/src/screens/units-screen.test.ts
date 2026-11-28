@@ -923,6 +923,7 @@ describe("units-screen", () => {
 
   it.each([
     [1440, "en-GB"],
+    [1440, "es-ES"],
     [390, "es-ES"],
   ] as const)(
     "aligns the Products controls across the table at %ipx (%s)",
@@ -952,6 +953,7 @@ describe("units-screen", () => {
         } else {
           expect(Math.abs(picker.top - searchBox.top)).toBeLessThan(2);
           expect(searchBox.width).toBeGreaterThan(picker.width);
+          expect(picker.left - searchBox.right).toBeCloseTo(move.left - picker.right, 0);
         }
         const search = control("in-use-search", "input");
         expect(getComputedStyle(search, "::placeholder").fontSize).toBe("16px");
