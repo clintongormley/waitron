@@ -24,8 +24,8 @@ const states: [string, Partial<TillSplitEqually>][] = [
       taken: true,
       startCount: 3,
       paid: [
-        { amount: "24.44", state: "received" },
-        { amount: "24.43", state: "card" },
+        { amount: "24.44", method: "card", tip: "0.00", state: "received" },
+        { amount: "24.43", method: "card", tip: "0.00", state: "card" },
       ],
     },
   ],

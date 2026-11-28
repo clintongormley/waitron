@@ -8,7 +8,7 @@ import {
   multiplyDecimal,
   type Decimal,
 } from "@waitron/shared";
-import { baseStyles, type ShareListShare, type WtButton, type WtTopBar } from "@waitron/ui";
+import { baseStyles, type WtButton, type WtTopBar } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
@@ -17,6 +17,7 @@ import "@waitron/ui/src/components/wt-stepper.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { PaidShare } from "../state/share-run.js";
+import { guest, shareRows } from "./share-pay.js";
 
 /** `guests` counts the paid guests too; `amount` is the first unpaid guest's share. */
 export interface SplitEquallyStartDetail {
@@ -156,21 +157,7 @@ export class TillSplitEqually extends LitElement {
     const paid = this.paid.length;
     const count = this.#shown;
     const shares = count > this.#max ? [] : equalShares(decimal(this.left), count - paid);
-    const guest = (index: number) => fill(t("split_equally.guest"), { n: String(index + 1) });
-    const rows: ShareListShare[] = [
-      ...this.paid.map((share, index) => ({
-        name: guest(index),
-        detail: t(share.state === "card" ? "split_equally.card" : "split_equally.paid"),
-        amount: money(share.amount),
-        state: share.state === "card" ? ("due" as const) : ("paid" as const),
-      })),
-      ...shares.map((share, index) => ({
-        name: guest(paid + index),
-        detail: t("split_equally.due"),
-        amount: money(share),
-        state: "due" as const,
-      })),
-    ];
+    const rows = shareRows(this.paid, null, shares);
     const title = t("bill_pay.way_share");
     return html`<wt-full-screen-panel .bodyLabel=${title}>
       <wt-top-bar
@@ -217,7 +204,7 @@ export class TillSplitEqually extends LitElement {
           .disabled=${shares.length === 0}
           @click=${() => this.#start(shares)}
           >${fill(t("split_equally.start"), {
-            guest: guest(paid),
+            guest: guest(paid + 1),
             amount: money(shares[0] ?? "0.00"),
           })}</wt-button
         >

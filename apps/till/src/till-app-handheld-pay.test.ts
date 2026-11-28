@@ -3181,6 +3181,66 @@ describe("till-app: the next guest on a handheld", () => {
     expect(el.shadowRoot!.querySelector('.error[role="alert"]')).toBeNull();
   });
 
+  it.each([
+    ["received", "card"],
+    ["pending", "card"],
+    ["received", "cash"],
+  ] as const)(
+    "after a share paid %s by %s, the next guest's Pay hides the bill's payments while they are the split's own",
+    async (state, method) => {
+      const paid = paymentOf({
+        method,
+        entry: method === "card" ? "reader" : null,
+        applied: "40.00",
+        tendered: method === "card" ? null : "40.00",
+        change: method === "card" ? null : "0.00",
+        kind: "share",
+        shareOf: 3,
+        state,
+      });
+      const held =
+        state === "pending"
+          ? { reserved: "40.00", outstanding: "80.00" }
+          : { received: "40.00", outstanding: "80.00" };
+      const after = balanceOf({ ...held, payments: [paid] });
+      const getBillBalance = vi.fn().mockResolvedValue(balanceOf());
+      const { el } = await mountApp(
+        onPhone({
+          getBillBalance,
+          previewBillPayment: vi
+            .fn()
+            .mockResolvedValue(method === "card" ? share : cash("40.00", "0.00")),
+          takeBillPayment: vi.fn().mockResolvedValue({
+            ...takenOf(paid, held),
+            balance: after,
+            ...(state === "pending" ? { outcome: "timeout" } : {}),
+          }),
+        }),
+      );
+      const order = await openPhoneTable(el);
+      await pressPaySheet(el, order);
+      await choosePayWay(el, "share");
+      await splitAmong(el, 3);
+      getBillBalance.mockResolvedValue(after);
+      if (method === "card") {
+        await choosePayMethod(el, "card");
+        await takeBillPaymentFromDialog(el);
+      } else {
+        await type(el, "tendered", "40");
+        await press(el, "[data-pay-continue]");
+        await press(el, "[data-pay-confirm]");
+      }
+      await vi.waitFor(() => expect(inDialog(el, "[data-pay-next]")).not.toBeNull());
+
+      await press(el, "[data-pay-next]");
+
+      expect(
+        dialog(el)!.shadowRoot!.querySelector<WtTopBar>("[data-quiet-pay] wt-top-bar")!.heading,
+      ).toBe("Guest 2 of 3");
+      expect(inDialog(el, "[data-pay-payments]")).toBeNull();
+    },
+  );
+
   it("after the first of three shares, the sheet offers the second, which previews a share among two", async () => {
     const { el } = await mountApp(
       onPhone({
@@ -3216,13 +3276,16 @@ describe("till-app: the next guest on a handheld", () => {
     expect(inDialog(el, "till-pay-equipment")).toBeNull();
 
     await press(el, "[data-pay-next]");
-    expect(inDialog(el, 'input[name="way"]:checked')).toHaveProperty("value", "share");
+    expect(
+      dialog(el)!.shadowRoot!.querySelector<WtTopBar>("[data-quiet-pay] wt-top-bar")!.heading,
+    ).toBe("Guest 2 of 3");
     expect(await rowSummary(el)).toContain("Lector 2");
-    await press(el, "[data-pay-continue]");
-    expect(vi.mocked(api.previewBillPayment).mock.calls.at(-1)![1]).toMatchObject({
-      kind: "share",
-      shareOf: 2,
-    });
+    await expect
+      .poll(() => vi.mocked(api.previewBillPayment).mock.calls.at(-1)![1])
+      .toMatchObject({
+        kind: "share",
+        shareOf: 2,
+      });
   });
 
   it("a card still at the reader warns, and offers the next guest with no count", async () => {
@@ -3292,11 +3355,12 @@ describe("till-app: the next guest on a handheld", () => {
     );
 
     await press(el, "[data-pay-next]");
-    await press(el, "[data-pay-continue]");
-    expect(vi.mocked(api.previewBillPayment).mock.calls.at(-1)![1]).toMatchObject({
-      kind: "share",
-      shareOf: 1,
-    });
+    await expect
+      .poll(() => vi.mocked(api.previewBillPayment).mock.calls.at(-1)![1])
+      .toMatchObject({
+        kind: "share",
+        shareOf: 1,
+      });
   });
 });
 
@@ -3680,6 +3744,40 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       expect(rows()).toEqual(ticked);
     });
 
+    it("a card declined while the next guest's share is on Pay opens Split equally among every guest, offering no Charge", async () => {
+      const getBillBalance = vi.fn(async () => ownIs("pending"));
+      const { el } = await pendingShare(getBillBalance);
+      await press(el, "[data-pay-next]");
+      expect(
+        dialog(el)!.shadowRoot!.querySelector<WtTopBar>("[data-quiet-pay] wt-top-bar")!.heading,
+      ).toBe("Guest 2 of 3");
+      await expect
+        .poll(() => vi.mocked(api.previewBillPayment).mock.calls.at(-1)![1])
+        .toMatchObject({ kind: "share", shareOf: 2 });
+      const asked = vi.mocked(api.previewBillPayment).mock.calls.length;
+      getBillBalance.mockResolvedValue(ownIs("declined"));
+
+      await tick(el);
+
+      const split = inDialog(el, "till-split-equally") as TillSplitEqually | null;
+      expect(split).not.toBeNull();
+      expect(text(split!.shadowRoot!.querySelector("[data-split-question]"))).toBe(
+        t("split_equally.question"),
+      );
+      expect(text(split!.shadowRoot!.querySelector("wt-button[data-split-start]"))).toBe(
+        `Start with Guest 1 · ${money("30.00")}`,
+      );
+      expect(inDialog(el, "[data-quiet-pay-card]")).toBeNull();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await flush(el);
+      expect(
+        vi
+          .mocked(api.previewBillPayment)
+          .mock.calls.slice(asked)
+          .map(([, choice]) => choice),
+      ).toEqual([]);
+    });
+
     describe("while Split equally is open", () => {
       const split = (el: TillApp) => inDialog(el, "till-split-equally") as TillSplitEqually | null;
       const rows = (el: TillApp) =>
@@ -3695,7 +3793,10 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       async function openOverPendingCard(getBillBalance: Mock) {
         const { el } = await pendingShare(getBillBalance);
         await press(el, "[data-pay-next]");
-        await press(el, 'input[name="way"][value="share"]');
+        inDialog(el, "[data-quiet-pay] wt-top-bar")!.dispatchEvent(
+          new CustomEvent("wt-back", { bubbles: true, composed: true }),
+        );
+        await flush(el);
         expect(rows(el)).toEqual([
           ["Guest 1", t("split_equally.card"), money("40.00")],
           ["Guest 2", t("split_equally.due"), money("40.00")],
@@ -3749,7 +3850,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
         expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("120.00"));
         expect(inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(true);
         const bar = dialog(el)!.shadowRoot!.querySelector<WtTopBar>("[data-quiet-pay] wt-top-bar")!;
-        expect(bar.backLabel).not.toBe(t("bill_pay.way_share"));
+        expect(bar.backLabel).not.toBe(t("bill_pay.share_back"));
         await press(el, '[data-quiet-pay-way="share"]');
         expect(text(inSplit(el, "wt-button[data-split-start]"))).toBe(
           `Start with Guest 1 · ${money("30.00")}`,
@@ -3785,7 +3886,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
         await tick(el);
 
         expect(rows(el)).toEqual([
-          ["Guest 1", t("split_equally.paid"), money("40.00")],
+          ["Guest 1", t("split_equally.paid_card"), money("40.00")],
           ["Guest 2", t("split_equally.due"), money("40.00")],
           ["Guest 3", t("split_equally.due"), money("40.00")],
         ]);
@@ -3836,9 +3937,9 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
         count: 2,
         question: t("split_equally.question_left"),
       });
-      expect(text(inDialog(el, "[data-pay-scope]"))).toBe(
-        t("bill_pay.scope_share_empty").replace("{amount}", money("40.00")),
-      );
+      expect(inDialog(el, '[data-quiet-pay-way="share"]')).toHaveProperty("selected", true);
+      expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("40.00"));
+      expect(inDialog(el, "[data-quiet-pay-card]")!.disabled).toBe(true);
 
       getBillBalance.mockResolvedValue(bothAt("declined", { ...second, state: "received" }));
       await tick(el);
@@ -3882,9 +3983,9 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
         count: 2,
         question: t("split_equally.question_left"),
       });
-      expect(text(inDialog(el, "[data-pay-scope]"))).toBe(
-        t("bill_pay.scope_share_empty").replace("{amount}", money("80.00")),
-      );
+      expect(inDialog(el, '[data-quiet-pay-way="share"]')).toHaveProperty("selected", true);
+      expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("80.00"));
+      expect(inDialog(el, "[data-quiet-pay-card]")!.disabled).toBe(true);
     });
   });
 
@@ -4020,8 +4121,13 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     );
     await tick(el);
     getBillBalance.mockResolvedValue(ownIs("received"));
-    vi.mocked(api.previewBillPayment).mockRejectedValueOnce({ code: "bill.not_open" });
+    const quotes = vi.mocked(api.previewBillPayment).mock.calls.length;
     await press(el, "[data-pay-next]");
+    await expect
+      .poll(() => vi.mocked(api.previewBillPayment).mock.calls.length)
+      .toBeGreaterThan(quotes);
+    vi.mocked(api.previewBillPayment).mockRejectedValueOnce({ code: "bill.not_open" });
+    await type(el, "tendered", "40");
     await press(el, "[data-pay-continue]");
     await vi.waitFor(() => expect(dialog(el)!.balance!.payments[0]!.state).toBe("received"));
 
@@ -7028,10 +7134,9 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
     expect(inDialog(el, "[data-pay-taken]")).not.toBeNull();
     await press(el, "[data-pay-next]");
     await choosePayMethod(el, "card");
-    await press(el, "[data-pay-continue]");
     getDeviceEquipment.mockResolvedValue(takenByMarc);
 
-    await press(el, "[data-pay-confirm]");
+    await takeBillPaymentFromDialog(el);
     await settled(el);
 
     expect(sent()).toHaveLength(5);

@@ -22123,11 +22123,11 @@ export class TillApp extends LitElement {
     this.#unansweredPayments.delete(billId);
     const open = this.billPaying;
     if (open === null || open.billId !== billId) return true;
-    const pending = { change: null, pending: payment.applied };
+    const pending = { change: null, paymentId: payment.id, pending: payment.applied };
     if (payment.state === "pending") this.#startPendingReread(open.id, payment.id, pending);
     const outcome: Pick<BillPaying, "taken" | "refusal"> =
       payment.state === "received"
-        ? { taken: { change: payment.change }, refusal: null }
+        ? { taken: { change: payment.change, paymentId: payment.id }, refusal: null }
         : payment.state === "pending"
           ? { taken: pending, refusal: null }
           : {
@@ -22542,11 +22542,13 @@ export class TillApp extends LitElement {
     }
     if (result.invoice !== undefined && result.paidOn !== undefined)
       void this.#printOwedReceipt(result.paidOn);
+    const paymentId = result.payment.id;
     const taken: PayTaken =
       result.payment.state === "pending"
-        ? { change: null, pending: result.payment.applied, slipPaymentId, ...slipBillId }
+        ? { change: null, paymentId, pending: result.payment.applied, slipPaymentId, ...slipBillId }
         : {
             change: result.payment.change,
+            paymentId,
             slipPaymentId,
             ...slipBillId,
             ...(readerName === undefined || result.payment.entry !== "reader"

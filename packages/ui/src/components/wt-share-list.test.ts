@@ -79,11 +79,14 @@ function paint(el: HTMLElement) {
     "--wt-color-primary": "rgb(5, 5, 5)",
     "--wt-color-primary-text": "rgb(6, 6, 6)",
     "--wt-color-surface-lifted": "rgb(7, 7, 7)",
+    "--wt-color-warning": "rgb(8, 8, 8)",
     "--wt-radius-md": "9px",
     "--wt-space-1": "8px",
     "--wt-space-2": "10px",
     "--wt-space-3": "20px",
+    "--wt-space-4": "30px",
     "--wt-space-5": "40px",
+    "--wt-tap-min": "50px",
     "--wt-font-size-md": "17px",
     "--wt-font-size-sm": "11px",
     "--wt-font-weight-normal": "300",
@@ -172,14 +175,30 @@ test("a paid share: a brand-coloured ring holding a brand-coloured check, muted 
   expect(getComputedStyle(paid.li).backgroundColor).toBe("rgba(0, 0, 0, 0)");
 });
 
-test("a card in progress is a due share whose detail says so", async () => {
+test("a card in progress: a ring and its detail in the warning colour, the rest as a due share", async () => {
   const el = await list([
-    { name: "Guest 1", detail: "card in progress", amount: "€24.44", state: "due" },
+    { name: "Guest 1", detail: "card in progress", amount: "€24.44", state: "pending" },
   ]);
+  paint(el);
   const [row] = rows(el);
   expect(row!.li.getAttribute("aria-current")).toBeNull();
   expect(row!.detail.textContent?.trim()).toBe("card in progress");
   expect(row!.marker.querySelector("wt-icon")).toBeNull();
+  const marker = getComputedStyle(row!.marker);
+  expect(marker.borderTopColor).toBe("rgb(8, 8, 8)");
+  expect(marker.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  expect(getComputedStyle(row!.detail).color).toBe("rgb(8, 8, 8)");
+  expect(getComputedStyle(row!.name).color).toBe("rgb(3, 3, 3)");
+  expect(getComputedStyle(row!.li).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+});
+
+test("a row is at least the tap minimum plus space-4 tall, and a paid share's tick is space-4 plus space-1", async () => {
+  const el = await list();
+  paint(el);
+  const [paid] = rows(el);
+  expect(getComputedStyle(paid!.li).minHeight).toBe("80px");
+  const tick = paid!.marker.querySelector("wt-icon")!.getBoundingClientRect();
+  expect([tick.width, tick.height]).toEqual([38, 38]);
 });
 
 function overlaps(a: DOMRect, b: DOMRect): boolean {

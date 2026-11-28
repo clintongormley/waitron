@@ -9,7 +9,7 @@ afterEach(cleanup);
 
 const SHARES: ShareListShare[] = [
   { name: "Guest 1", detail: "card · tip €2.44", amount: "€24.44", state: "paid" },
-  { name: "Guest 2", detail: "card in progress", amount: "€24.43", state: "due" },
+  { name: "Guest 2", detail: "card in progress", amount: "€24.43", state: "pending" },
   { name: "Guest 3", detail: "paying now", amount: "€24.43", state: "current" },
   { name: "Guest 4", detail: "to pay", amount: "€24.43", state: "due" },
 ];

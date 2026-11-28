@@ -1,6 +1,7 @@
-/** What the run reads from a payment just taken: a card still at the reader holds `pending`;
- * `settled` marks a card the balance already included. */
+/** What the run reads from a payment just taken: `paymentId` names it when the answer did; a card
+ * still at the reader holds `pending`; `settled` marks a card the balance already included. */
 export interface ShareTaken {
+  paymentId?: string;
   pending?: string;
   settled?: true;
 }
@@ -8,17 +9,23 @@ export interface ShareTaken {
 export interface PaidShare {
   /** What the share applied to the bill, tip left out. */
   readonly amount: string;
+  readonly method: "card" | "cash";
+  readonly tip: string;
   readonly state: "received" | "card";
+  /** The bill's payment it is, when the answer named it. */
+  readonly paymentId?: string;
 }
+
+type Paid = { -readonly [K in keyof PaidShare]: PaidShare[K] };
 
 /** On a handheld, the equal shares paid in a row in one opening of Pay: `of` is the count the
  * first was split among. A card still in progress counts as paid; one later declined ends the run,
  * since it may leave its share owing. */
 export class ShareRun {
   #of: number | null = null;
-  #paid: { amount: string; state: PaidShare["state"] }[] = [];
-  #cards = new Map<ShareTaken, { state: PaidShare["state"] }>();
-  #sending: { of: number; applied: string } | null = null;
+  #paid: Paid[] = [];
+  #cards = new Map<ShareTaken, Paid>();
+  #sending: { of: number; applied: string; method: "card" | "cash"; tip: string } | null = null;
 
   get of(): number | null {
     return this.#of;
@@ -47,8 +54,8 @@ export class ShareRun {
   }
 
   /** The payment about to be sent: a share split among `shareOf`, or null for any other. */
-  sending(shareOf: number | null, applied: string): void {
-    this.#sending = shareOf === null ? null : { of: shareOf, applied };
+  sending(shareOf: number | null, applied: string, method: "card" | "cash", tip: string): void {
+    this.#sending = shareOf === null ? null : { of: shareOf, applied, method, tip };
   }
 
   /** Only the payment answered after `sending` counts, so an earlier answer counts nothing. */
@@ -61,9 +68,12 @@ export class ShareRun {
       this.end();
       this.#of = sent.of;
     }
-    const entry: { amount: string; state: PaidShare["state"] } = {
+    const entry: Paid = {
       amount: sent.applied,
+      method: sent.method,
+      tip: sent.tip,
       state: taken.pending === undefined ? "received" : "card",
+      ...(taken.paymentId === undefined ? {} : { paymentId: taken.paymentId }),
     };
     this.#paid.push(entry);
     if (taken.pending !== undefined) this.#cards.set(taken, entry);
@@ -82,7 +92,9 @@ export class ShareRun {
     if (this.#of !== null) this.#of = of;
   }
 
+  /** Ends the run; a payment being sent then counts nothing when it is answered. */
   end(): void {
+    this.#sending = null;
     this.#of = null;
     this.#paid = [];
     this.#cards.clear();

@@ -96,7 +96,7 @@ describe("till-split-equally", () => {
       left: "48.86",
       taken: true,
       startCount: 3,
-      paid: [{ amount: "24.44", state: "received" }],
+      paid: [{ amount: "24.44", method: "card", tip: "0.00", state: "received" }],
     });
     expect(amounts(el)).toEqual(["€24.44", "€24.43", "€24.43"]);
     expect(note(el)?.textContent?.trim()).toBe(
@@ -110,8 +110,8 @@ describe("till-split-equally", () => {
       taken: true,
       startCount: 4,
       paid: [
-        { amount: "24.44", state: "received" },
-        { amount: "24.44", state: "received" },
+        { amount: "24.44", method: "card", tip: "0.00", state: "received" },
+        { amount: "24.44", method: "card", tip: "0.00", state: "received" },
       ],
     });
     expect(amounts(el)).toEqual(["€24.44", "€24.44", "€0.01", "€0.01"]);
@@ -123,7 +123,7 @@ describe("till-split-equally", () => {
       left: "48.86",
       taken: true,
       startCount: 4,
-      paid: [{ amount: "24.44", state: "received" }],
+      paid: [{ amount: "24.44", method: "card", tip: "0.00", state: "received" }],
     });
     expect(amounts(el)).toEqual(["€24.44", "€16.29", "€16.29", "€16.28"]);
     expect(note(el)).not.toBeNull();
@@ -195,12 +195,12 @@ describe("till-split-equally", () => {
       left: "48.86",
       taken: true,
       startCount: 3,
-      paid: [{ amount: "24.44", state: "received" }],
+      paid: [{ amount: "24.44", method: "card", tip: "0.00", state: "received" }],
     });
     expect(stepper(el).value).toBe(3);
     expect(stepper(el).min).toBe(2);
     expect(rows(el)).toEqual([
-      ["Guest 1", "paid", "€24.44", "paid"],
+      ["Guest 1", "card · no tip", "€24.44", "paid"],
       ["Guest 2", "to pay", "€24.43", "due"],
       ["Guest 3", "to pay", "€24.43", "due"],
     ]);
@@ -213,8 +213,8 @@ describe("till-split-equally", () => {
       taken: true,
       startCount: 3,
       paid: [
-        { amount: "24.44", state: "received" },
-        { amount: "24.43", state: "received" },
+        { amount: "24.44", method: "card", tip: "0.00", state: "received" },
+        { amount: "24.43", method: "card", tip: "0.00", state: "received" },
       ],
     });
     expect(stepper(el).min).toBe(3);
@@ -230,7 +230,7 @@ describe("till-split-equally", () => {
       left: "48.86",
       taken: true,
       startCount: 3,
-      paid: [{ amount: "24.44", state: "received" }],
+      paid: [{ amount: "24.44", method: "card", tip: "0.00", state: "received" }],
     });
     expect(root(el).querySelector("[data-split-question]")!.textContent!.trim()).toBe(
       "How many guests are paying?",
@@ -243,7 +243,12 @@ describe("till-split-equally", () => {
       left: "0.01",
       taken: true,
       startCount: 1000,
-      paid: Array.from({ length: 999 }, () => ({ amount: "0.01", state: "received" as const })),
+      paid: Array.from({ length: 999 }, () => ({
+        amount: "0.01",
+        method: "card" as const,
+        tip: "0.00",
+        state: "received" as const,
+      })),
     });
     expect(rows(el).filter(([, , , state]) => state === "due")).toEqual([]);
     expect(startButton(el).disabled).toBe(true);
@@ -255,8 +260,13 @@ describe("till-split-equally", () => {
       taken: true,
       startCount: 1000,
       paid: [
-        { amount: "0.02", state: "received" as const },
-        ...Array.from({ length: 998 }, () => ({ amount: "0.01", state: "received" as const })),
+        { amount: "0.02", method: "card" as const, tip: "0.00", state: "received" as const },
+        ...Array.from({ length: 998 }, () => ({
+          amount: "0.01",
+          method: "card" as const,
+          tip: "0.00",
+          state: "received" as const,
+        })),
       ],
     });
     expect(rows(el).filter(([, , , state]) => state === "due")).toEqual([]);
@@ -264,7 +274,9 @@ describe("till-split-equally", () => {
   });
 
   it("keeps the count being chosen when a render brings the same record again", async () => {
-    const paid = () => [{ amount: "24.44", state: "received" as const }];
+    const paid = () => [
+      { amount: "24.44", method: "card" as const, tip: "0.00", state: "received" as const },
+    ];
     const el = await mount({ left: "48.86", taken: true, startCount: 3, paid: paid() });
     await press(el, 1);
     el.paid = paid();
@@ -277,12 +289,12 @@ describe("till-split-equally", () => {
       left: "48.86",
       taken: true,
       startCount: 3,
-      paid: [{ amount: "24.44", state: "card" }],
+      paid: [{ amount: "24.44", method: "card", tip: "0.00", state: "card" }],
     });
     await press(el, 1);
-    el.paid = [{ amount: "24.44", state: "received" }];
+    el.paid = [{ amount: "24.44", method: "card", tip: "0.00", state: "received" }];
     await el.updateComplete;
-    expect(rows(el)[0]).toEqual(["Guest 1", "paid", "€24.44", "paid"]);
+    expect(rows(el)[0]).toEqual(["Guest 1", "card · no tip", "€24.44", "paid"]);
     expect(stepper(el).value).toBe(4);
   });
 
@@ -305,7 +317,7 @@ describe("till-split-equally", () => {
       left: "48.86",
       taken: true,
       startCount: 3,
-      paid: [{ amount: "24.44", state: "received" }],
+      paid: [{ amount: "24.44", method: "card", tip: "0.00", state: "received" }],
     });
     await press(el, 1);
     expect(stepper(el).value).toBe(4);
@@ -320,20 +332,51 @@ describe("till-split-equally", () => {
     await expect.poll(deepActive).toBe(back.shadowRoot!.querySelector("button"));
   });
 
-  it("shows a card in progress as still due, saying so", async () => {
+  it("shows a card in progress in a state of its own, saying so", async () => {
     const el = await mount({
       left: "24.43",
       taken: true,
       startCount: 3,
       paid: [
-        { amount: "24.44", state: "received" },
-        { amount: "24.43", state: "card" },
+        { amount: "24.44", method: "card", tip: "0.00", state: "received" },
+        { amount: "24.43", method: "card", tip: "0.00", state: "card" },
       ],
     });
     expect(rows(el)).toEqual([
-      ["Guest 1", "paid", "€24.44", "paid"],
-      ["Guest 2", "card in progress", "€24.43", "due"],
+      ["Guest 1", "card · no tip", "€24.44", "paid"],
+      ["Guest 2", "card in progress", "€24.43", "pending"],
       ["Guest 3", "to pay", "€24.43", "due"],
+    ]);
+  });
+
+  it("says how each paid guest paid and the tip they left", async () => {
+    const el = await mount({
+      left: "10.00",
+      taken: true,
+      startCount: 5,
+      paid: [
+        { amount: "10.00", method: "card", tip: "2.44", state: "received" },
+        { amount: "10.00", method: "card", tip: "0.00", state: "received" },
+        { amount: "10.00", method: "cash", tip: "1.00", state: "received" },
+        { amount: "10.00", method: "cash", tip: "0.00", state: "received" },
+      ],
+    });
+    expect(rows(el).map(([name, detail]) => [name, detail])).toEqual([
+      ["Guest 1", "card · tip €2.44"],
+      ["Guest 2", "card · no tip"],
+      ["Guest 3", "cash · tip €1.00"],
+      ["Guest 4", "cash · no tip"],
+      ["Guest 5", "to pay"],
+    ]);
+    setLocale("es-ES");
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(rows(el).map(([, detail]) => detail)).toEqual([
+      `tarjeta · propina ${formatMoney(decimal("2.44"), "es-ES")}`,
+      "tarjeta · sin propina",
+      `efectivo · propina ${formatMoney(decimal("1.00"), "es-ES")}`,
+      "efectivo · sin propina",
+      "por pagar",
     ]);
   });
 

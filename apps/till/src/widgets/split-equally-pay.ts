@@ -1,8 +1,9 @@
 import { html, type ReactiveElement, type TemplateResult } from "lit";
-import { addDecimal, compareDecimal, decimal } from "@waitron/shared";
+import { compareDecimal, decimal } from "@waitron/shared";
 import "./split-equally.js";
 import type { SplitEquallyStartDetail } from "./split-equally.js";
 import type { BillBalance } from "../api/payments-api.js";
+import { moneyPlus } from "../state/bill-payment.js";
 import type { PaidShare, ShareRun } from "../state/share-run.js";
 
 /** What Split equally shows is read from these afresh at every render: the run is the one record
@@ -21,10 +22,7 @@ interface SplitShown {
 }
 
 function shown({ balance, receiptGuests, run }: SplitSource): SplitShown {
-  const held =
-    balance === null
-      ? decimal("0")
-      : addDecimal(decimal(balance.received), decimal(balance.reserved));
+  const held = balance === null ? decimal("0") : moneyPlus(balance.received, balance.reserved);
   return {
     taken: compareDecimal(held, decimal("0")) > 0,
     startCount: run.of ?? receiptGuests,

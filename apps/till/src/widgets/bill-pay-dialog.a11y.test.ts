@@ -1,8 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  loadPhoneFont,
+  mountWidget,
+  PHONE_FONT,
+} from "./test-helpers.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./bill-pay-dialog.js";
 import { pendingCard } from "../../test/bill-pay-fixtures.js";
@@ -833,6 +839,171 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
       }
     },
   );
+
+  /** A table's Pay on a phone split three ways: Guest 1 paid by card, Guest 2's card still at the
+   * reader, and Take the next pressed for Guest 3. `font` is set before Guest 3's row is scrolled
+   * to, as a phone draws in its own font from the start: the screen scrolls only when the paying
+   * guest changes. */
+  async function sharePayMidSplit(font?: string) {
+    const total = "62.40";
+    const mounted = await mount({
+      quiet: true,
+      handheld: true,
+      way: "whole",
+      billName: "Bill 1",
+      tableName: t("floor.table_title").replace("{table}", "4"),
+      cardReader: "stripe_terminal",
+      takesReaderCard: true,
+      takesCash: true,
+      takesManualCard: true,
+      equipment,
+      receiptGuests: 3,
+      balance: { ...balance, total, received: "0.00", reserved: "0.00", outstanding: total },
+    });
+    const { el } = mounted;
+    if (font) mounted.host.style.setProperty("--wt-font-family", font);
+    const quotes: TablePayQuoteRequest[] = [];
+    el.addEventListener("bill-pay-quote", (event) =>
+      quotes.push((event as CustomEvent<TablePayQuoteRequest>).detail),
+    );
+    el.quoteContext = "table bill";
+    const paid = (id: string, state: BillPaymentView["state"]): BillPaymentView => ({
+      ...pendingCard,
+      id,
+      submissionId: `sub-${id}`,
+      kind: "share",
+      shareOf: 3,
+      applied: "20.80",
+      state,
+    });
+    const charge = async (taken: TillBillPayDialog["taken"], after: Partial<BillBalance>) => {
+      await expect.poll(() => quotes.length).toBeGreaterThan(0);
+      el.checkedQuote = {
+        request: quotes.at(-1)!,
+        preview: shareOf3,
+        cash: null,
+        refusal: null,
+        revisions: {},
+      };
+      await el.updateComplete;
+      await pressed(el, "[data-quiet-pay-card]");
+      el.busy = true;
+      await el.updateComplete;
+      el.busy = false;
+      el.balance = { ...balance, total, ...after };
+      el.taken = taken;
+      await el.updateComplete;
+      quotes.length = 0;
+      await pressed(el, "[data-pay-next]");
+    };
+    await pressed(el, '[data-quiet-pay-way="share"]');
+    await splitAmong(el, 3);
+    await charge(
+      { change: null, paymentId: "p1", reader: "Lector 2", charged: "20.80" },
+      {
+        received: "20.80",
+        reserved: "0.00",
+        outstanding: "41.60",
+        payments: [paid("p1", "received")],
+      },
+    );
+    await charge(
+      { change: null, paymentId: "p2", pending: "20.80" },
+      {
+        received: "20.80",
+        reserved: "20.80",
+        outstanding: "20.80",
+        payments: [paid("p1", "received"), paid("p2", "pending")],
+      },
+    );
+    await expect.poll(() => quotes.length).toBeGreaterThan(0);
+    el.checkedQuote = {
+      request: quotes.at(-1)!,
+      preview: shareOf3,
+      cash: null,
+      refusal: null,
+      revisions: {},
+    };
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    expect(
+      (root.querySelector("[data-quiet-pay] wt-top-bar") as HTMLElement & { heading: string })
+        .heading,
+    ).toBe(fill(t("split_equally.guest_of"), { n: "3", m: "3" }));
+    expect(
+      root
+        .querySelector<HTMLElement & { shares: { state: string }[] }>(
+          "[data-quiet-pay] wt-share-list",
+        )!
+        .shares.map(({ state }) => state),
+    ).toEqual(["paid", "pending", "current"]);
+    return mounted;
+  }
+
+  it("has no violations on a handheld's share Pay with one guest paid and one card in progress", async () => {
+    const { host } = await sharePayMidSplit();
+    await expectNoA11yViolations(host);
+  });
+
+  for (const locale of ["en", "es"]) {
+    for (const [width, height] of [
+      [390, 844],
+      [844, 390],
+    ] as const) {
+      it(`stacks the share's Pay with its list in ${locale} at ${width}×${height}`, async () => {
+        setLocale(locale);
+        await page.viewport(width, height);
+        const face = await loadPhoneFont();
+        try {
+          const { el, host } = await sharePayMidSplit(PHONE_FONT);
+          const root = el.shadowRoot!;
+          const box = (selector: string) =>
+            root.querySelector(`[data-quiet-pay] ${selector}`)!.getBoundingClientRect();
+          const amount = box("wt-amount-block");
+          const list = box("wt-share-list");
+          const controls = box(".quiet-pay-controls");
+          expect(controls.top).toBeGreaterThanOrEqual(list.bottom);
+          if (height < width) {
+            expect(list.left).toBeGreaterThanOrEqual(amount.right);
+            expect(list.top).toBeLessThan(amount.bottom);
+            expect(controls.left).toBe(list.left);
+            const paying = root
+              .querySelector("[data-quiet-pay] wt-share-list")!
+              .shadowRoot!.querySelector('li[aria-current="step"]')!;
+            await expect
+              .poll(() => paying.getBoundingClientRect().bottom)
+              .toBeLessThanOrEqual(box(".quiet-pay-footer").top);
+            expect(paying.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+              box("wt-top-bar").bottom,
+            );
+          } else {
+            expect(list.top).toBeGreaterThanOrEqual(amount.bottom);
+            expect(list.width).toBe(controls.width);
+          }
+          const back = root
+            .querySelector("[data-quiet-pay] wt-top-bar")!
+            .shadowRoot!.querySelector<HTMLElement>(".back-label")!;
+          expect(getComputedStyle(back).fontFamily).toBe(PHONE_FONT);
+          expect(face.status).toBe("loaded");
+          expect(document.fonts.has(face)).toBe(true);
+          expect(back.scrollWidth).toBeLessThanOrEqual(back.clientWidth);
+          const words = document.createRange();
+          words.selectNodeContents(back);
+          expect(new Set([...words.getClientRects()].map(({ top }) => top)).size).toBe(1);
+          for (const each of [amount, list, controls])
+            expect(each.right).toBeLessThanOrEqual(width);
+          await expectNoA11yViolations(host);
+          await page.screenshot({
+            path: `__screenshots__/share-pay-${locale}-${theme}-${width}x${height}.png`,
+          });
+        } finally {
+          document.fonts.delete(face);
+          setLocale("es-ES");
+          await page.viewport(1280, 900);
+        }
+      });
+    }
+  }
 
   /** The first of three shares sent to Lector 2 and still at the reader, as picture 7 left
    * draws it. */
