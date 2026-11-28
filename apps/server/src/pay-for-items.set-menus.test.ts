@@ -491,6 +491,36 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     expect(await totalOf(bill.tabId)).toBe("2.00");
   });
 
+  it("takes the Special holding a share of a bill (D8) along when its dishes are chosen", async () => {
+    const source = await seatedBill("Soup", "Hake", "Sea bass");
+    const complaint = await inTx(venue, (tx) => reasonIdOf(tx, COMP_BILL_REASON));
+    await inTx(venue, (tx) =>
+      holdDiscount(
+        tx,
+        { reasonId: { complaint }, staffId: venue.operator.personId },
+        { workingOrderId: source.tabId },
+      ),
+    );
+    const bill: SeatedBill = {
+      partyId: source.partyId,
+      tabId: await inTx(venue, (tx) => insertPartyBill(tx, venue.cfg, source.partyId)),
+    };
+    await sendWater(bill);
+    const dishes = [
+      await specLineId(spec, source.tabId, "Soup"),
+      await specLineId(spec, source.tabId, "Sea bass"),
+    ];
+    const command = await commandFor(venue, source.partyId);
+    await inTx(venue, (tx) => moveDishes(tx, venue.cfg, source.tabId, bill.tabId, dishes, command));
+    // The Special (20.00) less its share of 10%, and the Water.
+    expect(await totalOf(bill.tabId)).toBe("20.00");
+
+    const newBill = await pay(bill, [{ lineId: dishes[0]! }, { lineId: dishes[1]! }], "18.00");
+
+    expect(await totalOf(newBill)).toBe("18.00");
+    expect(await totalOf(bill.tabId)).toBe("2.00");
+  });
+
   it("refuses a dish whose cancel kept its charge, without its set menu, in the preview as in the payment", async () => {
     const bill = await seatedBill("Soup", "Hake");
     const hake = await specLineId(spec, bill.tabId, "Hake");

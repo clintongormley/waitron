@@ -66,17 +66,22 @@ async function dishesPlacedIn(
   return placed;
 }
 
-/** Each set-menu row of `billId` holding a discount of its own every dish placed in which is
- * among `dishIds`, so the row moves with them (spec 6.4). */
+/** Each set-menu row of `billId` holding a discount of its own or a share of a bill (D8) every
+ * dish placed in which is among `dishIds`, so the row moves with them (spec 6.4). */
 export async function setMenusHeldWhole(
   tx: Transaction,
   billId: string,
   dishIds: readonly string[],
 ): Promise<string[]> {
+  // A share on a dish or an extra names a line no dish is placed in, so the filter below drops it.
   const rowIds = [
     ...new Set(
-      (await readPendingDiscounts(tx, [billId])).flatMap(({ lineId, setMenuLineId }) =>
-        lineId === null && setMenuLineId !== null ? [setMenuLineId] : [],
+      (await readPendingDiscounts(tx, [billId])).flatMap(({ lineId, setMenuLineId, origin }) =>
+        lineId === null && setMenuLineId !== null
+          ? [setMenuLineId]
+          : origin === "bill_share"
+            ? [lineId!]
+            : [],
       ),
     ),
   ];

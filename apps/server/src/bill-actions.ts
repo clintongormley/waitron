@@ -207,8 +207,8 @@ export async function mergeCheckedBills(
 
 /**
  * The ids travel as one JSON value, so they take one bound value however many are named. A set
- * menu a comp or discount reduced, or one holding a discount of its own still to be written, goes
- * too once every one of its dishes is named (D51, spec 6.4).
+ * menu a comp or discount reduced, or one holding a discount of its own or a share of a bill (D8)
+ * still to be written, goes too once every one of its dishes is named (D51, spec 6.4).
  */
 export async function resolveMoveLines(
   tx: Transaction,

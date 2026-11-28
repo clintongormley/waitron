@@ -190,8 +190,8 @@ async function readPicks(
   }
   // A dish leaves whole when chosen whole or brought along by a set menu chosen whole; a part
   // always leaves the rest behind. A set menu counts as leaving when its every dish does: the move
-  // takes one a comp or discount reduced, or one holding a discount of its own still to be written,
-  // along (D51, spec 6.4), and the regrouping deletes any other.
+  // takes one a comp or discount reduced, or one holding a discount of its own or a share of a bill
+  // still to be written, along (D51, spec 6.4, D8), and the regrouping deletes any other.
   const whole = new Set(picked.filter((line) => line.part === undefined).map((line) => line.id));
   const everyDish = rows.every(
     (row) =>

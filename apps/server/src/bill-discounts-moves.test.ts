@@ -196,11 +196,14 @@ describe("a whole-bill amount when a weighed dish that can take only part of its
   /** Both bills' shown totals and what their discounts take, then refuses either bill whose
    * discounts would not be written as held and writes both, answering their totals as written. */
   async function shownThenWritten(billIds: string[]) {
-    const before = await Promise.all(billIds.map((id) => shown(id)));
+    const before = [];
+    for (const id of billIds) before.push(await shown(id));
     const written = await inTx(venue, async (tx) => {
       for (const id of billIds) await refuseDiscountsNotHolding(tx, id);
       for (const id of billIds) await crystalliseBillDiscounts(tx, venue.cfg, id, { asked: true });
-      return Promise.all(billIds.map(async (id) => String(await storedOrderTotal(tx, id))));
+      const totals = [];
+      for (const id of billIds) totals.push(String(await storedOrderTotal(tx, id)));
+      return totals;
     });
     return { takes: before.map(({ takes }) => takes), shown: before.map((b) => b.total), written };
   }
