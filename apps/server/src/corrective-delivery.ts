@@ -8,6 +8,7 @@ import {
   isReceiptPrinter,
   printers,
   sales,
+  type InvoiceCorrectionDelivery,
   type Transaction,
 } from "@waitron/db";
 import {
@@ -85,8 +86,7 @@ export type CorrectiveWay =
   | { medium: "receipt"; printerId: string; printerName: string };
 
 /** The way staff chose on the give-back form; checked by {@link checkCorrectiveDelivery}. */
-export type CorrectiveDelivery =
-  { medium: "print"; printerId: string } | { medium: "email"; recipient: string };
+export type CorrectiveDelivery = InvoiceCorrectionDelivery;
 
 /**
  * The way a corrective full invoice goes when nobody chooses, given the `way` the invoice it
@@ -362,14 +362,10 @@ export async function sendFiledCorrective(
               },
             };
     } else {
-      const [corrective] = await tx
-        .select({ corrects: sales.correctsSaleId })
-        .from(sales)
-        .where(eq(sales.id, correctiveSaleId));
       way = await defaultCorrectiveWay(
         tx,
         cfg,
-        (await readWayOf(tx, corrective!.corrects!)).way,
+        await readCorrectedWay(tx, correctiveSaleId),
         async () => (await readEmailNow(tx, deps, correctiveSaleId)).emailAvailable,
       );
       if (way?.medium === "receipt") way = { medium: "receipt", printer: null };
