@@ -225,8 +225,9 @@ const panel = (theme: "light" | "dark") => `
     <wt-sheet heading="Tables" style="margin-top: 16px">
       <p>Table 1 · Table 2 · Table 3</p>
     </wt-sheet>
-    <wt-course-heading mark="sent" mark-label="Sent" style="margin-top: 16px">
+    <wt-course-heading style="margin-top: 16px">
       Drinks · fired 12 min ago
+      <wt-button slot="end" variant="ghost">Serve all</wt-button>
     </wt-course-heading>
     <wt-course-heading>
       Mains · held

@@ -1,11 +1,7 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
-import "./wt-icon.js";
+import { baseStyles } from "../base-styles.js";
 
-export type WtCourseHeadingMark = "" | "sent";
-
-/** The page passes the mark's word in its own language as `markLabel`. */
 @customElement("wt-course-heading")
 export class WtCourseHeading extends LitElement {
   static override styles = [
@@ -18,9 +14,9 @@ export class WtCourseHeading extends LitElement {
         background: var(--wt-color-bg);
       }
 
-      /* The mark and the action stay on the title's first line, and the title wraps left of them,
-         while that leaves the title ten of its letter sizes; with less, they wrap as one group
-         onto their own line. The row gap matches the top padding, so an action whose tap area
+      /* The actions stay on the title's first line, and the title wraps left of them, while that
+         leaves the title ten of its letter sizes; with less, they wrap as one group onto their own
+         line. The row gap matches the top padding, so an action whose tap area
          spills into that padding spills into the gap, not the title. */
       .line {
         display: flex;
@@ -41,11 +37,6 @@ export class WtCourseHeading extends LitElement {
         overflow-wrap: anywhere;
       }
 
-      .visually-hidden {
-        ${visuallyHiddenStyles}
-        text-transform: none;
-      }
-
       .end {
         display: flex;
         flex: none;
@@ -57,36 +48,8 @@ export class WtCourseHeading extends LitElement {
       .end[hidden] {
         display: none;
       }
-
-      .mark {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--wt-space-1);
-        padding: var(--wt-space-1) var(--wt-space-2);
-        border-radius: var(--wt-radius-full);
-        background: var(--wt-color-tab-ready-tint);
-        color: var(--wt-color-text);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-bold);
-      }
-
-      .mark wt-icon {
-        color: var(--wt-color-success);
-      }
-
-      @media (forced-colors: active) {
-        .mark {
-          border: var(--wt-field-line-width) solid CanvasText;
-          padding: calc(var(--wt-space-1) - var(--wt-field-line-width))
-            calc(var(--wt-space-2) - var(--wt-field-line-width));
-        }
-      }
     `,
   ];
-
-  @property() mark: WtCourseHeadingMark = "";
-
-  @property({ attribute: "mark-label" }) markLabel = "";
 
   @property({ type: Number }) level = 3;
 
@@ -96,25 +59,10 @@ export class WtCourseHeading extends LitElement {
   override render() {
     const level =
       Number.isInteger(this.level) && this.level >= 1 && this.level <= 6 ? this.level : 3;
-    const marked = this.mark === "sent";
-    // The mark is drawn in the end group, beside the action, but its word belongs to the heading
-    // for assistive technology, so the heading carries it unseen and the drawn pill is hidden.
     return html`
       <div class="line">
-        <div role="heading" aria-level=${level}>
-          <slot></slot>${
-            marked ? html`<span class="visually-hidden">${this.markLabel}</span>` : nothing
-          }
-        </div>
-        <div class="end" ?hidden=${!marked && !this.hasEnd}>
-          ${
-            marked
-              ? html`<span part="mark" class="mark" aria-hidden="true"
-                  ><wt-icon name="check" size="sm" aria-hidden="true"></wt-icon
-                  ><span>${this.markLabel}</span></span
-                >`
-              : nothing
-          }
+        <div role="heading" aria-level=${level}><slot></slot></div>
+        <div class="end" ?hidden=${!this.hasEnd}>
           <slot
             name="end"
             @slotchange=${(event: Event) => {

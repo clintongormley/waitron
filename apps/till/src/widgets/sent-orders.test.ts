@@ -82,11 +82,11 @@ function collect(el: Panel, name: string) {
   el.addEventListener(name, (event) => calls.push((event as CustomEvent).detail));
   return calls;
 }
-/** Each section's title, its mark and the actions in its heading. */
+/** Each section's title, the mark its heading draws ("" for none) and the actions in it. */
 const headings = (el: Panel) =>
   every(el, "wt-course-heading").map((heading) => [
     text(heading.querySelector("[data-section-title]")!),
-    heading.getAttribute("mark") ?? "",
+    heading.shadowRoot!.querySelector('[part="mark"]')?.textContent!.trim() ?? "",
     [...heading.querySelectorAll("[slot=end] wt-button, wt-button[slot=end]")].map((button) =>
       button.getAttribute("data-serve-all") !== null ? "serve all" : "fire",
     ),
@@ -149,7 +149,7 @@ it("draws every row with a hidden level-2 Sent heading and level-3 section headi
   }
 });
 
-it("heads each fire group in firing order with its courses and mark, then the ungrouped rows", async () => {
+it("heads each fire group in firing order with its courses and no mark, then the ungrouped rows", async () => {
   const data = current(
     [row("bread", { courseId: "starter", firedAt: at(40), lineNo: 5 })],
     [
@@ -180,12 +180,12 @@ it("heads each fire group in firing order with its courses and mark, then the un
     "",
   ]);
   expect(headings(el)).toEqual([
-    ["Drinks, Starters · Fired 12 min ago", "sent", ["serve all"]],
+    ["Drinks, Starters · Fired 12 min ago", "", ["serve all"]],
     ["Mains · Held", "", ["fire"]],
-    ["Starters · Fired 20 min ago", "sent", ["serve all"]],
+    ["Starters · Fired 20 min ago", "", ["serve all"]],
   ]);
   expect(find(el, "[data-group-fire=mains]").getAttribute("aria-label")).toBe("Fire · Group 9");
-  expect(find(el, "wt-course-heading").getAttribute("mark-label")).toBe("Sent");
+  expect(find(el, "wt-course-heading").hasAttribute("mark-label")).toBe(false);
 });
 
 it("says Fired on a released dish under a Held heading, which the heading does not say", async () => {
@@ -541,7 +541,6 @@ it("draws Serve all as a teal word on the heading's line, with a full tap area i
   const button = serve.getBoundingClientRect();
   const box = heading.getBoundingClientRect();
   const title = find(el, "[data-sent-section=fired] [data-section-title]").getBoundingClientRect();
-  const pill = heading.shadowRoot!.querySelector('[part="mark"]')!.getBoundingClientRect();
   expect(button.height).toBeGreaterThanOrEqual(44);
   expect(button.width).toBeGreaterThanOrEqual(44);
   expect(box.height).toBeLessThanOrEqual(45);
@@ -549,8 +548,26 @@ it("draws Serve all as a teal word on the heading's line, with a full tap area i
   expect(button.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
   expect(button.top).toBeLessThan(title.bottom);
   expect(button.right).toBeCloseTo(edge(heading), 0);
-  expect(pill.right).toBeLessThanOrEqual(button.left);
 });
+
+it.each(["en", "es"] as const)(
+  "draws a %s fired heading with no Sent mark: its title, then Serve all alone at the right",
+  async (locale) => {
+    setLocale(locale);
+    const el = await twoHeadings();
+    const heading = find(el, "[data-sent-section=fired] wt-course-heading");
+    const sent = { en, es }[locale]["table.sent_title"];
+    expect(heading.shadowRoot!.querySelector('[part="mark"]')).toBeNull();
+    expect(heading.shadowRoot!.textContent).not.toContain(sent);
+    expect(heading.textContent).not.toContain(sent);
+    expect(heading.hasAttribute("mark")).toBe(false);
+    expect(heading.hasAttribute("mark-label")).toBe(false);
+    const end = [...heading.querySelectorAll('[slot="end"]')];
+    expect(end).toEqual([find(el, "[data-sent-section=fired] [data-serve-all]")]);
+    const drawn = heading.shadowRoot!.querySelector(".end")!.getBoundingClientRect();
+    expect(drawn.left).toBeCloseTo(end[0]!.getBoundingClientRect().left, 0);
+  },
+);
 
 /** The boxes of the heading title's first line of text. */
 function firstTitleLine(heading: Element): DOMRect {
@@ -605,7 +622,7 @@ async function laidOut(data: CurrentOrders, width: number, locale: "en" | "es") 
   return el;
 }
 
-/** Whether the heading's mark and actions are drawn on a line of their own, under its title. */
+/** Whether the heading's actions are drawn on a line of their own, under its title. */
 const wrapped = (heading: Element) =>
   heading.shadowRoot!.querySelector(".end")!.getBoundingClientRect().top >=
   heading.shadowRoot!.querySelector('[role="heading"]')!.getBoundingClientRect().bottom;
@@ -614,14 +631,19 @@ it.each([
   [600, false, 44],
   [200, true, 71],
 ] as const)(
-  "centres Serve all's word on the Sent mark's line at %ipx (wrapped: %s), %ipx tall",
+  "centres Serve all's word on the title's line, or on its own line under it, at %ipx (wrapped: %s), %ipx tall",
   async (width, stacked, height) => {
     const el = await twoHeadings(width);
     const heading = find(el, "[data-sent-section=fired] wt-course-heading");
     expect(wrapped(heading)).toBe(stacked);
     const serve = find(el, "[data-sent-section=fired] [data-serve-all]");
-    const mark = heading.shadowRoot!.querySelector('[part="mark"]')!;
-    expect(Math.abs(textMiddle(serve) - textMiddle(mark))).toBeLessThanOrEqual(1);
+    if (!stacked)
+      expect(
+        Math.abs(
+          textMiddle(serve) -
+            textMiddle(find(el, "[data-sent-section=fired] [data-section-title]")),
+        ),
+      ).toBeLessThanOrEqual(2.5);
     // Within a pixel or so: CI's fonts draw these lines a pixel shorter than a Mac's.
     expect(Math.abs(heading.getBoundingClientRect().height - height)).toBeLessThanOrEqual(1.5);
     expect(serve.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
@@ -655,7 +677,7 @@ it.each([
   },
 );
 
-/** A fired heading's two courses, fired 95 minutes ago: the Sent mark and Serve all at its end. */
+/** A fired heading's two courses, fired 95 minutes ago: Serve all at its end. */
 const longFired = () =>
   current(
     [],
@@ -712,31 +734,29 @@ function headingLayout(heading: Element, actions: HTMLElement[]) {
 // screen's whole width and a 1280x800 till, as the table screen lays it out.
 describe.each(["en", "es"] as const)("a long %s heading", (locale) => {
   it.each([309, 326, 390, 501])(
-    "keeps a fired heading's Sent mark and Serve all clear of its title, Serve all's word on the mark's, at %ipx",
+    "keeps a fired heading's Serve all clear of its title, alone at the right, at %ipx",
     async (width) => {
       const el = await laidOut(longFired(), width, locale);
       const heading = find(el, "[data-sent-section=fired] wt-course-heading");
       const serve = find(el, "[data-sent-section=fired] [data-serve-all]");
-      const mark = heading.shadowRoot!.querySelector<HTMLElement>('[part="mark"]')!;
-      const { besideFirst } = headingLayout(heading, [mark, serve]);
-      expect(Math.abs(textMiddle(serve) - textMiddle(mark))).toBeLessThanOrEqual(1);
+      expect(heading.shadowRoot!.querySelector('[part="mark"]')).toBeNull();
+      const { besideFirst } = headingLayout(heading, [serve]);
       expect(serve.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
       expect(serve.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
       if (besideFirst) {
         const first = firstTitleLine(heading);
-        expect(Math.abs(textMiddle(mark) - (first.top + first.bottom) / 2)).toBeLessThanOrEqual(
-          1.5,
+        expect(Math.abs(textMiddle(serve) - (first.top + first.bottom) / 2)).toBeLessThanOrEqual(
+          2.5,
         );
       }
     },
   );
 
-  it("keeps a fired heading's Sent mark and Serve all on its title's first line at 390px, the title wrapping left of them", async () => {
+  it("keeps a fired heading's Serve all on its title's first line at 390px, the title wrapping left of it", async () => {
     const el = await laidOut(longFired(), 390, locale);
     const heading = find(el, "[data-sent-section=fired] wt-course-heading");
     const serve = find(el, "[data-sent-section=fired] [data-serve-all]");
-    const mark = heading.shadowRoot!.querySelector<HTMLElement>('[part="mark"]')!;
-    const { besideFirst, lines } = headingLayout(heading, [mark, serve]);
+    const { besideFirst, lines } = headingLayout(heading, [serve]);
     expect(besideFirst).toBe(true);
     expect(lines).toBeGreaterThanOrEqual(2);
   });
@@ -1704,7 +1724,7 @@ describe("A773 at the pass", () => {
     );
     expect(headings(el)).toEqual([
       [es["table.group_held"], "", ["fire"]],
-      [es["table.group_fired_ago"].replace("{n}", "10").replace(/\s/g, " "), "sent", ["serve all"]],
+      [es["table.group_fired_ago"].replace("{n}", "10").replace(/\s/g, " "), "", ["serve all"]],
     ]);
     expect(second(el, "[data-fired-line=burger]")).toBe(es["table.at_the_pass"]);
     expect(second(el, "[data-fired-line=unknown]")).toBe("");
@@ -1732,7 +1752,7 @@ describe("A773 at the pass", () => {
     const title = text(find(el, "[data-section-title]"));
     expect(title).toBe(es["table.at_the_pass"]);
     expect(title).not.toContain(es["table.group_fired"]);
-    expect(find(el, "wt-course-heading").getAttribute("mark")).toBe("sent");
+    expect(find(el, "wt-course-heading").shadowRoot!.querySelector('[part="mark"]')).toBeNull();
     expect(find(el, "[data-serve-all]")).toBeTruthy();
     expect(second(el, "[data-fired-line=burger]")).toBe("");
     expect(second(el, "[data-served-line=done]")).toBe(es["table.row_served"]);

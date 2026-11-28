@@ -8,7 +8,6 @@ import "./wt-button.js";
 afterEach(cleanup);
 
 const heading = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>('[role="heading"]')!;
-const mark = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>('[part="mark"]');
 
 it("reads as a level 3 heading holding its title", async () => {
   const el = await mount("<wt-course-heading>Drinks · fired 12 min ago</wt-course-heading>");
@@ -62,32 +61,8 @@ it("goes back to level 3 when its level attribute is removed", async () => {
   expect(heading(el).getAttribute("aria-level")).toBe("3");
 });
 
-it("draws no mark until it is given one", async () => {
-  const el = await mount('<wt-course-heading mark-label="Sent">Mains</wt-course-heading>');
-  expect(mark(el)).toBeNull();
-});
-
-it("draws the sent mark as a tick before its word, and reads its word as part of the heading", async () => {
-  const el = await mount(
-    '<wt-course-heading mark="sent" mark-label="Sent">Drinks</wt-course-heading>',
-  );
-  const pill = mark(el)!;
-  expect(pill.getAttribute("aria-hidden")).toBe("true");
-  expect(heading(el).textContent!.trim()).toBe("Sent");
-  expect(heading(el).querySelector(".visually-hidden")!.textContent).toBe("Sent");
-  const icon = pill.querySelector("wt-icon")!;
-  expect(icon.getAttribute("name")).toBe("check");
-  expect(icon.getAttribute("aria-hidden")).toBe("true");
-  expect(pill.textContent!.trim()).toBe("Sent");
-  expect(icon.compareDocumentPosition(pill.querySelector("span")!)).toBe(
-    Node.DOCUMENT_POSITION_FOLLOWING,
-  );
-});
-
-it("is named by its title and then the mark's word, as the browser reads it", async () => {
-  await mount(
-    '<wt-course-heading mark="sent" mark-label="Sent">Drinks<button slot="end">Serve all</button></wt-course-heading>',
-  );
+it("is named by its title alone, as the browser reads it", async () => {
+  await mount('<wt-course-heading>Drinks<button slot="end">Serve all</button></wt-course-heading>');
   const session = cdp();
   const frames = (await session.send("Page.getFrameTree" as never)) as {
     frameTree: { childFrames: { frame: { id: string } }[] };
@@ -99,18 +74,18 @@ it("is named by its title and then the mark's word, as the browser reads it", as
   const names = tree.nodes
     .filter((node) => node.role?.value === "heading")
     .map((node) => node.name?.value);
-  expect(names).toEqual(["DRINKS Sent"]);
+  expect(names).toEqual(["DRINKS"]);
 });
 
-it("puts the end slot outside the heading, after the mark", async () => {
+it("puts the end slot outside the heading, after the title", async () => {
   const el = await mount(
-    '<wt-course-heading mark="sent" mark-label="Sent">Drinks<button slot="end">Serve all</button></wt-course-heading>',
+    '<wt-course-heading>Drinks<button slot="end">Serve all</button></wt-course-heading>',
   );
   const end = el.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="end"]')!;
   expect(end.assignedElements()[0]!.textContent).toBe("Serve all");
   expect(heading(el).contains(end)).toBe(false);
   const button = el.querySelector("button")!.getBoundingClientRect();
-  expect(button.left).toBeGreaterThanOrEqual(mark(el)!.getBoundingClientRect().right);
+  expect(button.left).toBeGreaterThanOrEqual(heading(el).getBoundingClientRect().right);
 });
 
 it("paints the heading from tokens: uppercase, bold, letter-spaced, muted, on the page", async () => {
@@ -139,31 +114,7 @@ it("paints the heading from tokens: uppercase, bold, letter-spaced, muted, on th
   expect(text.textTransform).toBe("uppercase");
 });
 
-it("paints the sent mark from tokens, in plain upright letters", async () => {
-  const el = await mount(
-    '<wt-course-heading mark="sent" mark-label="Sent">Drinks</wt-course-heading>',
-  );
-  el.style.setProperty("--wt-color-tab-ready-tint", "rgb(7, 8, 9)");
-  el.style.setProperty("--wt-color-text", "rgb(10, 11, 12)");
-  el.style.setProperty("--wt-color-success", "rgb(13, 14, 15)");
-  el.style.setProperty("--wt-font-size-sm", "11px");
-  el.style.setProperty("--wt-font-weight-bold", "800");
-  el.style.setProperty("--wt-radius-full", "77px");
-  el.style.setProperty("--wt-space-1", "1px");
-  el.style.setProperty("--wt-space-2", "2px");
-  const pill = getComputedStyle(mark(el)!);
-  expect(pill.backgroundColor).toBe("rgb(7, 8, 9)");
-  expect(pill.color).toBe("rgb(10, 11, 12)");
-  expect(pill.fontSize).toBe("11px");
-  expect(pill.fontWeight).toBe("800");
-  expect(pill.borderTopLeftRadius).toBe("77px");
-  expect([pill.paddingTop, pill.paddingRight]).toEqual(["1px", "2px"]);
-  expect(pill.textTransform).toBe("none");
-  expect(pill.letterSpacing).toBe("normal");
-  expect(getComputedStyle(mark(el)!.querySelector("wt-icon")!).color).toBe("rgb(13, 14, 15)");
-});
-
-describe("laying out a title, the mark and an action", () => {
+describe("laying out a title and two actions", () => {
   const title = "Sharing plates · fired\u00a08\u00a0minutes\u00a0ago";
   const rect = (el: Element) => el.getBoundingClientRect();
   const titleBox = (el: Element) => heading(el);
@@ -171,8 +122,8 @@ describe("laying out a title, the mark and an action", () => {
     const style = getComputedStyle(el);
     return {
       title: rect(titleBox(el)),
-      mark: rect(mark(el)!),
-      button: rect(el.querySelector("wt-button")!),
+      lead: rect(el.querySelectorAll("wt-button")[0]!),
+      button: rect(el.querySelectorAll("wt-button")[1]!),
       left: rect(el).left + parseFloat(style.paddingLeft),
       right: rect(el).right - parseFloat(style.paddingRight),
     };
@@ -203,10 +154,10 @@ describe("laying out a title, the mark and an action", () => {
   }
   async function laidOut(width: number, words = title) {
     const el = await mount(
-      `<wt-course-heading mark="sent" mark-label="Ordered" style="width: ${width}px">${words}<wt-button slot="end">Serve course</wt-button></wt-course-heading>`,
+      `<wt-course-heading style="width: ${width}px">${words}<wt-button slot="end">Ordered</wt-button><wt-button slot="end">Serve course</wt-button></wt-course-heading>`,
     );
-    await (el.querySelector("wt-button") as HTMLElement & { updateComplete: Promise<unknown> })
-      .updateComplete;
+    for (const button of el.querySelectorAll("wt-button"))
+      await (button as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
     for (let frame = 0; frame < 2; frame++)
       await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
     return el;
@@ -227,19 +178,20 @@ describe("laying out a title, the mark and an action", () => {
     return new DOMRect(left, top, right - left, bottom - top);
   }
   const middle = (box: DOMRect) => (box.top + box.bottom) / 2;
-  /** The mark's word, by its text's own box. */
-  function markWord(el: Element): DOMRect {
+  /** The first action's word, by its text's own box. */
+  function leadWord(el: Element): DOMRect {
     const words = document.createRange();
-    words.selectNodeContents(mark(el)!.querySelector("span")!);
+    words.selectNodeContents(el.querySelector("wt-button")!);
     return words.getBoundingClientRect();
   }
-  /** The mark and the action sit at the right of the title's first line, level with its words,
-   * and the title's letters stay left of them, a gap clear. */
+  /** The actions sit at the right of the title's first line, level with its words, and the
+   * title's letters stay left of them, a gap clear. */
   function endOnFirstLine(el: Element, gap: number) {
-    const { title: words, mark: pill, button, left, right } = parts(el);
+    const { title: words, lead: pill, button, left, right } = parts(el);
     const first = firstLine(el);
     const ink = inked(el);
-    expect(Math.abs(middle(markWord(el)) - middle(first))).toBeLessThanOrEqual(1.5);
+    // The actions' words are a size larger than the title's and share its baseline.
+    expect(Math.abs(middle(leadWord(el)) - middle(first))).toBeLessThanOrEqual(2.5);
     expect(sameLine(first, button)).toBe(true);
     expect(pill.top).toBeLessThan(first.bottom);
     expect(button.top).toBeLessThan(first.bottom);
@@ -250,10 +202,10 @@ describe("laying out a title, the mark and an action", () => {
     expect(ink.right).toBeLessThanOrEqual(pill.left - gap + 0.5);
   }
 
-  it("keeps everything on one line, the mark just before the action at the right, when there is room", async () => {
+  it("keeps everything on one line, the first action just before the second at the right, when there is room", async () => {
     const el = await laidOut(900);
     el.style.setProperty("--wt-space-2", "8px");
-    const { title: words, mark: pill, button, left, right } = parts(el);
+    const { title: words, lead: pill, button, left, right } = parts(el);
     expect(lines(el)).toHaveLength(1);
     expect(words.left).toBeCloseTo(left, 0);
     expect(sameLine(words, pill)).toBe(true);
@@ -262,20 +214,20 @@ describe("laying out a title, the mark and an action", () => {
     expect(button.right).toBeCloseTo(right, 0);
   });
 
-  it("keeps the mark and action at the right of the title's first line, the title wrapping in the space left of them, when they do not fit beside it", async () => {
+  it("keeps the actions at the right of the title's first line, the title wrapping in the space left of them, when they do not fit beside it", async () => {
     const el = await laidOut(480);
     el.style.setProperty("--wt-space-2", "8px");
-    const { mark: pill, button } = parts(el);
+    const { lead: pill, button } = parts(el);
     expect(lines(el).length).toBeGreaterThanOrEqual(2);
     expect(sameLine(pill, button)).toBe(true);
     expect(button.left - pill.right).toBeCloseTo(8, 0);
     endOnFirstLine(el, 8);
   });
 
-  /** The mark and the action on a line of their own under the title, at the right, a row gap
+  /** The two actions on a line of their own under the title, at the right, a row gap
    * below it, and the title across the whole heading. */
   function endDropped(el: Element, rowGap: number) {
-    const { title: words, mark: pill, button, left, right } = parts(el);
+    const { title: words, lead: pill, button, left, right } = parts(el);
     const end = rect(el.shadowRoot!.querySelector(".end")!);
     expect(words.left).toBeCloseTo(left, 0);
     expect(words.right).toBeCloseTo(right, 0);
@@ -286,7 +238,7 @@ describe("laying out a title, the mark and an action", () => {
     expect(button.right).toBeCloseTo(right, 0);
   }
 
-  it("keeps the mark and action beside the title while it has ten of its letter sizes beside them, and drops them under it, at the right, once it has less", async () => {
+  it("keeps the actions beside the title while it has ten of its letter sizes beside them, and drops them under it, at the right, once it has less", async () => {
     const el = (await laidOut(900)) as HTMLElement;
     el.style.setProperty("--wt-font-size-sm", "12px");
     el.style.setProperty("--wt-space-2", "8px");
@@ -300,24 +252,24 @@ describe("laying out a title, the mark and an action", () => {
     endDropped(el, 12);
   });
 
-  it("drops the mark and action under a title that would be narrower than its least column beside them, keeping the title to two lines", async () => {
+  it("drops the actions under a title that would be narrower than its least column beside them, keeping the title to two lines", async () => {
     const el = await laidOut(300);
     el.style.setProperty("--wt-space-2", "8px");
     el.style.setProperty("--wt-space-3", "12px");
     endDropped(el, 12);
     expect(lines(el).length).toBeLessThanOrEqual(2);
-    const { mark: pill, button } = parts(el);
+    const { lead: pill, button } = parts(el);
     expect(button.left - pill.right).toBeCloseTo(8, 0);
   });
 
-  it("balances a title that takes two lines beside the mark and action", async () => {
+  it("balances a title that takes two lines beside the actions", async () => {
     const el = await laidOut(480);
     const drawn = lines(el);
     expect(drawn).toHaveLength(2);
     expect(Math.min(...drawn) / Math.max(...drawn)).toBeGreaterThan(0.6);
   });
 
-  it("lets the title back onto one line, the mark and action still beside it, when the heading widens", async () => {
+  it("lets the title back onto one line, the actions still beside it, when the heading widens", async () => {
     const el = (await laidOut(480)) as HTMLElement;
     expect(lines(el).length).toBeGreaterThanOrEqual(2);
     el.style.width = "900px";
@@ -326,10 +278,10 @@ describe("laying out a title, the mark and an action", () => {
   });
 
   it.each([300, 390, 480, 600])(
-    "never overlaps the title, the mark and the action, or draws past the heading, at %ipx",
+    "never overlaps the title, the two actions, or draws past the heading, at %ipx",
     async (width) => {
       const el = await laidOut(width);
-      const { title: words, mark: pill, button, left, right } = parts(el);
+      const { title: words, lead: pill, button, left, right } = parts(el);
       const ink = inked(el);
       expect(apart(pill, button)).toBe(true);
       expect(apart(ink, button)).toBe(true);
@@ -362,19 +314,10 @@ describe("laying out a title, the mark and an action", () => {
     });
   });
 
-  it("breaks a name too long for the space left of the mark and action, keeping its letters there", async () => {
+  it("breaks a name too long for the space left of the actions, keeping its letters there", async () => {
     const el = await laidOut(390, "Charcuterieandcheeseboards · fired 8 min ago");
     expect(lines(el).length).toBeGreaterThanOrEqual(2);
     endOnFirstLine(el, Number.parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2")));
-  });
-
-  it("is as tall as the mark and its own padding on one line with no action", async () => {
-    const el = await mount(
-      '<wt-course-heading mark="sent" mark-label="Sent" style="width: 600px">Drinks · fired 12 min ago</wt-course-heading>',
-    );
-    el.style.setProperty("--wt-space-3", "12px");
-    el.style.setProperty("--wt-course-heading-padding-bottom", "6px");
-    expect(rect(el).height).toBeCloseTo(12 + rect(mark(el)!).height + 6, 0);
   });
 
   it("balances the title's lines", async () => {
@@ -382,15 +325,7 @@ describe("laying out a title, the mark and an action", () => {
     expect(getComputedStyle(titleBox(el)).textWrapStyle).toBe("balance");
   });
 
-  it("puts the mark at the end of the line when there is no action", async () => {
-    const el = await mount(
-      '<wt-course-heading mark="sent" mark-label="Sent" style="width: 600px">Drinks</wt-course-heading>',
-    );
-    const right = rect(el).right - parseFloat(getComputedStyle(el).paddingRight);
-    expect(rect(mark(el)!).right).toBeCloseTo(right, 0);
-  });
-
-  it("puts the action at the end of the line when there is no mark", async () => {
+  it("puts a lone action at the end of the title's line", async () => {
     const el = await mount(
       '<wt-course-heading style="width: 600px">Mains · Held<wt-button slot="end">Fire</wt-button></wt-course-heading>',
     );
