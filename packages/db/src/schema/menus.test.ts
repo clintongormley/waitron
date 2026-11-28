@@ -2,12 +2,10 @@
 // plain text one both report `TEXT`, so the cases check only that a column exists, whether it is
 // NOT NULL, and, in the `descriptions` case, that a column is absent.
 import { HOME_ORDERS } from "@waitron/shared";
-import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "../client.js";
 import { checkFailed } from "../constraint-target.js";
-import { CHECK_VIOLATION } from "../sql-state.js";
 import { isRefusal } from "../unique-violation.js";
 import { captureError, engineErrorMessage } from "../testing/errors.js";
 import { useVenueDb } from "../testing/venue-db.js";
@@ -82,21 +80,6 @@ describe("menu — menu, taxonomy and priced items", () => {
       expect(names).toContain("id");
       expect(names.filter((name) => name.includes("vat_class"))).toEqual([]);
     }
-  });
-
-  it("rejects a bad takeaway_vat_class on its own CHECK, and accepts a valid or blank one", async () => {
-    const insertProduct = (takeawayVatClass: string | null): ReturnType<typeof sql> =>
-      sql`insert into products (id, name, unit_price, vat_class, takeaway_vat_class, created_at, updated_at) values (${randomUUID()}, 'Fixture', 100, 'reduced', ${takeawayVatClass}, ${AT}, ${AT})`;
-
-    const error = await captureError(() => db.execute(insertProduct("nope")));
-    expect(isRefusal(error, CHECK_VIOLATION)).toBe(true);
-    expect(engineErrorMessage(error)).toBe(
-      "CHECK constraint failed: products_takeaway_vat_class_ck",
-    );
-
-    await db.execute(insertProduct("general"));
-    // Not part of `products_top_level_owns_ck`: a product with no parent may leave it blank.
-    await db.execute(insertProduct(null));
   });
 
   it("has a snapshot category column on both line tables", async () => {

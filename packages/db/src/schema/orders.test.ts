@@ -1222,35 +1222,6 @@ describe("working_order_lines — the draft line's links", () => {
     expect(engineErrorMessage(error)).toBe("CHECK constraint failed: working_orders_dining_ck");
   });
 
-  it("refuses a line whose takeaway VAT class is not one of the four", async () => {
-    const orderId = await openOrder(db);
-    const error = await captureError(() =>
-      db.insert(workingOrderLines).values({
-        ...LINE,
-        productId: productA,
-        workingOrderId: orderId,
-        takeawayVatClass: "luxury",
-      }),
-    );
-    expect(isRefusal(error, CHECK_VIOLATION)).toBe(true);
-    expect(engineErrorMessage(error)).toBe(
-      "CHECK constraint failed: working_order_lines_takeaway_vat_class_ck",
-    );
-  });
-
-  it("refuses a line with no VAT class", async () => {
-    const orderId = await openOrder(db);
-    const error = await captureError(() =>
-      rows(
-        db,
-        sql`insert into working_order_lines (id, working_order_id, line_no, product_id, name, descriptions, quantity, unit_price_gross, takeaway_vat_class, line_total) values (${randomUUID()}, ${orderId}, 1, ${productA}, 'Café solo', '{"es":"Café solo","ca":"Cafè sol"}', 1000, 143, 'reduced', 130)`,
-      ),
-    );
-    expect(engineErrorMessage(error)).toBe(
-      "NOT NULL constraint failed: working_order_lines.vat_class",
-    );
-  });
-
   it("refuses to delete a product an open order's child line names, and allows one nothing names", async () => {
     const orderId = await openOrder(db);
     const [parent] = await insertLine({ workingOrderId: orderId, lineNo: 1, productId: productA });

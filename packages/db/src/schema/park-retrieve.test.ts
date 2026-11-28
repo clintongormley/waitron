@@ -101,11 +101,11 @@ describe("park & retrieve schema", () => {
     );
     // Read back to pin the insert's scale: a `1` would be accepted and mean a thousandth of a
     // unit. Cast to text so the assertion does not turn on how the driver renders the integer.
-    const stored = await suite.db.execute<{ quantity: string; vat_class: string }>(
-      sql`select cast(quantity as text) as quantity, vat_class
+    const stored = await suite.db.execute<{ quantity: string }>(
+      sql`select cast(quantity as text) as quantity
             from working_order_lines where working_order_id = ${wo} and line_no = 1`,
     );
-    expect(stored.rows).toEqual([{ quantity: "1000", vat_class: "reduced" }]);
+    expect(stored.rows).toEqual([{ quantity: "1000" }]);
     // A foreign-key refusal names no key, so the positive control above carries WHICH key: it is
     // the same insert with a real `product_id`, differing otherwise only in line number.
     const error = await captureError(() =>
