@@ -18,9 +18,11 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   dineInVatRateToday,
+  followParentTakeawayVatRate,
   readTakeawayVatSchedules,
   readVenueVatRates,
   setTakeawayVatRate,
+  setTakeawayVatRateFrom,
 } from "./takeaway-vat-rates.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -177,6 +179,227 @@ describe("setTakeawayVatRate", () => {
     await spanishVenue();
     await expect(
       app((tx) => setTakeawayVatRate(tx, "no-such-product", "10.00")),
+    ).rejects.toMatchObject({
+      code: "product.not_found",
+      params: { productId: "no-such-product" },
+    });
+  });
+});
+
+const MONDAY = "2026-03-16";
+const TUESDAY = "2026-03-17";
+const WEDNESDAY = "2026-03-18";
+const FAR_OFF = "2999-01-01";
+
+describe("setTakeawayVatRateFrom", () => {
+  it("writes one row from the day, replaces it the same day, and removes it when back to the day before's rate", async () => {
+    await spanishVenue();
+    const id = await product();
+    await seedTakeawayVatRate(suite.db, id);
+    await app((tx) => setTakeawayVatRateFrom(tx, id, TUESDAY, "4.00"));
+    expect(await rowsOf(id)).toEqual([
+      { startsOn: null, rate: 1000 },
+      { startsOn: TUESDAY, rate: 400 },
+    ]);
+    await app((tx) => setTakeawayVatRateFrom(tx, id, TUESDAY, "21.00"));
+    expect(await rowsOf(id)).toEqual([
+      { startsOn: null, rate: 1000 },
+      { startsOn: TUESDAY, rate: 2100 },
+    ]);
+    await app((tx) => setTakeawayVatRateFrom(tx, id, TUESDAY, "10.00"));
+    expect(await rowsOf(id)).toEqual([{ startsOn: null, rate: 1000 }]);
+  });
+
+  it("leaves a row scheduled after the day alone", async () => {
+    await spanishVenue();
+    const id = await product();
+    await seedTakeawayVatRate(suite.db, id);
+    await seedTakeawayVatRate(suite.db, id, { startsOn: FAR_OFF, rate: 2100 });
+    await app((tx) => setTakeawayVatRateFrom(tx, id, TUESDAY, "4.00"));
+    expect(await rowsOf(id)).toEqual([
+      { startsOn: null, rate: 1000 },
+      { startsOn: TUESDAY, rate: 400 },
+      { startsOn: FAR_OFF, rate: 2100 },
+    ]);
+  });
+
+  it("refuses a rate outside the pick list and writes nothing", async () => {
+    await spanishVenue();
+    const parent = await product();
+    const variant = await product(parent);
+    await seedTakeawayVatRate(suite.db, parent);
+    const left = await app(async (tx) => {
+      for (const id of [parent, variant]) {
+        await expect(setTakeawayVatRateFrom(tx, id, TUESDAY, "7.50")).rejects.toMatchObject({
+          code: "product.invalid",
+          params: { field: "takeawayVatRate" },
+        });
+      }
+      return [await rowsOf(parent, tx), await rowsOf(variant, tx)];
+    });
+    expect(left).toEqual([[{ startsOn: null, rate: 1000 }], []]);
+  });
+
+  it("checks against the area's rates a caller hands in", async () => {
+    await seedVenueSettings(suite.db, { fiscalTerritory: "ES-common" });
+    const id = await product();
+    await seedTakeawayVatRate(suite.db, id, { rate: 500 });
+    const rates = {
+      dineIn: [{ from: null, rate: "10.00" }],
+      pickable: ["5.00", "6.00"],
+      defaultTakeaway: "5.00",
+    };
+    await app((tx) => setTakeawayVatRateFrom(tx, id, TUESDAY, "6.00", rates));
+    expect(await rowsOf(id)).toEqual([
+      { startsOn: null, rate: 500 },
+      { startsOn: TUESDAY, rate: 600 },
+    ]);
+  });
+
+  it("gives a variant following its parent the parent's earlier rows and its own from the day", async () => {
+    await spanishVenue();
+    const parent = await product();
+    const variant = await product(parent);
+    await seedTakeawayVatRate(suite.db, parent);
+    await seedTakeawayVatRate(suite.db, parent, { startsOn: MONDAY, rate: 400 });
+    await seedTakeawayVatRate(suite.db, parent, { startsOn: FAR_OFF, rate: 2100 });
+    await app((tx) => setTakeawayVatRateFrom(tx, variant, TUESDAY, "21.00"));
+    expect(await rowsOf(variant)).toEqual([
+      { startsOn: null, rate: 1000 },
+      { startsOn: MONDAY, rate: 400 },
+      { startsOn: TUESDAY, rate: 2100 },
+    ]);
+  });
+
+  it("starts a product, or a variant of one, with no rows at all from the beginning of time", async () => {
+    await spanishVenue();
+    const id = await product();
+    const variant = await product(id);
+    await app((tx) => setTakeawayVatRateFrom(tx, variant, TUESDAY, "4.00"));
+    expect(await rowsOf(variant)).toEqual([{ startsOn: null, rate: 400 }]);
+    await app((tx) => setTakeawayVatRateFrom(tx, id, TUESDAY, "21.00"));
+    expect(await rowsOf(id)).toEqual([{ startsOn: null, rate: 2100 }]);
+  });
+
+  it("refuses a product that does not exist", async () => {
+    await spanishVenue();
+    await expect(
+      app((tx) => setTakeawayVatRateFrom(tx, "no-such-product", TUESDAY, "10.00")),
+    ).rejects.toMatchObject({
+      code: "product.not_found",
+      params: { productId: "no-such-product" },
+    });
+  });
+});
+
+describe("followParentTakeawayVatRate", () => {
+  async function variantAtOwnRate(): Promise<{ parent: string; variant: string }> {
+    await spanishVenue();
+    const parent = await product();
+    const variant = await product(parent);
+    await seedTakeawayVatRate(suite.db, parent);
+    await seedTakeawayVatRate(suite.db, parent, { startsOn: MONDAY, rate: 400 });
+    await app((tx) => setTakeawayVatRateFrom(tx, variant, TUESDAY, "21.00"));
+    return { parent, variant };
+  }
+
+  it("deletes the variant's rows on the day its own rate was set", async () => {
+    const { variant } = await variantAtOwnRate();
+    await app((tx) => followParentTakeawayVatRate(tx, variant, TUESDAY));
+    expect(await rowsOf(variant)).toEqual([]);
+  });
+
+  it("refuses once the variant has sold at its own rate on an earlier day, rows unchanged", async () => {
+    const { variant } = await variantAtOwnRate();
+    const left = await app(async (tx) => {
+      await expect(followParentTakeawayVatRate(tx, variant, WEDNESDAY)).rejects.toMatchObject({
+        code: "product.takeaway_vat_history",
+        params: {
+          productId: variant,
+          field: "takeawayVatRate",
+          reason: "sold_at_own_rate",
+          productRate: "4.00",
+        },
+      });
+      return rowsOf(variant, tx);
+    });
+    expect(left).toEqual([
+      { startsOn: null, rate: 1000 },
+      { startsOn: MONDAY, rate: 400 },
+      { startsOn: TUESDAY, rate: 2100 },
+    ]);
+  });
+
+  it("refuses a variant whose first row differs from its parent's", async () => {
+    await spanishVenue();
+    const parent = await product();
+    const variant = await product(parent);
+    await seedTakeawayVatRate(suite.db, parent);
+    await seedTakeawayVatRate(suite.db, variant, { rate: 2100 });
+    await seedTakeawayVatRate(suite.db, variant, { startsOn: MONDAY, rate: 1000 });
+    await expect(
+      app((tx) => followParentTakeawayVatRate(tx, variant, WEDNESDAY)),
+    ).rejects.toMatchObject({
+      code: "product.takeaway_vat_history",
+      params: { reason: "sold_at_own_rate", productRate: "10.00" },
+    });
+  });
+
+  it("refuses a variant holding a scheduled change even when its earlier days match, and keeps the row", async () => {
+    await spanishVenue();
+    const parent = await product();
+    const variant = await product(parent);
+    await seedTakeawayVatRate(suite.db, parent);
+    await seedTakeawayVatRate(suite.db, parent, { startsOn: MONDAY, rate: 400 });
+    await seedTakeawayVatRate(suite.db, variant);
+    await seedTakeawayVatRate(suite.db, variant, { startsOn: MONDAY, rate: 400 });
+    await seedTakeawayVatRate(suite.db, variant, { startsOn: FAR_OFF, rate: 2100 });
+    const left = await app(async (tx) => {
+      await expect(followParentTakeawayVatRate(tx, variant, WEDNESDAY)).rejects.toMatchObject({
+        code: "product.takeaway_vat_history",
+        params: {
+          productId: variant,
+          field: "takeawayVatRate",
+          reason: "scheduled_changes",
+          productRate: "4.00",
+        },
+      });
+      return rowsOf(variant, tx);
+    });
+    expect(left).toContainEqual({ startsOn: FAR_OFF, rate: 2100 });
+    expect(left).toHaveLength(3);
+  });
+
+  it("follows again when the variant's rows match its parent's on every earlier day and none come later", async () => {
+    await spanishVenue();
+    const parent = await product();
+    const variant = await product(parent);
+    await seedTakeawayVatRate(suite.db, parent);
+    await seedTakeawayVatRate(suite.db, parent, { startsOn: MONDAY, rate: 400 });
+    await seedTakeawayVatRate(suite.db, variant);
+    await seedTakeawayVatRate(suite.db, variant, { startsOn: MONDAY, rate: 400 });
+    await app((tx) => followParentTakeawayVatRate(tx, variant, WEDNESDAY));
+    expect(await rowsOf(variant)).toEqual([]);
+  });
+
+  it("leaves a variant already following its parent as it is", async () => {
+    await spanishVenue();
+    const parent = await product();
+    const variant = await product(parent);
+    await seedTakeawayVatRate(suite.db, parent);
+    await app((tx) => followParentTakeawayVatRate(tx, variant, WEDNESDAY));
+    expect(await rowsOf(variant)).toEqual([]);
+  });
+
+  it("refuses a top-level product and one that does not exist", async () => {
+    await spanishVenue();
+    const parent = await product();
+    await seedTakeawayVatRate(suite.db, parent);
+    await expect(
+      app((tx) => followParentTakeawayVatRate(tx, parent, WEDNESDAY)),
+    ).rejects.toMatchObject({ code: "product.invalid", params: { field: "takeawayVatRate" } });
+    await expect(
+      app((tx) => followParentTakeawayVatRate(tx, "no-such-product", WEDNESDAY)),
     ).rejects.toMatchObject({
       code: "product.not_found",
       params: { productId: "no-such-product" },

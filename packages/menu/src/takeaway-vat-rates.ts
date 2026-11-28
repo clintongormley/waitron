@@ -1,4 +1,4 @@
-import { asc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { vatRatesFor, type AreaVatRates } from "@waitron/country-packs";
 import {
   products,
@@ -73,6 +73,124 @@ export async function setTakeawayVatRate(
   } else checkPickableTakeawayVatRate(rate, rates ?? (await readVenueVatRates(tx)));
   await tx.delete(productTakeawayVatRates).where(eq(productTakeawayVatRates.productId, productId));
   if (rate !== null) await insertFirstTakeawayVatRate(tx, productId, rate);
+}
+
+type StoredRate = { startsOn: string | null; rate: number };
+
+/** The rate a list oldest first holds on every day before `day`; undefined for an empty list. */
+function rateBefore(rows: readonly StoredRate[], day: string): number | undefined {
+  return rows.filter((row) => row.startsOn === null || row.startsOn < day).at(-1)?.rate;
+}
+
+/** The rate a list oldest first holds on `day`; undefined for an empty list. */
+function rateAt(rows: readonly StoredRate[], day: string): number | undefined {
+  return rows.filter((row) => row.startsOn === null || row.startsOn <= day).at(-1)?.rate;
+}
+
+async function storedRatesOf(tx: Transaction, productId: string): Promise<StoredRate[]> {
+  return tx
+    .select({ startsOn: productTakeawayVatRates.startsOn, rate: productTakeawayVatRates.rate })
+    .from(productTakeawayVatRates)
+    .where(eq(productTakeawayVatRates.productId, productId))
+    .orderBy(asc(productTakeawayVatRates.startsOn));
+}
+
+async function parentOf(tx: Transaction, productId: string): Promise<string | null> {
+  const [product] = await tx
+    .select({ parentId: products.parentId })
+    .from(products)
+    .where(eq(products.id, productId));
+  if (product === undefined) throw new AppError("product.not_found", { productId });
+  return product.parentId;
+}
+
+/**
+ * From `day` on, `productId` is at `rate`, one of the area's pickable rates; rows on other days are
+ * left alone. When `rate` is already the rate in force on the day before, any row on `day` is
+ * removed instead, so changing a rate and back on one day leaves the list as it was. A variant with
+ * no rows of its own first copies its parent's rows that start before `day`, so its earlier days
+ * keep the rate they had. A product with no rows at all has no earlier rate to keep, so its row
+ * starts from the beginning of time.
+ */
+export async function setTakeawayVatRateFrom(
+  tx: Transaction,
+  productId: string,
+  day: string,
+  rate: string,
+  rates?: AreaVatRates,
+): Promise<void> {
+  const parentId = await parentOf(tx, productId);
+  checkPickableTakeawayVatRate(rate, rates ?? (await readVenueVatRates(tx)));
+  const basisPoints = stringToBasisPoints(rate);
+  let own = await storedRatesOf(tx, productId);
+  if (own.length === 0 && parentId !== null) {
+    const earlier = (await storedRatesOf(tx, parentId)).filter(
+      (row) => row.startsOn === null || row.startsOn < day,
+    );
+    if (earlier.length > 0) {
+      await tx
+        .insert(productTakeawayVatRates)
+        .values(earlier.map((row) => ({ productId, startsOn: row.startsOn, rate: row.rate })));
+    }
+    own = earlier;
+  }
+  const before = rateBefore(own, day);
+  if (before === undefined) {
+    await insertFirstTakeawayVatRate(tx, productId, rate);
+    return;
+  }
+  await tx
+    .delete(productTakeawayVatRates)
+    .where(
+      and(
+        eq(productTakeawayVatRates.productId, productId),
+        eq(productTakeawayVatRates.startsOn, day),
+      ),
+    );
+  if (before !== basisPoints) {
+    await tx
+      .insert(productTakeawayVatRates)
+      .values({ productId, startsOn: day, rate: basisPoints });
+  }
+}
+
+/**
+ * The variant follows its parent's rate again: its rows go. Refused as
+ * `product.takeaway_vat_history` when that would change the rate of a day before `day`
+ * (`sold_at_own_rate`) or drop a row starting after it (`scheduled_changes`).
+ */
+export async function followParentTakeawayVatRate(
+  tx: Transaction,
+  variantId: string,
+  day: string,
+): Promise<void> {
+  const parentId = await parentOf(tx, variantId);
+  if (parentId === null) throw new AppError("product.invalid", { field: "takeawayVatRate" });
+  const own = await storedRatesOf(tx, variantId);
+  if (own.length === 0) return;
+  const parent = await storedRatesOf(tx, parentId);
+  const productRate = rateOn(
+    parent.map((row) => ({ from: row.startsOn, rate: basisPointsToDecimal(row.rate) })),
+    day,
+  );
+  const refuse = (reason: "sold_at_own_rate" | "scheduled_changes") =>
+    new AppError("product.takeaway_vat_history", {
+      productId: variantId,
+      field: "takeawayVatRate",
+      reason,
+      productRate,
+    });
+  const earlierStarts = [...own, ...parent].flatMap((row) =>
+    row.startsOn !== null && row.startsOn < day ? [row.startsOn] : [],
+  );
+  const differs =
+    own[0]!.rate !== parent[0]?.rate ||
+    earlierStarts.some((start) => rateAt(own, start) !== rateAt(parent, start));
+  if (differs) throw refuse("sold_at_own_rate");
+  if (own.some((row) => row.startsOn !== null && row.startsOn > day)) {
+    throw refuse("scheduled_changes");
+  }
+  await tx.delete(productTakeawayVatRates).where(eq(productTakeawayVatRates.productId, variantId));
 }
 
 /** Writes the one row from the beginning of time of a product created in this transaction, which

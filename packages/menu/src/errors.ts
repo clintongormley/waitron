@@ -182,6 +182,15 @@ declare module "@waitron/shared" {
     "product.invalid": { field: string };
     "product.not_found": { productId: string; field?: string };
     "product.deleted": { productId: string; field?: string };
+    /** A variant cannot follow its product's takeaway rate again: that would change the rate of
+     * a day before today (`sold_at_own_rate`) or drop a change it has scheduled after today
+     * (`scheduled_changes`). `productRate` is its product's rate today. */
+    "product.takeaway_vat_history": {
+      productId: string;
+      field: "takeawayVatRate";
+      reason: "sold_at_own_rate" | "scheduled_changes";
+      productRate: string;
+    };
     "product.on_live_menu": {
       products: { id: string; name: string }[];
       menus: { id: string; name: string }[];
