@@ -98,29 +98,22 @@ export function mountTransactionReceiptApi(
     return id;
   }
 
-  /**
-   * Whether the delivery status offers email: only a corrective's. The till's Find a bill reads this
-   * status for an orderless F1 but cannot email one, and does not read a corrective's yet.
-   */
-  const offersEmail = (sale: { correctsSaleId: string | null }) => sale.correctsSaleId !== null;
-
   async function invoiceState(
     tx: Transaction,
     session: Parameters<typeof checkZones>[1] & { deviceId: string },
     id: string,
-    withEmail = false,
   ) {
-    const sale = await orderlessSale(tx, session, id);
+    await orderlessSale(tx, session, id);
     await expireInvoiceDeliveryClaims(tx);
-    return readState(tx, session, id, withEmail && offersEmail(sale));
+    return readState(tx, session, id, false);
   }
 
-  /** With `withEmail`, the status offers email where this box can send the invoice now. */
+  /** With `withEmail`, the state offers email where this box can send the invoice now. */
   async function readState(
     tx: Transaction,
     session: { deviceId: string },
     id: string,
-    withEmail = false,
+    withEmail: boolean,
   ) {
     const state = await readInvoiceDeliveryState(tx, id, {
       emailAvailable: withEmail
@@ -135,6 +128,18 @@ export function mountTransactionReceiptApi(
     });
     if (state === null) throw new AppError("invoice_delivery.full_invoice_required", {});
     return state;
+  }
+
+  /**
+   * The delivery status Find a bill shows. It offers email only for a corrective: the till reads
+   * this status for an orderless F1 but cannot email one.
+   */
+  async function deliveryStatus(
+    tx: Transaction,
+    session: { deviceId: string },
+    sale: { id: string; correctsSaleId: string | null },
+  ) {
+    return (await readState(tx, session, sale.id, sale.correctsSaleId !== null)).status;
   }
 
   app.get("/api/transactions/:saleId/receipt-print", (c) =>
@@ -206,13 +211,14 @@ export function mountTransactionReceiptApi(
       const current = await deps.db.withWriteLock(async () => {
         const sale = await orderlessSale(deps.db, session, id);
         if (await invoiceDeliveryClaimsDue(deps.db, new Date())) return null;
-        return { status: (await readState(deps.db, session, id, offersEmail(sale))).status };
+        return { status: await deliveryStatus(deps.db, session, sale) };
       });
       const status =
         current === null
           ? await withTransaction(deps.db, async (tx) => {
-              const state = await invoiceState(tx, session, id, true);
-              return state.status;
+              const sale = await orderlessSale(tx, session, id);
+              await expireInvoiceDeliveryClaims(tx);
+              return deliveryStatus(tx, session, sale);
             })
           : current.status;
       return c.json(status);
