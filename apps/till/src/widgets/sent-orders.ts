@@ -821,10 +821,9 @@ export class TillSentOrders extends LitElement {
     );
     if (prices.some((price) => price === undefined)) return total;
     const covered = prices.every((price) => price!.covered);
-    const amount =
-      row.state === "cancelled_charged"
-        ? decimal(row.amount)
-        : sumDecimals(prices.map((price) => price!.amount));
+    const amount = row.slices.some(({ row: line }) => Number(line.cancelledQuantity ?? 0) > 0)
+      ? decimal(row.amount)
+      : sumDecimals(prices.map((price) => price!.amount));
     return { price: coursePriceText({ amount, covered }), inMenu: covered && Number(amount) === 0 };
   }
   #reminder(model: SentModel): TemplateResult | typeof nothing {

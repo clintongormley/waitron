@@ -75,6 +75,43 @@ it("opens six individual menus, showing recorded options, free places and a char
   expect(menus[0]!.querySelectorAll(".free")).toHaveLength(3);
 });
 
+it("aligns quantities and dish names with their menu and indents the included plates on a phone", async () => {
+  const { innerWidth, innerHeight } = window;
+  try {
+    await page.viewport(390, 844);
+    const { el } = await mountBill(2);
+    el.bill = {
+      ...display(2),
+      other: [
+        {
+          name: "Burger",
+          quantity: decimal("1"),
+          amount: decimal("14.50"),
+          options: ["Chips"],
+          place: null,
+          unsent: false,
+          cancelled: false,
+        },
+      ],
+    };
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    const menu = root.querySelector("summary .name")!;
+    const [plate, other] = root.querySelectorAll("[data-bill-dish]");
+    const name = other!.querySelector(".name")!;
+    const price = other!.querySelector(".amount")!;
+    const menuStart = menu.getBoundingClientRect().left;
+    expect(other!.firstElementChild!.getBoundingClientRect().left).toBeLessThan(menuStart);
+    expect(name.getBoundingClientRect().left).toBe(menuStart);
+    expect(plate!.querySelector(".name")!.getBoundingClientRect().left - menuStart).toBe(22);
+    expect(getComputedStyle(name).fontSize).toBe("16px");
+    expect(getComputedStyle(price).fontSize).toBe("15px");
+    expect(name.querySelector(".more")!.textContent).toBe("Chips");
+  } finally {
+    await page.viewport(innerWidth, innerHeight);
+  }
+});
+
 it.each(["light", "dark"] as const)(
   "folds seven menus by type with supplements and accessible disclosure in %s",
   async (theme) => {
@@ -90,7 +127,10 @@ it.each(["light", "dark"] as const)(
     expect(Array.from(groups[0]!.querySelectorAll("details"), ({ open }) => open)).toEqual(
       Array(6).fill(true),
     );
-    expect(groups[0]!.querySelector("[data-comp-menu]")).not.toBeNull();
+    const comp = groups[0]!.querySelector<HTMLElement>("[data-comp-menu]")!;
+    await expect.element(page.elementLocator(comp).getByRole("button")).toBeEnabled();
+    el.busy = true;
+    await expect.element(page.elementLocator(comp).getByRole("button")).toBeDisabled();
     await expectNoA11yViolations(host);
   },
 );
@@ -101,7 +141,9 @@ it("shows the inexact estimate and free places in Spanish", async () => {
     setLocale("es-ES");
     const { el } = await mountBill(2);
     const view = page.elementLocator(el);
-    await expect.element(view.getByText(t("set_menu.not_cheapest"), { exact: true })).toBeVisible();
+    await expect
+      .element(view.getByText(t("set_menu.bill_not_cheapest"), { exact: true }))
+      .toBeVisible();
     expect(el.shadowRoot!.querySelector(".free .more")!.textContent).toBe("Por pedir");
     el.bill = { ...display(2), exact: true };
     await el.updateComplete;

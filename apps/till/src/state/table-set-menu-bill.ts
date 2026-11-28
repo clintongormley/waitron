@@ -1,9 +1,17 @@
-import { addDecimal, centsToDecimal, decimal, sumDecimals, type Decimal } from "@waitron/shared";
+import {
+  addDecimal,
+  centsToDecimal,
+  decimal,
+  shareByWeight,
+  subtractDecimal,
+  sumDecimals,
+  type Decimal,
+  type OptionSnapshot,
+} from "@waitron/shared";
 import type { DraftPreview, DraftPreviewLine } from "../api/drafts-api.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { TillZoneMenu } from "../api/menu-api.js";
-import { optionAnswers } from "../widgets/option-snapshot.js";
 import { lineProductName } from "../widgets/product-name.js";
 import { tabLineGross } from "./adjust-target.js";
 import { draftLinePrice, panelTotal } from "./draft-layout.js";
@@ -55,6 +63,10 @@ function menuMembers(members: readonly Member[]): string[] {
 
 export function setMenuOrder(menus: readonly TillZoneMenu[]): string[] {
   return [...new Set(menus.flatMap(({ structure }) => menuMembers(structure.members)))];
+}
+
+function optionNames(snapshots: readonly OptionSnapshot[] = []): string[] {
+  return snapshots.map(({ labelName }) => Object.values(labelName)[0] ?? "").filter(Boolean);
 }
 
 export function tableSetMenuBill(
@@ -150,21 +162,26 @@ export function tableSetMenuBill(
   function addSaved(line: TabLine, amount: Decimal, place: Place | null) {
     const children = extras.get(line.lineNo) ?? [];
     sentPrices.set(line.id, { amount, covered: placeOf(place) !== undefined });
-    addDish(
-      {
-        name: nameOf(line),
-        quantity: decimal(line.quantity),
-        amount,
-        place,
-        unsent: false,
-        cancelled: Number(line.cancelledQuantity ?? 0) > 0,
-        options: [
-          ...optionAnswers(line.optionSnapshots, { reads: "staff" }),
-          ...children.map(nameOf),
-        ],
-      },
-      tabLinePortionKey(line, lines) ?? line.id,
-    );
+    const quantity = decimal(line.quantity);
+    const cancelled = decimal(line.cancelledQuantity ?? "0");
+    const active = subtractDecimal(quantity, cancelled);
+    const dish = {
+      name: nameOf(line),
+      quantity,
+      amount,
+      place,
+      unsent: false,
+      cancelled: Number(cancelled) > 0 && Number(active) === 0,
+      options: [...optionNames(line.optionSnapshots), ...children.map(nameOf)],
+    };
+    const scope = tabLinePortionKey(line, lines) ?? line.id;
+    if (Number(cancelled) === 0 || dish.cancelled) {
+      addDish(dish, scope);
+      return;
+    }
+    const [cancelledAmount, activeAmount] = shareByWeight(amount, [cancelled, active]);
+    addDish({ ...dish, quantity: active, amount: activeAmount! }, scope);
+    addDish({ ...dish, quantity: cancelled, amount: cancelledAmount!, cancelled: true }, scope);
   }
 
   function addDraft(
@@ -188,7 +205,7 @@ export function tableSetMenuBill(
         unsent: true,
         cancelled: false,
         options: [
-          ...optionAnswers(line.optionSnapshots, { reads: "staff" }),
+          ...optionNames(line.optionSnapshots),
           ...(line.extras ?? []).map(({ name }) => name),
           ...(line.notOfferedExtras ?? []).map(({ name }) => name),
         ],

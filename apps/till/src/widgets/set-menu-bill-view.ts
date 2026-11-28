@@ -24,11 +24,14 @@ export class TillSetMenuBillView extends LitElement {
         min-width: 0;
       }
       .row {
-        display: flex;
+        display: grid;
+        grid-template-columns:
+          calc(var(--wt-space-6) + var(--wt-space-1)) calc(var(--wt-space-5) + var(--wt-space-1))
+          minmax(0, 1fr) auto var(--wt-tap-min);
         align-items: center;
-        gap: var(--wt-space-2);
         min-height: calc(var(--wt-tap-min) + var(--wt-space-2));
-        padding: var(--wt-space-1) var(--wt-space-3);
+        padding-block: var(--wt-space-1);
+        font-size: var(--wt-text-control-font-size);
         background: var(--wt-color-surface);
         border-bottom: 1px solid var(--wt-color-border);
         overflow-wrap: anywhere;
@@ -45,6 +48,8 @@ export class TillSetMenuBillView extends LitElement {
         outline-offset: -2px;
       }
       summary wt-icon {
+        grid-column: 5;
+        justify-self: center;
         color: var(--wt-color-text-muted);
       }
       details[open] > summary wt-icon {
@@ -52,12 +57,21 @@ export class TillSetMenuBillView extends LitElement {
       }
       .plate {
         min-height: calc(var(--wt-tap-min) - var(--wt-space-1));
-        padding-inline-start: calc(var(--wt-space-4) + var(--wt-space-2));
+        padding-inline-start: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
         background: var(--wt-color-bg);
       }
+      .quantity {
+        grid-column: 2;
+        font-variant-numeric: tabular-nums;
+        font-weight: var(--wt-font-weight-bold);
+      }
       .name {
-        flex: 1;
+        grid-column: 3;
         min-width: 0;
+      }
+      .plate .name,
+      .amount {
+        font-size: calc((var(--wt-text-control-font-size) + var(--wt-font-size-md)) / 2);
       }
       .more,
       .free,
@@ -66,16 +80,24 @@ export class TillSetMenuBillView extends LitElement {
       }
       .more {
         display: block;
-        font-size: var(--wt-font-size-sm);
+        font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
       }
       .amount {
+        grid-column: 4;
+        margin-inline-start: var(--wt-space-2);
         font-weight: var(--wt-font-weight-bold);
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
       .total {
+        display: flex;
+        justify-content: space-between;
+        padding-inline: var(--wt-space-4);
         font-size: var(--wt-font-size-lg);
         font-weight: var(--wt-font-weight-bold);
+      }
+      .total .amount {
+        font-size: inherit;
       }
       .notice {
         display: flex;
@@ -87,7 +109,8 @@ export class TillSetMenuBillView extends LitElement {
         border-radius: var(--wt-radius-md);
       }
       .comp {
-        padding: var(--wt-space-2) var(--wt-space-3);
+        padding-block: var(--wt-space-2);
+        padding-inline: calc(2 * var(--wt-space-6)) var(--wt-space-3);
       }
     `,
   ];
@@ -112,7 +135,7 @@ export class TillSetMenuBillView extends LitElement {
     ];
     const amount = money(dish.amount);
     return html`<div class=${course === undefined ? "row" : "row plate"} data-bill-dish>
-      ${course === undefined ? html`<span>${quantityText(dish.quantity)}</span>` : nothing}
+      ${course === undefined ? html`<span class="quantity">${quantityText(dish.quantity)}</span>` : nothing}
       <span class="name"
         >${dish.name}${more.length === 0 ? nothing : html`<span class="more">${more.join(" · ")}</span>`}</span
       >
@@ -125,6 +148,7 @@ export class TillSetMenuBillView extends LitElement {
   }
 
   #menu(menu: BillMenu, actionName: string) {
+    const comp = t("comp.title").replace(/…$/, "");
     return html`<details data-bill-menu ?open=${!this.coursesOnly}>
       <summary class="row">
         <span class="name">${menu.name}</span
@@ -155,10 +179,10 @@ export class TillSetMenuBillView extends LitElement {
                 variant="secondary"
                 size="sm"
                 data-comp-menu
-                aria-label=${t("comp.title") + " · " + actionName}
+                aria-label=${comp + " · " + actionName}
                 ?disabled=${this.busy}
                 @click=${() => this.compMenu?.(menu.key, actionName)}
-                >${t("comp.title")}</wt-button
+                >${comp}</wt-button
               >
             </div>`
           : nothing
@@ -191,7 +215,8 @@ export class TillSetMenuBillView extends LitElement {
           ? renderMenus(rows)
           : html` <details data-bill-menu-kind>
               <summary class="row">
-                <span>${rows.length}</span><span class="name">${rows[0]!.name}</span>
+                <span class="quantity">${rows.length}</span
+                ><span class="name">${rows[0]!.name}</span>
                 <span class="amount"
                   >${money(sumDecimals(rows.flatMap(({ amount, places }) => [amount, ...places.flatMap(({ dishes }) => dishes.map((dish) => dish.amount))])))}</span
                 >
@@ -203,7 +228,7 @@ export class TillSetMenuBillView extends LitElement {
     return this.coursesOnly
       ? menus
       : html` <section aria-label=${t("set_menu.view_bill")}>
-          ${bill.exact ? nothing : html`<p class="notice" data-not-cheapest><wt-icon name="info" size="lg" aria-hidden="true"></wt-icon>${t("set_menu.not_cheapest")}</p>`}
+          ${bill.exact ? nothing : html`<p class="notice" data-not-cheapest><wt-icon name="info" size="lg" aria-hidden="true"></wt-icon>${t("set_menu.bill_not_cheapest")}</p>`}
           ${menus} ${bill.other.map((dish) => this.#dish(dish))}
           <div class="row total">
             <span class="name">${t("label.total")}</span

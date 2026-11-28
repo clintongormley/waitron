@@ -662,7 +662,8 @@ export const en = {
   "set_menu.many": "{n} set menus",
   "set_menu.open": "Open",
   "set_menu.open_places": "Open: {places}",
-  "set_menu.not_cheapest":
+  "set_menu.not_cheapest": "These set menus may not be the cheapest for this bill.",
+  "set_menu.bill_not_cheapest":
     "With this many dishes not every way of grouping could be checked, so this may not be the cheapest.",
   "set_menu.none_maybe_cheaper": "Set menus might make this bill cheaper.",
   "set_menu.unsent": "not sent yet",
@@ -3386,7 +3387,8 @@ export const es: Record<StringKey, string> = {
   "set_menu.many": "{n} menús",
   "set_menu.open": "Libre",
   "set_menu.open_places": "Libres: {places}",
-  "set_menu.not_cheapest":
+  "set_menu.not_cheapest": "Puede que estos menús no sean lo más barato para esta cuenta.",
+  "set_menu.bill_not_cheapest":
     "Con tantos platos no se han podido probar todas las formas de agrupar, así que puede que no sea la más barata.",
   "set_menu.none_maybe_cheaper": "Puede que con menús esta cuenta salga más barata.",
   "set_menu.unsent": "sin enviar",

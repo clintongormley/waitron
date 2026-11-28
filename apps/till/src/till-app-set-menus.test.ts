@@ -649,29 +649,46 @@ const tabRow = (over: Partial<TabLine> & Pick<TabLine, "id" | "lineNo">): TabLin
 });
 
 it("shows the box's price for an unsent set menu in Courses, Bill and the order total", async () => {
-  const getDraftPreview = vi.fn(async () => ({
-    billId: "wo-4",
-    billRevision: 1,
-    draftId: screen.billEdit!.draftId,
-    draftRevision: screen.routingRevision,
-    exact: true,
-    total: "16.00",
-    discounts: [],
-    copies: [{ setMenuId: daily.menuId, versionId: "lunch", name: daily.name, terms: daily.terms }],
-    menus: [
-      { key: "projected-menu", setMenuId: daily.menuId, menuVersionId: "lunch", charge: "14.00" },
-    ],
-    lines: [
-      {
-        draftLineId: screen.draftStore!.lines[0]!.draftLineId,
-        portion: 0,
-        quantity: "1.000",
-        charge: "0.00",
-        setMenu: { key: "projected-menu", place: 1 },
-        extras: [{ productId: "sauce", quantity: "1.000", charge: "2.00" }],
-      },
-    ],
-  }));
+  const getDraftPreview = vi.fn(async () => {
+    const [dish, beer] = screen.draftStore!.lines;
+    return {
+      billId: "wo-4",
+      billRevision: 1,
+      draftId: screen.billEdit!.draftId,
+      draftRevision: screen.routingRevision,
+      exact: true,
+      total: beer === undefined ? "16.00" : "21.00",
+      discounts: [],
+      copies: [
+        { setMenuId: daily.menuId, versionId: "lunch", name: daily.name, terms: daily.terms },
+      ],
+      menus: [
+        { key: "projected-menu", setMenuId: daily.menuId, menuVersionId: "lunch", charge: "14.00" },
+      ],
+      lines: [
+        {
+          draftLineId: dish!.draftLineId,
+          portion: 0,
+          quantity: "1.000",
+          charge: "0.00",
+          setMenu: { key: "projected-menu", place: 1 },
+          extras: [{ productId: "sauce", quantity: "1.000", charge: "2.00" }],
+        },
+        ...(beer === undefined
+          ? []
+          : [
+              {
+                draftLineId: beer.draftLineId,
+                portion: 0,
+                quantity: "1.000",
+                charge: "5.00",
+                setMenu: null,
+                extras: [],
+              },
+            ]),
+      ],
+    };
+  });
   const { screen } = await tableWithSetMenus({
     getDraftPreview,
     getPartyBills: vi.fn(async () => [partyBillOf("v1", "wo-4")]),
@@ -696,6 +713,14 @@ it("shows the box's price for an unsent set menu in Courses, Bill and the order 
   await expect.element(billView.getByText("Daily menu", { exact: true })).toBeVisible();
   await expect.element(billView.getByText(/not sent yet/)).toBeVisible();
   await expect.element(billView.getByText("€16.00", { exact: true })).toBeVisible();
+
+  const beer = screen.products.find(({ menuItemId }) => menuItemId === "offer-beer")!;
+  screen.draftStore!.addProduct(beer, "1");
+  await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledTimes(2));
+  await expect
+    .element(order.getByRole("button", { name: "Bill", exact: true }), { timeout: 1000 })
+    .toHaveAttribute("aria-pressed", "true");
+  await expect.element(billView.getByText("€21.00", { exact: true })).toBeVisible();
 });
 
 it("keeps the local total when a quote for the previous saved draft finishes and the new quote is refused", async () => {
@@ -825,7 +850,7 @@ it("the panel total after a comped set menu equals the server's balance", async 
     getTabLines: vi.fn().mockResolvedValue({ lines, revision: 6 }),
     getPartyBills: vi.fn(async () => [
       {
-        ...partyBillOf("v1", "wo-4", 1, { outstanding: "19.00" }),
+        ...partyBillOf("v1", "wo-4", 1, { outstanding: "19.00", revision: 6 }),
         setMenus: twoDaily,
         setMenuCopies: [daily],
       },

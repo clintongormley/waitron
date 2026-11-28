@@ -1861,10 +1861,16 @@ export class TillTableOrderScreen extends LitElement {
     );
     const quote = this.#draftPreview.quote;
     this.#setMenuDisplay =
-      bill !== undefined && !this.loading && (bill.setMenus !== undefined || quote !== undefined)
+      bill !== undefined &&
+      bill.revision === this.revision &&
+      !this.loading &&
+      (bill.setMenus !== undefined || quote !== undefined)
         ? tableSetMenuBill(bill, this.lines, draft, quote, kinds, (line) => this.#nameForLine(line))
         : undefined;
-    if (!this.#setMenuDisplay?.menus.length) this.setMenuBillView = false;
+  }
+
+  get #showingSetMenuBill(): boolean {
+    return this.setMenuBillView && !!this.#setMenuDisplay?.menus.length;
   }
 
   #setMenuViewSwitch() {
@@ -1878,7 +1884,7 @@ export class TillTableOrderScreen extends LitElement {
   #setMenuRows(store: WorkingOrderStore | null) {
     return tableSetMenuRows(
       this.#setMenuDisplay,
-      this.setMenuBillView,
+      this.#showingSetMenuBill,
       this.#menuCourseNames,
       this.#adjustable() ? this.#compMenu : undefined,
       !this.orderingAllowed ||
@@ -3149,7 +3155,8 @@ export class TillTableOrderScreen extends LitElement {
             draft === null
               ? html`<section class="draft-pane" data-draft-pane>
                   ${this.#setMenuViewSwitch()} ${this.#setMenuRows(null)}
-                  ${this.setMenuBillView ? nothing : this.#sentOrders()} ${this.#orderSummary(null)}
+                  ${this.#showingSetMenuBill ? nothing : this.#sentOrders()}
+                  ${this.#orderSummary(null)}
                 </section>`
               : this.#ordering(draft)
           }
@@ -3214,8 +3221,8 @@ export class TillTableOrderScreen extends LitElement {
         aria-labelledby="draft-title"
         ?hidden=${separate && !onOrder}
       >
-        ${this.#setMenuViewSwitch()} ${keyed(this.setMenuBillView, this.#setMenuRows(draft))}
-        <div class="set-menu-courses" ?hidden=${this.setMenuBillView}>
+        ${this.#setMenuViewSwitch()} ${keyed(this.#showingSetMenuBill, this.#setMenuRows(draft))}
+        <div class="set-menu-courses" ?hidden=${this.#showingSetMenuBill}>
           ${this.#sentOrders()}
           <div class="draft-head">
             <h2 class="draft-title" id="draft-title" tabindex="-1">${t("table.draft_title")}</h2>
@@ -3239,7 +3246,11 @@ export class TillTableOrderScreen extends LitElement {
     const notices = this.#billMoneyNotices();
     if (!this.#footFixed())
       return html`${this.#finishRefusal()} ${this.#mealEndOutcome()} ${notices}
-        ${this.setMenuBillView ? this.#setMenuSend(draft) : this.#totals(draft)}
+        ${
+          this.#showingSetMenuBill
+            ? html`${this.#partyOutstanding()} ${this.#setMenuSend(draft)}`
+            : this.#totals(draft)
+        }
         <div data-bill-actions>${this.#payOffered() ? this.#paySection() : nothing}</div>`;
     const pays = this.#payOffered();
     return html`${this.#finishRefusal()} ${this.#mealEndOutcome()} ${notices}
@@ -3318,16 +3329,16 @@ export class TillTableOrderScreen extends LitElement {
         <span class="label">${t("label.total")}</span>
         <span class="amount" data-order-total>${this.#money(total)}</span>
       </div>
-      ${
-        this.party === null
-          ? nothing
-          : html`<div class="total-row" data-party-outstanding-row>
-              <span class="label">${t("table.still_to_pay")}</span>
-              <span class="amount" data-party-outstanding
-                >${this.#money(this.party.outstanding)}</span
-              >
-            </div>`
-      }`;
+      ${this.#partyOutstanding()}`;
+  }
+
+  #partyOutstanding(): TemplateResult | typeof nothing {
+    return this.party === null
+      ? nothing
+      : html`<div class="total-row" data-party-outstanding-row>
+          <span class="label">${t("table.still_to_pay")}</span>
+          <span class="amount" data-party-outstanding>${this.#money(this.party.outstanding)}</span>
+        </div>`;
   }
 
   #savedTotal(): string {

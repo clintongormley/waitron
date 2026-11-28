@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
-import type { BillSetMenuState } from "@waitron/shared";
+import { decimal, type BillSetMenuState } from "@waitron/shared";
 import type { CurrentOrderRow, CurrentOrders, TabLine } from "../api/kitchen-api.js";
 import { currentContentLanguages, setContentLanguages } from "@waitron/ui";
 import { setLocale } from "../i18n/t.js";
+import type { CoursePrice } from "../state/table-set-menu-bill.js";
 import { en, es } from "../i18n/strings.js";
 import { cleanupWidgets, mountWidget, touchContextMenu } from "./test-helpers.js";
 import "./sent-orders.js";
@@ -27,6 +28,7 @@ type Panel = LitElement & {
   billLabels: ReadonlyMap<string, string>;
   lines: readonly TabLine[];
   setMenus: BillSetMenuState | null;
+  coursePrices: ReadonlyMap<string, CoursePrice>;
 };
 beforeEach(() => setLocale("en"));
 afterEach(() => {
@@ -365,6 +367,15 @@ it("serves the active remainder from the opened row, one row per dish, with the 
   expect(calls).toEqual([{ items: [{ lineId: "Bravas", quantity: "2" }] }]);
   expect(root(el).querySelector("[data-serve-dialog]")).toBeNull();
   expect(root(el).querySelector("input[type=checkbox]")).toBeNull();
+});
+
+it("keeps the charged cancellation apart from the Courses price of the remaining portions", async () => {
+  const el = await mount(
+    current([row("Bravas", { quantity: "4.000", cancelledQuantity: "1.000", netAmount: "12.00" })]),
+    { coursePrices: new Map([["Bravas", { amount: decimal("12.00"), covered: false }]]) },
+  );
+  expect(shownLines(el, "data-fired-line")).toEqual([["Bravas", "3", "Bravas", "€9.00"]]);
+  expect(shownLines(el, "data-served-line")).toEqual([["Bravas", "1", "Bravas", "€3.00"]]);
 });
 
 it("draws Ready N min bold in the warning colour", async () => {

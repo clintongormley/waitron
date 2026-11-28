@@ -2,11 +2,12 @@ import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { bill, daily, seaBass, special } from "../../test/set-menu-widgets.js";
 import type { TabLine } from "../api/kitchen-api.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { setMenuProduct } from "../widgets/product-pick.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
-import type { AdjustDetail } from "./till-table-order-screen.js";
+import type { AdjustDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
 import { draftRow, mount, showView } from "./till-table-order-screen.test-helpers.js";
 
 afterEach(cleanupWidgets);
@@ -47,6 +48,85 @@ it("shows an unsent dish in Bill and the same included price in Courses while a 
   await el.updateComplete;
   await showView(el, "order", { ifShown: true });
   await expect.element(courses).toHaveAttribute("aria-pressed", "true");
+});
+
+it.each([
+  ["en-GB", "light", "Set menus might make this bill cheaper.", "Courses or Bill"],
+  ["es-ES", "dark", "Puede que con menús esta cuenta salga más barata.", "Platos o cuenta"],
+] as const)(
+  "keeps the estimate notice and view switch accessible in %s",
+  async (locale, theme, note, label) => {
+    const previous = currentLocale();
+    try {
+      setLocale(locale);
+      const { el, host } = await mountWidget<TillTableOrderScreen>(
+        "till-table-order-screen",
+        {
+          party: switcherParty,
+          orderId: "wo-4",
+          bills: [
+            partyBill("wo-4", 1, "0.00", {
+              setMenus: { ...bill, setMenus: [], dishes: [], exact: false },
+            }),
+          ],
+          draftStore: new WorkingOrderStore(),
+        },
+        theme,
+      );
+      await showView(el, "order", { ifShown: true });
+      const order = page.elementLocator(el);
+      await expect.element(order.getByText(note, { exact: true })).toBeVisible();
+      await expectNoA11yViolations(host);
+
+      el.bills = [partyBill("wo-4", 1, "47.00", { setMenus: bill })];
+      await el.updateComplete;
+      await expect.element(order.getByRole("group", { name: label })).toBeVisible();
+      await expectNoA11yViolations(host);
+    } finally {
+      setLocale(previous);
+    }
+  },
+);
+
+it("keeps the balance due below the full Bill total on a till", async () => {
+  const { el } = await mount({
+    party: { ...switcherParty, outstanding: "27.00" },
+    bills: [partyBill("wo-4", 1, "27.00", { setMenus: bill, total: "47.00", hasPayments: true })],
+    setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
+  });
+  await showView(el, "order", { ifShown: true });
+  const order = page.elementLocator(el);
+  await userEvent.click(order.getByRole("button", { name: "Bill", exact: true }));
+  const listing = order.getByRole("region", { name: "Bill", exact: true });
+  await expect.element(listing.getByText("€47.00", { exact: true })).toBeVisible();
+  expect(el.shadowRoot!.querySelector("[data-party-outstanding]")?.textContent?.trim()).toBe(
+    "€27.00",
+  );
+});
+
+it("waits for the Bill rows before showing a newer total", async () => {
+  const { el } = await mount({
+    party: switcherParty,
+    bills: [partyBill("wo-4", 1, "47.00", { setMenus: bill })],
+  });
+  await showView(el, "order", { ifShown: true });
+  const order = page.elementLocator(el);
+  const openBill = order.getByRole("button", { name: "Bill", exact: true });
+  await userEvent.click(openBill);
+  const listing = order.getByRole("region", { name: "Bill", exact: true });
+  await expect.element(listing.getByText("€47.00", { exact: true })).toBeVisible();
+
+  el.bills = [partyBill("wo-4", 1, "67.00", { revision: 1, setMenus: bill })];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("till-set-menu-bill-view")).toBeNull();
+
+  el.lines = [
+    { ...dailyLine("burger", 4), name: "Burger", productId: "burger", unitPriceGross: "20.00" },
+  ];
+  el.revision = 1;
+  await el.updateComplete;
+  await expect.element(listing.getByText("€67.00", { exact: true })).toBeVisible();
+  await expect.element(listing.getByText("Burger", { exact: true })).toBeVisible();
 });
 
 it("shows an unplaced dish's own price and its extra in the row and order total", async () => {
