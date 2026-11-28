@@ -157,7 +157,7 @@ it("accepts zero counted and zero left and shows the saved close figures", async
   const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
     api: requests,
     printerId: "bar",
-    printerName: "Bar printer",
+    printerName: "Bar",
     opensDrawer: true,
   });
   await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
@@ -177,7 +177,7 @@ it("accepts zero counted and zero left and shows the saved close figures", async
     confirmSequence: 8,
     amountLeft: "0.00",
   });
-  await vi.waitFor(() => expect(words(el)).toContain("Slip queued for the printer “Bar printer”."));
+  await vi.waitFor(() => expect(words(el)).toContain('Slip sent to "Bar" printer.'));
   expect(words(el)).toMatch(
     /Counted\s*€0\.00\s*No difference\s*Left in the drawer\s*€0\.00\s*For the bank\s*€0\.00/,
   );
