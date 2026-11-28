@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { Transaction } from "./client.js";
+import { appendDrawerEntry } from "./drawer-entries.js";
 import { CORE_MIGRATIONS } from "./migrations.js";
 import { billPayments } from "./schema/bill-payments.js";
 import { drawerEntries } from "./schema/drawer-entries.js";
@@ -182,15 +183,23 @@ it("refuses a submission id reused with different facts and writes nothing", asy
   await withdraw({ floatId, submissionId: "second", cents: 1000 });
   const otherPerson = await seedPerson(fx.db);
   const { deviceId: otherDevice } = await seedDevice(fx.db);
-  await withTransaction(fx.db, (tx) =>
-    tx.insert(drawerEntries).values({
+  await withTransaction(fx.db, async (tx) => {
+    await appendDrawerEntry(tx, { ...actor, id: "drawer-cash", kind: "cash_in", amount: 2000 });
+    await appendDrawerEntry(tx, {
       ...actor,
-      id: "drawer-cash",
-      sequence: 99,
+      id: "float-cash-in",
+      waiterFloatId: floatId,
       kind: "cash_in",
       amount: 2000,
-    }),
-  );
+    });
+    await appendDrawerEntry(tx, {
+      ...actor,
+      id: "drawer-cash-out",
+      kind: "cash_out",
+      amount: -3000,
+      facts: { initialFloat: true },
+    });
+  });
   const reuses: [Parameters<typeof withdraw>[0], Actor][] = [
     [{ floatId: null, submissionId: "first", cents: 4000 }, actor],
     [
@@ -209,13 +218,15 @@ it("refuses a submission id reused with different facts and writes nothing", asy
     [{ floatId: null, submissionId: "second", cents: 1000 }, actor],
     [{ floatId: "another-float", submissionId: "second", cents: 1000 }, actor],
     [{ floatId: null, submissionId: "drawer-cash", cents: 2000 }, actor],
+    [{ floatId, submissionId: "float-cash-in", cents: -2000 }, actor],
+    [{ floatId: null, submissionId: "drawer-cash-out", cents: 3000 }, actor],
   ];
   for (const [request, by] of reuses)
     await expect(withdraw(request, by)).rejects.toMatchObject({
       code: "submission.id_reused",
       params: { submissionId: request.submissionId },
     });
-  expect(await entries()).toHaveLength(3);
+  expect(await entries()).toHaveLength(5);
 });
 
 it("refuses a withdrawal against a stale float and once counting has started", async () => {
@@ -316,6 +327,16 @@ it("starts, counts, recounts and finishes a settlement, returning the counted ca
   });
   expect(prepare).toHaveBeenCalledTimes(4);
   expect(await floatRow(floatId)).toMatchObject({ settledAt, expectedAtSettlement: 6000 });
+  expect(await summaryOf(floatId)).toMatchObject({
+    taken: "50.00",
+    expected: "60.00",
+    additions: [{ amount: "50.00", at: actor.recordedAt }],
+  });
+  await fx.db
+    .update(billPayments)
+    .set({ state: "declined" })
+    .where(eq(billPayments.submissionId, "paid"));
+  expect(await summaryOf(floatId)).toMatchObject({ expected: "50.00" });
   expect(await settle(floatId, { kind: "finish" }, actor, prepare)).toEqual(finished);
   expect(prepare).toHaveBeenCalledTimes(4);
   expect(await entries()).toMatchObject([
@@ -394,4 +415,93 @@ it("lets the waiter move drawers before counting and holds the count to that dra
     { printerId: actor.printerId, kind: "cash_out", amount: -5000 },
     { printerId: otherDrawerId, kind: "cash_in", amount: 5000 },
   ]);
+});
+
+it("keeps each waiter's float, withdrawals and guest cash apart", async () => {
+  const bea = {
+    ...actor,
+    personId: await seedPerson(fx.db, { displayName: "Bea" }),
+    deviceId: (await seedDevice(fx.db)).deviceId,
+  };
+  const anaFloat = (await withdraw({ floatId: null, submissionId: "ana-first", cents: 5000 }))
+    .floatId;
+  const beaFloat = (await withdraw({ floatId: null, submissionId: "bea-first", cents: 3000 }, bea))
+    .floatId;
+  await withdraw({ floatId: anaFloat, submissionId: "ana-second", cents: 1000 });
+  await addGuestCash(beaFloat, "bea-paid", 700, 0);
+
+  expect(anaFloat).not.toBe(beaFloat);
+  for (const [person, floatId] of [
+    [actor.personId, anaFloat],
+    [bea.personId, beaFloat],
+  ])
+    expect(await withTransaction(fx.db, (tx) => openWaiterFloat(tx, person))).toMatchObject({
+      id: floatId,
+      personId: person,
+    });
+  expect(await summaryOf(anaFloat)).toMatchObject({
+    taken: "60.00",
+    guestCash: "0.00",
+    expected: "60.00",
+    additions: [
+      { amount: "50.00", at: actor.recordedAt },
+      { amount: "10.00", at: actor.recordedAt },
+    ],
+  });
+  expect(await summaryOf(beaFloat)).toMatchObject({
+    taken: "30.00",
+    guestCash: "7.00",
+    expected: "37.00",
+    additions: [{ amount: "30.00", at: actor.recordedAt }],
+  });
+});
+
+it("lists withdrawals by time, then by id when two share a time", async () => {
+  const at = (time: string) => ({ ...actor, recordedAt: `2026-11-28T${time}:00.000Z` });
+  const floatId = (await withdraw({ floatId: null, submissionId: "m", cents: 5000 }, at("12:00")))
+    .floatId;
+  for (const [submissionId, cents, time] of [
+    ["a", 1000, "12:30"],
+    ["z", 2000, "12:10"],
+    ["y", 3000, "12:20"],
+    ["b", 4000, "12:20"],
+  ] as const)
+    await withdraw({ floatId, submissionId, cents }, at(time));
+
+  expect((await summaryOf(floatId)).additions).toEqual([
+    { amount: "50.00", at: at("12:00").recordedAt },
+    { amount: "20.00", at: at("12:10").recordedAt },
+    { amount: "40.00", at: at("12:20").recordedAt },
+    { amount: "30.00", at: at("12:20").recordedAt },
+    { amount: "10.00", at: at("12:30").recordedAt },
+  ]);
+});
+
+it("refuses as changed a count held to a printer that is not a receipt printer", async () => {
+  const floatId = await openFloat();
+  await settle(floatId, { kind: "start", replay: false });
+  await settle(floatId, { kind: "count", cents: 5000 });
+  await fx.db
+    .update(printers)
+    .set({
+      kind: "a4",
+      transport: "ipp",
+      port: 631,
+      resourcePath: "/ipp/print",
+      documentFormat: "application/pdf",
+      supportedFormats: ["application/pdf"],
+      media: "iso_a4_210x297mm",
+      resolutionDpi: 600,
+      paperWidth: null,
+      resolution: null,
+      hasCashDrawer: false,
+      picksUpReceipts: false,
+      picksUpPaymentSlips: false,
+    })
+    .where(eq(printers.id, actor.printerId));
+
+  await expect(
+    settle(floatId, { kind: "finish" }, { ...actor, printerId: otherDrawerId }),
+  ).rejects.toMatchObject({ code: "waiter_float.changed" });
+  expect(await floatRow(floatId)).toMatchObject({ settledAt: null });
 });
