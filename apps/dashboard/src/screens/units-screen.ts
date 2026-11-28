@@ -100,28 +100,38 @@ export class UnitsScreen extends LitElement {
       .error {
         color: var(--wt-color-danger);
       }
+      wt-delete-dialog {
+        --wt-modal-compact-width: var(--wt-modal-standard-width);
+      }
+      .in-use-summary {
+        margin: var(--wt-space-5) 0 var(--wt-space-3);
+      }
       .in-use-toolbar {
         display: flex;
         flex-wrap: wrap;
         gap: var(--wt-space-3);
-        align-items: end;
         margin: var(--wt-space-3) 0;
       }
-      .in-use-toolbar .in-use-search {
-        flex: 1;
-        min-width: var(--wt-row-field-min-width);
-      }
+      .product-filters,
       .reassign {
         display: flex;
-        gap: var(--wt-space-2);
+        flex: 1 1 calc(var(--wt-space-6) * 8);
+        min-inline-size: 0;
+        gap: var(--wt-space-3);
         align-items: center;
       }
+      .in-use-search,
       .reassign wt-combobox {
-        flex: 0 1 calc(var(--wt-space-6) * 7);
-        min-width: 0;
+        flex: 1;
+        min-inline-size: 0;
       }
-      .reassign wt-button {
+      .in-use-toolbar wt-button {
         flex: none;
+      }
+      @media (width >= 640px) {
+        .reassign {
+          flex: 0 1 calc(var(--wt-space-6) * 9);
+        }
       }
     `,
   ];
@@ -717,6 +727,10 @@ export class UnitsScreen extends LitElement {
       "{name}",
       () => productUnit?.staffName ?? "",
     );
+    const selectionCount =
+      this.selectedProducts.length === 1
+        ? t("units.selected_one")
+        : t("units.selected_count").replace("{count}", String(this.selectedProducts.length));
     const otherUnits = this.units
       .filter((unit) => unit.id !== this.inUseUnitId)
       .map((unit) => ({ value: unit.id, label: unitPresentation(unit, locale, languages).name }))
@@ -809,8 +823,8 @@ export class UnitsScreen extends LitElement {
       >
         ${
           this.inUseProducts.length === 0
-            ? html`<p>${t("units.in_use_empty")}</p>`
-            : html`<p>
+            ? html`<p class="in-use-summary">${t("units.in_use_empty")}</p>`
+            : html`<p class="in-use-summary">
                 ${t(this.inUseProducts.length === 1 ? "units.products_one" : "units.products_many").replace("{count}", String(this.inUseProducts.length))}
               </p>`
         }
@@ -818,42 +832,32 @@ export class UnitsScreen extends LitElement {
           this.inUseProducts.length > 0
             ? html`
                 <div class="in-use-toolbar">
-                  <wt-button
-                    data-test="select-products"
-                    variant="secondary"
-                    ?disabled=${this.busy}
-                    @click=${() => {
-                      if (!this.isConnected || this.inUseUnitId === null || this.busy) return;
-                      this.selectingProducts = !this.selectingProducts;
-                      if (!this.selectingProducts) this.selectedProducts = [];
-                      this.#reassignmentScope?.changed();
-                    }}
-                    >${t(this.selectingProducts ? "units.cancel_selection" : "units.select")}</wt-button
-                  >
-                  ${
-                    this.selectingProducts
-                      ? html`<span data-test="selected-count" aria-live="polite"
-                          >${
-                            this.selectedProducts.length === 1
-                              ? t("units.selected_one")
-                              : t("units.selected_count").replace(
-                                  "{count}",
-                                  String(this.selectedProducts.length),
-                                )
-                          }</span
-                        >`
-                      : nothing
-                  }
-                  <wt-input
-                    class="in-use-search"
-                    data-test="in-use-search"
-                    name="in-use-search"
-                    label=${t("units.in_use_search")}
-                    @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                      event.stopPropagation();
-                      this.inUseSearch = event.detail.value;
-                    }}
-                  ></wt-input>
+                  <div class="product-filters">
+                    <wt-button
+                      data-test="select-products"
+                      variant="secondary"
+                      ?disabled=${this.busy}
+                      @click=${() => {
+                        if (!this.isConnected || this.inUseUnitId === null || this.busy) return;
+                        this.selectingProducts = !this.selectingProducts;
+                        if (!this.selectingProducts) this.selectedProducts = [];
+                        this.#reassignmentScope?.changed();
+                      }}
+                      >${t(this.selectingProducts ? "units.cancel_selection" : "units.select")}</wt-button
+                    >
+                    <wt-input
+                      class="in-use-search"
+                      data-test="in-use-search"
+                      name="in-use-search"
+                      label=${t("units.in_use_search")}
+                      placeholder=${t("units.in_use_search")}
+                      variant="outlined"
+                      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                        event.stopPropagation();
+                        this.inUseSearch = event.detail.value;
+                      }}
+                    ></wt-input>
+                  </div>
                   <div class="reassign">
                     <wt-combobox
                       data-test="reassign-unit"
@@ -891,6 +895,11 @@ export class UnitsScreen extends LitElement {
                     >
                   </div>
                 </div>
+                ${
+                  this.selectingProducts
+                    ? html`<p data-test="selected-count" aria-live="polite">${selectionCount}</p>`
+                    : nothing
+                }
                 <wt-data-table
                   noMatchesMessage=${tableNoMatches()}
                   aria-label=${productHeading}
@@ -909,11 +918,7 @@ export class UnitsScreen extends LitElement {
             : nothing
         }
         <wt-form-actions slot="footer">
-          <wt-button
-            slot="cancel"
-            data-test="cancel-in-use"
-            variant="secondary"
-            @click=${this.#requestInUseClose}
+          <wt-button data-test="cancel-in-use" variant="secondary" @click=${this.#requestInUseClose}
             >${t("action.close")}</wt-button
           >
         </wt-form-actions>

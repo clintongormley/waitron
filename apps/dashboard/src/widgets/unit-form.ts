@@ -83,15 +83,19 @@ export class UnitForm extends LitElement {
     css`
       fieldset {
         min-inline-size: 0;
-        margin: 0 0 var(--wt-space-4);
+        margin: 0 0 var(--wt-space-5);
         padding: 0;
         border: 0;
+      }
+      fieldset:first-of-type {
+        margin-block-start: var(--wt-space-2);
       }
       legend {
         padding: 0;
         color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
+        font-size: var(--wt-font-size-md);
         font-weight: var(--wt-font-weight-bold);
+        letter-spacing: var(--wt-letter-spacing-caps);
         text-transform: uppercase;
       }
       .hint {
@@ -115,21 +119,32 @@ export class UnitForm extends LitElement {
         display: block;
         margin-block-start: var(--wt-space-4);
       }
+      .measure + .hint {
+        margin-block-start: calc(-1 * var(--wt-space-3));
+        margin-inline-start: calc(var(--wt-tap-min) + var(--wt-space-3));
+      }
       @media (width >= 640px) {
+        .pair {
+          grid-template-columns: minmax(0, 1fr) minmax(0, calc((100% - var(--wt-space-3)) / 3));
+        }
         .language {
           display: grid;
-          grid-template-columns: calc(var(--wt-space-6) * 3) minmax(0, 1fr);
+          grid-template-columns:
+            calc(var(--wt-space-6) * 3)
+            minmax(0, 1fr)
+            minmax(0, calc((100% - var(--wt-space-3)) / 3));
           gap: var(--wt-space-3);
           align-items: center;
+        }
+        .language .pair {
+          grid-column: 2 / -1;
+          grid-template-columns: subgrid;
         }
         .language-name {
           margin: 0;
         }
         wt-combobox {
           inline-size: 66.666%;
-        }
-        .measure + .hint {
-          margin-inline-start: calc(var(--wt-space-6) + var(--wt-space-5));
         }
       }
     `,

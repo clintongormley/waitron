@@ -68,7 +68,10 @@ export class WtDeleteDialog extends LitElement {
       }
 
       .group[data-group="refusals"] h3 {
-        color: var(--wt-color-danger);
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        letter-spacing: var(--wt-letter-spacing-caps);
+        text-transform: uppercase;
       }
 
       ul {

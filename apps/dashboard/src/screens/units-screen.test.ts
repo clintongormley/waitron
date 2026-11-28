@@ -921,6 +921,66 @@ describe("units-screen", () => {
     expect(inUseDialog(el).querySelector("[data-test=delete-unit]")).toBeNull();
   });
 
+  it.each([
+    [1440, "en-GB"],
+    [390, "es-ES"],
+  ] as const)(
+    "aligns the Products controls across the table at %ipx (%s)",
+    async (width, locale) => {
+      const before = [window.innerWidth, window.innerHeight] as const;
+      try {
+        await page.viewport(width, 844);
+        setLocale(locale);
+        const el = await mount(inUseApi());
+        const modal = await openInUseModal(el);
+        const control = (id: string, selector: string) =>
+          modal.querySelector(`[data-test=${id}]`)!.shadowRoot!.querySelector(selector)!;
+        const searchBox = control("in-use-search", '[part="field"]').getBoundingClientRect();
+        const select = control("select-products", "button").getBoundingClientRect();
+        const picker = control("reassign-unit", '[part="field"]').getBoundingClientRect();
+        const move = control("change-unit", "button").getBoundingClientRect();
+        const table = modal.querySelector("wt-data-table")!.getBoundingClientRect();
+
+        expect(Math.abs(searchBox.height - select.height)).toBeLessThan(2);
+        expect(Math.abs(searchBox.top - select.top)).toBeLessThan(2);
+        expect(Math.abs(picker.height - select.height)).toBeLessThan(2);
+        expect(Math.abs(picker.top - move.top)).toBeLessThan(2);
+        expect(Math.abs(move.right - table.right)).toBeLessThan(2);
+        if (width === 390) {
+          expect(picker.top).toBeGreaterThan(searchBox.bottom);
+          expect(Math.abs(searchBox.right - table.right)).toBeLessThan(2);
+        } else {
+          expect(Math.abs(picker.top - searchBox.top)).toBeLessThan(2);
+          expect(searchBox.width).toBeGreaterThan(picker.width);
+        }
+        const search = control("in-use-search", "input");
+        expect(getComputedStyle(search, "::placeholder").fontSize).toBe("16px");
+        const close = control("cancel-in-use", "button").getBoundingClientRect();
+        expect(Math.abs(close.right - table.right)).toBeLessThan(2);
+      } finally {
+        await page.viewport(...before);
+      }
+    },
+  );
+
+  it("gives the Units delete copy room to read at desktop width", async () => {
+    const before = [window.innerWidth, window.innerHeight] as const;
+    try {
+      await page.viewport(1440, 844);
+      const el = await mount();
+      unitsTable(el).shadowRoot!.querySelector<HTMLElement>("[data-test=delete-u2]")!.click();
+      await flush(el);
+      const modal = el
+        .shadowRoot!.querySelector("wt-delete-dialog")!
+        .shadowRoot!.querySelector("wt-modal")!;
+      expect(
+        modal.shadowRoot!.querySelector("dialog")!.getBoundingClientRect().width,
+      ).toBeGreaterThan(600);
+    } finally {
+      await page.viewport(...before);
+    }
+  });
+
   it("asks before deleting and removes the row only after confirmation", async () => {
     const deleteUnit = vi.fn().mockResolvedValue(undefined);
     const el = await mount(

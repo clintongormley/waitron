@@ -1,4 +1,4 @@
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, closeReportsDelivered, mountWidget } from "./test-helpers.js";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
@@ -54,6 +54,24 @@ async function shownPrecision(el: UnitForm): Promise<string | undefined> {
 }
 
 describe("unit-form", () => {
+  it("aligns the staff and receipt abbreviations in the desktop editor", async () => {
+    const before = [window.innerWidth, window.innerHeight] as const;
+    try {
+      await page.viewport(1440, 844);
+      const { el } = await mountWidget<UnitForm>("dashboard-unit-form", {
+        open: true,
+        locales: ["es", "en"],
+      });
+      const edge = (field: string, side: "left" | "right") =>
+        el.shadowRoot!.querySelector(`[data-test=${field}]`)!.getBoundingClientRect()[side];
+      expect(edge("abbreviation-es", "left")).toBeCloseTo(edge("staffAbbreviation", "left"), 0);
+      expect(edge("abbreviation-en", "left")).toBeCloseTo(edge("staffAbbreviation", "left"), 0);
+      expect(edge("name-en", "right")).toBeCloseTo(edge("staffName", "right"), 0);
+    } finally {
+      await page.viewport(...before);
+    }
+  });
+
   it("warns with the affected extras list and menu on a precision edit while Save stays available", async () => {
     const getUnitExtraUsage = vi.fn().mockResolvedValue([
       {
@@ -1017,6 +1035,18 @@ describe("unit-form measure switch", () => {
     expect(english.shadowRoot!.textContent).toContain(
       "The till asks for the amount, such as 250 ml, and the product takes no extras.",
     );
+  });
+
+  it("places the selling hint directly under the switch label", async () => {
+    const { el } = await mountWidget<UnitForm>("dashboard-unit-form", {
+      open: true,
+      locales: ["en"],
+    });
+    const toggle = measureSwitch(el)!;
+    const label = toggle.shadowRoot!.querySelector("label")!.getBoundingClientRect();
+    const hint = toggle.nextElementSibling!.getBoundingClientRect();
+    expect(hint.top - label.bottom).toBeGreaterThanOrEqual(0);
+    expect(hint.top - label.bottom).toBeLessThan(8);
   });
 
   it("sends measure: true after the switch is turned on and Save pressed", async () => {
