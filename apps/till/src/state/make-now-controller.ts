@@ -1,5 +1,11 @@
 import type { ReactiveControllerHost } from "lit";
 import type { MadeHereItem } from "../api/client.js";
+import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
+import { queuedLiveRefresh } from "./live-gate.js";
+
+export function watchMakeNow(live: TillLiveConnection, run: () => Promise<void>): { stop(): void } {
+  return queuedLiveRefresh(live, { types: TILL_LIVE_TYPES.makeNow!, run });
+}
 
 export class MakeNowController {
   readonly #host: ReactiveControllerHost;

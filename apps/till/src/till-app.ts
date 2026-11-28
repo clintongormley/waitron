@@ -148,7 +148,7 @@ import {
   type TransferSnapshot,
 } from "./state/department-transfer-monitor.js";
 import { LocaleChangeController } from "./state/locale-controller.js";
-import { MakeNowController } from "./state/make-now-controller.js";
+import { MakeNowController, watchMakeNow } from "./state/make-now-controller.js";
 import { TillApi, isNetworkFailure, type SessionPerson } from "./api/client.js";
 import type { KitchenNoteSnapshot } from "./api/order-types.js";
 import { MAIN_SILENT_MS, NO_BOX_ANSWERING, type ServerRouter } from "./api/server-router.js";
@@ -4941,10 +4941,7 @@ export class TillApp extends LitElement {
           this.#deliveryLive?.stop();
           this.#makeNowLive?.stop();
           const live = this.#live;
-          this.#makeNowLive = queuedLiveRefresh(live, {
-            types: TILL_LIVE_TYPES.makeNow!,
-            run: () => this.#refreshMakeNow(),
-          });
+          this.#makeNowLive = watchMakeNow(live, () => this.#refreshMakeNow());
           this.#billDraftLive = queuedLiveRefresh(live, {
             types: TILL_LIVE_TYPES.billDraft!,
             beforeRun: () => this.#billDraftReadDone,
