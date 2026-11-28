@@ -521,7 +521,12 @@ it("serves on a click no pointer press went down for, and refuses it once the ro
   expect(serves).toHaveLength(1);
 });
 
-const pointer = (target: EventTarget, type: string, pointerId: number) =>
+const pointer = (
+  target: EventTarget,
+  type: string,
+  pointerId: number,
+  over: PointerEventInit = {},
+) =>
   target.dispatchEvent(
     new PointerEvent(type, {
       bubbles: true,
@@ -531,27 +536,41 @@ const pointer = (target: EventTarget, type: string, pointerId: number) =>
       button: 0,
       clientX: 10,
       clientY: 10,
+      ...over,
     }),
   );
-const noPressClick = (target: EventTarget) =>
+const click = (target: EventTarget) =>
   target.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
+/** Opens bravas, three of it, and returns its Serve 3 with the serves it sends. */
+async function openRest() {
+  const el = await mount(sentCurrent([sentDish("bravas", { quantity: "3.000" })]));
+  const serves = collect(el, "serve-lines");
+  await tap(el, toggle("bravas"));
+  return { el, serves, rest: find(el, "[data-sent-serve=rest]")! };
+}
+async function redraw(el: Panel, rest: HTMLElement, quantity: string) {
+  el.snapshot = { ...el.snapshot!, current: sentCurrent([sentDish("bravas", { quantity })]) };
+  await el.updateComplete;
+  expect(find(el, "[data-sent-serve=rest]")).toBe(rest);
+}
+const bravas = (quantity: string) => ({ items: [{ lineId: "bravas", quantity }] });
 
 it.each<[string, (from: HTMLElement) => void]>([
   ["cancelled", (from) => pointer(from, "pointercancel", 1)],
-  ["released off it", () => pointer(document.body, "pointerup", 1)],
+  ["released off it", () => pointer(document.body, "pointerup", 1, { pointerType: "mouse" })],
 ])(
   "a press on Serve %s leaves nothing that refuses a later click with no press, on it after a redraw or on another Serve",
-  async (_how, end) => {
+  async (how, end) => {
     const el = await mount(sentCurrent([sentDish("bravas", { quantity: "3.000" })]));
     const serves = collect(el, "serve-lines");
     await tap(el, toggle("bravas"));
     const one = find(el, "[data-sent-serve=one]")!;
     const rest = find(el, "[data-sent-serve=rest]")!;
-    pointer(one, "pointerdown", 1);
+    pointer(one, "pointerdown", 1, { pointerType: how === "cancelled" ? "touch" : "mouse" });
     end(one);
-    noPressClick(rest);
+    click(rest);
     expect(serves).toEqual([{ items: [{ lineId: "bravas", quantity: "3" }] }]);
-    pointer(rest, "pointerdown", 1);
+    pointer(rest, "pointerdown", 1, { pointerType: how === "cancelled" ? "touch" : "mouse" });
     end(rest);
     el.snapshot = {
       ...el.snapshot!,
@@ -559,7 +578,7 @@ it.each<[string, (from: HTMLElement) => void]>([
     };
     await el.updateComplete;
     expect(find(el, "[data-sent-serve=rest]")).toBe(rest);
-    noPressClick(rest);
+    click(rest);
     expect(serves).toEqual([
       { items: [{ lineId: "bravas", quantity: "3" }] },
       { items: [{ lineId: "bravas", quantity: "4" }] },
@@ -581,9 +600,49 @@ it("a second finger going down elsewhere in the list keeps the first finger's pr
   await el.updateComplete;
   expect(find(el, "[data-sent-serve=rest]")).toBe(rest);
   pointer(rest, "pointerup", 1);
-  noPressClick(rest);
+  click(rest);
   expect(serves).toEqual([]);
 });
+
+it("a press let go on Serve with no click is replaced by the next press there, so each later tap is judged against its own press", async () => {
+  const { el, serves, rest } = await openRest();
+  pointer(rest, "pointerdown", 1);
+  pointer(rest, "pointerup", 1);
+  pointer(rest, "pointerdown", 2);
+  pointer(rest, "pointerup", 2);
+  click(rest);
+  expect(serves).toEqual([bravas("3")]);
+  await redraw(el, rest, "2.000");
+  pointer(rest, "pointerdown", 3);
+  pointer(rest, "pointerup", 3);
+  click(rest);
+  expect(serves).toEqual([bravas("3"), bravas("2")]);
+});
+
+it("a press on Serve that opens a context menu leaves nothing that refuses a later click", async () => {
+  const { el, serves, rest } = await openRest();
+  pointer(rest, "pointerdown", 1);
+  rest.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, composed: true }));
+  pointer(rest, "pointerup", 1);
+  await redraw(el, rest, "4.000");
+  click(rest);
+  expect(serves).toEqual([bravas("4")]);
+});
+
+it.each([
+  ["middle", 1],
+  ["right", 2],
+])(
+  "a %s-button press on Serve records nothing that refuses a later click",
+  async (_name, button) => {
+    const { el, serves, rest } = await openRest();
+    pointer(rest, "pointerdown", 1, { pointerType: "mouse", button });
+    pointer(rest, "pointerup", 1, { pointerType: "mouse", button });
+    await redraw(el, rest, "4.000");
+    click(rest);
+    expect(serves).toEqual([bravas("4")]);
+  },
+);
 
 const bravasLine: TabLine = {
   ...burgerLine("bravas", 1),
