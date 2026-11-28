@@ -424,7 +424,7 @@ export interface SentCorrective {
   amount: string;
   /** How it is being sent, in the till's delivery-status shape; null when nothing was sent. */
   delivery: InvoiceDeliveryAttempt | null;
-  /** The invoice it corrects went on A4, and the send recorded when it was filed put it on the
+  /** The invoice it corrects went on A4, and the send recorded when it was filed queued it on the
    * till's receipt printer without staff choosing that printer. */
   printedOnReceiptNotA4: boolean;
 }
@@ -456,7 +456,11 @@ export async function readSentCorrective(
   });
   const delivery = status?.current ?? null;
   const [sentWhenFiled] = await tx
-    .select({ medium: invoiceDeliveries.medium, printerChosen: invoiceDeliveries.printerChosen })
+    .select({
+      medium: invoiceDeliveries.medium,
+      printJobId: invoiceDeliveries.printJobId,
+      printerChosen: invoiceDeliveries.printerChosen,
+    })
     .from(invoiceDeliveries)
     .where(
       and(
@@ -472,6 +476,8 @@ export async function readSentCorrective(
     delivery,
     printedOnReceiptNotA4:
       sentWhenFiled?.medium === "receipt" &&
+      // A way staff chose that was gone when it was filed records a receipt row with no job.
+      sentWhenFiled.printJobId !== null &&
       !sentWhenFiled.printerChosen &&
       (await readCorrectedWay(tx, correctiveSaleId))?.medium === "a4",
   };

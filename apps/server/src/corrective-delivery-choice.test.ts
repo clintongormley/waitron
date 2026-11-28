@@ -942,14 +942,17 @@ describe("a way chosen at the press that is gone when a reader's refund is filed
 
   /** Gives back on a reader-paid full invoice choosing `chosen`, running `meanwhile` after the
    * reader refunded and before the R1 is filed; checks the send was refused with the press check's
-   * `code`, and answers the filed R1. */
+   * `code`, and answers the filed R1 and the answer's corrective part. `original` runs on the
+   * invoice before the press. */
   async function readerPress(
     chosen: object,
     code: string,
     meanwhile: () => Promise<void>,
     app: Hono = mailApp,
+    original: (saleId: string) => Promise<void> = () => Promise.resolve(),
   ) {
     const { saleId } = await fixture.fullInvoice(venue, { reader: "37.00" });
+    await original(saleId);
     const way = fixture.tenderOf(venue, saleId, "card");
     const body = await pressBody(saleId, { way, correctiveDelivery: chosen as never }, app);
     automaticFiling.before = meanwhile;
@@ -973,7 +976,8 @@ describe("a way chosen at the press that is gone when a reader's refund is filed
         .from(refunds)
         .where(eq(refunds.saleId, saleId)),
     ).toEqual([{ state: "completed" }]);
-    return r1;
+    const part = (answer.json as { parts: { corrective?: Record<string, unknown> }[] }).parts[0]!;
+    return { r1, corrective: part.corrective };
   }
 
   it("sends nothing to a receipt printer deleted meanwhile", async () => {
@@ -1000,7 +1004,7 @@ describe("a way chosen at the press that is gone when a reader's refund is filed
         }),
       );
     });
-    const r1 = await readerPress(
+    const { r1 } = await readerPress(
       { medium: "print", printerId: spare.id },
       "invoice_delivery.printer_invalid",
       async () => {
@@ -1016,7 +1020,7 @@ describe("a way chosen at the press that is gone when a reader's refund is filed
 
   it("sends nothing to a receipt printer switched off meanwhile", async () => {
     const receipt = receiptPrinterId();
-    const r1 = await readerPress(
+    const { r1 } = await readerPress(
       { medium: "print", printerId: receipt },
       "invoice_delivery.printer_invalid",
       async () => {
@@ -1033,8 +1037,29 @@ describe("a way chosen at the press that is gone when a reader's refund is filed
     expect(await undeliveredAlert(r1)).toMatchObject(FAILED_ALERT);
   });
 
+  it("does not say it prints on the receipt printer when the original went on A4 and the receipt printer staff chose was switched off meanwhile", async () => {
+    const receipt = receiptPrinterId();
+    const { r1, corrective } = await readerPress(
+      { medium: "print", printerId: receipt },
+      "invoice_delivery.printer_invalid",
+      async () => {
+        await venue.db.update(printers).set({ active: false }).where(eq(printers.id, receipt));
+        onTestFinished(async () => {
+          await venue.db.update(printers).set({ active: true }).where(eq(printers.id, receipt));
+        });
+      },
+      mailApp,
+      (saleId) => delivered(saleId, { medium: "a4", pagePrinterId: officeId }),
+    );
+    expect(await failedOf(r1)).toEqual([
+      { medium: "receipt", recipient: null, printerId: null, failureCode: "printer_disabled" },
+    ]);
+    expect(await jobsOf(r1)).toEqual([]);
+    expect(corrective?.printedOnReceiptNotA4).toBe(false);
+  });
+
   it("records the A4 printer switched off meanwhile as not printed", async () => {
-    const r1 = await readerPress(
+    const { r1 } = await readerPress(
       { medium: "print", printerId: officeId },
       "invoice_delivery.printer_invalid",
       async () => {
@@ -1052,7 +1077,7 @@ describe("a way chosen at the press that is gone when a reader's refund is filed
   });
 
   it("files it and records it as not printed when reporting the unsent way throws", async () => {
-    const r1 = await readerPress(
+    const { r1 } = await readerPress(
       { medium: "print", printerId: officeId },
       "invoice_delivery.printer_invalid",
       async () => {
@@ -1075,7 +1100,7 @@ describe("a way chosen at the press that is gone when a reader's refund is filed
   it("sends nothing by email when this box stopped being able to send it meanwhile", async () => {
     let mailUp = true;
     const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(mailUp) });
-    const r1 = await readerPress(
+    const { r1 } = await readerPress(
       { medium: "email", recipient: "ana@example.com" },
       "invoice_delivery.email_unavailable",
       () => {
