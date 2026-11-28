@@ -188,4 +188,33 @@ describe("on a handheld turned sideways, with the strip the app leaves above the
     expect(host.scrollTop).toBeGreaterThan(before);
     expectAboveBar(el, host, sentRow(el, n));
   });
+
+  it("a sent dish with nothing to serve, too tall to fit when opened low, keeps its line and More in view", async () => {
+    const tall = dishes.map((dish, n) => ({
+      ...dish,
+      released: false,
+      ...(n === 4
+        ? {
+            note: "no onions, sauce on the side, well done please, the chips on a separate plate, no salt on anything, a little extra lemon, the dressing apart, and bring it with the second round of drinks once the table has finished its starters",
+          }
+        : {}),
+    }));
+    const { el, host } = await onOrder(844, 390, tall, head);
+    const n = 4;
+    await lastShowing(el, host, n);
+    await open(el, host, n);
+    const box = sentRow(el, n);
+    expect(box.hasAttribute("data-open")).toBe(true);
+    expect(box.querySelector("[data-sent-serve]")).toBeNull();
+    expect(box.getBoundingClientRect().height + gapOf(el, "--wt-space-2")).toBeGreaterThan(
+      barTop(el) - visibleTop(host),
+    );
+    // More stands taller than the name's first line, so its top is the dish line's top.
+    const more = box.querySelector("[data-sent-more]")!.getBoundingClientRect();
+    const name = box.querySelector(".row-name")!.getBoundingClientRect();
+    expect(more.top).toBeLessThanOrEqual(name.top);
+    expect(more.top).toBeGreaterThanOrEqual(visibleTop(host) - 0.5);
+    expect(more.top).toBeLessThanOrEqual(visibleTop(host) + 1.5);
+    expect(more.bottom).toBeLessThanOrEqual(barTop(el) - gapOf(el, "--wt-space-2") + 0.5);
+  });
 });

@@ -88,9 +88,10 @@ export function scrollAreaOf(element: Element): Element {
 /** Brings the foot of `aim`, an opened row's box or a part of it, above the bar at the foot of
  * `scroller`, the area the order scrolls in, by the clearance the aim's `scroll-margin-block-end`
  * holds. When a part is aimed at and the whole box fits above that clearance, the box's own foot
- * is brought there instead. Where the box is taller than the area, the aim's foot wins, except
- * that when a part is aimed at and `line` is given, the scroll stops with `line`'s top at the
- * area's top. */
+ * is brought there instead. Where the box is taller than the area above that clearance, the scroll
+ * stops with `line`'s top at the area's top when `line` is given; when the box itself is aimed at,
+ * a `line` that starts above the area's top is scrolled down to it. Without `line`, the aim's foot
+ * wins. */
 export function revealOpenBox(
   box: Element,
   scroller: Element,
@@ -102,10 +103,16 @@ export function revealOpenBox(
   const foot = page ? innerHeight : top + scroller.clientHeight;
   const limit = foot - Number.parseFloat(getComputedStyle(aim).scrollMarginBlockEnd);
   const whole = box.getBoundingClientRect();
-  const fits = aim !== box && whole.height <= limit - top;
+  const tall = whole.height > limit - top;
+  const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+  if (aim === box && tall && line !== undefined) {
+    const by = Math.min(Math.max(whole.bottom - limit, 0), line.getBoundingClientRect().top - top);
+    if (by !== 0) scroller.scrollBy({ top: by, behavior });
+    return;
+  }
+  const fits = aim !== box && !tall;
   const over = (fits ? whole : aim.getBoundingClientRect()).bottom - limit;
   if (over <= 0) return;
-  const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
   if (fits) scroller.scrollBy({ top: over, behavior });
   else if (aim === box) box.scrollIntoView({ block: "end", behavior });
   else

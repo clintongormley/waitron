@@ -599,9 +599,11 @@ export class TillSentOrders extends LitElement {
   }
   /** The opened row's box, once drawn, above the bar at the foot of the area the list scrolls in,
    * by its last Serve button's clearance when it has one; a box too tall for that brings its last
-   * Serve button there instead, though never its line above the area's top. The screen sets the
-   * clearances on its `opened-row` and `opened-serve` parts, and calls this again once it has
-   * measured a new bar. */
+   * Serve button there instead, though never its line above the area's top. A box with no Serve
+   * that is too tall to fit brings the top of More, which stands taller than the name's first line
+   * it sits on, to the area's top instead, scrolling back to it when it starts above. The screen
+   * sets the clearances on its `opened-row` and `opened-serve` parts, and calls this again once it
+   * has measured a new bar. */
   async revealOpen(): Promise<void> {
     await this.updateComplete;
     const box = this.renderRoot.querySelector("li[data-open]");
@@ -611,7 +613,8 @@ export class TillSentOrders extends LitElement {
       box,
       scrollAreaOf(this),
       serves[serves.length - 1],
-      box.querySelector("[data-sent-row] .row-text") ?? undefined,
+      box.querySelector(serves.length > 0 ? "[data-sent-row] .row-text" : "[data-sent-more]") ??
+        undefined,
     );
   }
   #displayNow(): number {
