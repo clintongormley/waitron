@@ -28,6 +28,7 @@ import {
 } from "./order-drafts.js";
 import { partyFamily, readBillsOfParties, partyZone } from "./parties.js";
 import { requestCfg } from "./request-config.js";
+import { readDraftPreview } from "./set-menu-draft-preview.js";
 import { readBillLines } from "./stored-order-lines.js";
 import { groupCommand, allergyCommand } from "./till-order-commands.js";
 import { named } from "./till-order-zones.js";
@@ -117,6 +118,20 @@ export function mountTillDraftRoutes(
         // A press sends this revision with these rows, so it is read in their transaction. An id
         // naming no party has no rows, and a split sent for it is refused whatever its revision.
         return { partyRevision: party?.revision ?? 0, bills };
+      });
+      return c.json(answer);
+    }),
+  );
+
+  app.get("/api/parties/:id/bills/:billId/draft-preview", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { passive: true });
+      const partyId = requireDraftPartyParam(c.req.param("id"));
+      const billId = requireUuidParam(c.req.param("billId"), "WorkingOrderId").toLowerCase();
+      const cfg = requestCfg(deps.cfg, session);
+      const answer = await deps.db.withWriteLock(async () => {
+        await checkZones(deps.db, session, [{ partyId }]);
+        return readDraftPreview(deps.db, cfg, partyId, billId);
       });
       return c.json(answer);
     }),

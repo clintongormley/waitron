@@ -23,6 +23,7 @@ import {
   updateMenuPeriod,
 } from "@waitron/venue-service";
 import { createStation } from "./kitchen.js";
+import { getBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { fireGroup } from "./order-group-release.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -199,7 +200,7 @@ it("fires a held dessert ordered from the recorded copy after lunch without a qu
   ).resolves.toMatchObject({ revision: command.expectedPartyRevision + 1 });
 });
 
-it.each(["handoff", "held"])("applies the set-menu rule before Lunch ends (%s)", async (kind) => {
+it.each(["handoff", "held", "stopped"])("applies Lunch last orders (%s)", async (kind) => {
   const address = {
     row: { kind: "product" as const, productId: daily.productId },
     zoneId: venue.tables.zoneId,
@@ -223,6 +224,37 @@ it.each(["handoff", "held"])("applies the set-menu rule before Lunch ends (%s)",
       return bar.id;
     });
     const draft = await draftMenuDish(kind === "held", kind === "held" ? "14:40" : "14:50");
+    if (kind === "stopped") {
+      const quote = await tillRequest(
+        app,
+        cookie,
+        "GET",
+        `/api/parties/${draft.partyId}/bills/${draft.billId}/draft-preview`,
+      );
+      expect(quote).toMatchObject({
+        status: 200,
+        json: {
+          total: "4.00",
+          menus: [{ setMenuId: daily.menuId, menuVersionId: daily.versionId }],
+        },
+      });
+      const sent = await send(draft, "fire", {
+        menuIds: new Set([daily.fullMenuId]),
+        confirm: async () => venue.operator.personId,
+      });
+      expect(await dishRow(sent.groups[0]!.lineIds[0]!)).toMatchObject({
+        latePeriodName: "Lunch",
+        lateConfirmedBy: venue.operator.personId,
+      });
+      expect((await getBillBalance(venue, draft.billId)).total).toBe(quote.json.total);
+      expect(
+        await venue.db
+          .select()
+          .from(billSetMenuCopies)
+          .where(eq(billSetMenuCopies.workingOrderId, draft.billId)),
+      ).toMatchObject([{ setMenuId: daily.menuId, menuVersionId: daily.versionId }]);
+      return;
+    }
     const {
       groups: [group],
     } = await send(draft, kind === "held" ? "hold" : "fire");
@@ -257,6 +289,20 @@ it.each(["handoff", "held"])("applies the set-menu rule before Lunch ends (%s)",
 it("asks before sending from an ended unrecorded copy and records the confirmed dish", async () => {
   const draft = await draftMenuDish(false);
   at("21:05");
+  const quote = await tillRequest(
+    app,
+    cookie,
+    "GET",
+    `/api/parties/${draft.partyId}/bills/${draft.billId}/draft-preview`,
+  );
+  expect(quote).toMatchObject({
+    status: 200,
+    json: {
+      total: "4.00",
+      menus: [{ setMenuId: daily.menuId, menuVersionId: daily.versionId, charge: "4.00" }],
+      lines: [{ draftLineId: draft.lines[0]!.id, setMenu: { place: 0 }, charge: "0.00" }],
+    },
+  });
   await expect(send(draft, "fire")).rejects.toMatchObject({
     code: "menu_period.ended",
     params: { menus: [{ menuId: daily.fullMenuId, periodName: "Lunch" }] },
@@ -273,6 +319,13 @@ it("asks before sending from an ended unrecorded copy and records the confirmed 
     latePeriodName: "Lunch",
     lateConfirmedBy: venue.operator.personId,
   });
+  expect((await getBillBalance(venue, draft.billId)).total).toBe(quote.json.total);
+  expect(
+    await venue.db
+      .select()
+      .from(billSetMenuCopies)
+      .where(eq(billSetMenuCopies.workingOrderId, draft.billId)),
+  ).toMatchObject([{ setMenuId: daily.menuId, menuVersionId: daily.versionId }]);
 });
 
 it.each(["course", "line", "row"])(

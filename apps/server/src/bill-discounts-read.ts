@@ -55,6 +55,7 @@ function filedFields({ identity, locked }: StoredOrderLine): string {
 export async function gatherHeldBills(
   tx: Transaction,
   billIds: readonly string[],
+  project: (rows: DiscountSourceRow[]) => DiscountSourceRow[] = (rows) => rows,
 ): Promise<Map<string, HeldBill>> {
   const bills = new Map<string, HeldBill>();
   for (const row of await readPendingDiscounts(tx, billIds)) {
@@ -75,7 +76,18 @@ export async function gatherHeldBills(
     });
   }
   if (bills.size === 0) return bills;
-  const rows = await tx
+  const rows = project(await readDiscountRows(tx, [...bills.keys()]));
+  const inputs = discountLinesFrom(rows);
+  rows.forEach((row, at) => {
+    const bill = bills.get(row.workingOrderId)!;
+    bill.names.set(row.id, { name: row.name, variantName: row.variantName });
+    bill.input.lines.push(inputs[at]!);
+  });
+  return bills;
+}
+
+function readDiscountRows(tx: Transaction, billIds: string[]) {
+  return tx
     .select({
       ...storedLineColumns,
       workingOrderId: workingOrderLines.workingOrderId,
@@ -89,19 +101,22 @@ export async function gatherHeldBills(
     .where(
       inArray(
         workingOrderLines.workingOrderId,
-        sql`(select value from json_each(${JSON.stringify([...bills.keys()])}))`,
+        sql`(select value from json_each(${JSON.stringify(billIds)}))`,
       ),
     )
     .orderBy(asc(workingOrderLines.workingOrderId), asc(workingOrderLines.lineNo));
-  if (rows.length === 0) return bills;
+}
+
+export type DiscountSourceRow = Awaited<ReturnType<typeof readDiscountRows>>[number];
+
+function discountLinesFrom(rows: readonly DiscountSourceRow[]): BillDiscountLine[] {
+  if (rows.length === 0) return [];
   const stored = toStoredLines(rows);
   const cohortOf = new Map(rows.map((row) => [row.id, row.cohortId]));
-  rows.forEach((row, at) => {
+  return rows.map((row, at) => {
     const fields = filedFields(stored[at]!);
     const dishCohort = row.parentLineId === null ? null : cohortOf.get(row.parentLineId);
-    const bill = bills.get(row.workingOrderId)!;
-    bill.names.set(row.id, { name: row.name, variantName: row.variantName });
-    bill.input.lines.push({
+    return {
       id: row.id,
       lineNo: row.lineNo,
       parentLineId: row.parentLineId,
@@ -117,9 +132,8 @@ export async function gatherHeldBills(
           : dishCohort != null
             ? { group: fields, ordinal: 0 }
             : null,
-    });
+    };
   });
-  return bills;
 }
 
 /** {@link gatherHeldBills}' inputs alone. */

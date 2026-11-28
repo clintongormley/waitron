@@ -293,7 +293,7 @@ export async function priceOrderLines(
   /** The zone's offers, when the caller has already read them with {@link readBasketOffers}. */
   snapshot?: ZoneOffers,
   invalidMakeAt: "refuse" | "ignore" = "refuse",
-  periodCheck: "added" | "none" = "added",
+  periodCheck: "added" | "quote" | "none" = "added",
   lateSend?: LateSendConfirmation,
   unwrittenBill?: Parameters<typeof refuseUnlessSetMenuBill>[2],
   routing = routingOnce(tx, new Date()),
@@ -377,11 +377,14 @@ export async function priceOrderLines(
   const marks = new Map<number, NonNullable<LineContextInput["late"]>>();
   const checked = (line: (typeof requestedLines)[number]) =>
     line[ADDED_EXTRAS_ONLY] !== true || line[ON_SENT_DISH] !== undefined;
-  if (periodCheck === "added" && requestedLines.some(checked)) {
+  if (periodCheck !== "none" && requestedLines.some(checked)) {
     const context = await VENUE_SERVICE.resolveZoneContext(tx, zoneId!);
     // Extras added to a stored dish are not new service, so a closed zone does not refuse them;
     // after a sent dish's period they are late like a new dish of it.
-    if (requestedLines.some((line) => line[ADDED_EXTRAS_ONLY] !== true)) {
+    if (
+      periodCheck === "added" &&
+      requestedLines.some((line) => line[ADDED_EXTRAS_ONLY] !== true)
+    ) {
       try {
         await VENUE_SERVICE.assertZoneTakesNewOrders(tx, context.zoneId, at, zoneConfirmation);
       } catch (error) {
@@ -624,7 +627,10 @@ export async function priceOrderLines(
     });
   }
   if (confirmations.length > 0) {
-    const confirmedBy = await confirmLateDishes(tx, service!.departmentId, confirmations, lateSend);
+    const confirmedBy =
+      periodCheck === "quote"
+        ? null
+        : await confirmLateDishes(tx, service!.departmentId, confirmations, lateSend);
     for (const { index, periodId, periodName, stationId } of confirmations)
       marks.set(index, { periodId, periodName, stationId, confirmedBy });
   }

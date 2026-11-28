@@ -771,6 +771,9 @@ _2026-11-26: Every discount is an amount, on the whole bill, one dish or one set
 _2026-11-27: A1515-4 still needs the Courses and Bill views with the unsent preview, Pay for items'
 price for the selected dishes on their own bill ([plan](../superpowers/plans/2026-11-27-a1515-4-till-set-menus.md))._
 
+_2026-11-28: The box can quote a table bill with its unsent dishes. The Courses and Bill views
+still need to request and display it._
+
 The old set-lunch build has been removed. The owner replaced it on 17 November 2026 with
 [set menus](../superpowers/specs/2026-11-17-set-menus-design.md): ordinary dishes were ordered,
 the waiter added set menus by type, and each dish was placed in a set menu on the bill that listed

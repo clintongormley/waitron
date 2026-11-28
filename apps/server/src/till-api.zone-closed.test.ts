@@ -1,6 +1,7 @@
 import { seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { oneBill, observedRelocationSender } from "./testing/table-action-fixture.js";
 import { readBillEditState } from "./bill-editing.js";
+import { getBillBalance } from "./bill-balance.js";
 import { observedGroupSender } from "./testing/group-composition-fixture.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { randomUUID } from "node:crypto";
@@ -894,6 +895,12 @@ describe("existing service in a closed zone", () => {
           billEdits: [await withTransaction(suite.db, (tx) => readBillEditState(tx, seated.tabId))],
         });
       if (draft === undefined) return;
+      const preview = await request(
+        v,
+        "GET",
+        `/api/parties/${seated.partyId}/bills/${seated.tabId}/draft-preview`,
+      );
+      expect(preview).toMatchObject({ status: 200, json: { total: "3.00" } });
       const withPeriod = { ...body, ...(period ? { lateSend: { menuIds: [period.menuId] } } : {}) };
       expect(
         await request(v, "POST", route, { ...withPeriod, closedZoneId: randomUUID() }),
@@ -901,6 +908,7 @@ describe("existing service in a closed zone", () => {
       expect(await closedZoneActivity()).toEqual([]);
       const confirmed = await request(v, "POST", route, { ...withPeriod, closedZoneId: v.zoneId });
       expect(confirmed, JSON.stringify(confirmed.json)).toMatchObject({ status: 200 });
+      expect((await getBillBalance(v, seated.tabId)).total).toBe(preview.json.total);
       expect(await request(v, "POST", route, body)).toEqual(confirmed);
       expect(await closedZoneActivity()).toEqual([
         { subjectId: v.zoneId, personId: v.operatorId, data: { closesAt: "23:30" } },

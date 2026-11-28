@@ -87,15 +87,14 @@ async function listedDishes(tx: Transaction, productIds: readonly string[]) {
   }));
 }
 
-/** Records on a set-menu bill the copy on sale of every set menu listing one of `links`' dishes; a
- *  set menu the bill already records keeps its copy. Any other bill is left alone. */
-export async function linkSetMenusFor(
+/** The new copies these dishes would link. A set menu the bill already records keeps its copy. */
+export async function newSetMenuVersionsFor(
   tx: Transaction,
   billId: string,
   { zoneId, selling, dishes }: SetMenuLinks,
-): Promise<void> {
-  if (dishes.length === 0 || zoneId === undefined || !(await venueHasSetMenus(tx))) return;
-  if (!(await isSetMenuBill(tx, billId))) return;
+): Promise<RecordedSetMenuVersion[]> {
+  if (dishes.length === 0 || zoneId === undefined || !(await venueHasSetMenus(tx))) return [];
+  if (!(await isSetMenuBill(tx, billId))) return [];
   const bySource = new Map<readonly string[], ListedDish[]>();
   for (const dish of dishes) {
     const { sourceMenuIds } = dish;
@@ -105,13 +104,13 @@ export async function linkSetMenusFor(
     bySource.set(sourceMenuIds, batch);
   }
   const recorded = new Set((await readBillSetMenuVersions(tx, billId)).map(({ menuId }) => menuId));
-  const linked: SetMenuCopy[] = [];
+  const linked: RecordedSetMenuVersion[] = [];
   const collect = async (when: Date | ZoneSelling, batch: readonly ListedDish[]) => {
     const onSale = copiesOnSale(await VENUE_SERVICE.listZoneSetMenus(tx, zoneId, when));
     for (const copy of listingAny(onSale, batch)) {
       if (recorded.has(copy.setMenuId)) continue;
       recorded.add(copy.setMenuId);
-      linked.push(copy);
+      linked.push({ menuId: copy.setMenuId, versionId: copy.versionId });
     }
   };
   if (!(selling instanceof Date)) {
@@ -119,13 +118,22 @@ export async function linkSetMenusFor(
       await collect({ ...selling, orderableMenuIds: source }, batch);
   }
   await collect(selling, dishes);
+  return linked;
+}
+
+export async function linkSetMenusFor(
+  tx: Transaction,
+  billId: string,
+  links: SetMenuLinks,
+): Promise<void> {
+  const linked = await newSetMenuVersionsFor(tx, billId, links);
   if (linked.length === 0) return;
   await tx
     .insert(billSetMenuCopies)
     .values(
-      linked.map(({ setMenuId, versionId }) => ({
+      linked.map(({ menuId, versionId }) => ({
         workingOrderId: billId,
-        setMenuId,
+        setMenuId: menuId,
         menuVersionId: versionId,
       })),
     )

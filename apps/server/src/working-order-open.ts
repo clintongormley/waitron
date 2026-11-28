@@ -460,8 +460,8 @@ export interface PricedTabRound {
 }
 /**
  * Price a round for the bill and number its rows after the bill's last line, writing no line.
- * `"checked"` skips the check that the bill is open, for a caller that read it open in this
- * transaction.
+ * The checked and quote callers already read the bill open in this turn. A quote does the same
+ * period pricing without asking for a closed-zone or late-send confirmation.
  *
  * The `max(line_no)+1` read-then-insert cannot interleave with another append, because
  * `withTransaction` IS the venue file's write lock.
@@ -471,7 +471,7 @@ export async function priceTabRound(
   cfg: TradingContext,
   tabId: string,
   lines: TabRoundLine[],
-  bill: "check" | "checked" = "check",
+  bill: "check" | "checked" | "quote" = "check",
   lateSend?: LateSendConfirmation,
   routing = routingOnce(tx, new Date()),
   zoneConfirmation?: ClosedZoneConfirmation,
@@ -493,7 +493,7 @@ export async function priceTabRound(
     context?.zoneId,
     undefined,
     "refuse",
-    "added",
+    bill === "quote" ? "quote" : "added",
     lateSend,
     undefined,
     routing,

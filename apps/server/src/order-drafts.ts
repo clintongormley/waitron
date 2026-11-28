@@ -282,6 +282,72 @@ export async function readDrafts(tx: Transaction, partyId: string): Promise<Draf
   return readOpenDrafts(tx, partyId);
 }
 
+export async function readDraftRound(tx: Transaction, partyId: string, billId: string) {
+  const [draft] = await tx
+    .select({ id: orderDrafts.id, revision: orderDrafts.revision, ownerId: orderDrafts.ownerId })
+    .from(orderDrafts)
+    .where(
+      and(
+        eq(orderDrafts.partyId, partyId),
+        eq(orderDrafts.billId, billId),
+        eq(orderDrafts.state, "open"),
+      ),
+    );
+  if (draft === undefined) return null;
+  const lines = (await storedLines(tx, [draft.id])).map(({ line }) => line);
+  const { assigned, offers } = await draftRoundFacts(tx, partyId, lines);
+  const positionOf = new Map(lines.map(({ id }, position) => [id, position]));
+  const shaped = shapeDraftRound(lines, assigned, offers);
+  // Send can combine rows from separate saved groups into one cohort. Each quoted portion still
+  // needs the id and position of the draft row the till is showing.
+  const members = new Map<
+    string,
+    { sources: { draftLineId: string; firstPortion: number }[]; nextPortion: number }
+  >();
+  for (const line of shaped) {
+    const key = draftLineMergeKey(line) ?? line.id;
+    const group = members.get(key) ?? { sources: [], nextPortion: 0 };
+    group.sources.push({ draftLineId: line.id, firstPortion: group.nextPortion });
+    group.nextPortion += stringToThousandths(line.quantity) / 1000;
+    members.set(key, group);
+  }
+  return {
+    ...draft,
+    lines: normaliseDraftLines(shaped).map((line) => ({
+      sources: members.get(draftLineMergeKey(line) ?? line.id)!.sources,
+      pricing: draftPricingLine(line, positionOf.get(line.id)!),
+    })),
+  };
+}
+
+async function draftRoundFacts(tx: Transaction, partyId: string, lines: readonly DraftLine[]) {
+  const allergy = await VENUE_SERVICE.readPartyAllergy(tx, partyId);
+  const assigned = new Set(
+    allergy.ticks.flatMap((tick) => (tick.draftLineId === null ? [] : [tick.draftLineId])),
+  );
+  const offers = await offersFor(
+    tx,
+    partyId,
+    lines.map(({ menuItemId }) => menuItemId),
+  );
+  return { assigned, offers };
+}
+
+function shapeDraftRound(
+  lines: readonly DraftLine[],
+  assigned: ReadonlySet<string>,
+  offers: DraftOffers,
+) {
+  return lines.map((line) => ({
+    ...line,
+    noMerge: assigned.has(line.id),
+    measured: soldMeasured(offers.offers.get(line.menuItemId)),
+    slot: 0,
+    joinGroupId: null,
+    afterGroupId: null,
+  }));
+}
+
 export async function saveDraft(
   tx: Transaction,
   partyId: string,
@@ -838,30 +904,16 @@ export async function submitDraft(
         await enqueueKitchenAllergyChanges(tx, cfg, changes);
       }
       await assertPartyAllergyAnswered(tx, partyId);
-      const allergy = await VENUE_SERVICE.readPartyAllergy(tx, partyId);
-      const assigned = new Set(
-        allergy.ticks.flatMap((tick) => (tick.draftLineId === null ? [] : [tick.draftLineId])),
-      );
-      const offers = await offersFor(
-        tx,
-        partyId,
-        lines.map((line) => line.menuItemId),
-      );
+      const { assigned, offers } = await draftRoundFacts(tx, partyId, lines);
       const positionOf = new Map(lines.map(({ id }, position) => [id, position]));
       const freshGroups = groups.map(({ lineIds }) => {
         const selected = new Set(lineIds);
         return normaliseDraftLines(
-          lines
-
-            .filter((line) => selected.has(line.id))
-            .map((line) => ({
-              ...line,
-              noMerge: assigned.has(line.id),
-              measured: soldMeasured(offers.offers.get(line.menuItemId)),
-              slot: 0,
-              joinGroupId: null,
-              afterGroupId: null,
-            })),
+          shapeDraftRound(
+            lines.filter((line) => selected.has(line.id)),
+            assigned,
+            offers,
+          ),
         );
       });
       const placed = await placeGroups(

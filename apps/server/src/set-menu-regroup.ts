@@ -25,14 +25,19 @@ import {
   isSetMenuBillRow,
   readBillSetMenuVersions,
   setMenuLineDescriptions,
+  type RecordedSetMenuVersion,
 } from "./set-menu-bill.js";
 import { frozenLineIdSources } from "./set-menu-freeze.js";
 
 type Calculate = (input: SetMenuGroupingInput) => SetMenuGrouping;
 
 /** The set-menu copies the bill records, served once for the whole bill. */
-export async function readGroupingCopies(tx: Transaction, billId: string): Promise<GroupingCopy[]> {
-  const requests = await readBillSetMenuVersions(tx, billId);
+export async function readGroupingCopies(
+  tx: Transaction,
+  billId: string,
+  additional: readonly RecordedSetMenuVersion[] = [],
+): Promise<GroupingCopy[]> {
+  const requests = [...(await readBillSetMenuVersions(tx, billId)), ...additional];
   if (requests.length === 0) return [];
   const served = await serveRecordedSetMenus(tx, requests, "recorded");
   return served.map((copy, index) => ({ copy, versionId: requests[index]!.versionId }));
@@ -129,7 +134,7 @@ export async function saveBillGrouping(
   return writeBillGrouping(tx, billId, bill!.setMenusExact, copies, calculate);
 }
 
-async function planGrouping(
+export async function planGrouping(
   tx: Transaction,
   lines: readonly GroupingLine[],
   copies: readonly GroupingCopy[],
