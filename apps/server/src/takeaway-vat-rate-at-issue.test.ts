@@ -263,11 +263,6 @@ describe("a takeaway line files its product's rate as it stands at issue", () =>
     const { menu, counter } = await inTx(venue, async (tx) => {
       await tillChoiceEverywhere(tx);
       const menu = await seedTakeawayProducts(tx);
-      // The soda's takeaway label now says 10%; its own rate stays 0%.
-      await tx
-        .update(products)
-        .set({ takeawayVatClass: "reduced" })
-        .where(eq(products.id, menu.lemonSoda));
       return { menu, counter: await offerProducts(tx) };
     });
     const id = randomUUID();

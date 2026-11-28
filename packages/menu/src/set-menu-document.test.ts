@@ -446,7 +446,6 @@ it("copies the set menu's stored change stamp rather than the time of the build"
 
 it("publishes a set menu's terms without VAT labels and its dish at its own price", async () => {
   await place();
-  await suite.db.update(products).set({ vatClass: "general" }).where(eq(products.id, f.sirloin));
   await publish();
   const copy = await fromLive();
   expect(copy?.terms).not.toHaveProperty("vatClass");

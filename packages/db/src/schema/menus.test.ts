@@ -69,13 +69,19 @@ describe("menu — menu, taxonomy and priced items", () => {
     expect((await columnsOf(db, "categories")).map((c) => c.name)).not.toContain("station_id");
   });
 
-  it("rejects a bad vat_class on its own CHECK", async () => {
-    const insertProduct = (vatClass: string): ReturnType<typeof sql> =>
-      sql`insert into products (id, name, unit_price, vat_class, created_at, updated_at) values (${randomUUID()}, 'Fixture', 100, ${vatClass}, ${AT}, ${AT})`;
-    const vatError = await captureError(() => db.execute(insertProduct("bogus")));
-    expect(isRefusal(vatError, CHECK_VIOLATION)).toBe(true);
-    expect(engineErrorMessage(vatError)).toBe("CHECK constraint failed: products_vat_class_ck");
-    await db.execute(insertProduct("general"));
+  it("a set menu holds only its price", async () => {
+    await db.execute(
+      sql`insert into menus (id, name, kind, set_price, created_at, updated_at) values ('daily', 'Daily', 'set_menu', 1400, ${AT}, ${AT})`,
+    );
+    expect(db.all(sql`select kind, set_price from menus where id = 'daily'`)).toEqual([
+      { kind: "set_menu", set_price: 1400 },
+    ]);
+    for (const table of ["menus", "products", "working_order_lines"]) {
+      const names = (await columnsOf(db, table)).map((c) => c.name);
+      // `id` is in every one, so an empty list from a misnamed table cannot pass.
+      expect(names).toContain("id");
+      expect(names.filter((name) => name.includes("vat_class"))).toEqual([]);
+    }
   });
 
   it("rejects a bad takeaway_vat_class on its own CHECK, and accepts a valid or blank one", async () => {
@@ -140,7 +146,7 @@ describe("menu — menu, taxonomy and priced items", () => {
 describe("product declared checks", () => {
   const insert = (id: string, name = "Tea", price = 100, ordering = "public") =>
     suite.db.run(
-      sql`insert into products (id, name, unit_price, vat_class, ordering, created_at, updated_at) values (${id}, ${name}, ${price}, 'general', ${ordering}, ${AT}, ${AT})`,
+      sql`insert into products (id, name, unit_price, ordering, created_at, updated_at) values (${id}, ${name}, ${price}, ${ordering}, ${AT}, ${AT})`,
     );
   it("refuses an ordering outside the three on insert, replace and update", async () => {
     for (const ordering of ["public", "staff_only", "not_sold_separately"]) {
@@ -167,7 +173,7 @@ describe("product declared checks", () => {
       checkFailed(
         await captureError(() =>
           suite.db.run(
-            sql`insert or replace into products (id,name,unit_price,vat_class,ordering,created_at,updated_at) values ('public','Tea',100,'general','secret',${AT},${AT})`,
+            sql`insert or replace into products (id,name,unit_price,ordering,created_at,updated_at) values ('public','Tea',100,'secret',${AT},${AT})`,
           ),
         ),
         "products_ordering_ck",
@@ -177,7 +183,7 @@ describe("product declared checks", () => {
       ordering: "not_sold_separately",
     });
     await suite.db.run(
-      sql`insert into products (id,name,unit_price,vat_class,created_at,updated_at) values ('default','Tea',100,'general',${AT},${AT})`,
+      sql`insert into products (id,name,unit_price,created_at,updated_at) values ('default','Tea',100,${AT},${AT})`,
     );
     expect(suite.db.get(sql`select ordering from products where id = 'default'`)).toEqual({
       ordering: "public",

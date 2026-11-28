@@ -971,7 +971,6 @@ describe("departmental tab transfers", () => {
           offerUnitName: { en: "ea" },
           offerUnitPrecision: 0,
           soldInEach: true,
-          offerVatClass: "general",
         })
         .where(eq(workingOrderLines.id, line!.id))
         .returning();

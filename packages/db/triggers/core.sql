@@ -428,8 +428,6 @@ BEGIN
       AND new.quantity IS old.quantity
       AND new.price_quantity IS old.price_quantity
       AND new.unit_price_gross IS old.unit_price_gross
-      AND new.vat_class IS old.vat_class
-      AND new.takeaway_vat_class IS old.takeaway_vat_class
       AND new.line_total IS old.line_total
       AND new.category IS old.category
       AND new.course_id IS old.course_id
@@ -463,7 +461,6 @@ BEGIN
       AND new.sent_nutrition IS old.sent_nutrition
       AND new.offer_unit_name IS old.offer_unit_name
       AND new.offer_unit_precision IS old.offer_unit_precision
-      AND new.offer_vat_class IS old.offer_vat_class
       AND new.offer_category_name IS old.offer_category_name
     )
     OR (
@@ -501,8 +498,6 @@ BEGIN
       AND new.quantity IS old.quantity
       AND new.price_quantity IS old.price_quantity
       AND new.unit_price_gross IS old.unit_price_gross
-      AND new.vat_class IS old.vat_class
-      AND new.takeaway_vat_class IS old.takeaway_vat_class
       AND new.line_total IS old.line_total
       AND new.category IS old.category
       AND new.served_at IS old.served_at
@@ -562,7 +557,6 @@ BEGIN
       )
       AND new.offer_unit_name IS old.offer_unit_name
       AND new.offer_unit_precision IS old.offer_unit_precision
-      AND new.offer_vat_class IS old.offer_vat_class
       AND new.offer_category_name IS old.offer_category_name
     )
     OR (
@@ -594,8 +588,6 @@ BEGIN
       AND new.quantity IS old.quantity
       AND new.price_quantity IS old.price_quantity
       AND new.unit_price_gross IS old.unit_price_gross
-      AND new.vat_class IS old.vat_class
-      AND new.takeaway_vat_class IS old.takeaway_vat_class
       AND new.line_total IS old.line_total
       AND new.category IS old.category
       AND new.served_at IS old.served_at
@@ -630,7 +622,6 @@ BEGIN
       AND new.sent_nutrition IS old.sent_nutrition
       AND new.offer_unit_name IS old.offer_unit_name
       AND new.offer_unit_precision IS old.offer_unit_precision
-      AND new.offer_vat_class IS old.offer_vat_class
       AND new.offer_category_name IS old.offer_category_name
     )
   );

@@ -617,7 +617,6 @@ describe("recordKitchenNotices", () => {
           offerUnitName: sold.unit.abbreviation,
           offerUnitPrecision: sold.unit.precision,
           soldInEach: sold.soldInEach,
-          offerVatClass: "reduced",
         })
         .where(eq(workingOrderLines.id, line!.id));
       lineIds.push(line!.id);

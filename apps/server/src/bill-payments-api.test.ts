@@ -39,7 +39,6 @@ import {
   personRoles,
   personStaffRoles,
   printJobs,
-  products,
   roles,
   saleLines,
   sales,
@@ -3178,32 +3177,16 @@ describe("the invoice at full payment (design §8 test 8)", () => {
   it("eaten in, files each line at the dine-in rate, whatever class it recorded when added or its product has when the last payment lands", async () => {
     const billId = await tabWith("Salad");
     expect((await contribute(billId, "5.00")).status).toBe(200);
-    await inTx((tx) =>
+    await contribute(billId, "7.00");
+    const [sale] = await saleOf(billId);
+    const [line] = await inTx((tx) =>
       tx
-        .update(products)
-        .set({ vatClass: "super_reduced" })
-        .where(eq(products.id, venue.productIds.get("Salad")!)),
+        .select({ vatRate: saleLines.vatRate, classification: saleLines.classification })
+        .from(saleLines)
+        .where(eq(saleLines.saleId, sale!.id)),
     );
-
-    try {
-      await contribute(billId, "7.00");
-      const [sale] = await saleOf(billId);
-      const [line] = await inTx((tx) =>
-        tx
-          .select({ vatRate: saleLines.vatRate, classification: saleLines.classification })
-          .from(saleLines)
-          .where(eq(saleLines.saleId, sale!.id)),
-      );
-      expect(basisPointsToDecimal(line!.vatRate)).toBe("10.00");
-      expect(line!.classification).not.toBeNull();
-    } finally {
-      await inTx((tx) =>
-        tx
-          .update(products)
-          .set({ vatClass: "general" })
-          .where(eq(products.id, venue.productIds.get("Salad")!)),
-      );
-    }
+    expect(basisPointsToDecimal(line!.vatRate)).toBe("10.00");
+    expect(line!.classification).not.toBeNull();
   });
 
   it("puts every payment on the ticket, each with its own change, and prints it once on request", async () => {

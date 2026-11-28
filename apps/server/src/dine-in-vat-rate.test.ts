@@ -4,8 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   billAdvances,
   billPayments,
-  products,
-  workingOrderLines,
   workingOrders,
   type Database,
   type Transaction,
@@ -95,8 +93,6 @@ async function generalVenue() {
   const made = await inTx(venue, async (tx) => {
     await tillChoiceEverywhere(tx);
     const menu = await seedTakeawayProducts(tx);
-    await tx.update(products).set({ vatClass: "general" }).where(eq(products.id, menu.burger));
-    await tx.update(products).set({ vatClass: "general" }).where(eq(products.id, menu.lemonSoda));
     await setTakeawayVatRate(tx, menu.lemonSoda, "21.00");
     const wine = await createProduct(tx, {
       categoryId: null,
@@ -120,7 +116,6 @@ async function generalVenue() {
       ],
       "es-ES",
     );
-    await tx.update(products).set({ vatClass: "general" }).where(eq(products.id, wine175!.id));
     return {
       menu,
       wine: wine.id,
@@ -249,12 +244,8 @@ describe("an eaten-in set-menu bill paid by a captured card", () => {
     );
     const { tabId } = await seatWithNoAllergies(venue, await venue.table(randomUUID()));
     await orderOnParty(venue, tabId, "Burger");
-    const setMenuLine = await partyTx(venue, (tx) => seedBillSetMenu(tx, tabId, copy, 2));
+    await partyTx(venue, (tx) => seedBillSetMenu(tx, tabId, copy, 2));
     await partyTx(venue, async (tx) => {
-      await tx
-        .update(workingOrderLines)
-        .set({ vatClass: "general" })
-        .where(eq(workingOrderLines.id, setMenuLine));
       await capturedCardPayment(tx, venue, tabId);
     });
 

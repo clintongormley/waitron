@@ -792,7 +792,6 @@ export type LineContextColumns = Pick<
   | "sentNutrition"
   | "offerUnitName"
   | "offerUnitPrecision"
-  | "offerVatClass"
   | "offerCategoryName"
 >;
 

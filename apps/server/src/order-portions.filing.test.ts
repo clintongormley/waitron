@@ -317,21 +317,6 @@ describe("A803 portions: filing a bill of portions", () => {
 
   it("eaten in, two portions whose extras' stored VAT labels differ still file as one row", async () => {
     const { billId, portions } = await seed(burgersWithCheese("2"));
-    await inTx(venue, async (tx) => {
-      const [cheese] = await tx
-        .select({ id: workingOrderLines.id })
-        .from(workingOrderLines)
-        .where(
-          and(eq(workingOrderLines.workingOrderId, billId), eq(workingOrderLines.name, "Cheese")),
-        )
-        .orderBy(workingOrderLines.lineNo)
-        .limit(1);
-      await tx
-        .update(workingOrderLines)
-        .set({ vatClass: "general" })
-        .where(eq(workingOrderLines.id, cheese!.id));
-    });
-
     await payInCash(billId);
 
     // Apart, as four rows, the burgers would file base 3.03 + 3.03 and the sale 6.70 + 0.66.
@@ -370,18 +355,6 @@ describe("A803 portions: filing a bill of portions", () => {
         .update(workingOrders)
         .set({ dining: "takeaway" })
         .where(eq(workingOrders.id, billId));
-      const [cheese] = await tx
-        .select({ id: workingOrderLines.id })
-        .from(workingOrderLines)
-        .where(
-          and(eq(workingOrderLines.workingOrderId, billId), eq(workingOrderLines.name, "Cheese")),
-        )
-        .orderBy(workingOrderLines.lineNo)
-        .limit(1);
-      await tx
-        .update(workingOrderLines)
-        .set({ takeawayVatClass: "zero" })
-        .where(eq(workingOrderLines.id, cheese!.id));
     });
 
     await payInCash(billId);

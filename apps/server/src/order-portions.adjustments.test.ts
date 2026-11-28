@@ -1179,12 +1179,6 @@ describe("A803 portions: refusing a row the till could not have drawn", () => {
     );
     const croquetteLineIds = await dishesNamed(billId, "Croquettes");
     expect(croquetteLineIds).toHaveLength(4);
-    await inTx(venue, (tx) =>
-      tx
-        .update(workingOrderLines)
-        .set({ vatClass: "zero" })
-        .where(eq(workingOrderLines.id, croquetteLineIds[2]!)),
-    );
 
     await adjust(billId, { ...tenOff, lineId: croquetteLineIds[0]!, lineIds: croquetteLineIds });
     expect((await recordedOn(billId)).map((row) => row.action)).toEqual(["discount_percent"]);
@@ -1197,12 +1191,6 @@ describe("A803 portions: refusing a row the till could not have drawn", () => {
     );
     const croquetteLineIds = await dishesNamed(billId, "Croquettes");
     expect(croquetteLineIds).toHaveLength(4);
-    await inTx(venue, (tx) =>
-      tx
-        .update(workingOrderLines)
-        .set({ takeawayVatClass: "zero" })
-        .where(eq(workingOrderLines.id, croquetteLineIds[2]!)),
-    );
 
     await adjust(billId, { ...tenOff, lineId: croquetteLineIds[0]!, lineIds: croquetteLineIds });
     expect((await recordedOn(billId)).map((row) => row.action)).toEqual(["discount_percent"]);

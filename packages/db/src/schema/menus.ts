@@ -27,7 +27,6 @@ import { kitchenCourses } from "./kitchen-courses.js";
 import { uniqueIndex } from "drizzle-orm/sqlite-core";
 
 const menuKind = enumType(["menu", "set_menu"]);
-const vatClasses = sql`('general','reduced','super_reduced','zero')`;
 const homeOrder = enumType(HOME_ORDERS);
 const onlinePhotos = enumType(CUSTOMER_MENU_PHOTO_SIZES);
 
@@ -49,8 +48,6 @@ export const menus = table(
     }),
     kind: menuKind("kind").notNull().default("menu"),
     setPrice: money("set_price"),
-    setVatClass: label("set_vat_class"),
-    setTakeawayVatClass: label("set_takeaway_vat_class"),
   },
   (t) => [
     check("menus_home_order_ck", enumCheck(t.homeOrder)),
@@ -65,12 +62,10 @@ export const menus = table(
     check("menus_kind_ck", enumCheck(t.kind)),
     check(
       "menus_set_terms_ck",
-      sql`(${t.kind} = 'set_menu' and ${t.setPrice} is not null and ${t.setVatClass} is not null)
-        or (${t.kind} = 'menu' and ${t.setPrice} is null and ${t.setVatClass} is null and ${t.setTakeawayVatClass} is null)`,
+      sql`(${t.kind} = 'set_menu' and ${t.setPrice} is not null)
+        or (${t.kind} = 'menu' and ${t.setPrice} is null)`,
     ),
     check("menus_set_price_ck", sql`${t.setPrice} is null or ${t.setPrice} >= 0`),
-    check("menus_set_vat_class_ck", sql`${t.setVatClass} in ${vatClasses}`),
-    check("menus_set_takeaway_vat_class_ck", sql`${t.setTakeawayVatClass} in ${vatClasses}`),
     check("menus_set_not_default_ck", sql`${t.kind} = 'menu' or ${t.isDefault} = 0`),
     uniqueIndex("menus_one_default_uq")
       .on(t.isDefault)
@@ -128,10 +123,6 @@ export const products = table(
     dietaryDeclarations: json<string[]>("dietary_declarations").default([]),
     unitId: id("unit_id").references(() => units.id, { onDelete: "restrict" }),
     unitPrice: money("unit_price"),
-    vatClass: label("vat_class").$defaultFn(() => "reduced"),
-    // Not written: a product line taken away files at its product's takeaway rate
-    // (`product_takeaway_vat_rates`).
-    takeawayVatClass: label("takeaway_vat_class"),
     // `active` is whether the product exists for the venue — deleting makes it false and removes no
     // row — and `available` is "sold out for now". The till sells a product only when both are
     // true. `available` is never inherited by a variant.
@@ -178,9 +169,7 @@ export const products = table(
     // A product with no parent owns every value a variant may inherit.
     check(
       "products_top_level_owns_ck",
-      sql`${t.parentId} is not null or (${t.vatClass} is not null and ${t.unitPrice} is not null and ${t.dietaryDeclarations} is not null)`,
+      sql`${t.parentId} is not null or (${t.unitPrice} is not null and ${t.dietaryDeclarations} is not null)`,
     ),
-    check("products_vat_class_ck", sql`${t.vatClass} in ${vatClasses}`),
-    check("products_takeaway_vat_class_ck", sql`${t.takeawayVatClass} in ${vatClasses}`),
   ],
 );

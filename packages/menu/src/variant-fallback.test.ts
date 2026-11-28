@@ -600,7 +600,6 @@ describe("what the products table refuses", () => {
         name: "No VAT",
 
         unitPrice: 100,
-        vatClass: null,
       }),
     ).rejects.toMatchObject({
       errcode: CHECK_VIOLATION[0],
@@ -614,7 +613,6 @@ describe("what the products table refuses", () => {
         name: "No price",
 
         unitPrice: null,
-        vatClass: "general",
       }),
     ).rejects.toMatchObject({
       errcode: CHECK_VIOLATION[0],
@@ -629,7 +627,6 @@ describe("what the products table refuses", () => {
         name: "Wine 500",
 
         unitPrice: null,
-        vatClass: null,
       }),
     ).resolves.toBeDefined();
   });

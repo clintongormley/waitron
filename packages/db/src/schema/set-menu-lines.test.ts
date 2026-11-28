@@ -41,7 +41,6 @@ describe("set menu storage on a bill", () => {
       name: "Lunch set menu",
       kind: "set_menu",
       setPrice: 1800,
-      setVatClass: "reduced",
     });
     await db.execute(sql`insert into menu_versions
       (id, menu_id, number, document, content_hash, created_at, created_by)
@@ -51,10 +50,10 @@ describe("set menu storage on a bill", () => {
   function addSetMenu(versionId: string | null = VERSION, product: string | null = null) {
     return suite.db.execute(sql`insert into working_order_lines
       (id, working_order_id, line_no, name, descriptions, product_id, quantity,
-       unit_price_gross, line_total, vat_class, takeaway_vat_class,
+       unit_price_gross, line_total,
        set_menu_role, set_menu_id, set_menu_version_id)
       values (${SET_LINE}, ${billId}, 1, 'Lunch set menu', '{"en":"Lunch set menu"}',
-       ${product}, 1000, 1800, 1800, 'reduced', 'reduced', 'set_menu', ${MENU}, ${versionId})`);
+       ${product}, 1000, 1800, 1800, 'set_menu', ${MENU}, ${versionId})`);
   }
 
   function addDish({
@@ -66,14 +65,14 @@ describe("set menu storage on a bill", () => {
   } = {}) {
     return suite.db.execute(sql`insert into working_order_lines
       (id, working_order_id, line_no, name, descriptions, product_id, quantity,
-       unit_price_gross, line_total, vat_class, takeaway_vat_class,
+       unit_price_gross, line_total,
        menu_item_id, menu_id, menu_name, offer_department_id, department_name, unit_id,
-       sold_in_each, offer_unit_name, offer_unit_precision, offer_vat_class, offer_category_name,
+       sold_in_each, offer_unit_name, offer_unit_precision, offer_category_name,
        set_menu_role, set_menu_id, set_menu_line_id, set_menu_place, counts_as_course_id)
       values (${id}, ${billId}, ${id === DISH ? 2 : 3}, 'Soup', '{"en":"Soup"}', ${productId}, 1000,
-       250, 250, 'reduced', 'reduced',
+       250, 250,
        ${menuItemId}, ${fullMenuId}, 'Lunch', 'dining-room', 'Dining room', 'each',
-       1, '{"en":"portion"}', 0, 'reduced', 'Starters',
+       1, '{"en":"portion"}', 0, 'Starters',
        ${role}, ${menu}, ${setLine}, ${place}, ${COURSE})`);
   }
 
@@ -141,7 +140,7 @@ describe("set menu storage on a bill", () => {
       suite.db.execute(sql`update working_order_lines
         set menu_item_id = null, menu_id = null, menu_name = null, offer_department_id = null,
           department_name = null, unit_id = null, sold_in_each = null, offer_unit_name = null,
-          offer_unit_precision = null, offer_vat_class = null, offer_category_name = null
+          offer_unit_precision = null, offer_category_name = null
         where id = ${DISH}`);
     await expectCheck(withoutMenuItem);
     await updateLine(DISH, "set_menu_id", null);

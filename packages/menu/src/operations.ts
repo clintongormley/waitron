@@ -384,11 +384,9 @@ export async function insertMenu(
   terms?: Pick<typeof menus.$inferInsert, "kind" | "setPrice">,
 ): Promise<Menu> {
   await assertMenuNameFree(tx, name);
-  // `menus_set_terms_ck` still requires a set menu's own VAT class; no price or tax reads it.
-  const setVatClass = terms?.kind === "set_menu" ? ("reduced" as const) : null;
   const [row] = await tx
     .insert(menus)
-    .values({ name, ...terms, setVatClass, setTakeawayVatClass: null })
+    .values({ name, ...terms })
     .returning(MENU_COLUMNS);
   return menuSummary(row!);
 }

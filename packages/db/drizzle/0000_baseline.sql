@@ -93,8 +93,6 @@ CREATE TABLE `working_order_lines` (
 	`quantity` integer NOT NULL,
 	`price_quantity` integer DEFAULT 1000 NOT NULL,
 	`unit_price_gross` integer NOT NULL,
-	`vat_class` text NOT NULL,
-	`takeaway_vat_class` text NOT NULL,
 	`line_total` integer NOT NULL,
 	`category` text,
 	`served_at` text,
@@ -127,7 +125,6 @@ CREATE TABLE `working_order_lines` (
 	`sent_nutrition` text,
 	`offer_unit_name` text,
 	`offer_unit_precision` integer,
-	`offer_vat_class` text,
 	`offer_category_name` text,
 	`cohort_id` text,
 	`cohort_ordinal` integer,
@@ -154,8 +151,6 @@ CREATE TABLE `working_order_lines` (
 	CONSTRAINT "working_order_lines_unit_precision_ck" CHECK("working_order_lines"."unit_precision" is null or "working_order_lines"."unit_precision" between 0 and 3),
 	CONSTRAINT "working_order_lines_quantity_ck" CHECK("working_order_lines"."quantity" <> 0),
 	CONSTRAINT "working_order_lines_price_quantity_ck" CHECK("working_order_lines"."price_quantity" > 0),
-	CONSTRAINT "working_order_lines_vat_class_ck" CHECK("working_order_lines"."vat_class" in ('general','reduced','super_reduced','zero')),
-	CONSTRAINT "working_order_lines_takeaway_vat_class_ck" CHECK("working_order_lines"."takeaway_vat_class" in ('general','reduced','super_reduced','zero')),
 	CONSTRAINT "working_order_lines_line_no_ck" CHECK("working_order_lines"."line_no" >= 1),
 	CONSTRAINT "working_order_lines_a_la_carte_price_ck" CHECK("working_order_lines"."a_la_carte_unit_price" is null or "working_order_lines"."a_la_carte_unit_price" >= 0),
 	CONSTRAINT "working_order_lines_set_menu_role_ck" CHECK("working_order_lines"."set_menu_role" in ('set_menu', 'dish')),
@@ -178,7 +173,6 @@ CREATE TABLE `working_order_lines` (
           and "working_order_lines"."parent_line_id" is null)),
 	CONSTRAINT "working_order_lines_hardware_unit_ck" CHECK("working_order_lines"."hardware_unit" is null or "working_order_lines"."hardware_unit" in ('kg','g','mg')),
 	CONSTRAINT "working_order_lines_offer_unit_precision_ck" CHECK("working_order_lines"."offer_unit_precision" between 0 and 3),
-	CONSTRAINT "working_order_lines_offer_vat_class_ck" CHECK("working_order_lines"."offer_vat_class" in ('general','reduced','super_reduced','zero')),
 	CONSTRAINT "working_order_lines_context_ck" CHECK(("working_order_lines"."menu_id" is null) = ("working_order_lines"."menu_item_id" is null)
         and ("working_order_lines"."menu_name" is null) = ("working_order_lines"."menu_item_id" is null)
         and ("working_order_lines"."offer_department_id" is null) = ("working_order_lines"."menu_item_id" is null)
@@ -187,7 +181,6 @@ CREATE TABLE `working_order_lines` (
         and ("working_order_lines"."sold_in_each" is null) = ("working_order_lines"."menu_item_id" is null)
         and ("working_order_lines"."offer_unit_name" is null) = ("working_order_lines"."menu_item_id" is null)
         and ("working_order_lines"."offer_unit_precision" is null) = ("working_order_lines"."menu_item_id" is null)
-        and ("working_order_lines"."offer_vat_class" is null) = ("working_order_lines"."menu_item_id" is null)
         and ("working_order_lines"."offer_category_name" is null) = ("working_order_lines"."menu_item_id" is null))
 );
 --> statement-breakpoint
@@ -1212,18 +1205,14 @@ CREATE TABLE `menus` (
 	`customer_menu_style_id` text,
 	`kind` text DEFAULT 'menu' NOT NULL,
 	`set_price` integer,
-	`set_vat_class` text,
-	`set_takeaway_vat_class` text,
 	FOREIGN KEY (`customer_menu_style_id`) REFERENCES `customer_menu_styles`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "menus_home_order_ck" CHECK("menus"."home_order" in ('home_first', 'menu_first')),
 	CONSTRAINT "menus_online_photos_ck" CHECK("menus"."online_photos" in ('none', 'small', 'large')),
 	CONSTRAINT "menus_set_offline_ck" CHECK("menus"."kind" = 'menu' or ("menus"."online_enabled" = 0 and "menus"."online_address" is null)),
 	CONSTRAINT "menus_kind_ck" CHECK("menus"."kind" in ('menu', 'set_menu')),
-	CONSTRAINT "menus_set_terms_ck" CHECK(("menus"."kind" = 'set_menu' and "menus"."set_price" is not null and "menus"."set_vat_class" is not null)
-        or ("menus"."kind" = 'menu' and "menus"."set_price" is null and "menus"."set_vat_class" is null and "menus"."set_takeaway_vat_class" is null)),
+	CONSTRAINT "menus_set_terms_ck" CHECK(("menus"."kind" = 'set_menu' and "menus"."set_price" is not null)
+        or ("menus"."kind" = 'menu' and "menus"."set_price" is null)),
 	CONSTRAINT "menus_set_price_ck" CHECK("menus"."set_price" is null or "menus"."set_price" >= 0),
-	CONSTRAINT "menus_set_vat_class_ck" CHECK("menus"."set_vat_class" in ('general','reduced','super_reduced','zero')),
-	CONSTRAINT "menus_set_takeaway_vat_class_ck" CHECK("menus"."set_takeaway_vat_class" in ('general','reduced','super_reduced','zero')),
 	CONSTRAINT "menus_set_not_default_ck" CHECK("menus"."kind" = 'menu' or "menus"."is_default" = 0)
 );
 --> statement-breakpoint
@@ -1242,8 +1231,6 @@ CREATE TABLE `products` (
 	`dietary_declarations` text DEFAULT '[]',
 	`unit_id` text,
 	`unit_price` integer,
-	`vat_class` text,
-	`takeaway_vat_class` text,
 	`active` integer DEFAULT true NOT NULL,
 	`available` integer DEFAULT true NOT NULL,
 	`ordering` text DEFAULT 'public' NOT NULL,
@@ -1261,9 +1248,7 @@ CREATE TABLE `products` (
 	CONSTRAINT "products_ordering_ck" CHECK("products"."ordering" in ('public', 'staff_only', 'not_sold_separately')),
 	CONSTRAINT "products_unit_price_ck" CHECK("products"."unit_price" is null or "products"."unit_price" >= 0),
 	CONSTRAINT "products_name_ck" CHECK(trim("products"."name") <> ''),
-	CONSTRAINT "products_top_level_owns_ck" CHECK("products"."parent_id" is not null or ("products"."vat_class" is not null and "products"."unit_price" is not null and "products"."dietary_declarations" is not null)),
-	CONSTRAINT "products_vat_class_ck" CHECK("products"."vat_class" in ('general','reduced','super_reduced','zero')),
-	CONSTRAINT "products_takeaway_vat_class_ck" CHECK("products"."takeaway_vat_class" in ('general','reduced','super_reduced','zero'))
+	CONSTRAINT "products_top_level_owns_ck" CHECK("products"."parent_id" is not null or ("products"."unit_price" is not null and "products"."dietary_declarations" is not null))
 );
 --> statement-breakpoint
 CREATE INDEX `products_image_idx` ON `products` (`image`) WHERE "products"."image" is not null;--> statement-breakpoint
@@ -3406,8 +3391,6 @@ BEGIN
       AND new.quantity IS old.quantity
       AND new.price_quantity IS old.price_quantity
       AND new.unit_price_gross IS old.unit_price_gross
-      AND new.vat_class IS old.vat_class
-      AND new.takeaway_vat_class IS old.takeaway_vat_class
       AND new.line_total IS old.line_total
       AND new.category IS old.category
       AND new.course_id IS old.course_id
@@ -3441,7 +3424,6 @@ BEGIN
       AND new.sent_nutrition IS old.sent_nutrition
       AND new.offer_unit_name IS old.offer_unit_name
       AND new.offer_unit_precision IS old.offer_unit_precision
-      AND new.offer_vat_class IS old.offer_vat_class
       AND new.offer_category_name IS old.offer_category_name
     )
     OR (
@@ -3479,8 +3461,6 @@ BEGIN
       AND new.quantity IS old.quantity
       AND new.price_quantity IS old.price_quantity
       AND new.unit_price_gross IS old.unit_price_gross
-      AND new.vat_class IS old.vat_class
-      AND new.takeaway_vat_class IS old.takeaway_vat_class
       AND new.line_total IS old.line_total
       AND new.category IS old.category
       AND new.served_at IS old.served_at
@@ -3540,7 +3520,6 @@ BEGIN
       )
       AND new.offer_unit_name IS old.offer_unit_name
       AND new.offer_unit_precision IS old.offer_unit_precision
-      AND new.offer_vat_class IS old.offer_vat_class
       AND new.offer_category_name IS old.offer_category_name
     )
     OR (
@@ -3572,8 +3551,6 @@ BEGIN
       AND new.quantity IS old.quantity
       AND new.price_quantity IS old.price_quantity
       AND new.unit_price_gross IS old.unit_price_gross
-      AND new.vat_class IS old.vat_class
-      AND new.takeaway_vat_class IS old.takeaway_vat_class
       AND new.line_total IS old.line_total
       AND new.category IS old.category
       AND new.served_at IS old.served_at
@@ -3608,7 +3585,6 @@ BEGIN
       AND new.sent_nutrition IS old.sent_nutrition
       AND new.offer_unit_name IS old.offer_unit_name
       AND new.offer_unit_precision IS old.offer_unit_precision
-      AND new.offer_vat_class IS old.offer_vat_class
       AND new.offer_category_name IS old.offer_category_name
     )
   );

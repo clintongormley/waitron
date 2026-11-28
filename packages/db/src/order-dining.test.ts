@@ -171,8 +171,6 @@ describe("an order's way of selling, once the kitchen has it or money is taken",
           descriptions: DESCRIPTIONS,
           quantity: 1000,
           unitPriceGross: 180,
-          vatClass: "reduced",
-          takeawayVatClass: "general",
           lineTotal: 180,
         })
         .returning({ id: workingOrderLines.id });
@@ -188,7 +186,7 @@ describe("an order's way of selling, once the kitchen has it or money is taken",
     ({ deviceId } = await seedDevice(db));
     const [product] = await db
       .insert(products)
-      .values({ name: "Cola", unitPrice: 180, vatClass: "reduced" })
+      .values({ name: "Cola", unitPrice: 180 })
       .returning({ id: products.id });
     productId = product!.id;
     const [station] = await db
