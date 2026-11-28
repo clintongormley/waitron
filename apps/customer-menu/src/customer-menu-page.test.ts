@@ -71,10 +71,14 @@ describe("Customer menu page", () => {
     const { customer } = await openMenu(published().menu);
     customer.appearance = prepared({ dishLines: true });
     await customer.updateComplete;
-    const lines = [...customer.shadowRoot!.querySelectorAll(".dish")].map(
-      (dish) => getComputedStyle(dish).borderBlockEndStyle,
+    const dishes = [...customer.shadowRoot!.querySelectorAll(".dish")];
+    expect(dishes.map((dish) => getComputedStyle(dish).borderBlockEndStyle)).toEqual([
+      "solid",
+      "solid",
+    ]);
+    expect(dishes[0]!.getBoundingClientRect().bottom).toBeCloseTo(
+      dishes[1]!.getBoundingClientRect().bottom,
     );
-    expect(lines).toEqual(["solid", "solid"]);
   });
 
   it("loads the bundled Noto Sans only where it was chosen", async () => {

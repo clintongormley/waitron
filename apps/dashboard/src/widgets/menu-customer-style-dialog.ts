@@ -373,6 +373,7 @@ export class MenuCustomerStyleDialog extends LitElement {
     try {
       saved = await this.api.saveCustomerStyle(this.menuId, style.id, this.draft, name);
     } catch (error) {
+      this.busy = false;
       if (this.isConnected) {
         this.refusal = error;
         this.#feedback.newRefusal();
@@ -380,9 +381,8 @@ export class MenuCustomerStyleDialog extends LitElement {
           await this.#feedback.focus(this.renderRoot);
       }
       return;
-    } finally {
-      this.busy = false;
     }
+    this.busy = false;
     if (!this.isConnected) return;
     const styles = this.styles ?? [];
     this.styles =

@@ -421,11 +421,11 @@ Choose **Change…** in **Style** to try a style in the preview. Choose **Use st
 **Save** on the tab to apply it. Choose **Use venue default** to follow the venue’s default style.
 
 Choose **Add a logo** to pick an image from the library. Use **Dish names** and **Lines** to try
-capitals or lines between dishes. You can
-choose Noto Sans for the headings, the text, or both. Before choosing **Save style**, check which
-other menus share the style. If you picked a different style, save the tab to apply your choice. Choose
-**Save as new style…** to name a separate style and apply it to this menu straight away. You can
-change styles without publishing the menu again.
+capitals or lines between dishes. You can choose Noto Sans for the headings, the text, or both.
+Before choosing **Save style**, check which other menus share the style. If you picked a
+different style, save the tab to apply your choice. Choose **Save as new style…** to name a
+separate style and apply it to this menu straight away. You can change styles without publishing
+the menu again.
 
 Use **Rename…** to change the selected style’s name. Before confirming **Make default**, check
 which menus will start using it. To delete a style that a menu uses, first save another style on

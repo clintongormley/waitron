@@ -134,6 +134,34 @@ it("previews and saves the selected logo and clears a removed draft logo", async
   await expect.poll(() => saveCustomerStyle.mock.calls[0]?.[2]).toEqual({ logoImage });
 });
 
+it("focuses the logo control when a style save refuses its image", async () => {
+  const { el } = await mount({
+    getCustomerStyle: async () => stored({}, []),
+    saveCustomerStyle: async () => {
+      throw { code: "management.request_invalid", params: { field: "logoImage" } };
+    },
+  });
+  await openEditor();
+  const logo = el.shadowRoot!.querySelector("dashboard-image-upload")!;
+  logo.dispatchEvent(
+    new CustomEvent("image-changed", {
+      detail: { image: `${"ab".repeat(32)}.webp` },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  await expect.element(saveButton(), { timeout: 1000 }).toBeEnabled();
+  await saveButton().click();
+  await expect
+    .element(
+      page.getByText("This logo is unavailable. Choose another or remove it.", { exact: true }),
+    )
+    .toBeVisible();
+  await expect
+    .poll(() => logo.shadowRoot?.activeElement?.getAttribute("data-test"))
+    .toBe("replace-image");
+});
+
 it("shows a single logo refusal while saving a named style copy", async () => {
   const { el } = await mount({
     saveCustomerStyle: async () => {
