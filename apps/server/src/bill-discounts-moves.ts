@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import {
   byQuantity,
+  deletePendingDiscounts,
   insertPendingDiscount,
   moveShare,
+  placeBillDiscount,
   placeSetMenuDiscount,
   readPendingDiscounts,
   workOutBillDiscounts,
@@ -20,9 +22,10 @@ import { refusalOrderName } from "./current-order-label.js";
 /**
  * How a move carries the whole-bill discounts of the bills it takes dishes from (spec 6.4):
  * `into_new` to a bill made for the move, `into_existing` to one that was already there, `undo`
- * (a declined card putting its items back) not at all. A move given none carries none either: a
- * caller passing `deferTarget` works out the destination's set menus after its last move into it,
- * then calls {@link shareMovedDiscounts} itself.
+ * (a declined card putting its items back) by giving back what the move took
+ * ({@link giveSharesBack}). Each also carries the set menus' own discounts whose rows it took. A
+ * move given none carries none: a caller passing `deferTarget` works out the destination's set
+ * menus after its last move into it, then calls {@link shareMovedDiscounts} itself.
  */
 export type DiscountMove = "into_new" | "into_existing" | "undo";
 
@@ -92,23 +95,27 @@ export async function setMenuDiscountsArriving(
   tx: Transaction,
   toBillId: string,
   moves: readonly MovedLines[],
+  everyLine = false,
 ): Promise<ArrivingSetMenu[]> {
   const moved = new Set(moves.flatMap(({ lineIds }) => lineIds));
   const fromIds = [...new Set(moves.map(({ fromBillId }) => fromBillId))];
+  // A bill left with no lines keeps none of its set menus' discounts, a row-less one included.
   const held = (await readPendingDiscounts(tx, fromIds)).filter(
-    ({ lineId, setMenuLineId }) =>
-      lineId === null && setMenuLineId !== null && moved.has(setMenuLineId),
+    ({ lineId, setMenuId, setMenuLineId }) =>
+      lineId === null &&
+      setMenuId !== null &&
+      (setMenuLineId === null ? everyLine : moved.has(setMenuLineId)),
   );
   if (held.length === 0) return [];
   const placed = await dishesPlacedIn(
     tx,
     toBillId,
-    held.map(({ setMenuLineId }) => setMenuLineId!),
+    held.flatMap(({ setMenuLineId }) => (setMenuLineId === null ? [] : [setMenuLineId])),
   );
   return held.map(({ id, setMenuId, setMenuLineId }) => ({
     id,
     setMenuId: setMenuId!,
-    dishIds: placed.get(setMenuLineId!) ?? [],
+    dishIds: (setMenuLineId === null ? undefined : placed.get(setMenuLineId)) ?? [],
   }));
 }
 
@@ -215,7 +222,7 @@ function keptOf(row: PendingDiscount): NewShare {
 export async function shareMovedDiscounts(
   tx: Transaction,
   toBillId: string,
-  into: "into_new" | "into_existing",
+  into: DiscountMove,
   moves: readonly MovedLines[],
   arriving: readonly ArrivingSetMenu[] = [],
 ): Promise<void> {
@@ -230,7 +237,7 @@ export async function shareMovedDiscounts(
   const destination = lines.get(toBillId) ?? [];
   const menuRows = await setMenuRowsOf(tx, toBillId);
   await placeArriving(tx, toBillId, arriving, destination, menuRows);
-  if (held.length === 0) return;
+  if (held.length === 0 || into === "undo") return;
   if (into === "into_new" && fromIds.length === 1) {
     const left = charges(lines.get(fromIds[0]!) ?? []);
     const arrived = charges(destination);
@@ -307,4 +314,26 @@ async function billNames(tx: Transaction, billIds: string[]): Promise<Map<string
   return new Map(
     numbers.map(({ id, orderNumber }) => [id, refusalOrderName(orderNumber, places.get(id))]),
   );
+}
+
+/**
+ * Gives `sourceId` back what Pay for items' move to `billId` took of its whole-bill discounts,
+ * before the items go back, working out no share: a copied percentage is deleted, and an amount
+ * goes back into the row it was shared from, or onto `sourceId` when the move took all of that
+ * row. An invoice of the source leaves a share with no row to go back to; the move back then
+ * refuses the source as not open, undoing this.
+ */
+export async function giveSharesBack(
+  tx: Transaction,
+  billId: string,
+  sourceId: string,
+): Promise<void> {
+  const held = (await readPendingDiscounts(tx, [billId])).filter(
+    ({ lineId, setMenuId }) => lineId === null && setMenuId === null,
+  );
+  for (const row of held) {
+    if (row.action === "discount_percent") await deletePendingDiscounts(tx, [row.id]);
+    else if (row.sharedFrom !== null) await moveShare(tx, row.id, row.amount!, row.sharedFrom);
+    else await placeBillDiscount(tx, row.id, sourceId);
+  }
 }

@@ -26,6 +26,7 @@ import {
 import { or, eq, and, inArray, sql, isNull, isNotNull, exists } from "drizzle-orm";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import {
+  giveSharesBack,
   setMenuDiscountsArriving,
   shareMovedDiscounts,
   type DiscountMove,
@@ -209,8 +210,12 @@ export async function moveOrderLines(
   if (source.length > 0) {
     const lineIds = source.map((line) => line.id);
     const moved = [{ fromBillId: fromTabId, lineIds }];
-    const into = opts.discounts === "undo" ? undefined : opts.discounts;
-    const arriving = into === undefined ? [] : await setMenuDiscountsArriving(tx, toTabId, moved);
+    const into = opts.discounts;
+    if (into === "undo") await giveSharesBack(tx, fromTabId, toTabId);
+    const arriving =
+      into === undefined
+        ? []
+        : await setMenuDiscountsArriving(tx, toTabId, moved, lineNos === undefined);
     await regroupBills(tx, deferTarget ? [fromTabId] : [fromTabId, toTabId]);
     if (into !== undefined) await shareMovedDiscounts(tx, toTabId, into, moved, arriving);
     await stampSentOrderNumber(tx, lineIds, from.orderNumber);

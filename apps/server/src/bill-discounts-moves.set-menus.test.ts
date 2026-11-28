@@ -8,7 +8,8 @@ import { insertPartyBill } from "./parties.js";
 import { refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
 import { readBillDiscounts } from "./bill-discounts-read.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
-import { moveDishes } from "./testing/bill-action-fixture.js";
+import { moveOrderLines } from "./working-order-transfer.js";
+import { mergeBills, moveDishes } from "./testing/bill-action-fixture.js";
 import { holdDiscount, type DiscountGiver } from "./testing/bill-discounts.js";
 import { COMP_BILL_REASON, ensureOperator, reasonIdOf } from "./testing/cancel-line.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
@@ -305,4 +306,39 @@ it("gives no share to a moved dish in a set menu there that holds a dish that di
     takes: 575,
     held: [amountOn("Sea bass", 575, "bill_share")],
   });
+});
+
+it("carries a set menu's 10% that lost its row to the bill its bill is merged into, still with no row", async () => {
+  const { bill, other } = await twoBills(["Soup", "Sirloin"], ["Water"], []);
+  const held = await tenPercentOff(bill, spec.daily);
+  await move(bill, other, [await id(bill, "Sirloin")]);
+
+  const command = await commandFor(venue, bill.partyId);
+  await inTx(venue, (tx) =>
+    mergeBills(tx, venue.cfg, other.tabId, bill.tabId, { ...command, partyId: bill.partyId }),
+  );
+
+  expect((await shown(other)).held).toEqual([tenPercentOn(null, 0, "set_menu_gone")]);
+  const refused = await inTx(venue, (tx) => refuseDiscountsNotHolding(tx, other.tabId)).then(
+    () => null,
+    (error: unknown) => error,
+  );
+  expect(refused).toMatchObject({
+    code: "adjustment.no_longer_applies",
+    params: { discounts: [expect.objectContaining({ discountId: held, why: "set_menu_gone" })] },
+  });
+});
+
+it("puts a Daily's 10% back on its row when a declined card puts its dishes back", async () => {
+  const { bill } = await twoBills(["Soup", "Sirloin"], ["Water"], []);
+  await tenPercentOff(bill, spec.daily);
+  const before = await shown(bill);
+  const paying = await move(bill, null, [await id(bill, "Soup"), await id(bill, "Sirloin")]);
+
+  await inTx(venue, (tx) =>
+    moveOrderLines(tx, venue.cfg, paying.tabId, bill.tabId, undefined, { discounts: "undo" }),
+  );
+
+  expect(await shown(bill)).toEqual(before);
+  expect(await shown(paying)).toEqual({ total: "0.00", takes: 0, held: [] });
 });

@@ -17,6 +17,7 @@ import {
   deletePendingDiscounts,
   insertPendingDiscount,
   moveShare,
+  placeBillDiscount,
   readPendingDiscounts,
   type NewPendingDiscount,
 } from "./pending-discounts.js";
@@ -219,6 +220,18 @@ describe("pending-discounts: the store's writer of bill_discounts", () => {
     expect((await held([order])).map(({ id }) => id)).toEqual([kept]);
     await inTx((tx) => deletePendingDiscounts(tx, []));
     expect((await held([order])).map(({ id }) => id)).toEqual([kept]);
+  });
+
+  it("puts a whole-bill discount on another bill, the rest left where they were", async () => {
+    const from = await bill();
+    const to = await bill();
+    const moved = await give({ workingOrderId: from, ...amountOff(500) });
+    const kept = await give({ workingOrderId: from, position: 2 });
+    await inTx((tx) => placeBillDiscount(tx, moved, to));
+    expect(await held([from, to])).toEqual([
+      { id: kept, billId: from, amount: null, sharedFrom: null },
+      { id: moved, billId: to, amount: 500, sharedFrom: null },
+    ]);
   });
 
   it("moves part of an amount into a new share, and the share back into it", async () => {

@@ -133,6 +133,15 @@ export async function placeSetMenuDiscount(
     .where(eq(billDiscounts.id, id));
 }
 
+/** Puts whole-bill discount `id` on `billId`. */
+export async function placeBillDiscount(
+  tx: Transaction,
+  id: string,
+  billId: string,
+): Promise<void> {
+  await tx.update(billDiscounts).set({ workingOrderId: billId }).where(eq(billDiscounts.id, id));
+}
+
 type Held = typeof billDiscounts.$inferSelect;
 
 const asPending = (row: Held, lineId: string, amount: number | null, id = row.id) =>
