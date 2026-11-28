@@ -214,8 +214,9 @@ nobody in your team made, check the account straight away.
 
 **Find a bill** lists finished sales, newest first. Search by number, table, name, a card's last
 digits or an amount, such as 80.52. It opens on today's sales: for an older one, choose the days
-from the button under the search, such as **Any date** or **From / To**. Above the sales, **Unpaid bills** lists bills guests left
-without paying, and **Counter orders** the counter orders not yet finished: choose one to open it.
+from the button under the search, such as **Any date** or **From / To**. The buttons beside it show one
+person's sales or one kind, such as refunds. Above the sales, a strip counts the bills guests left
+without paying and the counter orders not yet finished: tap it and choose one to open it.
 
 ## Choose a document and printer {#invoice-printer}
 
@@ -767,7 +768,7 @@ supervisor or manager and ask them to enter their PIN.
 Only that bill’s unserved food is stopped, with cancellation slips for the station. The other bills
 keep their food, so you can still serve a paid guest’s dessert. What is still owed on the bill is
 recorded as unpaid; any amount already paid is kept. When the guest comes back to pay, open the bill
-under **Unpaid bills** in **Find a bill** and take the rest there. The table stays open while another bill needs closing
+from the bills strip at the top of **Find a bill** and take the rest there. The table stays open while another bill needs closing
 or paid food still needs serving. Serve the remaining food, then choose **Finish table** when
 everyone has finished.
 

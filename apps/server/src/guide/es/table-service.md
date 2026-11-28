@@ -230,9 +230,9 @@ recibes uno por un cambio que nadie de tu personal ha hecho, revisa la cuenta en
 **Buscar cuenta** muestra las ventas terminadas, de la más reciente a la más antigua. Busca por
 número, mesa, nombre, últimas cifras de una tarjeta o un importe, como 80,52. Se abre con las ventas
 de hoy: para una anterior, elige los días en el botón debajo de la búsqueda, como **Cualquier fecha** o
-**Desde / Hasta**. Encima de las ventas,
-**Cuentas sin pagar** muestra las cuentas de clientes que se fueron sin pagar, y **Pedidos de
-mostrador**, los pedidos de mostrador aún sin terminar: elige uno para abrirlo.
+**Desde / Hasta**. Los botones de al lado muestran las ventas de una persona o de un tipo, como
+las devoluciones. Encima de las ventas, una franja cuenta las cuentas de clientes que se fueron sin
+pagar y los pedidos de mostrador aún sin terminar: tócala y elige uno para abrirlo.
 
 ## Elegir un documento y una impresora {#invoice-printer}
 
@@ -816,7 +816,7 @@ elige un responsable o encargado y pídele que introduzca su PIN.
 Solo se detiene la comida pendiente de servir de esa cuenta, con tickets de cancelación para la
 estación. Las demás cuentas conservan su comida, así que puedes servir el postre de quien ya ha
 pagado. Se registra como pendiente lo que aún se debe de la cuenta; lo ya pagado se conserva. Cuando
-el cliente vuelva a pagar, abre la cuenta en **Cuentas sin pagar**, en **Buscar cuenta**, y cobra allí lo que falta. La
+el cliente vuelva a pagar, abre la cuenta desde la franja de cuentas, arriba en **Buscar cuenta**, y cobra allí lo que falta. La
 mesa sigue abierta mientras quede otra cuenta por cerrar o comida pagada por servir. Sirve lo que
 queda y elige **Cerrar mesa** cuando todos hayan terminado.
 

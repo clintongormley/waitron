@@ -93,6 +93,28 @@ async function choose(el: Screen, preset: string) {
   );
   await userEvent.click(menu.querySelector<HTMLElement>(`[data-preset="${preset}"]`)!);
 }
+type Sheet = HTMLElement & { updateComplete: Promise<unknown> };
+const sheetOf = (el: Screen, name: string) =>
+  el.shadowRoot!.querySelector<Sheet>(`wt-row-actions[data-sheet="${name}"]`);
+const isOpen = (menu: Sheet) =>
+  menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open");
+async function openSheet(el: Screen, name: string) {
+  const menu = await vi.waitFor(() => {
+    const found = sheetOf(el, name);
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  await menu.updateComplete;
+  await userEvent.click(menu.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
+  await vi.waitFor(() => expect(isOpen(menu)).toBe(true));
+  return menu;
+}
+const rowLabel = (button: Element) =>
+  button.querySelector<HTMLElement & { label: string }>("wt-menu-row")!.label;
+async function pick(el: Screen, chip: string, choice: string) {
+  const menu = await openSheet(el, chip);
+  await userEvent.click(menu.querySelector<HTMLElement>(`[data-choice="${choice}"]`)!);
+}
 const answering = (rows: TransactionRow[], total = rows.length) =>
   findBillApi(async (url) =>
     json(
@@ -121,7 +143,9 @@ it("formats both lists in the venue time zone even when the browser uses another
   await ready(el);
   expect(words(row(el).querySelector("[data-time]"))).toBe("23:30");
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-owed]")?.textContent).toContain("14/10/2026"),
+    expect(words(sheetOf(el, "owed-strip")?.querySelector("[data-strip-detail]"))).toContain(
+      "14/10/2026",
+    ),
   );
 });
 it.each([
@@ -1240,6 +1264,44 @@ it.each(["a new search", "a new API context"])(
     expect(el.shadowRoot!.activeElement).toBeNull();
   },
 );
+it.each([
+  ["staff", "staffId", "staff-2", ["Any staff", "Former worker"], "Former worker"],
+  [
+    "kind",
+    "type",
+    "corrective",
+    ["Any kind", "Sale", "Full invoice", "Corrective receipt or invoice", "Refund"],
+    "Corrective receipt or invoice",
+  ],
+])(
+  "the %s chip's choice reads the list again once with it",
+  async (chip, param, choice, labels, shownAs) => {
+    const { el, fetcher } = await mount();
+    await ready(el);
+    expect(words(sheetOf(el, chip)!.querySelector('[slot="trigger"]'))).toBe(labels[0]);
+    const rows = [...(await openSheet(el, chip)).querySelectorAll("[data-choice]")];
+    expect(rows.map(rowLabel)).toEqual(labels);
+    expect(rows.map((r) => r.getAttribute("aria-checked"))).toEqual(
+      labels.map((_, index) => String(index === 0)),
+    );
+    await userEvent.click(rows.find((r) => r.getAttribute("data-choice") === choice)!);
+    await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
+    await ready(el);
+    expect(Object.fromEntries(requests(fetcher)[1]!.searchParams)).toEqual({
+      q: "",
+      page: "0",
+      preset: "today",
+      [param]: choice,
+    });
+    expect(words(sheetOf(el, chip)!.querySelector('[slot="trigger"]'))).toBe(shownAs);
+    await pick(el, chip, choice);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(requests(fetcher)).toHaveLength(2);
+    await pick(el, chip, "any");
+    await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(3));
+    expect(requests(fetcher)[2]!.searchParams.has(param)).toBe(false);
+  },
+);
 it("offers no Show more when every sale is shown, and says when nothing matches", async () => {
   const { el } = await mount(answering([transactionRow()], 1));
   await ready(el);
@@ -1266,7 +1328,7 @@ const openCorrection = (patch: Record<string, unknown> = {}) => ({
   ...patch,
 });
 
-it("lists the corrections under way and opens the one chosen", async () => {
+it("lists the refunds under way in a lifted strip whose sheet opens the one chosen", async () => {
   const correction = {
     id: "correction-1",
     saleId: "sale-1",
@@ -1281,24 +1343,45 @@ it("lists the corrections under way and opens the one chosen", async () => {
     legs: [],
     invoiceNumber: "T/0012",
   };
-  const { el, fetcher } = await mount(findBillApi(undefined, [correction]));
+  const waiting = openCorrection({ id: "correction-2", invoiceNumber: "T/0013", pending: "15.00" });
+  const { el, fetcher } = await mount(findBillApi(undefined, [waiting, correction]));
   await ready(el);
-  const button = await vi.waitFor(() => {
-    const found = el.shadowRoot!.querySelector<HTMLElement>('[data-correction="correction-1"]');
+  const strip = await vi.waitFor(() => {
+    const found = sheetOf(el, "refunds-strip");
     expect(found).not.toBeNull();
     return found!;
   });
-  expect(el.shadowRoot!.querySelector("[data-corrections] h2")!.textContent).toBe(
-    "Refunds under way",
+  expect(words(strip.querySelector("[data-strip-title]"))).toBe("2 refunds under way");
+  expect(words(strip.querySelector("[data-strip-detail]"))).toBe(
+    "T/0013 · €15.00 waiting for the card company",
   );
-  expect(button.textContent!.replace(/\s+/g, " ").trim()).toBe(
+  expect(strip.querySelector('[slot="trigger"] wt-icon')!.getAttribute("name")).toBe(
+    "chevron-right",
+  );
+  expect(strip.getAttribute("sheet-heading")).toBe("Refunds under way");
+  expect(requests(fetcher, "/api/invoice-corrections")).toHaveLength(1);
+  await openSheet(el, "refunds-strip");
+  const button = el.shadowRoot!.querySelector<HTMLElement>('[data-correction="correction-1"]')!;
+  expect(rowLabel(button)).toBe(
     "T/0012 · 15/10/2026, 14:00:00 · Overcharged · €4.05 of €6.05 left to refund",
   );
-  expect(requests(fetcher, "/api/invoice-corrections")).toHaveLength(1);
   const opened = vi.fn();
   el.addEventListener("find-correction-open", opened);
   await userEvent.click(button);
   expect(opened.mock.calls[0]![0].detail).toEqual({ correction });
+  expect(isOpen(strip)).toBe(false);
+});
+
+it("says one refund under way and what is left to refund", async () => {
+  const { el } = await mount(findBillApi(undefined, [openCorrection()]));
+  await ready(el);
+  const strip = await vi.waitFor(() => {
+    const found = sheetOf(el, "refunds-strip");
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  expect(words(strip.querySelector("[data-strip-title]"))).toBe("1 refund under way");
+  expect(words(strip.querySelector("[data-strip-detail]"))).toBe("T/0012 · €4.05 left to refund");
 });
 
 it("shows no corrections section when none is under way", async () => {
@@ -1313,17 +1396,13 @@ it("writes a reason exactly as typed, even one holding replacement patterns", as
   const reason = "Paid $& twice {left}";
   const { el } = await mount(findBillApi(undefined, [openCorrection({ reason })]));
   await ready(el);
-  const button = await vi.waitFor(() => {
-    const found = el.shadowRoot!.querySelector<HTMLElement>('[data-correction="correction-1"]');
-    expect(found).not.toBeNull();
-    return found!;
-  });
-  expect(button.textContent!.replace(/\s+/g, " ").trim()).toBe(
+  await openSheet(el, "refunds-strip");
+  expect(rowLabel(el.shadowRoot!.querySelector('[data-correction="correction-1"]')!)).toBe(
     `T/0012 · 15/10/2026, 14:00:00 · ${reason} · €4.05 of €6.05 left to refund`,
   );
 });
 
-it("draws the corrections as rows of the section's full width, a long one cut short at phone width", async () => {
+it("draws the strip 12 px in on the lifted surface, and the sheet's rows whole at phone width", async () => {
   const previous = { width: innerWidth, height: innerHeight };
   await page.viewport(390, 844);
   try {
@@ -1333,21 +1412,34 @@ it("draws the corrections as rows of the section's full width, a long one cut sh
     });
     const { el } = await mount(findBillApi(undefined, [openCorrection(), long]));
     await ready(el);
-    const rows = await vi.waitFor(() => {
-      const found = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-correction]")];
-      expect(found).toHaveLength(2);
-      return found;
-    });
-    const section = el.shadowRoot!.querySelector("[data-corrections]")!.getBoundingClientRect();
+    const strip = await openSheet(el, "refunds-strip");
+    const trigger = strip.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+    const style = getComputedStyle(trigger);
+    const probe = document.createElement("div");
+    probe.style.background = "var(--wt-color-surface-lifted)";
+    el.parentElement!.append(probe);
+    const lifted = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    expect([style.borderRadius, style.backgroundColor]).toEqual(["8px", lifted]);
+    const box = trigger.getBoundingClientRect();
+    const panel = el.getBoundingClientRect();
+    expect([box.left - panel.left, panel.right - box.right]).toEqual([12, 12]);
+    const sheet = strip.shadowRoot!.querySelector('[part="sheet"]')!.getBoundingClientRect();
+    const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-correction]")];
+    expect(rows).toHaveLength(2);
     for (const row of rows) {
-      const box = row.getBoundingClientRect();
-      expect([box.left, box.width]).toEqual([section.left, section.width]);
+      const drawn = row.getBoundingClientRect();
+      expect([drawn.left, drawn.right]).toEqual([sheet.left, sheet.right]);
     }
-    const text = rows[1]!.querySelector<HTMLElement>("[data-correction-text]")!;
-    expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
-    expect(getComputedStyle(text).textOverflow).toBe("ellipsis");
-    expect(rows[1]!.shadowRoot!.querySelector("button")!.getBoundingClientRect().right).toBe(
-      section.right,
+    const text = rows[1]!
+      .querySelector("wt-menu-row")!
+      .shadowRoot!.querySelector<HTMLElement>(".label")!;
+    expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+    expect(text.getBoundingClientRect().height).toBeGreaterThan(
+      rows[0]!
+        .querySelector("wt-menu-row")!
+        .shadowRoot!.querySelector(".label")!
+        .getBoundingClientRect().height,
     );
   } finally {
     await page.viewport(previous.width, previous.height);
@@ -1480,19 +1572,18 @@ it.each([
     "#42 · Counter · Riley · Paid, not handed over · €25.10",
   ],
 ] as const)(
-  "lists %s above the sales and opens it as a bill",
+  "lists %s in the bills strip above the sales and opens it as a bill from its sheet",
   async (_, row, section, heading, words) => {
     const { el } = await mount(owedSource([row]));
     await ready(el);
-    const button = await vi.waitFor(() => {
-      const found = el.shadowRoot!.querySelector<HTMLElement>(
-        `${section} [data-bill="${row.workingOrderId}"]`,
-      );
-      expect(found).not.toBeNull();
-      return found!;
-    });
-    expect(el.shadowRoot!.querySelector(`${section} h2`)!.textContent).toBe(heading);
-    expect(button.textContent!.replace(/\s+/g, " ").trim()).toBe(words);
+    const strip = await openSheet(el, "owed-strip");
+    expect(strip.querySelector("[data-strip-title]")!.textContent).toBe("1 bill still open");
+    expect(strip.querySelector("[data-strip-detail]")!.textContent).toBe(words);
+    const button = el.shadowRoot!.querySelector<HTMLElement>(
+      `${section} [data-bill="${row.workingOrderId}"]`,
+    )!;
+    expect(el.shadowRoot!.querySelector(section)!.getAttribute("aria-label")).toBe(heading);
+    expect(rowLabel(button)).toBe(words);
     const opened = vi.fn();
     el.addEventListener("find-bill-open", opened);
     el.busy = true;
@@ -1503,6 +1594,7 @@ it.each([
     await userEvent.click(button);
     expect(opened).toHaveBeenCalledOnce();
     expect(opened.mock.calls[0]![0].detail).toEqual({ row });
+    expect(isOpen(strip)).toBe(false);
   },
 );
 
@@ -1514,9 +1606,14 @@ it("names the unpaid bills and counter orders in Spanish", async () => {
     expect(el.shadowRoot!.querySelector("[data-counter-orders]")).not.toBeNull(),
   );
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-owed] h2")!.textContent).toBe("Cuentas sin pagar");
-  expect(el.shadowRoot!.querySelector("[data-counter-orders] h2")!.textContent).toBe(
+  expect(el.shadowRoot!.querySelector("[data-owed]")!.getAttribute("aria-label")).toBe(
+    "Cuentas sin pagar",
+  );
+  expect(el.shadowRoot!.querySelector("[data-counter-orders]")!.getAttribute("aria-label")).toBe(
     "Pedidos de mostrador",
+  );
+  expect(el.shadowRoot!.querySelector("[data-strip-title]")!.textContent).toBe(
+    "2 cuentas abiertas",
   );
 });
 
@@ -1646,7 +1743,7 @@ it("tells two unnamed counter orders apart by their order numbers", async () => 
   const texts = await vi.waitFor(() => {
     const found = [...el.shadowRoot!.querySelectorAll("[data-counter-orders] [data-bill]")];
     expect(found).toHaveLength(2);
-    return found.map((button) => button.textContent!.replace(/\s+/g, " ").trim());
+    return found.map(rowLabel);
   });
   expect(texts).toEqual(["#41 · Counter · Parked · €25.10", "#43 · Counter · Parked · €25.10"]);
 });
@@ -1687,6 +1784,7 @@ it("reads the next page of unpaid bills and counter orders when more exist than 
   const bills = () => el.shadowRoot!.querySelectorAll("[data-bill]");
   await vi.waitFor(() => expect(bills()).toHaveLength(50));
   expect(el.shadowRoot!.querySelector('[data-bill="counter-51"]')).toBeNull();
+  const strip = await openSheet(el, "owed-strip");
   const more = el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!;
   expect(more.textContent!.trim()).toBe("Show more");
   await userEvent.click(more);
@@ -1701,6 +1799,7 @@ it("reads the next page of unpaid bills and counter orders when more exist than 
   expect(bills()).toHaveLength(51);
   expect(el.shadowRoot!.querySelector("[data-owed-more]")).toBeNull();
   expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+  expect(isOpen(strip)).toBe(true);
   expect(requests(fetcher, "/api/bills").map((url) => url.searchParams.get("page"))).toEqual([
     "0",
     "1",
@@ -1720,6 +1819,7 @@ it("starts again at the first page of unpaid bills and counter orders on a refre
   await ready(el);
   const bills = () => el.shadowRoot!.querySelectorAll("[data-bill]");
   await vi.waitFor(() => expect(bills()).toHaveLength(50));
+  await openSheet(el, "owed-strip");
   await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!);
   await vi.waitFor(() => expect(bills()).toHaveLength(51));
   el.active = false;
@@ -1742,6 +1842,7 @@ it("marks Show more busy while unpaid bills and counter orders are read, and rea
   await ready(el);
   const bills = () => el.shadowRoot!.querySelectorAll("[data-bill]");
   await vi.waitFor(() => expect(bills()).toHaveLength(50));
+  await openSheet(el, "owed-strip");
   const more = el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!;
   expect(more.hasAttribute("loading")).toBe(false);
   await userEvent.click(more);
