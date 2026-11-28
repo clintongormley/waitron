@@ -169,9 +169,10 @@ export const sentRowStyles = [
       -webkit-user-select: none;
       user-select: none;
     }
-    /* The quantity sits on the name's first line, so a second line does not move it. */
+    /* The quantity and price sit on the name's first line, so a second line does not move them. */
     .sent-row-open > .row-qty,
-    .sent-row-open > .row-text {
+    .sent-row-open > .row-text,
+    .sent-row-open > .row-price {
       align-self: baseline;
     }
     button.sent-row-open {

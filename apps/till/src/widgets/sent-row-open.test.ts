@@ -942,6 +942,33 @@ it.each([390, 800, 1280])(
   },
 );
 
+it.each([390, 844, 1280])(
+  "at %i wide the price sits on the name's first line, closed or open, its foot level with the name's",
+  async (width) => {
+    await page.viewport(width, 800);
+    const el = await mount(
+      sentCurrent([
+        sentDish("croquettes", { quantity: "3.000", servedQuantity: "1.000", note: "no salt" }),
+        sentDish("water", { lineNo: 2, servedQuantity: "1.000", servedAt: at(50) }),
+        sentDish("sirloin", { lineNo: 3 }),
+      ]),
+    );
+    const onNameLine = (line: string) => {
+      const li = find(el, toggle(line))!.closest("li")!;
+      const name = rectOf(li, ".row-name");
+      const price = rectOf(li, ".row-price");
+      expect(price.top, line).toBeGreaterThanOrEqual(name.top - 0.5);
+      expect(Math.abs(price.bottom - name.bottom), line).toBeLessThanOrEqual(1.5);
+    };
+    for (const line of ["croquettes", "water", "sirloin"]) onNameLine(line);
+    for (const line of ["croquettes", "water", "sirloin"]) {
+      await tap(el, toggle(line));
+      expect(find(el, toggle(line))!.closest("li")!.hasAttribute("data-open")).toBe(true);
+      onNameLine(line);
+    }
+  },
+);
+
 /** A colour or length as the page computes `value`, read from a probe in the panel. */
 function computed(el: Panel, property: "color" | "marginTop", value: string): string {
   const probe = document.createElement("span");
