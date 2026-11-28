@@ -1,6 +1,7 @@
 import { readSimulatedCardPayment } from "./receipt-presentation.js";
 import { readInvoiceTyping } from "./invoice-typing.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
+import { departmentSaleOf } from "./invoice-email-contact.js";
 import "./errors.js";
 import { eq } from "drizzle-orm";
 import {
@@ -144,7 +145,7 @@ async function readDocument(
     receiptId?: 1;
     departmentId?: string;
   }) => console.warn("receipt.optional_read_failed", event);
-  const header = await VENUE_SERVICE.readSaleReceiptHeader(tx, saleId);
+  const header = await VENUE_SERVICE.readSaleReceiptHeader(tx, await departmentSaleOf(tx, saleId));
   const current = await readReceiptLanguage(tx);
   const department =
     header?.departmentId == null

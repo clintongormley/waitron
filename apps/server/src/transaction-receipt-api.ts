@@ -68,7 +68,13 @@ export function mountTransactionReceiptApi(
   ) {
     const scope = await resolveTransactionScope(tx, id);
     const [sale] = await tx
-      .select({ id: sales.id, workingOrderId: sales.workingOrderId })
+      .select({
+        id: sales.id,
+        workingOrderId: sales.workingOrderId,
+        counterpartyTaxId: sales.counterpartyTaxId,
+        correctsSaleId: sales.correctsSaleId,
+        replacesOriginal: sales.replacesOriginal,
+      })
       .from(sales)
       .where(eq(sales.id, id));
     if (sale === undefined || sale.workingOrderId !== null)
@@ -87,16 +93,7 @@ export function mountTransactionReceiptApi(
     session: Parameters<typeof checkZones>[1],
     id: string,
   ): Promise<string> {
-    await orderlessSale(tx, session, id);
-    const [sale] = await tx
-      .select({
-        counterpartyTaxId: sales.counterpartyTaxId,
-        correctsSaleId: sales.correctsSaleId,
-        replacesOriginal: sales.replacesOriginal,
-      })
-      .from(sales)
-      .where(eq(sales.id, id));
-    if (!deliversAsFullInvoice(sale!))
+    if (!deliversAsFullInvoice(await orderlessSale(tx, session, id)))
       throw new AppError("invoice_delivery.full_invoice_required", {});
     return id;
   }

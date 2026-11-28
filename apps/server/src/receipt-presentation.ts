@@ -4,6 +4,7 @@ import { payments } from "@waitron/payments";
 import { readReceiptLanguage } from "@waitron/menu";
 import { resolveReceiptTrim, type ReceiptPresentation } from "@waitron/shared";
 import { VENUE_SERVICE } from "./modules.js";
+import { departmentSaleOf } from "./invoice-email-contact.js";
 import { readVenueAddressAndLine } from "./venue-address.js";
 import { readPresentations } from "@waitron/media";
 import { readVenueLogoName } from "./receipt-venue-logo.js";
@@ -41,7 +42,7 @@ export async function readReceiptPresentation(
     venueAddressLine: string;
   }
 > {
-  const header = await VENUE_SERVICE.readSaleReceiptHeader(tx, saleId);
+  const header = await VENUE_SERVICE.readSaleReceiptHeader(tx, await departmentSaleOf(tx, saleId));
   const current = await readReceiptLanguage(tx);
   const diagnostic = (event: { operation: string; code: string; departmentId?: string }) =>
     console.warn("receipt.optional_read_failed", event);
