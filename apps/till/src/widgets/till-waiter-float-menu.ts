@@ -75,6 +75,7 @@ export class TillWaiterFloatMenu extends LitElement {
         margin-block-start: var(--wt-space-2);
       }
       .actions wt-button::part(button) {
+        justify-content: center;
         min-block-size: calc(var(--wt-tap-min) - var(--wt-space-1) / 2);
       }
     `,

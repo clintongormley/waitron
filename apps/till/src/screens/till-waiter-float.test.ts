@@ -81,6 +81,7 @@ it("shows a waiter what they hold in More, with settlement available on the draw
   await expect.element(page.getByText("€203.40")).toBeVisible();
   const settle = page.getByRole("button", { name: "Settle", exact: true });
   expect(parseFloat(getComputedStyle(settle.element()).borderTopWidth)).toBeGreaterThan(0);
+  expect(getComputedStyle(settle.element()).justifyContent).toBe("center");
   await userEvent.click(settle);
   expect(open).toHaveBeenCalledWith({ floatId: "float", mode: "settle", opener: menu });
 
