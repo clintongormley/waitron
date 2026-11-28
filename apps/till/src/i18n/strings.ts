@@ -1975,7 +1975,7 @@ export const en = {
   "waiter_float.guest_cash_you": "Cash you took from guests",
   "waiter_float.expected": "You should hold",
   "waiter_float.count_note":
-    "Count the cash you hold, then put it in the drawer. If it stays shut, use the key.",
+    "The drawer opens by itself. If it stays shut, use the key. Count the cash you hold, then put it in.",
   "waiter_float.count_amount": "The cash you hold",
   "waiter_float.taken": "Float taken",
   "waiter_float.guest_cash": "Cash from guests",
@@ -1983,7 +1983,7 @@ export const en = {
   "waiter_float.payments": "{n} payments",
   "waiter_float.payment_one": "1 payment",
   "waiter_float.return_note":
-    "{amount} goes into the {printer}. The difference is recorded against you.",
+    "{amount} goes into {printer}. The difference is recorded against you.",
   "waiter_float.finish": "Finish · float settled",
   "waiter_float.finished_even": "Float settled. The count matched.",
   "waiter_float.finished_short": "Float settled. Short by {amount}.",
@@ -4639,7 +4639,7 @@ export const es: Record<StringKey, string> = {
   "waiter_float.guest_cash_you": "Efectivo que has cobrado",
   "waiter_float.expected": "Deberías tener",
   "waiter_float.count_note":
-    "Cuenta el efectivo que tienes y ponlo en el cajón. Si sigue cerrado, usa la llave.",
+    "El cajón se abre solo. Si sigue cerrado, usa la llave. Cuenta el efectivo que tienes y ponlo dentro.",
   "waiter_float.count_amount": "El efectivo que tienes",
   "waiter_float.taken": "Fondo retirado",
   "waiter_float.guest_cash": "Efectivo de clientes",

@@ -39,10 +39,15 @@ export class TillWaiterFloatMenu extends LitElement {
       p {
         margin: 0;
       }
+      dl {
+        display: grid;
+        row-gap: calc(var(--wt-space-1) / 2);
+      }
       dl > div {
         display: flex;
         justify-content: space-between;
         gap: var(--wt-space-2);
+        padding-block: calc(var(--wt-space-1) / 2);
       }
       dt {
         color: var(--wt-color-text-muted);
@@ -54,8 +59,8 @@ export class TillWaiterFloatMenu extends LitElement {
       }
       .expected {
         border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
-        margin-block-start: var(--wt-space-2);
-        padding-block-start: var(--wt-space-2);
+        margin-block-start: calc(var(--wt-space-1) / 2);
+        padding-block-start: calc(var(--wt-space-1) + var(--wt-space-1) / 2);
       }
       .expected dt {
         font-size: var(--wt-text-control-font-size);

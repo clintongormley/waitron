@@ -56,6 +56,9 @@ export class TillWaiterFloat extends LitElement {
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: var(--wt-space-2);
       }
+      .quick wt-choice-tile::part(button) {
+        min-block-size: var(--wt-dropdown-row-height);
+      }
       .quick wt-choice-tile::part(label) {
         text-align: center;
       }
@@ -67,6 +70,14 @@ export class TillWaiterFloat extends LitElement {
         margin-block-end: var(--wt-space-1);
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
+      }
+      .from-drawer {
+        --wt-radius-lg: var(--wt-radius-md);
+        --wt-space-4: var(--wt-space-3);
+        font-size: var(--wt-text-control-font-size);
+        line-height: calc(
+          var(--wt-dropdown-row-height) - 2 * (var(--wt-space-3) + var(--wt-field-line-width))
+        );
       }
       .note {
         background: var(--wt-color-surface-lifted);
@@ -80,7 +91,9 @@ export class TillWaiterFloat extends LitElement {
       wt-amount-block::part(amount) {
         font-size: calc(var(--wt-font-size-payment-amount) + var(--wt-space-1) / 2);
       }
-      [slot="breakdown"],
+      [slot="breakdown"] {
+        font-size: var(--wt-font-size-md);
+      }
       small {
         display: block;
         color: var(--wt-color-text-muted);
@@ -93,6 +106,9 @@ export class TillWaiterFloat extends LitElement {
         --wt-till-keypad-font-size: var(--wt-font-size-lg);
         --wt-till-keypad-gap: calc(var(--wt-space-2) - var(--wt-space-1) / 2);
       }
+      .result {
+        --wt-radius-lg: calc(var(--wt-radius-md) + var(--wt-radius-sm));
+      }
       dl {
         margin: calc(-1 * var(--wt-space-4));
       }
@@ -101,7 +117,10 @@ export class TillWaiterFloat extends LitElement {
         align-items: center;
         justify-content: space-between;
         gap: var(--wt-space-2);
-        padding: var(--wt-space-3);
+        padding: var(--wt-space-3) calc(var(--wt-space-3) + var(--wt-space-1) / 2);
+      }
+      dt {
+        font-size: var(--wt-text-control-font-size);
       }
       dl > div + div {
         border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
@@ -320,7 +339,7 @@ export class TillWaiterFloat extends LitElement {
         <dt>${label}${detail ? html`<small>${detail}</small>` : nothing}</dt>
         <dd>${money(amount)}</dd>
       </div>`;
-    return html` <wt-card data-float-focus tabindex="-1">
+    return html` <wt-card class="result" data-float-focus tabindex="-1">
         <dl>
           ${row(t("waiter_float.taken"), summary.taken, additions)}
           ${row(t("waiter_float.guest_cash"), summary.guestCash, countText(summary.paymentCount, "waiter_float.payments", "waiter_float.payment_one"))}
@@ -405,7 +424,7 @@ export class TillWaiterFloat extends LitElement {
           @wt-back=${() => void this.#dialog().requestClose("navigation")}
         ></wt-top-bar>
         <div class="content">
-          ${withdrawal ? html`<div><span class="from">${t("waiter_float.from")}</span><wt-card>${this.printerName}</wt-card></div>` : nothing}
+          ${withdrawal ? html`<div><span class="from">${t("waiter_float.from")}</span><wt-card class="from-drawer">${this.printerName}</wt-card></div>` : nothing}
           ${
             stage === "start"
               ? this.busy

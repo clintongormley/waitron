@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { TillWaiterFloat } from "./till-waiter-float.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import type { TillShell } from "../widgets/till-shell.js";
 import "../till-app.js";
@@ -54,6 +54,13 @@ it("opens a withdrawal from More and replaces the suggested amount when staff ty
   expect(amount.textContent).toContain("€100.00");
   const quick = panel.shadowRoot!.querySelector("wt-choice-tile")!;
   expect(amount.getBoundingClientRect().bottom).toBeLessThan(quick.getBoundingClientRect().top);
+  const tile = quick.shadowRoot!.querySelector("button")!;
+  const drawer = panel.shadowRoot!.querySelector("wt-card")!;
+  expect(drawer.getBoundingClientRect().height).toBe(48);
+  expect(getComputedStyle(drawer.shadowRoot!.querySelector(".card")!).borderTopLeftRadius).toBe(
+    "8px",
+  );
+  expect(tile.getBoundingClientRect().height).toBe(48);
   await userEvent.keyboard("20{Enter}");
   expect(withdraw).toHaveBeenCalledExactlyOnceWith({
     amount: "20.00",
@@ -80,6 +87,11 @@ it("shows a waiter what they hold in More, with settlement available on the draw
   menu.show();
   await vi.waitFor(() => expect(page.getByText("You should hold")).toBeVisible());
   await expect.element(page.getByText("€203.40")).toBeVisible();
+  const first = page.getByText("Your float", { exact: true }).element();
+  const next = page.getByText("Cash you took from guests", { exact: true }).element();
+  expect(
+    next.getBoundingClientRect().top - first.getBoundingClientRect().top,
+  ).toBeGreaterThanOrEqual(22);
   const settle = page.getByRole("button", { name: "Settle", exact: true });
   expect(parseFloat(getComputedStyle(settle.element()).borderTopWidth)).toBeGreaterThan(0);
   expect(getComputedStyle(settle.element()).justifyContent).toBe("center");
@@ -131,10 +143,29 @@ it("reveals the expected cash after saving the blind count and submits only one 
     .element(page.getByText("Waitron shows what it expected after you save."))
     .toBeVisible();
   expect(el.shadowRoot!.textContent).not.toContain("€203.40");
+  await expect
+    .element(
+      page.getByText("The drawer opens by itself. If it stays shut, use the key.", {
+        exact: false,
+      }),
+    )
+    .toBeVisible();
+  const hint = page.getByText("Waitron shows what it expected after you save.").element();
+  expect(getComputedStyle(hint).fontSize).toBe("14px");
   await userEvent.keyboard("200{Enter}");
   await expect.element(page.getByText("€203.40")).toBeVisible();
   await expect.element(page.getByText("Short by")).toBeVisible();
   await expect.element(page.getByText("6 payments")).toBeVisible();
+  expect(getComputedStyle(page.getByText("You counted", { exact: true }).element()).fontSize).toBe(
+    "16px",
+  );
+  const result = el.shadowRoot!.querySelector("wt-card")!;
+  expect(getComputedStyle(result.shadowRoot!.querySelector(".card")!).borderTopLeftRadius).toBe(
+    "12px",
+  );
+  await expect
+    .element(page.getByText("€200.00 goes into Bar drawer.", { exact: false }))
+    .toBeVisible();
   await expect.element(page.getByText("€100.00 at 11:58 · €20.00 at 14:35")).toBeVisible();
   await userEvent.click(page.getByRole("button", { name: "Count again" }));
   expect(el.shadowRoot!.textContent).not.toContain("€203.40");
@@ -229,4 +260,27 @@ it("offers settlement and disables Add while a saved count awaits Finish", async
   )!.show();
   await expect.element(page.getByRole("button", { name: "Add to float" })).toBeDisabled();
   await expect.element(page.getByRole("button", { name: "Settle", exact: true })).toBeEnabled();
+});
+
+it("keeps the Spanish settlement heading clear of Back at phone width", async () => {
+  try {
+    await pageAt(360, 844);
+    setLocale("es-ES");
+    const { el } = await mountWidget<TillWaiterFloat>("till-waiter-float", {
+      api: { startWaiterFloatCount: vi.fn().mockResolvedValue({ count: null, printerId: "bar" }) },
+      printerId: "bar",
+      printerName: "Cajón de la barra",
+      operatorName: "Ana Ruiz",
+      intent: { floatId: "float", mode: "settle", opener: null },
+    });
+    const root = el.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!;
+    const back = root.querySelector(".back")!;
+    const title = root.querySelector<HTMLElement>(".title")!;
+    expect(title.textContent).toBe("Liquidar tu fondo de cambio");
+    expect(getComputedStyle(title).textOverflow).toBe("ellipsis");
+    expect(back.getBoundingClientRect().right).toBeLessThan(title.getBoundingClientRect().left);
+    expect(title.getBoundingClientRect().right).toBeLessThanOrEqual(360);
+  } finally {
+    await resetPage();
+  }
 });
