@@ -558,6 +558,10 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
     en: "Could not verify the passkey. Try again.",
     es: "No se pudo verificar la passkey. Vuelve a intentarlo.",
   },
+  "passkey.wrong_address": {
+    en: "Passkeys cannot be used at this address. Open the box at {address} to use one.",
+    es: "Las passkeys no se pueden usar en esta dirección. Abre el servidor en {address} para usarlas.",
+  },
   "passkey.challenge_expired": {
     en: "The passkey request expired, try again",
     es: "La solicitud de passkey ha caducado, inténtalo de nuevo",
@@ -2128,6 +2132,10 @@ export function fieldOf(error: unknown): string {
   return typeof params?.field === "string" ? params.field : "_form";
 }
 
+/** The words' values a refusal carries, for `codeMessage`. */
+export const paramsOf = (error: unknown) =>
+  (error as { params?: Parameters<typeof codeMessage>[2] } | null)?.params;
+
 export function codeMessage(
   code: string,
   locale: string = currentLocale(),
@@ -2144,6 +2152,7 @@ export function codeMessage(
     primaryAt?: unknown;
     standbyAt?: unknown;
     limit?: unknown;
+    address?: unknown;
   },
 ): string {
   if (
@@ -2154,6 +2163,8 @@ export function codeMessage(
     return registeredCodeMessage(code, locale)
       .replace("{primaryAt}", formatRecentMinute(params.primaryAt))
       .replace("{standbyAt}", formatRecentMinute(params.standbyAt));
+  if (code === "passkey.wrong_address" && typeof params?.address === "string")
+    return registeredCodeMessage(code, locale).replace("{address}", () => params.address as string);
   if (code === "mirror.membership_full" && typeof params?.limit === "number")
     return registeredCodeMessage(code, locale).replace("{limit}", String(params.limit));
   if (

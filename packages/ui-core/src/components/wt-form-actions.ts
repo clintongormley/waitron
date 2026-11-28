@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
 
@@ -17,7 +17,7 @@ export const formMessageStyles = css`
 
 /** A form's one message about a failed submission, on its own line; nothing when it is empty.
  * Its shadow root must include `formMessageStyles`. */
-export function formMessage(message: string) {
+export function formMessage(message: string | TemplateResult) {
   return message === ""
     ? nothing
     : html`<p class="form-message" role="alert" data-error>${message}</p>`;

@@ -507,6 +507,35 @@ describe("refusals", () => {
     expect(el.refuse(error)).toBe(codeMessage("passkey.verification_failed"));
   });
 
+  it.each([
+    [
+      "names the box's own address when the browser refuses a passkey for this page's address",
+      "waitron.local",
+      "https://waitron.local",
+      "Passkeys cannot be used at this address. Open the box at https://waitron.local to use one.",
+    ],
+    [
+      "still says the passkey could not be verified when the browser refuses it at the passkey's own address",
+      location.hostname,
+      location.origin,
+      codeMessage("passkey.verification_failed"),
+    ],
+  ])("%s", async (_, rpId, origin, message) => {
+    const own = profile({ passkeys: [PASSKEY] });
+    const api = stubApi(own);
+    api.freshSignInPasskeyOptions.mockResolvedValueOnce({
+      challengeHandle: "h1",
+      options: { challenge: "AQID", rpId },
+      origin,
+    });
+    const { el } = await mount(own, api);
+    vi.mocked(navigator.credentials.get).mockRejectedValueOnce(
+      new DOMException("x", "SecurityError"),
+    );
+    const error = await el.signIn("passkey").catch((thrown: unknown) => thrown);
+    expect(el.refuse(error)).toBe(message);
+  });
+
   it("hands a passkey the server refuses back for the bottom message", async () => {
     const { el } = await mount(profile({ passkeys: [PASSKEY] }));
     expect(el.refuse({ code: "passkey.verification_failed", status: 401 })).toBe(

@@ -324,6 +324,7 @@ it("tracks an explicit passkey verification through Stop without cancelling its 
   const verify = vi.fn(() => submitted.promise);
   h.api.passkeyAuthOptions = vi.fn(async () => ({
     challengeHandle: "synthetic-handle",
+    origin: location.origin,
     options: { challenge: "AQID" },
   }));
   h.api.passkeyAuthVerify = verify;

@@ -101,6 +101,7 @@ To confirm a new email address, enter the code sent there. If email is not set u
 
 In **Security**, choose **Add passkey** beside **Passkeys**.
 Follow your password manager’s prompt to add it. To remove a passkey, choose **Remove** beside it.
+On the venue's network, add and use passkeys at `https://waitron.local`, not at the box's IP address.
 
 If your venue has a staff address for access from outside, sign in there with your usual email
 and password. To use a passkey at that address, open **Account settings** there and add one,

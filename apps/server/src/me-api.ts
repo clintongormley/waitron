@@ -148,13 +148,11 @@ export function mountMeApi(app: Hono, deps: MeApiDeps, log: Logger): void {
   app.post("/management-api/session/me/fresh-sign-in/passkey-options", admitsInspector, (c) =>
     runPasskeyOptions(c, log, async () => {
       const token = requireManagementSession(c);
+      const site = managementSite(c, proofSite);
       const result = await asStaff((tx) =>
-        beginOwnPasskeyCheck(tx, {
-          managementSessionId: token,
-          rpId: managementSite(c, proofSite).rpId,
-        }),
+        beginOwnPasskeyCheck(tx, { managementSessionId: token, rpId: site.rpId }),
       );
-      return c.json(result);
+      return c.json({ ...result, origin: site.origin });
     }),
   );
 

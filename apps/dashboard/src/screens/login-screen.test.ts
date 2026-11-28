@@ -1447,6 +1447,78 @@ describe("login-screen", () => {
     expect(message.top - hint.bottom).toBeCloseTo(23, 0);
   });
 
+  it("names the box's own address, as a link, when the browser refuses a passkey for this page's address", async () => {
+    const api = stubApi({
+      passkeyAuthOptions: vi.fn().mockResolvedValue({
+        challengeHandle: "h1",
+        options: { challenge: "AQID", rpId: "waitron.local" },
+        origin: "https://waitron.local",
+      }),
+    });
+    vi.mocked(navigator.credentials.get).mockRejectedValueOnce(
+      new DOMException("x", "SecurityError"),
+    );
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
+    await continueWithEmail(el);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=passkey-login]")!.click();
+    await vi.waitFor(async () =>
+      expect((await bottomMessageOf(el))?.textContent?.trim()).toBe(
+        codeMessage("passkey.wrong_address", undefined, { address: "https://waitron.local" }),
+      ),
+    );
+    const link = (await bottomMessageOf(el))!.querySelector("a");
+    expect(link?.getAttribute("href")).toBe("https://waitron.local");
+    expect(link?.textContent).toBe("https://waitron.local");
+    expect(el.shadowRoot!.querySelector("[data-test=passkey-recovery-choices]")).not.toBeNull();
+  });
+
+  it("still says the passkey could not be verified when the browser refuses it at the passkey's own address", async () => {
+    const api = stubApi({
+      passkeyAuthOptions: vi.fn().mockResolvedValue({
+        challengeHandle: "h1",
+        options: { challenge: "AQID", rpId: location.hostname },
+        origin: location.origin,
+      }),
+    });
+    vi.mocked(navigator.credentials.get).mockRejectedValueOnce(
+      new DOMException("x", "SecurityError"),
+    );
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
+    await continueWithEmail(el);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=passkey-login]")!.click();
+    await vi.waitFor(async () =>
+      expect(await bottomOf(el)).toBe(codeMessage("passkey.verification_failed")),
+    );
+    expect((await bottomMessageOf(el))!.querySelector("a")).toBeNull();
+  });
+
+  it("names the box's own address when the passkey offer's Add is refused for this page's address", async () => {
+    const stubs = passkeyRegistrationStubs() as {
+      passkeyRegisterOptions: ReturnType<typeof vi.fn>;
+    };
+    stubs.passkeyRegisterOptions.mockResolvedValue({
+      challengeHandle: "register",
+      options: {
+        challenge: "AQID",
+        rp: { name: "Waitron", id: "waitron.local" },
+        user: { id: "BAUG", name: "clinton@example.com", displayName: "Clinton" },
+        pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+      },
+      origin: "https://waitron.local",
+    });
+    const { el, api } = await mountPasskeyOffer(stubs as unknown as Partial<DashboardApi>);
+    vi.mocked(navigator.credentials.create).mockRejectedValueOnce(
+      new DOMException("x", "SecurityError"),
+    );
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=setup-passkey]")!.click();
+    await flush(el);
+    expect(api.passkeyRegisterVerify).not.toHaveBeenCalled();
+    expect(await bottomOf(el)).toBe(
+      codeMessage("passkey.wrong_address", undefined, { address: "https://waitron.local" }),
+    );
+    expect(el.shadowRoot!.querySelector("[data-test=setup-passkey]")).not.toBeNull();
+  });
+
   it("falls back to passkey.verification_failed when a rejected passkey step carries no code", async () => {
     const api = stubApi({ passkeyAuthOptions: vi.fn().mockRejectedValue({}) });
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });

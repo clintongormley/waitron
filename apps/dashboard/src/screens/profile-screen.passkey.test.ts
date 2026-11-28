@@ -63,6 +63,7 @@ const CREDENTIAL = {
   toJSON: vi.fn(),
 } as unknown as PublicKeyCredential;
 
+const realCreate = navigator.credentials.create.bind(navigator.credentials);
 let activeAtPrompt: boolean[];
 beforeEach(() => {
   activeAtPrompt = [];
@@ -159,6 +160,7 @@ it("shows the press is being worked on, keeps the focus on Add passkey, and send
 it.each([
   ["already registered", "InvalidStateError", "passkey.already_registered"],
   ["authenticator failed", "UnknownError", "passkey.verification_failed"],
+  ["refused at the passkey's own address", "SecurityError", "passkey.verification_failed"],
 ])(
   "says under Passkeys that the prompt was refused (%s), until the next press",
   async (message, name, code) => {
@@ -178,6 +180,28 @@ it.each([
     expect(refusal(el)).toBeNull();
   },
 );
+
+it("names the box's own address when the browser refuses a passkey for this page's address", async () => {
+  const api = stubApi({
+    passkeyRegisterOptions: vi.fn().mockResolvedValue({
+      ...CHALLENGE,
+      options: { ...CHALLENGE.options, rp: { name: "Waitron", id: "waitron.local" } },
+      origin: "https://waitron.local",
+    }),
+  });
+  const { el } = await mount(api);
+  vi.mocked(navigator.credentials.create).mockImplementation(realCreate);
+  await press(el);
+  await vi.waitFor(() =>
+    expect(refusal(el)?.textContent?.trim()).toBe(
+      "Passkeys cannot be used at this address. Open the box at https://waitron.local to use one.",
+    ),
+  );
+  const link = refusal(el)!.querySelector("a");
+  expect(link?.getAttribute("href")).toBe("https://waitron.local");
+  expect(link?.textContent).toBe("https://waitron.local");
+  expect(api.passkeyRegisterVerify).not.toHaveBeenCalled();
+});
 
 it("says under Passkeys that the server refused, and drops the sentence once another change opens", async () => {
   const { el } = await mount(
