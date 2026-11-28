@@ -232,7 +232,8 @@ número, mesa, nombre, últimas cifras de una tarjeta o un importe, como 80,52. 
 de hoy: para una anterior, elige los días en el botón debajo de la búsqueda, como **Cualquier fecha** o
 **Desde / Hasta**. Los botones de al lado muestran las ventas de una persona o de un tipo, como
 las devoluciones. Encima de las ventas, una franja cuenta las cuentas de clientes que se fueron sin
-pagar y los pedidos de mostrador aún sin terminar: tócala y elige uno para abrirlo.
+pagar y los pedidos de mostrador aún sin terminar: tócala y elige uno para abrirlo. Las devoluciones
+aún sin terminar están en una franja propia encima de ella: tócala y elige una para continuar.
 
 ## Elegir un documento y una impresora {#invoice-printer}
 
@@ -500,8 +501,8 @@ elegir **Comprobar de nuevo**, o por sí sola), o terminas la devolución desde 
 imprima. Un ticket rectificativo o una factura
 rectificativa que no se imprime solo se puede imprimir desde **Buscar cuenta**.
 
-Si cierras la ventana antes de que vuelva todo el dinero, busca el ticket en **Buscar cuenta**, en
-**Devoluciones en curso**. Si no está, la devolución espera en esta caja: vuelve a abrir
+Si cierras la ventana antes de que vuelva todo el dinero, toca la franja de devoluciones de arriba
+en **Buscar cuenta** y busca allí el ticket. Si no está, la devolución espera en esta caja: vuelve a abrir
 **Devolución** en el ticket para continuar. Si está, elígelo en **Buscar cuenta** para continuar:
 
 - **Devolver … en efectivo** o **Devolver … a la tarjeta** devuelve lo que queda de esa forma.

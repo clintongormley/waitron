@@ -13,7 +13,7 @@ export const helpEn = {
   "help.payment":
     "Choose an amount, an equal share, items, or the whole amount left. On a table, Split equally sets the guests with − and +; at the Counter it asks how many people are still to pay. After a part payment, go on to the next guest.",
   "help.give_money_back":
-    "Refund a guest: for a dish, as goodwill, or the extra paid on top. If you close it before it is all refunded, find the receipt in Find a bill under Refunds under way; if it is not there, open Refund on the receipt again on this till.",
+    "Refund a guest: for a dish, as goodwill, or the extra paid on top. If you close it before it is all refunded, tap the refunds strip at the top of Find a bill and choose the receipt; if it is not there, open Refund on the receipt again on this till.",
   "help.counter.park":
     "Saves this order without taking payment and clears the basket for the next customer. The name is optional. Go back to Counter and tap the parked order to pick it up again.",
   "help.counter.guests":
@@ -76,7 +76,7 @@ export const helpEs: Record<HelpKey, string> = {
   "help.payment":
     "Elige una cantidad, una parte igual, artículos o todo lo que queda. En una mesa, Dividir a partes iguales fija los comensales con − y +; en Mostrador pregunta cuántas personas quedan por pagar. Tras un pago parcial, sigue con el siguiente comensal.",
   "help.give_money_back":
-    "Devuelve dinero a un cliente: por un plato, por cortesía o lo pagado de más. Si la cierras antes de que vuelva todo el dinero, busca el ticket en Buscar cuenta, en Devoluciones en curso; si no está, vuelve a abrir Devolución en el ticket en esta caja.",
+    "Devuelve dinero a un cliente: por un plato, por cortesía o lo pagado de más. Si la cierras antes de que vuelva todo el dinero, toca la franja de devoluciones de arriba en Buscar cuenta y elige el ticket; si no está, vuelve a abrir Devolución en el ticket en esta caja.",
   "help.counter.park":
     "Guarda este pedido sin cobrarlo y vacía la cesta para el siguiente cliente. El nombre es opcional. Vuelve a Mostrador y toca el pedido aparcado para recuperarlo.",
   "help.counter.guests":
