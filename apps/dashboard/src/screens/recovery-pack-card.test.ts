@@ -73,6 +73,7 @@ it("keeps desktop status labels and values side by side at the dashboard card's 
   await expect.poll(() => innerWidth).toBe(1280);
   const el = await mount(stubApi(STATES["up to date"]));
   el.style.maxWidth = getComputedStyle(el).getPropertyValue("--wt-form-max-width");
+  expect(el.getBoundingClientRect().width).toBe(576);
   const label = el.shadowRoot!.querySelector("dt")!.getBoundingClientRect();
   const value = el.shadowRoot!.querySelector("dd")!.getBoundingClientRect();
   expect(label.top).toBe(value.top);

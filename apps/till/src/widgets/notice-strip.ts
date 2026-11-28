@@ -169,7 +169,7 @@ export class TillNoticeStrip extends LitElement {
         color: var(--wt-color-notice-text);
       }
 
-      .strip .hint {
+      .strip .line .hint {
         color: var(--wt-color-notice-hint);
       }
 

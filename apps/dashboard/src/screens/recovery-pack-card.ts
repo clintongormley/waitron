@@ -84,7 +84,7 @@ export class RecoveryPackCard extends LitElement {
       @container (width > 480px) {
         .pack-actions:has(> wt-button:nth-child(3)) {
           display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
+          grid-template-columns: repeat(3, minmax(0, max-content));
           gap: var(--wt-space-2);
           align-items: stretch;
         }

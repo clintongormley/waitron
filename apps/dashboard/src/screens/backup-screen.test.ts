@@ -1,6 +1,6 @@
 import { useLocale } from "../testing/locale-setup.js";
 import { LiveData, hasCodeMessage } from "@waitron/dashboard-kit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -70,6 +70,34 @@ it("offers the manager the recovery pack card first, even with archives and buck
   expect(panel!.canManage).toBe(true);
   expect(el.shadowRoot!.querySelector(".card")!.contains(panel)).toBe(true);
 });
+
+it.each(["en-GB", "es-ES"])(
+  "fits the recovery-pack action labels on one line each on a desktop in %s",
+  async (locale) => {
+    const [width, height] = [innerWidth, innerHeight];
+    onTestFinished(() => page.viewport(width, height));
+    await page.viewport(1280, 700);
+    await expect.poll(() => innerWidth).toBe(1280);
+    setLocale(locale);
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+      api: stubApi({ getRecoveryPackStatus: async () => PACK_UP_TO_DATE }, OFF),
+      canManage: true,
+    });
+    el.style.maxWidth = "928px";
+    const card = el.shadowRoot!.querySelector("dashboard-recovery-pack-card")!;
+    const buttons = () => [...card.shadowRoot!.querySelectorAll(".pack-actions wt-button")];
+    await expect.poll(() => buttons().length).toBe(3);
+
+    const labels = buttons().map((button) => {
+      const label = document.createRange();
+      label.selectNodeContents(button);
+      return new Set(
+        [...label.getClientRects()].filter((rect) => rect.width > 0).map((rect) => rect.top),
+      ).size;
+    });
+    expect(labels).toEqual([1, 1, 1]);
+  },
+);
 
 it("does not offer key replacement without system.manage", async () => {
   const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
