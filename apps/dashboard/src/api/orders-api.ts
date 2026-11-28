@@ -93,7 +93,7 @@ export interface OrderDetailDto {
   /** An open bill's pending discounts, which its lines' totals do not yet take off. */
   discounts: PendingDiscountView[];
   invoices: {
-    kind: "invoice" | "corrective" | "replacement" | "substitution";
+    kind: "invoice" | "corrective" | "replacement";
     invoiceType?: "F1" | "F2";
     recipient?: {
       taxId: string;

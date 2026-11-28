@@ -19,7 +19,6 @@ import {
   saleLines,
   sales,
   saleSettlements,
-  saleSubstitutions,
   tenders,
   workingOrderLines,
   workingOrders,
@@ -623,72 +622,6 @@ it("orderless writes require device proof while reads and handover need no print
   ).toMatchObject({ status: 409, json: { code: "receipt.not_printed" } });
   expect(await jobs()).toEqual(before);
 });
-it("orderless delivery checks every source zone before any status or action", async () => {
-  const firstSale = await saleOf(await placedIssuedBill(venue, "Croquettes"));
-  const secondSale = await saleOf(await placedIssuedBill(venue, "Croquettes"));
-  const own = await projectionInvoice({
-    counterpartyTaxId: "B00000000",
-    counterpartyLegalName: "Recipient",
-    counterpartyCountryCode: "ES",
-    counterpartyAddress: "Address",
-  });
-  const sourceProfile = await profile();
-  const firstOrderId = [firstSale.workingOrderId!, secondSale.workingOrderId!].sort()[0]!;
-  await inTx(venue, async (tx) => {
-    await tx
-      .update(workingOrders)
-      .set({ zoneId: venue.zoneId })
-      .where(eq(workingOrders.id, firstOrderId));
-    await tx.insert(saleSubstitutions).values(
-      [firstSale, secondSale].map((sale) => ({
-        substitutionSaleId: own.id,
-        substitutedSaleId: sale.id,
-      })),
-    );
-    const [zone] = await tx.select().from(floorZones).where(eq(floorZones.id, venue.zoneId));
-    await setProfileServiceAccess(tx, sourceProfile, {
-      departmentId: zone!.departmentId,
-      allowedZoneIds: [venue.zoneId],
-      startingZoneId: venue.zoneId,
-    });
-  });
-  const before = await jobs();
-  for (const [method, suffix] of [
-    ["GET", "deliveries"],
-    ["POST", "deliveries"],
-    ["POST", `deliveries/${randomUUID()}/to-receipt`],
-    ["GET", "receipt-print"],
-    ["POST", "receipt-print/retry"],
-    ["POST", "receipt-print/handover"],
-  ] as const) {
-    const answer = await send(
-      venue.app,
-      venue.cookie,
-      method,
-      `/api/transactions/${own.id}/${suffix}`,
-      method === "GET"
-        ? undefined
-        : { medium: "print", printerId: venue.printerId, requestKey: randomUUID() },
-    );
-    expect(answer, suffix).toMatchObject({
-      status: 403,
-      json: { code: "service_zone.not_allowed" },
-    });
-  }
-  expect(await jobs()).toEqual(before);
-  await inTx(venue, async (tx) => {
-    const [zone] = await tx.select().from(floorZones).where(eq(floorZones.id, venue.zoneId));
-    await setProfileServiceAccess(tx, sourceProfile, {
-      departmentId: zone!.departmentId,
-      allowedZoneIds: [venue.zoneId, venue.counterZone],
-      startingZoneId: venue.zoneId,
-    });
-  });
-  expect(
-    await send(venue.app, venue.cookie, "GET", `/api/transactions/${own.id}/deliveries`),
-  ).toMatchObject({ status: 200 });
-  expect(await jobs()).toEqual(before);
-});
 it.each([false, true])(
   "a historical full invoice retains its own recipient, domicile and offset, paid=%s",
   async (paid) => {
@@ -737,55 +670,6 @@ it.each([false, true])(
     expect(await snapshot()).toEqual(before);
   },
 );
-it("a substitution uses its own receipt, and source-zone access checks all of its original bills", async () => {
-  const order = await placedIssuedBill(venue, "Small beer"),
-    original = await saleOf(order);
-  const substitute = await projectionInvoice({
-    counterpartyTaxId: "B00000000",
-    counterpartyLegalName: "Substitution recipient",
-    counterpartyCountryCode: "ES",
-    counterpartyAddress: "Substitution address",
-  });
-  await inTx(venue, (tx) =>
-    tx
-      .insert(saleSubstitutions)
-      .values({ substitutionSaleId: substitute.id, substitutedSaleId: original.id }),
-  );
-  vi.spyOn(venue.backend, "filedReceiptFor").mockImplementation(async (_tx, id) => ({
-    verificationUrl: `https://stored.test/${id}`,
-    vatBreakdown: [],
-    issuer: { legalName: "Stored issuer", taxId: "61000002T" },
-  }));
-  const answer = await get(substitute.id);
-  expect(answer.status).toBe(200);
-  expect(answer.json).toMatchObject({
-    qr: `https://stored.test/${substitute.id}`,
-    total: "12.10",
-    recipient: { legalName: "Substitution recipient" },
-    lines: [{ descriptions: { "es-ES": "Nombre de cliente congelado" } }],
-  });
-  const profileId = await profile();
-  await inTx(venue, async (tx) => {
-    const [policy] = await tx.select().from(floorZones).where(eq(floorZones.id, venue.counterZone));
-    await setProfileServiceAccess(tx, profileId, {
-      departmentId: policy!.departmentId,
-      allowedZoneIds: [venue.zoneId],
-      startingZoneId: venue.zoneId,
-    });
-  });
-  const before = await jobs();
-  for (const id of [original.id, substitute.id]) {
-    expect(await get(id)).toMatchObject({
-      status: 403,
-      json: { code: "service_zone.not_allowed" },
-    });
-    expect(await reprint(id)).toMatchObject({
-      status: 403,
-      json: { code: "service_zone.not_allowed" },
-    });
-  }
-  expect(await jobs()).toEqual(before);
-});
 it.each(["xx-XX", "", null, 42, ["es-ES"]])(
   "refuses unsupported or nonstring print language %j without an audit or print",
   async (language) => {

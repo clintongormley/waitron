@@ -10,7 +10,6 @@ import {
   sales,
   invoiceSeries,
   correctivesOf,
-  saleSubstitutions,
   tenders,
   billPayments,
   refunds as refundRows,
@@ -58,7 +57,7 @@ export interface OrderLine {
 }
 
 export interface OrderInvoice {
-  kind: "invoice" | "corrective" | "replacement" | "substitution";
+  kind: "invoice" | "corrective" | "replacement";
   invoiceType?: "F1" | "F2";
   recipient?: {
     taxId: string;
@@ -448,21 +447,6 @@ async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoi
     .orderBy(sales.issuedAt, sql`${sales}.rowid`);
   const replacements = correctives.filter((invoice) => invoice.replacesOriginal);
   const corrections = correctives.filter((invoice) => !invoice.replacesOriginal);
-  const substitutes = await tx
-    .select({
-      id: sales.id,
-      number: sales.invoiceNumber,
-      code: invoiceSeries.code,
-      issuedAt: sales.issuedAt,
-      total: sales.total,
-      rungBy: persons.displayName,
-    })
-    .from(saleSubstitutions)
-    .innerJoin(sales, eq(sales.id, saleSubstitutions.substitutionSaleId))
-    .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-    .leftJoin(persons, eq(persons.id, sales.operatorId))
-    .where(eq(saleSubstitutions.substitutedSaleId, saleId))
-    .orderBy(sales.issuedAt, sales.id);
   return [
     ...base.map((invoice): OrderInvoice => ({
       kind: "invoice",
@@ -498,13 +482,6 @@ async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoi
     })),
     ...corrections.map((invoice): OrderInvoice => ({
       kind: "corrective",
-      number: formatInvoiceNumber(invoice.code, invoice.number),
-      issuedAt: invoice.issuedAt,
-      total: centsToDecimal(invoice.total),
-      rungBy: invoice.rungBy,
-    })),
-    ...substitutes.map((invoice): OrderInvoice => ({
-      kind: "substitution",
       number: formatInvoiceNumber(invoice.code, invoice.number),
       issuedAt: invoice.issuedAt,
       total: centsToDecimal(invoice.total),

@@ -10,7 +10,6 @@ import {
   persons,
   sales,
   saleSettlements,
-  saleSubstitutions,
   tenders,
   refunds,
   workingOrders,
@@ -457,36 +456,20 @@ describe("Find Transactions SQL paging", () => {
     ]);
   });
 
-  it("uses every original order's zone for corrections and multi-sale substitutions, and names no order for several", async () => {
+  it("uses the corrected invoice's order's zone for a correction", async () => {
     const counter = await parked(venue, "Small beer");
     const party = await seatedWith(venue, "Tarta");
     const own = await invoice({ workingOrderId: counter });
     const other = await invoice({ workingOrderId: party.tabId });
     const correction = await invoice({ correctsSaleId: other, total: -121 });
-    const substitute = await invoice({ counterpartyTaxId: "B12345674" });
-    await inTx(venue, async (tx) => {
-      for (const id of [own, other])
-        await tx
-          .insert(saleSubstitutions)
-          .values({ substitutionSaleId: substitute, substitutedSaleId: id });
-    });
-    const correctedSubstitute = await invoice({ correctsSaleId: substitute, total: -121 });
     const unzoned = await invoice();
     const condition = (id: ReturnType<typeof sql>) =>
       VENUE_SERVICE.orderInZones(id, [venue.counterZone]);
     const result = await inTx(venue, (tx) => readFindTransactions(tx, query(), condition));
     expect(new Set(result.rows.map((r) => r.saleId))).toEqual(new Set([own, unzoned]));
     expect(result.total).toBe(2);
-    expect((await list()).rows.find((r) => r.saleId === substitute)).toMatchObject({
-      scopeOrderIds: [counter, party.tabId].sort(),
-      orderNumber: null,
-      zoneName: null,
-    });
     expect(await inTx(venue, (tx) => resolveTransactionScope(tx, correction))).toEqual({
       workingOrderIds: [party.tabId],
-    });
-    expect(await inTx(venue, (tx) => resolveTransactionScope(tx, correctedSubstitute))).toEqual({
-      workingOrderIds: [counter, party.tabId].sort(),
     });
     const empty = (id: ReturnType<typeof sql>) => VENUE_SERVICE.orderInZones(id, []);
     expect(

@@ -38,9 +38,6 @@ function scopeRelation(saleId?: string | SQL): SQL {
     union
     select g.sale_id, s.corrects_sale_id from invoice_scope g join sales s on s.id = g.source_sale_id
       where s.corrects_sale_id is not null
-    union
-    select g.sale_id, ss.substituted_sale_id from invoice_scope g
-      join sale_substitutions ss on ss.substitution_sale_id = g.source_sale_id
   ), scope_orders as (
     select g.sale_id, s.working_order_id as order_id from invoice_scope g
       join sales s on s.id = g.source_sale_id where s.working_order_id is not null

@@ -4,7 +4,6 @@ import { formatInvoiceNumber } from "@waitron/core";
 import {
   invoiceSeries,
   sales,
-  saleSubstitutions,
   workingOrders,
   withTransaction,
   type Transaction,
@@ -48,7 +47,6 @@ export async function lookUpInvoices(
       isNotNull(sales.counterpartyTaxId),
       isNotNull(sales.counterpartyLegalName),
       isNull(sales.correctsSaleId),
-      isNull(saleSubstitutions.substitutionSaleId),
       search,
       inZones?.(sql`${workingOrders.id}`),
     );
@@ -66,7 +64,6 @@ export async function lookUpInvoices(
       .from(workingOrders)
       .innerJoin(sales, eq(sales.workingOrderId, workingOrders.id))
       .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-      .leftJoin(saleSubstitutions, eq(saleSubstitutions.substitutionSaleId, sales.id))
       .where(
         filedFull(
           and(eq(invoiceSeries.code, invoice[1]!), eq(sales.invoiceNumber, Number(invoice[2]))),
@@ -102,7 +99,6 @@ export async function lookUpInvoices(
     .from(workingOrders)
     .innerJoin(sales, eq(sales.workingOrderId, workingOrders.id))
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-    .leftJoin(saleSubstitutions, eq(saleSubstitutions.substitutionSaleId, sales.id))
     .where(filedFull());
   const { rows } = await tx.execute<RankedInvoiceRow>(sql`
     with r as materialized ${ranked}
