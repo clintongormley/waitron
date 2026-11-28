@@ -4499,7 +4499,6 @@ it("preserves imported product names and refuses their duplicates without stored
           name,
           pricingUnit: "each",
           unitPrice: "1.00",
-          vatClass: "general",
         }),
       ),
     ).rejects.toMatchObject({ code: "product.name_taken" });

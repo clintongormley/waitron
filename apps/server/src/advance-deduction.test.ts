@@ -11,8 +11,6 @@ import {
   subtractDecimal,
   sumDecimals,
   type Decimal,
-  type VatClass,
-  VAT_RATE_TABLE,
 } from "@waitron/shared";
 import { rateLines, splitGross, vatSignRefused, type PricedLines } from "@waitron/menu";
 import { deductAdvances, type AdvanceCredit } from "./advance-deduction.js";
@@ -22,21 +20,24 @@ const LANGUAGES = ["en-GB", "es-ES"];
 const TEN = decimal("10.00");
 const TWENTY_ONE = decimal("21.00");
 
-function meal(lines: readonly [string, VatClass][]): PricedLines {
-  const gross = lines.map(([amount, vatClass], i) => ({
+/** A line's VAT rate, in force on every date. */
+type Rate = "10.00" | "21.00";
+
+function meal(lines: readonly [string, Rate][]): PricedLines {
+  const gross = lines.map(([amount, rate], i) => ({
     lineNo: i + 1,
     name: `dish ${i + 1}`,
     descriptions: {},
     quantity: "1",
-    vatRates: VAT_RATE_TABLE[vatClass],
+    vatRates: [{ from: null, rate }],
     grossUnitPrice: decimal(amount),
     lineGross: decimal(amount),
   }));
   return rateLines({ lines: gross, total: sumDecimals(gross.map((l) => l.lineGross)) }, ON);
 }
 
-const times = (n: number, amount: string, vatClass: VatClass): [string, VatClass][] =>
-  Array.from({ length: n }, () => [amount, vatClass]);
+const times = (n: number, amount: string, rate: Rate): [string, Rate][] =>
+  Array.from({ length: n }, () => [amount, rate]);
 
 function advance(saleId: string, gross: string, rate: Decimal = TEN): AdvanceCredit {
   const { base, tax } = splitGross(decimal(gross), rate);
@@ -59,7 +60,7 @@ const breakdownOf = (priced: PricedLines) =>
 
 describe("deductAdvances — the worked examples", () => {
   it("example 1: €120 at 10% less A/12's €30 files 81.82 + 8.18 = 90.00", () => {
-    const { priced, deductionLines } = deduct(meal([["120.00", "reduced"]]), [
+    const { priced, deductionLines } = deduct(meal([["120.00", "10.00"]]), [
       advance("12", "30.00"),
     ]);
     expect(breakdownOf(priced)).toEqual([{ rate: "10.00", base: "81.82", tax: "8.18" }]);
@@ -78,8 +79,8 @@ describe("deductAdvances — the worked examples", () => {
 
   it("example 2: an advance at 10% against a bill mostly at 21% leaves a negative 10% row", () => {
     const priced = meal([
-      ["20.00", "reduced"],
-      ["80.00", "general"],
+      ["20.00", "10.00"],
+      ["80.00", "21.00"],
     ]);
     const rest = deduct(priced, [advance("12", "50.00")]);
     expect(breakdownOf(rest.priced)).toEqual([
@@ -93,8 +94,8 @@ describe("deductAdvances — the worked examples", () => {
 
     const lessWine = deduct(
       meal([
-        ["20.00", "reduced"],
-        ["30.00", "general"],
+        ["20.00", "10.00"],
+        ["30.00", "21.00"],
       ]),
       [advance("12", "50.00")],
     );
@@ -106,16 +107,14 @@ describe("deductAdvances — the worked examples", () => {
   });
 
   it("example 6 falls back to the gross: 0.04 and 0.01, deduction base −27.28", () => {
-    const { priced, deductionLines } = deduct(meal([["30.05", "reduced"]]), [
-      advance("12", "30.00"),
-    ]);
+    const { priced, deductionLines } = deduct(meal([["30.05", "10.00"]]), [advance("12", "30.00")]);
     expect(breakdownOf(priced)).toEqual([{ rate: "10.00", base: "0.04", tax: "0.01" }]);
     expect(priced.total).toBe("0.05");
     expect(deductionLines.map((l) => [l.lineGross, l.lineTotal])).toEqual([["-30.00", "-27.28"]]);
   });
 
   it("example 8 subtracts the advance's own base and VAT: 3.92 and 0.43, not 3.95 and 0.40", () => {
-    const { priced, deductionLines } = deduct(meal(times(7, "1.05", "reduced")), [
+    const { priced, deductionLines } = deduct(meal(times(7, "1.05", "10.00")), [
       advance("12", "3.00"),
     ]);
     expect(breakdownOf(priced)).toEqual([{ rate: "10.00", base: "3.92", tax: "0.43" }]);
@@ -131,7 +130,7 @@ describe("deductAdvances — the worked examples", () => {
 describe("deductAdvances — the rules", () => {
   it("advances equal to the meal file 0.00 at every rate", () => {
     // Example 8's meal paid whole: subtracting leaves base −0.03 and VAT +0.03.
-    const sevens = meal(times(7, "1.05", "reduced"));
+    const sevens = meal(times(7, "1.05", "10.00"));
     const raw = {
       base: subtractDecimal(sevens.vatBreakdown[0]!.base, splitGross(decimal("7.35"), TEN).base),
       tax: subtractDecimal(sevens.vatBreakdown[0]!.tax, splitGross(decimal("7.35"), TEN).tax),
@@ -147,8 +146,8 @@ describe("deductAdvances — the rules", () => {
 
     const mixed = deduct(
       meal([
-        ["20.00", "reduced"],
-        ["80.00", "general"],
+        ["20.00", "10.00"],
+        ["80.00", "21.00"],
       ]),
       [advance("12", "20.00"), advance("13", "80.00", TWENTY_ONE)],
     );
@@ -160,7 +159,7 @@ describe("deductAdvances — the rules", () => {
   });
 
   it("two advances at one rate each take off their own base; on a fallback the last one takes the difference", () => {
-    const own = deduct(meal([["50.00", "reduced"]]), [
+    const own = deduct(meal([["50.00", "10.00"]]), [
       advance("12", "20.00"),
       advance("13", "10.00"),
     ]);
@@ -171,7 +170,7 @@ describe("deductAdvances — the rules", () => {
     ]);
 
     // 27.32 − 18.18 − 9.09 leaves base 0.05 and VAT 0.00, which AEAT refuses.
-    const fallback = deduct(meal([["30.05", "reduced"]]), [
+    const fallback = deduct(meal([["30.05", "10.00"]]), [
       advance("12", "20.00"),
       advance("13", "10.00"),
     ]);
@@ -191,12 +190,12 @@ describe("deductAdvances — the rules", () => {
       groups: [{ rate: TEN, base: decimal("18.18"), tax: decimal("1.82") }],
       gross: decimal("20.00"),
     };
-    const { priced, deductionLines } = deduct(meal([["120.00", "reduced"]]), [corrected]);
+    const { priced, deductionLines } = deduct(meal([["120.00", "10.00"]]), [corrected]);
     expect(breakdownOf(priced)).toEqual([{ rate: "10.00", base: "90.91", tax: "9.09" }]);
     expect(priced.total).toBe("100.00");
     expect(deductionLines.map((l) => [l.lineGross, l.lineTotal])).toEqual([["-20.00", "-18.18"]]);
 
-    const given = meal([["120.00", "reduced"]]);
+    const given = meal([["120.00", "10.00"]]);
     const wholeBack: AdvanceCredit = {
       ...advance("12", "30.00"),
       groups: [{ rate: TEN, base: decimal("0.00"), tax: decimal("0.00") }],
@@ -208,7 +207,7 @@ describe("deductAdvances — the rules", () => {
   });
 
   it("advances worth more than the meal throw advance.exceeds_bill", () => {
-    expect(() => deduct(meal([["800.00", "reduced"]]), [advance("3", "1000.00")])).toThrow(
+    expect(() => deduct(meal([["800.00", "10.00"]]), [advance("3", "1000.00")])).toThrow(
       expect.objectContaining({
         code: "advance.exceeds_bill",
         params: { mealTotal: "800.00", advances: "1000.00" },
@@ -218,17 +217,17 @@ describe("deductAdvances — the rules", () => {
 
   it("each rate's line bases equal its breakdown base and its line grosses its base plus VAT", () => {
     const cases: [PricedLines, AdvanceCredit[]][] = [
-      [meal([["120.00", "reduced"]]), [advance("12", "30.00")]],
+      [meal([["120.00", "10.00"]]), [advance("12", "30.00")]],
       [
         meal([
-          ["20.00", "reduced"],
-          ["80.00", "general"],
+          ["20.00", "10.00"],
+          ["80.00", "21.00"],
         ]),
         [advance("12", "50.00")],
       ],
-      [meal([["30.05", "reduced"]]), [advance("12", "30.00")]],
-      [meal(times(7, "1.05", "reduced")), [advance("12", "3.00")]],
-      [meal([["30.05", "reduced"]]), [advance("12", "20.00"), advance("13", "10.00")]],
+      [meal([["30.05", "10.00"]]), [advance("12", "30.00")]],
+      [meal(times(7, "1.05", "10.00")), [advance("12", "3.00")]],
+      [meal([["30.05", "10.00"]]), [advance("12", "20.00"), advance("13", "10.00")]],
     ];
     for (const [given, advances] of cases) {
       const { priced, deductionLines } = deduct(given, advances);
@@ -237,14 +236,14 @@ describe("deductAdvances — the rules", () => {
   });
 
   it("no advances returns the priced lines unchanged", () => {
-    const given = meal([["120.00", "reduced"]]);
+    const given = meal([["120.00", "10.00"]]);
     const { priced, deductionLines } = deduct(given, []);
     expect(priced).toBe(given);
     expect(deductionLines).toEqual([]);
   });
 
   it("a deduction line stores Payment on account, the Spanish words, and no number or date", () => {
-    const { deductionLines } = deduct(meal([["120.00", "reduced"]]), [advance("12", "30.00")]);
+    const { deductionLines } = deduct(meal([["120.00", "10.00"]]), [advance("12", "30.00")]);
     const line = deductionLines[0]!;
     expect(line.name).toBe("Payment on account");
     const spanish = receiptLabelsFor("es-ES").paymentOnAccount;
@@ -303,24 +302,24 @@ const euros = (cents: number): string => {
 };
 
 interface SweepCase {
-  lines: [string, VatClass][];
+  lines: [string, Rate][];
   advance: string;
 }
 
 function sweepCases(): SweepCase[] {
   const random = seeded(20261119);
   const between = (low: number, high: number) => low + Math.floor(random() * (high - low + 1));
-  const randomMeal = (mixed: boolean): [number, VatClass][] =>
+  const randomMeal = (mixed: boolean): [number, Rate][] =>
     Array.from({ length: between(1, 15) }, () => [
       between(105, 2200),
-      mixed && random() < 0.5 ? "general" : "reduced",
+      mixed && random() < 0.5 ? "21.00" : "10.00",
     ]);
-  const sum = (lines: [number, VatClass][], only?: VatClass) =>
+  const sum = (lines: [number, Rate][], only?: Rate) =>
     lines
-      .filter(([, vatClass]) => only === undefined || vatClass === only)
+      .filter(([, rate]) => only === undefined || rate === only)
       .reduce((total, [cents]) => total + cents, 0);
-  const inEuros = (lines: [number, VatClass][]): [string, VatClass][] =>
-    lines.map(([cents, vatClass]) => [euros(cents), vatClass]);
+  const inEuros = (lines: [number, Rate][]): [string, Rate][] =>
+    lines.map(([cents, rate]) => [euros(cents), rate]);
   const cases: SweepCase[] = [];
   for (const mixed of [false, true]) {
     for (let i = 0; i < 400; i += 1) {
@@ -334,16 +333,16 @@ function sweepCases(): SweepCase[] {
     const lines = randomMeal(i % 2 === 1);
     const shared = inEuros(lines);
     for (let rest = -60; rest <= 60; rest += 1) {
-      const paid = sum(lines, "reduced") - rest;
+      const paid = sum(lines, "10.00") - rest;
       if (paid >= 1 && paid <= sum(lines)) cases.push({ lines: shared, advance: euros(paid) });
     }
   }
-  const big = inEuros(Array.from({ length: 12 }, () => [between(1700, 2200), "reduced"]));
+  const big = inEuros(Array.from({ length: 12 }, () => [between(1700, 2200), "10.00"]));
   for (let paid = 1; paid <= 20000; paid += 1) cases.push({ lines: big, advance: euros(paid) });
   cases.push({
     lines: [
-      ["20.00", "reduced"],
-      ["80.00", "general"],
+      ["20.00", "10.00"],
+      ["80.00", "21.00"],
     ],
     advance: "50.00",
   });

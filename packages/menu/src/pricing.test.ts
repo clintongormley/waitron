@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  addDecimal,
-  compareDecimal,
-  decimal,
-  subtractDecimal,
-  sumDecimals,
-  VAT_RATE_TABLE,
-} from "@waitron/shared";
+import { addDecimal, compareDecimal, decimal, subtractDecimal, sumDecimals } from "@waitron/shared";
 import type { DatedRate, Decimal } from "@waitron/shared";
 import {
   baseFromGross,
@@ -29,7 +22,7 @@ import type {
 
 const each = (
   unitPrice: string,
-  vatClass: NonNullable<PriceableProduct["vatClass"]>,
+  vatRates: readonly DatedRate[],
   category: string | null = null,
 ): PriceableProduct => ({
   name: "item",
@@ -42,13 +35,10 @@ const each = (
     abbreviation: { en: "ea" },
   },
   unitPrice,
-  vatClass,
+  vatRates,
   category,
 });
-const weight = (
-  unitPrice: string,
-  vatClass: NonNullable<PriceableProduct["vatClass"]>,
-): PriceableProduct => ({
+const weight = (unitPrice: string, vatRates: readonly DatedRate[]): PriceableProduct => ({
   name: "sliced ham",
   descriptions: { en: "sliced ham" },
   unit: {
@@ -59,11 +49,15 @@ const weight = (
     abbreviation: { en: "kg" },
   },
   unitPrice,
-  vatClass,
+  vatRates,
   category: "Food",
 });
 
-// Any date: the shipped table carries one rate per class. `pricing.dated.test.ts` covers a change.
+// Any date: each list carries one rate. `pricing.dated.test.ts` covers a change.
+const RATE_21: readonly DatedRate[] = [{ from: null, rate: "21.00" }];
+const RATE_10: readonly DatedRate[] = [{ from: null, rate: "10.00" }];
+const RATE_4: readonly DatedRate[] = [{ from: null, rate: "4.00" }];
+const RATE_0: readonly DatedRate[] = [{ from: null, rate: "0.00" }];
 const ON = "2026-09-27";
 
 describe("priceBasket — difference method", () => {
@@ -82,7 +76,7 @@ describe("priceBasket — difference method", () => {
           parentLineNo: 1,
         },
       ],
-      [VAT_RATE_TABLE.reduced],
+      [RATE_10],
     );
 
     expect(gross.lines[0]).toMatchObject({
@@ -99,7 +93,7 @@ describe("priceBasket — difference method", () => {
   });
   it("carries selected variant presentation facts through live and locked pricing", () => {
     const product: PriceableProduct = {
-      ...each("4.10", "general"),
+      ...each("4.10", RATE_21),
       name: "Coffee",
       descriptions: { en: "Our coffee" },
       variantName: "Double",
@@ -133,7 +127,7 @@ describe("priceBasket — difference method", () => {
             kitchenName: product.kitchenName,
           },
         ],
-        [VAT_RATE_TABLE.general],
+        [RATE_21],
       ),
       ON,
     );
@@ -155,7 +149,7 @@ describe("priceBasket — difference method", () => {
               abbreviation: { en: "tr" },
             },
             unitPrice: "8.00",
-            vatClass: "general",
+            vatRates: RATE_21,
             category: null,
           },
           quantity: "0.25",
@@ -186,7 +180,7 @@ describe("priceBasket — difference method", () => {
               abbreviation: { en: "kg" },
             },
             unitPrice: "10.00",
-            vatClass: "general",
+            vatRates: RATE_21,
             category: null,
           },
           quantity: "1.500",
@@ -198,7 +192,7 @@ describe("priceBasket — difference method", () => {
   });
 
   it("reverses a weighed gross line to base + tax that re-sum to the gross exactly", () => {
-    const r = priceBasket([{ product: weight("24.90", "reduced"), quantity: "0.320" }], ON);
+    const r = priceBasket([{ product: weight("24.90", RATE_10), quantity: "0.320" }], ON);
     expect(r.total).toBe(decimal("7.97"));
     expect(r.lines[0]!.lineTotal).toBe(decimal("7.25"));
     expect(r.lines[0]!.vatRate).toBe(decimal("10.00"));
@@ -209,7 +203,7 @@ describe("priceBasket — difference method", () => {
   });
 
   it("charges a round each-price exactly", () => {
-    const r = priceBasket([{ product: each("8.50", "general"), quantity: "1" }], ON);
+    const r = priceBasket([{ product: each("8.50", RATE_21), quantity: "1" }], ON);
     expect(r.total).toBe(decimal("8.50"));
     expect(addDecimal(r.vatBreakdown[0]!.base, r.vatBreakdown[0]!.tax)).toBe(decimal("8.50"));
   });
@@ -217,8 +211,8 @@ describe("priceBasket — difference method", () => {
   it("groups two lines at the same rate into one breakdown entry", () => {
     const r = priceBasket(
       [
-        { product: each("8.50", "general"), quantity: "1" },
-        { product: each("2.00", "general"), quantity: "3" },
+        { product: each("8.50", RATE_21), quantity: "1" },
+        { product: each("2.00", RATE_21), quantity: "3" },
       ],
       ON,
     );
@@ -229,8 +223,8 @@ describe("priceBasket — difference method", () => {
   it("splits distinct rates into distinct breakdown entries", () => {
     const r = priceBasket(
       [
-        { product: each("8.50", "general"), quantity: "1" },
-        { product: weight("24.90", "reduced"), quantity: "0.320" },
+        { product: each("8.50", RATE_21), quantity: "1" },
+        { product: weight("24.90", RATE_10), quantity: "0.320" },
       ],
       ON,
     );
@@ -238,7 +232,7 @@ describe("priceBasket — difference method", () => {
   });
 
   it("treats a zero-rate line as all base, no tax", () => {
-    const r = priceBasket([{ product: each("5.00", "zero"), quantity: "1" }], ON);
+    const r = priceBasket([{ product: each("5.00", RATE_0), quantity: "1" }], ON);
     expect(r.vatBreakdown[0]!.base).toBe(decimal("5.00"));
     expect(r.vatBreakdown[0]!.tax).toBe(decimal("0.00"));
   });
@@ -246,9 +240,9 @@ describe("priceBasket — difference method", () => {
   it("keeps total == Σ(base + tax) exactly (reconciliation invariant)", () => {
     const r = priceBasket(
       [
-        { product: weight("24.90", "reduced"), quantity: "0.320" },
-        { product: each("8.50", "general"), quantity: "2" },
-        { product: each("1.30", "super_reduced"), quantity: "5" },
+        { product: weight("24.90", RATE_10), quantity: "0.320" },
+        { product: each("8.50", RATE_21), quantity: "2" },
+        { product: each("1.30", RATE_4), quantity: "5" },
       ],
       ON,
     );
@@ -264,14 +258,14 @@ describe("grossBasketWithOptions — the gross figures, which take no date", () 
   it("prices three 0.050 kg portions per dish at the rounded price of each pick", () => {
     const gross = grossBasketWithOptions([
       {
-        product: each("2.00", "reduced"),
+        product: each("2.00", RATE_10),
         quantity: "2",
         options: [
           {
             name: "Ham slices",
             descriptions: { en: "Ham" },
             priceDelta: "0.01",
-            vatRates: VAT_RATE_TABLE.general,
+            vatRates: RATE_21,
             quantity: 3,
             physicalQuantity: "0.150",
             priceQuantity: "0.050",
@@ -289,15 +283,15 @@ describe("grossBasketWithOptions — the gross figures, which take no date", () 
       unitPrecision: 3,
       grossUnitPrice: "0.01",
       lineGross: "0.06",
-      vatRates: VAT_RATE_TABLE.general,
+      vatRates: RATE_21,
     });
     expect(gross.total).toBe("4.06");
   });
 
-  it("gives each line's GROSS unitPrice×quantity, its gross unit and its class, and rating keeps the net base apart", () => {
+  it("gives each line's GROSS unitPrice×quantity, its gross unit and its rates, and rating keeps the net base apart", () => {
     const items = plain([
-      { product: each("1.50", "general"), quantity: "2" }, // 3.00 gross, 2.48 net base
-      { product: weight("24.90", "reduced"), quantity: "0.320" }, // 7.97 gross, 7.25 net base
+      { product: each("1.50", RATE_21), quantity: "2" }, // 3.00 gross, 2.48 net base
+      { product: weight("24.90", RATE_10), quantity: "0.320" }, // 7.97 gross, 7.25 net base
     ]);
     const gross = grossBasketWithOptions(items);
     expect(gross.lines.map((line) => line.lineGross)).toEqual([decimal("3.00"), decimal("7.97")]);
@@ -307,10 +301,7 @@ describe("grossBasketWithOptions — the gross figures, which take no date", () 
       decimal("1.50"),
       decimal("24.90"),
     ]);
-    expect(gross.lines.map((line) => line.vatRates)).toEqual([
-      VAT_RATE_TABLE.general,
-      VAT_RATE_TABLE.reduced,
-    ]);
+    expect(gross.lines.map((line) => line.vatRates)).toEqual([RATE_21, RATE_10]);
     expect(gross.lines[0]).not.toHaveProperty("vatRate");
     expect(gross.lines[0]).not.toHaveProperty("lineTotal");
     // The gross line total is what the operator/customer sees (and what the working-order draft
@@ -323,9 +314,9 @@ describe("grossBasketWithOptions — the gross figures, which take no date", () 
   it("sums to `total` EXACTLY — the invariant the held-orders list's sum(line_total) relies on", () => {
     const gross = grossBasketWithOptions(
       plain([
-        { product: weight("24.90", "reduced"), quantity: "0.320" },
-        { product: each("8.50", "general"), quantity: "2" },
-        { product: each("1.30", "super_reduced"), quantity: "5" },
+        { product: weight("24.90", RATE_10), quantity: "0.320" },
+        { product: each("8.50", RATE_21), quantity: "2" },
+        { product: each("1.30", RATE_4), quantity: "5" },
       ]),
     );
     expect(sumDecimals(gross.lines.map((line) => line.lineGross))).toBe(gross.total);
@@ -335,13 +326,13 @@ describe("grossBasketWithOptions — the gross figures, which take no date", () 
   it("carries each line's gross onto the rated line itself, for the sale line's `line_gross`", () => {
     const gross = grossBasketWithOptions([
       {
-        product: each("1.50", "general"),
+        product: each("1.50", RATE_21),
         quantity: "2",
         options: [
           { name: "Lemon", descriptions: { en: "Lemon" }, priceDelta: "0.40", vatRates: null },
         ],
       },
-      { product: weight("24.90", "reduced"), quantity: "0.320", options: [] },
+      { product: weight("24.90", RATE_10), quantity: "0.320", options: [] },
     ]);
     const r = rateLines(gross, ON);
     // The dish 3.00, its extra 0.80 (0.40 × 2) and the weighed line 7.97, each beside a different
@@ -354,7 +345,7 @@ describe("grossBasketWithOptions — the gross figures, which take no date", () 
 describe("rateLines", () => {
   it("keeps every field a gross line carries, a caller's own included, and drops the rates and gross unit", () => {
     const gross = grossBasketWithOptions([
-      { product: each("12.10", "general"), quantity: "1", options: [] },
+      { product: each("12.10", RATE_21), quantity: "1", options: [] },
     ]);
     const tagged = { ...gross, lines: gross.lines.map((line) => ({ ...line, productId: "p-1" })) };
     const rated = rateLines(tagged, ON);
@@ -415,10 +406,8 @@ describe("rateLines — each line's own list of dated rates", () => {
     );
   });
 
-  it("priceBasket refuses a product with neither its own rates nor a label", () => {
-    const unlabelled = { ...each("1.00", "general") };
-    delete unlabelled.vatClass;
-    expect(() => priceBasket([{ product: unlabelled, quantity: "1" }], ON)).toThrow(
+  it("priceBasket refuses a product with no rates", () => {
+    expect(() => priceBasket([{ product: each("1.00", []), quantity: "1" }], ON)).toThrow(
       expect.objectContaining({ code: "vat_rate.unavailable", params: { lineNo: 1 } }),
     );
   });
@@ -484,55 +473,19 @@ describe("rateLines — each line's own list of dated rates", () => {
   });
 });
 
-describe("a VAT class", () => {
-  it("prices a product at its class's rate", () => {
-    const priced = priceBasket([{ product: each("11.00", "reduced"), quantity: "1" }], ON);
-    expect(priced.lines[0]!.vatRate).toBe(decimal("10.00"));
-    expect(priced.vatBreakdown).toEqual([
-      { rate: decimal("10.00"), base: decimal("10.00"), tax: decimal("1.00") },
-    ]);
-  });
-
-  it("prices a dish, an inheriting option and an option with its own class at their classes' rates", () => {
-    const priced = rateLines(
-      grossBasketWithOptions([
-        {
-          product: each("11.00", "reduced"),
-          quantity: "1",
-          options: [
-            { name: "Ice", descriptions: { es: "Ice" }, priceDelta: "1.10", vatRates: null },
-            {
-              name: "Small plate",
-              descriptions: { es: "Small plate" },
-              priceDelta: "1.04",
-              vatRates: VAT_RATE_TABLE.super_reduced,
-            },
-          ],
-        },
-      ]),
-      ON,
-    );
-    expect(priced.lines.map((line) => line.vatRate)).toEqual([
-      decimal("10.00"),
-      decimal("10.00"),
-      decimal("4.00"),
-    ]);
-  });
-});
-
 // A dish + its selected options price as a PARENT line followed by its CHILD lines, through the
 // same arithmetic core as a plain basket.
 describe("rateLines over grossBasketWithOptions — parent + child lines", () => {
   const opt = (
     priceDelta: string,
-    vatClass: NonNullable<PriceableProduct["vatClass"]> | null,
+    vatRates: readonly DatedRate[] | null,
     name = "Option",
     descriptions: Record<string, string> = { es: "Option" },
   ): SelectedOption => ({
     name,
     descriptions,
     priceDelta,
-    vatRates: vatClass === null ? null : VAT_RATE_TABLE[vatClass],
+    vatRates,
   });
 
   it("prices a dish with options as parent + child lines", () => {
@@ -550,7 +503,7 @@ describe("rateLines over grossBasketWithOptions — parent + child lines", () =>
               abbreviation: { en: "ea" },
             },
             unitPrice: "2.50",
-            vatClass: "reduced",
+            vatRates: RATE_10,
             category: "Drinks",
           },
           quantity: "1",
@@ -576,11 +529,11 @@ describe("rateLines over grossBasketWithOptions — parent + child lines", () =>
     const priced = rateLines(
       grossBasketWithOptions([
         {
-          product: each("2.50", "reduced", "Drinks"),
+          product: each("2.50", RATE_10, "Drinks"),
           quantity: "1",
           options: [
             {
-              ...opt("4.50", "general", "Wine staff", { es: "Wine customer" }),
+              ...opt("4.50", RATE_21, "Wine staff", { es: "Wine customer" }),
               kitchenName: "Wine kitchen",
             },
           ],
@@ -596,7 +549,7 @@ describe("rateLines over grossBasketWithOptions — parent + child lines", () =>
     const priced = rateLines(
       grossBasketWithOptions([
         {
-          product: each("2.50", "reduced", "Drinks"),
+          product: each("2.50", RATE_10, "Drinks"),
           quantity: "1",
           options: [
             opt("0.00", null, "No sugar", { es: "No sugar" }),
@@ -624,7 +577,7 @@ describe("rateLines over grossBasketWithOptions — parent + child lines", () =>
     const priced = rateLines(
       grossBasketWithOptions([
         {
-          product: each("5.00", "general"),
+          product: each("5.00", RATE_21),
           quantity: "2",
           options: [opt("1.00", null)],
         },
@@ -640,9 +593,9 @@ describe("rateLines over grossBasketWithOptions — parent + child lines", () =>
     const priced = rateLines(
       grossBasketWithOptions([
         {
-          product: each("10.00", "reduced"),
+          product: each("10.00", RATE_10),
           quantity: "1",
-          options: [opt("2.00", "general")],
+          options: [opt("2.00", RATE_21)],
         },
       ]),
       ON,
@@ -659,7 +612,7 @@ describe("rateLines over grossBasketWithOptions — parent + child lines", () =>
     const priced = rateLines(
       grossBasketWithOptions([
         {
-          product: each("5.00", "general"),
+          product: each("5.00", RATE_21),
           quantity: "1",
           options: [opt("1.00", null)],
         },
@@ -677,7 +630,7 @@ describe("rateLines over grossBasketWithOptions — parent + child lines", () =>
     const priced = rateLines(
       grossBasketWithOptions([
         {
-          product: each("4.00", "general"),
+          product: each("4.00", RATE_21),
           quantity: "3",
           options: [
             {
@@ -704,7 +657,7 @@ describe("rateLines over grossBasketWithOptions — parent + child lines", () =>
   it("treats an OMITTED option quantity exactly as quantity 1 (byte-identical path)", () => {
     const build = (quantity?: number): BasketItemWithOptions[] => [
       {
-        product: each("5.00", "general"),
+        product: each("5.00", RATE_21),
         quantity: "2",
         options: [
           {
@@ -725,9 +678,9 @@ describe("rateLines over grossBasketWithOptions — parent + child lines", () =>
 
   it("with EMPTY options is line-for-line identical to priceBasket", () => {
     const items: BasketItemWithOptions[] = [
-      { product: each("8.50", "general"), quantity: "2", options: [] },
-      { product: weight("24.90", "reduced"), quantity: "0.320", options: [] },
-      { product: each("1.30", "super_reduced"), quantity: "5", options: [] },
+      { product: each("8.50", RATE_21), quantity: "2", options: [] },
+      { product: weight("24.90", RATE_10), quantity: "0.320", options: [] },
+      { product: each("1.30", RATE_4), quantity: "5", options: [] },
     ];
     expect(rateLines(grossBasketWithOptions(items), ON)).toEqual(
       priceBasket(
@@ -762,7 +715,7 @@ describe("rateLines over grossLockedLines — a locked line rates as a walk-up d
             category: null,
           },
         ],
-        [VAT_RATE_TABLE.general, VAT_RATE_TABLE.general],
+        [RATE_21, RATE_21],
       ),
       ON,
     );
@@ -798,7 +751,7 @@ describe("rateLines over grossLockedLines — a locked line rates as a walk-up d
             category: null,
           },
         ],
-        [VAT_RATE_TABLE.reduced],
+        [RATE_10],
       ),
       ON,
     );
@@ -810,9 +763,9 @@ describe("rateLines over grossLockedLines — a locked line rates as a walk-up d
     // Filing a retrieved order from the stored lock produces the SAME result as re-pricing the same
     // product at the same gross, to the cent.
     const basket = [
-      { product: each("8.50", "general"), quantity: "2" }, // 21% each
-      { product: weight("24.90", "reduced"), quantity: "0.320" }, // 10% weighed
-      { product: each("1.30", "super_reduced"), quantity: "5" }, // 4% each
+      { product: each("8.50", RATE_21), quantity: "2" }, // 21% each
+      { product: weight("24.90", RATE_10), quantity: "0.320" }, // 10% weighed
+      { product: each("1.30", RATE_4), quantity: "5" }, // 4% each
     ];
     const locked: LockedLine[] = [
       {
@@ -843,16 +796,9 @@ describe("rateLines over grossLockedLines — a locked line rates as a walk-up d
         unitPrecision: 0,
       },
     ];
-    expect(
-      rateLines(
-        grossLockedLines(locked, [
-          VAT_RATE_TABLE.general,
-          VAT_RATE_TABLE.reduced,
-          VAT_RATE_TABLE.super_reduced,
-        ]),
-        ON,
-      ),
-    ).toEqual(priceBasket(basket, ON));
+    expect(rateLines(grossLockedLines(locked, [RATE_21, RATE_10, RATE_4]), ON)).toEqual(
+      priceBasket(basket, ON),
+    );
   });
 });
 
@@ -872,7 +818,7 @@ describe("frozen options answers", () => {
     ];
     const live = rateLines(
       grossBasketWithOptions([
-        { product: each("2.20", "reduced"), quantity: "2", options: [], optionSnapshots },
+        { product: each("2.20", RATE_10), quantity: "2", options: [], optionSnapshots },
       ]),
       ON,
     );
@@ -892,13 +838,13 @@ describe("frozen options answers", () => {
             unitPrecision: 0,
           },
         ],
-        [VAT_RATE_TABLE.reduced],
+        [RATE_10],
       ),
       ON,
     );
     expect(locked).toEqual(live);
     expect(live.vatBreakdown).toEqual(
-      priceBasket([{ product: each("2.20", "reduced"), quantity: "2" }], ON).vatBreakdown,
+      priceBasket([{ product: each("2.20", RATE_10), quantity: "2" }], ON).vatBreakdown,
     );
   });
 });
@@ -909,16 +855,13 @@ const cents = (n: number): Decimal => {
   return decimal(`${sign}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, "0")}`);
 };
 
-const grossOf = (
-  amounts: readonly string[],
-  vatClass: NonNullable<PriceableProduct["vatClass"]>,
-) => {
+const grossOf = (amounts: readonly string[], vatRates: readonly DatedRate[]) => {
   const lines = amounts.map((amount, i) => ({
     lineNo: i + 1,
     name: `line ${i + 1}`,
     descriptions: {},
     quantity: "1",
-    vatRates: VAT_RATE_TABLE[vatClass],
+    vatRates,
     grossUnitPrice: decimal(amount),
     lineGross: decimal(amount),
   }));
@@ -927,7 +870,7 @@ const grossOf = (
 
 describe("the one-cent rule (D11)", () => {
   it("a lone €0.05 item at 10% rates 0.04 + 0.01", () => {
-    const r = rateLines(grossOf(["0.05"], "reduced"), ON);
+    const r = rateLines(grossOf(["0.05"], RATE_10), ON);
     expect(r.vatBreakdown).toEqual([{ rate: "10.00", base: "0.04", tax: "0.01" }]);
     expect(r.lines[0]!.lineTotal).toBe("0.04");
     expect(r.total).toBe("0.05");
@@ -939,41 +882,41 @@ describe("the one-cent rule (D11)", () => {
   });
 
   it("€0.13 at 4% rates 0.12 + 0.01", () => {
-    const r = rateLines(grossOf(["0.13"], "super_reduced"), ON);
+    const r = rateLines(grossOf(["0.13"], RATE_4), ON);
     expect(r.vatBreakdown).toEqual([{ rate: "4.00", base: "0.12", tax: "0.01" }]);
     expect(r.lines[0]!.lineTotal).toBe("0.12");
     expect(splitGross(decimal("0.13"), decimal("4.00"))).toEqual({ base: "0.12", tax: "0.01" });
   });
 
   it("the cent comes off the largest line, never a €0.00 line", () => {
-    const r = rateLines(grossOf(["0.05", "0.00"], "reduced"), ON);
+    const r = rateLines(grossOf(["0.05", "0.00"], RATE_10), ON);
     expect(r.lines.map((line) => line.lineTotal)).toEqual(["0.04", "0.00"]);
     expect(r.vatBreakdown).toEqual([{ rate: "10.00", base: "0.04", tax: "0.01" }]);
-    const last = rateLines(grossOf(["0.00", "0.05"], "reduced"), ON);
+    const last = rateLines(grossOf(["0.00", "0.05"], RATE_10), ON);
     expect(last.lines.map((line) => line.lineTotal)).toEqual(["0.00", "0.04"]);
   });
 
   it("on a tie the cent comes off the last of the largest lines", () => {
-    const r = rateLines(grossOf(["0.03", "0.03", "-0.01"], "reduced"), ON);
+    const r = rateLines(grossOf(["0.03", "0.03", "-0.01"], RATE_10), ON);
     expect(r.lines.map((line) => line.lineTotal)).toEqual(["0.03", "0.02", "-0.01"]);
     expect(r.vatBreakdown).toEqual([{ rate: "10.00", base: "0.04", tax: "0.01" }]);
   });
 
   it("with a negative rate total the cent comes off the most negative line, the last on a tie, and no €0.00 line moves", () => {
-    const one = rateLines(grossOf(["0.00", "-0.04", "-0.01"], "reduced"), ON);
+    const one = rateLines(grossOf(["0.00", "-0.04", "-0.01"], RATE_10), ON);
     expect(one.lines.map((line) => line.lineTotal)).toEqual(["0.00", "-0.03", "-0.01"]);
     expect(one.vatBreakdown).toEqual([{ rate: "10.00", base: "-0.04", tax: "-0.01" }]);
-    const tie = rateLines(grossOf(["-0.03", "0.00", "-0.03", "0.01"], "reduced"), ON);
+    const tie = rateLines(grossOf(["-0.03", "0.00", "-0.03", "0.01"], RATE_10), ON);
     expect(tie.lines.map((line) => line.lineTotal)).toEqual(["-0.03", "0.00", "-0.02", "0.01"]);
     expect(tie.vatBreakdown).toEqual([{ rate: "10.00", base: "-0.04", tax: "-0.01" }]);
   });
 
   it("every other amount rates as before", () => {
     const changed: string[] = [];
-    for (const vatClass of ["general", "reduced", "super_reduced", "zero"] as const) {
+    for (const vatRates of [RATE_21, RATE_10, RATE_4, RATE_0]) {
       for (let n = -20000; n <= 20000; n += 1) {
         const gross = cents(n);
-        const r = rateLines(grossOf([gross], vatClass), ON);
+        const r = rateLines(grossOf([gross], vatRates), ON);
         const rate = r.vatBreakdown[0]!.rate;
         const base = baseFromGross(gross, rate);
         const before = { rate, base, tax: subtractDecimal(gross, base) };
@@ -996,9 +939,9 @@ describe("the one-cent rule (D11)", () => {
     }
     const unexpected: string[] = [];
     let moved = 0;
-    for (const vatClass of ["general", "reduced", "super_reduced", "zero"] as const) {
+    for (const vatRates of [RATE_21, RATE_10, RATE_4, RATE_0]) {
       for (const basket of all) {
-        const r = rateLines(grossOf(basket, vatClass), ON);
+        const r = rateLines(grossOf(basket, vatRates), ON);
         const rate = r.vatBreakdown[0]!.rate;
         const bases = basket.map((amount) => baseFromGross(decimal(amount), rate));
         const base = sumDecimals(bases);

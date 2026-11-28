@@ -71,7 +71,7 @@ describe("preparing a future unit snapshot", () => {
       descriptions: { en: "Guest coffee" },
       unit: prepared,
       unitPrice: "12.10",
-      vatClass: "general" as const,
+      vatRates: [{ from: null, rate: "21.00" }],
       category: "Drinks",
     };
     const direct = priceBasket([{ product, quantity: "0.500" }], "2026-09-27");

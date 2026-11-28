@@ -4,25 +4,6 @@ import type { TrustedClock, TrustedTimeAnchor } from "@waitron/fiscal";
 import { AppError } from "@waitron/shared";
 import { issueMoment } from "./issue-moment.js";
 
-// A release that ships a reduced rate of 11% from 1 January 2027, the shipped table otherwise.
-vi.mock("@waitron/shared/src/menu-document/vat-rates.js", async (importOriginal) => {
-  const original =
-    await importOriginal<typeof import("@waitron/shared/src/menu-document/vat-rates.js")>();
-  const table = {
-    ...original.VAT_RATE_TABLE,
-    reduced: [
-      { from: null, rate: "10.00" },
-      { from: "2027-01-01", rate: "11.00" },
-    ],
-  };
-  return {
-    ...original,
-    VAT_RATE_TABLE: table,
-    vatRatesOn: (...[date, given]: Parameters<typeof original.vatRatesOn>) =>
-      original.vatRatesOn(date, given ?? table),
-  };
-});
-
 const smallBeer: PriceableProduct = {
   name: "Caña",
   descriptions: { "es-ES": "Caña" },
@@ -34,7 +15,11 @@ const smallBeer: PriceableProduct = {
     abbreviation: { "es-ES": "ud" },
   },
   unitPrice: "2.50",
-  vatClass: "reduced",
+  // A reduced rate of 11% from 1 January 2027.
+  vatRates: [
+    { from: null, rate: "10.00" },
+    { from: "2027-01-01", rate: "11.00" },
+  ],
   category: null,
 };
 const gross = () => grossBasketWithOptions([{ product: smallBeer, quantity: "1", options: [] }]);

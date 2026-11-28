@@ -5,7 +5,6 @@ import type { DietOverride, DietProfile } from "./dietary.js";
 import type { DietaryLabel } from "./dietary-declarations.js";
 import type { PricingUnit } from "./pricing-unit.js";
 import type { ProductOrdering } from "./product-ordering.js";
-import type { VatClass } from "./vat-rates.js";
 import type { SellableUnit } from "./product-types.js";
 import type { ProductPresentation } from "./product-presentation.js";
 
@@ -32,8 +31,6 @@ export interface MenuOffer extends MenuItem {
   /** The dish's own setting; a variant has none, and is ordered under its dish. */
   ordering: ProductOrdering;
   unit: SellableUnit;
-  vatClass?: VatClass;
-  takeawayVatClass?: VatClass;
   category: string | null;
   allergens: ProductAllergens | null;
   diet: DietProfile | null;
@@ -65,8 +62,6 @@ export interface MenuOfferVariant {
   available: boolean;
   unit: SellableUnit;
   pricingUnit: PricingUnit;
-  vatClass?: VatClass;
-  takeawayVatClass?: VatClass;
   category: string | null;
   allergens: ProductAllergens | null;
   diet: DietProfile | null;
@@ -115,8 +110,6 @@ export interface AvailableProduct {
   unit: SellableUnit;
   pricingUnit: PricingUnit;
   unitPrice: string;
-  vatClass?: VatClass;
-  takeawayVatClass?: VatClass;
   category: string | null;
   allergens: ProductAllergens | null;
   diet: DietProfile | null;
@@ -164,8 +157,6 @@ export interface OfferedExtraItem {
   kitchenName: string | null;
   /** GROSS, in the money shape `unitPrice` uses. Never null: the inheritance is already resolved. */
   price: string;
-  vatClass?: VatClass;
-  takeawayVatClass?: VatClass;
   maxQuantity: number | null;
   preselected: boolean;
   addAllergens: ProductAllergens | null;

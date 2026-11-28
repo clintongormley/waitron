@@ -124,7 +124,7 @@ function emptyOnVariant<T>(values: T[], field: string, isVariant: boolean): T[] 
 export function parseProductEditorInput(
   value: unknown,
   { isVariant }: { isVariant: boolean },
-): Omit<ProductEditorSaveBody, "vatClass"> {
+): ProductEditorSaveBody {
   const body = object(value, "product");
   const parentId =
     body.parentId === undefined ? {} : { parentId: nullableId(body.parentId, "parentId") };

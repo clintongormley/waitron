@@ -531,13 +531,6 @@ it("stages a kitchen name and a picture", async () => {
   expect(form(el).querySelector("dashboard-image-upload")!.image).toBe("media:soup");
 });
 
-/** Lunch with Soup taken away at No tax. */
-function takeawayLunch(): MenuDocument {
-  const document = lunch();
-  document.offers["mi-soup"]!.takeawayVatClass = "zero";
-  return document;
-}
-
 it.each([
   ["a dish", "Soup"],
   ["a variant", "Large"],
@@ -545,7 +538,7 @@ it.each([
 ] as const)(
   "offers no VAT for %s, served here or taken away, whatever the live menu holds",
   async (_kind, label) => {
-    const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, takeawayLunch())) }));
+    const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, lunch())) }));
     await pick(el, label);
     expect(form(el).querySelectorAll("wt-combobox")).toHaveLength(0);
     expect(fieldNames(el)).not.toContain("tax");
@@ -670,7 +663,6 @@ it("lists each variant with its price beside its link, as a patch would put it l
   const document = lunch();
   const large = document.offers["mi-lemonade"]!.variants[1]!;
   large.unitPrice = "2.50";
-  large.vatClass = "general";
   const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
   await pick(el, "Lemonade");
   expect(variantRows(el)).toEqual([

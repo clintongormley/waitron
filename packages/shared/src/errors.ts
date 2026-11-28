@@ -123,14 +123,7 @@ export interface ErrorParams {
   "diet.add_remove_conflict": { tag: string };
   /** `value`, a date handed to `caller` or an entry's date in the rates it was handed, is not a
    * `YYYY-MM-DD` calendar date. */
-  "vat_rate.date_invalid": { caller: "vatRateOn" | "vatRatesOn" | "rateOn"; value: string };
-  /** `caller`'s rate table lists `vatClass` with a missing or dated first entry, or not dated oldest
-   * first. */
-  "vat_rate.table_invalid": {
-    caller: "vatRateOn" | "vatRatesOn";
-    vatClass: "general" | "reduced" | "super_reduced" | "zero";
-    reason: "first_entry_missing_or_dated" | "not_oldest_first";
-  };
+  "vat_rate.date_invalid": { caller: "rateOn"; value: string };
   /** The venue's tax area has no VAT rates: there is no taxpayer (`country` null), no pack or
    * territory the packs know, or the territory lacks its dine-in or pickable rates, or its takeaway default. */
   "vat_rate.area_unsupported": { country: string | null; territory: string };

@@ -15,8 +15,6 @@ import {
   rateOn,
   shareByWeight,
   AppError,
-  VAT_RATE_TABLE,
-  type VatClass,
 } from "@waitron/shared";
 import type { DatedRate, Decimal, OptionSnapshot } from "@waitron/shared";
 import type { RecordSaleLine } from "@waitron/core/src/sale-line.js";
@@ -41,10 +39,8 @@ export interface PriceableProduct {
   unit: UnitSnapshot;
   /** GROSS (VAT-inclusive): per selected unit. */
   unitPrice: string;
-  vatClass?: VatClass;
-  /** The product's dated rates; absent, the rates of its `vatClass` in the shipped table, and with
-   * neither, none, which rating refuses. */
-  vatRates?: readonly DatedRate[];
+  /** The product's dated rates; empty, none, which rating refuses. */
+  vatRates: readonly DatedRate[];
   /** Snapshotted analytics label, copied onto the sale line. */
   category: string | null;
   /** The variant's staff-facing name; `null` when no variant is selected. */
@@ -450,11 +446,6 @@ export function shareFreeItems(gross: GrossLines, on: string): GrossLines {
   return { lines, total: gross.total };
 }
 
-function productRates(product: PriceableProduct): readonly DatedRate[] {
-  if (product.vatRates !== undefined) return product.vatRates;
-  return product.vatClass === undefined ? [] : VAT_RATE_TABLE[product.vatClass];
-}
-
 /** Prices a live basket: gross unit from the product's `unitPrice`, rate the product's on `on`, a
  * local calendar date `YYYY-MM-DD`. */
 export function priceBasket(items: readonly BasketItem[], on: string = localToday()): PricedLines {
@@ -465,7 +456,7 @@ export function priceBasket(items: readonly BasketItem[], on: string = localToda
         return {
           grossUnit: decimal(item.product.unitPrice),
           quantity: item.quantity,
-          vatRates: productRates(item.product),
+          vatRates: item.product.vatRates,
           name: item.product.name,
           descriptions: item.product.descriptions,
           category: item.product.category,
@@ -560,7 +551,7 @@ export function grossBasketWithOptions(items: readonly BasketItemWithOptions[]):
     rows.push({
       grossUnit: decimal(item.product.unitPrice),
       quantity: item.quantity,
-      vatRates: productRates(item.product),
+      vatRates: item.product.vatRates,
       name: item.product.name,
       descriptions: item.product.descriptions,
       category: item.product.category,
@@ -582,7 +573,7 @@ export function grossBasketWithOptions(items: readonly BasketItemWithOptions[]):
           decimal(opt.physicalQuantity ?? String(opt.quantity ?? 1)),
         ),
         ...(opt.priceQuantity === undefined ? {} : { priceQuantity: opt.priceQuantity }),
-        vatRates: opt.vatRates ?? productRates(item.product),
+        vatRates: opt.vatRates ?? item.product.vatRates,
         name: opt.name,
         descriptions: opt.descriptions,
         category: item.product.category,

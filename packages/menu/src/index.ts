@@ -1,15 +1,11 @@
 export * from "./pricing.js";
 export type { PricingUnit } from "@waitron/shared";
 export {
-  vatRateOn,
-  vatRatesOn,
   localCalendarDate,
   localToday,
   VAT_CLASSES,
-  VAT_RATE_TABLE,
   type VatClass,
   type DatedRate,
-  type VatRateTable,
 } from "@waitron/shared";
 export { isProductOrdering, PRODUCT_ORDERINGS, type ProductOrdering } from "@waitron/shared";
 export * from "./units.js";
