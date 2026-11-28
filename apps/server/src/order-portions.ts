@@ -273,13 +273,15 @@ export async function readWholePortionLines(
   return new Set(rows.map((row) => row.id));
 }
 
+type VoidQuantity = { voidedQuantity: number; quantityBeforeVoid?: number };
+
 export type PortionEvent =
   | { kind: "dish.moved"; fromOrderId: string; toOrderId: string; actorId: string | null }
   | {
       kind: "dish.cancelled";
       fromOrderId: string;
       actorId: string | null;
-      voidedQuantities: ReadonlyMap<string, number> | null;
+      voidedQuantities: ReadonlyMap<string, VoidQuantity> | null;
     };
 
 /** Record `event` for the portion each of `lineIds` holds; a line holding none records nothing. */
@@ -291,7 +293,7 @@ export async function recordPortionEvents(
   const bound = await readPortionBindings(tx, lineIds);
   const rows = lineIds.flatMap((lineId) => {
     const binding = bound.get(lineId);
-    const voidedQuantity =
+    const voided =
       event.kind === "dish.cancelled" ? event.voidedQuantities?.get(lineId) : undefined;
     return binding === undefined
       ? []
@@ -301,7 +303,7 @@ export async function recordPortionEvents(
             detail: {
               cohortId: binding.cohortId,
               ordinal: binding.ordinal,
-              ...(voidedQuantity === undefined ? {} : { voidedQuantity }),
+              ...voided,
             },
             kind: event.kind,
             fromOrderId: event.fromOrderId,
@@ -313,13 +315,13 @@ export async function recordPortionEvents(
   await insertInChunks(tx, orderEvents, rows);
 }
 
-/** A whole remove-charge void must record the dish before its portion binding is deleted. */
+/** The event takes its dish identity from the still-present portion binding. */
 export async function cancelPortions(
   tx: Transaction,
   orderId: string,
   lineIds: readonly string[],
   actorId: string | null,
-  voidedQuantities: ReadonlyMap<string, number> | null,
+  voidedQuantities: ReadonlyMap<string, VoidQuantity> | null,
 ): Promise<void> {
   await recordPortionEvents(tx, lineIds, {
     kind: "dish.cancelled",

@@ -1609,46 +1609,27 @@ describe("Make now cancellation evidence", () => {
   const readPath = "/api/make-now/cancellations";
 
   async function measuredDish(quantity: string, release: "fire" | "hold" = "fire") {
-    const tables = await inTx(venue, async (tx) => {
-      const [category] = await tx
-        .select({ id: products.categoryId })
-        .from(products)
-        .where(eq(products.id, venue.olivesId));
-      const unit = await createUnit(
-        tx,
-        {
-          staffName: "Millilitre",
-          staffAbbreviation: "ml",
-          name: {},
-          abbreviation: {},
-          precision: 0,
-          measure: true,
-        },
-        "en-GB",
-      );
-      const ham = await createProduct(tx, {
-        categoryId: category!.id!,
-        name: `Ham ${randomUUID()}`,
-        unitId: unit.id,
-        unitPrice: "20.00",
-      });
-      await setRoutingCell(
-        tx,
-        { row: { kind: "product", productId: ham.id }, zoneId: null },
-        { kind: "station", stationId: venue.stationId },
-      );
-      const tables = await offerProducts(tx, { zone: "tables", productIds: [ham.id] });
-      await setMadeHere(tx, venue.deviceId, [venue.stationId]);
-      return { tables, item: () => tables.offerFor(ham.id) };
-    });
+    const offers = await makeNowOffer("ml");
     const cfg = { ...venue.cfg, sendingDeviceId: venue.deviceId };
     const bill = await billWith(
-      { ...venue, cfg: release === "hold" ? venue.cfg : cfg, ...tables },
-      [{ name: "Ham", quantity }],
+      { ...venue, ...offers },
+      release === "hold" ? [{ name: "Ham", quantity }] : [],
       { release },
     );
+    const body = {
+      submissionId: randomUUID(),
+      expectedPartyRevision: (
+        await venue.db.select().from(parties).where(eq(parties.id, bill.partyId))
+      )[0]!.revision,
+      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, bill.billId)),
+      billId: bill.billId,
+      groups: [{ lines: [{ menuItemId: offers.item(), quantity }], release }],
+    };
+    const submit = () =>
+      send(venue.app, venue.cookie.staff, "POST", `/api/parties/${bill.partyId}/groups`, body);
+    if (release === "fire") expect((await submit()).status).toBe(200);
     const [line] = await rowsOf(venue, bill.billId);
-    return { dish: { ...bill, parent: line!, extra: line!, water: line! }, cfg };
+    return { dish: { ...bill, parent: line!, extra: line!, water: line! }, cfg, submit };
   }
 
   async function voidOne(dish: Fixture, outcome = "remove_charge") {
@@ -1660,13 +1641,10 @@ describe("Make now cancellation evidence", () => {
     expect(result.status, JSON.stringify(result.json)).toBe(200);
   }
 
-  const readCard = (lineId: string, quantity: string) =>
-    send(
-      venue.app,
-      venue.cookie.staff,
-      "GET",
-      `${readPath}?lineIds=${lineId}&quantities=${quantity}`,
-    );
+  const readCard = (lineId: string, quantity: string) => {
+    const path = `${readPath}?lineIds=${lineId}&quantities=${quantity}`;
+    return send(venue.app, venue.cookie.staff, "GET", path);
+  };
   const ticketFor = async (lineId: string) =>
     (
       await venue.db.select().from(ticketItems).where(eq(ticketItems.workingOrderLineId, lineId))
@@ -1705,7 +1683,7 @@ describe("Make now cancellation evidence", () => {
     async (when) => {
       try {
         const held = when === "before firing";
-        const { dish, cfg } = await measuredDish("3", held ? "hold" : "fire");
+        const { dish, cfg, submit } = await measuredDish("3", held ? "hold" : "fire");
         const lineId = dish.parent.id;
         expect(await ticketFor(lineId)).toMatchObject(
           held ? { firedAt: null, madeHere: false } : { quantity: 3000, madeHere: true },
@@ -1726,6 +1704,11 @@ describe("Make now cancellation evidence", () => {
             madeHere: false,
             firedAt: expect.any(String),
           });
+        } else {
+          expect(await submit()).toMatchObject({
+            status: 200,
+            json: { madeHere: [expect.objectContaining({ lineId, quantity: "2.000" })] },
+          });
         }
         const moved = await inTx(venue, (tx) =>
           splitLinesWithinOrder(tx, cfg, dish.billId, [
@@ -1739,26 +1722,43 @@ describe("Make now cancellation evidence", () => {
           madeHere: !held,
           state: held ? "queued" : "ready",
         });
-        expect(await readCard(lineId, held ? "2.000" : "3.000")).toEqual({
-          status: 200,
-          json: { cancelledLineIds: [] },
-        });
+        for (const quantity of held ? ["2.000"] : ["3.000", "2.000"]) {
+          expect(await readCard(lineId, quantity)).toEqual({
+            status: 200,
+            json: { cancelledLineIds: [] },
+          });
+        }
       } finally {
         await inTx(venue, (tx) => setMadeHere(tx, venue.deviceId, []));
       }
     },
   );
 
-  it("keeps a weighed Make now card after only its split remainder is voided", async () => {
-    const tables = await inTx(venue, async (tx) => {
+  async function makeNowOffer(measure: "ml" | "weight") {
+    return inTx(venue, async (tx) => {
       const [category] = await tx
         .select({ id: products.categoryId })
         .from(products)
         .where(eq(products.id, venue.olivesId));
+      const unit =
+        measure === "ml"
+          ? await createUnit(
+              tx,
+              {
+                staffName: "Millilitre",
+                staffAbbreviation: "ml",
+                name: {},
+                abbreviation: {},
+                precision: 0,
+                measure: true,
+              },
+              "en-GB",
+            )
+          : undefined;
       const ham = await createProduct(tx, {
         categoryId: category!.id!,
         name: `Ham ${randomUUID()}`,
-        pricingUnit: "weight",
+        ...(unit === undefined ? { pricingUnit: "weight" } : { unitId: unit.id }),
         unitPrice: "20.00",
       });
       await setRoutingCell(
@@ -1770,7 +1770,11 @@ describe("Make now cancellation evidence", () => {
       await setMadeHere(tx, venue.deviceId, [venue.stationId]);
       return { tables, item: () => tables.offerFor(ham.id) };
     });
+  }
+
+  it("keeps a weighed Make now card after only its split remainder is voided", async () => {
     try {
+      const tables = await makeNowOffer("weight");
       const cfg = { ...venue.cfg, sendingDeviceId: venue.deviceId };
       for (const outcome of ["keep_charge", "remove_charge"]) {
         const bill = await billWith({ ...venue, cfg, ...tables }, [

@@ -85,12 +85,7 @@ async function makeNowCancellations(
   const counts = await readLineCancellations(tx, [...found]);
   const cancelled = lines.filter(({ lineId, quantity }) => (counts.get(lineId) ?? 0) >= quantity);
   const missing = lineIds.filter((id) => !found.has(id));
-  const needEvents = [
-    ...missing,
-    ...cancelled
-      .filter(({ lineId }) => (counts.get(lineId) ?? 0) < asked.get(lineId)!)
-      .map(({ lineId }) => lineId),
-  ];
+  const needEvents = [...missing, ...cancelled.map(({ lineId }) => lineId)];
   const removed =
     needEvents.length === 0
       ? []
@@ -119,22 +114,31 @@ async function makeNowCancellations(
       ),
     );
   const visible = new Set(orders.map(({ id }) => id));
-  const removedByLine = new Map<string, number>();
+  const removedByLine = new Map<string, { total: number; before: number }>();
   for (const { lineId, orderId, detail } of removed) {
     if (lineId === null || orderId === null || !visible.has(orderId)) continue;
-    const quantity = detail.voidedQuantity;
-    if (typeof quantity !== "number") continue;
-    removedByLine.set(lineId, (removedByLine.get(lineId) ?? 0) + quantity);
+    const { voidedQuantity, quantityBeforeVoid } = detail;
+    if (typeof voidedQuantity !== "number") continue;
+    const known = removedByLine.get(lineId) ?? { total: 0, before: 0 };
+    known.total += voidedQuantity;
+    if (typeof quantityBeforeVoid === "number")
+      known.before = Math.max(known.before, quantityBeforeVoid);
+    removedByLine.set(lineId, known);
   }
+  const fullyVoided = (lineId: string, keptCharge: number) => {
+    const recorded = removedByLine.get(lineId);
+    // A retried Send can first show a card after an earlier removal reduced its quantity.
+    const required = Math.max(asked.get(lineId)!, recorded?.before ?? 0);
+    return keptCharge + (recorded?.total ?? 0) >= required;
+  };
   return [
     ...cancelled
       .filter(
         ({ lineId, orderId }) =>
-          visible.has(orderId) &&
-          (counts.get(lineId) ?? 0) + (removedByLine.get(lineId) ?? 0) >= asked.get(lineId)!,
+          visible.has(orderId) && fullyVoided(lineId, counts.get(lineId) ?? 0),
       )
       .map(({ lineId }) => lineId),
-    ...missing.filter((lineId) => (removedByLine.get(lineId) ?? 0) >= asked.get(lineId)!),
+    ...missing.filter((lineId) => fullyVoided(lineId, 0)),
   ];
 }
 
