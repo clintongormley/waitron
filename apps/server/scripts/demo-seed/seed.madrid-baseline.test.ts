@@ -66,7 +66,8 @@ const DRINK_IMAGES = {
 };
 const courseKey = (name: string) => `@kitchen_courses:${stable([name])}`;
 
-const NEW_COURSES = ["Café", "Bebidas", "Pan"] as const;
+const COFFEE_COURSE = STARTER_COURSE_NAMES.Coffee.es;
+const DRINKS_COURSE = STARTER_COURSE_NAMES.Drinks.es;
 
 const MADRID_COURSE_DISHES = [
   [
@@ -92,12 +93,11 @@ const MADRID_COURSE_DISHES = [
     STARTER_COURSE_NAMES.Desserts.es,
     ["crema-catalana", "tarta-de-santiago", "flan", "arroz-con-leche"],
   ],
-  [NEW_COURSES[0], ["cafe-solo"]],
+  [COFFEE_COURSE, ["cafe-solo"]],
   [
-    NEW_COURSES[1],
+    DRINKS_COURSE,
     ["negroni", "vino-tinto", "cana-cerveza", "refresco-cola", "agua-mineral", "zumo-naranja"],
   ],
-  [NEW_COURSES[2], ["pan-de-la-casa"]],
 ] as const;
 
 interface SharedDrinkNames {
@@ -138,7 +138,7 @@ const sharedDrinks = (names: SharedDrinkNames): MadridSharedOffers => {
         ...names.colaZero,
         customerName: { en: "Coca-Cola Zero can (33 cl)", es: "Coca-Cola Zero en lata (33 cl)" },
         category: names.categories.soft,
-        courseId: courseKey(NEW_COURSES[1]),
+        courseId: courseKey(DRINKS_COURSE),
         unitPrice: 180,
         pricingUnit: "each",
       },
@@ -147,7 +147,7 @@ const sharedDrinks = (names: SharedDrinkNames): MadridSharedOffers => {
         ...names.beer,
         customerName: { en: "Bottle of lager (33 cl)", es: "Botellín de cerveza (33 cl)" },
         category: names.categories.wineAndBeer,
-        courseId: courseKey(NEW_COURSES[1]),
+        courseId: courseKey(DRINKS_COURSE),
         unitPrice: 160,
         pricingUnit: "each",
       },
@@ -257,7 +257,6 @@ function lunchSetMenuChanges(locale: "en" | "es", photos: Record<string, string>
     ...lunchDishes,
     "flan",
     "arroz-con-leche",
-    "pan-de-la-casa",
     "vino-tinto",
     "agua-mineral",
     "cana-cerveza",
@@ -302,9 +301,8 @@ function lunchSetMenuChanges(locale: "en" | "es", photos: Record<string, string>
           ? [STARTER_COURSE_NAMES.Starters.es, STARTER_COURSE_NAMES["Sharing plates"].es]
           : []),
       ],
-      [STARTER_COURSE_NAMES.Desserts.es, NEW_COURSES[0]],
-      [NEW_COURSES[2]],
-      [NEW_COURSES[1]],
+      [STARTER_COURSE_NAMES.Desserts.es, COFFEE_COURSE],
+      [DRINKS_COURSE],
     ].flatMap((names, index) => names.map((name) => [lineId(id, index), courseKey(name)])),
   );
   const coffee = product("cafe-solo");
@@ -337,9 +335,7 @@ function lunchSetMenuChanges(locale: "en" | "es", photos: Record<string, string>
         "bacalao",
         "patatas-bravas",
       ].map((image) => [holderVersion, photos[image + ".png"] + ".webp"]),
-      set_menu_lines: menus.flatMap(({ id }) =>
-        [0, 1, 2, 3, 4].map((index) => [lineId(id, index)]),
-      ),
+      set_menu_lines: menus.flatMap(({ id }) => [0, 1, 2, 3].map((index) => [lineId(id, index)])),
       set_menu_line_courses: courses,
       set_menu_variant_exclusions: [
         [menuItem(daily, coffee), coffee, `@products:${stable([coffee, 1])}`],
@@ -2549,13 +2545,15 @@ for (const locale of ["en", "es"] as const) {
         expect(courses.rows).toEqual({});
         expect(phases[phase]!.kitchen_courses).toBe(0);
         const names = [
-          STARTER_COURSE_NAMES["Sharing plates"].es,
-          STARTER_COURSE_NAMES.Starters.es,
-          STARTER_COURSE_NAMES.Mains.es,
-          STARTER_COURSE_NAMES.Desserts.es,
-        ];
+          [DRINKS_COURSE, 0],
+          [STARTER_COURSE_NAMES["Sharing plates"].es, 0],
+          [STARTER_COURSE_NAMES.Starters.es, 0],
+          [STARTER_COURSE_NAMES.Mains.es, 1],
+          [STARTER_COURSE_NAMES.Desserts.es, 1],
+          [COFFEE_COURSE, 0],
+        ] as const;
         courses.rows = Object.fromEntries(
-          names.map((name, displayOrder) => {
+          names.map(([name, held], displayOrder) => {
             const id = `@kitchen_courses:${JSON.stringify([name])}`;
             return [
               id,
@@ -2564,13 +2562,13 @@ for (const locale of ["en", "es"] as const) {
                 name,
                 display_order: displayOrder,
                 active: 1,
-                held_until_fired: displayOrder >= 2 ? 1 : 0,
+                held_until_fired: held,
                 created_at: "2026-10-08T10:00:00.000Z",
               },
             ];
           }),
         );
-        phases[phase]!.kitchen_courses = 4;
+        phases[phase]!.kitchen_courses = names.length;
       }
       const coursesNow = expected[phase].tables.kitchen_courses!;
       coursesNow.columns.splice(
@@ -3127,12 +3125,6 @@ for (const locale of ["en", "es"] as const) {
               ...shared.added.menu_version_images!,
               ...setMenus.added.menu_version_images,
             ],
-            kitchen_courses: NEW_COURSES.map((name, index) => [
-              courseKey(name),
-              index + 4,
-              name === NEW_COURSES[0] ? 1 : 0,
-              10,
-            ]),
           },
         };
         const beforeOffers = madridWithDroppedColumns(

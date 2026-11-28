@@ -34,6 +34,7 @@ export const STARTER_PERIOD_NAMES = {
 } as const satisfies StaffNames;
 
 export const STARTER_COURSE_NAMES = {
+  Drinks: { es: "Bebidas", ca: "Begudes", "ca-ES-valencia": "Begudes", gl: "Bebidas" },
   "Sharing plates": {
     es: "Pica pica",
     ca: "Plats per compartir",
@@ -48,4 +49,5 @@ export const STARTER_COURSE_NAMES = {
     gl: "Pratos principais",
   },
   Desserts: { es: "Postres", ca: "Postres", "ca-ES-valencia": "Postres", gl: "Sobremesas" },
+  Coffee: { es: "Café", ca: "Cafè", "ca-ES-valencia": "Café", gl: "Café" },
 } as const satisfies StarterTranslations<StarterContentLanguage>;

@@ -389,8 +389,9 @@ person sending is not a manager, the till asks for a manager's PIN after **Stati
 
 ## Request cooking from the till {#request-cooking}
 
-For a new venue in Spain, Sharing plates and Starters start without a hold; Mains and Desserts
-start held for later. Choose the course on each product, then arrange the table’s dishes in **New order** before
+For a new venue in Spain, Drinks, Sharing plates, Starters and Coffee fire right away by default.
+Mains and Desserts start held for later. Choose the course on each product, then arrange the
+table’s dishes in **New order** before
 sending them. At the counter, sending fires all the dishes together.
 The **Dessert?** service step reminds you to visit the table; you can fire preordered desserts
 without marking that step Done.

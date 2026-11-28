@@ -30,9 +30,6 @@ it.each([
     const starter = (name: keyof typeof STARTER_COURSE_NAMES) =>
       staffLanguage === "en" ? name : STARTER_COURSE_NAMES[name].es;
     const dataSet = CASA_DELGADO_ES;
-    const [coffee, drinks, bread] = dataSet.courses.flatMap((course) =>
-      "name" in course ? [course.name[staffLanguage]] : [],
-    );
     await seedDemoRestaurant(suite.db, {
       venue,
       locale,
@@ -43,15 +40,11 @@ it.each([
 
     await withTransaction(suite.db, async (tx) => {
       const courses = await listCourses(tx);
-      expect(courses.map(({ name }) => name)).toEqual([
-        starter("Sharing plates"),
-        starter("Starters"),
-        starter("Mains"),
-        starter("Desserts"),
-        coffee,
-        drinks,
-        bread,
-      ]);
+      expect(courses.map(({ name }) => name).sort()).toEqual(
+        (["Drinks", "Sharing plates", "Starters", "Mains", "Desserts", "Coffee"] as const)
+          .map(starter)
+          .sort(),
+      );
       const ids = new Map(courses.map(({ name, id }) => [name, id]));
       const rows = await tx.select().from(departments);
       expect(rows.map(({ name }) => name).sort()).toEqual(
@@ -59,21 +52,22 @@ it.each([
           .map((name) => name[locale])
           .sort(),
       );
-      expect(
-        courses.filter(({ heldUntilFired }) => !heldUntilFired).map(({ name }) => name),
-      ).toEqual([starter("Sharing plates"), starter("Starters"), drinks, bread]);
-      expect(
-        courses.filter(({ heldUntilFired }) => heldUntilFired).map(({ name }) => name),
-      ).toEqual([starter("Mains"), starter("Desserts"), coffee]);
       const seededProducts = await tx
         .select({ name: products.name, courseId: products.courseId })
         .from(products);
-      const demoProducts = [dataSet.menus.restaurant, dataSet.menus.deli].flatMap((menu) =>
-        menu.categories.flatMap(({ products }) => products),
-      );
+      const demoProducts = [
+        dataSet.menus.restaurant,
+        dataSet.menus.lunch,
+        dataSet.menus.deli,
+      ].flatMap((menu) => menu.categories.flatMap(({ products }) => products));
       for (const [image, courseId] of [
-        ["solomillo.png", ids.get(starter("Mains"))],
-        ["pan-de-la-casa.png", ids.get(bread!)],
+        ["vino-tinto.png", ids.get(starter("Drinks"))!],
+        ["patatas-bravas.png", ids.get(starter("Sharing plates"))!],
+        ["gazpacho.png", ids.get(starter("Starters"))!],
+        ["solomillo.png", ids.get(starter("Mains"))!],
+        ["flan.png", ids.get(starter("Desserts"))!],
+        ["cafe-solo.png", ids.get(starter("Coffee"))!],
+        ["pan-de-la-casa.png", null],
         ["manchego-curado.png", null],
       ] as const) {
         const product = demoProducts.find((product) => product.image === image)!;

@@ -115,7 +115,11 @@ it("uses the explicit English working language for module starters while keeping
     .toEqual(["Set up", "Take order", "Dessert?", "Coffee or bill?"].map((name) => ({ name })));
   expect
     .soft(suite.db.all(sql`select name from kitchen_courses order by display_order`))
-    .toEqual(["Sharing plates", "Starters", "Mains", "Desserts"].map((name) => ({ name })));
+    .toEqual(
+      ["Drinks", "Sharing plates", "Starters", "Mains", "Desserts", "Coffee"].map((name) => ({
+        name,
+      })),
+    );
   expect.soft(suite.db.all(sql`select name from floor_zones`)).toEqual([{ name: "Counter" }]);
   expect
     .soft(suite.db.all(sql`select name from seasons order by name`))
@@ -183,18 +187,25 @@ it.each([
     db: suite.db,
     modules: ALL_MODULES,
   });
-  const [mains] = await suite.db
+  const courses = await suite.db
     .select({ name: kitchenCourses.name, customerNames: kitchenCourses.customerNames })
     .from(kitchenCourses)
-    .where(eq(kitchenCourses.starterKey, "mains"));
-  expect(mains).toEqual({
-    name: "Mains",
-    customerNames: {
-      en: "Mains",
-      es: STARTER_COURSE_NAMES.Mains.es,
-      ...(regional === undefined ? {} : { [regional]: STARTER_COURSE_NAMES.Mains[regional] }),
-    },
-  });
+    .orderBy(kitchenCourses.displayOrder);
+  expect(courses).toEqual(
+    (["Drinks", "Sharing plates", "Starters", "Mains", "Desserts", "Coffee"] as const).map(
+      (name) => {
+        const translations = STARTER_COURSE_NAMES[name];
+        return {
+          name,
+          customerNames: {
+            en: name,
+            es: translations.es,
+            ...(regional === undefined ? {} : { [regional]: translations[regional] }),
+          },
+        };
+      },
+    ),
+  );
 });
 
 it("keeps authored starters and profiles when a retry changes the working language", async () => {
@@ -205,7 +216,7 @@ it("keeps authored starters and profiles when a retry changes the working langua
   );
   await suite.db.execute(sql`update menus set name = 'House menu'`);
   await suite.db.execute(
-    sql`update kitchen_courses set name = 'House mains' where display_order = 2`,
+    sql`update kitchen_courses set name = 'House mains' where starter_key = 'mains'`,
   );
   const profiles = await suite.db.select().from(deviceProfiles).orderBy(deviceProfiles.id);
   const result = await applyVenue(planVenue({ ...initial, staffLanguage: "es" }, ALL_MODULES), {
@@ -215,7 +226,9 @@ it("keeps authored starters and profiles when a retry changes the working langua
   expect(await suite.db.select().from(deviceProfiles).orderBy(deviceProfiles.id)).toEqual(profiles);
   expect(suite.db.all(sql`select name from menus`)).toEqual([{ name: "House menu" }]);
   expect(suite.db.all(sql`select name from kitchen_courses order by display_order`)).toEqual(
-    ["Sharing plates", "Starters", "House mains", "Desserts"].map((name) => ({ name })),
+    ["Drinks", "Sharing plates", "Starters", "House mains", "Desserts", "Coffee"].map((name) => ({
+      name,
+    })),
   );
   expect(result.seeded).toEqual([]);
 });

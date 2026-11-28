@@ -25,9 +25,11 @@ ten-minute reminder. The other four fire now. This is decisions 12 and 17 and §
 - **Demo checks.** Run the changed assertions before editing product code.
   `packages/country-es/src/demo/data.test.ts` checks course keys and product references across the
   regional data sets, including unassigned house bread. Under `apps/server/scripts/demo-seed/`,
-  `seed-courses.test.ts` checks the six provisioned rows and the product assignments in both staff
-  languages, and `seed-set-menus.test.ts` checks the revised lunch slots and offers, including
-  the retained separate bread offer, variant, surcharge and allocation checks.
+  `seed-courses.test.ts` checks that each provisioned course is found once by staff name in English
+  and Spanish and checks which course each sampled product gets, including none for house bread.
+  `provisioning.test.ts` owns the order and timing checks. `seed-set-menus.test.ts` checks the
+  revised lunch slots and offers, including the retained separate bread offer, variants, surcharges
+  and allocation.
   In `seed.madrid-baseline.test.ts`, change the provisioned course rows to six, with explicit
   holds for Mains and Desserts. Remove the demo-only course additions and Bread menu
   declarations, and update the affected menu projections against the original captures in both

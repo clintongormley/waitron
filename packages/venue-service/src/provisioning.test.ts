@@ -75,7 +75,7 @@ describe("VENUE_SERVICE_PROVISIONING", () => {
         names("Open", STARTER_PERIOD_NAMES),
       ]);
       expect(rows(sql`select name from kitchen_courses order by display_order`)).toEqual(
-        ["Sharing plates", "Starters", "Mains", "Desserts"].map((name) =>
+        ["Drinks", "Sharing plates", "Starters", "Mains", "Desserts", "Coffee"].map((name) =>
           names(name, STARTER_COURSE_NAMES),
         ),
       );
@@ -87,11 +87,17 @@ describe("VENUE_SERVICE_PROVISIONING", () => {
       [
         "ES",
         "en-GB",
-        ["Sharing plates", "Starters", "Mains", "Desserts"],
-        [false, false, true, true],
-        [null, null, "mains", "desserts"],
+        ["Drinks", "Sharing plates", "Starters", "Mains", "Desserts", "Coffee"],
+        [false, false, false, true, true, false],
+        [null, null, null, "mains", "desserts", null],
       ],
-      ["ES", "es-ES", null, [false, false, true, true], [null, null, "mains", "desserts"]],
+      [
+        "ES",
+        "es-ES",
+        null,
+        [false, false, false, true, true, false],
+        [null, null, null, "mains", "desserts", null],
+      ],
       [
         "GB",
         "en-GB",
@@ -108,18 +114,21 @@ describe("VENUE_SERVICE_PROVISIONING", () => {
         const node = { nodeId: await seedNode(db) };
         await withTransaction(db, (tx) => VENUE_SERVICE_PROVISIONING.seed!.run(tx, node));
         const rows = await db.execute(sql`
-        select name, display_order, held_until_fired, active from kitchen_courses order by display_order`);
+        select name, display_order, held_until_fired, warn_minutes, active from kitchen_courses order by display_order`);
         const names = english ?? [
+          STARTER_COURSE_NAMES.Drinks.es,
           STARTER_COURSE_NAMES["Sharing plates"].es,
           STARTER_COURSE_NAMES.Starters.es,
           STARTER_COURSE_NAMES.Mains.es,
           STARTER_COURSE_NAMES.Desserts.es,
+          STARTER_COURSE_NAMES.Coffee.es,
         ];
         expect(rows.rows).toEqual(
           names.map((name, display_order) => ({
             name,
             display_order,
             held_until_fired: Number(held[display_order]),
+            warn_minutes: 10,
             active: 1,
           })),
         );
@@ -140,12 +149,12 @@ describe("VENUE_SERVICE_PROVISIONING", () => {
         select id, name, display_order, active from kitchen_courses order by display_order`)
         ).rows;
       await seed();
-      expect(await rows()).toHaveLength(4);
+      expect(await rows()).toHaveLength(6);
       await db.execute(
-        sql`update kitchen_courses set name = 'House mains' where display_order = 2`,
+        sql`update kitchen_courses set name = 'House mains' where starter_key = 'mains'`,
       );
-      await db.execute(sql`delete from kitchen_courses where display_order = 0`);
-      await db.execute(sql`update kitchen_courses set active = 0 where display_order = 3`);
+      await db.execute(sql`delete from kitchen_courses where display_order = 1`);
+      await db.execute(sql`update kitchen_courses set active = 0 where starter_key = 'desserts'`);
       const authored = await rows();
       await seed();
       expect(await rows()).toEqual(authored);

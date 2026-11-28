@@ -386,10 +386,12 @@ export const SPAIN: CountryPack = {
   requiredContentLocales: ["es-ES"],
   moduleIds: ["workforce-es"],
   starterCourses: [
+    { name: "Drinks", heldUntilFired: false },
     { name: "Sharing plates", heldUntilFired: false },
     { name: "Starters", heldUntilFired: false },
     { name: "Mains", heldUntilFired: true, starterKey: "mains" },
     { name: "Desserts", heldUntilFired: true, starterKey: "desserts" },
+    { name: "Coffee", heldUntilFired: false },
   ],
   availableForVenueSetup: true,
   administrativeAreas,

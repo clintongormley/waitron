@@ -155,9 +155,9 @@ The unsaved product fields remain in place if the nested save fails or you cance
 
 ## Choose the course {#course}
 
-New venues in Spain start with **Sharing plates**, **Starters**, **Mains** and **Desserts**.
-Their names follow the starter
-language. Assign these courses to your products, or edit the list to suit your service.
+New venues in Spain start with **Drinks**, **Sharing plates**, **Starters**, **Mains**, **Desserts**
+and **Coffee**, in that order. Their names follow the starter language. Assign these courses to
+your products, or edit the list to suit your service.
 
 Use the **Course** field under **Prep station**, in **Details**, to choose the course for new dishes. It saves
 with the product. At a table, arrange dishes in **New order**: they can go in **Fire now**, a new
@@ -363,7 +363,7 @@ Under **What one set menu includes**, set how many dishes you offer from each co
 use one line for one starter and another for one main. Put two courses on the same line to let
 guests choose from either.
 
-If you serve drinks or bread with the first order, set those courses to **Fire now** on **Courses**.
+If you serve drinks with the first order, set **Drinks** to **Fire now** on **Courses**.
 
 Check **Offered on** to see which menus sell a set menu. Choose a menu name to open it.
 

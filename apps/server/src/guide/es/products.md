@@ -167,9 +167,9 @@ Los campos del producto sin guardar siguen ahí si el guardado anidado falla o l
 
 ## Elige el orden de plato {#course}
 
-Los locales nuevos en España empiezan con **Pica pica**, **Entradas**, **Platos principales** y
-**Postres**. Los nombres siguen el idioma
-del contenido inicial. Asigna estos órdenes de plato a tus productos o adapta la lista a tu servicio.
+Los locales nuevos en España empiezan con **Bebidas**, **Pica pica**, **Entradas**, **Platos
+principales**, **Postres** y **Café**, en ese orden. Los nombres siguen el idioma del contenido
+inicial. Asigna estos órdenes de plato a tus productos o adapta la lista a tu servicio.
 
 Usa el campo **Orden de plato**, en **Estación de preparación** dentro de **Detalles**, para
 elegir el de los platos nuevos. Se guarda con el producto. En una mesa, organiza los platos en
@@ -390,8 +390,8 @@ En **Qué incluye cada menú**, indica cuántos platos ofreces de cada orden de 
 Por ejemplo, usa una línea para un entrante y otra para un principal. Pon dos órdenes de plato en
 la misma línea para que el cliente elija entre ambos.
 
-Si sirves bebidas o pan con el primer pedido, elige **Marchar ya** para esos órdenes en **Orden
-de platos**.
+Si sirves bebidas con el primer pedido, elige **Marchar ya** para **Bebidas** en **Orden de
+platos**.
 
 Consulta **Se ofrece en** para ver qué cartas ofrecen un menú. Elige el nombre de una carta
 para abrirla.

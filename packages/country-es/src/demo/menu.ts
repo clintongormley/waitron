@@ -571,7 +571,6 @@ const COMBINED_CASA_DELGADO_CATEGORIES = [
   {
     sectionImage: "section-tapas.png",
     name: { en: "Tapas", es: "Tapas", ca: "Tapes", "ca-ES-valencia": "Tapes", gl: "Tapas" },
-    course: "sharing",
     station: "kitchen",
     color: "#ffa987",
     products: [
@@ -599,6 +598,7 @@ const COMBINED_CASA_DELGADO_CATEGORIES = [
         },
         pricingUnit: "each",
         unitPrice: "6.50",
+        course: "sharing",
         image: "patatas-bravas.png",
       },
       {
@@ -625,6 +625,7 @@ const COMBINED_CASA_DELGADO_CATEGORIES = [
         },
         pricingUnit: "each",
         unitPrice: "7.80",
+        course: "sharing",
         image: "croquetas.png",
       },
       {
@@ -651,6 +652,7 @@ const COMBINED_CASA_DELGADO_CATEGORIES = [
         },
         pricingUnit: "each",
         unitPrice: "9.90",
+        course: "sharing",
         image: "gambas-al-ajillo.png",
       },
       {
@@ -677,6 +679,7 @@ const COMBINED_CASA_DELGADO_CATEGORIES = [
         },
         pricingUnit: "each",
         unitPrice: "5.50",
+        course: "sharing",
         image: "tortilla.png",
       },
       {
@@ -697,7 +700,6 @@ const COMBINED_CASA_DELGADO_CATEGORIES = [
         },
         pricingUnit: "each",
         unitPrice: "2.20",
-        course: "bread",
         image: "pan-de-la-casa.png",
       },
       {
@@ -724,6 +726,7 @@ const COMBINED_CASA_DELGADO_CATEGORIES = [
         },
         pricingUnit: "each",
         unitPrice: "3.20",
+        course: "sharing",
         image: "pan-con-tomate.png",
       },
     ],
@@ -1693,7 +1696,6 @@ const sharedDishes = [
   "merluza-rebozada",
   "flan",
   "arroz-con-leche",
-  "pan-de-la-casa",
   "vino-tinto",
   "agua-mineral",
   "cana-cerveza",
@@ -1703,7 +1705,6 @@ const sharedDishes = [
 const starter = { count: 1, courses: ["starters"] } as const;
 const laterLines = [
   { count: 1, courses: ["desserts", "coffee"] },
-  { count: 1, courses: ["bread"] },
   { count: 1, courses: ["drinks"] },
 ] as const;
 
