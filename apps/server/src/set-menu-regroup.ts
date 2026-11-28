@@ -164,8 +164,7 @@ export async function planGrouping(
  * now holding that line's dishes (its homes: the set-menu row holding one, or the dish itself when
  * it is in none), dearest home first, each home taking only what it can still take as
  * `workOutBillDiscounts` works out the bill's discounts for its shown total. What no home can take
- * stays on the dearest, to be asked about. A share with fewer homes is placed first, so one with a
- * choice leaves room to one without. `dishesOf` names, by the line, each set-menu row the
+ * stays on the dearest, to be asked about. `dishesOf` names, by the line, each set-menu row the
  * regrouping is about to delete (`gone`) with its dishes still on the bill (a row it leaves out,
  * none left, takes its shares with it), and each dish it puts in a set menu with itself. Called
  * once every dish is on its new row.
@@ -189,9 +188,7 @@ async function keepSharesOfRegroupedLines(
     [...new Set(dishesOf.get(lineId)!.map((dishId) => byId.get(dishId)!.setMenuLineId ?? dishId))]
       .map((id) => byId.get(id)!)
       .sort((a, b) => b.lineTotal - a.lineTotal);
-  const shares = kept
-    .map((share) => ({ share, homes: homesOf(share.lineId!) }))
-    .sort((a, b) => a.homes.length - b.homes.length);
+  const shares = kept.map((share) => ({ share, homes: homesOf(share.lineId!) }));
   const moving = new Set(shares.map(({ share }) => share.id));
   // The whole bill's discounts come after the shares, so they leave what a home can take as it is.
   const placed: PendingBillDiscount[] = held.flatMap((row) =>
@@ -201,6 +198,7 @@ async function keepSharesOfRegroupedLines(
       ? []
       : [{ ...row, target: targetOf(row) }],
   );
+  let base = workOutBillDiscounts(lines, placed).takes;
   for (const { share, homes } of shares) {
     let left = share.amount!;
     const cents = new Map<string, number>();
@@ -212,13 +210,12 @@ async function keepSharesOfRegroupedLines(
         target: { kind: "line", lineId: home.id },
         amount: left,
       };
-      const taken =
-        workOutBillDiscounts(lines, [...placed, probe]).takes -
-        workOutBillDiscounts(lines, placed).takes;
+      const taken = workOutBillDiscounts(lines, [...placed, probe]).takes - base;
       if (taken <= 0) continue;
       const amount = Math.min(taken, left);
       cents.set(home.id, amount);
       placed.push({ ...probe, amount });
+      base = workOutBillDiscounts(lines, placed).takes;
       left -= amount;
     }
     const dearest = homes[0]!.id;

@@ -504,7 +504,7 @@ in PR 2b's page (the payment path) and PR 3's (lists and screens); the invoice p
 | `atReleasedPrices` (`set-menu-dish-release.ts:19-54` (†)) | A dish with its own discount leaves its set menu | Kept; its frozen test reads pending set-menu discounts (7b) |
 | `setMenuReplacement`, `endReplacedOnSetMenu` (`set-menu-adjustment.ts:82-108` (†)) | A set menu's second discount replaces the first | Replacement deletes the pending row (7b); ending goes (9) |
 | `placedSetMenuDishes` (`set-menu-bill.ts:338-388`) | Which set-menu dishes may move alone (`movable`) | Reads pending dish discounts (7c); ending parts go (9) |
-| `resolveMoveLines` (`bill-actions.ts:210`, `:241-271`) | A discounted set menu moves whole with its dishes | Reads pending set-menu discounts (4a) |
+| `resolveMoveLines` (`bill-actions.ts:210`, `:241-271`) | A discounted set menu moves whole with its dishes | Reads pending set-menu discounts and shares of a bill held on set-menu rows (4a, D8) |
 | `readPicks` (`pay-for-items.ts:89`, `:158-176`) | Pay for items' picks, ending a broken set menu's discount | Pending shares (4b); ending goes (9) |
 | `frozenLineIdSources`, `reducedLineIds` (`set-menu-freeze.ts:18-78` (†)); `frozenLinesOf`, `belowListPrice` (`set-menu-grouping-plan.ts:83-108` (†)) | The grouping's freeze | `reduced` reads pending own dish discounts (7c); a set-menu discount stops freezing (7b), a whole-bill one (7a); `belowListPrice` and the written-record part go (9); the kept-charge cancel's freeze stays |
 | `refuseMovingFrozenDishes` (`set-menu-moves.ts:20-71`) | `set_menu.move_adjusted` | Discount branch and code go (9); the kept-charge branch stays |
