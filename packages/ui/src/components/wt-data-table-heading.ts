@@ -26,6 +26,7 @@ export const tableHeadingStyles = css`
     display: inline-flex;
     align-items: center;
     gap: var(--wt-space-1);
+    min-block-size: var(--wt-tap-min);
     padding: 0;
     border: 0;
     color: inherit;
@@ -36,7 +37,6 @@ export const tableHeadingStyles = css`
 
   .sort:has(.visually-hidden) {
     min-inline-size: var(--wt-space-5);
-    min-block-size: var(--wt-space-5);
   }
 
   .sort:focus-visible {

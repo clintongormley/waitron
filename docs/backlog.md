@@ -517,7 +517,8 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   product editor's group becomes "Extras and options", the till's button "Choices"). A typed extras
   price is marked as set here; on a phone each extra is a two-line card with prices lined up;
   options are added by typing; Delete asks through `wt-delete-dialog`; the shared table's sort
-  headings reach the tap size. Builds on A1647's shared changes. Not started.
+  headings reach the tap size. The editor and sort changes are in place. The page split, wording
+  and Delete changes remain open.
   [Design](superpowers/specs/2026-11-28-extras-and-options-pages.md)
 
 - **A1655. The Image library shows where each photo is used and warns about poor photos (owner, 28

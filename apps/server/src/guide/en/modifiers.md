@@ -19,27 +19,20 @@ offer: **Maximum quantity**, how many of it one dish may take (1 means "one or n
 Press − from 2 to 1 and then to an empty box to remove the item's limit. The ∞ placeholder marks
 that empty value. The list's **Maximum choices** still limits the total picks when you set one.
 For a product sold in any unit except Each, also enter the **Portion** that one pick adds, in the
-product's own unit, in its own column between **Preselected** and the price. A product counted as
-Each always adds one, so its row shows a fixed 1 there. An entered price replaces
-the product's price for that portion: 1.50 means 1.50 per pick. Leave the price blank and Waitron
-multiplies the portion by the product's unit price, then rounds once to a cent for each pick; the
-field shows that calculated price while it is blank. The product's unit is shown with the price
-(under it on a phone), or reads Each when the product has no unit. The list itself sets, under a
-**Number of choices** heading, **Minimum choices** — left empty the list is optional, 1 or more
-makes it required — and **Maximum choices**, at least 1, or left empty for no limit. Each of these
-numbers has − and + buttons, and you can also type it. Pressing − on 1 empties the box, which then
-shows "None".
+product's own unit. A product counted as Each always adds one. Type a price to set it for this
+portion, or leave it blank to use the amount shown from the product's price. In **Number of choices**,
+leave **Minimum choices** blank to make the list optional. Leave **Maximum choices** blank for
+**No limit**. Use − and + or type a number. Press − on 1 to clear a choice limit.
 
 Use **Options** when the diner picks exactly one option, such as a cup or a glass. An option carries
 names and nothing else: no price, no tax treatment and no allergens. Each option has its own
 **Available** switch, and while any option is available, one of them is always the **Default** once the list is saved (the editor picks the first available
 option when you open a list that has none).
 
-Each option is a row of text in the list: its name, an **Unavailable** marker when it is switched
-off, a **Default** radio button (an unavailable option cannot take it), and a menu with **Edit** and
-**Delete**. Drag a row by the handle at its start to move it. **Edit** opens the option in its own
-window over the list, and so does clicking the option's name (or pressing Enter or Space on it); **Add option**, under the rows, opens an empty one. Saving that window changes the list
-you are editing, not what is stored: nothing is sent until you save the list itself.
+To add an option, type its name in **New option** and press Enter or select **Add**. To change its
+names or availability, select its name or choose **Edit** from its menu. Select **Done** to apply
+the change to your draft, then **Save** on the list to store it. Use the handle to move an option,
+or select **Delete** in its menu to remove it.
 
 ## Name a list and decide whether it is active {#names}
 

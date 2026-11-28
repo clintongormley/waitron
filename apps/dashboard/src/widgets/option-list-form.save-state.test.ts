@@ -298,13 +298,8 @@ it("matches availability edits by id through reorder, removal and addition", asy
   await el.updateComplete;
   el.shadowRoot!.querySelector<HTMLElement>('[data-test="remove-label-0"]')!.click();
   await el.updateComplete;
+  await type(el, "new-option", "Well done");
   el.shadowRoot!.querySelector<HTMLElement>('[data-test="add-option"]')!.click();
-  await el.updateComplete;
-  const window = el.shadowRoot!.querySelector<OptionLabelForm>("dashboard-option-label-form")!;
-  await window.updateComplete;
-  await window.shadowRoot!.querySelector("wt-modal")!.updateComplete;
-  await type(window, "label-name", "Well done");
-  await press(window);
   await el.updateComplete;
   await press(el);
   const { value, body } = submit.mock.calls[0]![0].detail;

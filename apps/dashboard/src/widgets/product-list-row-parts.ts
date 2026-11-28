@@ -112,9 +112,6 @@ export const productRowStyles = css`
   wt-data-table::part(column-available) {
     inline-size: 0;
   }
-  wt-data-table::part(column-sort-available) {
-    min-block-size: var(--wt-space-5);
-  }
   wt-data-table:not([narrow])::part(column-price) {
     inline-size: calc(var(--wt-tap-min) * 4);
   }

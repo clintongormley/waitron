@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
@@ -165,7 +165,10 @@ describe.each(["light", "dark"] as const)("extra list form (%s)", (theme) => {
     await expectNoA11yViolations(host);
   });
 
-  it("renders a mixed list's fixed 1 and its required, refused Portion field accessibly", async () => {
+  it.each([1280, 390])("checks mixed extras and a refused Portion at %ipx", async (frame) => {
+    const { innerWidth: width, innerHeight: height } = window;
+    await page.viewport(frame, 844);
+    onTestFinished(() => page.viewport(width, height));
     const each = {
       staffName: "Staff unit",
       staffAbbreviation: "su",
@@ -210,7 +213,9 @@ describe.each(["light", "dark"] as const)("extra list form (%s)", (theme) => {
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>('[data-test="save"]')!.click();
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('[data-test="item-0-portion-fixed"]')).not.toBeNull();
+    expect(
+      el.shadowRoot!.querySelector('[data-test="item-0-portion-fixed"]')!.checkVisibility(),
+    ).toBe(frame === 1280);
     expect(
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="item-1-portion"]')!
         .error,

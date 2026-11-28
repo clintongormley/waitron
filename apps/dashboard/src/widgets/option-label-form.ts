@@ -363,7 +363,7 @@ export class OptionLabelForm extends LitElement {
           variant=${saveAction.variant}
           .disabled=${saveAction.unchanged || this.busy || invalid}
           @click=${(event: Event) => this.#submit(event)}
-          >${t("action.save")}</wt-button
+          >${t("action.done")}</wt-button
         ></wt-form-actions
       >
     </wt-modal>`;

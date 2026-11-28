@@ -6911,7 +6911,10 @@ describe("product-list filters (A463)", () => {
 
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     const root = await tableRoot(el);
-    root.querySelector<HTMLElement>('button[data-sort="available"]')!.click();
+    const sort = root.querySelector<HTMLButtonElement>('button[data-sort="available"]')!;
+    const tapHeight = parseFloat(getComputedStyle(sort).getPropertyValue("--wt-tap-min"));
+    expect(sort.getBoundingClientRect().height).toBeGreaterThanOrEqual(tapHeight);
+    sort.click();
     await table.updateComplete;
     expect(rowKeys(root)).toEqual(["c-ok", "b-sold-out"]);
   });

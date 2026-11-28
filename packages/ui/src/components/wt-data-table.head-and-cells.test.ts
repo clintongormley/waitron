@@ -235,6 +235,19 @@ test.each(["tree", "pinned"] as const)("sorts from blank %s heading space once",
   expect(cell.getAttribute("aria-sort")).toBe("descending");
 });
 
+test.each([false, true])(
+  "sort buttons reach the tap height (hidden label %s)",
+  async (hideHeadingLabel) => {
+    const el = await table({
+      columns: [{ ...nameColumn, hideHeadingLabel, sortValue: (row) => row.name }],
+    });
+    const button = el.shadowRoot!.querySelector<HTMLButtonElement>("button.sort")!;
+    const tapHeight = parseFloat(getComputedStyle(button).getPropertyValue("--wt-tap-min"));
+    expect(tapHeight).toBeGreaterThan(0);
+    expect(box(button).height).toBeGreaterThanOrEqual(tapHeight);
+  },
+);
+
 test("sorts from a visible heading without scrolling to its hidden button", async () => {
   const el = await table({
     columns: [
