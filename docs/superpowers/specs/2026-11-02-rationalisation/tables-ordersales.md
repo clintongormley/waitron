@@ -323,9 +323,9 @@ by day, not by person, so §8 M6 decides whether `at` needs its own index.
 
 _28 November 2026 ([A1638](../../plans/2026-11-28-a1638-cumulative-voids.md))._ A
 `dish.cancelled` event also records the removed quantity and the line's quantity before a partial
-remove-charge void of a fired dish. Its line can still exist. The earlier quantity keeps a smaller
-card returned by a Send retry from clearing while part of its dish still needs making. The
-service-action export lists the partial void as an action.
+remove-charge void of a fired dish. Its line can still exist. If that void reduced the quantity
+shown by a Send retry, the recorded quantity protects the card when a later split leaves a portion
+to make. The service-action export lists the partial void as an action.
 
 ### 1.24 `sale_voids` — a sale voided by appending a row
 
