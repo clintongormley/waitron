@@ -95,7 +95,7 @@ Publica la carta para usar los nuevos datos de la unidad en los próximos pedido
 Abre **Unidades** para gestionar las que usas al vender por peso, volumen o porciones. Pulsa una
 fila para editar su unidad. Ajusta **Decimales** según la precisión con la que vendes. Waitron
 incluye mililitros, litros, gramos, kilogramos y miligramos con **Se vende por peso o volumen**
-activado. Publica las cartas que venden los productos de la unidad para enviar tus cambios al TPV.
+activado. Publica las cartas que venden los productos de la unidad para enviar tus cambios a la caja.
 
 Para eliminar una unidad que sigues usando, abre **Productos** en el menú de su fila. Selecciona
 los productos y muévelos a otra unidad o a **Sin unidad**. Cierra la lista y vuelve a elegir **Eliminar**.

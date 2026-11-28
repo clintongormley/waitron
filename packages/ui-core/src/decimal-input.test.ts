@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { parseDecimalInput, formatDecimalInput, decimalMark } from "./decimal-input.js";
 
 test.each(["2.80", "2,80", " 2,80 "])("parses %s without losing precision", (value) => {
@@ -22,4 +22,15 @@ test("decimal display preserves digits and trailing zeros, without grouping", ()
   expect(formatDecimalInput("", "es")).toBe("");
   expect(decimalMark("en")).toBe(".");
   expect(decimalMark("es")).toBe(",");
+});
+
+test("decimal display uses a full stop if formatting supplies no decimal separator", () => {
+  const parts = vi
+    .spyOn(Intl.NumberFormat.prototype, "formatToParts")
+    .mockReturnValue([{ type: "integer", value: "1" }]);
+  try {
+    expect(formatDecimalInput("1,250", "de-CH")).toBe("1.250");
+  } finally {
+    parts.mockRestore();
+  }
 });

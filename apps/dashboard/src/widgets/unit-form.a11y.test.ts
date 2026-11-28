@@ -7,14 +7,6 @@ import "./unit-form.js";
 afterEach(cleanupWidgets);
 afterEach(() => setHelpMode(false));
 
-async function visibleHelp(root: ShadowRoot): Promise<number> {
-  const badges = [
-    ...root.querySelectorAll<HTMLElementTagNameMap["wt-help-tooltip"]>("wt-help-tooltip"),
-  ];
-  await Promise.all(badges.map((badge) => badge.updateComplete));
-  return badges.filter((badge) => badge.checkVisibility()).length;
-}
-
 const KILOGRAM = {
   staffName: "Staff unit",
   staffAbbreviation: "su",
@@ -67,7 +59,7 @@ describe.each(["light", "dark"] as const)("unit-form a11y (%s theme)", (theme) =
       theme,
     );
     await el.shadowRoot!.querySelector("wt-modal")!.updateComplete;
-    expect(await visibleHelp(el.shadowRoot!)).toBe(1);
+    expect(el.shadowRoot!.querySelector("wt-help-tooltip")).toBeNull();
     await expectNoA11yViolations(host, { enable: ["target-size"] });
   });
 });

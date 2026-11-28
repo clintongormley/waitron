@@ -1614,20 +1614,6 @@ describe("units-screen", () => {
     await typeTableSearch(el, "zz");
     expect(keysOf(table)).toEqual(["a"]);
   });
-
-  it("writes precision with a full stop when the locale reports no decimal separator", async () => {
-    const parts = vi
-      .spyOn(Intl.NumberFormat.prototype, "formatToParts")
-      .mockReturnValue([{ type: "integer", value: "1" }]);
-    try {
-      setLocale("de-CH");
-      const el = await mount();
-      await unitsTable(el).updateComplete;
-      expect(precisionCellText(el, "u2")).toMatch(/^3\s*\(1\.250 kg\)$/);
-    } finally {
-      parts.mockRestore();
-    }
-  });
 });
 
 describe("at phone width", () => {
