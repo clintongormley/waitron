@@ -38,6 +38,7 @@ async function fixture() {
   await seedPhotoMetadata(fx.db, { filename: houseLogo, names: {} });
   await seedPhotoMetadata(fx.db, { filename: terraceLogo, names: {} });
   return app(async (tx) => {
+    // Styles and menus go in out of name order, so only the list's sorts can put them in order.
     const terraceId = await addStyle(tx, "Terrace", terraceAppearance, { logoImage: terraceLogo });
     const courtyardId = await addStyle(tx, "Courtyard", courtyardAppearance);
     const defaultId = await addStyle(tx, "House", defaultAppearance, {
