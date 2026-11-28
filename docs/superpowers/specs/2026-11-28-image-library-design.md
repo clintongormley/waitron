@@ -175,7 +175,7 @@ A `wt-modal` about 760px wide. Desktop: two columns.
 - **Left, 300px:** the photo as its framed square, 300×300, `--wt-radius-md`. Under it two
   equal-width `wt-button variant="secondary"`s side by side: **Adjust framing** and **Replace
   photo** (Replace opens the file chooser; it is a button, not a field; see §4.8). Under those, in
-  muted 13px, two lines: "1600 × 1200 px · from patatas-bravas.jpg" (the stored photo's pixel size and
+  muted 13px, two lines: "1600 × 1200 px · from patatas-bravas.jpg" (the original's pixel size and
   `originalFilename`; the "from …" part only when there is one) and "Uploaded 28/11/2026".
 - **Right:** the group label "NAME" (house group label: small, bold, uppercase, muted), then one
   `wt-input` per language as today, the main language first and marked required. Then the group
@@ -274,15 +274,12 @@ SQLite for just the rows on the requested page.
 
 ### 5.2 Each photo's pixel size
 
-`media_images` keeps `width` and `height` from sharp's output for the current stored WebP, after
-rotation and resizing. Replacing a photo updates the two values. They travel in configuration
-transfer with the row and `LibraryImage` returns them. The server filter and the screen use the
-same rule, `min(width, height) < 800`. This schema change rebuilds the core starting migration
-(CLAUDE.md §3). Reseeding the demo fills in the sizes for its photos.
-
-**28 November, server review.** The watcher confirmed at 21:05 CET that the warning uses the stored
-size. A 4000 × 1500 upload becomes 1600 × 600 and appears under Low resolution. A larger upload with
-the same proportions still appears there.
+`media_images` keeps `width` and `height` for the original upload, with its rotation flag applied.
+`prepare.ts` reads them from sharp's metadata before resizing. Replacing a photo updates the two
+values. They travel in configuration transfer with the row and `LibraryImage` returns them. The
+server filter and the screen use the same rule, `min(width, height) < 800`. This schema change
+rebuilds the core starting migration (CLAUDE.md §3). Reseeding the demo fills in the sizes for its
+photos.
 
 ### 5.3 Taking a photo
 

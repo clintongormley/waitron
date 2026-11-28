@@ -708,11 +708,12 @@ for (const locale of ["en", "es"] as const) {
     const photoSizes = new Map<string, { width: number; height: number }>();
     const storedPhotoFilename = async (basename: string) => {
       const source = demoMediaPath(CASA_DELGADO_ES.mediaDataSet, basename, undefined);
-      const { filename, bytes } = await prepareImage(await readFile(source), {
+      const bytes = await readFile(source);
+      const { filename } = await prepareImage(bytes, {
         maxUploadBytes: DEFAULT_MAX_UPLOAD_BYTES,
       });
-      const { width, height } = await sharp(bytes).metadata();
-      photoSizes.set(filename, { width, height });
+      const { autoOrient } = await sharp(bytes).metadata();
+      photoSizes.set(filename, autoOrient);
       return filename;
     };
     const sectionPhotos = new Map(

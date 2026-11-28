@@ -460,7 +460,7 @@ describe("search and sorting", () => {
       await tx.insert(products).values({ name: "Bread", unitPrice: 200, image: used.filename });
       await add("Bread B", 800, 900);
       const unused = await add("Bread C", 798, 900);
-      await add("Bread D", 801, 900);
+      await add("Bread D", 2400, 900);
       await add("Cheese", 797, 900);
 
       const search = { query: "bread", sort: "name", offset: 1, limit: 1 } as const;

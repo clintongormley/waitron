@@ -6,6 +6,6 @@ it.each([
   [900, 799, true],
   [800, 900, false],
   [900, 800, false],
-])("classifies a stored %i × %i photo as low resolution = %s", (width, height, low) => {
+])("classifies a %i × %i upload as low resolution = %s", (width, height, low) => {
   expect(isLowResolution({ width, height })).toBe(low);
 });
