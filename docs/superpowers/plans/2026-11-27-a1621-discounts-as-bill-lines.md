@@ -941,7 +941,8 @@ reductions (`carveLines`, `working-order-transfer.ts:635`; `carryLineReductions`
 `order-portions.ts:144-174`).
 
 **The change.** `apps/server/src/bill-discounts-moves.ts` (new), called from `moveOrderLines` after
-both bills are worked out again, with a mode, `move` or `undo`:
+both bills are worked out again (a table split calls it itself, once, after its last move), with a
+mode, `into_new`, `into_existing` or `undo`:
 1. A dish or extra discount needs nothing (its bill is its line's, D3).
 2. (Line splits: 2b.)
 3. A whole-bill discount when dishes move: to a **new** bill, a percentage is copied (the source
@@ -1017,6 +1018,11 @@ the items stay on their own bill with their 3.00 share.
 `bill-discounts-moves.ts`, their tests.
 
 **Tasks.** 4b.1 the move and put-back; 4b.2 the preview.
+
+_2026-11-28: 4a built 4b.1. Pay for items' move goes through `moveDishes` with no destination
+bill (`into_new`), and the declined card's put-back passes `undo`; 4a's
+`pay-for-items.card-discounts.test.ts` covers the declined reader card and the source invoiced
+while the card was in the reader. 4b is the preview (4b.2)._
 
 ---
 
