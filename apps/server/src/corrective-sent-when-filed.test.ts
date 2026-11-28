@@ -513,6 +513,35 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
     expect(await wayOf(r1)).toEqual(PAPER(receiptPrinterId()));
   });
 
+  it("previews the customer the replacement names when the invoice given back on was replaced", async () => {
+    const saleId = await fullInvoice({ cash: "37.00" });
+    const r4 = await replacedByR4(saleId);
+    // Nothing yet lets a replacement name another customer, so the test renames it behind the
+    // sales table's append-only trigger, which the same transaction puts back.
+    await inTx(venue, async (tx) => {
+      const [trigger] = tx.all<{ sql: string }>(
+        sql`select sql from sqlite_master where type = 'trigger' and name = 'sales_append_only_update'`,
+      );
+      tx.run(sql`drop trigger sales_append_only_update`);
+      await tx
+        .update(sales)
+        .set({ counterpartyLegalName: "Harbour Foods Holdings" })
+        .where(eq(sales.id, r4));
+      tx.run(sql.raw(trigger!.sql));
+    });
+    const shown = await send(
+      mailApp,
+      adminCookie,
+      "POST",
+      `/api/transactions/${saleId}/give-back/preview`,
+      ask("goodwill", "10.00"),
+    );
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    expect((shown.json.corrective as { customerName: unknown }).customerName).toBe(
+      "Harbour Foods Holdings",
+    );
+  });
+
   it("emails the R1 when the original was emailed and a paper copy printed afterwards", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
     await deliveredOriginal(saleId, { medium: "email", recipient: "accounts@harbour.example" });

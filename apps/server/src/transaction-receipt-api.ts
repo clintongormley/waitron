@@ -28,6 +28,7 @@ import {
   switchToReceipt,
 } from "./invoice-delivery-actions.js";
 import { readInvoiceDeliveryState } from "./invoice-delivery-status.js";
+import { canEmailInvoice } from "./invoice-email-contact.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { resendInvoicePrintJob } from "./invoice-print.js";
 import {
@@ -58,6 +59,7 @@ export function mountTransactionReceiptApi(
   deps: TillApiDeps,
   log: Logger,
   run: Run,
+  readEmailTransport: (tx: Transaction) => Promise<boolean>,
 ): void {
   async function orderlessSale(
     tx: Transaction,
@@ -103,15 +105,25 @@ export function mountTransactionReceiptApi(
     tx: Transaction,
     session: Parameters<typeof checkZones>[1] & { deviceId: string },
     id: string,
+    offersEmail = false,
   ) {
     await orderlessSale(tx, session, id);
     await expireInvoiceDeliveryClaims(tx);
-    return readState(tx, session, id);
+    return readState(tx, session, id, offersEmail);
   }
 
-  async function readState(tx: Transaction, session: { deviceId: string }, id: string) {
+  /** With `offersEmail`, the status offers email where this box can send the invoice it now. */
+  async function readState(
+    tx: Transaction,
+    session: { deviceId: string },
+    id: string,
+    offersEmail = false,
+  ) {
     const state = await readInvoiceDeliveryState(tx, id, {
-      emailAvailable: false,
+      emailAvailable: offersEmail
+        ? async (sale) =>
+            canEmailInvoice(tx, { kind: "sale", saleId: sale.id }, await readEmailTransport(tx))
+        : false,
       testPages: deps.testPages,
       printers: async () => {
         const printer = await resolveInvoicePrinter(tx, requestCfg(deps.cfg, session).origin);
@@ -191,12 +203,12 @@ export function mountTransactionReceiptApi(
       const current = await deps.db.withWriteLock(async () => {
         await orderlessSale(deps.db, session, id);
         if (await invoiceDeliveryClaimsDue(deps.db, new Date())) return null;
-        return { status: (await readState(deps.db, session, id)).status };
+        return { status: (await readState(deps.db, session, id, true)).status };
       });
       const status =
         current === null
           ? await withTransaction(deps.db, async (tx) => {
-              const state = await invoiceState(tx, session, id);
+              const state = await invoiceState(tx, session, id, true);
               return state.status;
             })
           : current.status;

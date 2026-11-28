@@ -2,7 +2,6 @@ import "./errors.js";
 import { and, eq, isNull } from "drizzle-orm";
 import { correctionTargetFor, formatInvoiceNumber } from "@waitron/core";
 import {
-  devices,
   invoiceDeliveries,
   invoiceSeries,
   isReceiptPrinter,
@@ -304,9 +303,10 @@ function receiptPrinterLookup(tx: Transaction, cfg: DeviceRequestConfig, printer
 
 /**
  * Sends the corrective full invoice `correctiveSaleId` (request key `corrective:<correction id>`),
- * under the person who opened the correction: the way `chosen` on the give-back form while `cfg`'s
- * device is still offered it ({@link checkCorrectiveDelivery}), else nothing; with no choice, the
- * way {@link defaultCorrectiveWay} gives. A failure to send leaves the filing as it is.
+ * under the person who opened the correction: the way `chosen` on the give-back form while this
+ * box can still email it, or its printer is still on and not deleted, else nothing, whichever
+ * till files it, since the device that chose was checked at the press; with no choice, the way
+ * {@link defaultCorrectiveWay} gives. A failure to send leaves the filing as it is.
  */
 export async function sendFiledCorrective(
   tx: Transaction,
@@ -320,21 +320,24 @@ export async function sendFiledCorrective(
     const requestKey = correctiveRequestKey(correction.id);
     const personId = correction.requestedBy;
     let way: CorrectiveWay | { medium: "receipt"; printerId: string | null } | null;
-    if (chosen !== undefined) {
-      const [device] = await tx
-        .select({ deviceId: devices.id, deviceProfileId: devices.deviceProfileId })
-        .from(devices)
-        .where(eq(devices.id, cfg.origin.deviceId));
-      await checkCorrectiveDelivery(tx, deps, device!, correctiveSaleId, chosen);
-    }
-    if (chosen?.medium === "email") way = chosen;
-    else if (chosen?.medium === "print") {
+    if (chosen?.medium === "email") {
+      if (!(await readEmailNow(tx, deps, correctiveSaleId)).emailAvailable)
+        throw new AppError("invoice_delivery.email_unavailable", {});
+      way = chosen;
+    } else if (chosen?.medium === "print") {
       const [printer] = await tx
         .select({ kind: printers.kind, name: printers.name })
         .from(printers)
-        .where(eq(printers.id, chosen.printerId));
+        .where(
+          and(
+            eq(printers.id, chosen.printerId),
+            eq(printers.active, true),
+            isNull(printers.deletedAt),
+          ),
+        );
+      if (printer === undefined) throw new AppError("invoice_delivery.printer_invalid", {});
       way =
-        printer?.kind === "a4"
+        printer.kind === "a4"
           ? { medium: "a4", printerId: chosen.printerId, printerName: printer.name }
           : { medium: "receipt", printerId: chosen.printerId };
     } else {
