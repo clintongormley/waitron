@@ -1,12 +1,16 @@
 import type { HoursSelection, PersonHours } from "@waitron/workforce/attendance-contract";
+import type { MyShift } from "../api/attendance-api.js";
 import type { TillApi } from "../api/client.js";
+import { watchFirstRead, type FirstReadStage } from "./first-read.js";
 
 export interface HoursSnapshot {
   view: PersonHours | null;
+  shifts?: MyShift[];
   reading: boolean;
+  firstRead?: FirstReadStage;
   readError: { code: string; params?: Record<string, unknown> } | null;
 }
-type HoursReader = Pick<TillApi, "getHours">;
+type HoursReader = Pick<TillApi, "getHours" | "listMyShifts">;
 const empty = (): HoursSnapshot => ({ view: null, reading: false, readError: null });
 function sameSelection(a: HoursSelection, b: HoursSelection): boolean {
   return a.kind === b.kind && a.date === b.date;
@@ -59,7 +63,8 @@ export class HoursController {
     const request = new AbortController();
     this.#request = request;
     const current = () => version === this.#version;
-    this.#snapshot = { ...this.#snapshot, reading: true };
+    const { view: previous, shifts } = this.#snapshot;
+    this.#snapshot = { view: previous, ...(shifts && { shifts }), readError: null, reading: true };
     this.#publish();
     if (!current()) return;
     let abort!: () => void;
@@ -67,6 +72,13 @@ export class HoursController {
       abort = () => reject(new DOMException("Hours read stopped or timed out", "AbortError"));
       request.signal.addEventListener("abort", abort, { once: true });
     });
+    const stopWatching = previous
+      ? undefined
+      : watchFirstRead((firstRead) => {
+          if (!current()) return;
+          this.#snapshot = { ...this.#snapshot, firstRead };
+          this.#publish();
+        });
     const timer = setTimeout(() => request.abort(), 25_000);
     try {
       const view = await Promise.race([
@@ -76,15 +88,49 @@ export class HoursController {
       if (!current()) return;
       if (view.personId !== personId || !sameSelection(view.selection, selection))
         throw new TypeError("Hours belongs to another selection");
-      this.#snapshot = { view, reading: false, readError: null };
+      const samePeriod =
+        previous?.period.start === view.period.start && previous.period.end === view.period.end;
+      this.#snapshot = {
+        view,
+        ...(samePeriod && shifts && { shifts }),
+        reading: false,
+        readError: null,
+      };
     } catch (error) {
       if (!current()) return;
-      this.#snapshot = { ...this.#snapshot, reading: false, readError: failure(error) };
+      this.#snapshot = {
+        view: previous,
+        ...(shifts && { shifts }),
+        reading: false,
+        readError: failure(error),
+      };
     } finally {
+      stopWatching?.();
       clearTimeout(timer);
       request.signal.removeEventListener("abort", abort);
-      if (current()) this.#request = undefined;
     }
-    if (current()) this.#publish();
+    if (!current()) return;
+    this.#publish();
+    const { view, readError } = this.#snapshot;
+    if (view && !readError && current()) void this.#readRota(view, request.signal);
+  }
+  async #readRota(view: PersonHours, hoursSignal: AbortSignal): Promise<void> {
+    const signal = AbortSignal.any([hoursSignal, AbortSignal.timeout(25_000)]);
+    try {
+      const shifts = await this.api.listMyShifts(view.period.start, view.period.end, { signal });
+      if (hoursSignal.aborted) return;
+      if (signal.aborted) this.#clearRota();
+      else {
+        this.#snapshot = { ...this.#snapshot, shifts };
+        this.#publish();
+      }
+    } catch {
+      if (!hoursSignal.aborted) this.#clearRota();
+    }
+  }
+  #clearRota(): void {
+    if (!this.#snapshot.shifts) return;
+    delete this.#snapshot.shifts;
+    this.#publish();
   }
 }

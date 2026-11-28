@@ -160,12 +160,12 @@ const clockState = {
   breakStart: null,
 };
 
-describe.each(looks)("till-shell's menu badges a11y (%s theme, %s)", (theme, locale) => {
+describe.each(looks)("till-shell's menus with Help on a11y (%s theme, %s)", (theme, locale) => {
   it.each([
-    ["till", 1280, "wt-row-actions.operator-menu"],
-    ["till", 1280, 'header [data-test="more-menu"]'],
-    ["handheld", 320, 'header [data-test="more-menu"]'],
-  ] as const)("%s at %ipx with %s open and help on", (form, width, selector) =>
+    ["till", 1280, "wt-row-actions.operator-menu", "wt-button[data-my-hours]"],
+    ["till", 1280, 'header [data-test="more-menu"]', "wt-menu-row"],
+    ["handheld", 320, 'header [data-test="more-menu"]', "wt-menu-row"],
+  ] as const)("%s at %ipx with %s open and help on", (form, width, selector, itemSelector) =>
     inLocale(locale, async () => {
       await page.viewport(width, 844);
       setHelpMode(true);
@@ -182,9 +182,9 @@ describe.each(looks)("till-shell's menu badges a11y (%s theme, %s)", (theme, loc
       await userEvent.click(menu.shadowRoot!.querySelector("button")!);
       const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
       await vi.waitFor(() => expect(popup.matches(":popover-open")).toBe(true));
-      const rows = [...menu.querySelectorAll<HTMLElement & LitElement>("wt-menu-row")];
-      expect(rows.length).toBeGreaterThan(0);
-      await Promise.all(rows.map((row) => row.updateComplete));
+      const items = [...menu.querySelectorAll<HTMLElement & LitElement>(itemSelector)];
+      expect(items.length).toBeGreaterThan(0);
+      await Promise.all(items.map((item) => item.updateComplete));
       await expectNoA11yViolations(host);
       await userEvent.keyboard("{Escape}");
     }),

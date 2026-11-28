@@ -33,16 +33,6 @@ afterEach(async () => {
   await page.viewport(originalViewport.width, originalViewport.height);
 });
 
-const clockState = {
-  personId: "ana",
-  businessDay: "2026-10-14",
-  state: "working" as const,
-  lastEntryId: "entry",
-  firstClockIn: false,
-  shiftStart: null,
-  breakStart: null,
-};
-
 const handheld: Partial<TillShell> = {
   formFactor: "phone-portrait",
   activeScreen: "floor",
@@ -76,8 +66,6 @@ async function mountShell(props: Partial<TillShell>, width: number): Promise<Til
 
 const moreOf = (el: TillShell) =>
   el.shadowRoot!.querySelector<Lit>('header [data-test="more-menu"]')!;
-const personOf = (el: TillShell) =>
-  el.shadowRoot!.querySelector<Lit>("wt-row-actions.operator-menu")!;
 const popupOf = (menu: Lit) => menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
 const isOpen = (popover: HTMLElement) => popover.matches(":popover-open");
 
@@ -180,33 +168,13 @@ describe("till-shell's menu badges", () => {
   });
 
   it.each([
-    ["till", 1280, personOf],
-    ["handheld", 320, moreOf],
-  ] as const)(
-    "the person menu's Fix my hours has a badge: %s at %ipx",
-    async (form, width, menuOf) => {
-      setHelpMode(true);
-      const el = await mountShell({ ...forms[form][0], clockAvailable: true, clockState }, width);
-      const menu = menuOf(el);
-      await openMenu(menu);
-      await settleBadges(menu);
-      expect(await badged(menu)).toContain(t("attendance.fix_hours"));
-      expect(badgeOf(option(menu, t("hours.mine")))).toBeNull();
-    },
-  );
-
-  it.each([
-    ["handheld", 320, moreOf, "profile.open", "open-profile", false],
-    ["till", 1280, moreOf, "device_zones.settings", "open-settings", false],
-    ["till", 1280, personOf, "attendance.fix_hours", "fix-my-hours", true],
+    ["handheld", 320, moreOf, "profile.open", "open-profile"],
+    ["till", 1280, moreOf, "device_zones.settings", "open-settings"],
   ] as const)(
     "a tap on a badge opens its box, leaves the menu open and does not run the option: %s %s",
-    async (form, width, menuOf, key, event, clock) => {
+    async (form, width, menuOf, key, event) => {
       setHelpMode(true);
-      const el = await mountShell(
-        { ...forms[form][0], ...(clock ? { clockAvailable: true, clockState } : {}) },
-        width,
-      );
+      const el = await mountShell(forms[form][0], width);
       const ran = vi.fn();
       el.addEventListener(event, ran);
       const menu = menuOf(el);

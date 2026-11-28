@@ -140,6 +140,14 @@ function freeze() {
   );
 }
 
+it("reports the venue's payroll cutoff on a later week without including the closed month's snapshot", async () => {
+  await shift();
+  const selection = { kind: "week", date: "2026-02-10" } as const;
+  expect(await read(selection)).toMatchObject({ payrollClosedBefore: null, closures: [] });
+  await freeze();
+  expect(await read(selection)).toMatchObject({ payrollClosedBefore: "2026-02-01", closures: [] });
+});
+
 it("shows a finished overnight shift on its start date while its hours count", async () => {
   await event("clockIn", "2026-01-05T21:00:00Z", 60);
   await event("clockOut", "2026-01-06T03:00:00Z", 60);

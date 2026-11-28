@@ -38,6 +38,22 @@ async function questionButton(el: TillApp, selector: string) {
   );
   await userEvent.click(questions(el)!.shadowRoot!.querySelector<HTMLElement>(selector)!);
 }
+async function openHoursDay(el: TillApp) {
+  await shellAction(el, "[data-my-hours]");
+  const row = await vi.waitFor(() => {
+    const target = el
+      .shadowRoot!.querySelector("till-hours-screen")
+      ?.shadowRoot!.querySelector<HTMLButtonElement>('[data-fix="2026-01-05"]');
+    expect(target?.disabled).toBe(false);
+    return target!;
+  });
+  await userEvent.click(row);
+  return vi.waitFor(() => {
+    const day = el.shadowRoot!.querySelector("till-attendance-day-dialog");
+    expect(day?.view?.date).toBe("2026-01-05");
+    return day!;
+  });
+}
 function inbox(): AttendanceInbox {
   const entry = attendanceEntry({ personId: "p1" });
   return {
@@ -593,33 +609,26 @@ describe("till correction editors", () => {
     });
   });
 
-  it("Fix my hours in the name menu opens a real chosen-day editor and a missing pair", async () => {
-    const { page } = await import("vitest/browser");
+  it("Fix my hours offers both ends of a missing shift", async () => {
     const f = await clockApp({ state: clockState("working", "in") });
     await signIn(f.el);
     await working(f.el);
-    await shellAction(f.el, "[data-fix-hours]");
-    await vi.waitFor(() =>
-      expect(f.el.shadowRoot!.querySelector("till-attendance-day-dialog")).not.toBeNull(),
-    );
-    const day = f.el.shadowRoot!.querySelector("till-attendance-day-dialog")!;
-    await day.updateComplete;
-    const date =
-      day.shadowRoot!.querySelector<import("@waitron/ui").WtInput>("[name=attendanceDay]")!;
-    await date.updateComplete;
-    await userEvent.fill(
-      page.elementLocator(date.shadowRoot!.querySelector("input")!),
-      "2026-10-14",
-    );
-    await vi.waitFor(() => expect(day.view?.date).toBe("2026-10-14"));
-    expect(f.api.getAttendanceDay).toHaveBeenCalledWith("2026-10-14", {
-      signal: expect.any(AbortSignal),
-    });
-    await userEvent.click(day.shadowRoot!.querySelector<HTMLElement>('[data-add-pair="shift"]')!);
+    const day = await openHoursDay(f.el);
+    await userEvent.click(day.shadowRoot!.querySelector<HTMLElement>("[data-fix-entry]")!);
     const editor = await correction(f.el);
+    const picker = editor.shadowRoot!.querySelector("wt-combobox")!;
+    const choice = picker.options.find(({ label }) => label === t("attendance.add_shift"))!;
+    picker.dispatchEvent(
+      new CustomEvent("wt-change", {
+        detail: { value: choice.value },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await editor.updateComplete;
     expect(
       [...editor.shadowRoot!.querySelectorAll("wt-input")].map((field) => field.value),
-    ).toEqual(["", "", "", ""]);
+    ).toEqual(["2026-01-05", "", "2026-01-05", ""]);
   });
 });
 
@@ -645,7 +654,6 @@ it("a known absent receipt offers an explicit retry of the identical command, wi
 });
 
 it("a recorded day's retime keeps its target and recovers a lost reply through the editor", async () => {
-  const { page } = await import("vitest/browser");
   const f = await clockApp({ state: clockState("working", "in") });
   f.api.getAttendanceInbox.mockResolvedValue(empty());
   f.api.getAttendanceDay.mockImplementation(async (date) => ({
@@ -655,10 +663,14 @@ it("a recorded day's retime keeps its target and recovers a lost reply through t
     timeZone: "Europe/Madrid",
     record: {
       entries:
-        date === "2026-10-14"
+        date === "2026-01-05"
           ? [
               {
-                entry: attendanceEntry({ personId: "p1" }),
+                entry: attendanceEntry({
+                  personId: "p1",
+                  eventAt: "2026-01-05T00:30:00.000Z",
+                  offsetMinutes: 60,
+                }),
                 author: { kind: "automatic", personId: null },
                 effective: true,
                 confirmed: true,
@@ -682,17 +694,7 @@ it("a recorded day's retime keeps its target and recovers a lost reply through t
     .mockResolvedValueOnce(null);
   await signIn(f.el);
   await working(f.el);
-  await shellAction(f.el, "[data-fix-hours]");
-  const day = f.el.shadowRoot!.querySelector("till-attendance-day-dialog")!;
-  await day.updateComplete;
-  const dateField =
-    day.shadowRoot!.querySelector<import("@waitron/ui").WtInput>("[name=attendanceDay]")!;
-  await dateField.updateComplete;
-  await userEvent.fill(
-    page.elementLocator(dateField.shadowRoot!.querySelector("input")!),
-    "2026-10-14",
-  );
-  await vi.waitFor(() => expect(day.view?.date).toBe("2026-10-14"));
+  const day = await openHoursDay(f.el);
   await vi.waitFor(() => expect(day.shadowRoot!.querySelector("[data-fix-entry]")).not.toBeNull());
   await userEvent.click(day.shadowRoot!.querySelector<HTMLElement>("[data-fix-entry]")!);
   await fillCorrection(f.el, "attendanceTime0", "02:10");
@@ -709,7 +711,7 @@ it("a recorded day's retime keeps its target and recovers a lost reply through t
     questionId: null,
     reason: "Finished the delivery",
     changes: [
-      { target: { entryId: "automatic-out" }, at: "2026-10-14T00:10:00.000Z", offsetMinutes: 120 },
+      { target: { entryId: "automatic-out" }, at: "2026-01-05T01:10:00.000Z", offsetMinutes: 60 },
     ],
   });
   await userEvent.click(editor.shadowRoot!.querySelector<HTMLElement>("[data-retry-read]")!);
@@ -751,7 +753,7 @@ it("a submitted correction goes to the manager and the worker can continue to Cl
   expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1);
 });
 
-it("Cancel can return to work during uncertainty, and Fix my hours can recover it without another POST", async () => {
+it("Cancel can return to work during uncertainty, and My hours can recover it without another POST", async () => {
   const f = await clockApp();
   f.api.getAttendanceInbox.mockResolvedValueOnce(inbox()).mockResolvedValue(empty());
   let commandId = "";
@@ -773,12 +775,10 @@ it("Cancel can return to work during uncertainty, and Fix my hours can recover i
   expect(
     shell.shadowRoot!.querySelector('[data-clock-action="in"]')!.hasAttribute("disabled"),
   ).toBe(true);
-  expect(shell.shadowRoot!.querySelector("[data-fix-hours]")!.hasAttribute("disabled")).toBe(false);
-  await shellAction(f.el, "[data-fix-hours]");
+  expect(shell.shadowRoot!.querySelector("[data-my-hours]")!.hasAttribute("disabled")).toBe(false);
+  await shellAction(f.el, "[data-my-hours]");
   await vi.waitFor(() =>
-    expect(
-      f.el.shadowRoot!.querySelector("till-attendance-day-dialog")?.view ?? null,
-    ).not.toBeNull(),
+    expect(f.el.shadowRoot!.querySelector("till-hours-screen")?.blocked).toBe(false),
   );
   expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1);
   expect(f.api.getAttendanceCommand).toHaveBeenCalledTimes(2);

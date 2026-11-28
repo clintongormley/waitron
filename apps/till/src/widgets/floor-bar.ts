@@ -352,28 +352,16 @@ export function floorDeviceRows(
   `;
 }
 
-export function floorHoursRows(busy: boolean, press: (type: "my-hours" | "fix-my-hours") => void) {
-  const label = t("attendance.fix_hours");
+export function floorHoursRows(busy: boolean, press: () => void) {
   return html`<wt-menu-row
-      action
-      divider
-      chevron
-      data-my-hours
-      .disabled=${busy}
-      .label=${t("hours.mine")}
-      @click=${() => press("my-hours")}
-    ></wt-menu-row>
-    <wt-menu-row
-      action
-      divider
-      chevron
-      data-fix-hours
-      .disabled=${busy}
-      .label=${label}
-      help=${helpText("help.person.fix_hours")}
-      help-label=${helpBadgeLabel(label)}
-      @click=${() => press("fix-my-hours")}
-    ></wt-menu-row>`;
+    action
+    divider
+    chevron
+    data-my-hours
+    .disabled=${busy}
+    .label=${t("hours.mine")}
+    @click=${press}
+  ></wt-menu-row>`;
 }
 
 export function floorMenuSection(label: StringKey, rows: TemplateResult) {

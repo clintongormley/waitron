@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { HoursSelection, PersonHours } from "@waitron/workforce/attendance-contract";
+import type { MyShift } from "../api/attendance-api.js";
 import type { ReadOptions } from "../api/till-request.js";
 import type { HoursController, HoursSnapshot } from "./hours.js";
 const modules = import.meta.glob<typeof import("./hours.js")>("./hours.ts");
@@ -41,10 +42,20 @@ async function fixture() {
   const getHours = vi
     .fn<(selected: HoursSelection, options?: ReadOptions) => Promise<PersonHours>>()
     .mockResolvedValue(view());
+  const listMyShifts = vi
+    .fn<(from: string, to: string, options?: ReadOptions) => Promise<MyShift[]>>()
+    .mockRejectedValue(new Error("Rota unavailable"));
+  const api = { getHours, listMyShifts };
   const changed = vi.fn<(snapshot: HoursSnapshot) => void>();
-  const controller = new HoursController({ getHours }, changed);
+  const controller = new HoursController(api, changed);
   controllers.push(controller);
-  return { controller, getHours, changed, snapshot: () => changed.mock.calls.at(-1)![0] };
+  return {
+    controller,
+    getHours,
+    listMyShifts,
+    changed,
+    snapshot: () => changed.mock.calls.at(-1)![0],
+  };
 }
 it("reads only on entry, selection or explicit refresh and supplies an abort signal", async () => {
   const f = await fixture();
@@ -177,4 +188,85 @@ it("a selection is captured by value and a stopped changed callback prevents the
   await f.controller.refresh();
   expect(f.getHours).toHaveBeenCalledTimes(2);
   expect(f.snapshot()).toEqual({ view: null, reading: false, readError: null });
+});
+
+const shift: MyShift = {
+  id: "shift",
+  startsAt: "2026-01-05T22:30:00Z",
+  startsOffsetMinutes: 60,
+  endsAt: "2026-01-06T02:00:00Z",
+  endsOffsetMinutes: 60,
+  description: null,
+  rosterVersionId: "published",
+};
+
+it("shows recorded hours while reading rota shifts for the returned period", async () => {
+  const f = await fixture();
+  const rota = deferred<MyShift[]>();
+  f.listMyShifts.mockReturnValueOnce(rota.promise);
+  await f.controller.start("ana", selection);
+  expect(f.snapshot()).toMatchObject({ view: view(), reading: false, readError: null });
+  expect(f.listMyShifts).toHaveBeenCalledWith("2026-01-05", "2026-01-12", {
+    signal: expect.any(AbortSignal),
+  });
+  rota.resolve([shift]);
+  await rota.promise;
+  expect(f.snapshot()).toMatchObject({ shifts: [shift] });
+});
+
+it("cancels the old rota read and keeps recorded hours when the new rota read fails", async () => {
+  const f = await fixture();
+  const old = deferred<MyShift[]>();
+  f.listMyShifts.mockReturnValueOnce(old.promise);
+  await f.controller.start("ana", selection);
+  expect(f.listMyShifts).toHaveBeenCalledTimes(1);
+  const signal = f.listMyShifts.mock.calls[0]![2]!.signal!;
+  const next = { kind: "week", date: "2026-01-12" } as const;
+  f.getHours.mockResolvedValueOnce(view("ana", next));
+  await f.controller.select(next);
+  expect(signal.aborted).toBe(true);
+  old.resolve([shift]);
+  await old.promise;
+  expect(f.snapshot()).toEqual({ view: view("ana", next), reading: false, readError: null });
+});
+
+it("shows the shared loading stages only while the selected read is outstanding", async () => {
+  const f = await fixture();
+  const held = deferred<PersonHours>();
+  f.getHours.mockReturnValueOnce(held.promise);
+  const reading = f.controller.start("ana", selection);
+  expect(f.snapshot().firstRead).toBeUndefined();
+  await vi.advanceTimersByTimeAsync(300);
+  expect(f.snapshot().firstRead).toBe("placeholder");
+  await vi.advanceTimersByTimeAsync(4700);
+  expect(f.snapshot().firstRead).toBe("waiting");
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(f.snapshot().firstRead).toBe("unreachable");
+  held.resolve(view());
+  await reading;
+  expect(f.snapshot().firstRead).toBeUndefined();
+});
+
+it("keeps the same period's rota visible while refreshing the recorded hours", async () => {
+  const f = await fixture();
+  f.listMyShifts.mockResolvedValueOnce([shift]);
+  await f.controller.start("ana", selection);
+  expect(f.snapshot().shifts).toEqual([shift]);
+  const rota = deferred<MyShift[]>();
+  f.listMyShifts.mockReturnValueOnce(rota.promise);
+  f.getHours.mockResolvedValueOnce({ ...view(), workedMinutes: 540 });
+  await f.controller.refresh();
+  expect(f.snapshot()).toMatchObject({ view: { workedMinutes: 540 }, shifts: [shift] });
+  rota.resolve([]);
+  await rota.promise;
+  expect(f.snapshot().shifts).toEqual([]);
+});
+
+it("keeps recorded hours when a previously shown rota cannot be refreshed", async () => {
+  const f = await fixture();
+  f.listMyShifts.mockResolvedValueOnce([shift]);
+  await f.controller.start("ana", selection);
+  expect(f.snapshot().shifts).toEqual([shift]);
+  await f.controller.refresh();
+  expect(f.snapshot()).toEqual({ view: view(), reading: false, readError: null });
 });

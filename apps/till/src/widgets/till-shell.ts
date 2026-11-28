@@ -1282,7 +1282,7 @@ export class TillShell extends LitElement {
 
   #operatorHours(inFloorMenu = false): TemplateResult | typeof nothing {
     if (!this.clockAvailable) return nothing;
-    if (inFloorMenu) return floorHoursRows(this.hoursBusy, (type) => this.#emit(type));
+    if (inFloorMenu) return floorHoursRows(this.hoursBusy, () => this.#emit("my-hours"));
     return html`
       <wt-button
         icon="menu-hours"
@@ -1291,17 +1291,6 @@ export class TillShell extends LitElement {
         @click=${() => this.#emit("my-hours")}
         >${t("hours.mine")}</wt-button
       >
-      ${this.#withHelp(
-        html`<wt-button
-          icon="menu-edit"
-          data-fix-hours
-          .disabled=${this.hoursBusy}
-          @click=${() => this.#emit("fix-my-hours")}
-          >${t("attendance.fix_hours")}</wt-button
-        >`,
-        "help.person.fix_hours",
-        t("attendance.fix_hours"),
-      )}
     `;
   }
 

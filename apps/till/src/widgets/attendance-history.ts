@@ -11,6 +11,15 @@ export function storedAttendanceTime(at: string, offset: number): string {
   return `${wall.slice(0, 10)} ${wall.slice(11, 16)} ${zone}`;
 }
 
+export function shortAttendanceTime(at: string, offset: number, workDate: string) {
+  const stored = storedAttendanceTime(at, offset);
+  const date = stored.slice(0, 10);
+  const days = (Date.parse(date) - Date.parse(workDate)) / 86_400_000;
+  return html`<time datetime=${at} title=${stored}
+    >${stored.slice(11, 16)}${days ? ` (${days > 0 ? "+" : ""}${days})` : ""}</time
+  >`;
+}
+
 export function attendanceDuration(minutes: number, omitZeroHours = false): string {
   const absolute = Math.abs(minutes);
   if (omitZeroHours && absolute < 60) return `${absolute} min`;

@@ -82,15 +82,6 @@ describe("the Transfers help", () => {
   });
 });
 
-describe("the person menu's help", () => {
-  it("Fix my hours offers another day, and no place, as its dialog does", () => {
-    expect(helpEn["help.person.fix_hours"]).toContain("another day you choose");
-    expect(helpEn["help.person.fix_hours"]).not.toMatch(/(?<!\p{L})place(?!\p{L})/u);
-    expect(helpEs["help.person.fix_hours"]).toContain("otro día que elijas");
-    expect(helpEs["help.person.fix_hours"]).not.toMatch(/(?<!\p{L})lugar(?!\p{L})/u);
-  });
-});
-
 describe("the floor's help on service steps", () => {
   const sentences = (text: string) => text.split(/(?<=\.)\s+/).length;
   const doneWord = (word: string) => new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, "u");

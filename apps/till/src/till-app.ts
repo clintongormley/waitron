@@ -196,11 +196,10 @@ import {
   type ClockIntent,
   type SignInClockAction,
 } from "./state/clock-sign-in.js";
-import type { AttendanceChange, HoursSelection } from "./api/client.js";
+import type { AttendanceChange, AttendanceDayView, HoursSelection } from "./api/client.js";
 import type { TillClockState } from "./api/attendance-api.js";
 import "./widgets/attendance-correction-dialog.js";
 import "./widgets/attendance-day-dialog.js";
-import type { FixEntryDetail } from "./widgets/attendance-day-dialog.js";
 import "./screens/till-counter-screen.js";
 import "./screens/till-ticket-view.js";
 import "./widgets/settlement-document-dialog.js";
@@ -2903,6 +2902,7 @@ export class TillApp extends LitElement {
   @state() private attendanceEditor: {
     kind: "request" | "disagree";
     changes: AttendanceChange[];
+    day?: AttendanceDayView;
     questionId: string | null;
     itemId: string | null;
     timeZone: string;
@@ -5219,30 +5219,6 @@ export class TillApp extends LitElement {
     } else this.#startHours();
   }
 
-  #hoursPrompt(
-    event: CustomEvent<{ promptId: string; action: "confirm" | "edit" | "accept" | "disagree" }>,
-  ): void {
-    event.stopPropagation();
-    if (
-      this.drill?.kind !== "hours" ||
-      !this.#allowsDestination("hours") ||
-      this.attendanceSnapshot?.reading
-    )
-      return;
-    const prompt = this.attendanceSnapshot?.inbox?.prompts.find(
-      (p) => p.id === event.detail.promptId,
-    );
-    if (!prompt) return;
-    const action = event.detail.action;
-    if (action === "confirm" && prompt.kind === "automatic-out" && prompt.questionId)
-      void this.#sendAttendance({ action: "confirm", questionId: prompt.questionId });
-    else if (action === "accept" && prompt.kind === "proposal" && prompt.itemId)
-      void this.#sendAttendance({ action: "accept", itemId: prompt.itemId });
-    else if (action === "edit" && prompt.kind !== "proposal") this.#editAttendancePrompt(prompt.id);
-    else if (action === "disagree" && prompt.kind === "proposal")
-      this.#editAttendancePrompt(prompt.id, true);
-  }
-
   #attendanceMessage(inQuestions = false): string {
     const snapshot = this.attendanceSnapshot;
     if (snapshot?.uncertainCommandId) return t("attendance.uncertain");
@@ -5283,10 +5259,11 @@ export class TillApp extends LitElement {
     await this.#attendance?.act(command);
   }
 
-  async #openAttendanceDay(scope?: { date: string }): Promise<void> {
+  async #openAttendanceDay(scope: { date: string }): Promise<void> {
     const controller = this.#attendance;
     if (!controller || this.attendanceSnapshot?.busy) return;
     const version = ++this.#attendancePanelVersion;
+    this.attendanceDayDate = scope.date;
     this.attendanceDayOpen = true;
     await controller.refresh();
     if (
@@ -5297,14 +5274,6 @@ export class TillApp extends LitElement {
       return;
     const inbox = this.attendanceSnapshot?.inbox;
     if (!inbox) return;
-    this.attendanceDayDate =
-      scope?.date ??
-      new Intl.DateTimeFormat("en-CA", {
-        timeZone: inbox.timeZone,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-      }).format(new Date());
     await controller.readDay(this.attendanceDayDate);
   }
 
@@ -5312,14 +5281,6 @@ export class TillApp extends LitElement {
     ++this.#attendancePanelVersion;
     this.attendanceDayOpen = false;
     this.attendanceEditor = null;
-  }
-
-  #selectAttendanceDay(event: CustomEvent<{ date: string }>): void {
-    event.stopPropagation();
-    if (!this.attendanceDayOpen || !this.#attendance) return;
-    ++this.#attendancePanelVersion;
-    this.attendanceDayDate = event.detail.date;
-    void this.#attendance.readDay(event.detail.date);
   }
 
   #editAttendancePrompt(promptId: string, disagree = false): void {
@@ -5358,7 +5319,7 @@ export class TillApp extends LitElement {
     };
   }
 
-  #fixAttendanceEntry(event: CustomEvent<FixEntryDetail>): void {
+  #fixAttendanceEntry(event: Event): void {
     event.stopPropagation();
     const day = this.attendanceSnapshot?.day;
     if (
@@ -5369,22 +5330,11 @@ export class TillApp extends LitElement {
       day.date !== this.attendanceDayDate
     )
       return;
-    const targets = "target" in event.detail ? [event.detail.target] : event.detail.targets;
-    const changes: AttendanceChange[] = [];
-    for (const target of targets) {
-      if ("missingKind" in target) changes.push({ target, at: "", offsetMinutes: 0 });
-      else {
-        const entry = day.record.entries.find(
-          (row) => row.effective && row.entry.entryId === target.entryId,
-        )?.entry;
-        if (!entry) return;
-        changes.push({ target, at: entry.eventAt, offsetMinutes: entry.offsetMinutes });
-      }
-    }
     ++this.#attendancePanelVersion;
     this.attendanceEditor = {
       kind: "request",
-      changes,
+      changes: [],
+      day,
       questionId: null,
       itemId: null,
       timeZone: day.timeZone,
@@ -5425,6 +5375,9 @@ export class TillApp extends LitElement {
               .open=${true}
               .view=${snapshot?.day ?? null}
               .date=${this.attendanceDayDate}
+              .shifts=${this.hoursSnapshot?.shifts}
+              .handheld=${this.formFactor !== "till"}
+              .staff=${this.staff}
               .reading=${snapshot?.dayReading || snapshot?.reading}
               .busy=${snapshot?.busy ?? false}
               .blocked=${blocked}
@@ -5438,7 +5391,6 @@ export class TillApp extends LitElement {
                 event.stopPropagation();
                 void this.#retryAttendanceCommand();
               }}
-              @attendance-day=${this.#selectAttendanceDay}
               @fix-entry=${this.#fixAttendanceEntry}
               @attendance-day-close=${(event: Event) => {
                 event.stopPropagation();
@@ -5452,6 +5404,7 @@ export class TillApp extends LitElement {
           ? html`<till-attendance-correction-dialog
               .open=${true}
               .initialChanges=${this.attendanceEditor.changes}
+              .workerDay=${this.attendanceEditor.day}
               .timeZone=${this.attendanceEditor.timeZone}
               .reasonOnly=${this.attendanceEditor.kind === "disagree"}
               .busy=${snapshot?.busy ?? false}
@@ -24014,6 +23967,10 @@ export class TillApp extends LitElement {
         return html`<till-hours-screen
           slot="drill"
           .view=${this.hoursSnapshot?.view ?? null}
+          .shifts=${this.hoursSnapshot?.shifts}
+          .firstRead=${this.hoursSnapshot?.firstRead ?? "quiet"}
+          .handheld=${this.formFactor !== "till"}
+          .backLabel=${t(this.#homeScreen() === "counter" ? "hours.back" : "floor.title")}
           .reading=${this.hoursSnapshot?.reading || this.attendanceSnapshot?.reading || false}
           .blocked=${this.attendanceSnapshot?.busy === true || this.attendanceSnapshot?.uncertainCommandId != null || this.attendanceSnapshot?.retryCommand != null || !this.attendanceSnapshot?.inbox || this.attendanceSnapshot?.readError != null}
           .canRetry=${this.attendanceSnapshot?.retryCommand != null && !this.attendanceSnapshot?.busy}
@@ -24032,7 +23989,6 @@ export class TillApp extends LitElement {
             event.stopPropagation();
             this.#requestLeave(() => this.#openAttendanceDay(event.detail));
           }}
-          @hours-prompt=${(event: CustomEvent<{ promptId: string; action: "confirm" | "edit" | "accept" | "disagree" }>) => this.#hoursPrompt(event)}
           @hours-retry-response=${(event: Event) => {
             event.stopPropagation();
             void this.#retryAttendanceCommand();
@@ -24281,10 +24237,6 @@ export class TillApp extends LitElement {
         @my-hours=${(event: Event) => {
           event.stopPropagation();
           this.#requestLeave(() => this.#openHours());
-        }}
-        @fix-my-hours=${(event: Event) => {
-          event.stopPropagation();
-          this.#requestLeave(() => this.#openAttendanceDay());
         }}
         @clock-action=${(event: CustomEvent<{ action: TillClockAction }>) => void this.#onClockAction(event)}
         @clock-in=${() => void this.#onClockAction(new CustomEvent("clock-action", { detail: { action: "in" } }))}

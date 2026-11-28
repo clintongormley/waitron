@@ -4,11 +4,10 @@ import { cleanupWidgets, pageAt, resetPage } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import { clockApp, clockState, deferred, signIn, shellAction, working } from "../test/clock-app.js";
 import { hoursView } from "../test/hours-fixtures.js";
+import { attendanceEntry, attendanceItem } from "../test/attendance-fixtures.js";
 import type { TillApp } from "./till-app.js";
 import type { PersonHours } from "./api/client.js";
 import type { TillHoursScreen } from "./screens/till-hours-screen.js";
-import { attendanceInbox, attendanceItem, attendancePrompt } from "../test/attendance-fixtures.js";
-import { codeMessage } from "./i18n/codes.js";
 const locale = currentLocale();
 afterEach(() => {
   cleanupWidgets();
@@ -21,68 +20,6 @@ async function open(el: TillApp) {
   await vi.waitFor(() => expect(screen(el)).not.toBeNull());
   await screen(el)!.updateComplete;
 }
-it.each(["accept", "disagree"] as const)(
-  "Hours routes proposal %s through the current inbox rather than the summary",
-  async (action) => {
-    const f = await clockApp({ state: clockState("working", "in") });
-    await signIn(f.el);
-    await working(f.el);
-    const item = attendanceItem({ personId: "p1" });
-    const prompt = attendancePrompt({
-      personId: "p1",
-      kind: "proposal",
-      itemId: item.id,
-      questionId: null,
-      history: item.history,
-    });
-    const pending = { prompts: [prompt], items: [item], automaticEntryIds: [] };
-    f.api.getAttendanceInbox.mockResolvedValue({
-      ...attendanceInbox([prompt], [item]),
-      personId: "p1",
-      revision: "proposal-revision",
-      timeZone: "Europe/Madrid",
-    });
-    f.api.getHours.mockImplementation(async (selection) => hoursView({ selection, pending }));
-    await open(f.el);
-    await vi.waitFor(() => expect(screen(f.el)!.reading).toBe(false));
-    await userEvent.click(
-      screen(f.el)!.shadowRoot!.querySelector<HTMLElement>(`[data-prompt-action="${action}"]`)!,
-    );
-    if (action === "accept") {
-      await vi.waitFor(() => expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1));
-      expect(f.api.sendAttendanceCommand.mock.calls[0]![0]).toEqual({
-        commandId: expect.any(String),
-        expectedRevision: "proposal-revision",
-        action: "accept",
-        itemId: "proposal",
-      });
-    } else {
-      await vi.waitFor(() =>
-        expect(f.el.shadowRoot!.querySelector("till-attendance-correction-dialog")).not.toBeNull(),
-      );
-      const editor = f.el.shadowRoot!.querySelector("till-attendance-correction-dialog")!;
-      await editor.updateComplete;
-      expect(editor.shadowRoot!.querySelector("wt-input")).toBeNull();
-      expect(f.api.sendAttendanceCommand).not.toHaveBeenCalled();
-      const reason = editor.shadowRoot!.querySelector("wt-textarea")!;
-      await reason.updateComplete;
-      await userEvent.fill(
-        page.elementLocator(reason.shadowRoot!.querySelector("textarea")!),
-        "The original time is right",
-      );
-      await editor.updateComplete;
-      await userEvent.click(editor.shadowRoot!.querySelector<HTMLElement>("[data-save]")!);
-      await vi.waitFor(() => expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1));
-      expect(f.api.sendAttendanceCommand.mock.calls[0]![0]).toEqual({
-        commandId: expect.any(String),
-        expectedRevision: "proposal-revision",
-        action: "disagree",
-        itemId: "proposal",
-        reason: "The original time is right",
-      });
-    }
-  },
-);
 it("offers My hours only in the name menu and opens the server's current week without a sign-in step", async () => {
   const f = await clockApp({ state: clockState("working", "in") });
   await signIn(f.el);
@@ -98,7 +35,9 @@ it("offers My hours only in the name menu and opens the server's current week wi
   expect(location.pathname).toContain("/view/hours");
   expect(f.el.shadowRoot!.querySelector("till-attendance-questions")).toBeNull();
   expect(f.el.shadowRoot!.querySelector("till-clock-in-screen")).toBeNull();
-  await userEvent.click(screen(f.el)!.shadowRoot!.querySelector<HTMLElement>("[data-back]")!);
+  await userEvent.click(
+    screen(f.el)!.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("wt-button")!,
+  );
   await vi.waitFor(() => expect(screen(f.el)).toBeNull());
   expect(location.pathname).not.toContain("/view/hours");
   expect(f.api.clockIn).not.toHaveBeenCalled();
@@ -154,77 +93,28 @@ it("logout cancels a held hours read and a late completion cannot return the pre
   await f.el.updateComplete;
   expect(screen(f.el)).toBeNull();
 });
-it("explicit Refresh and a date selection replace the current scoped read without a clock write", async () => {
+it("a failed hours read can retry and the next period uses its own read", async () => {
   const f = await clockApp({ state: clockState("working", "in") });
   await signIn(f.el);
   await working(f.el);
+  f.api.getHours.mockRejectedValueOnce({ code: "attendance.read_failed" });
   await open(f.el);
-  await vi.waitFor(() => expect(screen(f.el)!.view).not.toBeNull());
-  const calls = f.api.getHours.mock.calls.length;
-  await userEvent.click(screen(f.el)!.shadowRoot!.querySelector<HTMLElement>("[data-refresh]")!);
-  await vi.waitFor(() => expect(f.api.getHours.mock.calls.length).toBeGreaterThan(calls));
-  screen(f.el)!.dispatchEvent(
-    new CustomEvent("hours-select", {
-      detail: { selection: { kind: "month", date: "2026-02-01" } },
-      bubbles: true,
-      composed: true,
-    }),
-  );
+  const retry = await vi.waitFor(() => {
+    const button = screen(f.el)!.shadowRoot!.querySelector<HTMLElement>("[data-refresh]");
+    expect(button).not.toBeNull();
+    return button!;
+  });
+  await userEvent.click(retry);
+  await vi.waitFor(() => expect(screen(f.el)!.view?.workedMinutes).toBe(480));
+  expect(screen(f.el)!.shadowRoot!.querySelector("[data-refresh]")).toBeNull();
+  await userEvent.click(screen(f.el)!.shadowRoot!.querySelector<HTMLElement>("[data-next]")!);
   await vi.waitFor(() =>
-    expect(f.api.getHours).toHaveBeenCalledWith(
-      { kind: "month", date: "2026-02-01" },
+    expect(f.api.getHours).toHaveBeenLastCalledWith(
+      { kind: "week", date: "2026-01-13" },
       { signal: expect.any(AbortSignal) },
     ),
   );
   expect(f.api.sendAttendanceCommand).not.toHaveBeenCalled();
-});
-it("a summary prompt alone cannot authorise a response from an empty current inbox", async () => {
-  const f = await clockApp({ state: clockState("working", "in") });
-  await signIn(f.el);
-  await working(f.el);
-  await open(f.el);
-  await vi.waitFor(() => expect(screen(f.el)!.view).not.toBeNull());
-  await userEvent.click(
-    screen(f.el)!.shadowRoot!.querySelector<HTMLElement>('[data-prompt-action="confirm"]')!,
-  );
-  expect(f.api.sendAttendanceCommand).not.toHaveBeenCalled();
-});
-it("hours responses use the current inbox revision and a later successful summary read preserves their refusal", async () => {
-  const f = await clockApp({ state: clockState("working", "in") });
-  await signIn(f.el);
-  await working(f.el);
-  const prompt = attendancePrompt({
-    personId: "p1",
-    timeZone: "Europe/Madrid",
-  });
-  f.api.getAttendanceInbox.mockResolvedValue({
-    ...attendanceInbox([prompt]),
-    personId: "p1",
-    revision: "fresh-inbox",
-    timeZone: "Europe/Madrid",
-  });
-  f.api.sendAttendanceCommand.mockRejectedValueOnce({ code: "attendance.state_changed" });
-  await open(f.el);
-  await vi.waitFor(() => expect(screen(f.el)!.reading).toBe(false));
-  await userEvent.click(
-    screen(f.el)!.shadowRoot!.querySelector<HTMLElement>('[data-prompt-action="confirm"]')!,
-  );
-  await vi.waitFor(() =>
-    expect(f.api.sendAttendanceCommand).toHaveBeenCalledWith(
-      {
-        commandId: expect.any(String),
-        expectedRevision: "fresh-inbox",
-        action: "confirm",
-        questionId: "question",
-      },
-      { signal: expect.any(AbortSignal) },
-    ),
-  );
-  await vi.waitFor(() => expect(screen(f.el)!.error).toBe(codeMessage("attendance.state_changed")));
-  await userEvent.click(screen(f.el)!.shadowRoot!.querySelector<HTMLElement>("[data-refresh]")!);
-  await vi.waitFor(() => expect(screen(f.el)!.reading).toBe(false));
-  expect(screen(f.el)!.error).toBe(codeMessage("attendance.state_changed"));
-  expect(f.el.shadowRoot!.querySelector("till-attendance-questions")).toBeNull();
 });
 it.each(["device.forbidden_action", "attendance.not_permitted", "session.required"])(
   "a new hours %s refusal retires the private view",
@@ -242,47 +132,6 @@ it.each(["device.forbidden_action", "attendance.not_permitted", "session.require
       );
   },
 );
-it("a known absent response can be retried from Hours with the same command identity", async () => {
-  const f = await clockApp({ state: clockState("working", "in") });
-  await signIn(f.el);
-  await working(f.el);
-  const prompt = attendancePrompt({
-    personId: "p1",
-    timeZone: "Europe/Madrid",
-  });
-  const inbox = {
-    ...attendanceInbox([prompt]),
-    personId: "p1",
-    timeZone: "Europe/Madrid",
-  };
-  f.api.getAttendanceInbox.mockResolvedValue(inbox);
-  f.api.sendAttendanceCommand.mockRejectedValueOnce(new TypeError("answer lost"));
-  f.api.getAttendanceCommand.mockResolvedValueOnce(null);
-  await open(f.el);
-  await vi.waitFor(() => expect(screen(f.el)!.reading).toBe(false));
-  await userEvent.click(
-    screen(f.el)!.shadowRoot!.querySelector<HTMLElement>('[data-prompt-action="confirm"]')!,
-  );
-  await vi.waitFor(() => expect(f.api.getAttendanceCommand).toHaveBeenCalledTimes(1));
-  await vi.waitFor(() =>
-    expect(screen(f.el)!.shadowRoot!.querySelector("[data-retry-response]")).not.toBeNull(),
-  );
-  const original = f.api.sendAttendanceCommand.mock.calls[0]![0];
-  expect(f.api.getAttendanceCommand).toHaveBeenCalledWith(original.commandId, {
-    signal: expect.any(AbortSignal),
-  });
-  f.api.getAttendanceInbox.mockResolvedValue({ ...inbox, prompts: [] });
-  await userEvent.click(
-    screen(f.el)!.shadowRoot!.querySelector<HTMLElement>("[data-retry-response]")!,
-  );
-  await vi.waitFor(() => expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(2));
-  expect(f.api.sendAttendanceCommand.mock.calls[1]![0]).toEqual(original);
-  await vi.waitFor(() =>
-    expect(screen(f.el)!.shadowRoot!.querySelector("[data-retry-response]")).toBeNull(),
-  );
-  expect(f.el.shadowRoot!.querySelector("till-attendance-questions")).toBeNull();
-});
-
 it("Hours reads the week after a failed initial clock read", async () => {
   const f = await clockApp({ state: clockState("working", "in") });
   f.api.getClockState.mockRejectedValueOnce(new TypeError("initial clock offline"));
@@ -330,7 +179,9 @@ it("Cancel closes the calendar-day editor opened from hours", async () => {
   );
   const day = () => f.el.shadowRoot!.querySelector("till-attendance-day-dialog");
   await vi.waitFor(() => expect(day()?.shadowRoot?.querySelector("[data-close]")).toBeTruthy());
-  await userEvent.click(day()!.shadowRoot!.querySelector<HTMLElement>("[data-close]")!);
+  await userEvent.click(
+    day()!.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("wt-button")!,
+  );
   await vi.waitFor(() => expect(day()).toBeNull());
   expect(screen(f.el)).not.toBeNull();
 });
@@ -357,16 +208,17 @@ it("a failed calendar-day read offers Retry, which reads the day again", async (
   });
   await vi.waitFor(() => expect(day()!.shadowRoot!.querySelector("[data-retry]")).toBeNull());
 });
-it.each([
-  ["[data-my-hours]", "till-hours-screen"],
-  ["[data-fix-hours]", "till-attendance-day-dialog"],
-] as const)("a phone's floor More row %s opens %s", async (row, opened) => {
+it("a phone's floor More menu offers My hours and My schedule, with Fix my hours inside the day", async () => {
+  const row = "[data-my-hours]";
   await pageAt(390, 844);
   try {
     const f = await clockApp({ state: clockState("working", "in") });
     await signIn(f.el);
     await working(f.el);
-    Object.assign(f.el, { formFactor: "phone-portrait" });
+    Object.assign(f.el, {
+      formFactor: "phone-portrait",
+      capabilities: ["clock-in", "show-schedule"],
+    });
     await f.el.updateComplete;
     const shell = f.el.shadowRoot!.querySelector("till-shell")!;
     const menu = await vi.waitFor(() => {
@@ -376,11 +228,115 @@ it.each([
       expect(menu?.querySelector(row)).toBeTruthy();
       return menu!;
     });
+    expect(menu.querySelector("[data-fix-hours]")).toBeNull();
+    expect(menu.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(".schedule")?.label).toBe(
+      "My schedule",
+    );
     await menu.updateComplete;
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
     await userEvent.click(menu.querySelector<HTMLElement>(row)!);
-    await vi.waitFor(() => expect(f.el.shadowRoot!.querySelector(opened)).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(f.el.shadowRoot!.querySelector("till-hours-screen")).not.toBeNull(),
+    );
   } finally {
     await resetPage();
   }
+});
+
+it("previews a split day and sends only the chosen change before showing it waiting", async () => {
+  const f = await clockApp({ state: clockState("working", "in") });
+  const record = hoursView().record;
+  const day = "2026-01-05";
+  record.sessions.push({
+    ...record.sessions[0]!,
+    startedAt: "2026-01-05T14:00:00.000Z",
+    endedAt: "2026-01-05T18:00:00.000Z",
+    workDate: day,
+    workedMinutes: 240,
+  });
+  record.entries = (["08:00", "12:00", "14:00", "18:00"] as const).map((time, index) => {
+    const entryAt = `${day}T${time}:00.000Z`;
+    return {
+      ...record.entries[0]!,
+      entry: attendanceEntry({
+        personId: "p1",
+        entryId: `time-${index}`,
+        eventAt: entryAt,
+        recordedAt: entryAt,
+        entryKind: index % 2 ? "out" : "in",
+        sequenceNo: index + 1,
+        offsetMinutes: 60,
+      }),
+    };
+  });
+  const changes = [
+    { target: { entryId: "time-3" }, at: "2026-01-05T18:30:00.000Z", offsetMinutes: 60 },
+  ];
+  f.api.getAttendanceDay.mockImplementation(async (date) => ({
+    personId: "p1",
+    date,
+    timeZone: "Europe/Madrid",
+    revision: "day-revision",
+    record,
+    items: f.api.sendAttendanceCommand.mock.calls.length
+      ? [attendanceItem({ direction: "worker_request", status: "waiting-manager", changes })]
+      : [],
+  }));
+  await signIn(f.el);
+  await working(f.el);
+  await open(f.el);
+  const dayRow = await vi.waitFor(() => {
+    const row = screen(f.el)!.shadowRoot!.querySelector<HTMLButtonElement>(
+      '[data-fix="2026-01-05"]',
+    );
+    expect(row?.disabled).toBe(false);
+    return row!;
+  });
+  await userEvent.click(dayRow);
+  const fix = await vi.waitFor(() => {
+    const button = f.el
+      .shadowRoot!.querySelector("till-attendance-day-dialog")
+      ?.shadowRoot!.querySelector<HTMLElement>("[data-fix-entry]");
+    expect(button).toBeTruthy();
+    return button!;
+  });
+  await userEvent.click(fix);
+  const editor = f.el.shadowRoot!.querySelector("till-attendance-correction-dialog")!;
+  await editor.updateComplete;
+  const root = editor.shadowRoot!;
+  expect(root.querySelector("[data-choose-time]")).not.toBeNull();
+  expect(root.querySelector('wt-input[type="date"]')).toBeNull();
+  const save = root.querySelector<HTMLElement>("[data-save]")!;
+  expect(save.textContent).toContain("Ask a manager");
+  const time = root.querySelector<HTMLElementTagNameMap["wt-input"]>('[type="time"]')!;
+  const reason = root.querySelector("wt-textarea")!;
+  await time.updateComplete;
+  await reason.updateComplete;
+  await userEvent.fill(
+    page.elementLocator(reason.shadowRoot!.querySelector("textarea")!),
+    "Finished later",
+  );
+  await editor.updateComplete;
+  expect(save).toHaveProperty("disabled", true);
+  await userEvent.fill(page.elementLocator(time.shadowRoot!.querySelector("input")!), "00:30");
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-input"]>('wt-input[type="date"]')?.value,
+  ).toBe("2026-01-06");
+  await userEvent.fill(page.elementLocator(time.shadowRoot!.querySelector("input")!), "19:30");
+  expect(root.querySelector(".preview")!.textContent).toContain("Worked would be 8 h 30 min");
+  await userEvent.click(save);
+  await vi.waitFor(() => expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1));
+  expect(f.api.sendAttendanceCommand.mock.calls[0]![0]).toEqual({
+    action: "request",
+    commandId: expect.any(String),
+    expectedRevision: "day-revision",
+    questionId: null,
+    reason: "Finished later",
+    changes,
+  });
+  await vi.waitFor(() => {
+    const dayPanel = f.el.shadowRoot!.querySelector("till-attendance-day-dialog")!.shadowRoot!;
+    expect(dayPanel.querySelector("[data-waiting]")?.textContent).toContain("19:30");
+    expect(dayPanel.querySelector("[data-fix-entry]")).toBeNull();
+  });
 });

@@ -4,15 +4,15 @@ import { codeMessage } from "./codes.js";
 
 describe("attendance wording", () => {
   it.each([
-    ["en-GB", /count/i, /confirm.*worker/i, /unconfirmed/i],
-    ["es-ES", /cuenta/i, /confirmad.*trabajador/i, /sin confirmar|no confirmad/i],
+    ["en-GB", /automatically/i, /confirm.*worker/i, /unconfirmed/i],
+    ["es-ES", /automátic/i, /confirmad.*trabajador/i, /sin confirmar|no confirmad/i],
   ])(
-    "%s distinguishes counted automatic time from worker acknowledgment",
-    (locale, counted, acknowledged, misleading) => {
+    "%s distinguishes an automatic finish from worker acknowledgment",
+    (locale, automatic, acknowledged, misleading) => {
       const copy = catalogues[locale]!;
-      expect(copy["attendance.automatic_counted"]).toMatch(counted);
+      expect(copy["hours.automatic_out"]).toMatch(automatic);
       expect(copy["attendance.confirmed_by_worker"]).toMatch(acknowledged);
-      expect(copy["attendance.automatic_counted"]).not.toMatch(misleading);
+      expect(copy["hours.automatic_out"]).not.toMatch(misleading);
     },
   );
 

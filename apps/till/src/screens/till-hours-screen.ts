@@ -1,24 +1,60 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
-import type { AttendancePrompt, HoursSelection, PersonHours } from "../api/client.js";
-import { t } from "../i18n/t.js";
+import type { HoursSelection, PersonHours } from "../api/client.js";
+import type { MyShift } from "../api/attendance-api.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import type { FirstReadView } from "../state/first-read.js";
+import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import {
   attendanceDuration as duration,
-  attendanceHistory,
   attendanceStatus,
+  shortAttendanceTime,
   storedAttendanceTime,
 } from "../widgets/attendance-history.js";
+import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-combobox.js";
-import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-segmented-control.js";
+import "@waitron/ui/src/components/wt-top-bar.js";
 
 function dateAfter(date: string, days: number): string {
   const value = new Date(`${date}T00:00:00Z`);
   value.setUTCDate(value.getUTCDate() + days);
   return value.toISOString().slice(0, 10);
 }
+
+function inPeriod(date: string, { start, end }: PersonHours["period"]): boolean {
+  return date >= start && date < end;
+}
+
+function dateWords(date: string, options: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat(currentLocale(), { ...options, timeZone: "UTC" }).format(
+    new Date(date),
+  );
+}
+
+function weekLabel({ start, end }: PersonHours["period"]): string {
+  const last = dateAfter(end, -1);
+  const day = (date: string) =>
+    `${dateWords(date, { weekday: "short" })} ${dateWords(date, { day: "numeric" })}`;
+  const month = (date: string) => dateWords(date, { month: "short" });
+  return `${day(start)}${start.slice(0, 7) === last.slice(0, 7) ? "" : ` ${month(start)}`} – ${day(last)} ${month(last)}`;
+}
+
+export const hoursAmountStyles = css`
+  wt-amount-block {
+    padding: var(--wt-space-4);
+    border-radius: var(--wt-radius-lg);
+    background: var(--wt-color-surface-lifted);
+    text-align: start;
+  }
+  wt-amount-block::part(amount) {
+    font-size: calc(var(--wt-font-size-xl) + var(--wt-space-2));
+  }
+`;
+
 @customElement("till-hours-screen")
 export class TillHoursScreen extends LitElement {
   constructor() {
@@ -27,105 +63,136 @@ export class TillHoursScreen extends LitElement {
   }
   static override styles = [
     baseStyles,
+    hoursAmountStyles,
+    firstReadNoticeStyles,
     css`
       :host {
         display: block;
-        padding: var(--wt-space-4);
         color: var(--wt-color-text);
       }
-      .content,
-      section,
-      article {
+      .content {
+        margin-inline: auto;
+        max-inline-size: var(--wt-form-max-width);
+        background: var(--wt-color-bg);
+      }
+      .controls {
         display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--wt-space-3);
+        gap: var(--wt-space-2);
+        padding: var(--wt-space-3) var(--wt-space-4);
       }
-      h1,
-      h2,
-      h3,
-      p,
-      ul {
-        margin: 0;
-        overflow-wrap: anywhere;
-      }
-      h1 {
-        font-size: var(--wt-font-size-xl);
-      }
-      h2 {
-        font-size: var(--wt-font-size-lg);
-      }
-      h3 {
-        font-size: var(--wt-font-size-md);
-      }
-      article,
-      section {
-        padding: var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface);
-      }
-      .selectors,
-      .actions {
+      .period,
+      .payroll {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
+        justify-content: space-between;
         gap: var(--wt-space-2);
       }
-      .selectors > * {
-        flex: 1;
-        min-width: min(100%, var(--wt-form-max-width));
+      wt-segmented-control::part(button) {
+        font-size: calc(var(--wt-font-size-md) + var(--wt-space-1) / 4);
       }
-      ul {
-        padding-inline-start: var(--wt-space-4);
+      .period {
+        font-size: var(--wt-menu-row-label-size);
+        text-align: center;
+        min-block-size: var(--wt-menu-row-height);
       }
-      li {
-        overflow-wrap: anywhere;
+      .row {
+        display: grid;
+        inline-size: 100%;
+        grid-template-columns: calc(var(--wt-space-6) + var(--wt-space-3)) minmax(0, 1fr) auto auto;
+        align-items: center;
+        gap: var(--wt-space-2);
+        text-align: start;
+        min-block-size: calc(var(--wt-menu-row-height) + var(--wt-space-2));
+        padding: var(--wt-space-2) var(--wt-space-4);
+        border: 0;
+        border-block-start: 1px solid var(--wt-color-border);
+        background: var(--wt-color-surface);
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
       }
-      time {
+      .row:focus-visible {
+        outline: var(--wt-focus-ring);
+        outline-offset: calc(-1 * var(--wt-focus-offset));
+      }
+      .row:disabled {
+        cursor: default;
+      }
+      .line,
+      small {
+        display: block;
+      }
+      time,
+      .minutes {
         font-variant-numeric: tabular-nums;
       }
-      .error {
-        color: var(--wt-color-danger);
+      small,
+      .payroll,
+      .adjustment,
+      .row wt-icon {
+        color: var(--wt-color-text-muted);
       }
-      [data-total] {
+      small,
+      .pill,
+      .adjustment {
+        font-size: var(--wt-font-size-sm);
+      }
+      .pill {
+        display: table;
+        margin-block-start: var(--wt-space-1);
+        padding-inline: var(--wt-space-2);
+        border-radius: var(--wt-radius-md);
+        background: var(--wt-color-surface-sunken);
         font-weight: var(--wt-font-weight-bold);
+      }
+      .automatic {
+        background: var(--wt-color-palette-amber);
+        color: var(--wt-color-on-palette-amber);
+      }
+      .working {
+        background: var(--wt-color-success);
+        color: var(--wt-color-on-success);
+      }
+      .payroll,
+      .adjustment {
+        justify-content: start;
+        padding-inline: var(--wt-space-4);
+      }
+      .payroll wt-icon {
+        flex: none;
+      }
+      p {
+        margin: 0;
+      }
+      .note {
+        padding: var(--wt-space-2) var(--wt-space-4);
       }
     `,
   ];
   @property({ attribute: false }) view: PersonHours | null = null;
+  @property({ attribute: false }) shifts?: MyShift[];
   @property({ type: Boolean }) reading = false;
+  @property() firstRead: FirstReadView = "quiet";
+  @property({ type: Boolean }) handheld = false;
   @property({ type: Boolean }) blocked = false;
   @property({ type: Boolean }) canRetry = false;
   @property() error = "";
+  @property() backLabel = "";
   @state() private selection: HoursSelection = { kind: "week" };
   override willUpdate(changed: PropertyValues): void {
     if (changed.has("view") && this.view) this.selection = { ...this.view.selection };
   }
   #emit(event: Event, type: string, detail: unknown = null): void {
     event.stopPropagation();
-    if (
-      !this.isConnected ||
-      ((this.reading || this.blocked) && (type === "hours-day" || type === "hours-prompt"))
-    )
-      return;
+    if (!this.isConnected || ((this.reading || this.blocked) && type === "hours-day")) return;
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
-  #choose(event: CustomEvent<{ value: string }>, field: "kind" | "date"): void {
+  #choose(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
-    const value = event.detail.value;
-    if (field === "kind" && value !== "week" && value !== "month") return;
-    if (
-      field === "date" &&
-      (!/^\d{4}-\d{2}-\d{2}$/.test(value) ||
-        new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) !== value)
-    )
-      return;
-    const selection: HoursSelection =
-      field === "kind"
-        ? { ...this.selection, kind: value as "week" | "month" }
-        : { ...this.selection, date: value };
-    this.selection = selection;
-    this.#emit(event, "hours-select", { selection });
+    const kind = event.detail.value;
+    if (kind !== "week" && kind !== "month") return;
+    this.selection = { ...this.selection, kind };
+    this.#emit(event, "hours-select", { selection: this.selection });
   }
   #move(event: Event, direction: number): void {
     const date = this.selection.date ?? this.view?.businessDay;
@@ -142,188 +209,189 @@ export class TillHoursScreen extends LitElement {
     this.selection = { ...this.selection, date: next };
     this.#emit(event, "hours-select", { selection: this.selection });
   }
-  #prompt(prompt: AttendancePrompt) {
-    const item = this.view?.pending.items.find((i) => i.id === prompt.itemId);
-    const action = (kind: "confirm" | "edit" | "accept" | "disagree", label: string) =>
-      html`<wt-button
-        data-prompt-action=${kind}
-        variant="secondary"
-        .disabled=${this.reading || this.blocked || (kind === "accept" && item?.readyToApply !== true)}
-        @click=${(event: Event) => this.#emit(event, "hours-prompt", { promptId: prompt.id, action: kind })}
-        >${label}</wt-button
-      >`;
-    return html`<article data-prompt=${prompt.id}>
-      ${prompt.businessDay ? html`<h3>${prompt.businessDay}</h3>` : nothing}
-      <p>
-        ${t(prompt.kind === "automatic-out" ? "attendance.automatic_counted" : prompt.kind === "missing-times" ? "attendance.supply" : "attendance.proposal")}
-      </p>
-      <ul>
-        ${prompt.history.map(attendanceHistory)}
-      </ul>
-      <div class="actions">
-        ${prompt.kind === "automatic-out" ? action("confirm", t("attendance.confirm")) : nothing}
-        ${prompt.kind === "proposal" ? html`${action("accept", t("attendance.accept"))}${action("disagree", t("attendance.disagree"))}` : action("edit", t("attendance.fix_hours"))}
-      </div>
-    </article>`;
+
+  #day(day: PersonHours["days"][number], view: PersonHours) {
+    const { date, sessions, approval, workedMinutes } = day;
+    const approved = approval?.status === "approved" ? t("hours.approved_inline") : "";
+    const lastBreak = sessions.filter((session) => session.breakMinutes > 0).at(-1);
+    const shifts = view.openShifts.filter(({ start }) =>
+      storedAttendanceTime(start.eventAt, start.offsetMinutes).startsWith(date),
+    );
+    const items = view.pending.items.filter(
+      ({ date: workDate, changes: [first] }) =>
+        (workDate ??
+          (first && storedAttendanceTime(first.at, first.offsetMinutes).slice(0, 10))) === date,
+    );
+    const automatic = sessions.some(({ endedAt }) =>
+      view.record.entries.some(
+        ({ entry, effective, author }) =>
+          effective &&
+          author.kind === "automatic" &&
+          entry.entryKind === "out" &&
+          Date.parse(entry.eventAt) === Date.parse(endedAt),
+      ),
+    );
+    return html`<button
+      type="button"
+      class="row"
+      data-day=${date}
+      data-fix=${date}
+      ?disabled=${this.reading || this.blocked}
+      @click=${(event: Event) => this.#emit(event, "hours-day", { date })}
+    >
+      <span
+        ><strong>${dateWords(date, { weekday: "short" })}</strong
+        ><small>${dateWords(date, { day: "numeric" })}</small></span
+      >
+      <span>
+        ${sessions.map(
+          (session) => html`
+            <span class="line"
+              >${shortAttendanceTime(session.startedAt, session.startOffsetMinutes, date)} –
+              ${shortAttendanceTime(session.endedAt, session.endOffsetMinutes, date)}</span
+            >
+            ${session.breakMinutes ? html`<small>${fill(t("hours.break_minutes"), { minutes: String(session.breakMinutes) })}${session === lastBreak && approved ? ` · ${approved}` : ""}</small>` : nothing}
+          `,
+        )}
+        ${shifts.map(
+          ({ start, breakStart }) =>
+            html`<span class="line" data-open-shift>
+              ${shortAttendanceTime(start.eventAt, start.offsetMinutes, date)} – ${t("hours.now")}
+              ${breakStart ? html`<small>${t("clock.on_break")} · ${shortAttendanceTime(breakStart.eventAt, breakStart.offsetMinutes, date)}</small>` : nothing}
+              <span class="pill working">${t("hours.working_now")}</span>
+            </span>`,
+        )}
+        ${sessions.length || shifts.length ? nothing : html`<small>${t("attendance.no_times")}</small>`}
+        ${approved && !lastBreak ? html`<small>${approved}</small>` : nothing}
+        ${automatic ? html`<span class="pill automatic">${t("hours.automatic_out")}</span>` : nothing}
+        ${approval?.status === "pending" ? html`<span class="pill">${t("hours.not_approved")}</span>` : nothing}
+        ${items.map(({ status }) => html`<span class="pill">${status === "waiting-manager" ? t("hours.request_waiting") : attendanceStatus(status)}</span>`)}
+      </span>
+      <strong class="minutes">${duration(workedMinutes).slice(0, -4)}</strong>
+      <wt-icon name="chevron-right"></wt-icon>
+    </button>`;
   }
+
   override render() {
     const view = this.view;
-    return html`<div class="content">
-      <div class="actions">
-        <wt-button
-          data-back
-          variant="secondary"
-          @click=${(event: Event) => this.#emit(event, "back")}
-          >${t("hours.back")}</wt-button
-        >
-        <h1>${t("hours.mine")}</h1>
-        <wt-button
-          data-refresh
-          variant="secondary"
-          .disabled=${this.reading}
-          @click=${(event: Event) => this.#emit(event, "hours-refresh")}
-          >${t("hours.refresh")}</wt-button
-        >
-      </div>
-      <div class="selectors">
-        <wt-combobox
-          ?preserve-order=${true /* Preserve week/month span. */}
+    const period = view?.period;
+    const days = [...(view?.days ?? [])];
+    if (view) {
+      for (const { start } of view.openShifts) {
+        const date = storedAttendanceTime(start.eventAt, start.offsetMinutes).slice(0, 10);
+        if (inPeriod(date, view.period) && !days.some((day) => day.date === date))
+          days.push({ date, sessions: [], workedMinutes: 0 });
+      }
+      days.sort((a, b) => b.date.localeCompare(a.date));
+    }
+    const rotaMinutes = this.shifts?.reduce(
+      (sum, shift) => sum + (Date.parse(shift.endsAt) - Date.parse(shift.startsAt)) / 60_000,
+      0,
+    );
+    const label =
+      view && inPeriod(view.businessDay, view.period)
+        ? this.selection.kind === "month"
+          ? "hours.worked_month"
+          : "hours.worked_week"
+        : "hours.worked";
+    return html`<section class="content">
+      <wt-top-bar
+        data-back
+        .heading=${t("hours.mine")}
+        .backLabel=${this.backLabel || t("hours.back")}
+        @wt-back=${(event: Event) => this.#emit(event, "back")}
+      ></wt-top-bar>
+      <div class="controls" aria-busy=${this.reading ? "true" : "false"}>
+        <wt-segmented-control
           name="hoursWindow"
-          label=${t("hours.window")}
+          .label=${t("hours.window")}
+          hide-label
+          equal-width
           .value=${this.selection.kind}
           .options=${[
             { value: "week", label: t("hours.week") },
             { value: "month", label: t("hours.month") },
           ]}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#choose(event, "kind")}
-        ></wt-combobox>
-        <wt-input
-          name="hoursDate"
-          type="date"
-          label=${t("attendance.date")}
-          .value=${this.selection.date ?? view?.businessDay ?? ""}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#choose(event, "date")}
-        ></wt-input>
+          @wt-change=${this.#choose}
+        ></wt-segmented-control>
+        <div class="period">
+          <wt-button
+            data-previous
+            variant="ghost"
+            icon="chevron-left"
+            aria-label=${t("hours.previous")}
+            .disabled=${!view && !this.selection.date}
+            @click=${(event: Event) => this.#move(event, -1)}
+          ></wt-button>
+          <strong
+            >${
+              period
+                ? this.selection.kind === "month"
+                  ? dateWords(period.start, { month: "long", year: "numeric" })
+                  : weekLabel(period)
+                : nothing
+            }</strong
+          >
+          <wt-button
+            data-next
+            variant="ghost"
+            icon="chevron-right"
+            aria-label=${t("hours.next")}
+            .disabled=${!view && !this.selection.date}
+            @click=${(event: Event) => this.#move(event, 1)}
+          ></wt-button>
+        </div>
+        ${
+          this.error
+            ? html`<p role="status">${this.error}</p>
+                ${
+                  this.canRetry
+                    ? html`<wt-button
+                        data-retry-response
+                        variant="primary"
+                        .disabled=${this.reading}
+                        @click=${(event: Event) => this.#emit(event, "hours-retry-response")}
+                        >${t("attendance.retry_response")}</wt-button
+                      >`
+                    : html`<wt-button
+                        data-refresh
+                        variant="secondary"
+                        .disabled=${this.reading}
+                        @click=${(event: Event) => this.#emit(event, "hours-refresh")}
+                        >${t("attendance.retry_read")}</wt-button
+                      >`
+                }`
+            : nothing
+        }
+        ${
+          view
+            ? html`<wt-amount-block>
+                <span slot="label">${t(label)}</span
+                ><span data-total>${duration(view.workedMinutes)}</span>
+                ${rotaMinutes === undefined ? nothing : html`<span slot="breakdown" data-rota-total>${fill(t("hours.rota_total"), { time: duration(Math.round(rotaMinutes)) })}</span>`}
+              </wt-amount-block>`
+            : this.reading && this.firstRead !== "quiet"
+              ? html`<div class="first-content-read">
+                  <wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder
+                  ><wt-placeholder></wt-placeholder>
+                  ${firstReadNotice(this.firstRead, this.handheld, () => this.#emit(new Event("retry"), "hours-refresh"))}
+                </div>`
+              : nothing
+        }
       </div>
-      <div class="actions">
-        <wt-button
-          data-previous
-          variant="secondary"
-          .disabled=${!view && !this.selection.date}
-          @click=${(event: Event) => this.#move(event, -1)}
-          >${t("hours.previous")}</wt-button
-        ><wt-button
-          data-next
-          variant="secondary"
-          .disabled=${!view && !this.selection.date}
-          @click=${(event: Event) => this.#move(event, 1)}
-          >${t("hours.next")}</wt-button
-        >
-      </div>
-      ${this.error ? html`<p role="status" class="error">${this.error}</p>` : this.reading ? html`<p role="status">${t("attendance.reading")}</p>` : nothing}
-      ${this.canRetry ? html`<wt-button data-retry-response variant="primary" .disabled=${this.reading} @click=${(event: Event) => this.#emit(event, "hours-retry-response")}>${t("attendance.retry_response")}</wt-button>` : nothing}
-      ${
-        view
-          ? html`<p>${view.period.start} · ${dateAfter(view.period.end, -1)}</p>
-              <p data-total>${t("hours.total")}: ${duration(view.workedMinutes)}</p>
-              <p data-paid-break-note>${t("hours.paidBreakNote")}</p>
-              ${view.openShifts.map(
-                (open) =>
-                  html`<article data-open-shift>
-                    <h2>${t(open.breakStart ? "clock.on_break" : "hours.open_shift")}</h2>
-                    <p>${storedAttendanceTime(open.start.eventAt, open.start.offsetMinutes)}</p>
-                    ${open.breakStart ? html`<p>${storedAttendanceTime(open.breakStart.eventAt, open.breakStart.offsetMinutes)}</p>` : nothing}
-                  </article>`,
-              )}
-              ${view.days.map(
-                (day) =>
-                  html`<article data-day=${day.date}>
-                    <h2>${day.date}</h2>
-                    <p>${duration(day.workedMinutes)}</p>
-                    ${
-                      day.sessions.length
-                        ? day.sessions.map(
-                            (session) =>
-                              html`<p>
-                                  <time datetime=${session.startedAt}
-                                    >${storedAttendanceTime(session.startedAt, session.startOffsetMinutes)}</time
-                                  >
-                                  ·
-                                  <time datetime=${session.endedAt}
-                                    >${storedAttendanceTime(session.endedAt, session.endOffsetMinutes)}</time
-                                  >
-                                </p>
-                                <p>${t("hours.breaks")}: ${duration(session.breakMinutes)}</p>`,
-                          )
-                        : html`<p>${t("attendance.no_times")}</p>`
-                    }<wt-button
-                      data-fix=${day.date}
-                      variant="secondary"
-                      .disabled=${this.reading || this.blocked}
-                      @click=${(event: Event) => this.#emit(event, "hours-day", { date: day.date })}
-                      >${t("attendance.fix_hours")}</wt-button
-                    >
-                  </article>`,
-              )}
-              ${
-                view.pending.prompts.length ||
-                view.pending.items.length ||
-                view.pending.automaticEntryIds.length
-                  ? html`<section>
-                      <h2>${t("hours.pending")}</h2>
-                      ${view.pending.automaticEntryIds.map(() => html`<p>${t("attendance.automatic_counted")} ${t("hours.awaiting_acknowledgement")}</p>`)}${view.pending.prompts.map((prompt) => this.#prompt(prompt))}${view.pending.items.map(
-                        (item) =>
-                          html`<article>
-                            <h3>${attendanceStatus(item.status)}</h3>
-                            <p>${item.reason}</p>
-                            <ul>
-                              ${item.history.map(attendanceHistory)}
-                            </ul>
-                          </article>`,
-                      )}
-                    </section>`
-                  : nothing
-              }
-              ${
-                view.record.entries.length
-                  ? html`<section>
-                      <h2>${t("hours.history")}</h2>
-                      ${view.record.entries.map(
-                        (row) =>
-                          html`<ul>
-                            ${attendanceHistory(row.entry)}
-                            <li>
-                              ${t(row.effective ? "hours.effective" : "hours.history")}${row.author.kind === "automatic" && row.effective ? html` · ${t("attendance.automatic_counted")}` : nothing}${row.confirmedByWorker ? html` · ${t("attendance.confirmed_by_worker")}` : nothing}${row.selfApproved ? html` · ${t("attendance.self_approved")}` : nothing}${row.corrected ? html` · ${t("attendance.corrected")}` : nothing}${row.disputed ? html` · ${t("attendance.disputed")}` : nothing}
-                            </li>
-                          </ul>`,
-                      )}
-                    </section>`
-                  : nothing
-              }
-              ${view.closures.map(
-                (closure) =>
-                  html`<section data-closure=${closure.closureId}>
-                    <h2>${t("hours.frozen")}</h2>
-                    <p>${closure.period.start} · ${dateAfter(closure.period.end, -1)}</p>
-                    <p>${duration(closure.frozenWorkedMinutes)}</p>
-                    <p>${closure.clock.timeZone} · ${closure.clock.dayCutover}</p>
-                    <time datetime=${closure.closedAt}>${closure.closedAt}</time>
-                  </section>`,
-              )}
-              ${view.record.closedPeriodImpacts.map(
-                (impact) =>
-                  html`<section data-impact=${impact.closureId}>
-                    <h2>${t("hours.late_change")}</h2>
-                    <p>
-                      ${duration(impact.beforeWorkedMinutes)} ·
-                      ${duration(impact.afterWorkedMinutes)} ·
-                      ${impact.deltaWorkedMinutes >= 0 ? "+" : ""}${duration(impact.deltaWorkedMinutes)}
-                    </p>
-                  </section>`,
-              )} `
-          : nothing
-      }
-    </div>`;
+      ${view ? days.map((day) => this.#day(day, view)) : nothing}
+      ${view?.payrollClosedBefore ? html`<p class="payroll note"><wt-icon name="padlock"></wt-icon>${fill(t("hours.payroll_closed_before"), { date: dateWords(dateAfter(view.payrollClosedBefore, -1), { day: "numeric", month: "long" }) })}</p>` : nothing}
+      ${view?.record.closedPeriodImpacts.map(
+        (impact) =>
+          html`<p class="adjustment note" data-impact=${impact.closureId}>
+            ${fill(t("hours.late_change"), {
+              before: duration(impact.beforeWorkedMinutes),
+              after: duration(impact.afterWorkedMinutes),
+              difference: `${impact.deltaWorkedMinutes >= 0 ? "+" : "−"}${duration(Math.abs(impact.deltaWorkedMinutes), true)}`,
+            })}
+          </p>`,
+      )}
+    </section>`;
   }
 }
 declare global {

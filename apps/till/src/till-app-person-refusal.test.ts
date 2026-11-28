@@ -437,7 +437,17 @@ function chooseLocale(el: TillApp, code = "es"): void {
 }
 
 /** From the shell, Ana opens table 4, the table holding her unsent draft. */
-async function openAnasTable(el: TillApp): Promise<TillTableOrderScreen> {
+async function openAnasTable(el: TillApp, server: TillServer): Promise<TillTableOrderScreen> {
+  const signInIndex = server.sentTo("POST /api/session").length - 1;
+  // Floor navigation needs the signed-in session. Its equipment read starts after the early shell.
+  await vi.waitFor(() =>
+    expect(
+      afterSignIn(server, signInIndex).some(
+        (request) => request.method === "GET" && request.path === "/api/device/equipment",
+      ),
+    ).toBe(true),
+  );
+  await el.updateComplete;
   emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "floor" });
   const floor = () => el.shadowRoot!.querySelector<TillFloorScreen>("till-floor-screen");
   await vi.waitFor(() => {
@@ -472,8 +482,11 @@ describe("the till through its real client", () => {
     const server = tillServer();
     const { el } = await mountTill(server);
 
+    const offersRead = server.hold("GET /api/default-service-zone/offers");
     await signInAsAna(el);
-    await openAnasTable(el);
+    await offersRead.sent;
+    offersRead.answer();
+    await openAnasTable(el, server);
 
     expect(server.sentTo("POST /api/session").map((request) => request.body)).toEqual([
       { personId: ANA.personId, pin: PIN },
@@ -487,7 +500,7 @@ describe("the till through its real client", () => {
     await vi.waitFor(() => expect(server.sentTo("GET /api/staff").length).toBeGreaterThan(0));
 
     await signInAsAna(el);
-    await openAnasTable(el);
+    await openAnasTable(el, server);
     emit(el.shadowRoot!.querySelector("till-table-order-screen")!, "logout");
     await vi.waitFor(() => expect(server.sentTo("DELETE /api/session")).toHaveLength(1));
     const luisSignIn = server.hold("POST /api/session");
@@ -519,7 +532,7 @@ describe("the till through its real client", () => {
     const server = tillServer();
     const { el } = await mountTill(server);
     await signInAsAna(el);
-    const order = await openAnasTable(el);
+    const order = await openAnasTable(el, server);
     const save = server.hold("PUT /api/parties/v1/drafts");
     order.draftStore!.setLineExtras(0, { note: "No sugar" });
     await save.sent;
@@ -553,7 +566,7 @@ describe("the till through its real client", () => {
     const { el, api } = await mountTill(server);
     await signInAsAna(el);
     expect(currentLocale()).toBe("es-ES");
-    const order = await openAnasTable(el);
+    const order = await openAnasTable(el, server);
     const save = server.hold("PUT /api/parties/v1/drafts");
     order.draftStore!.setLineExtras(0, { note: "No sugar" });
     await save.sent;
@@ -580,7 +593,7 @@ describe("the till through its real client", () => {
     const server = tillServer();
     const { el } = await mountTill(server);
     await signInAsAna(el);
-    const order = await openAnasTable(el);
+    const order = await openAnasTable(el, server);
     server.refuse("POST /api/parties/v1/drafts/draft-ana/discard", 409, SESSION_PERSON_REFUSAL);
 
     order.shadowRoot!.querySelector<HTMLElement>("[data-discard-draft]")!.click();
@@ -589,7 +602,7 @@ describe("the till through its real client", () => {
     expect(server.sentTo("POST /api/parties/v1/drafts/draft-ana/discard")).toHaveLength(1);
     expect(server.sentTo("DELETE /api/session")).toEqual([]);
     await signInAsAna(el);
-    await openAnasTable(el);
+    await openAnasTable(el, server);
     const sent = afterSignIn(server, 0);
     expect(sent.map(named)).toEqual(Array(sent.length).fill(ANA.personId));
     expect(server.sentTo("DELETE /api/session")).toEqual([]);
@@ -635,7 +648,7 @@ describe("the till through its real client", () => {
     expect(server.sentTo("DELETE /api/session")).toEqual([]);
     expect(server.sentTo("GET /api/device/equipment")).toEqual([]);
     await signInAsAna(el);
-    await openAnasTable(el);
+    await openAnasTable(el, server);
     expect(server.sentTo("DELETE /api/session")).toEqual([]);
   });
 
@@ -823,7 +836,7 @@ describe("the till through its real client", () => {
       });
     const { el } = await mountTill({ ...server, fetch: fetchUntilAborted });
     await signInAsAna(el);
-    const order = await openAnasTable(el);
+    const order = await openAnasTable(el, server);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       const save = server.hold("PUT /api/parties/v1/drafts");
