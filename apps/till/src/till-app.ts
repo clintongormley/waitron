@@ -8476,6 +8476,7 @@ export class TillApp extends LitElement {
         stored === undefined && asked === undefined
           ? lateSendApprovalAsked(error, lateSend)
           : undefined;
+      // Declining leaves stored dishes on the parked order.
       if (stored !== undefined)
         this.#openLateSend(stored.listed, stored.periods, "stored", retry, () => undefined);
       else if (asked !== undefined) this.#openCounterLateSend(asked, retry);
@@ -23437,6 +23438,7 @@ export class TillApp extends LitElement {
     const session = this.#operatorSession;
     try {
       await this.api.putLocale(code);
+      // The preference is saved; a detached till skips only the local repaint.
       if (!this.isConnected) return;
       if (session === this.#operatorSession) this.#dropSplitRefusalForLanguage(refusalAsked);
       setLocale(code);
