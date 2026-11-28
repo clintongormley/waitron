@@ -32,6 +32,7 @@ import { readReceiptEmailDocument } from "./invoice-document.js";
 import { composeInvoiceEmail, readInvoiceEmailPrivacy } from "./invoice-email.js";
 import { invoiceMail } from "./invoice-mail.js";
 import { runMailPass } from "./mail-sender.js";
+import { requireReceiptBytes } from "./receipt-print.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
@@ -867,5 +868,31 @@ describe("a corrective full invoice carries the letterhead of the invoice it cor
     );
     expect(shown.receiptHeader?.tradingName).toBe("Sala Mar");
     expect(shown.receiptTrim?.email).toBe("dining@example.test");
+  });
+
+  it("shows the replaced invoice's trading name and email address on its replacement's PDF", async () => {
+    await tradingNamePrinted();
+    const r4 = await replacedByR4(await fullInvoice({ cash: "37.00" }));
+    const text = await originalPdfText(r4);
+    expect(text).toContain("Sala Mar");
+    expect(text).toContain("dining@example.test");
+  });
+
+  it("prints the replaced invoice's trading name and email address on its replacement's receipt, and gives them to Find a bill", async () => {
+    await tradingNamePrinted();
+    const r4 = await replacedByR4(await fullInvoice({ cash: "37.00" }));
+    const { shown, bytes } = await inTx(venue, async (tx) => {
+      const shown = await readTransactionReceipt(venue.backend, tx, venue.cfg, r4);
+      const printer = { paperWidth: "80mm", resolution: "203dpi" } as const;
+      return {
+        shown,
+        bytes: await requireReceiptBytes(tx, venue.cfg, shown, r4, true, printer, null),
+      };
+    });
+    expect(shown.receiptHeader?.tradingName).toBe("Sala Mar");
+    expect(shown.receiptTrim?.email).toBe("dining@example.test");
+    const lines = printedLines(bytes).map((line) => line.trim());
+    expect(lines).toContain("Sala Mar");
+    expect(lines).toContain("dining@example.test");
   });
 });

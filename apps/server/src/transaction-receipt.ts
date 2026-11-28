@@ -235,7 +235,7 @@ export async function readTransactionReceipt(
       ? { orderLabel: null, orderNumber: 0 }
       : await readReceiptOrder(tx, groupId)),
     ...(advance === undefined ? {} : { orderLabel: advance.orderLabel }),
-    ...(await readReceiptPresentation(tx, saleId, sale.locale, cfg.practiceMode === true)),
+    ...(await readReceiptPresentation(tx, sale, sale.locale, cfg.practiceMode === true)),
     ...issuer,
     ...(issuer.issuer === undefined && taxpayer !== null
       ? {
