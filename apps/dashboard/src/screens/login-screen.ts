@@ -29,7 +29,12 @@ import { fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { enrolmentCode, enrolPasskey } from "../passkey-enrolment.js";
-import { classifyPasskeySignInError } from "../passkey-errors.js";
+import {
+  authenticateWithPasskey,
+  classifyPasskeySignInError,
+  linkAddress,
+  passkeyParams,
+} from "../passkey-errors.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PasskeyOptions } from "../api/account-api.js";
 import { signalUnknownPasskey } from "../passkey-signals.js";
@@ -311,7 +316,14 @@ export class LoginScreen extends LitElement {
   private readonly resetDeadlines = new Map<string, number>();
   private resetTimer?: ReturnType<typeof setInterval>;
   private passkeyAttempt = 0;
-  @state() private errorKey: string | null = null;
+  @state() private refusal: { code: string; params?: ReturnType<typeof passkeyParams> } | null =
+    null;
+  private get errorKey(): string | null {
+    return this.refusal?.code ?? null;
+  }
+  private set errorKey(code: string | null) {
+    this.refusal = code === null ? null : { code };
+  }
   @state() private passkeyForgotten = false;
   /** The shown field `errorKey`'s refusal names, if any; the refusal shows under that field. */
   @state() private refusalField: string | null = null;
@@ -533,7 +545,7 @@ export class LoginScreen extends LitElement {
           ? t("login.failed")
           : this.errorKey === "passkey.not_registered"
             ? t(this.passkeyForgotten ? "login.passkey_forgotten" : "login.passkey_unknown")
-            : codeMessage(this.errorKey),
+            : codeMessage(this.errorKey, undefined, this.refusal?.params),
       );
     const marked = Object.keys(fields).length > 0;
     const invalid = this.attempted ? Object.keys(this.#validate()) : [];
@@ -896,7 +908,7 @@ export class LoginScreen extends LitElement {
         this.passkeyFactorRequired = true;
         this.secondFactor = "";
         this.#refuse(code, "one-time-code");
-      } else this.errorKey = code;
+      } else this.refusal = { code, params: passkeyParams(code, error) };
     } finally {
       if (attempt === this.passkeyAttempt) this.busy = false;
     }
@@ -912,12 +924,11 @@ export class LoginScreen extends LitElement {
     this.busy = true;
     this.errorKey = null;
     try {
-      const { challengeHandle, options } = await this.api.passkeyAuthOptions();
+      const challenge = await this.api.passkeyAuthOptions();
       if (!this.isConnected || attempt !== this.passkeyAttempt) return;
-      const response = await startAuthentication({
-        optionsJSON: options as unknown as PublicKeyCredentialRequestOptionsJSON,
-      });
+      const response = await authenticateWithPasskey(challenge);
       if (!this.isConnected || attempt !== this.passkeyAttempt) return;
+      const { challengeHandle, options } = challenge;
       const out = await this.#verifyPasskey(challengeHandle, options, response, attempt);
       if (out === null) return;
       this.#clearSecrets();
@@ -940,10 +951,11 @@ export class LoginScreen extends LitElement {
         this.step = "password";
         this.#focusField("password");
       } else {
-        this.errorKey =
+        const code =
           passkey === "failed"
             ? "passkey.verification_failed"
             : codeOf(error, "passkey.verification_failed");
+        this.refusal = { code, params: passkeyParams(code, error) };
       }
     } finally {
       if (attempt === this.passkeyAttempt) this.busy = false;
@@ -1164,7 +1176,7 @@ export class LoginScreen extends LitElement {
   #methodActions(primary: TemplateResult, message: string) {
     return html`${
       (this.step === "passkey" || this.step === "email") &&
-      this.errorKey === "passkey.verification_failed"
+      (this.errorKey === "passkey.verification_failed" || this.errorKey === "passkey.wrong_address")
         ? html`<p class="alternative-hint" data-test="passkey-recovery-choices">
             ${
               this.step === "email"
@@ -1173,7 +1185,7 @@ export class LoginScreen extends LitElement {
             }
           </p>`
         : nothing
-    }${formMessage(message)}${primary}${this.#otherWays()}`;
+    }${formMessage(linkAddress(message, this.refusal?.params))}${primary}${this.#otherWays()}`;
   }
 
   #privacyLink() {

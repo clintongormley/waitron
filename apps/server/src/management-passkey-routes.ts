@@ -55,6 +55,7 @@ export function mountManagementPasskeyRoutes(
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const body = await readJsonBody<Record<string, unknown>>(c);
+      const site = passkeySite(c);
       const out = await withCredentialChange(
         sessionId,
         () => ({
@@ -65,12 +66,12 @@ export function mountManagementPasskeyRoutes(
           await verifyOwnCredentials(tx, credentials);
           return beginPasskeyRegistration(tx, {
             managementSessionId: sessionId,
-            rpId: passkeySite(c).rpId,
+            rpId: site.rpId,
             rpName: "Waitron",
           });
         },
       );
-      return c.json(out);
+      return c.json({ ...out, origin: site.origin });
     }),
   );
 
@@ -104,10 +105,11 @@ export function mountManagementPasskeyRoutes(
 
   app.post("/management-api/passkey/auth/options", (c) =>
     run(c, log, async () => {
+      const site = passkeySite(c);
       const out = await withTransaction(deps.db, async (tx) => {
-        return beginPasskeyAuthentication(tx, { rpId: passkeySite(c).rpId });
+        return beginPasskeyAuthentication(tx, { rpId: site.rpId });
       });
-      return c.json(out);
+      return c.json({ ...out, origin: site.origin });
     }),
   );
 

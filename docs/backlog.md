@@ -946,6 +946,14 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   explains its effect before changing access.
   [Correction](backlog/self-service-refusals.md#sign-in).
 
+- **A1646 leftovers: the emergency switch's passkey refusal at a box's IP address.** The
+  dashboard names the address passkeys work at (#4603); the setup app's switch page
+  (`apps/setup/src/screens/handover-screen.ts`) still shows its generic "passkey not used" message
+  for the same browser refusal. Decide which address to name while the main box may be down, then
+  have its passkey challenge answer carry it. The dashboard's authenticator-code window and the
+  offer step after signing in show that address as text, not a link: the shared form-actions bar
+  takes text only.
+
 - **A1437. Dashboard sign-in and SMS through Cloud — email/browser checks, enrolment and SMS.**
   Backups, recovery material, exports, people, your own sign-in, connections, handover and fiscal/box
   changes use the fifteen-minute session window. Handover requires a confirmation without a recovery

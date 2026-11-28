@@ -27,6 +27,7 @@ import { guideHref } from "../help-guide.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { enrolmentCode, enrolPasskey } from "../passkey-enrolment.js";
+import { linkedCodeMessage, passkeyParams } from "../passkey-errors.js";
 import { sendAcceptedPasskeys } from "../passkey-signals.js";
 import { beginAuthenticator } from "../authenticator-enrolment.js";
 import { saveFile } from "../save-file.js";
@@ -255,7 +256,7 @@ export class ProfileScreen extends LitElement {
   #download = 0;
   @state() private starting: StartAction | null = null;
   /** Kept apart from `error`, like the download's. */
-  @state() private startError: { action: StartAction; message: string } | null = null;
+  @state() private startError: { action: StartAction; code: string; error: unknown } | null = null;
 
   #operation = 0;
   #scope?: DraftScope<Record<Field, string>>;
@@ -683,12 +684,11 @@ export class ProfileScreen extends LitElement {
     } catch (error) {
       if (!active()) return;
       const code = this.mode === "passkey" ? enrolmentCode(error) : codeOf(error);
-      // A cancelled or aborted prompt is not a failure: leave the modal open, show nothing.
       if (code === null) return;
       const message =
         code === "account_action.invalid" && this.mode === "email"
           ? t("profile.email_code_refused")
-          : codeMessage(code);
+          : codeMessage(code, undefined, passkeyParams(code, error));
       const paramsField = (error as { params?: { field?: unknown } } | null)?.params?.field;
       const field =
         code === "profile.invalid" && typeof paramsField === "string"
@@ -787,7 +787,7 @@ export class ProfileScreen extends LitElement {
           return;
         }
       }
-      if (code !== null) this.startError = { action, message: codeMessage(code) };
+      if (code !== null) this.startError = { action, code, error };
     } finally {
       if (this.#operation === operation) {
         this.busy = false;
@@ -798,7 +798,7 @@ export class ProfileScreen extends LitElement {
   #startError(action: StartAction) {
     if (this.startError?.action !== action) return nothing;
     return html`<p class="error" role="alert" data-test=${`start-error-${action}`}>
-      ${this.startError.message}
+      ${linkedCodeMessage(this.startError.code, this.startError.error)}
     </p>`;
   }
   #modalHeading(): string {

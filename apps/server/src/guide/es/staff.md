@@ -108,6 +108,7 @@ Para confirmar una nueva dirección, introduce el código que llegue a ella. Si 
 
 En **Seguridad**, elige **Añadir passkey** junto a **Passkeys**.
 Sigue las instrucciones de tu gestor de contraseñas para añadirla. Para eliminar una passkey, elige **Eliminar** junto a ella.
+En la red del local, añade y usa las passkeys en `https://waitron.local`, no en la dirección IP del servidor.
 
 Si tu local tiene una dirección web para el personal desde fuera, inicia sesión allí con tu
 correo y contraseña habituales. Para usar una passkey en esa dirección, abre allí

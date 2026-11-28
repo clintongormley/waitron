@@ -1,10 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import {
-  startAuthentication,
-  WebAuthnAbortService,
-  type PublicKeyCredentialRequestOptionsJSON,
-} from "@simplewebauthn/browser";
+import { WebAuthnAbortService } from "@simplewebauthn/browser";
 import { autofillUsername, autofillUsernameStyles, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -13,7 +9,11 @@ import type { FreshSignInBody, OwnProfile } from "../api/account-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
-import { classifyPasskeySignInError } from "../passkey-errors.js";
+import {
+  authenticateWithPasskey,
+  classifyPasskeySignInError,
+  passkeyParams,
+} from "../passkey-errors.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 
 export interface SignInWays {
@@ -197,16 +197,14 @@ export class FreshSignIn extends LitElement {
     if (way === "password") return { method: "password", password: this.password, ...codes };
     const attempt = ++this.#attempt;
     try {
-      const { challengeHandle, options } = await this.api.freshSignInPasskeyOptions();
+      const challenge = await this.api.freshSignInPasskeyOptions();
       if (attempt !== this.#attempt) return null;
       this.#prompting = true;
-      const response = await startAuthentication({
-        optionsJSON: options as unknown as PublicKeyCredentialRequestOptionsJSON,
-      }).finally(() => {
+      const response = await authenticateWithPasskey(challenge).finally(() => {
         if (attempt === this.#attempt) this.#prompting = false;
       });
       if (attempt !== this.#attempt) return null;
-      return { method: "passkey", challengeHandle, response, ...codes };
+      return { method: "passkey", challengeHandle: challenge.challengeHandle, response, ...codes };
     } catch (error) {
       if (attempt !== this.#attempt || classifyPasskeySignInError(error) === "cancelled")
         return null;
@@ -239,7 +237,7 @@ export class FreshSignIn extends LitElement {
       return this.ways?.password
         ? t("fresh_sign_in.passkey_not_registered")
         : `${t("fresh_sign_in.no_way_in")} ${t("profile.password_recovery")}`;
-    return codeMessage(code);
+    return codeMessage(code, undefined, passkeyParams(code, error));
   }
 
   /** Forgets everything typed, and closes a passkey prompt still open, dropping its answer. */

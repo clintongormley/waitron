@@ -53,6 +53,8 @@ export type PasskeyOptions = Record<string, unknown>;
 export interface PasskeyChallenge {
   challengeHandle: string;
   options: PasskeyOptions;
+  /** The address whose host the options' site name was chosen for. */
+  origin: string;
 }
 /** What the browser's password manager is told about the signed-in person's passkeys. */
 export interface PasskeySignals {

@@ -441,6 +441,7 @@ it("passkey enrollment preserves a newer unsubmitted authenticator code", async 
         resolve = () =>
           yes({
             challengeHandle: "handle",
+            origin: location.origin,
             options: {
               challenge: "AQID",
               rp: { name: "Waitron", id: "localhost" },
@@ -495,6 +496,7 @@ it("a disconnected passkey editor never opens a browser ceremony from a late opt
   screen.remove();
   resolve({
     challengeHandle: "handle",
+    origin: location.origin,
     options: {
       challenge: "AQID",
       rp: { name: "Waitron", id: "localhost" },

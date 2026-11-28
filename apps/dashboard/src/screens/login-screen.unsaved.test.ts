@@ -306,6 +306,7 @@ it("switching to a passkey opens its native prompt at once without asking", asyn
   const { app, screen } = await mount("/", {
     passkeyAuthOptions: async () => ({
       challengeHandle: "synthetic",
+      origin: location.origin,
       options: { challenge: "AQID" },
     }),
   });
@@ -475,6 +476,7 @@ function registrationApi(seen: Promise<void>, verifies: unknown[]): Partial<Dash
     login: async () => ({ personId: "p1", offerPasskey: true }),
     passkeyRegisterOptions: async () => ({
       challengeHandle: "synthetic",
+      origin: location.origin,
       options: {
         challenge: "AQID",
         rp: { name: "Waitron", id: "localhost" },
@@ -572,6 +574,7 @@ it("a successful autofill passkey sends the authenticated event with no unload w
   const { screen } = await mount("/", {
     passkeyAuthOptions: async () => ({
       challengeHandle: "synthetic",
+      origin: location.origin,
       options: { challenge: "AQID" },
     }),
     passkeyAuthVerify: async () => ({ personId: "p1" }),

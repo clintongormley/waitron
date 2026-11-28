@@ -1,11 +1,7 @@
-import {
-  startRegistration,
-  type PublicKeyCredentialCreationOptionsJSON,
-} from "@simplewebauthn/browser";
 import type { DashboardApi } from "./api/client.js";
 import type { ProfileCredentials } from "./api/account-api.js";
 import { codeOf } from "./i18n/codes.js";
-import { classifyPasskeyRegistrationError } from "./passkey-errors.js";
+import { classifyPasskeyRegistrationError, registerPasskey } from "./passkey-errors.js";
 
 /** Stops quietly after any step that `active` no longer holds for. */
 export async function enrolPasskey(
@@ -13,13 +9,11 @@ export async function enrolPasskey(
   credentials: ProfileCredentials,
   active: () => boolean,
 ): Promise<void> {
-  const { challengeHandle, options } = await api.passkeyRegisterOptions(credentials);
+  const challenge = await api.passkeyRegisterOptions(credentials);
   if (!active()) return;
-  const response = await startRegistration({
-    optionsJSON: options as unknown as PublicKeyCredentialCreationOptionsJSON,
-  });
+  const response = await registerPasskey(challenge);
   if (!active()) return;
-  await api.passkeyRegisterVerify({ challengeHandle, response });
+  await api.passkeyRegisterVerify({ challengeHandle: challenge.challengeHandle, response });
 }
 
 /**

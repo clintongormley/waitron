@@ -56,7 +56,7 @@ import "@waitron/ui/src/components/wt-powered-by.js";
 import "@waitron/ui/src/components/wt-venue-logo.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { currentLocale, setLocale, t, fill } from "./i18n/t.js";
-import { codeOf, codeMessage } from "./i18n/codes.js";
+import { codeOf, codeMessage, paramsOf } from "./i18n/codes.js";
 import { applyVenueTheme, readVenueTheme, setContentLanguages } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-waitron-lockup.js";
 import { DashboardQueries } from "./api/query-controller.js";
@@ -153,7 +153,6 @@ import type { MonthDownloadDto } from "./api/reporting-api.js";
 import {
   clockTime,
   monthName,
-  paramsOf,
   saveTaxOfficeFile,
   startBrowserDownload,
   type StartDownload,

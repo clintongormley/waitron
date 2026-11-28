@@ -243,3 +243,40 @@ describe("a passkey sign-in through the Cloud remote-staff address", () => {
     expect(await res.json()).toEqual(VERIFICATION_FAILED);
   });
 });
+
+describe("passkey options name the address the passkey works at", () => {
+  const STAFF = "https://staff.example.test";
+
+  async function originFrom(app: Hono, url: string, cookie?: string): Promise<unknown> {
+    const res = await app.request(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) },
+      body: JSON.stringify({}),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { origin?: unknown; options: { rpId?: unknown } };
+    return body.origin;
+  }
+
+  it("answers the venue's configured address on the venue's network, for sign-in, enrolment and a fresh sign-in", async () => {
+    const { personId, token } = await openManagementSession(suite.db, "manager");
+    await seedPasskey(personId);
+    const cookie = `waitron_management_session=${token}`;
+    await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, cookie));
+    const app = mountApp();
+
+    expect(await originFrom(app, "/management-api/passkey/auth/options")).toBe(VENUE_ORIGIN);
+    expect(await originFrom(app, "/management-api/passkey/register/options", cookie)).toBe(
+      VENUE_ORIGIN,
+    );
+    expect(
+      await originFrom(app, "/management-api/session/me/fresh-sign-in/passkey-options", cookie),
+    ).toBe(VENUE_ORIGIN);
+  });
+
+  it("answers the staff address through the Cloud remote-staff address", async () => {
+    const app = createStaffApp(mountApp(), async () => STAFF);
+
+    expect(await originFrom(app, `${STAFF}/management-api/passkey/auth/options`)).toBe(STAFF);
+  });
+});

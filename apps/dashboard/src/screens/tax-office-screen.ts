@@ -22,7 +22,7 @@ import {
   type TaxOfficeKind,
   type TaxOfficeQuery,
 } from "../api/reporting-api.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { guideHref } from "../help-guide.js";
@@ -30,7 +30,6 @@ import { dashboardPath } from "../navigation.js";
 import {
   clockTime,
   monthName,
-  paramsOf,
   saveTaxOfficeFile,
   startBrowserDownload,
   type StartDownload,
