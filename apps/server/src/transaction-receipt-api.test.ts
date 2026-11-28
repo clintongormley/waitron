@@ -27,9 +27,10 @@ import {
 import { payments } from "@waitron/payments";
 import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
 import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
+import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { setProfileServiceAccess, writeKitchenNote } from "@waitron/venue-service";
+import { departments, setProfileServiceAccess, writeKitchenNote } from "@waitron/venue-service";
 import { setTakeawayVatRate } from "@waitron/menu";
 import { inTx, send } from "./testing/bill-venue.js";
 import {
@@ -338,6 +339,21 @@ it("offers the device's Invoice printer for an orderless historical full invoice
   });
   expect(await snapshot()).toEqual(before);
   expect(await jobs()).toEqual(printed);
+});
+it("offers no email for an orderless full invoice, which Find a bill cannot email yet, even when the box can send it", async () => {
+  const sale = await projectionInvoice({
+    counterpartyTaxId: "B00000000",
+    counterpartyLegalName: "Stored recipient",
+  });
+  for (const department of await inTx(venue, (tx) => tx.select().from(departments)))
+    await seedDepartmentReceipt(store.db, department.id, {
+      operationDescription: "Restaurante",
+      email: "dining@example.test",
+    });
+  const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+  const answer = await send(app, venue.cookie, "GET", `/api/transactions/${sale.id}/deliveries`);
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  expect(answer.json).toMatchObject({ actions: { email: null, retryOriginal: null } });
 });
 it("keeps the original Invoice destination through status, retry and handover", async () => {
   const sale = await projectionInvoice({

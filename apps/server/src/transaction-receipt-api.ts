@@ -98,26 +98,32 @@ export function mountTransactionReceiptApi(
     return id;
   }
 
+  /**
+   * Whether the delivery status offers email: only a corrective's. The till's Find a bill reads this
+   * status for an orderless F1 but cannot email one, and does not read a corrective's yet.
+   */
+  const offersEmail = (sale: { correctsSaleId: string | null }) => sale.correctsSaleId !== null;
+
   async function invoiceState(
     tx: Transaction,
     session: Parameters<typeof checkZones>[1] & { deviceId: string },
     id: string,
-    offersEmail = false,
+    withEmail = false,
   ) {
-    await orderlessSale(tx, session, id);
+    const sale = await orderlessSale(tx, session, id);
     await expireInvoiceDeliveryClaims(tx);
-    return readState(tx, session, id, offersEmail);
+    return readState(tx, session, id, withEmail && offersEmail(sale));
   }
 
-  /** With `offersEmail`, the status offers email where this box can send the invoice it now. */
+  /** With `withEmail`, the status offers email where this box can send the invoice now. */
   async function readState(
     tx: Transaction,
     session: { deviceId: string },
     id: string,
-    offersEmail = false,
+    withEmail = false,
   ) {
     const state = await readInvoiceDeliveryState(tx, id, {
-      emailAvailable: offersEmail
+      emailAvailable: withEmail
         ? async (sale) =>
             canEmailInvoice(tx, { kind: "sale", saleId: sale.id }, await readEmailTransport(tx))
         : false,
@@ -198,9 +204,9 @@ export function mountTransactionReceiptApi(
       const id = parsedId(c.req.param("saleId"));
       // Only claim expiry needs the draining transaction; an ordinary status read leaves changes waiting.
       const current = await deps.db.withWriteLock(async () => {
-        await orderlessSale(deps.db, session, id);
+        const sale = await orderlessSale(deps.db, session, id);
         if (await invoiceDeliveryClaimsDue(deps.db, new Date())) return null;
-        return { status: (await readState(deps.db, session, id, true)).status };
+        return { status: (await readState(deps.db, session, id, offersEmail(sale))).status };
       });
       const status =
         current === null
