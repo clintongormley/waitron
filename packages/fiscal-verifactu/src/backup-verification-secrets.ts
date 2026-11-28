@@ -57,7 +57,11 @@ async function check(
     ? await readBackupCredential(query, inputs, "fiscal.aeat")
     : null;
   if (credential === null) {
-    if (context.sourceSchema === null || context.sourceSchema === 0) {
+    if (
+      context.sourceSchema === null ||
+      context.sourceSchema === 0 ||
+      context.source.environment === "preproduction"
+    ) {
       let hasEvidence = false;
       for (const table of TABLES) {
         if (await exists(query, table)) {

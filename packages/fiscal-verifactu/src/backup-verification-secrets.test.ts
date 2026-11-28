@@ -156,7 +156,13 @@ async function replace(value: Record<string, string>) {
       .run(row.ciphertext!, row.iv!, row.auth_tag!, row.key_version!),
   );
 }
-async function verify(options: { sourceSchema?: number | null; nodeId?: string } = {}) {
+async function verify(
+  options: {
+    sourceSchema?: number | null;
+    nodeId?: string;
+    environment?: BackupVerificationContext["source"]["environment"];
+  } = {},
+) {
   const before = await openBackupQuery(join(directory!, "before.db"));
   try {
     const after = await openBackupQuery(join(directory!, "after.db"));
@@ -172,7 +178,7 @@ async function verify(options: { sourceSchema?: number | null; nodeId?: string }
         },
         source: {
           nodeId: options.nodeId ?? TAXPAYER_A.nodeId,
-          environment: "preproduction",
+          environment: options.environment ?? "preproduction",
           createdAt,
         },
         sourceSchema: options.sourceSchema === undefined ? 1 : options.sourceSchema,
@@ -506,9 +512,15 @@ it("returns a fixed invalid result for an authenticated malformed vault payload"
   );
   expect(await verify()).toEqual(result("invalid"));
 });
-it("keeps a positive-schema source with no certificate unavailable", async () => {
+it("keeps a migrated production source with no certificate unavailable", async () => {
   await capture(null);
-  await expect(verify()).rejects.toEqual(new BackupCheckUnavailable("secret_unavailable"));
+  await expect(verify({ environment: "production" })).rejects.toEqual(
+    new BackupCheckUnavailable("secret_unavailable"),
+  );
+});
+it("accepts a migrated preproduction source with no signing credential or certificate history", async () => {
+  await capture(null);
+  expect(await verify({ environment: "preproduction" })).toEqual(result("passed"));
 });
 it("cannot certify a zero predecessor when migration invents certificate evidence", async () => {
   await capture();
@@ -517,10 +529,12 @@ it("cannot certify a zero predecessor when migration invents certificate evidenc
   });
   expect(await verify({ sourceSchema: null })).toEqual(result("invalid"));
 });
-it("keeps absent vault schema unavailable for a positive fiscal source", async () => {
+it("keeps absent vault schema unavailable for a migrated production source", async () => {
   await capture();
   both((db) => db.exec("drop table venue_credentials"));
-  await expect(verify()).rejects.toEqual(new BackupCheckUnavailable("secret_unavailable"));
+  await expect(verify({ environment: "production" })).rejects.toEqual(
+    new BackupCheckUnavailable("secret_unavailable"),
+  );
 });
 it("refuses a usable credential with no installation-history schema", async () => {
   await capture();
