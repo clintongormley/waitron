@@ -7093,7 +7093,7 @@ export const es: Record<StringKey, string> = {
   "courses.warn_after": "Dejar · avisar si no se marcha {n} min después de servir lo anterior",
   "courses.no_warning": "Dejar · sin aviso",
   "courses.timing_help":
-    "Elige cuándo se marcha a cocina. Si se deja para después, el equipo puede recibir un aviso al servir los platos anteriores.",
+    "Elige cuándo se marcha a cocina. Si se deja para después, el personal puede recibir un aviso al servir los platos anteriores.",
   "kitchen.course_name": "Nombre",
   "kitchen.new_course": "Nuevo orden de plato",
   "kitchen.add_course": "Añadir orden de plato",

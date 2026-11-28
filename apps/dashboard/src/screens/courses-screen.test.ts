@@ -202,32 +202,39 @@ describe("dashboard-courses-screen", () => {
     expect(courseList.shadowRoot!.querySelector("[data-test=name-c1]")).toBeNull();
   });
 
-  it("keeps the long desktop choice on one line and aligns the new course fields", async () => {
-    const previous = [window.innerWidth, window.innerHeight] as const;
-    try {
-      await page.viewport(1440, 900);
-      const { el } = await mount();
-      const table = list(el).shadowRoot!;
-      const choice = table.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-        'tr[data-course="c2"] wt-combobox',
-      )!;
-      await choice.updateComplete;
-      const text = choice.shadowRoot!.querySelector('[part="value"]')!;
-      expect(text.getBoundingClientRect().height).toBeLessThan(24);
-      await openNew(el, "Digestives");
-      const input = nameField(el)!;
-      const timing = table.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-        'tr[data-course="new"] wt-combobox',
-      )!;
-      await timing.updateComplete;
-      const nameBox = input.shadowRoot!.querySelector('[part="field"]')!.getBoundingClientRect();
-      const timingBox = timing.shadowRoot!.querySelector('[part="field"]')!.getBoundingClientRect();
-      expect(Math.abs(nameBox.bottom - timingBox.bottom)).toBeLessThan(2);
-      expect(timingBox.left - nameBox.right).toBeGreaterThanOrEqual(24);
-    } finally {
-      await page.viewport(...previous);
-    }
-  });
+  it.each(["en", "es"] as const)(
+    "keeps the long desktop choice on one line and aligns the new course fields in %s",
+    async (language) => {
+      const previous = [window.innerWidth, window.innerHeight] as const;
+      try {
+        await page.viewport(1440, 900);
+        setLocale(language);
+        const { el } = await mount();
+        el.style.setProperty("--wt-font-family", "Verdana, sans-serif");
+        const table = list(el).shadowRoot!;
+        const choice = table.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+          'tr[data-course="c2"] wt-combobox',
+        )!;
+        await choice.updateComplete;
+        const text = choice.shadowRoot!.querySelector('[part="value"]')!;
+        expect(text.getBoundingClientRect().height).toBeLessThan(24);
+        await openNew(el, "Digestives");
+        const input = nameField(el)!;
+        const timing = table.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+          'tr[data-course="new"] wt-combobox',
+        )!;
+        await timing.updateComplete;
+        const nameBox = input.shadowRoot!.querySelector('[part="field"]')!.getBoundingClientRect();
+        const timingBox = timing
+          .shadowRoot!.querySelector('[part="field"]')!
+          .getBoundingClientRect();
+        expect(Math.abs(nameBox.bottom - timingBox.bottom)).toBeLessThan(2);
+        expect(timingBox.left - nameBox.right).toBeGreaterThanOrEqual(24);
+      } finally {
+        await page.viewport(...previous);
+      }
+    },
+  );
 
   it("returns focus to the header's Add course after Enter creates a course", async () => {
     const { el, api } = await mount();

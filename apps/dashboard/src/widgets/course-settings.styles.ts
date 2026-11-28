@@ -1,17 +1,20 @@
 import { css } from "lit";
 
 export const courseSettingsStyles = css`
+  .with-course-settings {
+    --course-timing-width: calc(12 * var(--wt-tap-min) + var(--wt-space-4));
+  }
   .with-course-settings .name-heading,
   .with-course-settings .name-cell {
     width: calc(6 * var(--wt-tap-min));
   }
   .timing-heading,
   .timing-cell {
-    width: calc(12 * var(--wt-tap-min) + var(--wt-space-4));
+    width: var(--course-timing-width);
   }
   .timing-cell wt-combobox {
     display: block;
-    max-inline-size: calc(12 * var(--wt-tap-min) + var(--wt-space-4));
+    max-inline-size: var(--course-timing-width);
   }
   .timing-cell wt-combobox::part(option-list) {
     max-height: 60vh;
@@ -52,6 +55,11 @@ export const courseSettingsStyles = css`
   }
   :host([show-course-settings]) {
     container: course-list / inline-size;
+  }
+  @container course-list (width >= 900px) {
+    .with-course-settings {
+      --course-timing-width: calc(13 * var(--wt-tap-min) + 2 * var(--wt-space-4));
+    }
   }
   @container course-list (width >= 620px) {
     .with-course-settings tfoot td {
