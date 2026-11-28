@@ -16,6 +16,7 @@ type DeleteDialogWords = {
   cancel: string;
   confirm: string;
   retry: string;
+  secondary?: string;
   loading: string;
   refusal: (item: DeleteImpactRefusal) => string;
   alternative?: (impact: DeleteImpact) =>
@@ -32,7 +33,7 @@ type DeleteDialogWords = {
 
 export type DeleteDialogCopy = DeleteDialogWords & {
   removes: string;
-  irreversible: string;
+  irreversible?: string;
   item: (item: DeleteImpactItem) => string;
 };
 
@@ -158,6 +159,12 @@ export class WtDeleteDialog extends LitElement {
     this.emit("wt-delete-retry", {});
   }
 
+  private onSecondary(event: Event): void {
+    event.stopPropagation();
+    if (this.submitting) return;
+    this.emit("wt-delete-secondary", {});
+  }
+
   private onCancel(event: Event): void {
     event.stopPropagation();
     if (this.submitting) return;
@@ -205,7 +212,11 @@ export class WtDeleteDialog extends LitElement {
         copy.removes,
         impact.removes.map((item) => copy.item(item)),
       )}
-      <p class="irreversible" data-irreversible>${copy.irreversible}</p>
+      ${
+        copy.irreversible
+          ? html`<p class="irreversible" data-irreversible>${copy.irreversible}</p>`
+          : nothing
+      }
     `;
   }
 
@@ -268,9 +279,8 @@ export class WtDeleteDialog extends LitElement {
             >${alternative?.cancel ?? copy.cancel}</wt-button
           >
           ${
-            this.readError === ""
-              ? nothing
-              : html`<wt-button
+            this.readError !== ""
+              ? html`<wt-button
                   slot="secondary"
                   data-test="delete-retry"
                   variant="secondary"
@@ -278,6 +288,16 @@ export class WtDeleteDialog extends LitElement {
                   @click=${this.onRetry}
                   >${copy.retry}</wt-button
                 >`
+              : copy.secondary
+                ? html`<wt-button
+                    slot="secondary"
+                    data-test="delete-secondary"
+                    variant="secondary"
+                    ?disabled=${this.submitting}
+                    @click=${this.onSecondary}
+                    >${copy.secondary}</wt-button
+                  >`
+                : nothing
           }
           <wt-button
             data-test="delete-confirm"

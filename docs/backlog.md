@@ -516,7 +516,8 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   row click opens Edit, not a "Delete unit" window; Delete asks through `wt-delete-dialog`, with
   Show products while products use the unit. The list shows the staff name and a products count;
   "Precision" becomes Decimal places with examples; the edit form is grouped; a repeated staff name
-  is refused. Also fixes `wt-data-table`'s search placeholder contrast and phone focus. Not started.
+  is refused. The shared table search and keyboard focus fixes and the delete dialog’s optional
+  secondary action are in place. The Units API, screen, form and guide are open.
   [Design](superpowers/specs/2026-11-28-units-screen-design.md)
 
 - **A1649. Extras and Options become two pages, and their editors get clearer (owner, 28 November

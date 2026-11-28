@@ -320,6 +320,46 @@ test("a ready impact's Delete sends one composed event and stops the click that 
   expect(clicks).not.toHaveBeenCalled();
 });
 
+test("the optional secondary action emits once across the shadow boundary and leaves deletion to the screen", async () => {
+  const el = await openDialog({ impact: refusedImpact() }, mountInShadowRoot);
+  el.copy = { ...copy, secondary: "Show products", irreversible: "" };
+  await settle(el);
+  const actions = record(document, "wt-delete-secondary");
+  const confirms = record(el, "wt-delete-confirm");
+  const clicks = vi.fn();
+  document.addEventListener("click", clicks);
+  try {
+    expect(button(el, "secondary")?.textContent?.trim()).toBe("Show products");
+    await userEvent.click(inner(el, "secondary"));
+  } finally {
+    document.removeEventListener("click", clicks);
+  }
+  expect(actions.map((event) => event.detail)).toEqual([{}]);
+  expect(actions[0]!.bubbles && actions[0]!.composed).toBe(true);
+  expect(clicks).not.toHaveBeenCalled();
+  expect(confirms).toEqual([]);
+  expect(inner(el, "confirm").disabled).toBe(true);
+  expect(el.open).toBe(true);
+});
+
+test("Retry takes the secondary slot after a failed read and releases it after recovery", async () => {
+  const el = await openDialog({ impact: refusedImpact(), readError: "Could not load." });
+  el.copy = { ...copy, secondary: "Show products" };
+  await settle(el);
+  const secondary = () => el.shadowRoot!.querySelectorAll('wt-form-actions [slot="secondary"]');
+  expect([...secondary()].map((button) => button.textContent!.trim())).toEqual(["Try again"]);
+  el.readError = "";
+  await settle(el);
+  expect([...secondary()].map((button) => button.textContent!.trim())).toEqual(["Show products"]);
+});
+
+test("an empty irreversible message leaves no paragraph in the dialog", async () => {
+  const el = await openDialog();
+  el.copy = { ...copy, irreversible: "" };
+  await settle(el);
+  expect(el.shadowRoot!.querySelector("[data-irreversible]")).toBeNull();
+});
+
 test("while the impact loads, its status shows and Delete stays quiet and disabled", async () => {
   const el = await openDialog({ impact: null, loading: true });
   const status = el.shadowRoot!.querySelector('[role="status"]')!;
