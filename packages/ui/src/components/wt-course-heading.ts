@@ -58,9 +58,11 @@ export class WtCourseHeading extends LitElement {
         display: none;
       }
 
+      /* Baseline, so the pill's baseline, which the line aligns with the title's, is its word's
+         rather than the bottom edge of the icon, which has none. */
       .mark {
         display: inline-flex;
-        align-items: center;
+        align-items: baseline;
         gap: var(--wt-space-1);
         padding: var(--wt-space-1) var(--wt-space-2);
         border-radius: var(--wt-radius-full);
@@ -71,6 +73,7 @@ export class WtCourseHeading extends LitElement {
       }
 
       .mark wt-icon {
+        align-self: center;
         color: var(--wt-color-success);
       }
 

@@ -2859,6 +2859,8 @@ Noto Sans file. Measured that day for the three entries beside "Ready 10 min" at
 150. With A1105's narrower padding and gap reverted, the Noto Sans check failed all six
 warning cases (196 px against 164 to 183). With it pinned, the file passed on macOS and in a
 `node:26-trixie` container with Playwright's Chromium, where `fc-match system-ui` names DejaVu Sans.
+`packages/ui/src/test-helpers.ts` exports the same `PHONE_FONT` and `loadPhoneFont()`, loading the
+same file, for the shared components' checks (`wt-course-heading.test.ts`'s layout cases).
 
 The font alone is not enough where a check has less than a pixel to spare: Linux's Chromium puts
 each glyph at a whole pixel, macOS's at fractions. On 2026-11-28 CI run 46130471883 failed "every

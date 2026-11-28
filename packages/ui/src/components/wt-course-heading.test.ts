@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cdp } from "vitest/browser";
-import { cleanup, mount } from "../test-helpers.js";
+import { cleanup, loadPhoneFont, mount, PHONE_FONT } from "../test-helpers.js";
 import type { WtCourseHeading } from "./wt-course-heading.js";
 import "./wt-course-heading.js";
 import "./wt-button.js";
@@ -164,6 +164,13 @@ it("paints the sent mark from tokens, in plain upright letters", async () => {
 });
 
 describe("laying out a title, the mark and an action", () => {
+  let phoneFont: FontFace;
+  beforeAll(async () => {
+    phoneFont = await loadPhoneFont();
+  });
+  afterAll(() => {
+    document.fonts.delete(phoneFont);
+  });
   const title = "Sharing plates · fired\u00a08\u00a0minutes\u00a0ago";
   const rect = (el: Element) => el.getBoundingClientRect();
   const titleBox = (el: Element) => heading(el);
@@ -205,8 +212,10 @@ describe("laying out a title, the mark and an action", () => {
     const el = await mount(
       `<wt-course-heading mark="sent" mark-label="Ordered" style="width: ${width}px">${words}<wt-button slot="end">Serve course</wt-button></wt-course-heading>`,
     );
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
     await (el.querySelector("wt-button") as HTMLElement & { updateComplete: Promise<unknown> })
       .updateComplete;
+    expect(getComputedStyle(heading(el)).fontFamily).toBe(PHONE_FONT);
     for (let frame = 0; frame < 2; frame++)
       await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
     return el;
@@ -239,7 +248,7 @@ describe("laying out a title, the mark and an action", () => {
     const { title: words, mark: pill, button, left, right } = parts(el);
     const first = firstLine(el);
     const ink = inked(el);
-    expect(Math.abs(middle(markWord(el)) - middle(first))).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(middle(markWord(el)) - middle(first))).toBeLessThanOrEqual(0.5);
     expect(sameLine(first, button)).toBe(true);
     expect(pill.top).toBeLessThan(first.bottom);
     expect(button.top).toBeLessThan(first.bottom);
