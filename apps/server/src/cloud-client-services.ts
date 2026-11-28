@@ -5,6 +5,8 @@ import { fetchBillingDisplay, type BillingDisplay, type BillingRefusal } from ".
 import type { CloudConnectionOptions, SavedCloudState } from "./cloud-client-types.js";
 import {
   fetchCloudEmailGrant,
+  fetchStaffEmailApproval,
+  fetchStaffEmailStatus,
   sendCloudEmail,
   type CloudEmail,
   type CloudEmailGrant,
@@ -101,6 +103,45 @@ export function createCloudClientServices({
   // for longer) and no snapshot on disk, so the last read and its outcome live here, per registration.
   let billingRead:
     { registration: string; notBefore: number; outcome: Promise<BillingDisplay> } | undefined;
+  async function staffEmailPairing() {
+    const state = await read();
+    return state?.environment === "test" && registrationOf(state) ? state : undefined;
+  }
+  function requireSamePairing(
+    latest: SavedCloudState | undefined,
+    used: SavedCloudState,
+  ): asserts latest is SavedCloudState {
+    if (!latest || registrationOf(latest) !== registrationOf(used))
+      throw new AppError("cloud.unavailable", {});
+  }
+  async function rememberEmailRelay(used: SavedCloudState, enabled: boolean, signal?: AbortSignal) {
+    await run(
+      async () => {
+        const latest = await read();
+        requireSamePairing(latest, used);
+        if (latest.emailRelayEnabled !== enabled) {
+          latest.emailRelayEnabled = enabled;
+          await save(latest);
+        }
+      },
+      true,
+      signal,
+    );
+  }
+  async function staffEmailAction<T>(exchange: (state: SavedCloudState) => Promise<T>) {
+    try {
+      const pairing = await staffEmailPairing();
+      if (!pairing) throw new AppError("cloud.unavailable", {});
+      const used = await leaseState();
+      requireSamePairing(used, pairing);
+      const result = await exchange(used);
+      requireSamePairing(await staffEmailPairing(), used);
+      return { used, result };
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw new AppError("cloud.unavailable", {});
+    }
+  }
   return {
     leaseState,
     recordRefusal,
@@ -108,6 +149,25 @@ export function createCloudClientServices({
     async emailRelayEnabled() {
       const state = await read();
       return state?.environment === "test" && state.emailRelayEnabled === true;
+    },
+    async staffEmailStatus() {
+      const state = await staffEmailPairing();
+      return state ? state.emailRelayEnabled === true : null;
+    },
+    async startStaffEmailApproval() {
+      const origin = options.managementOrigin;
+      if (!origin || new URL(origin).protocol !== "https:")
+        throw new AppError("cloud.unavailable", {});
+      return (
+        await staffEmailAction((used) => fetchStaffEmailApproval(used, origin, recordRefusal))
+      ).result;
+    },
+    async checkStaffEmail() {
+      const { used, result } = await staffEmailAction((state) =>
+        fetchStaffEmailStatus(state, recordRefusal),
+      );
+      if (result !== "none") await rememberEmailRelay(used, result === "on");
+      return result;
     },
     async emailRelay(signal?: AbortSignal) {
       const before = await read();
@@ -121,19 +181,7 @@ export function createCloudClientServices({
         if ((await read())?.emailRelayEnabled) throw error;
         return null;
       }
-      await run(
-        async () => {
-          const latest = await read();
-          if (!latest || registrationOf(latest) !== registrationOf(used))
-            throw new AppError("cloud.unavailable", {});
-          if (latest.emailRelayEnabled !== (grant !== null)) {
-            latest.emailRelayEnabled = grant !== null;
-            await save(latest);
-          }
-        },
-        true,
-        signal,
-      );
+      await rememberEmailRelay(used, grant !== null, signal);
       return grant;
     },
     async sendEmail(grant: CloudEmailGrant, id: string, message: CloudEmail, signal?: AbortSignal) {

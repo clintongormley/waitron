@@ -28,7 +28,8 @@ import { MAIL_SETTINGS, saveSmtpSettings } from "./mail-settings.js";
 import { venueSmtpFrom } from "./email-sender-name.js";
 import type { Logger } from "./logger.js";
 import { sendSmtpTestMessage } from "./smtp-test-message.js";
-import type { OnboardingIntent } from "./trading-config.js";
+import type { OnboardingIntent, TradingConfig } from "./trading-config.js";
+import type { createCloudConnection } from "./cloud-client.js";
 import { parseEmailSettings } from "@waitron/provisioning";
 export { parseEmailSettings } from "@waitron/provisioning";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
@@ -40,7 +41,15 @@ interface EmailSettingsApiDeps {
   ring: KeyRing;
   sendTest?: typeof sendSmtpTestMessage;
   refreshCloudMail?: () => Promise<unknown>;
-  config: { onboardingIntent: OnboardingIntent | undefined; devMode: boolean };
+  cloud?: Pick<
+    ReturnType<typeof createCloudConnection>,
+    "staffEmailStatus" | "startStaffEmailApproval" | "checkStaffEmail"
+  >;
+  config: {
+    onboardingIntent: OnboardingIntent | undefined;
+    devMode: boolean;
+    environment?: TradingConfig["environment"];
+  };
 }
 
 export function mountEmailSettingsApi(app: Hono, deps: EmailSettingsApiDeps, log: Logger): void {
@@ -57,6 +66,7 @@ export function mountEmailSettingsApi(app: Hono, deps: EmailSettingsApiDeps, log
       "settings.invalid": 500,
       "settings.out_of_date": 409,
       "credentials.unusable": 500,
+      "cloud.unavailable": 503,
     },
     "email_settings.failed",
   );
@@ -71,6 +81,27 @@ export function mountEmailSettingsApi(app: Hono, deps: EmailSettingsApiDeps, log
     });
   };
   const editable = deps.config.onboardingIntent !== "demo";
+  const cloud =
+    deps.config.onboardingIntent === "prepare" &&
+    deps.config.environment === "preproduction" &&
+    !deps.config.devMode
+      ? deps.cloud
+      : undefined;
+  for (const action of ["enable", "check"] as const) {
+    app.post(`/management-api/email/settings/cloud/${action}`, (c) =>
+      run(c, log, async () => {
+        await withTransaction(deps.db, (tx) => authorize(tx, c));
+        if (!cloud) throw new AppError("email.settings_not_allowed", {});
+        const status = await cloud.staffEmailStatus().catch(() => {
+          throw new AppError("cloud.unavailable", {});
+        });
+        if (status === null) throw new AppError("email.settings_not_allowed", {});
+        if (action === "check") return c.json({ status: await cloud.checkStaffEmail() });
+        c.header("Cache-Control", "no-store");
+        return c.json({ url: await cloud.startStaffEmailApproval() });
+      }),
+    );
+  }
   async function dailyReportAccess(tx: Transaction, c: Context) {
     const actor = await authorize(tx, c);
     if (!holds(actor.authority, "report.view"))
@@ -121,15 +152,15 @@ export function mountEmailSettingsApi(app: Hono, deps: EmailSettingsApiDeps, log
     }),
   );
   app.get("/management-api/email/settings", (c) =>
-    run(c, log, () =>
-      withTransaction(deps.db, async (tx) => {
+    run(c, log, async () => {
+      const view = await withTransaction(deps.db, async (tx) => {
         const actor = await authorize(tx, c);
         const canEdit = editable && holds(actor.authority, "node.manage");
-        if (!editable) return c.json({ mode: "local_capture", editable: false, settings: null });
+        if (!editable) return { mode: "local_capture", editable: false, settings: null };
         const saved = await readSavedSmtp(tx, deps.ring);
         const delivery = await resolveEmailDeliveryIn(tx, deps.ring, false);
         const mode = deps.config.devMode ? "local_capture" : delivery.mode;
-        if (saved === null) return c.json({ mode, editable: canEdit, settings: null });
+        if (saved === null) return { mode, editable: canEdit, settings: null };
         let url: URL;
         try {
           url = new URL(saved.url);
@@ -137,7 +168,7 @@ export function mountEmailSettingsApi(app: Hono, deps: EmailSettingsApiDeps, log
         } catch {
           throw new AppError("credentials.unusable", { purpose: "email.smtp", field: "url" });
         }
-        return c.json({
+        return {
           mode,
           editable: canEdit,
           settings: {
@@ -147,9 +178,11 @@ export function mountEmailSettingsApi(app: Hono, deps: EmailSettingsApiDeps, log
             from: saved.from,
             hasAuthentication: url.username !== "",
           },
-        });
-      }),
-    ),
+        };
+      });
+      const status = await cloud?.staffEmailStatus().catch(() => null);
+      return c.json(typeof status === "boolean" ? { ...view, cloudStaffEmail: status } : view);
+    }),
   );
   app.put("/management-api/email/settings", (c) =>
     run(c, log, async () => {

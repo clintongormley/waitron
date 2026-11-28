@@ -1567,6 +1567,23 @@ export const en = {
   "email.to": "To",
   "email.open_link": "Open account link",
   "email.settings.heading": "Mail server",
+  "email.cloud.enable": "Enable Cloud staff email",
+  "email.cloud.check": "Check Cloud staff email",
+  "email.cloud.approve":
+    "Approve staff email in Cloud, then return here and choose Check Cloud staff email.",
+  "email.cloud.on": "Cloud staff email is on.",
+  "email.cloud.last_on":
+    "Cloud staff email was on at the last confirmation. Check its current status.",
+  "email.cloud.unsupported_admin":
+    "Cloud does not offer staff email approval for this box. Sign in as an administrator to set up a mail server. Doing so signs you out first.",
+  "email.cloud.smtp": "Cloud staff email is on. Your mail server is in use.",
+  "email.cloud.off": "Cloud staff email is not on yet. Choose Enable Cloud staff email.",
+  "email.cloud.blocked":
+    "Allow this page to open a new tab, then choose Enable Cloud staff email again.",
+  "email.cloud.unsupported":
+    "Cloud does not offer staff email approval for this box. You can set up a mail server here.",
+  "email.cloud.failed":
+    "Could not reach Cloud or confirm staff email. Check the Cloud connection and try again.",
   "email.daily_report.heading": "Daily Sales & takings email",
   "email.daily_report.hint":
     "Set up a mail server to email the last trading day’s report after automatic close. In Sales & takings, select the day to print category sales or download the accountant export.",
@@ -6539,6 +6556,25 @@ export const es: Record<StringKey, string> = {
   "email.to": "Para",
   "email.open_link": "Abrir enlace de cuenta",
   "email.settings.heading": "Servidor de correo",
+  "email.cloud.enable": "Activar el correo del personal en Cloud",
+  "email.cloud.check": "Comprobar el correo del personal en Cloud",
+  "email.cloud.approve":
+    "Aprueba el correo del personal en Cloud. Luego vuelve aquí y pulsa Comprobar el correo del personal en Cloud.",
+  "email.cloud.on": "El correo del personal en Cloud está activado.",
+  "email.cloud.last_on":
+    "El correo del personal en Cloud estaba activado en la última confirmación. Comprueba su estado actual.",
+  "email.cloud.unsupported_admin":
+    "Cloud no ofrece la aprobación del correo del personal para este servidor. Inicia sesión como administrador para configurar un servidor de correo. Esto cerrará tu sesión actual.",
+  "email.cloud.smtp":
+    "El correo del personal en Cloud está activado. Se usa tu servidor de correo.",
+  "email.cloud.off":
+    "El correo del personal en Cloud aún no está activado. Pulsa Activar el correo del personal en Cloud.",
+  "email.cloud.blocked":
+    "Permite que esta página abra una pestaña nueva y vuelve a pulsar Activar el correo del personal en Cloud.",
+  "email.cloud.unsupported":
+    "Cloud no ofrece la aprobación del correo del personal para este servidor. Puedes configurar un servidor de correo aquí.",
+  "email.cloud.failed":
+    "No se ha podido contactar con Cloud o confirmar el correo del personal. Comprueba la conexión con Cloud y vuelve a intentarlo.",
   "email.daily_report.heading": "Correo diario de Ventas y cobros",
   "email.daily_report.hint":
     "Configura un servidor de correo para enviar el informe del último día de actividad después del cierre automático. En Ventas y cobros, selecciona el día para imprimir las ventas por categoría o descargar el archivo para tu gestor.",

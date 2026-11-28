@@ -3311,7 +3311,10 @@ async function bootServer(
       db,
       ring,
       config,
-      ...(cloudConnection && { refreshCloudMail: () => cloudConnection.emailRelay() }),
+      ...(cloudConnection && {
+        cloud: cloudConnection,
+        refreshCloudMail: () => cloudConnection.emailRelay(),
+      }),
     },
     log,
   );

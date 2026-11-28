@@ -64,8 +64,11 @@ If you add your own mail server, Waitron uses it for those messages. To email cu
 daily report, get monthly Hours reminders or receive other box alerts by email, add a mail server
 in **System → Email**.
 
-If setup says it could not confirm Cloud staff email, open **System → Email** to add or check
-the mail server you use for staff email.
+If you have already set up a paired Prepare test box, open **System → Email** and choose
+**Enable Cloud staff email**. Sign in and approve in Cloud, then return to the box and choose
+**Check Cloud staff email**. Use these steps if setup could not confirm Cloud staff email.
+If Cloud approval is unavailable, use **Set up mail server**. Choose **Sign in as an administrator**
+first if the page offers it.
 
 ## Account email through test Cloud {#cloud-account-email}
 

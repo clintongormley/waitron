@@ -14,6 +14,66 @@ const grant = () => ({
   enabled: true,
 });
 
+it("hands the signed configuration request to the paired Cloud approval page", async () => {
+  const managementOrigin = "https://waitron.local:3000";
+  const f = await installationFixture(undefined, { emailConfiguration: true, managementOrigin });
+  const fetches = vi.spyOn(globalThis, "fetch");
+  try {
+    expect(await f.client.startStaffEmailApproval()).toBeNull();
+    f.patch({ staffEmailApproval: "true" });
+    expect(await f.client.startStaffEmailApproval()).toBeNull();
+    f.patch({ staffEmailApproval: true });
+    const url = new URL((await f.client.startStaffEmailApproval())!);
+    const [, request] = fetches.mock.calls.at(-1)!;
+    const { payload, signature } = JSON.parse(String(request?.body));
+    expect(f.requests.at(-1)?.[7]).toBe(
+      '{"servicesVersion":2,"managementOrigin":"https://waitron.local:3000"}',
+    );
+    expect(url.href).toBe(
+      `${f.options.origin}/account/staff-email#payload=${payload}&signature=${signature}`,
+    );
+  } finally {
+    fetches.mockRestore();
+    await f.close();
+  }
+});
+
+it("refuses to sign staff email approval for a non-HTTPS management address", async () => {
+  const managementOrigin = "http://waitron.local:3000";
+  const f = await installationFixture(undefined, { emailConfiguration: true, managementOrigin });
+  try {
+    const before = f.requests.length;
+    await expect(f.client.startStaffEmailApproval()).rejects.toMatchObject({
+      code: "cloud.unavailable",
+    });
+    expect(f.requests).toHaveLength(before);
+  } finally {
+    await f.close();
+  }
+});
+
+it("checks on, no grant and explicit off without changing the sender's failure rules", async () => {
+  const f = await installationFixture(undefined, { emailConfiguration: true });
+  try {
+    const authority = grant();
+    expect(await f.client.staffEmailStatus()).toBe(false);
+    f.patch({ emailRelay: { version: 1, grant: authority } });
+    expect(await f.client.checkStaffEmail()).toBe("on");
+    expect(f.requests.at(-1)?.[7]).toBe('{"servicesVersion":2}');
+    expect(await f.client.staffEmailStatus()).toBe(true);
+    f.patch({ emailRelay: { version: 1, grant: null } });
+    expect(await f.client.checkStaffEmail()).toBe("none");
+    expect(await f.client.staffEmailStatus()).toBe(true);
+    f.patch({ emailRelay: { version: 1, grant: { ...authority, enabled: false } } });
+    expect(await f.client.checkStaffEmail()).toBe("off");
+    expect(await f.client.staffEmailStatus()).toBe(false);
+    f.offline();
+    await expect(f.client.checkStaffEmail()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  } finally {
+    await f.close();
+  }
+});
+
 it("keeps SMTP for a paired box that never relayed, then remembers enabled across restart", async () => {
   const f = await installationFixture(undefined, { emailConfiguration: true });
   try {

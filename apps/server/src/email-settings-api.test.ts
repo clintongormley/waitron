@@ -3,7 +3,7 @@ import { saveSmtpForTest } from "./testing/saved-smtp.js";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   readActivityForSubject,
   settings as documents,
@@ -134,6 +134,104 @@ const request = (app: Hono, cookie: string | undefined, body?: unknown) =>
     headers: { ...(cookie === undefined ? {} : { cookie }), "Content-Type": "application/json" },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
+
+describe("Cloud staff email settings", () => {
+  const approval = "https://cloud.example.test/account/staff-email#payload=test&signature=test";
+  const wireCloud = (status: boolean | null = false) => ({
+    staffEmailStatus: vi.fn(async () => status),
+    startStaffEmailApproval: vi.fn(async () => approval),
+    checkStaffEmail: vi.fn(async () => "on" as const),
+  });
+  const cloudApp = (
+    cloud: ReturnType<typeof wireCloud>,
+    onboardingIntent: "demo" | "prepare" | "live" = "prepare",
+    environment: "preproduction" | "production" = "preproduction",
+    devMode = false,
+  ) => {
+    const app = new Hono();
+    mountEmailSettingsApi(
+      app,
+      { db: suite.db, ring, config: { onboardingIntent, environment, devMode }, cloud },
+      () => {},
+    );
+    return app;
+  };
+  const act = (app: Hono, cookie: string, action: string) =>
+    app.request(`${path}/cloud/${action}`, { method: "POST", headers: { cookie } });
+
+  it("shows the actions only on a paired non-development Prepare test box and reads no Cloud grant", async () => {
+    const { manager } = await setupVenue();
+    const cloud = wireCloud();
+    const eligible = cloudApp(cloud);
+    expect(await (await request(eligible, manager)).json()).toMatchObject({
+      cloudStaffEmail: false,
+    });
+    for (const ineligible of [
+      cloudApp(cloud, "demo"),
+      cloudApp(cloud, "live"),
+      cloudApp(cloud, "prepare", "production"),
+      cloudApp(cloud, "prepare", "preproduction", true),
+      cloudApp(wireCloud(null)),
+    ]) {
+      expect(await (await request(ineligible, manager)).json()).not.toHaveProperty(
+        "cloudStaffEmail",
+      );
+      expect((await act(ineligible, manager, "enable")).status).toBe(409);
+      expect((await act(ineligible, manager, "check")).status).toBe(409);
+    }
+    expect(cloud.startStaffEmailApproval).not.toHaveBeenCalled();
+    expect(cloud.checkStaffEmail).not.toHaveBeenCalled();
+  });
+
+  it("requires Manage the system for both actions before consulting Cloud", async () => {
+    const { staff } = await setupVenue();
+    const cloud = wireCloud();
+    const app = cloudApp(cloud);
+    for (const action of ["enable", "check"]) {
+      const response = await act(app, staff, action);
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        error: { code: "authorization.not_permitted", params: { permission: "system.manage" } },
+      });
+    }
+    expect(cloud.staffEmailStatus).not.toHaveBeenCalled();
+  });
+
+  it("returns the approval link without caching and checks the grant without changing SMTP", async () => {
+    const { admin, manager } = await setupVenue();
+    const app = cloudApp(wireCloud());
+    expect((await request(app, admin, settings)).status).toBe(200);
+    const before = await suite.db.select().from(venueCredentials);
+    const enable = await act(app, manager, "enable");
+    expect(enable.headers.get("cache-control")).toBe("no-store");
+    expect(await enable.json()).toEqual({ url: approval });
+    expect(await (await act(app, manager, "check")).json()).toEqual({ status: "on" });
+    expect(await suite.db.select().from(venueCredentials)).toEqual(before);
+  });
+
+  it.each(["enable", "check"])(
+    "reports local pairing read failures as Cloud unavailable for %s",
+    async (action) => {
+      const { manager } = await setupVenue();
+      const cloud = wireCloud();
+      cloud.staffEmailStatus.mockRejectedValue(new Error("unreadable pairing"));
+      const reply = await act(cloudApp(cloud), manager, action);
+      expect(reply.status).toBe(503);
+      expect(await reply.json()).toMatchObject({ error: { code: "cloud.unavailable" } });
+    },
+  );
+
+  it("still shows the saved mail server if the local Cloud pairing cannot be read", async () => {
+    const { admin } = await setupVenue();
+    const cloud = wireCloud();
+    cloud.staffEmailStatus.mockRejectedValue(new Error("unreadable pairing"));
+    const app = cloudApp(cloud);
+    expect((await request(app, admin, settings)).status).toBe(200);
+    const reply = await request(app, admin);
+    expect(reply.status).toBe(200);
+    expect(await reply.json()).toMatchObject({ settings: { server: settings.server } });
+  });
+});
 
 describe("daily report settings", () => {
   const reportPath = `${path}/daily-report`;

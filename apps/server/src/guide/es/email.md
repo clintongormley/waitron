@@ -73,8 +73,12 @@ correo, Waitron lo usa para esos mensajes. Añade un servidor en **Sistema → C
 correos a clientes o el informe diario, o para recibir recordatorios mensuales de Horas u otras
 alertas del servidor por correo.
 
-Si la configuración indica que no se ha podido confirmar el correo del personal de Cloud, abre
-**Sistema → Correo** para añadir o revisar el servidor que usas para el correo del personal.
+Si ya has configurado y vinculado un servidor de pruebas en Preparación, abre **Sistema → Correo**
+y pulsa **Activar el correo del personal en Cloud**. Inicia sesión y aprueba el correo en Cloud.
+Luego vuelve al servidor y pulsa **Comprobar el correo del personal en Cloud**. Sigue estos pasos
+si la configuración no pudo confirmar el correo del personal en Cloud. Si la aprobación en Cloud
+no está disponible, pulsa **Configurar servidor de correo**. Si la página ofrece
+**Iniciar sesión como administrador**, pulsa primero ese botón.
 
 ## Correo de cuentas a través de Cloud de prueba {#cloud-account-email}
 

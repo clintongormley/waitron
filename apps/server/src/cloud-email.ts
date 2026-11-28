@@ -19,8 +19,9 @@ export interface CloudEmailGrant {
 }
 const record = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
-export function readCloudEmailGrant(value: unknown): CloudEmailGrant | null {
+function readGrant(value: unknown): CloudEmailGrant | null {
   const g = record(value) ? value.grant : undefined;
+  if (record(value) && value.version === 1 && g === null) return null;
   if (
     !record(value) ||
     value.version !== 1 ||
@@ -35,7 +36,13 @@ export function readCloudEmailGrant(value: unknown): CloudEmailGrant | null {
     typeof g.enabled !== "boolean"
   )
     throw new AppError("cloud.unavailable", {});
-  return g.enabled ? (g as unknown as CloudEmailGrant) : null;
+  return g as unknown as CloudEmailGrant;
+}
+
+export function readCloudEmailGrant(value: unknown): CloudEmailGrant | null {
+  const grant = readGrant(value);
+  if (!grant) throw new AppError("cloud.unavailable", {});
+  return grant.enabled ? grant : null;
 }
 
 async function emailExchange(
@@ -54,13 +61,14 @@ async function emailExchange(
     { action, operationId, lease: JSON.stringify(state.lifecycle!.lease), body },
     issuedAt,
   );
+  const envelope = {
+    payload: bytes.toString("base64url"),
+    signature: signCloudPayload(bytes, state.privateKey),
+  };
   const response = await fetch(state.origin + endpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      payload: bytes.toString("base64url"),
-      signature: signCloudPayload(bytes, state.privateKey),
-    }),
+    body: JSON.stringify(envelope),
     redirect: "error",
     signal: signal
       ? AbortSignal.any([signal, AbortSignal.timeout(8000)])
@@ -71,15 +79,15 @@ async function emailExchange(
       await readCloudResponseBytes(response, action === "configuration" ? 65536 : 4096),
     ),
   );
-  return { response, value };
+  return { response, value, envelope };
 }
-export async function fetchCloudEmailGrant(
+async function fetchEmailConfiguration(
   state: CloudInstallationCredentials,
   signal?: AbortSignal,
   managementOrigin?: string,
   onRefusal?: OnRefusal,
 ) {
-  const { response, value } = await emailExchange(
+  const { response, value, envelope } = await emailExchange(
     state,
     "configuration",
     randomUUID(),
@@ -103,7 +111,43 @@ export async function fetchCloudEmailGrant(
     await onRefusal?.("revoked", used, state.publicKey);
     throw new AppError("cloud.unavailable", {});
   }
-  return readCloudEmailGrant((value as Record<string, unknown>).emailRelay);
+  return { reply: value as Record<string, unknown>, envelope };
+}
+
+export async function fetchCloudEmailGrant(
+  state: CloudInstallationCredentials,
+  signal?: AbortSignal,
+  managementOrigin?: string,
+  onRefusal?: OnRefusal,
+) {
+  const { reply } = await fetchEmailConfiguration(state, signal, managementOrigin, onRefusal);
+  return readCloudEmailGrant(reply.emailRelay);
+}
+
+export async function fetchStaffEmailApproval(
+  state: CloudInstallationCredentials,
+  managementOrigin: string,
+  onRefusal: OnRefusal,
+): Promise<string | null> {
+  const { reply, envelope } = await fetchEmailConfiguration(
+    state,
+    undefined,
+    managementOrigin,
+    onRefusal,
+  );
+  if (reply.staffEmailApproval !== true) return null;
+  const url = new URL("/account/staff-email", state.origin);
+  url.hash = new URLSearchParams(envelope).toString();
+  return url.href;
+}
+
+export async function fetchStaffEmailStatus(
+  state: CloudInstallationCredentials,
+  onRefusal: OnRefusal,
+) {
+  const { reply } = await fetchEmailConfiguration(state, undefined, undefined, onRefusal);
+  const grant = readGrant(reply.emailRelay);
+  return grant === null ? "none" : grant.enabled ? "on" : "off";
 }
 
 export async function requestSetupCloudEmailGrant(

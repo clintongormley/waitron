@@ -10520,6 +10520,37 @@ it("signs out when the Orders screen asks for an administrator", async () => {
   expect(ordersScreen(el)).toBeNull();
 });
 
+it("returns to Email when its administrator sign-in completes", async () => {
+  history.replaceState(null, "", "/email");
+  const getMe = vi.fn().mockResolvedValue(meResponse);
+  const api = stubApi({
+    getMe,
+    getEmailInbox: vi.fn().mockResolvedValue({ mode: "unconfigured", count: 0, messages: [] }),
+    getEmailSettings: vi
+      .fn()
+      .mockResolvedValue({ mode: "unconfigured", editable: false, settings: null }),
+  });
+  const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+  await flush(el);
+  const email = () => el.shadowRoot!.querySelector("dashboard-email-screen");
+  expect(email()).not.toBeNull();
+
+  emit(email()!, "admin-sign-in");
+  await expect.poll(() => login(el)).toBeTruthy();
+  expect(api.logout).toHaveBeenCalledOnce();
+  expect(email()).toBeNull();
+  expect(location.pathname).toBe("/email");
+
+  getMe.mockResolvedValue({
+    ...meResponse,
+    roleIds: ["admin"],
+    permissions: [...meResponse.permissions, "node.manage"],
+  });
+  emitLoggedIn(login(el)!);
+  await expect.poll(email).not.toBeNull();
+  expect(location.pathname).toBe("/email");
+});
+
 const backupScreen = (el: DashboardApp) => el.shadowRoot!.querySelector("dashboard-backup-screen");
 
 it("signs out when the Backups screen asks for an administrator", async () => {
