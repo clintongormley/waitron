@@ -208,6 +208,14 @@ export async function removeFromLine(
     return regrouped;
   }
   const children = await readExtras(tx, target.id);
+  if (target.parentLineId === null && target.firedAt !== null)
+    await cancelPortions(
+      tx,
+      tabId,
+      [target.id],
+      operatorId ?? null,
+      new Map([[target.id, removed]]),
+    );
   await reduceLine(tx, target, removed, keptExtrasOf(children, target.quantity));
   const regrouped = await regroupAfterRemoval(tx, tabId);
   await assertBillInvariant(tx, [tabId]);

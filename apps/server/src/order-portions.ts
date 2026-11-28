@@ -313,7 +313,7 @@ export async function recordPortionEvents(
   await insertInChunks(tx, orderEvents, rows);
 }
 
-/** Record the dish identity before its line is deleted with the charge. */
+/** A whole remove-charge void must record the dish before its portion binding is deleted. */
 export async function cancelPortions(
   tx: Transaction,
   orderId: string,

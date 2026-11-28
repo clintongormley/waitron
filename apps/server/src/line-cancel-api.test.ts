@@ -28,7 +28,7 @@ import {
   withFoldedPersonChanges,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { createProduct } from "@waitron/menu";
+import { createProduct, createUnit } from "@waitron/menu";
 import { createPinThrottle, tillSessions, persons, setProfileAdmission } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { listDepartments, setProfileServiceAccess, setRoutingCell } from "@waitron/venue-service";
@@ -1607,6 +1607,147 @@ const send = observedPaymentSender(() => venue.db, rawPaymentSend);
 
 describe("Make now cancellation evidence", () => {
   const readPath = "/api/make-now/cancellations";
+
+  async function measuredDish(quantity: string, release: "fire" | "hold" = "fire") {
+    const tables = await inTx(venue, async (tx) => {
+      const [category] = await tx
+        .select({ id: products.categoryId })
+        .from(products)
+        .where(eq(products.id, venue.olivesId));
+      const unit = await createUnit(
+        tx,
+        {
+          staffName: "Millilitre",
+          staffAbbreviation: "ml",
+          name: {},
+          abbreviation: {},
+          precision: 0,
+          measure: true,
+        },
+        "en-GB",
+      );
+      const ham = await createProduct(tx, {
+        categoryId: category!.id!,
+        name: `Ham ${randomUUID()}`,
+        unitId: unit.id,
+        unitPrice: "20.00",
+      });
+      await setRoutingCell(
+        tx,
+        { row: { kind: "product", productId: ham.id }, zoneId: null },
+        { kind: "station", stationId: venue.stationId },
+      );
+      const tables = await offerProducts(tx, { zone: "tables", productIds: [ham.id] });
+      await setMadeHere(tx, venue.deviceId, [venue.stationId]);
+      return { tables, item: () => tables.offerFor(ham.id) };
+    });
+    const cfg = { ...venue.cfg, sendingDeviceId: venue.deviceId };
+    const bill = await billWith(
+      { ...venue, cfg: release === "hold" ? venue.cfg : cfg, ...tables },
+      [{ name: "Ham", quantity }],
+      { release },
+    );
+    const [line] = await rowsOf(venue, bill.billId);
+    return { dish: { ...bill, parent: line!, extra: line!, water: line! }, cfg };
+  }
+
+  async function voidOne(dish: Fixture, outcome = "remove_charge") {
+    const result = await post(
+      dish,
+      await bodyFor(dish, { quantity: "1", outcome }),
+      venue.cookie.supervisor,
+    );
+    expect(result.status, JSON.stringify(result.json)).toBe(200);
+  }
+
+  const readCard = (lineId: string, quantity: string) =>
+    send(
+      venue.app,
+      venue.cookie.staff,
+      "GET",
+      `${readPath}?lineIds=${lineId}&quantities=${quantity}`,
+    );
+  const ticketFor = async (lineId: string) =>
+    (
+      await venue.db.select().from(ticketItems).where(eq(ticketItems.workingOrderLineId, lineId))
+    )[0];
+
+  it.each([
+    ["remove_charge", undefined],
+    ["keep_charge", "1.000"],
+  ])(
+    "clears a measured Make now card after two voids starting with %s",
+    async (first, remaining) => {
+      try {
+        const { dish } = await measuredDish("2");
+        const lineId = dish.parent.id;
+        expect(await ticketFor(lineId)).toMatchObject({ quantity: 2000, madeHere: true });
+        await voidOne(dish, first);
+        expect(await readCard(lineId, "2.000")).toEqual({
+          status: 200,
+          json: { cancelledLineIds: [] },
+        });
+        await voidOne(dish);
+        const stored = (await rowsOf(venue, dish.billId)).find(({ id }) => id === lineId);
+        expect(stored?.quantity).toBe(remaining);
+        expect(await readCard(lineId, "2.000")).toEqual({
+          status: 200,
+          json: { cancelledLineIds: [lineId] },
+        });
+      } finally {
+        await inTx(venue, (tx) => setMadeHere(tx, venue.deviceId, []));
+      }
+    },
+  );
+
+  it.each(["before firing", "after firing"])(
+    "keeps a measured Make now quantity when the first void was %s and a split portion still needs making",
+    async (when) => {
+      try {
+        const held = when === "before firing";
+        const { dish, cfg } = await measuredDish("3", held ? "hold" : "fire");
+        const lineId = dish.parent.id;
+        expect(await ticketFor(lineId)).toMatchObject(
+          held ? { firedAt: null, madeHere: false } : { quantity: 3000, madeHere: true },
+        );
+        await voidOne(dish);
+        if (held) {
+          const [party] = await venue.db.select().from(parties).where(eq(parties.id, dish.partyId));
+          const fired = await send(
+            venue.app,
+            venue.cookie.staff,
+            "POST",
+            `/api/parties/${dish.partyId}/groups/${dish.parent.groupId}/fire`,
+            { submissionId: randomUUID(), expectedPartyRevision: party!.revision },
+          );
+          expect(fired.status, JSON.stringify(fired.json)).toBe(200);
+          expect(await ticketFor(lineId)).toMatchObject({
+            quantity: 2000,
+            madeHere: false,
+            firedAt: expect.any(String),
+          });
+        }
+        const moved = await inTx(venue, (tx) =>
+          splitLinesWithinOrder(tx, cfg, dish.billId, [
+            { lineNo: dish.parent.lineNo, quantity: "1" },
+          ]),
+        );
+        await voidOne(dish);
+        expect((await rowsOf(venue, dish.billId)).map(({ id }) => id)).not.toContain(lineId);
+        expect(await ticketFor(moved.get(lineId)!.id)).toMatchObject({
+          quantity: 1000,
+          madeHere: !held,
+          state: held ? "queued" : "ready",
+        });
+        expect(await readCard(lineId, held ? "2.000" : "3.000")).toEqual({
+          status: 200,
+          json: { cancelledLineIds: [] },
+        });
+      } finally {
+        await inTx(venue, (tx) => setMadeHere(tx, venue.deviceId, []));
+      }
+    },
+  );
 
   it("keeps a weighed Make now card after only its split remainder is voided", async () => {
     const tables = await inTx(venue, async (tx) => {
