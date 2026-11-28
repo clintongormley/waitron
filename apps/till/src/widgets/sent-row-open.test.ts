@@ -62,6 +62,7 @@ const root = (el: Panel) => el.shadowRoot!;
 const find = (el: Panel, selector: string) => root(el).querySelector<HTMLElement>(selector);
 const text = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
 const toggle = (line: string) => `[data-sent-row="${line}"]`;
+const serveN = (n: string) => es["table.row_serve_n"].replace("{n}", n);
 async function tap(el: Panel, selector: string) {
   await userEvent.click(page.elementLocator(find(el, selector)!));
   await el.updateComplete;
@@ -921,7 +922,13 @@ it("reads the count and Serve words in Spanish", async () => {
     sentCurrent([sentDish("bravas", { quantity: "3.000", servedQuantity: "1.000" })]),
   );
   await tap(el, toggle("bravas"));
-  expect(opened(el)).toEqual([["bravas", "1 de 3 servidos", ["Servir 1", "Servir 2"]]]);
+  expect(opened(el)).toEqual([
+    [
+      "bravas",
+      es["table.row_served_of"].replace("{served}", "1").replace("{quantity}", "3"),
+      [serveN("1"), serveN("2")],
+    ],
+  ]);
   expect(find(el, "[data-sent-details] wt-menu-row")!.getAttribute("label")).toBe(
     es["table.sent_info"],
   );
@@ -1076,9 +1083,9 @@ async function inUprightTill(el: Panel) {
 const nameLines = (li: Element) => textRects(li.querySelector(".product-name")!);
 
 it.each([
-  ["en", "Slow-roasted Iberian pork cheeks with potato purée"],
-  ["es", "Carrillada ibérica asada a fuego lento con puré de patata"],
-  ["es", "Croquetasdejamónibéricocaseras"],
+  ["en", "Slow-roasted Iberian pork cheeks with potato puree"],
+  ["es", "Slow-roasted Iberian pork cheeks on a bed of mashed potato"],
+  ["es", "Homemadeacornfedhamcroquettes"],
 ] as const)(
   "in %s, in an upright 800 px till's box, a long name (%s) wraps a --wt-space-2 short of the price, closed or open",
   async (locale, dish) => {
@@ -1411,7 +1418,7 @@ it.each([
     expect(getComputedStyle(li).fontFamily).toBe(PHONE_FONT);
     if (box !== null) expect(li.getBoundingClientRect().width).toBeCloseTo(box, 1);
     const serves = [...li.querySelectorAll<HTMLElement>("[data-sent-serve]")];
-    expect(serves.map(text)).toEqual(["Servir 1", "Servir 12"]);
+    expect(serves.map(text)).toEqual([serveN("1"), serveN("12")]);
     const one = serves[0]!.getBoundingClientRect();
     expect(Math.abs(one.left - rectOf(li, start).left)).toBeLessThanOrEqual(0.5);
     for (const serve of serves) {

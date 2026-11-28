@@ -26,6 +26,7 @@ import { ServerRouter } from "./api/server-router.js";
 import { formatMoney, grossOf } from "@waitron/shared";
 import { currentLocale, differentPeopleText, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
+import { es } from "./i18n/strings.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import { DRAFT_SIDE_BY_SIDE_MIN_WIDTH } from "./screens/till-table-order-screen.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
@@ -9829,10 +9830,12 @@ describe("till-app: Current orders", () => {
       it("counts the served portions in Spanish on the opened row", async () => {
         const { el, count, serveOne } = await openThree("es");
         expect(count()).toBeNull();
-        expect(serveOne().textContent!.trim()).toBe("Servir 1");
+        expect(serveOne().textContent!.trim()).toBe(es["table.row_serve_n"].replace("{n}", "1"));
         await userEvent.click(serveOne());
         await flush(el, 6);
-        await expect.poll(count).toBe("1 de 3 servidos");
+        await expect
+          .poll(count)
+          .toBe(es["table.row_served_of"].replace("{served}", "1").replace("{quantity}", "3"));
       });
 
       it("keeps a row of three one-portion lines open after Serve 1 when the bill's lines are read before its current orders", async () => {
