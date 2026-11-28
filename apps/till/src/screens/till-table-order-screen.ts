@@ -4400,9 +4400,10 @@ export class TillTableOrderScreen extends LitElement {
   #clearOrderTopOfDock(): void {
     const dock = this.renderRoot.querySelector("[data-order-dock]");
     const first = this.renderRoot.querySelector("[data-draft-pane]")?.firstElementChild;
+    const firstBox = first?.matches(".set-menu-courses") ? first.firstElementChild : first;
     const toggle = this.renderRoot.querySelector("[data-view-switch]");
-    if (dock === null || first == null || toggle === null) return;
-    if (first.getBoundingClientRect().bottom <= dock.getBoundingClientRect().top) return;
+    if (dock === null || firstBox == null || toggle === null) return;
+    if (firstBox.getBoundingClientRect().bottom <= dock.getBoundingClientRect().top) return;
     const scroller = scrollAreaOf(this);
     const areaTop =
       scroller === document.scrollingElement
