@@ -142,32 +142,41 @@ test.each([
   },
 );
 
-test("focus keeps the start of a control wider than the space beside Actions visible", async () => {
-  const el = await table({
-    columns: [
-      { ...nameColumn, cell: () => "A long staff name in the first column" },
-      {
-        key: "measure",
-        label: "Measure",
-        cell: () => html`<button style="inline-size: 450px">Weight or volume</button>`,
-      },
-      { key: "actions", label: "Actions", pinned: "end", cell: () => "Edit" },
-    ],
-  });
-  el.style.inlineSize = "390px";
-  const root = el.shadowRoot!;
-  const control = root.querySelector<HTMLButtonElement>("tbody button")!;
-  const scroll = root.querySelector<HTMLElement>(".scroll")!;
-  const pinned = control.closest("tr")!.querySelector('[data-pinned="end"]')!;
-  expect(box(control).width).toBeGreaterThan(box(pinned).left - box(scroll).left);
+test.each(["ltr", "rtl"] as const)(
+  "focus keeps the start of a control wider than the space beside Actions visible (%s)",
+  async (dir) => {
+    const el = await table({
+      columns: [
+        { ...nameColumn, cell: () => "A long staff name in the first column" },
+        {
+          key: "measure",
+          label: "Measure",
+          cell: () => html`<button style="inline-size: 450px">Weight or volume</button>`,
+        },
+        { key: "actions", label: "Actions", pinned: "end", cell: () => "Edit" },
+      ],
+    });
+    el.style.inlineSize = "390px";
+    el.dir = dir;
+    const root = el.shadowRoot!;
+    const control = root.querySelector<HTMLButtonElement>("tbody button")!;
+    const scroll = root.querySelector<HTMLElement>(".scroll")!;
+    const pinned = control.closest("tr")!.querySelector('[data-pinned="end"]')!;
+    const available =
+      dir === "rtl" ? box(scroll).right - box(pinned).right : box(pinned).left - box(scroll).left;
+    expect(box(control).width).toBeGreaterThan(available);
 
-  control.focus();
+    control.focus();
 
-  expect(root.activeElement).toBe(control);
-  expect(scroll.scrollLeft).toBeGreaterThan(0);
-  expect(box(control).left).toBeGreaterThanOrEqual(box(scroll).left);
-  expect(box(control).left).toBeLessThan(box(pinned).left);
-});
+    expect(root.activeElement).toBe(control);
+    expect(Math.abs(scroll.scrollLeft)).toBeGreaterThan(0);
+    const start =
+      dir === "rtl" ? box(scroll).right - box(control).right : box(control).left - box(scroll).left;
+    const { outlineWidth, outlineOffset } = getComputedStyle(control);
+    expect(start).toBeGreaterThanOrEqual(parseFloat(outlineWidth) + parseFloat(outlineOffset));
+    expect(start).toBeLessThan(available);
+  },
+);
 
 test.each(["tree", "pinned"] as const)("sorts from blank %s heading space once", async (mode) => {
   const pinned = mode === "pinned";
