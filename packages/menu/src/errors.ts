@@ -84,6 +84,8 @@ declare module "@waitron/shared" {
     "customer_menu.address_invalid": { field: "address" };
     "customer_menu.address_taken": { field: "address" };
     "customer_menu.style_name_taken": { field: "name" };
+    "customer_menu.style_is_default": { menus: string[] };
+    "customer_menu.style_in_use": { menus: string[] };
     "customer_menu.not_published": { menuId: string };
     "menu.delete_default": { menuId: string };
     "set_menu.invalid": {

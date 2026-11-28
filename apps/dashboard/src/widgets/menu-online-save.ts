@@ -389,6 +389,13 @@ export class MenuOnlineSave implements ReactiveController {
       : undefined;
   }
 
+  defaultStyleChanged(appearance: CustomerMenuAppearance): void {
+    if (this.draft?.styleId === null) {
+      this.#pickedStyle = { id: null, appearance };
+      this.host.requestUpdate();
+    }
+  }
+
   styleChanged({ action, styleId, style }: CustomerStyleChange): void {
     if (!this.draft || !this.#saved || this.pendingWrite) return;
     this.#pickedStyle = { id: styleId, appearance: style.appearance };

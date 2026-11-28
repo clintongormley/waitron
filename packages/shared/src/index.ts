@@ -603,6 +603,7 @@ export {
   type CustomerMenuPhotoSize,
   type CustomerMenuPreview,
   type CustomerMenuStyle,
+  type CustomerMenuStyleCommand,
   type PublicGuestMenu,
   type GuestMember,
   type GuestChoice,

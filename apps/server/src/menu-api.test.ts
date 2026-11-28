@@ -4820,14 +4820,12 @@ describe("publishing a menu", () => {
     expect(style).toMatchObject({
       name: "Default",
       appearance: {},
-      affectedMenus: expect.arrayContaining([
-        { id: other, name: "Evening menu" },
-        { id: set.id, name: "Chef's lunch" },
-      ]),
+      affectedMenus: expect.arrayContaining([{ id: other, name: "Evening menu" }]),
     });
     const affectedIds = style!.affectedMenus.map(({ id }) => id);
     expect(affectedIds).not.toContain(menuId);
     expect(affectedIds).not.toContain(removed);
+    expect(affectedIds).not.toContain(set.id);
     const appearance = { pageColor: "#fbf7ef", headingFont: "serif" };
     const saved = await send(app, "PUT", path, { body: { styleId: style!.id, appearance } });
     expect(saved.status).toBe(200);

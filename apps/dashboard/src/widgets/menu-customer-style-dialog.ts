@@ -4,6 +4,7 @@ import {
   type CustomerMenuAppearance,
   type CustomerMenuPhotoSize,
   type CustomerMenuStyle,
+  type CustomerMenuStyleCommand,
 } from "@waitron/shared";
 import {
   baseStyles,
@@ -32,6 +33,10 @@ import { fixLineStyles } from "./fix-line-styles.js";
 import type { CustomerStyleChange } from "./menu-online-save.js";
 import "./menu-online-preview.js";
 
+function formatNames(names: string[]): string {
+  return new Intl.ListFormat(currentLocale(), { type: "conjunction" }).format(names);
+}
+
 const defaultChoice = "venue-default";
 const colors = ["pageColor", "textColor", "headingColor"] as const;
 const fonts = ["headingFont", "textFont"] as const;
@@ -57,6 +62,7 @@ export class MenuCustomerStyleDialog extends LitElement {
         font-size: var(--wt-font-size-sm);
         color: var(--wt-color-text-muted);
       }
+      .style-controls,
       .style-name,
       .swatches {
         display: inline-flex;
@@ -108,13 +114,14 @@ export class MenuCustomerStyleDialog extends LitElement {
     `,
   ];
 
-  @property({ attribute: false }) api!: Pick<MenuApi, "saveCustomerStyle">;
+  @property({ attribute: false }) api!: Pick<MenuApi, "saveCustomerStyle" | "manageCustomerStyle">;
   @property({ attribute: false }) readApi!: Pick<
     MenuApi,
     "getCustomerPreview" | "getCustomerStyles"
   >;
   @property({ attribute: false }) menuId = "";
   @property({ attribute: false }) styleId: string | null = null;
+  @property({ attribute: false }) savedStyleId: string | null = null;
   @property({ attribute: false }) disabled = false;
   @property({ attribute: false }) defaultLanguage = "en";
   @property({ attribute: false }) photos: CustomerMenuPhotoSize = "large";
@@ -125,6 +132,7 @@ export class MenuCustomerStyleDialog extends LitElement {
   @state() private styles?: CustomerMenuStyle[] | null;
   @state() private choice: string | null = null;
   @state() private copyName: string | null = null;
+  @state() private managing?: CustomerMenuStyleCommand["action"];
   @state() private open = false;
   @state() private draft: Draft = {};
   @state() private busy = false;
@@ -171,6 +179,7 @@ export class MenuCustomerStyleDialog extends LitElement {
     this.choice = choice;
     this.draft = this.#selected?.appearance ?? {};
     this.copyName = null;
+    this.managing = undefined;
     this.refusal = undefined;
     this.#feedback.reset();
     this.#scope?.commit(this.#snapshot());
@@ -237,6 +246,106 @@ export class MenuCustomerStyleDialog extends LitElement {
     this.copyName = "";
     await this.updateComplete;
     this.renderRoot.querySelector<HTMLElement>('[name="name"]')?.focus();
+  }
+
+  async #startManaging(action: CustomerMenuStyleCommand["action"]): Promise<void> {
+    const style = this.#selected;
+    if (this.busy || !style) return;
+    if (action === "delete" && this.styleId !== this.savedStyleId && style.id === this.styleId) {
+      this.refusal = { code: "customer_menu.style_staged" };
+      this.#feedback.newRefusal();
+      return;
+    }
+    const proceed = () => {
+      this.managing = action;
+      this.copyName = action === "rename" ? style.name : null;
+      this.refusal = undefined;
+      this.#feedback.reset();
+      this.#scope?.commit(this.#snapshot());
+    };
+    const leave = leaveCoordinatorFor(this);
+    if (
+      leave &&
+      (await leave.request({ scopes: [this], reason: "navigation", proceed })) !== "proceeded"
+    )
+      return;
+    if (!leave) proceed();
+    await this.updateComplete;
+    this.renderRoot
+      .querySelector<HTMLElement>(action === "rename" ? '[name="name"]' : "[data-style-cancel]")
+      ?.focus();
+  }
+
+  async #manage(): Promise<void> {
+    const action = this.managing;
+    const style = this.#selected;
+    if (this.busy || !action || !style) return;
+    const name = this.copyName?.trim() ?? "";
+    if (action === "rename" && (!name || style.name === name)) return;
+    this.busy = true;
+    this.refusal = undefined;
+    let styles: CustomerMenuStyle[];
+    try {
+      styles = await this.api.manageCustomerStyle(
+        this.menuId,
+        style.id,
+        action === "rename" ? { action, name } : { action },
+      );
+    } catch (error) {
+      if (this.isConnected) {
+        this.refusal = error;
+        this.#feedback.newRefusal();
+        if (fieldOf(error) === "name") await this.#feedback.focus(this.renderRoot);
+      }
+      return;
+    } finally {
+      this.busy = false;
+    }
+    if (!this.isConnected) return;
+    this.styles = styles;
+    this.#reset(action === "delete" ? this.styleId : this.choice);
+    if (action === "make-default") {
+      this.dispatchEvent(
+        new CustomEvent("customer-style-default-changed", {
+          detail: this.#styleFor(null)?.appearance ?? style.appearance,
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    }
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>('[name="customer-menu-style"]')?.focus();
+  }
+
+  #managementMessage(): string {
+    const name = this.#selected?.name ?? "";
+    if (this.managing === "delete") return fill("customer_menu.style.delete_prompt", { name });
+    const names =
+      this.styles?.find(({ isDefault }) => isDefault)?.defaultMenus?.map(({ name }) => name) ?? [];
+    return names.length
+      ? fill("customer_menu.style.default_prompt_menus", { name, menus: formatNames(names) })
+      : fill("customer_menu.style.default_prompt", { name });
+  }
+
+  #formRefusal(): string {
+    const code = codeOf(this.refusal);
+    if (code === "customer_menu.style_staged")
+      return fill("customer_menu.style.delete_staged", { name: this.#selected?.name ?? "" });
+    const names = (this.refusal as { params?: { menus?: unknown } }).params?.menus;
+    if (
+      Array.isArray(names) &&
+      names.length &&
+      (code === "customer_menu.style_in_use" || code === "customer_menu.style_is_default")
+    )
+      return fill(
+        code === "customer_menu.style_is_default"
+          ? "customer_menu.style.delete_default_used"
+          : "customer_menu.style.delete_in_use",
+        {
+          menus: formatNames(names),
+        },
+      );
+    return codeMessage(code);
   }
 
   async #save(): Promise<void> {
@@ -344,7 +453,7 @@ export class MenuCustomerStyleDialog extends LitElement {
     const text = tokens["--wt-color-text"]!;
     const heading = tokens["--wt-menu-heading-color"] ?? tokens["--wt-color-primary-text"]!;
     const affected = selected.affectedMenus.map(({ name }) => name);
-    const names = new Intl.ListFormat(currentLocale(), { type: "conjunction" }).format(affected);
+    const names = formatNames(affected);
     return html`<div class="layout">
       <div class="fields">
         <div>
@@ -363,6 +472,26 @@ export class MenuCustomerStyleDialog extends LitElement {
               void this.#choose(event.detail.value);
             }}
           ></wt-combobox>
+          <div class="style-controls">
+            <wt-button
+              variant="secondary"
+              ?disabled=${this.busy}
+              @click=${() => void this.#startManaging("rename")}
+              >${t("customer_menu.style.rename_open")}</wt-button
+            >
+            <wt-button
+              variant="secondary"
+              ?disabled=${this.busy || selected.isDefault}
+              @click=${() => void this.#startManaging("make-default")}
+              >${t("customer_menu.style.make_default")}</wt-button
+            >
+            <wt-button
+              variant="secondary"
+              ?disabled=${this.busy}
+              @click=${() => void this.#startManaging("delete")}
+              >${t("customer_menu.style.delete_open")}</wt-button
+            >
+          </div>
           ${this.#swatches(tokens)}
           ${names ? html`<span class="style-label">${fill("customer_menu.style.affected", { menus: names })}</span>` : nothing}
         </div>
@@ -417,6 +546,7 @@ export class MenuCustomerStyleDialog extends LitElement {
         @click=${() => {
           this.#reset(this.styleId);
           this.open = true;
+          if (this.styles) void this.#load();
         }}
         >${t("customer_menu.style.change")}</wt-button
       >
@@ -446,22 +576,49 @@ export class MenuCustomerStyleDialog extends LitElement {
         : "";
     const formError =
       this.refusal && !colorRefusal && refusalField !== "name" && this.#feedback.shows("_form")
-        ? codeMessage(codeOf(this.refusal))
+        ? this.#formRefusal()
         : undefined;
     const error = this.#feedback.message(
       { ...errors, name: nameError, _form: formError },
       new Set([...Object.keys(errors), ...(nameError ? ["name"] : [])]),
       t("form.fix_fields"),
     );
-    const copying = this.copyName !== null;
-    const use = !copying && action.unchanged && this.choice !== this.styleId;
+    const renaming = this.managing === "rename";
+    const naming = this.copyName !== null;
+    const confirming = this.managing !== undefined && !renaming;
+    const use = !naming && !confirming && action.unchanged && this.choice !== this.styleId;
     const invalid = this.#feedback.attempted && colors.some((key) => this.#invalid(key));
+    const name = this.copyName?.trim();
+    const labels = {
+      delete: "action.delete",
+      "make-default": "customer_menu.style.make_default",
+      rename: "customer_menu.style.rename",
+    } as const;
+    const submitLabel = this.managing
+      ? labels[this.managing]
+      : naming
+        ? "customer_menu.style.create"
+        : use
+          ? "customer_menu.style.use"
+          : "customer_menu.style.save";
+    const cannotSubmit = naming
+      ? !name || (renaming && this.#selected?.name === name)
+      : !confirming && !use && (action.unchanged || invalid);
+    const variant =
+      this.managing === "delete"
+        ? "danger"
+        : confirming || use || (naming && !renaming && name)
+          ? "primary"
+          : action.variant;
     return html`<wt-modal
       open
+      size=${this.managing ? "compact" : nothing}
       heading=${t("customer_menu.style.heading")}
       .beforeClose=${this.#beforeClose}
       .dismissible=${!this.busy}
-      @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector("[data-save-style]"))}
+      @keydown=${(event: KeyboardEvent) => {
+        if (!confirming) submitOnEnter(event, this.renderRoot.querySelector("[data-save-style]"));
+      }}
       @wt-close=${(event: Event) => {
         if (event.target !== event.currentTarget) return;
         event.stopPropagation();
@@ -469,7 +626,7 @@ export class MenuCustomerStyleDialog extends LitElement {
       }}
     >
       ${
-        copying
+        naming
           ? html`<wt-input
               name="name"
               label=${t("customer_menu.style.name")}
@@ -484,15 +641,19 @@ export class MenuCustomerStyleDialog extends LitElement {
                 this.#scope?.changed();
               }}
             ></wt-input>`
-          : this.#content(errors)
+          : confirming
+            ? html`<p role="status">${this.#managementMessage()}</p>`
+            : this.#content(errors)
       }
       <wt-form-actions slot="footer" .error=${error}>
         <wt-button
           slot="cancel"
+          data-style-cancel
           variant="secondary"
           ?disabled=${this.busy}
           @click=${() => {
-            if (!copying) void this.modal.requestClose("cancel");
+            if (this.managing) this.#reset(this.choice);
+            else if (!naming) void this.modal.requestClose("cancel");
             else {
               this.copyName = null;
               this.refusal = undefined;
@@ -503,7 +664,7 @@ export class MenuCustomerStyleDialog extends LitElement {
           >${t("action.cancel")}</wt-button
         >
         ${
-          !copying
+          !naming && !confirming
             ? html`<wt-button
                 variant=${!action.unchanged && this.#selected?.affectedMenus.length ? "primary" : "secondary"}
                 ?disabled=${!this.#selected || this.busy || invalid}
@@ -514,11 +675,11 @@ export class MenuCustomerStyleDialog extends LitElement {
         }
         <wt-button
           data-save-style
-          variant=${use || this.copyName?.trim() ? "primary" : action.variant}
+          variant=${variant}
           ?loading=${this.busy}
-          ?disabled=${!this.#selected || this.busy || (copying ? !this.copyName?.trim() : !use && (action.unchanged || invalid))}
-          @click=${() => (use ? this.#use() : void this.#save())}
-          >${t(copying ? "customer_menu.style.create" : use ? "customer_menu.style.use" : "customer_menu.style.save")}</wt-button
+          ?disabled=${!this.#selected || this.busy || cannotSubmit}
+          @click=${() => (this.managing ? void this.#manage() : use ? this.#use() : void this.#save())}
+          >${t(submitLabel)}</wt-button
         >
       </wt-form-actions>
     </wt-modal>`;

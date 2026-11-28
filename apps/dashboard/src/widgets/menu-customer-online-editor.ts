@@ -1,5 +1,5 @@
 import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
-import type { MenuStatus } from "@waitron/shared";
+import type { CustomerMenuAppearance, MenuStatus } from "@waitron/shared";
 import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
 import { html } from "lit";
 import { keyed } from "lit/directives/keyed.js";
@@ -42,6 +42,12 @@ export function renderCustomerOnlineEditor({
     <div
       class="online-workspace"
       data-view=${online.view}
+      @customer-style-default-changed=${(event: CustomEvent<CustomerMenuAppearance>) => {
+        online.defaultStyleChanged(event.detail);
+        void (event.currentTarget as HTMLElement)
+          .querySelector("dashboard-menu-online-preview")
+          ?.reload();
+      }}
       @customer-style-change=${(event: CustomEvent<CustomerStyleChange>) => {
         online.styleChanged(event.detail);
         if (event.detail.action === "edit")
@@ -62,6 +68,7 @@ export function renderCustomerOnlineEditor({
             .readApi=${readApi}
             .menuId=${menuId}
             .styleId=${online.draft?.styleId ?? null}
+            .savedStyleId=${online.savedStyleId ?? null}
             .disabled=${!online.draft || online.pendingWrite !== undefined}
             .defaultLanguage=${defaultLanguage}
             .photos=${photos}

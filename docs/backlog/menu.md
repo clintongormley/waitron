@@ -753,7 +753,7 @@ From the owner's answers to A774's keep/drop list (owner, 2026-10-17):
 
 _2026-11-24: Menus, set menus, products and variants use permanent Delete. [Owner’s design](../superpowers/specs/2026-11-24-delete-menus-and-products-design.md)._
 
-_2026-11-26: The [customer menu](../superpowers/specs/2026-11-24-customer-menu-design.md) work continues under its own design._
+_Customer menu work continues under its [own design](../superpowers/specs/2026-11-24-customer-menu-design.md). Delivery 4 still needs the remaining style settings. Print and uploaded fonts have their own deliveries._
 
 _2026-11-24: The owner reworked set menus in [set menus worked out by the bill](../superpowers/specs/2026-11-24-set-menus-automatic-grouping-design.md). The waiter only adds dishes. The bill groups them at the cheapest price it finds on every change, and each dish keeps its own course. Paying for items moves them to a bill of their own. The remaining work connects the shared calculation to the server and till, updates the dashboard and checks the whole flow._
 

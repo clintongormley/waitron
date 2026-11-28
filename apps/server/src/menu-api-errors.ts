@@ -41,6 +41,8 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "customer_menu.address_invalid": 400,
   "customer_menu.address_taken": 409,
   "customer_menu.style_name_taken": 409,
+  "customer_menu.style_is_default": 409,
+  "customer_menu.style_in_use": 409,
   "customer_menu.not_published": 409,
   "menu.delete_default": 409,
   "menu_period.delete_replacement": 409,
