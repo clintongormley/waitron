@@ -85,3 +85,25 @@ it("paints a collection row with its own station’s warning once its wait reach
   expect(edge()).not.toBe(fresh);
   expect(row.textContent).toContain("3 min");
 });
+
+it("uses the approved title size and clears with the warning colour", async () => {
+  const clearing = table({
+    id: "t6",
+    label: "6",
+    condition: "needs_clearing",
+    signals: [{ kind: "needs_clearing", since: new Date(now - 180_000).toISOString() }],
+  });
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    tables: [seated({ signals: [ready] }), clearing],
+    zones: [zone],
+    useFloorFooter: true,
+    now: now + 60_000,
+  });
+  const root = el.shadowRoot!;
+  const warning = root.querySelector('[data-job="ready"]')!;
+  const clear = root.querySelector('[data-job="clearing"]')!;
+  expect.soft(getComputedStyle(clear.querySelector(".floor-job-title")!).fontSize).toBe("16px");
+  expect(getComputedStyle(clear).borderInlineStartColor).toBe(
+    getComputedStyle(warning).borderInlineStartColor,
+  );
+});

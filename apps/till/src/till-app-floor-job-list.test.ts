@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { TableSignal } from "@waitron/shared";
-import { mountApp, seated, till, toFloor } from "../test/party-app-fixture.js";
+import { held, mountApp, seated, shell, till, toFloor } from "../test/party-app-fixture.js";
 import type { TillApi } from "./api/client.js";
 import type { CapabilityFlag } from "./layout.js";
 import { pageAt, resetPage } from "./widgets/test-helpers.js";
@@ -45,18 +45,32 @@ const undo = () => page.getByRole("button", { name: "Undo · 4", exact: true });
 
 it("sends the displayed quantity and revision, rereads the floor and can undo that serve", async () => {
   let revision = 3;
+  const otherJobs = Array.from({ length: 16 }, (_, index) => {
+    const id = `t-${index}`;
+    return seated(
+      { id, label: String(index + 10), timingBand: "forgotten" },
+      { id, tableIds: [id] },
+    );
+  });
   const getTablesState = vi.fn(async () => [
     seated({ signals: revision === 4 ? [] : [ready] }, { revision }),
+    ...otherJobs,
   ]);
   const markServed = vi.fn<TillApi["markServed"]>(async () => ({ revision: ++revision }));
   const unmarkServed = vi.fn<TillApi["unmarkServed"]>(async () => ({ revision: ++revision }));
-  await phone({ getTablesState, markServed, unmarkServed });
+  const el = await phone({ getTablesState, markServed, unmarkServed });
 
   await collect().click();
   expect(markServed.mock.calls).toEqual([
     ["v1", items, { expectedPartyRevision: 3, submissionId: expect.any(String) }],
   ]);
   await expect.element(collect()).not.toBeInTheDocument();
+  const scroller = shell(el).shadowRoot!.querySelector("main")!;
+  scroller.scrollTop = scroller.scrollHeight;
+  expect(scroller.scrollTop).toBeGreaterThan(0);
+  expect(undo().element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    scroller.getBoundingClientRect().top,
+  );
   await undo().click();
   expect(unmarkServed.mock.calls).toEqual([
     ["v1", items, { expectedPartyRevision: 4, submissionId: expect.any(String) }],
@@ -66,6 +80,32 @@ it("sends the displayed quantity and revision, rereads the floor and can undo th
   );
   await expect.element(collect()).toBeVisible();
   await expect.element(undo()).not.toBeInTheDocument();
+});
+
+it("offers Undo while the completed collection’s Floor read is still waiting", async () => {
+  const read = held();
+  const before = [seated({ signals: [ready] })];
+  let waiting = false;
+  const getTablesState = vi.fn(() => (waiting ? read.call() : Promise.resolve(before)));
+  const markServed = vi.fn(async () => {
+    waiting = true;
+    return { revision: 4 };
+  });
+  const unmarkServed = vi.fn(async () => {
+    waiting = false;
+    return { revision: 5 };
+  });
+  await phone({ getTablesState, markServed, unmarkServed });
+
+  try {
+    await collect().click();
+    await vi.waitFor(() => expect(read.call).toHaveBeenCalledOnce());
+    expect(undo().element()).not.toBeDisabled();
+    await undo().click();
+    expect(unmarkServed).toHaveBeenCalledOnce();
+  } finally {
+    read.answer.settle([seated({}, { revision: 4 })]);
+  }
 });
 
 it("shows a collection refusal and refreshes without offering Undo", async () => {

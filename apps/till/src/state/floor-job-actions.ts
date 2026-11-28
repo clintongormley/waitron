@@ -34,7 +34,7 @@ interface Collection {
 const UNDO_MS = 5_000;
 
 export class FloorJobActions implements ReactiveController {
-  #running?: Scope;
+  #running?: Scope & { refreshing: boolean };
   #undo?: { scope: Scope; collection: Collection; until: number };
   #timer?: ReturnType<typeof setTimeout>;
 
@@ -55,6 +55,10 @@ export class FloorJobActions implements ReactiveController {
 
   get busy(): boolean {
     return this.#running !== undefined && this.#current(this.#running);
+  }
+
+  get undoBusy(): boolean {
+    return this.busy && this.#running?.refreshing === false;
   }
 
   get undoName(): string | undefined {
@@ -85,8 +89,9 @@ export class FloorJobActions implements ReactiveController {
 
   async #send(collection: Collection, undo: boolean): Promise<void> {
     const api = this.host.api;
-    if (api === undefined || !this.host.canCollectFloorJobs || this.busy) return;
-    const scope = { api, session: this.host.operatorSession };
+    if (api === undefined || !this.host.canCollectFloorJobs || (undo ? this.undoBusy : this.busy))
+      return;
+    const scope = { api, session: this.host.operatorSession, refreshing: false };
     this.#running = scope;
     const current = () => this.#running === scope && this.#current(scope);
     this.refusal(null);
@@ -117,6 +122,7 @@ export class FloorJobActions implements ReactiveController {
         if (current()) this.refusal(error);
       }
       if (current()) {
+        scope.refreshing = true;
         this.host.requestUpdate();
         await this.host.refreshFloorJobs?.();
       }

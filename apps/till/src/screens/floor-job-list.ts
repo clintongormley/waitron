@@ -33,7 +33,7 @@ function row(
   table: TableState,
   kind: string,
   title: string,
-  detail: string,
+  detail: string | TemplateResult,
   time: string | undefined,
   open: ListActions["open"],
   button: TemplateResult | typeof nothing,
@@ -55,18 +55,15 @@ function row(
   </li>`;
 }
 
-function tableDetails(table: TableState, name: string): string {
+function tableDetails(table: TableState, name: string): TemplateResult {
   const { party } = table;
-  if (party === null) return name;
-  return [
-    name,
-    party.guestCount === null
-      ? null
-      : countText(party.guestCount, "floor.job_guests", "floor.job_guest"),
-    formatMoney(party.outstanding, currentLocale()),
-  ]
-    .filter((part) => part !== null)
-    .join(" · ");
+  const guests =
+    party?.guestCount == null
+      ? nothing
+      : ` · ${countText(party.guestCount, "floor.job_guests", "floor.job_guest")}`;
+  return html`<strong>${name}</strong>${guests}${
+      party === null ? nothing : ` · ${formatMoney(party.outstanding, currentLocale())}`
+    }`;
 }
 
 export function floorJobList(
@@ -81,7 +78,7 @@ export function floorJobList(
       <span role="status"
         >${collectedName === undefined ? nothing : fill(t("floor.job_collected_table"), { table: collectedName })}</span
       >
-      ${collectedName === undefined ? nothing : action(t("expo.undo"), collectedName, () => collect!.undo(), collect!.busy)}
+      ${collectedName === undefined ? nothing : action(t("expo.undo"), collectedName, () => collect!.undo(), collect!.undoBusy)}
     </div>
     ${
       jobs.stations.length === 0
@@ -213,15 +210,18 @@ export const floorJobListStyles = css`
     padding: var(--wt-space-2) var(--wt-space-4);
     border-block-end: 1px solid var(--wt-color-border);
   }
-  .floor-job-station {
-    font-size: var(--wt-font-size-md);
+  .floor-job-station,
+  .floor-job-tables summary {
+    font-size: calc((var(--wt-font-size-md) + var(--wt-menu-row-label-size)) / 2);
   }
   .floor-job-station span {
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
-  .floor-job-undo:has(span:empty) {
-    display: none;
+  .floor-job-undo {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
   }
   .floor-job {
     --job-color: var(--wt-color-text-muted);
@@ -249,7 +249,8 @@ export const floorJobListStyles = css`
     [data-job="overdue"],
     [data-job="waiting"],
     [data-job="unavailable"],
-    [data-job="reserved"]
+    [data-job="reserved"],
+    [data-job="clearing"]
   ) {
     --job-color: var(--wt-color-warning);
   }
@@ -277,6 +278,7 @@ export const floorJobListStyles = css`
   }
   .floor-job-title {
     display: block;
+    font-size: var(--wt-menu-row-label-size);
     font-weight: var(--wt-font-weight-bold);
   }
   .floor-job-time {
