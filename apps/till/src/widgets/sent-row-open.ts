@@ -197,8 +197,7 @@ export const sentOpenStyles = css`
   ${actionChoiceStyles}
   .sent-row[data-open] {
     ${openRowBox}
-    /* The end column loses the box's margin and border, so the price keeps the closed rows' end,
-       unless More alone sits in it and widens it. */
+    /* The end column loses the box's margin and border, so the price keeps the closed rows' end. */
     grid-template-columns: ${OPEN_LEAD} minmax(0, 1fr) minmax(
         calc(var(--wt-tap-min) - ${OPEN_MARGIN} - ${OPEN_BORDER}),
         auto
@@ -249,6 +248,19 @@ export const sentOpenStyles = css`
   .sent-open > [data-sent-more] {
     flex: none;
     margin-inline-start: auto;
+  }
+  /* More alone is drawn in the narrowed end column, so its dots and focus ring stay inside the
+     box; its tap area reaches on over the border and margin to a closed row's full end column. */
+  .sent-open[data-more-only] > [data-sent-more]::part(trigger) {
+    min-width: 0;
+    width: calc(var(--wt-tap-min) - ${OPEN_MARGIN} - ${OPEN_BORDER});
+  }
+  .sent-open[data-more-only] > [data-sent-more]::part(trigger)::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inset-inline-end: calc(-1 * (${OPEN_MARGIN} + ${OPEN_BORDER}));
   }
   /* More ends on the box's border, so its ring is drawn inside it, a gap clear of the border so
      the two do not read as one band. */

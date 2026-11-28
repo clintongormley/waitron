@@ -435,6 +435,103 @@ it("a wholly served row, a held row and a row not yet released open with no Serv
   }
 });
 
+/** The span, across and down through its middle, where a point hits More's trigger or what it
+ * draws, probed a pixel at a time out to `reach` past its drawn box. */
+function tapArea(more: Element, trigger: HTMLElement, reach: number): DOMRect {
+  const visible = trigger.getBoundingClientRect();
+  const hits = (x: number, y: number) => {
+    const hit = more.shadowRoot!.elementFromPoint(x, y);
+    return hit !== null && trigger.contains(hit);
+  };
+  const middleY = (visible.top + visible.bottom) / 2;
+  const middleX = (visible.left + visible.right) / 2;
+  let left = middleX;
+  while (left > visible.left - reach && hits(left - 1, middleY)) left -= 1;
+  let right = middleX;
+  while (right < visible.right + reach && hits(right + 1, middleY)) right += 1;
+  let top = middleY;
+  while (top > visible.top - reach && hits(middleX, top - 1)) top -= 1;
+  let bottom = middleY;
+  while (bottom < visible.bottom + reach && hits(middleX, bottom + 1)) bottom += 1;
+  return new DOMRect(left, top, right - left, bottom - top);
+}
+
+it.each([
+  [390, 800],
+  [844, 390],
+  [800, 1280],
+  [1280, 800],
+])(
+  "at %ix%i an opened held or served row's price ends where a closed row's does, More's dots and ring inside the box and its tap area clear of the price and every other control",
+  async (width, height) => {
+    await page.viewport(width, height);
+    const el = await mount(
+      sentCurrent(
+        [
+          sentDish("bravas"),
+          sentDish("done", {
+            quantity: "2.000",
+            servedQuantity: "2.000",
+            servedAt: at(50),
+            lineNo: 2,
+          }),
+        ],
+        [sentGroup("g", [sentDish("held", { released: false, firedAt: null, lineNo: 3 })])],
+      ),
+    );
+    const closed = rectOf(find(el, "[data-fired-line=bravas]")!, ".row-price");
+    for (const line of ["done", "held"]) {
+      await tap(el, toggle(line));
+      const li = find(el, "li[data-open]")!;
+      const price = rectOf(li, ".row-price");
+      expect(Math.abs(price.right - closed.right), line).toBeLessThanOrEqual(1);
+      const more = li.querySelector("[data-sent-more]")!;
+      const trigger = more.shadowRoot!.querySelector<HTMLElement>("button[part=trigger]")!;
+      const area = tapArea(more, trigger, 60);
+      expect(area.width, line).toBeGreaterThanOrEqual(43);
+      expect(area.height, line).toBeGreaterThanOrEqual(43);
+      expect(area.right, line).toBeLessThanOrEqual(innerWidth);
+      for (const each of textRects(li.querySelector(".row-price")!))
+        expect(each.right, line).toBeLessThanOrEqual(area.left + 0.5);
+      const others = [
+        ...root(el).querySelectorAll<HTMLElement>("button, wt-button, wt-row-actions"),
+      ].filter((each) => each !== more);
+      for (const other of others) {
+        const box = other.getBoundingClientRect();
+        if (box.width === 0) continue;
+        const apart =
+          box.right <= area.left + 0.5 ||
+          box.left >= area.right - 0.5 ||
+          box.bottom <= area.top + 0.5 ||
+          box.top >= area.bottom - 0.5;
+        expect(apart, `${line}: ${other.outerHTML.slice(0, 60)}`).toBe(true);
+      }
+      const style = getComputedStyle(li);
+      const box = li.getBoundingClientRect();
+      const inner = {
+        left: box.left + Number.parseFloat(style.borderLeftWidth),
+        right: box.right - Number.parseFloat(style.borderRightWidth),
+        top: box.top + Number.parseFloat(style.borderTopWidth),
+        bottom: box.bottom - Number.parseFloat(style.borderBottomWidth),
+      };
+      const drawn = trigger.querySelector("wt-icon")!.getBoundingClientRect();
+      expect(drawn.left, line).toBeGreaterThanOrEqual(price.right - 0.5);
+      expect(drawn.right, line).toBeLessThanOrEqual(inner.right + 0.5);
+      trigger.focus();
+      await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Tab}");
+      expect(trigger.matches(":focus-visible"), line).toBe(true);
+      const ring = getComputedStyle(trigger);
+      const reach = Number.parseFloat(ring.outlineOffset) + Number.parseFloat(ring.outlineWidth);
+      const visible = trigger.getBoundingClientRect();
+      const space1 = Number.parseFloat(style.getPropertyValue("--wt-space-1"));
+      expect(visible.right + reach, line).toBeLessThanOrEqual(inner.right - space1 + 0.5);
+      expect(visible.left - reach, line).toBeGreaterThanOrEqual(price.right - 0.5);
+      expect(visible.top - reach, line).toBeGreaterThanOrEqual(inner.top - 0.5);
+      expect(visible.bottom + reach, line).toBeLessThanOrEqual(inner.bottom + 0.5);
+    }
+  },
+);
+
 it("sends nothing when any portion of the row changed since it was drawn", async () => {
   const el = await mount(sentCurrent([burgerDish("burger-1", 1), burgerDish("burger-2", 2)]), {
     lines: burgers,
