@@ -8,38 +8,51 @@ import {
   readCustomerMenuStyles,
   writeCustomerMenuStyle,
 } from "./customer-menu-styles.js";
+import { foldName } from "./name-uniqueness.js";
 import { createMenu, deactivateMenu } from "./operations.js";
 
 const fx = useMenuDb();
 const app = <T>(fn: (tx: Transaction) => Promise<T>) => withTransaction(fx.db, fn);
-const logo = `${"c".repeat(64)}.png`;
+const houseLogo = `${"c".repeat(64)}.png`;
+const terraceLogo = `${"d".repeat(64)}.png`;
 const defaultAppearance = { pageColor: "#fbf7ef" };
 const terraceAppearance = { pageColor: "#1f2928", textFont: "serif" } as const;
+const courtyardAppearance = { headingFont: "serif" } as const;
 
 beforeEach(() => seedVenue(fx.db, { name: "Main" }));
 
-async function addStyle(tx: Transaction, name: string, appearance: object, isDefault = false) {
+async function addStyle(
+  tx: Transaction,
+  name: string,
+  appearance: object,
+  { isDefault = false, logoImage = null as string | null } = {},
+) {
   const [style] = await tx
     .insert(customerMenuStyles)
-    .values({ name, nameKey: name.toLowerCase(), isDefault, appearance, logoImage: logo })
+    .values({ name, nameKey: foldName(name), isDefault, appearance, logoImage })
     .returning({ id: customerMenuStyles.id });
   return style!.id;
 }
 
 async function fixture() {
-  await seedPhotoMetadata(fx.db, { filename: logo, names: {} });
+  await seedPhotoMetadata(fx.db, { filename: houseLogo, names: {} });
+  await seedPhotoMetadata(fx.db, { filename: terraceLogo, names: {} });
   return app(async (tx) => {
-    const defaultId = await addStyle(tx, "House", defaultAppearance, true);
-    const terraceId = await addStyle(tx, "Terrace", terraceAppearance);
+    const terraceId = await addStyle(tx, "Terrace", terraceAppearance, { logoImage: terraceLogo });
+    const courtyardId = await addStyle(tx, "Courtyard", courtyardAppearance);
+    const defaultId = await addStyle(tx, "House", defaultAppearance, {
+      isDefault: true,
+      logoImage: houseLogo,
+    });
     const editing = await createMenu(tx, { name: "Lunch" });
-    const dinner = await createMenu(tx, { name: "Dinner" });
-    const brunch = await createMenu(tx, { name: "Brunch" });
-    const archived = await createMenu(tx, { name: "Old terrace" });
     const set = await createMenu(tx, {
       name: "Lunch special",
       kind: "set_menu",
       setPrice: "12.00",
     });
+    const dinner = await createMenu(tx, { name: "Dinner" });
+    const brunch = await createMenu(tx, { name: "Brunch" });
+    const archived = await createMenu(tx, { name: "Old terrace" });
     const assign = (menuId: string, styleId: string) =>
       tx.update(menus).set({ customerMenuStyleId: styleId }).where(eq(menus.id, menuId));
     await assign(editing.id, terraceId);
@@ -49,6 +62,7 @@ async function fixture() {
     return {
       defaultId,
       terraceId,
+      courtyardId,
       menuId: editing.id,
       dinner,
       brunch,
@@ -57,6 +71,8 @@ async function fixture() {
     };
   });
 }
+
+const styleCount = async () => (await fx.db.select().from(customerMenuStyles)).length;
 
 const styleOf = async (menuId: string) =>
   (
@@ -67,12 +83,19 @@ const styleOf = async (menuId: string) =>
   )[0]?.styleId;
 
 describe("readCustomerMenuStyles", () => {
-  it("lists styles by name with the other active menus each one shows", async () => {
+  it("lists styles by name, each with the other active menus it shows in name order, an unused one with none", async () => {
     const f = await fixture();
 
     const styles = await app((tx) => readCustomerMenuStyles(tx, f.menuId));
 
     expect(styles).toEqual([
+      {
+        id: f.courtyardId,
+        name: "Courtyard",
+        isDefault: false,
+        appearance: courtyardAppearance,
+        affectedMenus: [],
+      },
       {
         id: f.defaultId,
         name: "House",
@@ -123,7 +146,7 @@ describe("readCustomerMenuStyles", () => {
 });
 
 describe("writeCustomerMenuStyle", () => {
-  it("saves a new appearance on the style itself", async () => {
+  it("saves a new appearance on that style alone", async () => {
     const f = await fixture();
     const appearance = { headingColor: "#f5b995" };
 
@@ -136,11 +159,14 @@ describe("writeCustomerMenuStyle", () => {
       appearance,
       affectedMenus: [{ id: f.dinner.id, name: "Dinner" }],
     });
-    const [stored] = await fx.db
-      .select({ appearance: customerMenuStyles.appearance })
-      .from(customerMenuStyles)
-      .where(eq(customerMenuStyles.id, f.terraceId));
-    expect(stored?.appearance).toEqual(appearance);
+    const stored = await fx.db
+      .select({ name: customerMenuStyles.name, appearance: customerMenuStyles.appearance })
+      .from(customerMenuStyles);
+    expect(Object.fromEntries(stored.map(({ name, appearance }) => [name, appearance]))).toEqual({
+      Courtyard: courtyardAppearance,
+      House: defaultAppearance,
+      Terrace: appearance,
+    });
   });
 
   it.each([undefined, "Copy"])("refuses an unknown style (copy name %s)", async (copyName) => {
@@ -170,14 +196,18 @@ describe("writeCustomerMenuStyle", () => {
       .select()
       .from(customerMenuStyles)
       .where(eq(customerMenuStyles.id, created.id));
-    expect(stored).toMatchObject({ nameKey: "garden", logoImage: logo });
+    expect(stored).toMatchObject({ nameKey: "garden", logoImage: terraceLogo });
     expect(await styleOf(f.menuId)).toBe(created.id);
     expect(await styleOf(f.dinner.id)).toBe(f.terraceId);
   });
 
   it.each([
     ["a blank name", "   ", "management.request_invalid"],
-    ["a name that differs only in case", " terrace ", "customer_menu.style_name_taken"],
+    [
+      "another style's name in different case with surrounding spaces",
+      " tERRACE ",
+      "customer_menu.style_name_taken",
+    ],
   ])("refuses a copy with %s and leaves the menu's style", async (_, copyName, code) => {
     const f = await fixture();
 
@@ -185,8 +215,25 @@ describe("writeCustomerMenuStyle", () => {
       app((tx) => writeCustomerMenuStyle(tx, f.menuId, f.defaultId, {}, copyName)),
     ).rejects.toMatchObject({ code, params: { field: "name" } });
     expect(await styleOf(f.menuId)).toBe(f.terraceId);
-    expect(await fx.db.select().from(customerMenuStyles)).toHaveLength(2);
+    expect(await styleCount()).toBe(3);
   });
+
+  it.each([
+    ["a deleted menu", "archived", "menu.deleted", "terraceId"],
+    ["a set menu", "set", "set_menu.wrong_place", null],
+  ] as const)(
+    "refuses a copy for %s, adding no style and leaving the menu's style",
+    async (_, menu, code, assigned) => {
+      const f = await fixture();
+      const menuId = f[menu].id;
+
+      await expect(
+        app((tx) => writeCustomerMenuStyle(tx, menuId, f.terraceId, {}, "Garden")),
+      ).rejects.toMatchObject({ code, params: { menuId } });
+      expect(await styleCount()).toBe(3);
+      expect(await styleOf(menuId)).toBe(assigned ? f[assigned] : null);
+    },
+  );
 });
 
 describe("customerMenuAppearanceFor", () => {
