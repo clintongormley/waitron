@@ -224,34 +224,40 @@ describe("a declined card gives the bill back what Pay for items took of its dis
     expect(await rowsNaming(payment.newBill)).toEqual([]);
   });
 
-  it("leaves the Tarta its share on its own bill when the bill was invoiced while the card was in the reader", async () => {
-    const sourceId = await discountedBill(tenEuros);
-    const payment = await heldTartaPayment(sourceId, "9.43");
-    const path = `/api/working-orders/${sourceId}/payments`;
-    const paidRest = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      path,
-      await observedPaymentBody(venue.db, path, {
-        submissionId: randomUUID(),
-        kind: "contribution",
-        amount: "1.57",
-        method: "cash",
-        tendered: "1.57",
-        applied: "1.57",
-        tip: "0.00",
-      }),
-    );
-    expect(paidRest.status, JSON.stringify(paidRest.json)).toBe(200);
-    expect(await statusOf(venue, sourceId)).toBe("settled");
+  it.each([
+    ["its share of 10.00 off", tenEuros, "9.43", "1.57", { amount: 857, percentBp: null }],
+    ["its copy of 10% off", {}, "16.20", "2.70", { amount: null, percentBp: 1000 }],
+  ] as const)(
+    "leaves the Tarta %s on its own bill when the bill was invoiced while the card was in the reader",
+    async (_, row, applied, rest, kept) => {
+      const sourceId = await discountedBill(row);
+      const payment = await heldTartaPayment(sourceId, applied);
+      const path = `/api/working-orders/${sourceId}/payments`;
+      const paidRest = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        path,
+        await observedPaymentBody(venue.db, path, {
+          submissionId: randomUUID(),
+          kind: "contribution",
+          amount: rest,
+          method: "cash",
+          tendered: rest,
+          applied: rest,
+          tip: "0.00",
+        }),
+      );
+      expect(paidRest.status, JSON.stringify(paidRest.json)).toBe(200);
+      expect(await statusOf(venue, sourceId)).toBe("settled");
 
-    await decline(payment);
+      await decline(payment);
 
-    expect(await statusOf(venue, payment.newBill)).toBe("open");
-    expect(await total(payment.newBill)).toBe("9.43");
-    expect(await heldOn(payment.newBill)).toEqual([
-      expect.objectContaining({ lineId: null, amount: 857, sharedFrom: null }),
-    ]);
-  });
+      expect(await statusOf(venue, payment.newBill)).toBe("open");
+      expect(await total(payment.newBill)).toBe(applied);
+      expect(await heldOn(payment.newBill)).toEqual([
+        expect.objectContaining({ lineId: null, ...kept, sharedFrom: null }),
+      ]);
+    },
+  );
 });

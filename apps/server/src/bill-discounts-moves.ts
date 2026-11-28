@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
   byQuantity,
-  deletePendingDiscounts,
   insertPendingDiscount,
   moveShare,
   placeBillDiscount,
@@ -99,7 +98,8 @@ export async function setMenuDiscountsArriving(
 ): Promise<ArrivingSetMenu[]> {
   const moved = new Set(moves.flatMap(({ lineIds }) => lineIds));
   const fromIds = [...new Set(moves.map(({ fromBillId }) => fromBillId))];
-  // A bill left with no lines keeps none of its set menus' discounts, a row-less one included.
+  // A move of every line (`everyLine`: a merge, a declined card's put-back) takes too a set menu's
+  // discount that has lost its row.
   const held = (await readPendingDiscounts(tx, fromIds)).filter(
     ({ lineId, setMenuId, setMenuLineId }) =>
       lineId === null &&
@@ -201,7 +201,8 @@ function takenOffEachLine(
   return taken;
 }
 
-/** The columns a held row's copy or share keeps of it. */
+/** The columns a held row's copy or share keeps of it, under a new `given_together`: a share or
+ * copy is a till row of its own (D8). */
 function keptOf(row: PendingDiscount): NewShare {
   const { id, billId, action, percentBp, amount, sharedFrom, ...kept } = row;
   void [id, billId, action, percentBp, amount, sharedFrom];
@@ -333,11 +334,12 @@ async function billNames(tx: Transaction, billIds: string[]): Promise<Map<string
 }
 
 /**
- * Gives `sourceId` back what Pay for items' move to `billId` took of its whole-bill discounts,
- * before the items go back, working out no share: a copied percentage is deleted, and an amount
- * goes back into the row it was shared from, or onto `sourceId` when the move took all of that
- * row. An invoice of the source leaves a share with no row to go back to; the move back then
- * refuses the source as not open, undoing this.
+ * Gives `sourceId` back what Pay for items' move to `billId` took of its whole-bill amounts, as the
+ * items go back, working out no share: each goes back into the row it was shared from, or onto
+ * `sourceId` when the move took all of that row. A copied percentage stays, for the abandoning of
+ * `billId` to delete (`working_orders_abandoned_clears_bill_discounts`). Called by the move back
+ * once its lines have crossed and before both bills are worked out again. An invoiced source is
+ * refused before this runs (`tab.not_open`), so the share stays on `billId`.
  */
 export async function giveSharesBack(
   tx: Transaction,
@@ -345,11 +347,11 @@ export async function giveSharesBack(
   sourceId: string,
 ): Promise<void> {
   const held = (await readPendingDiscounts(tx, [billId])).filter(
-    ({ lineId, setMenuId }) => lineId === null && setMenuId === null,
+    ({ lineId, setMenuId, action }) =>
+      lineId === null && setMenuId === null && action === "discount_amount",
   );
   for (const row of held) {
-    if (row.action === "discount_percent") await deletePendingDiscounts(tx, [row.id]);
-    else if (row.sharedFrom !== null) await moveShare(tx, row.id, row.amount!, row.sharedFrom);
+    if (row.sharedFrom !== null) await moveShare(tx, row.id, row.amount!, row.sharedFrom);
     else await placeBillDiscount(tx, row.id, sourceId);
   }
 }
