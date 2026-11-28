@@ -1653,6 +1653,14 @@ describe("Make now cancellation evidence", () => {
           venue.cookie.supervisor,
         );
         expect(result.status, JSON.stringify(result.json)).toBe(200);
+        if (outcome === "remove_charge") {
+          expect((await rowsOf(venue, bill.billId)).map(({ id }) => id)).not.toContain(line!.id);
+          const [event] = await venue.db
+            .select({ detail: orderEvents.detail })
+            .from(orderEvents)
+            .where(eq(orderEvents.lineId, line!.id));
+          expect(event?.detail.voidedQuantity).toBe(30);
+        }
         const [left] = await venue.db
           .select()
           .from(ticketItems)

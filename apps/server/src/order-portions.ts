@@ -279,7 +279,7 @@ export type PortionEvent =
       kind: "dish.cancelled";
       fromOrderId: string;
       actorId: string | null;
-      voidedQuantities?: ReadonlyMap<string, number>;
+      voidedQuantities: ReadonlyMap<string, number> | null;
     };
 
 /** Record `event` for the portion each of `lineIds` holds; a line holding none records nothing. */
@@ -319,7 +319,7 @@ export async function cancelPortions(
   orderId: string,
   lineIds: readonly string[],
   actorId: string | null,
-  voidedQuantities?: ReadonlyMap<string, number>,
+  voidedQuantities: ReadonlyMap<string, number> | null,
 ): Promise<void> {
   await recordPortionEvents(tx, lineIds, {
     kind: "dish.cancelled",
