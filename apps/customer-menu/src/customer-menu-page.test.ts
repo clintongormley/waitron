@@ -1,4 +1,4 @@
-import type { PublicGuestMenu } from "@waitron/shared";
+import { guestMenuWords, type PublicGuestMenu } from "@waitron/shared";
 import { contrastRatio, hexToRgb } from "@waitron/ui-core/theme";
 import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
 import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
@@ -55,7 +55,8 @@ describe("Customer menu page", () => {
     expect(getComputedStyle(name).textTransform).toBe("none");
   });
 
-  it("shows a line below a dish only while dish lines are enabled", async () => {
+  it("draws lines only between adjacent dishes in a narrow menu", async () => {
+    await page.viewport(390, 650);
     const { customer } = await openMenu(published().menu);
     const [row, last] = customer.shadowRoot!.querySelectorAll(".dish");
     expect(getComputedStyle(row!).borderBlockEndStyle).toBe("none");
@@ -65,6 +66,17 @@ describe("Customer menu page", () => {
     expect(getComputedStyle(last!).borderBlockEndStyle).toBe("none");
   });
 
+  it("draws matching lines under the dishes in a wide row", async () => {
+    await page.viewport(1200, 650);
+    const { customer } = await openMenu(published().menu);
+    customer.appearance = prepared({ dishLines: true });
+    await customer.updateComplete;
+    const lines = [...customer.shadowRoot!.querySelectorAll(".dish")].map(
+      (dish) => getComputedStyle(dish).borderBlockEndStyle,
+    );
+    expect(lines).toEqual(["solid", "solid"]);
+  });
+
   it("loads the bundled Noto Sans only where it was chosen", async () => {
     const { customer } = await openMenu(published().menu);
     customer.appearance = prepared({ textFont: "noto-sans", headingFont: "serif" });
@@ -72,7 +84,8 @@ describe("Customer menu page", () => {
     const article = customer.shadowRoot!.querySelector("article")!;
     expect(getComputedStyle(article).fontFamily).toContain("Waitron Menu Noto Sans");
     expect(getComputedStyle(article.querySelector("h2")!).fontFamily).toContain("Georgia");
-    const fonts = await document.fonts.load('600 16px "Waitron Menu Noto Sans"', "Menú del día");
+    const sample = guestMenuWords("es", "en").text.noDishes!;
+    const fonts = await document.fonts.load('600 16px "Waitron Menu Noto Sans"', sample);
     expect(fonts.map(({ status }) => status)).toEqual(["loaded"]);
   });
 

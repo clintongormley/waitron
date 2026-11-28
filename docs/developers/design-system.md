@@ -736,8 +736,10 @@ can scale all four together, from 100% to 130% in 5% steps, rounded to whole ref
 they are. A theme can also set the typeface — the device's own or a serif, named in `TYPEFACES`
 and turned into CSS only by `typefaceStack` (`packages/ui-core/src/theme/text.ts`) — any of the
 four sizes as the size at 100%, which Text size then scales, and the three weights from 400 to
-800. The code typeface (`--wt-font-family-mono`) and Google's button type never change. The only font file any app bundles is Google Sans Medium, which the dashboard uses on its
-Google sign-in button alone (A228; see the login section). Body text is `--wt-font-size-md`:
+800. The code typeface (`--wt-font-family-mono`) and Google's button type never change. The dashboard
+uses its bundled Google Sans Medium on the Google sign-in button alone (A228, see the login
+section). The customer menu and its dashboard preview bundle Noto Sans for the menu style.
+Body text is `--wt-font-size-md`:
 `baseStyles` sets it on the host of each component that includes it, the dashboard, setup and till
 shells among them, and each of those apps'
 `index.html` sets it on `<body>` for anything drawn outside the app's own element. That `<body>`

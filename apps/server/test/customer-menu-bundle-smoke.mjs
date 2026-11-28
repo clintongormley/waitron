@@ -9,6 +9,7 @@ import "tsx";
 const { menuAppearances, photoReference, published } =
   await import("@waitron/customer-menu/testing");
 const { prepareMenuAppearance } = await import("@waitron/customer-menu/appearance");
+const { guestMenuWords } = await import("@waitron/shared");
 const { samplePreparedImage } = await import("@waitron/media/testing/sample-image.js");
 const { createCustomerMenuApp } = await import("../src/customer-menu-public.ts");
 const { SERVER_THEME_DEFAULTS } = await import("../src/theme-defaults.ts");
@@ -98,10 +99,12 @@ try {
   const font = await fontResponse;
   assert(font.ok(), font.url());
   assert.match(font.headers()["content-type"], /^font\/woff2/);
-  const fontStatuses = await page.evaluate(async () =>
-    (await document.fonts.load('600 24px "Waitron Menu Noto Sans"', "Menú del día")).map(
-      ({ status }) => status,
-    ),
+  const fontStatuses = await page.evaluate(
+    async (sample) =>
+      (await document.fonts.load('600 24px "Waitron Menu Noto Sans"', sample)).map(
+        ({ status }) => status,
+      ),
+    guestMenuWords("es", "en").text.noDishes,
   );
   assert.deepEqual(fontStatuses, ["loaded"]);
   const photo = page.locator(`img[src="${photoUrl}"]`);

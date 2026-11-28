@@ -30,6 +30,16 @@ function collectPhotoReferences(members: GuestMember[], references: Set<string>)
   }
 }
 
+function admitPhoto(url: string, photos: Map<string, Photo>): string | undefined {
+  const rendition = url.slice("/media/renditions/".length);
+  const [version, source, kind, frame] = rendition.split("/") as [string, string, string, string];
+  const recipe = parseRendition(version, source, kind, frame);
+  if (recipe === null) return undefined;
+  const path = CUSTOMER_PHOTOS + rendition;
+  photos.set(path, recipe);
+  return path;
+}
+
 async function buildView(db: Database, venueLocale: string) {
   const online = await db
     .select({ id: menus.id, address: menus.onlineAddress, photos: menus.onlinePhotos })
@@ -63,25 +73,19 @@ async function buildView(db: Database, venueLocale: string) {
       publicGuestMenu(edition.document, languages, language, EACH_UNIT_ID),
     );
     const photoUrls: Record<string, string> = {};
-    const references = new Set<string>();
+    const dishes = new Set<string>();
+    if (size !== "none") for (const menu of localized) collectPhotoReferences(menu.members, dishes);
+    const references = new Set(dishes);
     if (appearance?.logoImage) references.add(appearance.logoImage);
-    if (size !== "none")
-      for (const menu of localized) collectPhotoReferences(menu.members, references);
+    const shape = size === "small" ? "square" : "display";
+    let logoUrl: string | undefined;
     for (const chunk of statementChunks(mediaImages, [...references])) {
       for (const [ref, presentation] of Object.entries(await readPresentations(db, chunk))) {
-        const shape = size === "small" && ref !== appearance?.logoImage ? "square" : "display";
-        const rendition = presentation[shape].slice("/media/renditions/".length);
-        const [version, source, kind, frame] = rendition.split("/") as [
-          string,
-          string,
-          string,
-          string,
-        ];
-        const recipe = parseRendition(version, source, kind, frame);
-        if (recipe === null) continue;
-        const path = CUSTOMER_PHOTOS + rendition;
-        photos.set(path, recipe);
-        photoUrls[ref] = path;
+        if (ref === appearance?.logoImage) logoUrl = admitPhoto(presentation.display, photos);
+        if (dishes.has(ref)) {
+          const path = admitPhoto(presentation[shape], photos);
+          if (path) photoUrls[ref] = path;
+        }
       }
     }
     snapshots.set(
@@ -95,6 +99,7 @@ async function buildView(db: Database, venueLocale: string) {
             photos: size,
             menu,
             photoUrls,
+            logoUrl,
             appearance,
           },
         ]),

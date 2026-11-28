@@ -299,6 +299,7 @@ export class CustomerMenuPage extends LitElement {
   @property({ type: Boolean, reflect: true }) standalone = false;
   @property({ attribute: false }) photoSource?: (
     image: string,
+    use: "dish" | "logo",
   ) => string | DirectiveResult | undefined;
   @property({ reflect: true }) photos: CustomerMenuPhotoSize = "large";
   @property({ attribute: false }) defaultLanguage = "en";
@@ -504,7 +505,7 @@ export class CustomerMenuPage extends LitElement {
 
   #photo(reference: string | null) {
     if (this.photos !== "none" && reference && MEDIA_FILENAME.test(reference))
-      return this.photoSource?.(reference);
+      return this.photoSource?.(reference, "dish");
     return undefined;
   }
 
@@ -604,7 +605,9 @@ export class CustomerMenuPage extends LitElement {
     const detailImage = this.#photo(photo);
     const logoImage = this.appearance?.logoImage;
     const logo =
-      logoImage && MEDIA_FILENAME.test(logoImage) ? this.photoSource?.(logoImage) : undefined;
+      logoImage && MEDIA_FILENAME.test(logoImage)
+        ? this.photoSource?.(logoImage, "logo")
+        : undefined;
     return html`<article
       lang=${menu.language}
       data-theme=${this.appearance?.scheme ?? "light"}

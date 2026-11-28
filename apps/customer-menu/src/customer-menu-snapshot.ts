@@ -14,5 +14,6 @@ export interface CustomerMenuSnapshot {
   photos: CustomerMenuPhotoSize;
   menu: PublicGuestMenu;
   photoUrls: Record<string, string>;
+  logoUrl?: string;
   appearance?: PreparedMenuAppearance;
 }

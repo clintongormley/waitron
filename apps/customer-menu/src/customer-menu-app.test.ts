@@ -40,6 +40,7 @@ function openMenu(
   photoUrls: Record<string, string>,
   published = menu,
   appearance?: unknown,
+  logoUrl?: string,
 ) {
   const data = document.createElement("script");
   data.type = "application/json";
@@ -50,6 +51,7 @@ function openMenu(
     photos,
     menu: published,
     photoUrls,
+    logoUrl,
     appearance,
   });
   const main = document.createElement("main");
@@ -94,6 +96,16 @@ it("uses a prepared photo URL from the snapshot", async () => {
   await expect
     .poll(() => main.firstElementChild?.shadowRoot?.querySelector("img")?.getAttribute("src"))
     .toBe(photoUrl);
+});
+
+it("reads the logo URL separately from the same image's dish URL", async () => {
+  const logoUrl = "/_customer-menu/photos/brand.webp";
+  const appearance = prepareMenuAppearance(WAITRON_DEFAULTS, { logoImage: image });
+  const main = openMenu("small", { [image]: photoUrl }, menu, appearance, logoUrl);
+  const customer = main.querySelector("customer-menu-page")!;
+  await customer.updateComplete;
+  expect(customer.shadowRoot!.querySelector("header img")?.getAttribute("src")).toBe(logoUrl);
+  expect(customer.shadowRoot!.querySelector(".dish img")?.getAttribute("src")).toBe(photoUrl);
 });
 
 it.each([

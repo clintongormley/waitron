@@ -327,6 +327,10 @@ export const customerMenuPageStyles = [
       padding: 0;
     }
     @container (min-width: 640px) {
+      article[data-dish-lines] .dish {
+        border-block-end: 1px solid var(--wt-color-border);
+        padding-block-end: var(--wt-space-3);
+      }
       article {
         --menu-padding: var(--wt-space-6);
       }

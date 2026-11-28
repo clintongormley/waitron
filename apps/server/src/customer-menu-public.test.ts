@@ -112,7 +112,7 @@ it("serves only the chosen logo with dish photos off, then withdraws it", async 
   const snapshot = (await view.read()).menus.get("lunch")?.get("en");
   expect(snapshot?.appearance?.logoImage).toBe(filename);
   expect(snapshot?.photoUrls[photo!.filename]).toBeUndefined();
-  const logoUrl = snapshot!.photoUrls[filename]!;
+  const logoUrl = snapshot!.logoUrl!;
   expect(logoUrl).toMatch(/^\/_customer-menu\/photos\//);
   const response = await ask(app, logoUrl);
   expect(response.status).toBe(200);
@@ -121,6 +121,19 @@ it("serves only the chosen logo with dish photos off, then withdraws it", async 
     saveCustomerMenuOnlineSettings(tx, menu.id, { ...online, enabled: false }),
   );
   expect((await ask(app, logoUrl)).status).toBe(404);
+});
+
+it("keeps a small dish photo square when the same image is the menu logo", async () => {
+  const { photo, view } = await fixture(true, { photos: "small" });
+  await withTransaction(suite.db, async (tx) => {
+    await tx
+      .update(customerMenuStyles)
+      .set({ logoImage: photo!.filename })
+      .where(eq(customerMenuStyles.isDefault, true));
+  });
+  const snapshot = (await view.read()).menus.get("lunch")?.get("en");
+  expect(snapshot?.photoUrls[photo!.filename]).toContain("/square/");
+  expect(snapshot?.logoUrl).toContain("/display/");
 });
 
 it("redraws the published text after a new edition and removes an address switched off", async () => {
