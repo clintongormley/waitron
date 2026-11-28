@@ -1,10 +1,15 @@
+import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
+import { recordSale } from "@waitron/core";
 import { sales, taxpayer, type Transaction } from "@waitron/db";
+import { prepareIssueClock } from "@waitron/fiscal";
+import { decimal } from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readReceiptEmailDocument } from "./invoice-document.js";
 import { readReceiptPresentation } from "./receipt-presentation.js";
 import { requireReceiptBytes } from "./receipt-print.js";
+import { readSaleLetterhead } from "./sale-letterhead.js";
 import { inTx, provisionBillVenue, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
@@ -102,3 +107,57 @@ it.each(cases.map((one) => [one.kind, one] as const))(
     expect(counts).toEqual(expected);
   },
 );
+
+/** A corrective's own row, which records no header, correcting `saleId`. */
+const correctiveOf = (saleId: string) => ({
+  correctsSaleId: saleId,
+  receiptDepartmentId: null,
+  receiptTradingName: null,
+  receiptPrintsTradingName: null,
+});
+
+it("answers null for a sale id nothing was issued under, and for a corrective naming it", async () => {
+  const unknown = randomUUID();
+  await inTx(venue, async (tx) => {
+    expect(await readSaleLetterhead(tx, unknown)).toBeNull();
+    expect(await readSaleLetterhead(tx, correctiveOf(unknown))).toBeNull();
+  });
+});
+
+it("answers null for a sale that recorded no header, and for a corrective of it", async () => {
+  const headerless = await inTx(venue, async (tx) =>
+    recordSale(tx, venue.backend, {
+      origin: venue.cfg.origin,
+      nodeId: venue.cfg.nodeId,
+      seriesId: venue.seriesId,
+      locale: "en-GB",
+      invoiceLocales: ["en-GB"],
+      operationDescription: "Restaurant service",
+      total: "12.10",
+      lines: [
+        {
+          lineNo: 1,
+          name: "Steak",
+          descriptions: { "en-GB": "Steak" },
+          quantity: "1",
+          unitPrice: "10.00",
+          vatRate: "21.00",
+          lineTotal: "10.00",
+        },
+      ],
+      vatBreakdown: [{ rate: decimal("21.00"), base: decimal("10.00"), tax: decimal("2.10") }],
+      settlement: { kind: "deferred" },
+      clock: await prepareIssueClock(tx, venue.cfg, venue.clock),
+    }),
+  );
+  const { saleId: withHeader } = await fixture.fullInvoice(venue, { cash: "37.00" });
+  await inTx(venue, async (tx) => {
+    expect(await readSaleLetterhead(tx, headerless.saleId)).toBeNull();
+    expect(await readSaleLetterhead(tx, correctiveOf(headerless.saleId))).toBeNull();
+    // A corrective of an invoice that recorded a header answers that header.
+    expect(await readSaleLetterhead(tx, correctiveOf(withHeader))).toEqual(
+      await readSaleLetterhead(tx, withHeader),
+    );
+    expect(await readSaleLetterhead(tx, withHeader)).not.toBeNull();
+  });
+});
