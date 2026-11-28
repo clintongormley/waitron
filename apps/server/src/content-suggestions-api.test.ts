@@ -27,6 +27,7 @@ import {
   mountContentSuggestionsApi,
   type ContentSuggestionsApiDeps,
 } from "./content-suggestions-api.js";
+import { systemClock } from "./till-backend.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
@@ -397,7 +398,13 @@ it("saving the name through the translations route removes its suggestion", asyn
   const http = mount();
   mountMenuApi(
     http,
-    { db: suite.db, venueLocale: "es-ES", contentLanguageRules: { required: [], official: [] } },
+    {
+      clock: systemClock(),
+      clockUnconfirmed: () => false,
+      db: suite.db,
+      venueLocale: "es-ES",
+      contentLanguageRules: { required: [], official: [] },
+    },
     () => {},
   );
   const targets = await send(

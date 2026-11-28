@@ -45,6 +45,7 @@ import {
   commandFor,
 } from "./testing/party-venue.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
+import { systemClock } from "./till-backend.js";
 
 function deferred() {
   let resolve!: () => void;
@@ -111,7 +112,7 @@ it("keeps retained draft, group, course and ready station history through manage
     },
     () => {},
   );
-  mountMenuApi(app, { db: v.db }, () => {});
+  mountMenuApi(app, { clock: systemClock(), clockUnconfirmed: () => false, db: v.db }, () => {});
   const login = await app.request("/management-api/session", {
     method: "POST",
     headers: { "content-type": "application/json" },

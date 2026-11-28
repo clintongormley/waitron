@@ -1330,7 +1330,13 @@ describe("POST /api/sales/:id/reprint (manual receipt reprint over HTTP)", () =>
     mountTillApi(app, apiDeps(cfg), noopLog);
     mountMenuApi(
       app,
-      { db: suite.db, venueLocale: "es-ES", contentLanguageRules: { required: [], official: [] } },
+      {
+        clock: systemClock(),
+        clockUnconfirmed: () => false,
+        db: suite.db,
+        venueLocale: "es-ES",
+        contentLanguageRules: { required: [], official: [] },
+      },
       noopLog,
     );
     const cookie = await login(app, cfg, operatorId);

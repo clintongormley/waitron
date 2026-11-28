@@ -47,6 +47,8 @@ import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { seedLegacySellingUnits } from "./testing/seed-units.js";
 import { retainHttpListener } from "./testing/retained-http-listener.js";
 import "./errors.js";
+import { systemClock } from "./till-backend.js";
+import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 
 // The menu ROUTES end to end in-process: the body and id screens and the permission gate. The
 // staff refusal over every write route is in `menu-api.full-manifest.test.ts`.
@@ -704,6 +706,8 @@ function mountApp(venueLocale = "es-ES", contentLanguageRules?: ContentLanguageR
   mountMenuApi(
     app,
     {
+      clock: systemClock(),
+      clockUnconfirmed: () => false,
       db: suite.db,
 
       venueLocale,
@@ -2372,7 +2376,13 @@ describe("mountMenuApi — products", () => {
     const correcting = new Hono();
     mountMenuApi(
       correcting,
-      { db: suite.db, venueLocale: "es-ES", venueCfg: {} as TradingContext },
+      {
+        clock: systemClock(),
+        clockUnconfirmed: () => false,
+        db: suite.db,
+        venueLocale: "es-ES",
+        venueCfg: {} as TradingContext,
+      },
       noopLog,
     );
     const correct = (productId: string) =>
@@ -6956,7 +6966,25 @@ describe("menu settings routes", () => {
       takeawayVat: true,
       vatRates: SPAIN_PICKABLE,
       dineInVatRate: "10.00",
+      takeawayVatToday: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
+  });
+
+  it("answers takeawayVatToday from the menu API's clock while the time waits", async () => {
+    const app = new Hono();
+    mountMenuApi(
+      app,
+      {
+        db: suite.db,
+        clock: clockAtIso("2031-06-15T10:00:00.000Z"),
+        clockUnconfirmed: () => true,
+        venueLocale: "es-ES",
+      },
+      noopLog,
+    );
+    const loaded = await send(app, "GET", "/management-api/menu-settings");
+    expect(loaded.status).toBe(200);
+    expect(await loaded.json()).toMatchObject({ takeawayVatToday: "2031-06-15" });
   });
 
   it("answers the undated dine-in rate while the saved time zone is broken", async () => {
@@ -7097,6 +7125,8 @@ describe("menu settings routes", () => {
       takeawayVat: true,
       vatRates: SPAIN_PICKABLE,
       dineInVatRate: "10.00",
+      // The broken-zone case above leaves the saved zone unreadable.
+      takeawayVatToday: null,
     });
 
     expect(
@@ -7122,6 +7152,7 @@ describe("menu settings routes", () => {
       takeawayVat: true,
       vatRates: SPAIN_PICKABLE,
       dineInVatRate: "10.00",
+      takeawayVatToday: null,
     });
   });
 

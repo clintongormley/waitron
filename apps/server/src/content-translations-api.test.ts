@@ -33,6 +33,7 @@ import type {
 } from "@waitron/menu/src/content-translation-types.js";
 type TranslationBatch = { edits: TranslationCellEdit[] };
 import { mountMenuApi } from "./menu-api.js";
+import { systemClock } from "./till-backend.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
@@ -69,6 +70,8 @@ beforeEach(async () => {
   mountMenuApi(
     http,
     {
+      clock: systemClock(),
+      clockUnconfirmed: () => false,
       db: suite.db,
       venueLocale: "es-ES",
       contentLanguageRules: { required: ["es", "ca"], official: [] },
@@ -1033,6 +1036,8 @@ it("uses the configured dashboard origin when a development proxy serves HTTP ov
   mountMenuApi(
     upstream,
     {
+      clock: systemClock(),
+      clockUnconfirmed: () => false,
       db: suite.db,
       venueLocale: "es-ES",
       managementOrigin: "http://localhost:5191",
@@ -1107,6 +1112,8 @@ it("uses the staff origin for remote translation saves and refuses another origi
   mountMenuApi(
     local,
     {
+      clock: systemClock(),
+      clockUnconfirmed: () => false,
       db: suite.db,
       venueLocale: "es-ES",
       managementOrigin: "https://venue.test",

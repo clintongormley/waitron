@@ -20,6 +20,7 @@ import { Hono } from "hono";
 import { expect, it } from "vitest";
 import { mountMenuApi } from "./menu-api.js";
 import { sessionHolding } from "./testing/session-holding.js";
+import { systemClock } from "./till-backend.js";
 
 registerModulePermissions(VENUE_SERVICE_PERMISSIONS);
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -29,7 +30,11 @@ async function fixture(permissions = fullAccess) {
   await seedVenue(suite.db);
   const { cookie, personId } = await sessionHolding(suite.db, permissions);
   const app = new Hono();
-  mountMenuApi(app, { db: suite.db }, () => {});
+  mountMenuApi(
+    app,
+    { clock: systemClock(), clockUnconfirmed: () => false, db: suite.db },
+    () => {},
+  );
   const { old, next, period, set } = await withTransaction(suite.db, async (tx) => {
     const department = await createDepartment(tx, { name: "Dining", orderStart: "table" });
     const old = await createMenu(tx, { name: "Winter" });

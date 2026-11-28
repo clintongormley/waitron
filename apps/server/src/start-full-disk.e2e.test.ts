@@ -535,7 +535,11 @@ describe("the Box status read and free-space deletion on a real full disk", () =
       else await next();
     });
     mountThemesApi(bootstrapApp, { db }, () => {});
-    mountMenuApi(bootstrapApp, { db, venueLocale: "en-GB" }, () => {});
+    mountMenuApi(
+      bootstrapApp,
+      { db, clock: systemClock(), clockUnconfirmed: () => false, venueLocale: "en-GB" },
+      () => {},
+    );
     mountMeApi(
       bootstrapApp,
       {

@@ -40,6 +40,8 @@ import { VENUE_SERVICE } from "./modules.js";
 import { setProductCourse } from "./kitchen.js";
 
 import type { Logger } from "./logger.js";
+import type { TrustedClock } from "@waitron/fiscal";
+import { takeawayVatToday } from "./takeaway-vat-day.js";
 import { type MenuApiDeps, translationContextFor } from "./menu-api-deps.js";
 import { run, runStructureSave, runBodyMenu } from "./menu-api-errors.js";
 import { requireUuidParam, idList } from "./menu-request-fields.js";
@@ -66,13 +68,22 @@ import {
  * products reads them. */
 async function readMenuSettingsAnswer(
   tx: Transaction,
-): Promise<MenuDefaults & { takeawayVat: boolean; vatRates: string[]; dineInVatRate: string }> {
+  clock: TrustedClock,
+): Promise<
+  MenuDefaults & {
+    takeawayVat: boolean;
+    vatRates: string[];
+    dineInVatRate: string;
+    takeawayVatToday: string | null;
+  }
+> {
   const rates = await readVenueVatRates(tx);
   return {
     ...(await readMenuSettings(tx, rates)),
     takeawayVat: await VENUE_SERVICE.venueChargesTakeawayVat(tx),
     vatRates: [...rates.pickable],
     dineInVatRate: await dineInVatRateToday(tx, rates),
+    takeawayVatToday: await takeawayVatToday(tx, clock),
   };
 }
 
@@ -106,7 +117,7 @@ export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
   app.get("/management-api/menu-settings", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      return c.json(await gated(c, sessionId, readMenuSettingsAnswer));
+      return c.json(await gated(c, sessionId, (tx) => readMenuSettingsAnswer(tx, deps.clock)));
     }),
   );
   app.put("/management-api/menu-settings/default-color", (c) =>

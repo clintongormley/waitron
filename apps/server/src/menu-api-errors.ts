@@ -25,6 +25,8 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "menu_item.has_variants": 400,
   "product.not_found": 404,
   "product.invalid": 400,
+  // The start waits for its time, and a takeaway-rate write is dated from the clock.
+  "clock.unconfirmed": 409,
   "menu_section.not_found": 404,
   "menu_section.invalid": 400,
   "menu_section.translation_required": 400,

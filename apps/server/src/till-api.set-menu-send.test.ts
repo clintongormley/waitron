@@ -27,6 +27,7 @@ import { holdDiscount } from "./testing/bill-discounts.js";
 import { observedDraftCommandBody } from "./testing/draft-command-fixture.js";
 import { seedBillSetMenu, setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import { addExtraList } from "./testing/working-order.test-support.js";
+import { systemClock } from "./till-backend.js";
 
 let venue: BillVenue;
 let daily: Awaited<ReturnType<typeof setMenuOnFullMenu>>;
@@ -287,7 +288,11 @@ it("refuses to send a set-menu-only dish after the dashboard marks it sold out",
     return startManagementSession(tx, { personId: person!.id, method: "password" });
   });
   const dashboard = new Hono();
-  mountMenuApi(dashboard, { db: venue.db }, () => {});
+  mountMenuApi(
+    dashboard,
+    { clock: systemClock(), clockUnconfirmed: () => false, db: venue.db },
+    () => {},
+  );
   const changeAvailability = (available: boolean) =>
     dashboard.request("/management-api/products/availability", {
       method: "PUT",

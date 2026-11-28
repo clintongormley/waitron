@@ -11,6 +11,7 @@ import { Hono } from "hono";
 import { expect, it } from "vitest";
 import { mountMenuApi } from "./menu-api.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
+import { systemClock } from "./till-backend.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS], timeoutMs: 60_000 });
 const styleId = "0193b4cc-984a-7f73-8cab-b5373af6720f";
@@ -41,7 +42,11 @@ async function fixture() {
     return { menu, managerSession, staffSession };
   });
   const app = new Hono();
-  mountMenuApi(app, { db: suite.db, venueLocale: "en" }, () => {});
+  mountMenuApi(
+    app,
+    { clock: systemClock(), clockUnconfirmed: () => false, db: suite.db, venueLocale: "en" },
+    () => {},
+  );
   return {
     staffToken: rows.staffSession.token,
     send(

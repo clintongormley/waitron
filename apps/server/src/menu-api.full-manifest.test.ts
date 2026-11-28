@@ -17,6 +17,7 @@ import { mountMenuApi } from "./menu-api.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { ALL_MODULES } from "./modules.js";
 import "./errors.js";
+import { systemClock } from "./till-backend.js";
 
 /**
  * The menu routes over the FULL migration manifest, so venue-service's routing tables
@@ -259,7 +260,7 @@ async function setupVenue(): Promise<Venue> {
 /** A Hono app carrying the menu routes over the suite's connection. */
 function mountApp(): Hono {
   const app = new Hono();
-  mountMenuApi(app, { db: suite.db }, noopLog);
+  mountMenuApi(app, { clock: systemClock(), clockUnconfirmed: () => false, db: suite.db }, noopLog);
   return app;
 }
 
