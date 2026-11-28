@@ -306,7 +306,7 @@ describe("an order switched between eaten here and taken away after its lines we
   });
 });
 
-describe("a takeaway meal ended on the eve of a dated rate, ticketed the next day", () => {
+describe("a takeaway meal ended on the eve of a dated rate, ticketed on a later day", () => {
   // Europe/Madrid, UTC+1 in March, its business day turning over at 05:00.
   const MON_2200 = "2026-03-16T21:00:00.000Z";
   const THU_0500 = "2026-03-19T04:00:00.000Z";
