@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import type { WtCombobox, WtRowActions } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cameraShowing } from "@waitron/ui/test/qr-camera.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, loadPhoneFont, mountWidget, PHONE_FONT } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./device-sheet.js";
 import type { DeviceSheetPick, TillDeviceSheet } from "./device-sheet.js";
@@ -214,14 +214,21 @@ describe("till-device-sheet", () => {
   it("puts the caption on one line at 390 px, in English and Spanish", async () => {
     film();
     const viewport = { width: window.innerWidth, height: window.innerHeight };
+    const face = await loadPhoneFont();
     try {
+      expect(face.status).toBe("loaded");
+      expect(document.fonts.has(face)).toBe(true);
       await page.viewport(390, 844);
       for (const locale of ["en", "es"] as const) {
         setLocale(locale);
         const { el } = await mountSheet();
+        const host = el.parentElement!;
+        host.style.setProperty("--wt-font-family", PHONE_FONT);
+        host.style.fontFamily = "var(--wt-font-family)";
         await open(el);
         const caption =
           scanner(el)!.shadowRoot!.querySelector<HTMLElement>("[data-scanner-caption]")!;
+        expect(getComputedStyle(caption).fontFamily, locale).toBe(PHONE_FONT);
         const range = document.createRange();
         range.selectNodeContents(caption);
         const lines = new Set([...range.getClientRects()].map((each) => Math.round(each.top)));
@@ -230,6 +237,7 @@ describe("till-device-sheet", () => {
         cleanupWidgets();
       }
     } finally {
+      document.fonts.delete(face);
       await page.viewport(viewport.width, viewport.height);
     }
   });
