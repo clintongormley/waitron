@@ -1,46 +1,47 @@
 # A1657 Box notices and Backups
 
-**Finish line**  Staff see the full-disk strip with a red tint and red heading. Managers see a
-usable Recovery pack card after Live setup, can rely on receipts for packs the card actually offered,
-and can press **Turn on backups** again when the settings saved but failed to load.
+Staff can distinguish notice tones at a glance. Managers see the Recovery pack card after Live
+setup, count a printed pack as received once its links are offered, and can choose **Turn on backups**
+again with the same settings after a failed reload leaves backups off.
 
-**References**  The two bundles in [Box backlog](../../backlog/box.md), picture 2 of
-[degraded trading](../specs/2026-10-19-a798-degraded-trading-design.md) and the A1187
-[Backups pictures](../specs/2026-10-29-a1187-one-recovery-pack-design.md#mock-ups).
-Read the removed pictures from `2a19b2647cb547efd7a95e9e5155fb379eba1824` under
-`docs/backlog/mockups/`. Use the current master-key words and controls in the comparison.
+Use the two [Box backlog bundles](../../backlog/box.md#bundle-full-disk-the-till-read-that-fails-and-the-words),
+[picture 2](../specs/2026-10-19-a798-degraded-trading-design.md#42-the-strip-on-every-device-that-sells-picture-2)
+and the [Backups pictures](../specs/2026-10-29-a1187-one-recovery-pack-design.md#mock-ups).
+Recover the pictures from `2a19b2647cb547efd7a95e9e5155fb379eba1824` under `docs/backlog/mockups/`.
 
-1. **Full-disk strip.** In `apps/till/src/widgets/notice-strip.ts`, paint the `storage.disk_full`
-   line with a named tint and use the danger colour for the heading, keeping the hint legible.
-   Scope the styling to the strip, including its collapsed button and list rows. Keep other
-   notices, the shared PIN line, and the stop behaviour as they are. Define light and dark
-   values in `packages/ui-core/src/tokens/colors.css`. Check the actual text, hint and icon
-   pairs in `tokens/colors.test.ts`. In `notice-strip.test.ts`, check which tokens the single
-   row and collapsed button draw. Extend `notice-strip.a11y.test.ts` for both themes.
-2. **Recovery pack receipt.** In `apps/dashboard/src/widgets/recovery-pack-dialog.ts`, hand off
-   an ordinary pack before acknowledging it. In `screens/recovery-pack-card.ts`, use the existing
-   receipt call and retry once after the card renders that pack's links. Check that the card is
-   connected, still has permission, is still using the same API, and still offers that pack before
-   sending either attempt. Refresh status through the existing query. Keep the special confirmation
-   that activates a newly made master key in its dialog, and use the existing routes and records.
-   `recovery-pack-card.test.ts` checks link-before-receipt, removal or lost permission before the
-   PDF arrives, and an older pack that never gets offered. Update the ordinary handoff assertions
-   in `recovery-pack-dialog.test.ts` and keep its new-master-key checks.
-3. **Turn on again.** In `apps/dashboard/src/screens/backup-screen.ts`, record a retry option when
-   an Apply answer reports `reloadErrorCode` and the archive still reads off. Use it in
-   `#applyAction` alongside the existing saved-off option. Keep the draft baseline, validation,
-   in-flight guard and the box's saved credentials. Retire the retry when a later answer reports
-   backups on or the screen leaves. In `backup-screen.save-state.test.ts`, observe two submissions
-   with the same settings after the first save returns a reload failure. Check the action while
-   sending and after recovery.
-4. **See the card after Live setup.** Use the owned Live setup path in an isolated test venue with
-   the existing synthetic authority responses. Capture the signed-in Backups page at 390 px and
-   desktop, in English and Spanish and both themes. Check that status words, rows, and all action
-   labels fit. Fix any differences in wrapping or action placement in the existing card styles.
-   Compare the full-disk strip beside picture 2 at the same widths and send the captures to Lane P.
+1. **Till notice strip.** In `apps/till/src/widgets/notice-strip.ts`, use the strip's existing
+   error, warning and notice tones for the red, amber and blue backgrounds from picture 2. Use a
+   red heading for errors and normal text for the other headings. Apply this to the plain line,
+   collapsed button and opened list in the strip. The PIN lines use the separate shared styles.
+   Name the tints in `packages/ui-core/src/tokens/colors.css` and follow the tab tint pattern in
+   `tokens/colors.test.ts` for text, hint and icon contrast, including explicit and system themes.
+   Use `notice-strip.test.ts` to pin the painted tokens and `notice-strip.a11y.test.ts` for both
+   themes. Capture the full-disk strip on attendance, where staff can see it during the stop.
+2. **Recovery pack receipt.** In `apps/dashboard/src/widgets/recovery-pack-dialog.ts`, hand an
+   ordinary PDF to the card with `received: false`. The dialog keeps confirming a new master key
+   and hands its already-acknowledged pack over with `received: true`. In
+   `screens/recovery-pack-card.ts`, send the existing receipt request after the ordinary pack's
+   links render. Before each of the two attempts check that the card is attached, permission and
+   API still match, and the same links are still offered. Refresh status through the existing query.
+   Update `recovery-pack-dialog.test.ts` and `recovery-pack-card.test.ts` for link-before-receipt,
+   removal or loss of access, an older PDF that was never offered, and one retry. Keep the separate
+   new-master-key tests for activation.
+3. **Turn on again.** In `apps/dashboard/src/screens/backup-screen.ts`, use the existing reload
+   error in `#applyAction` while backups are off and there is no settings load error. Retire the
+   retry on recovery or leaving the screen. Keep the normal in-flight and validation checks. Treat
+   the custom bucket from the committed request as held when the status omits its destinations.
+   Match its location and access key using `keepsHeldSecret` and clear the typed secret after save.
+   In `backup-screen.save-state.test.ts`, assert two unchanged submissions for a custom bucket,
+   with the second request omitting the secret. Exercise the same save path from the editor.
+   Keep `backup-screen.archive-destination.test.ts`'s cases where the stored settings are invalid.
+4. **Live setup pictures.** Use the isolated owned-Live fixture and synthetic authority replies in
+   `apps/server/src/first-fiscal-setup.e2e.test.ts`, with its setup-created recovery pack status.
+   Capture Backups and the notice strip at 390 px and desktop in both themes and languages. At phone
+   width, stack the card's rows and actions with **Print the recovery pack** full width at the end.
+   Keep the current master-key controls. Send the side-by-side pictures to Lane P before landing.
 
-Run the named tests test-first, then the affected dashboard and till guide checks. Update the
-English and Spanish Backups and Till notices guides, and record the retry exception in the design
-system. Remove the two completed bundles, their index rows and the resolved A1187 detail in the same
-PR. Allow about 125 changed product lines, 175 test lines and 40 guide/backlog lines. Finish and land
-after current-head CI and the picture review. Fiscal and restore code stay outside this PR.
+Run the named tests test-first. Update the English and Spanish guides for the tint and the retry,
+record the watcher's Forms exception and the strip tones in `docs/developers/design-system.md`, and
+remove both completed bundles, the index row and the resolved receipt detail. Keep the pictures in
+the lane receipts. Estimate 150 product, 280 test and 45 guide or backlog lines. The existing server
+routes, storage and fiscal work are outside this change.
