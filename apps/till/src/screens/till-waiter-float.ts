@@ -59,6 +59,15 @@ export class TillWaiterFloat extends LitElement {
       .quick wt-choice-tile::part(label) {
         text-align: center;
       }
+      .quick wt-choice-tile::part(check) {
+        display: none;
+      }
+      .from {
+        display: block;
+        margin-block-end: var(--wt-space-1);
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+      }
       .note {
         background: var(--wt-color-surface-lifted);
         border-radius: calc(var(--wt-radius-md) + var(--wt-space-1) / 2);
@@ -229,21 +238,7 @@ export class TillWaiterFloat extends LitElement {
       currency: "EUR",
       maximumFractionDigits: 0,
     });
-    return html` ${
-        withdrawal
-          ? html`<div class="quick" role="group" aria-label=${label}>
-              ${QUICK.map(
-                (amount) =>
-                  html`<wt-choice-tile
-                    .label=${currency.format(Number(amount))}
-                    .selected=${this.quick === amount}
-                    .disabled=${this.busy}
-                    @click=${() => this.#choose(amount)}
-                  ></wt-choice-tile>`,
-              )}
-            </div>`
-          : html`<p class="note">${t("waiter_float.count_note")}</p>`
-      }
+    return html` ${withdrawal ? nothing : html`<p class="note">${t("waiter_float.count_note")}</p>`}
       <div
         data-float-focus
         tabindex="-1"
@@ -256,6 +251,21 @@ export class TillWaiterFloat extends LitElement {
           ${hint ? html`<span slot="breakdown" id="float-hint">${hint}</span>` : nothing}
         </wt-amount-block>
       </div>
+      ${
+        withdrawal
+          ? html`<div class="quick" role="group" aria-label=${label}>
+              ${QUICK.map(
+                (amount) =>
+                  html`<wt-choice-tile
+                    .label=${currency.format(Number(amount))}
+                    .selected=${this.quick === amount}
+                    .disabled=${this.busy}
+                    @click=${() => this.#choose(amount)}
+                  ></wt-choice-tile>`,
+              )}
+            </div>`
+          : nothing
+      }
       <till-numeric-pad
         ascending
         .value=${this.quick === undefined ? this.input : ""}
@@ -330,7 +340,7 @@ export class TillWaiterFloat extends LitElement {
     );
     const step = stage === "review" ? "drawer_close.step_two" : "drawer_close.step_one";
     const subtitle = withdrawal
-      ? ""
+      ? this.operatorName
       : [this.operatorName, ...(stage === "review" ? [] : [this.printerName]), t(step)]
           .filter(Boolean)
           .join(" · ");
@@ -367,7 +377,7 @@ export class TillWaiterFloat extends LitElement {
           @wt-back=${() => void this.#dialog().requestClose("navigation")}
         ></wt-top-bar>
         <div class="content">
-          ${withdrawal ? html`<wt-card>${t("waiter_float.from")} · <strong>${this.printerName}</strong></wt-card>` : nothing}
+          ${withdrawal ? html`<div><span class="from">${t("waiter_float.from")}</span><wt-card>${this.printerName}</wt-card></div>` : nothing}
           ${
             stage === "start"
               ? this.busy

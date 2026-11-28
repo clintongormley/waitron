@@ -5,6 +5,7 @@ import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import type { TillShell } from "../widgets/till-shell.js";
 import "../till-app.js";
+import { mountEquipmentApp, signIn } from "../../test/equipment-app.js";
 
 const previousLocale = currentLocale();
 afterEach(() => {
@@ -24,6 +25,42 @@ const initial = {
   ],
 };
 const count = { counted: "200.00", expected: "203.40", difference: "-3.40", recounted: false };
+
+it("opens a withdrawal from More and replaces the suggested amount when staff type", async () => {
+  setLocale("en-GB");
+  const withdraw = vi.fn().mockResolvedValue({ floatId: "float", printerId: "bar" });
+  const { el } = await mountEquipmentApp({
+    readWaiterFloat: vi.fn().mockResolvedValue({ float: null }),
+    withdrawWaiterFloat: withdraw,
+    getDeviceEquipment: vi.fn().mockResolvedValue({
+      roles: [{ role: "cash_drawer", resolved: { id: "bar", name: "Bar drawer" } }],
+      drawerPrinterId: "bar",
+      opensDrawer: true,
+    }),
+  });
+  await signIn(el);
+  const menu = () =>
+    el.shadowRoot
+      ?.querySelector("till-shell")
+      ?.shadowRoot?.querySelector('[data-test="more-menu"]');
+  await vi.waitFor(() => expect(menu()?.shadowRoot?.querySelector("button")).toBeTruthy());
+  await userEvent.click(menu()!.shadowRoot!.querySelector("button")!);
+  await userEvent.click(page.getByRole("button", { name: "Take a float", exact: true }));
+
+  const panel = el.shadowRoot!.querySelector<TillWaiterFloat>("till-waiter-float")!;
+  await panel.updateComplete;
+  const amount = panel.shadowRoot!.querySelector("wt-amount-block")!;
+  expect(amount.textContent).toContain("€100.00");
+  const quick = panel.shadowRoot!.querySelector("wt-choice-tile")!;
+  expect(amount.getBoundingClientRect().bottom).toBeLessThan(quick.getBoundingClientRect().top);
+  await userEvent.keyboard("20{Enter}");
+  expect(withdraw).toHaveBeenCalledExactlyOnceWith({
+    amount: "20.00",
+    floatId: null,
+    printerId: "bar",
+    submissionId: expect.any(String),
+  });
+});
 
 it("shows a waiter what they hold in More, with settlement available on the drawer's till", async () => {
   setLocale("en-GB");
