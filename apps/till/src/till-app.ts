@@ -690,7 +690,6 @@ interface SplitRefusalReads {
   ended: AbortController;
 }
 
-/** A floor read's number, taken as it starts, and its start's `nextFloorMoment`. */
 interface TablesRead {
   number: number;
   startedAt: number;
@@ -720,14 +719,12 @@ const FLOOR_POLL_LIMIT_MS = 25_000;
 const SPLIT_REFUSAL_READ_LIMIT_MS = FLOOR_POLL_LIMIT_MS;
 /** Why a refused press's reads ended when the till left the page: they run again once it is back. */
 const SPLIT_READS_OFF_PAGE = "off the page";
-/** How often a handheld's sheet re-reads the bill while its own card payment is still pending. */
 const PENDING_REREAD_MS = 5_000;
 /** How long the full-invoice dialog waits for the delivery options before opening without them. */
 const INVOICE_OPTIONS_LIMIT_MS = 5_000;
 /** How long a sign-out waits for the request for the owed receipt before ending the server session,
  * which would refuse the request if it arrived first. */
 export const OWED_RECEIPT_WAIT_MS = 3_000;
-/** How long a sign-in waits for the server's answer to the sign-out before it, once that is sent. */
 export const SIGN_OUT_ANSWER_WAIT_MS = 3_000;
 
 async function settledWithin(work: Promise<unknown>, ms: number): Promise<void> {
@@ -936,7 +933,6 @@ function unknownAfterRefusalBeforeRoute(error: unknown, earlierUnanswered: boole
   return earlierUnanswered && refusedBeforeRoute(error);
 }
 
-/** What the pay card, and the presented bill's sheet, say of a refused whole payment. */
 function wholeTabErrorOf(
   error: unknown,
   tender: { manualCard: boolean },
@@ -948,7 +944,6 @@ function wholeTabErrorOf(
   return isPaymentsReceived(error) ? "bill.pay_with_bill_payments" : settlingErrorOf(error);
 }
 
-/** The sheet's words for a card the reader did not charge. */
 const PRESENTED_CARD_REFUSALS = {
   declined: "declined",
   network_unavailable: "card_network",
@@ -967,7 +962,6 @@ function seatedTables(tables: readonly TableState[], named: readonly string[]): 
   return [...held];
 }
 
-/** The side of a split whose count the server refused, by the field its refusal names. */
 function refusedSplitSide(
   refused: { code?: string; field?: string } | undefined,
 ): "staying" | "leaving" | undefined {
@@ -1048,7 +1042,6 @@ const STEP_DONE_REFUSALS = new Set([
   "device.forbidden_action",
 ]);
 
-/** A refused Done: the table refusals, and the step's and the device's own. */
 function stepDoneError(error: unknown): CounterError {
   const code = (error as { code?: unknown } | undefined)?.code;
   return typeof code === "string" && STEP_DONE_REFUSALS.has(code)
@@ -1168,7 +1161,6 @@ function overLimitOf(error: unknown): { overLimit: string } | undefined {
     : undefined;
 }
 
-/** A settle path's refusal shown in its own words rather than the generic `sale.error`. */
 function settleRefusalOf(error: unknown):
   | { overLimit: string }
   | { unsentBill: BillUnsent }
@@ -1197,7 +1189,6 @@ function settleRefusalOf(error: unknown):
   return overLimitOf(error);
 }
 
-/** Hand-over refusals shown in their code's own words. */
 const HAND_OVER_REFUSALS = new Set([
   "working_order.already_collected",
   "working_order.not_settled",
@@ -1419,7 +1410,6 @@ interface Adjusting {
   busy: boolean;
 }
 
-/** The presented bill's sheet, open on `billId`. */
 interface PresentedPaying {
   id: number;
   billId: string;
@@ -1555,13 +1545,11 @@ interface ServedCommand {
   names: string[];
 }
 
-/** When a table action was sent: its operator session, and how many table opens had begun. */
 interface Sent {
   session: number;
   opens: number;
 }
 
-/** What a split asked for, which a refusal hands back to its panel. */
 interface SplitSent {
   tableId: string;
   guestCounts: SplitTableDetail["guestCounts"];
@@ -1587,7 +1575,6 @@ interface ReadBills {
   balance?: Promise<boolean>;
 }
 
-/** "Fired: 2 groups. Held: 3 groups.", leaving out a clause with nothing in it. */
 function submittedText(tally: { fired: number; held: number; joined: number }): string {
   const count = (n: number, many: StringKey, one: StringKey) =>
     n === 0 ? [] : [countText(n, many, one)];
@@ -1667,7 +1654,6 @@ function saleRefusalOf(
   }
 }
 
-/** A tender the device's profile does not take. */
 function profileRefusalOf(
   error: unknown,
 ): { code: "device.cash_not_allowed" | "device.forbidden_action" } | undefined {
@@ -1897,12 +1883,10 @@ export class TillApp extends LitElement {
     `,
   ];
 
-  /** The HTTP face of the till. Defaults to a real same-origin client; a test injects a stub. */
   @property({ attribute: false }) api: TillApi = new TillApi();
   readonly #lookupInvoiceAddress: TillApi["addressLookup"] = (operation, signal) =>
     this.api.addressLookup(operation, signal);
 
-  /** Set by `main.ts`; undefined in tests that inject none. */
   @property({ attribute: false }) router?: ServerRouter;
 
   @property({ attribute: false }) reload: () => void = () => location.reload();
@@ -2255,7 +2239,6 @@ export class TillApp extends LitElement {
     this.#decideReload();
   };
 
-  /** Injectable so a test can assert the navigation without navigating the runner. */
   @property({ attribute: false }) navigate: (url: string) => void = (url) => location.assign(url);
 
   @state() private mainServerRefused = false;
@@ -2284,7 +2267,6 @@ export class TillApp extends LitElement {
     return { spareAnswering: spare?.answering ?? false };
   }
 
-  /** Repaints when the silence the router reports reaches `MAIN_SILENT_MS`. */
   #watchMainSilence(): void {
     clearTimeout(this.#mainSilentTimer);
     this.#mainSilentTimer = undefined;
@@ -2612,10 +2594,8 @@ export class TillApp extends LitElement {
   #browserLocaleVenue?: string;
   #localeList?: Awaited<ReturnType<TillApi["getLocales"]>>["locales"];
   #bootGeneration = 0;
-  /** The setup revision of the last setup applied. */
   #setupRevision?: string;
   #themeHash?: string;
-  /** A read of the setup a poll asked for, while it is out. */
   #setupRead?: Promise<void>;
   /** Each read of the setup is numbered when it is sent; an answer applies its venue values only
    * when no read sent after it has applied its own. */
@@ -2728,7 +2708,6 @@ export class TillApp extends LitElement {
   @state() private activeTabKey?: BuiltInScreen;
   /** The drill-in stacked over the shell's active tab, or undefined when the tab body is on top. */
   @state() private drill?: Drill;
-  /** The order screen is showing a table whose open has not finished. */
   @state() private tableOpening = false;
   @state() private tableMenuFirstRead?: FirstReadView;
   #openingMenuRead?: { cancel: () => void; retry: () => void };
@@ -2764,7 +2743,6 @@ export class TillApp extends LitElement {
       if (this.#openingMenuRead === current) this.#stopOpeningMenuRead();
     }
   }
-  /** D13: the table {@link #openTableFromEvent} is opening, highlighted on the bar while it loads. */
   @state() private openingTableId?: string;
   /** D12: the zone of the table a handheld last held; its Floor opens there while it shows it. */
   @state() private floorReturnZoneId?: string;
@@ -2794,7 +2772,6 @@ export class TillApp extends LitElement {
   /** The screen a kitchen display switched to after a refused press, shown for a while. */
   @state() private kitchenScreenSwitched?: KitchenScreenKind;
   #switchedTimer?: ReturnType<typeof setTimeout>;
-  /** Venue identity from `getTill` for the bill payment dialogs. */
   @state() private issuer?: TicketIssuer;
   @state() cloudEmergency?: TillInfo["cloudEmergency"];
   /** Offers available in the counter's current service zone. Each carries a distinct menu-item ID,
@@ -2942,7 +2919,6 @@ export class TillApp extends LitElement {
   #clockIntent?: ClockIntent;
   /** The draft of an order with no party, which is never saved. */
   #partylessDraft = new WorkingOrderStore();
-  /** The way staff chose for {@link #partylessDraft}; null while none was chosen. */
   #partylessDining: Dining | null = null;
   readonly #partylessOwner = {};
   #partylessScope?: DraftScope<string>;
@@ -2994,7 +2970,6 @@ export class TillApp extends LitElement {
   /** The draft may hold lines priced against a menu version that is not the live one, and has not
    * been compared with the live version since (D9). */
   #draftRefreshDue = false;
-  /** A read of the table's offers made before comparing the draft is out. */
   #draftRereading = false;
   /** The party whose groups {@link tabGroups} holds, once a read of them has finished. */
   #groupsReadFor: string | null = null;
@@ -3261,7 +3236,6 @@ export class TillApp extends LitElement {
   #tableMenuPending = false;
   #pendingTableMenus?: TillZoneMenu[];
   readonly #polledOccurrences = new Map<string, string | null>();
-  /** Per counter zone, the default menu its latest menu-state answer named. */
   readonly #polledDefaults = new Map<string, string | null>();
   #counterOfferRequest = 0;
   @state() private selectedMenuId = "";
@@ -3379,17 +3353,13 @@ export class TillApp extends LitElement {
    * server checks each permission itself. Reset at logout.
    */
   @state() private permissions: string[] = [];
-  /** The working-order id of the tab opened from the floor. */
   @state() private activeTabId?: string;
-  /** The table id of that tab. */
   @state() private activeTableId?: string;
-  /** What the order screen says once the bill on screen has left the party's bills (D11). */
   @state() private billGone: BillNotice | null = null;
   /** Parties whose + New bill this till has sent and not yet had answered. */
   @state() private newBillsOut: ReadonlySet<string> = new Set();
   /** The open tab's lines at their locked add-time prices; a tab does not re-price. */
   @state() private tabLines: TabLine[] = [];
-  /** The revision {@link tabLines} was read at. */
   @state() private tabRevision = 0;
   /** The order groups of {@link orderParty}, read with {@link tabLines}; empty with no party. */
   @state() private tabGroups: OrderGroup[] = [];
@@ -3398,7 +3368,6 @@ export class TillApp extends LitElement {
   /** {@link orderParty}'s Current orders, read with {@link tabGroups}; null with no party, or when
    * the read failed. */
   @state() private currentOrders: CurrentOrders | null = null;
-  /** The last read of {@link currentOrders} failed. */
   @state() private currentOrdersUnread = false;
   /** The bills whose kitchen tickets Reprint sent again since the table was opened. The server
    * reports a problem until the reprint prints, so the next opening of the table is the read that
@@ -3425,11 +3394,9 @@ export class TillApp extends LitElement {
   @state() private groupCommandBusy = false;
   /** Moved on each time a take-over the table screen asked for has answered, or failed. */
   @state() private takeOversAnswered = 0;
-  /** Why the take-over Split a table's panel asked for was refused. */
   @state() private splitTakeOverRefusal: string | TemplateResult | null = null;
   /** Finish table was refused because a bill of the party is unpaid. */
   @state() private finishRefused = false;
-  /** A name the server refused for the party, and why, which the table screen shows beside its field. */
   @state() private nameRefusal: { name: string; message: string } | null = null;
   @state() private billNameRefusal: { billId: string; name: string; message: string } | null = null;
   @state() private revealOtherDrafts = 0;
@@ -3493,7 +3460,6 @@ export class TillApp extends LitElement {
   @state() private result?: TillSaleResult;
   @state() private captureWarning: CaptureWarning | null = null;
   @state() private dismissedCardOutcome?: CardOutcome;
-  /** Whether the issuance-time original action is still available for the ticket currently shown. */
   @state() private originalReceiptAvailable = false;
   @state() private originalReceiptPrint?: OriginalReceiptPrint;
   @state() private originalReceiptBusy = false;
@@ -3594,7 +3560,6 @@ export class TillApp extends LitElement {
   #noticeReadApplied = 0;
   @state() private equipmentOpen = false;
   @state() private equipmentError: { code: string; field?: string } | null = null;
-  /** What another device took from this one, said until dismissed. */
   @state() private equipmentTaken: string | null = null;
   /** The profiles the device may be switched to, the active one first, as the server last said. */
   @state() private approvedProfiles: ProfileChoice[] = [];
@@ -3683,9 +3648,7 @@ export class TillApp extends LitElement {
   #equipmentRereads = 0;
   /** Either count above is not zero; the pay sheets hold charging on it. */
   @state() private equipmentBusy = false;
-  /** The pay sheet's own latest pick, which its field shows as saving. */
   @state() private payEquipmentSaving: { role: PayEquipmentRole; id: string } | null = null;
-  /** Why the pay sheet's own pick of a field was not saved, shown under that field. */
   @state() private payEquipmentErrors: Partial<Record<PayEquipmentRole, string>> = {};
   /** Each field's latest sheet pick; only that pick's failure is shown under the field. */
   #payEquipmentPicks: Record<PayEquipmentRole, number> = { card_terminal: 0, receipt: 0 };
@@ -3708,7 +3671,6 @@ export class TillApp extends LitElement {
   #equipmentReads = 0;
   #equipmentChanged = 0;
   #equipmentStale = false;
-  /** The open cancel, Comp or whole-bill discount dialog, with what the server last answered it. */
   @state() private adjusting: Adjusting | null = null;
   @state() private cancellingItem: CancellingItem | null = null;
   #cancelItems = 0;
@@ -3736,7 +3698,6 @@ export class TillApp extends LitElement {
   @state() private billBalance: BillBalance | null = null;
   @state() private overpaidBusy = false;
   #billBalanceRead = 0;
-  /** The open bill payment dialog, with what the server last answered it. */
   @state() private billPaying: BillPaying | null = null;
   @state() private deferredClosing: DeferredClosing | null = null;
   #deferredCloses = 0;
@@ -3748,7 +3709,6 @@ export class TillApp extends LitElement {
   #billPays = 0;
   #unansweredPayments = new Map<string, PendingBillPayment>();
   #paymentSends = new Map<string, number>();
-  /** The bill payment being sent on each bill, and the dialog that sent it. */
   #paymentsOut = new Map<
     string,
     { dialogId: number; shown: PendingBillPayment["shown"]; readerStop?: BillReaderStop }
@@ -3823,7 +3783,6 @@ export class TillApp extends LitElement {
   /** The people who may approve the cancel being sent; set, their PIN prompt is open. */
   @state() private cancelCreditApprovers?: StaffMember[];
   @state() private cancelCreditApproverError: ApproverRefusal | null = null;
-  /** The open refund dialog, over the bill payment dialog. */
   @state() private billRefunding: BillRefunding | null = null;
   #billRefunds = 0;
   /** The people who can approve the refund being confirmed; set, their PIN prompt is open. */
@@ -3942,9 +3901,7 @@ export class TillApp extends LitElement {
   @state() private invoiceRecipientSaved?: InvoiceDeliveryChoice;
   @state() private invoiceRecipientSavedRecipient?: InvoiceRecipientDetail["recipient"];
   @state() private invoiceRecipientRememberedAddress?: RememberedAddress;
-  /** The address fields last confirmed on this till, and the order they were for. */
   #rememberedAddress?: { orderId: string; address: RememberedAddress };
-  /** The delivery options are being read before the full-invoice dialog opens. */
   @state() private invoiceRecipientReading = false;
   private invoiceChoice?: { orderId: string; invoice: InvoiceRecipientDetail; saved?: true };
   /** The invoice type, customer and delivery stored on the Counter order last read into the basket,
@@ -3959,7 +3916,6 @@ export class TillApp extends LitElement {
   @state() private parking = false;
   /** Re-entry guard for {@link TillApp.#onPlaceOrder}; also disables Place while in flight. */
   @state() private placing = false;
-  /** A list whose refresh failed after a successful write, with its automatic retry's countdown. */
   @state() private refreshRetries: Partial<Record<RefreshList, RefreshRetry>> = NO_REFRESH_RETRIES;
   #refreshTimers = new Map<RefreshList, ReturnType<typeof setTimeout>>();
   readonly #counterListsAnswered = new Set<RefreshList>();
@@ -4072,7 +4028,6 @@ export class TillApp extends LitElement {
       this.barFloor.find((table) => table.id === this.activeTableId)?.zoneId ?? undefined;
   }
 
-  /** D12: {@link floorReturnZoneId} while the Floor shows that zone. */
   #floorReturnZone(): string | undefined {
     const zoneId = this.floorReturnZoneId;
     const navigation = this.#deviceNavigation();
@@ -7036,7 +6991,6 @@ export class TillApp extends LitElement {
     return { delivery: stored.invoiceDelivery, recipient: stored.recipient ?? null };
   }
 
-  /** Null when the read fails or outlasts {@link INVOICE_OPTIONS_LIMIT_MS}. */
   async #readInvoiceDeliveryOptions(orderId: string): Promise<InvoiceDeliveryOptions | null> {
     const limit = limited(INVOICE_OPTIONS_LIMIT_MS);
     try {
@@ -7284,7 +7238,6 @@ export class TillApp extends LitElement {
   }
 
   async #onCollectCard(event: Event, lateSend?: LateSend, closedZoneId?: string): Promise<void> {
-    // A tap ignored here is not counted and moves nothing.
     if (this.submitting) return;
     this.#cardAttemptsRunning++;
     try {
@@ -7678,7 +7631,6 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** True, after opening the dialog that says why, while a notice pauses payments. */
   #paymentsPaused(): boolean {
     if (!this.#paymentsWait) return false;
     this.paymentsPausedOpen = true;
@@ -9367,7 +9319,6 @@ export class TillApp extends LitElement {
     this.collectFlow = mode === "prepay" || mode === "ticket_then_pay" ? mode : undefined;
   }
 
-  /** The mode the basket's pay controls and receipt follow. */
   #basketFlow(): OrderFlow {
     return this.collectFlow ?? this.orderFlow;
   }
@@ -9977,7 +9928,6 @@ export class TillApp extends LitElement {
       : [...this.receiptLanguages, filedLanguage];
   }
 
-  /** The language staff chose or the order stored; undefined while the venue's applies. */
   #chosenReceiptLanguage(orderId: string): string | undefined {
     const choice = this.receiptLanguageChoice;
     return choice?.orderId === orderId ? choice.language : undefined;
@@ -10944,7 +10894,6 @@ export class TillApp extends LitElement {
     if (payReaderOf(equipment).kind === "ready") this.#readerLoss = null;
   }
 
-  /** The line above the sheet's row saying why it has no reader (design default 19). */
   #payReaderReason(): { line: string; hint: string | null } | null {
     if (this.#fixedPayReader() !== null) return null;
     return readerReasonOf(payReaderOf(this.deviceEquipment), this.#readerLoss);
@@ -11113,7 +11062,6 @@ export class TillApp extends LitElement {
     this.profileOpen = false;
   }
 
-  /** The parts of the till's setup that come from the venue. */
   #applyVenueSetup(till: TillInfo, asked: number): void {
     if (asked < this.#setupApplied) return;
     this.#setupApplied = asked;
@@ -11239,7 +11187,6 @@ export class TillApp extends LitElement {
     }
   }
 
-  /** The parts of the till's setup that come from the device's profile. */
   #applyProfileSetup(till: TillInfo, asked: number): void {
     this.#profileSetupApplied = asked;
     if ((this.#pendingProfileSetup?.asked ?? 0) <= asked) this.#pendingProfileSetup = undefined;
@@ -11692,7 +11639,6 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** Whether the open bill's Pay window offers Close as deferred payment. */
   #deferredOfferFor(open: BillPaying): DeferredOffer {
     if (open.surface === "counter") return this.#counterDeferredOffer(open);
     const bill = this.partyBills.find((row) => row.workingOrderId === open.billId);
@@ -11809,7 +11755,6 @@ export class TillApp extends LitElement {
     this.#openDeferred("bill", bill, open.visit, this.#deferredLabel(bill));
   }
 
-  /** The presented bill's Pay window's Close as deferred payment, as {@link #onBillPayDeferred}. */
   #onPresentedPayDeferred(): void {
     const open = this.#presentedNow();
     const bill = this.partyBills.find((row) => row.workingOrderId === open?.billId);
@@ -11850,13 +11795,11 @@ export class TillApp extends LitElement {
     return open?.id === id ? open : null;
   }
 
-  /** Sets the open window's fields, when it is still window `id`. */
   #setDeferred(id: number, fields: Partial<DeferredClosing>): void {
     const now = this.#deferredNow(id);
     if (now !== null) this.deferredClosing = { ...now, ...fields };
   }
 
-  /** Closes window `id` when it is still open. */
   #dropDeferred(id: number): void {
     if (this.#deferredNow(id) !== null) this.deferredClosing = null;
   }
@@ -12090,7 +12033,6 @@ export class TillApp extends LitElement {
     if (send.live()) this.errorKey = "deferred_close.already_closed";
   }
 
-  /** The till's own error from a failed draft save, as the window shows it. */
   #deferredSaid(): string {
     const said = this.#saidInDialog();
     return said?.text ?? codeMessage("draft.out_of_date");
@@ -12257,7 +12199,6 @@ export class TillApp extends LitElement {
     return presented === null ? undefined : `presented:${presented.id}`;
   }
 
-  /** Puts `message` under the role's field in the pay sheet, or clears it when null. */
   #setPayEquipmentError(role: PayEquipmentRole, message: string | null): void {
     const errors = { ...this.payEquipmentErrors };
     if (message === null) delete errors[role];
@@ -12520,7 +12461,6 @@ export class TillApp extends LitElement {
    * replaced. */
   #floorPoll?: AbortController;
 
-  /** One uncancelled poll read out at a time, cut off at {@link FLOOR_POLL_LIMIT_MS}. */
   async #pollFloor(): Promise<void> {
     if (this.#floorPoll !== undefined) return;
     const poll = new AbortController();
@@ -12691,7 +12631,6 @@ export class TillApp extends LitElement {
     this.requestUpdate();
   }
 
-  /** Settles once every left draft on `partyId` has had its save answered. */
   async #savesOutFor(partyId: string | undefined): Promise<void> {
     await Promise.all(
       [...this.#leavingDrafts].filter(([sync]) => sync.partyId === partyId).map(([, out]) => out),
@@ -13091,7 +13030,6 @@ export class TillApp extends LitElement {
     this.printProblems = problems;
   }
 
-  /** Whether the groups read numbered `read` is shown: false once a read that started later is. */
   #showGroups(read: number, groups: OrderGroup[], orders: CurrentOrders | null): boolean {
     if (read <= this.#groupsShown) return false;
     this.#groupsShown = read;
@@ -13959,7 +13897,6 @@ export class TillApp extends LitElement {
     }
   }
 
-  /** The floor, then the order's party from it, then the order's lines and bills. */
   async #reloadOrder(): Promise<void> {
     const refusal = this.#splitRefusalReading;
     await this.#reloadTables();
@@ -14206,7 +14143,6 @@ export class TillApp extends LitElement {
     return false;
   }
 
-  /** The party the open bill was read under, for a bill action. */
   #billRevisions(): BillRevisions {
     const own = this.orderParty;
     return own === null ? {} : { expectedPartyRevision: own.revision, partyId: own.id };
@@ -16475,7 +16411,6 @@ export class TillApp extends LitElement {
     return "read";
   }
 
-  /** The adjusted order's lines as last read; none when the counter's could not be read. */
   #adjustedLines(open: Adjusting): readonly TabLine[] {
     return open.surface === "table" ? this.tabLines : (this.counterLines?.lines ?? []);
   }
@@ -17814,7 +17749,6 @@ export class TillApp extends LitElement {
   >();
   /** Which screen a panel opened on: its send event's path is gone by the time a refusal answers. */
   readonly #splitScreens = new WeakMap<object, TillTableOrderScreen>();
-  /** What a refusal handed to the screen said, for the banner should the screen decline it. */
   #splitRefusalSaid?: CounterError;
   /** The latest refused press's reads. They end with its visit or at the next press, and a read
    * started as one of them keeps that record, so what happens to it never reaches a later read. */
@@ -19869,7 +19803,6 @@ export class TillApp extends LitElement {
     }`;
   }
 
-  /** The party closed by Finish table or an unpaid departure leaves the screen as Finish leaves it. */
   async #onTableClosed(partyId: string, visit: number, sent: Sent): Promise<void> {
     // Logout and a server switch leave `orderParty` set; a server switch leaves `#orderVisit` too,
     // so without this `#leaveTable` would unlock the till.
@@ -20050,7 +19983,6 @@ export class TillApp extends LitElement {
     }
   }
 
-  /** The people who can approve the departure in dialog `id` are read, and their PIN prompt opens. */
   async #askDepartureApprover(id: number): Promise<void> {
     const open = this.#departingNow(id);
     if (open === null) return;
@@ -20262,7 +20194,6 @@ export class TillApp extends LitElement {
     if (billId !== undefined) await this.#rereadAmounts(billId, asked.visit);
   }
 
-  /** The sign-in, server and party a press was sent under are still the current ones. */
   #mealEndPartyCurrent(asked: BillComposition): boolean {
     return (
       this.api === asked.api &&
@@ -20754,7 +20685,6 @@ export class TillApp extends LitElement {
     this.#returnToFloor();
   }
 
-  /** Clears the open order's bill, table and party without moving the screen. */
   #forgetParty(): void {
     this.differentPeopleConfirmation = null;
     this.mergeInvoiceAsk = null;
@@ -20925,7 +20855,6 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** {@link #billChoiceEdit} without the banner. */
   #billEditIfReady(billId: string): BillEditExpected | null {
     const sync = this.#draftSync;
     return this.#draftReady && sync?.partyId === this.orderParty?.id
@@ -21397,7 +21326,6 @@ export class TillApp extends LitElement {
     if (now !== null) this.presentedPaying = { ...now, refusal };
   }
 
-  /** A refusal on the sheet in the pay card's words. */
   #counterRefusal(error: CounterError): PayRefusal {
     const text = errorText(
       error,
@@ -21945,7 +21873,6 @@ export class TillApp extends LitElement {
     return open;
   }
 
-  /** The dialog as it is now, when it is still the one `id` names. */
   #billPayingNow(id: number): BillPaying | null {
     return this.billPaying?.id === id ? this.billPaying : null;
   }
@@ -22270,7 +22197,6 @@ export class TillApp extends LitElement {
 
   #unsentSaid?: PayRefusal;
 
-  /** The till's own error, as the dialog shows it over the banner it covers. */
   #saidInDialog(): PayRefusal | null {
     const error = this.errorKey ?? this.#mealEndErrorShown();
     if (error === undefined) return null;
@@ -22747,7 +22673,6 @@ export class TillApp extends LitElement {
       slipPaymentId,
       ...(paidOn === undefined ? {} : { returnTo }),
     });
-    // The paid order drops off the held list.
     if (open.surface === "counter")
       await this.#refreshAfterWrite("held", "refresh.held_after_sale");
     this.#rereadWaitingFor(open);
@@ -22950,7 +22875,6 @@ export class TillApp extends LitElement {
     this.billPaying = { ...now, refusal: { code, text: t(code) } };
   }
 
-  /** Refund pressed on a payment the dialog lists: the refund dialog opens over it. */
   #onBillRefund(event: Event): void {
     const { paymentId } = (event as CustomEvent<{ paymentId: string }>).detail;
     // The dialog offers Refund only on a payment of the balance it shows, and is under the refund
@@ -23059,7 +22983,6 @@ export class TillApp extends LitElement {
     else await this.#sendRefund(sending);
   }
 
-  /** The people who can approve the refund in dialog `id` are read, and their PIN prompt opens. */
   async #askRefundApprover(id: number): Promise<void> {
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
@@ -23090,7 +23013,6 @@ export class TillApp extends LitElement {
     await this.#sendRefund(open, { personId: override.personId, pin: override.pin });
   }
 
-  /** Sends the refund the dialog asked for, approved by `override` when one is given. */
   async #sendRefund(
     open: BillRefunding,
     override?: { personId: string; pin: string },
@@ -23511,7 +23433,7 @@ export class TillApp extends LitElement {
     const session = this.#operatorSession;
     try {
       await this.api.putLocale(code);
-      // The preference is saved; a detached till skips only the local repaint.
+      // The preference is saved. A detached till must leave the shared locale alone.
       if (!this.isConnected) return;
       if (session === this.#operatorSession) this.#dropSplitRefusalForLanguage(refusalAsked);
       setLocale(code);
@@ -23574,7 +23496,6 @@ export class TillApp extends LitElement {
     return this.submitting || this.placing || this.parking;
   }
 
-  /** A placed order is not open, so it offers no adjustment. */
   #basketStoredLines(): StoredLines | null {
     return this.stage === "order" ? this.counterLines : null;
   }
