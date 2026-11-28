@@ -9,6 +9,7 @@ import { pointerGestureCommands } from "@waitron/ui/src/vitest-pointer-gestures.
 import { probeOfflineNavigation } from "./test/offline-navigation.js";
 import { probeTillReload } from "./test/native-reload.js";
 import { holdDraftLine } from "./test/hold-draft-line.js";
+import { mousePressCommands } from "./test/mouse-press.js";
 import {
   startupEnginesFromEnv,
   venueThemeStartupProbe,
@@ -88,6 +89,7 @@ export default defineConfig({
         probeTillReload,
         probeOfflineNavigation,
         holdDraftLine,
+        ...mousePressCommands,
         emulateColorScheme,
         emulateForcedColors: async (context, forcedColors: "active" | "none" | null) => {
           const { page } = context as unknown as { page: PlaywrightPage };

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import type { CurrentOrderRow, CurrentOrders, TabLine } from "../api/kitchen-api.js";
 import { es } from "../i18n/strings.js";
@@ -21,6 +21,13 @@ import {
   sentGroup,
 } from "../../test/sent-row-fixtures.js";
 import "./sent-orders.js";
+
+declare module "vitest/browser" {
+  interface BrowserCommands {
+    mouseDownOn: (selector: string) => Promise<void>;
+    mouseUp: () => Promise<void>;
+  }
+}
 
 type Panel = LitElement & {
   scope: string;
@@ -462,6 +469,39 @@ it("sends nothing on one line whose quantity changed since it was drawn", async 
   one.click();
   expect(serves).toEqual([]);
 });
+
+it.each(["4.000", "2.000"])(
+  "a mouse press that went down on Serve 3 sends nothing when let go after the row redraws with %s, and a new press serves the new count",
+  async (quantity) => {
+    const el = await mount(sentCurrent([sentDish("bravas", { quantity: "3.000" })]));
+    const serves = collect(el, "serve-lines");
+    await tap(el, toggle("bravas"));
+    const rest = find(el, "[data-sent-serve=rest]")!;
+    expect(text(rest)).toBe("Serve 3");
+    let clicks = 0;
+    rest.addEventListener("click", () => clicks++);
+    await commands.mouseDownOn('till-sent-orders [data-sent-serve="rest"]');
+    try {
+      el.snapshot = {
+        ...el.snapshot!,
+        current: sentCurrent([sentDish("bravas", { quantity })]),
+      };
+      await el.updateComplete;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(find(el, "[data-sent-serve=rest]")).toBe(rest);
+      expect(text(rest)).toBe(`Serve ${Number.parseInt(quantity)}`);
+    } finally {
+      await commands.mouseUp();
+    }
+    await el.updateComplete;
+    expect(clicks).toBe(1);
+    expect(serves).toEqual([]);
+    await tap(el, "[data-sent-serve=rest]");
+    expect(serves).toEqual([
+      { items: [{ lineId: "bravas", quantity: String(Number.parseInt(quantity)) }] },
+    ]);
+  },
+);
 
 const bravasLine: TabLine = {
   ...burgerLine("bravas", 1),

@@ -142,6 +142,8 @@ export class OpenSentRow {
 export interface SentOpenView {
   row: SentRow;
   busy: boolean;
+  /** A pointer going down on a Serve button, before its click. */
+  press: (serve: SentServe, event: PointerEvent) => void;
   serve: (serve: SentServe, event: Event) => void;
   details: (event: Event) => void;
 }
@@ -165,6 +167,7 @@ export function sentOpenControls(view: SentOpenView): TemplateResult {
           part="opened-serve"
           data-sent-serve=${each.kind}
           ?disabled=${view.busy}
+          @pointerdown=${(event: PointerEvent) => view.press(each, event)}
           @click=${(event: Event) => view.serve(each, event)}
           >${serveWords(each)}</wt-button
         >`,

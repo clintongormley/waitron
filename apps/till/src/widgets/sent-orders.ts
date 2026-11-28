@@ -188,7 +188,13 @@ export class TillSentOrders extends LitElement {
   };
   @state() private dragging: string | null = null;
   #headingPress?: { id: string; target: EventTarget; expected: HeldOrder };
-  readonly #startPointer = () => this.#releaseHeading();
+  /** The Serve button a pointer went down on and what it offered then: a redraw keeps the button
+   * and rebinds its click to the new draw, so the release is checked against this. */
+  #servePress?: { target: EventTarget; shown: string };
+  readonly #startPointer = () => {
+    this.#servePress = undefined;
+    this.#releaseHeading();
+  };
   readonly #endFocusHold = () => {
     this.#focusAfterServe = undefined;
   };
@@ -446,17 +452,35 @@ export class TillSentOrders extends LitElement {
       this.renderRoot.querySelector("li[data-open]")?.contains(button) === true
     );
   }
-  /** Sends `serve` only while every portion of `row` stands in the live list as `drawn`. */
-  #serveRow(row: SentRow, serve: SentServe, drawn: string, opening: string, event: Event): void {
+  /** Sends `serve` only while every portion of `row` stands in the live list as `drawn`, and, for a
+   * click from a pointer that went down on the button, only when it offered the same, `shown`, as
+   * the pointer went down. A click with no press recorded, as an assistive technology may send, is
+   * checked at the click alone, as a key's is. */
+  #serveRow(
+    row: SentRow,
+    serve: SentServe,
+    drawn: string,
+    shown: string,
+    opening: string,
+    event: Event,
+  ): void {
+    const press = this.#servePress;
+    this.#servePress = undefined;
     if (!this.isConnected || this.busy || !this.#fromOpenRow(row, opening, event)) return;
+    const pointer = (event as MouseEvent).detail !== 0;
+    if (
+      pointer &&
+      press !== undefined &&
+      (press.target !== event.currentTarget || press.shown !== shown)
+    )
+      return;
     const live = this.#model()
       ?.sections.flatMap((section) => section.rows)
       .find((each) => each.id === row.id);
     if (live === undefined || sentRowDrawn(live, this.lines) !== drawn) return;
     this.#open.serving(opening, live);
     this.#dispatch("serve-lines", { items: serve.items.map((item) => ({ ...item })) });
-    const fromKeys = (event as MouseEvent).detail === 0;
-    if (fromKeys && (this.renderRoot as ShadowRoot).activeElement === event.currentTarget)
+    if (!pointer && (this.renderRoot as ShadowRoot).activeElement === event.currentTarget)
       this.#focusAfterServe = {
         opening,
         kind: serve.kind,
@@ -737,10 +761,15 @@ export class TillSentOrders extends LitElement {
   }
   #openControls(row: SentRow, opening: string): TemplateResult {
     const drawn = sentRowDrawn(row, this.lines);
+    const shown = (serve: SentServe) => JSON.stringify([serve, drawn]);
     return sentOpenControls({
       row,
       busy: this.busy,
-      serve: (serve, event) => this.#serveRow(row, serve, drawn, opening, event),
+      press: (serve, event) => {
+        if (event.currentTarget !== null)
+          this.#servePress = { target: event.currentTarget, shown: shown(serve) };
+      },
+      serve: (serve, event) => this.#serveRow(row, serve, drawn, shown(serve), opening, event),
       details: (event) => {
         if (this.#fromOpenRow(row, opening, event)) this.#info(row);
       },
