@@ -66,6 +66,18 @@ function tableDetails(table: TableState, name: string): TemplateResult {
     }`;
 }
 
+function tableCount(
+  tables: TableState[],
+  label: string,
+  card: ListActions["card"],
+): TemplateResult {
+  if (tables.length === 0) return html`<p class="floor-job-count">${label}</p>`;
+  return html`<details class="floor-job-tables">
+    <summary class="floor-job-count">${label}</summary>
+    <div class="grid">${tables.map(card)}</div>
+  </details>`;
+}
+
 export function floorJobList(
   jobs: ReturnType<typeof floorJobs>,
   now: number,
@@ -172,18 +184,8 @@ export function floorJobList(
             </ul>
           `
     }
-    <details class="floor-job-tables">
-      <summary>
-        ${countText(jobs.calm.length, "floor.job_seated_count", "floor.job_seated_one")}
-      </summary>
-      <div class="grid">${jobs.calm.map(actions.card)}</div>
-    </details>
-    <details class="floor-job-tables">
-      <summary>
-        ${countText(jobs.free.length, "floor.job_free_count", "floor.job_free_one")}
-      </summary>
-      <div class="grid">${jobs.free.map(actions.card)}</div>
-    </details>
+    ${tableCount(jobs.calm, countText(jobs.calm.length, "floor.job_seated_count", "floor.job_seated_one"), actions.card)}
+    ${tableCount(jobs.free, countText(jobs.free.length, "floor.job_free_count", "floor.job_free_one"), actions.card)}
   </div>`;
 }
 
@@ -200,7 +202,7 @@ export const floorJobListStyles = css`
     text-transform: uppercase;
   }
   .floor-job-station,
-  .floor-job-tables summary,
+  .floor-job-count,
   .floor-job-undo:not(:has(span:empty)) {
     display: flex;
     justify-content: space-between;
@@ -211,7 +213,7 @@ export const floorJobListStyles = css`
     border-block-end: 1px solid var(--wt-color-border);
   }
   .floor-job-station,
-  .floor-job-tables summary {
+  .floor-job-count {
     font-size: calc((var(--wt-font-size-md) + var(--wt-menu-row-label-size)) / 2);
   }
   .floor-job-station span {
@@ -293,10 +295,12 @@ export const floorJobListStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-md);
   }
-  .floor-job-tables summary {
-    cursor: pointer;
+  .floor-job-count {
     color: var(--wt-color-text-muted);
     min-block-size: var(--wt-tap-min);
+  }
+  .floor-job-tables summary {
+    cursor: pointer;
   }
   .floor-job-tables summary::after {
     content: "›";

@@ -74,6 +74,7 @@ async function fixture({
   served = 0,
   weighed = false,
   extras = false,
+  plainAlongside = false,
   legacyQuantity = false,
   held = false,
   madeHere = false,
@@ -83,6 +84,7 @@ async function fixture({
   served?: number;
   weighed?: boolean;
   extras?: boolean;
+  plainAlongside?: boolean;
   legacyQuantity?: boolean;
   held?: boolean;
   madeHere?: boolean;
@@ -96,6 +98,7 @@ async function fixture({
         quantity: weighed ? "0.350" : "3",
         ...(extras ? { olives: 2 } : {}),
       },
+      ...(plainAlongside ? [{ name: "Pizza", quantity: "1" }] : []),
     ],
     { release: held ? "hold" : "fire", shape: "grouped" },
   );
@@ -169,27 +172,27 @@ describe("the Floor’s station collection rows", () => {
   it("names the active quantity left and sends the exact amount after a cancellation and partial serve", async () => {
     const order = await fixture({ cancelled: 1000, served: 1000 });
     const { lines } = await snapshot(order.billId);
-    expect(await rowsFor(order)).toMatchObject([
-      {
-        stationId: venue.stationId,
-        collection: {
-          dishes: [{ name: "Pizza", quantity: "1.000" }],
-          items: [{ lineId: lines[0]!.id, quantity: "1.000" }],
-        },
-      },
-    ]);
+    const rows = await rowsFor(order);
+    expect(rows.map((row) => row.stationId)).toEqual([venue.stationId]);
+    expect(rows[0]?.collection).toEqual({
+      dishes: [{ name: "Pizza", quantity: "1.000" }],
+      items: [{ lineId: lines[0]!.id, quantity: "1.000" }],
+    });
   });
 
-  it("names a ready extra at its own station and leaves split preparations to the order", async () => {
-    const order = await fixture({ extras: true, cancelled: 1000, served: 1000 });
+  it("offers no partial Collected on a station row containing plain and split dishes", async () => {
+    const order = await fixture({ extras: true, plainAlongside: true });
     const rows = await rowsFor(order);
     expect(rows).toHaveLength(2);
     expect(rows.find((row) => row.stationId === extraStationId)?.collection).toEqual({
-      dishes: [{ name: "Olives", quantity: "2.000" }],
+      dishes: [{ name: "Olives", quantity: "6.000" }],
       items: null,
     });
     expect(rows.find((row) => row.stationId === venue.stationId)?.collection).toEqual({
-      dishes: [{ name: "Pizza", quantity: "1.000" }],
+      dishes: [
+        { name: "Pizza", quantity: "3.000" },
+        { name: "Pizza", quantity: "1.000" },
+      ],
       items: null,
     });
   });
@@ -203,12 +206,12 @@ describe("the Floor’s station collection rows", () => {
         .set({ state: "queued", readyAt: null, firedAt: null, requestedAt: null })
         .where(eq(ticketItems.workingOrderLineId, extra.id)),
     );
-    expect(await rowsFor(order)).toMatchObject([
-      {
-        stationId: venue.stationId,
-        collection: { dishes: [{ name: "Pizza", quantity: "3.000" }], items: null },
-      },
-    ]);
+    const rows = await rowsFor(order);
+    expect(rows.map((row) => row.stationId)).toEqual([venue.stationId]);
+    expect(rows[0]?.collection).toEqual({
+      dishes: [{ name: "Pizza", quantity: "3.000" }],
+      items: null,
+    });
   });
 });
 

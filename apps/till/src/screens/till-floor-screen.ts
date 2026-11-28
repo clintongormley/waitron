@@ -157,7 +157,7 @@ import { helpAnchorStyles, helpBadge } from "../widgets/help-badge.js";
 
 import { floorJobList, floorJobListStyles } from "./floor-job-list.js";
 import { floorJobs } from "../state/floor-jobs.js";
-import { FloorJobActions, type FloorServeAnswer } from "../state/floor-job-actions.js";
+import { FloorJobActions, type FloorServeSettled } from "../state/floor-job-actions.js";
 
 import {
   WAITING,
@@ -886,8 +886,7 @@ export class TillFloorScreen extends LitElement {
    * property, not `canChangeToday`: Done must not follow if today's floor gets its own action. */
   @property({ attribute: false }) canMarkSteps = false;
   @property({ attribute: false }) canCollectFloorJobs = false;
-  @property({ attribute: false }) floorServeAnswered?: FloorServeAnswer;
-  @property({ attribute: false }) refreshFloorJobs?: () => Promise<boolean>;
+  @property({ attribute: false }) floorServeSettled?: FloorServeSettled;
   readonly #jobActions = new FloorJobActions(this, (cause) => {
     this.refusal = cause === null ? null : this.#refusalText((cause ?? {}) as Refused);
   });

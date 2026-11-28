@@ -69,24 +69,7 @@ it("ticks the minutes of a second job even when collection leads the same table"
   }
 });
 
-it("paints a collection row with its own station’s warning once its wait reaches the limit", async () => {
-  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
-    tables: [seated({ signals: [ready] })],
-    zones: [zone],
-    useFloorFooter: true,
-    now,
-  });
-  const row = el.shadowRoot!.querySelector<HTMLElement>('[data-job="ready"]')!;
-  const edge = () => getComputedStyle(row).borderInlineStartColor;
-  expect(getComputedStyle(row).borderInlineStartWidth).toBe("6px");
-  const fresh = edge();
-  el.now = now + 60_000;
-  await el.updateComplete;
-  expect(edge()).not.toBe(fresh);
-  expect(row.textContent).toContain("3 min");
-});
-
-it("uses the approved title size and clears with the warning colour", async () => {
+it("uses the approved title and strip sizes, and colours clearing and overdue collection as warnings", async () => {
   const clearing = table({
     id: "t6",
     label: "6",
@@ -97,13 +80,19 @@ it("uses the approved title size and clears with the warning colour", async () =
     tables: [seated({ signals: [ready] }), clearing],
     zones: [zone],
     useFloorFooter: true,
-    now: now + 60_000,
+    now,
   });
   const root = el.shadowRoot!;
-  const warning = root.querySelector('[data-job="ready"]')!;
+  expect(root.querySelector(".floor-job-tables summary")).toBeNull();
+  const collection = root.querySelector('[data-job="ready"]')!;
+  const edge = () => getComputedStyle(collection).borderInlineStartColor;
+  const fresh = edge();
+  expect(getComputedStyle(collection).borderInlineStartWidth).toBe("6px");
+  el.now = now + 60_000;
+  await el.updateComplete;
+  expect(edge()).not.toBe(fresh);
+  expect(collection.textContent).toContain("3 min");
   const clear = root.querySelector('[data-job="clearing"]')!;
   expect.soft(getComputedStyle(clear.querySelector(".floor-job-title")!).fontSize).toBe("16px");
-  expect(getComputedStyle(clear).borderInlineStartColor).toBe(
-    getComputedStyle(warning).borderInlineStartColor,
-  );
+  expect(getComputedStyle(clear).borderInlineStartColor).toBe(edge());
 });

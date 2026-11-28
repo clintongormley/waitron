@@ -3993,7 +3993,7 @@ export const es: Record<StringKey, string> = {
   "floor.job_other": "Otras tareas",
   "floor.job_collected": "Recogido",
   "floor.job_collected_table": "Recogido para {table}",
-  "floor.job_cleared": "Recogida",
+  "floor.job_cleared": "Mesa recogida",
   "floor.job_table_count": "{n} mesas",
   "floor.job_table_one": "1 mesa",
   "floor.job_guest": "1 comensal",

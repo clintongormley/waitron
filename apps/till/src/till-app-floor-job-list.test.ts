@@ -1,7 +1,16 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { page } from "vitest/browser";
 import type { TableSignal } from "@waitron/shared";
-import { held, mountApp, seated, shell, till, toFloor } from "../test/party-app-fixture.js";
+import {
+  api,
+  held,
+  mountApp,
+  seated,
+  shell,
+  tableOrder,
+  till,
+  toFloor,
+} from "../test/party-app-fixture.js";
 import type { TillApi } from "./api/client.js";
 import type { CapabilityFlag } from "./layout.js";
 import { pageAt, resetPage } from "./widgets/test-helpers.js";
@@ -29,11 +38,10 @@ async function phone(
   capabilities: CapabilityFlag[] = ["take-orders", "hand-over-orders"],
 ) {
   await pageAt(390, 844);
+  const formFactor = "phone-portrait";
   const { el } = await mountApp({
-    getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait", capabilities }),
-    getDeviceIdentity: vi
-      .fn()
-      .mockResolvedValue({ deviceId: "phone", formFactor: "phone-portrait" }),
+    getTill: vi.fn(async () => ({ ...till, formFactor, capabilities })),
+    getDeviceIdentity: vi.fn(async () => ({ deviceId: "phone", formFactor })),
     ...overrides,
   });
   await toFloor(el);
@@ -84,9 +92,10 @@ it("sends the displayed quantity and revision, rereads the floor and can undo th
 
 it("offers Undo while the completed collection’s Floor read is still waiting", async () => {
   const read = held();
-  const before = [seated({ signals: [ready] })];
   let waiting = false;
-  const getTablesState = vi.fn(() => (waiting ? read.call() : Promise.resolve(before)));
+  const getTablesState = vi.fn(async () =>
+    waiting ? read.call() : [seated({ signals: [ready] })],
+  );
   const markServed = vi.fn(async () => {
     waiting = true;
     return { revision: 4 };
@@ -108,16 +117,32 @@ it("offers Undo while the completed collection’s Floor read is still waiting",
   }
 });
 
+it("applies a completed Floor collection to the order opened while it was sending", async () => {
+  const serve = held();
+  const getTablesState = vi.fn().mockResolvedValue([seated({ signals: [ready] })]);
+  const el = await phone({ getTablesState, markServed: serve.call });
+  await collect().click();
+  await page.getByRole("button", { name: /4.*Lager/ }).click();
+  await vi.waitFor(() => expect(tableOrder(el)?.party?.revision).toBe(3));
+  expect(el.shadowRoot!.querySelector("till-floor-screen")).toBeNull();
+
+  const floorReads = getTablesState.mock.calls.length;
+  const orderReads = vi.mocked(api.getTabLines).mock.calls.length;
+  serve.answer.settle({ revision: 4 });
+  await vi.waitFor(() => expect(tableOrder(el)?.party?.revision).toBe(4));
+  expect(getTablesState.mock.calls.length).toBeGreaterThan(floorReads);
+  expect(vi.mocked(api.getTabLines).mock.calls.length).toBeGreaterThan(orderReads);
+});
+
 it("shows a collection refusal and refreshes without offering Undo", async () => {
   const markServed = vi.fn().mockRejectedValue({ code: "party.out_of_date" });
   const getTablesState = vi.fn().mockResolvedValue([seated({ signals: [ready] })]);
   await phone({ markServed, getTablesState });
   const before = getTablesState.mock.calls.length;
 
-  await userEvent.click(collect());
-  await expect
-    .element(page.getByText(codeMessage("party.out_of_date"), { exact: true }))
-    .toBeVisible();
+  await collect().click();
+  const refusal = page.getByText(codeMessage("party.out_of_date"), { exact: true });
+  await expect.element(refusal).toBeVisible();
   expect(getTablesState.mock.calls.length).toBeGreaterThan(before);
   expect(undo().query()).toBeNull();
 });

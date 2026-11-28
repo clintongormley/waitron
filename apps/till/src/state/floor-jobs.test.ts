@@ -32,31 +32,21 @@ it("sorts stations by name and a station’s tables by oldest ready time, unknow
   );
   const jobs = floorJobs([table4, table7, table9], now);
   expect(
-    jobs.stations.map((rows) => rows.map(({ station, name }) => [station.stationName, name])),
-  ).toEqual([
-    [
-      ["Bar", "9"],
-      ["Bar", "7"],
-      ["Bar", "4"],
-    ],
-    [["Kitchen", "4"]],
-  ]);
+    jobs.stations.map((rows) =>
+      rows.map(({ station, name }) => `${station.stationName} ${name}`).join(", "),
+    ),
+  ).toEqual(["Bar 9, Bar 7, Bar 4", "Kitchen 4"]);
 });
 
 it("groups shared jobs once, keeps local steps and includes a reserved table in the free count", () => {
-  const signal = ready(["Bar", 3]);
-  const readyRows: TableSignal[] = [signal, { kind: "held", count: 2 }];
+  const readyRows: TableSignal[] = [ready(["Bar", 3]), { kind: "held", count: 2 }];
   const first = seated({ signals: [...readyRows, dueStepSignal("Offer water", at(2))] });
   const second = seated({
     id: "t5",
     label: "5",
     signals: [...readyRows, dueStepSignal("Bring bread", at(1))],
   });
-  const booked = table({
-    id: "t6",
-    label: "6",
-    nextReservation: { time: "21:30" },
-  });
+  const booked = table({ id: "t6", label: "6", nextReservation: { time: "21:30" } });
   const calm = seated({ id: "t8", label: "8" }, { id: "v8", tableIds: ["t8"] });
   const jobs = floorJobs([first, second, booked, calm], now);
 

@@ -51,7 +51,7 @@ import {
 } from "./state/late-send.js";
 import { ZoneMenuMemory, type ZoneMenuIdentity } from "./state/zone-menu-memory.js";
 import { menusMoved, ZoneOfferIndex } from "./state/zone-offer-index.js";
-import type { FloorServeAnswer } from "./state/floor-job-actions.js";
+import type { FloorServeSettled } from "./state/floor-job-actions.js";
 import { floorViewChoices, type FloorViewChoices } from "./state/floor-view-memory.js";
 import {
   rememberedFloorPlan,
@@ -15263,9 +15263,19 @@ export class TillApp extends LitElement {
     });
   }
 
-  readonly #floorServeAnswered: FloorServeAnswer = (partyId, items, sent, revision) => {
-    this.#notePartyRevision(partyId, revision);
-    if (items !== null) this.#takeServedFromMealEnd(partyId, items, sent, revision);
+  readonly #floorServeSettled: FloorServeSettled = async ({ api, session }, partyId, answer) => {
+    if (!this.isConnected || api !== this.api || session !== this.#operatorSession) return;
+    if (answer !== undefined) {
+      const { items, sent, revision } = answer;
+      this.#notePartyRevision(partyId, revision);
+      if (items !== null) this.#takeServedFromMealEnd(partyId, items, sent, revision);
+    }
+    await Promise.all([
+      this.#refreshFloor(),
+      answer && this.orderParty?.id === partyId && this.#orderScreenShown()
+        ? this.#loadTabLines()
+        : undefined,
+    ]);
   };
 
   /** A serve sent from the revision a not-served list describes takes what it served off the list,
@@ -23706,8 +23716,7 @@ export class TillApp extends LitElement {
         .canChangeToday=${!signingIn && this.capabilities.includes("take-orders")}
         .canMarkSteps=${!signingIn && this.capabilities.includes("take-orders")}
         .canCollectFloorJobs=${!signingIn && this.capabilities.includes("hand-over-orders")}
-        .floorServeAnswered=${this.#floorServeAnswered}
-        .refreshFloorJobs=${() => this.#refreshFloor()}
+        .floorServeSettled=${this.#floorServeSettled}
         .handheld=${kindOfFormFactor(this.formFactor ?? "") === "handheld"}
         .viewMemory=${this.#floorViewChoices()}
       ></till-floor-screen>`;

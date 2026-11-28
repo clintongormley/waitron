@@ -3,20 +3,18 @@ import type { TillApi } from "../api/client.js";
 import type { FloorCollectionJob } from "./floor-jobs.js";
 
 type Items = Parameters<TillApi["markServed"]>[1];
-export type FloorServeAnswer = (
+export type FloorServeSettled = (
+  scope: Scope,
   partyId: string,
-  items: Items | null,
-  sent: number,
-  revision: number,
-) => void;
+  answer?: { items: Items | null; sent: number; revision: number },
+) => Promise<void>;
 
 interface Host extends ReactiveControllerHost {
   api?: TillApi;
   operatorSession: number;
   isConnected: boolean;
   canCollectFloorJobs: boolean;
-  floorServeAnswered?: FloorServeAnswer;
-  refreshFloorJobs?: () => Promise<boolean>;
+  floorServeSettled?: FloorServeSettled;
 }
 
 interface Scope {
@@ -99,38 +97,36 @@ export class FloorJobActions implements ReactiveController {
     const { partyId, items, revision } = collection;
     try {
       const command = { expectedPartyRevision: revision, submissionId: crypto.randomUUID() };
+      let outcome: Parameters<FloorServeSettled>[2];
       try {
         const answer = undo
           ? await api.unmarkServed(partyId, items, command)
           : await api.markServed(partyId, items, command);
-        if (!current()) return;
-        this.host.floorServeAnswered?.(partyId, undo ? null : items, revision, answer.revision);
-        clearTimeout(this.#timer);
-        this.#undo = undo
-          ? undefined
-          : {
-              scope,
-              collection: { ...collection, revision: answer.revision },
-              until: Date.now() + UNDO_MS,
-            };
-        if (!undo)
-          this.#timer = setTimeout(() => {
-            this.#undo = undefined;
-            this.host.requestUpdate();
-          }, UNDO_MS);
+        outcome = { items: undo ? null : items, sent: revision, revision: answer.revision };
+        if (current()) this.#offerUndo(scope, collection, undo, answer.revision);
       } catch (error) {
         if (current()) this.refusal(error);
       }
-      if (current()) {
-        scope.refreshing = true;
-        this.host.requestUpdate();
-        await this.host.refreshFloorJobs?.();
-      }
+      scope.refreshing = true;
+      if (current()) this.host.requestUpdate();
+      await this.host.floorServeSettled?.(scope, partyId, outcome);
     } finally {
       if (this.#running === scope) {
         this.#running = undefined;
         this.host.requestUpdate();
       }
     }
+  }
+
+  #offerUndo(scope: Scope, collection: Collection, undone: boolean, revision: number): void {
+    clearTimeout(this.#timer);
+    this.#undo = undone
+      ? undefined
+      : { scope, collection: { ...collection, revision }, until: Date.now() + UNDO_MS };
+    if (!undone)
+      this.#timer = setTimeout(() => {
+        this.#undo = undefined;
+        this.host.requestUpdate();
+      }, UNDO_MS);
   }
 }
