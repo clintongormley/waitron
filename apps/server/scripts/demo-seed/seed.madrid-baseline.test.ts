@@ -3127,7 +3127,12 @@ for (const locale of ["en", "es"] as const) {
               ...shared.added.menu_version_images!,
               ...setMenus.added.menu_version_images,
             ],
-            kitchen_courses: NEW_COURSES.map((name, index) => [courseKey(name), index + 4]),
+            kitchen_courses: NEW_COURSES.map((name, index) => [
+              courseKey(name),
+              index + 4,
+              name === NEW_COURSES[0] ? 1 : 0,
+              10,
+            ]),
           },
         };
         const beforeOffers = madridWithDroppedColumns(
