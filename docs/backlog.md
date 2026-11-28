@@ -519,6 +519,15 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   is refused. Also fixes `wt-data-table`'s search placeholder contrast and phone focus. Not started.
   [Design](superpowers/specs/2026-11-28-units-screen-design.md)
 
+- **A1649. Extras and Options become two pages, and their editors get clearer (owner, 28 November
+  2026).** The Modifiers screen splits into **Extras** and **Options** sidebar pages, each with a
+  sentence saying what it is for and a link to the other; "Modifiers" leaves all visible text (the
+  product editor's group becomes "Extras and options", the till's button "Choices"). A typed extras
+  price is marked as set here; on a phone each extra is a two-line card with prices lined up;
+  options are added by typing; Delete asks through `wt-delete-dialog`; the shared table's sort
+  headings reach the tap size. Builds on A1647's shared changes. Not started.
+  [Design](superpowers/specs/2026-11-28-extras-and-options-pages.md)
+
 
 ### Service periods, opening hours and departments
 
