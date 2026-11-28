@@ -25,7 +25,7 @@ export interface DiscoveryDeps {
   serveBoxCa?: boolean;
   /** Asked for each connection page and write; never asked when `serveBoxCa` is false, which refuses them. */
   repairAllowed?: (c: Context) => boolean;
-  /** Read on each trust-page view and each discovery read; absent where no venue-name watch runs. */
+  /** Read on each certificate page view and each discovery read; absent where no venue-name watch runs. */
   venueNameState?: () => VenueNameState;
   notSetUp?: boolean;
   /** Injected for tests. */
@@ -75,6 +75,7 @@ export function mountDiscovery(app: Hono, deps: DiscoveryDeps, log: Logger): voi
       log,
       repairAllowed: deps.serveBoxCa === false ? false : (deps.repairAllowed ?? true),
       notSetUp: deps.notSetUp,
+      venueNameState: deps.venueNameState,
     },
     false,
   );

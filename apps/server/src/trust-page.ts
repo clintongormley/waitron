@@ -33,7 +33,10 @@ export interface TrustPageInput extends CertificateDetails {
   httpsUrl: string;
   /** The server's guess, from `detectTrustDevice`; the page may replace "linux" in the browser. "unknown" opens none. */
   device: DeviceId | "unknown";
-  /** This box's own HTTPS origin, offered first because another box answers `httpsUrl`'s name. */
+  /**
+   * This box's own HTTPS origin, offered first because another box answers `httpsUrl`'s name; with
+   * `notSetUp`, the page leads with it for a person adding a spare.
+   */
   ownAddress?: string;
   /** Set only on a box with no node identity (`WAITRON_NODE_ID` unset). */
   notSetUp?: boolean;
@@ -160,7 +163,9 @@ export function renderTrustPage(input: TrustPageInput): string {
   const httpsUrl = ownAddress
     ? ownAddress + input.httpsUrl.slice(new URL(input.httpsUrl).origin.length)
     : input.httpsUrl;
-  const lead = ownAddress
+  // Only a box in setup mode is one a person adding a spare would open.
+  const spareLead = ownAddress !== undefined && notSetUp === true;
+  const lead = spareLead
     ? `<p>${words.spareLead(`<a href="${escapeHtml(httpsUrl)}">${escapeHtml(ownAddress)}</a>`)}</p>\n`
     : "";
   const urlItems = reachUrls
@@ -211,7 +216,7 @@ code, a { overflow-wrap: anywhere; }
 </style><script>${PAGE_THEME_SCRIPT}</script></head><body><main>
 <div class="logo">${TRUST_PAGE_LOGO_SVG}</div>
 <h1>${words.heading}</h1>
-${lead}<p>${words.intro(Boolean(ownAddress))}</p>
+${lead}<p>${words.intro(spareLead)}</p>
 ${steps}
 <section class="go"><h2>${caAvailable ? (input.previousCertificate ? 4 : 3) : 2}. ${words.open}</h2>
 <p>${words.openHelp}</p>

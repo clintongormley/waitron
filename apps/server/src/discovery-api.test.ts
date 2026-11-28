@@ -132,7 +132,7 @@ it("trust page leads a spare to this box's own address only while another box an
   const d = await stateDirWithCa();
   const html = async (state: "other-box-answers" | "ask-failed") =>
     (
-      await appFor(d, { venueNameState: () => state }).request(
+      await appFor(d, { venueNameState: () => state, notSetUp: true }).request(
         "https://waitron.local:8080/setup/trust",
       )
     ).text();
@@ -143,6 +143,20 @@ it("trust page leads a spare to this box's own address only while another box an
   expect(failed).toContain('<a class="button" href="https://waitron.local:8080">Continue');
   expect(failed).not.toContain("Adding a spare");
 });
+
+it.each([
+  ["other-box-answers", "https://192.168.1.5:8080"],
+  ["no-other-box", "https://waitron.local:8080"],
+] as const)(
+  "a box in setup mode whose watch reads %s sends its connection page's Continue to %s",
+  async (state, continueTo) => {
+    const app = appFor(await stateDirWithCa(), { venueNameState: () => state, notSetUp: true });
+    const html = await (await app.request("https://192.168.1.5:8080/setup/connection")).text();
+    expect(html.match(/id="connection-continue" class="button" href="([^"]*)"/)?.[1]).toBe(
+      continueTo,
+    );
+  },
+);
 
 it("trust page notes the operator-cert case instead of a download when no box CA", async () => {
   const d = await mkdtemp(join(tmpdir(), "disc-noca3-"));

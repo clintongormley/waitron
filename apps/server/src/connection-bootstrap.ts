@@ -7,10 +7,11 @@ import {
   readBoxPublicCa,
   type BoxTlsRepairDeps,
 } from "./box-tls-repair.js";
-import { CA_CONTENT_TYPE, CA_FILENAME, renderTrustPage } from "./trust-page.js";
+import { CA_CONTENT_TYPE, CA_FILENAME, ownAddressFor, renderTrustPage } from "./trust-page.js";
 import { trustDeviceForRequest } from "./detect-device.js";
 import { connectionLocale } from "./connection-bootstrap-page.js";
 import type { Logger } from "./logger.js";
+import type { VenueNameState } from "./mdns.js";
 import { FULL_DISK_BYTES } from "./boot-failure.js";
 import { errnoOf } from "./errno.js";
 
@@ -25,6 +26,8 @@ export interface ConnectionBootstrapDeps extends BoxTlsRepairDeps {
   continuationRequired?: boolean;
   freeSpace?: () => Promise<number | null>;
   notSetUp?: boolean;
+  /** Read on each page view; absent where no venue-name watch runs. */
+  venueNameState?: () => VenueNameState;
 }
 
 async function emptyBody(request: Request): Promise<boolean> {
@@ -87,14 +90,17 @@ export function mountConnectionBootstrap(
         return undefined;
       });
       if (free === null) deps.log("warn", "recovery.free_space_unreadable", { errno: null });
+      const own = ownAddressFor(
+        deps.venueNameState?.(),
+        deps.reachUrls.filter((url) => /^\d+\.\d+\.\d+\.\d+$/.test(new URL(url).hostname)),
+        new URL(c.req.url).hostname,
+      );
+      const origin = own ?? deps.reachUrls[0]!;
       const html = renderTrustPage({
         caCertificate: caCertificate ?? undefined,
         caAvailable: status.caAvailable,
         caDownloadPath: "/ca.crt",
-        httpsUrl:
-          c.req.query("app") === "till"
-            ? new URL("/till/", deps.reachUrls[0]!).href
-            : deps.reachUrls[0]!,
+        httpsUrl: c.req.query("app") === "till" ? new URL("/till/", origin).href : origin,
         reachUrls: deps.reachUrls,
         device: trustDeviceForRequest(c.req),
         connection: {

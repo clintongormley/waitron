@@ -136,6 +136,7 @@ describe("landing app", () => {
           reachUrls,
           httpsUrl: "https://waitron.local:8080",
           venueNameState: () => state,
+          notSetUp: true,
           log,
         });
         return await (await app.request(url)).text();
@@ -149,6 +150,13 @@ describe("landing app", () => {
       expect(html).toContain('<a class="button" href="https://10.0.0.7:8080">Continue');
       expect(html).toContain("Adding a spare?");
       expect(html).toMatch(/<ul><li><a href="https:\/\/10\.0\.0\.7:8080">/);
+    });
+
+    it("sends the connection page's Continue to the address the person opened it on", async () => {
+      const html = await pageFor("http://10.0.0.7/setup/connection", "other-box-answers");
+      expect(html).toMatch(
+        /id="connection-continue" class="button" href="https:\/\/10\.0\.0\.7:8080"/,
+      );
     });
 
     it("continues on the first address when the page was opened by name, keeping the till's path", async () => {

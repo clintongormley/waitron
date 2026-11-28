@@ -63,6 +63,7 @@ export function buildLandingApp(deps: LandingDeps): Hono {
       onRepaired: async () => {},
       log: deps.log,
       notSetUp: deps.notSetUp,
+      venueNameState: deps.venueNameState,
     },
     false,
   );

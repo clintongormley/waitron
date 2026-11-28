@@ -1169,7 +1169,7 @@ export class SetupApp extends LitElement {
 
   /**
    * Each showing of the first page reads the answer afresh, since the box's watch asks again every
-   * 30 to 40 seconds (`SETUP_ASK_INTERVAL_MS` in the server's `mdns.ts`). The box's first ask takes
+   * 30 to 40 seconds (`VENUE_NAME_ASK_INTERVAL_MS` in the server's `mdns.ts`). The box's first ask takes
    * about two seconds (`askedAndHeardOthers`'s time limit), so a page that loads sooner reads
    * "not-asked"; a box with its LAN answer off never asks, so the re-reads are bounded rather than
    * kept up until an answer comes.

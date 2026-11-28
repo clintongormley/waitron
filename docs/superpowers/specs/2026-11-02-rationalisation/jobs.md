@@ -6,6 +6,12 @@ _2026-11-16: [The bucket stop-order change](https://github.com/clintongormley/wa
 only the Cloud snapshot wait after the stream stop. The stream still stops after venue-database
 writers; earlier slow waits can still consume its shutdown budget._
 
+> **2026-11-28, A1648:** the watch is renamed `watchVenueName`, and every pre-production full start
+> except a mirror's runs it too: once asks it made while answering have kept hearing another box for
+> longer than that box's slowest whole ask, it stops answering `waitron.local` until an ask hears
+> nobody. Production boxes and spares do not ask. The 2026-11-10 note below describes the code
+> before that change.
+>
 > **2026-11-11, jr16:** the agent now asks for a held pull with a 30-second client limit.
 > Quiet holds end after 13 seconds, before printer reports go stale. Receipt and page changes wake
 > them; drawer expiry and claim leases shorten them. Pending print work and discovery keep a

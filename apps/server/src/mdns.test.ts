@@ -1,16 +1,20 @@
 import { createSocket } from "node:dgram";
 import multicastDns from "multicast-dns";
 import { afterEach, describe, it, expect, vi } from "vitest";
-import { MDNS_TTL_SECONDS, type MdnsQuerySocket } from "./box-lookup.js";
+import { ASK_TIME_LIMIT_MS, MDNS_TTL_SECONDS, type MdnsQuerySocket } from "./box-lookup.js";
 import {
   buildMdnsAnswers,
   MDNS_GOODBYE_WAIT_MS,
   startMdnsResponder,
-  watchVenueNameInSetup,
+  VENUE_NAME_ASK_INTERVAL_MS,
+  VENUE_NAME_ASK_JITTER_MS,
+  VENUE_NAME_GIVE_WAY_AFTER_MS,
+  watchVenueName,
   type MdnsAnswer,
   type MdnsPeer,
   type MdnsQuestion,
   type MdnsSocket,
+  type VenueNameState,
 } from "./mdns.js";
 
 type FakeQuery = { id?: number; flags?: number; questions: MdnsQuestion[] };
@@ -759,22 +763,28 @@ function fakeNetwork() {
   return { net, makeSocket };
 }
 
-describe("a box in setup mode and the venue's name", () => {
+describe("watching who answers the venue's name", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  function watch(random: () => number, answering = [OWN], fail?: Error) {
+  function watch(
+    random: () => number,
+    answering = [OWN],
+    fail?: Error,
+    onChange?: (state: VenueNameState) => void,
+  ) {
     const { net, makeSocket } = fakeNetwork();
     net.answering = answering;
     net.fail = fail;
-    const w = watchVenueNameInSetup({
+    const w = watchVenueName({
       hostname: "waitron.local",
       devMode: false,
       httpHost: "0.0.0.0",
       ownAddresses: () => [OWN],
       random,
       makeSocket,
+      onChange,
     });
     return { net, w };
   }
@@ -937,8 +947,64 @@ describe("a box in setup mode and the venue's name", () => {
     await w.stop();
   });
 
+  it("reports each change of state once, and nothing from an ask that stop() cut short", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const onChange = vi.fn();
+    const failure = new Error("bind EADDRINUSE 0.0.0.0:5353");
+    const { net, w } = watch(() => 0, [OWN, OTHER], undefined, onChange);
+    await vi.advanceTimersByTimeAsync(2_000 + 32_000);
+    expect(net.asks).toEqual([0, 32_000]);
+    expect(onChange.mock.calls).toEqual([["other-box-answers"]]);
+
+    net.fail = failure;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(net.asks).toEqual([0, 32_000, 64_000]);
+    expect(onChange.mock.calls).toEqual([["other-box-answers"]]);
+
+    net.fail = undefined;
+    net.answering = [OWN];
+    await vi.advanceTimersByTimeAsync(32_000);
+    net.fail = failure;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(net.asks).toEqual([0, 32_000, 64_000, 94_000, 126_000]);
+    expect(onChange.mock.calls).toEqual([["other-box-answers"], ["no-other-box"], ["ask-failed"]]);
+
+    net.fail = undefined;
+    net.answering = [OWN, OTHER];
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(net.asks).toEqual([0, 32_000, 64_000, 94_000, 126_000, 156_000]);
+    await w.stop();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(onChange.mock.calls).toEqual([["other-box-answers"], ["no-other-box"], ["ask-failed"]]);
+    expect(w.state()).toBe("ask-failed");
+  });
+
+  it("stop() cuts short an ask nobody answers, and leaves the state as it was", async () => {
+    let destroyed = 0;
+    const w = watchVenueName({
+      hostname: "waitron.local",
+      devMode: false,
+      httpHost: "0.0.0.0",
+      ownAddresses: () => [OWN],
+      random: () => 0,
+      makeSocket: () => ({
+        on() {},
+        query() {},
+        destroy(cb) {
+          destroyed += 1;
+          cb?.();
+        },
+      }),
+    });
+    const started = Date.now();
+    await w.stop();
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(destroyed).toBe(1);
+    expect(w.state()).toBe("not-asked");
+  });
+
   it("stays not asked where the responder is off", async () => {
-    const w = watchVenueNameInSetup({
+    const w = watchVenueName({
       hostname: "waitron.local",
       devMode: true,
       httpHost: "0.0.0.0",
@@ -954,7 +1020,7 @@ describe("a box in setup mode and the venue's name", () => {
     { devMode: false, httpHost: "127.0.0.1" },
   ])("asks nothing where the responder is off ($httpHost, devMode=$devMode)", async (config) => {
     const makeSocket = vi.fn();
-    const w = watchVenueNameInSetup({
+    const w = watchVenueName({
       hostname: "waitron.local",
       ...config,
       random: () => 0,
@@ -962,5 +1028,298 @@ describe("a box in setup mode and the venue's name", () => {
     });
     expect(makeSocket).not.toHaveBeenCalled();
     await w.stop();
+  });
+});
+
+describe("a trading box's venue-name watch, which gives way only to a box it keeps hearing", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function tradingWatch(random: () => number, answering: string[]) {
+    const { net, makeSocket } = fakeNetwork();
+    net.answering = answering;
+    const onChange = vi.fn();
+    const w = watchVenueName({
+      hostname: "waitron.local",
+      devMode: false,
+      httpHost: "0.0.0.0",
+      ownAddresses: () => [OWN],
+      random,
+      makeSocket,
+      onChange,
+      giveWayAfterMs: VENUE_NAME_GIVE_WAY_AFTER_MS,
+    });
+    return { net, w, onChange };
+  }
+
+  it("waits out a whole ask of the other box, the longest wait plus two asks, before giving way", () => {
+    expect(VENUE_NAME_GIVE_WAY_AFTER_MS).toBe(
+      2 * ASK_TIME_LIMIT_MS + VENUE_NAME_ASK_INTERVAL_MS + VENUE_NAME_ASK_JITTER_MS,
+    );
+  });
+
+  it("gives way at the end of the first ask that starts at least the window after the first one that heard another box", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const { net, w, onChange } = tradingWatch(() => 0, [OWN, OTHER]);
+    await vi.advanceTimersByTimeAsync(2_000 + 32_000);
+    expect(net.asks).toEqual([0, 32_000]);
+    expect(w.state()).toBe("not-asked");
+    expect(onChange).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(32_000 - 1);
+    expect(net.asks).toEqual([0, 32_000, 64_000]);
+    expect(w.state()).toBe("not-asked");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(w.state()).toBe("other-box-answers");
+    expect(onChange.mock.calls).toEqual([["other-box-answers"]]);
+    await w.stop();
+  });
+
+  it("never gives way to a box heard once and then heard by nobody", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const { net, w, onChange } = tradingWatch(() => 0, [OWN, OTHER]);
+    await vi.advanceTimersByTimeAsync(2_000);
+    net.answering = [OWN];
+    await vi.advanceTimersByTimeAsync(32_000);
+    expect(w.state()).toBe("no-other-box");
+    // Heard again: the window starts afresh from this ask, not from the first.
+    net.answering = [OWN, OTHER];
+    await vi.advanceTimersByTimeAsync(32_000 + 32_000);
+    expect(net.asks).toEqual([0, 32_000, 64_000, 96_000]);
+    expect(w.state()).toBe("no-other-box");
+    expect(onChange.mock.calls).toEqual([["no-other-box"]]);
+    await vi.advanceTimersByTimeAsync(32_000);
+    expect(w.state()).toBe("other-box-answers");
+    await w.stop();
+  });
+
+  it("counts a failed ask as neither hearing nor not hearing the other box", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const { net, w } = tradingWatch(() => 0, [OWN, OTHER]);
+    await vi.advanceTimersByTimeAsync(2_000);
+    net.fail = new Error("bind EADDRINUSE 0.0.0.0:5353");
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(net.asks).toEqual([0, 32_000]);
+    net.fail = undefined;
+    await vi.advanceTimersByTimeAsync(32_000);
+    expect(net.asks).toEqual([0, 32_000, 62_000]);
+    expect(w.state()).toBe("other-box-answers");
+    await w.stop();
+  });
+
+  it("answers again once an ask hears nobody, and then waits out the window afresh", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const { net, w, onChange } = tradingWatch(() => 0, [OWN, OTHER]);
+    await vi.advanceTimersByTimeAsync(2_000 + 64_000);
+    expect(w.state()).toBe("other-box-answers");
+    await vi.advanceTimersByTimeAsync(32_000);
+    expect(w.state()).toBe("other-box-answers");
+    net.answering = [OWN];
+    await vi.advanceTimersByTimeAsync(32_000);
+    expect(w.state()).toBe("no-other-box");
+    net.answering = [OWN, OTHER];
+    await vi.advanceTimersByTimeAsync(32_000 + 32_000);
+    expect(w.state()).toBe("no-other-box");
+    await vi.advanceTimersByTimeAsync(32_000);
+    expect(w.state()).toBe("other-box-answers");
+    expect(onChange.mock.calls).toEqual([
+      ["other-box-answers"],
+      ["no-other-box"],
+      ["other-box-answers"],
+    ]);
+    await w.stop();
+  });
+});
+
+/**
+ * Boxes on one simulated network: each runs the real responder and the real watch, every query
+ * reaches every responder, and every answer reaches every ask still listening.
+ */
+function sharedNetwork() {
+  type Query = { questions: MdnsQuestion[] };
+  type Response = { answers: { name: string; type: string; data: unknown }[] };
+  const responders = new Set<(query: Query, from: MdnsPeer) => void>();
+  const listening = new Set<(response: Response) => void>();
+  let sampled: string[] | undefined;
+  const send = (query: Query) => {
+    for (const responder of responders) responder(query, { address: "192.168.10.60", port: 5353 });
+  };
+  const boxes: { stop: () => Promise<void> }[] = [];
+
+  function box(
+    address: string,
+    opts: { setupMode: boolean; random: () => number; answering?: () => boolean },
+  ) {
+    const own = `box-${address.split(".").at(-1)}.waitron.local`;
+    const watch = watchVenueName({
+      hostname: "waitron.local",
+      devMode: false,
+      httpHost: "0.0.0.0",
+      ownAddresses: () => [address],
+      random: opts.random,
+      ...(opts.setupMode
+        ? {}
+        : { giveWayAfterMs: VENUE_NAME_GIVE_WAY_AFTER_MS, answering: opts.answering }),
+      makeSocket: () => {
+        let heard: ((response: Response) => void) | undefined;
+        return {
+          on: ((event: string, handler: (response: Response) => void) => {
+            if (event !== "response") return;
+            heard = handler;
+            listening.add(handler);
+          }) as MdnsQuerySocket["on"],
+          query: (query) => queueMicrotask(() => send(query)),
+          destroy: (cb) => {
+            if (heard !== undefined) listening.delete(heard);
+            cb?.();
+          },
+        };
+      },
+    });
+    const socket: MdnsSocket = {
+      on: ((event: string, handler: (query: Query, from: MdnsPeer) => void) => {
+        if (event === "query") responders.add(handler);
+      }) as MdnsSocket["on"],
+      respond: ((response: Response, sent?: unknown) => {
+        if (sampled !== undefined) {
+          // The test's own look leaves the boxes' asks unaffected.
+          for (const a of response.answers) if (a.name === "waitron.local") sampled.push(address);
+        } else for (const hear of listening) hear(response);
+        if (typeof sent === "function") (sent as () => void)();
+      }) as MdnsSocket["respond"],
+      destroy: (cb) => cb?.(),
+    };
+    const responder = startMdnsResponder({
+      devMode: false,
+      httpHost: "0.0.0.0",
+      names: opts.setupMode
+        ? watch.names
+        : () =>
+            watch.state() === "other-box-answers" || opts.answering?.() === false
+              ? [own]
+              : [own, "waitron.local"],
+      getAddresses: () => [address],
+      log: () => {},
+      makeSocket: () => socket,
+    });
+    boxes.push({
+      stop: async () => {
+        await watch.stop();
+        await responder.stop();
+      },
+    });
+  }
+
+  /** The boxes that answer `waitron.local` now. */
+  function answering(): string[] {
+    sampled = [];
+    send({ questions: [{ name: "waitron.local", type: "A" }] });
+    const found = sampled.sort();
+    sampled = undefined;
+    return found;
+  }
+
+  return { box, answering, stop: () => Promise.all(boxes.map((b) => b.stop())) };
+}
+
+describe("two boxes on one network and the venue's name", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Who answers at each whole second from now until `untilMs`, keyed by the second. */
+  async function sampleEverySecond(lan: ReturnType<typeof sharedNetwork>, untilMs: number) {
+    const seen = new Map<number, string[]>();
+    while (Date.now() <= untilMs) {
+      seen.set(Date.now() / 1_000, lan.answering());
+      await vi.advanceTimersByTimeAsync(1_000);
+    }
+    return seen;
+  }
+
+  it("a trading box starting beside a box in setup mode keeps the name, and the setup box goes quiet at its next ask", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const lan = sharedNetwork();
+    const SETUP = "192.168.10.10";
+    const TRADING = "192.168.10.20";
+    // The setup box waits as long as it can between asks: 0, 41.999 s and 83.998 s.
+    lan.box(SETUP, { setupMode: true, random: () => 0.999_9 });
+    await vi.advanceTimersByTimeAsync(44_000);
+    expect(lan.answering()).toEqual([SETUP]);
+    // Started just after the setup box's second ask ended; its own asks fall at 44 s, then just
+    // before the setup box's third.
+    lan.box(TRADING, { setupMode: false, random: () => 0.79 });
+    const seen = await sampleEverySecond(lan, 400_000);
+    for (const [second, boxes] of seen) {
+      if (second <= 85) expect({ second, boxes }).toEqual({ second, boxes: [SETUP, TRADING] });
+      else expect({ second, boxes }).toEqual({ second, boxes: [TRADING] });
+    }
+    await lan.stop();
+  });
+
+  it("a trading box that answered nothing for a while beside a box in setup mode still takes the name once it answers", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const lan = sharedNetwork();
+    const SETUP = "192.168.10.10";
+    const TRADING = "192.168.10.20";
+    // The setup box asks at 0, 41.999, 83.998 and 125.997 s.
+    lan.box(SETUP, { setupMode: true, random: () => 0.999_9 });
+    await vi.advanceTimersByTimeAsync(10_000);
+    // Paused, say, until 110 s; its asks at 10, 47 and 84 s hear the setup box all the same.
+    lan.box(TRADING, {
+      setupMode: false,
+      random: () => 0.5,
+      answering: () => Date.now() >= 110_000,
+    });
+    const seen = await sampleEverySecond(lan, 500_000);
+    for (const [second, boxes] of seen) {
+      const expected = second < 110 ? [SETUP] : second < 128 ? [SETUP, TRADING] : [TRADING];
+      expect({ second, boxes }).toEqual({ second, boxes: expected });
+    }
+    await lan.stop();
+  });
+
+  it("a trading box that stops answering after hearing a box in setup mode starts its window again once it answers", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const lan = sharedNetwork();
+    const SETUP = "192.168.10.10";
+    const TRADING = "192.168.10.20";
+    // The setup box asks at 0, 41.999, 83.998, 125.997, 167.996 and 209.995 s.
+    lan.box(SETUP, { setupMode: true, random: () => 0.999_9 });
+    await vi.advanceTimersByTimeAsync(44_000);
+    // Its ask at 44 s hears the setup box while it answers; those at 81, 118, 155 and 192 s are
+    // made while it does not.
+    lan.box(TRADING, {
+      setupMode: false,
+      random: () => 0.5,
+      answering: () => Date.now() < 50_000 || Date.now() >= 200_000,
+    });
+    const seen = await sampleEverySecond(lan, 500_000);
+    for (const [second, boxes] of seen) {
+      const expected =
+        second < 50 || (second >= 200 && second < 212)
+          ? [SETUP, TRADING]
+          : second < 200
+            ? [SETUP]
+            : [TRADING];
+      expect({ second, boxes }).toEqual({ second, boxes: expected });
+    }
+    await lan.stop();
+  });
+
+  it("of two trading boxes starting together whose asks fall at different times, one always answers and after the window only one does", async () => {
+    vi.useFakeTimers({ now: 0 });
+    const lan = sharedNetwork();
+    const A = "192.168.10.10";
+    const B = "192.168.10.20";
+    // A asks at 0, 32, 64 s…; B at 0, 37, 74 s…
+    lan.box(A, { setupMode: false, random: () => 0 });
+    lan.box(B, { setupMode: false, random: () => 0.5 });
+    const seen = await sampleEverySecond(lan, 400_000);
+    for (const [second, boxes] of seen) {
+      expect({ second, none: boxes.length === 0 }).toEqual({ second, none: false });
+      if (second >= 66) expect({ second, boxes }).toEqual({ second, boxes: [B] });
+    }
+    await lan.stop();
   });
 });

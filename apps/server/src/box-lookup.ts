@@ -37,6 +37,8 @@ export interface BoxLookupOptions {
   remembered?: RememberedAnswers;
   /** Forget any answer kept for the name and ask the network. */
   fresh?: boolean;
+  /** Ends an ask early, with what it heard so far. */
+  signal?: AbortSignal;
 }
 
 /** The addresses a name answered to, and whether they were kept from an earlier ask. */
@@ -98,7 +100,8 @@ export class RememberedAnswers {
   }
 }
 
-const DEFAULT_TIMEOUT_MS = 2000;
+/** How long one ask listens for answers unless told otherwise. */
+export const ASK_TIME_LIMIT_MS = 2000;
 
 /**
  * A box answers with one address per network it is on, and each dead one costs a caller up to two
@@ -122,9 +125,9 @@ function ownAddressCheck(opts: BoxLookupOptions): (ip: string) => boolean {
 /**
  * Asks once for `hostname`'s A record and gathers every other box's IPv4 answered within the time
  * limit. The socket hears this box's own answers too (multicast-dns loops them back), and leaving
- * them out here, rather than switching loopback off, is what lets a box in setup mode hear others
- * answering for the venue's name it also answers for. A socket error rejects with that error: an
- * ask that could not be made heard nothing about who answers.
+ * them out here, rather than switching loopback off, is what lets a box that answers the venue's
+ * name, in setup mode or as a pre-production main box, hear others answering for it. A socket error
+ * rejects with that error: an ask that could not be made heard nothing about who answers.
  */
 function askNetwork(
   hostname: string,
@@ -136,13 +139,15 @@ function askNetwork(
   const heard: Heard[] = [];
   return new Promise((resolve, reject) => {
     let done = false;
+    const aborted = () => finish();
     const finish = (failure?: Error) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      opts.signal?.removeEventListener("abort", aborted);
       socket.destroy(() => (failure === undefined ? resolve(heard) : reject(failure)));
     };
-    const timer = setTimeout(finish, opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+    const timer = setTimeout(finish, opts.timeoutMs ?? ASK_TIME_LIMIT_MS);
     socket.on("response", (response) => {
       for (const answer of response.answers) {
         if (answer.type !== "A" || answer.name.toLowerCase() !== wanted) continue;
@@ -154,6 +159,8 @@ function askNetwork(
       }
     });
     socket.on("error", finish);
+    if (opts.signal?.aborted === true) return finish();
+    opts.signal?.addEventListener("abort", aborted);
     socket.query({ questions: [{ name: hostname, type: "A" }] });
   });
 }
