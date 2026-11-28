@@ -1,6 +1,6 @@
 // Side-effect import: registers the `station.*`/`course.*` codes this file throws (errors.ts).
 import "./errors.js";
-import { eq, sql } from "drizzle-orm";
+import { count, eq, sql } from "drizzle-orm";
 import {
   AppError,
   DEFAULT_READY_WARNING_AFTER_MINUTES,
@@ -11,6 +11,7 @@ import {
 import {
   isUniqueViolation,
   kitchenCourses,
+  floorZones,
   products,
   kitchenStations,
   nextStationColour,
@@ -24,7 +25,7 @@ import {
   readContentLanguages,
   type ProductScope,
 } from "@waitron/menu";
-import { assertStationDestination, readCourseSettingsByZone } from "@waitron/venue-service";
+import { assertStationDestination } from "@waitron/venue-service";
 export { COURSE_REFERENCES, coursesInUse } from "./course-delete.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { replaceStationPrinters } from "./station-printers.js";
@@ -260,6 +261,9 @@ export interface Course {
   customerNames: Record<string, string>;
   displayOrder: number;
   active: boolean;
+  heldUntilFired: boolean;
+  warnMinutes: number | null;
+  productCount: number;
   fireNowZoneIds: string[];
 }
 
@@ -296,7 +300,9 @@ export async function requireCourse(tx: Transaction, courseId: string): Promise<
 /** Create a kitchen course. A duplicate live name is `course.name_taken`. */
 export async function createCourse(
   tx: Transaction,
-  input: { name: string; displayOrder?: number },
+  input: { name: string } & Partial<
+    Pick<Course, "displayOrder" | "heldUntilFired" | "warnMinutes">
+  >,
 ): Promise<{ id: string }> {
   try {
     const [row] = await tx
@@ -304,6 +310,8 @@ export async function createCourse(
       .values({
         name: input.name,
         displayOrder: input.displayOrder ?? 0,
+        heldUntilFired: input.heldUntilFired,
+        warnMinutes: input.warnMinutes,
       })
       .returning({ id: kitchenCourses.id });
     return { id: row!.id };
@@ -318,6 +326,12 @@ export async function createCourse(
 /** Active courses in firing order: lowest `display_order` first, then `name`. */
 export async function listCourses(tx: Transaction): Promise<Course[]> {
   const defaults = await readCourseFireNowZones(tx);
+  const productCounts = tx
+    .select({ courseId: products.courseId, total: count().as("total") })
+    .from(products)
+    .where(eq(products.active, true))
+    .groupBy(products.courseId)
+    .as("course_product_counts");
   const rows = await tx
     .select({
       id: kitchenCourses.id,
@@ -325,8 +339,12 @@ export async function listCourses(tx: Transaction): Promise<Course[]> {
       customerNames: kitchenCourses.customerNames,
       displayOrder: kitchenCourses.displayOrder,
       active: kitchenCourses.active,
+      heldUntilFired: kitchenCourses.heldUntilFired,
+      warnMinutes: kitchenCourses.warnMinutes,
+      productCount: sql<number>`coalesce(${productCounts.total}, 0)`.mapWith(Number),
     })
     .from(kitchenCourses)
+    .leftJoin(productCounts, eq(kitchenCourses.id, productCounts.courseId))
     .where(eq(kitchenCourses.active, true))
     .orderBy(kitchenCourses.displayOrder, kitchenCourses.name);
   return rows.map((row) => ({ ...row, fireNowZoneIds: defaults.get(row.id) ?? [] }));
@@ -363,16 +381,18 @@ export async function moveCourse(tx: Transaction, id: string, to: number): Promi
 export async function updateCourse(
   tx: Transaction,
   id: string,
-  patch: Partial<Pick<Course, "name" | "displayOrder" | "customerNames">>,
+  patch: Partial<
+    Pick<Course, "name" | "displayOrder" | "customerNames" | "heldUntilFired" | "warnMinutes">
+  >,
   fallbackLanguage: string = FALLBACK_LOCALE,
 ): Promise<void> {
   if (Object.hasOwn(patch, "active")) {
     throw new AppError("management.request_invalid", { field: "active" });
   }
   await requireLiveCourse(tx, id);
-  const { name, displayOrder, customerNames } = patch;
-  const set = { name, displayOrder, customerNames };
-  if (name === undefined && displayOrder === undefined && customerNames === undefined) return;
+  const { name, displayOrder, customerNames, heldUntilFired, warnMinutes } = patch;
+  const set = { name, displayOrder, customerNames, heldUntilFired, warnMinutes };
+  if (Object.values(set).every((value) => value === undefined)) return;
   if (customerNames !== undefined) {
     const [stored] = await tx
       .select({ customerNames: kitchenCourses.customerNames })
@@ -421,15 +441,15 @@ export async function setProductCourse(
 }
 
 export async function readCourseFireNowZones(tx: Transaction): Promise<Map<string, string[]>> {
-  const zones = await readCourseSettingsByZone(tx);
-  const result = new Map<string, string[]>();
-  for (const [zoneId, settings] of zones)
-    for (const setting of settings) {
-      if (setting.heldUntilFired) continue;
-      const ids = result.get(setting.courseId) ?? [];
-      ids.push(zoneId);
-      result.set(setting.courseId, ids);
-    }
-  for (const ids of result.values()) ids.sort();
-  return result;
+  const zones = await tx
+    .select({ id: floorZones.id })
+    .from(floorZones)
+    .where(eq(floorZones.active, true))
+    .orderBy(floorZones.id);
+  const fireNow = await tx
+    .select({ id: kitchenCourses.id })
+    .from(kitchenCourses)
+    .where(eq(kitchenCourses.heldUntilFired, false));
+  const zoneIds = zones.map(({ id }) => id);
+  return new Map(fireNow.map(({ id }) => [id, zoneIds]));
 }

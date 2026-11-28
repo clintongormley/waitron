@@ -13,7 +13,7 @@ import { adjustments, createAdjustmentReason } from "@waitron/adjustments";
 import { applyAdjustment } from "./adjustments-apply.js";
 import { setRoutingCell } from "@waitron/venue-service";
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   assignMenuToVenue,
@@ -29,10 +29,7 @@ import {
 import {
   diningTables,
   orderGroups,
-  partyTables,
   kitchenCourses,
-  departmentCourses,
-  floorZones,
   serviceCommands,
   ticketItems,
   parties,
@@ -42,7 +39,7 @@ import {
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedWorkingOrder, seedZone } from "@waitron/db/testing/seed.js";
+import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 
@@ -51,10 +48,7 @@ import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/te
 import { planVenue } from "@waitron/provisioning";
 import { nodeId as brandNodeId, seriesId as brandSeriesId } from "@waitron/shared";
 import { createDepartment, createServiceZone } from "@waitron/venue-service";
-import {
-  setReleaseReminderInEveryDepartment,
-  setReleaseReminderInDepartment,
-} from "./testing/release-reminder.js";
+import { setCourseWarningMinutes } from "./testing/release-reminder.js";
 import { deploymentEnvironment } from "./config.js";
 import { ALL_MODULES, VENUE_SERVICE } from "./modules.js";
 import { submitDraft, type Draft, type DraftLineInput } from "./order-drafts.js";
@@ -592,31 +586,17 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
       createCourse(tx, { name: "Later course", displayOrder: 99 }),
     );
     const extra = await group(v, s.partyId, "hold", [{ ...line(v, "water"), courseId: later }]);
-    const [zone] = await suite.db.select().from(floorZones).where(eq(floorZones.id, v.zoneId));
     await inTx(async (tx) => {
+      await tx.update(kitchenCourses).set({ warnMinutes: 25 }).where(eq(kitchenCourses.id, later));
       await tx
-        .insert(departmentCourses)
-        .values({ departmentId: zone!.departmentId, courseId: later, reminderMinutes: 25 });
-      await tx
-        .insert(departmentCourses)
-        .values({
-          departmentId: zone!.departmentId,
-          courseId: first!.id,
-          heldUntilFired: false,
-          reminderMinutes: 0,
-        })
-        .onConflictDoUpdate({
-          target: [departmentCourses.departmentId, departmentCourses.courseId],
-          set: { heldUntilFired: false, reminderMinutes: 0 },
-        });
+        .update(kitchenCourses)
+        .set({ heldUntilFired: false, warnMinutes: 0 })
+        .where(eq(kitchenCourses.id, first!.id));
     });
     expect(await floorReminder(s.tableId)).toEqual({ groupId: s.g3.id, dueAt: T(5) });
     expect((await currentOrders(s.partyId)).reminder).toEqual({ groupId: s.g3.id, dueAt: T(5) });
     await inTx((tx) =>
-      tx
-        .update(departmentCourses)
-        .set({ reminderMinutes: null })
-        .where(eq(departmentCourses.courseId, first!.id)),
+      tx.update(kitchenCourses).set({ warnMinutes: null }).where(eq(kitchenCourses.id, first!.id)),
     );
     expect(await floorReminder(s.tableId)).toEqual({ groupId: extra.id, dueAt: null });
     expect((await currentOrders(s.partyId)).reminder).toEqual({ groupId: extra.id, dueAt: null });
@@ -627,7 +607,7 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
     ).toEqual([s.g3.id, s.g4.id, extra.id]);
   });
 
-  it("takes a mixed group's reminder from its lowest-ordered course, regardless of dish order", async () => {
+  it("takes the mixed group’s reminder from its earliest course, even after that course is retired", async () => {
     const v = await setupVenue();
     const s = await seated(v);
     const first = await group(v, s.partyId, "fire", [line(v, "croquetas")]);
@@ -638,13 +618,13 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
       { ...line(v, "flan"), courseId: b.id },
       { ...line(v, "steak"), courseId: a.id },
     ]);
-    const [zone] = await suite.db.select().from(floorZones).where(eq(floorZones.id, v.zoneId));
-    await inTx((tx) =>
-      tx.insert(departmentCourses).values([
-        { departmentId: zone!.departmentId, courseId: a.id, reminderMinutes: 25 },
-        { departmentId: zone!.departmentId, courseId: b.id, reminderMinutes: 0 },
-      ]),
-    );
+    await inTx(async (tx) => {
+      await tx
+        .update(kitchenCourses)
+        .set({ warnMinutes: 25, active: false })
+        .where(eq(kitchenCourses.id, a.id));
+      await tx.update(kitchenCourses).set({ warnMinutes: 0 }).where(eq(kitchenCourses.id, b.id));
+    });
     expect(await floorReminder(s.tableId)).toEqual({ groupId: held.id, dueAt: T(30) });
     expect((await currentOrders(s.partyId)).reminder).toEqual({ groupId: held.id, dueAt: T(30) });
   });
@@ -778,21 +758,21 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
     ]);
   });
 
-  it("shows no reminder at all while its department has reminders off", async () => {
+  it("shows no reminder at all while its courses have reminders off", async () => {
     const v = await setupVenue();
     const s = await servedUpToGroupTwo(v);
-    await inTx((tx) => setReleaseReminderInEveryDepartment(tx, null));
+    await inTx((tx) => setCourseWarningMinutes(tx, null));
 
     expect(await floorReminder(s.tableId)).toBeNull();
     expect((await currentOrders(s.partyId)).reminder).toBeNull();
   });
 
-  it("measures from its department's interval, and shows none for a party with no held group", async () => {
+  it("measures from the course's interval, and shows none for a party with no held group", async () => {
     const v = await setupVenue();
     const s = await servedUpToGroupTwo(v);
     const bare = await seated(v);
     await group(v, bare.partyId, "fire", [line(v, "croquetas")]);
-    await inTx((tx) => setReleaseReminderInEveryDepartment(tx, 25));
+    await inTx((tx) => setCourseWarningMinutes(tx, 25));
 
     expect(await floorReminder(s.tableId)).toEqual({ groupId: s.g3.id, dueAt: T(30) });
     expect(await floorReminder(bare.tableId)).toBeNull();
@@ -816,99 +796,40 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
   });
 });
 
-// Where a party below changes department, it takes its orders at the venue's own table first, since
-// a zone with no department takes none; only then is its table moved by direct writes.
-describe("the reminder follows the party's department", () => {
-  async function otherDepartment(minutes: number | null): Promise<string> {
-    return inTx(async (tx) => {
+describe("course reminders across departments", () => {
+  it("keeps the same countdown when a table moves to another department", async () => {
+    const v = await setupVenue();
+    const s = await servedUpToGroupTwo(v);
+    await inTx(async (tx) => {
+      await setCourseWarningMinutes(tx, 25);
       const department = await createDepartment(tx, { name: `Dept ${randomUUID()}` });
       const zone = await createServiceZone(tx, {
         name: `Zone ${randomUUID()}`,
         departmentId: department.id,
       });
-      await setReleaseReminderInDepartment(tx, department.id, minutes);
-      return zone.id;
+      await tx.update(diningTables).set({ zoneId: zone.id }).where(eq(diningTables.id, s.tableId));
     });
-  }
-
-  async function moveTable(tableId: string, zoneId: string): Promise<void> {
-    await inTx((tx) => tx.update(diningTables).set({ zoneId }).where(eq(diningTables.id, tableId)));
-  }
-
-  it("follows each party's department: Off for one, 10 minutes for another", async () => {
-    const v = await setupVenue();
-    const a = await servedUpToGroupTwo(v);
-    const b = await servedUpToGroupTwo(v);
-    await moveTable(b.tableId, await otherDepartment(null));
-
-    expect(await floorReminder(a.tableId)).toEqual({ groupId: a.g3.id, dueAt: T(15) });
-    expect((await currentOrders(a.partyId)).reminder).toEqual({ groupId: a.g3.id, dueAt: T(15) });
-    expect(await floorReminder(b.tableId)).toBeNull();
-    expect((await currentOrders(b.partyId)).reminder).toBeNull();
+    expect(await floorReminder(s.tableId)).toEqual({ groupId: s.g3.id, dueAt: T(30) });
+    expect((await currentOrders(s.partyId)).reminder).toEqual({ groupId: s.g3.id, dueAt: T(30) });
   });
 
-  it("reads the department of the party's first table, and the next one's once the first is left", async () => {
+  it("reads course warning minutes once for the whole floor", async () => {
     const v = await setupVenue();
-    const a = await servedUpToGroupTwo(v);
-    await moveTable(a.tableId, await otherDepartment(5));
-    // Inserted after the party's own table but joined before it, so only `joined_at` makes it first.
-    const first = await inTx(async (tx) => {
-      const { id } = await createTable(tx, {
-        label: `C-${floorLabelSuffix().padStart(6, "0")}`,
-        zoneId: v.zoneId,
-      });
-      const [own] = await tx
-        .select({ joinedAt: partyTables.joinedAt })
-        .from(partyTables)
-        .where(eq(partyTables.partyId, a.partyId));
-      const earlier = new Date(Date.parse(own!.joinedAt) - 60_000).toISOString();
-      await tx.insert(partyTables).values({ partyId: a.partyId, tableId: id, joinedAt: earlier });
-      return id;
-    });
-
-    expect(await floorReminder(a.tableId)).toEqual({ groupId: a.g3.id, dueAt: T(15) });
-    expect((await currentOrders(a.partyId)).reminder).toEqual({ groupId: a.g3.id, dueAt: T(15) });
-
-    await inTx((tx) =>
-      tx
-        .update(partyTables)
-        .set({ leftAt: new Date().toISOString() })
-        .where(and(eq(partyTables.partyId, a.partyId), eq(partyTables.tableId, first))),
-    );
-
-    expect(await floorReminder(a.tableId)).toEqual({ groupId: a.g3.id, dueAt: T(10) });
-    expect((await currentOrders(a.partyId)).reminder).toEqual({ groupId: a.g3.id, dueAt: T(10) });
-  });
-
-  it("shows no reminder after moving a party to a department with reminders off", async () => {
-    const v = await setupVenue();
-    const s = await servedUpToGroupTwo(v);
+    await servedUpToGroupTwo(v);
+    await servedUpToGroupTwo(v);
     await inTx(async (tx) => {
-      await setReleaseReminderInEveryDepartment(tx, 10);
-      const department = await createDepartment(tx, { name: `No reminders ${randomUUID()}` });
-      await setReleaseReminderInDepartment(tx, department.id, null);
-      const zone = await seedZone(tx, {
-        name: `No reminders ${randomUUID()}`,
-        departmentId: department.id,
-      });
-      await tx.update(diningTables).set({ zoneId: zone!.id }).where(eq(diningTables.id, s.tableId));
+      const select = vi.spyOn(tx, "select");
+      try {
+        await listTablesWithState(tx);
+        expect(
+          select.mock.calls.filter(
+            ([fields]) => fields?.warnMinutes === kitchenCourses.warnMinutes,
+          ),
+        ).toHaveLength(1);
+      } finally {
+        select.mockRestore();
+      }
     });
-
-    expect(await floorReminder(s.tableId)).toBeNull();
-    expect((await currentOrders(s.partyId)).reminder).toBeNull();
-  });
-
-  it("asks venue-service once for the whole floor", async () => {
-    const v = await setupVenue();
-    await servedUpToGroupTwo(v);
-    await servedUpToGroupTwo(v);
-    const spy = vi.spyOn(VENUE_SERVICE, "readCourseSettingsByZone");
-    try {
-      await inTx((tx) => listTablesWithState(tx));
-      expect(spy).toHaveBeenCalledTimes(1);
-    } finally {
-      spy.mockRestore();
-    }
   });
 });
 
@@ -1382,8 +1303,12 @@ describe("readCurrentOrders (spec §4)", () => {
   it("carries retained course ordering and held settings even when the course is no longer active", async () => {
     const v = await setupVenue();
     const s = await seated(v);
-    const mains = await inTx((tx) => createCourse(tx, { name: "Mains", displayOrder: 2 }));
-    const starter = await inTx((tx) => createCourse(tx, { name: "Starter", displayOrder: 1 }));
+    const mains = await inTx((tx) =>
+      createCourse(tx, { name: "Mains", displayOrder: 2, heldUntilFired: true }),
+    );
+    const starter = await inTx((tx) =>
+      createCourse(tx, { name: "Starter", displayOrder: 1, heldUntilFired: true }),
+    );
     const unused = await inTx((tx) => createCourse(tx, { name: "Unused", displayOrder: 0 }));
     await group(v, s.partyId, "hold", [
       { ...line(v, "steak"), courseId: mains.id },

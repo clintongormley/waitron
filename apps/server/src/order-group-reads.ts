@@ -31,14 +31,13 @@ import {
   serviceQuantities,
   serviceCompletedAt,
 } from "./line-service-state.js";
-import { VENUE_SERVICE } from "./modules.js";
 import {
   currentRevision,
   readGroupNumberLabels,
   groupNumberIdentity,
   nextGroupNumber,
 } from "./order-group-records.js";
-import { partyFirstZones, partyFamily } from "./parties.js";
+import { partyFamily } from "./parties.js";
 import { trimQuantityForDisplay } from "./receipt-lines.js";
 import { notSetMenuLine } from "./set-menu-bill.js";
 import { stillMovable } from "./station-move.js";
@@ -218,19 +217,19 @@ export function releaseReminder(
   };
 }
 
-async function partyCourseSettings(
-  tx: Transaction,
-  partyIds: readonly string[],
-  firstZones?: ReadonlyMap<string, string>,
-) {
-  const zones = firstZones ?? (await partyFirstZones(tx, partyIds));
-  const byZone = await VENUE_SERVICE.readCourseSettingsByZone(tx, [...new Set(zones.values())]);
-  return new Map(partyIds.map((id) => [id, byZone.get(zones.get(id) ?? "") ?? []]));
+function readCourseReminderTiming(tx: Transaction) {
+  return tx
+    .select({
+      id: kitchenCourses.id,
+      displayOrder: kitchenCourses.displayOrder,
+      warnMinutes: kitchenCourses.warnMinutes,
+    })
+    .from(kitchenCourses);
 }
+
 function groupReminderMinutes(
   lines: readonly { groupId: string | null; courseId: string | null }[],
-  courses: readonly { id: string; displayOrder: number }[],
-  settings: readonly { courseId: string; reminderMinutes: number | null }[],
+  courses: readonly { id: string; displayOrder: number; warnMinutes: number | null }[],
 ): (groupId: string) => number | null {
   const ordered = [...courses].sort(
     (a, b) => a.displayOrder - b.displayOrder || a.id.localeCompare(b.id),
@@ -240,27 +239,20 @@ function groupReminderMinutes(
       lines.filter((line) => line.groupId === groupId).map((line) => line.courseId),
     );
     const course = ordered.find((course) => ids.has(course.id));
-    const setting = settings.find((setting) => setting.courseId === course?.id);
-    return setting === undefined ? 10 : setting.reminderMinutes;
+    return course === undefined ? 10 : course.warnMinutes;
   };
 }
 /**
- * Each of these parties' release reminders ({@link releaseReminder}), keyed by party, measured
- * from the department of each party's first table's zone (`firstZones` when given, else
- * {@link partyFirstZones}). A party that is not open has none: it can no longer fire or snooze a
+ * Each open party’s release reminder, keyed by party. The held group’s earliest course sets its delay.
+ * A party that is not open can no longer fire or snooze a
  * group. A line on an abandoned bill is left out, as {@link readCurrentOrders} leaves it out.
  */
 export async function readReleaseReminders(
   tx: Transaction,
   partyIds: readonly string[],
-  firstZones?: ReadonlyMap<string, string>,
 ): Promise<Map<string, ReleaseReminder | null>> {
   const reminders = new Map<string, ReleaseReminder | null>(partyIds.map((id) => [id, null]));
   if (partyIds.length === 0) return reminders;
-  const settings = await partyCourseSettings(tx, partyIds, firstZones);
-  const courses = await tx
-    .select({ id: kitchenCourses.id, displayOrder: kitchenCourses.displayOrder })
-    .from(kitchenCourses);
   const groups = await tx
     .select({
       id: orderGroups.id,
@@ -279,6 +271,7 @@ export async function readReleaseReminders(
     )
     .orderBy(asc(orderGroups.position), asc(orderGroups.createdAt), asc(orderGroups.id));
   if (groups.length === 0) return reminders;
+  const courses = await readCourseReminderTiming(tx);
   const lines = await tx
     .select({
       groupId: workingOrderLines.groupId,
@@ -317,7 +310,7 @@ export async function readReleaseReminders(
             servedAt: serviceCompletedAt(line),
             ...(line.cancelledQuantity >= line.quantity ? { fullyCancelled: true as const } : {}),
           })),
-        groupReminderMinutes(lines, courses, settings.get(partyId) ?? []),
+        groupReminderMinutes(lines, courses),
       ),
     );
   }
@@ -691,8 +684,7 @@ export async function readCurrentOrders(tx: Transaction, partyId: string): Promi
     };
     (group?.rows ?? ungrouped).push(row);
   }
-  const settings = (await partyCourseSettings(tx, [partyId])).get(partyId) ?? [];
-  const minutesFor = groupReminderMinutes(dishes, [...retainedCourses.values()], settings);
+  const minutesFor = groupReminderMinutes(dishes, await readCourseReminderTiming(tx));
   return {
     revision: party.revision,
     hasGroups: nextDisplayNumber > 1,

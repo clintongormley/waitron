@@ -12,8 +12,26 @@ afterEach(() => {
 });
 
 const COURSES: Course[] = [
-  { id: "c1", name: "Starters", displayOrder: 0, active: true, inUse: false },
-  { id: "c2", name: "Mains", displayOrder: 1, active: true, inUse: true },
+  {
+    id: "c1",
+    name: "Starters",
+    displayOrder: 0,
+    active: true,
+    heldUntilFired: false,
+    warnMinutes: 10,
+    productCount: 0,
+    inUse: false,
+  },
+  {
+    id: "c2",
+    name: "Mains",
+    displayOrder: 1,
+    active: true,
+    heldUntilFired: true,
+    warnMinutes: 10,
+    productCount: 3,
+    inUse: true,
+  },
 ];
 
 function api(courses: Course[]): DashboardApi {

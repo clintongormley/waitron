@@ -17,9 +17,21 @@ const COURSES: Course[] = [
     name: "Starters",
     displayOrder: 0,
     active: true,
+    heldUntilFired: false,
+    warnMinutes: 10,
+    productCount: 0,
     inUse: false,
   },
-  { id: "c2", name: "Mains", displayOrder: 1, active: true, inUse: true },
+  {
+    id: "c2",
+    name: "Mains",
+    displayOrder: 1,
+    active: true,
+    heldUntilFired: true,
+    warnMinutes: 10,
+    productCount: 3,
+    inUse: true,
+  },
 ];
 function stubApi(state: State): DashboardApi {
   return {

@@ -22,7 +22,12 @@ export interface Course {
   displayOrder: number;
   active: boolean;
   inUse?: boolean;
+  heldUntilFired: boolean;
+  warnMinutes: number | null;
+  productCount: number;
 }
+
+export type CourseTimingPatch = Partial<Pick<Course, "heldUntilFired" | "warnMinutes">>;
 
 export class KitchenApi extends EmailThemeApi {
   readonly #request: DashboardRequest;
@@ -88,12 +93,14 @@ export class KitchenApi extends EmailThemeApi {
       "DELETE",
     );
   }
-  createCourse(input: { name: string; displayOrder?: number }): Promise<{ id: string }> {
+  createCourse(
+    input: { name: string; displayOrder?: number } & CourseTimingPatch,
+  ): Promise<{ id: string }> {
     return this.#request<{ id: string }>("/management-api/courses", "POST", input);
   }
   updateCourse(
     id: string,
-    patch: Partial<Pick<Course, "name" | "displayOrder" | "customerNames">>,
+    patch: Partial<Pick<Course, "name" | "displayOrder" | "customerNames">> & CourseTimingPatch,
   ): Promise<void> {
     return this.#request<void>(`/management-api/courses/${id}`, "PATCH", patch);
   }

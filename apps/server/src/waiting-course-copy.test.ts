@@ -1,6 +1,5 @@
 import { ensureOperator } from "./testing/cancel-line.js";
 import { unboundLineCohort } from "./testing/portion-bill.js";
-import { departmentCourses } from "@waitron/db";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { randomUUID } from "node:crypto";
@@ -10,6 +9,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   insertInChunks,
+  kitchenCourses,
   lineServiceCancellations,
   orderDraftLines,
   orderDrafts,
@@ -76,7 +76,7 @@ import { joinTables, moveGuests, splitTable } from "./testing/table-action-fixtu
 import { printedLines } from "./testing/decode-ticket.js";
 import { setStationPrinting } from "./testing/station-printing.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
-import { setReleaseReminderInEveryDepartment } from "./testing/release-reminder.js";
+import { setCourseWarningMinutes } from "./testing/release-reminder.js";
 import {
   OPERATOR,
   commandFor,
@@ -1586,8 +1586,10 @@ describe("A803 waiting copy: what the copy does afterwards", () => {
   });
 
   it("A803 waiting copy: the new table's release reminder names the copy once the dishes ahead of it are served", async () => {
-    const minutesBefore = await v.db.select().from(departmentCourses);
-    await inTx(v, (tx) => setReleaseReminderInEveryDepartment(tx, 10));
+    const minutesBefore = await v.db
+      .select({ id: kitchenCourses.id, warnMinutes: kitchenCourses.warnMinutes })
+      .from(kitchenCourses);
+    await inTx(v, (tx) => setCourseWarningMinutes(tx, 10));
     try {
       const a = await seatWith([
         { names: ["Burger"], release: "fire" },
@@ -1633,8 +1635,8 @@ describe("A803 waiting copy: what the copy does afterwards", () => {
       });
     } finally {
       await inTx(v, async (tx) => {
-        await tx.delete(departmentCourses);
-        await insertInChunks(tx, departmentCourses, minutesBefore);
+        for (const { id, warnMinutes } of minutesBefore)
+          await tx.update(kitchenCourses).set({ warnMinutes }).where(eq(kitchenCourses.id, id));
       });
     }
   });

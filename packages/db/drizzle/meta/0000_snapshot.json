@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "96b5c699-37ff-4f61-9d93-80c27c33615c",
+  "id": "1027d8c8-77d0-4808-92a5-0285c8c9dac4",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -4929,6 +4929,22 @@
           "autoincrement": false,
           "default": 0
         },
+        "held_until_fired": {
+          "name": "held_until_fired",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "warn_minutes": {
+          "name": "warn_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false,
+          "default": 10
+        },
         "active": {
           "name": "active",
           "type": "integer",
@@ -4966,7 +4982,12 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "kitchen_courses_warn_minutes_ck": {
+          "name": "kitchen_courses_warn_minutes_ck",
+          "value": "\"kitchen_courses\".\"warn_minutes\" is null or (typeof(\"kitchen_courses\".\"warn_minutes\") = 'integer' and \"kitchen_courses\".\"warn_minutes\" between 0 and 120)"
+        }
+      }
     },
     "ticket_items": {
       "name": "ticket_items",

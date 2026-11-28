@@ -54,7 +54,6 @@ describe("VENUE_SERVICE", () => {
       "partiesWithAllergicGuests",
       "productsOfferedIn",
       "readBillIdentities",
-      "readCourseSettingsByZone",
       "readDepartmentLogoRasters",
       "readDepartmentReceipt",
       "readDepartmentReceiptPolicy",

@@ -25,24 +25,49 @@ function requireCourseId(id: string): string {
   return id;
 }
 
+interface CourseTimingInput {
+  heldUntilFired?: unknown;
+  warnMinutes?: unknown;
+}
+
+function parseCourseTiming({ heldUntilFired, warnMinutes }: CourseTimingInput) {
+  if (heldUntilFired !== undefined && typeof heldUntilFired !== "boolean") {
+    throw new AppError("management.request_invalid", { field: "heldUntilFired" });
+  }
+  if (
+    warnMinutes !== undefined &&
+    warnMinutes !== null &&
+    (typeof warnMinutes !== "number" ||
+      !Number.isInteger(warnMinutes) ||
+      warnMinutes < 0 ||
+      warnMinutes > 120)
+  ) {
+    throw new AppError("management.request_invalid", { field: "warnMinutes" });
+  }
+  return { heldUntilFired, warnMinutes };
+}
+
 export function mountManagementCourseRoutes(app: Hono, deps: ManagementApiDeps, log: Logger): void {
   // ── Kitchen courses and fire control ──
   app.post("/management-api/courses", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const body = await readJsonBody<{
-        name?: unknown;
-        displayOrder?: unknown;
-      }>(c);
+      const body = await readJsonBody<
+        {
+          name?: unknown;
+          displayOrder?: unknown;
+        } & CourseTimingInput
+      >(c);
       if (typeof body !== "object" || body === null || Array.isArray(body)) {
         throw new AppError("management.request_invalid", { field: "body" });
       }
       if (typeof body.name !== "string")
         throw new AppError("management.request_invalid", { field: "name" });
       const displayOrder = parseDisplayOrder(body.displayOrder);
+      const timing = parseCourseTiming(body);
       const { name } = body;
       const result = await withVenueAuth(deps, sessionId, (tx) =>
-        createCourse(tx, { name, displayOrder }),
+        createCourse(tx, { name, displayOrder, ...timing }),
       );
       return c.json(result, 201);
     }),
@@ -60,18 +85,20 @@ export function mountManagementCourseRoutes(app: Hono, deps: ManagementApiDeps, 
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const id = requireCourseId(c.req.param("id"));
-      const body = await readJsonBody<{
-        name?: unknown;
-        displayOrder?: unknown;
-        active?: unknown;
-        customerNames?: unknown;
-      }>(c);
+      const body = await readJsonBody<
+        {
+          name?: unknown;
+          displayOrder?: unknown;
+          active?: unknown;
+          customerNames?: unknown;
+        } & CourseTimingInput
+      >(c);
       if (typeof body !== "object" || body === null || Array.isArray(body)) {
         throw new AppError("management.request_invalid", { field: "body" });
       }
       if (Object.hasOwn(body, "active"))
         throw new AppError("management.request_invalid", { field: "active" });
-      const patch: Parameters<typeof updateCourse>[2] = {};
+      const patch: Parameters<typeof updateCourse>[2] = parseCourseTiming(body);
       if (body.name !== undefined) {
         if (typeof body.name !== "string")
           throw new AppError("management.request_invalid", { field: "name" });

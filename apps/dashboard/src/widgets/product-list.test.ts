@@ -162,12 +162,18 @@ const starters: Course = {
   name: "Starters",
   displayOrder: 1,
   active: true,
+  heldUntilFired: false,
+  warnMinutes: 10,
+  productCount: 0,
 };
 const mains: Course = {
   id: "mains",
   name: "Mains",
   displayOrder: 2,
   active: true,
+  heldUntilFired: false,
+  warnMinutes: 10,
+  productCount: 0,
 };
 
 /** The staff name and the customer-facing name deliberately DIFFER, so a test cannot pass by reading

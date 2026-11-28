@@ -357,7 +357,17 @@ describe.each(["light", "dark"] as const)("product-list a11y (%s theme)", (theme
           { ...products[2]!, courseId: "gone" },
           { ...products[3]!, courseId: null },
         ],
-        courses: [{ id: "mains", name: "Mains", displayOrder: 1, active: true }],
+        courses: [
+          {
+            id: "mains",
+            name: "Mains",
+            displayOrder: 1,
+            active: true,
+            heldUntilFired: false,
+            warnMinutes: 10,
+            productCount: 0,
+          },
+        ],
       },
       theme,
     );

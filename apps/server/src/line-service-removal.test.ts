@@ -18,7 +18,7 @@ import { adjustments } from "@waitron/adjustments";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { listStationNotices, setRoutingCell } from "@waitron/venue-service";
-import { setReleaseReminderInEveryDepartment } from "./testing/release-reminder.js";
+import { setCourseWarningMinutes } from "./testing/release-reminder.js";
 import { applyAdjustment, previewAdjustment } from "./adjustments-apply.js";
 import { createStation } from "./kitchen.js";
 import { readCurrentOrders, readReleaseReminders } from "./order-group-reads.js";
@@ -366,7 +366,7 @@ describe("off-bill cancellation beside charged service cancellation", () => {
             .update(workingOrderLines)
             .set({ servedAt })
             .where(eq(workingOrderLines.id, order.parent.id));
-        await setReleaseReminderInEveryDepartment(tx, 10);
+        await setCourseWarningMinutes(tx, 10);
         return placeGroups(tx, venue.cfg, order.partyId, {
           operatorId: venue.staffId,
           billId: order.billId,

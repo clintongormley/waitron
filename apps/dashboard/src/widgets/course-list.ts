@@ -11,7 +11,9 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { keyed } from "lit/directives/keyed.js";
+import { live } from "lit/directives/live.js";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
@@ -20,7 +22,7 @@ import { courseDeleteCopy } from "./course-delete-copy.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import type { DashboardApi } from "../api/client.js";
-import type { Course } from "../api/kitchen-api.js";
+import type { Course, CourseTimingPatch } from "../api/kitchen-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
@@ -39,6 +41,7 @@ interface Edit {
   saving: boolean;
   /** Saved, abandoned or dropped: losing focus must not commit it. */
   done: boolean;
+  timing?: string;
 }
 
 interface Deleting {
@@ -54,6 +57,38 @@ interface Deleting {
 function namesTheName(error: unknown): boolean {
   const field = (error as { params?: { field?: unknown } } | null)?.params?.field;
   return codeOf(error) === "course.name_taken" || field === "name";
+}
+
+const FIRE_NOW = "fire-now";
+const OFF = "off";
+const WARNING_MINUTES = [0, 5, 10, 15, 20, 30];
+
+function timingValue(course: Course): string {
+  return course.heldUntilFired ? String(course.warnMinutes ?? OFF) : FIRE_NOW;
+}
+
+function timingPatch(value: string): CourseTimingPatch {
+  return value === FIRE_NOW
+    ? { heldUntilFired: false }
+    : { heldUntilFired: true, warnMinutes: value === OFF ? null : Number(value) };
+}
+
+function timingOptions(savedMinutes: number | null) {
+  const minutes =
+    savedMinutes !== null && !WARNING_MINUTES.includes(savedMinutes)
+      ? [...WARNING_MINUTES, savedMinutes].sort((a, b) => a - b)
+      : WARNING_MINUTES;
+  const group = t("courses.hold_group");
+  return [
+    { value: FIRE_NOW, label: t("courses.fire_now") },
+    ...minutes.map((n) => ({
+      value: String(n),
+      label:
+        n === 0 ? t("courses.warn_at_once") : t("courses.warn_after").replace("{n}", String(n)),
+      group,
+    })),
+    { value: OFF, label: t("courses.no_warning"), group },
+  ];
 }
 
 @customElement("dashboard-course-list")
@@ -118,6 +153,106 @@ export class CourseList extends LitElement {
         position: relative;
         display: inline-block;
       }
+      .with-course-settings .name-heading,
+      .with-course-settings .name-cell {
+        width: calc(6 * var(--wt-tap-min));
+      }
+      .timing-heading,
+      .timing-cell {
+        width: calc(10 * var(--wt-tap-min));
+      }
+      .timing-cell wt-combobox {
+        display: block;
+        max-inline-size: calc(10 * var(--wt-tap-min) + 2 * var(--wt-space-2));
+      }
+      .timing-cell wt-combobox::part(option-list) {
+        max-height: 60vh;
+      }
+      .timing-cell wt-combobox::part(value) {
+        font-size: var(--wt-font-size-md);
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      .with-course-settings thead {
+        border-block-end: 1px solid var(--wt-color-border);
+      }
+      .product-count {
+        text-align: end;
+        color: var(--wt-color-text-muted);
+        white-space: nowrap;
+      }
+      td.product-count {
+        padding-block-start: calc((var(--wt-tap-min) - 1lh) / 2 + var(--wt-space-1));
+      }
+      :host([show-course-settings]) {
+        container: course-list / inline-size;
+      }
+      @container course-list (width < 620px) {
+        .with-course-settings thead,
+        .with-course-settings tbody,
+        .with-course-settings tfoot {
+          display: block;
+        }
+        .with-course-settings thead {
+          border: 0;
+        }
+        .with-course-settings tbody,
+        .with-course-settings tfoot {
+          border: 1px solid var(--wt-color-border);
+          border-radius: var(--wt-radius-md);
+          background: var(--wt-color-surface);
+        }
+        .with-course-settings tbody:not(:has(tr)) {
+          display: none;
+        }
+        .with-course-settings:has(tfoot) tbody {
+          border-end-start-radius: 0;
+          border-end-end-radius: 0;
+        }
+        .with-course-settings tbody:has(tr) + tfoot {
+          border-block-start: 0;
+          border-start-start-radius: 0;
+          border-start-end-radius: 0;
+        }
+        .with-course-settings tr {
+          display: grid;
+          grid-template-columns: auto minmax(0, 1fr) auto auto;
+        }
+        .with-course-settings tbody tr + tr {
+          border-block-start: 1px solid var(--wt-color-border);
+        }
+        .with-course-settings thead tr {
+          grid-template-columns: minmax(0, 1fr) auto;
+        }
+        .with-course-settings thead th {
+          padding-inline: 0;
+          font-weight: normal;
+          color: var(--wt-color-text-muted);
+        }
+        .with-course-settings thead th:not(.timing-heading):not(.product-count) {
+          display: none;
+        }
+        .with-course-settings td {
+          padding-block: 0;
+          border: 0;
+        }
+        .with-course-settings td.product-count {
+          padding-block-start: calc((var(--wt-tap-min) - 1lh) / 2);
+        }
+        .with-course-settings .timing-heading,
+        .with-course-settings .name-cell,
+        .with-course-settings .handle-cell,
+        .with-course-settings .actions-cell {
+          width: auto;
+        }
+        .with-course-settings .timing-cell {
+          grid-column: 2 / -1;
+          grid-row: 2;
+          width: auto;
+          padding-block-end: var(--wt-space-2);
+          padding-inline-end: var(--wt-space-2);
+        }
+      }
       .empty {
         margin: 0;
         padding: var(--wt-space-3);
@@ -136,6 +271,9 @@ export class CourseList extends LitElement {
 
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) readOnly = false;
+  @property({ type: Boolean, reflect: true, attribute: "show-course-settings" })
+  showCourseSettings = false;
+  @state() private timingPending = new Map<string, string>();
   @property({ attribute: false }) languages?: ContentLanguages;
   @state() private editingNames: Course | null = null;
   /** The active courses, in firing order: the only ones a move reorders. */
@@ -349,7 +487,11 @@ export class CourseList extends LitElement {
       let added: string | null = null;
       try {
         if (edit.id === NEW)
-          ({ id: added } = await this.api.createCourse({ name, displayOrder: this.#nextOrder() }));
+          ({ id: added } = await this.api.createCourse({
+            name,
+            displayOrder: this.#nextOrder(),
+            ...(edit.timing === undefined ? {} : timingPatch(edit.timing)),
+          }));
         else await this.api.updateCourse(edit.id, { name });
       } catch (error) {
         edit.saving = false;
@@ -392,8 +534,56 @@ export class CourseList extends LitElement {
         this.#mark(edit, "");
       }}
       @keydown=${(event: KeyboardEvent) => this.#onKeydown(event, edit)}
-      @focusout=${() => this.#commit(edit, "leave")}
+      @focusout=${() => {
+        if (edit.id !== NEW || !this.showCourseSettings) this.#commit(edit, "leave");
+      }}
     ></wt-input>`;
+  }
+
+  #leaveAddRow(event: FocusEvent, edit: Edit): void {
+    const row = event.currentTarget as HTMLElement;
+    if (!row.contains(event.relatedTarget as Node | null)) this.#commit(edit, "leave");
+  }
+
+  #saveTiming(course: Course, value: string): void {
+    if (this.readOnly || timingValue(course) === value || this.timingPending.has(course.id)) return;
+    this.timingPending = new Map(this.timingPending).set(course.id, value);
+    this.#showError(null);
+    this.#writes.run(SCOPE, async () => {
+      try {
+        await this.api.updateCourse(course.id, timingPatch(value));
+        await this.#load();
+      } catch (error) {
+        this.#showError(codeOf(error));
+      } finally {
+        const pending = new Map(this.timingPending);
+        pending.delete(course.id);
+        this.timingPending = pending;
+      }
+    });
+  }
+
+  #timingSelect(
+    name: string,
+    value: string,
+    savedMinutes: number | null,
+    disabled: boolean,
+    change: (value: string) => void,
+  ): TemplateResult {
+    return html`<wt-combobox
+      name="course-timing"
+      label=${`${t("courses.when_at_table")} · ${name}`}
+      hide-label
+      search="never"
+      preserve-order
+      .options=${timingOptions(savedMinutes)}
+      .value=${live(value)}
+      ?disabled=${disabled}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+        event.stopPropagation();
+        change(event.detail.value);
+      }}
+    ></wt-combobox>`;
   }
 
   #setDeleting(next: Deleting | null): void {
@@ -561,6 +751,22 @@ export class CourseList extends LitElement {
               </button>`
         }
       </td>
+      ${
+        this.showCourseSettings
+          ? html`<td class="timing-cell">
+                ${this.#timingSelect(
+                  course.name,
+                  this.timingPending.get(course.id) ?? timingValue(course),
+                  course.warnMinutes,
+                  this.timingPending.has(course.id),
+                  (value) => this.#saveTiming(course, value),
+                )}
+              </td>
+              <td class="product-count" data-test="course-product-count">
+                ${course.productCount}
+              </td>`
+          : nothing
+      }
       ${this.#actions(course)}
     </tr>`;
   }
@@ -569,12 +775,19 @@ export class CourseList extends LitElement {
     const target = this.deleting;
     if (!target) return nothing;
     const generation = this.#deleteGeneration;
+    const impact =
+      target.impact !== null && !target.course.heldUntilFired
+        ? {
+            ...target.impact,
+            removes: target.impact.removes.filter(({ key }) => key !== "course_products"),
+          }
+        : target.impact;
     return html`${keyed(
       generation,
       html`<wt-delete-dialog
         data-test="delete-course-dialog"
         .open=${true}
-        .impact=${target.impact}
+        .impact=${impact}
         .loading=${target.loading}
         .submitting=${target.busy}
         .readError=${target.readError}
@@ -598,10 +811,42 @@ export class CourseList extends LitElement {
     )}`;
   }
 
+  #timingHeading(): TemplateResult {
+    return html`<th class="timing-heading" scope="col">
+        <span class="heading-label">
+          <span class="column-title">${t("courses.when_at_table")}</span>
+          <wt-help-tooltip
+            mode="help-mode"
+            aria-label=${t("courses.help_label")}
+            guide-href=${guideHref("products.course")}
+            guide-label=${t("courses.help_guide")}
+            >${t("courses.timing_help")}</wt-help-tooltip
+          >
+        </span>
+      </th>
+      <th scope="col" class="product-count">${t("courses.products")}</th>`;
+  }
+
   #table(adding: Edit | null): TemplateResult {
     if (this.readOnly)
       return html`<ul>
-        ${this.courses.map((course) => html`<li data-course=${course.id}>${course.name}</li>`)}
+        ${this.courses.map(
+          (course) =>
+            html`<li data-course=${course.id}>
+              ${course.name}
+              ${
+                this.showCourseSettings
+                  ? html` ·
+                    ${
+                      timingOptions(course.warnMinutes).find(
+                        ({ value }) => value === timingValue(course),
+                      )?.label
+                    }
+                    · ${course.productCount} ${t("courses.products")}`
+                  : nothing
+              }
+            </li>`,
+        )}
       </ul>`;
     return html`<div
       class="table-wrap"
@@ -609,22 +854,26 @@ export class CourseList extends LitElement {
       role="region"
       aria-label=${t("kitchen.courses_title")}
     >
-      <table>
+      <table class=${this.showCourseSettings ? "with-course-settings" : ""}>
         <thead>
           <tr>
             <th scope="col"><span class="visually-hidden">${t("kitchen.reorder_course")}</span></th>
             <th scope="col" class="name-heading">
               <span class="heading-label"
-                ><span class="column-title">${t("kitchen.course_name")}</span
-                ><wt-help-tooltip
-                  mode="help-mode"
-                  aria-label=${t("courses.help_label")}
-                  guide-href=${guideHref("products.course")}
-                  guide-label=${t("courses.help_guide")}
-                  >${t("courses.help")}</wt-help-tooltip
-                ></span
+                ><span class="column-title">${t("kitchen.course_name")}</span>${
+                  this.showCourseSettings
+                    ? nothing
+                    : html`<wt-help-tooltip
+                        mode="help-mode"
+                        aria-label=${t("courses.help_label")}
+                        guide-href=${guideHref("products.course")}
+                        guide-label=${t("courses.help_guide")}
+                        >${t("courses.help")}</wt-help-tooltip
+                      >`
+                }</span
               >
             </th>
+            ${this.showCourseSettings ? this.#timingHeading() : nothing}
             <th scope="col"><span class="visually-hidden">${t("kitchen.course_actions")}</span></th>
           </tr>
         </thead>
@@ -638,10 +887,33 @@ export class CourseList extends LitElement {
         ${
           adding
             ? html`<tfoot>
-                <tr data-course=${NEW}>
+                <tr
+                  data-course=${NEW}
+                  @focusout=${
+                    this.showCourseSettings
+                      ? (event: FocusEvent) => this.#leaveAddRow(event, adding)
+                      : nothing
+                  }
+                >
                   <td class="handle-cell"></td>
-                  <td>${this.#nameField(adding, t("kitchen.new_course"))}</td>
-                  <td></td>
+                  <td class="name-cell">${this.#nameField(adding, t("kitchen.new_course"))}</td>
+                  ${
+                    this.showCourseSettings
+                      ? html`<td class="timing-cell">
+                            ${this.#timingSelect(
+                              adding.name.trim() || t("kitchen.new_course"),
+                              adding.timing ?? FIRE_NOW,
+                              null,
+                              adding.saving,
+                              (value) => {
+                                adding.timing = value;
+                                this.requestUpdate();
+                              },
+                            )}
+                          </td>
+                          <td></td>`
+                      : html`<td></td>`
+                  }
                   <td class="actions-cell"></td>
                 </tr>
               </tfoot>`

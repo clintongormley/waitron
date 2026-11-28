@@ -7,7 +7,6 @@ import {
 } from "@waitron/country-packs";
 import {
   departments,
-  departmentCourses,
   deviceProfiles,
   floorZones,
   kitchenCourses,
@@ -71,23 +70,15 @@ export const VENUE_SERVICE_PROVISIONING: ModuleProvisioning = {
               country: taxpayer?.country,
               area: venue.province,
             });
-            const inserted = await tx
-              .insert(kitchenCourses)
-              .values(
-                courses.map(({ name, starterKey }, displayOrder) => ({
-                  name: starterName(STARTER_COURSE_NAMES, name, staffLanguage),
-                  customerNames: starterNames(STARTER_COURSE_NAMES, name, languages),
-                  starterKey: starterKey ?? null,
-                  displayOrder,
-                })),
-              )
-              .returning({ id: kitchenCourses.id });
-            const exceptions = inserted.flatMap((row, index) =>
-              courses[index]!.heldUntilFired
-                ? []
-                : [{ departmentId, courseId: row.id, heldUntilFired: false }],
+            await tx.insert(kitchenCourses).values(
+              courses.map(({ name, starterKey, heldUntilFired }, displayOrder) => ({
+                name: starterName(STARTER_COURSE_NAMES, name, staffLanguage),
+                customerNames: starterNames(STARTER_COURSE_NAMES, name, languages),
+                starterKey: starterKey ?? null,
+                displayOrder,
+                heldUntilFired,
+              })),
             );
-            if (exceptions.length > 0) await tx.insert(departmentCourses).values(exceptions);
           }
           await addStarterServiceSteps(tx, departmentId, staffLanguage);
         }

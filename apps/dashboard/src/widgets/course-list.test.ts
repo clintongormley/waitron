@@ -19,16 +19,55 @@ const COURSES: Course[] = [
     name: "Starters",
     displayOrder: 0,
     active: true,
+    heldUntilFired: false,
+    warnMinutes: 10,
+    productCount: 0,
     inUse: false,
   },
-  { id: "c2", name: "Mains", displayOrder: 1, active: true, inUse: true },
-  { id: "c3", name: "Desserts", displayOrder: 5, active: true, inUse: false },
+  {
+    id: "c2",
+    name: "Mains",
+    displayOrder: 1,
+    active: true,
+    heldUntilFired: true,
+    warnMinutes: 10,
+    productCount: 3,
+    inUse: true,
+  },
+  {
+    id: "c3",
+    name: "Desserts",
+    displayOrder: 5,
+    active: true,
+    heldUntilFired: false,
+    warnMinutes: 10,
+    productCount: 0,
+    inUse: false,
+  },
 ];
 
 /** Deleted rows supplied to check that configuration choices omit them. */
 const DISABLED: Course[] = [
-  { id: "d1", name: "Brunch", displayOrder: 1, active: false, inUse: true },
-  { id: "d2", name: "Tapas", displayOrder: 3, active: false, inUse: false },
+  {
+    id: "d1",
+    name: "Brunch",
+    displayOrder: 1,
+    active: false,
+    heldUntilFired: false,
+    warnMinutes: 10,
+    productCount: 0,
+    inUse: true,
+  },
+  {
+    id: "d2",
+    name: "Tapas",
+    displayOrder: 3,
+    active: false,
+    heldUntilFired: false,
+    warnMinutes: 10,
+    productCount: 0,
+    inUse: false,
+  },
 ];
 
 /** A fixture mixing live and deleted rows in display order. */
@@ -618,6 +657,57 @@ describe("adding", () => {
     expect(el.shadowRoot!.querySelectorAll('wt-input[name="course-name"]')).toHaveLength(1);
     expect(field(el)!.value).toBe("Cof");
     expect(el.shadowRoot!.activeElement).toBe(field(el));
+  });
+
+  it("stages the new name while a manager chooses Hold, then saves both when leaving the row", async () => {
+    const api = stubApi();
+    const { el } = await mount(api);
+    el.showCourseSettings = true;
+    await openNew(el);
+    await typeName(el, "Digestives");
+    const trigger = page.getByRole("combobox", { name: /when ordered at a table.*digestives/i });
+    await expect.element(trigger).toBeVisible();
+    await trigger.click();
+    await page.getByRole("option", { name: /hold.*no warning/i }).click();
+    expect(api.createCourse).not.toHaveBeenCalled();
+    await userEvent.click(q(el, "thead")!);
+    await settle(el);
+    expect(api.createCourse).toHaveBeenCalledExactlyOnceWith({
+      name: "Digestives",
+      displayOrder: 6,
+      heldUntilFired: true,
+      warnMinutes: null,
+    });
+  });
+
+  it("shows a saved nonstandard delay and sends only the flag when switching to Fire now", async () => {
+    const previous = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...previous));
+    await page.viewport(1440, 900);
+    const courses = COURSES.map((course) =>
+      course.id === "c2"
+        ? { ...course, heldUntilFired: true, warnMinutes: 17, productCount: 3 }
+        : course,
+    );
+    const api = stubApi({}, courses);
+    const { el } = await mount(api);
+    el.showCourseSettings = true;
+    const trigger = page.getByRole("combobox", { name: /when ordered at a table.*mains/i });
+    await expect.element(trigger).toHaveTextContent("17 min");
+    expect(
+      q(el, 'tr[data-course="c2"] [data-test="course-product-count"]')?.textContent?.trim(),
+    ).toBe("3");
+    await trigger.click();
+    const select = q(el, 'tr[data-course="c2"] wt-combobox')!;
+    const listbox = select.shadowRoot!.querySelector('[role="listbox"]')!;
+    const lastOption = listbox.querySelectorAll('[role="option"]').item(8)!;
+    expect(lastOption.textContent).toContain("no warning");
+    expect(lastOption.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      listbox.getBoundingClientRect().bottom,
+    );
+    await page.getByRole("option", { name: "Fire now" }).click();
+    await settle(el);
+    expect(api.updateCourse).toHaveBeenCalledExactlyOnceWith("c2", { heldUntilFired: false });
   });
 
   it("creates on Enter after the last course shown, announces it, refreshes and returns focus to Add course", async () => {
@@ -1363,52 +1453,64 @@ describe("layout", () => {
 });
 
 describe("permanent delete", () => {
-  it("offers confirmation for a referenced course and reads its full current impact", async () => {
-    const before = currentLocale();
-    setLocale("en-GB");
-    try {
-      const impact = {
-        target: { id: "c2", name: "Current Mains" },
-        refusals: [],
-        ends: [],
-        removes: [{ key: "course_products", count: 3, targets: [] }],
-      };
-      const api = stubApi({
-        getCourseDeleteImpact: vi.fn().mockResolvedValue(impact),
-        deleteCourse: vi.fn().mockResolvedValue(impact),
-      });
-      const { el } = await mount(api);
-      expect(
-        q<HTMLElement & { label: string }>(el, 'tr[data-course="c1"] wt-row-actions')!.label,
-      ).toBe("Course actions: Starters");
-      expect(
-        q<HTMLElement & { label: string }>(el, 'tr[data-course="c2"] wt-row-actions')!.label,
-      ).toBe("Course actions: Mains");
-      const remove = q(el, '[data-test="remove-c2"]')!;
-      expect(remove.textContent!.trim()).toBe("Delete…");
-      remove.click();
-      await vi.waitFor(() =>
+  it.each([true, false])(
+    "describes product timing when Hold is %s and confirms deletion",
+    async (heldUntilFired) => {
+      const before = currentLocale();
+      setLocale("en-GB");
+      try {
+        const impact = {
+          target: { id: "c2", name: "Current Mains" },
+          refusals: [],
+          ends: [],
+          removes: [{ key: "course_products", count: 3, targets: [] }],
+        };
+        const api = stubApi({
+          getCourseDeleteImpact: vi.fn().mockResolvedValue(impact),
+          deleteCourse: vi.fn().mockResolvedValue(impact),
+        });
+        vi.mocked(api.listCourses).mockResolvedValue(
+          COURSES.map((course) => (course.id === "c2" ? { ...course, heldUntilFired } : course)),
+        );
+        const { el } = await mount(api);
         expect(
-          el
-            .shadowRoot!.querySelector("wt-delete-dialog")
-            ?.shadowRoot?.querySelector("[data-target]")?.textContent,
-        ).toBe("Current Mains"),
-      );
-      const root = el.shadowRoot!.querySelector("wt-delete-dialog")!.shadowRoot!;
-      expect(root.querySelector("li")!.textContent).toBe("3 products fire earliest.");
-      expect(root.querySelector('[data-group="ends"]')).toBeNull();
-      expect(root.querySelector("[data-irreversible]")!.textContent).toBe("This can't be undone.");
-      expect(api.deleteCourse).not.toHaveBeenCalled();
-      root
-        .querySelector('wt-button[data-test="delete-confirm"]')!
-        .shadowRoot!.querySelector("button")!
-        .click();
-      await vi.waitFor(() => expect(api.deleteCourse).toHaveBeenCalledExactlyOnceWith("c2"));
-      await vi.waitFor(() => expect(el.unsaved).toBe(false));
-    } finally {
-      setLocale(before);
-    }
-  });
+          q<HTMLElement & { label: string }>(el, 'tr[data-course="c1"] wt-row-actions')!.label,
+        ).toBe("Course actions: Starters");
+        expect(
+          q<HTMLElement & { label: string }>(el, 'tr[data-course="c2"] wt-row-actions')!.label,
+        ).toBe("Course actions: Mains");
+        const remove = q(el, '[data-test="remove-c2"]')!;
+        expect(remove.textContent!.trim()).toBe("Delete…");
+        remove.click();
+        await vi.waitFor(() =>
+          expect(
+            el
+              .shadowRoot!.querySelector("wt-delete-dialog")
+              ?.shadowRoot?.querySelector("[data-target]")?.textContent,
+          ).toBe("Current Mains"),
+        );
+        const root = el.shadowRoot!.querySelector("wt-delete-dialog")!.shadowRoot!;
+        expect(root.querySelector("li")?.textContent).toBe(
+          heldUntilFired
+            ? "3 products will go to the kitchen as soon as they're ordered."
+            : undefined,
+        );
+        expect(root.querySelector('[data-group="ends"]')).toBeNull();
+        expect(root.querySelector("[data-irreversible]")!.textContent).toBe(
+          "This can't be undone.",
+        );
+        expect(api.deleteCourse).not.toHaveBeenCalled();
+        root
+          .querySelector('wt-button[data-test="delete-confirm"]')!
+          .shadowRoot!.querySelector("button")!
+          .click();
+        await vi.waitFor(() => expect(api.deleteCourse).toHaveBeenCalledExactlyOnceWith("c2"));
+        await vi.waitFor(() => expect(el.unsaved).toBe(false));
+      } finally {
+        setLocale(before);
+      }
+    },
+  );
 });
 
 describe("permanent delete lifecycle", () => {

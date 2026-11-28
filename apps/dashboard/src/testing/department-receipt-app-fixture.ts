@@ -52,7 +52,6 @@ export function venueServiceModel(
       })),
       zones: [],
     },
-    courseSettingsByDepartment: {},
     needsClearingDepartmentIds: [],
     lateSendManagerDepartmentIds: [],
     estimatedMarginByDepartment: {},

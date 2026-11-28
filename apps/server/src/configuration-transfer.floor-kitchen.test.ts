@@ -99,6 +99,8 @@ it("leaves today's floor changes and station closure behind when importing", asy
     );
     await tx.insert(kitchenCourses).values({
       name: "Shared course",
+      heldUntilFired: true,
+      warnMinutes: null,
       customerNames: { en: "To share", es: "Para compartir" },
     });
     const [destination] = await tx.select({ id: kitchenStations.id }).from(kitchenStations);
@@ -169,12 +171,27 @@ it("leaves today's floor changes and station closure behind when importing", asy
   for (const row of bundle.tables.kitchen_stations!)
     for (const column of ["closed_on_day", "closed_sends_to_station_id"])
       expect(row).not.toHaveProperty(column);
+  expect(bundle.tables).not.toHaveProperty("department_courses");
+  expect(() =>
+    validateConfigurationBundle(
+      { ...bundle, tables: { ...bundle.tables, department_courses: [] } },
+      ALL_MODULES,
+      versions,
+    ),
+  ).toThrowError(expect.objectContaining({ code: "setup.request_invalid" }));
   const course = bundle.tables.kitchen_courses?.find(({ name }) => name === "Shared course");
   expect(JSON.parse(course?.customer_names as string)).toEqual({
     en: "To share",
     es: "Para compartir",
   });
-  for (const customer_names of ['{"en":3}', '{"en":" To share "}', '{"es":" "}']) {
+  for (const [field, value] of [
+    ["customer_names", '{"en":3}'],
+    ["customer_names", '{"en":" To share "}'],
+    ["customer_names", '{"es":" "}'],
+    ["held_until_fired", 2],
+    ["warn_minutes", 1.5],
+    ["warn_minutes", 121],
+  ] as const) {
     expect(() =>
       validateConfigurationBundle(
         {
@@ -182,7 +199,7 @@ it("leaves today's floor changes and station closure behind when importing", asy
           tables: {
             ...bundle.tables,
             kitchen_courses: bundle.tables.kitchen_courses!.map((row) =>
-              row === course ? { ...row, customer_names } : row,
+              row === course ? { ...row, [field]: value } : row,
             ),
           },
         },
@@ -192,7 +209,7 @@ it("leaves today's floor changes and station closure behind when importing", asy
     ).toThrowError(
       expect.objectContaining({
         code: "setup.request_invalid",
-        params: { field: "kitchen_courses.customer_names" },
+        params: { field: `kitchen_courses.${field}` },
       }),
     );
   }
@@ -204,6 +221,8 @@ it("leaves today's floor changes and station closure behind when importing", asy
   expect(await target.db.select().from(kitchenCourses)).toContainEqual(
     expect.objectContaining({
       name: "Shared course",
+      heldUntilFired: true,
+      warnMinutes: null,
       customerNames: { en: "To share", es: "Para compartir" },
     }),
   );

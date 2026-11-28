@@ -56,7 +56,7 @@ describe.each(["light", "dark"] as const)("departments list (%s)", (theme) => {
               ]
             : [],
         salePolicies: { departments: [], zones: [] },
-        courseSettingsByDepartment: {},
+
         needsClearingDepartmentIds: [],
         lateSendManagerDepartmentIds: [],
         estimatedMarginByDepartment: {},

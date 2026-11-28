@@ -56,10 +56,6 @@ export function departmentSettingsAnswer(
     answer.estimatedMarginByDepartment[departmentId] = basisPointsToDecimal(
       stringToBasisPoints(input.estimatedMargin),
     );
-  if (input.courseSettings !== undefined)
-    answer.courseSettingsByDepartment[departmentId] = input.courseSettings.filter(
-      (row) => !row.heldUntilFired || row.reminderMinutes !== 10,
-    );
   if (input.serviceSteps)
     answer.serviceSteps = [
       ...answer.serviceSteps.filter((step) => step.departmentId !== departmentId),

@@ -114,7 +114,7 @@ const model: VenueServiceView = {
       },
     ],
   },
-  courseSettingsByDepartment: {},
+
   needsClearingDepartmentIds: [],
   lateSendManagerDepartmentIds: [],
   estimatedMarginByDepartment: {},
@@ -211,110 +211,26 @@ it("offers Tables after Service and keeps its clearing change in the shared Save
   expect(writes[0]!.body).toMatchObject({ name: "Evening restaurant", needsClearing: true });
 });
 
-it("edits each course in Tables through the shared Save and retains a hidden reminder", async () => {
+it("keeps the fixed moments and service steps on Tables without the course settings", async () => {
   const view = structuredClone(model);
-  view.courses = [
-    { id: "mains", name: "Mains" },
-    { id: "desserts", name: "Desserts" },
-  ];
-  view.courseSettingsByDepartment = {
-    d1: [{ courseId: "mains", heldUntilFired: true, reminderMinutes: 25 }],
-  };
-  const { el, writes } = await mount(view);
-  await selectDepartmentTab(el, "tables");
-  const firing = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
-    '[name="course-mains-held"]',
-  );
-  expect(firing, "per-course firing control").not.toBeNull();
-  expect(firing!.value).toBe("true");
-  firing!.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value: "false" }, bubbles: true, composed: true }),
-  );
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector('[name="course-mains-reminder"]')).toBeNull();
-  await selectDepartmentTab(el, "service");
-  expect(save(el).disabled).toBe(false);
-  save(el).click();
-  await expect.poll(() => writes.length).toBe(1);
-  expect(writes[0]!.body).toMatchObject({
-    courseSettings: [
-      { courseId: "mains", heldUntilFired: false, reminderMinutes: 25 },
-      { courseId: "desserts", heldUntilFired: true, reminderMinutes: 10 },
-    ],
-  });
-  await expect.poll(() => save(el).disabled).toBe(true);
-});
-
-it("reads fixed moments and steps before editable course firing in Tables", async () => {
-  const view = structuredClone(model);
-  view.courses = [
-    { id: "starter", name: "Starters" },
-    { id: "main", name: "Mains" },
-  ];
-  view.courseSettingsByDepartment = {
-    d1: [{ courseId: "starter", heldUntilFired: false, reminderMinutes: 10 }],
-  };
+  view.courses = [{ id: "mains", name: "Mains" }];
   const { el } = await mount(view);
   await selectDepartmentTab(el, "tables");
   const panel = shownPanel(el);
   expect(
     [...panel.querySelectorAll("[data-moment]")].map((row) => row.textContent!.trim()),
   ).toEqual(["Party seated", "Bill requested", "Party leaves"]);
-  const courses = [...panel.querySelectorAll("[data-course]")];
-  expect(courses.map((row) => row.querySelector("strong")!.textContent)).toEqual([
-    "Starters",
-    "Mains",
-  ]);
-  expect(
-    courses[0]!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
-      "wt-segmented-control",
-    )!.value,
-  ).toBe("false");
-  expect(
-    courses[1]!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
-      "wt-segmented-control",
-    )!.value,
-  ).toBe("true");
-  expect(
-    courses[1]!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox")!.value,
-  ).toBe("10");
+  expect(panel.querySelector('[name="course-mains-held"]')).toBeNull();
+  expect(panel.querySelector('[name="course-mains-reminder"]')).toBeNull();
   const leaves = panel.querySelector("[data-moment=leaves]")!;
   expect(
     leaves.compareDocumentPosition(needsClearing(el)) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-  expect(
-    courses[1]!.compareDocumentPosition(leaves) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
   expect(
     panel.querySelector("[data-moment=seated]")!.compareDocumentPosition(stepList(el)) &
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
 });
-
-it.each([
-  { minutes: null, label: "Off" },
-  { minutes: 0, label: "At once" },
-])(
-  "reads a held course's $label reminder and an unsaved reminder change",
-  async ({ minutes, label }) => {
-    const view = structuredClone(model);
-    view.courses = [{ id: "mains", name: "Mains" }];
-    view.courseSettingsByDepartment = {
-      d1: [{ courseId: "mains", heldUntilFired: true, reminderMinutes: minutes }],
-    };
-    const { el } = await mount(view);
-    await selectDepartmentTab(el, "tables");
-    const control = () =>
-      shownPanel(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox")!;
-    expect(control().value).toBe(minutes === null ? "" : String(minutes));
-    await control().updateComplete;
-    expect(control().options.find((option) => option.value === control().value)?.label).toBe(label);
-    await chooseOption(control(), "5");
-    await selectDepartmentTab(el, "service");
-    await selectDepartmentTab(el, "tables");
-    expect(control().value).toBe("5");
-  },
-);
 
 it("opens quiet with Cancel before Save and sends all settings in one request", async () => {
   const { el, writes } = await mount();
@@ -1622,7 +1538,6 @@ it("switching it on enables Save and saves it with the department", async () => 
 });
 it("saving a name change leaves stored course settings out of the request", async () => {
   const view = structuredClone(model);
-  view.courseSettingsByDepartment = {};
   const { el, writes } = await mount(view);
   await change(el, "name", "Restaurant revised");
   save(el).click();
@@ -1777,308 +1692,6 @@ it("reads the late-send switch in Spanish", async () => {
   expect(lateSend(el).nextElementSibling!.textContent!.trim()).toBe(
     es["venue.late_send_needs_manager_hint"],
   );
-});
-type Reminder = HTMLElementTagNameMap["wt-combobox"];
-function reminder(el: DepartmentSettings) {
-  const control = el.shadowRoot!.querySelector<Reminder>("wt-combobox[name=course-mains-reminder]");
-  expect(control, "reminder dropdown").not.toBeNull();
-  return control!;
-}
-function reminderView(minutes: number | null) {
-  const view = structuredClone(model);
-  view.courses = [{ id: "mains", name: "Mains" }];
-  view.courseSettingsByDepartment = {
-    d1: [{ courseId: "mains", heldUntilFired: true, reminderMinutes: minutes }],
-  };
-  return view;
-}
-function shownText(control: Reminder) {
-  return control.shadowRoot!.querySelector(".trigger")!.textContent!.trim();
-}
-async function chooseReminder(el: DepartmentSettings, value: string) {
-  await chooseOption(reminder(el), value);
-  await el.updateComplete;
-}
-async function clickChosenReminder(el: DepartmentSettings): Promise<number> {
-  const box = reminder(el);
-  let sent = 0;
-  const count = () => sent++;
-  box.addEventListener("wt-change", count);
-  await userEvent.click(box.shadowRoot!.querySelector<HTMLElement>(".trigger")!);
-  const row = box.shadowRoot!.querySelector<HTMLElement>('[role="option"][aria-selected="true"]');
-  expect(row).not.toBeNull();
-  await userEvent.click(row!);
-  box.removeEventListener("wt-change", count);
-  await el.updateComplete;
-  return sent;
-}
-it("shows each course's reminder in Tables and leaves Service without one", async () => {
-  const { el } = await mount(reminderView(10));
-  await selectDepartmentTab(el, "service");
-  expect(shownPanel(el).querySelector("wt-combobox[name=course-mains-reminder]")).toBeNull();
-  await selectDepartmentTab(el, "tables");
-  expect(shownPanel(el).contains(reminder(el))).toBe(true);
-  expect(reminder(el).hint).toContain("marked served");
-  expect(reminder(el).value).toBe("10");
-});
-it("gives the reminder dropdown its search, Off and its hint", async () => {
-  const { el } = await mount(reminderView(null));
-  const control = reminder(el);
-  await control.updateComplete;
-  expect([control.search, control.value]).toEqual(["auto", ""]);
-  expect(control.hint).toContain("marked served");
-  expect(shownText(control)).toBe("Off");
-  expect(
-    control.shadowRoot!.querySelector(".trigger .value")!.classList.contains("placeholder"),
-  ).toBe(false);
-});
-it("offers Off, At once and 5 to 30 minutes, and keeps a stored value the list does not offer", async () => {
-  const { el } = await mount(reminderView(7));
-  const control = reminder(el);
-  await control.updateComplete;
-  expect(control.options.map((option) => option.value)).toEqual([
-    "",
-    "0",
-    "5",
-    "7",
-    "10",
-    "15",
-    "20",
-    "30",
-  ]);
-  expect(control.options.map((option) => option.label)).toEqual([
-    "Off",
-    "At once",
-    "5 minutes",
-    "7 minutes",
-    "10 minutes",
-    "15 minutes",
-    "20 minutes",
-    "30 minutes",
-  ]);
-  expect(control.value).toBe("7");
-  expect(shownText(control)).toBe("7 minutes");
-});
-it("keeps offering a saved value the list does not offer after another is picked, so picking it back is clean", async () => {
-  const { el, writes } = await mount(reminderView(7));
-  await selectDepartmentTab(el, "tables");
-  await chooseReminder(el, "10");
-  await reminder(el).updateComplete;
-  expect(reminder(el).options.map((option) => option.value)).toEqual([
-    "",
-    "0",
-    "5",
-    "7",
-    "10",
-    "15",
-    "20",
-    "30",
-  ]);
-  expect(save(el).disabled).toBe(false);
-  await chooseReminder(el, "7");
-  expect(reminder(el).value).toBe("7");
-  expect(el.hasUnsavedChanges).toBe(false);
-  expect(save(el).disabled).toBe(true);
-  expect(save(el).variant).toBe("secondary");
-  expect(writes).toEqual([]);
-});
-it("offers both the saved value and an unsaved one the list does not offer", async () => {
-  const { el } = await mount(reminderView(7));
-  await chooseReminder(el, "10");
-  el.model = reminderView(25);
-  await el.updateComplete;
-  await reminder(el).updateComplete;
-  expect(reminder(el).value).toBe("10");
-  expect(reminder(el).options.map((option) => option.value)).toEqual([
-    "",
-    "0",
-    "5",
-    "10",
-    "15",
-    "20",
-    "25",
-    "30",
-  ]);
-});
-it.each([0, 25])("opens quiet on a department with %s stored minutes", async (minutes) => {
-  const { el } = await mount(reminderView(minutes));
-  await selectDepartmentTab(el, "tables");
-  expect(reminder(el).value).toBe(String(minutes));
-  expect(save(el).disabled).toBe(true);
-  expect(save(el).variant).toBe("secondary");
-});
-it.each([0, 20])("choosing %s enables Save and saves it with the department", async (minutes) => {
-  const { el, writes } = await mount(reminderView(null));
-  await selectDepartmentTab(el, "tables");
-  expect(save(el).disabled).toBe(true);
-  expect(save(el).variant).toBe("secondary");
-  await chooseReminder(el, String(minutes));
-  expect(save(el).disabled).toBe(false);
-  expect(save(el).variant).toBe("primary");
-  save(el).click();
-  await expect.poll(() => writes.length).toBe(1);
-  expect(writes[0]!.path).toBe("/management-api/venue-service/departments/d1/settings");
-  expect(writes[0]!.body).toMatchObject({
-    courseSettings: [{ courseId: "mains", heldUntilFired: true, reminderMinutes: minutes }],
-  });
-  await expect.poll(() => save(el).disabled).toBe(true);
-  el.model = reminderView(minutes);
-  await el.updateComplete;
-  await reminder(el).updateComplete;
-  expect(shownText(reminder(el))).toBe(minutes === 0 ? "At once" : "20 minutes");
-  await chooseReminder(el, "");
-  expect(save(el).disabled).toBe(false);
-  save(el).click();
-  await expect.poll(() => writes.length).toBe(2);
-  expect(writes[1]!.body).toMatchObject({
-    courseSettings: [{ courseId: "mains", heldUntilFired: true, reminderMinutes: null }],
-  });
-});
-it("choosing the reminder already shown, or Off when Off is shown, leaves Save quiet", async () => {
-  for (const minutes of [10, null]) {
-    const { el, writes } = await mount(reminderView(minutes));
-    await selectDepartmentTab(el, "tables");
-    expect(await clickChosenReminder(el)).toBe(1);
-    expect(save(el).disabled).toBe(true);
-    expect(el.hasUnsavedChanges).toBe(false);
-    save(el).click();
-    await el.updateComplete;
-    expect(writes).toEqual([]);
-  }
-});
-it("keeps the reminder's change inside the dialog", async () => {
-  const { el } = await mount(reminderView(null));
-  await selectDepartmentTab(el, "tables");
-  let heard = 0;
-  const listen = () => heard++;
-  document.addEventListener("wt-change", listen);
-  try {
-    await chooseReminder(el, "5");
-  } finally {
-    document.removeEventListener("wt-change", listen);
-  }
-  expect(reminder(el).value).toBe("5");
-  expect(heard).toBe(0);
-});
-it("a refusal naming the reminder, sent while Details shows, brings back Tables and marks it", async () => {
-  const { el } = await mount(reminderView(10), {
-    code: "management.request_invalid",
-    params: { field: "courseSettings" },
-  });
-  await change(el, "name", "Revised");
-  expect(el.tab).toBe("details");
-  const events = tabEvents(el);
-  save(el).click();
-  await expect.poll(() => el.tab).toBe("tables");
-  expect(events).toEqual([{ tab: "tables", replace: true }]);
-  await strip(el).updateComplete;
-  expect(strip(el).items.map((item) => item.marked)).toEqual([
-    undefined,
-    undefined,
-    "needs fixing",
-    undefined,
-  ]);
-  const control = reminder(el);
-  expect(shownPanel(el).contains(control)).toBe(true);
-  await control.updateComplete;
-  expect(control.error).toBe("This value was not accepted. Change it and save again.");
-  expect(control.shadowRoot!.querySelector(".trigger")!.getAttribute("aria-invalid")).toBe("true");
-  await expect.poll(() => el.shadowRoot!.activeElement).toBe(control);
-  expect(await bottom(el)).toBe("Correct the highlighted fields to continue.");
-  expect(save(el).disabled).toBe(false);
-});
-it("follows a reminder another dashboard sets while the form is clean, and keeps a draft while it is not", async () => {
-  const { el } = await mount(reminderView(null));
-  el.model = reminderView(15);
-  await el.updateComplete;
-  expect(reminder(el).value).toBe("15");
-  expect(save(el).disabled).toBe(true);
-  await chooseReminder(el, "30");
-  expect(save(el).disabled).toBe(false);
-  const later = reminderView(5);
-  later.departments[0]!.tradingName = "Casa renamed";
-  el.model = later;
-  await el.updateComplete;
-  expect(reminder(el).value).toBe("30");
-  expect(el.hasUnsavedChanges).toBe(true);
-  expect(save(el).disabled).toBe(false);
-});
-it("a name-only save follows another manager's reminder Off and Needs clearing", async () => {
-  const view = reminderView(10);
-  view.needsClearingDepartmentIds = ["d1"];
-  const { el, writes } = await mount(view);
-  await change(el, "name", "Evening restaurant");
-  const newer = reminderView(null);
-  el.model = newer;
-  await el.updateComplete;
-  await reminder(el).updateComplete;
-  await needsClearing(el).updateComplete;
-  expect(reminder(el).value).toBe("");
-  expect(needsClearing(el).shadowRoot!.querySelector("input")!.checked).toBe(false);
-  expect(field(el, "name").shadowRoot!.querySelector("input")!.value).toBe("Evening restaurant");
-  save(el).click();
-  await expect.poll(() => writes.length).toBe(1);
-  expect(writes[0]!.body).not.toHaveProperty("courseSettings");
-  expect(writes[0]!.body).not.toHaveProperty("needsClearing");
-  expect(writes[0]!.body).not.toHaveProperty("lateSendNeedsManager");
-  await expect.poll(() => el.hasUnsavedChanges).toBe(false);
-  expect(el.model!.courseSettingsByDepartment.d1![0]!.reminderMinutes).toBeNull();
-});
-it("a touched reminder stays while the untouched name and other course follow", async () => {
-  const view = reminderView(10);
-  view.courses.push({ ...view.courses[0]!, id: "desserts", name: "Desserts" });
-  const { el, writes } = await mount(view);
-  await chooseReminder(el, "30");
-  const newer = structuredClone(view);
-  newer.departments[0]!.name = "Live restaurant";
-  newer.courseSettingsByDepartment.d1 = [
-    { courseId: "mains", heldUntilFired: true, reminderMinutes: null },
-    { courseId: "desserts", heldUntilFired: false, reminderMinutes: 5 },
-  ];
-  el.model = newer;
-  await el.updateComplete;
-  expect(field(el, "name").value).toBe("Live restaurant");
-  expect(reminder(el).value).toBe("30");
-  const held = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
-    "[name=course-desserts-held]",
-  )!;
-  await held.updateComplete;
-  expect(held.shadowRoot!.querySelector("[aria-checked=true]")!.textContent!.trim()).toBe(
-    "Fire now",
-  );
-  expect(el.hasUnsavedChanges).toBe(true);
-  const matching = structuredClone(newer);
-  matching.courseSettingsByDepartment.d1![0]!.reminderMinutes = 30;
-  el.model = matching;
-  await el.updateComplete;
-  expect(el.hasUnsavedChanges).toBe(true);
-  save(el).click();
-  await expect.poll(() => writes.length).toBe(1);
-  expect(writes[0]!.body).toMatchObject({
-    name: "Live restaurant",
-    courseSettings: [
-      { courseId: "mains", heldUntilFired: true, reminderMinutes: 30 },
-      { courseId: "desserts", heldUntilFired: false, reminderMinutes: 5 },
-    ],
-  });
-});
-it("reads the reminder in Spanish", async () => {
-  setLocale("es");
-  const { el } = await mount(reminderView(null));
-  const control = reminder(el);
-  expect(control.closest("section")!.querySelector("h3")!.textContent!.trim()).toBe(
-    VENUE_SERVICE_STRINGS.es["venue.table_states"],
-  );
-  expect(control.label).toBe(VENUE_SERVICE_STRINGS.es["venue.release_reminder"]);
-  expect(control.options.map((option) => option.label)).toEqual([
-    VENUE_SERVICE_STRINGS.es["venue.release_reminder.off"],
-    VENUE_SERVICE_STRINGS.es["venue.release_reminder.at_once"],
-    "5 minutos",
-    "10 minutos",
-    "15 minutos",
-    "20 minutos",
-    "30 minutos",
-  ]);
 });
 const stepsView = () => {
   const view = structuredClone(model);

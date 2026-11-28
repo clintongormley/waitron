@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { departmentCourses, kitchenCourses, products, workingOrderLines } from "@waitron/db";
+import { kitchenCourses, products, workingOrderLines } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { addStarterServiceSteps } from "@waitron/venue-service";
@@ -17,7 +17,7 @@ import {
   setupPartyVenue,
   type PartyVenue,
 } from "./testing/party-venue.js";
-import { setReleaseReminderInDepartment } from "./testing/release-reminder.js";
+import { setCourseWarningMinutes } from "./testing/release-reminder.js";
 import { serveLine } from "./testing/serve-line.js";
 import { departmentOf } from "./testing/service-steps.js";
 import "./errors.js";
@@ -55,16 +55,11 @@ async function fireNowVenue() {
     const drinks = await createCourse(tx, { name: "Drinks", displayOrder: last + 1 });
     const bread = await createCourse(tx, { name: "Bread", displayOrder: last + 2 });
     const mains = existing.find(({ starterKey }) => starterKey === "mains");
-    await setReleaseReminderInDepartment(tx, department, REMINDER_MINUTES);
+    await setCourseWarningMinutes(tx, REMINDER_MINUTES);
     await tx
-      .update(departmentCourses)
-      .set({ heldUntilFired: false, reminderMinutes: 25 })
-      .where(
-        and(
-          eq(departmentCourses.departmentId, department),
-          inArray(departmentCourses.courseId, [drinks.id, bread.id]),
-        ),
-      );
+      .update(kitchenCourses)
+      .set({ warnMinutes: 25 })
+      .where(inArray(kitchenCourses.id, [drinks.id, bread.id]));
     const fireNow = await readCourseFireNowZones(tx);
     expect(fireNow.get(drinks.id)).toContain(v.tables.zoneId);
     expect(fireNow.get(bread.id)).toContain(v.tables.zoneId);

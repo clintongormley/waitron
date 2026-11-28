@@ -1,5 +1,4 @@
 import { setTipsForTest } from "./testing/payment-settings.js";
-import { departmentCourses } from "@waitron/db";
 import { seedDeviceProfiles, seedVenueSettings } from "@waitron/db/testing/seed.js";
 
 import { randomUUID } from "node:crypto";
@@ -287,7 +286,7 @@ describe("GET /api/staff (pre-login roster) + GET /api/till (public boot info)",
     // offers) and drops the retired one. Cleaned up in `finally` so the shared venue's default `[]`
     // case stays order-independent.
     await suite.db.insert(kitchenCourses).values([
-      { name: "Postres", displayOrder: 2, active: true },
+      { name: "Postres", displayOrder: 2, heldUntilFired: true },
       {
         name: "Entrantes",
         displayOrder: 1,
@@ -299,13 +298,6 @@ describe("GET /api/staff (pre-login roster) + GET /api/till (public boot info)",
       .select({ id: floorZones.id, departmentId: floorZones.departmentId })
       .from(floorZones)
       .where(eq(floorZones.active, true));
-    const [starter] = await suite.db
-      .select({ id: kitchenCourses.id })
-      .from(kitchenCourses)
-      .where(eq(kitchenCourses.name, "Entrantes"));
-    await suite.db
-      .insert(departmentCourses)
-      .values({ departmentId: zone!.departmentId, courseId: starter!.id, heldUntilFired: false });
     try {
       const app = new Hono();
       mountTillApi(app, deps(suite.db), collect([]));

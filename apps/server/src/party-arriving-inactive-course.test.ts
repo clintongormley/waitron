@@ -1,12 +1,6 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import {
-  departmentCourses,
-  floorZones,
-  orderGroups,
-  ticketItems,
-  workingOrderLines,
-} from "@waitron/db";
+import { orderGroups, ticketItems, kitchenCourses, workingOrderLines } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { deleteCourse } from "./course-delete.js";
@@ -41,7 +35,7 @@ describe("arriving dishes whose course no longer holds them", () => {
       const target = await seat(venue, tableId);
       const [starter, course] = await inTx(venue, async (tx) => [
         await createCourse(tx, { name: `Starter ${kind}`, displayOrder: 1 }),
-        await createCourse(tx, { name: `Later ${kind}`, displayOrder: 2 }),
+        await createCourse(tx, { name: `Later ${kind}`, displayOrder: 2, heldUntilFired: true }),
       ]);
       await inTx(venue, (tx) =>
         addGroupedTabRound(tx, venue.cfg, source.tabId, [
@@ -68,17 +62,12 @@ describe("arriving dishes whose course no longer holds them", () => {
       ).toBeNull();
       if (kind === "inactive") await inTx(venue, (tx) => deleteCourse(tx, course!.id));
       if (kind === "unheld")
-        await inTx(venue, async (tx) => {
-          const [zone] = await tx
-            .select({ departmentId: floorZones.departmentId })
-            .from(floorZones)
-            .where(eq(floorZones.id, venue.tables.zoneId));
-          await tx.insert(departmentCourses).values({
-            departmentId: zone!.departmentId,
-            courseId: course!.id,
-            heldUntilFired: false,
-          });
-        });
+        await inTx(venue, (tx) =>
+          tx
+            .update(kitchenCourses)
+            .set({ heldUntilFired: false })
+            .where(eq(kitchenCourses.id, course!.id)),
+        );
 
       await inTx(venue, (tx) =>
         moveBill(

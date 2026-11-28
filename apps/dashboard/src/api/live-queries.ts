@@ -395,7 +395,7 @@ export const QUERY_DEPENDENCIES = {
   ],
   getCourseDeleteImpact: ["kitchen_courses", "products", "service_steps"],
   listStations: ["kitchen_stations"],
-  listCourses: ["kitchen_courses"],
+  listCourses: ["kitchen_courses", "products"],
   listZones: ["floor_zones"],
   getFloorPlan: [
     "floor_plans",

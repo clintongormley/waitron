@@ -15,8 +15,26 @@ afterEach(cleanupWidgets);
 afterEach(() => setLocale(before));
 
 const COURSES: Course[] = [
-  { id: "c1", name: "Starters", displayOrder: 0, active: true, inUse: false },
-  { id: "c2", name: "Mains", displayOrder: 1, active: true, inUse: false },
+  {
+    id: "c1",
+    name: "Starters",
+    displayOrder: 0,
+    active: true,
+    heldUntilFired: false,
+    warnMinutes: 10,
+    productCount: 0,
+    inUse: false,
+  },
+  {
+    id: "c2",
+    name: "Mains",
+    displayOrder: 1,
+    active: true,
+    heldUntilFired: true,
+    warnMinutes: 10,
+    productCount: 3,
+    inUse: false,
+  },
 ];
 
 function stubApi(courses: Course[] = COURSES): DashboardApi {
@@ -91,6 +109,9 @@ describe("dashboard-courses-screen", () => {
         const title = q(el, "h1")!.getBoundingClientRect();
         const add = headerAdd(el)!.getBoundingClientRect();
         expect(Math.abs(title.top + title.height / 2 - add.top - add.height / 2)).toBeLessThan(2);
+        expect(q(el, ".description")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+          add.bottom,
+        );
         const heading = q(el, ".heading")!.getBoundingClientRect();
         expect(
           list(el).parentElement!.getBoundingClientRect().top - heading.bottom,
@@ -112,7 +133,7 @@ describe("dashboard-courses-screen", () => {
       );
       expect(q(el, "h1")!.textContent!.trim()).toBe(strings["kitchen.courses_title"]);
       expect(headerAdd(el)!.textContent!.trim()).toBe(strings["kitchen.add_course"]);
-      expect(q(el, ".description")).toBeNull();
+      expect(q(el, ".description")!.textContent!.trim()).toBe(strings["courses.description"]);
       expect(
         list(el).shadowRoot!.querySelector("wt-help-tooltip")!.getAttribute("guide-href"),
       ).toContain("products#course");
@@ -125,19 +146,28 @@ describe("dashboard-courses-screen", () => {
     },
   );
 
-  it("sits the course rows in a bordered card that draws no second line under the last row", async () => {
-    const { el } = await mount();
-    const card = list(el).parentElement!;
-    expect(card.classList.contains("card")).toBe(true);
-    const style = getComputedStyle(card);
-    expect(style.borderTopWidth).toBe("1px");
-    expect(style.borderBottomStyle).toBe("solid");
-    expect(parseFloat(style.borderTopLeftRadius)).toBeGreaterThan(0);
-    const rows = list(el).shadowRoot!.querySelectorAll("tbody tr[data-course]");
-    const lastRowBottom = rows[rows.length - 1]!.getBoundingClientRect().bottom;
-    const cardInnerBottom =
-      card.getBoundingClientRect().bottom - parseFloat(style.borderBottomWidth);
-    expect(lastRowBottom).toBeGreaterThan(cardInnerBottom);
+  it.each([390, 1280])("draws a single border around the course rows at %i px", async (width) => {
+    const previous = [window.innerWidth, window.innerHeight] as const;
+    try {
+      await page.viewport(width, 900);
+      const { el } = await mount();
+      const rows = list(el).shadowRoot!.querySelector("tbody")!;
+      const card = width === 390 ? rows : list(el).parentElement!;
+      const style = getComputedStyle(card);
+      expect(style.borderTopWidth).toBe("1px");
+      expect(style.borderBottomStyle).toBe("solid");
+      expect(parseFloat(style.borderTopLeftRadius)).toBeGreaterThan(0);
+      const lastRow = rows.querySelector("tr:last-child")!;
+      if (width === 390) {
+        expect(getComputedStyle(lastRow.querySelector("td")!).borderBottomWidth).toBe("0px");
+      } else {
+        const cardInnerBottom =
+          card.getBoundingClientRect().bottom - parseFloat(style.borderBottomWidth);
+        expect(lastRow.getBoundingClientRect().bottom).toBeGreaterThan(cardInnerBottom);
+      }
+    } finally {
+      await page.viewport(...previous);
+    }
   });
 
   it("Add course in the header opens the new course row with its name field focused", async () => {
@@ -153,18 +183,21 @@ describe("dashboard-courses-screen", () => {
     await vi.waitFor(() => expect(courseList.shadowRoot!.activeElement).toBe(field));
   });
 
-  it("read-only: names, no Add course, and no drag instructions", async () => {
+  it("read-only: names and timing, with no edit controls", async () => {
     const { el } = await mount(true);
     expect(q(el, "[data-test=add-course]")).toBeNull();
-    expect(q(el, ".description")).toBeNull();
+    expect(q(el, ".description")!.textContent!.trim()).toBe(t("courses.description"));
     const courseList = list(el);
     expect(courseList.readOnly).toBe(true);
     expect(
       [...courseList.shadowRoot!.querySelectorAll("li[data-course]")].map((row) =>
         row.textContent!.trim().replace(/\s+/g, " "),
       ),
-    ).toEqual(["Starters", "Mains"]);
-    expect(courseList.shadowRoot!.querySelectorAll("wt-segmented-control")).toHaveLength(0);
+    ).toEqual([
+      "Starters · Fire now · 0 Products",
+      "Mains · Hold · warn if not sent 10 min after earlier courses are served · 3 Products",
+    ]);
+    expect(courseList.shadowRoot!.querySelectorAll("wt-combobox")).toHaveLength(0);
     expect(courseList.shadowRoot!.querySelector("[data-test=add-course]")).toBeNull();
     expect(courseList.shadowRoot!.querySelector("[data-test=name-c1]")).toBeNull();
   });

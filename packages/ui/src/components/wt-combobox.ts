@@ -1277,6 +1277,7 @@ export class WtCombobox extends LitElement {
         <ul
           id=${this.listboxId}
           class="list"
+          part="option-list"
           role="listbox"
           aria-label=${this.label || this.ariaLabel || nothing}
           aria-multiselectable=${this.multiple}

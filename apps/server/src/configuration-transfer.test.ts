@@ -8,7 +8,7 @@ import {
 } from "@waitron/db/testing/seed.js";
 import { columnsFromOverrides, overridesFromRow } from "@waitron/menu";
 import { STARTER_STEP_NAMES } from "@waitron/venue-service";
-import { departmentCourses, withFoldedPersonChanges } from "@waitron/db";
+import { withFoldedPersonChanges } from "@waitron/db";
 import type { TradingContext } from "./trading-context.js";
 import { dirname, join } from "node:path";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -4245,19 +4245,16 @@ describe("a department's estimated margin in a configuration transfer", () => {
   });
 });
 
-it("carries a department's course firing and reminder minutes to remapped rows in the importing venue", async () => {
+it("carries a course's firing choice and warning minutes to a remapped course in the importing venue", async () => {
   const source = await applyVenue(planVenue(venue("B24681357"), ALL_MODULES), {
     db: suite.db,
     modules: ALL_MODULES,
   });
   await withTransaction(suite.db, async (tx) => {
-    const department = await createDepartment(tx, { name: "Reminded terrace" });
-    const [course] = await tx.insert(kitchenCourses).values({ name: "House mains" }).returning();
-    await tx.insert(departmentCourses).values({
-      departmentId: department.id,
-      courseId: course!.id,
+    await tx.insert(kitchenCourses).values({
+      name: "House mains",
       heldUntilFired: false,
-      reminderMinutes: 25,
+      warnMinutes: 25,
     });
   });
   const versions = await schemaVersionsByModule({ venue: suite.db, node: suite.node }, ALL_MODULES);
@@ -4276,14 +4273,12 @@ it("carries a department's course firing and reminder minutes to remapped rows i
   const [imported] = await withTransaction(targetSuite.db, (tx) =>
     tx
       .select({
-        minutes: departmentCourses.reminderMinutes,
-        heldUntilFired: departmentCourses.heldUntilFired,
+        minutes: kitchenCourses.warnMinutes,
+        heldUntilFired: kitchenCourses.heldUntilFired,
         course: kitchenCourses.name,
       })
-      .from(departmentCourses)
-      .innerJoin(departments, eq(departments.id, departmentCourses.departmentId))
-      .innerJoin(kitchenCourses, eq(kitchenCourses.id, departmentCourses.courseId))
-      .where(and(eq(departments.name, "Reminded terrace"), eq(kitchenCourses.name, "House mains"))),
+      .from(kitchenCourses)
+      .where(eq(kitchenCourses.name, "House mains")),
   );
   expect(imported).toEqual({ minutes: 25, heldUntilFired: false, course: "House mains" });
 });

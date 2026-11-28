@@ -13,7 +13,7 @@ const model: VenueServiceView = {
   zones: [],
   salePolicies: { departments: [], zones: [] },
   floorZones: [],
-  courseSettingsByDepartment: {},
+
   needsClearingDepartmentIds: [],
   lateSendManagerDepartmentIds: [],
   estimatedMarginByDepartment: {},

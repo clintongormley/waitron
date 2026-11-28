@@ -19,7 +19,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { OPERATOR } from "./testing/party-venue.js";
-import { setReleaseReminderInEveryDepartment } from "./testing/release-reminder.js";
+import { setCourseWarningMinutes } from "./testing/release-reminder.js";
 import { setupSplitExtrasVenue, useSplitExtrasDb } from "./testing/split-extras-venue.js";
 import { readHeldCounts, readReleaseReminders } from "./order-group-reads.js";
 import { startGroup } from "./order-group-records.js";
@@ -144,7 +144,7 @@ async function fixture() {
   useSplitExtrasDb(suite.db);
   const venue = await setupSplitExtrasVenue();
   const placed = await withTransaction(suite.db, async (tx) => {
-    await setReleaseReminderInEveryDepartment(tx, 10);
+    await setCourseWarningMinutes(tx, 10);
     const dish = { menuItemId: venue.tables.offerFor(venue.products.burger), quantity: "1" };
     return placeGroups(tx, venue.cfg, venue.party.partyId, {
       operatorId: OPERATOR,
