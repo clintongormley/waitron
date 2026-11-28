@@ -142,6 +142,15 @@ export async function placeBillDiscount(
   await tx.update(billDiscounts).set({ workingOrderId: billId }).where(eq(billDiscounts.id, id));
 }
 
+/** Puts dish or extra discount `id` on line `lineId`. */
+export async function placeLineDiscount(
+  tx: Transaction,
+  id: string,
+  lineId: string,
+): Promise<void> {
+  await tx.update(billDiscounts).set({ lineId }).where(eq(billDiscounts.id, id));
+}
+
 type Held = typeof billDiscounts.$inferSelect;
 
 const asPending = (row: Held, lineId: string, amount: number | null, id = row.id) =>

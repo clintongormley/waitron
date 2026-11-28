@@ -294,14 +294,26 @@ describe("workOutBillDiscounts: the order discounts are worked out in", () => {
   });
 
   it("keeps the order given between Free and a discount on another line", () => {
+    const lines = [line("burger", 1, 1000), extra("chips", 2, "burger", 200), line("wine", 3, 800)];
+    const result = workOutBillDiscounts(lines, [
+      free("free", on("burger"), 2),
+      amount("wine", on("wine"), 100, 1),
+    ]);
+    expect(result.discounts.map(({ id }) => id)).toEqual(["wine", "free"]);
+    expect(worked(result, "wine")).toMatchObject({ holds: "yes", takes: 100 });
+    expect(worked(result, "free").takes).toBe(1200);
+    expectHonest(lines, result);
+  });
+
+  it("works a share of a bill on an extra out after Free on its dish, whatever the order given", () => {
     const lines = [line("burger", 1, 1000), extra("chips", 2, "burger", 200)];
     const result = workOutBillDiscounts(lines, [
       free("free", on("burger"), 2),
       amount("share", on("chips"), 100, 1, "bill_share"),
     ]);
-    expect(result.discounts.map(({ id }) => id)).toEqual(["share", "free"]);
-    expect(worked(result, "share")).toMatchObject({ holds: "yes", takes: 100 });
-    expect(worked(result, "free").takes).toBe(1100);
+    expect(result.discounts.map(({ id }) => id)).toEqual(["free", "share"]);
+    expect(worked(result, "free").takes).toBe(1200);
+    expect(worked(result, "share")).toMatchObject({ holds: "cut_down", takes: 0 });
     expectHonest(lines, result);
   });
 
@@ -359,6 +371,26 @@ describe("workOutBillDiscounts: the order discounts are worked out in", () => {
     expect(result.discounts.map(({ id }) => id)).toEqual(["wine", "menu", "whole"]);
     expect(worked(result, "menu").takes).toBe(700);
     expect(worked(result, "whole").takes).toBe(110);
+  });
+
+  it("works a share of a bill out after the set menus' discounts and before the bill's", () => {
+    const result = workOutBillDiscounts(
+      [
+        line("daily", 1, 1400),
+        line("soup", 2, 0, { setMenuLineId: "daily" }),
+        line("wine", 3, 800),
+      ],
+      [
+        amount("share", on("daily"), 100, 1, "bill_share"),
+        percent("menu", setMenu("daily"), 5000, 2),
+        percent("whole", bill, 1000, 3),
+      ],
+    );
+    expect(result.discounts.map(({ id }) => id)).toEqual(["menu", "share", "whole"]);
+    expect(worked(result, "menu").takes).toBe(700);
+    expect(rowsOf(worked(result, "share"))).toEqual({ daily: ["1000@600"] });
+    // 10% of 6.00 + 8.00.
+    expect(worked(result, "whole").takes).toBe(140);
   });
 });
 
@@ -463,7 +495,7 @@ describe("workOutBillDiscounts: weighed lines and shares of a bill", () => {
     expect(rowsOf(worked(result, "three"))).toEqual({ ham: ["2000@299"], bread: ["1000@99"] });
   });
 
-  it("works a bill_share amount out with the dishes, on its own line only", () => {
+  it("works a bill_share amount out after the dishes' discounts, on its own line only", () => {
     const result = workOutBillDiscounts(
       [line("burger", 1, 1000), extra("chips", 2, "burger", 200), line("wine", 3, 500)],
       [
@@ -478,6 +510,17 @@ describe("workOutBillDiscounts: weighed lines and shares of a bill", () => {
     expect(rowsOf(worked(result, "share"))).toEqual({ chips: ["1000@80"] });
     // 10% of 9.00 + 0.80 + 4.00.
     expect(worked(result, "whole").takes).toBe(138);
+  });
+
+  it("works a dish's own percentage given after a bill_share amount on it out first", () => {
+    const result = workOutBillDiscounts(
+      [line("burger", 1, 1000)],
+      [amount("share", on("burger"), 100, 1, "bill_share"), percent("ten", on("burger"), 1000, 2)],
+    );
+    expect(result.discounts.map(({ id }) => id)).toEqual(["ten", "share"]);
+    // 10% of 10.00, then the 1.00: the guest pays 8.00, not the 8.10 of the other order.
+    expect(rowsOf(worked(result, "share"))).toEqual({ burger: ["1000@800"] });
+    expect(result.takes).toBe(200);
   });
 
   it("keeps a bill_share amount on a dish off its extras", () => {

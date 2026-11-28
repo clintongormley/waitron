@@ -272,7 +272,12 @@ Recommendations, each with why. None changes what the owner decided, except wher
   amount and apply it to the individual items that move") is a pending amount on each moved line
   with `origin = bill_share`. Such a share never takes a dish out of its set menu (a dish's own
   discount does, spec 6.7), never replaces a set menu's own discount (spec 6.7's one-per-set-menu
-  rule), is crystallised with the dishes' step, and shows on the till as "Share of Table 4's 10%".
+  rule), is crystallised after the set menus' step and before the whole bill's, where the move
+  worked it out (review of PR 4a, 2026-11-28: in the dishes' step a moved set menu's own 10% came
+  after its share), and shows on the till as "Share of Table 4's 10%". When a regrouping deletes
+  the set-menu row a share is on, the share moves to whichever line now holding that row's dishes
+  charges most (the set-menu row holding one, or a dish in none), so a cancel never raises the bill
+  by losing it; it goes with its row only once none of that row's dishes is left.
   **Consequence for the watcher to weigh (possible question for the owner):** being on the item, a
   share goes when that item is cancelled, unlike a whole-bill amount, which a cancel never shrinks
   (Q2). Recommended: accept it as the literal reading of Q4 (the watcher cleared it, 12:52).
@@ -629,7 +634,8 @@ sees changes.
   `set_menu_gone`, nothing taken; an amount over its target → `cut_down`, the target to zero;
 - a weighed line: what is taken can differ from what was asked, and the function reports what is
   taken (the assertion that fails if the function reported the asked amount);
-- a `bill_share` amount works out with the dishes' step;
+- a `bill_share` amount works out after the set menus' step and before the bill's (D8, as
+  changed in PR 4a);
 - two discounts on a line of three units, the first splitting it into two prices: the second works
   out once per part, as D10 copies it (2b checks the same figures against the database).
 The assertion that fails if the behaviour is deleted: each example's per-line figures and total.

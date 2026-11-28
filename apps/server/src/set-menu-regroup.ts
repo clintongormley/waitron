@@ -8,7 +8,7 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import type { Ending } from "@waitron/adjustments";
+import { placeLineDiscount, readPendingDiscounts, type Ending } from "@waitron/adjustments";
 import { readInvoiceLocales, readRecordedDocuments } from "@waitron/menu";
 import {
   frozenLinesOf,
@@ -149,6 +149,41 @@ export async function planGrouping(
   return planBillGrouping(lines, frozenLinesOf(lines, sources), copies, newId, calculate);
 }
 
+/**
+ * Puts each share of a bill (D8) held on a set-menu row of `billId` that a regrouping is about to
+ * delete on the line charging most of those now holding the row's dishes: the set-menu row holding
+ * one, or the dish itself when it is in none, so a cancel never raises the bill by losing a share.
+ * `dishesOf` names each such row's dishes still on the bill, by the row; a row it leaves out (none
+ * left) takes its shares with it. Called once every dish is on its new row.
+ */
+async function keepSharesOfDeletedRows(
+  tx: Transaction,
+  billId: string,
+  dishesOf: ReadonlyMap<string, readonly string[]>,
+): Promise<void> {
+  const shares = (await readPendingDiscounts(tx, [billId])).filter(
+    ({ lineId, origin }) => origin === "bill_share" && dishesOf.has(lineId!),
+  );
+  if (shares.length === 0) return;
+  const lines = await tx
+    .select({
+      id: workingOrderLines.id,
+      setMenuLineId: workingOrderLines.setMenuLineId,
+      lineTotal: workingOrderLines.lineTotal,
+    })
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.workingOrderId, billId));
+  const byId = new Map(lines.map((line) => [line.id, line]));
+  for (const { id, lineId } of shares) {
+    const homes = dishesOf.get(lineId!)!.map((dishId) => {
+      const dish = byId.get(dishId)!;
+      return dish.setMenuLineId === null ? dish : byId.get(dish.setMenuLineId)!;
+    });
+    const home = homes.reduce((most, line) => (line.lineTotal > most.lineTotal ? line : most));
+    await placeLineDiscount(tx, id, home.id);
+  }
+}
+
 /** {@link saveBillGrouping} for a bill whose stored `set_menus_exact` is `wasExact`. */
 async function writeBillGrouping(
   tx: Transaction,
@@ -196,6 +231,17 @@ async function writeBillGrouping(
       .where(eq(workingOrderLines.id, id));
   }
   if (plan.deletes.length > 0) {
+    const dishesOf = new Map(
+      plan.deletes
+        .map((rowId): [string, string[]] => [
+          rowId,
+          lines.flatMap(({ id, setMenuRole, setMenuLineId }) =>
+            setMenuRole === "dish" && setMenuLineId === rowId ? [id] : [],
+          ),
+        ])
+        .filter(([, dishes]) => dishes.length > 0),
+    );
+    await keepSharesOfDeletedRows(tx, billId, dishesOf);
     await tx
       .delete(workingOrderLines)
       .where(
