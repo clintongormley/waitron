@@ -1021,6 +1021,8 @@ review"). The proposal:
 | Reserved | a booking within 30 minutes | the time | Booked 21:30 |
 | Nothing needed | all served | ✓ | ✓ |
 
+_2026-11-28: A1650 replaces the Service step row with "Take the order" and "Check the table", and changes when Time to fire appears ([A1650 §5.3](2026-11-28-a1650-table-warnings-design.md#53-till-floor-and-table))._
+
 Two jobs are not table states: **Accept transfer · from Bar** (today's Transfers button, with Accept
 and Decline) and the booking clash of §9.7. They are proposals for the same review.
 

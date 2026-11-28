@@ -819,6 +819,15 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   enrolled device also reads the device and the till's setup.
   [Detail](backlog/till.md#the-tills-home-page-task-9-729)
 
+- **A1650. Tables warn when nothing happens; each course says once whether it waits (owner, 28
+  November 2026).** Service steps, their Done taps and the department meal timeline go. The till
+  warns only on silence: no order N minutes after seating, a held course not sent N minutes after
+  earlier courses are served, and a quiet table (stops once paid); each can be snoozed. Fire now /
+  Hold and its warning minutes become one setting per course on the Courses page; a held course
+  waits only behind earlier courses in the same first order. The Tables tab keeps two warning
+  timings and Needs clearing. Changes TILL-REDESIGN-1's job table (§9.2). Not started.
+  [Design](superpowers/specs/2026-11-28-a1650-table-warnings-design.md)
+
 ### Printers, the print agent and receipts
 
 
