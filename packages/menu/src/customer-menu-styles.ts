@@ -4,6 +4,7 @@ import {
   isStoredColor,
   type CustomerMenuAppearance,
   type CustomerMenuStyle,
+  type CustomerMenuStyleCommand,
 } from "@waitron/shared";
 import { and, eq, ne, isNull, or } from "drizzle-orm";
 import { foldName } from "./name-uniqueness.js";
@@ -65,19 +66,23 @@ export async function readCustomerMenuStyles(
     .orderBy(customerMenuStyles.nameKey);
   const defaultStyle = styles.find(({ isDefault }) => isDefault);
   if (!defaultStyle) throw new AppError("menu.reset_required", { menuId });
-  const users = await tx
-    .select({ id: menus.id, name: menus.name, styleId: menus.customerMenuStyleId })
-    .from(menus)
-    .where(and(eq(menus.active, true), ne(menus.id, menuId)))
-    .orderBy(menus.name);
+  const users = await activeStyleUsers(tx);
+  const defaultMenus = users
+    .filter(({ styleId, kind }) => styleId === null && kind === "menu")
+    .map(({ id, name }) => ({ id, name }));
   const affected = new Map<string, CustomerMenuStyle["affectedMenus"]>();
   for (const { id, name, styleId } of users) {
+    if (id === menuId) continue;
     const effective = styleId ?? defaultStyle.id;
     const inUse = affected.get(effective) ?? [];
     inUse.push({ id, name });
     affected.set(effective, inUse);
   }
-  return styles.map((style) => ({ ...style, affectedMenus: affected.get(style.id) ?? [] }));
+  return styles.map((style) => ({
+    ...style,
+    affectedMenus: affected.get(style.id) ?? [],
+    ...(style.isDefault ? { defaultMenus } : {}),
+  }));
 }
 
 export async function writeCustomerMenuStyle(
@@ -109,6 +114,66 @@ export async function writeCustomerMenuStyle(
   if (!created) throw new AppError("customer_menu.style_name_taken", { field: "name" });
   await tx.update(menus).set({ customerMenuStyleId: created.id }).where(eq(menus.id, menuId));
   return { ...created, affectedMenus: [] };
+}
+
+function activeStyleUsers(tx: Transaction) {
+  return tx
+    .select({
+      id: menus.id,
+      name: menus.name,
+      styleId: menus.customerMenuStyleId,
+      kind: menus.kind,
+    })
+    .from(menus)
+    .where(eq(menus.active, true))
+    .orderBy(menus.name);
+}
+
+export async function manageCustomerMenuStyle(
+  tx: Transaction,
+  menuId: string,
+  styleId: string,
+  command: CustomerMenuStyleCommand,
+): Promise<CustomerMenuStyle[]> {
+  await assertStyleEditable(tx, menuId);
+  const style = await requireCustomerMenuStyle(tx, styleId);
+  const selected = eq(customerMenuStyles.id, styleId);
+  const updatedAt = new Date();
+  if (command.action === "rename") {
+    const name = command.name.trim();
+    if (!name) throw new AppError("management.request_invalid", { field: "name" });
+    const nameKey = foldName(name);
+    const [duplicate] = await tx
+      .select({ id: customerMenuStyles.id })
+      .from(customerMenuStyles)
+      .where(and(eq(customerMenuStyles.nameKey, nameKey), ne(customerMenuStyles.id, styleId)));
+    if (duplicate) throw new AppError("customer_menu.style_name_taken", { field: "name" });
+    await tx.update(customerMenuStyles).set({ name, nameKey, updatedAt }).where(selected);
+  } else if (command.action === "make-default") {
+    if (!style.isDefault) {
+      await tx
+        .update(customerMenuStyles)
+        .set({ isDefault: false, updatedAt })
+        .where(eq(customerMenuStyles.isDefault, true));
+      await tx.update(customerMenuStyles).set({ isDefault: true, updatedAt }).where(selected);
+    }
+  } else {
+    const users = (await activeStyleUsers(tx))
+      .filter(
+        (menu) =>
+          menu.styleId === styleId ||
+          (style.isDefault && menu.kind === "menu" && menu.styleId === null),
+      )
+      .map(({ name }) => name);
+    if (style.isDefault) throw new AppError("customer_menu.style_is_default", { menus: users });
+    if (users.length) throw new AppError("customer_menu.style_in_use", { menus: users });
+    await tx
+      .update(menus)
+      .set({ customerMenuStyleId: null })
+      .where(and(eq(menus.active, false), eq(menus.customerMenuStyleId, styleId)));
+    await tx.delete(customerMenuStyles).where(selected);
+  }
+  return readCustomerMenuStyles(tx, menuId);
 }
 
 export async function customerMenuAppearanceFor(

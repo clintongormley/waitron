@@ -51,7 +51,12 @@ async function mount(
   const { el } = await mountWidget<MenuCustomerStyleDialog>(
     "dashboard-menu-customer-style-dialog",
     {
-      api: { saveCustomerStyle },
+      api: {
+        saveCustomerStyle,
+        async manageCustomerStyle() {
+          throw new Error("Unexpected style management request");
+        },
+      },
       readApi: {
         getCustomerStyles: async (id) => [await getCustomerStyle(id)],
         getCustomerPreview: async () => ({ state: "unpublished" }),

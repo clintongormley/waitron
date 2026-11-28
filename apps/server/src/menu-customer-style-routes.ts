@@ -1,5 +1,6 @@
 import {
   checkedCustomerMenuAppearance,
+  manageCustomerMenuStyle,
   readCustomerMenuStyles,
   writeCustomerMenuStyle,
 } from "@waitron/menu";
@@ -17,6 +18,24 @@ export function mountMenuCustomerStyleRoutes(app: Hono, gated: GatedWork, log: L
       const sessionId = requireManagementSession(c);
       const menuId = requireUuidParam(c.req.param("id"), "MenuId");
       return c.json(await gated(c, sessionId, (tx) => readCustomerMenuStyles(tx, menuId)));
+    }),
+  );
+  app.patch(path, (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const menuId = requireUuidParam(c.req.param("id"), "MenuId");
+      const input = object(await readRawJsonBody<unknown>(c), "body");
+      const styleId = bodyId(input.styleId, "styleId");
+      const { action } = input;
+      if (action !== "rename" && action !== "make-default" && action !== "delete")
+        invalid("action");
+      const command =
+        action === "rename"
+          ? { action, name: typeof input.name === "string" ? input.name : invalid("name") }
+          : { action };
+      return c.json(
+        await gated(c, sessionId, (tx) => manageCustomerMenuStyle(tx, menuId, styleId, command)),
+      );
     }),
   );
   app.on(["PUT", "POST"], path, (c) =>

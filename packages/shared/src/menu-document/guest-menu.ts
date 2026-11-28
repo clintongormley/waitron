@@ -65,7 +65,11 @@ export interface CustomerMenuStyle {
   name: string;
   appearance: CustomerMenuAppearance;
   affectedMenus: { id: string; name: string }[];
+  defaultMenus?: { id: string; name: string }[];
 }
+
+export type CustomerMenuStyleCommand =
+  { action: "rename"; name: string } | { action: "make-default" } | { action: "delete" };
 
 export type CustomerMenuPreview =
   | { state: "unpublished" }

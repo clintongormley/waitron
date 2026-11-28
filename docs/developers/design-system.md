@@ -6341,7 +6341,9 @@ its draft.
 
 Customer menu shows the published Online preview. **Use style** stages the choice for the tab’s
 Save and updates the preview. **Save as new style…** assigns the new style immediately and keeps
-other edits on the tab. On a wide editor, Computer fits the column beside
+other edits on the tab. **Rename…**, **Make default** and **Delete…** sit beside the style picker.
+The default confirmation names menus that follow the venue default. Delete names the menus using
+the style when it refuses and protects the tab’s staged choice. On a wide editor, Computer fits the column beside
 Settings. In the narrow editor, Computer can scroll inside the preview to show its wider layout.
 Phone uses the narrower canvas. The language picker changes the content and
 its price formatting. Search matches displayed dish and set-menu names. Top-level section links

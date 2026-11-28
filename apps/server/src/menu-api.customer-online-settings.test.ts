@@ -29,9 +29,10 @@ async function fixture() {
       method: "password",
       personId: staff!.id,
     });
-    await tx
-      .insert(customerMenuStyles)
-      .values({ id: styleId, name: "Terrace", nameKey: "terrace", appearance: {} });
+    await tx.insert(customerMenuStyles).values([
+      { name: "Default", nameKey: "default", appearance: {}, isDefault: true },
+      { id: styleId, name: "Terrace", nameKey: "terrace", appearance: {} },
+    ]);
     const menu = await createMenu(tx, { name: "Lunch" });
     const { hash } = await previewMenu(tx, menu.id);
     await publishMenu(tx, menu.id, hash, manager!.id);
@@ -42,7 +43,7 @@ async function fixture() {
   return {
     staffToken: rows.staffSession.token,
     send(
-      method: "GET" | "PUT" | "POST",
+      method: "GET" | "PUT" | "POST" | "PATCH",
       body?: unknown,
       token = rows.managerSession.token,
       resource = "customer-online-settings",
@@ -119,4 +120,25 @@ it("saves a new style for this menu without changing its other settings", async 
     error: { code: "customer_menu.style_name_taken", params: { field: "name" } },
   });
   expect(await (await f.send("GET")).json()).toEqual({ ...settings, styleId: created.id });
+});
+
+it("requires menu management permission to rename a style and keeps folded names unique", async () => {
+  const f = await fixture();
+  const patch = (name: string, token?: string) =>
+    f.send("PATCH", { action: "rename", styleId, name }, token, "customer-style");
+  const denied = await patch("Garden", f.staffToken);
+  expect(denied.status).toBe(403);
+  expect(await denied.json()).toMatchObject({ error: { code: "authorization.not_permitted" } });
+  const saved = await patch(" Garden ");
+  expect(saved.status, await saved.clone().text()).toBe(200);
+  expect(await saved.json()).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: styleId, name: "Garden", appearance: {} }),
+    ]),
+  );
+  const duplicate = await patch(" DEFAULT ");
+  expect(duplicate.status).toBe(409);
+  expect(await duplicate.json()).toMatchObject({
+    error: { code: "customer_menu.style_name_taken", params: { field: "name" } },
+  });
 });

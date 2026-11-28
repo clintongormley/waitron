@@ -17,6 +17,7 @@ import type {
   CustomerMenuOnlineSettings,
   CustomerMenuPreview,
   CustomerMenuStyle,
+  CustomerMenuStyleCommand,
   MemberRef,
   IncludeFolder,
   SectionDetails,
@@ -246,6 +247,20 @@ export class MenuApi {
   }
   getCustomerStyles(id: string): Promise<CustomerMenuStyle[]> {
     return this.#request(`/management-api/menus/${encodeURIComponent(id)}/customer-style`, "GET");
+  }
+  manageCustomerStyle(
+    id: string,
+    styleId: string,
+    command: CustomerMenuStyleCommand,
+  ): Promise<CustomerMenuStyle[]> {
+    return this.#request(
+      `/management-api/menus/${encodeURIComponent(id)}/customer-style`,
+      "PATCH",
+      {
+        styleId,
+        ...command,
+      },
+    );
   }
   saveCustomerStyle(
     id: string,

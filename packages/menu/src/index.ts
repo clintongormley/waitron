@@ -173,6 +173,7 @@ export {
 export {
   checkedCustomerMenuAppearance,
   customerMenuAppearanceFor,
+  manageCustomerMenuStyle,
   readCustomerMenuStyles,
   writeCustomerMenuStyle,
 } from "./customer-menu-styles.js";

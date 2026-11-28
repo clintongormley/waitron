@@ -77,6 +77,7 @@ async function open(
       name: "Default",
       appearance: { pageColor: "#fbf7ef" },
       affectedMenus: [{ id: "dinner", name: "Dinner" }],
+      defaultMenus: [{ id: "menu", name: "Lunch menu" }],
     },
     {
       id: "terrace",
@@ -129,9 +130,16 @@ async function open(
       styles[index] = style;
       return style;
     },
+    manageCustomerStyle: async (_id: string, styleId: string, command: { action: string }) => {
+      if (command.action !== "make-default") throw new Error("Unexpected write");
+      for (const style of styles) style.isDefault = style.id === styleId;
+      return [...styles];
+    },
     getCustomerPreview: async () => ({
       state: "published",
-      appearance: styles.find(({ id }) => id === (stored.styleId ?? "default"))?.appearance,
+      appearance: styles.find(({ id, isDefault }) =>
+        stored.styleId === null ? isDefault : id === stored.styleId,
+      )?.appearance,
       menu: { name: "Lunch for guests", language: "en", languages: ["en"], members: [] },
     }),
   } as unknown as DashboardApi;
@@ -824,4 +832,36 @@ it("uses a newly named style immediately and keeps an unsaved address", async ()
     address: "lunch-today",
     styleId: "white-terrace",
   });
+});
+
+it("names only menus following the default and updates the preview after confirmation", async () => {
+  const { app } = await open();
+  const screen = app.shadowRoot!.querySelector("dashboard-menus-screen")!.shadowRoot!;
+  await chooseStyle("Terrace");
+  const makeDefault = page.getByRole("button", { name: "Make default", exact: true });
+  await makeDefault.click({ timeout: 2000 });
+  await expect.element(page.getByText("Lunch menu will use Terrace.")).toBeVisible();
+  await expect.element(page.getByText("Dinner will use Terrace.")).not.toBeInTheDocument();
+  await expect.poll(() => canvasColor(screen)).toBe("rgb(251, 247, 239)");
+  await makeDefault.click();
+  await expect.poll(() => canvasColor(screen)).toBe("rgb(31, 41, 40)");
+  await expect.element(saveButton()).toBeDisabled();
+});
+
+it("refuses to delete the tab's staged style and keeps it selected", async () => {
+  const { app, save } = await open();
+  await chooseStyle("Terrace");
+  await page.getByRole("button", { name: "Use style", exact: true }).click();
+  await expect.element(styleDialog()).not.toBeInTheDocument();
+  await styleButton().click();
+  await page.getByRole("button", { name: "Delete…", exact: true }).click({ timeout: 2000 });
+  await expect
+    .element(page.getByText("Choose another style on this tab before deleting Terrace."))
+    .toBeVisible();
+  const screen = app.shadowRoot!.querySelector("dashboard-menus-screen")!.shadowRoot!;
+  const editor = screen.querySelector("dashboard-menu-customer-style-dialog")!.shadowRoot!;
+  await userEvent.click(editor.querySelector("wt-form-actions wt-button[slot=cancel]")!);
+  await expect.element(styleDialog()).not.toBeInTheDocument();
+  await saveButton().click();
+  expect(save).toHaveBeenCalledExactlyOnceWith("menu", { ...initial, styleId: "terrace" });
 });

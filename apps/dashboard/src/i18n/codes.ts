@@ -18,6 +18,14 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
     en: "Another menu already uses this address.",
     es: "Otra carta ya usa esta dirección.",
   },
+  "customer_menu.style_is_default": {
+    en: "Make another style the venue default before deleting this one.",
+    es: "Elige otro estilo predeterminado para el local antes de eliminar este.",
+  },
+  "customer_menu.style_in_use": {
+    en: "Choose another style for the menus using this one before deleting it.",
+    es: "Elige otro estilo para las cartas que usan este antes de eliminarlo.",
+  },
   "customer_menu.style_name_taken": {
     en: "Another style already uses this name.",
     es: "Otro estilo ya usa este nombre.",
