@@ -446,6 +446,9 @@ layout at 768 px. Smaller changes can still leave enough room for the wide layou
 
 ### A651 — drop photos to upload them, and tidy the image library and its picker
 
+2026-11-28: partly superseded by A1655 (one Upload photos button; the one-photo window and the
+header's Choose photos go). [Design](../superpowers/specs/2026-11-28-image-library-design.md)
+
 Historical design observations and owner decisions, 2026-10-14. The field and tile contract is
 now in [the design system](../developers/design-system.md#primitives).
 
@@ -484,6 +487,9 @@ Owner, 2026-10-14, from screenshots of the library, the picker and the upload wi
 
 
 ### A652 — frame a photo for its thumbnails
+
+2026-11-28: the framing previews become In the menu list and On the dish's page, which the
+customer menu then follows, under A1655. [Design](../superpowers/specs/2026-11-28-image-library-design.md)
 
 Owner, 2026-10-14: Edit photo opens Adjust framing as a separate window. Drag and Zoom share
 one focal point and zoom for the square Lists preview and the 4:3 Till buttons preview. Reset

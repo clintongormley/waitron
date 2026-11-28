@@ -528,6 +528,16 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   headings reach the tap size. Builds on A1647's shared changes. Not started.
   [Design](superpowers/specs/2026-11-28-extras-and-options-pages.md)
 
+- **A1655. The Image library shows where each photo is used and warns about poor photos (owner, 28
+  November 2026).** Each tile says "Used in 2" or "Not used" in place of the upload date, and a Show
+  menu filters All photos, Not used, Low resolution (under 800px on the shorter side; the server
+  counts uses before paging and stores each photo's size). One Upload photos button, plus Take photo
+  on phones; the upload results list only what needs the owner, with Replace, Adjust framing or Try
+  again. Delete goes through `wt-delete-dialog` with a thumbnail; Edit drops the stored file code;
+  framing previews the menu list and dish page, which the customer menu then follows in both photo
+  sizes. Not started.
+  [Design](superpowers/specs/2026-11-28-image-library-design.md)
+
 - **A1654. Languages move to Venue settings; the menu page becomes Translations (owner, 28 November
   2026).** A Languages card on Venue settings holds the main language, the other languages and the
   receipt language (moved from Defaults), edited in one staged window that lists what will change
