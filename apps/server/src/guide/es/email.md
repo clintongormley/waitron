@@ -77,7 +77,8 @@ Si ya has configurado y vinculado un servidor de pruebas en Preparación, abre *
 y pulsa **Activar el correo del personal en Cloud**. Inicia sesión y aprueba el correo en Cloud.
 Luego vuelve al servidor y pulsa **Comprobar el correo del personal en Cloud**. Sigue estos pasos
 si la configuración no pudo confirmar el correo del personal en Cloud. Si la aprobación en Cloud
-no está disponible, pulsa **Configurar servidor de correo**.
+no está disponible, pulsa **Configurar servidor de correo**. Si la página ofrece
+**Iniciar sesión como administrador**, pulsa primero ese botón.
 
 ## Correo de cuentas a través de Cloud de prueba {#cloud-account-email}
 

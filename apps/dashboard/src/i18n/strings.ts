@@ -1572,6 +1572,10 @@ export const en = {
   "email.cloud.approve":
     "Approve staff email in Cloud, then return here and choose Check Cloud staff email.",
   "email.cloud.on": "Cloud staff email is on.",
+  "email.cloud.last_on":
+    "Cloud staff email was on at the last confirmation. Check its current status.",
+  "email.cloud.unsupported_admin":
+    "Cloud does not offer staff email approval for this box. Sign in as an administrator to set up a mail server. Doing so signs you out first.",
   "email.cloud.smtp": "Cloud staff email is on. Your mail server is in use.",
   "email.cloud.off": "Cloud staff email is not on yet. Choose Enable Cloud staff email.",
   "email.cloud.blocked":
@@ -6557,6 +6561,10 @@ export const es: Record<StringKey, string> = {
   "email.cloud.approve":
     "Aprueba el correo del personal en Cloud. Luego vuelve aquí y pulsa Comprobar el correo del personal en Cloud.",
   "email.cloud.on": "El correo del personal en Cloud está activado.",
+  "email.cloud.last_on":
+    "El correo del personal en Cloud estaba activado en la última confirmación. Comprueba su estado actual.",
+  "email.cloud.unsupported_admin":
+    "Cloud no ofrece la aprobación del correo del personal para este servidor. Inicia sesión como administrador para configurar un servidor de correo. Esto cerrará tu sesión actual.",
   "email.cloud.smtp":
     "El correo del personal en Cloud está activado. Se usa tu servidor de correo.",
   "email.cloud.off":

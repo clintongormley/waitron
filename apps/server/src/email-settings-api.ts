@@ -91,8 +91,11 @@ export function mountEmailSettingsApi(app: Hono, deps: EmailSettingsApiDeps, log
     app.post(`/management-api/email/settings/cloud/${action}`, (c) =>
       run(c, log, async () => {
         await withTransaction(deps.db, (tx) => authorize(tx, c));
-        if (!cloud || (await cloud.staffEmailStatus()) === null)
-          throw new AppError("email.settings_not_allowed", {});
+        if (!cloud) throw new AppError("email.settings_not_allowed", {});
+        const status = await cloud.staffEmailStatus().catch(() => {
+          throw new AppError("cloud.unavailable", {});
+        });
+        if (status === null) throw new AppError("email.settings_not_allowed", {});
         if (action === "check") return c.json({ status: await cloud.checkStaffEmail() });
         c.header("Cache-Control", "no-store");
         return c.json({ url: await cloud.startStaffEmailApproval() });

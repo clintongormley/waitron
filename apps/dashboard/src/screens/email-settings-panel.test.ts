@@ -83,6 +83,48 @@ it("closes the blank tab and points to mail server setup when Cloud lacks approv
   }
 });
 
+it("offers an administrator sign-in when Cloud approval is unavailable and the manager cannot set up mail", async () => {
+  const { el, client, host } = await mount({
+    mode: "unconfigured",
+    editable: false,
+    settings: null,
+    cloudStaffEmail: false,
+  });
+  const signIn = vi.fn();
+  host.addEventListener("admin-sign-in", signIn);
+  const tab = { opener: window, close: vi.fn() };
+  const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+  try {
+    vi.mocked(client.startStaffEmailApproval).mockResolvedValue({ url: null });
+    q(el, "[data-test=cloud-enable]")!.click();
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=cloud-status]")?.textContent).toContain(
+        "Doing so signs you out first.",
+      ),
+    );
+    expect(q(el, "[data-test=change]")).toBeNull();
+    q(el, "[data-test=cloud-admin-sign-in]")!.click();
+    expect(signIn).toHaveBeenCalledOnce();
+  } finally {
+    open.mockRestore();
+  }
+});
+
+it("labels a saved on status as last confirmed after the panel reloads", async () => {
+  const { el, client } = await mount({ ...stored, cloudStaffEmail: true });
+  vi.mocked(client.checkStaffEmail).mockResolvedValue({ status: "none" });
+  q(el, "[data-test=cloud-check]")!.click();
+  await vi.waitFor(() =>
+    expect(q(el, "[data-test=cloud-status]")?.textContent).toContain(
+      "Cloud staff email is not on yet",
+    ),
+  );
+  cleanupWidgets();
+
+  const reopened = await mount({ ...stored, cloudStaffEmail: true });
+  expect(q(reopened.el, "[data-test=cloud-status]")?.textContent).toContain("last confirmation");
+});
+
 it("reports the checked grant and keeps the saved mail server in use", async () => {
   const { el, client } = await mount({ ...stored, cloudStaffEmail: false });
   vi.mocked(client.checkStaffEmail).mockResolvedValue({ status: "on" });

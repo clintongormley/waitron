@@ -20,6 +20,8 @@ it("hands the signed configuration request to the paired Cloud approval page", a
   const fetches = vi.spyOn(globalThis, "fetch");
   try {
     expect(await f.client.startStaffEmailApproval()).toBeNull();
+    f.patch({ staffEmailApproval: "true" });
+    expect(await f.client.startStaffEmailApproval()).toBeNull();
     f.patch({ staffEmailApproval: true });
     const url = new URL((await f.client.startStaffEmailApproval())!);
     const [, request] = fetches.mock.calls.at(-1)!;
@@ -32,6 +34,20 @@ it("hands the signed configuration request to the paired Cloud approval page", a
     );
   } finally {
     fetches.mockRestore();
+    await f.close();
+  }
+});
+
+it("refuses to sign staff email approval for a non-HTTPS management address", async () => {
+  const managementOrigin = "http://waitron.local:3000";
+  const f = await installationFixture(undefined, { emailConfiguration: true, managementOrigin });
+  try {
+    const before = f.requests.length;
+    await expect(f.client.startStaffEmailApproval()).rejects.toMatchObject({
+      code: "cloud.unavailable",
+    });
+    expect(f.requests).toHaveLength(before);
+  } finally {
     await f.close();
   }
 });

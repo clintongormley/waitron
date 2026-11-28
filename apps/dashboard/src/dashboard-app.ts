@@ -3897,6 +3897,7 @@ export class DashboardApp extends LitElement {
           .canReadCaptured=${this.#sessionPermissions.includes("person.admin")}
           .canConfigureDailyReport=${this.#sessionPermissions.includes("report.view")}
           .intent=${this.onboardingIntent}
+          @admin-sign-in=${() => void this.#onLogout("email")}
         ></dashboard-email-screen>`;
       case "demo-printer":
         return html`<dashboard-demo-printer-screen

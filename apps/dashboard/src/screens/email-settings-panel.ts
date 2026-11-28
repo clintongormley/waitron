@@ -197,8 +197,10 @@ export class EmailSettingsPanel extends LitElement {
   }
   override render(): TemplateResult {
     const view = this.view;
-    const cloudStatus =
-      this.cloudMessage ?? (view?.cloudStaffEmail ? "email.cloud.on" : "email.cloud.off");
+    const needsAdmin = this.cloudMessage === "email.cloud.unsupported" && view?.editable === false;
+    const cloudStatus = needsAdmin
+      ? "email.cloud.unsupported_admin"
+      : (this.cloudMessage ?? (view?.cloudStaffEmail ? "email.cloud.last_on" : "email.cloud.off"));
     return html`<section class="card" aria-labelledby="email-settings-heading">
       <h2 id="email-settings-heading">${t("email.settings.heading")}</h2>
       ${
@@ -305,6 +307,16 @@ export class EmailSettingsPanel extends LitElement {
                   @click=${() => void this.#staffEmail("check")}
                   >${t("email.cloud.check")}</wt-button
                 >
+                ${
+                  needsAdmin
+                    ? html`<wt-button
+                        data-test="cloud-admin-sign-in"
+                        variant="secondary"
+                        @click=${() => this.dispatchEvent(new CustomEvent("admin-sign-in", { bubbles: true, composed: true }))}
+                        >${t("staff.sign_in_as_admin")}</wt-button
+                      >`
+                    : nothing
+                }
               </div>`
           : nothing
       }

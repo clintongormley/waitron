@@ -209,6 +209,18 @@ describe("Cloud staff email settings", () => {
     expect(await suite.db.select().from(venueCredentials)).toEqual(before);
   });
 
+  it.each(["enable", "check"])(
+    "reports local pairing read failures as Cloud unavailable for %s",
+    async (action) => {
+      const { manager } = await setupVenue();
+      const cloud = wireCloud();
+      cloud.staffEmailStatus.mockRejectedValue(new Error("unreadable pairing"));
+      const reply = await act(cloudApp(cloud), manager, action);
+      expect(reply.status).toBe(503);
+      expect(await reply.json()).toMatchObject({ error: { code: "cloud.unavailable" } });
+    },
+  );
+
   it("still shows the saved mail server if the local Cloud pairing cannot be read", async () => {
     const { admin } = await setupVenue();
     const cloud = wireCloud();
