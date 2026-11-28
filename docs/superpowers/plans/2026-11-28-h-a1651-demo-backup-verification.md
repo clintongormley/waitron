@@ -3,7 +3,7 @@
 Cloud should be able to offer a verified copy of a Demo made without a certificate for its
 existing recovery approval flow. The watcher routed this as A1651 at 18:54 on 28 November
 (Lane H’s `questions.md`). Claude’s plan read proposed using preproduction as the boundary,
-which also serves Prepare. Lane H proposes that scope for watcher clearance.
+which also serves Prepare. The watcher cleared that scope with three edits at 20:32.
 
 **Cause.** The VeriFactu certificate check only accepts the empty state for an absent or zero
 schema. The server handles those schemas before calling the module. A provisioned preproduction
@@ -23,18 +23,18 @@ not enter this missing-credential branch. Lane G is confirming why the stored up
    The first run must receive `unavailable/secret_unavailable`, as in the traced probe.
 2. **Admit the empty state.** In `packages/fiscal-verifactu/src/backup-verification-secrets.ts`,
    use the captured environment already checked against the archive and deployment stamp.
-   On both copies, accept a preproduction venue with the credential and certificate-history
-   tables present and both the signing credential and certificate history absent. Reuse the
-   current empty-history check and keep the immutable comparison and all installed-certificate
-   checks. Keep the prior zero-schema handling. File formats, key selection, fiscal chains
+   On both copies, use the existing empty-history check if the signing credential is absent
+   and the source schema is zero or absent, or the source is preproduction. Keep the immutable
+   comparison and installed-certificate checks. File formats, key selection, fiscal chains
    and activation stay outside this change.
-3. **Prove the refusal still works.** In the same capture suite, check a Demo whose archive retains
-   a certificate installation but lacks the credential. Require `unavailable/secret_unavailable`.
-   In `backup-verification-secrets.test.ts` run the existing positive-schema empty-state refusal
-   as production. Keep both installed production controls byte for byte. Run the changed,
+3. **Prove the refusal still works.** In `backup-verification-secrets.test.ts`, the retained-install
+   case at line 366 proves a preproduction archive with certificate history still needs the signing
+   credential. Give the suite's `verify()` helper an environment option. Run the existing
+   positive-schema empty-state refusal as production, and add an adjacent preproduction pass.
+   Keep both installed production controls byte for byte. Run the changed,
    installed and compatibility suites, plus the unedited queue gates `write-path.e2e.test.ts`,
    `inmutabilidad.test.ts`, `till-api.sell-published.test.ts` and `till-app-menu-refresh.test.ts`.
-4. **Finish.** Expect 8–18 product lines and 130–190 test lines. Confirm the stored refusal with
+4. **Finish.** Expect 4–8 product lines and 115–140 test lines. Confirm the stored refusal with
    Lane G before opening the PR. Update the Juniper paragraph in `docs/backlog/box.md` with
    established findings. Use finish-branch and current-head CI. Give G the exact revision for
    pinned verification and ordinary recovery. The local verifier only checks backup data.
