@@ -5310,12 +5310,25 @@ it.each([
     await panel.updateComplete;
     const title = document.createRange();
     title.selectNodeContents(panel.shadowRoot!.querySelector("[data-section-title]")!);
-    const boxes = [...title.getClientRects()];
-    const tops = boxes.map((box) => box.top);
+    const boxes = [...title.getClientRects()].filter((box) => box.width > 0);
+    const firstTop = Math.min(...boxes.map((box) => box.top));
+    const firstBottom = Math.max(
+      ...boxes.filter((box) => box.top - firstTop < 2).map((box) => box.bottom),
+    );
+    const end = panel
+      .shadowRoot!.querySelector("wt-course-heading")!
+      .shadowRoot!.querySelector(".end")!
+      .getBoundingClientRect();
+    expect(end.top, "the sent heading's actions stay on its title's first line").toBeLessThan(
+      firstBottom,
+    );
+    expect(end.bottom, "the sent heading's actions stay on its title's first line").toBeGreaterThan(
+      firstTop,
+    );
     expect(
-      Math.max(...tops) - Math.min(...tops),
-      "the sent heading stays on one line",
-    ).toBeLessThan(Math.min(...boxes.map((box) => box.height)));
+      Math.max(...boxes.map((box) => box.right)),
+      "the sent heading's title stays left of its actions",
+    ).toBeLessThanOrEqual(end.left + 0.5);
     await openSentDetails(panel, "line-1");
     await order.updateComplete;
     await openSentMore(order);

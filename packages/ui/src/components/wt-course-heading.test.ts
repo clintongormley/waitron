@@ -214,6 +214,41 @@ describe("laying out a title, the mark and an action", () => {
   const apart = (a: DOMRect, b: DOMRect) =>
     a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
   const sameLine = (a: DOMRect, b: DOMRect) => a.top < b.bottom && b.top < a.bottom;
+  /** The title's first line of text, by the text's own boxes. */
+  function firstLine(el: Element): DOMRect {
+    const words = document.createRange();
+    words.selectNodeContents(el.firstChild!);
+    const boxes = [...words.getClientRects()].filter((box) => box.width > 0);
+    const top = Math.min(...boxes.map((box) => box.top));
+    const line = boxes.filter((box) => Math.abs(box.top - top) < 2);
+    const left = Math.min(...line.map((box) => box.left));
+    const right = Math.max(...line.map((box) => box.right));
+    const bottom = Math.max(...line.map((box) => box.bottom));
+    return new DOMRect(left, top, right - left, bottom - top);
+  }
+  const middle = (box: DOMRect) => (box.top + box.bottom) / 2;
+  /** The mark's word, by its text's own box. */
+  function markWord(el: Element): DOMRect {
+    const words = document.createRange();
+    words.selectNodeContents(mark(el)!.querySelector("span")!);
+    return words.getBoundingClientRect();
+  }
+  /** The mark and the action sit at the right of the title's first line, level with its words,
+   * and the title's letters stay left of them, a gap clear. */
+  function endOnFirstLine(el: Element, gap: number) {
+    const { title: words, mark: pill, button, left, right } = parts(el);
+    const first = firstLine(el);
+    const ink = inked(el);
+    expect(Math.abs(middle(markWord(el)) - middle(first))).toBeLessThanOrEqual(1.5);
+    expect(sameLine(first, button)).toBe(true);
+    expect(pill.top).toBeLessThan(first.bottom);
+    expect(button.top).toBeLessThan(first.bottom);
+    expect(button.right).toBeCloseTo(right, 0);
+    expect(words.left).toBeCloseTo(left, 0);
+    expect(words.right).toBeLessThanOrEqual(pill.left - gap + 0.5);
+    expect(ink.left).toBeGreaterThanOrEqual(left - 0.5);
+    expect(ink.right).toBeLessThanOrEqual(pill.left - gap + 0.5);
+  }
 
   it("keeps everything on one line, the mark just before the action at the right, when there is room", async () => {
     const el = await laidOut(900);
@@ -227,36 +262,29 @@ describe("laying out a title, the mark and an action", () => {
     expect(button.right).toBeCloseTo(right, 0);
   });
 
-  it("moves the mark and action together onto their own line under the title, at the right, when they do not fit beside it", async () => {
-    // 300, not narrower: CI's fonts draw this mark and action about 4px wider than a Mac's.
-    const el = await laidOut(300);
+  it("keeps the mark and action at the right of the title's first line, the title wrapping in the space left of them, when they do not fit beside it", async () => {
+    const el = await laidOut(480);
     el.style.setProperty("--wt-space-2", "8px");
-    el.style.setProperty("--wt-space-3", "12px");
-    const { title: words, mark: pill, button, left, right } = parts(el);
-    expect(words.left).toBeCloseTo(left, 0);
-    expect(words.right).toBeCloseTo(right, 0);
-    expect(pill.top).toBeGreaterThanOrEqual(words.bottom);
-    expect(button.top).toBeGreaterThanOrEqual(words.bottom);
+    const { mark: pill, button } = parts(el);
+    expect(lines(el).length).toBeGreaterThanOrEqual(2);
     expect(sameLine(pill, button)).toBe(true);
     expect(button.left - pill.right).toBeCloseTo(8, 0);
-    expect(button.right).toBeCloseTo(right, 0);
-    const end = rect(el.shadowRoot!.querySelector(".end")!);
-    expect(end.top - words.bottom).toBeCloseTo(12, 0);
+    endOnFirstLine(el, 8);
   });
 
-  it("balances a title that takes two lines of its own", async () => {
-    const el = await laidOut(270);
+  it("balances a title that takes two lines beside the mark and action", async () => {
+    const el = await laidOut(480);
     const drawn = lines(el);
     expect(drawn).toHaveLength(2);
     expect(Math.min(...drawn) / Math.max(...drawn)).toBeGreaterThan(0.6);
   });
 
-  it("moves the mark and action back beside the title when the heading widens", async () => {
-    const el = (await laidOut(240)) as HTMLElement;
-    expect(parts(el).button.top).toBeGreaterThanOrEqual(parts(el).title.bottom);
+  it("lets the title back onto one line, the mark and action still beside it, when the heading widens", async () => {
+    const el = (await laidOut(480)) as HTMLElement;
+    expect(lines(el).length).toBeGreaterThanOrEqual(2);
     el.style.width = "900px";
-    const { title: words, button } = parts(el);
-    expect(sameLine(words, button)).toBe(true);
+    expect(lines(el)).toHaveLength(1);
+    endOnFirstLine(el, Number.parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2")));
   });
 
   it.each([300, 390, 480, 600])(
@@ -272,6 +300,7 @@ describe("laying out a title, the mark and an action", () => {
       expect(ink.left).toBeGreaterThanOrEqual(left - 0.5);
       expect(Math.max(pill.right, button.right, words.right)).toBeLessThanOrEqual(right + 0.5);
       expect(button.right).toBeCloseTo(right, 0);
+      endOnFirstLine(el, Number.parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2")));
     },
   );
 
@@ -279,7 +308,7 @@ describe("laying out a title, the mark and an action", () => {
     "Drinks\u00a0· Fired\u00a05\u00a0min\u00a0ago",
     "Sharing plates · fired\u00a08\u00a0minutes\u00a0ago",
   ])("with a time phrase that cannot break, %j", (words) => {
-    it.each([200, 250, 300, 390, 480])("keeps the phrase on one line at %ipx", async (width) => {
+    it.each([480, 600, 900])("keeps the phrase on one line at %ipx", async (width) => {
       const el = await laidOut(width, words);
       const phrase = document.createRange();
       phrase.setStart(el.firstChild!, words.lastIndexOf(" ") + 1);
@@ -293,13 +322,10 @@ describe("laying out a title, the mark and an action", () => {
     });
   });
 
-  it("breaks a name too long for the whole row, keeping its letters inside the heading", async () => {
-    const el = await laidOut(250, "Charcuterieandcheeseboards · fired 8 min ago");
-    const { title: words, button, left, right } = parts(el);
-    const ink = inked(el);
-    expect(button.top).toBeGreaterThanOrEqual(words.bottom);
-    expect(ink.left).toBeGreaterThanOrEqual(left - 0.5);
-    expect(ink.right).toBeLessThanOrEqual(right + 0.5);
+  it("breaks a name too long for the space left of the mark and action, keeping its letters there", async () => {
+    const el = await laidOut(390, "Charcuterieandcheeseboards · fired 8 min ago");
+    expect(lines(el).length).toBeGreaterThanOrEqual(2);
+    endOnFirstLine(el, Number.parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2")));
   });
 
   it("is as tall as the mark and its own padding on one line with no action", async () => {
