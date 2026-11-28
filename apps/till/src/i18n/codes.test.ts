@@ -1042,8 +1042,8 @@ it.each([
   ],
   [
     "copied_from_old_box",
-    "This bill came from the old main box's copy, taken at an emergency switch or a restore, so that box may have changed or charged it since. Check the bill with the guests, then take payment with Pay.",
-    "Esta cuenta viene de la copia del servidor principal anterior, hecha en un traspaso de emergencia o una restauración, así que ese servidor puede haberla modificado o cobrado después. Revisa la cuenta con los clientes y cóbrala con Cobrar.",
+    "This bill can't be closed as a deferred payment: it came to this box in the copy an emergency switch or a restore started from, so it may have been changed or charged after that copy was made. Ask the guests whether they have paid. If they have not, take payment with Pay.",
+    "Esta cuenta no se puede cerrar como pago aplazado: llegó a este servidor en la copia con la que empezó un traspaso de emergencia o una restauración, así que puede haberse modificado o cobrado después de hacerse esa copia. Pregunta a los clientes si ya han pagado. Si no, cóbrala con Cobrar.",
   ],
   ["prior_tender", ...deferredTaken],
   ["final_without_deferral", ...deferredTaken],

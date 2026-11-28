@@ -814,7 +814,7 @@ declare module "@waitron/shared" {
       /** Present on a full invoice's correction; absent on a receipt's. */
       fullInvoice?: true;
     };
-    /** The bill cannot be closed as a deferred payment: it is not one whole, positive bill. */
+    /** The bill cannot be closed as a deferred payment; `reason` says why. */
     "deferred_close.ineligible":
       | {
           workingOrderId: string;

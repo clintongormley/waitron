@@ -774,7 +774,8 @@ everyone has finished.
 A bill still open when the business day ends gets its receipt then, without printing. Take its
 payment with **Pay**, or record an unpaid departure. A bill with dishes held or not yet sent stays
 open. A bill with a refund under way on a payment that has its own ticket stays open until that
-refund is finished or cancelled.
+refund is finished or cancelled. A bill this box found open after an emergency switch or a restore
+stays open: ask the guests whether they have paid before you take payment with **Pay**.
 
 To find a bill issued when the business day ended, choose the day it opened in **Sales & takings**.
 For tax reporting, use [VAT return (modelo 303)](invoices.md#vat-return). The dates recorded on invoices can place a

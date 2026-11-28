@@ -1,6 +1,6 @@
-# A1620 — after a switch, the old box's bills can be closed as paid later and are tidied at end of day
+# A1620 — after a planned handover, the old box's bills can be closed as paid later and are tidied at end of day; after an emergency switch they are left for staff
 
-Status: CLEARED by the watcher 2026-11-28 15:05 with D1–D4 and one change (taken in below); built on `feat/a1620-old-box-bills`. Fiscal: the owner lands it. Read against main
+Status: CLEARED by the watcher 2026-11-28 15:05 with D1–D4 and one change (taken in below), and option (b) of 19:37; built on `feat/a1620-old-box-bills`. Fiscal: the owner lands it. Read against main
 f462a47c6e; read once by a fresh reader (no Critical; two Important and three Minor findings, all
 taken in below). One pull request, `feat/a1620-old-box-bills`, about two hours of building.
 
@@ -83,6 +83,9 @@ The owner's words, 27 Nov ~09:52, on the watcher's audit
 
 - **D1 — drop the checks rather than accept the takeover history** (the audit offered either). Pay
   takes the same bills with no node check, so a history check would refuse nothing Pay allows.
+  (The watcher, 28 Nov 19:37: not after an emergency switch. Close as paid later refuses another
+  box's bill marked `before_restore`, which an emergency switch or a restore sets, with
+  `copied_from_old_box`; Pay takes it.)
 - **D2 — an emergency switch marks every open and placed bill, as a restore does**, in the
   activation's own transaction; a planned handover marks none (the old box handed over its current
   state before it stepped down).
@@ -102,6 +105,9 @@ The owner's words, 27 Nov ~09:52, on the watcher's audit
   after insert) closes, its sale's `fiscal_state` and the record count are
   unchanged, and its settlement is `deferred`. Deletion control: restore either check, the case
   fails with `other_node`.
+- `deferred-close-refusal.test.ts`: another box's bill marked `before_restore`, open, placed or
+  issued, is refused with `copied_from_old_box` and nothing is written; the same bills unmarked
+  close; this box's own marked bill closes.
 - `handover-activation.test.ts`: an emergency activation marks the copy's open and placed bills
   `before_restore` and leaves a settled bill alone; a controlled one marks none.
 - `close-of-day.test.ts`: a due bill another box opened is issued; one marked `before_restore`
@@ -130,4 +136,7 @@ and `inmutabilidad` (unedited).
 
 ## Size
 
-Production about +30 −20 lines; tests about +250. No schema change, no venue reset.
+Production about +30 −20 lines; tests about +250. No schema change. A box that made an emergency
+switch before this lands holds its copy's bills unmarked, so the close of day would issue them and Close as paid later
+would take them: reset it (the watcher accepted the reset under the pre-go-live reset rule, 28 Nov
+19:37, for the close of day).
