@@ -4,6 +4,10 @@ import { describe, expect, it } from "vitest";
 import { billDiscounts, workingOrderLines, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import {
+  crystalliseBillDiscounts,
+  refuseDiscountsNotHolding,
+} from "./bill-discounts-crystallise.js";
 import { readBillDiscounts } from "./bill-discounts-read.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { mergeBills, moveDishes } from "./testing/bill-action-fixture.js";
@@ -183,6 +187,56 @@ describe("a whole-bill discount when dishes move to a new bill", () => {
     const tenPercent = onBill({ action: "discount_percent", percentBp: 1000, amount: null });
     expect(await shown(billId)).toEqual({ total: "31.50", takes: 350, held: [tenPercent] });
     expect(await shown(newBill)).toEqual({ total: "13.50", takes: 150, held: [tenPercent] });
+  });
+});
+
+describe("a whole-bill amount when a weighed dish that can take only part of its share moves", () => {
+  /** Croquettes 3 x 3.33, 2.5 kg of Ham at 24.00 and a Salad, with 0.04 off the bill, which the
+   * bill takes whole; answers it and each line's id by name. */
+  async function fourCentsOff() {
+    const bill = await billWith(venue, [
+      { name: "Croquettes", quantity: "3" },
+      { name: "Ham", quantity: "2.5" },
+      { name: "Salad" },
+    ]);
+    await inTx(venue, (tx) =>
+      holdDiscount(tx, giver(), { workingOrderId: bill.billId, ...tenEuros, amount: 4 }),
+    );
+    expect((await shown(bill.billId)).takes).toBe(4);
+    return { ...bill, line: await lineIdsByName(bill.billId) };
+  }
+
+  /** Both bills' shown totals and what their discounts take, then refuses either bill whose
+   * discounts would not be written as held and writes both, answering their totals as written. */
+  async function shownThenWritten(billIds: string[]) {
+    const before = await Promise.all(billIds.map((id) => shown(id)));
+    const written = await inTx(venue, async (tx) => {
+      for (const id of billIds) await refuseDiscountsNotHolding(tx, id);
+      for (const id of billIds) await crystalliseBillDiscounts(tx, venue.cfg, id, { asked: true });
+      return Promise.all(billIds.map(async (id) => String(await storedOrderTotal(tx, id))));
+    });
+    return { takes: before.map(({ takes }) => takes), shown: before.map((b) => b.total), written };
+  }
+
+  it("leaves on its bill what the Ham cannot take when it moves to a new bill, so the two take 0.02 each", async () => {
+    const { partyId, billId, line } = await fourCentsOff();
+
+    const newBill = await move(partyId, billId, null, [line.Ham!]);
+
+    const { takes, shown: totals, written } = await shownThenWritten([billId, newBill]);
+    expect(takes).toEqual([2, 2]);
+    expect(written).toEqual(totals);
+  });
+
+  it("leaves on its bill what the Ham cannot take when it moves to a bill that already exists, 0.02 each", async () => {
+    const { partyId, billId, line } = await fourCentsOff();
+    const other = await move(partyId, billId, null, [line.Salad!]);
+
+    await move(partyId, billId, other, [line.Ham!]);
+
+    const { takes, shown: totals, written } = await shownThenWritten([billId, other]);
+    expect(takes).toEqual([2, 2]);
+    expect(written).toEqual(totals);
   });
 });
 
