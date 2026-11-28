@@ -1054,6 +1054,43 @@ it.each([
   },
 );
 
+it.each(["part-served", "served"] as const)(
+  "a %s row's More draws its keyboard focus ring inside the box, a --wt-space-1 clear of its border",
+  async (kind) => {
+    await page.viewport(390, 800);
+    const el = await mount(
+      sentCurrent([
+        sentDish(
+          "bravas",
+          kind === "served"
+            ? { quantity: "2.000", servedQuantity: "2.000", servedAt: at(50) }
+            : { quantity: "3.000", servedQuantity: "1.000" },
+        ),
+      ]),
+    );
+    await tap(el, toggle("bravas"));
+    const li = find(el, "li[data-open]")!;
+    const trigger = li
+      .querySelector("[data-sent-more]")!
+      .shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!;
+    trigger.focus();
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Tab}");
+    expect(trigger.matches(":focus-visible")).toBe(true);
+    const ring = getComputedStyle(trigger);
+    const width = Number.parseFloat(ring.outlineWidth);
+    expect(ring.outlineStyle).not.toBe("none");
+    expect(width).toBeGreaterThan(0);
+    const space1 = Number.parseFloat(getComputedStyle(li).getPropertyValue("--wt-space-1"));
+    expect(space1).toBeGreaterThanOrEqual(2);
+    const reach = Number.parseFloat(ring.outlineOffset) + width;
+    const box = li.getBoundingClientRect();
+    const inner = box.right - Number.parseFloat(getComputedStyle(li).borderRightWidth);
+    const gap = inner - (trigger.getBoundingClientRect().right + reach);
+    expect(gap).toBeGreaterThanOrEqual(space1 - 0.5);
+    expect(gap).toBeLessThanOrEqual(space1 + 0.5);
+  },
+);
+
 /** A colour or length as the page computes `value`, read from a probe in the panel. */
 function computed(el: Panel, property: "color" | "marginTop", value: string): string {
   const probe = document.createElement("span");

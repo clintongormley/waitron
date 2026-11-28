@@ -247,9 +247,10 @@ export const sentOpenStyles = css`
     flex: none;
     margin-inline-start: auto;
   }
-  /* More ends on the box's border, so its ring is drawn inside it, as the dish line's is. */
+  /* More ends on the box's border, so its ring is drawn inside it, a gap clear of the border so
+     the two do not read as one band. */
   .sent-open > [data-sent-more]::part(trigger):focus-visible {
-    outline-offset: calc(-1 * var(--wt-focus-offset));
+    outline-offset: calc(-1 * (var(--wt-focus-offset) + var(--wt-space-1)));
   }
   /* The menu row gives up its start padding to the icon in front of it, which the row choice
      holding them no longer pads. */
