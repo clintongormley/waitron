@@ -541,8 +541,10 @@ export async function enqueueManualDrawerOpen(
   operatorId: string,
   authorizedBy: string | null,
   viaOverride: boolean,
+  id?: string,
 ): Promise<void> {
   await tx.insert(drawerOpens).values({
+    id,
     deviceId: cfg.origin.deviceId,
     printerId,
     personId: operatorId,

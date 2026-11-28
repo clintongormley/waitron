@@ -57,7 +57,8 @@ refund a payment taken into a float, give the money back from a till's drawer.
 
 Before leaving, choose **Settle** on a till. Count the cash you hold, put it in the drawer and
 choose **Save the count**. Check the difference and use **Count again** once if you need to. Choose
-**Finish** to record what you returned and close the float.
+**Finish** to record what you returned and close the float. If you leave after saving the count,
+choose **Settle** on a till assigned to the same drawer to carry on.
 
 ## Close a cash drawer {#close-drawer}
 

@@ -36,7 +36,7 @@ export class WaiterFloatApi extends AttendanceApi {
     return this.#request("/api/waiter-float/take", "POST", body);
   }
   startWaiterFloatCount(
-    body: Target,
+    body: Target & { submissionId: string },
   ): Promise<SavedWaiterFloatCount | { count: null; printerId: string }> {
     return this.#request("/api/waiter-float/start", "POST", body);
   }

@@ -51,6 +51,12 @@ at the close. Use the [till redesign](../specs/2026-11-26-till-handheld-redesign
   `till-waiter-float.test.ts` checks More, blind count, one recount and Finish with the exact count.
   `daily-report-mail.test.ts` checks a float open at close and one already settled.
 
+On 28 November at 21:15, the watcher cleared a fresh drawer opening for each separate Start
+request, refusing Add after a saved count, showing the final difference when it changes, and
+including the waiter's own float times and counts in the staff download. At 21:19 the watcher
+cleared keeping the same drawer once the first count is saved and naming it if another till tries
+to settle. Route, browser and staff download tests cover these changes.
+
 Estimate 950–1,200 implementation lines (400–500 for the till) and 300–420 test lines, plus the
 generated core migration and guides. If the size grows past 1.5×, take the split to the watcher:
 database, server and email first, then screens, guides and pictures. Keep the till app under its

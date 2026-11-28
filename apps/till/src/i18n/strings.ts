@@ -1985,6 +1985,9 @@ export const en = {
   "waiter_float.return_note":
     "{amount} goes into the {printer}. The difference is recorded against you.",
   "waiter_float.finish": "Finish · float settled",
+  "waiter_float.finished_even": "Float settled. The count matched.",
+  "waiter_float.finished_short": "Float settled. Short by {amount}.",
+  "waiter_float.finished_over": "Float settled. Over by {amount}.",
   "waiter_float.opening": "Opening the drawer…",
   "waiter_float.unavailable": "Could not read or save your float. Try again.",
   "waiter_float.reopen": "The drawer changed. Go back to More and reopen the float.",
@@ -4646,6 +4649,9 @@ export const es: Record<StringKey, string> = {
   "waiter_float.return_note":
     "Introduce {amount} en el cajón «{printer}». La diferencia queda registrada a tu nombre.",
   "waiter_float.finish": "Terminar · fondo liquidado",
+  "waiter_float.finished_even": "Fondo liquidado. El recuento coincide.",
+  "waiter_float.finished_short": "Fondo liquidado. Faltan {amount}.",
+  "waiter_float.finished_over": "Fondo liquidado. Sobran {amount}.",
   "waiter_float.opening": "Abriendo el cajón…",
   "waiter_float.unavailable": "No se pudo leer o guardar tu fondo. Inténtalo de nuevo.",
   "waiter_float.reopen": "El cajón ha cambiado. Vuelve a Más y abre el fondo de nuevo.",

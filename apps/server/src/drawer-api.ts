@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import {
   appendDrawerEntry,
   drawerEntries,
+  drawerOpens,
   finishDrawerClose,
   openWaiterFloat,
   persons,
@@ -194,6 +195,10 @@ export function mountDrawerApi(app: Hono, deps: TillApiDeps, log: Logger, run: R
         action === "take" && body.floatId === null
           ? null
           : (canonicaliseUuid(body.floatId) ?? invalidEntry("floatId"));
+      const startId =
+        action === "start"
+          ? (canonicaliseUuid(body.submissionId) ?? invalidEntry("submissionId"))
+          : undefined;
       const prepare = async () => {
         const reading = deps.clock.now();
         await deps.backend.refuseUntilRecordable(tx, reading);
@@ -207,6 +212,7 @@ export function mountDrawerApi(app: Hono, deps: TillApiDeps, log: Logger, run: R
             actor.personId,
             authorizedBy,
             viaOverride,
+            startId,
           );
       };
       if (action === "take") {
@@ -215,10 +221,26 @@ export function mountDrawerApi(app: Hono, deps: TillApiDeps, log: Logger, run: R
         if (cents === 0) return invalidEntry("amount");
         return withdrawWaiterFloat(tx, actor, { floatId, submissionId, cents }, prepare);
       }
+      let replay = false;
+      if (startId !== undefined) {
+        const [earlier] = await tx.select().from(drawerOpens).where(eq(drawerOpens.id, startId));
+        if (earlier !== undefined) {
+          if (
+            earlier.reason !== "manual" ||
+            earlier.deviceId !== actor.deviceId ||
+            earlier.personId !== actor.personId ||
+            earlier.printerId !== printerId
+          )
+            throw new AppError("submission.id_reused", { submissionId: startId });
+          replay = true;
+        }
+      }
       const change =
         action === "count" || action === "recount"
           ? { kind: action, cents: decimalToCents(amount(body.counted, "counted", invalidEntry)) }
-          : { kind: action };
+          : action === "start"
+            ? { kind: action, replay }
+            : { kind: action };
       const result = await settleWaiterFloat(tx, actor, floatId!, change, prepare);
       return "summary" in result
         ? { ...result, timeZone: (await resolveVenueClock(tx, deps.cfg.nodeId)).timeZone }

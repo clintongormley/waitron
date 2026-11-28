@@ -60,7 +60,8 @@ efectivo desde el cajón de una caja.
 
 Antes de irte, elige **Liquidar** en una caja. Cuenta el efectivo que tienes, ponlo en el cajón y
 pulsa **Guardar recuento**. Comprueba la diferencia y, si hace falta, elige **Volver a contar** una
-vez. Pulsa **Terminar** para registrar lo que has devuelto y liquidar el fondo.
+vez. Pulsa **Terminar** para registrar lo que has devuelto y liquidar el fondo. Si sales después
+de guardar el recuento, elige **Liquidar** en una caja asignada al mismo cajón para continuar.
 
 ## Cerrar un cajón de efectivo {#close-drawer}
 

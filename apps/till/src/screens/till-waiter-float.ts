@@ -133,14 +133,17 @@ export class TillWaiterFloat extends LitElement {
   @property() printerId = "";
   @property() printerName = "";
   @property() operatorName = "";
-  @state() private stage: "withdraw" | "start" | "count" | "review" | "recount" = "withdraw";
+  @state() private stage: "withdraw" | "start" | "count" | "review" | "recount" | "finished" =
+    "withdraw";
   @state() private input = "";
   @state() private quick?: string;
   @state() private saved?: SavedWaiterFloatCount;
   @state() private busy = false;
   @state() private error = "";
   @state() private switchOperator = false;
+  @state() private finishNote = "";
   #withdrawal?: WaiterFloatWithdrawal;
+  #startId?: string;
 
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has("intent")) {
@@ -186,6 +189,10 @@ export class TillWaiterFloat extends LitElement {
 
   async #save() {
     if (this.busy) return;
+    if (this.stage === "finished") {
+      this.#dialog().closeAfter("saved");
+      return;
+    }
     const entered = this.#entered();
     const { stage, printerId, intent } = this;
     if ((stage === "withdraw" || stage === "count" || stage === "recount") && entered === null)
@@ -204,19 +211,36 @@ export class TillWaiterFloat extends LitElement {
       } else {
         const target = { printerId, floatId: intent.floatId };
         if (stage === "start") {
-          const view = await this.api.startWaiterFloatCount(target);
+          this.#startId ??= crypto.randomUUID();
+          const view = await this.api.startWaiterFloatCount({
+            ...target,
+            submissionId: this.#startId,
+          });
           this.saved = view.count === null ? undefined : view;
           await this.#stage(this.saved === undefined ? "count" : "review");
         } else if (stage === "review") {
-          await this.api.finishWaiterFloat(target);
-          this.#dialog().closeAfter("saved");
+          const { difference } = await this.api.finishWaiterFloat(target);
+          if (difference === this.saved!.count.difference) {
+            this.#dialog().closeAfter("saved");
+          } else {
+            const short = difference.startsWith("-");
+            this.finishNote = t(
+              difference === "0.00"
+                ? "waiter_float.finished_even"
+                : short
+                  ? "waiter_float.finished_short"
+                  : "waiter_float.finished_over",
+            ).replace("{amount}", () => money(short ? difference.slice(1) : difference));
+            await this.#stage("finished");
+          }
         } else if (stage === "count" || stage === "recount") {
           this.saved = await this.api.saveWaiterFloatCount(target, stage, entered!);
           await this.#stage("review");
         }
       }
     } catch (error) {
-      const code = (error as { code?: string } | undefined)?.code;
+      const { code, params } =
+        (error as { code?: string; params?: { printer?: unknown } } | undefined) ?? {};
       this.switchOperator = code === "authorization.not_permitted";
       this.error = this.switchOperator
         ? t("drawer_entry.permission")
@@ -224,7 +248,7 @@ export class TillWaiterFloat extends LitElement {
           ? t("waiter_float.reopen")
           : code === undefined
             ? t("waiter_float.unavailable")
-            : codeMessage(code);
+            : codeMessage(code, currentLocale(), params);
     } finally {
       this.busy = false;
     }
@@ -339,11 +363,12 @@ export class TillWaiterFloat extends LitElement {
         : "waiter_float.settle_title",
     );
     const step = stage === "review" ? "drawer_close.step_two" : "drawer_close.step_one";
-    const subtitle = withdrawal
-      ? this.operatorName
-      : [this.operatorName, ...(stage === "review" ? [] : [this.printerName]), t(step)]
-          .filter(Boolean)
-          .join(" · ");
+    const subtitle =
+      withdrawal || stage === "finished"
+        ? this.operatorName
+        : [this.operatorName, ...(stage === "review" ? [] : [this.printerName]), t(step)]
+            .filter(Boolean)
+            .join(" · ");
     const action = withdrawal
       ? t("waiter_float.take_amount").replace("{amount}", () => money(this.input || "0.00"))
       : t(
@@ -351,9 +376,12 @@ export class TillWaiterFloat extends LitElement {
             ? "waiter_float.finish"
             : stage === "start"
               ? "clock.retry"
-              : "drawer_close.save_count",
+              : stage === "finished"
+                ? "settlement.done"
+                : "drawer_close.save_count",
         );
-    const actionable = stage === "start" || stage === "review" || this.#entered() !== null;
+    const actionable =
+      stage === "start" || stage === "review" || stage === "finished" || this.#entered() !== null;
     return html` <wt-dialog
       ${trackDialog()}
       full-screen
@@ -385,7 +413,9 @@ export class TillWaiterFloat extends LitElement {
                 : nothing
               : stage === "review"
                 ? this.#review(this.saved!)
-                : this.#entry(withdrawal)
+                : stage === "finished"
+                  ? html`<p class="note" data-float-focus tabindex="-1">${this.finishNote}</p>`
+                  : this.#entry(withdrawal)
           }
         </div>
         <wt-foot-button-bar slot="footer">

@@ -252,6 +252,8 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "drawer.assignment_changed": 409,
   "drawer.recount_unavailable": 409,
   "waiter_float.changed": 409,
+  "waiter_float.count_started": 409,
+  "waiter_float.settle_at_original_drawer": 409,
   "waiter_float.refund_at_till": 409,
   // No till address holds a reason id: only a request body can name a missing one.
   "adjustment_reason.not_found": 400,

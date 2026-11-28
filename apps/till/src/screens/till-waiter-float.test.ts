@@ -109,7 +109,13 @@ it("reveals the expected cash after saving the blind count and submits only one 
             : { ...saved, count: { ...count, counted, difference: "-0.40", recounted: true } },
         ),
       ),
-    finishWaiterFloat: vi.fn().mockResolvedValue({ ...count, printerId: "bar" }),
+    finishWaiterFloat: vi.fn().mockResolvedValue({
+      ...count,
+      counted: "203.00",
+      difference: "-0.40",
+      recounted: true,
+      printerId: "bar",
+    }),
   };
   const { el } = await mountWidget<TillWaiterFloat>("till-waiter-float", {
     api,
@@ -144,4 +150,41 @@ it("reveals the expected cash after saving the blind count and submits only one 
     floatId: "float",
     printerId: "bar",
   });
+});
+
+it("shows the difference that Finish saved when guest cash arrived after the count", async () => {
+  setLocale("en-GB");
+  const saved = { count, summary: initial, printerId: "bar", timeZone: "UTC" };
+  const api = {
+    withdrawWaiterFloat: vi.fn(),
+    startWaiterFloatCount: vi.fn().mockResolvedValue(saved),
+    saveWaiterFloatCount: vi.fn(),
+    finishWaiterFloat: vi.fn().mockResolvedValue({
+      ...count,
+      expected: "218.40",
+      difference: "-18.40",
+      printerId: "bar",
+    }),
+  };
+  const { el } = await mountWidget<TillWaiterFloat>("till-waiter-float", {
+    api,
+    printerId: "bar",
+    printerName: "Bar drawer",
+    operatorName: "Ana Ruiz",
+    intent: { floatId: "float", mode: "settle", opener: null },
+  });
+  const closed = vi.fn();
+  el.addEventListener("waiter-float-dismiss", closed);
+  await expect.element(page.getByText("€3.40")).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Finish · float settled" }));
+  await expect.element(page.getByText("Float settled. Short by €18.40.")).toBeVisible();
+  expect(api.startWaiterFloatCount).toHaveBeenCalledExactlyOnceWith({
+    printerId: "bar",
+    floatId: "float",
+    submissionId: expect.any(String),
+  });
+  expect(closed).not.toHaveBeenCalled();
+  await userEvent.click(page.getByRole("button", { name: "Done", exact: true }));
+  await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
+  expect(api.finishWaiterFloat).toHaveBeenCalledOnce();
 });

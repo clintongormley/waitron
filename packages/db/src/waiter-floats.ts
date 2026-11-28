@@ -12,6 +12,7 @@ import { appendDrawerEntry } from "./drawer-entries.js";
 import "./errors.js";
 import { billPayments } from "./schema/bill-payments.js";
 import { drawerEntries } from "./schema/drawer-entries.js";
+import { isReceiptPrinter, printers } from "./schema/printers.js";
 import { waiterFloats } from "./schema/waiter-floats.js";
 
 type FloatRow = typeof waiterFloats.$inferSelect;
@@ -87,6 +88,8 @@ export async function withdrawWaiterFloat(
   }
   const current = await openWaiterFloat(tx, actor.personId);
   if ((current?.id ?? null) !== floatId) changed();
+  if (current !== undefined && current.firstCount !== null)
+    throw new AppError("waiter_float.count_started", {});
   await prepare();
   const float =
     current ??
@@ -121,7 +124,10 @@ export async function settleWaiterFloat(
   tx: Transaction,
   actor: Actor,
   floatId: string,
-  action: { kind: "start" | "finish" } | { kind: "count" | "recount"; cents: number },
+  action:
+    | { kind: "start"; replay: boolean }
+    | { kind: "finish" }
+    | { kind: "count" | "recount"; cents: number },
   prepare: Prepare,
 ) {
   const [float] = await tx
@@ -129,19 +135,27 @@ export async function settleWaiterFloat(
     .from(waiterFloats)
     .where(and(eq(waiterFloats.id, floatId), eq(waiterFloats.personId, actor.personId)));
   if (float === undefined) changed();
+  if (float.firstCount !== null && float.settlementDrawerId !== actor.printerId) {
+    const [drawer] = await tx
+      .select({ name: printers.name })
+      .from(printers)
+      .where(and(eq(printers.id, float.settlementDrawerId!), isReceiptPrinter()));
+    if (drawer === undefined) changed();
+    throw new AppError("waiter_float.settle_at_original_drawer", { printer: drawer.name });
+  }
   if (float.settledAt !== null) {
     if (action.kind !== "finish" || float.settlementDrawerId !== actor.printerId) changed();
     return countResult(float, centsToDecimal(float.expectedAtSettlement!));
   }
 
   const target = eq(waiterFloats.id, floatId);
-  if (action.kind === "start") {
-    if (float.settlementDrawerId !== actor.printerId) {
-      await prepare();
+  if (action.kind === "start" && !action.replay) {
+    await prepare();
+    if (float.settlementDrawerId !== actor.printerId)
       await tx.update(waiterFloats).set({ settlementDrawerId: actor.printerId }).where(target);
-    }
-    if (float.firstCount === null) return { count: null };
   } else if (float.settlementDrawerId !== actor.printerId) changed();
+
+  if (action.kind === "start" && float.firstCount === null) return { count: null };
 
   if (action.kind === "count" || action.kind === "recount") {
     const field = action.kind === "count" ? "firstCount" : "recount";

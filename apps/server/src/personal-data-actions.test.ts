@@ -16,6 +16,7 @@ import {
   saleVoids,
   tenders,
   withTransaction,
+  waiterFloats,
   type Database,
   type Transaction,
 } from "@waitron/db";
@@ -925,6 +926,51 @@ describe("actionsPersonalData", () => {
     );
   });
 
+  it("downloads the subject’s own float times and counts, with no internal links", async () => {
+    const subjectId = await seedPerson(suite.db, { displayName: "Float waiter" });
+    const colleagueId = await seedPerson(suite.db, { displayName: "Other waiter" });
+    await suite.db.insert(waiterFloats).values([
+      {
+        id: "00000000-0000-4000-8000-00000000f101",
+        personId: subjectId,
+        openedAt: "2026-11-28T12:00:00.000Z",
+        settledAt: "2026-11-28T14:00:00.000Z",
+        settlementDrawerId: place.printerId,
+        firstCount: 4625,
+        recount: 4700,
+        expectedAtSettlement: 5000,
+      },
+      {
+        personId: subjectId,
+        openedAt: "2026-11-28T15:00:00.000Z",
+      },
+      {
+        personId: colleagueId,
+        openedAt: "2026-11-28T16:00:00.000Z",
+      },
+    ]);
+    const actions = JSON.parse(await text(subjectId));
+    expect(actions.counts.waiterFloats).toBe(2);
+    expect(actions.waiterFloats).toEqual([
+      {
+        openedAt: "2026-11-28T12:00:00.000Z",
+        settledAt: "2026-11-28T14:00:00.000Z",
+        firstCount: "46.25",
+        recount: "47.00",
+        expected: "50.00",
+        difference: "-3.00",
+      },
+      {
+        openedAt: "2026-11-28T15:00:00.000Z",
+        settledAt: null,
+        firstCount: null,
+        recount: null,
+        expected: null,
+        difference: null,
+      },
+    ]);
+  });
+
   it("names none of a colleague's sales or amounts", async () => {
     const content = await text(MARTHA);
     expect(content).toContain(formatInvoiceNumber("TB", 31));
@@ -981,7 +1027,7 @@ describe("actionsPersonalData", () => {
     try {
       const files = await build();
       expect(lock.mock.calls.length).toBe(
-        5 + Math.ceil(MARTHA_SALE_IDS / 2) + Math.ceil(MARTHA_BILL_PAYMENT_IDS / 2),
+        6 + Math.ceil(MARTHA_SALE_IDS / 2) + Math.ceil(MARTHA_BILL_PAYMENT_IDS / 2),
       );
       expect(files.map((f) => f.name)).toEqual(["actions.json"]);
       expect(files[0]!.content).toBe(expected[0]!.content);
@@ -996,7 +1042,7 @@ describe("actionsPersonalData", () => {
     const lock = vi.spyOn(suite.db, "withWriteLock");
     try {
       await build();
-      expect(lock.mock.calls.length).toBe(5 + MARTHA_SALE_IDS + MARTHA_BILL_PAYMENT_IDS);
+      expect(lock.mock.calls.length).toBe(6 + MARTHA_SALE_IDS + MARTHA_BILL_PAYMENT_IDS);
     } finally {
       lock.mockRestore();
     }
