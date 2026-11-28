@@ -1,6 +1,6 @@
 # A1620 — after a switch, the old box's bills can be closed as paid later and are tidied at end of day
 
-Status: CLEARED by the watcher 2026-11-28 15:05 with D1–D4 and one change (taken in below); building (lane B). Fiscal: the owner lands it. Read against main
+Status: CLEARED by the watcher 2026-11-28 15:05 with D1–D4 and one change (taken in below); built on `feat/a1620-old-box-bills`. Fiscal: the owner lands it. Read against main
 f462a47c6e; read once by a fresh reader (no Critical; two Important and three Minor findings, all
 taken in below). One pull request, `feat/a1620-old-box-bills`, about two hours of building.
 
@@ -87,8 +87,8 @@ The owner's words, 27 Nov ~09:52, on the watcher's audit
   needs both an unconfirmed start and a handover the same day; no code for it.
 - **D4 — invoice dating follows.** After a planned handover, an old box's bill paid on the new box
   after its trading day ended is dated by that day's end (`closeOfDayEnd`), as the new box's own
-  bills are. After an emergency switch it is dated when issued, as after a restore. This is why the
-  owner lands it.
+  bills are. After an emergency switch the close's end-of-day date does not apply to it, as after a
+  restore. This is why the owner lands it.
 
 ## Tests (failing first)
 

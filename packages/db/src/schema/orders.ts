@@ -85,8 +85,8 @@ export const workingOrders = table(
     // `opened_at` when the box's time was confirmed at opening; null while it waited, until the
     // close-of-day job stamps its reading at the release. The close counts the bill from here.
     trustedOpenedAt: tsString("trusted_opened_at"),
-    // Set by a restore on every bill the restored copy held open or placed; the close of the business
-    // day leaves such a bill for staff (D6).
+    // Set by a restore or an emergency switch on every bill its copy held open or placed; the close of
+    // the business day leaves such a bill for staff.
     beforeRestore: flag("before_restore").notNull().default(false),
     settledAt: tsString("settled_at"),
     // Set ⇒ this counter order is delivered to that table; a party's bill names its party instead.

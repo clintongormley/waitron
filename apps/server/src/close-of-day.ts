@@ -157,7 +157,7 @@ async function owesAtClose(
 }
 
 /** The bill the close considers once its business day is over: a table bill with lines and a
- * trusted opening time, that no restore or emergency switch left for staff (D6). */
+ * trusted opening time, that no restore or emergency switch left for staff. */
 async function readCloseableBill(tx: Transaction, billId: string) {
   const [bill] = await tx
     .select({
