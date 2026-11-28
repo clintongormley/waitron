@@ -426,7 +426,7 @@ export class CustomerMenuPage extends LitElement {
       box.left + box.width / 2,
       box.top + box.height / 2,
     );
-    if (hit !== button) button.scrollIntoView({ block: "center", inline: "nearest" });
+    if (!button.contains(hit)) button.scrollIntoView({ block: "center", inline: "nearest" });
     button.focus({ preventScroll: true });
   }
 
