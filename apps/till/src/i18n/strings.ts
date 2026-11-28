@@ -408,7 +408,7 @@ export const en = {
   "hours.previous": "Previous",
   "hours.next": "Next",
   "hours.breaks": "Breaks",
-  "hours.late_change": "Change after closure",
+  "hours.late_change": "Before {before} · after {after} ({difference})",
   "attendance.retry_response": "Retry response",
   "attendance.retry_response_message": "No response was recorded. You can retry the same response.",
   "attendance.check_reason": "Check the reason for the change.",
@@ -3056,7 +3056,7 @@ export const es: Record<StringKey, string> = {
   "hours.previous": "Anterior",
   "hours.next": "Siguiente",
   "hours.breaks": "Descansos",
-  "hours.late_change": "Cambio posterior al cierre",
+  "hours.late_change": "Antes {before} · después {after} ({difference})",
   "attendance.retry_response": "Reintentar respuesta",
   "attendance.retry_response_message":
     "No se registró ninguna respuesta. Puedes reintentar la misma respuesta.",

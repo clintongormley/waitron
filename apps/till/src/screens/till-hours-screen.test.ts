@@ -82,7 +82,7 @@ it("keeps payroll adjustments visible and a closed day openable", async () => {
     "Up to 31 January is with the payroll and cannot change here.",
   );
   expect(root.querySelector('[data-impact="closed"]')!.textContent).toMatch(
-    /8 h 00 min ·\s*9 h 00 min ·\s*\+1 h 00 min/,
+    /Before 8 h 00 min · after 9 h 00 min \(\+1 h 00 min\)/,
   );
   const seen: unknown[] = [];
   host.addEventListener("hours-day", (event) => seen.push((event as CustomEvent).detail));

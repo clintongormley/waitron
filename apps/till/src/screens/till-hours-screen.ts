@@ -133,7 +133,8 @@ export class TillHoursScreen extends LitElement {
         color: var(--wt-color-text-muted);
       }
       small,
-      .pill {
+      .pill,
+      .adjustment {
         font-size: var(--wt-font-size-sm);
       }
       .pill {
@@ -383,9 +384,11 @@ export class TillHoursScreen extends LitElement {
       ${view?.record.closedPeriodImpacts.map(
         (impact) =>
           html`<p class="adjustment note" data-impact=${impact.closureId}>
-            ${t("hours.late_change")} · ${duration(impact.beforeWorkedMinutes)} ·
-            ${duration(impact.afterWorkedMinutes)} ·
-            ${impact.deltaWorkedMinutes >= 0 ? "+" : ""}${duration(impact.deltaWorkedMinutes)}
+            ${fill(t("hours.late_change"), {
+              before: duration(impact.beforeWorkedMinutes),
+              after: duration(impact.afterWorkedMinutes),
+              difference: `${impact.deltaWorkedMinutes >= 0 ? "+" : "−"}${duration(Math.abs(impact.deltaWorkedMinutes), true)}`,
+            })}
           </p>`,
       )}
     </section>`;
