@@ -18,7 +18,7 @@ async function visibleHelp(root: ShadowRoot): Promise<number> {
 }
 
 function api(): DashboardApi {
-  const listUnits = vi.fn().mockResolvedValue([
+  const listUnitsWithProductCounts = vi.fn().mockResolvedValue([
     {
       id: "u1",
       staffName: "Staff unit",
@@ -26,6 +26,7 @@ function api(): DashboardApi {
       name: { es: "unidad", en: "each" },
       abbreviation: { es: "ud", en: "ea" },
       precision: 0,
+      productCount: 1,
     },
   ]);
   const getContentLanguages = vi
@@ -33,19 +34,17 @@ function api(): DashboardApi {
     .mockResolvedValue({ defaultLanguage: "es", languages: ["es", "en"] });
   return {
     liveData: new LiveData(),
-    background: { listUnits, getContentLanguages },
-    listUnits,
+    background: { listUnitsWithProductCounts, getContentLanguages },
+    listUnitsWithProductCounts,
     getContentLanguages,
     createUnit: vi.fn(),
     updateUnit: vi.fn(),
-    deleteUnit: vi.fn().mockRejectedValue({
-      code: "unit.in_use",
-      params: {
-        products: [
-          { id: "p1", name: "Coffee", active: true },
-          { id: "p2", name: "Tea", active: false },
-        ],
-      },
+    listUnitProducts: vi.fn().mockResolvedValue([{ id: "p1", name: "Coffee", active: true }]),
+    getUnitDeleteImpact: vi.fn().mockResolvedValue({
+      target: { id: "u1", name: "Staff unit" },
+      refusals: [{ code: "unit.in_use", params: { count: 1 }, targets: [] }],
+      ends: [],
+      removes: [],
     }),
   } as unknown as DashboardApi;
 }
@@ -79,11 +78,11 @@ describe.each(["light", "dark"] as const)("units-screen a11y (%s theme)", (theme
     await el.updateComplete;
     const form = el.shadowRoot!.querySelector("dashboard-unit-form")!;
     await form.updateComplete;
-    expect(await visibleHelp(form.shadowRoot!)).toBe(1);
+    expect(await visibleHelp(form.shadowRoot!)).toBe(0);
     await expectNoA11yViolations(host, { enable: ["target-size"] });
   });
 
-  it("renders the in-use modal accessibly", async () => {
+  it("renders a refused delete and its products accessibly", async () => {
     const { el, host } = await mountWidget<UnitsScreen>(
       "dashboard-units-screen",
       { api: api() },
@@ -91,12 +90,18 @@ describe.each(["light", "dark"] as const)("units-screen a11y (%s theme)", (theme
     );
     await new Promise((resolve) => setTimeout(resolve, 0));
     await el.updateComplete;
-    // Deleting an in-use unit is refused and opens the modal.
     el.shadowRoot!.querySelector("wt-data-table")!
       .shadowRoot!.querySelector<HTMLElement>("[data-test=delete-u1]")!
       .click();
     await new Promise((resolve) => setTimeout(resolve, 0));
     await el.updateComplete;
+    const deletion = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+    await expectNoA11yViolations(host);
+    deletion.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-secondary]")!.click();
+    const products = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+      "[data-test=in-use-dialog]",
+    )!;
+    await vi.waitFor(() => expect(products.open).toBe(true));
     await expectNoA11yViolations(host);
   });
 });

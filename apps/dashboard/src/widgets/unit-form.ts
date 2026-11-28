@@ -1,12 +1,14 @@
 import { LitElement, css, html, nothing } from "lit";
 import { inheritedValue } from "./form-fields.js";
 import { customElement, property, state } from "lit/decorators.js";
+import { contentLanguageDisplayName } from "@waitron/shared";
 import {
   baseStyles,
   ContentLanguageController,
   currentContentLanguages,
   draftScopeFor,
   focusFirstInvalid,
+  formatDecimalInput,
   FormFeedback,
   saveActionState,
   submitOnEnter,
@@ -16,7 +18,6 @@ import { sameValue } from "./product-editor-model.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-switch.js";
@@ -25,8 +26,8 @@ import type { Unit, UnitInput } from "../api/catalog-api.js";
 import type { ExtraOfferUsage } from "@waitron/menu/src/extra-usage.js";
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
 import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
+import { currentLocale, t } from "../i18n/t.js";
 
 type UnitField = "name" | "precision" | "abbreviation" | "staffName" | "staffAbbreviation";
 type TranslatedField = `${"name" | "abbreviation"}-${string}`;
@@ -35,12 +36,21 @@ type UnitDraft = Omit<UnitInput, "precision"> & { precision: number | string };
  * language the form does not show, are shown in the bottom message alone. */
 export type UnitFormErrors = Partial<Record<UnitField | TranslatedField | "_form", string>>;
 
+const DECIMAL_EXAMPLES = ["250", "2.5", "1.25", "1.250"];
+
+export function unitDecimalExample(precision: number, abbreviation: string): string {
+  const example = formatDecimalInput(DECIMAL_EXAMPLES[precision] ?? "250", currentLocale());
+  return [example, abbreviation.trim()].filter(Boolean).join(" ");
+}
+
 /** A refused unit write, keyed by this form's fields. */
 export function unitRefusalErrors(error: unknown): UnitFormErrors {
   const code = codeOf(error);
-  const message = codeMessage(code);
-  const params = (error as { params?: { field?: unknown; language?: unknown } }).params ?? {};
+  const message = codeMessage(code, currentLocale(), paramsOf(error));
+  const params =
+    (error as { params?: { field?: unknown; language?: unknown } } | null)?.params ?? {};
   if (code === "unit.precision_invalid") return { precision: message };
+  if (code === "unit.name_taken" && params.field === "staffName") return { staffName: message };
   if (
     (code === "unit.invalid" || code === "management.request_invalid") &&
     (params.field === "staffName" || params.field === "staffAbbreviation")
@@ -71,9 +81,39 @@ export class UnitForm extends LitElement {
   static override styles = [
     baseStyles,
     css`
-      .field {
+      fieldset {
+        min-inline-size: 0;
+        margin: 0 0 var(--wt-space-6);
+        padding: 0;
+        border: 0;
+      }
+      legend {
+        padding: 0;
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-bold);
+        text-transform: uppercase;
+      }
+      .hint {
+        margin: var(--wt-space-1) 0 var(--wt-space-3);
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+        gap: var(--wt-space-3);
+      }
+      .language {
+        margin-block-start: var(--wt-space-3);
+      }
+      .language-name {
+        margin: 0 0 var(--wt-space-2);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      .measure {
         display: block;
-        margin-bottom: var(--wt-space-4);
+        margin-block-start: var(--wt-space-4);
       }
     `,
   ];
@@ -177,6 +217,11 @@ export class UnitForm extends LitElement {
   protected override updated(changed: Map<PropertyKey, unknown>): void {
     if (changed.has("fieldErrors") && this.#fieldKeys(this.fieldErrors).length > 0)
       void focusFirstInvalid(this.shadowRoot!);
+    else if (changed.has("open") && this.open && this.value === null)
+      void this.shadowRoot!.querySelector("wt-modal")!.updateComplete.then(() => {
+        if (this.open && this.value === null)
+          this.shadowRoot!.querySelector<HTMLElement>("[data-test=staffName]")?.focus();
+      });
   }
 
   #validate(): Partial<Record<UnitField, string>> {
@@ -383,6 +428,10 @@ export class UnitForm extends LitElement {
     const bottom = this.#feedback.message(errors, fieldKeys, t("form.fix_fields"));
     const invalid = this.#feedback.attempted && Object.keys(this.#validate()).length > 0;
     const saveAction = saveActionState(this.#scope);
+    const measureHint = t("units.measure_hint").replace(
+      "{abbr}",
+      () => this.staffAbbreviation.trim() || "g",
+    );
     return html`
       <wt-modal
         size="standard"
@@ -396,109 +445,124 @@ export class UnitForm extends LitElement {
         @keydown=${(event: KeyboardEvent) =>
           submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=submit]"))}
       >
-        ${(["staffName", "staffAbbreviation"] as const).map(
-          (field) => html`
-            <wt-input
-              class="field"
-              data-test=${field}
-              name=${field}
-              label=${t(field === "staffName" ? "units.staff_name" : "units.staff_abbreviation")}
-              required
-              error=${errors[field] ?? ""}
-              .value=${this[field]}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => this.#changeStaff(field, event)}
-            ></wt-input>
-          `,
-        )}
-        ${this.locales.map(
-          (locale, index) => html`
-            <wt-input
-              class="field"
-              data-test=${`name-${locale}`}
-              name=${`name-${locale}`}
-              label=${`${t("units.name")} (${locale.toUpperCase()})`}
-              .inherited=${inheritedValue(this.#fallback(locale).name)}
-              error=${errors[`name-${locale}`] ?? (index === 0 ? (errors.name ?? "") : "")}
-              .value=${this.names[locale] ?? ""}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => this.#changeName(locale, event)}
-            ></wt-input>
-            <wt-input
-              class="field"
-              data-test=${`abbreviation-${locale}`}
-              name=${`abbreviation-${locale}`}
-              label=${`${t("units.abbreviation")} (${locale.toUpperCase()})`}
-              .inherited=${inheritedValue(this.#fallback(locale).abbreviation)}
-              error=${
-                errors[`abbreviation-${locale}`] ?? (index === 0 ? (errors.abbreviation ?? "") : "")
-              }
-              .value=${this.abbreviations[locale] ?? ""}
-              @wt-change=${(event: CustomEvent<{ value: string }>) =>
-                this.#changeAbbreviation(locale, event)}
-            ></wt-input>
-          `,
-        )}
-        <wt-combobox
-          ?preserve-order=${true /* Preserve precision sequence. */}
-          class="field"
-          data-test="precision"
-          name="precision"
-          label=${t("units.precision")}
-          required
-          search="auto"
-          searchPlaceholder=${t("categories.combobox_search")}
-          noResultsLabel=${t("categories.combobox_no_results")}
-          hint=${t("units.precision_help")}
-          .options=${[0, 1, 2, 3].map((precision) => ({
-            value: String(precision),
-            label: String(precision),
-          }))}
-          .value=${this.precision}
-          error=${errors.precision ?? ""}
-          ?disabled=${this.busy}
-          @wt-change=${this.#changePrecision}
-        >
-          <wt-help-tooltip
-            slot="help"
-            mode="help-mode"
-            aria-label=${t("units.precision_help_label")}
-            >${t("units.precision_help")}</wt-help-tooltip
-          >
-        </wt-combobox>
-        ${
-          this.precisionUsage.length
-            ? html`<p data-test="precision-usage-warning">
-                ${t("units.precision_usage_warning")}
-                ${this.precisionUsage.map((product) =>
-                  product.lists.map(
-                    (list) =>
-                      html`<span>${product.productName}: ${list.name}</span>${
-                          list.menus.length
-                            ? html` (${list.menus.map((menu) => menu.name).join(", ")})`
-                            : nothing
-                        } `,
-                  ),
-                )}
-              </p>`
-            : nothing
-        }
-        ${
-          this.precisionUsageUnavailable
-            ? html`<p data-test="precision-usage-unavailable">
-                ${t("units.precision_usage_unavailable")}
-              </p>`
-            : nothing
-        }
-        <wt-switch
-          class="field"
-          name="measure"
-          data-test="measure"
-          label=${t("units.measure")}
-          .checked=${this.measure}
-          ?disabled=${this.busy}
-          @wt-change=${this.#changeMeasure}
-        ></wt-switch>
-        ${this.measureUsage > 0 ? html`<p role="status" data-test="measure-usage-warning">${t(this.measureUsage === 1 ? "units.measure_usage_warning_one" : "units.measure_usage_warning").replace("{count}", String(this.measureUsage))}</p>` : nothing}
-        ${this.measureUsageUnavailable ? html`<p role="status" data-test="measure-usage-unavailable">${t("units.measure_usage_unavailable")}</p>` : nothing}
+        <fieldset>
+          <legend>${t("units.for_staff")}</legend>
+          <p class="hint">${t("units.for_staff_hint")}</p>
+          <div class="pair">
+            ${(["staffName", "staffAbbreviation"] as const).map(
+              (field) => html`
+                <wt-input
+                  data-test=${field}
+                  name=${field}
+                  label=${t(field === "staffName" ? "units.name" : "units.abbreviation")}
+                  required
+                  error=${errors[field] ?? ""}
+                  .value=${this[field]}
+                  @wt-change=${(event: CustomEvent<{ value: string }>) => this.#changeStaff(field, event)}
+                ></wt-input>
+              `,
+            )}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>${t("units.for_guests")}</legend>
+          <p class="hint">${t("units.for_guests_hint")}</p>
+          ${this.locales.map(
+            (locale, index) => html`
+              <div
+                class="language"
+                role="group"
+                aria-label=${contentLanguageDisplayName(locale, locale)}
+              >
+                <p class="language-name" lang=${locale}>
+                  ${contentLanguageDisplayName(locale, locale)}
+                </p>
+                <div class="pair">
+                  <wt-input
+                    data-test=${`name-${locale}`}
+                    name=${`name-${locale}`}
+                    label=${t("units.name")}
+                    .inherited=${inheritedValue(this.#fallback(locale).name)}
+                    error=${errors[`name-${locale}`] ?? (index === 0 ? (errors.name ?? "") : "")}
+                    .value=${this.names[locale] ?? ""}
+                    @wt-change=${(event: CustomEvent<{ value: string }>) => this.#changeName(locale, event)}
+                  ></wt-input>
+                  <wt-input
+                    data-test=${`abbreviation-${locale}`}
+                    name=${`abbreviation-${locale}`}
+                    label=${t("units.abbreviation")}
+                    .inherited=${inheritedValue(this.#fallback(locale).abbreviation)}
+                    error=${
+                      errors[`abbreviation-${locale}`] ??
+                      (index === 0 ? (errors.abbreviation ?? "") : "")
+                    }
+                    .value=${this.abbreviations[locale] ?? ""}
+                    @wt-change=${(event: CustomEvent<{ value: string }>) =>
+                      this.#changeAbbreviation(locale, event)}
+                  ></wt-input>
+                </div>
+              </div>
+            `,
+          )}
+        </fieldset>
+        <fieldset>
+          <legend>${t("units.selling")}</legend>
+          <wt-combobox
+            preserve-order
+            data-test="precision"
+            name="precision"
+            label=${t("units.precision")}
+            required
+            search="auto"
+            searchPlaceholder=${t("categories.combobox_search")}
+            noResultsLabel=${t("categories.combobox_no_results")}
+            .options=${DECIMAL_EXAMPLES.map((_, precision) => ({
+              value: String(precision),
+              label: `${precision} — ${unitDecimalExample(precision, this.staffAbbreviation)}`,
+            }))}
+            .value=${this.precision}
+            error=${errors.precision ?? ""}
+            ?disabled=${this.busy}
+            @wt-change=${this.#changePrecision}
+          ></wt-combobox>
+          ${
+            this.precisionUsage.length
+              ? html`<p data-test="precision-usage-warning">
+                  ${t("units.precision_usage_warning")}
+                  ${this.precisionUsage.map((product) =>
+                    product.lists.map(
+                      (list) =>
+                        html`<span>${product.productName}: ${list.name}</span>${
+                            list.menus.length
+                              ? html` (${list.menus.map((menu) => menu.name).join(", ")})`
+                              : nothing
+                          } `,
+                    ),
+                  )}
+                </p>`
+              : nothing
+          }
+          ${
+            this.precisionUsageUnavailable
+              ? html`<p data-test="precision-usage-unavailable">
+                  ${t("units.precision_usage_unavailable")}
+                </p>`
+              : nothing
+          }
+          <wt-switch
+            class="measure"
+            name="measure"
+            data-test="measure"
+            label=${t("units.measure")}
+            description=${measureHint}
+            .checked=${this.measure}
+            ?disabled=${this.busy}
+            @wt-change=${this.#changeMeasure}
+          ></wt-switch>
+          <p class="hint">${measureHint}</p>
+          ${this.measureUsage > 0 ? html`<p role="status" data-test="measure-usage-warning">${t(this.measureUsage === 1 ? "units.measure_usage_warning_one" : "units.measure_usage_warning").replace("{count}", String(this.measureUsage))}</p>` : nothing}
+          ${this.measureUsageUnavailable ? html`<p role="status" data-test="measure-usage-unavailable">${t("units.measure_usage_unavailable")}</p>` : nothing}
+        </fieldset>
         <wt-form-actions slot="footer" .error=${bottom}>
           <wt-button
             slot="cancel"

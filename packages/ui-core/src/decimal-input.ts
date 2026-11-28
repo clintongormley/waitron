@@ -3,9 +3,9 @@ const decimalMarks = new Map<string, string>();
 export function decimalMark(locale: string): string {
   let mark = decimalMarks.get(locale);
   if (mark === undefined) {
-    mark = new Intl.NumberFormat(locale)
-      .formatToParts(1.5)
-      .find((part) => part.type === "decimal")!.value;
+    mark =
+      new Intl.NumberFormat(locale).formatToParts(1.5).find((part) => part.type === "decimal")
+        ?.value ?? ".";
     decimalMarks.set(locale, mark);
   }
   return mark;

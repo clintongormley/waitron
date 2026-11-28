@@ -15,6 +15,7 @@ export const GUIDE_LINKS = {
   "venue.time-zone": { page: "time-zone", section: "confirm" },
   "opening-hours.business-day-start": { page: "opening-hours", section: "business-day-start" },
   "products.selling-unit": { page: "products", section: "selling-unit" },
+  "products.units": { page: "products", section: "units" },
   "products.vat": { page: "products", section: "vat" },
   "products.course": { page: "products", section: "course" },
   "products.variants": { page: "products", section: "variants" },

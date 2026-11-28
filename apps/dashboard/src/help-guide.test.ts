@@ -13,6 +13,11 @@ it("keeps the section", () => {
   expect(guideHref("products.variants", "en-GB")).toBe("/help/en/products#variants");
 });
 
+it("links the Units screen to the Units section in both guides", () => {
+  expect(guideHref("products.units", "en-GB")).toBe("/help/en/products#units");
+  expect(guideHref("products.units", "es-ES")).toBe("/help/es/products#units");
+});
+
 it("links mail settings and removal to both guide languages", () => {
   expect(guideHref("email.set-up", "en-GB")).toBe("/help/en/email#set-up");
   expect(guideHref("email.remove", "en-GB")).toBe("/help/en/email#remove");

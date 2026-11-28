@@ -1,3 +1,4 @@
+import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
@@ -31,11 +32,13 @@ class UnitOwnersApp extends LitElement {
 customElements.define("unit-owners-leave-test-app", UnitOwnersApp);
 function api(overrides: Partial<DashboardApi> = {}): DashboardApi {
   const client = {
+    liveData: new LiveData(),
     getMenuSettings: async () => ({ defaultColor: null }),
     getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
     listMenus: async () => [{ id: "menu", name: "Menu", active: true }],
     listCategories: async () => [],
     listUnits: async () => [],
+    listUnitsWithProductCounts: async () => [],
     listExtraLists: async () => [],
     listOptionLists: async () => [],
     listStations: async () => [],
@@ -87,7 +90,7 @@ for (const succeeds of [true, false]) {
     let written = false;
     let dirtyDuringRefresh: boolean | undefined;
     const client = api({
-      listUnits: async () => {
+      listUnitsWithProductCounts: async () => {
         if (written) {
           dirtyDuringRefresh = app.leave.coordinator.isDirty();
           throw { code: "connection.failed" };

@@ -2245,7 +2245,7 @@ describe("dashboard-app", () => {
   it("opens a product's editor on the menu screen from the units in-use modal", async () => {
     const api = stubApi({
       listStaff: vi.fn().mockResolvedValue([]),
-      listUnits: vi.fn().mockResolvedValue([
+      listUnitsWithProductCounts: vi.fn().mockResolvedValue([
         {
           id: "u1",
           staffName: "Staff unit",
@@ -2253,6 +2253,7 @@ describe("dashboard-app", () => {
           name: { es: "kg" },
           abbreviation: { es: "kg" },
           precision: 0,
+          productCount: 0,
         },
       ]),
     });
@@ -2282,7 +2283,7 @@ describe("dashboard-app", () => {
     history.replaceState(null, "", "/units/view/detail");
     const api = stubApi({
       listStaff: vi.fn().mockResolvedValue([]),
-      listUnits: vi.fn().mockResolvedValue([
+      listUnitsWithProductCounts: vi.fn().mockResolvedValue([
         {
           id: "u1",
           staffName: "Staff unit",
@@ -2290,6 +2291,7 @@ describe("dashboard-app", () => {
           name: { es: "kg" },
           abbreviation: { es: "kg" },
           precision: 0,
+          productCount: 0,
         },
       ]),
     });

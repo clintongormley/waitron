@@ -1,52 +1,65 @@
-import type { ContentLanguages } from "@waitron/shared";
+import type { ContentLanguages, DeleteImpact } from "@waitron/shared";
 import {
   rowActionTail,
   baseStyles,
+  currentContentLanguages,
+  decimalMark,
   pageTitleStyles,
   setContentLanguages,
   leaveCoordinatorFor,
 } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
+import type { DeleteDialogCopy } from "@waitron/ui/src/components/wt-delete-dialog.js";
 import { LitElement, css, html, nothing } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
-import type { DashboardApi } from "../api/client.js";
-import type { ProductUsingUnit, Unit, UnitInput } from "../api/catalog-api.js";
-import { DashboardQueries } from "../api/query-controller.js";
-import { codeMessage } from "../i18n/codes.js";
 import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
-import { currentContentLanguages } from "@waitron/ui";
+import type { DashboardApi } from "../api/client.js";
+import type {
+  ProductUsingUnit,
+  Unit,
+  UnitInput,
+  UnitWithProductCount,
+} from "../api/catalog-api.js";
+import { DashboardQueries } from "../api/query-controller.js";
+import { codeMessage, codeOf } from "../i18n/codes.js";
+import { guideHref } from "../help-guide.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { unitRefusalErrors, type UnitFormErrors } from "../widgets/unit-form.js";
+import {
+  unitDecimalExample,
+  unitRefusalErrors,
+  type UnitFormErrors,
+} from "../widgets/unit-form.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 
 type ReassignmentDraft = { products: string[]; target: string };
 
-type UnitError = { code?: string; params?: { products?: ProductUsingUnit[] } };
+type UnitError = { code?: string };
+type UnitDeletion = {
+  unit: Unit;
+  impact: DeleteImpact | null;
+  readError: string;
+  actionError: string;
+};
 
 /** The reassign target that means "no unit" (Each). Distinct from a uuid and from the placeholder
  * "", so the disabled guard treats it as a real choice; `#changeUnit` maps it to a null target. */
 const REASSIGN_EACH = "__each__";
 const productKey = (product: ProductUsingUnit) => product.id;
 
-const decimalMarkers = new Map<string, string>();
-function decimalMarker(locale: string): string {
-  let marker = decimalMarkers.get(locale);
-  if (marker === undefined) {
-    marker =
-      new Intl.NumberFormat(locale).formatToParts(1.1).find((p) => p.type === "decimal")?.value ??
-      ".";
-    decimalMarkers.set(locale, marker);
-  }
-  return marker;
+function rowMenuOpener(event: Event): HTMLElement | null {
+  const menu = (event.currentTarget as HTMLElement).closest("wt-row-actions");
+  return menu?.shadowRoot?.querySelector("button") ?? null;
 }
 
 @customElement("dashboard-units-screen")
@@ -68,6 +81,9 @@ export class UnitsScreen extends LitElement {
       h1 {
         margin: var(--wt-space-4) 0 var(--wt-space-2);
       }
+      .title {
+        position: relative;
+      }
       .header-actions {
         display: flex;
         flex-wrap: wrap;
@@ -76,6 +92,9 @@ export class UnitsScreen extends LitElement {
       }
       .description {
         margin: 0 0 var(--wt-space-4);
+        color: var(--wt-color-text-muted);
+      }
+      wt-data-table::part(decimal-example) {
         color: var(--wt-color-text-muted);
       }
       .error {
@@ -116,7 +135,16 @@ export class UnitsScreen extends LitElement {
       if (this.error === error) this.#showError(null);
     },
   );
-  @state() private units: Unit[] = [];
+  readonly #impactQueries = new DashboardQueries(
+    this,
+    () => this.api,
+    (error) => {
+      if (this.deleting)
+        this.deleting = { ...this.deleting, readError: codeMessage(codeOf(error)) };
+    },
+  );
+  @state() private units: UnitWithProductCount[] = [];
+  @state() private deleting: UnitDeletion | null = null;
   @state() private languages: ContentLanguages | null = null;
   @state() private loading = true;
   @state() private editorOpen = false;
@@ -200,7 +228,7 @@ export class UnitsScreen extends LitElement {
     this.loading = true;
     try {
       await Promise.all([
-        this.#queries.watch("listUnits", [], (value) => {
+        this.#queries.watch("listUnitsWithProductCounts", [], (value) => {
           this.units = value;
         }),
         this.#queries.watch("getContentLanguages", [], (value) => {
@@ -244,9 +272,12 @@ export class UnitsScreen extends LitElement {
     this.editorOpen = true;
   }
 
-  #openEdit(unit: Unit, event: Event): void {
-    event.stopPropagation();
-    this.focusTarget = event.currentTarget as HTMLElement;
+  #openEdit(unit: Unit, event?: Event): void {
+    event?.stopPropagation();
+    const opener = event
+      ? rowMenuOpener(event)
+      : this.shadowRoot!.querySelector("wt-data-table")?.shadowRoot?.activeElement;
+    this.focusTarget = opener instanceof HTMLElement ? opener : null;
     this.editing = unit;
     this.#showError(null);
     this.fieldErrors = {};
@@ -276,15 +307,13 @@ export class UnitsScreen extends LitElement {
         ? await this.api.updateUnit(this.editing.id, event.detail.value)
         : await this.api.createUnit(event.detail.value);
       this.units = this.editing
-        ? this.units.map((unit) => (unit.id === canonical.id ? canonical : unit))
-        : [...this.units, canonical];
+        ? this.units.map((unit) =>
+            unit.id === canonical.id ? { ...canonical, productCount: unit.productCount } : unit,
+          )
+        : [...this.units, { ...canonical, productCount: 0 }];
       this.shadowRoot!.querySelector("dashboard-unit-form")!.closeSaved(event.detail.value);
       this.#closeEditor();
-      try {
-        this.units = await this.api.background.listUnits();
-      } catch (error) {
-        this.#showReadError(error);
-      }
+      this.api.liveData.invalidate([{ type: "units" }]);
     } catch (error) {
       this.fieldErrors = unitRefusalErrors(error);
     } finally {
@@ -292,24 +321,26 @@ export class UnitsScreen extends LitElement {
     }
   }
 
-  /** No confirmation step: a delete is attempted straight away, and a refusal because products use the
-   * unit opens the in-use modal. */
   async #deleteUnit(id: string): Promise<void> {
-    if (id === "" || this.busy) return;
+    const target = this.deleting;
+    if (
+      this.busy ||
+      target?.impact?.target.id !== id ||
+      target.readError ||
+      target.impact.refusals.length
+    )
+      return;
     this.busy = true;
-    this.#showError(null);
+    this.deleting = { ...target, actionError: "" };
     try {
       await this.api.deleteUnit(id);
       this.units = this.units.filter((unit) => unit.id !== id);
-      this.#closeInUse();
+      this.#closeDelete();
+      await this.updateComplete;
+      this.shadowRoot!.querySelector<HTMLElement>(".header-actions [data-test=create]")?.focus();
     } catch (error) {
-      const failure = error as UnitError;
-      if (failure.code === "unit.in_use") {
-        this.#openInUse(id, failure.params?.products ?? []);
-      } else {
-        this.#showError(failure);
-        this.#closeInUse();
-      }
+      if (this.deleting)
+        this.deleting = { ...this.deleting, actionError: codeMessage(codeOf(error)) };
     } finally {
       this.busy = false;
     }
@@ -317,9 +348,38 @@ export class UnitsScreen extends LitElement {
 
   #requestDelete(unit: Unit, event: Event): void {
     event.stopPropagation();
-    const menu = (event.currentTarget as HTMLElement).closest("wt-row-actions");
-    this.focusTarget = menu?.shadowRoot?.querySelector<HTMLButtonElement>("button") ?? null;
-    void this.#deleteUnit(unit.id);
+    if (this.busy || this.deleting) return;
+    this.#showError(null);
+    this.focusTarget = rowMenuOpener(event);
+    this.deleting = { unit, impact: null, readError: "", actionError: "" };
+    this.#readDeleteImpact(unit.id);
+  }
+
+  #readDeleteImpact(id: string): void {
+    if (this.deleting?.unit.id !== id || this.busy) return;
+    this.deleting = { ...this.deleting, impact: null, readError: "" };
+    void this.#impactQueries
+      .watch("getUnitDeleteImpact", [id], (impact) => {
+        if (this.deleting?.unit.id !== id) return;
+        this.deleting =
+          impact.target.id === id
+            ? { ...this.deleting, impact, readError: "" }
+            : { ...this.deleting, readError: codeMessage("connection.failed") };
+      })
+      .catch(() => undefined);
+  }
+
+  #closeDelete(): void {
+    this.#impactQueries.release("getUnitDeleteImpact");
+    this.deleting = null;
+  }
+
+  async #showProductsFromDelete(): Promise<void> {
+    if (this.busy || !this.deleting?.impact?.refusals.length) return;
+    const unit = this.deleting.unit;
+    this.#closeDelete();
+    await this.updateComplete;
+    await this.#openUnitProducts(unit);
   }
 
   async #openUnitProducts(unit: Unit): Promise<void> {
@@ -329,6 +389,16 @@ export class UnitsScreen extends LitElement {
     try {
       const products = await this.api.listUnitProducts(unit.id);
       this.#openInUse(unit.id, products);
+      await this.updateComplete;
+      const modal = this.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+        "[data-test=in-use-dialog]",
+      )!;
+      const close = modal.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-test=cancel-in-use]",
+      )!;
+      await modal.updateComplete;
+      await close.updateComplete;
+      if (this.inUseUnitId === unit.id) close.focus();
     } catch (error) {
       this.#showReadError(error);
     } finally {
@@ -384,6 +454,7 @@ export class UnitsScreen extends LitElement {
       this.selectedProducts = [];
       this.reassignTarget = "";
       this.#reassignmentScope?.commit({ products: [], target: "" });
+      this.api.liveData.invalidate([{ type: "products" }]);
     } catch (error) {
       this.#showError(error as UnitError);
     } finally {
@@ -447,7 +518,7 @@ export class UnitsScreen extends LitElement {
 
   /** Written with the reader's decimal marker, as a price of that precision prints, not as a bare digit. */
   #precisionLabel(precision: number): string {
-    return precision === 0 ? "0" : decimalMarker(currentLocale()) + "0".repeat(precision);
+    return precision === 0 ? "0" : decimalMark(currentLocale()) + "0".repeat(precision);
   }
 
   #precisionOptions(): { value: string; label: string }[] {
@@ -456,14 +527,10 @@ export class UnitsScreen extends LitElement {
       .map((precision) => ({ value: String(precision), label: this.#precisionLabel(precision) }));
   }
 
-  #unitText(unit: Unit) {
-    return unitPresentation(unit, currentLocale(), this.languages ?? currentContentLanguages());
-  }
-
   #columnKey = "";
-  #columnList: DataTableColumn<Unit>[] = [];
+  #columnList: DataTableColumn<UnitWithProductCount>[] = [];
 
-  #columns(): DataTableColumn<Unit>[] {
+  #columns(): DataTableColumn<UnitWithProductCount>[] {
     const options = this.#precisionOptions();
     const key = JSON.stringify([currentLocale(), options]);
     if (key !== this.#columnKey) {
@@ -473,28 +540,35 @@ export class UnitsScreen extends LitElement {
     return this.#columnList;
   }
 
-  #buildColumns(options: { value: string; label: string }[]): DataTableColumn<Unit>[] {
+  #buildColumns(
+    options: { value: string; label: string }[],
+  ): DataTableColumn<UnitWithProductCount>[] {
     return [
       {
         key: "name",
         label: t("units.name"),
-        cell: (unit) => this.#unitText(unit).name,
-        searchValue: (unit) => this.#unitText(unit).name,
-        sortValue: (unit) => this.#unitText(unit).name,
+        cell: (unit) => unit.staffName,
+        searchValue: (unit) => [unit.staffName, ...Object.values(unit.name)].join(" "),
+        sortValue: (unit) => unit.staffName,
       },
       {
         key: "abbreviation",
         label: t("units.abbreviation"),
         choosable: "shown",
-        cell: (unit) => this.#unitText(unit).abbreviation,
-        searchValue: (unit) => this.#unitText(unit).abbreviation,
-        sortValue: (unit) => this.#unitText(unit).abbreviation,
+        cell: (unit) => unit.staffAbbreviation,
+        searchValue: (unit) =>
+          [unit.staffAbbreviation, ...Object.values(unit.abbreviation)].join(" "),
+        sortValue: (unit) => unit.staffAbbreviation,
       },
       {
         key: "precision",
         label: t("units.precision"),
         choosable: "shown",
-        cell: (unit) => this.#precisionLabel(unit.precision),
+        cell: (unit) =>
+          html`${unit.precision}
+            <span part="decimal-example"
+              >(${unitDecimalExample(unit.precision, unit.staffAbbreviation)})</span
+            >`,
         sortValue: (unit) => unit.precision,
         filter: {
           preserveOrder: true, // Increasing decimal precision.
@@ -516,16 +590,34 @@ export class UnitsScreen extends LitElement {
         sortValue: (unit) => (unit.measure === true ? 1 : 0),
       },
       {
+        key: "products",
+        label: t("units.products"),
+        choosable: "shown",
+        align: "end",
+        cell: (unit) => String(unit.productCount),
+        sortValue: (unit) => unit.productCount,
+      },
+      {
         key: "actions",
         label: t("units.actions"),
         pinned: "end",
         cell: (unit) => html`
-          <wt-row-actions label=${`${t("units.actions")}: ${this.#unitText(unit).name}`}>
+          <wt-row-actions align="end" label=${`${t("units.actions")}: ${unit.staffName}`}>
             <wt-button
               icon="menu-edit"
               data-test=${`edit-${unit.id}`}
               @click=${(event: Event) => this.#openEdit(unit, event)}
               >${t("action.edit")}</wt-button
+            >
+            <wt-button
+              data-test=${`products-${unit.id}`}
+              @click=${(event: Event) => {
+                event.stopPropagation();
+                if (this.busy) return;
+                this.focusTarget = rowMenuOpener(event);
+                void this.#openUnitProducts(unit);
+              }}
+              >${t("units.products_action").replace("{count}", String(unit.productCount))}</wt-button
             >
             ${rowActionTail(true, [
               html`<wt-button
@@ -542,16 +634,83 @@ export class UnitsScreen extends LitElement {
     ];
   }
 
+  #deleteDialog() {
+    const target = this.deleting;
+    if (!target) return nothing;
+    const copy: DeleteDialogCopy = {
+      heading: t("units.delete_unit"),
+      refusals: t("units.delete_refused"),
+      ends: "",
+      removes: "",
+      cancel: t("action.cancel"),
+      confirm: t("action.delete"),
+      retry: t("units.delete_retry"),
+      loading: t("units.delete_loading"),
+      refusal: ({ params }) => {
+        const count = Number(params?.count);
+        return t(count === 1 ? "units.delete_in_use_one" : "units.delete_in_use").replace(
+          "{count}",
+          String(count),
+        );
+      },
+      item: (item) => item.key,
+      ...(target.impact?.refusals.length
+        ? { secondary: t("units.show_products") }
+        : { irreversible: t("units.delete_irreversible") }),
+    };
+    return html`<wt-delete-dialog
+      open
+      .impact=${target.impact}
+      .loading=${target.impact === null && target.readError === ""}
+      .submitting=${this.busy}
+      .readError=${target.readError}
+      .actionError=${target.actionError}
+      .copy=${copy}
+      .opener=${this.focusTarget}
+      @wt-delete-confirm=${(event: CustomEvent<{ id: string }>) => {
+        event.stopPropagation();
+        void this.#deleteUnit(event.detail.id);
+      }}
+      @wt-delete-retry=${(event: Event) => {
+        event.stopPropagation();
+        this.#readDeleteImpact(target.unit.id);
+      }}
+      @wt-delete-secondary=${(event: Event) => {
+        event.stopPropagation();
+        void this.#showProductsFromDelete();
+      }}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        if (!this.busy) this.#closeDelete();
+      }}
+    ></wt-delete-dialog>`;
+  }
+
   override render() {
-    const unitNameCollator = new Intl.Collator(currentLocale(), { sensitivity: "base" });
+    const locale = currentLocale();
+    const languages = this.languages ?? currentContentLanguages();
+    const unitNameCollator = new Intl.Collator(locale, { sensitivity: "base" });
+    const productUnit = this.units.find((unit) => unit.id === this.inUseUnitId);
+    const productHeading = t("units.products_heading").replace(
+      "{name}",
+      () => productUnit?.staffName ?? "",
+    );
     const otherUnits = this.units
       .filter((unit) => unit.id !== this.inUseUnitId)
-      .sort((left, right) =>
-        unitNameCollator.compare(this.#unitText(left).name, this.#unitText(right).name),
-      );
+      .map((unit) => ({ value: unit.id, label: unitPresentation(unit, locale, languages).name }))
+      .sort((left, right) => unitNameCollator.compare(left.label, right.label));
     return html`
       <div class="heading">
-        <h1>${t("units.title")}</h1>
+        <div class="title">
+          <h1>${t("units.title")}</h1>
+          <wt-help-tooltip
+            mode="help-mode"
+            aria-label=${t("units.help_label")}
+            guide-href=${guideHref("products.units")}
+            guide-label=${t("units.help_label")}
+            >${t("units.help")}</wt-help-tooltip
+          >
+        </div>
         <div class="header-actions">${this.#renderCreate()}</div>
       </div>
       <p class="description">${t("units.description")}</p>
@@ -593,8 +752,8 @@ export class UnitsScreen extends LitElement {
         .rows=${this.units}
         .columns=${this.#columns()}
         .rowKey=${(unit: Unit) => unit.id}
-        .rowClick=${(unit: Unit) => void this.#openUnitProducts(unit)}
-        .rowClickLabel=${(unit: Unit) => `${t("units.delete_unit")}: ${this.#unitText(unit).name}`}
+        .rowClick=${(unit: Unit) => this.#openEdit(unit)}
+        .rowClickLabel=${(unit: Unit) => t("units.edit_named").replace("{name}", () => unit.staffName)}
         .loading=${this.loading}
         emptyMessage=${t("units.empty")}
         >${this.units.length === 0 ? this.#renderCreate("empty-action") : nothing}</wt-data-table
@@ -612,11 +771,12 @@ export class UnitsScreen extends LitElement {
           this.#closeEditor();
         }}
       ></dashboard-unit-form>
+      ${this.#deleteDialog()}
       <wt-modal
         size="wide"
         data-test="in-use-dialog"
         .open=${this.inUseUnitId !== null}
-        heading=${t("units.delete_unit")}
+        heading=${productHeading}
         .dismissible=${!this.busy}
         .beforeClose=${this.#reassignmentScope ? this.#beforeInUseClose : undefined}
         @wt-close=${(event: Event) => {
@@ -628,7 +788,9 @@ export class UnitsScreen extends LitElement {
         ${
           this.inUseProducts.length === 0
             ? html`<p>${t("units.in_use_empty")}</p>`
-            : html`<p class="error" data-test="in-use-warning">${t("units.in_use_body")}</p>`
+            : html`<p>
+                ${t(this.inUseProducts.length === 1 ? "units.products_one" : "units.products_many").replace("{count}", String(this.inUseProducts.length))}
+              </p>`
         }
         ${
           this.inUseProducts.length > 0
@@ -683,10 +845,7 @@ export class UnitsScreen extends LitElement {
                       .options=${[
                         { value: "", label: t("units.change_unit_placeholder") },
                         { value: REASSIGN_EACH, fixed: true, label: t("units.change_unit_each") },
-                        ...otherUnits.map((unit) => ({
-                          value: unit.id,
-                          label: this.#unitText(unit).name,
-                        })),
+                        ...otherUnits,
                       ]}
                       .disabled=${this.busy}
                       .value=${this.reassignTarget}
@@ -706,13 +865,13 @@ export class UnitsScreen extends LitElement {
                         this.busy
                       }
                       @click=${() => void this.#changeUnit()}
-                      >${t("units.change_unit")}</wt-button
+                      >${t("units.move")}</wt-button
                     >
                   </div>
                 </div>
                 <wt-data-table
                   noMatchesMessage=${tableNoMatches()}
-                  aria-label=${t("units.in_use_title")}
+                  aria-label=${productHeading}
                   .rows=${this.inUseProducts}
                   .searchTerm=${this.inUseSearch}
                   .columns=${this.#productColumns()}
@@ -733,14 +892,7 @@ export class UnitsScreen extends LitElement {
             data-test="cancel-in-use"
             variant="secondary"
             @click=${this.#requestInUseClose}
-            >${t("action.cancel")}</wt-button
-          >
-          <wt-button
-            data-test="delete-unit"
-            variant="danger"
-            ?disabled=${this.busy}
-            @click=${() => void this.#deleteUnit(this.inUseUnitId ?? "")}
-            >${t("action.delete")}</wt-button
+            >${t("action.close")}</wt-button
           >
         </wt-form-actions>
       </wt-modal>

@@ -1452,7 +1452,7 @@ export class ProductEditor extends LitElement {
 
   /** The unit dropdown and Add unit, drawn only while the chooser is open. */
   private renderUnit() {
-    const each = t("editor.unit_each");
+    const each = t("editor.unit_chooser_each");
     return html`<wt-combobox
         name="unit"
         label=${t("product.unit")}
