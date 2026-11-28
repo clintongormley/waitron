@@ -80,7 +80,12 @@ describe.each(["light", "dark"] as const)("Courses help (%s)", (theme) => {
     const list = el.shadowRoot!.querySelector("dashboard-course-list")!;
     const tooltip = list.shadowRoot!.querySelector("wt-help-tooltip")!;
     await tooltip.updateComplete;
-    tooltip.shadowRoot!.querySelector<HTMLButtonElement>("button")!.click();
+    const trigger = tooltip.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
+    const title = tooltip.parentElement!.querySelector(".column-title")!;
+    expect(trigger.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      title.getBoundingClientRect().right,
+    );
+    trigger.click();
     await tooltip.updateComplete;
     await expectNoA11yViolations(host);
   });

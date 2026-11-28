@@ -165,10 +165,11 @@ held group or an existing held group. You can change an unsent dish's course bef
 Use groups to choose which dishes you fire together, rather than treating each course as one
 fixed section for the whole table.
 
-In the department’s **Tables** tab, choose **Fire now** to put new dishes straight into that group at a table.
-Choose **Hold for later** to group the first order by course. On later orders, check the proposed
-group before sending; you can move dishes between groups. In **Courses**, add one with **Add course**, then
-save its name with Enter or by leaving the field. Open the row’s ⋮ menu to rename or delete a
+On **Courses**, use **When ordered at a table** to set the same timing across the venue.
+Choose **Fire now** to put new dishes straight into that group, or a **Hold** option to group the
+first order by course. On later orders, check the proposed group before sending. You can move
+dishes between groups. To add a course, choose **Add course**, enter its name and choose its timing.
+Press Enter in the name field or leave the row to save. Open the row’s ⋮ menu to rename or delete a
 course. Choose **Customer-facing names** in the same menu to name the course in each language.
 To publish changes to course names, review and publish the full menu that offers the set menu.
 
@@ -362,7 +363,7 @@ Under **What one set menu includes**, set how many dishes you offer from each co
 use one line for one starter and another for one main. Put two courses on the same line to let
 guests choose from either.
 
-If you serve drinks or bread with the first order, set those courses to **Fire now** in each department.
+If you serve drinks or bread with the first order, set those courses to **Fire now** on **Courses**.
 
 Check **Offered on** to see which menus sell a set menu. Choose a menu name to open it.
 

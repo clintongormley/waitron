@@ -3,7 +3,6 @@ import { readBusinessDayScheduleRevision } from "@waitron/venue-service";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   categories,
-  departmentCourses,
   floorZones,
   diningTables,
   kitchenStations,
@@ -73,18 +72,6 @@ export async function seedFloor(
   const deliDepartmentId = deliRow?.id;
   if (deliDepartmentId === undefined)
     throw new Error("seedFloor: failed to create deli department");
-  const courseDefaults = await tx
-    .select({
-      courseId: departmentCourses.courseId,
-      heldUntilFired: departmentCourses.heldUntilFired,
-      reminderMinutes: departmentCourses.reminderMinutes,
-    })
-    .from(departmentCourses)
-    .where(eq(departmentCourses.departmentId, defaultPolicy.department_id));
-  if (courseDefaults.length > 0)
-    await tx
-      .insert(departmentCourses)
-      .values(courseDefaults.map((row) => ({ departmentId: deliDepartmentId, ...row })));
   await addStarterServiceSteps(tx, deliDepartmentId, locale);
 
   const zoneIds = new Map<string, string>();

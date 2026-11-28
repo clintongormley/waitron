@@ -502,9 +502,9 @@ due five minutes after Desserts are served. If either preset course is missing, 
 starts with the first two steps; add your own course-linked visits in Tables.
 Each step starts at a moment like that and falls due a set number of minutes later. Your venue sets
 them up under **Service steps** on the department's **Tables** tab in the dashboard. There you can
-read the meal from seating to leaving, with its fixed moments, steps and courses. Choose **Fire now** or **Hold for later** on each course row there. A held course offers its
-own reminder delay, including **At once** and **Off**. Choose **Save** to keep these choices with
-the department’s other settings. Use **Courses** to change the shared course names and order.
+read the meal from seating to leaving, with its fixed moments and steps. Choose **Save** to keep
+changes to the department’s steps. On **Courses**, choose **Fire now** or a **Hold** option to set
+the same timing for each course across the venue.
 
 Choose a step's start by name, such as **After Set up**, then set its delay. The list places it
 beside that start. Renaming another step keeps the link; deleting it also removes steps that

@@ -2,13 +2,13 @@ import { venueCredentials } from "@waitron/credentials";
 import { createHash } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { tillProviderForReader, type TillReaderProvider } from "@waitron/shared";
-import { readSettings, readTaxpayer, type Transaction } from "@waitron/db";
+import { kitchenCourses, readSettings, readTaxpayer, type Transaction } from "@waitron/db";
 import { getDeviceProfile } from "@waitron/layouts";
 import type { CapabilityFlag, NavigationScreen } from "@waitron/layouts";
 import { cardReaders, readPaymentsSettings, resolveDeviceReaderId } from "@waitron/payments";
 import type { DeviceBinding } from "./device-session.js";
 import { MODULES_SETTINGS, VENUE_SERVICE } from "./modules.js";
-import { listCourses } from "./kitchen.js";
+import { readCourseFireNowZones } from "./kitchen.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { readVenueThemeSource, venueThemeAnswer } from "./venue-theme.js";
@@ -41,11 +41,19 @@ export type TillSetupRead = Awaited<ReturnType<typeof readTillSetup>>;
 
 async function readSetupFields(tx: Transaction, deps: TillSetupDeps, device: DeviceBinding | null) {
   const taxpayer = await readTaxpayer(tx);
-  const courses = (await listCourses(tx)).map((course) => ({
-    id: course.id,
-    name: course.name,
-    displayOrder: course.displayOrder,
-    fireNowZoneIds: course.fireNowZoneIds,
+  const zonesByCourse = await readCourseFireNowZones(tx);
+  const liveCourses = await tx
+    .select({
+      id: kitchenCourses.id,
+      name: kitchenCourses.name,
+      displayOrder: kitchenCourses.displayOrder,
+    })
+    .from(kitchenCourses)
+    .where(eq(kitchenCourses.active, true))
+    .orderBy(kitchenCourses.displayOrder, kitchenCourses.name);
+  const courses = liveCourses.map((course) => ({
+    ...course,
+    fireNowZoneIds: zonesByCourse.get(course.id) ?? [],
   }));
   let capabilities: CapabilityFlag[] = [];
   let inactivityTimeoutSeconds: number | null = null;

@@ -1070,7 +1070,7 @@ export class WtCombobox extends LitElement {
       rows.push(html`
         <li role="presentation">
           <div role="group" aria-labelledby=${headingId}>
-            <div id=${headingId} class="group-heading">${group}</div>
+            <div id=${headingId} class="group-heading" part="group-label">${group}</div>
             <ul class="group-rows" role="none">
               ${options.slice(first, index).map((option, offset) => this.renderOption(option, first + offset))}
             </ul>

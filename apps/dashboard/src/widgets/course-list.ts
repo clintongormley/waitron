@@ -19,6 +19,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import type { ContentLanguages, DeleteImpact } from "@waitron/shared";
 import { courseDeleteCopy } from "./course-delete-copy.js";
+import { courseSettingsStyles } from "./course-settings.styles.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import type { DashboardApi } from "../api/client.js";
@@ -153,106 +154,6 @@ export class CourseList extends LitElement {
         position: relative;
         display: inline-block;
       }
-      .with-course-settings .name-heading,
-      .with-course-settings .name-cell {
-        width: calc(6 * var(--wt-tap-min));
-      }
-      .timing-heading,
-      .timing-cell {
-        width: calc(10 * var(--wt-tap-min));
-      }
-      .timing-cell wt-combobox {
-        display: block;
-        max-inline-size: calc(10 * var(--wt-tap-min) + 2 * var(--wt-space-2));
-      }
-      .timing-cell wt-combobox::part(option-list) {
-        max-height: 60vh;
-      }
-      .timing-cell wt-combobox::part(value) {
-        font-size: var(--wt-font-size-md);
-        white-space: normal;
-        overflow-wrap: anywhere;
-      }
-      .with-course-settings thead {
-        border-block-end: 1px solid var(--wt-color-border);
-      }
-      .product-count {
-        text-align: end;
-        color: var(--wt-color-text-muted);
-        white-space: nowrap;
-      }
-      td.product-count {
-        padding-block-start: calc((var(--wt-tap-min) - 1lh) / 2 + var(--wt-space-1));
-      }
-      :host([show-course-settings]) {
-        container: course-list / inline-size;
-      }
-      @container course-list (width < 620px) {
-        .with-course-settings thead,
-        .with-course-settings tbody,
-        .with-course-settings tfoot {
-          display: block;
-        }
-        .with-course-settings thead {
-          border: 0;
-        }
-        .with-course-settings tbody,
-        .with-course-settings tfoot {
-          border: 1px solid var(--wt-color-border);
-          border-radius: var(--wt-radius-md);
-          background: var(--wt-color-surface);
-        }
-        .with-course-settings tbody:not(:has(tr)) {
-          display: none;
-        }
-        .with-course-settings:has(tfoot) tbody {
-          border-end-start-radius: 0;
-          border-end-end-radius: 0;
-        }
-        .with-course-settings tbody:has(tr) + tfoot {
-          border-block-start: 0;
-          border-start-start-radius: 0;
-          border-start-end-radius: 0;
-        }
-        .with-course-settings tr {
-          display: grid;
-          grid-template-columns: auto minmax(0, 1fr) auto auto;
-        }
-        .with-course-settings tbody tr + tr {
-          border-block-start: 1px solid var(--wt-color-border);
-        }
-        .with-course-settings thead tr {
-          grid-template-columns: minmax(0, 1fr) auto;
-        }
-        .with-course-settings thead th {
-          padding-inline: 0;
-          font-weight: normal;
-          color: var(--wt-color-text-muted);
-        }
-        .with-course-settings thead th:not(.timing-heading):not(.product-count) {
-          display: none;
-        }
-        .with-course-settings td {
-          padding-block: 0;
-          border: 0;
-        }
-        .with-course-settings td.product-count {
-          padding-block-start: calc((var(--wt-tap-min) - 1lh) / 2);
-        }
-        .with-course-settings .timing-heading,
-        .with-course-settings .name-cell,
-        .with-course-settings .handle-cell,
-        .with-course-settings .actions-cell {
-          width: auto;
-        }
-        .with-course-settings .timing-cell {
-          grid-column: 2 / -1;
-          grid-row: 2;
-          width: auto;
-          padding-block-end: var(--wt-space-2);
-          padding-inline-end: var(--wt-space-2);
-        }
-      }
       .empty {
         margin: 0;
         padding: var(--wt-space-3);
@@ -267,6 +168,7 @@ export class CourseList extends LitElement {
         margin-top: var(--wt-space-3);
       }
     `,
+    courseSettingsStyles,
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
@@ -874,7 +776,14 @@ export class CourseList extends LitElement {
               >
             </th>
             ${this.showCourseSettings ? this.#timingHeading() : nothing}
-            <th scope="col"><span class="visually-hidden">${t("kitchen.course_actions")}</span></th>
+            <th scope="col" class="actions-heading">
+              <span class="visually-hidden">${t("kitchen.course_actions")}</span>
+              ${
+                this.showCourseSettings
+                  ? html`<wt-icon name="kebab" size="sm" aria-hidden="true"></wt-icon>`
+                  : nothing
+              }
+            </th>
           </tr>
         </thead>
         <tbody>
