@@ -102,7 +102,7 @@ describe.each(["light", "dark"] as const)("Sent accessibility (%s)", (theme) => 
   it("uses inherited text/spacing tokens and keeps information targets at least 44px", async () => {
     const { el, host } = await mount();
     host.style.setProperty("--wt-color-text-muted", "rgb(12, 34, 56)");
-    host.style.setProperty("--wt-space-2", "9px");
+    host.style.setProperty("--wt-space-4", "9px");
     const row = el.shadowRoot!.querySelector<HTMLElement>(".sent-row")!;
     expect(getComputedStyle(row).color).toBe("rgb(12, 34, 56)");
     expect(getComputedStyle(row.querySelector(".row-price")!).marginInlineStart).toBe("9px");

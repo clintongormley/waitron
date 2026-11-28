@@ -4,7 +4,13 @@ import type { LitElement } from "lit";
 import type { CurrentOrderRow, CurrentOrders, TabLine } from "../api/kitchen-api.js";
 import { es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
-import { PHONE_FONT, cleanupWidgets, loadPhoneFont, mountWidget } from "./test-helpers.js";
+import {
+  PHONE_FONT,
+  cleanupWidgets,
+  loadPhoneFont,
+  mountWidget,
+  textRects,
+} from "./test-helpers.js";
 import {
   at,
   burgerDish,
@@ -966,6 +972,37 @@ it.each([390, 844, 1280])(
       expect(find(el, toggle(line))!.closest("li")!.hasAttribute("data-open")).toBe(true);
       onNameLine(line);
     }
+  },
+);
+
+it.each([
+  ["en", "Slow-roasted Iberian pork cheeks with potato purée"],
+  ["es", "Carrillada ibérica asada a fuego lento con puré de patata"],
+  ["es", "Croquetasdejamónibéricocaseras"],
+] as const)(
+  "in %s, in an upright 800 px till's box, a long name (%s) wraps a --wt-space-4 short of the price, closed or open",
+  async (locale, dish) => {
+    setLocale(locale);
+    const face = await loadPhoneFont();
+    onTestFinished(() => void document.fonts.delete(face));
+    const el = await mount(
+      sentCurrent([sentDish("long", { name: dish, quantity: "3.000", servedQuantity: "1.000" })]),
+    );
+    el.parentElement!.style.width = "273.6px";
+    el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+    const li = find(el, toggle("long"))!.closest("li")!;
+    const space4 = Number.parseFloat(getComputedStyle(li).getPropertyValue("--wt-space-4"));
+    expect(space4).toBeGreaterThan(0);
+    const gap = () => {
+      const words = textRects(li.querySelector(".product-name")!);
+      expect(words.length).toBeGreaterThan(1);
+      return rectOf(li, ".row-price").left - Math.max(...words.map((rect) => rect.right));
+    };
+    expect(gap()).toBeGreaterThanOrEqual(space4 - 0.5);
+    await tap(el, toggle("long"));
+    expect(li.hasAttribute("data-open")).toBe(true);
+    expect(li.getBoundingClientRect().width).toBeCloseTo(257.6, 1);
+    expect(gap()).toBeGreaterThanOrEqual(space4 - 0.5);
   },
 );
 
