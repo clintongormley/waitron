@@ -1496,24 +1496,16 @@ for (const locale of ["en", "es"] as const) {
       for (const row of Object.values(expected[phase].tables.catalogues!.rows)) {
         row.kind = "menu";
         row.set_price = null;
-        row.set_vat_class = null;
-        row.set_takeaway_vat_class = null;
       }
       const products = expected[phase].tables.products!;
-      products.columns.splice(
-        products.columns.findIndex((column) => column.name === "vat_class") + 1,
-        0,
-        { name: "takeaway_vat_class", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
-      );
+      products.columns = products.columns.filter((column) => column.name !== "vat_class");
       products.columns.splice(
         products.columns.findIndex((column) => column.name === "created_at"),
         0,
         { name: "custom_item_key", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
       );
-      // No writer names a label, so every row holds the schema's insert-time default.
       for (const row of Object.values(products.rows)) {
-        row.vat_class = "reduced";
-        row.takeaway_vat_class = null;
+        delete row.vat_class;
         row.custom_item_key = null;
       }
       const salePolicies = expected[phase].tables.department_sale_policies!;
@@ -1635,15 +1627,8 @@ for (const locale of ["en", "es"] as const) {
         { name: "count_as_portions", type: "INTEGER", notnull: 1, dflt_value: "true", pk: 0 },
       );
       for (const row of Object.values(orderLines.rows)) row.count_as_portions = 1;
-      orderLines.columns.splice(
-        orderLines.columns.findIndex((column) => column.name === "vat_class") + 1,
-        0,
-        { name: "takeaway_vat_class", type: "TEXT", notnull: 1, dflt_value: null, pk: 0 },
-      );
-      for (const row of Object.values(orderLines.rows)) {
-        row.vat_class = "reduced";
-        row.takeaway_vat_class = "reduced";
-      }
+      orderLines.columns = orderLines.columns.filter((column) => column.name !== "vat_class");
+      for (const row of Object.values(orderLines.rows)) delete row.vat_class;
       orderLines.columns.splice(
         orderLines.columns.findIndex((column) => column.name === "list_unit_price_gross") + 1,
         0,
@@ -1681,7 +1666,6 @@ for (const locale of ["en", "es"] as const) {
         "sent_nutrition",
         "offer_unit_name",
         "offer_unit_precision",
-        "offer_vat_class",
         "offer_category_name",
         "cohort_id",
         "cohort_ordinal",
@@ -3262,8 +3246,6 @@ for (const locale of ["en", "es"] as const) {
         { name: "customer_menu_style_id", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
         { name: "kind", type: "TEXT", notnull: 1, dflt_value: "'menu'", pk: 0 },
         { name: "set_price", type: "INTEGER", notnull: 0, dflt_value: null, pk: 0 },
-        { name: "set_vat_class", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
-        { name: "set_takeaway_vat_class", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
       );
       for (const row of Object.values(menus.rows)) Object.assign(row, menuCustomerDefaults);
       menus.foreignKeys.push({

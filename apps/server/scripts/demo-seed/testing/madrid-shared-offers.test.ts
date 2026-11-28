@@ -29,16 +29,13 @@ const offer = (menu: string, product: string, fields: Row) => ({
 });
 const colaFields = {
   name: "Cola",
-  vatClass: "reduced",
-  takeawayVatClass: "reduced",
+  kitchenName: "COLA",
   unitPrice: "2.50",
 };
 const zeroFields = {
   name: "Zero",
   customerName: { en: "Zero can" },
   kitchenName: "ZERO",
-  vatClass: "reduced",
-  takeawayVatClass: "general",
   unitPrice: "1.80",
   pricingUnit: "each",
   image: "zero.webp",
@@ -54,7 +51,7 @@ function semantics(seeded: boolean, edit: (tables: Record<string, Row>) => void 
     offers: {
       [item(drinksMenu, cola)]: offer(drinksMenu, cola, {
         ...colaFields,
-        takeawayVatClass: seeded ? "general" : "reduced",
+        kitchenName: seeded ? "COLA CAN" : "COLA",
       }),
       ...(seeded ? { [item(drinksMenu, zero)]: offer(drinksMenu, zero, zeroFields) } : {}),
     } as Record<string, Row>,
@@ -76,7 +73,7 @@ function semantics(seeded: boolean, edit: (tables: Record<string, Row>) => void 
       ? {
           [item(deliMenu, cola)]: offer(deliMenu, cola, {
             ...colaFields,
-            takeawayVatClass: "general",
+            kitchenName: "COLA CAN",
           }),
           [item(deliMenu, zero)]: offer(deliMenu, zero, zeroFields),
         }
@@ -96,7 +93,7 @@ function semantics(seeded: boolean, edit: (tables: Record<string, Row>) => void 
   const rows: Record<string, Record<string, Row>> = {
     departments: { [deli]: { id: deli, dining: seeded ? "takeaway" : "eat_in" } },
     products: {
-      [cola]: { id: cola, category_id: soft, takeaway_vat_class: seeded ? "general" : null },
+      [cola]: { id: cola, category_id: soft },
       ...(seeded
         ? {
             [zero]: {
@@ -106,8 +103,6 @@ function semantics(seeded: boolean, edit: (tables: Record<string, Row>) => void 
               name: "Zero",
               customer_name: { en: "Zero can" },
               kitchen_name: "ZERO",
-              vat_class: "reduced",
-              takeaway_vat_class: "general",
               unit_price: 180,
               pricing_unit: "each",
               image: "zero.webp",
@@ -181,10 +176,7 @@ function semantics(seeded: boolean, edit: (tables: Record<string, Row>) => void 
 }
 
 const declared: MadridSharedOffers = {
-  changed: [
-    { table: "departments", row: deli, column: "dining", from: "eat_in", to: "takeaway" },
-    { table: "products", row: cola, column: "takeaway_vat_class", from: null, to: "general" },
-  ],
+  changed: [{ table: "departments", row: deli, column: "dining", from: "eat_in", to: "takeaway" }],
   products: [
     {
       image: "zero.webp",
@@ -213,7 +205,7 @@ const declared: MadridSharedOffers = {
     ],
   },
   changedOffers: [
-    { menuItem: item(drinksMenu, cola), field: "takeawayVatClass", from: "reduced", to: "general" },
+    { menuItem: item(drinksMenu, cola), field: "kitchenName", from: "COLA", to: "COLA CAN" },
   ],
 };
 
@@ -367,7 +359,7 @@ it("refuses a published document changed beyond the declaration, and an offer ch
     ...declared,
     changedOffers: [
       ...declared.changedOffers,
-      { menuItem: '@menu_items:["nowhere"]', field: "takeawayVatClass", from: "a", to: "b" },
+      { menuItem: '@menu_items:["nowhere"]', field: "kitchenName", from: "a", to: "b" },
     ],
   };
   expect(() => madridWithSharedOffers(semantics(false), semantics(true), unpublished)).toThrow(
