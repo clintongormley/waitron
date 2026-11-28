@@ -14,19 +14,6 @@ export function keepOpenMoved(
   );
 }
 
-export function zoneKeepOpenMoved(
-  next: MenuStateAnswer["service"]["zoneKeepOpen"],
-  current: MenuStateAnswer["service"]["zoneKeepOpen"] | undefined,
-): boolean {
-  return (
-    next?.zoneId !== current?.zoneId ||
-    next?.zoneName !== current?.zoneName ||
-    next?.closesAt !== current?.closesAt ||
-    next?.running !== current?.running ||
-    next?.extendedUntil !== current?.extendedUntil
-  );
-}
-
 /** How often a signed-in till reads its zones' menu state (plan decision D11). */
 const POLL_MS = 15_000;
 
