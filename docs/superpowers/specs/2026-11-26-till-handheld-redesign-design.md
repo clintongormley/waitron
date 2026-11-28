@@ -1462,6 +1462,7 @@ How to read it:
 - **Course heading** (`d`, `af`): small capitals on the page background, with a pill at the right,
   13, fully rounded: "✓ Sent" (`check`) in today's quiet green, "sends now" teal, "held · fire
   later" grey (`--wt-color-surface-sunken`).
+  _2026-11-28: fired headings carry no Sent mark (owner, "Drop it, land", #4581)._
 - **Choice tile** (`f` 1, `ah` 2 and 3, `o` 2, `u`): outlined, 8 to 10 radius, 56 tall. Chosen: a
   2px teal border and light blue, with a teal `check` at the right on an option and at the left on a
   way to pay. A hint, muted, at the right ("between guests", "+€1.50").

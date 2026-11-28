@@ -6,12 +6,20 @@ import "./wt-course-heading.js";
 afterEach(cleanup);
 
 describe.each(["light", "dark"] as const)("wt-course-heading a11y (%s theme)", (theme) => {
-  test("with no action", async () => {
+  test("without a mark", async () => {
     await mountThemed("<wt-course-heading>Mains · held</wt-course-heading>", theme);
     await expectNoA11yViolations(host);
   });
 
-  test("with a button at the end", async () => {
+  test("with the sent mark and a button at the end", async () => {
+    await mountThemed(
+      '<wt-course-heading mark="sent" mark-label="Sent">Drinks · fired 12 min ago<button type="button" slot="end">Serve all</button></wt-course-heading>',
+      theme,
+    );
+    await expectNoA11yViolations(host);
+  });
+
+  test("without a mark and with a button at the end", async () => {
     await mountThemed(
       '<wt-course-heading>Mains · held<button type="button" slot="end">Send now</button></wt-course-heading>',
       theme,
@@ -19,9 +27,17 @@ describe.each(["light", "dark"] as const)("wt-course-heading a11y (%s theme)", (
     await expectNoA11yViolations(host);
   });
 
-  test("with a button moved under a title too long to sit beside it", async () => {
+  test("with the sent mark and no action", async () => {
+    await mountThemed(
+      '<wt-course-heading mark="sent" mark-label="Sent">Drinks · fired 12 min ago</wt-course-heading>',
+      theme,
+    );
+    await expectNoA11yViolations(host);
+  });
+
+  test("with the sent mark and a button moved under a title too long to sit beside them", async () => {
     const el = await mountThemed(
-      '<wt-course-heading style="width: 200px">Sharing plates · fired 12 min ago<button type="button" slot="end">Serve all</button></wt-course-heading>',
+      '<wt-course-heading mark="sent" mark-label="Sent" style="width: 240px">Sharing plates · fired 12 min ago<button type="button" slot="end">Serve all</button></wt-course-heading>',
       theme,
     );
     const title = el.shadowRoot!.querySelector('[role="heading"]')!.getBoundingClientRect();
@@ -30,9 +46,9 @@ describe.each(["light", "dark"] as const)("wt-course-heading a11y (%s theme)", (
     await expectNoA11yViolations(host);
   });
 
-  test("with a button beside a title that wraps left of it", async () => {
+  test("with the sent mark and a button beside a title that wraps left of them", async () => {
     const el = await mountThemed(
-      '<wt-course-heading style="width: 300px">Sharing plates, drinks · fired 12 min ago<button type="button" slot="end">Serve all</button></wt-course-heading>',
+      '<wt-course-heading mark="sent" mark-label="Sent" style="width: 300px">Sharing plates, drinks · fired 12 min ago<button type="button" slot="end">Serve all</button></wt-course-heading>',
       theme,
     );
     const title = el.shadowRoot!.querySelector('[role="heading"]')!.getBoundingClientRect();

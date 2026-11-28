@@ -13,6 +13,8 @@ Decisions). It lands as four pull requests, **8-0**, **8a**, **8b** and **8c**, 
 
 ## What staff can do when it lands
 
+_2026-11-28: fired headings carry no Sent mark (owner, "Drop it, land", #4581); `wt-course-heading` keeps its `mark` attribute for PR 9c._
+
 **8-0.** Nothing on the till yet: the course heading, in the shared UI package.
 
 **8a.** Dishes already sent sit at the top of the order as quiet rows, as on a printed ticket, under
