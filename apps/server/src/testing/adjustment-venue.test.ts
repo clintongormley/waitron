@@ -209,7 +209,7 @@ describe("todayLine", () => {
     /** Cancel each of `lineIds` with its extras, as a cancel path does: unbound, then deleted. */
     const remove = (billId: string, lineIds: string[]) =>
       inTx(venue, async (tx) => {
-        await cancelPortions(tx, billId, lineIds, null);
+        await cancelPortions(tx, billId, lineIds, null, null);
         await tx.delete(workingOrderLines).where(inArray(workingOrderLines.parentLineId, lineIds));
         await tx.delete(workingOrderLines).where(inArray(workingOrderLines.id, lineIds));
       });

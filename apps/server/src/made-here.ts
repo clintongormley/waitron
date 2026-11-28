@@ -1,8 +1,10 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import type { Context, MiddlewareHandler } from "hono";
 import {
   devices,
   deviceProfiles,
+  lineServiceCancellations,
   serviceCommands,
   ticketItems,
   workingOrderLines,
@@ -71,6 +73,7 @@ export async function readMadeHereItems(
 ): Promise<MadeHereItem[]> {
   if (lineIds.size === 0) return [];
   const ids = [...lineIds];
+  const dish = alias(workingOrderLines, "made_here_parent");
   const rows = await db
     .select({
       lineId: workingOrderLines.id,
@@ -85,7 +88,18 @@ export async function readMadeHereItems(
     })
     .from(ticketItems)
     .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
-    .where(and(inArray(ticketItems.workingOrderLineId, ids), eq(ticketItems.madeHere, true)))
+    .leftJoin(dish, eq(dish.id, workingOrderLines.parentLineId))
+    .leftJoin(
+      lineServiceCancellations,
+      eq(lineServiceCancellations.lineId, sql`coalesce(${dish.id}, ${workingOrderLines.id})`),
+    )
+    .where(
+      and(
+        inArray(ticketItems.workingOrderLineId, ids),
+        eq(ticketItems.madeHere, true),
+        sql`coalesce(${lineServiceCancellations.quantity}, 0) < coalesce(${dish.quantity}, ${workingOrderLines.quantity})`,
+      ),
+    )
     .orderBy(workingOrderLines.lineNo);
   if (rows.length === 0) return [];
   const foundIds = rows.map((row) => row.lineId);

@@ -275,7 +275,12 @@ export async function readWholePortionLines(
 
 export type PortionEvent =
   | { kind: "dish.moved"; fromOrderId: string; toOrderId: string; actorId: string | null }
-  | { kind: "dish.cancelled"; fromOrderId: string; actorId: string | null };
+  | {
+      kind: "dish.cancelled";
+      fromOrderId: string;
+      actorId: string | null;
+      voidedQuantities: ReadonlyMap<string, number> | null;
+    };
 
 /** Record `event` for the portion each of `lineIds` holds; a line holding none records nothing. */
 export async function recordPortionEvents(
@@ -286,12 +291,18 @@ export async function recordPortionEvents(
   const bound = await readPortionBindings(tx, lineIds);
   const rows = lineIds.flatMap((lineId) => {
     const binding = bound.get(lineId);
+    const voidedQuantity =
+      event.kind === "dish.cancelled" ? event.voidedQuantities?.get(lineId) : undefined;
     return binding === undefined
       ? []
       : [
           {
             lineId,
-            detail: { cohortId: binding.cohortId, ordinal: binding.ordinal },
+            detail: {
+              cohortId: binding.cohortId,
+              ordinal: binding.ordinal,
+              ...(voidedQuantity === undefined ? {} : { voidedQuantity }),
+            },
             kind: event.kind,
             fromOrderId: event.fromOrderId,
             toOrderId: event.kind === "dish.moved" ? event.toOrderId : null,
@@ -308,8 +319,14 @@ export async function cancelPortions(
   orderId: string,
   lineIds: readonly string[],
   actorId: string | null,
+  voidedQuantities: ReadonlyMap<string, number> | null,
 ): Promise<void> {
-  await recordPortionEvents(tx, lineIds, { kind: "dish.cancelled", fromOrderId: orderId, actorId });
+  await recordPortionEvents(tx, lineIds, {
+    kind: "dish.cancelled",
+    fromOrderId: orderId,
+    actorId,
+    voidedQuantities,
+  });
 }
 
 /**

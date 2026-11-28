@@ -723,7 +723,8 @@ export async function applyLineEdits(
   if (plan.removed.length > 0) {
     const removedIds = plan.removed.map((parent) => parent.id);
     await endDiscountsCancelledWith(tx, orderId, removedIds);
-    await cancelPortions(tx, orderId, removedIds, operatorId ?? null);
+    // Held edits can replace a dish without voiding work already sent to the kitchen.
+    await cancelPortions(tx, orderId, removedIds, operatorId ?? null, null);
     await tx
       .delete(workingOrderLines)
       .where(

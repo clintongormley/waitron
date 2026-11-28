@@ -13,8 +13,10 @@ import {
   deviceProfiles,
   devices,
   lineServiceCancellations,
+  orderEvents,
   parties,
   printJobs,
+  products,
   saleLines,
   sales,
   serviceCommands,
@@ -26,6 +28,7 @@ import {
   withFoldedPersonChanges,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { createProduct } from "@waitron/menu";
 import { createPinThrottle, tillSessions, persons, setProfileAdmission } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { listDepartments, setProfileServiceAccess, setRoutingCell } from "@waitron/venue-service";
@@ -42,6 +45,7 @@ import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { parkOrder } from "./working-order-open.js";
 import { fireLines, unsentDishLines } from "./working-order-kitchen-fire.js";
 import { markServed } from "./working-order-serving.js";
+import { splitLinesWithinOrder } from "./working-order-transfer.js";
 import {
   billWith,
   inTx,
@@ -1600,3 +1604,202 @@ describe("the public cancellation read and command", () => {
 });
 
 const send = observedPaymentSender(() => venue.db, rawPaymentSend);
+
+describe("Make now cancellation evidence", () => {
+  const readPath = "/api/make-now/cancellations";
+
+  it("keeps a weighed Make now card after only its split remainder is voided", async () => {
+    const tables = await inTx(venue, async (tx) => {
+      const [category] = await tx
+        .select({ id: products.categoryId })
+        .from(products)
+        .where(eq(products.id, venue.olivesId));
+      const ham = await createProduct(tx, {
+        categoryId: category!.id!,
+        name: `Ham ${randomUUID()}`,
+        pricingUnit: "weight",
+        unitPrice: "20.00",
+      });
+      await setRoutingCell(
+        tx,
+        { row: { kind: "product", productId: ham.id }, zoneId: null },
+        { kind: "station", stationId: venue.stationId },
+      );
+      const tables = await offerProducts(tx, { zone: "tables", productIds: [ham.id] });
+      await setMadeHere(tx, venue.deviceId, [venue.stationId]);
+      return { tables, item: () => tables.offerFor(ham.id) };
+    });
+    try {
+      const cfg = { ...venue.cfg, sendingDeviceId: venue.deviceId };
+      for (const outcome of ["keep_charge", "remove_charge"]) {
+        const bill = await billWith({ ...venue, cfg, ...tables }, [
+          { name: "Ham", quantity: "0.050" },
+        ]);
+        const [line] = await rowsOf(venue, bill.billId);
+        const [ticket] = await venue.db
+          .select()
+          .from(ticketItems)
+          .where(eq(ticketItems.workingOrderLineId, line!.id));
+        expect(ticket).toMatchObject({ quantity: 50, madeHere: true });
+        const split = await inTx(venue, (tx) =>
+          splitLinesWithinOrder(tx, cfg, bill.billId, [
+            { lineNo: line!.lineNo, quantity: "0.020" },
+          ]),
+        );
+        const dish = { ...bill, parent: line!, extra: line!, water: line! };
+        const result = await post(
+          dish,
+          await bodyFor(dish, { quantity: "0.030", outcome }),
+          venue.cookie.supervisor,
+        );
+        expect(result.status, JSON.stringify(result.json)).toBe(200);
+        if (outcome === "remove_charge") {
+          expect((await rowsOf(venue, bill.billId)).map(({ id }) => id)).not.toContain(line!.id);
+          const [event] = await venue.db
+            .select({ detail: orderEvents.detail })
+            .from(orderEvents)
+            .where(eq(orderEvents.lineId, line!.id));
+          expect(event?.detail.voidedQuantity).toBe(30);
+        }
+        const [left] = await venue.db
+          .select()
+          .from(ticketItems)
+          .where(eq(ticketItems.workingOrderLineId, split.get(line!.id)!.id));
+        expect(left).toMatchObject({ quantity: 20, madeHere: true, state: "ready" });
+        const answer = await send(
+          venue.app,
+          venue.cookie.staff,
+          "GET",
+          `${readPath}?lineIds=${line!.id}&quantities=0.050`,
+        );
+        expect(answer, outcome).toEqual({ status: 200, json: { cancelledLineIds: [] } });
+      }
+    } finally {
+      await inTx(venue, (tx) => setMadeHere(tx, venue.deviceId, []));
+    }
+  });
+
+  it("returns only visible full voids for Make now", async () => {
+    await inTx(venue, (tx) => setMadeHere(tx, venue.deviceId, [venue.stationId]));
+    const [device] = await venue.db.select().from(devices).where(eq(devices.id, venue.deviceId));
+    const profileId = device!.deviceProfileId;
+    const [profile] = await venue.db
+      .select()
+      .from(deviceProfiles)
+      .where(eq(deviceProfiles.id, profileId));
+    try {
+      const p = await billWith(
+        { ...venue, cfg: { ...venue.cfg, sendingDeviceId: venue.deviceId } },
+        [{ name: "Pizza" }, { name: "Water" }, { name: "Water" }],
+        { release: "hold" },
+      );
+      const [pizza, removed, moved] = await rowsOf(venue, p.billId);
+      const dish = { ...p, parent: removed!, extra: pizza!, water: moved! };
+      const voided = await post(
+        dish,
+        await bodyFor(dish, { quantity: "1" }),
+        venue.cookie.supervisor,
+      );
+      expect(voided.status, JSON.stringify(voided.json)).toBe(200);
+      const [party] = await venue.db.select().from(parties).where(eq(parties.id, p.partyId));
+      const move = await send(
+        venue.app,
+        venue.cookie.supervisor,
+        "POST",
+        `/api/bills/${p.billId}/move-dishes`,
+        {
+          lineIds: [moved!.id],
+          toBillId: null,
+          partyId: p.partyId,
+          expectedPartyRevision: party!.revision,
+          expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, p.billId))],
+        },
+      );
+      expect(move.status, JSON.stringify(move.json)).toBe(200);
+      expect(
+        await venue.db
+          .select({ kind: orderEvents.kind })
+          .from(orderEvents)
+          .where(eq(orderEvents.lineId, removed!.id)),
+      ).toEqual([{ kind: "dish.cancelled" }]);
+
+      const retained = await fixture("fire", true);
+      const partial = await fixture("fire", true);
+      for (const [bill, quantity] of [
+        [retained, "2"],
+        [partial, "1"],
+      ] as const) {
+        const result = await post(bill, await bodyFor(bill, { quantity, outcome: "keep_charge" }));
+        expect(result.status, JSON.stringify(result.json)).toBe(200);
+      }
+      const query = new URLSearchParams();
+      for (const [id, quantity] of [
+        [removed!.id, "1.000"],
+        [moved!.id, "1.000"],
+        [retained.parent.id, "2.000"],
+        [partial.parent.id, "2.000"],
+        [randomUUID(), "1.000"],
+        [removed!.id.toUpperCase(), "1.000"],
+      ] as const) {
+        query.append("lineIds", id);
+        query.append("quantities", quantity);
+      }
+      const read = () => send(venue.app, venue.cookie.staff, "GET", `${readPath}?${query}`);
+      const visible = await read();
+      expect(visible.status, JSON.stringify(visible.json)).toBe(200);
+      expect((visible.json.cancelledLineIds as string[]).sort()).toEqual(
+        [removed!.id, retained.parent.id].sort(),
+      );
+
+      const [department] = await listDepartments(venue.db);
+      const elsewhere = await inTx(venue, (tx) =>
+        createZone(tx, { name: `Elsewhere-${randomUUID()}` }),
+      );
+      await inTx(venue, (tx) =>
+        setProfileServiceAccess(tx, profileId, {
+          departmentId: department!.id,
+          allowedZoneIds: [elsewhere.id],
+          startingZoneId: elsewhere.id,
+        }),
+      );
+      expect(await read()).toEqual({ status: 200, json: { cancelledLineIds: [] } });
+      await inTx(venue, (tx) =>
+        tx.update(deviceProfiles).set({ capabilities: [] }).where(eq(deviceProfiles.id, profileId)),
+      );
+      expect(await read()).toMatchObject({
+        status: 403,
+        json: { code: "device.forbidden_action" },
+      });
+    } finally {
+      await inTx(venue, async (tx) => {
+        await setMadeHere(tx, venue.deviceId, []);
+        await setProfileServiceAccess(tx, profileId, {
+          departmentId: null,
+          allowedZoneIds: null,
+          startingZoneId: null,
+        });
+        await tx
+          .update(deviceProfiles)
+          .set({ capabilities: profile!.capabilities })
+          .where(eq(deviceProfiles.id, profileId));
+      });
+    }
+  });
+
+  it.each([
+    { ids: ["not-a-line"], quantities: [], field: "lineIds" },
+    { ids: Array.from({ length: 51 }, () => randomUUID()), quantities: [], field: "lineIds" },
+    { ids: [randomUUID()], quantities: [], field: "quantities" },
+    { ids: [randomUUID()], quantities: ["0.000"], field: "quantities" },
+    { ids: [randomUUID()], quantities: ["0.0001"], field: "quantities" },
+    { ids: [randomUUID()], quantities: ["01.000"], field: "quantities" },
+  ])("refuses a malformed or oversized Make now batch (%#)", async ({ ids, quantities, field }) => {
+    const query = new URLSearchParams(ids.map((id) => ["lineIds", id]));
+    quantities.forEach((quantity) => query.append("quantities", quantity));
+    const result = await send(venue.app, venue.cookie.staff, "GET", `${readPath}?${query}`);
+    expect(result).toMatchObject({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field } },
+    });
+  });
+});

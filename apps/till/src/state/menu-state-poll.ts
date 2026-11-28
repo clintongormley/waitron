@@ -2,6 +2,31 @@ import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection
 import { liveGate } from "./live-gate.js";
 import type { MenuStateAnswer } from "../api/menu-api.js";
 
+export function keepOpenMoved(
+  next: MenuStateAnswer["service"]["keepOpen"],
+  current: MenuStateAnswer["service"]["keepOpen"] | undefined,
+): boolean {
+  return (
+    next?.periodId !== current?.periodId ||
+    next?.periodName !== current?.periodName ||
+    next?.endsAt !== current?.endsAt ||
+    next?.running !== current?.running
+  );
+}
+
+export function zoneKeepOpenMoved(
+  next: MenuStateAnswer["service"]["zoneKeepOpen"],
+  current: MenuStateAnswer["service"]["zoneKeepOpen"] | undefined,
+): boolean {
+  return (
+    next?.zoneId !== current?.zoneId ||
+    next?.zoneName !== current?.zoneName ||
+    next?.closesAt !== current?.closesAt ||
+    next?.running !== current?.running ||
+    next?.extendedUntil !== current?.extendedUntil
+  );
+}
+
 /** How often a signed-in till reads its zones' menu state (plan decision D11). */
 const POLL_MS = 15_000;
 

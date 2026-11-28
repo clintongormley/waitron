@@ -7,6 +7,11 @@ import { lineProductName, productUnit } from "../widgets/product-name.js";
 import { lineGross, productAsVariant, quantityPlaces, takesExtras } from "./order-line.js";
 import type { OrderLine } from "./working-order.js";
 
+/** A menu version refusal leaves the order untouched, so the till can refresh and try again. */
+export function isVersionRefusal(error: unknown): boolean {
+  return (error as { code?: string } | undefined)?.code === "menu.version_changed";
+}
+
 /** Why a basket line cannot be paid as it stands (D9). */
 export type BlockReason =
   | "period_ended"
