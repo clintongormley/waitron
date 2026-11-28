@@ -454,7 +454,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     );
     expect(payTopBar(el).heading).toBe("Guest 2 of 3");
     expect(rows(el)).toEqual([
-      ["Guest 1", "paid", money("24.44"), "paid"],
+      ["Guest 1", `card · tip ${money("2.44")}`, money("24.44"), "paid"],
       ["Guest 2", "paying now", money("24.43"), "current"],
       ["Guest 3", "to pay", money("24.43"), "due"],
     ]);
@@ -474,10 +474,16 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     );
     expect(payTopBar(el).heading).toBe("Guest 3 of 3");
     expect(rows(el)!.slice(1)).toEqual([
-      ["Guest 2", "card in progress", money("24.43"), "due"],
+      ["Guest 2", "card in progress", money("24.43"), "pending"],
       ["Guest 3", "paying now", money("24.43"), "current"],
     ]);
     expect(root(el).querySelector("[data-pay-reserved]")).not.toBeNull();
+    const unknown = root(el).querySelector("[data-pay-uncertain]")!;
+    expect(unknown.querySelector("[data-pay-pending-manager]")).not.toBeNull();
+    expect(
+      root(el).querySelector("[data-pay-reserved]")!.getBoundingClientRect().top -
+        unknown.getBoundingClientRect().bottom,
+    ).toBeGreaterThanOrEqual(8);
     expect(root(el).querySelector("[data-pay-payments]")).toBeNull();
   });
 
@@ -832,7 +838,12 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
 
       expect(screen(el)).toBeNull();
       expect(payTopBar(el).heading).toBe("Guest 2 of 3");
-      expect(rows(el)![0]).toEqual(["Guest 1", "paid", money("24.44"), "paid"]);
+      expect(rows(el)![0]).toEqual([
+        "Guest 1",
+        `card · tip ${money("2.44")}`,
+        money("24.44"),
+        "paid",
+      ]);
       expect(refundSaid(el)).toBe(t(said).replace("{amount}", money("24.44")));
     },
   );

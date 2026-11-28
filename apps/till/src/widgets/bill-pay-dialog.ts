@@ -1145,7 +1145,7 @@ export class TillBillPayDialog extends LitElement {
       back: sharePay
         ? t("bill_pay.way_share")
         : this.openingBack || this.tableName || t("action.back"),
-      wrapBack: !sharePay && this.openingBack !== "",
+      wrapBack: sharePay || this.openingBack !== "",
       close: () => (sharePay ? this.#openSplit() : this.#requestClose()),
       equipment: this.handheld
         ? payDeviceSheet(this, this.busy || this.confirmationLocked, (open) => {
@@ -1419,12 +1419,12 @@ export class TillBillPayDialog extends LitElement {
 
   #uncertain(pending: string): TemplateResult {
     return html`<div class="tone" role="status" data-pay-uncertain>
-        <p class="tone-title" data-pay-uncertain-title>${t("bill_pay.uncertain_title")}</p>
-        <p class="tone-body" data-pay-taken>
-          ${t("bill_pay.uncertain").replace("{amount}", () => this.#money(pending))}
-        </p>
-      </div>
-      <p class="muted" data-pay-pending-manager>${t("bill_pay.pending_where")}</p>`;
+      <p class="tone-title" data-pay-uncertain-title>${t("bill_pay.uncertain_title")}</p>
+      <p class="tone-body" data-pay-taken>
+        ${t("bill_pay.uncertain").replace("{amount}", () => this.#money(pending))}
+      </p>
+      <p class="tone-body" data-pay-pending-manager>${t("bill_pay.pending_where")}</p>
+    </div>`;
   }
 
   #nextActions(): SheetView {
@@ -2171,7 +2171,12 @@ export class TillBillPayDialog extends LitElement {
     const reader =
       this.handheld && onReader && !this.confirmationLocked ? this.#readyReader() : null;
     this.#sent = reader === null ? null : sentCard(reader, preview.charged!);
-    this.#run.sending(asked.choice.kind === "share" ? asked.choice.shareOf : null, preview.applied);
+    this.#run.sending(
+      asked.choice.kind === "share" ? asked.choice.shareOf : null,
+      preview.applied,
+      asked.pay.method,
+      preview.tip,
+    );
     this.#emit("bill-pay-confirm", {
       ...(quote === undefined ? {} : { quote }),
       ...this.#guestsDetail(guestsShown),

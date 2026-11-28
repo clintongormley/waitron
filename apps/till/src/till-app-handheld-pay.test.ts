@@ -3886,7 +3886,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
         await tick(el);
 
         expect(rows(el)).toEqual([
-          ["Guest 1", t("split_equally.paid"), money("40.00")],
+          ["Guest 1", t("split_equally.paid_card"), money("40.00")],
           ["Guest 2", t("split_equally.due"), money("40.00")],
           ["Guest 3", t("split_equally.due"), money("40.00")],
         ]);

@@ -3,7 +3,8 @@ import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
 import "./wt-icon.js";
 
-export type ShareListState = "due" | "current" | "paid";
+/** `pending`: a card still at the reader, neither paid nor still to pay. */
+export type ShareListState = "due" | "current" | "pending" | "paid";
 
 /** `amount` is shown as given, so the caller formats the money. */
 export interface ShareListShare {
@@ -39,6 +40,7 @@ export class WtShareList extends LitElement {
         flex-wrap: wrap;
         align-items: center;
         gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+        min-height: calc(var(--wt-tap-min) + var(--wt-space-4));
         padding: calc(var(--wt-space-2) + var(--wt-space-1) * 0.75)
           calc(var(--wt-space-3) + var(--wt-space-1) / 2);
         border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
@@ -110,7 +112,17 @@ export class WtShareList extends LitElement {
       }
 
       .marker wt-icon {
+        width: calc(var(--wt-space-4) + var(--wt-space-1));
+        height: calc(var(--wt-space-4) + var(--wt-space-1));
         color: var(--wt-color-primary);
+      }
+
+      li[data-state="pending"] .marker {
+        border-color: var(--wt-color-warning);
+      }
+
+      li[data-state="pending"] .detail {
+        color: var(--wt-color-warning);
       }
 
       li[data-state="paid"] .amount {

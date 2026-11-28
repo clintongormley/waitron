@@ -927,7 +927,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
           "[data-quiet-pay] wt-share-list",
         )!
         .shares.map(({ state }) => state),
-    ).toEqual(["paid", "due", "current"]);
+    ).toEqual(["paid", "pending", "current"]);
     return mounted;
   }
 
@@ -952,14 +952,25 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
           const amount = box("wt-amount-block");
           const list = box("wt-share-list");
           const controls = box(".quiet-pay-controls");
-          expect(list.top).toBeGreaterThanOrEqual(amount.bottom);
+          expect(controls.top).toBeGreaterThanOrEqual(list.bottom);
           if (height < width) {
-            expect(list.right).toBeLessThanOrEqual(controls.left);
-            expect(controls.top).toBeLessThan(amount.bottom);
+            expect(list.left).toBeGreaterThanOrEqual(amount.right);
+            expect(list.top).toBeLessThan(amount.bottom);
+            expect(controls.left).toBe(list.left);
+            const first = root
+              .querySelector("[data-quiet-pay] wt-share-list")!
+              .shadowRoot!.querySelector("li")!
+              .getBoundingClientRect();
+            expect(first.top).toBeGreaterThanOrEqual(box("wt-top-bar").bottom);
+            expect(first.bottom).toBeLessThanOrEqual(box(".quiet-pay-footer").top);
           } else {
-            expect(controls.top).toBeGreaterThanOrEqual(list.bottom);
+            expect(list.top).toBeGreaterThanOrEqual(amount.bottom);
             expect(list.width).toBe(controls.width);
           }
+          const back = root
+            .querySelector("[data-quiet-pay] wt-top-bar")!
+            .shadowRoot!.querySelector<HTMLElement>(".back-label")!;
+          expect(back.scrollWidth).toBeLessThanOrEqual(back.clientWidth);
           for (const each of [amount, list, controls])
             expect(each.right).toBeLessThanOrEqual(width);
           await expectNoA11yViolations(host);

@@ -5,8 +5,15 @@ const received = (): ShareTaken => ({});
 const card = (): ShareTaken => ({ pending: "10.00" });
 const settled = (): ShareTaken => ({ settled: true });
 
-function paidShare(run: ShareRun, of: number, applied: string, taken: ShareTaken): ShareTaken {
-  run.sending(of, applied);
+function paidShare(
+  run: ShareRun,
+  of: number,
+  applied: string,
+  taken: ShareTaken,
+  method: "card" | "cash" = "card",
+  tip = "0.00",
+): ShareTaken {
+  run.sending(of, applied, method, tip);
   run.taken(taken);
   return taken;
 }
@@ -29,7 +36,18 @@ describe("ShareRun", () => {
     expect(run.of).toBe(3);
     expect(run.paidCount).toBe(1);
     expect(run.left).toBe(2);
-    expect(run.paid).toEqual([{ amount: "24.44", state: "received" }]);
+    expect(run.paid).toEqual([{ amount: "24.44", method: "card", tip: "0.00", state: "received" }]);
+  });
+
+  it("keeps how each guest paid and the tip they left", () => {
+    const run = new ShareRun();
+    paidShare(run, 3, "24.44", received(), "card", "2.44");
+    paidShare(run, 2, "24.43", received(), "cash", "0.00");
+
+    expect(run.paid).toEqual([
+      { amount: "24.44", method: "card", tip: "2.44", state: "received" },
+      { amount: "24.43", method: "cash", tip: "0.00", state: "received" },
+    ]);
   });
 
   it("counts the next share when it is split among the guests left", () => {
@@ -41,8 +59,8 @@ describe("ShareRun", () => {
     expect(run.paidCount).toBe(2);
     expect(run.left).toBe(1);
     expect(run.paid).toEqual([
-      { amount: "24.44", state: "received" },
-      { amount: "24.43", state: "card" },
+      { amount: "24.44", method: "card", tip: "0.00", state: "received" },
+      { amount: "24.43", method: "card", tip: "0.00", state: "card" },
     ]);
   });
 
@@ -52,14 +70,14 @@ describe("ShareRun", () => {
     paidShare(run, 4, "12.22", received());
 
     expect(run.of).toBe(4);
-    expect(run.paid).toEqual([{ amount: "12.22", state: "received" }]);
+    expect(run.paid).toEqual([{ amount: "12.22", method: "card", tip: "0.00", state: "received" }]);
     expect(run.counts(first)).toBe(false);
   });
 
   it("ends at a payment that is not a share", () => {
     const run = new ShareRun();
     paidShare(run, 3, "24.44", card());
-    run.sending(null, "5.00");
+    run.sending(null, "5.00", "cash", "0.00");
     run.taken(received());
 
     expect(run.of).toBeNull();
@@ -70,7 +88,7 @@ describe("ShareRun", () => {
   it("leaves the run alone at a payment the balance already included", () => {
     const run = new ShareRun();
     paidShare(run, 3, "24.44", received());
-    run.sending(null, "5.00");
+    run.sending(null, "5.00", "cash", "0.00");
     run.taken(settled());
 
     expect(run.of).toBe(3);
@@ -95,7 +113,7 @@ describe("ShareRun", () => {
 
     expect(run.cardInProgress).toBe(false);
     expect(run.counts(taken)).toBe(false);
-    expect(run.paid).toEqual([{ amount: "36.65", state: "received" }]);
+    expect(run.paid).toEqual([{ amount: "36.65", method: "card", tip: "0.00", state: "received" }]);
     expect(run.paidCount).toBe(1);
   });
 
@@ -127,8 +145,8 @@ describe("ShareRun", () => {
     expect(run.left).toBe(4);
     paidShare(run, 4, "12.22", {});
     expect(run.paid).toEqual([
-      { amount: "24.44", state: "received" },
-      { amount: "12.22", state: "received" },
+      { amount: "24.44", method: "card", tip: "0.00", state: "received" },
+      { amount: "12.22", method: "card", tip: "0.00", state: "received" },
     ]);
   });
 
@@ -145,6 +163,6 @@ describe("ShareRun", () => {
     const shown = run.paid;
     run.received(taken);
 
-    expect(shown).toEqual([{ amount: "36.65", state: "card" }]);
+    expect(shown).toEqual([{ amount: "36.65", method: "card", tip: "0.00", state: "card" }]);
   });
 });

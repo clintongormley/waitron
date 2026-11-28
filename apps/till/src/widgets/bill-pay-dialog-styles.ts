@@ -233,6 +233,10 @@ export const billPayDialogStyles = css`
     border-radius: var(--wt-radius-md);
   }
 
+  [data-pay-uncertain] {
+    margin-block-end: var(--wt-space-3);
+  }
+
   .tone-title {
     color: var(--wt-color-warning);
     font-weight: var(--wt-font-weight-bold);

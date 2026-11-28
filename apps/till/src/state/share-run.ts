@@ -9,6 +9,8 @@ export interface ShareTaken {
 export interface PaidShare {
   /** What the share applied to the bill, tip left out. */
   readonly amount: string;
+  readonly method: "card" | "cash";
+  readonly tip: string;
   readonly state: "received" | "card";
   /** The bill's payment it is, when the answer named it. */
   readonly paymentId?: string;
@@ -23,7 +25,7 @@ export class ShareRun {
   #of: number | null = null;
   #paid: Paid[] = [];
   #cards = new Map<ShareTaken, Paid>();
-  #sending: { of: number; applied: string } | null = null;
+  #sending: { of: number; applied: string; method: "card" | "cash"; tip: string } | null = null;
 
   get of(): number | null {
     return this.#of;
@@ -52,8 +54,8 @@ export class ShareRun {
   }
 
   /** The payment about to be sent: a share split among `shareOf`, or null for any other. */
-  sending(shareOf: number | null, applied: string): void {
-    this.#sending = shareOf === null ? null : { of: shareOf, applied };
+  sending(shareOf: number | null, applied: string, method: "card" | "cash", tip: string): void {
+    this.#sending = shareOf === null ? null : { of: shareOf, applied, method, tip };
   }
 
   /** Only the payment answered after `sending` counts, so an earlier answer counts nothing. */
@@ -68,6 +70,8 @@ export class ShareRun {
     }
     const entry: Paid = {
       amount: sent.applied,
+      method: sent.method,
+      tip: sent.tip,
       state: taken.pending === undefined ? "received" : "card",
       ...(taken.paymentId === undefined ? {} : { paymentId: taken.paymentId }),
     };

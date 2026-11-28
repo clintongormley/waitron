@@ -61,13 +61,20 @@ export const quietPayStyles = css`
       align-items: start;
     }
 
+    /* Only the share's Pay lists the guests, and it offers no ways to pay: the guests take the
+     * column the ways would, beside the amount, with what is left under them. */
+    .quiet-pay-content:has(> wt-share-list) > wt-amount-block {
+      grid-row: 1 / span 2;
+    }
+
     .quiet-pay-content > wt-share-list {
-      grid-column: 1;
+      grid-column: 2;
+      grid-row: 1;
     }
 
     .quiet-pay-content:has(> wt-share-list) > .quiet-pay-controls {
       grid-column: 2;
-      grid-row: 1 / span 2;
+      grid-row: 2;
     }
   }
 

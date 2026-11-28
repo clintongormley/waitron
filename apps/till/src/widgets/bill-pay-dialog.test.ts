@@ -3340,7 +3340,7 @@ describe("till-bill-pay-dialog: the next guest on a handheld", () => {
     await pick(el, "way", "share");
     const split = root(el).querySelector("till-split-equally")!;
     await split.updateComplete;
-    expect(split.paid).toEqual([{ amount: "20.80", state: "card" }]);
+    expect(split.paid).toEqual([{ amount: "20.80", method: "card", tip: "0.00", state: "card" }]);
 
     el.cardEnded(pending, false);
     await el.updateComplete;

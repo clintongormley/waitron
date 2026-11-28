@@ -30,6 +30,14 @@ export function shareTitle(run: ShareRun, stillToPay: number): string {
 
 /** A split's guests in order: the record's, the one paying `current` when there is one, then each
  * guest still to pay with their share. */
+/** A paid guest's "card · tip €2.44"; a card still at the reader says so instead. */
+function paidDetail(share: PaidShare): string {
+  if (share.state === "card") return t("split_equally.card");
+  const tipped = compareDecimal(decimal(share.tip), decimal("0")) > 0;
+  const key = `split_equally.paid_${share.method}${tipped ? "_tip" : ""}` as const;
+  return fill(t(key), { tip: money(share.tip) });
+}
+
 export function shareRows(
   paid: readonly PaidShare[],
   current: string | null,
@@ -39,9 +47,9 @@ export function shareRows(
   return [
     ...paid.map((share, index) => ({
       name: guest(index + 1),
-      detail: t(share.state === "card" ? "split_equally.card" : "split_equally.paid"),
+      detail: paidDetail(share),
       amount: money(share.amount),
-      state: share.state === "card" ? ("due" as const) : ("paid" as const),
+      state: share.state === "card" ? ("pending" as const) : ("paid" as const),
     })),
     ...(current === null
       ? []
