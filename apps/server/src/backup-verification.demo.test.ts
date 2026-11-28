@@ -5,6 +5,7 @@ import { ALL_MODULES } from "@waitron/composition";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPassword, hashPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import type { VenueRequest } from "@waitron/provisioning";
 import { expect, it } from "vitest";
 import { loadRecoveryKey } from "./backup-config.js";
 import {
@@ -14,6 +15,7 @@ import {
 import type { BackupVerificationRequest } from "./backup-verification-protocol.js";
 import { loadBoxEnv } from "./box-env.js";
 import { ensureBoxSecrets } from "./box-secrets.js";
+import { seedInstalledDemo } from "./demo-seed.js";
 import { provisionVenue, venueModuleConfig } from "./provision.js";
 import { createSealedStateRefresher } from "./sealed-state.js";
 import { runCloudArchive } from "./testing/cloud-archive.js";
@@ -21,11 +23,34 @@ import { writeTradingEnv } from "./trading-config.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
-it("verifies a captured Demo backup made without a fiscal signing certificate", async () => {
+it("verifies a captured Demo backup with practice sales and no fiscal signing certificate", async () => {
   const stateDir = await mkdtemp(join(tmpdir(), "waitron-demo-verification-"));
   try {
     const environment = "preproduction";
-    const { nodeId } = await provisionVenue(
+    const venue: VenueRequest = {
+      country: "ES",
+      taxId: "73000001W",
+      legalName: "Demo Venue SL",
+      name: "Demo Venue",
+      fiscalTerritory: "ES-common",
+      invoiceLocales: ["es-ES"],
+      addressLine1: "1 Main Street",
+      addressLine2: null,
+      postalCode: "28013",
+      city: "Madrid",
+      province: "Madrid",
+      timeZone: "Europe/Madrid",
+      dayCutover: "05:00",
+      seriesCode: "A",
+      correctiveSeriesCode: "R",
+      admin: {
+        displayName: "Demo manager",
+        pinHash: hashPin("1234"),
+        passwordHash: hashPassword("Local integration password"),
+        email: "manager@example.test",
+      },
+    };
+    const provisioned = await provisionVenue(
       {
         ownerDb: suite.db,
         moduleConfig: venueModuleConfig({ overrides: new Map() }, "ES-common"),
@@ -35,31 +60,11 @@ it("verifies a captured Demo backup made without a fiscal signing certificate", 
       {
         environment,
         initialAllocation: { kind: "throwaway", hostEnvironment: environment },
-        venue: {
-          country: "ES",
-          taxId: "73000001W",
-          legalName: "Demo Venue SL",
-          name: "Demo Venue",
-          fiscalTerritory: "ES-common",
-          invoiceLocales: ["es-ES"],
-          addressLine1: "1 Main Street",
-          addressLine2: null,
-          postalCode: "28013",
-          city: "Madrid",
-          province: "Madrid",
-          timeZone: "Europe/Madrid",
-          dayCutover: "05:00",
-          seriesCode: "A",
-          correctiveSeriesCode: "R",
-          admin: {
-            displayName: "Demo manager",
-            pinHash: hashPin("1234"),
-            passwordHash: hashPassword("Local integration password"),
-            email: "manager@example.test",
-          },
-        },
+        venue,
       },
     );
+    await seedInstalledDemo(suite.db, provisioned, venue);
+    const { nodeId } = provisioned;
     const now = () => new Date();
     await ensureBoxSecrets({ stateDir, hostnames: ["localhost"], now, listIpv4: () => [] });
     await writeTradingEnv(stateDir, {

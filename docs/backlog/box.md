@@ -1827,9 +1827,10 @@ recovered a checked snapshot with the continuous source absent and Cloud acknowl
 restart. Qualify the published build separately before enabling its snapshots.
 
 Fresh synthetic Demo and Prepare captures with separate box and Cloud keys reached VeriFactu's
-`secret_unavailable` check because their migrated schema held neither a signing credential nor an
-installation record. The verifier accepts that empty state in preproduction. For Juniper, verify
-the retained uploads with the pinned build and rehearse ordinary recovery before enabling snapshots.
+`secret_unavailable` check because they had no signing credential and no certificate history.
+The verifier accepts that empty state in preproduction. In the isolated Juniper rehearsal, identify
+the check behind its same-key `secret_unavailable` result. Then verify a capture with separate box
+and Cloud keys on the pinned build and rehearse ordinary recovery before enabling snapshots.
 
 **A1017, 2026-10-22:** the existing `archiveHost()` / `archiveCommand()` fixture is qualified
 for a separately authorised ordinary restore at Waitron `0ee4ec275461cae439b74ef62bfba884b9466d12`.

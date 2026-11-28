@@ -518,7 +518,7 @@ it("keeps a migrated production source with no certificate unavailable", async (
     new BackupCheckUnavailable("secret_unavailable"),
   );
 });
-it("accepts a migrated preproduction source with no certificate or install history", async () => {
+it("accepts a migrated preproduction source with no signing credential or certificate history", async () => {
   await capture(null);
   expect(await verify({ environment: "preproduction" })).toEqual(result("passed"));
 });
@@ -529,10 +529,12 @@ it("cannot certify a zero predecessor when migration invents certificate evidenc
   });
   expect(await verify({ sourceSchema: null })).toEqual(result("invalid"));
 });
-it("keeps absent vault schema unavailable for a positive fiscal source", async () => {
+it("keeps absent vault schema unavailable for a migrated production source", async () => {
   await capture();
   both((db) => db.exec("drop table venue_credentials"));
-  await expect(verify()).rejects.toEqual(new BackupCheckUnavailable("secret_unavailable"));
+  await expect(verify({ environment: "production" })).rejects.toEqual(
+    new BackupCheckUnavailable("secret_unavailable"),
+  );
 });
 it("refuses a usable credential with no installation-history schema", async () => {
   await capture();
