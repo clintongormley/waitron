@@ -11,6 +11,10 @@
 > [Changed after read 2](#changed-after-read-2), [Changed for the owner's answer](#changed-for-the-owners-answer),
 > [Changed after read 3](#changed-after-read-3).
 
+> **2026-11-28:** VAT rates piece B, PR B5, dropped the VAT label columns, so the
+> [table against piece B](#should-this-exist) and Task 4a's two label keys no longer apply. Refresh
+> this plan against `main`'s `product_takeaway_vat_rates` writers before Task 1.
+
 **Goal:** Staff on the Counter can ring up something that is not on the menu — typed name, typed
 VAT-inclusive price, a takeaway VAT rate when the order is taken away, and a kitchen station or
 none — gated by a new permission that can be assigned to anyone.

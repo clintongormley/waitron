@@ -178,12 +178,8 @@ line. Neither table has a `variant_id` column.
 **Eaten here, every line files at the dine-in rate in force on the day of the sale: the day the invoice is issued, or the earlier day the meal ended (`issueMoment`, below).
 Taken away, a line files at its product's own
 takeaway rate on that day, read when the line is rated.** `buildMenuDocument`
-(`packages/menu/src/menu-document.ts`) writes no VAT rate or label into a new menu version; a
-version published before may still hold either. A line added to a held order or a tab stores its gross price, which is
-the same either way. Its `working_order_lines.vat_class` and `takeaway_vat_class` decide no rate:
-no server writer names them, and the schema's default (`packages/db/src/schema/orders.ts`) fills
-both with the placeholder `reduced`, a set menu's line included, until the columns go in VAT rates
-piece B, PR B5. The order's `working_orders.dining` picks
+(`packages/menu/src/menu-document.ts`) writes no VAT rate into a menu version. A line added to a
+held order or a tab stores its gross price, which is the same either way. The order's `working_orders.dining` picks
 which a bill, payment or filing rates the line at; it is fixed once the kitchen has any of the
 order, a payment has started or the order is no longer open (`working_orders_dining_fixed`); a
 walk-up sale is priced at payment, from the version live then (`priceOrderLines`,
@@ -218,9 +214,12 @@ row's sold amount is `line_gross − set_menu_part`. The ticket and its reprint 
 `apps/server/src/cancellation-refund-value.ts`) and the reports read that; a whole credit copies the
 parts negated (`apps/server/src/cancel-credit.ts`); nothing divides again.
 
-Each class's percentage is a dated table in code (`VAT_RATE_TABLE` and `vatRateOn`,
-`packages/shared/src/menu-document/vat-rates.ts`): a legal change ships as a new entry dated from the day it
-takes effect. Issuing the invoice takes one clock reading, prices every line at the rate in
+Each rate is a dated list, read for a date through `rateOn`
+(`packages/shared/src/menu-document/vat-rates.ts`). Eaten here, the list is the area's
+`dineInVatRates` in its country pack (Spain's in `packages/country-es/src/spain.ts`), and a legal
+change ships as a new entry dated from the day it takes effect. Taken away, it is the product's rows
+in `product_takeaway_vat_rates`, each starting on its `starts_on` day (null: from the beginning of
+time). Issuing the invoice takes one clock reading, prices every line at the rate in
 force on that reading's local calendar date, and dates the invoice with the same reading
 (`issueMoment`, `apps/server/src/issue-moment.ts`). When the meal ended on an earlier calendar day
 than that date (`issueOrderMoment`, `apps/server/src/sale-day.ts`), the lines take that day's rates

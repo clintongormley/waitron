@@ -2846,6 +2846,10 @@ deducible figure turns on it:
 Veri*Factu backend files that line with `TipoImpositivo: 0.00`, `CuotaRepercutida: 0.00` and
 `CalificacionOperacion: S1` (taxable, non-exempt). It does not classify the operation as non-subject.
 
+*2026-11-28 pointer (VAT rates pieces A and B):* VAT classes are gone and no screen shows
+**No tax (0%)**. A product's takeaway rate is picked as a percentage from the area's list, which
+includes 0.00 (`pickableVatRates`, `packages/country-es/src/spain.ts`).
+
 AEAT's record description says a non-subject operation must include its amount and the cause of
 non-subjection. The current schema distinguishes `N1` (Articles 7, 14 or other causes) from `N2`
 (place-of-supply rules). We need the asesor to confirm whether the venue has a real product case for
@@ -2894,6 +2898,11 @@ Since 2026-09-27 this is how the product works (`vatRateOn`, `packages/shared/sr
 the issuing paths in `apps/server/src/till-sale.ts`, `bill-payments.ts` and `working-order-invoice.ts`).
 *2026-11-27 source pointer:* the bill-payment issuing functions now live in
 `apps/server/src/bill-payment-settlement.ts`.
+*2026-11-28 pointer (VAT rates piece B, PR B5):* `vatRateOn` and the class table are removed, and a
+line records no VAT class. Eaten here, a line's rate comes from the area's dated dine-in list
+(`dineInVatRates` in the country pack); taken away, from its product's dated rows in
+`product_takeaway_vat_rates`, which reach open orders' lines too. Both are read for the day through
+`rateOn`, in the same file.
 The invoice is issued at payment on every path except orders invoiced when they are placed and paid
 on collection, where it is issued at placing, so there the placing day's rate applies.
 *2026-10-06 (#1285, A261-2c):* invoicing at placing is retired. Outside test helpers,
