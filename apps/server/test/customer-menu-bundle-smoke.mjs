@@ -101,7 +101,7 @@ try {
   assert.match(font.headers()["content-type"], /^font\/woff2/);
   const fontStatuses = await page.evaluate(
     async (sample) =>
-      (await document.fonts.load('600 24px "Waitron Menu Noto Sans"', sample)).map(
+      (await globalThis.document.fonts.load('600 24px "Waitron Menu Noto Sans"', sample)).map(
         ({ status }) => status,
       ),
     guestMenuWords("es", "en").text.noDishes,
