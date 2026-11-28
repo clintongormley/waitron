@@ -251,6 +251,8 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "drawer.close_changed": 409,
   "drawer.assignment_changed": 409,
   "drawer.recount_unavailable": 409,
+  "waiter_float.changed": 409,
+  "waiter_float.refund_at_till": 409,
   // No till address holds a reason id: only a request body can name a missing one.
   "adjustment_reason.not_found": 400,
   // 403, as `authorization.not_permitted` answers: the request is sound, the person may not alone.

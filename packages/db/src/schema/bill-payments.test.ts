@@ -300,6 +300,65 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
   });
 
   describe("bill_payments columns and checks", () => {
+    it("preserves the first cash float count when a recount is saved", async () => {
+      const floatId = "cccccccc-0000-4000-8000-000000000005";
+      const waiter = await seedPerson(suite.db, { displayName: "Waiter" });
+      await run(
+        sql`insert into waiter_floats (id, person_id, opened_at) values (${floatId}, ${waiter}, ${AT})`,
+      );
+      await run(sql`update waiter_floats set first_count = 900 where id = ${floatId}`);
+      const edit = await captureError(() =>
+        run(sql`update waiter_floats set first_count = 1000 where id = ${floatId}`),
+      );
+      expect(triggerRaised(edit, "waiter float cannot make that change")).toBe(true);
+      await run(sql`update waiter_floats set recount = 1000 where id = ${floatId}`);
+      expect(
+        suite.db.get(sql`select first_count, recount from waiter_floats where id = ${floatId}`),
+      ).toEqual({
+        first_count: 900,
+        recount: 1000,
+      });
+      const deletion = await captureError(() =>
+        run(sql`delete from waiter_floats where id = ${floatId}`),
+      );
+      expect(triggerRaised(deletion, "a waiter float is never deleted")).toBe(true);
+    });
+
+    it("refuses to assign a card payment to a waiter's cash float", async () => {
+      const floatId = "cccccccc-0000-4000-8000-000000000003";
+      await run(
+        sql`insert into waiter_floats (id, person_id, opened_at) values (${floatId}, ${MANAGER}, ${AT})`,
+      );
+      const error = await captureError(() =>
+        run(sql`insert into bill_payments (
+          id, working_order_id, submission_id, fingerprint, kind, method, applied, state,
+          requested_by, source, device_id, created_at, waiter_float_id
+        ) values (
+          'card-with-float', ${billId}, 'card-with-float', 'fingerprint', 'contribution', 'card',
+          1000, 'pending', ${MANAGER}, 'device', ${deviceId}, ${AT}, ${floatId}
+        )`),
+      );
+      expect(checkFailed(error, "bill_payments_waiter_float_ck")).toBe(true);
+    });
+
+    it("keeps a cash payment linked to the float that took it", async () => {
+      const floatId = "cccccccc-0000-4000-8000-000000000004";
+      await run(
+        sql`insert into waiter_floats (id, person_id, opened_at) values (${floatId}, ${PERSON}, ${AT})`,
+      );
+      await run(sql`insert into bill_payments (
+        id, working_order_id, submission_id, fingerprint, kind, method, applied, tendered, state,
+        requested_by, source, device_id, created_at, received_at, waiter_float_id
+      ) values (
+        'cash-with-float', ${billId}, 'cash-with-float', 'fingerprint', 'contribution', 'cash',
+        1000, 1000, 'received', ${PERSON}, 'device', ${deviceId}, ${AT}, ${AT}, ${floatId}
+      )`);
+      const error = await captureError(() =>
+        updatePayment("cash-with-float", "waiter_float_id = null"),
+      );
+      expect(triggerRaised(error, BILL_PAYMENT_CHANGE_REFUSAL)).toBe(true);
+    });
+
     it("writes and reads back a pending card contribution", async () => {
       const id = await insertPayment();
       const [row] = await inTx((tx) =>

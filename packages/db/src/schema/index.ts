@@ -33,6 +33,7 @@ export * from "./kitchen-print-job-lines.js";
 export * from "./kitchen-print-jobs.js";
 export * from "./ticket-item-moves.js";
 export * from "./drawer-entries.js";
+export * from "./waiter-floats.js";
 export * from "./drawer-opens.js";
 export * from "./menu/customer-styles.js";
 export * from "./menus.js";

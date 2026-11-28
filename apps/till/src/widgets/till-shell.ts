@@ -65,6 +65,7 @@ import { edgeFadeStyles, markOverflow, oncePerFrame } from "./edge-fade.js";
 import { themeChooser, themeLabels } from "./theme-chooser.js";
 import "./guide-sheet.js";
 import { hoursApprovalMenuItem } from "./till-hours-approval-menu-item.js";
+import { waiterFloatMenu, type WaiterFloatMenuOptions } from "./till-waiter-float-menu.js";
 import { reportAvailable } from "../problem-report.js";
 import { aboutHeading, readLegalAbout } from "../legal-about.js";
 import type { LegalAbout } from "@waitron/shared";
@@ -505,6 +506,7 @@ export class TillShell extends LitElement {
   @property({ type: Boolean }) kiosk = false;
   @property({ type: Boolean }) canSwitchProfile = false;
   @property({ type: Boolean }) canCloseDrawer = false;
+  @property({ attribute: false }) waiterFloat?: WaiterFloatMenuOptions;
   @property({ type: Boolean }) canChooseDevice = false;
 
   @queryAssignedElements({ slot: "drill" }) private drillNodes!: HTMLElement[];
@@ -1361,6 +1363,7 @@ export class TillShell extends LitElement {
               <hr class="menu-rule" />`
           : nothing
       }
+      ${waiterFloatMenu(this.waiterFloat)}
       ${
         screens.some((screen) => screen !== nothing)
           ? html`${screens}
@@ -1393,7 +1396,7 @@ export class TillShell extends LitElement {
       this.clockAvailable && this.clockState?.state === "on_break",
       html`
         <section aria-label=${t("floor.menu_you")}>
-          ${this.#operatorActions(false, true)}${hoursApprovalMenuItem(this.hoursApprovalCount, () => this.#emit("hours-approval"), true)}
+          ${this.#operatorActions(false, true)}${waiterFloatMenu(this.waiterFloat)}${hoursApprovalMenuItem(this.hoursApprovalCount, () => this.#emit("hours-approval"), true)}
         </section>
         ${floor.zonePlanRows()}
         ${floorMenuSection("floor.menu_bills_cash", html`${items["find-bill"]}${this.#drawerItem("cash", true)}${this.#drawerItem("close", true)}${items["transfer-button"]}`)}
@@ -1475,7 +1478,7 @@ export class TillShell extends LitElement {
       .iconSize=${"lg"}
       label=${t("shell.more")}
     >
-      ${this.affordances.includes("find-bill") ? action("find-bill", "find-bill", t("find_bill.open")) : nothing}
+      ${waiterFloatMenu(this.waiterFloat)}${this.affordances.includes("find-bill") ? action("find-bill", "find-bill", t("find_bill.open")) : nothing}
       ${this.affordances.includes("schedule") ? action("schedule", "show-schedule", t("schedule.open")) : nothing}
       ${hoursApprovalMenuItem(this.hoursApprovalCount, () => this.#emit("hours-approval"))}
       ${this.canSwitchProfile ? action("profile", "open-profile", t("profile.open"), "help.more.profile") : nothing}

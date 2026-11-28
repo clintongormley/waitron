@@ -1,0 +1,395 @@
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import { formatMoney } from "@waitron/shared";
+import { baseStyles, formMessage, formMessageStyles, type WtDialog } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-amount-block.js";
+import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-card.js";
+import "@waitron/ui/src/components/wt-choice-tile.js";
+import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-foot-button-bar.js";
+import "@waitron/ui/src/components/wt-full-screen-panel.js";
+import "@waitron/ui/src/components/wt-top-bar.js";
+import type {
+  SavedWaiterFloatCount,
+  WaiterFloatApi,
+  WaiterFloatWithdrawal,
+} from "../api/waiter-float-api.js";
+import { codeMessage } from "../i18n/codes.js";
+import { countText, currentLocale, t } from "../i18n/t.js";
+import "../widgets/numeric-pad.js";
+import type { WaiterFloatIntent } from "../widgets/till-waiter-float-menu.js";
+import { trackDialog } from "../widgets/track-dialog.js";
+
+type FloatApi = Pick<
+  WaiterFloatApi,
+  "withdrawWaiterFloat" | "startWaiterFloatCount" | "saveWaiterFloatCount" | "finishWaiterFloat"
+>;
+const QUICK = ["50", "100", "150"];
+const money = (value: string) => formatMoney(value, currentLocale());
+
+@customElement("till-waiter-float")
+export class TillWaiterFloat extends LitElement {
+  static override styles = [
+    baseStyles,
+    formMessageStyles,
+    css`
+      wt-full-screen-panel::part(body) {
+        display: grid;
+      }
+      .content {
+        display: flex;
+        flex-direction: column;
+        gap: var(--wt-space-3);
+        min-block-size: 100%;
+        inline-size: min(100%, var(--wt-till-chooser-dialog-width));
+        margin-inline: auto;
+        padding: var(--wt-space-4);
+      }
+      p,
+      dl,
+      dd {
+        margin: 0;
+      }
+      .quick {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--wt-space-2);
+      }
+      .quick wt-choice-tile::part(label) {
+        text-align: center;
+      }
+      .note {
+        background: var(--wt-color-surface-lifted);
+        border-radius: calc(var(--wt-radius-md) + var(--wt-space-1) / 2);
+        padding: var(--wt-space-2) var(--wt-space-3);
+        font-size: var(--wt-font-size-md);
+      }
+      wt-amount-block {
+        margin-block-start: var(--wt-space-2);
+      }
+      wt-amount-block::part(amount) {
+        font-size: calc(var(--wt-font-size-payment-amount) + var(--wt-space-1) / 2);
+      }
+      [slot="breakdown"],
+      small {
+        display: block;
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+      }
+      till-numeric-pad {
+        margin-block-start: auto;
+        --wt-action-weight: var(--wt-font-weight-normal);
+        --wt-till-keypad-row-height: calc(var(--wt-tap-min) + var(--wt-space-1) / 2);
+        --wt-till-keypad-font-size: var(--wt-font-size-lg);
+        --wt-till-keypad-gap: calc(var(--wt-space-2) - var(--wt-space-1) / 2);
+      }
+      dl {
+        margin: calc(-1 * var(--wt-space-4));
+      }
+      dl > div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--wt-space-2);
+        padding: var(--wt-space-3);
+      }
+      dl > div + div {
+        border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+      }
+      dd {
+        text-align: end;
+        font-size: var(--wt-font-size-lg);
+        font-weight: var(--wt-font-weight-bold);
+        font-variant-numeric: tabular-nums;
+      }
+      .short {
+        color: var(--wt-color-danger);
+      }
+      .recount {
+        align-self: center;
+        --wt-action-text: var(--wt-color-primary-text);
+      }
+      wt-foot-button-bar {
+        --wt-foot-padding-inline: max(
+          var(--wt-space-4),
+          calc((100% - var(--wt-till-chooser-dialog-width)) / 2 + var(--wt-space-4))
+        );
+      }
+    `,
+  ];
+
+  @property({ attribute: false }) api!: FloatApi;
+  @property({ attribute: false }) intent!: WaiterFloatIntent;
+  @property() printerId = "";
+  @property() printerName = "";
+  @property() operatorName = "";
+  @state() private stage: "withdraw" | "start" | "count" | "review" | "recount" = "withdraw";
+  @state() private input = "";
+  @state() private quick?: string;
+  @state() private saved?: SavedWaiterFloatCount;
+  @state() private busy = false;
+  @state() private error = "";
+  @state() private switchOperator = false;
+  #withdrawal?: WaiterFloatWithdrawal;
+
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has("intent")) {
+      if (this.intent.mode === "settle") this.stage = "start";
+      else this.#choose("100");
+    }
+  }
+
+  protected override firstUpdated() {
+    if (this.intent.mode === "settle") queueMicrotask(() => void this.#save());
+  }
+
+  #choose(value: string) {
+    this.quick = value;
+    this.input = value;
+    this.error = "";
+  }
+
+  #type(value: string) {
+    if (!/^\d{0,12}(?:\.\d{0,2})?$/.test(value)) return;
+    this.quick = undefined;
+    this.input = value;
+    this.error = "";
+  }
+
+  #entered() {
+    if (this.input === "" || (this.stage === "withdraw" && !/[1-9]/.test(this.input))) return null;
+    const [whole, fraction = ""] = this.input.split(".");
+    return `${whole}.${fraction.padEnd(2, "0")}`;
+  }
+
+  #dialog() {
+    return this.renderRoot.querySelector<WtDialog>("wt-dialog")!;
+  }
+
+  async #stage(stage: typeof this.stage) {
+    this.stage = stage;
+    this.input = "";
+    this.error = "";
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>("[data-float-focus]")?.focus();
+  }
+
+  async #save() {
+    if (this.busy) return;
+    const entered = this.#entered();
+    const { stage, printerId, intent } = this;
+    if ((stage === "withdraw" || stage === "count" || stage === "recount") && entered === null)
+      return;
+    this.error = "";
+    this.switchOperator = false;
+    this.busy = true;
+    try {
+      if (intent.mode === "withdraw") {
+        const initial = { printerId, floatId: intent.floatId, amount: entered! };
+        if (this.#withdrawal?.amount !== initial.amount) {
+          this.#withdrawal = { ...initial, submissionId: crypto.randomUUID() };
+        }
+        await this.api.withdrawWaiterFloat(this.#withdrawal);
+        this.#dialog().closeAfter("saved");
+      } else {
+        const target = { printerId, floatId: intent.floatId };
+        if (stage === "start") {
+          const view = await this.api.startWaiterFloatCount(target);
+          this.saved = view.count === null ? undefined : view;
+          await this.#stage(this.saved === undefined ? "count" : "review");
+        } else if (stage === "review") {
+          await this.api.finishWaiterFloat(target);
+          this.#dialog().closeAfter("saved");
+        } else if (stage === "count" || stage === "recount") {
+          this.saved = await this.api.saveWaiterFloatCount(target, stage, entered!);
+          await this.#stage("review");
+        }
+      }
+    } catch (error) {
+      const code = (error as { code?: string } | undefined)?.code;
+      this.switchOperator = code === "authorization.not_permitted";
+      this.error = this.switchOperator
+        ? t("drawer_entry.permission")
+        : code === "drawer.assignment_changed" || code === "drawer.no_printer"
+          ? t("waiter_float.reopen")
+          : code === undefined
+            ? t("waiter_float.unavailable")
+            : codeMessage(code);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  #entry(withdrawal: boolean) {
+    const hint = withdrawal ? "" : t("drawer_close.blind_note");
+    const label = t(withdrawal ? "drawer_entry.amount" : "waiter_float.count_amount");
+    const currency = new Intl.NumberFormat(currentLocale(), {
+      style: "currency",
+      currency: "EUR",
+      maximumFractionDigits: 0,
+    });
+    return html` ${
+        withdrawal
+          ? html`<div class="quick" role="group" aria-label=${label}>
+              ${QUICK.map(
+                (amount) =>
+                  html`<wt-choice-tile
+                    .label=${currency.format(Number(amount))}
+                    .selected=${this.quick === amount}
+                    .disabled=${this.busy}
+                    @click=${() => this.#choose(amount)}
+                  ></wt-choice-tile>`,
+              )}
+            </div>`
+          : html`<p class="note">${t("waiter_float.count_note")}</p>`
+      }
+      <div
+        data-float-focus
+        tabindex="-1"
+        role="group"
+        aria-labelledby="float-amount"
+        aria-describedby=${hint ? "float-hint" : nothing}
+      >
+        <wt-amount-block>
+          <span id="float-amount" slot="label">${label}</span>${money(this.input || "0.00")}
+          ${hint ? html`<span slot="breakdown" id="float-hint">${hint}</span>` : nothing}
+        </wt-amount-block>
+      </div>
+      <till-numeric-pad
+        ascending
+        .value=${this.quick === undefined ? this.input : ""}
+        .disabled=${this.busy}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#type(event.detail.value)}
+        @pad-enter=${() => void this.#save()}
+      ></till-numeric-pad>`;
+  }
+
+  #review({ count, summary, timeZone }: SavedWaiterFloatCount) {
+    const time = new Intl.DateTimeFormat(currentLocale(), {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone,
+      hourCycle: "h23",
+    });
+    const additions = summary.additions
+      .map(({ amount, at }) =>
+        t("waiter_float.addition")
+          .replace("{amount}", () => money(amount))
+          .replace("{time}", () => time.format(new Date(at))),
+      )
+      .join(" · ");
+    const short = count.difference.startsWith("-");
+    const exact = count.difference === "0.00";
+    const row = (label: string, amount: string, detail?: string) =>
+      html`<div>
+        <dt>${label}${detail ? html`<small>${detail}</small>` : nothing}</dt>
+        <dd>${money(amount)}</dd>
+      </div>`;
+    return html` <wt-card data-float-focus tabindex="-1">
+        <dl>
+          ${row(t("waiter_float.taken"), summary.taken, additions)}
+          ${row(t("waiter_float.guest_cash"), summary.guestCash, countText(summary.paymentCount, "waiter_float.payments", "waiter_float.payment_one"))}
+          ${row(t("waiter_float.expected"), count.expected)}
+          ${row(t("drawer_close.you_counted"), count.counted)}
+          <div class=${short ? "short" : nothing}>
+            <dt>
+              ${t(exact ? "drawer_close.even" : short ? "drawer_close.short" : "drawer_close.over")}
+            </dt>
+            <dd>${exact ? "" : money(short ? count.difference.slice(1) : count.difference)}</dd>
+          </div>
+        </dl>
+      </wt-card>
+      ${
+        count.recounted
+          ? nothing
+          : html`<wt-button
+              class="recount"
+              variant="ghost"
+              .disabled=${this.busy}
+              @click=${() => void this.#stage("recount")}
+              >${t("drawer_close.recount")}</wt-button
+            >`
+      }
+      <p class="note">
+        ${t("waiter_float.return_note")
+          .replace("{amount}", () => money(count.counted))
+          .replace("{printer}", () => this.printerName)}
+      </p>`;
+  }
+
+  override render() {
+    const { stage } = this;
+    const withdrawal = this.intent.mode === "withdraw";
+    const title = t(
+      withdrawal
+        ? this.intent.floatId === null
+          ? "waiter_float.take"
+          : "waiter_float.add"
+        : "waiter_float.settle_title",
+    );
+    const step = stage === "review" ? "drawer_close.step_two" : "drawer_close.step_one";
+    const subtitle = withdrawal
+      ? ""
+      : [this.operatorName, ...(stage === "review" ? [] : [this.printerName]), t(step)]
+          .filter(Boolean)
+          .join(" · ");
+    const action = withdrawal
+      ? t("waiter_float.take_amount").replace("{amount}", () => money(this.input || "0.00"))
+      : t(
+          stage === "review"
+            ? "waiter_float.finish"
+            : stage === "start"
+              ? "clock.retry"
+              : "drawer_close.save_count",
+        );
+    const actionable = stage === "start" || stage === "review" || this.#entered() !== null;
+    return html` <wt-dialog
+      ${trackDialog()}
+      full-screen
+      aria-label=${title}
+      .open=${true}
+      .opener=${this.intent.opener}
+      .dismissible=${!this.busy}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        if (event.target === event.currentTarget)
+          this.dispatchEvent(new CustomEvent("waiter-float-dismiss"));
+      }}
+    >
+      <wt-full-screen-panel .bodyLabel=${title}>
+        <wt-top-bar
+          slot="header"
+          .heading=${title}
+          .subtitle=${subtitle}
+          .backLabel=${t("tab.floor")}
+          .backDisabled=${this.busy}
+          @wt-back=${() => void this.#dialog().requestClose("navigation")}
+        ></wt-top-bar>
+        <div class="content">
+          ${withdrawal ? html`<wt-card>${t("waiter_float.from")} · <strong>${this.printerName}</strong></wt-card>` : nothing}
+          ${
+            stage === "start"
+              ? this.busy
+                ? html`<p class="note" role="status">${t("waiter_float.opening")}</p>`
+                : nothing
+              : stage === "review"
+                ? this.#review(this.saved!)
+                : this.#entry(withdrawal)
+          }
+        </div>
+        <wt-foot-button-bar slot="footer">
+          ${formMessage(this.error)}
+          ${this.switchOperator ? html`<wt-button variant="secondary" @click=${() => this.dispatchEvent(new CustomEvent("logout", { bubbles: true, composed: true }))}>${t("action.logout")}</wt-button>` : nothing}
+          <wt-button
+            variant=${actionable || this.busy ? "primary" : "secondary"}
+            .disabled=${!actionable || this.busy}
+            .loading=${this.busy}
+            @click=${() => void this.#save()}
+            >${action}</wt-button
+          >
+        </wt-foot-button-bar>
+      </wt-full-screen-panel>
+    </wt-dialog>`;
+  }
+}

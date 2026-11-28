@@ -749,11 +749,6 @@ declare module "@waitron/shared" {
      * to print anyway.
      */
     "meal_end.unserved_dishes": { workingOrderId: string; dishes: UnservedBillDish[] };
-    /**
-     * A submission id already recorded in this scope arrived with another command kind or other
-     * arguments. The id is the device's own, made fresh for each person's action.
-     */
-    "submission.id_reused": { submissionId: string };
     /** What giving money back on the receipt would do now is not what its preview showed. */
     "give_back.changed": { saleId: string };
     /** A give-back's card refund was not made, so nothing went back on that part. */
@@ -1452,6 +1447,7 @@ declare module "@waitron/shared" {
     "drawer.close_invalid_field": { field: string };
     "drawer.entry_invalid_field": { field: string };
     "drawer.assignment_changed": Record<string, never>;
+    "waiter_float.refund_at_till": Record<string, never>;
     /**
      * A promote was requested without the operator attesting that the OLD node is physically
      * neutralised. Software cannot verify a partitioned peer, and two submitters under one NIF is

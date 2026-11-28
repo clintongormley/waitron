@@ -45,6 +45,20 @@ assigned to the drawer. Choose **Cash in** or **Cash out**, enter the amount and
 it, then press **Add** or **Take out** with the amount. Waitron records the movement and opens the
 drawer. If it stays shut, use the key.
 
+## Take and settle a float {#waiter-float}
+
+If you need change for guests, open **More** on a till with a cash drawer and choose **Take a
+float**. Check the drawer name, choose or enter the amount and press **Take**. Use the key if the
+drawer stays shut.
+
+While you have a float, keep the cash you take from guests, including on a till. **More** on any
+device shows what you should hold. To get more change, choose **Add to float** on a till. If you
+refund a payment taken into a float, give the money back from a till's drawer.
+
+Before leaving, choose **Settle** on a till. Count the cash you hold, put it in the drawer and
+choose **Save the count**. Check the difference and use **Count again** once if you need to. Choose
+**Finish** to record what you returned and close the float.
+
 ## Close a cash drawer {#close-drawer}
 
 On a till assigned to the drawer, open **More** and choose **Close drawer**. Open it with the key

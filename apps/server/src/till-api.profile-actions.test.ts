@@ -369,6 +369,11 @@ const ROUTES: readonly Row[] = [
   ["POST", `/api/sales/${id}/reprint`, "print-receipt", forbidden("reprint"), {}],
   ["POST", "/api/drawer/open", "open-cash-drawer", forbidden("drawer_open"), {}],
   ["POST", "/api/drawer/entries", "open-cash-drawer", forbidden("open-cash-drawer"), {}],
+  ["POST", "/api/waiter-float/take", "open-cash-drawer", forbidden("open-cash-drawer"), {}],
+  ["POST", "/api/waiter-float/start", "open-cash-drawer", forbidden("open-cash-drawer"), {}],
+  ["POST", "/api/waiter-float/count", "open-cash-drawer", forbidden("open-cash-drawer"), {}],
+  ["POST", "/api/waiter-float/recount", "open-cash-drawer", forbidden("open-cash-drawer"), {}],
+  ["POST", "/api/waiter-float/finish", "open-cash-drawer", forbidden("open-cash-drawer"), {}],
   ["GET", "/api/drawer/close", "open-cash-drawer", forbidden("open-cash-drawer"), undefined],
   ["POST", "/api/drawer/close/count", "open-cash-drawer", forbidden("open-cash-drawer"), {}],
   [
@@ -670,6 +675,13 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
 ];
 
 const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
+  {
+    proof: "matching request (source)",
+    actions: [],
+    basis:
+      "A waiter reads their own cash float from any device with their session and matching device proof.",
+    routes: ["GET /api/waiter-float"],
+  },
   {
     proof: "public",
     actions: [],

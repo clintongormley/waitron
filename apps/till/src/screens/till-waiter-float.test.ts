@@ -1,0 +1,107 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import type { TillWaiterFloat } from "./till-waiter-float.js";
+import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
+import type { TillShell } from "../widgets/till-shell.js";
+import "../till-app.js";
+
+const previousLocale = currentLocale();
+afterEach(() => {
+  cleanupWidgets();
+  setLocale(previousLocale);
+});
+
+const initial = {
+  floatId: "float",
+  taken: "120.00",
+  guestCash: "83.40",
+  expected: "203.40",
+  paymentCount: 6,
+  additions: [
+    { amount: "100.00", at: "2026-11-28T11:58:00.000Z" },
+    { amount: "20.00", at: "2026-11-28T14:35:00.000Z" },
+  ],
+};
+const count = { counted: "200.00", expected: "203.40", difference: "-3.40", recounted: false };
+
+it("shows a waiter what they hold in More, with settlement available on the drawer's till", async () => {
+  setLocale("en-GB");
+  const api = { readWaiterFloat: vi.fn().mockResolvedValue({ float: initial }) };
+  const { el } = await mountWidget<TillShell>("till-shell", {
+    formFactor: "till",
+    operatorName: "Ana Ruiz",
+    waiterFloat: { api, session: 1, canMove: true },
+  });
+  const menu =
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+      '[data-test="more-menu"]',
+    )!;
+  const open = vi.fn();
+  el.addEventListener("open-waiter-float", (event) => open((event as CustomEvent).detail));
+  menu.show();
+  await vi.waitFor(() => expect(page.getByText("You should hold")).toBeVisible());
+  await expect.element(page.getByText("€203.40")).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Settle", exact: true }));
+  expect(open).toHaveBeenCalledWith({ floatId: "float", mode: "settle", opener: menu });
+
+  el.waiterFloat = { api, session: 1, canMove: false };
+  await el.updateComplete;
+  menu.show();
+  await expect.element(page.getByText("€203.40")).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Settle", exact: true }))
+    .not.toBeInTheDocument();
+});
+
+it("reveals the expected cash after saving the blind count and submits only one recount", async () => {
+  setLocale("en-GB");
+  const saved = { count, summary: initial, printerId: "bar", timeZone: "UTC" };
+  const api = {
+    withdrawWaiterFloat: vi.fn(),
+    startWaiterFloatCount: vi.fn().mockResolvedValue({ count: null, printerId: "bar" }),
+    saveWaiterFloatCount: vi
+      .fn()
+      .mockImplementation((_target, kind, counted) =>
+        Promise.resolve(
+          kind === "count"
+            ? saved
+            : { ...saved, count: { ...count, counted, difference: "-0.40", recounted: true } },
+        ),
+      ),
+    finishWaiterFloat: vi.fn().mockResolvedValue({ ...count, printerId: "bar" }),
+  };
+  const { el } = await mountWidget<TillWaiterFloat>("till-waiter-float", {
+    api,
+    printerId: "bar",
+    printerName: "Bar drawer",
+    operatorName: "Ana Ruiz",
+    intent: { floatId: "float", mode: "settle", opener: null },
+  });
+  const closed = vi.fn();
+  el.addEventListener("waiter-float-dismiss", closed);
+  await expect
+    .element(page.getByText("Waitron shows what it expected after you save."))
+    .toBeVisible();
+  expect(el.shadowRoot!.textContent).not.toContain("€203.40");
+  await userEvent.keyboard("200{Enter}");
+  await expect.element(page.getByText("€203.40")).toBeVisible();
+  await expect.element(page.getByText("Short by")).toBeVisible();
+  await expect.element(page.getByText("6 payments")).toBeVisible();
+  await expect.element(page.getByText("€100.00 at 11:58 · €20.00 at 14:35")).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Count again" }));
+  expect(el.shadowRoot!.textContent).not.toContain("€203.40");
+  await userEvent.keyboard("203{Enter}");
+  await expect.element(page.getByText("€0.40")).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Count again" })).not.toBeInTheDocument();
+  expect(api.saveWaiterFloatCount.mock.calls).toEqual([
+    [{ floatId: "float", printerId: "bar" }, "count", "200.00"],
+    [{ floatId: "float", printerId: "bar" }, "recount", "203.00"],
+  ]);
+  await userEvent.click(page.getByRole("button", { name: "Finish · float settled" }));
+  await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
+  expect(api.finishWaiterFloat).toHaveBeenCalledExactlyOnceWith({
+    floatId: "float",
+    printerId: "bar",
+  });
+});

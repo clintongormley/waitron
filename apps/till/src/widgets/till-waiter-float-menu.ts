@@ -1,0 +1,188 @@
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import { formatMoney } from "@waitron/shared";
+import { baseStyles, type WtRowActions } from "@waitron/ui";
+import type { WaiterFloatApi, WaiterFloatSummary } from "../api/waiter-float-api.js";
+import { currentLocale, t } from "../i18n/t.js";
+
+export type WaiterFloatMenuOptions = {
+  api: Pick<WaiterFloatApi, "readWaiterFloat">;
+  session: number;
+  canMove: boolean;
+};
+export type WaiterFloatIntent = { opener: HTMLElement | null } & (
+  { mode: "withdraw"; floatId: string | null } | { mode: "settle"; floatId: string }
+);
+
+export function waiterFloatMenu(options: WaiterFloatMenuOptions | undefined) {
+  return options === undefined
+    ? nothing
+    : html`<till-waiter-float-menu .options=${options}></till-waiter-float-menu>`;
+}
+
+@customElement("till-waiter-float-menu")
+export class TillWaiterFloatMenu extends LitElement {
+  static override styles = [
+    baseStyles,
+    css`
+      :host {
+        display: block;
+      }
+      section {
+        padding: var(--wt-space-3);
+        border-radius: var(--wt-radius-md);
+        background: var(--wt-color-surface-lifted);
+      }
+      dl,
+      dd,
+      p {
+        margin: 0;
+      }
+      dl > div {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--wt-space-2);
+      }
+      dt {
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-md);
+      }
+      dd {
+        font-weight: var(--wt-font-weight-bold);
+        font-variant-numeric: tabular-nums;
+      }
+      .expected {
+        border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+        margin-block-start: var(--wt-space-2);
+        padding-block-start: var(--wt-space-2);
+      }
+      .expected dt {
+        font-size: var(--wt-text-control-font-size);
+        color: inherit;
+      }
+      .actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: var(--wt-space-2);
+        margin-block-start: var(--wt-space-2);
+      }
+      .actions wt-button {
+        --wt-action-height: calc(var(--wt-tap-min) - var(--wt-space-1) / 2);
+      }
+    `,
+  ];
+
+  @property({ attribute: false }) options?: WaiterFloatMenuOptions;
+  @state() private snapshot?: WaiterFloatSummary | null;
+  @state() private failed = false;
+  #owner?: WtRowActions;
+  #request?: AbortController;
+  #open = false;
+
+  override connectedCallback() {
+    super.connectedCallback();
+    this.#owner = this.closest<WtRowActions>("wt-row-actions") ?? undefined;
+    this.#owner?.addEventListener("wt-row-actions-toggle", this.#toggle);
+  }
+
+  override disconnectedCallback() {
+    this.#owner?.removeEventListener("wt-row-actions-toggle", this.#toggle);
+    this.#request?.abort();
+    this.#open = false;
+    this.snapshot = undefined;
+    super.disconnectedCallback();
+  }
+
+  override willUpdate(changed: PropertyValues<this>) {
+    const previous = changed.get("options");
+    if (
+      changed.has("options") &&
+      (previous?.session !== this.options?.session || previous?.api !== this.options?.api)
+    ) {
+      this.#request?.abort();
+      this.snapshot = undefined;
+      this.failed = false;
+      if (this.#open) void this.#read();
+    }
+  }
+
+  readonly #toggle = (event: Event) => {
+    if (event.target !== this.#owner) return;
+    this.#open = (event as CustomEvent<{ open: boolean }>).detail.open;
+    if (this.#open) {
+      this.snapshot = undefined;
+      void this.#read();
+    } else this.#request?.abort();
+  };
+
+  async #read() {
+    if (this.options === undefined) return;
+    this.#request?.abort();
+    const request = new AbortController();
+    this.#request = request;
+    this.failed = false;
+    try {
+      const { float } = await this.options.api.readWaiterFloat({ signal: request.signal });
+      if (!request.signal.aborted) this.snapshot = float;
+    } catch {
+      if (!request.signal.aborted) this.failed = true;
+    }
+  }
+
+  #choose(mode: "withdraw" | "settle") {
+    const floatId = this.snapshot?.floatId ?? null;
+    const opener = this.#owner ?? null;
+    const detail: WaiterFloatIntent =
+      mode === "settle" && floatId !== null
+        ? { mode, floatId, opener }
+        : { mode: "withdraw", floatId, opener };
+    this.dispatchEvent(
+      new CustomEvent("open-waiter-float", { detail, bubbles: true, composed: true }),
+    );
+  }
+
+  override render() {
+    if (this.failed)
+      return html`<p role="status">${t("waiter_float.unavailable")}</p>
+        <wt-button data-keep-open variant="ghost" @click=${() => void this.#read()}
+          >${t("clock.retry")}</wt-button
+        >`;
+    if (this.snapshot === undefined) return nothing;
+    if (this.snapshot === null)
+      return this.options?.canMove
+        ? html`<wt-button variant="ghost" @click=${() => this.#choose("withdraw")}
+            >${t("waiter_float.take")}</wt-button
+          >`
+        : nothing;
+    const { taken, guestCash, expected } = this.snapshot;
+    const money = (amount: string) => formatMoney(amount, currentLocale());
+    return html`<section aria-label=${t("waiter_float.yours")}>
+      <dl>
+        <div>
+          <dt>${t("waiter_float.yours")}</dt>
+          <dd>${money(taken)}</dd>
+        </div>
+        <div>
+          <dt>${t("waiter_float.guest_cash_you")}</dt>
+          <dd>${money(guestCash)}</dd>
+        </div>
+        <div class="expected">
+          <dt>${t("waiter_float.expected")}</dt>
+          <dd>${money(expected)}</dd>
+        </div>
+      </dl>
+      ${
+        this.options?.canMove
+          ? html`<div class="actions">
+              <wt-button variant="secondary" @click=${() => this.#choose("withdraw")}
+                >${t("waiter_float.add")}</wt-button
+              >
+              <wt-button variant="secondary" @click=${() => this.#choose("settle")}
+                >${t("waiter_float.settle")}</wt-button
+              >
+            </div>`
+          : nothing
+      }
+    </section>`;
+  }
+}

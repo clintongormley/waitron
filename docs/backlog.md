@@ -653,7 +653,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   workers send their requests to managers. Managers can open **To approve** from **More** on
   their own till to review requests and disputes, send a whole-day edit to the worker or approve
   the displayed finished days. Staff can close the drawer in two steps and open the clock-out
-  confirmation from the saved close. Still open: waiter floats (A240).
+  confirmation from the saved close.
 
 - **A1624. The menu names itself and says which period is on (owner, 27 November 2026).** At the top
   of the till's menu, the menu's name is always a dropdown, even with one menu. It drops down to show
@@ -814,9 +814,6 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   2026-10-17).
 
 - **Qualify printer identity at enrolment.** The device enrolment design's separate printer track remains. [Detail](backlog/till.md#bundle-printer-identity-at-enrolment)
-
-- **Waiter cash floats (A240)** (size L, designed in the till redesign §7.14, 27 November 2026; not
-  started). [Detail](backlog/till.md#waiter-cash-floats-a240--designed-owner-2026-10-03-and-2026-11-27)
 
 - **Loose ends left by W97 (#1311).**
   - A disabled device's profile approvals come back when a join enables it again (unchecked

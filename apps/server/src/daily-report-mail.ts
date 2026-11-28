@@ -1,11 +1,14 @@
 import {
   enqueueMail,
   MAIL_LIFETIME_MS,
+  persons,
   readHistoryNodes,
   readSettings,
   readVenue,
+  waiterFloats,
   type Transaction,
 } from "@waitron/db";
+import { and, asc, eq, gte, isNull, lt, or } from "drizzle-orm";
 import { resolveVenueClock } from "@waitron/reporting";
 import { businessDayBounds, formatMoney, nodeId } from "@waitron/shared";
 import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
@@ -41,6 +44,7 @@ interface PreparedReport {
   figures: Awaited<ReturnType<typeof readDailySalesFigures>>;
   drawerCloses: { name: string; counted: string; difference: string }[];
   reminders: Awaited<ReturnType<typeof readDrawerCloseReminders>>;
+  openFloats: string[];
 }
 
 export function dailyReportMail(deps: {
@@ -68,7 +72,8 @@ export function dailyReportMail(deps: {
       const clock = await resolveVenueClock(tx, deps.nodeId);
       const nodeIds = await readHistoryNodes(tx, nodeId(deps.nodeId));
       const figures = await readDailySalesFigures(tx, { ...clock, nodeIds, businessDay });
-      const closes = await listDrawerCloses(tx, nodeIds, businessDayBounds(clock, businessDay));
+      const bounds = businessDayBounds(clock, businessDay);
+      const closes = await listDrawerCloses(tx, nodeIds, bounds);
       const drawerCloses = closes.flatMap(({ drawerName, first, recount, finished }) =>
         finished === null
           ? []
@@ -81,6 +86,17 @@ export function dailyReportMail(deps: {
             ],
       );
       const reminders = await readDrawerCloseReminders(tx, clock, new Date(queuedAt));
+      const openFloats = await tx
+        .select({ name: persons.displayName })
+        .from(waiterFloats)
+        .innerJoin(persons, eq(persons.id, waiterFloats.personId))
+        .where(
+          and(
+            lt(waiterFloats.openedAt, bounds.endAt),
+            or(isNull(waiterFloats.settledAt), gte(waiterFloats.settledAt, bounds.endAt)),
+          ),
+        )
+        .orderBy(asc(persons.displayName));
       return {
         recipient: recipient.email,
         prepared: {
@@ -88,12 +104,13 @@ export function dailyReportMail(deps: {
           figures,
           drawerCloses,
           reminders,
+          openFloats: openFloats.map(({ name }) => name),
           language: recipient.language,
           venue: (await readVenue(tx)).name,
         },
       };
     },
-    async compose({ language, venue, businessDay, figures, drawerCloses, reminders }) {
+    async compose({ language, venue, businessDay, figures, drawerCloses, reminders, openFloats }) {
       const copy = DAILY_REPORT_EMAIL_WORDS[language];
       const {
         close: { vat, counts, departmentTakings },
@@ -165,6 +182,7 @@ export function dailyReportMail(deps: {
                   (needsTill ? copy.drawerNeedsTill : copy.drawerOverdue)(name),
                 ),
               ]),
+          ...(openFloats.length === 0 ? [] : ["", copy.openFloats, ...openFloats]),
           "",
           `${copy.salesHistory} ${salesUrl}`,
           ...departmentTakings.flatMap((row) => [

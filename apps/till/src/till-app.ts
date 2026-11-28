@@ -422,6 +422,8 @@ import "./screens/till-hours-approval-screen.js";
 import { floorKitchenRows, floorToastStyles, restoreFloorZoneFocus } from "./widgets/floor-bar.js";
 import "./screens/till-drawer-close.js";
 import "./screens/till-drawer-cash.js";
+import "./screens/till-waiter-float.js";
+import type { WaiterFloatIntent } from "./widgets/till-waiter-float-menu.js";
 import "./widgets/find-bill-dialog.js";
 import { pickedUpMessage } from "./widgets/equipment-labels.js";
 import "./widgets/profile-dialog.js";
@@ -3144,6 +3146,15 @@ export class TillApp extends LitElement {
     const dialog = this.drawerDialog;
     if (dialog === null) return nothing;
     const dismiss = () => (this.drawerDialog = null);
+    if (dialog.floatIntent !== undefined)
+      return html`<till-waiter-float
+        .api=${this.api}
+        .intent=${dialog.floatIntent}
+        .printerId=${dialog.printerId}
+        .printerName=${dialog.printerName}
+        .operatorName=${this.operatorName}
+        @waiter-float-dismiss=${dismiss}
+      ></till-waiter-float>`;
     return dialog.kind === "cash"
       ? html`<till-drawer-cash
           .api=${this.api}
@@ -3173,7 +3184,11 @@ export class TillApp extends LitElement {
         ></till-drawer-close>`;
   }
 
-  #showDrawerDialog(kind: "close" | "cash", opener: HTMLElement | null): void {
+  #showDrawerDialog(
+    kind: "close" | "cash",
+    opener: HTMLElement | null,
+    floatIntent?: WaiterFloatIntent,
+  ): void {
     const printerId = this.deviceEquipment?.drawerPrinterId;
     if (printerId && this.#inShell())
       this.drawerDialog = {
@@ -3184,6 +3199,7 @@ export class TillApp extends LitElement {
           "",
         opensDrawer: this.#mayOpenDrawer,
         opener,
+        floatIntent,
       };
   }
 
@@ -3543,6 +3559,7 @@ export class TillApp extends LitElement {
     printerName: string;
     opensDrawer: boolean;
     opener: HTMLElement | null;
+    floatIntent?: WaiterFloatIntent;
   } | null = null;
   @state() private boxTimeOpen = false;
   @state() private paymentsPausedOpen = false;
@@ -24435,6 +24452,8 @@ export class TillApp extends LitElement {
           this.#showDrawerDialog("close", event.detail.opener)}
         @open-drawer-cash=${(event: CustomEvent<{ opener: HTMLElement | null }>) =>
           this.#showDrawerDialog("cash", event.detail.opener)}
+        @open-waiter-float=${(event: CustomEvent<WaiterFloatIntent>) =>
+          this.#showDrawerDialog("cash", event.detail.opener, event.detail)}
         @open-settings=${() => (this.deviceSettingsOpen = true)}
         @open-device-zones=${() => this.#openDeviceZones()}
         @open-profile=${() => void this.#onOpenProfile()}
@@ -25006,6 +25025,7 @@ export class TillApp extends LitElement {
                           .canChooseDevice=${this.deviceMode && (this.devTab || this.devDevices !== undefined)}
                           .canSwitchProfile=${this.approvedProfiles.length > 1}
                           .canCloseDrawer=${this.deviceEquipment?.drawerPrinterId != null}
+                          .waiterFloat=${signingIn ? undefined : { api: this.api, session: this.#operatorSession, canMove: this.#mayOpenDrawer }}
                           .transferAvailable=${this.transferSnapshot !== undefined}
                           @open-transfers=${() => {
                             this.transferQueueOpen = true;
