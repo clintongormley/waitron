@@ -2923,6 +2923,11 @@ and Q42. Two different events are affected:
   and so do invoices already issued. Correcting an issued invoice would take a corrective invoice
   (*factura rectificativa*), which the product cannot issue today.
 
+*2026-11-28 pointer (VAT rates piece B, PR B5):* both examples describe the class model. Taken
+away, a line already in an open order files its product's rate as it stands when the invoice is
+issued, and a meal that ended the day before its ticket files the rates of the meal's day
+(`apps/server/src/takeaway-vat-rate-at-issue.test.ts`).
+
 A wrong rate on a filed invoice can only be corrected by a further record, so we want the rule
 confirmed before production, not after.
 

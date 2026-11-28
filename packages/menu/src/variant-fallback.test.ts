@@ -607,7 +607,7 @@ describe("what the products table refuses", () => {
     });
   });
 
-  it("accepts a variant with no VAT class or price", async () => {
+  it("accepts a variant with no price", async () => {
     await expect(
       fx.db.insert(products).values({
         parentId: f.parentId,

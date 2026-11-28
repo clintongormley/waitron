@@ -359,7 +359,7 @@ while retaining the dish-name, sale-count, record-count and open-status checks.
 also qualifies the historical operation-description references in this section.
 
 - **A976. Finish the server's English test-venue defaults.**
-  The VAT-class, issue-rate, line-transfer and move/merge filing suites use Administrator for their staff sample; their location and dish samples remain.
+  The issue-rate, line-transfer and move/merge filing suites use Administrator for their staff sample; their location and dish samples remain.
   Local invoice-correction and fiscal-sale route staff samples use Martha, Administrator, Cashier and Supervisor.
   Local workforce-export staff use Martha Canary, Colleague Green, Anna Admin and Lewis Manager;
   the adjustment-approval and box-email incident samples use Paul and Anna.

@@ -4765,7 +4765,7 @@ it.each(["allergen.kinds_required", "allergen.invalid_kind"])(
   },
 );
 
-it("tells the product list and editor whether the region charges a takeaway class", async () => {
+it("tells the product list and editor whether the region charges takeaway its own VAT rate", async () => {
   const api = stubApi({
     getMenuSettings: vi.fn().mockResolvedValue({
       defaultColor: null,
