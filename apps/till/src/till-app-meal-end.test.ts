@@ -2294,13 +2294,11 @@ describe("till-app: Print the bill with dishes not served", () => {
       },
     ];
     const { el } = await openBill({
-      getTill: vi
-        .fn()
-        .mockResolvedValue({
-          ...till,
-          formFactor: "phone-portrait",
-          capabilities: ["print-receipt", "hand-over-orders"],
-        }),
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        formFactor: "phone-portrait",
+        capabilities: ["print-receipt", "hand-over-orders"],
+      }),
       getDeviceIdentity: vi
         .fn()
         .mockResolvedValue({ deviceId: "floor-meal-end", formFactor: "phone-portrait" }),
