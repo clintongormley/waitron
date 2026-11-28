@@ -223,7 +223,7 @@ describe("the Floor’s station collection rows", () => {
     expect(await rowsFor(order)).toEqual(rows);
   });
 
-  it("collects the two ready tickets, undoes the tap, then offers the third ticket once ready", async () => {
+  it("collects and restores two ready portions before the third becomes ready", async () => {
     const order = await billWith(venue, [{ name: "Pizza", quantity: "3" }]);
     const { items: tickets } = await snapshot(order.billId);
     expect(tickets).toHaveLength(3);
