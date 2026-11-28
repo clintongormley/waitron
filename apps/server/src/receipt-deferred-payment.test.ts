@@ -1,9 +1,8 @@
-import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { allocateInvoiceNumber, sales, saleSubstitutions, type Transaction } from "@waitron/db";
+import { sales } from "@waitron/db";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { readBankAccount, saveBankAccount } from "@waitron/provisioning";
 import { ibanGroups } from "@waitron/shared";
@@ -61,23 +60,6 @@ async function deferredSale(): Promise<typeof sales.$inferSelect> {
   return saleOf(billId);
 }
 
-/** A full invoice standing in for `substituted`, as the substitution flow records it. */
-async function substitute(tx: Transaction, substituted: typeof sales.$inferSelect) {
-  const [row] = await tx
-    .insert(sales)
-    .values({
-      ...substituted,
-      id: randomUUID(),
-      workingOrderId: null,
-      invoiceNumber: await allocateInvoiceNumber(tx, substituted.seriesId),
-    })
-    .returning({ id: sales.id });
-  await tx
-    .insert(saleSubstitutions)
-    .values({ substitutionSaleId: row!.id, substitutedSaleId: substituted.id });
-  return row!.id;
-}
-
 const instruction = (number: string): string =>
   `${labels.deferredPayment}. ${labels.transferInstruction.replace("{number}", number)}`;
 const flat = (lines: readonly string[]): string => lines.join(" ").replace(/\s+/g, " ");
@@ -92,7 +74,7 @@ describe("readDeferredPayment", () => {
     });
   });
 
-  it("follows a replacement and a substitution back to the deferred sale", async () => {
+  it("follows a replacement back to the deferred sale", async () => {
     const sale = await deferredSale();
     const replacement = await inTx(t.venue, (tx) =>
       insertCorrective(tx, sale.id, { replaces: true }),
@@ -100,9 +82,7 @@ describe("readDeferredPayment", () => {
     const again = await inTx(t.venue, (tx) =>
       insertCorrective(tx, replacement, { replaces: true }),
     );
-    const other = await deferredSale();
-    const substitution = await inTx(t.venue, (tx) => substitute(tx, other));
-    for (const id of [replacement, again, substitution]) {
+    for (const id of [replacement, again]) {
       expect(await inTx(t.venue, (tx) => readDeferredPayment(tx, id))).toBeDefined();
     }
   });
@@ -119,18 +99,6 @@ describe("readDeferredPayment", () => {
     for (const id of [correction, (await saleOf(cashBill)).id, unpaid.id]) {
       expect(await inTx(t.venue, (tx) => readDeferredPayment(tx, id))).toBeUndefined();
     }
-  });
-
-  it("ends on substitutions that point at each other", async () => {
-    await deferredSale();
-    const first = await saleOf(await t.counterOrder("placed", true));
-    const second = await inTx(t.venue, (tx) => substitute(tx, first));
-    await inTx(t.venue, (tx) =>
-      tx
-        .insert(saleSubstitutions)
-        .values({ substitutionSaleId: first.id, substitutedSaleId: second }),
-    );
-    expect(await inTx(t.venue, (tx) => readDeferredPayment(tx, first.id))).toBeUndefined();
   });
 
   it("finds tenders through their sale's index, never by reading the whole table", async () => {

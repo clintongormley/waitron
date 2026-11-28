@@ -7,7 +7,6 @@ import {
   invoiceSeries,
   nodes,
   saleSettlements,
-  saleSubstitutions,
   saleVoids,
   sales,
   tenders,
@@ -471,26 +470,6 @@ describe("closeBillDeferredTx refuses an issued invoice that is no longer whole"
       params: { workingOrderId: party.tabId },
     });
     expect((await t.close(request)).saleId).toBe((await issuedSaleOf(party.tabId)).id);
-  });
-
-  it("either side of a substitution, and still reuses an untouched one", async () => {
-    const substitution = await t.counterOrder("placed", true);
-    const substituted = await t.counterOrder("placed", true);
-    const substitutionSaleId = (await issuedSaleOf(substitution)).id;
-    const substitutedSaleId = (await issuedSaleOf(substituted)).id;
-    await inTx(t.venue, (tx) =>
-      tx.insert(saleSubstitutions).values({ substitutionSaleId, substitutedSaleId }),
-    );
-    const untouched = await t.counterOrder("placed", true);
-
-    for (const billId of [substitution, substituted]) {
-      const error = await refusedWithNothingWritten(async () =>
-        t.close(await counterRequest(billId)),
-      );
-      expect(error).toMatchObject(ineligible(billId, "substitution"));
-    }
-    const served = await t.close(await counterRequest(untouched));
-    expect(served.saleId).toBe((await issuedSaleOf(untouched)).id);
   });
 
   it("a request naming another language than the invoice was filed in", async () => {

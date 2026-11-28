@@ -11,7 +11,6 @@ import {
   invoiceSeries,
   saleSettlements,
   sales,
-  saleSubstitutions,
   refunds,
   tenders,
   withTransaction,
@@ -521,17 +520,6 @@ describe("settled-tender refund authorization before reservation", () => {
     expect((await reserve(await target())).refund.state).toBe("pending");
     expect((await reserve(await target("cash", "fake", null))).refund.state).toBe("pending");
   });
-  it("checks every source zone of a substituted invoice", async () => {
-    const first = await target();
-    const second = await target("cash", "fake", zones[1]!);
-    const combined = await target();
-    await store.db.insert(saleSubstitutions).values([
-      { substitutionSaleId: combined.saleId, substitutedSaleId: first.saleId },
-      { substitutionSaleId: combined.saleId, substitutedSaleId: second.saleId },
-    ]);
-    await scope([zones[0]!]);
-    await refused(combined, "service_zone.not_allowed");
-  });
   it("rechecks the device binding when waiting for the transaction", async () => {
     const t = await target();
     await expect(
@@ -676,17 +664,6 @@ describe("settled-tender refund authorization before reservation", () => {
     );
     await refused(t, "service_zone.not_allowed", request(t.tenderId, { override: override() }));
     expect(await watchedOrder()).toEqual(["writer", "derived"]);
-  });
-  it("allows every permitted source in a substituted invoice", async () => {
-    const first = await target();
-    const second = await target("cash", "fake", zones[1]!);
-    const combined = await target();
-    await store.db.insert(saleSubstitutions).values([
-      { substitutionSaleId: combined.saleId, substitutedSaleId: first.saleId },
-      { substitutionSaleId: combined.saleId, substitutedSaleId: second.saleId },
-    ]);
-    await scope(zones);
-    expect((await reserve(combined)).refund.state).toBe("pending");
   });
   it("rechecks authority on a fully refunded cash replay", async () => {
     const t = await target();

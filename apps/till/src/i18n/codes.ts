@@ -1089,7 +1089,6 @@ const DEFERRED_INELIGIBLE: Record<string, { en: string; es: string }> = {
   final_without_deferral: DEFERRED_TAKEN,
   void: DEFERRED_TAKEN,
   correction: DEFERRED_CORRECTED,
-  substitution: DEFERRED_CORRECTED,
   non_positive: {
     en: "This bill owes nothing now, so there is nothing to close.",
     es: "Esta cuenta ya no debe nada, así que no hay nada que cerrar.",

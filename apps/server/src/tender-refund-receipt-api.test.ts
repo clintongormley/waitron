@@ -8,7 +8,6 @@ import {
   deviceProfiles,
   drawerOpens,
   invoiceDeliveries,
-  saleSubstitutions,
   printJobs,
   receiptReprints,
   sales,
@@ -21,7 +20,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments } from "@waitron/payments";
 import { setProfileServiceAccess } from "@waitron/venue-service";
-import { inTx, send, seatedWith } from "./testing/bill-venue.js";
+import { inTx, send } from "./testing/bill-venue.js";
 import {
   billlessSale,
   collect,
@@ -467,49 +466,6 @@ it("rolls the document job back when its audit cannot commit", async () => {
   } finally {
     await store.db.execute(sql`drop trigger refuse_refund_print_audit`);
   }
-});
-
-it("requires every substituted original order's zone before exposing an acknowledgment", async () => {
-  const first = await placedIssuedBill(venue, "Small beer");
-  expect((await collect(venue, first, "3.00")).status).toBe(200);
-  const [sale] = await store.db.select().from(sales).where(eq(sales.workingOrderId, first));
-  const party = await seatedWith(venue, "Tarta");
-  const second = randomUUID(),
-    replacement = await billlessSale(venue);
-  await inTx(venue, async (tx) => {
-    await tx.insert(sales).values({
-      ...sale!,
-      id: second,
-      workingOrderId: party.tabId,
-      invoiceNumber: 900001,
-      fiscalState: "not_applicable",
-    });
-    await tx.insert(saleSubstitutions).values([
-      { substitutionSaleId: replacement, substitutedSaleId: sale!.id },
-      { substitutionSaleId: replacement, substitutedSaleId: second },
-    ]);
-  });
-  const row = await target({}, replacement);
-  expect((await get(row.id)).status).toBe(200);
-  const id = await profile();
-  await inTx(venue, async (tx) => {
-    const [policy] = await tx.select().from(floorZones).where(eq(floorZones.id, venue.counterZone));
-    await setProfileServiceAccess(tx, id, {
-      departmentId: policy!.departmentId,
-      allowedZoneIds: [venue.zoneId],
-      startingZoneId: venue.zoneId,
-    });
-  });
-  const before = await printed();
-  expect(await get(row.id)).toMatchObject({
-    status: 403,
-    json: { code: "service_zone.not_allowed" },
-  });
-  expect(await print(row.id)).toMatchObject({
-    status: 403,
-    json: { code: "service_zone.not_allowed" },
-  });
-  expect(await printed()).toEqual(before);
 });
 
 it("A965 payment language defaults to the sale language with conflicting current config", async () => {

@@ -2,14 +2,7 @@ import { seedPhotoMetadata, seedVenueSettings } from "@waitron/db/testing/seed.j
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import {
-  CORE_MIGRATIONS,
-  invoiceSeries,
-  sales,
-  tenders,
-  saleSubstitutions,
-  withTransaction,
-} from "@waitron/db";
+import { CORE_MIGRATIONS, invoiceSeries, sales, tenders, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   seedNode,
@@ -422,7 +415,7 @@ describe("receipt charge wording", () => {
   });
 
   it.each(["sumup", "simulator"] as const)(
-    "keeps saved %s facts on corrective and substituted documents after refund",
+    "keeps saved %s facts on corrective documents after refund",
     async (provider) => {
       const f = await fixture("absent", paid.db);
       const order = await seedWorkingOrder(paid.db);
@@ -455,19 +448,7 @@ describe("receipt charge wording", () => {
           correctsSaleId: f.sale.id,
         })
         .returning();
-      const [substitute] = await paid.db
-        .insert(sales)
-        .values({
-          ...f.sale,
-          id: randomUUID(),
-          invoiceNumber: 3,
-        })
-        .returning();
-      await paid.db.insert(saleSubstitutions).values({
-        substitutionSaleId: substitute!.id,
-        substitutedSaleId: corrective!.id,
-      });
-      for (const id of [f.sale.id, corrective!.id, substitute!.id]) {
+      for (const id of [f.sale.id, corrective!.id]) {
         const receipt = await withTransaction(paid.db, (tx) =>
           readReceiptPresentation(tx, id, "es-ES", true),
         );

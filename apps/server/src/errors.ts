@@ -823,7 +823,6 @@ declare module "@waitron/shared" {
         | "prior_tender"
         | "correction"
         | "void"
-        | "substitution"
         | "final_without_deferral"
         | "other_node";
     };

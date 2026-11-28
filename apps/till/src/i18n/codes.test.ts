@@ -1039,7 +1039,6 @@ it.each([
   ["final_without_deferral", ...deferredTaken],
   ["void", ...deferredTaken],
   ["correction", ...deferredCorrected],
-  ["substitution", ...deferredCorrected],
   [
     "non_positive",
     "This bill owes nothing now, so there is nothing to close.",

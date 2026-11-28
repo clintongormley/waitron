@@ -1,4 +1,4 @@
-import { sales, saleSubstitutions, tenders, tableExists, type Transaction } from "@waitron/db";
+import { sales, tenders, tableExists, type Transaction } from "@waitron/db";
 import { sql } from "drizzle-orm";
 import { payments } from "@waitron/payments";
 import { readReceiptLanguage } from "@waitron/menu";
@@ -21,9 +21,6 @@ export async function readSimulatedCardPayment(
       union
       select s.corrects_sale_id from ${sales} s
         join originals o on s.id = o.id where s.corrects_sale_id is not null
-      union
-      select s.substituted_sale_id from ${saleSubstitutions} s
-        join originals o on s.substitution_sale_id = o.id
     )
     select distinct p.provider from ${payments} p join originals o on p.sale_id = o.id
     where p.state in ('captured', 'refunded', 'partially_refunded')

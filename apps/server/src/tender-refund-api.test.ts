@@ -11,12 +11,10 @@ import {
   sales,
   saleLines,
   saleSettlements,
-  saleSubstitutions,
   tenders,
   refunds,
   printJobs,
   withTransaction,
-  floorZones,
   withFoldedPersonChanges,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -28,14 +26,7 @@ import { captureAlerts } from "@waitron/payments/test/capture-alerts.js";
 import { SumUpCloudProvider } from "@waitron/payments-sumup";
 import type { SumUpClient, SumUpTransaction } from "@waitron/payments-sumup";
 import { decimal } from "@waitron/shared";
-import { setProfileServiceAccess } from "@waitron/venue-service";
-import {
-  billlessSale,
-  collect,
-  placedIssuedBill,
-  provisionOrderVenue,
-  type OrderVenue,
-} from "./testing/order-venue.js";
+import { billlessSale, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { fingerprint } from "./parties.js";
 import type { TenderRefundRequest } from "./tender-refund-types.js";
@@ -308,45 +299,6 @@ it.each(["missing", "ended", "device", "deleted", "retired", "admission", "suspe
     expect(await effects()).toEqual(before);
   },
 );
-
-it("checks every original source zone for all four routes and admits them once allowed", async () => {
-  const first = await placedIssuedBill(venue, "Small beer");
-  expect((await collect(venue, first, "3.00")).status).toBe(200);
-  const [source] = await store.db.select().from(sales).where(eq(sales.workingOrderId, first));
-  const t = await pendingCard();
-  await store.db
-    .insert(saleSubstitutions)
-    .values({ substitutionSaleId: t.saleId, substitutedSaleId: source!.id });
-  const profileId = await profile(),
-    [policy] = await store.db.select().from(floorZones).where(eq(floorZones.id, venue.counterZone));
-  await inTx(venue, (tx) =>
-    setProfileServiceAccess(tx, profileId, {
-      departmentId: policy!.departmentId,
-      allowedZoneIds: [venue.zoneId],
-      startingZoneId: venue.zoneId,
-    }),
-  );
-  const before = await effects();
-  for (const answer of [
-    await list(t.saleId),
-    await create(t.saleId, ask(t.tenderId)),
-    await status(t.refundId),
-    await retry(t.refundId),
-  ])
-    expect(answer).toMatchObject({ status: 403, json: { code: "service_zone.not_allowed" } });
-  expect(await effects()).toEqual(before);
-  expect(venue.card.lookupCalls).toHaveLength(0);
-  await inTx(venue, (tx) =>
-    setProfileServiceAccess(tx, profileId, {
-      departmentId: policy!.departmentId,
-      allowedZoneIds: [venue.zoneId, venue.counterZone],
-      startingZoneId: venue.zoneId,
-    }),
-  );
-  expect((await list(t.saleId)).status).toBe(200);
-  expect((await status(t.refundId)).status).toBe(200);
-  expect((await retry(t.refundId)).status).toBe(200);
-});
 
 it.each(["cash", "manual", "connected"] as const)(
   "%s creation and retry require the tender's current capability",
