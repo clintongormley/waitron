@@ -57,7 +57,8 @@ import { sentCounterOrderWithoutReceipt, withSentOrderOpen } from "./sent-order-
 import { setMenuDiscountsLeftBy } from "./set-menu-discount-ending.js";
 import { setMenusHeldWhole } from "./bill-discounts-moves.js";
 import { refuseMovingFrozenDishes } from "./set-menu-moves.js";
-import { totalLeftBehind, totalOnOwnBill, type TakenRows } from "./set-menu-regroup.js";
+import { owedAfterPayingFor } from "./pay-for-items-discounts.js";
+import type { TakenRows } from "./set-menu-regroup.js";
 import { refuseReopen, reopenToSplitIn } from "./split-after-print.js";
 import type { TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
@@ -214,18 +215,21 @@ function pickedThousandths(quantity: string): number | null {
   }
 }
 
-/** What the chosen items come to on a bill of their own, its set menus worked out. */
+/**
+ * What the chosen items come to on a bill of their own, its set menus worked out, after the
+ * discounts the move would take with them ({@link owedAfterPayingFor}); refused, as the move
+ * refuses it, when what the bill would keep, after its own discounts, is below what it has taken.
+ */
 export async function priceItemPicks(
   tx: Transaction,
   fromBillId: string,
   picks: readonly ItemPick[],
 ): Promise<Decimal> {
   const { taken, ending } = await readPicks(tx, fromBillId, picks);
+  const { own, left } = await owedAfterPayingFor(tx, fromBillId, taken, ending);
   // Refused here as the move would refuse it, before a hand-keyed card is charged on its machine.
-  await refuseBelowAdvances(tx, fromBillId, async () =>
-    centsToDecimal(await totalLeftBehind(tx, fromBillId, taken, ending)),
-  );
-  return centsToDecimal(await totalOnOwnBill(tx, fromBillId, taken, ending));
+  await refuseBelowAdvances(tx, fromBillId, async () => centsToDecimal(left));
+  return centsToDecimal(own);
 }
 
 /**
@@ -594,8 +598,8 @@ export interface PayForItemsAsk {
 }
 
 /**
- * What paying for the chosen items would take, writing nothing: their price as
- * {@link priceItemPicks} reads it, allocated as a whole payment of a bill of that total. A printed
+ * What paying for the chosen items would take, writing nothing: their price after their share of
+ * the bill's discounts, as {@link priceItemPicks} reads it, allocated as a whole payment of a bill of that total. A printed
  * bill is priced by its own dishes, which a reopen would copy, after Reopen bill's refusals.
  */
 export async function previewPayForItems(

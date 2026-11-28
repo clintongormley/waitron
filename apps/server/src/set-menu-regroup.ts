@@ -13,6 +13,7 @@ import {
   placeLineDiscount,
   readPendingDiscounts,
   workOutBillDiscounts,
+  type BillDiscountLine,
   type Ending,
   type PendingBillDiscount,
 } from "@waitron/adjustments";
@@ -414,18 +415,22 @@ export interface TakenRows {
   resized: ReadonlyMap<string, { quantity: number; lineTotal: number }>;
 }
 
+/** A line of a bill as {@link linesAfterAdjusting} works it out, with the set menu it is, or is a
+ * dish placed in. */
+export type AdjustedLine = BillDiscountLine & { setMenuId: string | null };
+
 /**
- * What a new bill holding only `taken` would come to, in cents, once `ending` had ended and
- * {@link regroupBills} had grouped it over the set menus `billId` records, writing nothing. The payment refuses
+ * The lines of a new bill holding only `taken`, once `ending` had ended and {@link regroupBills}
+ * had grouped it over the set menus `billId` records, writing nothing. The payment refuses
  * `bill.allocation_changed` where the bill turns out otherwise.
  */
-export async function totalOnOwnBill(
+export function linesOnOwnBill(
   tx: Transaction,
   billId: string,
   taken: TakenRows,
   ending?: Ending,
-): Promise<number> {
-  return totalAfterAdjusting(
+): Promise<AdjustedLine[]> {
+  return linesAfterAdjusting(
     tx,
     billId,
     (line) => (taken.ids.has(line.id) ? [{ ...line, ...taken.resized.get(line.id) }] : []),
@@ -434,16 +439,16 @@ export async function totalOnOwnBill(
 }
 
 /**
- * What `billId` would come to, in cents, once `ending` had ended, `taken` had left it and
+ * The lines `billId` would keep once `ending` had ended, `taken` had left it and
  * {@link regroupBills} had grouped what stays, writing nothing.
  */
-export async function totalLeftBehind(
+export function linesLeftBehind(
   tx: Transaction,
   billId: string,
   taken: TakenRows,
   ending?: Ending,
-): Promise<number> {
-  return totalAfterAdjusting(
+): Promise<AdjustedLine[]> {
+  return linesAfterAdjusting(
     tx,
     billId,
     (line) => {
@@ -456,6 +461,77 @@ export async function totalLeftBehind(
     },
     ending,
   );
+}
+
+/**
+ * `billId`'s lines as `workOutBillDiscounts` takes them, each row as `rowsAfter` answers it (none,
+ * or itself changed) once `ending` had ended, and grouped as {@link regroupBills} groups them,
+ * writing nothing: a set-menu row the grouping would add has the id the plan gave it.
+ */
+async function linesAfterAdjusting(
+  tx: Transaction,
+  billId: string,
+  rowsAfter: (line: GroupingLine) => readonly GroupingLine[],
+  ending?: Ending,
+): Promise<AdjustedLine[]> {
+  const [bill] = await tx
+    .select({
+      dining: workingOrders.dining,
+      partyId: workingOrders.partyId,
+      serviceMode: workingOrders.serviceMode,
+    })
+    .from(workingOrders)
+    .where(eq(workingOrders.id, billId));
+  const lines = (await readGroupingLines(tx, billId, ending)).flatMap((line) => rowsAfter(line));
+  const copies = await copiesOf(tx, billId, bill!);
+  const plan: Omit<GroupingPlan, "exact"> =
+    copies.length === 0 && !lines.some(({ setMenuRole }) => setMenuRole !== null)
+      ? { inserts: [], dishUpdates: [], menuUpdates: [], deletes: [] }
+      : await planGrouping(tx, lines, copies, undefined, ending);
+  const stored = new Map(
+    ((await readBillDiscountLines(tx, [billId])).get(billId) ?? []).map((line) => [line.id, line]),
+  );
+  const deleted = new Set(plan.deletes);
+  const dishes = new Map(plan.dishUpdates.map((update) => [update.id, update]));
+  const menus = new Map(plan.menuUpdates.map(({ id, priceCents }) => [id, priceCents]));
+  const menuOf = new Map([
+    ...lines.flatMap(({ id, setMenuRole, setMenuId }): [string, string | null][] =>
+      setMenuRole === "set_menu" ? [[id, setMenuId]] : [],
+    ),
+    ...plan.inserts.map(({ id, copy }): [string, string | null] => [id, copy.copy.menuId]),
+  ]);
+  const kept = lines.flatMap((line): AdjustedLine[] => {
+    if (deleted.has(line.id)) return [];
+    const dish = dishes.get(line.id);
+    const price = dish?.lineTotal ?? menus.get(line.id);
+    const setMenuLineId = dish === undefined ? line.setMenuLineId : dish.setMenuLineId;
+    return [
+      {
+        ...stored.get(line.id)!,
+        quantity: line.quantity,
+        unit: dish?.unitPriceGross ?? menus.get(line.id) ?? line.unitPriceGross,
+        lineTotal: price ?? line.lineTotal,
+        setMenuLineId,
+        setMenuId:
+          menuOf.get(line.id) ??
+          (setMenuLineId === null ? null : (menuOf.get(setMenuLineId) ?? null)),
+      },
+    ];
+  });
+  const added = plan.inserts.map(({ id, lineNo, copy, priceCents }): AdjustedLine => ({
+    id,
+    lineNo,
+    parentLineId: null,
+    setMenuLineId: null,
+    quantity: 1000,
+    priceQuantity: 1000,
+    unit: priceCents,
+    unitPrecision: 0,
+    lineTotal: priceCents,
+    portion: null,
+    setMenuId: copy.copy.menuId,
+  }));
+  return [...kept, ...added];
 }
 
 /**
