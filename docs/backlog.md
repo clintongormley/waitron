@@ -528,6 +528,14 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   headings reach the tap size. Builds on A1647's shared changes. Not started.
   [Design](superpowers/specs/2026-11-28-extras-and-options-pages.md)
 
+- **A1651. Languages move to Venue settings; the menu page becomes Translations (owner, 28 November
+  2026).** A Languages card on Venue settings holds the main language, the other languages and the
+  receipt language (moved from Defaults), edited in one staged window that lists what will change
+  before Save (retiring C111's instant saves; `venue.configure`). Content languages becomes
+  Translations, whose missing counts open the editor on that language; the editor shows its extra
+  controls only when they apply; "Required" names its area with a help-mode reason. Not started.
+  [Design](superpowers/specs/2026-11-28-languages-and-translations-design.md)
+
 
 ### Service periods, opening hours and departments
 
