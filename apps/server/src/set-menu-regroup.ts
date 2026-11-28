@@ -8,7 +8,14 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { placeLineDiscount, readPendingDiscounts, type Ending } from "@waitron/adjustments";
+import {
+  moveShare,
+  placeLineDiscount,
+  readPendingDiscounts,
+  workOutBillDiscounts,
+  type Ending,
+  type PendingBillDiscount,
+} from "@waitron/adjustments";
 import { readInvoiceLocales, readRecordedDocuments } from "@waitron/menu";
 import {
   frozenLinesOf,
@@ -28,6 +35,8 @@ import {
   type RecordedSetMenuVersion,
 } from "./set-menu-bill.js";
 import { frozenLineIdSources } from "./set-menu-freeze.js";
+import { readBillDiscountLines, targetOf } from "./bill-discounts-read.js";
+import { keptOf } from "./bill-discounts-moves.js";
 
 type Calculate = (input: SetMenuGroupingInput) => SetMenuGrouping;
 
@@ -118,8 +127,9 @@ export async function readGroupingLines(
 
 /**
  * Saves the bill's grouping over `copies`, leaving every frozen row as it is (D2, D15). Writes new
- * set-menu rows, then dishes, then surviving set-menu rows, then deletes, so no dish points at a
- * deleted row.
+ * set-menu rows, then dishes, then surviving set-menu rows, then moves the shares of a bill held on
+ * rows it deletes or on dishes it puts in a set menu ({@link keepSharesOfRegroupedLines}), then
+ * deletes, so no dish points at a deleted row.
  */
 export async function saveBillGrouping(
   tx: Transaction,
@@ -150,39 +160,74 @@ export async function planGrouping(
 }
 
 /**
- * Puts each share of a bill (D8) held on a line of `billId` that `dishesOf` names on the line
- * charging most of those now holding that line's dishes: the set-menu row holding one, or the dish
- * itself when it is in none, so a cancel neither raises the bill by losing a share nor leaves one
- * on a dish its new set menu charges nothing for. `dishesOf` names, by the line, each set-menu row
- * the regrouping is about to delete with its dishes still on the bill (a row it leaves out, none
- * left, takes its shares with it), and each dish it puts in a set menu with itself. Called once
- * every dish is on its new row.
+ * Moves each share of a bill (D8) held on a line of `billId` that `dishesOf` names onto the lines
+ * now holding that line's dishes (its homes: the set-menu row holding one, or the dish itself when
+ * it is in none), dearest home first, each home taking only what it can still take as
+ * `workOutBillDiscounts` works out the bill's discounts for its shown total. What no home can take
+ * stays on the dearest, to be asked about. A share with fewer homes is placed first, so one with a
+ * choice leaves room to one without. `dishesOf` names, by the line, each set-menu row the
+ * regrouping is about to delete (`gone`) with its dishes still on the bill (a row it leaves out,
+ * none left, takes its shares with it), and each dish it puts in a set menu with itself. Called
+ * once every dish is on its new row.
  */
 async function keepSharesOfRegroupedLines(
   tx: Transaction,
   billId: string,
   dishesOf: ReadonlyMap<string, readonly string[]>,
+  gone: ReadonlySet<string>,
 ): Promise<void> {
-  const shares = (await readPendingDiscounts(tx, [billId])).filter(
+  const held = await readPendingDiscounts(tx, [billId]);
+  const kept = held.filter(
     ({ lineId, origin }) => origin === "bill_share" && dishesOf.has(lineId!),
   );
-  if (shares.length === 0) return;
-  const lines = await tx
-    .select({
-      id: workingOrderLines.id,
-      setMenuLineId: workingOrderLines.setMenuLineId,
-      lineTotal: workingOrderLines.lineTotal,
-    })
-    .from(workingOrderLines)
-    .where(eq(workingOrderLines.workingOrderId, billId));
+  if (kept.length === 0) return;
+  const lines = ((await readBillDiscountLines(tx, [billId])).get(billId) ?? []).filter(
+    ({ id }) => !gone.has(id),
+  );
   const byId = new Map(lines.map((line) => [line.id, line]));
-  for (const { id, lineId } of shares) {
-    const homes = dishesOf.get(lineId!)!.map((dishId) => {
-      const dish = byId.get(dishId)!;
-      return dish.setMenuLineId === null ? dish : byId.get(dish.setMenuLineId)!;
-    });
-    const home = homes.reduce((most, line) => (line.lineTotal > most.lineTotal ? line : most));
-    await placeLineDiscount(tx, id, home.id);
+  const homesOf = (lineId: string) =>
+    [...new Set(dishesOf.get(lineId)!.map((dishId) => byId.get(dishId)!.setMenuLineId ?? dishId))]
+      .map((id) => byId.get(id)!)
+      .sort((a, b) => b.lineTotal - a.lineTotal);
+  const shares = kept
+    .map((share) => ({ share, homes: homesOf(share.lineId!) }))
+    .sort((a, b) => a.homes.length - b.homes.length);
+  const moving = new Set(shares.map(({ share }) => share.id));
+  // The whole bill's discounts come after the shares, so they leave what a home can take as it is.
+  const placed: PendingBillDiscount[] = held.flatMap((row) =>
+    moving.has(row.id) ||
+    (row.lineId === null && row.setMenuId === null) ||
+    (row.lineId !== null && !byId.has(row.lineId))
+      ? []
+      : [{ ...row, target: targetOf(row) }],
+  );
+  for (const { share, homes } of shares) {
+    let left = share.amount!;
+    const cents = new Map<string, number>();
+    for (const home of homes) {
+      if (left === 0) break;
+      const probe: PendingBillDiscount = {
+        ...share,
+        id: `${share.id}:${home.id}`,
+        target: { kind: "line", lineId: home.id },
+        amount: left,
+      };
+      const taken =
+        workOutBillDiscounts(lines, [...placed, probe]).takes -
+        workOutBillDiscounts(lines, placed).takes;
+      if (taken <= 0) continue;
+      const amount = Math.min(taken, left);
+      cents.set(home.id, amount);
+      placed.push({ ...probe, amount });
+      left -= amount;
+    }
+    const dearest = homes[0]!.id;
+    if (left > 0) cents.set(dearest, (cents.get(dearest) ?? 0) + left);
+    const [[keeper], ...rest] = [...cents].sort(([, a], [, b]) => b - a);
+    for (const [lineId, amount] of rest) {
+      await moveShare(tx, share.id, amount, { ...keptOf(share), lineId });
+    }
+    await placeLineDiscount(tx, share.id, keeper!);
   }
 }
 
@@ -248,7 +293,9 @@ async function writeBillGrouping(
       setMenuLineId !== null && wasInNone.has(id) ? [[id, [id]]] : [],
     ),
   ]);
-  if (dishesOf.size > 0) await keepSharesOfRegroupedLines(tx, billId, dishesOf);
+  if (dishesOf.size > 0) {
+    await keepSharesOfRegroupedLines(tx, billId, dishesOf, new Set(plan.deletes));
+  }
   if (plan.deletes.length > 0) {
     await tx
       .delete(workingOrderLines)

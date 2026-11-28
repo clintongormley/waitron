@@ -208,7 +208,7 @@ function takenOffEachLine(
 
 /** The columns a held row's copy or share keeps of it, under a new `given_together`: a share or
  * copy is a till row of its own (D8). */
-function keptOf(row: PendingDiscount): NewShare {
+export function keptOf(row: PendingDiscount): NewShare {
   const { id, billId, action, percentBp, amount, sharedFrom, ...kept } = row;
   void [id, billId, action, percentBp, amount, sharedFrom];
   return { ...kept, givenTogether: randomUUID() };
