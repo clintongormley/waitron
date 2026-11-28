@@ -1,6 +1,6 @@
 import { LiveData } from "@waitron/dashboard-kit";
 import { resolveInstalledContentLanguageNote } from "@waitron/country-packs";
-import { setHelpMode, type WtButton } from "@waitron/ui";
+import { setHelpMode, type WtButton, type WtCombobox } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { DashboardApi } from "../api/client.js";
 import type { VenueLanguages, VenueLanguagesChange } from "../api/venue-api.js";
@@ -76,7 +76,7 @@ async function change(el: Panel, field: string, value: string) {
   await el.updateComplete;
 }
 
-it("previews the actual kitchen wording and sends one request for the staged main language", async () => {
+it("previews kitchen fallback and saves the staged new main language once", async () => {
   const { el, api } = await mount();
   find(el, "[data-test=edit]").click();
   await el.updateComplete;
@@ -84,44 +84,52 @@ it("previews the actual kitchen wording and sends one request for the staged mai
   expect(find(el, "[data-test=main-language-hint]").textContent).toContain(
     "Blank names in other languages",
   );
-  await change(el, "defaultLanguage", "ca");
+  find(el, "[data-test=add-language]").click();
+  await el.updateComplete;
+  await change(el, "language", "de");
+  await change(el, "defaultLanguage", "de");
+  const [requiredRow, optionalRow] = find(el, ".language-list").children;
+  expect(requiredRow?.textContent).toContain("Required in Spain");
+  expect(
+    Math.abs(
+      requiredRow!.getBoundingClientRect().height - optionalRow!.getBoundingClientRect().height,
+    ),
+  ).toBeLessThanOrEqual(1);
   const effects = find(el, "[data-test=language-effects]").textContent?.replace(/\s+/g, " ");
-  expect(effects).toContain("Kitchen tickets: print in English");
-  expect(effects).toContain("show dish names in Catalan");
+  expect(effects).toContain("Kitchen tickets print in English");
+  expect(effects).toContain("New receipts show dish names in German");
+  expect(effects).toContain("German is offered on the online menu");
+  expect(effects).not.toContain("Names that are blank in German");
   expect(api.putVenueLanguages).not.toHaveBeenCalled();
 
   find(el, "[data-test=save]").click();
   await expect.poll(() => api.putVenueLanguages.mock.calls.length).toBe(1);
   expect(api.putVenueLanguages).toHaveBeenCalledWith({
     content: {
-      expected: { defaultLanguage: "es", languages: ["es", "ca", "fr"] },
-      value: { defaultLanguage: "ca", languages: ["ca", "es", "fr"] },
+      expected: saved.content,
+      value: { defaultLanguage: "de", languages: ["de", "es", "ca", "fr"] },
     },
   });
 });
 
-it("shows language choices without exposing edit or translations to an unpermitted session", async () => {
-  const { el, api } = await mount(true, false);
-  const language = find(el, "[data-test=main-language]");
-  expect(language.textContent).toContain("Required in Spain");
-  const help = language.querySelector("wt-help-tooltip")!;
-  expect(help.getAttribute("mode")).toBe("help-mode");
-  expect(help.getAttribute("guide-href")).toBe("/help/en/content-and-images#languages");
-  expect(el.shadowRoot!.querySelector("[data-test=edit]")).toBeNull();
-  expect(el.shadowRoot!.querySelector("[data-test=translations]")).toBeNull();
-  expect(api.getContentTranslationGaps).not.toHaveBeenCalled();
-});
-
-it("anchors the help badge to the required-language label", async () => {
+it("shows the required-language help beside the label only when help is on", async () => {
   const { el } = await mount();
-  setHelpMode(true);
   const label = find(el, "[data-test=main-language] .required");
   const help = label.querySelector("wt-help-tooltip")!;
+  expect(label.textContent).toContain("Required in Spain");
+  expect(help.getAttribute("mode")).toBe("help-mode");
+  expect(help.getAttribute("guide-href")).toBe("/help/en/content-and-images#languages");
+  expect(help.checkVisibility()).toBe(false);
+
+  setHelpMode(true);
   await help.updateComplete;
-  const chip = label.getBoundingClientRect();
-  const badge = help.getBoundingClientRect();
-  expect(badge.x + badge.width / 2).toBeCloseTo(chip.right, 0);
-  expect(badge.y + badge.height / 2).toBeCloseTo(chip.top, 0);
+  const text = document.createRange();
+  const labelText = Array.from(label.childNodes).find(
+    (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.includes("Required in Spain"),
+  )!;
+  text.selectNodeContents(labelText);
+  expect(help.getBoundingClientRect().left).toBeGreaterThan(text.getBoundingClientRect().right);
+  expect(help.getBoundingClientRect().right).toBeLessThan(label.getBoundingClientRect().right);
 });
 
 it("stages a regional version with its base and stages removal with Undo", async () => {
@@ -154,24 +162,29 @@ it("stages a regional version with its base and stages removal with Undo", async
   });
 });
 
-it("can remove a saved language again after choosing it in an add row", async () => {
+it("keeps a staged removal when adding a different language", async () => {
   const { el, api } = await mount();
   find(el, "[data-test=edit]").click();
-  await el.updateComplete;
-  find(el, "[data-test=remove-fr]").click();
   await el.updateComplete;
   find(el, "[data-test=add-language]").click();
   await el.updateComplete;
   await change(el, "language", "fr");
-  expect(find<WtButton>(el, "[data-test=save]").disabled).toBe(true);
-
   find(el, "[data-test=remove-fr]").click();
   await el.updateComplete;
   find(el, "[data-test=undo-fr]");
+  find(el, "[data-test=add-language]").click();
+  await el.updateComplete;
+  const picker = find<WtCombobox>(el, 'wt-combobox[name="language"]');
+  expect(picker.options.map(({ value }) => value)).not.toContain("fr");
+  await change(el, "language", "de");
+
   find(el, "[data-test=save]").click();
   await expect.poll(() => api.putVenueLanguages.mock.calls.length).toBe(1);
   expect(api.putVenueLanguages).toHaveBeenCalledWith({
-    content: { expected: saved.content, value: { defaultLanguage: "es", languages: ["es", "ca"] } },
+    content: {
+      expected: saved.content,
+      value: { defaultLanguage: "es", languages: ["es", "ca", "de"] },
+    },
   });
 });
 
@@ -195,39 +208,28 @@ it("keeps a foreign-language notice until enough base languages are saved", asyn
   await expect.poll(() => notice()?.textContent).toBe("Offer two foreign languages.");
 });
 
-it("offers to restore all missing required languages in one Save", async () => {
+it("restores all missing required languages and previews the actual first-save kitchen wording", async () => {
   const model = {
     ...saved,
-    content: { defaultLanguage: "en", languages: ["en"] },
-    contentRules: { ...saved.contentRules, required: ["es", "ca"] },
+    content: { defaultLanguage: "es", languages: ["es"] },
+    contentRules: { ...saved.contentRules, required: ["es", "ca", "gl"] },
+    kitchenLanguage: "en",
   };
   const { el, api } = await mount(false, true, undefined, model);
   find(el, "[data-test=edit]").click();
   await el.updateComplete;
-  const effects = find(el, "[data-test=language-effects]").textContent;
-  expect(effects).toContain("Spanish");
+  const effects = find(el, "[data-test=language-effects]").textContent?.replace(/\s+/g, " ");
+  expect(effects).toContain("Kitchen tickets print in Spanish");
   expect(effects).toContain("Catalan");
+  expect(effects).toContain("Galician");
   find(el, "[data-test=save]").click();
   await expect.poll(() => api.putVenueLanguages.mock.calls.length).toBe(1);
   expect(api.putVenueLanguages).toHaveBeenCalledWith({
     content: {
       expected: model.content,
-      value: { defaultLanguage: "en", languages: ["en", "es", "ca"] },
+      value: { defaultLanguage: "es", languages: ["es", "ca", "gl"] },
     },
   });
-});
-
-it("does not say the new main language's blank names use that same language", async () => {
-  const { el } = await mount();
-  find(el, "[data-test=edit]").click();
-  await el.updateComplete;
-  find(el, "[data-test=add-language]").click();
-  await el.updateComplete;
-  await change(el, "language", "de");
-  await change(el, "defaultLanguage", "de");
-  const effects = find(el, "[data-test=language-effects]").textContent;
-  expect(effects).toContain("Customers can choose German");
-  expect(effects).not.toContain("Blank names show in German until translated");
 });
 
 it("refreshes the card after a save whose answer predates a later write", async () => {

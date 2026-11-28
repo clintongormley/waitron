@@ -9,6 +9,7 @@ import {
   contentLanguageChoices,
   contentLanguageCode,
   contentLanguageDisplayName,
+  languageDisplayName,
   isRegionalContentLanguage,
   mainContentLanguages,
   resolveContentText,
@@ -31,7 +32,6 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
-import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import type { DashboardApi } from "../api/client.js";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -45,8 +45,16 @@ import { settingsCard, settingsCardStyles, settingsRows } from "../widgets/setti
 
 type Addition = { id: number; language: string; version: string };
 
-function contentName(code: string): string {
-  return contentLanguageDisplayName(code, currentLocale(), installedContentLanguagePresentation());
+function contentName(code: string, standalone = true): string {
+  const locale = currentLocale();
+  const presentation = installedContentLanguagePresentation();
+  const name = contentLanguageDisplayName(code, locale, presentation);
+  return standalone
+    ? name
+    : name.replace(
+        languageDisplayName(code, locale, true, presentation),
+        languageDisplayName(code, locale, false, presentation),
+      );
 }
 
 function otherLanguages(codes: readonly string[], main: string): string[] {
@@ -123,7 +131,8 @@ export class VenueLanguagesPanel extends LitElement {
         justify-content: space-between;
         align-items: center;
         gap: var(--wt-space-2);
-        padding: var(--wt-space-2) var(--wt-space-3);
+        min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
+        padding: var(--wt-space-1) var(--wt-space-3);
       }
       .language-row + .language-row {
         border-block-start: 1px solid var(--wt-color-border);
@@ -137,14 +146,13 @@ export class VenueLanguagesPanel extends LitElement {
         min-width: 0;
       }
       .language-row[data-new] {
-        background: var(--wt-color-surface-raised);
+        background: color-mix(in srgb, var(--wt-color-bg) 50%, var(--wt-color-surface));
       }
       .language-row[data-removed] .name {
         color: var(--wt-color-text-muted);
         text-decoration: line-through;
       }
       .required {
-        position: relative;
         display: inline-flex;
         align-items: center;
         gap: var(--wt-space-1);
@@ -153,6 +161,19 @@ export class VenueLanguagesPanel extends LitElement {
         background: var(--wt-color-field-fill);
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-bold);
+        line-height: var(--wt-space-5);
+      }
+      .required wt-help-tooltip {
+        position: static;
+        margin: 0;
+      }
+      .required wt-help-tooltip::part(guide) {
+        font-weight: var(--wt-font-weight-bold);
+        text-decoration: none;
+      }
+      [data-test="customer-languages"] p {
+        line-height: var(--wt-space-6);
       }
       form {
         display: grid;
@@ -169,13 +190,17 @@ export class VenueLanguagesPanel extends LitElement {
         border-radius: var(--wt-radius-md);
         padding: var(--wt-space-3);
         background: var(--wt-color-surface-lifted);
+        background: light-dark(
+          color-mix(in srgb, var(--wt-color-surface-lifted) 28%, var(--wt-color-surface)),
+          var(--wt-color-surface-lifted)
+        );
       }
-      .effects p + p {
+      .effects ul {
+        margin: var(--wt-space-2) 0 0;
+        padding-inline-start: var(--wt-space-5);
+      }
+      .effects li + li {
         margin-block-start: var(--wt-space-2);
-      }
-      .effects > strong {
-        display: block;
-        margin-block-end: var(--wt-space-2);
       }
       .warning {
         padding: var(--wt-space-2);
@@ -190,6 +215,7 @@ export class VenueLanguagesPanel extends LitElement {
         margin-block-start: var(--wt-space-4);
         padding-block-start: var(--wt-space-3);
         color: var(--wt-color-primary-text);
+        font-weight: var(--wt-font-weight-bold);
       }
     `,
   ];
@@ -318,10 +344,9 @@ export class VenueLanguagesPanel extends LitElement {
     const opening = this.#opening;
     const draft = this.draft;
     if (!opening || !draft || this.busy) return;
-    const initial = originalLanguages(opening);
-    const original = initial.filter((code) => !this.#removed.has(code));
+    const original = originalLanguages(opening).filter((code) => !this.#removed.has(code));
     const added = this.#additions.flatMap(({ language, version }) =>
-      version ? [language, version] : language && !initial.includes(language) ? [language] : [],
+      version ? [language, version] : language ? [language] : [],
     );
     const codes = [...new Set([...original, ...added])];
     const enabled = new Set([...codes, ...codes.map(contentLanguageCode)]);
@@ -336,8 +361,6 @@ export class VenueLanguagesPanel extends LitElement {
   }
 
   #updateAddition(id: number, next?: Addition): void {
-    const previous = this.#additions.find((row) => row.id === id);
-    if (next?.language && next.language !== previous?.language) this.#removed.delete(next.language);
     this.#additions = next
       ? this.#additions.map((row) => (row.id === id ? next : row))
       : this.#additions.filter((row) => row.id !== id);
@@ -345,11 +368,15 @@ export class VenueLanguagesPanel extends LitElement {
   }
 
   #customerChoices(opening: VenueLanguages, draft: ContentLanguages) {
-    const others = otherLanguages(originalLanguages(opening), draft.defaultLanguage);
+    const required = opening.contentRules.required;
+    const others = otherLanguages(originalLanguages(opening), draft.defaultLanguage).sort(
+      (a, b) => Number(required.includes(b)) - Number(required.includes(a)),
+    );
     const enabled = draft.languages;
     const official = opening.contentRules.official;
     const options = this.#additions.length
       ? contentLanguageChoices(currentLocale(), installedContentLanguagePresentation())
+          .filter(({ code }) => !this.#removed.has(code))
           .sort((a, b) => Number(official.includes(b.code)) - Number(official.includes(a.code)))
           .map(({ code, name }) => ({
             value: code,
@@ -377,13 +404,13 @@ export class VenueLanguagesPanel extends LitElement {
           >
             <div>
               <span class="name">${contentName(code)}</span> ${requiredLanguage(opening, code)}
-              ${isRegionalContentLanguage(code) ? html`<span class="hint"> · ${fill("content_languages.inherits", { language: contentName(base) })}</span>` : nothing}
+              ${isRegionalContentLanguage(code) ? html`<span class="hint"> · ${fill("venue_languages.inherits", { language: contentName(base, false) })}</span>` : nothing}
               ${
                 versions.length
                   ? html`<p class="hint">
                       ${fill("content_languages.remove_versions", {
                         languages: new Intl.ListFormat(currentLocale()).format(
-                          versions.map(contentName),
+                          versions.map((code) => contentName(code, false)),
                         ),
                       })}
                     </p>`
@@ -394,13 +421,16 @@ export class VenueLanguagesPanel extends LitElement {
               opening.contentRules.required.includes(code)
                 ? nothing
                 : html`<wt-button
+                    variant="ghost"
                     icon=${present ? "menu-delete" : "undo"}
                     data-test=${present ? "remove-" + code : "undo-" + code}
                     aria-label=${(present ? t("action.remove") : t("venue_languages.undo")) + " " + contentName(code)}
                     ?disabled=${this.busy || versions.length > 0}
                     @click=${() => {
-                      if (present) this.#removed.add(code);
-                      else {
+                      if (present) {
+                        this.#removed.add(code);
+                        this.#additions = this.#additions.filter((row) => row.language !== code);
+                      } else {
                         this.#removed.delete(code);
                         this.#removed.delete(base);
                       }
@@ -418,7 +448,11 @@ export class VenueLanguagesPanel extends LitElement {
             const versions =
               row.language && !row.language.includes("-")
                 ? RECIPIENT_COUNTRY_CODES.map((region) => row.language + "-" + region)
-                    .filter((code) => code === row.version || !enabled.includes(code))
+                    .filter(
+                      (code) =>
+                        code === row.version ||
+                        (!enabled.includes(code) && !this.#removed.has(code)),
+                    )
                     .map((code) => ({ value: code, label: contentName(code) }))
                     .sort((a, b) => a.label.localeCompare(b.label, currentLocale()))
                 : [];
@@ -441,6 +475,8 @@ export class VenueLanguagesPanel extends LitElement {
               <wt-combobox
                 name="regionalVersion"
                 label=${t("venue_languages.regional_version")}
+                placeholder=${t("venue_languages.no_version")}
+                show-empty-option
                 search="auto"
                 .options=${[{ value: "", label: t("venue_languages.no_version") }, ...versions]}
                 .value=${row.version}
@@ -449,6 +485,7 @@ export class VenueLanguagesPanel extends LitElement {
                   this.#updateAddition(row.id, { ...row, version: event.detail.value })}
               ></wt-combobox>
               <wt-button
+                variant="ghost"
                 icon="menu-delete"
                 ?disabled=${this.busy}
                 @click=${() => this.#updateAddition(row.id)}
@@ -511,48 +548,52 @@ export class VenueLanguagesPanel extends LitElement {
     const kitchen = wordingLanguage(opening.kitchenLanguages, main, "en");
     return html`<div class="effects" data-test="language-effects">
       <strong>${t("venue_languages.effects")}</strong>
-      ${
-        kitchen !== opening.kitchenLanguage
-          ? html`<p>
-              <b>${t("venue_languages.kitchen")}:</b> ${fill(
-                kitchen === main
-                  ? "venue_languages.kitchen_prints"
-                  : "venue_languages.kitchen_fallback",
-                {
-                  language: receiptLanguageName(kitchen, false),
-                  main: receiptLanguageName(main, false),
-                },
-              )}
-            </p>`
-          : nothing
-      }
-      ${
-        main !== oldMain
-          ? html`<p>
-                <b>${t("venue_languages.new_receipts")}:</b>
-                ${fill("venue_languages.new_receipt_names", { language: receiptLanguageName(main, false) })}
-              </p>
-              <p>
-                <b>${t("venue_languages.blank_names")}:</b>
-                ${fill("venue_languages.blank_change", { language: receiptLanguageName(main, false), old: receiptLanguageName(oldMain, false) })}
-              </p>`
-          : nothing
-      }
-      ${draft.languages
-        .filter((code) => !opening.content.languages.includes(code))
-        .map(
-          (code) =>
-            html`<p>
-              <b>${contentName(code)}:</b>
-              ${fill(code === main ? "venue_languages.added_main" : "venue_languages.added", {
-                language: contentName(code),
-                main: contentName(main),
-              })}
-            </p>`,
-        )}
-      ${opening.content.languages
-        .filter((code) => !draft.languages.includes(code))
-        .map((code) => html`<p><b>${contentName(code)}:</b> ${t("venue_languages.removed")}</p>`)}
+      <ul>
+        ${
+          kitchen !== opening.kitchenLanguage
+            ? html`<li>
+                <b>${t("venue_languages.kitchen")}</b> ${fill(
+                  kitchen === main
+                    ? "venue_languages.kitchen_prints"
+                    : "venue_languages.kitchen_fallback",
+                  {
+                    language: receiptLanguageName(kitchen, false),
+                    main: receiptLanguageName(main, false),
+                  },
+                )}
+              </li>`
+            : nothing
+        }
+        ${
+          main !== oldMain
+            ? html`<li>
+                  <b>${t("venue_languages.new_receipts")}</b>
+                  ${fill("venue_languages.new_receipt_names", { language: receiptLanguageName(main, false) })}
+                </li>
+                <li>
+                  <b>${t("venue_languages.blank_names")}</b>
+                  ${fill("venue_languages.blank_change", { language: receiptLanguageName(main, false), old: receiptLanguageName(oldMain, false) })}
+                </li>`
+            : nothing
+        }
+        ${draft.languages
+          .filter((code) => !opening.content.languages.includes(code))
+          .map(
+            (code) =>
+              html`<li>
+                <b>${contentName(code)}</b>
+                ${fill(code === main ? "venue_languages.added_main" : "venue_languages.added", {
+                  language: contentName(code, false),
+                  main: contentName(main, false),
+                })}
+              </li>`,
+          )}
+        ${opening.content.languages
+          .filter((code) => !draft.languages.includes(code))
+          .map(
+            (code) => html`<li><b>${contentName(code)}</b> ${t("venue_languages.removed")}</li>`,
+          )}
+      </ul>
     </div>`;
   }
 
@@ -666,7 +707,7 @@ export class VenueLanguagesPanel extends LitElement {
                     }}
                   >
                     ${this.missing > 0 ? fill("venue_languages.missing", { count: String(this.missing) }) : t("content_languages.completeness")}
-                    <wt-icon name="chevron-right"></wt-icon>
+                    <span aria-hidden="true">→</span>
                   </a>`
                 : nothing
             }

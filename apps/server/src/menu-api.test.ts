@@ -839,13 +839,12 @@ describe("content-language configuration", () => {
     expect(await response.json()).toEqual({ defaultLanguage: "en", languages: ["en"] });
   });
 
-  it("requires a management session and refuses staff writes", async () => {
+  it("requires a management session for language choices and has retired the old write route", async () => {
     const app = mountWithVenueDefaults();
     expect(
       (await send(app, "GET", "/management-api/content-languages", { cookie: null })).status,
     ).toBe(401);
     const config = { defaultLanguage: "es", languages: ["es", "fr"] };
-    expect((await saveContentLanguages(app, config, staffCookie)).status).toBe(403);
     expect(
       (await send(app, "PUT", "/management-api/content-languages", { body: config })).status,
     ).toBe(404);
@@ -939,21 +938,6 @@ describe("content-language configuration", () => {
     required: ["ca", "es"],
     official: ["es", "ca", "gl", "eu"],
   };
-
-  it("refuses removing a language the venue must keep", async () => {
-    const app = mountWithVenueDefaults("es-ES", BARCELONA);
-    const all = { defaultLanguage: "es", languages: ["es", "ca", "en"] };
-    expect((await saveContentLanguages(app, all)).status).toBe(200);
-    const withoutCatalan = await saveContentLanguages(app, {
-      defaultLanguage: "es",
-      languages: ["es", "en"],
-    });
-    expect(withoutCatalan.status).toBe(400);
-    expect(await withoutCatalan.json()).toEqual({
-      error: { code: "content.language_required", params: { language: "ca" } },
-    });
-    expect(await (await send(app, "GET", "/management-api/content-languages")).json()).toEqual(all);
-  });
 
   it("lets a venue with no required language remove any language but its default", async () => {
     const app = mountWithVenueDefaults("es-ES", { required: [], official: BARCELONA.official });

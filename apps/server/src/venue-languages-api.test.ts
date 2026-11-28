@@ -22,7 +22,11 @@ beforeEach(async () => {
   await withTransaction(suite.db, (tx) =>
     saveVenueFields(tx, { defaultContentLanguage: "es", contentLanguages: ["es", "en"] }, null),
   );
-  const { contentLanguageNote } = await readVenueContentLanguagePolicy(suite.db);
+  await mount();
+});
+
+async function mount() {
+  const policy = await readVenueContentLanguagePolicy(suite.db);
   app = new Hono();
   mountVenueSettingsApi(
     app,
@@ -30,12 +34,11 @@ beforeEach(async () => {
       db: suite.db,
       fiscal: venueFiscalSelection(ALL_MODULES, "ES-common").contribution!,
       venueLocale: "es-ES",
-      contentLanguageRules: { required: ["es"], official: ["es", "ca", "gl", "eu"] },
-      contentLanguageNote,
+      ...policy,
     },
     () => {},
   );
-});
+}
 
 function read(cookie = venue.managerCookie) {
   return app.request(path, { headers: { cookie } });
@@ -58,7 +61,7 @@ it("reads area wording and saves the main and offered languages in one revision"
   expect(initial.status).toBe(200);
   expect(await initial.json()).toMatchObject({
     content: spanish,
-    contentRules: { required: ["es"], official: ["es", "ca", "gl", "eu"] },
+    contentRules: { required: ["es"], official: ["es", "ca", "ca-ES-valencia", "gl", "eu"] },
     requiredNote: { area: { en: "Spain" } },
     kitchenLanguages: ["en", "es"],
   });
@@ -101,24 +104,40 @@ it("reports the kitchen wording before and after the first saved content languag
   expect(await withTransaction(suite.db, readKitchenLanguage)).toBe("es-ES");
 });
 
-it("answers the required-language explanation for the same area as its rules", async () => {
-  await withTransaction(suite.db, (tx) => saveVenueFields(tx, { province: "Barcelona" }, null));
-  const answer = await read();
-  expect(answer.status).toBe(200);
-  expect(await answer.json()).toMatchObject({
+it("answers the explanation and enforces the required languages from the same area", async () => {
+  const catalan = { defaultLanguage: "es", languages: ["es", "ca", "en"] };
+  await withTransaction(suite.db, (tx) =>
+    saveVenueFields(tx, { province: "Barcelona", contentLanguages: catalan.languages }, null),
+  );
+  const originalArea = await read();
+  expect(originalArea.status).toBe(200);
+  expect(await originalArea.json()).toMatchObject({
     contentRules: { required: ["es"] },
     requiredNote: { area: { en: "Spain" } },
   });
+
+  await mount();
+  const currentArea = await read();
+  expect(currentArea.status).toBe(200);
+  expect(await currentArea.json()).toMatchObject({
+    contentRules: { required: ["ca", "es"] },
+    requiredNote: { area: { en: "Catalonia" } },
+  });
+  const before = await stored();
+  const refused = await write({ content: { expected: catalan, value: spanish } });
+  expect(refused.status).toBe(400);
+  expect(await refused.json()).toEqual({
+    error: { code: "content.language_required", params: { language: "ca" } },
+  });
+  expect(await stored()).toEqual(before);
 });
 
-it.each([
-  ["content.language_required", { defaultLanguage: "en", languages: ["en"] }],
-  ["content.languages_invalid", { defaultLanguage: "es", languages: ["es", "en-GB"] }],
-])("preserves the refusal %s and saves no settings", async (code, value) => {
+it("preserves the invalid-list refusal and saves no settings", async () => {
   const before = await stored();
+  const value = { defaultLanguage: "es", languages: ["es", "en-GB"] };
   const refused = await write({ content: { expected: spanish, value } });
   expect(refused.status).toBe(400);
-  expect((await refused.json()).error.code).toBe(code);
+  expect((await refused.json()).error.code).toBe("content.languages_invalid");
   expect(await stored()).toEqual(before);
 });
 

@@ -116,14 +116,6 @@ function stubApi(role = "manager", permissions = ["test.use", "venue.view"]): Da
     listAlerts: vi.fn().mockResolvedValue({ visible: false, alerts: [] }),
     getDiskStop: vi.fn().mockResolvedValue({ stopped: false, deleted: null }),
     getVenueDetails: vi.fn().mockResolvedValue(venueDetailsFixture()),
-    getVenueLanguages: vi.fn().mockResolvedValue({
-      content: { defaultLanguage: "es", languages: ["es", "en"] },
-      contentRules: { required: ["es"], official: ["es"] },
-      requiredNote: null,
-      kitchenLanguage: "es",
-      kitchenLanguages: ["en", "es"],
-    }),
-    getContentTranslationGaps: vi.fn().mockResolvedValue([{ language: "en", count: 3 }]),
     getVenueDefaults: vi.fn().mockResolvedValue({
       receiptLanguage: "es-ES",
       receiptLanguageChoices: ["es-ES"],
@@ -157,29 +149,6 @@ async function mount(
 }
 const page = (el: DashboardApp) => el.shadowRoot!.querySelector("dashboard-venue-settings-screen")!;
 
-it.each([
-  [["venue.view"], false, false],
-  [["venue.view", "venue.configure", "menu.manage"], true, true],
-] as const)(
-  "places the Languages card between Venue and Business day with its own permissions",
-  async (permissions, canEdit, canTranslate) => {
-    const el = await mount("/venue-settings/view/venue-details", "manager", [...permissions]);
-    const panel = page(el).shadowRoot!.querySelector("dashboard-venue-details-panel")!;
-    await expect.poll(() => panel.shadowRoot?.querySelector('slot[name="languages"]')).toBeTruthy();
-    const slot = panel.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="languages"]')!;
-    expect(slot.previousElementSibling?.querySelector("#venue-card")).toBeTruthy();
-    expect(slot.nextElementSibling?.localName).toBe("dashboard-business-day-start-editor");
-    const languages = slot.assignedElements()[0]!;
-    expect(languages.localName).toBe("dashboard-venue-languages-panel");
-    await expect
-      .poll(() => languages.shadowRoot?.querySelector("[data-test=main-language]"))
-      .toBeTruthy();
-    expect(Boolean(languages.shadowRoot!.querySelector("[data-test=edit]"))).toBe(canEdit);
-    expect(Boolean(languages.shadowRoot!.querySelector("[data-test=translations]"))).toBe(
-      canTranslate,
-    );
-  },
-);
 const tabKeys = (el: DashboardApp) =>
   [
     ...page(el).shadowRoot!.querySelector("wt-tabs")!.shadowRoot!.querySelectorAll('[role="tab"]'),

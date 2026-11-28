@@ -42,7 +42,8 @@ import {
 } from "@waitron/shared";
 import { createErrorBoundary, readJsonBody, requireManagementSession } from "@waitron/server-kit";
 import { queueBankAccountChangedMail } from "./bank-account-mail.js";
-import { KITCHEN_TICKET_WORDS, kitchenLanguageFor } from "./i18n/kitchen-ticket.js";
+import { KITCHEN_TICKET_WORDS } from "./i18n/kitchen-ticket.js";
+import { configuredKitchenLanguage } from "./kitchen-language.js";
 import type { Logger } from "./logger.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { readVenueReceiptLanguageRules } from "./venue-locale.js";
@@ -284,7 +285,7 @@ export function mountVenueSettingsApi(
     content: contentFor(configured),
     contentRules,
     requiredNote: deps.contentLanguageNote ?? null,
-    kitchenLanguage: kitchenLanguageFor(configured?.defaultLanguage ?? FALLBACK_LOCALE),
+    kitchenLanguage: configuredKitchenLanguage(configured),
     kitchenLanguages: Object.keys(KITCHEN_TICKET_WORDS),
   });
   app.get("/management-api/venue-languages", (c) =>

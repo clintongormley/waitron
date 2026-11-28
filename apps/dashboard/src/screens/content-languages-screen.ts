@@ -208,7 +208,7 @@ export class ContentLanguagesScreen extends LitElement {
               language: languageDisplayName(
                 code,
                 currentLocale(),
-                true,
+                false,
                 installedContentLanguagePresentation(),
               ),
             });
