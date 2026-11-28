@@ -258,10 +258,14 @@ describe("the customer menu Online preview", () => {
     await expect
       .element(page.getByText("Almond dressing", { exact: false }))
       .not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole("button", { name: "Roast pepper", exact: true }))
+      .toHaveAccessibleDescription("Fish");
+    await expect
+      .element(page.getByRole("button", { name: "House bread", exact: true }))
+      .toHaveAccessibleDescription("");
     const pepper = page.getByText("Roast pepper", { exact: true }).element();
     const bread = page.getByText("House bread", { exact: true }).element();
-    const breadDeclarations = bread.closest(".dish")!.querySelector(".declarations")!;
-    expect(breadDeclarations.textContent?.trim()).toBe("");
     expect(bread.getBoundingClientRect().left).toBeGreaterThan(pepper.getBoundingClientRect().left);
     const dish = pepper.closest(".dish")!;
     const priceLabel = dish.querySelector(".price")!;
@@ -323,18 +327,23 @@ describe("the customer menu Online preview", () => {
         const button = dish.element();
         const dishAtCentre = () => {
           const { left, top, width, height } = button.getBoundingClientRect();
-          return customer.shadowRoot!.elementFromPoint(left + width / 2, top + height / 2);
+          const hit = customer.shadowRoot!.elementFromPoint(left + width / 2, top + height / 2);
+          return button.contains(hit);
         };
         button.scrollIntoView({ block: "center", inline: "center" });
         button.focus({ preventScroll: true });
         if (height < 700)
           scroller.scrollTop +=
             button.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom + 20;
+        else {
+          // Start off-centre so an extra scroll changes the saved position.
+          scroller.scrollTop += 25;
+        }
         const top = scroller.scrollTop;
         const left = scroller.scrollLeft;
         expect(top).toBeGreaterThan(0);
         if (size === "Computer") expect(left).toBeGreaterThan(0);
-        expect(dishAtCentre() === button).toBe(true);
+        expect(dishAtCentre()).toBe(true);
         await userEvent.keyboard("{Enter}");
         const heading = page.getByRole("heading", { name: "Roast pepper", exact: true });
         await expect.element(heading).toBeVisible();
@@ -352,7 +361,7 @@ describe("the customer menu Online preview", () => {
           expect(scroller.scrollTop).toBe(top);
           expect(scroller.scrollLeft).toBe(left);
         }
-        expect(dishAtCentre() === button).toBe(true);
+        expect(dishAtCentre()).toBe(true);
         expect(customer.shadowRoot!.activeElement).toBe(button);
         expect(location.pathname + location.hash).toBe(address);
       } finally {

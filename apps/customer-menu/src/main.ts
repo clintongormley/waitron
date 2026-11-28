@@ -6,7 +6,7 @@ export function mountCustomerMenu(doc: Document): void {
   const data = doc.getElementById("customer-menu-data")?.textContent;
   const main = doc.getElementById("customer-menu");
   if (!data || !main) return;
-  const { address, defaultLanguage, photos, menu, photoUrls, appearance } = JSON.parse(
+  const { address, defaultLanguage, photos, menu, photoUrls, logoUrl, appearance } = JSON.parse(
     data,
   ) as CustomerMenuSnapshot;
   doc.documentElement.lang = menu.language;
@@ -21,7 +21,7 @@ export function mountCustomerMenu(doc: Document): void {
   page.defaultLanguage = defaultLanguage;
   page.photos = photos;
   page.appearance = prepared;
-  page.photoSource = (reference) => photoUrls[reference];
+  page.photoSource = (reference, use) => (use === "logo" ? logoUrl : photoUrls[reference]);
 
   if (menu.languages.length > 1) {
     const words = guestMenuWords(menu.language, defaultLanguage);

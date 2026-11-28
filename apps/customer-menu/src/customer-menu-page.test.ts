@@ -1,4 +1,4 @@
-import type { PublicGuestMenu } from "@waitron/shared";
+import { guestMenuWords, type PublicGuestMenu } from "@waitron/shared";
 import { contrastRatio, hexToRgb } from "@waitron/ui-core/theme";
 import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
 import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
@@ -43,6 +43,135 @@ afterEach(async () => {
 });
 
 describe("Customer menu page", () => {
+  it("applies optional capitals to dish names without changing their text", async () => {
+    const { customer } = await openMenu(published().menu);
+    const name = customer.shadowRoot!.querySelector(".dish .entry-name")!;
+    customer.appearance = prepared({ uppercaseNames: true });
+    await customer.updateComplete;
+    expect(name.textContent?.trim()).toBe("Roast pepper");
+    expect(getComputedStyle(name).textTransform).toBe("uppercase");
+    customer.appearance = prepared({ uppercaseNames: false });
+    await customer.updateComplete;
+    expect(getComputedStyle(name).textTransform).toBe("none");
+  });
+
+  it("wraps a dish's final word with its allergen in a narrow column", async () => {
+    const offer = published();
+    const section = offer.menu.members[1]!;
+    if (section.kind !== "section") throw new Error("Missing dish section");
+    section.members[0]!.name = "Wood-fired pepper";
+    const canvas = document.createElement("div");
+    canvas.style.inlineSize = "700px";
+    const { customer } = await openMenu(offer.menu, "light", false, canvas);
+    customer.photos = "none";
+    customer.appearance = prepared({ uppercaseNames: true });
+    await customer.updateComplete;
+    const name = page.getByRole("button", { name: "Wood-fired pepper", exact: true });
+    await expect.element(name, { timeout: 1000 }).toHaveAccessibleDescription("Fish");
+    const fish = customer.shadowRoot!.querySelector(".dish wt-icon[name='allergen-fish']")!;
+    const text = document.createTreeWalker(name.element(), NodeFilter.SHOW_TEXT);
+    while (text.nextNode() && !text.currentNode.textContent?.includes("pepper")) continue;
+    const word = document.createRange();
+    const start = text.currentNode.textContent!.indexOf("pepper");
+    word.setStart(text.currentNode, start);
+    word.setEnd(text.currentNode, start + "pepper".length);
+    const wordBox = word.getBoundingClientRect();
+    const iconBox = fish.getBoundingClientRect();
+    expect(iconBox.top).toBeLessThan(wordBox.bottom);
+    expect(iconBox.left).toBeGreaterThanOrEqual(wordBox.right - 1);
+  });
+
+  it("draws lines only between adjacent dishes in a narrow menu", async () => {
+    await page.viewport(390, 650);
+    const { customer } = await openMenu(published().menu);
+    const [row, last] = customer.shadowRoot!.querySelectorAll(".dish");
+    expect(getComputedStyle(row!).borderBlockEndStyle).toBe("none");
+    customer.appearance = prepared({ dishLines: true });
+    await customer.updateComplete;
+    expect(getComputedStyle(row!).borderBlockEndStyle).toBe("solid");
+    const lightLine = getComputedStyle(row!).borderBlockEndColor;
+    customer.appearance = prepared({ ...menuAppearances.dark, dishLines: true });
+    await customer.updateComplete;
+    expect(getComputedStyle(row!).borderBlockEndColor).not.toBe(lightLine);
+    const article = customer.shadowRoot!.querySelector("article")!;
+    expect(getComputedStyle(row!).borderBlockEndColor).not.toBe(
+      getComputedStyle(article).borderBlockEndColor,
+    );
+    expect(getComputedStyle(last!).borderBlockEndStyle).toBe("none");
+  });
+
+  it("draws matching lines under the dishes in a wide row", async () => {
+    await page.viewport(1200, 650);
+    const { customer } = await openMenu(published().menu);
+    customer.appearance = prepared({ dishLines: true });
+    await customer.updateComplete;
+    const dishes = [...customer.shadowRoot!.querySelectorAll(".dish")];
+    expect(dishes.map((dish) => getComputedStyle(dish).borderBlockEndStyle)).toEqual([
+      "solid",
+      "solid",
+    ]);
+    expect(dishes[0]!.getBoundingClientRect().bottom).toBeCloseTo(
+      dishes[1]!.getBoundingClientRect().bottom,
+    );
+  });
+
+  it.each(["light", "dark"] as const)(
+    "uses the %s menu's dish divider for set-menu and dish choices",
+    async (scheme) => {
+      await page.viewport(390, 650);
+      const { customer } = await openMenu(published().menu);
+      customer.appearance = prepared({ ...menuAppearances[scheme], dishLines: true });
+      await customer.updateComplete;
+      const dish = customer.shadowRoot!.querySelector(".dish")!;
+      const divider = getComputedStyle(dish).borderBlockEndColor;
+
+      await page.getByRole("button", { name: "Two courses", exact: true }).click();
+      const choice = page.getByText("Side salad", { exact: true }).element().closest("li")!;
+      expect(getComputedStyle(choice).borderBlockEndColor).toBe(divider);
+
+      await page.getByRole("button", { name: "Back to menu" }).click();
+      await page.getByRole("button", { name: "Roast pepper", exact: true }).click();
+      const detailDividers = ["Variants", "Sides"].map((name) => {
+        const heading = page.getByRole("heading", { name, exact: true }).element();
+        const row = heading.nextElementSibling!.firstElementChild!;
+        return getComputedStyle(row).borderBlockEndColor;
+      });
+      expect(detailDividers).toEqual([divider, divider]);
+    },
+  );
+
+  it("loads the bundled Noto Sans only where it was chosen", async () => {
+    const { customer } = await openMenu(published().menu);
+    customer.appearance = prepared({ textFont: "noto-sans", headingFont: "serif" });
+    await customer.updateComplete;
+    const article = customer.shadowRoot!.querySelector("article")!;
+    expect(getComputedStyle(article).fontFamily).toContain("Waitron Menu Noto Sans");
+    expect(getComputedStyle(article.querySelector("h2")!).fontFamily).toContain("Georgia");
+    const sample = guestMenuWords("es", "en").text.noDishes!;
+    const fonts = await document.fonts.load('600 16px "Waitron Menu Noto Sans"', sample);
+    expect(fonts.map(({ status }) => status)).toEqual(["loaded"]);
+  });
+
+  it("draws the selected header logo even when dish photos are off", async () => {
+    const { customer } = await openMenu(published().menu);
+    const logoImage = `${"cd".repeat(32)}.png`;
+    customer.photos = "none";
+    customer.appearance = prepared({ logoImage });
+    await customer.updateComplete;
+    const logo = customer.shadowRoot!.querySelector("header img");
+    expect(logo?.getAttribute("src")).toBe(photo);
+    expect(logo?.getAttribute("alt")).toBe("Lunch for guests");
+    const heading = page.getByRole("heading", { name: "Lunch for guests", exact: true });
+    await expect.element(heading).toBeVisible();
+    expect(heading.element().textContent?.trim()).toBe("");
+    expect(getComputedStyle(logo!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(customer.shadowRoot!.querySelector(".dish img")).toBeNull();
+    customer.appearance = prepared({});
+    await customer.updateComplete;
+    expect(customer.shadowRoot!.querySelector("header img")).toBeNull();
+    await expect.element(heading).toHaveTextContent("Lunch for guests");
+  });
+
   it("uses the supplied heading and text fonts independently and clears them with the style", async () => {
     const { customer } = await openMenu(published().menu);
     const article = customer.shadowRoot!.querySelector("article")!;
@@ -469,7 +598,7 @@ describe("Customer menu page", () => {
     await expect.element(diet).toBeVisible();
     const description = page.getByText("Wood-fired with olive oil", { exact: true }).first();
     const muted = getComputedStyle(description.element()).color;
-    const dish = page.getByText("Roast pepper", { exact: true }).element();
+    const dish = page.getByRole("button", { name: "Roast pepper", exact: true }).element();
     expect(muted).not.toBe(getComputedStyle(dish).color);
     expect(getComputedStyle(allergen.element()).color).toBe(muted);
     expect(getComputedStyle(diet.element()).color).toBe(muted);
@@ -657,7 +786,12 @@ describe("Customer menu page", () => {
     "keeps the standalone menu and its details accessible in %s",
     async (theme) => {
       const { customer, host } = await openMenu(published().menu, theme, true);
-      customer.appearance = prepared(menuAppearances[theme]);
+      customer.appearance = prepared({
+        ...menuAppearances[theme],
+        uppercaseNames: true,
+        dishLines: true,
+        logoImage: `${"cd".repeat(32)}.png`,
+      });
       await customer.updateComplete;
       const canvas = customer.shadowRoot!.querySelector<HTMLElement>("article")!;
       await expectNoA11yViolations(host);

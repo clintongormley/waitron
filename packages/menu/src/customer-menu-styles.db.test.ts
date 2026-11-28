@@ -104,7 +104,7 @@ describe("readCustomerMenuStyles", () => {
         id: f.defaultId,
         name: "House",
         isDefault: true,
-        appearance: defaultAppearance,
+        appearance: { ...defaultAppearance, logoImage: houseLogo },
         affectedMenus: [
           { id: f.breakfast.id, name: "Breakfast" },
           { id: f.brunch.id, name: "Brunch" },
@@ -115,7 +115,7 @@ describe("readCustomerMenuStyles", () => {
         id: f.terraceId,
         name: "Terrace",
         isDefault: false,
-        appearance: terraceAppearance,
+        appearance: { ...terraceAppearance, logoImage: terraceLogo },
         affectedMenus: [{ id: f.dinner.id, name: "Dinner" }],
       },
     ]);
@@ -161,7 +161,7 @@ describe("writeCustomerMenuStyle", () => {
       id: f.terraceId,
       name: "Terrace",
       isDefault: false,
-      appearance,
+      appearance: { ...appearance, logoImage: terraceLogo },
       affectedMenus: [{ id: f.dinner.id, name: "Dinner" }],
     });
     const stored = await fx.db
@@ -193,7 +193,7 @@ describe("writeCustomerMenuStyle", () => {
       id: expect.any(String),
       name: "Garden",
       isDefault: false,
-      appearance: { textFont: "system" },
+      appearance: { textFont: "system", logoImage: terraceLogo },
       affectedMenus: [],
     });
     expect(created.id).not.toBe(f.terraceId);
@@ -247,8 +247,8 @@ describe("customerMenuAppearanceFor", () => {
 
     const read = (menuId: string) => app((tx) => customerMenuAppearanceFor(tx, menuId));
 
-    expect(await read(f.menuId)).toEqual(terraceAppearance);
-    expect(await read(f.brunch.id)).toEqual(defaultAppearance);
+    expect(await read(f.menuId)).toEqual({ ...terraceAppearance, logoImage: terraceLogo });
+    expect(await read(f.brunch.id)).toEqual({ ...defaultAppearance, logoImage: houseLogo });
     expect(await read("missing-menu")).toBeUndefined();
   });
 });

@@ -7,6 +7,7 @@ import { eq, type Logger } from "drizzle-orm";
 import {
   withTransaction,
   CORE_MIGRATIONS,
+  customerMenuStyles,
   customThemes,
   departments,
   menus,
@@ -86,7 +87,7 @@ describe("image library", () => {
       );
       const selects = vi.spyOn(tx, "select");
       expect((await readImage(tx, image.image.id)).usageCount).toBe(0);
-      expect(selects).toHaveBeenCalledTimes(7);
+      expect(selects).toHaveBeenCalledTimes(8);
       selects.mockRestore();
     });
   });
@@ -1107,6 +1108,30 @@ it("keeps receipt and theme logos out of Not used and counts both slots of one t
       total: 0,
       unusedTotal: 0,
     });
+  });
+});
+
+it("counts a customer menu logo and names the style blocking deletion", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { image } = await uploadImage(tx, { image: photo, names: { en: "Logo" } }, {});
+    const [style] = await tx
+      .insert(customerMenuStyles)
+      .values({
+        name: "Lunch style",
+        nameKey: "lunch style",
+        appearance: {},
+        logoImage: image.filename,
+      })
+      .returning({ id: customerMenuStyles.id });
+    const uses = [{ kind: "customer_menu_style", id: style!.id, name: "Lunch style" }];
+    expect(await listImages(tx, { show: "unused" })).toEqual({
+      images: [],
+      total: 0,
+      unusedTotal: 0,
+    });
+    expect((await listImages(tx, {})).images[0]!.usageCount).toBe(1);
+    expect((await readImage(tx, image.id)).usageCount).toBe(1);
+    expect(await deleteImage(tx, image.id, "manager-ana")).toEqual({ deleted: false, uses });
   });
 });
 

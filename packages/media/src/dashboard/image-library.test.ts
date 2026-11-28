@@ -2263,7 +2263,20 @@ it("shows a theme's logo use as 'Logo of theme {name}', linking to the Appearanc
   expect(client.deleteImage).not.toHaveBeenCalled();
 });
 
-it.each(["departments", "custom_themes"])(
+it("links a customer menu logo use to Menus before the image can be deleted", async () => {
+  const client = api();
+  client.getImage.mockResolvedValue({
+    image: { ...image, usageCount: 1 },
+    uses: [{ kind: "customer_menu_style", id: "s1", name: "Lunch" }],
+  });
+  await mount(client);
+  click("[data-test=delete-one]");
+  const link = page.getByRole("link", { name: "Customer menu style Lunch logo", exact: true });
+  await expect.element(link).toHaveAttribute("href", "/menus");
+  expect(el.shadowRoot!.querySelector('[data-test="confirm-delete"]')).toBeNull();
+});
+
+it.each(["departments", "custom_themes", "customer_menu_styles"])(
   "refreshes image counts passively when %s changes",
   async (type) => {
     const liveData = new LiveData();

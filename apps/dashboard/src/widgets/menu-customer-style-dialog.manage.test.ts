@@ -57,7 +57,13 @@ async function mount(
   const { el } = await mountWidget<MenuCustomerStyleDialog>(
     "dashboard-menu-customer-style-dialog",
     {
-      api: { saveCustomerStyle, manageCustomerStyle },
+      api: {
+        saveCustomerStyle,
+        manageCustomerStyle,
+        async imageLibraryRequest() {
+          throw new Error("Unexpected image library request");
+        },
+      },
       readApi: {
         getCustomerStyles: async () => options.styles ?? [venueDefault(), terrace],
         getCustomerPreview: async () => ({ state: "unpublished" }),

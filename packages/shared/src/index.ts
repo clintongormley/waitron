@@ -593,6 +593,8 @@ export {
   CUSTOMER_MENU_PHOTO_SIZES,
   isCustomerMenuAddress,
   type CustomerMenuAppearance,
+  type CustomerMenuFont,
+  type CustomerMenuStyleAppearance,
   type CustomerMenuOnlineSettings,
   type CustomerMenuPhotoSize,
   type CustomerMenuPreview,

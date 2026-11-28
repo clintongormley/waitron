@@ -1,3 +1,4 @@
+import "./customer-menu-font.css";
 import {
   ALLERGEN_CODES,
   DIETARY_LABELS,
@@ -68,8 +69,12 @@ function allergenLabels(allergens: GuestDeclarations["allergens"], { text }: Wor
   );
 }
 
-function declarations({ allergens, dietary }: GuestDeclarations, { language, text }: Words) {
-  return html`<span class="declarations" lang=${language}>
+function declarations(
+  { allergens, dietary }: GuestDeclarations,
+  { language, text }: Words,
+  id: string,
+) {
+  return html`<span class="declarations" lang=${language} id=${id}>
     ${allergenLabels(allergens, { language, text }).map(
       ({ code, kinds, label }) =>
         html`<span>
@@ -298,6 +303,7 @@ export class CustomerMenuPage extends LitElement {
   @property({ type: Boolean, reflect: true }) standalone = false;
   @property({ attribute: false }) photoSource?: (
     image: string,
+    use: "dish" | "logo",
   ) => string | DirectiveResult | undefined;
   @property({ reflect: true }) photos: CustomerMenuPhotoSize = "large";
   @property({ attribute: false }) defaultLanguage = "en";
@@ -420,17 +426,31 @@ export class CustomerMenuPage extends LitElement {
       box.left + box.width / 2,
       box.top + box.height / 2,
     );
-    if (hit !== button) button.scrollIntoView({ block: "center", inline: "nearest" });
+    if (!button.contains(hit)) button.scrollIntoView({ block: "center", inline: "nearest" });
     button.focus({ preventScroll: true });
   }
 
-  #entryName(member: MenuEntry) {
+  #entryName(member: MenuEntry, context?: { words: Words; declarationsId: string }) {
+    const hasDeclarations =
+      member.kind === "product" &&
+      context &&
+      (member.dietary.length || Object.keys(member.allergens ?? {}).length);
+    const finalWord = hasDeclarations ? member.name.match(/\S+$/) : null;
     return html`<button
       class="entry-name"
       type="button"
+      aria-label=${finalWord ? member.name : nothing}
+      aria-describedby=${finalWord && context ? context.declarationsId : nothing}
       @click=${(event: MouseEvent) => void this.#openDetail(member, event)}
     >
-      ${member.name}
+      ${
+        finalWord && member.kind === "product" && context
+          ? html`${member.name.slice(0, finalWord.index)}<span class="entry-tail"
+                >${finalWord[0]}
+                ${declarations(member, context.words, context.declarationsId)}</span
+              >`
+          : member.name
+      }
     </button>`;
   }
 
@@ -503,7 +523,7 @@ export class CustomerMenuPage extends LitElement {
 
   #photo(reference: string | null) {
     if (this.photos !== "none" && reference && MEDIA_FILENAME.test(reference))
-      return this.photoSource?.(reference);
+      return this.photoSource?.(reference, "dish");
     return undefined;
   }
 
@@ -533,6 +553,7 @@ export class CustomerMenuPage extends LitElement {
         : words.text.noFilteredDishes;
     const money = (value: string) => formatMoney(value, menu.language);
     let firstPhoto = true;
+    let dishIndex = 0;
 
     const members = (items: PageMember[], level: number): TemplateResult =>
       html` <div class="members">
@@ -577,7 +598,7 @@ export class CustomerMenuPage extends LitElement {
                 <div>
                   <div class="dish-heading">
                     <div class="dish-name">
-                      ${this.#entryName(member)} ${declarations(member, words)}
+                      ${this.#entryName(member, { words, declarationsId: `dish-declarations-${dishIndex++}` })}
                     </div>
                     ${member.description ? html`<p class="description">${member.description}</p>` : nothing}
                     ${hasCautionedChoice(member, this.excluded) ? html`<p class="description" lang=${words.language}>${words.text.checkChoices}</p>` : nothing}
@@ -601,9 +622,16 @@ export class CustomerMenuPage extends LitElement {
       </div>`;
     const photo = detail?.member.kind === "product" ? detail.member.image : null;
     const detailImage = this.#photo(photo);
+    const logoImage = this.appearance?.logoImage;
+    const logo =
+      logoImage && MEDIA_FILENAME.test(logoImage)
+        ? this.photoSource?.(logoImage, "logo")
+        : undefined;
     return html`<article
       lang=${menu.language}
       data-theme=${this.appearance?.scheme ?? "light"}
+      ?data-uppercase-names=${this.appearance?.uppercaseNames === true}
+      ?data-dish-lines=${this.appearance?.dishLines === true}
       style=${styleMap(this.appearance?.tokens ?? {})}
     >
       ${
@@ -629,7 +657,11 @@ export class CustomerMenuPage extends LitElement {
       <div ?hidden=${detail !== undefined}>
         <header>
           <div class="title-row">
-            ${staticHtml`<${titleTag} class="menu-title">${menu.name}</${titleTag}>`}
+            ${staticHtml`<${titleTag} class="menu-title">${
+              logo
+                ? html`<img class="menu-logo" src=${logo} alt=${menu.name} fetchpriority="high" />`
+                : menu.name
+            }</${titleTag}>`}
             <slot name="header-actions"></slot>
           </div>
           <search lang=${words.language}>

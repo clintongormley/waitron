@@ -1,7 +1,7 @@
 import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
 import {
   isStoredColor,
-  type CustomerMenuAppearance,
+  type CustomerMenuStyleAppearance,
   type CustomerMenuPhotoSize,
   type CustomerMenuStyle,
   type CustomerMenuStyleCommand,
@@ -20,6 +20,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-modal.js";
+import "@waitron/ui/src/components/wt-segmented-control.js";
 import { contrastRatio } from "@waitron/ui-core/theme";
 import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
 import { LitElement, css, html, nothing } from "lit";
@@ -30,6 +31,8 @@ import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { colourValueField, colourValueStyles } from "./color-field.js";
 import { fixLineStyles } from "./fix-line-styles.js";
+import type { ImageUploader } from "./image-upload.js";
+import "./image-upload.js";
 import type { CustomerStyleChange } from "./menu-online-save.js";
 import "./menu-online-preview.js";
 
@@ -42,7 +45,8 @@ const colors = ["pageColor", "textColor", "headingColor"] as const;
 const fonts = ["headingFont", "textFont"] as const;
 type Color = (typeof colors)[number];
 type Font = (typeof fonts)[number];
-type Draft = { -readonly [K in keyof CustomerMenuAppearance]: CustomerMenuAppearance[K] };
+type DisplayChoice = "uppercaseNames" | "dishLines";
+type Draft = { -readonly [K in keyof CustomerMenuStyleAppearance]: CustomerMenuStyleAppearance[K] };
 
 @customElement("dashboard-menu-customer-style-dialog")
 export class MenuCustomerStyleDialog extends LitElement {
@@ -85,11 +89,27 @@ export class MenuCustomerStyleDialog extends LitElement {
         align-content: start;
         gap: var(--wt-space-3);
       }
+      .logo-field {
+        border: 0;
+        margin: 0;
+        min-inline-size: 0;
+        padding: 0;
+      }
+      .logo-field legend {
+        padding: 0;
+        margin-block-end: var(--wt-space-1);
+        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-medium);
+      }
       .fields p:not(.warning) {
         margin: 0;
       }
       .colour-value > wt-input {
         flex-grow: 1;
+      }
+      .error {
+        color: var(--wt-color-danger);
+        font-size: var(--wt-font-size-sm);
       }
       .fonts {
         display: grid;
@@ -114,7 +134,8 @@ export class MenuCustomerStyleDialog extends LitElement {
     `,
   ];
 
-  @property({ attribute: false }) api!: Pick<MenuApi, "saveCustomerStyle" | "manageCustomerStyle">;
+  @property({ attribute: false }) api!: Pick<MenuApi, "saveCustomerStyle" | "manageCustomerStyle"> &
+    ImageUploader;
   @property({ attribute: false }) readApi!: Pick<
     MenuApi,
     "getCustomerPreview" | "getCustomerStyles"
@@ -149,6 +170,9 @@ export class MenuCustomerStyleDialog extends LitElement {
       equal: (a, b) =>
         a.name === b.name &&
         colors.every((key) => a.appearance[key] === b.appearance[key]) &&
+        (a.appearance.logoImage ?? null) === (b.appearance.logoImage ?? null) &&
+        (a.appearance.uppercaseNames ?? false) === (b.appearance.uppercaseNames ?? false) &&
+        (a.appearance.dishLines ?? false) === (b.appearance.dishLines ?? false) &&
         fonts.every((key) => (a.appearance[key] ?? "system") === (b.appearance[key] ?? "system")),
       restore: ({ appearance, name }) => {
         this.draft = appearance;
@@ -361,15 +385,16 @@ export class MenuCustomerStyleDialog extends LitElement {
     try {
       saved = await this.api.saveCustomerStyle(this.menuId, style.id, this.draft, name);
     } catch (error) {
+      this.busy = false;
       if (this.isConnected) {
         this.refusal = error;
         this.#feedback.newRefusal();
-        if (fieldOf(error) === "name") await this.#feedback.focus(this.renderRoot);
+        if (fieldOf(error) === "name" || (fieldOf(error) === "logoImage" && name === undefined))
+          await this.#feedback.focus(this.renderRoot);
       }
       return;
-    } finally {
-      this.busy = false;
     }
+    this.busy = false;
     if (!this.isConnected) return;
     const styles = this.styles ?? [];
     this.styles =
@@ -425,6 +450,7 @@ export class MenuCustomerStyleDialog extends LitElement {
       .options=${[
         { value: "system", label: t("appearance.typeface.system") },
         { value: "serif", label: t("appearance.typeface.serif") },
+        { value: "noto-sans", label: "Noto Sans" },
       ]}
       search="never"
       ?disabled=${this.busy}
@@ -435,7 +461,24 @@ export class MenuCustomerStyleDialog extends LitElement {
     ></wt-combobox>`;
   }
 
-  #content(errors: Partial<Record<Color, string>>) {
+  #displayChoice(key: DisplayChoice, off: string, on: string) {
+    return html`<wt-segmented-control
+      name=${key}
+      label=${t(`customer_menu.style.${key}`)}
+      .value=${this.draft[key] ? "on" : "off"}
+      .options=${[
+        { value: "off", label: off },
+        { value: "on", label: on },
+      ]}
+      ?disabled=${this.busy}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+        event.stopPropagation();
+        this.#edit(key, event.detail.value === "on");
+      }}
+    ></wt-segmented-control>`;
+  }
+
+  #content(errors: Partial<Record<Color, string>>, logoError: string) {
     const selected = this.#selected;
     if (!selected) {
       return this.styles !== undefined
@@ -495,11 +538,30 @@ export class MenuCustomerStyleDialog extends LitElement {
           ${this.#swatches(tokens)}
           ${names ? html`<span class="style-label">${fill("customer_menu.style.affected", { menus: names })}</span>` : nothing}
         </div>
+        <fieldset class="logo-field">
+          <legend>${t("appearance.logo")}</legend>
+          <dashboard-image-upload
+            name="logoImage"
+            venue-logo
+            .api=${this.api}
+            .image=${this.draft.logoImage ?? null}
+            .draftParent=${this.#scope?.id}
+            .disabled=${this.busy}
+            .invalid=${Boolean(logoError)}
+            @image-changed=${(event: CustomEvent<{ image: string | null }>) => {
+              event.stopPropagation();
+              this.#edit("logoImage", event.detail.image);
+            }}
+          ></dashboard-image-upload>
+          ${logoError ? html`<p class="error" data-field-error="logoImage">${logoError}</p>` : nothing}
+        </fieldset>
         <div class="fonts">${this.#font("headingFont")} ${this.#font("textFont")}</div>
         <p>${t("customer_menu.style.default_colour")}</p>
         ${this.#color("pageColor", page, errors.pageColor ?? "")}
         ${this.#color("textColor", text, errors.textColor ?? "", contrastRatio(text, page) < 4.5 ? t("customer_menu.style.text_contrast") : undefined)}
         ${this.#color("headingColor", heading, errors.headingColor ?? "", contrastRatio(heading, page) < 4.5 ? t("customer_menu.style.heading_contrast") : undefined)}
+        ${this.#displayChoice("uppercaseNames", t("customer_menu.style.plain"), t("customer_menu.style.capitals"))}
+        ${this.#displayChoice("dishLines", t("customer_menu.style.no_lines"), t("customer_menu.style.between_dishes"))}
       </div>
       <dashboard-menu-online-preview
         class="preview"
@@ -574,13 +636,28 @@ export class MenuCustomerStyleDialog extends LitElement {
       refusalField === "name" && this.#feedback.shows("name")
         ? codeMessage(codeOf(this.refusal))
         : "";
+    const logoError =
+      refusalField === "logoImage" && this.#feedback.shows("logoImage")
+        ? t("customer_menu.style.logo_missing")
+        : "";
+    const logoFieldError = this.copyName === null ? logoError : "";
     const formError =
-      this.refusal && !colorRefusal && refusalField !== "name" && this.#feedback.shows("_form")
-        ? this.#formRefusal()
-        : undefined;
+      logoError && this.copyName !== null
+        ? logoError
+        : this.refusal &&
+            !colorRefusal &&
+            !logoError &&
+            refusalField !== "name" &&
+            this.#feedback.shows("_form")
+          ? this.#formRefusal()
+          : undefined;
     const error = this.#feedback.message(
-      { ...errors, name: nameError, _form: formError },
-      new Set([...Object.keys(errors), ...(nameError ? ["name"] : [])]),
+      { ...errors, name: nameError, logoImage: logoFieldError, _form: formError },
+      new Set([
+        ...Object.keys(errors),
+        ...(nameError ? ["name"] : []),
+        ...(logoFieldError ? ["logoImage"] : []),
+      ]),
       t("form.fix_fields"),
     );
     const renaming = this.managing === "rename";
@@ -643,7 +720,7 @@ export class MenuCustomerStyleDialog extends LitElement {
             ></wt-input>`
           : confirming
             ? html`<p role="status">${this.#managementMessage()}</p>`
-            : this.#content(errors)
+            : this.#content(errors, logoFieldError)
       }
       <wt-form-actions slot="footer" .error=${error}>
         <wt-button

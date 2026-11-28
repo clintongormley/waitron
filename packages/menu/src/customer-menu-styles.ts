@@ -1,9 +1,10 @@
-import { customerMenuStyles, menus, type Transaction } from "@waitron/db";
+import { customerMenuStyles, mediaImages, menus, type Transaction } from "@waitron/db";
 import {
   AppError,
   isStoredColor,
   type CustomerMenuAppearance,
   type CustomerMenuStyle,
+  type CustomerMenuStyleAppearance,
   type CustomerMenuStyleCommand,
 } from "@waitron/shared";
 import { and, eq, ne, isNotNull, isNull, or } from "drizzle-orm";
@@ -12,7 +13,8 @@ import { assertMenuWritable } from "./delete.js";
 import { refuseSetMenu } from "./set-menus.js";
 import "./errors.js";
 
-const isTypeface = (value: unknown) => value === "system" || value === "serif";
+const isTypeface = (value: unknown) =>
+  value === "system" || value === "serif" || value === "noto-sans";
 
 const fields = {
   pageColor: isStoredColor,
@@ -20,6 +22,8 @@ const fields = {
   headingColor: isStoredColor,
   headingFont: isTypeface,
   textFont: isTypeface,
+  uppercaseNames: (value) => typeof value === "boolean",
+  dishLines: (value) => typeof value === "boolean",
 } satisfies Record<keyof CustomerMenuAppearance, (value: unknown) => boolean>;
 
 export function checkedCustomerMenuAppearance(
@@ -39,7 +43,15 @@ const styleColumns = {
   name: customerMenuStyles.name,
   isDefault: customerMenuStyles.isDefault,
   appearance: customerMenuStyles.appearance,
+  logoImage: customerMenuStyles.logoImage,
 };
+
+function withLogo(
+  appearance: CustomerMenuAppearance,
+  logoImage: string | null,
+): CustomerMenuStyleAppearance {
+  return logoImage === null ? appearance : { ...appearance, logoImage };
+}
 
 export async function requireCustomerMenuStyle(tx: Transaction, styleId: string) {
   const [style] = await tx
@@ -78,8 +90,9 @@ export async function readCustomerMenuStyles(
     inUse.push({ id, name });
     affected.set(effective, inUse);
   }
-  return styles.map((style) => ({
+  return styles.map(({ logoImage, ...style }) => ({
     ...style,
+    appearance: withLogo(style.appearance, logoImage),
     affectedMenus: affected.get(style.id) ?? [],
     ...(style.isDefault ? { defaultMenus } : {}),
   }));
@@ -89,31 +102,55 @@ export async function writeCustomerMenuStyle(
   tx: Transaction,
   menuId: string,
   styleId: string,
-  appearance: CustomerMenuAppearance,
+  input: CustomerMenuStyleAppearance,
   copyName?: string,
 ): Promise<CustomerMenuStyle> {
-  if (copyName === undefined) {
-    const style = (await readCustomerMenuStyles(tx, menuId)).find(({ id }) => id === styleId);
-    if (!style) throw new AppError("management.request_invalid", { field: "styleId" });
+  const { logoImage, ...appearance } = input;
+  const style =
+    copyName === undefined
+      ? (await readCustomerMenuStyles(tx, menuId)).find(({ id }) => id === styleId)
+      : undefined;
+  if (copyName === undefined && !style)
+    throw new AppError("management.request_invalid", { field: "styleId" });
+  if (copyName !== undefined) await assertStyleEditable(tx, menuId);
+  if (logoImage != null) {
+    const [image] = await tx
+      .select({ id: mediaImages.id })
+      .from(mediaImages)
+      .where(eq(mediaImages.filename, logoImage));
+    if (!image) throw new AppError("management.request_invalid", { field: "logoImage" });
+  }
+  if (style) {
     await tx
       .update(customerMenuStyles)
-      .set({ appearance, updatedAt: new Date() })
+      .set({ appearance, logoImage, updatedAt: new Date() })
       .where(eq(customerMenuStyles.id, styleId));
-    return { ...style, appearance };
+    return {
+      ...style,
+      appearance: withLogo(
+        appearance,
+        logoImage === undefined ? (style.appearance.logoImage ?? null) : logoImage,
+      ),
+    };
   }
-  await assertStyleEditable(tx, menuId);
   const source = await requireCustomerMenuStyle(tx, styleId);
-  const name = copyName.trim();
+  const name = copyName?.trim();
   if (!name) throw new AppError("management.request_invalid", { field: "name" });
   const nameKey = foldName(name);
   const [created] = await tx
     .insert(customerMenuStyles)
-    .values({ name, nameKey, appearance, logoImage: source.logoImage })
+    .values({
+      name,
+      nameKey,
+      appearance,
+      logoImage: logoImage === undefined ? source.logoImage : logoImage,
+    })
     .onConflictDoNothing({ target: customerMenuStyles.nameKey })
     .returning(styleColumns);
   if (!created) throw new AppError("customer_menu.style_name_taken", { field: "name" });
   await tx.update(menus).set({ customerMenuStyleId: created.id }).where(eq(menus.id, menuId));
-  return { ...created, affectedMenus: [] };
+  const { logoImage: copiedLogo, ...copy } = created;
+  return { ...copy, appearance: withLogo(copy.appearance, copiedLogo), affectedMenus: [] };
 }
 
 function activeStyleUsers(tx: Transaction) {
@@ -178,9 +215,9 @@ export async function manageCustomerMenuStyle(
 export async function customerMenuAppearanceFor(
   tx: Transaction,
   menuId: string,
-): Promise<CustomerMenuAppearance | undefined> {
+): Promise<CustomerMenuStyleAppearance | undefined> {
   const [style] = await tx
-    .select({ appearance: customerMenuStyles.appearance })
+    .select({ appearance: customerMenuStyles.appearance, logoImage: customerMenuStyles.logoImage })
     .from(menus)
     .innerJoin(
       customerMenuStyles,
@@ -190,5 +227,5 @@ export async function customerMenuAppearanceFor(
       ),
     )
     .where(eq(menus.id, menuId));
-  return style?.appearance;
+  return style && withLogo(style.appearance, style.logoImage);
 }

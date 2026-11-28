@@ -4,6 +4,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { createMenu, previewMenu, publishMenu } from "@waitron/menu";
+import { uploadImage } from "@waitron/media";
+import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { Hono } from "hono";
 import { expect, it } from "vitest";
@@ -120,6 +122,51 @@ it("saves a new style for this menu without changing its other settings", async 
     error: { code: "customer_menu.style_name_taken", params: { field: "name" } },
   });
   expect(await (await f.send("GET")).json()).toEqual({ ...settings, styleId: created.id });
+});
+
+it("saves a library logo, uses a replacement for a style copy, and removes it from that copy", async () => {
+  const f = await fixture();
+  const prepared = await samplePreparedImage({ width: 43 });
+  const { image } = await withTransaction(suite.db, (tx) =>
+    uploadImage(tx, { image: prepared, names: { en: "Logo" } }),
+  );
+  const preparedReplacement = await samplePreparedImage({ width: 47 });
+  const { image: replacement } = await withTransaction(suite.db, (tx) =>
+    uploadImage(tx, { image: preparedReplacement, names: { en: "Replacement logo" } }),
+  );
+  const appearance = {
+    logoImage: image.filename,
+    uppercaseNames: true,
+    dishLines: false,
+    textFont: "noto-sans",
+  };
+  const save = (body: unknown, method: "PUT" | "POST" = "PUT") =>
+    f.send(method, body, undefined, "customer-style");
+  const saved = await save({ styleId, appearance });
+  expect(saved.status).toBe(200);
+  expect(await saved.json()).toMatchObject({ appearance });
+  const copiedAppearance = { ...appearance, logoImage: replacement.filename };
+  const copied = await save({ styleId, name: "Garden", appearance: copiedAppearance }, "POST");
+  expect(copied.status).toBe(201);
+  const copy = await copied.json();
+  expect(copy).toMatchObject({ appearance: copiedAppearance });
+  const refusal = await save({
+    styleId: copy.id,
+    appearance: { logoImage: `${"a".repeat(64)}.webp` },
+  });
+  expect(refusal.status).toBe(400);
+  expect(await refusal.json()).toMatchObject({
+    error: { code: "management.request_invalid", params: { field: "logoImage" } },
+  });
+  const removed = await save({ styleId: copy.id, appearance: { ...appearance, logoImage: null } });
+  expect(removed.status).toBe(200);
+  const styles = await (await f.send("GET", undefined, undefined, "customer-style")).json();
+  expect(
+    styles.find((style: { id: string }) => style.id === copy.id).appearance,
+  ).not.toHaveProperty("logoImage");
+  expect(styles.find((style: { id: string }) => style.id === styleId)).toMatchObject({
+    appearance,
+  });
 });
 
 it("requires menu management permission to rename a style and keeps folded names unique", async () => {

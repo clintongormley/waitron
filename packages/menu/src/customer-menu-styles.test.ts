@@ -16,6 +16,7 @@ function refuse(field: string): never {
 it.each([
   {},
   { pageColor: "#fbf7ef", textFont: "system" },
+  { headingFont: "noto-sans", uppercaseNames: true, dishLines: false },
   {
     pageColor: "#1f2928",
     textColor: "#f5f1e7",
@@ -36,6 +37,8 @@ it.each([
   [{ headingFont: "display" }, "headingFont"],
   [{ textFont: ["serif"] }, "textFont"],
   [{ logo: "photo.webp" }, "logo"],
+  [{ uppercaseNames: "true" }, "uppercaseNames"],
+  [{ dishLines: 1 }, "dishLines"],
 ])("refuses invalid style %j at %s", (input, field) => {
   expect(() => checkedCustomerMenuAppearance(input, refuse)).toThrowError(field);
 });

@@ -1,3 +1,4 @@
+import { published } from "@waitron/customer-menu/testing";
 import { registerIcons } from "@waitron/ui";
 import type { CustomerMenuAppearance, CustomerMenuStyle } from "@waitron/shared";
 import { afterEach, expect, it, vi } from "vitest";
@@ -39,6 +40,7 @@ const stored = (
 async function mount(
   options: {
     getCustomerStyle?: (id: string) => Promise<CustomerMenuStyle>;
+    getCustomerPreview?: MenuApi["getCustomerPreview"];
     saveCustomerStyle?: MenuApi["saveCustomerStyle"];
   } = {},
 ) {
@@ -53,13 +55,16 @@ async function mount(
     {
       api: {
         saveCustomerStyle,
+        async imageLibraryRequest() {
+          throw new Error("Unexpected image library request");
+        },
         async manageCustomerStyle() {
           throw new Error("Unexpected style management request");
         },
       },
       readApi: {
         getCustomerStyles: async (id) => [await getCustomerStyle(id)],
-        getCustomerPreview: async () => ({ state: "unpublished" }),
+        getCustomerPreview: options.getCustomerPreview ?? (async () => ({ state: "unpublished" })),
       },
       menuId: "menu",
     },
@@ -82,6 +87,98 @@ async function openEditor() {
   await changeButton().click();
   await expect.element(dialog()).toBeVisible();
 }
+
+it("keeps capitals and dish lines in the draft and saves the selected settings", async () => {
+  const { saveCustomerStyle } = await mount({ getCustomerStyle: async () => stored({}, []) });
+  await openEditor();
+  await expect.element(saveButton()).toBeDisabled();
+  await page.getByRole("radio", { name: "CAPITALS", exact: true }).click();
+  await page.getByRole("radio", { name: "Between dishes", exact: true }).click();
+  await expect.element(saveButton()).toBeEnabled();
+  await saveButton().click();
+  await expect
+    .poll(() => saveCustomerStyle.mock.calls[0]?.[2])
+    .toEqual({
+      uppercaseNames: true,
+      dishLines: true,
+    });
+});
+
+it("previews and saves the selected logo and clears a removed draft logo", async () => {
+  const logoImage = `${"ab".repeat(32)}.webp`;
+  const { el, saveCustomerStyle } = await mount({
+    getCustomerStyle: async () => stored({}, []),
+    getCustomerPreview: async () => ({ state: "published", menu: published().menu }),
+  });
+  await openEditor();
+  const logo = el.shadowRoot!.querySelector("dashboard-image-upload")!;
+  const field = page.getByRole("group", { name: "Logo", exact: true });
+  await expect.element(field, { timeout: 1000 }).toBeVisible();
+  expect(field.element().contains(logo)).toBe(true);
+  const choose = (image: string | null) =>
+    logo.dispatchEvent(
+      new CustomEvent("image-changed", { detail: { image }, bubbles: true, composed: true }),
+    );
+  const header = () =>
+    el
+      .shadowRoot!.querySelector("dashboard-menu-online-preview")
+      ?.shadowRoot?.querySelector("customer-menu-page")
+      ?.shadowRoot?.querySelector("header");
+  await expect.poll(() => header()).toBeTruthy();
+  choose(logoImage);
+  await expect.poll(() => header()?.querySelector("img")).toBeTruthy();
+  await expect.element(saveButton(), { timeout: 1000 }).toBeEnabled();
+  choose(null);
+  await expect.poll(() => header()?.querySelector("img")).toBeNull();
+  await expect.element(saveButton(), { timeout: 1000 }).toBeDisabled();
+  choose(logoImage);
+  await expect.element(saveButton(), { timeout: 1000 }).toBeEnabled();
+  await saveButton().click();
+  await expect.poll(() => saveCustomerStyle.mock.calls[0]?.[2]).toEqual({ logoImage });
+});
+
+it("focuses the logo control when a style save refuses its image", async () => {
+  const { el } = await mount({
+    getCustomerStyle: async () => stored({}, []),
+    saveCustomerStyle: async () => {
+      throw { code: "management.request_invalid", params: { field: "logoImage" } };
+    },
+  });
+  await openEditor();
+  const logo = el.shadowRoot!.querySelector("dashboard-image-upload")!;
+  logo.dispatchEvent(
+    new CustomEvent("image-changed", {
+      detail: { image: `${"ab".repeat(32)}.webp` },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  await expect.element(saveButton(), { timeout: 1000 }).toBeEnabled();
+  await saveButton().click();
+  await expect
+    .element(
+      page.getByText("This logo is unavailable. Choose another or remove it.", { exact: true }),
+    )
+    .toBeVisible();
+  await expect
+    .poll(() => logo.shadowRoot?.activeElement?.getAttribute("data-test"))
+    .toBe("replace-image");
+});
+
+it("shows a single logo refusal while saving a named style copy", async () => {
+  const { el } = await mount({
+    saveCustomerStyle: async () => {
+      throw { code: "management.request_invalid", params: { field: "logoImage" } };
+    },
+  });
+  await openEditor();
+  await page.getByRole("button", { name: "Save as new style…", exact: true }).click();
+  await page.getByRole("textbox", { name: "Style name", exact: true }).fill("Garden");
+  await page.getByRole("button", { name: "Save as new style", exact: true }).click();
+  await expect
+    .poll(() => formErrorOf(el))
+    .toBe("This logo is unavailable. Choose another or remove it.");
+});
 
 it("offers Try again when the style cannot be read, and shows the style once it loads", async () => {
   const retry = gate<CustomerMenuStyle>();
