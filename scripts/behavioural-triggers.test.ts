@@ -245,9 +245,9 @@ function line(id, orderId, descriptions, variantDescriptions = null) {
   return (
     `insert into working_order_lines ` +
     `(id, working_order_id, line_no, name, descriptions, variant_descriptions, ` +
-    ` quantity, unit_price_gross, vat_class, takeaway_vat_class, line_total) ` +
+    ` quantity, unit_price_gross, line_total) ` +
     `values ('${id}', '${orderId}', ${nextLineNo}, 'Item', '${descriptions}', ${variant}, ` +
-    ` 1000, 121, 'general', 'general', 121)`
+    ` 1000, 121, 121)`
   );
 }
 

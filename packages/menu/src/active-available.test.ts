@@ -21,7 +21,7 @@ const run = <T>(fn: (tx: Transaction) => Promise<T>) => withTransaction(fx.db, f
 
 let menuId = "";
 let productId = "";
-let body: Omit<ProductEditorInput, "vatClass">;
+let body: ProductEditorInput;
 
 beforeEach(async () => {
   await seedVenueWithSeries(fx.db);

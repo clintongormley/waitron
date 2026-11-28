@@ -37,7 +37,6 @@ const GIN = {
   id: "gin",
   name: "Gin",
   unit_price: 900,
-  vat_class: "general",
   created_at: AT,
   updated_at: AT,
 };
@@ -67,8 +66,8 @@ async function seedSpanishVenue(db = suite.db) {
 }
 
 async function seedRatedProducts(tx: Transaction) {
-  await tx.execute(sql`insert into products (id, name, unit_price, vat_class, created_at, updated_at)
-    values ('gin', 'Gin', 900, 'general', ${AT}, ${AT}), ('tonic', 'Tonic', 300, 'general', ${AT}, ${AT})`);
+  await tx.execute(sql`insert into products (id, name, unit_price, created_at, updated_at)
+    values ('gin', 'Gin', 900, ${AT}, ${AT}), ('tonic', 'Tonic', 300, ${AT}, ${AT})`);
   await tx.execute(sql`insert into products (id, parent_id, name, unit_price, created_at, updated_at)
     values ('single', 'gin', 'Single', null, ${AT}, ${AT})`);
   await tx.execute(sql`insert into product_takeaway_vat_rates (id, product_id, starts_on, rate)
@@ -145,7 +144,6 @@ function withMenuDefault(bundle: ConfigurationBundle, defaultTakeawayVatRate: st
     menu: {
       version: MENU_SETTINGS.version,
       doc: {
-        defaultProductVatClass: "general",
         defaultTakeawayVatRate,
         defaultColor: null,
         starterUnitsCreated: true,
@@ -197,7 +195,7 @@ it("refuses as outdated a format-56 export, whose menu document has no takeaway 
   bundle.settings = {
     menu: {
       version: 1,
-      doc: { defaultProductVatClass: "general", defaultColor: null, starterUnitsCreated: true },
+      doc: { defaultColor: null, starterUnitsCreated: true },
     },
   };
   const artifact = encryptArtifact(

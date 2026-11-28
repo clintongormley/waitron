@@ -53,7 +53,7 @@ function client(
         variants: [],
       })),
     listCategories: async () => [],
-    getMenuSettings: async () => ({ defaultProductVatClass: "general", defaultColor: null }),
+    getMenuSettings: async () => ({ defaultColor: null }),
     getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
     getMenuStatuses: async () => ({ menu: { state: "unpublished", clashes: 0 } }),
     saveMenuHome: vi.fn<DashboardApi["saveMenuHome"]>(async (id, draft) => {

@@ -92,7 +92,6 @@ beforeAll(async () => {
       name: "Mint",
       pricingUnit: "each",
       unitPrice: "0.02",
-      vatClass: "general",
       takeawayVatRate: "21.00",
     });
     await addProducts(tx, await requireMenuRoot(tx, venue.tables.menuId), [mint.id]);
@@ -109,14 +108,12 @@ beforeAll(async () => {
       name: "Chop",
       pricingUnit: "each",
       unitPrice: "12.05",
-      vatClass: "general",
     });
     const cress = await createProduct(tx, {
       categoryId: null,
       name: "Cress",
       pricingUnit: "each",
       unitPrice: "0.03",
-      vatClass: "general",
       takeawayVatRate: "21.00",
     });
     await addProducts(tx, await requireMenuRoot(tx, venue.tables.menuId), [chop.id, cress.id]);

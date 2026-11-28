@@ -15,7 +15,7 @@ import {
 } from "./operations.js";
 import { createUnit } from "./units.js";
 import { priceBasket } from "./pricing.js";
-import { customerPresentationText, deviceOrigin, VAT_RATE_TABLE } from "@waitron/shared";
+import { customerPresentationText, deviceOrigin } from "@waitron/shared";
 import { seedVenueWithSeries } from "../test/fixtures.js";
 import { seedDevice } from "@waitron/db/testing/seed.js";
 
@@ -131,7 +131,7 @@ describe("menu → priceBasket → recordSale (end-to-end)", () => {
       priced = priceBasket(
         [
           {
-            product: { ...ham!, descriptions, vatRates: VAT_RATE_TABLE.reduced },
+            product: { ...ham!, descriptions, vatRates: [{ from: null, rate: "10.00" }] },
             quantity: "0.320",
           },
         ],

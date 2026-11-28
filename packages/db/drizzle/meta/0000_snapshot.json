@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "17a4c555-efbc-494d-b1b0-df022f3495b9",
+  "id": "ff5122ac-cb50-4f3f-87fa-229cc52fcdb1",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -610,20 +610,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "vat_class": {
-          "name": "vat_class",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "takeaway_vat_class": {
-          "name": "takeaway_vat_class",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "line_total": {
           "name": "line_total",
           "type": "integer",
@@ -845,13 +831,6 @@
         "offer_unit_precision": {
           "name": "offer_unit_precision",
           "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "offer_vat_class": {
-          "name": "offer_vat_class",
-          "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -1173,14 +1152,6 @@
           "name": "working_order_lines_price_quantity_ck",
           "value": "\"working_order_lines\".\"price_quantity\" > 0"
         },
-        "working_order_lines_vat_class_ck": {
-          "name": "working_order_lines_vat_class_ck",
-          "value": "\"working_order_lines\".\"vat_class\" in ('general','reduced','super_reduced','zero')"
-        },
-        "working_order_lines_takeaway_vat_class_ck": {
-          "name": "working_order_lines_takeaway_vat_class_ck",
-          "value": "\"working_order_lines\".\"takeaway_vat_class\" in ('general','reduced','super_reduced','zero')"
-        },
         "working_order_lines_line_no_ck": {
           "name": "working_order_lines_line_no_ck",
           "value": "\"working_order_lines\".\"line_no\" >= 1"
@@ -1209,13 +1180,9 @@
           "name": "working_order_lines_offer_unit_precision_ck",
           "value": "\"working_order_lines\".\"offer_unit_precision\" between 0 and 3"
         },
-        "working_order_lines_offer_vat_class_ck": {
-          "name": "working_order_lines_offer_vat_class_ck",
-          "value": "\"working_order_lines\".\"offer_vat_class\" in ('general','reduced','super_reduced','zero')"
-        },
         "working_order_lines_context_ck": {
           "name": "working_order_lines_context_ck",
-          "value": "(\"working_order_lines\".\"menu_id\" is null) = (\"working_order_lines\".\"menu_item_id\" is null)\n        and (\"working_order_lines\".\"menu_name\" is null) = (\"working_order_lines\".\"menu_item_id\" is null)\n        and (\"working_order_lines\".\"offer_department_id\" is null) = (\"working_order_lines\".\"menu_item_id\" is null)\n        and (\"working_order_lines\".\"department_name\" is null) = (\"working_order_lines\".\"menu_item_id\" is null)\n        and (\"working_order_lines\".\"unit_id\" is null) = (\"working_order_lines\".\"menu_item_id\" is null)\n        and (\"working_order_lines\".\"sold_in_each\" is null) = (\"working_order_lines\".\"menu_item_id\" is null)\n        and (\"working_order_lines\".\"offer_unit_name\" is null) = (\"working_order_lines\".\"menu_item_id\" is null)\n        and (\"working_order_lines\".\"offer_unit_precision\" is null) = (\"working_order_lines\".\"menu_item_id\" is null)\n        and (\"working_order_lines\".\"offer_vat_class\" is null) = (\"working_order_lines\".\"menu_item_id\" is null)\n        and (\"working_order_lines\".\"offer_category_name\" is null) = (\"working_order_lines\".\"menu_item_id\" is null)"
+          "value": "(\"working_order_lines\".\"menu_id\" is null) = (\"working_order_lines\".\"menu_item_id\" is null)\n        and (\"working_order_lines\".\"menu_name\" is null) = (\"working_order_lines\".\"menu_item_id\" is null)\n        and (\"working_order_lines\".\"offer_department_id\" is null) = (\"working_order_lines\".\"menu_item_id\" is null)\n        and (\"working_order_lines\".\"department_name\" is null) = (\"working_order_lines\".\"menu_item_id\" is null)\n        and (\"working_order_lines\".\"unit_id\" is null) = (\"working_order_lines\".\"menu_item_id\" is null)\n        and (\"working_order_lines\".\"sold_in_each\" is null) = (\"working_order_lines\".\"menu_item_id\" is null)\n        and (\"working_order_lines\".\"offer_unit_name\" is null) = (\"working_order_lines\".\"menu_item_id\" is null)\n        and (\"working_order_lines\".\"offer_unit_precision\" is null) = (\"working_order_lines\".\"menu_item_id\" is null)\n        and (\"working_order_lines\".\"offer_category_name\" is null) = (\"working_order_lines\".\"menu_item_id\" is null)"
         }
       }
     },
@@ -7908,20 +7875,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "set_vat_class": {
-          "name": "set_vat_class",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "set_takeaway_vat_class": {
-          "name": "set_takeaway_vat_class",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         }
       },
       "indexes": {
@@ -7978,19 +7931,11 @@
         },
         "menus_set_terms_ck": {
           "name": "menus_set_terms_ck",
-          "value": "(\"menus\".\"kind\" = 'set_menu' and \"menus\".\"set_price\" is not null and \"menus\".\"set_vat_class\" is not null)\n        or (\"menus\".\"kind\" = 'menu' and \"menus\".\"set_price\" is null and \"menus\".\"set_vat_class\" is null and \"menus\".\"set_takeaway_vat_class\" is null)"
+          "value": "(\"menus\".\"kind\" = 'set_menu' and \"menus\".\"set_price\" is not null)\n        or (\"menus\".\"kind\" = 'menu' and \"menus\".\"set_price\" is null)"
         },
         "menus_set_price_ck": {
           "name": "menus_set_price_ck",
           "value": "\"menus\".\"set_price\" is null or \"menus\".\"set_price\" >= 0"
-        },
-        "menus_set_vat_class_ck": {
-          "name": "menus_set_vat_class_ck",
-          "value": "\"menus\".\"set_vat_class\" in ('general','reduced','super_reduced','zero')"
-        },
-        "menus_set_takeaway_vat_class_ck": {
-          "name": "menus_set_takeaway_vat_class_ck",
-          "value": "\"menus\".\"set_takeaway_vat_class\" in ('general','reduced','super_reduced','zero')"
         },
         "menus_set_not_default_ck": {
           "name": "menus_set_not_default_ck",
@@ -8083,20 +8028,6 @@
         "unit_price": {
           "name": "unit_price",
           "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "vat_class": {
-          "name": "vat_class",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "takeaway_vat_class": {
-          "name": "takeaway_vat_class",
-          "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
@@ -8285,15 +8216,7 @@
         },
         "products_top_level_owns_ck": {
           "name": "products_top_level_owns_ck",
-          "value": "\"products\".\"parent_id\" is not null or (\"products\".\"vat_class\" is not null and \"products\".\"unit_price\" is not null and \"products\".\"dietary_declarations\" is not null)"
-        },
-        "products_vat_class_ck": {
-          "name": "products_vat_class_ck",
-          "value": "\"products\".\"vat_class\" in ('general','reduced','super_reduced','zero')"
-        },
-        "products_takeaway_vat_class_ck": {
-          "name": "products_takeaway_vat_class_ck",
-          "value": "\"products\".\"takeaway_vat_class\" in ('general','reduced','super_reduced','zero')"
+          "value": "\"products\".\"parent_id\" is not null or (\"products\".\"unit_price\" is not null and \"products\".\"dietary_declarations\" is not null)"
         }
       }
     },

@@ -512,16 +512,10 @@ export type {
 export {
   highestRates,
   rateOn,
-  vatRateOn,
-  vatRatesOn,
   isCalendarDate,
   localCalendarDate,
   localToday,
-  VAT_CLASSES,
-  VAT_RATE_TABLE,
-  type VatClass,
   type DatedRate,
-  type VatRateTable,
 } from "./menu-document/vat-rates.js";
 export {
   HOME_ORDERS,

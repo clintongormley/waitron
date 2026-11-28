@@ -255,7 +255,7 @@ for (const succeeds of [true, false]) {
     let refreshDirty: boolean | undefined;
     let written = false;
     const api = {
-      getMenuSettings: async () => ({ defaultProductVatClass: "general", defaultColor: null }),
+      getMenuSettings: async () => ({ defaultColor: null }),
       getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
       listMenus: async () => [{ id: "menu", name: "Menu", active: true }],
       listCategories: async () => [],

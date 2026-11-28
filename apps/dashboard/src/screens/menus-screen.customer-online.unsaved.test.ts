@@ -90,7 +90,7 @@ async function open(
     listMenus: async () => [{ id: "menu", name: "Lunch menu", active: true }],
     listLibraryProducts: async () => [],
     listCategories: async () => [],
-    getMenuSettings: async () => ({ defaultProductVatClass: "general", defaultColor: null }),
+    getMenuSettings: async () => ({ defaultColor: null }),
     getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
     getMenuStatuses: async () => ({ menu: status }),
     getMenuStatus: async () => status,

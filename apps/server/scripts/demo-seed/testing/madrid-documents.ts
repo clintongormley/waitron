@@ -163,7 +163,6 @@ export function madridWithMenuSettings(
     original,
     "catalogue_settings",
     {
-      default_product_vat_class: "defaultProductVatClass",
       default_color: "defaultColor",
     },
     {

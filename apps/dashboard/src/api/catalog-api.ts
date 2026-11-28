@@ -17,7 +17,7 @@ import type {
 import type { ProductItemsRoutingPreview, RoutingView } from "@waitron/venue-service/routing";
 import { MenuApi } from "./menu-api.js";
 
-export type ProductSaveBody = Omit<ProductEditorSaveBody, "vatClass">;
+export type ProductSaveBody = ProductEditorSaveBody;
 export type ProductEditorUpdate = ProductEditorValue & { declarationMenus: DeclarationMenu[] };
 // ── Menu-management types ──────────────────────────────────────────────────────────────────
 

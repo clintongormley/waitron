@@ -64,7 +64,7 @@ function capture(deli: object, restaurantOffers: object = {}): CanonicalMadridSe
   return {
     tables: {
       products: table({
-        [ham]: { id: ham, name: "Ham", vat_class: "reduced", unit_price: 400 },
+        [ham]: { id: ham, name: "Ham", unit_price: 400 },
       }),
       categories: table({}),
       category_details: table({}),
@@ -150,7 +150,6 @@ function seededWith(
     name: "Cola",
     customer_name: { en: "Cola can", es: "Cola en lata" },
     kitchen_name: "COLA · DELI",
-    vat_class: "general",
     unit_price: 180,
     pricing_unit: "each",
     category_id: drinksCategory,

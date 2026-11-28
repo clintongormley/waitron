@@ -602,7 +602,6 @@ describe("getHeldOrder", () => {
       update products
       set name = 'Renamed espresso',
           customer_name = ${JSON.stringify({ [CONTENT_LANGUAGE]: "Renamed house espresso" })},
-          vat_class = 'reduced',
           allergens = ${JSON.stringify({ milk: {} })}
       where id = ${coffeeId}`);
     await withTransaction(db, async (tx) => {

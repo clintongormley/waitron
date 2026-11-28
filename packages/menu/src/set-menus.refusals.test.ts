@@ -60,7 +60,6 @@ async function fixture(tx: Transaction) {
     ],
     "en",
   );
-  await updateProduct(tx, bottle!.id, { vatClass: "general" });
   return {
     menuId: daily.id,
     root,
@@ -178,13 +177,6 @@ it("refuses to include a variant while its dish is sold by measure, and includes
     { id: f.glass, included: true },
     { id: f.bottle, included: true },
   ]);
-});
-
-it("keeps the same draft problems after a dish's VAT rate changes", async () => {
-  await app((tx) => addSetMenuDishes(tx, f.menuId, [pick(f.soup), pick(f.wine, f.bottle)]));
-  const { problems } = await reading();
-  await app((tx) => updateProduct(tx, f.soup, { vatClass: "general" }));
-  expect((await reading()).problems).toEqual(problems);
 });
 
 it("refuses measured dishes and reports a dish switched to a measured unit later", async () => {

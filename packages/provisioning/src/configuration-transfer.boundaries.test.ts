@@ -122,6 +122,7 @@ it("refuses a configuration format newer than this box's as newer software", () 
 it.each([
   {},
   { version: 2 },
+  { ...configurationBundle(), version: 64 },
   { ...configurationBundle(), version: 54 },
   { ...configurationBundle(), version: 47 },
   { ...configurationBundle(), version: 46 },
@@ -747,7 +748,7 @@ it("refuses the previous configuration format before reading its contents", () =
         packArchive([
           {
             name: "configuration.json",
-            bytes: Buffer.from(JSON.stringify({ ...configurationBundle(), version: 64 })),
+            bytes: Buffer.from(JSON.stringify({ ...configurationBundle(), version: 65 })),
           },
         ]),
         passphrase,

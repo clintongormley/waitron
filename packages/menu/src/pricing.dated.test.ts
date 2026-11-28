@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { decimal, VAT_RATE_TABLE } from "@waitron/shared";
+import { decimal, type DatedRate } from "@waitron/shared";
 import {
   grossBasketWithOptions,
   grossLockedLines,
@@ -8,33 +8,17 @@ import {
   type PriceableProduct,
 } from "./pricing.js";
 
-// The shipped table with a general rate of 23.00 from 2027-01-01, standing for a release that ships
-// a future-dated rate.
-vi.mock("@waitron/shared/src/menu-document/vat-rates.js", async (importOriginal) => {
-  const original =
-    await importOriginal<typeof import("@waitron/shared/src/menu-document/vat-rates.js")>();
-  const table = {
-    ...original.VAT_RATE_TABLE,
-    general: [
-      { from: null, rate: "21.00" },
-      { from: "2027-01-01", rate: "23.00" },
-    ],
-  };
-  return {
-    ...original,
-    VAT_RATE_TABLE: table,
-    vatRatesOn: (...[date, given]: Parameters<typeof original.vatRatesOn>) =>
-      original.vatRatesOn(date, given ?? table),
-  };
-});
+// A general rate of 23.00 from 2027-01-01, standing for a release that ships a future-dated rate.
+const GENERAL: readonly DatedRate[] = [
+  { from: null, rate: "21.00" },
+  { from: "2027-01-01", rate: "23.00" },
+];
+const REDUCED: readonly DatedRate[] = [{ from: null, rate: "10.00" }];
 
 const BEFORE = "2026-12-31";
 const FROM = "2027-01-01";
 
-const each = (
-  unitPrice: string,
-  vatClass: NonNullable<PriceableProduct["vatClass"]>,
-): PriceableProduct => ({
+const each = (unitPrice: string, vatRates: readonly DatedRate[]): PriceableProduct => ({
   name: "item",
   descriptions: { en: "item" },
   unit: {
@@ -45,13 +29,13 @@ const each = (
     abbreviation: { en: "ea" },
   },
   unitPrice,
-  vatClass,
+  vatRates,
   category: null,
 });
 
 describe("pricing takes each rate on the date it is given", () => {
   it("priceBasket: the day before the change prices the old rate, the day itself the new one", () => {
-    const basket = [{ product: each("12.30", "general"), quantity: "1" }];
+    const basket = [{ product: each("12.30", GENERAL), quantity: "1" }];
 
     expect(priceBasket(basket, BEFORE).vatBreakdown).toEqual([
       { rate: decimal("21.00"), base: decimal("10.17"), tax: decimal("2.13") },
@@ -61,10 +45,10 @@ describe("pricing takes each rate on the date it is given", () => {
     ]);
   });
 
-  it("rateLines over grossBasketWithOptions: a dish, an inheriting option and an option with its own class each take the date's rate", () => {
+  it("rateLines over grossBasketWithOptions: a dish, an inheriting option and an option with its own rates each take the date's rate", () => {
     const basket = [
       {
-        product: each("12.30", "general"),
+        product: each("12.30", GENERAL),
         quantity: "1",
         options: [
           { name: "Hielo", descriptions: { es: "Hielo" }, priceDelta: "1.23", vatRates: null },
@@ -72,7 +56,7 @@ describe("pricing takes each rate on the date it is given", () => {
             name: "Tapa",
             descriptions: { es: "Tapa" },
             priceDelta: "1.10",
-            vatRates: VAT_RATE_TABLE.reduced,
+            vatRates: REDUCED,
           },
         ] as const,
       },
@@ -96,8 +80,8 @@ describe("pricing takes each rate on the date it is given", () => {
       category: null,
     };
 
-    const before = rateLines(grossLockedLines([line], [VAT_RATE_TABLE.general]), BEFORE);
-    const from = rateLines(grossLockedLines([line], [VAT_RATE_TABLE.general]), FROM);
+    const before = rateLines(grossLockedLines([line], [GENERAL]), BEFORE);
+    const from = rateLines(grossLockedLines([line], [GENERAL]), FROM);
 
     expect(before.lines[0]).toMatchObject({ vatRate: "21.00", lineTotal: "10.17" });
     expect(from.lines[0]).toMatchObject({ vatRate: "23.00", lineTotal: "10.00" });
@@ -105,7 +89,7 @@ describe("pricing takes each rate on the date it is given", () => {
   });
 
   it("rateLines: the same gross lines rated on either date keep every gross and the fields a caller added", () => {
-    const basket = [{ product: each("12.30", "general"), quantity: "2" }];
+    const basket = [{ product: each("12.30", GENERAL), quantity: "2" }];
     const gross = grossBasketWithOptions(basket.map((item) => ({ ...item, options: [] })));
     const tagged = { ...gross, lines: gross.lines.map((l) => ({ ...l, productId: "p-1" })) };
 
@@ -132,7 +116,7 @@ describe("pricing takes each rate on the date it is given", () => {
   it("priceBasket with no date takes this process's local date today", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
-      const basket = [{ product: each("12.30", "general"), quantity: "1" }];
+      const basket = [{ product: each("12.30", GENERAL), quantity: "1" }];
       vi.setSystemTime(new Date(2026, 11, 31, 12));
       expect(priceBasket(basket).lines[0]!.vatRate).toBe(decimal("21.00"));
       vi.setSystemTime(new Date(2027, 0, 1, 12));

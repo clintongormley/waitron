@@ -446,7 +446,6 @@ async function carveLines(
         sentNutrition: workingOrderLines.sentNutrition,
         offerUnitName: workingOrderLines.offerUnitName,
         offerUnitPrecision: workingOrderLines.offerUnitPrecision,
-        offerVatClass: workingOrderLines.offerVatClass,
         offerCategoryName: workingOrderLines.offerCategoryName,
         aLaCarteUnitPrice: workingOrderLines.aLaCarteUnitPrice,
         countsAsCourseId: workingOrderLines.countsAsCourseId,

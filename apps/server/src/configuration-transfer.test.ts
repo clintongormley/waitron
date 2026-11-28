@@ -137,7 +137,7 @@ import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/te
 import { planVenue, type VenueRequest } from "@waitron/provisioning";
 import { deviceProfileAdmissionRoles, persons, startManagementSession } from "@waitron/identity";
 import { recordSale } from "@waitron/core";
-import { units, MENU_SETTINGS, saveMenuSettings, saveMenuDefaultColor } from "@waitron/menu";
+import { units, MENU_SETTINGS, saveMenuDefaultColor } from "@waitron/menu";
 import { availability, employments, shiftTemplates } from "@waitron/workforce";
 import { convenioConfig, resolveWorkTimeRuleset } from "@waitron/workforce-es";
 import { bookings } from "@waitron/bookings";
@@ -481,7 +481,7 @@ function venue(taxId: string): VenueRequest {
 }
 
 const bundle: ConfigurationBundle = {
-  version: 65,
+  version: 66,
   contentLanguages: null,
   holidayArea: null,
   settings: {},
@@ -1298,47 +1298,6 @@ describe("configuration transfer database path", () => {
     ).toEqual([{ label: "Former table", onFloor: false }]);
   });
 
-  it("carries the venue's authored new-product VAT default through export and import", async () => {
-    const source = await applyVenue(planVenue(venue("B66778899"), ALL_MODULES), {
-      db: suite.db,
-      modules: ALL_MODULES,
-    });
-    await withTransaction(suite.db, (tx) =>
-      saveMenuSettings(tx, { defaultProductVatClass: "zero" }),
-    );
-    const versions = await schemaVersionsByModule(
-      { venue: suite.db, node: suite.node },
-      ALL_MODULES,
-    );
-    const transferred = await buildConfigurationBundle(
-      suite.db,
-      source,
-      ALL_MODULES,
-      new Date("2026-10-05T12:00:00Z"),
-      versions,
-    );
-    expect(transferred.settings.menu).toEqual({
-      version: 1,
-      doc: {
-        defaultProductVatClass: "zero",
-        defaultTakeawayVatRate: null,
-        defaultColor: "#abcced",
-        starterUnitsCreated: true,
-      },
-    });
-    await applyVenue(planVenue(venue("B99887766"), ALL_MODULES), {
-      db: targetSuite.db,
-      modules: ALL_MODULES,
-      beforeCommit: (tx) => importConfigurationTables(tx, transferred, ALL_MODULES, versions),
-    });
-    expect((await readSettings(targetSuite.db, MENU_SETTINGS)).doc).toEqual({
-      defaultProductVatClass: "zero",
-      defaultTakeawayVatRate: null,
-      defaultColor: "#abcced",
-      starterUnitsCreated: true,
-    });
-  });
-
   it("carries the venue's default colour through export and import", async () => {
     const source = await applyVenue(planVenue(venue("B66778899"), ALL_MODULES), {
       db: suite.db,
@@ -2130,8 +2089,7 @@ it("transfers set-menu terms, course choices and variant exclusions", async () =
     await tx.insert(products).values({ id: "cup", parentId: dish.id, name: "Cup" });
     await tx.insert(kitchenCourses).values({ id: "starter", name: "Starters" });
     await tx.execute(sql`
-      update menus set kind = 'set_menu', set_price = 1400, set_vat_class = 'reduced',
-                       set_takeaway_vat_class = 'general'
+      update menus set kind = 'set_menu', set_price = 1400
       where id = ${menu.id}
     `);
     await tx.execute(sql`
@@ -2161,7 +2119,7 @@ it("transfers set-menu terms, course choices and variant exclusions", async () =
     beforeCommit: (tx) => importConfigurationTables(tx, bundle, ALL_MODULES, versions),
   });
   const { rows } = await targetSuite.db.execute(sql`
-    select menus.id as menu_id, menus.kind, menus.set_price, menus.set_vat_class, menus.set_takeaway_vat_class,
+    select menus.id as menu_id, menus.kind, menus.set_price,
            line.id as line_id, line.count, course.id as course_id, course.name as course,
            menu_items.id as item_id, dish.id as product_id, dish.name as dish,
            variant.id as variant_id, variant.name as excluded_variant
@@ -2180,8 +2138,6 @@ it("transfers set-menu terms, course choices and variant exclusions", async () =
       menu_id: expect.any(String),
       kind: "set_menu",
       set_price: 1400,
-      set_vat_class: "reduced",
-      set_takeaway_vat_class: "general",
       line_id: expect.any(String),
       count: 2,
       course_id: expect.any(String),
@@ -4499,7 +4455,6 @@ it("preserves imported product names and refuses their duplicates without stored
           name,
           pricingUnit: "each",
           unitPrice: "1.00",
-          vatClass: "general",
         }),
       ),
     ).rejects.toMatchObject({ code: "product.name_taken" });
@@ -6511,7 +6466,7 @@ it("A725 transfers station and department choices", async () => {
     new Date("2026-10-06T10:00:00Z"),
     versions,
   );
-  expect(exported.version).toBe(65);
+  expect(exported.version).toBe(66);
   expect(exported.tables).not.toHaveProperty("table_service_statuses");
   expect(exported.tables.kitchen_stations!.length).toBeGreaterThan(0);
   for (const station of exported.tables.kitchen_stations!)

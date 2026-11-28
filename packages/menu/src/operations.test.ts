@@ -31,7 +31,7 @@ import {
   UNDECLARED_DIET,
   type DietOverride,
   customerPresentationText,
-  VAT_RATE_TABLE,
+  type DatedRate,
 } from "@waitron/shared";
 import { effectiveProductColumns, parentJoin, parentProducts } from "./variant-fallback.js";
 import { readDefaultMenuId } from "./operations.js";
@@ -74,8 +74,9 @@ import { libraryImageName, seedLibraryImages } from "../test/library-images.js";
 // The till resolves an AvailableProduct's customer-facing text (customerName, falling back to the
 // staff name) before pricing — the three-name model's seam between a menu read and a sale
 // line, owned by product-presentation.ts rather than re-implemented here.
-const toPriceable = (p: AvailableProduct): PriceableProduct => ({
+const toPriceable = (p: AvailableProduct, vatRates: readonly DatedRate[]): PriceableProduct => ({
   ...p,
+  vatRates,
   descriptions: customerPresentationText(
     {
       name: p.name,
@@ -1327,7 +1328,7 @@ describe("menu operations", () => {
       // resolved rows feed straight into priceBasket.
       const priced = priceBasket(
         available.map((product) => ({
-          product: { ...toPriceable(product), vatRates: VAT_RATE_TABLE.general },
+          product: toPriceable(product, [{ from: null, rate: "21.00" }]),
           quantity: "1",
         })),
         "2026-09-27",
@@ -1360,7 +1361,7 @@ describe("menu operations", () => {
       courseId: null,
       offeredModifiers: [],
     };
-    const priceable = toPriceable(sample);
+    const priceable = toPriceable(sample, []);
     // A blank customer name falls back to the staff name for the snapshotted line text.
     expect(priceable.descriptions).toEqual({ en: "water" });
     expect(priceable.unitPrice).toBe("1.50");

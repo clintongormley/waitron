@@ -74,8 +74,6 @@ export interface TillProduct {
   pricingUnit?: "each" | "weight";
   unitPrice: string;
   productPrices?: Record<string, string>;
-  vatClass?: "general" | "reduced" | "super_reduced" | "zero";
-  takeawayVatClass?: "general" | "reduced" | "super_reduced" | "zero";
   category: string | null;
   /** EU-14 allergen declaration keyed by allergen code; null = not reviewed. */
   allergens: ProductAllergens | null;

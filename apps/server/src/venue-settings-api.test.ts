@@ -547,24 +547,13 @@ describe("venue defaults", () => {
       headers: { cookie, "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-  let initialVatClass: string;
-  beforeAll(async () => {
-    initialVatClass = (await stored()).vatClass;
-    expect(initialVatClass).not.toBe("zero");
-  });
-  const stored = async (): Promise<{ languages: string[]; vatClass: string }> => {
+  const stored = async (): Promise<{ languages: string[] }> => {
     const { rows } = await suite.db.execute<{ invoice_locales: string }>(
       sql`select json_extract(doc, '$.invoiceLocales') as invoice_locales from settings where module = 'venue'`,
     );
-    const settings = await suite.db.execute<{ default_product_vat_class: string }>(
-      sql`select json_extract(doc, '$.defaultProductVatClass') as default_product_vat_class from settings where module = 'menu'`,
-    );
-    return {
-      languages: JSON.parse(rows[0]!.invoice_locales) as string[],
-      vatClass: settings.rows[0]?.default_product_vat_class ?? "general",
-    };
+    return { languages: JSON.parse(rows[0]!.invoice_locales) as string[] };
   };
-  const untouched = () => ({ languages: ["es-ES"], vatClass: initialVatClass });
+  const untouched = () => ({ languages: ["es-ES"] });
 
   async function at(province: string, invoiceLocales: string[], fn: () => Promise<void>) {
     await seedVenueSettings(suite.db, { province });
@@ -579,7 +568,7 @@ describe("venue defaults", () => {
         sql`update settings set doc = json_set(doc, '$.invoiceLocales', json('["es-ES"]')) where module = 'venue'`,
       );
       await suite.db.execute(
-        sql`update settings set doc = json_set(doc, '$.defaultProductVatClass', ${initialVatClass}, '$.defaultTakeawayVatRate', null) where module = 'menu'`,
+        sql`update settings set doc = json_set(doc, '$.defaultTakeawayVatRate', null) where module = 'menu'`,
       );
     }
   }
@@ -618,7 +607,7 @@ describe("venue defaults", () => {
     });
   });
 
-  it("saves the receipt language alone and leaves the hidden defaultProductVatClass untouched", async () => {
+  it("saves the receipt language alone", async () => {
     await at("Madrid", ["es-ES"], async () => {
       const response = await write({ receiptLanguage: "gl-ES" });
       expect(response.status).toBe(200);
@@ -630,7 +619,7 @@ describe("venue defaults", () => {
         takeawayVat: true,
         vatRates: ["0.00", "4.00", "10.00", "21.00"],
       });
-      expect(await stored()).toEqual({ languages: ["gl-ES"], vatClass: initialVatClass });
+      expect(await stored()).toEqual({ languages: ["gl-ES"] });
     });
   });
 
@@ -694,7 +683,7 @@ describe("venue defaults", () => {
           params: { field: "receiptLanguage", language: "ca-ES" },
         },
       });
-      expect(await stored()).toEqual({ languages: ["ca-ES"], vatClass: initialVatClass });
+      expect(await stored()).toEqual({ languages: ["ca-ES"] });
       expect((await (await read()).json()).defaultTakeawayVatRate).toBe("10.00");
     });
   });

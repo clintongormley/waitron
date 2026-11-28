@@ -69,7 +69,6 @@ function api() {
     listLibraryProducts: vi.fn().mockResolvedValue([]),
     listCategories: vi.fn().mockResolvedValue([]),
     getMenuSettings: vi.fn().mockResolvedValue({
-      defaultProductVatClass: "reduced",
       defaultColor: null,
       takeawayVat: true,
     }),

@@ -271,13 +271,6 @@ export const workingOrderLines = table(
     // sale_lines are rebuilt from. Stored rather than recovered as `line_total ÷ quantity`, which
     // DRIFTS for a weighed line (9.99/kg × 0.333 → 3.33 stored, 3.33 ÷ 0.333 = 10.00 ≠ 9.99).
     unitPriceGross: money("unit_price_gross").notNull(),
-    // No rate reads either label.
-    vatClass: label("vat_class")
-      .notNull()
-      .$defaultFn(() => "reduced"),
-    takeawayVatClass: label("takeaway_vat_class")
-      .notNull()
-      .$defaultFn(() => "reduced"),
     // GROSS (VAT-inclusive) line total — the customer-facing number, so the held-orders list
     // `sum(line_total)` equals the basket total the operator saw. This DELIBERATELY DIVERGES from
     // the FILED `sale_lines.line_total`, which is the NET base.
@@ -336,7 +329,6 @@ export const workingOrderLines = table(
     ),
     offerUnitName: json<Record<string, string>>("offer_unit_name"),
     offerUnitPrecision: count("offer_unit_precision"),
-    offerVatClass: label("offer_vat_class"),
     offerCategoryName: label("offer_category_name"),
     cohortId: id("cohort_id"),
     cohortOrdinal: count("cohort_ordinal"),
@@ -389,14 +381,6 @@ export const workingOrderLines = table(
     index("working_order_lines_course_idx").on(t.courseId),
     check("working_order_lines_quantity_ck", sql`${t.quantity} <> 0`),
     check("working_order_lines_price_quantity_ck", sql`${t.priceQuantity} > 0`),
-    check(
-      "working_order_lines_vat_class_ck",
-      sql`${t.vatClass} in ('general','reduced','super_reduced','zero')`,
-    ),
-    check(
-      "working_order_lines_takeaway_vat_class_ck",
-      sql`${t.takeawayVatClass} in ('general','reduced','super_reduced','zero')`,
-    ),
     check("working_order_lines_line_no_ck", sql`${t.lineNo} >= 1`),
     check(
       "working_order_lines_a_la_carte_price_ck",
@@ -479,10 +463,6 @@ export const workingOrderLines = table(
       sql`${t.offerUnitPrecision} between 0 and 3`,
     ),
     check(
-      "working_order_lines_offer_vat_class_ck",
-      sql`${t.offerVatClass} in ('general','reduced','super_reduced','zero')`,
-    ),
-    check(
       "working_order_lines_context_ck",
       sql`(${t.menuId} is null) = (${t.menuItemId} is null)
         and (${t.menuName} is null) = (${t.menuItemId} is null)
@@ -492,7 +472,6 @@ export const workingOrderLines = table(
         and (${t.soldInEach} is null) = (${t.menuItemId} is null)
         and (${t.offerUnitName} is null) = (${t.menuItemId} is null)
         and (${t.offerUnitPrecision} is null) = (${t.menuItemId} is null)
-        and (${t.offerVatClass} is null) = (${t.menuItemId} is null)
         and (${t.offerCategoryName} is null) = (${t.menuItemId} is null)`,
     ),
   ],

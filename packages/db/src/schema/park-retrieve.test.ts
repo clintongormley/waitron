@@ -96,22 +96,22 @@ describe("park & retrieve schema", () => {
     // Positive control: a product_id naming a real row is accepted — so the rejection below
     // is the FK biting, not the line being malformed for some other reason.
     await suite.db.execute(
-      sql`insert into working_order_lines (id, working_order_id, line_no, product_id, name, descriptions, quantity, unit_price_gross, vat_class, line_total, takeaway_vat_class) values (${randomUUID()}, ${wo}, 1, ${productA}, 'Café solo', ${DESCRIPTIONS_A},
-         1000, 110, 'reduced', 100, 'reduced')`,
+      sql`insert into working_order_lines (id, working_order_id, line_no, product_id, name, descriptions, quantity, unit_price_gross, line_total) values (${randomUUID()}, ${wo}, 1, ${productA}, 'Café solo', ${DESCRIPTIONS_A},
+         1000, 110, 100)`,
     );
     // Read back to pin the insert's scale: a `1` would be accepted and mean a thousandth of a
     // unit. Cast to text so the assertion does not turn on how the driver renders the integer.
-    const stored = await suite.db.execute<{ quantity: string; vat_class: string }>(
-      sql`select cast(quantity as text) as quantity, vat_class
+    const stored = await suite.db.execute<{ quantity: string }>(
+      sql`select cast(quantity as text) as quantity
             from working_order_lines where working_order_id = ${wo} and line_no = 1`,
     );
-    expect(stored.rows).toEqual([{ quantity: "1000", vat_class: "reduced" }]);
+    expect(stored.rows).toEqual([{ quantity: "1000" }]);
     // A foreign-key refusal names no key, so the positive control above carries WHICH key: it is
     // the same insert with a real `product_id`, differing otherwise only in line number.
     const error = await captureError(() =>
       suite.db.execute(
-        sql`insert into working_order_lines (id, working_order_id, line_no, product_id, name, descriptions, quantity, unit_price_gross, vat_class, line_total, takeaway_vat_class) values (${randomUUID()}, ${wo}, 2, ${BOGUS_PRODUCT}, 'Café solo', ${DESCRIPTIONS_A},
-           1000, 110, 'reduced', 100, 'reduced')`,
+        sql`insert into working_order_lines (id, working_order_id, line_no, product_id, name, descriptions, quantity, unit_price_gross, line_total) values (${randomUUID()}, ${wo}, 2, ${BOGUS_PRODUCT}, 'Café solo', ${DESCRIPTIONS_A},
+           1000, 110, 100)`,
       ),
     );
     expect(isRefusal(error, FOREIGN_KEY_VIOLATION)).toBe(true);

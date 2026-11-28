@@ -11,14 +11,10 @@ import { sales } from "./schema/sales.js";
 import { invoiceSeries } from "./schema/series.js";
 import { ticketItems } from "./schema/ticket-items.js";
 import { withTransaction } from "./tenancy.js";
-import { captureError, engineErrorMessage } from "./testing/errors.js";
+import { engineErrorMessage } from "./testing/errors.js";
 import { seedDevice, seedNode, seedPerson, seedVenue } from "./testing/seed.js";
 import { useVenueDb } from "./testing/venue-db.js";
-import {
-  DINING_FIXED_REFUSAL,
-  OPEN_PARENT_REFUSAL,
-  TRANSITION_REFUSAL,
-} from "./trigger-refusals.js";
+import { DINING_FIXED_REFUSAL, TRANSITION_REFUSAL } from "./trigger-refusals.js";
 
 const AT = "2026-07-20T19:20:30+00:00";
 const DESCRIPTIONS = { es: "Cola", ca: "Cola" };
@@ -171,8 +167,6 @@ describe("an order's way of selling, once the kitchen has it or money is taken",
           descriptions: DESCRIPTIONS,
           quantity: 1000,
           unitPriceGross: 180,
-          vatClass: "reduced",
-          takeawayVatClass: "general",
           lineTotal: 180,
         })
         .returning({ id: workingOrderLines.id });
@@ -188,7 +182,7 @@ describe("an order's way of selling, once the kitchen has it or money is taken",
     ({ deviceId } = await seedDevice(db));
     const [product] = await db
       .insert(products)
-      .values({ name: "Cola", unitPrice: 180, vatClass: "reduced" })
+      .values({ name: "Cola", unitPrice: 180 })
       .returning({ id: products.id });
     productId = product!.id;
     const [station] = await db
@@ -264,36 +258,5 @@ describe("an order's way of selling, once the kitchen has it or money is taken",
       ].sort(),
     );
     expect(await inTx((tx) => ordersDiningLocked(tx, []))).toEqual(new Map());
-  });
-
-  it("refuses a placed order's line changing its takeaway class, as it refuses its served class", async () => {
-    const order = await openOrder();
-    await inTx((tx) =>
-      tx.update(workingOrders).set({ status: "placed" }).where(eq(workingOrders.id, order.orderId)),
-    );
-    const byLine = eq(workingOrderLines.id, order.lineId);
-    // Each write reaches one of the trigger's exceptions for a placed order (served, regrouped,
-    // first sent) and adds a class change to it.
-    for (const exception of [
-      { servedQuantity: 1000 },
-      { groupId: null },
-      { sentAt: AT },
-    ] as const) {
-      for (const change of [{ vatClass: "general" }, { takeawayVatClass: "reduced" }] as const) {
-        const error = await captureError(() =>
-          inTx((tx) =>
-            tx
-              .update(workingOrderLines)
-              .set({ ...exception, ...change })
-              .where(byLine),
-          ),
-        );
-        expect(engineErrorMessage(error), JSON.stringify({ exception, change })).toBe(
-          OPEN_PARENT_REFUSAL,
-        );
-      }
-    }
-    // The accepting control: the first exception alone still goes through.
-    await inTx((tx) => tx.update(workingOrderLines).set({ servedQuantity: 1000 }).where(byLine));
   });
 });

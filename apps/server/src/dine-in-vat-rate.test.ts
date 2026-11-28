@@ -4,8 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   billAdvances,
   billPayments,
-  products,
-  workingOrderLines,
   workingOrders,
   type Database,
   type Transaction,
@@ -63,8 +61,7 @@ vi.mock("@waitron/country-packs", async (importOriginal) => {
   };
 });
 
-// Eaten here, every line files at the area's dine-in rate, whatever its product's label or takeaway
-// rate.
+// Eaten here, every line files at the area's dine-in rate, whatever its product's takeaway rate.
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
@@ -88,15 +85,12 @@ function filedRates(db: Database, workingOrderId: string): number[] {
     .map((row) => row.vat_rate);
 }
 
-/** A burger with a lemon-soda extra, and a wine labelled `reduced` whose 175 ml variant is given
- * its own `general` label, all taken away at 21%. */
-async function generalVenue() {
+/** A burger with a lemon-soda extra, and a wine with a 175 ml variant, all taken away at 21%. */
+async function dineInVenue() {
   const venue = await provisionBillVenue(suite.db);
   const made = await inTx(venue, async (tx) => {
     await tillChoiceEverywhere(tx);
     const menu = await seedTakeawayProducts(tx);
-    await tx.update(products).set({ vatClass: "general" }).where(eq(products.id, menu.burger));
-    await tx.update(products).set({ vatClass: "general" }).where(eq(products.id, menu.lemonSoda));
     await setTakeawayVatRate(tx, menu.lemonSoda, "21.00");
     const wine = await createProduct(tx, {
       categoryId: null,
@@ -120,7 +114,6 @@ async function generalVenue() {
       ],
       "es-ES",
     );
-    await tx.update(products).set({ vatClass: "general" }).where(eq(products.id, wine175!.id));
     return {
       menu,
       wine: wine.id,
@@ -149,8 +142,8 @@ async function park(
 }
 
 describe("an order eaten here files every line at the dine-in rate", () => {
-  it("started taken away and switched to eaten here, a burger, its extra and a variant labelled general file 10%", async () => {
-    const { venue, menu, wine, wine175, counter } = await generalVenue();
+  it("started taken away and switched to eaten here, a burger, its extra and a variant file 10%", async () => {
+    const { venue, menu, wine, wine175, counter } = await dineInVenue();
     const id = await park(venue, counter.zoneId, "takeaway", [
       {
         menuItemId: counter.offerFor(menu.burger),
@@ -171,8 +164,8 @@ describe("an order eaten here files every line at the dine-in rate", () => {
     expect(filedRates(venue.db, id)).toEqual([1000, 1000, 1000]);
   });
 
-  it("a walk-up of a product labelled general files 10%", async () => {
-    const { venue, menu, counter } = await generalVenue();
+  it("a walk-up eaten here files 10%", async () => {
+    const { venue, menu, counter } = await dineInVenue();
     const id = randomUUID();
 
     const sold = await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
@@ -242,19 +235,15 @@ describe("an advance files at the dine-in rate of the day it was paid", () => {
 });
 
 describe("an eaten-in set-menu bill paid by a captured card", () => {
-  it("files its set-menu line at the dine-in rate, whatever its label", async () => {
+  it("files its set-menu line at the dine-in rate", async () => {
     const venue = await setupPartyVenue(suite.db);
     const copy = await partyTx(venue, (tx) =>
       setMenuOnFullMenu(tx, venue.tables.menuId, venue.productId("Flan")),
     );
     const { tabId } = await seatWithNoAllergies(venue, await venue.table(randomUUID()));
     await orderOnParty(venue, tabId, "Burger");
-    const setMenuLine = await partyTx(venue, (tx) => seedBillSetMenu(tx, tabId, copy, 2));
+    await partyTx(venue, (tx) => seedBillSetMenu(tx, tabId, copy, 2));
     await partyTx(venue, async (tx) => {
-      await tx
-        .update(workingOrderLines)
-        .set({ vatClass: "general" })
-        .where(eq(workingOrderLines.id, setMenuLine));
       await capturedCardPayment(tx, venue, tabId);
     });
 

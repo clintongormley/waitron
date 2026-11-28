@@ -23,7 +23,6 @@
         "apps/dashboard/src/api/catalog-api.ts": [
           "ProductSaveBody",
           "PricingUnit",
-          "VatClass",
           "CategorySummary",
           "CategoryInput",
           "ProductSelection",

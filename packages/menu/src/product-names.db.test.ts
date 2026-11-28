@@ -305,8 +305,8 @@ describe("product editor save", () => {
       allergens: null,
       dietaryDeclarations: [],
       color: null,
-    }) satisfies Omit<ProductEditorInput, "vatClass">;
-  const save = (productId: string | null, input: Omit<ProductEditorInput, "vatClass">) =>
+    }) satisfies ProductEditorInput;
+  const save = (productId: string | null, input: ProductEditorInput) =>
     app((tx) => saveProductEditor(tx, productId, input, "en"));
 
   it("refuses a new product named like another, beside its Name", async () => {

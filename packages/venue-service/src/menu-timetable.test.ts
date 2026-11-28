@@ -491,7 +491,6 @@ describe("service-period writers", () => {
         name: "Daily special",
         kind: "set_menu",
         setPrice: 1400,
-        setVatClass: "reduced",
       })
       .returning({ id: menus.id });
     const setMenuId = setMenu!.id;

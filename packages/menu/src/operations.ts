@@ -51,7 +51,6 @@ import { publishedAllergens } from "./derivation.js";
 import type {
   PricingUnit,
   ProductOrdering,
-  VatClass,
   ListedVariant,
   Product,
   AvailableProduct,
@@ -140,8 +139,6 @@ export interface CreateProductInput {
   unitId?: string | null;
   pricingUnit?: PricingUnit;
   unitPrice: string;
-  /** Ignored: nothing reads a product's VAT label. */
-  vatClass?: VatClass;
   /** One of the area's pickable rates ("10.00"); omitted takes the venue's default for new
    * products. */
   takeawayVatRate?: string;
@@ -170,8 +167,6 @@ export interface UpdateProductInput {
   /** `null` is a variant's blank, read as its parent's; `products_top_level_owns_ck` refuses it on a
    * product with no parent, as it does a blank `dietaryDeclarations`. */
   unitPrice?: string | null;
-  /** Ignored: nothing reads a product's VAT label. */
-  vatClass?: VatClass | null;
   /** Replaces the product's takeaway rates with this one from the beginning of time
    * (`setTakeawayVatRate`); `null` clears a variant's, which then takes its parent's. */
   takeawayVatRate?: string | null;
@@ -384,11 +379,9 @@ export async function insertMenu(
   terms?: Pick<typeof menus.$inferInsert, "kind" | "setPrice">,
 ): Promise<Menu> {
   await assertMenuNameFree(tx, name);
-  // `menus_set_terms_ck` still requires a set menu's own VAT class; no price or tax reads it.
-  const setVatClass = terms?.kind === "set_menu" ? ("reduced" as const) : null;
   const [row] = await tx
     .insert(menus)
-    .values({ name, ...terms, setVatClass, setTakeawayVatClass: null })
+    .values({ name, ...terms })
     .returning(MENU_COLUMNS);
   return menuSummary(row!);
 }
@@ -1168,10 +1161,8 @@ async function patchProduct(
     pricingUnit,
     unitPrice,
     takeawayVatRate,
-    vatClass,
     ...rest
   } = patch;
-  void vatClass;
   const assertColor = () => {
     if (color !== undefined)
       colorOrNull(color, () => {

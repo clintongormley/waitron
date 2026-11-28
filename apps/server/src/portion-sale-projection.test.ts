@@ -13,7 +13,6 @@ import {
   readVenueVatRates,
   writeProductModifiers,
   type LockedLine,
-  type VatClass,
 } from "@waitron/menu";
 import { createAdjustmentReason } from "@waitron/adjustments";
 import { withTransaction, workingOrderLines, workingOrders } from "@waitron/db";
@@ -21,7 +20,7 @@ import type { Database, Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { addDecimal, decimal, sumDecimals, VAT_RATE_TABLE, type DatedRate } from "@waitron/shared";
+import { addDecimal, decimal, sumDecimals, type DatedRate } from "@waitron/shared";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { applyAdjustment } from "./adjustments-apply.js";
 import { readBillEditState } from "./bill-editing.js";
@@ -48,11 +47,13 @@ import { readLockedLines, type StoredOrderLine } from "./stored-order-lines.js";
 registerModulePermissions(ADJUSTMENTS_PERMISSIONS);
 
 const DAY = "2026-10-27";
+const GENERAL: readonly DatedRate[] = [{ from: null, rate: "21.00" }];
+const REDUCED: readonly DatedRate[] = [{ from: null, rate: "10.00" }];
 
 interface ExtraSpec {
   name: string;
   price: string;
-  vatClass?: VatClass;
+  vatRates?: readonly DatedRate[];
   /** Taken per dish, in the selected unit. */
   perDish?: string;
   priceQuantity?: string;
@@ -61,7 +62,7 @@ interface ExtraSpec {
 interface DishSpec {
   name: string;
   price: string;
-  vatClass?: VatClass;
+  vatRates?: readonly DatedRate[];
   count: number;
   extras?: ExtraSpec[];
 }
@@ -189,14 +190,14 @@ function filed(lines: readonly (StoredOrderLine | ProjectedLine)[], ratesOf = sp
 
 type RatesOf = (line: StoredOrderLine) => readonly DatedRate[];
 
-/** Rates by product for lines built from `dishes`: a dish's or extra's own class, reduced when it
- * names none. */
+/** Rates by product for lines built from `dishes`: a dish's or extra's own, 10% when it names
+ * none. */
 function specRates(dishes: readonly DishSpec[] = []): RatesOf {
-  const classes = new Map<string | null, VatClass>();
+  const rates = new Map<string | null, readonly DatedRate[]>();
   for (const spec of dishes.flatMap((dish) => [dish, ...(dish.extras ?? [])])) {
-    if (spec.vatClass !== undefined) classes.set(`product-${spec.name}`, spec.vatClass);
+    if (spec.vatRates !== undefined) rates.set(`product-${spec.name}`, spec.vatRates);
   }
-  return (line) => VAT_RATE_TABLE[classes.get(line.identity.productId) ?? "reduced"];
+  return (line) => rates.get(line.identity.productId) ?? REDUCED;
 }
 
 /** Every line of the stored bill at the venue's dine-in rates; refuses a bill not eaten here. */
@@ -248,7 +249,7 @@ describe("A803 monetary comparison: pricing portions grouped back by their order
         name: "Toast",
         price: "3.33",
         count: 2,
-        extras: [{ name: "Cheese", price: "0.35", vatClass: "general" }],
+        extras: [{ name: "Cheese", price: "0.35", vatRates: GENERAL }],
       },
     ]);
     expect(baseOf(today, "10.00")).toBe("6.05");
@@ -527,7 +528,6 @@ describe("A803 monetary comparison: operations on portions through the real path
             kitchenName: name.toUpperCase(),
             pricingUnit: "each",
             unitPrice: price,
-            vatClass: "reduced",
           })
         ).id;
       const croquette = await product("Croquette", "3.33");
@@ -943,7 +943,7 @@ describe("A803 monetary comparison: a whole-bill discount over registered portio
     cfg = venue.cfg;
     ids = await withTransaction(db, async (tx) => {
       const { defaultLanguage } = await readContentLanguages(tx, cfg.locale);
-      const product = async (name: string, price: string, vatClass: VatClass = "reduced") =>
+      const product = async (name: string, price: string) =>
         (
           await createProduct(tx, {
             categoryId: null,
@@ -952,10 +952,9 @@ describe("A803 monetary comparison: a whole-bill discount over registered portio
             kitchenName: name.toUpperCase(),
             pricingUnit: "each",
             unitPrice: price,
-            vatClass,
           })
         ).id;
-      const drink = await product("Drink", "3.33", "general");
+      const drink = await product("Drink", "3.33");
       const plate = await product("Plate", "5.00");
       const burger = await product("Burger", "9.50");
       const cheese = await product("Cheese", "1.00");

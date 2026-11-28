@@ -307,6 +307,7 @@ the season painter continues saving through the season-week route._
   on Venue settings' Defaults card beside the default receipt language, and both are saved together
   under `venue.configure`, not `menu.manage`. **2026-11-23:** VAT rates piece A retired the field
   from the card; the setting stays hidden until piece B's last pull request removes it.
+  **2026-11-28:** VAT rates piece B, PR B5, removed the setting.
 
 - **Venue settings' Venue card says why a field is locked in one sentence per reason at its foot
   (owner, 2026-10-17: accepted as built, A755)**, such as "Locked: the venue has recorded sales.",

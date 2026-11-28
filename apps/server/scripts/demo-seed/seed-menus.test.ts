@@ -74,11 +74,9 @@ describe("seedMenus", () => {
       const drinksMenu = await readMenuStructure(tx, menuIds.drinks);
       const { rows: classes } = await tx.execute<{
         name: string;
-        vat_class: string;
-        takeaway_vat_class: string | null;
         takeaway_rate: number;
       }>(sql`
-        select p.name, p.vat_class, p.takeaway_vat_class, r.rate as takeaway_rate
+        select p.name, r.rate as takeaway_rate
         from products p join product_takeaway_vat_rates r on r.product_id = p.id
         where p.name in ('Cola', 'Coca-Cola', 'Coca-Cola Zero', 'Bottled beer', 'Beer')
         order by p.name`);
@@ -98,15 +96,10 @@ describe("seedMenus", () => {
       .map(productOf);
     for (const id of drinks) expect(offeredInDrinks).toContain(id);
     expect(read.classes).toEqual([
-      { name: "Beer", vat_class: "reduced", takeaway_vat_class: null, takeaway_rate: 1000 },
-      { name: "Bottled beer", vat_class: "reduced", takeaway_vat_class: null, takeaway_rate: 2100 },
-      {
-        name: "Coca-Cola Zero",
-        vat_class: "reduced",
-        takeaway_vat_class: null,
-        takeaway_rate: 2100,
-      },
-      { name: "Cola", vat_class: "reduced", takeaway_vat_class: null, takeaway_rate: 2100 },
+      { name: "Beer", takeaway_rate: 1000 },
+      { name: "Bottled beer", takeaway_rate: 2100 },
+      { name: "Coca-Cola Zero", takeaway_rate: 2100 },
+      { name: "Cola", takeaway_rate: 2100 },
     ]);
   });
 

@@ -847,7 +847,7 @@ describe("working_order_lines", () => {
         menu_name = 'Lunch', offer_department_id = 'back-room', department_name = 'Back Room',
         unit_id = 'each', sold_in_each = 1,
         offer_unit_name = '{"es":"unidad"}', offer_unit_precision = 0,
-        offer_vat_class = 'reduced', offer_category_name = 'Drinks'
+        offer_category_name = 'Drinks'
         where id = ${line}`);
     }
 
@@ -864,7 +864,6 @@ describe("working_order_lines", () => {
         "sold_in_each",
         "offer_unit_name",
         "offer_unit_precision",
-        "offer_vat_class",
         "offer_category_name",
       ]) {
         const error = await captureError(() =>
@@ -875,7 +874,6 @@ describe("working_order_lines", () => {
       }
       for (const [column, value, constraint] of [
         ["offer_unit_precision", 4, "working_order_lines_offer_unit_precision_ck"],
-        ["offer_vat_class", "other", "working_order_lines_offer_vat_class_ck"],
       ] as const) {
         const error = await captureError(() =>
           db.execute(sql`update working_order_lines set ${sql.identifier(column)} = ${value}
@@ -1177,8 +1175,8 @@ describe("working_order_lines — the draft line's links", () => {
     const descriptions = opts.descriptions ?? '{"es":"Café solo","ca":"Cafè sol"}';
     return rows<{ id: string }>(
       db,
-      sql`insert into working_order_lines (id, working_order_id, line_no, product_id, name, descriptions, quantity, unit_price_gross, vat_class, takeaway_vat_class, line_total, parent_line_id) values (${randomUUID()}, ${opts.workingOrderId}, ${opts.lineNo}, ${opts.productId}, 'Café solo',
-             ${descriptions}, 1000, 143, 'reduced', 'reduced', 130,
+      sql`insert into working_order_lines (id, working_order_id, line_no, product_id, name, descriptions, quantity, unit_price_gross, line_total, parent_line_id) values (${randomUUID()}, ${opts.workingOrderId}, ${opts.lineNo}, ${opts.productId}, 'Café solo',
+             ${descriptions}, 1000, 143, 130,
              ${opts.parentLineId ?? null}
            ) returning id`,
     );
@@ -1197,53 +1195,17 @@ describe("working_order_lines — the draft line's links", () => {
       parent_line_id: string;
       product_id: string | null;
       quantity: string;
-      vat_class: string;
     }>(
       db,
       // The count is read back to pin the raw helper's scale: written as `1` it would store a
       // thousandth of a unit, and no CHECK refuses that. Cast to text so the assertion does not
       // turn on how the driver renders the integer.
-      sql`select parent_line_id, product_id, cast(quantity as text) as quantity, vat_class
+      sql`select parent_line_id, product_id, cast(quantity as text) as quantity
             from working_order_lines where id = ${child.id}`,
     );
     expect(row.parent_line_id).toBe(parent.id);
     expect(row.product_id).toBe(productA);
     expect(row.quantity).toBe("1000");
-    expect(row.vat_class).toBe("reduced");
-  });
-
-  it("refuses a line whose VAT class is not one of the four, and stores each of the four", async () => {
-    const orderId = await openOrder(db);
-    const error = await captureError(() =>
-      db.insert(workingOrderLines).values({
-        ...LINE,
-        productId: productA,
-        workingOrderId: orderId,
-        vatClass: "luxury",
-      }),
-    );
-    expect(isRefusal(error, CHECK_VIOLATION)).toBe(true);
-    expect(engineErrorMessage(error)).toBe(
-      "CHECK constraint failed: working_order_lines_vat_class_ck",
-    );
-
-    const classes = ["general", "reduced", "super_reduced", "zero"];
-    await db.insert(workingOrderLines).values(
-      classes.map((vatClass, i) => ({
-        ...LINE,
-        productId: productA,
-        workingOrderId: orderId,
-        lineNo: i + 1,
-        vatClass,
-        takeawayVatClass: vatClass,
-      })),
-    );
-    const stored = await db
-      .select({ vatClass: workingOrderLines.vatClass })
-      .from(workingOrderLines)
-      .where(eq(workingOrderLines.workingOrderId, orderId))
-      .orderBy(workingOrderLines.lineNo);
-    expect(stored.map((row) => row.vatClass)).toEqual(classes);
   });
 
   it("refuses an order whose way of selling is neither eat_in nor takeaway", async () => {
@@ -1258,35 +1220,6 @@ describe("working_order_lines — the draft line's links", () => {
     );
     expect(isRefusal(error, CHECK_VIOLATION)).toBe(true);
     expect(engineErrorMessage(error)).toBe("CHECK constraint failed: working_orders_dining_ck");
-  });
-
-  it("refuses a line whose takeaway VAT class is not one of the four", async () => {
-    const orderId = await openOrder(db);
-    const error = await captureError(() =>
-      db.insert(workingOrderLines).values({
-        ...LINE,
-        productId: productA,
-        workingOrderId: orderId,
-        takeawayVatClass: "luxury",
-      }),
-    );
-    expect(isRefusal(error, CHECK_VIOLATION)).toBe(true);
-    expect(engineErrorMessage(error)).toBe(
-      "CHECK constraint failed: working_order_lines_takeaway_vat_class_ck",
-    );
-  });
-
-  it("refuses a line with no VAT class", async () => {
-    const orderId = await openOrder(db);
-    const error = await captureError(() =>
-      rows(
-        db,
-        sql`insert into working_order_lines (id, working_order_id, line_no, product_id, name, descriptions, quantity, unit_price_gross, takeaway_vat_class, line_total) values (${randomUUID()}, ${orderId}, 1, ${productA}, 'Café solo', '{"es":"Café solo","ca":"Cafè sol"}', 1000, 143, 'reduced', 130)`,
-      ),
-    );
-    expect(engineErrorMessage(error)).toBe(
-      "NOT NULL constraint failed: working_order_lines.vat_class",
-    );
   });
 
   it("refuses to delete a product an open order's child line names, and allows one nothing names", async () => {

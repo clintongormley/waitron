@@ -106,7 +106,6 @@ function stubApi(role = "manager", permissions = ["test.use", "venue.view"]): Da
     }),
     getGoogleConfig: vi.fn().mockResolvedValue({ configured: false }),
     getMenuSettings: vi.fn().mockResolvedValue({
-      defaultProductVatClass: "reduced",
       defaultColor: null,
       dineInVatRate: "10.00",
     }),

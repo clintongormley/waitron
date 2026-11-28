@@ -86,7 +86,6 @@ function stubApi(modules: string[]): DashboardApi {
     }),
     getGoogleConfig: vi.fn().mockResolvedValue({ configured: false }),
     getMenuSettings: vi.fn().mockResolvedValue({
-      defaultProductVatClass: "reduced",
       defaultColor: null,
       dineInVatRate: "10.00",
     }),
@@ -101,7 +100,6 @@ function stubApi(modules: string[]): DashboardApi {
       receiptLanguage: "es-ES",
       receiptLanguageChoices: ["es-ES"],
       fixedReceiptLanguage: null,
-      defaultProductVatClass: "reduced",
     }),
     getVenuePrivacy: vi.fn().mockResolvedValue({ privacyNoticeUrl: null, privacyEmail: null }),
   } as unknown as DashboardApi;

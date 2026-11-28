@@ -371,7 +371,6 @@ export const SPAIN: CountryPack = {
     "gl-ES": "España",
     "eu-ES": "Espainia",
   },
-  defaultProductVatClass: "reduced",
   defaultLocale: "es-ES",
   defaultTimeZone: "Europe/Madrid",
   timeZones: ["Europe/Madrid", "Atlantic/Canary"],

@@ -2846,6 +2846,10 @@ deducible figure turns on it:
 Veri*Factu backend files that line with `TipoImpositivo: 0.00`, `CuotaRepercutida: 0.00` and
 `CalificacionOperacion: S1` (taxable, non-exempt). It does not classify the operation as non-subject.
 
+*2026-11-28 pointer (VAT rates pieces A and B):* VAT classes are gone and no screen shows
+**No tax (0%)**. A product's takeaway rate is picked as a percentage from the area's list, which
+includes 0.00 (`pickableVatRates`, `packages/country-es/src/spain.ts`).
+
 AEAT's record description says a non-subject operation must include its amount and the cause of
 non-subjection. The current schema distinguishes `N1` (Articles 7, 14 or other causes) from `N2`
 (place-of-supply rules). We need the asesor to confirm whether the venue has a real product case for
@@ -2894,6 +2898,11 @@ Since 2026-09-27 this is how the product works (`vatRateOn`, `packages/shared/sr
 the issuing paths in `apps/server/src/till-sale.ts`, `bill-payments.ts` and `working-order-invoice.ts`).
 *2026-11-27 source pointer:* the bill-payment issuing functions now live in
 `apps/server/src/bill-payment-settlement.ts`.
+*2026-11-28 pointer (VAT rates piece B, PR B5):* `vatRateOn` and the class table are removed, and a
+line records no VAT class. Eaten here, a line's rate comes from the area's dated dine-in list
+(`dineInVatRates` in the country pack); taken away, from its product's dated rows in
+`product_takeaway_vat_rates`, which reach open orders' lines too. Both are read for the day through
+`rateOn`, in the same file.
 The invoice is issued at payment on every path except orders invoiced when they are placed and paid
 on collection, where it is issued at placing, so there the placing day's rate applies.
 *2026-10-06 (#1285, A261-2c):* invoicing at placing is retired. Outside test helpers,
@@ -2913,6 +2922,12 @@ and Q42. Two different events are affected:
   again, new lines record the 21% class. Lines already in open orders keep the class they recorded,
   and so do invoices already issued. Correcting an issued invoice would take a corrective invoice
   (*factura rectificativa*), which the product cannot issue today.
+
+*2026-11-28 pointer (VAT rates piece B, PR B5):* the second example describes the class model.
+Eaten here, every line takes the area's one dine-in rate, so it cannot arise. Taken away, a line
+already in an open order files its product's rate as it stands when the invoice is issued
+(`apps/server/src/takeaway-vat-rate-at-issue.test.ts`). The Spanish question below still describes
+the class model in its opening paragraph and in (b).
 
 A wrong rate on a filed invoice can only be corrected by a further record, so we want the rule
 confirmed before production, not after.

@@ -6951,7 +6951,6 @@ describe("menu settings routes", () => {
     const loaded = await send(mountApp(), "GET", "/management-api/menu-settings");
     expect(loaded.status).toBe(200);
     expect(await loaded.json()).toEqual({
-      defaultProductVatClass: "general",
       defaultTakeawayVatRate: "10.00",
       defaultColor: null,
       takeawayVat: true,
@@ -7083,21 +7082,16 @@ describe("menu settings routes", () => {
 
   it("saves, reloads and clears the venue default colour", async () => {
     const app = mountWithVenueDefaults();
-    await suite.db.execute(
-      sql`update settings set doc = json_set(doc, '$.defaultProductVatClass', 'reduced') where module = 'menu'`,
-    );
     const saved = await send(app, "PUT", "/management-api/menu-settings/default-color", {
       body: { color: "#b12525" },
     });
     expect(saved.status).toBe(200);
     expect(await saved.json()).toEqual({
-      defaultProductVatClass: "reduced",
       defaultTakeawayVatRate: "10.00",
       defaultColor: "#b12525",
     });
     const loaded = await send(app, "GET", "/management-api/menu-settings");
     expect(await loaded.json()).toEqual({
-      defaultProductVatClass: "reduced",
       defaultTakeawayVatRate: "10.00",
       defaultColor: "#b12525",
       takeawayVat: true,
@@ -7118,13 +7112,11 @@ describe("menu settings routes", () => {
     });
     expect(cleared.status).toBe(200);
     expect(await cleared.json()).toEqual({
-      defaultProductVatClass: "reduced",
       defaultTakeawayVatRate: "10.00",
       defaultColor: null,
     });
     const reloaded = await send(app, "GET", "/management-api/menu-settings");
     expect(await reloaded.json()).toEqual({
-      defaultProductVatClass: "reduced",
       defaultTakeawayVatRate: "10.00",
       defaultColor: null,
       takeawayVat: true,

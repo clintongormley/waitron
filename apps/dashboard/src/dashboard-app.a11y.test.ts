@@ -65,7 +65,6 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
       venueName: "Deli Test SL",
     }),
     getMenuSettings: async () => ({
-      defaultProductVatClass: "general",
       defaultColor: null,
       dineInVatRate: "10.00",
     }),

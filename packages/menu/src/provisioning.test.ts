@@ -18,12 +18,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedTaxpayer, seedVenue } from "@waitron/db/testing/seed.js";
 import type { StarterContentLanguage, StarterTranslations } from "@waitron/country-packs";
 import { MENU_PROVISIONING, FIRST_MENU_NAME } from "./provisioning.js";
-import {
-  MENU_SETTINGS,
-  readMenuSettings,
-  saveMenuSettings,
-  saveMenuDefaultColor,
-} from "./settings.js";
+import { MENU_SETTINGS, readMenuSettings, saveMenuDefaultColor } from "./settings.js";
 import { racePair } from "../test/fixtures.js";
 import { getSeededUnit } from "./units.js";
 import { STARTER_MENU_NAMES, STARTER_UNIT_NAMES } from "./starter-content.js";
@@ -94,27 +89,6 @@ describe("menu provisioning", () => {
       select name, is_default from menus`)
       ).rows,
     ).toEqual([{ name: "Menu", is_default: 1 }]);
-  });
-
-  it.each([
-    ["ES", "reduced"],
-    ["GB", "general"],
-    ["XX", "general"],
-  ])("seeds the new-product VAT default for %s as %s", async (country, expected) => {
-    const node = await venue(country, "Madrid", "es-ES");
-    await withTransaction(suite.db, (tx) => MENU_PROVISIONING.seed!.run(tx, node));
-    expect((await readSettings(suite.db, MENU_SETTINGS)).doc.defaultProductVatClass).toBe(expected);
-  });
-
-  it("preserves an authored VAT default when another node is seeded", async () => {
-    const node = await venue("ES", "Madrid", "es-ES");
-    const run = () => withTransaction(suite.db, (tx) => MENU_PROVISIONING.seed!.run(tx, node));
-    await run();
-    await withTransaction(suite.db, (tx) =>
-      saveMenuSettings(tx, { defaultProductVatClass: "zero" }),
-    );
-    await run();
-    expect((await readSettings(suite.db, MENU_SETTINGS)).doc.defaultProductVatClass).toBe("zero");
   });
 
   it("seeds the All products default colour as pale blue", async () => {
@@ -404,7 +378,6 @@ it("saves the pack defaults and starter-unit history only once", async () => {
   expect(await readSettings(suite.db, MENU_SETTINGS)).toEqual({
     revision: 1,
     doc: {
-      defaultProductVatClass: "reduced",
       defaultTakeawayVatRate: null,
       defaultColor: "#abcced",
       starterUnitsCreated: true,
@@ -424,13 +397,12 @@ it("creates the starter units once, even when two seeds race", async () => {
 
 it("keeps defaults saved before the first seed and creates its units only once", async () => {
   const node = await venue("ES", "Madrid", "es-ES");
-  await withTransaction(suite.db, (tx) => saveMenuSettings(tx, { defaultProductVatClass: "zero" }));
+  await withTransaction(suite.db, (tx) => saveMenuDefaultColor(tx, null));
   const run = () => withTransaction(suite.db, (tx) => MENU_PROVISIONING.seed!.run(tx, node));
   await run();
   expect(await readSettings(suite.db, MENU_SETTINGS)).toEqual({
     revision: 2,
     doc: {
-      defaultProductVatClass: "zero",
       defaultTakeawayVatRate: null,
       defaultColor: null,
       starterUnitsCreated: true,

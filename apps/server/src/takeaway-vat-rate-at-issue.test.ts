@@ -225,27 +225,6 @@ describe("a takeaway line files its product's rate as it stands at issue", () =>
     expect(filedRates(venue.db, id)).toEqual([2100]);
   });
 
-  it("files at its product's rate whatever its line's label columns hold", async () => {
-    const { venue, tea, counter } = await counterVenue();
-    const id = await park(venue, counter, "takeaway", [
-      { menuItemId: counter.offerFor(tea), quantity: "1" },
-    ]);
-    await inTx(venue, async (tx) => {
-      await setTakeawayVatRate(tx, tea, "21.00");
-      await tx.run(
-        sql`update working_order_lines set vat_class = 'zero', takeaway_vat_class = 'zero'
-            where working_order_id = ${id}`,
-      );
-      await tx.run(
-        sql`update products set vat_class = 'zero', takeaway_vat_class = 'zero' where id = ${tea}`,
-      );
-    });
-
-    await paidInCash(venue, id, "1.80");
-
-    expect(filedRates(venue.db, id)).toEqual([2100]);
-  });
-
   it("a variant without a rate of its own files its parent's new rate", async () => {
     const { venue, coffee, double, counter } = await counterVenue();
     const id = await park(venue, counter, "takeaway", [
@@ -263,11 +242,6 @@ describe("a takeaway line files its product's rate as it stands at issue", () =>
     const { menu, counter } = await inTx(venue, async (tx) => {
       await tillChoiceEverywhere(tx);
       const menu = await seedTakeawayProducts(tx);
-      // The soda's takeaway label now says 10%; its own rate stays 0%.
-      await tx
-        .update(products)
-        .set({ takeawayVatClass: "reduced" })
-        .where(eq(products.id, menu.lemonSoda));
       return { menu, counter: await offerProducts(tx) };
     });
     const id = randomUUID();
@@ -332,7 +306,7 @@ describe("an order switched between eaten here and taken away after its lines we
   });
 });
 
-describe("a takeaway meal ended on the eve of a dated rate, ticketed the next day", () => {
+describe("a takeaway meal ended on the eve of a dated rate, ticketed on a later day", () => {
   // Europe/Madrid, UTC+1 in March, its business day turning over at 05:00.
   const MON_2200 = "2026-03-16T21:00:00.000Z";
   const THU_0500 = "2026-03-19T04:00:00.000Z";

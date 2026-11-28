@@ -223,9 +223,7 @@ function api(overrides: Partial<Record<keyof DashboardApi, unknown>> = {}) {
     listMenus: vi.fn().mockResolvedValue(menus),
     listLibraryProducts: vi.fn().mockResolvedValue(products),
     listCategories: vi.fn().mockResolvedValue([]),
-    getMenuSettings: vi
-      .fn()
-      .mockResolvedValue({ defaultProductVatClass: "general", defaultColor: null }),
+    getMenuSettings: vi.fn().mockResolvedValue({ defaultColor: null }),
     getContentLanguages: vi
       .fn()
       .mockResolvedValue({ defaultLanguage: "es", languages: ["es", "en"] }),

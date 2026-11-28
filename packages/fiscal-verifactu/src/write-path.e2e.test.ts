@@ -696,7 +696,6 @@ describe("a takeaway variant line is filed at its own effective takeaway VAT rat
       kitchenName: "VINO",
       unitId: null,
       unitPrice: "4.00",
-      vatClass: "general",
       takeawayVatRate: "10.00",
     });
     const [wine125, wine175] = await setProductVariants(

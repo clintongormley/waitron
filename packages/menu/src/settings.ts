@@ -1,5 +1,5 @@
 import type { Transaction, VenueSettings } from "@waitron/db";
-import { AppError, colorOrNull, isStoredColor, VAT_CLASSES, type VatClass } from "@waitron/shared";
+import { AppError, colorOrNull, isStoredColor } from "@waitron/shared";
 import { defineSettingsDocument, readSettings, saveSettings } from "@waitron/db";
 import type { AreaVatRates } from "@waitron/country-packs";
 import { readVenueVatRates } from "./takeaway-vat-rates.js";
@@ -21,7 +21,6 @@ export const MENU_SETTINGS = defineSettingsDocument<MenuSettings>({
   version: 1,
   transfers: true,
   defaults: () => ({
-    defaultProductVatClass: "general",
     defaultTakeawayVatRate: null,
     defaultColor: null,
     starterUnitsCreated: false,
@@ -31,20 +30,8 @@ export const MENU_SETTINGS = defineSettingsDocument<MenuSettings>({
       return { ok: false, field: "doc" };
     const value = doc as Record<string, unknown>;
     for (const key of Object.keys(value))
-      if (
-        ![
-          "defaultProductVatClass",
-          "defaultTakeawayVatRate",
-          "defaultColor",
-          "starterUnitsCreated",
-        ].includes(key)
-      )
+      if (!["defaultTakeawayVatRate", "defaultColor", "starterUnitsCreated"].includes(key))
         return { ok: false, field: key };
-    if (
-      typeof value.defaultProductVatClass !== "string" ||
-      !VAT_CLASSES.includes(value.defaultProductVatClass as VatClass)
-    )
-      return { ok: false, field: "defaultProductVatClass" };
     if (
       value.defaultTakeawayVatRate !== null &&
       (typeof value.defaultTakeawayVatRate !== "string" ||
@@ -58,7 +45,6 @@ export const MENU_SETTINGS = defineSettingsDocument<MenuSettings>({
     return {
       ok: true,
       doc: {
-        defaultProductVatClass: value.defaultProductVatClass as VatClass,
         defaultTakeawayVatRate: value.defaultTakeawayVatRate as string | null,
         defaultColor: value.defaultColor as string | null,
         starterUnitsCreated: value.starterUnitsCreated,
@@ -100,7 +86,6 @@ async function menuDefaultsOf(
   rates?: AreaVatRates,
 ): Promise<MenuDefaults> {
   return {
-    defaultProductVatClass: doc.defaultProductVatClass,
     defaultTakeawayVatRate:
       doc.defaultTakeawayVatRate ?? (rates ?? (await readVenueVatRates(tx))).defaultTakeaway,
     defaultColor: doc.defaultColor,
@@ -119,17 +104,6 @@ async function upsertSettings(
     personId,
   });
   return menuDefaultsOf(tx, saved.doc);
-}
-
-export async function saveMenuSettings(
-  tx: Transaction,
-  input: { defaultProductVatClass: unknown },
-  personId: string | null = null,
-): Promise<MenuDefaults> {
-  const value = input.defaultProductVatClass;
-  if (typeof value !== "string" || !VAT_CLASSES.includes(value as VatClass))
-    throw new AppError("product.invalid", { field: "defaultProductVatClass" });
-  return upsertSettings(tx, { defaultProductVatClass: value as VatClass }, personId);
 }
 
 export async function saveMenuDefaultColor(

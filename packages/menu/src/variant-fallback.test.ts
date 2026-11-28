@@ -594,27 +594,12 @@ describe("what the products table refuses", () => {
     ).resolves.toBeDefined();
   });
 
-  it("refuses a top-level product with no VAT class", async () => {
-    await expect(
-      fx.db.insert(products).values({
-        name: "No VAT",
-
-        unitPrice: 100,
-        vatClass: null,
-      }),
-    ).rejects.toMatchObject({
-      errcode: CHECK_VIOLATION[0],
-      message: "CHECK constraint failed: products_top_level_owns_ck",
-    });
-  });
-
   it("refuses a top-level product with no price", async () => {
     await expect(
       fx.db.insert(products).values({
         name: "No price",
 
         unitPrice: null,
-        vatClass: "general",
       }),
     ).rejects.toMatchObject({
       errcode: CHECK_VIOLATION[0],
@@ -622,14 +607,13 @@ describe("what the products table refuses", () => {
     });
   });
 
-  it("accepts a variant with no VAT class or price", async () => {
+  it("accepts a variant with no price", async () => {
     await expect(
       fx.db.insert(products).values({
         parentId: f.parentId,
         name: "Wine 500",
 
         unitPrice: null,
-        vatClass: null,
       }),
     ).resolves.toBeDefined();
   });
