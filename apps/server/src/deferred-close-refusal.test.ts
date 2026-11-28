@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { seedNode } from "@waitron/db/testing/seed.js";
 import {
   invoiceSeries,
   saleSettlements,
@@ -23,6 +24,7 @@ import { readOrderRevision } from "./working-order-context.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import {
   abandonHeldOrder,
+  placeOrder,
   setOrderInvoiceChoice,
   setOrderReceiptLanguage,
 } from "./testing/order-writer-fixture.js";
@@ -30,6 +32,7 @@ import { inTx, seatedWith, send, tendersOfBill, type Answer } from "./testing/bi
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { cashPayment } from "./testing/bill-venue.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
+import { seedReturnedCardSale } from "./testing/returned-sale.js";
 import {
   RECIPIENT,
   refusal,
@@ -114,6 +117,7 @@ function payPart(
   party: { tabId: string },
   amount: string,
   method: "cash" | "card" = "cash",
+  extra: Record<string, unknown> = {},
 ): Promise<Answer> {
   const tender =
     method === "cash" ? { method, tendered: amount } : { method, entry: "reader" as const };
@@ -126,8 +130,44 @@ function payPart(
       ...tender,
       applied: amount,
       tip: "0.00",
+      ...extra,
     }),
   );
+}
+
+/** A bill another box opened, which an emergency switch left for staff and whose old box then
+ * returned the sale it issued for it, paid by card with a refund pending. */
+async function soldByReturningBox(state: "open" | "placed"): Promise<string> {
+  const billId = await t.counterOrder("open");
+  const templateSaleId = (await issuedSaleOf(await t.counterOrder("placed", true))).id;
+  const other = await inTx(t.venue, async (tx) => {
+    const node = await seedNode(tx);
+    await tx.update(workingOrders).set({ nodeId: node }).where(eq(workingOrders.id, billId));
+    return node;
+  });
+  if (state === "placed")
+    await placeOrder(
+      {
+        db: t.venue.db,
+        backend: t.venue.backend,
+        clock: t.venue.clock,
+        admission: testTradingAdmission(),
+      },
+      t.venue.cfg,
+      billId,
+      t.venue.operatorId,
+    );
+  await inTx(t.venue, async (tx) => {
+    await tx.update(workingOrders).set({ beforeRestore: true }).where(eq(workingOrders.id, billId));
+    await seedReturnedCardSale(tx, {
+      billId,
+      nodeId: other,
+      templateSaleId,
+      deviceId: t.venue.deviceId,
+      personId: t.venue.operatorId,
+    });
+  });
+  return billId;
 }
 
 /** Pays `amount` of the bill, then gives `back` of it back through the refund route. */
@@ -325,6 +365,30 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
 
     expect(error.code).toBe("order.payment_in_flight");
     expect(error.params).toEqual({ workingOrderId: billId });
+  });
+
+  it("a bill an old box sold before it returned its records, open or placed, serving a bill whose card advance a sale of its own records", async () => {
+    for (const state of ["open", "placed"] as const) {
+      const billId = await soldByReturningBox(state);
+
+      const error = await refusedWithNothingWritten(async () =>
+        t.close(await counterRequest(billId)),
+      );
+
+      expect(error).toMatchObject(ineligible(billId, "prior_payment"));
+    }
+
+    const advanced = await seatedWith(t.venue, "House salad");
+    expect((await payPart(advanced, "5.00", "card", { ownReceipt: true })).status).toBe(200);
+    const [advance] = await inTx(t.venue, (tx) =>
+      tx
+        .select({ saleId: payments.saleId, billPaymentId: payments.billPaymentId })
+        .from(payments)
+        .where(eq(payments.workingOrderId, advanced.tabId)),
+    );
+    expect(advance).toEqual({ saleId: expect.any(String), billPaymentId: expect.any(String) });
+    const closed = await t.close(await t.requestFor(advanced.tabId, "7.00", advanced.partyId));
+    expect(closed).toMatchObject({ workingOrderId: advanced.tabId, total: "7.00" });
   });
 
   it("a request whose invoice type or total is not the bill's", async () => {

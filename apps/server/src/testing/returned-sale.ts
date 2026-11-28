@@ -1,0 +1,51 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import { invoiceSeries, sales, type Transaction } from "@waitron/db";
+
+/**
+ * What an old box returning its records (`receiveReturnedOriginals`) brings for a bill it sold by
+ * card whose refund is still pending: its sale, on a series of its own and linked to no bill; the
+ * sale's card tender; the card charge, linked to the bill and the sale and to no part payment; and
+ * the pending refund. The sale copies `templateSaleId`'s figures. Returns the sale's id.
+ */
+export async function seedReturnedCardSale(
+  tx: Transaction,
+  args: {
+    billId: string;
+    nodeId: string;
+    templateSaleId: string;
+    deviceId: string;
+    personId: string;
+  },
+): Promise<string> {
+  const at = "2026-10-16T12:00:00.000Z";
+  const [template] = await tx.select().from(sales).where(eq(sales.id, args.templateSaleId));
+  const [series] = await tx
+    .insert(invoiceSeries)
+    .values({ nodeId: args.nodeId, code: `OLD-${args.billId}` })
+    .returning({ id: invoiceSeries.id });
+  const saleId = randomUUID();
+  const tenderId = randomUUID();
+  const ref = `returned-${args.billId}`;
+  await tx.insert(sales).values({
+    ...template!,
+    id: saleId,
+    seriesId: series!.id,
+    nodeId: args.nodeId,
+    invoiceNumber: 1,
+    workingOrderId: null,
+  });
+  await tx.execute(sql`insert into tenders (id, sale_id, method, amount, settled_at)
+    values (${tenderId}, ${saleId}, 'card', ${template!.total}, ${at})`);
+  await tx.execute(sql`insert into payments (id, working_order_id, source, device_id, node_id,
+    sale_id, provider, payment_ref, amount, state, settled_at, created_at, updated_at)
+    values (${randomUUID()}, ${args.billId}, 'device', ${args.deviceId}, ${args.nodeId}, ${saleId},
+    'recorded-provider', ${ref}, ${template!.total}, 'captured', ${at}, ${at}, ${at})`);
+  await tx.execute(sql`insert into refunds (id, sale_id, tender_id, submission_id, fingerprint,
+    applied_amount, reason, authorized_by, requested_by, source, device_id, node_id, method,
+    provider, provider_payment_ref, state, created_at)
+    values (${randomUUID()}, ${saleId}, ${tenderId}, ${randomUUID()}, 'returned refund',
+    ${template!.total}, 'Returned refund', ${args.personId}, ${args.personId}, 'device',
+    ${args.deviceId}, ${args.nodeId}, 'card', 'recorded-provider', ${ref}, 'pending', ${at})`);
+  return saleId;
+}

@@ -1,4 +1,4 @@
-import { eq, exists, sql } from "drizzle-orm";
+import { and, eq, exists, isNotNull, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { createHash } from "node:crypto";
 import {
@@ -11,6 +11,7 @@ import {
   workingOrders,
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
+import { payments } from "@waitron/payments";
 import { prepareIssueClock } from "@waitron/fiscal";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { resolveVenueClock } from "@waitron/reporting";
@@ -119,7 +120,10 @@ export async function closeBillDeferredTx(
   });
   await assertBillHasNoUnsent(tx, billId);
   await refusePendingPartPayment(tx, [billId], "any");
-  if ((await billsHoldingMoney(tx, [billId], { besidesAdvances: true })).has(billId))
+  if (
+    (await billsHoldingMoney(tx, [billId], { besidesAdvances: true })).has(billId) ||
+    (await chargedForASale(tx, billId))
+  )
     throw ineligible("prior_payment");
   await refuseRefundInProgress(tx, [billId]);
   await refusePlacedPaymentInFlight(tx, [billId]);
@@ -235,6 +239,28 @@ export async function readDeferredClosure(
 }
 
 type IneligibleReason = ErrorParams["deferred_close.ineligible"]["reason"];
+
+/**
+ * Whether a card charge of the bill taken outside its part payments is recorded by a sale. A sale
+ * an old box issued for the bill comes back unlinked from it (`receiveReturnedOriginals`); its card
+ * charge, returned only while a refund of it is pending, is then the one link left. Part payments,
+ * card advances among them, are `billsHoldingMoney`'s to judge.
+ */
+async function chargedForASale(tx: Transaction, billId: string): Promise<boolean> {
+  const [charge] = await tx
+    .select({ id: payments.id })
+    .from(payments)
+    .where(
+      and(
+        eq(payments.workingOrderId, billId),
+        isNull(payments.billPaymentId),
+        isNotNull(payments.saleId),
+        isNotNull(payments.settledAt),
+      ),
+    )
+    .limit(1);
+  return charge !== undefined;
+}
 
 const corrections = alias(sales, "corrections");
 
