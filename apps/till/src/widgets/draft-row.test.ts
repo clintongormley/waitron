@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { formatMoney } from "@waitron/shared";
+import { decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
 import { draftLinePrice } from "../state/draft-layout.js";
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
@@ -108,36 +108,35 @@ afterEach(cleanupWidgets);
 
 describe("a new dish's compact row", () => {
   it("reads quantity, name, a quiet second line and price for each kind of dish", async () => {
-    const { el } = await rows(
-      [
-        { product: steak, quantity: "1" },
-        {
-          product: steak,
-          quantity: "2",
-          optionSnapshots: [
-            {
-              listName: { en: "Cooking" },
-              listCustomerName: { en: "How would you like it?" },
-              listKitchenName: "CK",
-              labelName: { en: "Medium" },
-              labelCustomerName: { en: "Pink in the middle" },
-              labelKitchenName: "MED",
-            },
-          ],
-          extras: [{ ...cheese, quantity: 2 }],
-          note: "No salt",
-        },
-        { product: wine, quantity: "250" },
-        { product: hake, quantity: "1", setMenuId: "daily" },
-      ],
-      { placedPrice: () => "5.00" },
-    );
+    const { el, store } = await rows([
+      { product: steak, quantity: "1" },
+      {
+        product: steak,
+        quantity: "2",
+        optionSnapshots: [
+          {
+            listName: { en: "Cooking" },
+            listCustomerName: { en: "How would you like it?" },
+            listKitchenName: "CK",
+            labelName: { en: "Medium" },
+            labelCustomerName: { en: "Pink in the middle" },
+            labelKitchenName: "MED",
+          },
+        ],
+        extras: [{ ...cheese, quantity: 2 }],
+        note: "No salt",
+      },
+      { product: wine, quantity: "250" },
+      { product: hake, quantity: "1", setMenuId: "daily" },
+    ]);
+    el.coursePrices = new Map([[store.lines[3]!, { amount: decimal("5.00"), covered: true }]]);
+    await el.updateComplete;
     const money = (amount: string) => formatMoney(amount, currentLocale());
     expect(rowsOf(el)).toEqual([
       `1 Steak ${money("10.00")}`,
       `2 Steak Cheese ×2 · Medium · No salt ${money("24.00")}`,
       `250 ml House wine ${money("5.00")}`,
-      `1 Hake +${money("5.00")} ${money("5.00")}`,
+      `1 Hake +${money("5.00")}`,
     ]);
     const second = el.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-row] .row-more");
     expect(second).toHaveLength(1);
@@ -218,10 +217,12 @@ describe("a new dish's compact row", () => {
       setMenuId: "daily",
       extras: [{ ...cheese, quantity: 1 }],
     };
-    const placedPrice = () => "3.50";
-    const { el } = await rows([line], { placedPrice });
+    const { el, store } = await rows([line]);
+    const amount = draftLinePrice(line, () => "3.50");
+    el.coursePrices = new Map([[store.lines[0]!, { amount, covered: true }]]);
+    await el.updateComplete;
     expect(el.shadowRoot!.querySelector(".row-price")!.textContent!.trim()).toBe(
-      formatMoney(draftLinePrice(line, placedPrice), currentLocale()),
+      "+" + formatMoney("4.50", currentLocale()),
     );
   });
 
