@@ -23438,7 +23438,7 @@ export class TillApp extends LitElement {
     const session = this.#operatorSession;
     try {
       await this.api.putLocale(code);
-      // The preference is saved; a detached till skips only the local repaint.
+      // The preference is saved. A detached till must leave the shared locale alone.
       if (!this.isConnected) return;
       if (session === this.#operatorSession) this.#dropSplitRefusalForLanguage(refusalAsked);
       setLocale(code);
