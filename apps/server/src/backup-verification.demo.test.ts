@@ -27,7 +27,7 @@ const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null)
 it("verifies a captured Demo backup with practice sales and no fiscal signing certificate", async () => {
   const stateDir = await mkdtemp(join(tmpdir(), "waitron-demo-verification-"));
   try {
-    const environment = "preproduction";
+    const environment = "preproduction" as const;
     const venue: VenueRequest = {
       country: "ES",
       taxId: "73000001W",
