@@ -12,6 +12,7 @@ import { readSplitOrderLabel } from "./receipt-order.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { requireBillEditors } from "./bill-editing.js";
+import type { DiscountMove } from "./bill-discounts-moves.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import {
   carryMergeInvoice,
@@ -184,6 +185,7 @@ export async function mergeCheckedBills(
   const before = await readSentWork(tx, fromBillId);
   await moveOrderLines(tx, cfg, fromBillId, intoBillId, undefined, {
     actorId: known.operatorId,
+    discounts: "into_existing",
   });
   await moveDraftsToBill(
     tx,
@@ -416,6 +418,7 @@ export async function moveDishes(
   await moveCheckedDishes(tx, cfg, fromBillId, destinationId, transfers, {
     actorId: command.operatorId,
     paidAlone: options.paidAlone,
+    discounts: toBillId === null ? "into_new" : "into_existing",
   });
   if (options.sourceMayBeOverpaid !== true) await assertBillInvariant(tx, [fromBillId]);
   if (before !== null) await enqueueMovedSlips(tx, cfg, before, destinationId);
@@ -433,8 +436,14 @@ export async function moveCheckedDishes(
   fromBillId: string,
   toBillId: string,
   transfers: Transfers,
-  options: { actorId: string; deferTarget?: boolean; paidAlone?: boolean },
-): Promise<void> {
-  await carveOffLines(tx, cfg, fromBillId, toBillId, transfers, options);
+  options: {
+    actorId: string;
+    deferTarget?: boolean;
+    paidAlone?: boolean;
+    discounts?: DiscountMove;
+  },
+): Promise<string[]> {
+  const { movedLineIds } = await carveOffLines(tx, cfg, fromBillId, toBillId, transfers, options);
   await bumpRevision(tx, [fromBillId, toBillId]);
+  return movedLineIds;
 }
