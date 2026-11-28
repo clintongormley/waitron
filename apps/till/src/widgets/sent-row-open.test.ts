@@ -9,6 +9,7 @@ import {
   cleanupWidgets,
   loadPhoneFont,
   mountWidget,
+  placeGlyphsFractionally,
   textRects,
 } from "./test-helpers.js";
 import {
@@ -1315,6 +1316,7 @@ async function inUprightTill(el: Panel) {
   onTestFinished(() => void document.fonts.delete(face));
   el.parentElement!.style.width = "273.6px";
   el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+  placeGlyphsFractionally(el.shadowRoot!);
   await el.updateComplete;
 }
 const nameLines = (li: Element) => textRects(li.querySelector(".product-name")!);
