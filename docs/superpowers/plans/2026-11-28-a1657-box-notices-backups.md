@@ -34,14 +34,17 @@ Recover the pictures from `2a19b2647cb547efd7a95e9e5155fb379eba1824` under `docs
    In `backup-screen.save-state.test.ts`, assert two unchanged submissions for a custom bucket,
    with the second request omitting the secret. Exercise the same save path from the editor.
    Keep `backup-screen.archive-destination.test.ts`'s cases where the stored settings are invalid.
-4. **Live setup pictures.** Use the isolated owned-Live fixture and synthetic authority replies in
-   `apps/server/src/first-fiscal-setup.e2e.test.ts`, with its setup-created recovery pack status.
-   Capture Backups and the notice strip at 390 px and desktop in both themes and languages. At phone
-   width, stack the card's rows and actions with **Print the recovery pack** full width at the end.
+4. **Live setup pictures.** Seed the setup-created recovery pack status into the dashboard
+   browser capture. Run the isolated owned-Live fixture with synthetic authority replies in
+   `apps/server/src/first-fiscal-setup.e2e.test.ts` to verify the setup path separately. Capture
+   Backups and the notice strip at 390 px and desktop in both themes and languages. At 390 px
+   stack the card's rows and all three full-width actions, with **Print the recovery pack** last.
    Keep the current master-key controls. Send the side-by-side pictures to Lane P before landing.
 
-Run the named tests test-first. Update the English and Spanish guides for the tint and the retry,
-record the watcher's Forms exception and the strip tones in `docs/developers/design-system.md`, and
-remove both completed bundles, the index row and the resolved receipt detail. Keep the pictures in
+Run the named tests test-first. Add “If your saved settings could not be loaded and **Turn on
+backups** is available, select it again to retry.” to the English and Spanish backups guides.
+Record the strip tones and the 24 November watcher decision to use Forms' existing `savableAtOpen`
+for the retry in `docs/developers/design-system.md`. Remove both completed bundles, their index
+rows and the resolved receipt detail. Keep the pictures in
 the lane receipts. Estimate 150 product, 280 test and 45 guide or backlog lines. The existing server
 routes, storage and fiscal work are outside this change.
