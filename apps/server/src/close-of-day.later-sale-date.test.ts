@@ -3,8 +3,15 @@ import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { readVenueClock, withTransaction } from "@waitron/db";
+import { seedNode } from "@waitron/db/testing/seed.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
-import { provisionBillVenue, seatedWith, type BillVenue } from "./testing/bill-venue.js";
+import {
+  cashPayment,
+  provisionBillVenue,
+  seatedWith,
+  statusOf,
+  type BillVenue,
+} from "./testing/bill-venue.js";
 import { clockAtIso as clockAt, filedFor } from "./testing/later-sale-date-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
@@ -80,6 +87,28 @@ describe("a close-of-day ticket's sale date", () => {
     expect(record).toEqual({ operationDate: "2026-03-17", issueDate: "2026-03-19" });
     expect(rates).toEqual([2100]);
     expect(ticket.vatBreakdown.map((band) => band.rate)).toEqual(["21.00"]);
+  });
+
+  it("is the end of the day it was opened in when another box opened it and cash pays it two days later", async () => {
+    const venue = await provisionBillVenue(suite.db);
+    const billId = await mondayBill(venue);
+    const other = await seedNode(venue.db);
+    venue.db.run(sql`update working_orders set node_id = ${other} where id = ${billId}`);
+
+    const paid = await cashPayment(
+      { db: venue.db, app: venue.appAt(clockAt(THU_1200)) },
+      venue.cookie,
+      billId,
+      "10.00",
+    );
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(await statusOf(venue, billId)).toBe("settled");
+    const { supplyDay, ticket, record, rates } = await filedFor(venue, billId);
+    expect(supplyDay).toBe("2026-03-17");
+    expect(ticket.saleDay).toBe("2026-03-17");
+    expect(record).toEqual({ operationDate: "2026-03-17", issueDate: "2026-03-19" });
+    expect(rates).toEqual([2100]);
   });
 
   it("is not carried by a ticket the close issues on time", async () => {

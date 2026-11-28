@@ -93,7 +93,7 @@ export async function issueBillAtClose(
   billId: string,
   rule: CloseOfDayRule,
 ): Promise<CloseOfDayOutcome> {
-  const bill = await readDueBill(tx, cfg.nodeId, billId, rule);
+  const bill = await readDueBill(tx, billId, rule);
   if (bill === undefined) return { kind: "not_due" };
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
@@ -156,14 +156,13 @@ async function owesAtClose(
   return issuedBillStanding(due, await stillOwedOnIssuedBill(tx, billId, due)) === "owes";
 }
 
-/** The bill the close considers once its business day is over: a table bill with lines,
- * opened by this node with a trusted opening time, that no restore left for staff (D6). */
-async function readCloseableBill(tx: Transaction, nodeId: string, billId: string) {
+/** The bill the close considers once its business day is over: a table bill with lines and a
+ * trusted opening time, that no restore or emergency switch left for staff (D6). */
+async function readCloseableBill(tx: Transaction, billId: string) {
   const [bill] = await tx
     .select({
       status: workingOrders.status,
       partyId: workingOrders.partyId,
-      nodeId: workingOrders.nodeId,
       openedAt: workingOrders.trustedOpenedAt,
       openedBy: parties.openedBy,
       lines: count(workingOrderLines.id),
@@ -179,8 +178,7 @@ async function readCloseableBill(tx: Transaction, nodeId: string, billId: string
       ),
     )
     .groupBy(workingOrders.id);
-  if (bill === undefined || bill.lines === 0 || bill.nodeId !== nodeId || bill.openedAt === null)
-    return undefined;
+  if (bill === undefined || bill.lines === 0 || bill.openedAt === null) return undefined;
   return {
     status: bill.status,
     partyId: bill.partyId!,
@@ -190,8 +188,8 @@ async function readCloseableBill(tx: Transaction, nodeId: string, billId: string
 }
 
 /** {@link readCloseableBill}'s bill when it is due under `rule`. */
-async function readDueBill(tx: Transaction, nodeId: string, billId: string, rule: CloseOfDayRule) {
-  const bill = await readCloseableBill(tx, nodeId, billId);
+async function readDueBill(tx: Transaction, billId: string, rule: CloseOfDayRule) {
+  const bill = await readCloseableBill(tx, billId);
   return bill !== undefined && (await isDue(tx, billId, bill.openedAt, rule)) ? bill : undefined;
 }
 
@@ -216,11 +214,10 @@ async function isDue(
  */
 export async function closeOfDayEnd(
   tx: Transaction,
-  scope: { nodeId: string },
   billId: string,
   issuedAt: Date,
 ): Promise<string | undefined> {
-  const bill = await readCloseableBill(tx, scope.nodeId, billId);
+  const bill = await readCloseableBill(tx, billId);
   if (bill === undefined) return undefined;
   const venueClock = await readVenueClock(tx);
   const rule = { dayStartedAt: dayStartAt(venueClock, issuedAt), venueClock };
@@ -247,14 +244,13 @@ function openedInDueSpan(trustedOpenedAt: string | null, rule: CloseOfDayRule): 
 
 /** Table bills that look due under `rule`; `issueBillAtClose` checks each again in its own
  * transaction. */
-async function dueBills(tx: Transaction, nodeId: string, rule: CloseOfDayRule): Promise<string[]> {
+async function dueBills(tx: Transaction, rule: CloseOfDayRule): Promise<string[]> {
   const rows = await tx
     .select({ id: workingOrders.id, openedAt: workingOrders.trustedOpenedAt })
     .from(workingOrders)
     .innerJoin(parties, eq(parties.id, workingOrders.partyId))
     .where(
       and(
-        eq(workingOrders.nodeId, nodeId),
         inArray(workingOrders.status, ["open", "placed"]),
         eq(workingOrders.beforeRestore, false),
         exists(
@@ -355,7 +351,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
   async function issueDue(rule: CloseOfDayRule, holds: number, signal: AbortSignal): Promise<void> {
     let due: string[];
     try {
-      due = await withTransaction(deps.db, (tx) => dueBills(tx, cfg.nodeId, rule));
+      due = await withTransaction(deps.db, (tx) => dueBills(tx, rule));
     } catch (error) {
       queryAgain = true;
       throw error;

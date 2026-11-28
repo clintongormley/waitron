@@ -694,18 +694,47 @@ describe("issueBillAtClose", () => {
       expect(linesOf()).toEqual(lines);
     });
 
-    it("a bill opened by another node", async () => {
+    it("a bill a restore left for staff", async () => {
+      const party = await seatedWith(venue, "Red wine bottle");
+      await inTx(venue, (tx) =>
+        tx
+          .update(workingOrders)
+          .set({ beforeRestore: true })
+          .where(eq(workingOrders.id, party.tabId)),
+      );
+
+      expect(await leftAlone(party, () => close(party.tabId))).toEqual({ kind: "not_due" });
+    });
+  });
+
+  describe("a bill opened by another node", () => {
+    async function seatedOnAnotherNode() {
       const party = await seatedWith(venue, "Red wine bottle");
       const other = await seedNode(venue.db);
       await inTx(venue, (tx) =>
         tx.update(workingOrders).set({ nodeId: other }).where(eq(workingOrders.id, party.tabId)),
       );
+      return party;
+    }
 
-      expect(await leftAlone(party, () => close(party.tabId))).toEqual({ kind: "not_due" });
+    it("is issued on this node's series", async () => {
+      const party = await seatedOnAnotherNode();
+
+      const outcome = await close(party.tabId);
+
+      const issued = await salesOf(party.tabId);
+      expect(issued).toHaveLength(1);
+      expect(outcome).toEqual({ kind: "issued", saleId: issued[0]!.id });
+      expect(fiscalRecordCount(venue, party.tabId)).toBe(1);
+      expect(
+        venue.db.all(sql`select sales.node_id as saleNode, invoice_series.node_id as seriesNode
+          from sales join invoice_series on invoice_series.id = sales.series_id
+          where sales.id = ${issued[0]!.id}`),
+      ).toEqual([{ saleNode: venue.cfg.nodeId, seriesNode: venue.cfg.nodeId }]);
     });
 
-    it("a bill a restore left for staff", async () => {
-      const party = await seatedWith(venue, "Red wine bottle");
+    it("an emergency switch left for staff is left alone", async () => {
+      const party = await seatedOnAnotherNode();
       await inTx(venue, (tx) =>
         tx
           .update(workingOrders)

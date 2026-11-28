@@ -26,7 +26,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { basename, dirname, join, posix } from "node:path";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { AppError, isAppError, nodeId as brandNodeId, readVariable } from "@waitron/shared";
 import {
   insertNodeSeriesTx,
@@ -37,7 +37,6 @@ import {
   readStandardSeriesIdTx,
   retireNodeSeriesTx,
   withTransaction,
-  workingOrders,
   readVenueSettings,
   readCurrentMasterKey,
   type Database,
@@ -95,6 +94,7 @@ import { clearReplacementMark } from "./stop-mark.js";
 import { removeReplacedResetMarker } from "./replaced-reset.js";
 import { type StagedSecrets, stageSecrets, moduleRecordEntries } from "./restore-secrets.js";
 import "./errors.js";
+import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { currentBackupVerificationTarget } from "./backup-verification-target.js";
 import {
   assertSnapshotRecoveryArchive,
@@ -833,10 +833,7 @@ export async function runRestoreHooks(args: {
       throw wrapHookError(owner, err);
     }
     // Bills from before a restore are left for staff (D6).
-    await tx
-      .update(workingOrders)
-      .set({ beforeRestore: true })
-      .where(inArray(workingOrders.status, ["open", "placed"]));
+    await leaveOpenBillsForStaffTx(tx);
     for (const m of args.modules) {
       if (m.backup?.restore !== undefined) {
         try {

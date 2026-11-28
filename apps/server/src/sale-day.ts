@@ -57,10 +57,7 @@ export async function issueOrderMoment(
 ): Promise<IssueMoment> {
   const zone = await readIssueZone(tx, scope);
   const issueClock = issueClockIn(zone, issuer.clock);
-  const ended = earlier(
-    mealEndedAt,
-    await closeOfDayEnd(tx, scope, orderId, issueClock.now().instant),
-  );
+  const ended = earlier(mealEndedAt, await closeOfDayEnd(tx, orderId, issueClock.now().instant));
   // The zone's offset at the instant itself: across a change of clocks the issue's offset would
   // name the wrong day.
   const mealDay = ended === undefined ? undefined : civilDateOf(new Date(ended), zone);

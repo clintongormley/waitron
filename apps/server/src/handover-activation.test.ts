@@ -16,6 +16,7 @@ import {
   outgoingMail,
   readNodeMembership,
   withTransaction,
+  workingOrders,
   writeNodeMembership,
   type Database,
   type NodeDatabase,
@@ -285,10 +286,11 @@ const allocations = (store: Store) => allocationRows(store.venue);
 const activations = (store: Store) => store.venue.select().from(handoverActivations);
 const sifRows = (store: Store) => store.venue.select().from(verifactuIdentities);
 
-async function emergencySpare(gate = true) {
+async function emergencySpare(gate = true, seedCopy?: (venue: Database) => Promise<void>) {
   placed = await fixture.placeSpareEmergencyCopy();
   vi.setSystemTime(new Date("2026-10-16T12:40:00Z"));
   await seedWorkingOrder(placed.venue, { openedAt: "2026-10-16T12:00:00Z" });
+  await seedCopy?.(placed.venue);
   const declarationApp = new Hono();
   const exchange = vi.fn(async () => {
     throw Object.assign(new Error("source off"), { code: "ECONNREFUSED" });
@@ -397,6 +399,63 @@ describe("emergency activation on a real copy", () => {
     },
     60_000,
   );
+});
+
+describe("the copy's bills at activation", () => {
+  /** An open, a placed and a settled bill, each opened by the old box. */
+  async function oldBoxBills(venue: Database) {
+    const at = "2026-10-16T12:10:00Z";
+    const open = await seedWorkingOrder(venue, { nodeId: primary.nodeId, openedAt: at });
+    const placedBill = await seedWorkingOrder(venue, {
+      nodeId: primary.nodeId,
+      openedAt: at,
+      status: "placed",
+    });
+    const settled = await seedWorkingOrder(venue, {
+      nodeId: primary.nodeId,
+      openedAt: at,
+      status: "settled",
+      settledAt: at,
+    });
+    return { open: open.id, placed: placedBill.id, settled: settled.id };
+  }
+  const leftForStaff = (venue: Database) =>
+    venue
+      .select({
+        id: workingOrders.id,
+        status: workingOrders.status,
+        left: workingOrders.beforeRestore,
+      })
+      .from(workingOrders)
+      .all();
+
+  it("an emergency activation leaves every open and placed bill for staff, and not a settled one", async () => {
+    let bills: Awaited<ReturnType<typeof oldBoxBills>> | undefined;
+    const s = await emergencySpare(true, async (venue) => {
+      bills = await oldBoxBills(venue);
+    });
+    const { input } = await selectName(s.app);
+
+    expect((await activate(s.app, input)).body).toEqual({ activated: true, restarting: true });
+
+    const rows = leftForStaff(s.store.venue);
+    expect(rows.find((row) => row.id === bills!.open)?.left).toBe(true);
+    expect(rows.find((row) => row.id === bills!.placed)?.left).toBe(true);
+    expect(rows.find((row) => row.id === bills!.settled)?.left).toBe(false);
+    expect(rows.filter((row) => row.status !== "settled").every((row) => row.left)).toBe(true);
+  }, 60_000);
+
+  it("a controlled handover leaves no bill for staff", async () => {
+    const store = await placedSpare();
+    const bills = await oldBoxBills(store.venue);
+    const { app } = spareOn(store);
+
+    expect((await activate(app, (await selectName(app)).input)).body.activated).toBe(true);
+
+    const rows = leftForStaff(store.venue);
+    expect(rows.map((row) => row.id)).toEqual(expect.arrayContaining(Object.values(bills)));
+    expect(rows.filter((row) => row.left)).toEqual([]);
+  }, 60_000);
 });
 
 beforeEach(async () => {

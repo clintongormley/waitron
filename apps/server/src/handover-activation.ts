@@ -44,6 +44,7 @@ import type { createNodeOperationPreparation } from "./node-operation-preparatio
 import type { FenceAttestation, PromoteRunResult, PromotionOperationRunner } from "./promote.js";
 import { parseStandbyOperationInput } from "./recovery-module-operation.js";
 import { clearSelectedCopy } from "./handover-copy-selection.js";
+import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 
 export interface HandoverActivationDeps {
   stateDir?: string;
@@ -160,6 +161,7 @@ async function activate(
                 personId: credentials.personId,
                 activatedAt: nowIso(),
               });
+              if (operation.scenario === "emergency") await leaveOpenBillsForStaffTx(tx);
               return series;
             }),
           // Venue first, node after: a repeat finishes this record from the committed row, and no record
