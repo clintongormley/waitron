@@ -118,11 +118,16 @@ export class TillDeviceSheet extends LitElement {
         margin: calc(var(--wt-space-1) + var(--wt-space-1) / 2) var(--wt-space-4) 0;
       }
 
+      till-equipment-scanner[data-refused] {
+        margin-inline: calc(var(--wt-space-4) + var(--wt-space-1));
+      }
+
       .hint {
         margin: 0;
         padding: var(--wt-space-2) calc(var(--wt-space-4) + var(--wt-space-1)) var(--wt-space-1);
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
+        line-height: 1.4;
       }
 
       .allow {
@@ -198,8 +203,6 @@ export class TillDeviceSheet extends LitElement {
   @property({ attribute: false }) capabilities: readonly CapabilityFlag[] = [];
   /** Money is moving: nothing in the sheet may change, and an open sheet closes. */
   @property({ type: Boolean }) disabled = false;
-  /** A card is the payment method, so the reader is required. */
-  @property({ type: Boolean }) cardRequired = false;
   /** A printer cannot print the receipt now; marks the button. */
   @property({ type: Boolean }) badge = false;
   /** The latest pick being saved, shown under its field. */
@@ -220,6 +223,8 @@ export class TillDeviceSheet extends LitElement {
   @state() private open = false;
   @state() private asking: { role: EquipmentRole; item: EquipmentItem } | null = null;
   @state() private highlighted: ReadonlySet<EquipmentRole> = new Set();
+  /** The camera failed this opening: its own line offers the list, so the hint does not. */
+  @state() private cameraRefused = false;
   @query("wt-row-actions") private sheet!: WtRowActions;
 
   show(): void {
@@ -252,6 +257,7 @@ export class TillDeviceSheet extends LitElement {
     if (this.open) return;
     this.asking = null;
     this.highlighted = new Set();
+    this.cameraRefused = false;
   }
 
   #scanned(event: CustomEvent<EquipmentCode>): void {
@@ -316,7 +322,7 @@ export class TillDeviceSheet extends LitElement {
     const warning = row.role === "receipt" ? printerWarning(payPrinterOf(this.equipment)) : null;
     const placeholder =
       row.role === "card_terminal"
-        ? t("pay_equipment.reader_placeholder")
+        ? t("device_sheet.reader_placeholder")
         : row.role === "cash_drawer"
           ? t("device_sheet.drawer_placeholder")
           : t("pay_equipment.printer_placeholder");
@@ -328,7 +334,6 @@ export class TillDeviceSheet extends LitElement {
         search="never"
         label=${label}
         placeholder=${placeholder}
-        ?required=${row.role === "card_terminal" && this.cardRequired}
         ?disabled=${this.disabled}
         ?highlight=${this.highlighted.has(row.role)}
         .options=${options}
@@ -379,12 +384,16 @@ export class TillDeviceSheet extends LitElement {
   #hint(): TemplateResult {
     const notice = this.notice;
     const nfc = this.nfcPermission !== null && !this.nfcUnavailable;
+    const words = [
+      ...(this.cameraRefused ? [] : [t("device_sheet.hint")]),
+      ...(nfc ? [t("device_sheet.hint_nfc")] : []),
+    ];
     const line =
-      notice === null
-        ? html`<p class="hint" data-device-sheet-hint>
-            ${t("device_sheet.hint")}${nfc ? ` ${t("device_sheet.hint_nfc")}` : ""}
-          </p>`
-        : payNotice(notice);
+      notice !== null
+        ? payNotice(notice)
+        : words.length === 0
+          ? nothing
+          : html`<p class="hint" data-device-sheet-hint>${words.join(" ")}</p>`;
     return html`${line}
     ${
       nfc && this.nfcPermission === "prompt"
@@ -449,7 +458,9 @@ export class TillDeviceSheet extends LitElement {
                 framed
                 keep-going
                 .caption=${t("device_sheet.caption")}
+                ?data-refused=${this.cameraRefused}
                 @equipment-scanned=${this.#scanned}
+                @wt-qr-unavailable=${() => (this.cameraRefused = true)}
               ></till-equipment-scanner>`
             : nothing
         }

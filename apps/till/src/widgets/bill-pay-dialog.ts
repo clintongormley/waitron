@@ -1139,7 +1139,7 @@ export class TillBillPayDialog extends LitElement {
       wrapBack: !splitBack && this.openingBack !== "",
       close: () => (splitBack ? this.#openSplit() : this.#requestClose()),
       equipment: this.handheld
-        ? payDeviceSheet(this, card, this.busy || this.confirmationLocked, (open) => {
+        ? payDeviceSheet(this, this.busy || this.confirmationLocked, (open) => {
             this.rowOpen = open;
           })
         : quietEquipmentButton(this.rowOpen, this.busy, () => (this.rowOpen = !this.rowOpen)),

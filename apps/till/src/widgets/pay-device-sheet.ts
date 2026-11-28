@@ -32,7 +32,6 @@ function emit<T>(host: HTMLElement, type: string, detail: T): void {
  */
 export function payDeviceSheet(
   host: PayDeviceSheetHost,
-  cardRequired: boolean,
   disabled: boolean,
   toggled: (open: boolean) => void,
 ): TemplateResult {
@@ -44,7 +43,6 @@ export function payDeviceSheet(
     .equipment=${host.equipment}
     .capabilities=${host.capabilities}
     .disabled=${disabled}
-    .cardRequired=${cardRequired}
     .badge=${badge}
     .saving=${host.equipmentSaving}
     .errors=${host.equipmentErrors}

@@ -169,6 +169,96 @@ describe("till-device-sheet", () => {
     }
   });
 
+  it("without a camera, keeps only the NFC sentence, at the camera line's inset and the camera's top", async () => {
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: undefined });
+    try {
+      const { el } = await mountSheet({ nfcPermission: "granted" });
+      await open(el);
+      const hint = el.shadowRoot!.querySelector<HTMLElement>("[data-device-sheet-hint]")!;
+      await expect.poll(() => hint.textContent!.trim()).toBe(t("device_sheet.hint_nfc"));
+
+      const line = scanner(el)!.shadowRoot!.querySelector<HTMLElement>("[data-scanner-message]")!;
+      const panel = sheet(el).shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+      const inset = (each: HTMLElement) =>
+        each.getBoundingClientRect().left + parseFloat(getComputedStyle(each).paddingLeft);
+      expect(inset(line)).toBe(20);
+      expect(inset(hint)).toBe(20);
+      expect(line.getBoundingClientRect().top - panel.getBoundingClientRect().top).toBe(21);
+
+      el.nfcPermission = null;
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("[data-device-sheet-hint]")).toBeNull();
+    } finally {
+      delete (navigator as { mediaDevices?: unknown }).mediaDevices;
+    }
+  });
+
+  it("offers the list again once a camera that was refused is back, on the next opening", async () => {
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: undefined });
+    const { el } = await mountSheet();
+    try {
+      await open(el);
+      await expect.poll(() => el.shadowRoot!.querySelector("[data-device-sheet-hint]")).toBeNull();
+      el.hide();
+      await expect.poll(() => scanner(el)).toBeNull();
+    } finally {
+      delete (navigator as { mediaDevices?: unknown }).mediaDevices;
+    }
+    film();
+    await open(el);
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("[data-device-sheet-hint]")?.textContent?.trim())
+      .toBe(t("device_sheet.hint"));
+  });
+
+  it("puts the caption on one line at 390 px, in English and Spanish", async () => {
+    film();
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    try {
+      await page.viewport(390, 844);
+      for (const locale of ["en", "es"] as const) {
+        setLocale(locale);
+        const { el } = await mountSheet();
+        await open(el);
+        const caption =
+          scanner(el)!.shadowRoot!.querySelector<HTMLElement>("[data-scanner-caption]")!;
+        const range = document.createRange();
+        range.selectNodeContents(caption);
+        const lines = new Set([...range.getClientRects()].map((each) => Math.round(each.top)));
+        expect(lines.size, locale).toBe(1);
+        expect(caption.textContent, locale).not.toContain("'");
+        cleanupWidgets();
+      }
+    } finally {
+      await page.viewport(viewport.width, viewport.height);
+    }
+  });
+
+  it("draws the hint's lines at the frame's spacing, about 1.4 times the text", async () => {
+    const { el } = await mountSheet();
+    const hint = el.shadowRoot!.querySelector<HTMLElement>("[data-device-sheet-hint]")!;
+    const style = getComputedStyle(hint);
+    const ratio = parseFloat(style.lineHeight) / parseFloat(style.fontSize);
+    expect(ratio).toBeGreaterThanOrEqual(1.35);
+    expect(ratio).toBeLessThanOrEqual(1.5);
+  });
+
+  it("asks for a reader in general words, so a lost reader's line is not said twice", async () => {
+    const { el } = await mountSheet({
+      equipment: equipment(null),
+      readerReason: "Reader 2 was taken by Phone 2 (Marc)",
+      readerHint: t("pay_equipment.choose_in_hand"),
+    });
+    const placeholder = box(el, "cardReaderId").placeholder;
+    expect(placeholder).toBe(t("device_sheet.reader_placeholder"));
+    expect(el.shadowRoot!.querySelector("[data-pay-reader-hint]")!.textContent!.trim()).toBe(
+      t("pay_equipment.choose_in_hand"),
+    );
+    expect(placeholder.replace(/\.$/, "")).not.toBe(
+      t("pay_equipment.choose_in_hand").replace(/\.$/, ""),
+    );
+  });
+
   it("lists card reader, receipt, slip and drawer in that order, each by its flag", async () => {
     const all = await mountSheet();
     expect(rows(all.el)).toEqual([

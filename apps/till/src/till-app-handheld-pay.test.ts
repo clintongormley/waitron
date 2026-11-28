@@ -1939,6 +1939,15 @@ describe("till-app: a pick from the sheet", () => {
     vi.unstubAllGlobals();
   });
 
+  it("Card reader carries no required mark while a card is the way of paying", async () => {
+    const el = await phoneSheet({});
+    await openRow(el);
+    const combobox = row(el)!.shadowRoot!.querySelector<WtCombobox>(
+      'wt-combobox[name="cardReaderId"]',
+    )!;
+    expect(combobox.required).toBe(false);
+  });
+
   it("a reader pick saves through Equipment and holds Continue until it is answered", async () => {
     const { setDeviceEquipment, answers } = heldPicks();
     const el = await phoneSheet({ setDeviceEquipment });
