@@ -402,6 +402,7 @@ BEGIN
     AND new.device_id IS old.device_id
     AND new.node_id IS old.node_id
     AND new.created_at IS old.created_at
+    AND new.delivery IS old.delivery
     AND old.state = 'open'
     AND new.state IN ('filed', 'discarded', 'closed')
   );

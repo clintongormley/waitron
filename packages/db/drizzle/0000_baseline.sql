@@ -1031,6 +1031,7 @@ CREATE TABLE `invoice_corrections` (
 	`created_at` text NOT NULL,
 	`ended_at` text,
 	`ended_by` text,
+	`delivery` text,
 	FOREIGN KEY (`requested_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`authorized_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`ended_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
@@ -3407,6 +3408,7 @@ BEGIN
     AND new.device_id IS old.device_id
     AND new.node_id IS old.node_id
     AND new.created_at IS old.created_at
+    AND new.delivery IS old.delivery
     AND old.state = 'open'
     AND new.state IN ('filed', 'discarded', 'closed')
   );

@@ -277,6 +277,42 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
     expect(triggerRaised(repoint, GUARD)).toBe(true);
   });
 
+  it("keeps the way staff chose for the corrective, and refuses a change of it", async () => {
+    const chosen = { medium: "print" as const, printerId: GHOST };
+    const [written] = await open({ delivery: chosen });
+    const [unchosen] = await open({ originalSaleId: correctiveSaleId });
+    const read = await db
+      .select({ id: invoiceCorrections.id, delivery: invoiceCorrections.delivery })
+      .from(invoiceCorrections);
+    expect(read).toEqual(
+      expect.arrayContaining([
+        { id: written!.id, delivery: chosen },
+        { id: unchosen!.id, delivery: null },
+      ]),
+    );
+    for (const [id, to] of [
+      [written!.id, sql`${JSON.stringify({ medium: "email", recipient: "a@b.es" })}`],
+      [written!.id, sql`null`],
+      [unchosen!.id, sql`${JSON.stringify(chosen)}`],
+    ] as const) {
+      const change = await captureError(() =>
+        db.run(
+          sql`update invoice_corrections set state = 'filed', corrective_sale_id = ${correctiveSaleId}, ended_at = ${AT}, delivery = ${to} where id = ${id}`,
+        ),
+      );
+      expect(triggerRaised(change, GUARD)).toBe(true);
+    }
+    await db
+      .update(invoiceCorrections)
+      .set({ state: "filed", correctiveSaleId, endedAt: AT })
+      .where(eq(invoiceCorrections.id, written!.id));
+    const [filed] = await db
+      .select({ delivery: invoiceCorrections.delivery })
+      .from(invoiceCorrections)
+      .where(eq(invoiceCorrections.id, written!.id));
+    expect(filed!.delivery).toEqual(chosen);
+  });
+
   it("names who ended a discarded or closed correction, and nobody while it is open", async () => {
     const openedWithEnder = await captureError(() => open({ endedBy: refunder }));
     expect(isRefusal(openedWithEnder, CHECK_VIOLATION)).toBe(true);

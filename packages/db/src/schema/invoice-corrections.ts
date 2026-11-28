@@ -5,6 +5,7 @@ import {
   enumType,
   flag,
   id,
+  json,
   label,
   labelList,
   money,
@@ -18,6 +19,11 @@ import { persons } from "./identity/persons.js";
 import { nodes } from "./nodes.js";
 import { originChecks, saleSourceColumn } from "./origin.js";
 import { sales } from "./sales.js";
+
+/** Where staff chose to send the corrective full invoice. */
+export type InvoiceCorrectionDelivery =
+  | { medium: "print"; printerId: string }
+  | { medium: "email"; recipient: string };
 
 export const invoiceCorrectionState = enumType(["open", "filed", "discarded", "closed"]);
 
@@ -43,6 +49,8 @@ export const invoiceCorrections = table(
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
     endedAt: tsString("ended_at"),
     endedBy: id("ended_by"),
+    // Null: the corrective full invoice goes the way the original went, worked out when it files.
+    delivery: json<InvoiceCorrectionDelivery>("delivery"),
   },
   (t) => [
     foreignKey({
