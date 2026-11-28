@@ -77,7 +77,6 @@ async function open(
       name: "Default",
       appearance: { pageColor: "#fbf7ef" },
       affectedMenus: [{ id: "dinner", name: "Dinner" }],
-      defaultMenus: [{ id: "menu", name: "Lunch menu" }],
     },
     {
       id: "terrace",
@@ -112,7 +111,15 @@ async function open(
       stored = await save(id, value);
       return stored;
     },
-    getCustomerStyles: async () => [...styles],
+    getCustomerStyles: async () =>
+      styles.map((style) =>
+        style.isDefault
+          ? {
+              ...style,
+              defaultMenus: stored.styleId === null ? [{ id: "menu", name: "Lunch menu" }] : [],
+            }
+          : style,
+      ),
     saveCustomerStyle: async (
       _id: string,
       styleId: string,
@@ -832,6 +839,16 @@ it("uses a newly named style immediately and keeps an unsaved address", async ()
     address: "lunch-today",
     styleId: "white-terrace",
   });
+
+  await styleButton().click();
+  await page.getByRole("combobox", { name: "Style White terrace", exact: true }).click();
+  await page.getByRole("option", { name: "Terrace", exact: true }).click();
+  await page.getByRole("button", { name: "Make default", exact: true }).click();
+  await expect
+    .element(page.getByText("Use Terrace as the venue default?", { exact: true }), {
+      timeout: 2000,
+    })
+    .toBeVisible();
 });
 
 it("names only menus following the default and updates the preview after confirmation", async () => {

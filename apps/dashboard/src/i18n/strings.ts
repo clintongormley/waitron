@@ -4064,9 +4064,9 @@ export const en = {
   "customer_menu.style.delete_open": "Delete…",
   "customer_menu.style.delete_prompt": "Delete {name}?",
   "customer_menu.style.delete_staged": "Choose another style on this tab before deleting {name}.",
-  "customer_menu.style.delete_in_use": "Choose another style for {menus} before deleting this one.",
+  "customer_menu.style.delete_in_use": "Save another style for {menus} before deleting this one.",
   "customer_menu.style.delete_default_used":
-    "This is the default style. Choose another default and review the style for {menus} before deleting it.",
+    "Make another style the venue default first. {menus} currently use this style.",
   "menu_preview.group_added": "Added",
   "menu_preview.group_removed": "Removed",
   "menu_preview.pane_label": "Preview view",
@@ -9084,9 +9084,9 @@ export const es: Record<StringKey, string> = {
   "customer_menu.style.delete_prompt": "¿Eliminar {name}?",
   "customer_menu.style.delete_staged":
     "Elige otro estilo en esta pestaña antes de eliminar {name}.",
-  "customer_menu.style.delete_in_use": "Elige otro estilo para {menus} antes de eliminar este.",
+  "customer_menu.style.delete_in_use": "Guarda otro estilo para {menus} antes de eliminar este.",
   "customer_menu.style.delete_default_used":
-    "Este es el estilo predeterminado. Elige otro y revisa el estilo de {menus} antes de eliminarlo.",
+    "Elige primero otro estilo predeterminado para el local. {menus} usan este estilo.",
   "menu_preview.group_added": "Añadidos",
   "menu_preview.group_removed": "Retirados",
   "menu_preview.pane_label": "Vista previa",

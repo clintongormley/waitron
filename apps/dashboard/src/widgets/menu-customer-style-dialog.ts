@@ -549,6 +549,7 @@ export class MenuCustomerStyleDialog extends LitElement {
         @click=${() => {
           this.#reset(this.styleId);
           this.open = true;
+          if (this.styles) void this.#load();
         }}
         >${t("customer_menu.style.change")}</wt-button
       >

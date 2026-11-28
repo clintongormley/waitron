@@ -23,8 +23,8 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
     es: "Elige otro estilo predeterminado para el local antes de eliminar este.",
   },
   "customer_menu.style_in_use": {
-    en: "Choose another style for the menus using this one before deleting it.",
-    es: "Elige otro estilo para las cartas que usan este antes de eliminarlo.",
+    en: "Save another style for the menus using this one before deleting it.",
+    es: "Guarda otro estilo para las cartas que usan este antes de eliminarlo.",
   },
   "customer_menu.style_name_taken": {
     en: "Another style already uses this name.",
