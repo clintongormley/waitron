@@ -108,51 +108,6 @@ it("collects the table across stations and restores both rows with one Undo", as
   await expect.element(undo()).not.toBeInTheDocument();
 });
 
-it("collects two ready portions out of three and restores them with Undo", async () => {
-  let revision = 3;
-  const readyPortions = [
-    { lineId: "pizza-1", quantity: "1.000" },
-    { lineId: "pizza-2", quantity: "1.000" },
-  ];
-  const kitchenSignal: TableSignal = {
-    kind: "ready",
-    byStation: [
-      {
-        stationId: "kitchen",
-        stationName: "Kitchen",
-        count: 2,
-        oldestReadyAt: null,
-        readyWarningAfterMinutes: 3,
-        collection: {
-          dishes: [{ name: "Pizza", quantity: "2.000" }],
-          items: structuredClone(readyPortions),
-        },
-      },
-    ],
-  };
-  const getTablesState = vi.fn(async () => [
-    seated({ tabLineCount: 3, signals: revision === 4 ? [] : [kitchenSignal] }, { revision }),
-  ]);
-  const markServed = vi.fn<TillApi["markServed"]>(async () => ({ revision: ++revision }));
-  const unmarkServed = vi.fn<TillApi["unmarkServed"]>(async () => ({ revision: ++revision }));
-  await phone({ getTablesState, markServed, unmarkServed });
-
-  const readyRow = page.getByText("2 Pizza", { exact: true });
-  await expect.element(readyRow).toBeVisible();
-  await collect().click();
-  expect(markServed.mock.calls).toEqual([
-    ["v1", readyPortions, { expectedPartyRevision: 3, submissionId: expect.any(String) }],
-  ]);
-  await expect.element(readyRow).not.toBeInTheDocument();
-
-  await undo().click();
-  expect(unmarkServed.mock.calls).toEqual([
-    ["v1", readyPortions, { expectedPartyRevision: 4, submissionId: expect.any(String) }],
-  ]);
-  await expect.element(readyRow).toBeVisible();
-  await expect.element(undo()).not.toBeInTheDocument();
-});
-
 it("offers Undo while the completed collection’s Floor read is still waiting", async () => {
   const read = held();
   let waiting = false;

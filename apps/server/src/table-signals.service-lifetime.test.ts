@@ -14,6 +14,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { setRoutingCell } from "@waitron/venue-service";
 import { createStation } from "./kitchen.js";
 import { readBillSignals } from "./table-signals.js";
+import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { markServed, unmarkServed } from "./working-order-serving.js";
 import { listTablesWithState } from "./working-order-table-state.js";
 import {
@@ -220,6 +221,54 @@ describe("the Floor’s station collection rows", () => {
       unmarkServed(tx, venue.cfg, order.partyId, items, command(served.revision)),
     );
     expect(await rowsFor(order)).toEqual(rows);
+  });
+
+  it("collects the two ready tickets, undoes the tap, then offers the third ticket once ready", async () => {
+    const order = await billWith(venue, [{ name: "Pizza", quantity: "3" }]);
+    const { items: tickets } = await snapshot(order.billId);
+    expect(tickets).toHaveLength(3);
+    const [first, second, third] = tickets;
+    await inTx(venue, async (tx) => {
+      for (const ticket of tickets) await advanceTicketItem(tx, ticket.id, "preparing");
+      for (const ticket of [first!, second!]) await advanceTicketItem(tx, ticket.id, "ready");
+    });
+    const [row] = await rowsFor(order);
+    const batch = row!.collection!.items!;
+    expect(batch).toHaveLength(2);
+    expect(batch).toEqual(
+      expect.arrayContaining(
+        [first!, second!].map((ticket) => ({
+          lineId: ticket.workingOrderLineId,
+          quantity: "1.000",
+        })),
+      ),
+    );
+    const tables = await inTx(venue, (tx) => listTablesWithState(tx));
+    const revision = tables.find((table) => table.party?.id === order.partyId)!.party!.revision;
+    const command = (expectedPartyRevision: number) => ({
+      expectedPartyRevision,
+      operatorId: venue.staffId,
+      submissionId: randomUUID(),
+    });
+    const collect = (expectedRevision: number) =>
+      inTx(venue, (tx) =>
+        markServed(tx, venue.cfg, order.partyId, batch, command(expectedRevision)),
+      );
+    const served = await collect(revision);
+    expect(await rowsFor(order)).toEqual([]);
+    expect(
+      (await snapshot(order.billId)).lines.find((line) => line.id === third!.workingOrderLineId)
+        ?.servedQuantity,
+    ).toBe(0);
+    const undone = await inTx(venue, (tx) =>
+      unmarkServed(tx, venue.cfg, order.partyId, batch, command(served.revision)),
+    );
+    expect(await rowsFor(order)).toEqual([row]);
+    await collect(undone.revision);
+    await inTx(venue, (tx) => advanceTicketItem(tx, third!.id, "ready"));
+    expect((await rowsFor(order))[0]?.collection?.items).toEqual([
+      { lineId: third!.workingOrderLineId, quantity: "1.000" },
+    ]);
   });
 
   it.each([false, true])(
