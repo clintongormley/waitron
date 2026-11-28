@@ -4066,7 +4066,7 @@ export const en = {
   "customer_menu.style.delete_staged": "Choose another style on this tab before deleting {name}.",
   "customer_menu.style.delete_in_use": "Save another style for {menus} before deleting this one.",
   "customer_menu.style.delete_default_used":
-    "Make another style the venue default first. {menus} currently use this style.",
+    "Make another style the venue default. Check {menus} and save a different style for any menu still using this one.",
   "menu_preview.group_added": "Added",
   "menu_preview.group_removed": "Removed",
   "menu_preview.pane_label": "Preview view",
@@ -9086,7 +9086,7 @@ export const es: Record<StringKey, string> = {
     "Elige otro estilo en esta pestaña antes de eliminar {name}.",
   "customer_menu.style.delete_in_use": "Guarda otro estilo para {menus} antes de eliminar este.",
   "customer_menu.style.delete_default_used":
-    "Elige primero otro estilo predeterminado para el local. {menus} usan este estilo.",
+    "Elige otro estilo predeterminado para el local. Revisa {menus} y guarda otro estilo en cada carta que siga usando este.",
   "menu_preview.group_added": "Añadidos",
   "menu_preview.group_removed": "Retirados",
   "menu_preview.pane_label": "Vista previa",

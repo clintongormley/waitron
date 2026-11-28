@@ -70,9 +70,6 @@ export class MenuCustomerStyleDialog extends LitElement {
         align-items: center;
         gap: var(--wt-space-2);
       }
-      .style-controls {
-        margin-block: var(--wt-space-2);
-      }
       .swatches span {
         inline-size: var(--wt-space-4);
         block-size: var(--wt-space-4);

@@ -1,6 +1,6 @@
 import { customerMenuStyles, menus, withTransaction } from "@waitron/db";
 import { seedVenue } from "@waitron/db/testing/seed.js";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { useMenuDb } from "../test/fixtures.js";
 import * as styles from "./customer-menu-styles.js";
@@ -57,9 +57,9 @@ async function fixture() {
       .returning({ id: customerMenuStyles.id });
     const lunch = await createMenu(tx, { name: "Lunch" });
     const dinner = await createMenu(tx, { name: "Dinner" });
-    await createMenu(tx, { name: "Daily set", kind: "set_menu", setPrice: "12.00" });
+    const set = await createMenu(tx, { name: "Daily set", kind: "set_menu", setPrice: "12.00" });
     await tx.update(menus).set({ customerMenuStyleId: base!.id }).where(eq(menus.id, dinner.id));
-    return { lunch, dinner, base: base!.id, terrace: terrace!.id };
+    return { lunch, dinner, set, base: base!.id, terrace: terrace!.id };
   });
 }
 
@@ -80,7 +80,7 @@ it("changes the default appearance only for menus following the venue default", 
 });
 
 it("keeps styles in use and clears archived references when deleting an unused style", async () => {
-  const { lunch, dinner, base, terrace } = await fixture();
+  const { lunch, dinner, set, base, terrace } = await fixture();
   const manage = (styleId: string) =>
     withTransaction(fx.db, (tx) =>
       styles.manageCustomerMenuStyle(tx, lunch.id, styleId, { action: "delete" }),
@@ -89,12 +89,13 @@ it("keeps styles in use and clears archived references when deleting an unused s
     code: "customer_menu.style_is_default",
     params: { menus: ["Dinner", "Lunch"] },
   });
-  await fx.db.update(menus).set({ customerMenuStyleId: terrace }).where(eq(menus.id, dinner.id));
+  const heldBy = inArray(menus.id, [dinner.id, set.id]);
+  await fx.db.update(menus).set({ customerMenuStyleId: terrace }).where(heldBy);
   await expect(manage(terrace)).rejects.toMatchObject({
     code: "customer_menu.style_in_use",
-    params: { menus: ["Dinner"] },
+    params: { menus: ["Daily set", "Dinner"] },
   });
-  await fx.db.update(menus).set({ active: false }).where(eq(menus.id, dinner.id));
+  await fx.db.update(menus).set({ active: false }).where(heldBy);
   const remaining = await manage(terrace);
   expect(remaining.map(({ id }) => id)).toEqual([base]);
   const [archived] = await fx.db.select().from(menus).where(eq(menus.id, dinner.id));
