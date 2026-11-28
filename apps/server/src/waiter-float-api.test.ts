@@ -142,6 +142,10 @@ it("refuses fresh cash withdrawals once the waiter has saved a count", async () 
     { kind: "cash_out" },
   ]);
   expect(await store.db.select({ id: drawerOpens.id }).from(drawerOpens)).toHaveLength(2);
+  expect(await send(venue.app, venue.cookie, "GET", path)).toMatchObject({
+    status: 200,
+    json: { float: { canAdd: false } },
+  });
 });
 
 it("lets the waiter switch before counting and binds the saved count to that drawer", async () => {
@@ -175,7 +179,10 @@ it("lets the waiter switch before counting and binds the saved count to that dra
   expect(await start(floatId)).toMatchObject(wrongDrawer);
   expect(await post("finish", { floatId })).toMatchObject(wrongDrawer);
   expect((await atCounter("finish")).status).toBe(200);
-  expect((await post("finish", { floatId })).status).toBe(409);
+  expect(await post("finish", { floatId })).toMatchObject({
+    status: 409,
+    json: { code: "waiter_float.changed" },
+  });
   expect(await store.db.select({ printerId: drawerOpens.printerId }).from(drawerOpens)).toEqual([
     { printerId },
     { printerId },

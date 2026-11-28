@@ -239,8 +239,8 @@ export class TillWaiterFloat extends LitElement {
         }
       }
     } catch (error) {
-      const { code, params } =
-        (error as { code?: string; params?: { printer?: unknown } } | undefined) ?? {};
+      const refusal = error as { code?: string; printer?: unknown } | undefined;
+      const { code } = refusal ?? {};
       this.switchOperator = code === "authorization.not_permitted";
       this.error = this.switchOperator
         ? t("drawer_entry.permission")
@@ -248,7 +248,7 @@ export class TillWaiterFloat extends LitElement {
           ? t("waiter_float.reopen")
           : code === undefined
             ? t("waiter_float.unavailable")
-            : codeMessage(code, currentLocale(), params);
+            : codeMessage(code, currentLocale(), refusal);
     } finally {
       this.busy = false;
     }

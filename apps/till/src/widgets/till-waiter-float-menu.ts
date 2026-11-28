@@ -163,7 +163,7 @@ export class TillWaiterFloatMenu extends LitElement {
             >${t("waiter_float.take")}</wt-button
           >`
         : nothing;
-    const { taken, guestCash, expected } = this.snapshot;
+    const { canAdd, taken, guestCash, expected } = this.snapshot;
     const money = (amount: string) => formatMoney(amount, currentLocale());
     return html`<section aria-label=${t("waiter_float.yours")}>
       <dl>
@@ -183,7 +183,10 @@ export class TillWaiterFloatMenu extends LitElement {
       ${
         this.options?.canMove
           ? html`<div class="actions">
-              <wt-button variant="secondary" @click=${() => this.#choose("withdraw")}
+              <wt-button
+                variant="secondary"
+                .disabled=${!canAdd}
+                @click=${() => this.#choose("withdraw")}
                 >${t("waiter_float.add")}</wt-button
               >
               <wt-button variant="secondary" @click=${() => this.#choose("settle")}

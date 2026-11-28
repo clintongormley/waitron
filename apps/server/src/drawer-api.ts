@@ -181,7 +181,7 @@ export function mountDrawerApi(app: Hono, deps: TillApiDeps, log: Logger, run: R
         await withTransaction(deps.db, async (tx) => {
           await assertStillSignedIn(tx, session);
           const float = await openWaiterFloat(tx, session.personId);
-          return { float: float === undefined ? null : await waiterFloatSummary(tx, float.id) };
+          return { float: float === undefined ? null : await waiterFloatSummary(tx, float) };
         }),
       );
     }),

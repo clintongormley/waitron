@@ -3,6 +3,7 @@ import type { ReadOptions, TillRequest } from "./till-request.js";
 
 export type WaiterFloatSummary = {
   floatId: string;
+  canAdd: boolean;
   taken: string;
   guestCash: string;
   expected: string;

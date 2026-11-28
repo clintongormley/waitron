@@ -30,7 +30,10 @@ export async function openWaiterFloat(tx: Transaction, personId: string) {
   return float;
 }
 
-export async function waiterFloatSummary(tx: Transaction, floatId: string) {
+export async function waiterFloatSummary(
+  tx: Transaction,
+  { id: floatId, firstCount }: Pick<FloatRow, "id" | "firstCount">,
+) {
   const withdrawals = await tx
     .select({ amount: drawerEntries.amount, at: drawerEntries.recordedAt })
     .from(drawerEntries)
@@ -51,6 +54,7 @@ export async function waiterFloatSummary(tx: Transaction, floatId: string) {
   const guestCash = rawCentsToDecimal(payments!.cash);
   return {
     floatId,
+    canAdd: firstCount === null,
     taken,
     guestCash,
     paymentCount: payments!.total,
@@ -135,6 +139,10 @@ export async function settleWaiterFloat(
     .from(waiterFloats)
     .where(and(eq(waiterFloats.id, floatId), eq(waiterFloats.personId, actor.personId)));
   if (float === undefined) changed();
+  if (float.settledAt !== null) {
+    if (action.kind !== "finish" || float.settlementDrawerId !== actor.printerId) changed();
+    return countResult(float, centsToDecimal(float.expectedAtSettlement!));
+  }
   if (float.firstCount !== null && float.settlementDrawerId !== actor.printerId) {
     const [drawer] = await tx
       .select({ name: printers.name })
@@ -142,10 +150,6 @@ export async function settleWaiterFloat(
       .where(and(eq(printers.id, float.settlementDrawerId!), isReceiptPrinter()));
     if (drawer === undefined) changed();
     throw new AppError("waiter_float.settle_at_original_drawer", { printer: drawer.name });
-  }
-  if (float.settledAt !== null) {
-    if (action.kind !== "finish" || float.settlementDrawerId !== actor.printerId) changed();
-    return countResult(float, centsToDecimal(float.expectedAtSettlement!));
   }
 
   const target = eq(waiterFloats.id, floatId);
@@ -171,7 +175,7 @@ export async function settleWaiterFloat(
   }
 
   if (float.firstCount === null) changed();
-  const summary = await waiterFloatSummary(tx, floatId);
+  const summary = await waiterFloatSummary(tx, float);
   const count = countResult(float, summary.expected);
   if (action.kind !== "finish") return { count, summary };
 

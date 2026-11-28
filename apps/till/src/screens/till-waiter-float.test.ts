@@ -15,6 +15,7 @@ afterEach(() => {
 
 const initial = {
   floatId: "float",
+  canAdd: true,
   taken: "120.00",
   guestCash: "83.40",
   expected: "203.40",
@@ -187,4 +188,45 @@ it("shows the difference that Finish saved when guest cash arrived after the cou
   await userEvent.click(page.getByRole("button", { name: "Done", exact: true }));
   await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
   expect(api.finishWaiterFloat).toHaveBeenCalledOnce();
+});
+
+it("names the drawer when the settlement is refused at another till", async () => {
+  setLocale("en-GB");
+  await mountWidget<TillWaiterFloat>("till-waiter-float", {
+    api: {
+      startWaiterFloatCount: vi.fn().mockRejectedValue({
+        code: "waiter_float.settle_at_original_drawer",
+        status: 409,
+        printer: "Counter drawer",
+      }),
+    },
+    printerId: "bar",
+    printerName: "Bar drawer",
+    operatorName: "Ana Ruiz",
+    intent: { floatId: "float", mode: "settle", opener: null },
+  });
+  await expect
+    .element(
+      page.getByText("Finish this float at the drawer where you saved the count (Counter drawer)."),
+      { timeout: 2500 },
+    )
+    .toBeVisible();
+});
+
+it("offers settlement and disables Add while a saved count awaits Finish", async () => {
+  setLocale("en-GB");
+  const { el } = await mountWidget<TillShell>("till-shell", {
+    formFactor: "till",
+    operatorName: "Ana Ruiz",
+    waiterFloat: {
+      api: { readWaiterFloat: vi.fn().mockResolvedValue({ float: { ...initial, canAdd: false } }) },
+      session: 1,
+      canMove: true,
+    },
+  });
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+    '[data-test="more-menu"]',
+  )!.show();
+  await expect.element(page.getByRole("button", { name: "Add to float" })).toBeDisabled();
+  await expect.element(page.getByRole("button", { name: "Settle", exact: true })).toBeEnabled();
 });
