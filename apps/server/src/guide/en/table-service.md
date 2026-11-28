@@ -469,7 +469,7 @@ supervisor or manager approves asking with their PIN. If the window says the box
 choose **Send again**. **Check again** and **Send again** never refund the same money twice. A
 corrective invoice goes out by itself when it is filed. The window says where it goes: to send it
 to another printer or email address, choose **Change** before you give the money back. If the card company answers only later (when you
-choose **Check again**, or by itself), or you finish the refund from **Find a bill**, it still goes the way you chose with **Change**, or else the way the customer's invoice went. Give the customer what prints. A corrective receipt or invoice that does not print by itself can be printed
+choose **Check again**, or by itself), or you finish the refund from **Find a bill**, it still goes the way you chose with **Change**, or else the way the customer's invoice went. If the printer you chose was switched off or deleted by then, or the box can no longer send email, nothing is sent and the dashboard shows the invoice as not delivered. Give the customer what prints. A corrective receipt or invoice that does not print by itself can be printed
 from **Find a bill**.
 
 If you close the window before all the money is refunded, tap the refunds strip at the top of

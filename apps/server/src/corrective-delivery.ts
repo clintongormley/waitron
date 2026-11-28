@@ -1,5 +1,5 @@
 import "./errors.js";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import { correctionTargetFor, formatInvoiceNumber } from "@waitron/core";
 import {
   invoiceDeliveries,
@@ -20,7 +20,7 @@ import {
 } from "@waitron/shared";
 import type { DeviceBinding } from "./device-session.js";
 import { readOfferedPrinters } from "./document-printer-offers.js";
-import { reserveInvoiceDelivery } from "./invoice-delivery.js";
+import { recordUnsentInvoiceDelivery, reserveInvoiceDelivery } from "./invoice-delivery.js";
 import {
   readInvoiceDeliveries,
   readOriginalWay,
@@ -29,7 +29,7 @@ import {
 } from "./invoice-delivery-status.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
-import { optionalDocument } from "./optional-document.js";
+import { optionalDocument, reportOptionalDocumentFailure } from "./optional-document.js";
 import {
   deviceMayPrintReceipts,
   enqueueOriginalReceipt,
@@ -293,8 +293,9 @@ function receiptPrinterLookup(tx: Transaction, cfg: DeviceRequestConfig, printer
 /**
  * Sends the corrective full invoice `correctiveSaleId` (request key `corrective:<correction id>`),
  * under the person who opened the correction: the way `chosen` on the give-back form while this
- * box can still email it, or its printer is still on and not deleted, else nothing, whichever
- * till files it, since the device that chose was checked at the press; with no choice, the way
+ * box can still email it, or its printer is still on and not deleted, whichever till files it,
+ * since the device that chose was checked at the press; when that way is gone, it sends nothing
+ * and records the attempt as failed, so the invoice shows as undelivered. With no choice, the way
  * {@link defaultCorrectiveWay} gives. A failure to send leaves the filing as it is.
  */
 export async function sendFiledCorrective(
@@ -305,13 +306,21 @@ export async function sendFiledCorrective(
   correctiveSaleId: string,
   chosen?: CorrectiveDelivery,
 ): Promise<void> {
-  await optionalDocument(tx, "sendFiledCorrective", correctiveSaleId, async () => {
+  const refused = await optionalDocument(tx, "sendFiledCorrective", correctiveSaleId, async () => {
     const requestKey = correctiveRequestKey(correction.id);
     const personId = correction.requestedBy;
     let way: CorrectiveWay | { medium: "receipt"; printer: DevicePrinter | null } | null;
     if (chosen?.medium === "email") {
-      if (!(await readEmailNow(tx, deps, correctiveSaleId)).emailAvailable)
-        throw new AppError("invoice_delivery.email_unavailable", {});
+      if (!(await readEmailNow(tx, deps, correctiveSaleId)).emailAvailable) {
+        await recordUnsentInvoiceDelivery(tx, correctiveSaleId, {
+          requestKey,
+          personId,
+          medium: "email",
+          recipient: chosen.recipient,
+          failureCode: "transport_failed",
+        });
+        return "invoice_delivery.email_unavailable" as const;
+      }
       way = chosen;
     } else if (chosen?.medium === "print") {
       // Staff may choose a printer of either kind.
@@ -322,17 +331,22 @@ export async function sendFiledCorrective(
           hasCashDrawer: printers.hasCashDrawer,
           paperWidth: printers.paperWidth,
           resolution: printers.resolution,
+          active: printers.active,
+          deletedAt: printers.deletedAt,
         })
         .from(printers)
-        .where(
-          and(
-            or(isReceiptPrinter(), isA4Printer()),
-            eq(printers.id, chosen.printerId),
-            eq(printers.active, true),
-            isNull(printers.deletedAt),
-          ),
-        );
-      if (printer === undefined) throw new AppError("invoice_delivery.printer_invalid", {});
+        .where(and(or(isReceiptPrinter(), isA4Printer()), eq(printers.id, chosen.printerId)));
+      if (printer === undefined || !printer.active || printer.deletedAt !== null) {
+        await recordUnsentInvoiceDelivery(tx, correctiveSaleId, {
+          requestKey,
+          personId,
+          failureCode: "printer_disabled",
+          ...(printer?.kind === "a4"
+            ? { medium: "a4", pagePrinterId: chosen.printerId }
+            : { medium: "receipt" }),
+        });
+        return "invoice_delivery.printer_invalid" as const;
+      }
       way =
         printer.kind === "a4"
           ? { medium: "a4", printerId: chosen.printerId, printerName: printer.name }
@@ -393,6 +407,12 @@ export async function sendFiledCorrective(
       },
     );
   });
+  if (refused !== undefined)
+    reportOptionalDocumentFailure({
+      operation: "sendFiledCorrective",
+      saleId: correctiveSaleId,
+      code: refused,
+    });
 }
 
 /** A filed corrective full invoice as a give-back's answer shows it. */

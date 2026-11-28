@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import {
@@ -177,6 +177,18 @@ const jobsOf = (saleId: string) =>
     .select({ printerId: printJobs.printerId, kind: printJobs.kind })
     .from(printJobs)
     .where(eq(printJobs.saleId, saleId));
+
+/** `saleId`'s delivery attempts that failed, and why. */
+const failedOf = (saleId: string) =>
+  venue.db
+    .select({
+      medium: invoiceDeliveries.medium,
+      recipient: invoiceDeliveries.recipient,
+      printerId: invoiceDeliveries.printerId,
+      failureCode: invoiceDeliveries.failureCode,
+    })
+    .from(invoiceDeliveries)
+    .where(and(eq(invoiceDeliveries.saleId, saleId), eq(invoiceDeliveries.status, "failed")));
 
 /** What a refused press left on `saleId`: its correctives, refunds and corrections. */
 async function writtenOn(saleId: string) {
@@ -909,7 +921,25 @@ describe("a give-back refuses a corrective way that is no longer there, before a
   });
 });
 
-describe("a way chosen at the press that is gone when a reader's refund is filed sends nothing, keeping the money and the filing", () => {
+describe("a way chosen at the press that is gone when a reader's refund is filed sends nothing and says so, keeping the money and the filing", () => {
+  /** The dashboard's undelivered-invoice alert for `saleId`, sending staff to Find a bill. */
+  async function undeliveredAlert(saleId: string) {
+    const now = new Date();
+    const alerts = await inTx(venue, (tx) =>
+      invoiceDeliveryAlertSource({
+        testPages: createPageTestPages(() => now.getTime()),
+      }).read({ tx, now }),
+    );
+    return alerts.find((one) => one.key === `invoice_delivery.undelivered:${saleId}`);
+  }
+
+  const FAILED_ALERT = {
+    code: "invoice_delivery.failed",
+    params: { invoice: expect.stringMatching(/\S/), corrective: true },
+    severity: "error",
+    since: expect.any(String),
+  };
+
   /** Gives back on a reader-paid full invoice choosing `chosen`, running `meanwhile` after the
    * reader refunded and before the R1 is filed; checks the send was refused with the press check's
    * `code`, and answers the filed R1. */
@@ -977,8 +1007,11 @@ describe("a way chosen at the press that is gone when a reader's refund is filed
         await inTx(venue, (tx) => deletePrinter(tx, spare.id));
       },
     );
-    expect(await deliveriesOf(r1)).toEqual([]);
+    expect(await failedOf(r1)).toEqual([
+      { medium: "receipt", recipient: null, printerId: null, failureCode: "printer_disabled" },
+    ]);
     expect(await jobsOf(r1)).toEqual([]);
+    expect(await undeliveredAlert(r1)).toMatchObject(FAILED_ALERT);
   });
 
   it("sends nothing to a receipt printer switched off meanwhile", async () => {
@@ -993,8 +1026,29 @@ describe("a way chosen at the press that is gone when a reader's refund is filed
         });
       },
     );
-    expect(await deliveriesOf(r1)).toEqual([]);
+    expect(await failedOf(r1)).toEqual([
+      { medium: "receipt", recipient: null, printerId: null, failureCode: "printer_disabled" },
+    ]);
     expect(await jobsOf(r1)).toEqual([]);
+    expect(await undeliveredAlert(r1)).toMatchObject(FAILED_ALERT);
+  });
+
+  it("records the A4 printer switched off meanwhile as not printed", async () => {
+    const r1 = await readerPress(
+      { medium: "print", printerId: officeId },
+      "invoice_delivery.printer_invalid",
+      async () => {
+        await venue.db.update(printers).set({ active: false }).where(eq(printers.id, officeId));
+        onTestFinished(async () => {
+          await venue.db.update(printers).set({ active: true }).where(eq(printers.id, officeId));
+        });
+      },
+    );
+    expect(await failedOf(r1)).toEqual([
+      { medium: "a4", recipient: null, printerId: officeId, failureCode: "printer_disabled" },
+    ]);
+    expect(await jobsOf(r1)).toEqual([]);
+    expect(await undeliveredAlert(r1)).toMatchObject(FAILED_ALERT);
   });
 
   it("sends nothing by email when this box stopped being able to send it meanwhile", async () => {
@@ -1009,8 +1063,42 @@ describe("a way chosen at the press that is gone when a reader's refund is filed
       },
       app,
     );
-    expect(await deliveriesOf(r1)).toEqual([]);
+    expect(await failedOf(r1)).toEqual([
+      {
+        medium: "email",
+        recipient: "ana@example.com",
+        printerId: null,
+        failureCode: "transport_failed",
+      },
+    ]);
     expect(await jobsOf(r1)).toEqual([]);
+    const [attempt] = await venue.db
+      .select({ id: invoiceDeliveries.id })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.saleId, r1));
+    expect(
+      await venue.db
+        .select({ id: outgoingMail.id })
+        .from(outgoingMail)
+        .where(eq(outgoingMail.dedupeKey, `invoice:${attempt!.id}`)),
+    ).toEqual([]);
+    expect(await undeliveredAlert(r1)).toMatchObject(FAILED_ALERT);
+    // Once email works again, Find a bill sends it again to the address staff chose.
+    mailUp = true;
+    const retried = await send(
+      app,
+      adminCookie,
+      "POST",
+      `/api/transactions/${r1}/deliveries/${attempt!.id}/retry`,
+      { requestKey: randomUUID() },
+    );
+    expect(retried.status, JSON.stringify(retried.json)).toBe(200);
+    expect(
+      await venue.db
+        .select({ recipient: invoiceDeliveries.recipient, status: invoiceDeliveries.status })
+        .from(invoiceDeliveries)
+        .where(eq(invoiceDeliveries.id, (retried.json as { id: string }).id)),
+    ).toEqual([{ recipient: "ana@example.com", status: "queued" }]);
   });
 });
 

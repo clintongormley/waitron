@@ -178,6 +178,44 @@ export async function reserveInvoiceDelivery(
   return delivery!;
 }
 
+/**
+ * Records that the invoice `saleId`, which has no delivery attempt yet, was not sent the way
+ * `input` names because that way was gone when it was filed: a failed first original, so it
+ * shows as undelivered and can be sent again.
+ */
+export async function recordUnsentInvoiceDelivery(
+  tx: Transaction,
+  saleId: string,
+  input: {
+    requestKey: string;
+    personId: string;
+    failureCode: "transport_failed" | "printer_disabled";
+  } & (
+    | { medium: "email"; recipient: string }
+    | { medium: "a4"; pagePrinterId: string }
+    | { medium: "receipt" }
+  ),
+): Promise<void> {
+  const now = new Date().toISOString();
+  await tx.insert(invoiceDeliveries).values({
+    saleId,
+    requestKey: input.requestKey,
+    personId: input.personId,
+    medium: input.medium,
+    designation: "original",
+    generation: 1,
+    status: "failed",
+    failureCode: input.failureCode,
+    createdAt: now,
+    reportedAt: now,
+    ...(input.medium === "email"
+      ? { recipient: input.recipient }
+      : input.medium === "a4"
+        ? { printerId: input.pagePrinterId }
+        : {}),
+  });
+}
+
 /** Whether the sale's original went out: a printed receipt original or a sent original delivery. */
 function originalCompleted(
   receiptJobs: readonly { status: string }[],
