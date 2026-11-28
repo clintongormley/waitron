@@ -83,10 +83,6 @@ export class TillDrawerClose extends LitElement {
         margin: 0;
       }
 
-      wt-card {
-        --wt-radius-lg: calc(var(--wt-radius-md) + var(--wt-space-1));
-      }
-
       .figures {
         margin: calc(-1 * var(--wt-space-4));
       }
@@ -167,7 +163,7 @@ export class TillDrawerClose extends LitElement {
       }
 
       .closed h2 {
-        font-size: calc(var(--wt-font-size-xl) + var(--wt-space-3) / 2);
+        font-size: var(--wt-font-size-xl);
       }
 
       .closed-mark {
@@ -192,10 +188,11 @@ export class TillDrawerClose extends LitElement {
         padding-inline: var(--wt-space-4);
       }
 
-      wt-foot-button-bar > wt-button:not([slot]) {
-        inline-size: 100%;
-        max-inline-size: calc(var(--wt-till-chooser-dialog-width) - 2 * var(--wt-space-4));
-        justify-self: center;
+      wt-foot-button-bar {
+        --wt-foot-padding-inline: max(
+          var(--wt-space-4),
+          calc((100% - var(--wt-till-chooser-dialog-width)) / 2 + var(--wt-space-4))
+        );
       }
       .first-content-read {
         min-inline-size: min(calc(var(--wt-tap-min) * 6), calc(100dvw - var(--wt-space-6) * 2));
