@@ -46,8 +46,9 @@ The owner's words, 27 Nov ~09:52, on the watcher's audit
   is pending. Its sale comes in with no link to the bill (`working_order_id` null, `:463`, `:703`),
   so the close's check for a sale does not find it. What keeps the close off such a bill: no bill
   lines are copied in, and the close's scan and its per-bill check pass over a bill with no lines
-  (`close-of-day.ts:182`, `:260-265`). Close as paid later still refuses it with `prior_payment`,
-  because the card payment comes in linked to the bill (`handover-return.ts:534`). (The watcher's
+  (`close-of-day.ts:182`, `:260-265`). Close as paid later refuses it with `sold_by_old_box`
+  (`chargedForASale`, added after review), because the card payment comes in linked to the bill and
+  to the returned sale (`handover-return.ts:534`). (The watcher's
   correction, 28 Nov 15:05, of this plan's first wording.)
 - The only writer of a takeover record is the activation transaction,
   `apps/server/src/handover-activation.ts:151-165` (`insertHandoverActivationTx`), which knows the
@@ -105,7 +106,7 @@ The owner's words, 27 Nov ~09:52, on the watcher's audit
   leaves one marked `before_restore` (the `close-of-day.test.ts` cases call `issueBillAtClose`
   directly and would pass with the scan's filter kept); and a handed-back bill from another box,
   open or placed, holding a payment and no lines, is not issued (the watcher, 28 Nov 15:05).
-- `close-of-day.later-sale-date.test.ts`: a due bill another box opened, paid after its day ended,
+- `close-of-day.every-path.later-sale-date.test.ts`: a due bill another box opened, paid after its day ended,
   is dated by that day's end.
 - `close-of-day-restore.test.ts` and the restore suites pass unchanged (the move in step 2 keeps the
   restore's behaviour).
