@@ -257,6 +257,20 @@ it.each(["handoff", "held"])("applies the set-menu rule before Lunch ends (%s)",
 it("asks before sending from an ended unrecorded copy and records the confirmed dish", async () => {
   const draft = await draftMenuDish(false);
   at("21:05");
+  const quote = await tillRequest(
+    app,
+    cookie,
+    "GET",
+    `/api/parties/${draft.partyId}/bills/${draft.billId}/draft-preview`,
+  );
+  expect(quote).toMatchObject({
+    status: 200,
+    json: {
+      total: "4.00",
+      menus: [{ setMenuId: daily.menuId, menuVersionId: daily.versionId, charge: "4.00" }],
+      lines: [{ draftLineId: draft.lines[0]!.id, setMenu: { place: 0 }, charge: "0.00" }],
+    },
+  });
   await expect(send(draft, "fire")).rejects.toMatchObject({
     code: "menu_period.ended",
     params: { menus: [{ menuId: daily.fullMenuId, periodName: "Lunch" }] },
