@@ -74,15 +74,6 @@ export class RecoveryPackCard extends LitElement {
         overflow-wrap: break-word;
         min-width: 0;
       }
-      @container (max-width: 600px) {
-        dl {
-          grid-template-columns: 1fr;
-          row-gap: var(--wt-space-1);
-        }
-        dd {
-          margin-block-end: var(--wt-space-2);
-        }
-      }
       .actions {
         display: flex;
         flex-wrap: wrap;
@@ -91,6 +82,13 @@ export class RecoveryPackCard extends LitElement {
         justify-content: flex-end;
       }
       @container (max-width: 480px) {
+        dl {
+          grid-template-columns: 1fr;
+          row-gap: var(--wt-space-1);
+        }
+        dd {
+          margin-block-end: var(--wt-space-2);
+        }
         .pack-actions {
           display: grid;
           grid-template-columns: minmax(0, 1fr);

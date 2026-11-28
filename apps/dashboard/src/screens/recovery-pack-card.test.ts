@@ -64,6 +64,19 @@ it("stacks the three full-width card actions in order at 390 pixels", async () =
   expect(make!.bottom).toBeLessThan(print!.top);
 });
 
+it("keeps desktop status labels and values side by side at the dashboard card's width", async () => {
+  const [width, height] = [innerWidth, innerHeight];
+  onTestFinished(() => page.viewport(width, height));
+  await page.viewport(1280, 700);
+  await expect.poll(() => innerWidth).toBe(1280);
+  const el = await mount(stubApi(STATES["up to date"]));
+  el.style.maxWidth = getComputedStyle(el).getPropertyValue("--wt-form-max-width");
+  const label = el.shadowRoot!.querySelector("dt")!.getBoundingClientRect();
+  const value = el.shadowRoot!.querySelector("dd")!.getBoundingClientRect();
+  expect(label.top).toBe(value.top);
+  expect(label.right).toBeLessThan(value.left);
+});
+
 it.each([
   ["en-GB", ["Last pack", "Master key", "Backup key"], "Box key"],
   ["es-ES", ["Último paquete", "Clave maestra", "Clave de las copias"], "Clave del servidor"],
@@ -1177,6 +1190,7 @@ describe("making a pack", () => {
       (await openDialog(el)).make();
       await expect.poll(() => download(el)?.download).toBe("waitron-recovery-pack-2.pdf");
       await settle(el);
+      await openDialog(el);
       const reads = api.getRecoveryPackStatus.mock.calls.length;
       first.resolve();
       await expect.poll(() => api.getRecoveryPackStatus.mock.calls.length).toBeGreaterThan(reads);
