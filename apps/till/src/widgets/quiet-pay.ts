@@ -272,29 +272,22 @@ export function quietWays(
 }
 
 export function quietTipBreakdown({
-  bill,
-  share = false,
+  amount,
+  wording = "bill_pay.quiet_breakdown",
   tip,
   busy,
   expanded,
   edit,
 }: {
-  bill: string;
-  /** `bill` is one guest's share. */
-  share?: boolean;
+  amount: string;
+  wording?: "bill_pay.quiet_breakdown" | "bill_pay.quiet_breakdown_share";
   tip?: string;
   busy: boolean;
   expanded: boolean;
   edit: () => void;
 }): TemplateResult {
   return html`<div slot="breakdown" data-quiet-pay-breakdown>
-    ${
-      tip === undefined
-        ? nothing
-        : html`<span
-            >${share ? fill(t("bill_pay.quiet_breakdown_share"), { share: bill, tip }) : fill(t("bill_pay.quiet_breakdown"), { bill, tip })}</span
-          >`
-    }
+    ${tip === undefined ? nothing : html`<span>${fill(t(wording), { amount, tip })}</span>`}
     <wt-button
       variant="ghost"
       data-quiet-pay-tip

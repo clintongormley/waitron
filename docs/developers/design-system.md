@@ -7339,10 +7339,14 @@ On a table, Split equally opens its own full-screen panel (`till-split-equally`)
 back says Pay, the muted question, a round `wt-stepper` for the guests, a `wt-share-list` of every
 guest's share with the guests already paid ticked, the cent note when the shares still to pay
 differ or every listed share is within a cent of the others without all being equal, and
-a foot button naming the next guest and their share. Its button returns to Pay for that share with
-no count field, and Pay's back, labelled Split equally, reopens the panel with the count kept while who has paid
-and the amount left are unchanged. A
-Counter order keeps the typed people-still-to-pay field.
+a foot button naming the next guest and their share. Its button opens that guest's Pay: the title
+"Guest n of m" over the bill's name, the amount line "Share … + tip …", and a `wt-share-list` with
+the guests paid (`paid`), a card in progress (`due`, "card in progress"), this guest (`current`)
+and the rest (`due`), in place of the way tiles. The bill's payments list shows there only when the
+bill holds a payment that is not one of the split's. On a phone held sideways the list and the
+controls sit side by side. Pay's back, labelled Split equally, reopens the panel with the count kept
+while who has paid and the amount left are unchanged; Back again shows the way tiles with Split
+equally chosen. A Counter order keeps the typed people-still-to-pay field.
 
 Pay shows the server's checked amount and any required receipt answers. Charge starts the reader
 for that amount. Cash opens the tender fields and takes payment when the change is confirmed.

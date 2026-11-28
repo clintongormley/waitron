@@ -69,7 +69,7 @@ import { trackDialog } from "./track-dialog.js";
 import { nextShareLabel } from "./next-share-label.js";
 import { SplitOpening, splitEquallyScreen } from "./split-equally-pay.js";
 import { paymentsList } from "./bill-payments-list.js";
-import { holdsOtherPayments, shareList, shareTitle } from "./share-pay.js";
+import { holdsOtherPayments, shareGivenBack, shareList, shareTitle } from "./share-pay.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { CapabilityFlag } from "../layout.js";
@@ -136,6 +136,8 @@ export type BillPayConfirmDetail = ReceiptGuestsDetail & {
  * already includes. */
 export interface PayTaken {
   change: string | null;
+  /** The payment taken, when the answer names it. */
+  paymentId?: string;
   slipPaymentId?: string;
   /** The bill holding `slipPaymentId` when it is not the dialog's: Pay for items' new bill. */
   slipBillId?: string;
@@ -609,7 +611,10 @@ export class TillBillPayDialog extends LitElement {
       this.#takenForItems = asked?.choice.kind === "items";
       this.#accept(this.taken);
     }
-    if (changed.has("refunded") && this.refunded !== null) this.#endRun();
+    if (changed.has("refunded") && this.refunded !== null) {
+      if (this.refunded.state === "completed") this.#endRun();
+    }
+    if (changed.has("balance") && shareGivenBack(this.balance, this.#run)) this.#shareLost();
     if (changed.has("balance") && !this.#owing()) this.nextOffered = false;
     const wanted = this.#rowWantsOpen();
     if (wanted && !this.#rowWanted) this.openEquipmentRow();
@@ -646,17 +651,27 @@ export class TillBillPayDialog extends LitElement {
   }
 
   /** A card in progress, shown as `taken`, ended after the sheet moved on. Charged, the run no
-   * longer waits on it; not charged, a run that counted it ends, and the count it lowered goes
-   * only while the form is off screen: under the next-guest sheet or Split equally. */
+   * longer waits on it; not charged, the run loses that guest. */
   cardEnded(taken: PayTaken, charged: boolean): void {
     if (!this.#run.counts(taken)) return;
     this.requestUpdate();
     if (charged) return this.#run.received(taken);
-    if ((this.nextOffered || this.splitShown !== null) && this.#dropLoweredCount()) {
+    this.#shareLost();
+  }
+
+  /** A guest the run counted has not paid after all, so the run ends, and the count it lowered
+   * goes only while no count field is on screen: under the next-guest sheet, on Split equally, or
+   * on the share's Pay, which then opens Split equally to choose the guests again. */
+  #shareLost(): void {
+    const onSharePay = this.#onSharePay;
+    if ((this.nextOffered || this.splitShown !== null || onSharePay) && this.#dropLoweredCount()) {
       this.#entryBaseline = { ...(this.#entryBaseline ?? this.#draft()), people: "" };
       this.#entry?.commit(this.#entryBaseline);
     }
     this.#run.end();
+    if (!onSharePay) return;
+    this.quietEntry = false;
+    this.#openSplit();
   }
 
   /** Only the `taken` that arrives counts toward the run of shares, so the app's own earlier call
@@ -688,7 +703,8 @@ export class TillBillPayDialog extends LitElement {
     );
   }
 
-  /** A refund gives a share back, so the count the run lowered no longer holds. */
+  /** A completed refund, or a card the run counted that was declined or failed, leaves a share
+   * owing again, so the count the run lowered no longer holds. */
   #endRun(): void {
     this.#dropLoweredCount();
     this.#run.end();
@@ -998,7 +1014,7 @@ export class TillBillPayDialog extends LitElement {
       !this.scanning &&
       !this.nextOffered &&
       !this.confirmationLocked &&
-      (this.taken === null || (this.#leftTaken && this.#sharePay)) &&
+      (this.taken === null || (this.#leftTaken && this.#splitsOnScreen)) &&
       this.preview === null &&
       !this.askingSecondCard
     );
@@ -1121,16 +1137,16 @@ export class TillBillPayDialog extends LitElement {
       own.set("guests", t("seat.guest_count_invalid"));
     const errors = this.#fieldErrors(own);
     const manual = this.takesManualCard || (!this.handheld && this.cardReader === "none");
-    const splitBack = this.#sharePay;
+    const sharePay = this.#sharePay;
     const stillToPay = Number(this.people.trim());
     return quietPay({
-      title: splitBack ? shareTitle(this.#run, stillToPay) : t("action.pay"),
+      title: sharePay ? shareTitle(this.#run, stillToPay) : t("action.pay"),
       subtitle: this.billName,
-      back: splitBack
+      back: sharePay
         ? t("bill_pay.way_share")
         : this.openingBack || this.tableName || t("action.back"),
-      wrapBack: !splitBack && this.openingBack !== "",
-      close: () => (splitBack ? this.#openSplit() : this.#requestClose()),
+      wrapBack: !sharePay && this.openingBack !== "",
+      close: () => (sharePay ? this.#openSplit() : this.#requestClose()),
       equipment: this.handheld
         ? payDeviceSheet(this, this.busy || this.confirmationLocked, (open) => {
             this.rowOpen = open;
@@ -1141,19 +1157,20 @@ export class TillBillPayDialog extends LitElement {
         this.quietEntry || !this.tipsEnabled || !card || base === null
           ? undefined
           : quietTipBreakdown({
-              bill: this.#money(base),
-              share: splitBack,
+              amount: this.#money(base),
+              wording: sharePay ? "bill_pay.quiet_breakdown_share" : "bill_pay.quiet_breakdown",
               tip: tip === null ? undefined : this.#money(tip),
               busy: this.busy,
               expanded: this.quietTip,
               edit: () => (this.quietTip = !this.quietTip),
             }),
       shares:
-        splitBack && base !== null && this.balance !== null
+        sharePay && base !== null && this.balance !== null
           ? shareList(this.#run, stillToPay, base, this.balance.outstanding)
           : undefined,
       body: html` ${this.credited === null ? nothing : html`<p class="credited" role="status" data-pay-credited>${this.credited}</p>`}
       ${this.#captureWarning()} ${this.#refundNotice()}
+      ${this.handheld && this.taken?.pending !== undefined ? this.#uncertain(this.taken.pending) : nothing}
       ${
         reserved === undefined || compareDecimal(decimal(reserved), decimal("0")) === 0
           ? nothing
@@ -1176,7 +1193,7 @@ export class TillBillPayDialog extends LitElement {
           : html` ${this.quietTip ? this.#quietTipEditor(errors) : nothing}
             ${this.balance === null ? html`<p role="status" data-pay-balance>${t("bill_pay.reading")}</p>` : nothing}
             ${
-              splitBack
+              sharePay
                 ? nothing
                 : quietWays(
                     this.chosenWay,
@@ -1196,7 +1213,7 @@ export class TillBillPayDialog extends LitElement {
             ${receipt === null ? nothing : this.#itemsReceiptWarning(receipt)}
             ${ownReceipt ? this.#ownReceiptChoice() : nothing}
             ${guests ? this.#guests(errors.get("guests")) : nothing} ${this.#deferred()}
-            ${splitBack && !holdsOtherPayments(this.balance, this.#run) ? nothing : this.#payments()}
+            ${sharePay && !holdsOtherPayments(this.balance, this.#run) ? nothing : this.#payments()}
             ${!this.takesCash && (card || manual) ? html`<p class="muted cash-at-till">${t("tender.cash_at_till")}</p>` : nothing}
             ${card || manual || this.takesCash ? nothing : html`<p role="status">${t("bill_pay.no_method")}</p>`}`
       }`,
@@ -1258,6 +1275,11 @@ export class TillBillPayDialog extends LitElement {
 
   get #splitsOnScreen(): boolean {
     return this.quiet && !this.counter;
+  }
+
+  /** The share's Pay is what is on screen, with nothing being sent. */
+  get #onSharePay(): boolean {
+    return this.#opening && this.#sharePay && this.splitShown === null && !this.busy;
   }
 
   /** Pay is one guest's share of Split equally. */

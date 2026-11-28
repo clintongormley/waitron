@@ -487,13 +487,17 @@ const shareWay = (el: TillApp | TillBillPayDialog) =>
 const sharePayList = (el: TillApp | TillBillPayDialog) =>
   payDialog(el).shadowRoot!.querySelector<WtShareList>("[data-quiet-pay] wt-share-list");
 
+/** Presses the Back of `bar`, a top bar of the Pay window, and lets the window settle. */
+async function pressBack(el: TillApp | TillBillPayDialog, bar: Element): Promise<void> {
+  bar.dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
+  await settle(el);
+}
+
 /** Opens Split equally from the share's way, or from the share's Pay with its Back. */
 async function openSplit(el: TillApp | TillBillPayDialog): Promise<void> {
   if (sharePayList(el) !== null)
-    payDialog(el)
-      .shadowRoot!.querySelector("[data-quiet-pay] wt-top-bar")!
-      .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
-  else shareWay(el)!.click();
+    return pressBack(el, payDialog(el).shadowRoot!.querySelector("[data-quiet-pay] wt-top-bar")!);
+  shareWay(el)!.click();
   await settle(el);
 }
 
@@ -557,10 +561,7 @@ export async function guestsStillToPay(el: TillApp | TillBillPayDialog): Promise
   const screen = splitScreen(el)!;
   const rows = screen.shadowRoot!.querySelector<WtShareList>("wt-share-list")!.shares.length;
   const paid = screen.paid.length;
-  screen
-    .shadowRoot!.querySelector("wt-top-bar")!
-    .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
-  await settle(el);
+  await pressBack(el, screen.shadowRoot!.querySelector("wt-top-bar")!);
   return paid === 0 ? null : rows - paid;
 }
 
@@ -578,10 +579,7 @@ export async function splitStart(
     count: screen.shadowRoot!.querySelector<WtStepper>("wt-stepper")!.value,
     question: screen.shadowRoot!.querySelector("[data-split-question]")!.textContent!.trim(),
   };
-  screen
-    .shadowRoot!.querySelector("wt-top-bar")!
-    .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
-  await settle(el);
+  await pressBack(el, screen.shadowRoot!.querySelector("wt-top-bar")!);
   return shown;
 }
 

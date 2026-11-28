@@ -3636,10 +3636,10 @@ describe("till-app: a balance read that shows the held payment (A796 default 7)"
       expect(dialog(el)!.preview).toBeNull();
       expect(paymentStart(el)).not.toBeNull();
       if (state === "received") {
-        expect(dialog(el)!.taken).toEqual({ change: "10.00" });
+        expect(dialog(el)!.taken).toEqual({ change: "10.00", paymentId: "pay-1" });
         expect(dialog(el)!.refusal).toBeNull();
       } else if (state === "pending") {
-        expect(dialog(el)!.taken).toEqual({ change: null, pending: "40.00" });
+        expect(dialog(el)!.taken).toEqual({ change: null, paymentId: "pay-1", pending: "40.00" });
         expect(dialog(el)!.refusal).toBeNull();
       } else {
         expect(dialog(el)!.taken).toBeNull();
@@ -3668,7 +3668,7 @@ describe("till-app: a balance read that shows the held payment (A796 default 7)"
     shows = { state: "received" };
 
     await reopen(el);
-    expect(dialog(el)!.taken).toEqual({ change: "10.00" });
+    expect(dialog(el)!.taken).toEqual({ change: "10.00", paymentId: "pay-1" });
     emit(dialog(el)!, "bill-pay-close");
     await flush(el);
 
@@ -3717,6 +3717,7 @@ describe("till-app: a balance read that shows the held payment (A796 default 7)"
       .poll(() => dialog(el)!.taken, { timeout: 10_000 })
       .toEqual({
         change: null,
+        paymentId: "pay-1",
         pending: "40.00",
       });
     expect(dialog(el)!.confirmationLocked).toBe(false);
@@ -3822,7 +3823,7 @@ describe("till-app: a balance read that shows the held payment (A796 default 7)"
 
     reread!();
     await expect.poll(() => dialog(el)!.confirmationLocked).toBe(false);
-    expect(dialog(el)!.taken).toEqual({ change: null, pending: "40.00" });
+    expect(dialog(el)!.taken).toEqual({ change: null, paymentId: "pay-1", pending: "40.00" });
   });
 });
 
