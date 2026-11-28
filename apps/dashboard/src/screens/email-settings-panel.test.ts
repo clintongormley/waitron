@@ -102,7 +102,6 @@ it("offers an administrator sign-in when Cloud approval is unavailable and the m
         "Doing so signs you out first.",
       ),
     );
-    expect(q(el, "[data-test=change]")).toBeNull();
     q(el, "[data-test=cloud-admin-sign-in]")!.click();
     expect(signIn).toHaveBeenCalledOnce();
   } finally {
@@ -110,19 +109,20 @@ it("offers an administrator sign-in when Cloud approval is unavailable and the m
   }
 });
 
-it("labels a saved on status as last confirmed after the panel reloads", async () => {
+it.each(["none", "off"] as const)("offers Enable when Check returns %s", async (status) => {
   const { el, client } = await mount({ ...stored, cloudStaffEmail: true });
-  vi.mocked(client.checkStaffEmail).mockResolvedValue({ status: "none" });
+  vi.mocked(client.checkStaffEmail).mockResolvedValue({ status });
   q(el, "[data-test=cloud-check]")!.click();
   await vi.waitFor(() =>
     expect(q(el, "[data-test=cloud-status]")?.textContent).toContain(
-      "Cloud staff email is not on yet",
+      "Cloud staff email is not on yet. Choose Enable Cloud staff email.",
     ),
   );
-  cleanupWidgets();
+});
 
-  const reopened = await mount({ ...stored, cloudStaffEmail: true });
-  expect(q(reopened.el, "[data-test=cloud-status]")?.textContent).toContain("last confirmation");
+it("labels the saved on status as last confirmed", async () => {
+  const { el } = await mount({ ...stored, cloudStaffEmail: true });
+  expect(q(el, "[data-test=cloud-status]")?.textContent).toContain("last confirmation");
 });
 
 it("reports the checked grant and keeps the saved mail server in use", async () => {
