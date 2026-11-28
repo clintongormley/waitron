@@ -234,7 +234,7 @@ export async function recordCorrection(
   let taxpayerDomicile: string | null = null;
   if (fullInvoice) {
     requireFullInvoiceCorrection(original.counterpartyTaxId, correctsSaleId);
-    await requireFullInvoiceOriginal(tx, original, correctsSaleId);
+    requireFullInvoiceOriginal(original, correctsSaleId);
     taxpayerDomicile = await requireTaxpayerDomicile(tx);
   } else {
     requireSupportedCorrection(original.counterpartyTaxId, correctsSaleId);

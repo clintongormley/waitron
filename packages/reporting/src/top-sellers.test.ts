@@ -4,13 +4,7 @@ import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { saleId } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
-import {
-  seedNodeAndSeries,
-  seedSale,
-  seedSubstitution,
-  seedVenueWithSeries,
-  seedVoid,
-} from "../test/fixtures.js";
+import { seedNodeAndSeries, seedSale, seedVenueWithSeries, seedVoid } from "../test/fixtures.js";
 import type { SeededVenue } from "../test/fixtures.js";
 import { computeTopSellers } from "./top-sellers.js";
 import type { TopSeller, TopSellersInput } from "./types.js";
@@ -697,44 +691,6 @@ describe("computeTopSellers", () => {
     expect(await run({ ...voidDay, nodeIds: [nodeB.nodeId] })).toEqual([
       { name: coffeeName, quantity: "-5.000", total: "-50.00", variants: [] },
     ]);
-  });
-
-  it("excludes an F3-canje substitute but keeps the substituted ticket", async () => {
-    const ticket = await seedSale(suite.db, venue, {
-      invoiceNumber: 1,
-      issuedAt: noonUtc,
-      total: "20.00",
-      lines: [
-        {
-          vatRate: "10.00",
-          lineTotal: "20.00",
-          name: coffeeName,
-          descriptions: coffeeText,
-          quantity: "2.000",
-        },
-      ],
-    });
-    const f3 = await seedSale(suite.db, venue, {
-      invoiceNumber: 2,
-      issuedAt: noonUtc,
-      total: "20.00",
-      lines: [
-        {
-          vatRate: "10.00",
-          lineTotal: "20.00",
-          name: coffeeName,
-          descriptions: coffeeText,
-          quantity: "2.000",
-        },
-      ],
-    });
-    await seedSubstitution(suite.db, {
-      substitutionSaleId: f3,
-      substitutedSaleId: ticket,
-    });
-    // Only the ticket's 2.000, not doubled to 4.000 by the excluded F3 substitute.
-    const rows = await run();
-    expect(rows).toEqual([{ name: coffeeName, quantity: "2.000", total: "20.00", variants: [] }]);
   });
 
   it("nets a correction's signed quantity down into the product total", async () => {

@@ -160,7 +160,6 @@ function movementQuery(input: { year: number; period: LiquidationPeriod }, invoi
       left join sales o on o.id = root.corrects_sale_id
       where (root.corrects_sale_id is null or root.replaces_original = 1)
         and st.replaces_original = 0
-        and not exists (select 1 from sale_substitutions sub where sub.substitution_sale_id = st.id)
     ),
     placed(id, first_day, now_day, moved_by) as (
       select t.id,

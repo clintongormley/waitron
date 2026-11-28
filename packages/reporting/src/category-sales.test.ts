@@ -5,13 +5,7 @@ import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seriesId as brandSeriesId } from "@waitron/shared";
 import type { SaleLineClassification } from "@waitron/shared";
-import {
-  seedNodeAndSeries,
-  seedSale,
-  seedSubstitution,
-  seedVenueWithSeries,
-  seedVoid,
-} from "../test/fixtures.js";
+import { seedNodeAndSeries, seedSale, seedVenueWithSeries, seedVoid } from "../test/fixtures.js";
 import type { SeededVenue } from "../test/fixtures.js";
 import { at, chain, classified, CUTOVER, rows, sellLines, TZ } from "../test/category-fixtures.js";
 import type { LineSpec } from "../test/category-fixtures.js";
@@ -768,36 +762,6 @@ describe("computeCategorySales at time of sale", () => {
       "(not_recorded) > Hamburguesas: 1.10/11.00 1.10/11.00/2",
     ]);
     expect(rolled).toMatchObject({ grossComplete: false, linesWithoutGross: 1 });
-  });
-
-  it("leaves out a substitute invoice and nets a correction's negative lines in", async () => {
-    const ticket = await sell("2026-08-04", [
-      { net: "10.00", gross: "11.00", cls: classified(chain(DRINKS)) },
-    ]);
-    const substitute = await sell("2026-08-04", [
-      { net: "10.00", gross: "11.00", cls: classified(chain(DRINKS)) },
-    ]);
-    await seedSubstitution(suite.db, { substitutionSaleId: substitute, substitutedSaleId: ticket });
-    await sellLines(
-      suite.db,
-      venue,
-      at("2026-08-05"),
-      [{ net: "-4.00", gross: "-4.40", quantity: "-1.000", cls: classified(chain(DRINKS)) }],
-      ticket,
-    );
-
-    const report = await run();
-
-    expect(rows(report.tree)).toEqual([
-      {
-        path: "Drinks",
-        id: "cat-drinks",
-        depth: 0,
-        gross: "6.60",
-        net: "6.00",
-        direct: "6.60/6.00/2",
-      },
-    ]);
   });
 
   it("counts a replaced sale once, on its own day, and nets a refund of the replacement in", async () => {

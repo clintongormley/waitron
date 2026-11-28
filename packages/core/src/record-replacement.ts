@@ -5,7 +5,6 @@ import {
   allocateInvoiceNumber,
   insertInChunks,
   saleLines,
-  saleSubstitutions,
   saleVoids,
   sales,
   newId,
@@ -79,14 +78,6 @@ export async function recordReplacement(
     .where(eq(saleVoids.saleId, input.correctsSaleId));
   if (voided !== undefined) {
     throw new AppError("sale.voided", { saleId: input.correctsSaleId });
-  }
-
-  const [substituted] = await tx
-    .select({ id: saleSubstitutions.id })
-    .from(saleSubstitutions)
-    .where(eq(saleSubstitutions.substitutedSaleId, input.correctsSaleId));
-  if (substituted !== undefined) {
-    throw new AppError("sale.correction_not_admitted", { reason: "replaced" });
   }
 
   if (original.correctsSaleId !== null) {

@@ -2,12 +2,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import {
-  previewCorrectionAmounts,
-  recordCorrection,
-  recordSale,
-  recordSubstitution,
-} from "@waitron/core";
+import { previewCorrectionAmounts, recordCorrection, recordSale } from "@waitron/core";
 import {
   captureError,
   invoiceSeries,
@@ -339,27 +334,6 @@ describe("a full invoice's corrective of an invoice the regime will refuse", () 
     };
   }
 
-  async function exchangeReceipt(): Promise<SaleId> {
-    const { saleId: receiptId } = await sell("12.10");
-    const { saleId } = await withTransaction(suite.db, (tx) =>
-      recordSubstitution(tx, backend, {
-        origin: deviceOrigin(deviceId),
-        operationDescription: "Canje de tiques simplificados",
-        nodeId,
-        seriesId: fullSeriesId,
-        substitutedSaleIds: [receiptId],
-        counterparty: CUSTOMER,
-        recipientAddress: ADDRESS,
-        total: "12.10",
-        lines: [LINE],
-        locale: "es-ES",
-        invoiceLocales: ["es-ES"],
-        clock: steadyClock,
-      }),
-    );
-    return saleId;
-  }
-
   async function correctFullInvoice(): Promise<SaleId> {
     const { saleId: invoiceId } = await withTransaction(suite.db, (tx) =>
       recordSale(
@@ -393,10 +367,7 @@ describe("a full invoice's corrective of an invoice the regime will refuse", () 
     return saleId;
   }
 
-  it.each([
-    ["a full invoice made from receipts (an F3)", exchangeReceipt, false],
-    ["a full invoice's corrective (an R1)", correctFullInvoice, true],
-  ] as const)(
+  it.each([["a full invoice's corrective (an R1)", correctFullInvoice, true]] as const)(
     "refuses %s before taking a number, even when the caller carries on",
     async (_name, make, back) => {
       const originalId = await make();
