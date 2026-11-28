@@ -79,7 +79,9 @@ it("shows a waiter what they hold in More, with settlement available on the draw
   menu.show();
   await vi.waitFor(() => expect(page.getByText("You should hold")).toBeVisible());
   await expect.element(page.getByText("€203.40")).toBeVisible();
-  await userEvent.click(page.getByRole("button", { name: "Settle", exact: true }));
+  const settle = page.getByRole("button", { name: "Settle", exact: true });
+  expect(parseFloat(getComputedStyle(settle.element()).borderTopWidth)).toBeGreaterThan(0);
+  await userEvent.click(settle);
   expect(open).toHaveBeenCalledWith({ floatId: "float", mode: "settle", opener: menu });
 
   el.waiterFloat = { api, session: 1, canMove: false };

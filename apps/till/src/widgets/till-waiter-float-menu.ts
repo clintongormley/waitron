@@ -29,6 +29,7 @@ export class TillWaiterFloatMenu extends LitElement {
         display: block;
       }
       section {
+        margin: var(--wt-space-2) var(--wt-space-5) var(--wt-space-3);
         padding: var(--wt-space-3);
         border-radius: var(--wt-radius-md);
         background: var(--wt-color-surface-lifted);
@@ -61,13 +62,20 @@ export class TillWaiterFloatMenu extends LitElement {
         color: inherit;
       }
       .actions {
+        --wt-action-text-align: center;
+        --wt-action-padding: initial;
+        --wt-action-border: initial;
+        --wt-action-border-color: initial;
+        --wt-action-radius: initial;
+        --wt-action-background: initial;
+        --wt-action-weight: initial;
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: var(--wt-space-2);
         margin-block-start: var(--wt-space-2);
       }
-      .actions wt-button {
-        --wt-action-height: calc(var(--wt-tap-min) - var(--wt-space-1) / 2);
+      .actions wt-button::part(button) {
+        min-block-size: calc(var(--wt-tap-min) - var(--wt-space-1) / 2);
       }
     `,
   ];
