@@ -120,6 +120,19 @@ export async function moveShare(
   return into;
 }
 
+/** Puts set-menu discount `id` on `billId`, on its row `setMenuLineId`, or on no row. */
+export async function placeSetMenuDiscount(
+  tx: Transaction,
+  id: string,
+  billId: string,
+  setMenuLineId: string | null,
+): Promise<void> {
+  await tx
+    .update(billDiscounts)
+    .set({ workingOrderId: billId, setMenuLineId })
+    .where(eq(billDiscounts.id, id));
+}
+
 type Held = typeof billDiscounts.$inferSelect;
 
 const asPending = (row: Held, lineId: string, amount: number | null, id = row.id) =>

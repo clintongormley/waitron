@@ -6,8 +6,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillDiscounts } from "./bill-discounts-read.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
-import { holdDiscount } from "./testing/bill-discounts.js";
-import { moveDishes } from "./testing/bill-action-fixture.js";
+import { mergeBills, moveDishes } from "./testing/bill-action-fixture.js";
+import { holdDiscount, discountsHeldOn } from "./testing/bill-discounts.js";
 import {
   billWith,
   inTx,
@@ -327,5 +327,64 @@ describe("A1621 4a: a table split's loose dishes from several bills (D9)", () =>
     const tenPercent = onBill({ action: "discount_percent", percentBp: 1000, amount: null });
     expect(await shown(newBill)).toEqual({ total: "8.10", takes: 90, held: [tenPercent] });
     expect(await shown(party.first)).toEqual({ total: "22.50", takes: 250, held: [tenPercent] });
+  });
+});
+
+describe("A1621 4a: merging a bill holding a whole-bill discount into one holding its own", () => {
+  /** The 50.00 bill and another bill of its party holding a Burger 12.00 and 1.00 off the bill. */
+  async function twoDiscountedBills() {
+    const bill = await fiftyEuroBill([{ name: "Burger" }]);
+    const other = await move(bill.partyId, bill.billId, null, [bill.line.Burger!]);
+    await inTx(venue, (tx) =>
+      holdDiscount(tx, giver(), { workingOrderId: other, ...tenEuros, amount: 100 }),
+    );
+    return { ...bill, other };
+  }
+
+  async function merge(partyId: string, intoBillId: string, fromBillId: string) {
+    const sent = { ...(await command(partyId)), partyId };
+    await inTx(venue, (tx) => mergeBills(tx, venue.cfg, intoBillId, fromBillId, sent));
+  }
+
+  const oneEuroOff = onBill({ ...tenEuros, amount: 100 });
+
+  it("puts 10% of each merged dish on it as an amount, the bill's own 1.00 and its Burger untouched", async () => {
+    const { partyId, billId, other } = await twoDiscountedBills();
+    await inTx(venue, (tx) => holdDiscount(tx, giver(), { workingOrderId: billId }));
+
+    await merge(partyId, other, billId);
+
+    expect(await shown(other)).toEqual({
+      total: "56.00",
+      takes: 600,
+      held: [
+        shareOn("Soup", 60, 1000),
+        shareOn("Pizza", 90, 1000),
+        oneEuroOff,
+        shareOn("Salad", 100, 1000),
+        shareOn("Steak", 250, 1000),
+      ],
+    });
+    expect(await discountsHeldOn(venue, billId)).toEqual([]);
+  });
+
+  it("puts the whole of 10.00 off on the merged dishes by what each charges, the bill's own 1.00 untouched", async () => {
+    const { partyId, billId, other } = await twoDiscountedBills();
+    await inTx(venue, (tx) => holdDiscount(tx, giver(), { workingOrderId: billId, ...tenEuros }));
+
+    await merge(partyId, other, billId);
+
+    expect(await shown(other)).toEqual({
+      total: "51.00",
+      takes: 1100,
+      held: [
+        oneEuroOff,
+        shareOn("Soup", 120),
+        shareOn("Pizza", 180),
+        shareOn("Salad", 200),
+        shareOn("Steak", 500),
+      ],
+    });
+    expect(await discountsHeldOn(venue, billId)).toEqual([]);
   });
 });

@@ -3,6 +3,7 @@ import {
   byQuantity,
   insertPendingDiscount,
   moveShare,
+  placeSetMenuDiscount,
   readPendingDiscounts,
   workOutBillDiscounts,
   type BillDiscountLine,
@@ -11,8 +12,8 @@ import {
   type PendingDiscount,
   type WorkedBill,
 } from "@waitron/adjustments";
-import { readOrderPlaces, workingOrders, type Transaction } from "@waitron/db";
-import { inArray } from "drizzle-orm";
+import { readOrderPlaces, workingOrderLines, workingOrders, type Transaction } from "@waitron/db";
+import { and, eq, inArray } from "drizzle-orm";
 import { readBillDiscountLines, targetOf } from "./bill-discounts-read.js";
 import { refusalOrderName } from "./current-order-label.js";
 
@@ -29,6 +30,146 @@ export type DiscountMove = "into_new" | "into_existing" | "undo";
 export interface MovedLines {
   fromBillId: string;
   lineIds: readonly string[];
+}
+
+/** A set menu's own held discount whose row a move took, and the dishes placed in that row. */
+export interface ArrivingSetMenu {
+  id: string;
+  setMenuId: string;
+  dishIds: string[];
+}
+
+/** The dishes of `billId` placed in each of `rowIds`, by row. */
+async function dishesPlacedIn(
+  tx: Transaction,
+  billId: string,
+  rowIds: readonly string[],
+): Promise<Map<string, string[]>> {
+  const dishes = await tx
+    .select({ id: workingOrderLines.id, setMenuLineId: workingOrderLines.setMenuLineId })
+    .from(workingOrderLines)
+    .where(
+      and(
+        eq(workingOrderLines.workingOrderId, billId),
+        eq(workingOrderLines.setMenuRole, "dish"),
+        inArray(workingOrderLines.setMenuLineId, [...rowIds]),
+      ),
+    );
+  const placed = new Map<string, string[]>();
+  for (const { id, setMenuLineId } of dishes) {
+    const ids = placed.get(setMenuLineId!);
+    if (ids === undefined) placed.set(setMenuLineId!, [id]);
+    else ids.push(id);
+  }
+  return placed;
+}
+
+/** Each set-menu row of `billId` holding a discount of its own every dish placed in which is
+ * among `dishIds`, so the row moves with them (spec 6.4). */
+export async function setMenusHeldWhole(
+  tx: Transaction,
+  billId: string,
+  dishIds: readonly string[],
+): Promise<string[]> {
+  const rowIds = [
+    ...new Set(
+      (await readPendingDiscounts(tx, [billId])).flatMap(({ lineId, setMenuLineId }) =>
+        lineId === null && setMenuLineId !== null ? [setMenuLineId] : [],
+      ),
+    ),
+  ];
+  if (rowIds.length === 0) return [];
+  const placed = await dishesPlacedIn(tx, billId, rowIds);
+  const named = new Set(dishIds);
+  return rowIds.filter((rowId) => placed.get(rowId)?.every((id) => named.has(id)) === true);
+}
+
+/**
+ * The set menus' own discounts whose rows `moves` took to `toBillId`, read before its set menus
+ * are worked out again, which can move the dishes to other rows.
+ */
+export async function setMenuDiscountsArriving(
+  tx: Transaction,
+  toBillId: string,
+  moves: readonly MovedLines[],
+): Promise<ArrivingSetMenu[]> {
+  const moved = new Set(moves.flatMap(({ lineIds }) => lineIds));
+  const fromIds = [...new Set(moves.map(({ fromBillId }) => fromBillId))];
+  const held = (await readPendingDiscounts(tx, fromIds)).filter(
+    ({ lineId, setMenuLineId }) =>
+      lineId === null && setMenuLineId !== null && moved.has(setMenuLineId),
+  );
+  if (held.length === 0) return [];
+  const placed = await dishesPlacedIn(
+    tx,
+    toBillId,
+    held.map(({ setMenuLineId }) => setMenuLineId!),
+  );
+  return held.map(({ id, setMenuId, setMenuLineId }) => ({
+    id,
+    setMenuId: setMenuId!,
+    dishIds: placed.get(setMenuLineId!) ?? [],
+  }));
+}
+
+/** Each set-menu row of `billId` and the set menu it is. */
+async function setMenuRowsOf(tx: Transaction, billId: string): Promise<Map<string, string>> {
+  const rows = await tx
+    .select({ id: workingOrderLines.id, setMenuId: workingOrderLines.setMenuId })
+    .from(workingOrderLines)
+    .where(
+      and(
+        eq(workingOrderLines.workingOrderId, billId),
+        eq(workingOrderLines.setMenuRole, "set_menu"),
+      ),
+    );
+  return new Map(rows.map(({ id, setMenuId }) => [id, setMenuId!]));
+}
+
+/**
+ * Each of `arriving` on `toBillId`, on the row of its set menu its grouping now places every one of
+ * its dishes in, or on no row when there is none (spec 6.4, 6.7).
+ */
+async function placeArriving(
+  tx: Transaction,
+  toBillId: string,
+  arriving: readonly ArrivingSetMenu[],
+  destination: readonly BillDiscountLine[],
+  menuRows: ReadonlyMap<string, string>,
+): Promise<void> {
+  const rowOf = new Map(destination.map(({ id, setMenuLineId }) => [id, setMenuLineId]));
+  for (const { id, setMenuId, dishIds } of arriving) {
+    const rowId = rowOf.get(dishIds[0]!) ?? null;
+    const holds =
+      rowId !== null &&
+      menuRows.get(rowId) === setMenuId &&
+      dishIds.every((dishId) => rowOf.get(dishId) === rowId);
+    await placeSetMenuDiscount(tx, id, toBillId, holds ? rowId : null);
+  }
+}
+
+/**
+ * The lines of `destination` whose charge a share of `movedIds`' bill goes on: each moved line
+ * but a set-menu row, and each set-menu row every dish placed in which moved (a row holding a dish
+ * that did not move takes none).
+ */
+function sharingLines(
+  destination: readonly BillDiscountLine[],
+  movedIds: ReadonlySet<string>,
+  menuRows: ReadonlyMap<string, string>,
+): BillDiscountLine[] {
+  const dishesOf = new Map<string, string[]>();
+  for (const { id, setMenuLineId } of destination) {
+    if (setMenuLineId === null) continue;
+    const ids = dishesOf.get(setMenuLineId);
+    if (ids === undefined) dishesOf.set(setMenuLineId, [id]);
+    else ids.push(id);
+  }
+  return destination.filter(({ id }) => {
+    if (!menuRows.has(id)) return movedIds.has(id);
+    const dishes = dishesOf.get(id) ?? [];
+    return dishes.length > 0 && dishes.every((dish) => movedIds.has(dish));
+  });
 }
 
 const charges = (lines: readonly BillDiscountLine[]) =>
@@ -66,15 +207,17 @@ function keptOf(row: PendingDiscount): NewShare {
  * source and the moved lines charge, before discounts, the cent left over staying on the source.
  * Into a new bill holding only one source's lines, a percentage is copied (the source keeps it)
  * and an amount's share moves into a whole-bill share of it. Otherwise (an existing bill, or a new
- * one holding lines of several bills, D9) each moved line takes, as an amount of its own (D8),
- * what the discount, or the amount's share, takes off it once the moved lines' own discounts are
- * off; an amount's source keeps what the moved lines do not take.
+ * one holding lines of several bills, D9) each of {@link sharingLines} takes, as an amount of its
+ * own (D8), what the discount, or the amount's share, takes off it once their own discounts are
+ * off; an amount's source keeps what they do not take. First, each of `arriving`, read before the
+ * destination's set menus were worked out again, goes on the row now holding its dishes.
  */
 export async function shareMovedDiscounts(
   tx: Transaction,
   toBillId: string,
   into: "into_new" | "into_existing",
   moves: readonly MovedLines[],
+  arriving: readonly ArrivingSetMenu[] = [],
 ): Promise<void> {
   const fromIds = [
     ...new Set(moves.filter(({ lineIds }) => lineIds.length > 0).map((m) => m.fromBillId)),
@@ -82,9 +225,12 @@ export async function shareMovedDiscounts(
   const held = (await readPendingDiscounts(tx, fromIds)).filter(
     ({ lineId, setMenuId }) => lineId === null && setMenuId === null,
   );
-  if (held.length === 0) return;
+  if (held.length === 0 && arriving.length === 0) return;
   const lines = await readBillDiscountLines(tx, [toBillId, ...fromIds]);
   const destination = lines.get(toBillId) ?? [];
+  const menuRows = await setMenuRowsOf(tx, toBillId);
+  await placeArriving(tx, toBillId, arriving, destination, menuRows);
+  if (held.length === 0) return;
   if (into === "into_new" && fromIds.length === 1) {
     const left = charges(lines.get(fromIds[0]!) ?? []);
     const arrived = charges(destination);
@@ -108,12 +254,13 @@ export async function shareMovedDiscounts(
     const movedIds = new Set(
       moves.filter((move) => move.fromBillId === fromBillId).flatMap(({ lineIds }) => lineIds),
     );
-    const moved = destination.filter(({ id }) => movedIds.has(id));
+    const moved = sharingLines(destination, movedIds, menuRows);
     const arrived = charges(moved);
     if (arrived === 0) continue;
     const left = charges(lines.get(fromBillId) ?? []);
+    const sharing = new Set(moved.map(({ id }) => id));
     const own: PendingBillDiscount[] = onDestination
-      .filter(({ lineId }) => lineId !== null && movedIds.has(lineId))
+      .filter(({ lineId, setMenuLineId }) => sharing.has(lineId ?? setMenuLineId ?? ""))
       .map((row) => ({ ...row, target: targetOf(row) }));
     const shares: PendingBillDiscount[] = rows.flatMap((row) => {
       const amount =

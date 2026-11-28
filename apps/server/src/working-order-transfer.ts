@@ -25,7 +25,11 @@ import {
 } from "@waitron/shared";
 import { or, eq, and, inArray, sql, isNull, isNotNull, exists } from "drizzle-orm";
 import { setImmediate as nextTurn } from "node:timers/promises";
-import { shareMovedDiscounts, type DiscountMove } from "./bill-discounts-moves.js";
+import {
+  setMenuDiscountsArriving,
+  shareMovedDiscounts,
+  type DiscountMove,
+} from "./bill-discounts-moves.js";
 import { assertLinesKeptExcess, readBillExcess } from "./bill-payment-rows.js";
 import { copyAllergyWorkingTicks } from "./kitchen-allergy.js";
 import { copyKitchenJobLines, copyKitchenPrintLinks } from "./kitchen-ticket-links.js";
@@ -203,11 +207,12 @@ export async function moveOrderLines(
       );
   }
   if (source.length > 0) {
-    await regroupBills(tx, deferTarget ? [fromTabId] : [fromTabId, toTabId]);
     const lineIds = source.map((line) => line.id);
-    if (opts.discounts === "into_new" || opts.discounts === "into_existing") {
-      await shareMovedDiscounts(tx, toTabId, opts.discounts, [{ fromBillId: fromTabId, lineIds }]);
-    }
+    const moved = [{ fromBillId: fromTabId, lineIds }];
+    const into = opts.discounts === "undo" ? undefined : opts.discounts;
+    const arriving = into === undefined ? [] : await setMenuDiscountsArriving(tx, toTabId, moved);
+    await regroupBills(tx, deferTarget ? [fromTabId] : [fromTabId, toTabId]);
+    if (into !== undefined) await shareMovedDiscounts(tx, toTabId, into, moved, arriving);
     await stampSentOrderNumber(tx, lineIds, from.orderNumber);
 
     await recordPortionEvents(tx, lineIds, {
