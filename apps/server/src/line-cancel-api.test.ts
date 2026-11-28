@@ -1740,12 +1740,13 @@ describe("Make now cancellation evidence", () => {
         .select({ id: products.categoryId })
         .from(products)
         .where(eq(products.id, venue.olivesId));
+      const offerId = randomUUID();
       const unit =
         measure === "ml"
           ? await createUnit(
               tx,
               {
-                staffName: "Millilitre",
+                staffName: `Millilitre ${offerId}`,
                 staffAbbreviation: "ml",
                 name: {},
                 abbreviation: {},
@@ -1757,7 +1758,7 @@ describe("Make now cancellation evidence", () => {
           : undefined;
       const ham = await createProduct(tx, {
         categoryId: category!.id!,
-        name: `Ham ${randomUUID()}`,
+        name: `Ham ${offerId}`,
         ...(unit === undefined ? { pricingUnit: "weight" } : { unitId: unit.id }),
         unitPrice: "20.00",
       });
