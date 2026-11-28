@@ -7,6 +7,7 @@ import {
   devices,
   invoiceCorrections,
   invoiceDeliveries,
+  outgoingMail,
   printers,
   printJobs,
   refunds,
@@ -20,8 +21,13 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { departments } from "@waitron/venue-service";
 import type { Hono } from "hono";
+import { invoiceDeliveryAlertSource } from "./alert-sources.js";
 import { refundProvidersOf } from "./bill-refunds.js";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
+import { invoiceMail } from "./invoice-mail.js";
+import { createPageTestPages } from "./page-test-pages.js";
+import { runMailPass } from "./mail-sender.js";
+import type { ReceiptDocumentInput } from "./receipt-document.js";
 import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { ask } from "./testing/full-invoice-give-back.js";
@@ -1034,5 +1040,220 @@ describe("a resend that files the correction its first press left open files it 
     expect(await deliveriesOf(row!.correctiveSaleId!)).toEqual([
       { medium: "a4", recipient: null, printerId: officeId },
     ]);
+  });
+});
+
+/** Mail job passes, the transport answering `outcome`, until `deliveryId` leaves `queued`. */
+async function mailUntilEnded(deliveryId: string, outcome: "sent" | "failed") {
+  if (outcome === "failed")
+    // The worker queues automatic retries until its fifth attempt; this one is the fifth.
+    await venue.db
+      .update(outgoingMail)
+      .set({ params: { attempt: 5 } })
+      .where(eq(outgoingMail.dedupeKey, `invoice:${deliveryId}`));
+  for (let pass = 0; pass < 20; pass++) {
+    const [row] = await venue.db
+      .select({ status: invoiceDeliveries.status })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.id, deliveryId));
+    if (row!.status !== "queued") return row!.status;
+    await runMailPass({
+      db: venue.db,
+      owners: [
+        invoiceMail({
+          db: venue.db,
+          readDocument: async () => ({}) as ReceiptDocumentInput,
+          render: async () => ({ subject: "Invoice", text: "Invoice attached" }),
+        }),
+      ],
+      now: () => new Date(),
+      isPrimary: () => true,
+      signal: new AbortController().signal,
+      resolveDelivery: async () => ({
+        mode: "smtp",
+        smtp: { url: "smtp://mail.example.test", from: "sender@example.test" },
+      }),
+      log: () => {},
+      send: () =>
+        Promise.resolve(
+          outcome === "sent"
+            ? { status: "sent" as const }
+            : {
+                status: "rejected" as const,
+                reason: "email.test_refused" as const,
+                serverRefused: true,
+              },
+        ),
+    });
+  }
+  throw new Error(`delivery ${deliveryId} stayed queued`);
+}
+
+describe("Find a bill emails a corrective full invoice and emails it again", () => {
+  const findABill = (r1: string, path: string, body?: unknown, app: Hono = mailApp) =>
+    send(app, adminCookie, "POST", `/api/transactions/${r1}${path}`, body);
+
+  async function printedR1() {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const answer = await give(saleId, await pressBody(saleId));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    return filedR1(answer);
+  }
+
+  /** Ends the corrective's receipt print as failed for good, so its original is still owed. */
+  async function printFailed(r1: string) {
+    await venue.db
+      .update(printJobs)
+      .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
+      .where(eq(printJobs.saleId, r1));
+    await venue.db
+      .update(invoiceDeliveries)
+      .set({
+        status: "failed",
+        failureCode: "transport_failed",
+        reportedAt: new Date().toISOString(),
+      })
+      .where(eq(invoiceDeliveries.saleId, r1));
+  }
+
+  it("queues an email of the corrective to the address staff typed once its print failed, and the mail job sends it", async () => {
+    const r1 = await printedR1();
+    await printFailed(r1);
+    const answer = await findABill(r1, "/deliveries", {
+      medium: "email",
+      recipient: " ana@example.com ",
+      requestKey: randomUUID(),
+    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({ medium: "email", status: "queued" });
+    const id = (answer.json as { id: string }).id;
+    expect(await deliveriesOf(r1)).toContainEqual({
+      medium: "email",
+      recipient: "ana@example.com",
+      printerId: null,
+    });
+    expect(await mailUntilEnded(id, "sent")).toBe("sent");
+  });
+
+  it("emails a failed email of the corrective again, to the same address", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const answer = await give(
+      saleId,
+      await pressBody(saleId, {
+        correctiveDelivery: { medium: "email", recipient: "ana@example.com" },
+      }),
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const r1 = await filedR1(answer);
+    const [first] = await venue.db
+      .select({ id: invoiceDeliveries.id })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.saleId, r1));
+    expect(await mailUntilEnded(first!.id, "failed")).toBe("failed");
+    const retried = await findABill(r1, `/deliveries/${first!.id}/retry`, {
+      requestKey: randomUUID(),
+    });
+    expect(retried.status, JSON.stringify(retried.json)).toBe(200);
+    const rows = await venue.db
+      .select({
+        id: invoiceDeliveries.id,
+        recipient: invoiceDeliveries.recipient,
+        generation: invoiceDeliveries.generation,
+        status: invoiceDeliveries.status,
+      })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.saleId, r1))
+      .orderBy(invoiceDeliveries.generation);
+    expect(rows).toEqual([
+      { id: first!.id, recipient: "ana@example.com", generation: 1, status: "failed" },
+      {
+        id: (retried.json as { id: string }).id,
+        recipient: "ana@example.com",
+        generation: 2,
+        status: "queued",
+      },
+    ]);
+    expect(await mailUntilEnded(rows[1]!.id, "sent")).toBe("sent");
+  });
+
+  it("raises an alert for a failed corrective that names it as a corrective and points at no order", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const answer = await give(
+      saleId,
+      await pressBody(saleId, {
+        correctiveDelivery: { medium: "email", recipient: "ana@example.com" },
+      }),
+    );
+    const r1 = await filedR1(answer);
+    const [first] = await venue.db
+      .select({ id: invoiceDeliveries.id })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.saleId, r1));
+    expect(await mailUntilEnded(first!.id, "failed")).toBe("failed");
+    const now = new Date();
+    const alerts = await inTx(venue, (tx) =>
+      invoiceDeliveryAlertSource({
+        testPages: createPageTestPages(() => now.getTime()),
+      }).read({ tx, now }),
+    );
+    const alert = alerts.find((one) => one.key === `invoice_delivery.undelivered:${r1}`);
+    expect(alert).toEqual({
+      key: `invoice_delivery.undelivered:${r1}`,
+      code: "invoice_delivery.failed",
+      params: { invoice: expect.stringMatching(/\S/), corrective: true },
+      severity: "error",
+      since: expect.any(String),
+    });
+  });
+
+  it("refuses an address that is not one, writing nothing", async () => {
+    const r1 = await printedR1();
+    const before = await deliveriesOf(r1);
+    expect(
+      await findABill(r1, "/deliveries", {
+        medium: "email",
+        recipient: "ana@",
+        requestKey: randomUUID(),
+      }),
+    ).toMatchObject({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "recipient" } },
+    });
+    expect(await deliveriesOf(r1)).toEqual(before);
+  });
+
+  it("refuses email and its retry on a box that cannot send email, writing nothing", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const answer = await give(
+      saleId,
+      await pressBody(saleId, {
+        correctiveDelivery: { medium: "email", recipient: "ana@example.com" },
+      }),
+    );
+    const r1 = await filedR1(answer);
+    const [first] = await venue.db
+      .select({ id: invoiceDeliveries.id })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.saleId, r1));
+    expect(await mailUntilEnded(first!.id, "failed")).toBe("failed");
+    const before = await deliveriesOf(r1);
+    const unavailable = { status: 409, json: { code: "invoice_delivery.email_unavailable" } };
+    expect(
+      await findABill(
+        r1,
+        "/deliveries",
+        { medium: "email", recipient: "ana@example.com", requestKey: randomUUID() },
+        venue.app,
+      ),
+    ).toMatchObject(unavailable);
+    expect(
+      await findABill(
+        r1,
+        `/deliveries/${first!.id}/retry`,
+        { requestKey: randomUUID() },
+        venue.app,
+      ),
+    ).toMatchObject(unavailable);
+    expect(await deliveriesOf(r1)).toEqual(before);
   });
 });

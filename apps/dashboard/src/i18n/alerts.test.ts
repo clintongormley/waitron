@@ -215,6 +215,28 @@ it("names the undelivered full invoice, and says how to hand an unclaimed one to
   expect(es).toContain("Un responsable puede abrir Añadir impresora");
 });
 
+it("sends staff to Find a bill on the till for a corrective full invoice, which has no order", () => {
+  const params = { invoice: "R1A/3", corrective: true };
+  expect(alertMessage("invoice_delivery.failed", params, "en")).toBe(
+    "Corrective full invoice R1A/3 has not reached its customer: the last attempt to send or print it failed. Send it again from Find a bill on the till.",
+  );
+  expect(alertMessage("invoice_delivery.failed", params, "es")).toBe(
+    "La factura rectificativa completa R1A/3 no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado. Vuelve a enviarla desde Buscar cuenta en el TPV.",
+  );
+  const held = { ...params, printer: "Back office", hold: "paper_out" };
+  for (const code of ["invoice_delivery.uncertain_held", "invoice_delivery.queued_behind_hold"]) {
+    const en = alertMessage(code, held, "en");
+    const es = alertMessage(code, held, "es");
+    expect(en, code).toContain("Corrective full invoice R1A/3");
+    expect(en, code).toContain("Find a bill on the till");
+    expect(en, code).not.toMatch(/order|Orders/);
+    expect(es, code).toContain("factura rectificativa completa R1A/3");
+    expect(es, code).toContain("Buscar cuenta en el TPV");
+    expect(es, code).not.toMatch(/pedido|Pedidos/);
+    for (const text of [en, es]) expect(text, code).not.toMatch(/[{}]/);
+  }
+});
+
 it("says an uncertain invoice may not have arrived in two short sentences", () => {
   const params = { invoice: "F1A/7" };
   expect(alertMessage("invoice_delivery.uncertain", params, "en")).toBe(

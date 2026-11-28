@@ -346,6 +346,13 @@ const ROUTES: readonly Row[] = [
   ],
   [
     "POST",
+    `/api/transactions/${id}/deliveries/${id}/retry`,
+    "print-receipt",
+    forbidden("invoice_delivery_retry"),
+    {},
+  ],
+  [
+    "POST",
     `/api/transactions/${id}/receipt-print/retry`,
     "print-receipt",
     forbidden("receipt_retry"),

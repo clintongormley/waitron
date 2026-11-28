@@ -583,6 +583,13 @@ export const ALERT_MESSAGES: Readonly<
   "invoice_delivery.failed": {
     en: "Full invoice {invoice} has not reached its customer: the last attempt to send or print it failed. Send it again from the order, on the till or on the Orders page.",
     es: "La factura completa {invoice} no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado. Vuelve a enviarla desde el pedido, en el TPV o en la página de Pedidos.",
+    variants: {
+      corrective: {
+        mode: "replace",
+        en: "Corrective full invoice {invoice} has not reached its customer: the last attempt to send or print it failed. Send it again from Find a bill on the till.",
+        es: "La factura rectificativa completa {invoice} no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado. Vuelve a enviarla desde Buscar cuenta en el TPV.",
+      },
+    },
   },
   "invoice_delivery.uncertain": {
     en: "Full invoice {invoice} may not have reached its customer. Check before sending it again.",
@@ -599,10 +606,24 @@ export const ALERT_MESSAGES: Readonly<
   "invoice_delivery.uncertain_held": {
     en: "Full invoice {invoice} may still print on office printer “{printer}”: the printer was holding it when Waitron lost track of it. Check the printer first. If it did not print, check that the customer does not already have it before sending it again from the order, on the till or on the Orders page.",
     es: "Puede que la factura completa {invoice} aún se imprima en la impresora de oficina «{printer}»: la impresora la tenía retenida cuando Waitron perdió su rastro. Comprueba primero la impresora. Si no se ha imprimido, comprueba que el cliente no la tenga ya antes de volver a enviarla desde el pedido, en el TPV o en la página de Pedidos.",
+    variants: {
+      corrective: {
+        mode: "replace",
+        en: "Corrective full invoice {invoice} may still print on office printer “{printer}”: the printer was holding it when Waitron lost track of it. Check the printer first. If it did not print, check that the customer does not already have it before sending it again from Find a bill on the till.",
+        es: "Puede que la factura rectificativa completa {invoice} aún se imprima en la impresora de oficina «{printer}»: la impresora la tenía retenida cuando Waitron perdió su rastro. Comprueba primero la impresora. Si no se ha imprimido, comprueba que el cliente no la tenga ya antes de volver a enviarla desde Buscar cuenta en el TPV.",
+      },
+    },
   },
   "invoice_delivery.queued_behind_hold": {
     en: "Full invoice {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open the order on the till.",
     es: "La factura completa {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, abre el pedido en el TPV.",
+    variants: {
+      corrective: {
+        mode: "replace",
+        en: "Corrective full invoice {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill on the till.",
+        es: "La factura rectificativa completa {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en el TPV.",
+      },
+    },
   },
   "device.battery_low": {
     en: "Device “{device}” battery is low ({percent}%). Charge it.",

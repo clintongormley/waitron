@@ -21,8 +21,14 @@ import {
   invoiceDeliveryClaimsDue,
   reserveInvoiceDelivery,
 } from "./invoice-delivery.js";
-import { requestPrintDelivery, switchToReceipt } from "./invoice-delivery-actions.js";
+import {
+  requestEmailDelivery,
+  requestPrintDelivery,
+  retryEmailDelivery,
+  switchToReceipt,
+} from "./invoice-delivery-actions.js";
 import { readInvoiceDeliveryState } from "./invoice-delivery-status.js";
+import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { resendInvoicePrintJob } from "./invoice-print.js";
 import {
   confirmReceiptHandover,
@@ -34,6 +40,7 @@ import {
   saleReceiptLayout,
 } from "./receipt-print.js";
 import { requestCfg } from "./request-config.js";
+import { requireRecipient } from "./till-request-fields.js";
 import type { Run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { assertRequestDevice, requireSession } from "./till-session.js";
@@ -70,6 +77,26 @@ export function mountTransactionReceiptApi(
       scope.workingOrderIds.map((orderId) => ({ orderId })),
     );
     return sale;
+  }
+
+  /** Email may also carry a simplified invoice, so its routes here check the document first. */
+  async function fullInvoiceSale(
+    tx: Transaction,
+    session: Parameters<typeof checkZones>[1],
+    id: string,
+  ): Promise<string> {
+    await orderlessSale(tx, session, id);
+    const [sale] = await tx
+      .select({
+        counterpartyTaxId: sales.counterpartyTaxId,
+        correctsSaleId: sales.correctsSaleId,
+        replacesOriginal: sales.replacesOriginal,
+      })
+      .from(sales)
+      .where(eq(sales.id, id));
+    if (!deliversAsFullInvoice(sale!))
+      throw new AppError("invoice_delivery.full_invoice_required", {});
+    return id;
   }
 
   async function invoiceState(
@@ -239,10 +266,24 @@ export function mountTransactionReceiptApi(
         medium?: unknown;
         requestKey?: unknown;
         printerId?: unknown;
+        recipient?: unknown;
       }>(c);
-      if (body.medium !== "print")
+      if (body.medium !== "print" && body.medium !== "email")
         throw new AppError("management.request_invalid", { field: "medium" });
       const requestKey = requireBodyUuid(body.requestKey, "requestKey");
+      if (body.medium === "email") {
+        const recipient = requireRecipient(body.recipient);
+        const attempt = await withTransaction(deps.db, async (tx) => {
+          const transport = (await deps.invoiceEmailAvailable?.(tx)) === true;
+          return requestEmailDelivery(tx, await fullInvoiceSale(tx, session, id), {
+            requestKey,
+            personId: session.personId,
+            recipient,
+            transport,
+          });
+        });
+        return c.json(attempt);
+      }
       const printerId = requireBodyUuid(body.printerId, "printerId");
       const cfg = requestCfg(deps.cfg, session);
       const attempt = await withTransaction(deps.db, async (tx) => {
@@ -262,6 +303,32 @@ export function mountTransactionReceiptApi(
             return printer === undefined ? [] : [printer];
           },
           { requestKey, printerId, personId: session.personId },
+        );
+      });
+      return c.json(attempt);
+    }),
+  );
+  app.post("/api/transactions/:saleId/deliveries/:deliveryId/retry", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c);
+      await assertDeviceCapability(
+        deps,
+        c,
+        "print-receipt",
+        "invoice_delivery_retry",
+        session.device,
+      );
+      await assertRequestDevice(deps, c, session);
+      const id = parsedId(c.req.param("saleId"));
+      const body = await readJsonBody<{ requestKey?: unknown }>(c);
+      const requestKey = requireBodyUuid(body.requestKey, "requestKey");
+      const attempt = await withTransaction(deps.db, async (tx) => {
+        const transport = (await deps.invoiceEmailAvailable?.(tx)) === true;
+        return retryEmailDelivery(
+          tx,
+          await fullInvoiceSale(tx, session, id),
+          c.req.param("deliveryId"),
+          { requestKey, personId: session.personId, transport },
         );
       });
       return c.json(attempt);

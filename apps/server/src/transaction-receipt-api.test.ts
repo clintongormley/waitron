@@ -548,18 +548,22 @@ it("the new delivery paths refuse order-linked sales and simplified invoices wit
   const simplified = await billlessSale(venue);
   const before = await snapshot(),
     printed = await jobs();
-  for (const [method, suffix] of [
+  for (const [method, suffix, email] of [
     ["GET", "deliveries"],
     ["POST", "deliveries"],
+    ["POST", "deliveries", true],
     ["POST", `deliveries/${randomUUID()}/to-receipt`],
+    ["POST", `deliveries/${randomUUID()}/retry`],
     ["GET", "receipt-print"],
     ["POST", "receipt-print/retry"],
     ["POST", "receipt-print/handover"],
   ] as const) {
     const body =
-      method === "POST"
-        ? { medium: "print", printerId: venue.printerId, requestKey: randomUUID() }
-        : undefined;
+      method === "GET"
+        ? undefined
+        : email === true
+          ? { medium: "email", recipient: "ana@example.com", requestKey: randomUUID() }
+          : { medium: "print", printerId: venue.printerId, requestKey: randomUUID() };
     const denied = await send(
       venue.app,
       venue.cookie,
@@ -594,6 +598,7 @@ it("orderless writes require device proof while reads and handover need no print
   for (const suffix of [
     "deliveries",
     `deliveries/${randomUUID()}/to-receipt`,
+    `deliveries/${randomUUID()}/retry`,
     "receipt-print/retry",
     "receipt-print/handover",
   ]) {
@@ -672,10 +677,12 @@ it("orderless delivery checks its corrected invoice's zone before any status or 
   });
   await serveZones([venue.zoneId]);
   const before = await jobs();
-  for (const [method, suffix] of [
+  for (const [method, suffix, email] of [
     ["GET", "deliveries"],
     ["POST", "deliveries"],
+    ["POST", "deliveries", true],
     ["POST", `deliveries/${randomUUID()}/to-receipt`],
+    ["POST", `deliveries/${randomUUID()}/retry`],
     ["GET", "receipt-print"],
     ["POST", "receipt-print/retry"],
     ["POST", "receipt-print/handover"],
@@ -687,7 +694,9 @@ it("orderless delivery checks its corrected invoice's zone before any status or 
       `/api/transactions/${own.id}/${suffix}`,
       method === "GET"
         ? undefined
-        : { medium: "print", printerId: venue.printerId, requestKey: randomUUID() },
+        : email === true
+          ? { medium: "email", recipient: "ana@example.com", requestKey: randomUUID() }
+          : { medium: "print", printerId: venue.printerId, requestKey: randomUUID() },
     );
     expect(answer, suffix).toMatchObject({
       status: 403,
