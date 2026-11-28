@@ -100,3 +100,21 @@ test("a refused camera draws no box, only the unavailable line", async () => {
     .toBe("The camera did not start");
   expect(find(el, "camera")).toBeNull();
 });
+
+test("a caption long enough to wrap over the bottom brackets leaves their strokes in view", async () => {
+  const words = "Point at a device's QR sticker and scan as many as you need ".repeat(5);
+  const el = await framed(`caption="${words}"`);
+  host.style.width = "358px";
+  const caption = find(el, "caption")!;
+  for (const side of ["start", "end"]) {
+    const bracket = find(el, `bracket="bottom-${side}"`)!;
+    const edge = bracket.getBoundingClientRect();
+    expect(caption.getBoundingClientRect().top).toBeLessThan(edge.top);
+    const upright = side === "start" ? edge.left + 1 : edge.right - 1;
+    for (const [x, y] of [
+      [edge.left + edge.width / 2, edge.bottom - 1],
+      [upright, edge.top + edge.height / 2],
+    ] as const)
+      expect(el.shadowRoot!.elementFromPoint(x, y), side).toBe(bracket);
+  }
+});

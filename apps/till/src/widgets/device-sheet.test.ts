@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { WtCombobox, WtRowActions } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cameraShowing } from "@waitron/ui/test/qr-camera.js";
@@ -111,6 +111,32 @@ describe("till-device-sheet", () => {
         .toBe(true);
       expect(isOpen(el)).toBe(false);
       vi.restoreAllMocks();
+    }
+  });
+
+  it("starts 12 px under the top bar, upright or on its side, with the camera under the handle and 24 px under Done", async () => {
+    film();
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    try {
+      for (const [width, height] of [
+        [390, 844],
+        [844, 390],
+      ] as const) {
+        await page.viewport(width, height);
+        const { el } = await mountSheet();
+        await open(el);
+        const panel = sheet(el).shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+        const top = panel.getBoundingClientRect().top;
+        expect(top, `${width}x${height}`).toBe(56 + 12);
+        expect(scanner(el)!.getBoundingClientRect().top - top, `${width}x${height}`).toBe(21);
+        if (height > width) {
+          const done = el.shadowRoot!.querySelector("[data-device-sheet-done]")!;
+          expect(height - done.getBoundingClientRect().bottom).toBe(24);
+        }
+        cleanupWidgets();
+      }
+    } finally {
+      await page.viewport(viewport.width, viewport.height);
     }
   });
 

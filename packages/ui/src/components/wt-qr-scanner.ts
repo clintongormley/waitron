@@ -59,8 +59,10 @@ export class WtQrScanner extends LitElement {
         background: none;
       }
 
+      /* Above the caption's strip, which a long caption raises over the bottom brackets. */
       .bracket {
         position: absolute;
+        z-index: 1;
         width: var(--wt-camera-bracket-size);
         height: var(--wt-camera-bracket-size);
         border: var(--wt-camera-bracket-line) solid var(--wt-color-on-camera);

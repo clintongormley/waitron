@@ -72,6 +72,7 @@ export class TillDeviceSheet extends LitElement {
     css`
       :host {
         display: inline-block;
+        margin-inline-end: calc(var(--wt-space-1) + var(--wt-space-1) / 2);
       }
 
       wt-row-actions::part(trigger) {
@@ -87,8 +88,14 @@ export class TillDeviceSheet extends LitElement {
         background: var(--wt-color-surface-lifted);
       }
 
+      /* Done carries the sheet's foot space, and the camera its gap under the handle. The height
+         cap keeps the sheet clear of the top bar when the phone lies on its side. */
       wt-row-actions::part(sheet) {
-        min-height: calc(100dvh - var(--wt-tap-min) - 2 * var(--wt-space-3));
+        --device-sheet-height: calc(100dvh - var(--wt-tap-min) - 2 * var(--wt-space-3));
+        min-height: var(--device-sheet-height);
+        max-height: var(--device-sheet-height);
+        gap: 0;
+        padding-bottom: env(safe-area-inset-bottom);
         background: var(--wt-color-surface);
       }
 
@@ -125,6 +132,11 @@ export class TillDeviceSheet extends LitElement {
 
       .pay-notice {
         margin: var(--wt-space-2) var(--wt-space-4) 0;
+      }
+
+      .pay-notice wt-icon {
+        width: var(--wt-font-size-lg);
+        height: var(--wt-font-size-lg);
       }
 
       .reason {
