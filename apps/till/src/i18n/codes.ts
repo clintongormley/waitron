@@ -1093,8 +1093,8 @@ const DEFERRED_CORRECTED = {
 const DEFERRED_INELIGIBLE: Record<string, { en: string; es: string }> = {
   prior_payment: DEFERRED_TAKEN,
   sold_by_old_box: {
-    en: "The old main box invoiced this bill before it returned its records here, so do not charge it again. Its invoice is in Find a bill.",
-    es: "El servidor principal anterior facturó esta cuenta antes de devolver aquí sus registros, así que no la cobres de nuevo. Su factura está en Buscar cuenta.",
+    en: "The old main box already invoiced a card payment for this bill{invoice} before it returned its records here. Check that invoice in Find a bill before you charge this bill.",
+    es: "El servidor principal anterior ya facturó un pago con tarjeta de esta cuenta{invoice} antes de devolver aquí sus registros. Revisa esa factura en Buscar cuenta antes de cobrar esta cuenta.",
   },
   prior_tender: DEFERRED_TAKEN,
   final_without_deferral: DEFERRED_TAKEN,
@@ -1281,6 +1281,7 @@ export function codeMessage(
     advances?: unknown;
     excess?: unknown;
     cashTakes?: unknown;
+    issuedOn?: unknown;
   },
 ): string {
   if (code === "venue.time_zone_not_ready") return zoneAdmissionMessage(params?.reason, locale);
@@ -1296,7 +1297,9 @@ export function codeMessage(
   if (code === "deferred_close.ineligible") {
     const reason = typeof params?.reason === "string" ? params.reason : "";
     if (Object.hasOwn(DEFERRED_INELIGIBLE, reason))
-      return pickLocale(DEFERRED_INELIGIBLE[reason]!, locale);
+      return pickLocale(DEFERRED_INELIGIBLE[reason]!, locale).replace("{invoice}", () =>
+        soldInvoice(params?.invoiceNumber, params?.issuedOn, locale),
+      );
   }
   if (
     code === "sale.correction_not_admitted" &&
@@ -1371,6 +1374,21 @@ export function codeMessage(
     if (field === "dishName") return dishName;
     return listed;
   });
+}
+
+/** " (A/1, 15/10/2026)" for an invoice number and its `YYYY-MM-DD` issue day; "" unless both are
+ * given. */
+function soldInvoice(invoiceNumber: unknown, issuedOn: unknown, locale: string): string {
+  if (typeof invoiceNumber !== "string" || typeof issuedOn !== "string") return "";
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(issuedOn);
+  if (day === null) return "";
+  const date = new Intl.DateTimeFormat(locale, {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3])));
+  return ` (${invoiceNumber}, ${date})`;
 }
 
 function takenOffMessage(

@@ -1,8 +1,9 @@
-import { and, eq, exists, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, exists, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { createHash } from "node:crypto";
 import {
   correctivesOf,
+  invoiceSeries,
   saleSettlements,
   saleVoids,
   sales,
@@ -12,10 +13,18 @@ import {
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { payments } from "@waitron/payments";
+import { formatInvoiceNumber } from "@waitron/core";
 import { prepareIssueClock } from "@waitron/fiscal";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { resolveVenueClock } from "@waitron/reporting";
-import { AppError, businessDayAt, centsToDecimal, decimal, decimalToCents } from "@waitron/shared";
+import {
+  AppError,
+  businessDayAt,
+  centsToDecimal,
+  decimal,
+  decimalToCents,
+  localCalendarDate,
+} from "@waitron/shared";
 import type { Decimal, ErrorParams, SaleId } from "@waitron/shared";
 import { captureKitchenActivity, type AttendanceRecorder } from "./attendance-capture.js";
 import { invalid } from "./bill-allocation.js";
@@ -120,9 +129,15 @@ export async function closeBillDeferredTx(
   });
   await assertBillHasNoUnsent(tx, billId);
   await refusePendingPartPayment(tx, [billId], "any");
+  const sold = await chargedForASale(tx, billId);
+  if (sold !== undefined)
+    throw new AppError("deferred_close.ineligible", {
+      workingOrderId: billId,
+      reason: "sold_by_old_box",
+      ...sold,
+    });
   if ((await billsHoldingMoney(tx, [billId], { besidesAdvances: true })).has(billId))
     throw ineligible("prior_payment");
-  if (await chargedForASale(tx, billId)) throw ineligible("sold_by_old_box");
   await refuseRefundInProgress(tx, [billId]);
   await refusePlacedPaymentInFlight(tx, [billId]);
 
@@ -236,27 +251,41 @@ export async function readDeferredClosure(
   return row?.result ?? null;
 }
 
-type IneligibleReason = ErrorParams["deferred_close.ineligible"]["reason"];
+type IneligibleReason = Exclude<
+  ErrorParams["deferred_close.ineligible"]["reason"],
+  "sold_by_old_box"
+>;
 
 /**
- * Whether a card charge of the bill taken outside its part payments is recorded by a sale. A sale
- * an old box issued for the bill comes back unlinked from it (`receiveReturnedOriginals`); its card
- * charge, returned only while a refund of it is pending, is then the one link left. Part payments,
- * card advances among them, are `billsHoldingMoney`'s to judge.
+ * The invoice, as printed, and its issue day, of a sale recording a card charge of the bill taken
+ * outside its part payments. A sale an old box issued for the bill comes back unlinked from it
+ * (`receiveReturnedOriginals`); its card charge, returned only while a refund of it is pending, is
+ * then the one link left. Part payments this box holds, card advances among them, are
+ * `billsHoldingMoney`'s to judge.
  */
-async function chargedForASale(tx: Transaction, billId: string): Promise<boolean> {
-  const [charge] = await tx
-    .select({ id: payments.id })
+async function chargedForASale(
+  tx: Transaction,
+  billId: string,
+): Promise<{ invoiceNumber: string; issuedOn: string } | undefined> {
+  const [sale] = await tx
+    .select({
+      code: invoiceSeries.code,
+      number: sales.invoiceNumber,
+      issuedAt: sales.issuedAt,
+      offset: sales.issuedOffsetMinutes,
+    })
     .from(payments)
-    .where(
-      and(
-        eq(payments.workingOrderId, billId),
-        isNull(payments.billPaymentId),
-        isNotNull(payments.saleId),
-      ),
-    )
+    .innerJoin(sales, eq(sales.id, payments.saleId))
+    .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+    .where(and(eq(payments.workingOrderId, billId), isNull(payments.billPaymentId)))
+    .orderBy(sales.issuedAt, sales.id)
     .limit(1);
-  return charge !== undefined;
+  return sale === undefined
+    ? undefined
+    : {
+        invoiceNumber: formatInvoiceNumber(sale.code, sale.number),
+        issuedOn: localCalendarDate(new Date(sale.issuedAt), sale.offset),
+      };
 }
 
 const corrections = alias(sales, "corrections");

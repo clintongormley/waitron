@@ -167,9 +167,36 @@ async function soldByReturningBox(state: "open" | "placed"): Promise<string> {
       templateSaleId,
       deviceId: t.venue.deviceId,
       personId: t.venue.operatorId,
+      issuedAt: RETURNED_ISSUED_AT,
+      issuedOffsetMinutes: 120,
     });
   });
   return billId;
+}
+
+/** 00:30 on 15 October in Madrid, still 14 October in UTC. */
+const RETURNED_ISSUED_AT = "2026-10-14T22:30:00.000Z";
+
+function soldByOldBox(billId: string) {
+  return {
+    code: "deferred_close.ineligible",
+    params: {
+      workingOrderId: billId,
+      reason: "sold_by_old_box",
+      invoiceNumber: `OLD-${billId}/1`,
+      issuedOn: "2026-10-15",
+    },
+  };
+}
+
+async function foundOn(day: string, q: string): Promise<string[]> {
+  const found = await inTx(t.venue, (tx) =>
+    readFindTransactions(
+      tx,
+      parseTransactionsQuery(new URLSearchParams({ preset: "custom", from: day, to: day, q })),
+    ),
+  );
+  return found.rows.map((row) => row.invoiceNumber);
 }
 
 /** Pays `amount` of the bill, then gives `back` of it back through the refund route. */
@@ -377,14 +404,10 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
         t.close(await counterRequest(billId)),
       );
 
-      expect(error).toMatchObject(ineligible(billId, "sold_by_old_box"));
-      const found = await inTx(t.venue, (tx) =>
-        readFindTransactions(
-          tx,
-          parseTransactionsQuery(new URLSearchParams({ preset: "any", q: `OLD-${billId}` })),
-        ),
-      );
-      expect(found.rows.map((row) => row.invoiceNumber)).toEqual([`OLD-${billId}/1`]);
+      expect(error).toMatchObject(soldByOldBox(billId));
+      expect(error.params).toEqual(soldByOldBox(billId).params);
+      expect(await foundOn("2026-10-15", `OLD-${billId}/1`)).toEqual([`OLD-${billId}/1`]);
+      expect(await foundOn("2026-10-14", `OLD-${billId}/1`)).toEqual([]);
     }
 
     const advanced = await seatedWith(t.venue, "House salad");
@@ -398,6 +421,17 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
     expect(advance).toEqual({ saleId: expect.any(String), billPaymentId: expect.any(String) });
     const closed = await t.close(await t.requestFor(advanced.tabId, "7.00", advanced.partyId));
     expect(closed).toMatchObject({ workingOrderId: advanced.tabId, total: "7.00" });
+  });
+
+  it("a bill an old box sold that has since taken a part payment here", async () => {
+    const billId = await soldByReturningBox("open");
+    expect((await payPart({ tabId: billId }, "5.00")).status).toBe(200);
+
+    const error = await refusedWithNothingWritten(async () =>
+      t.close(await counterRequest(billId)),
+    );
+
+    expect(error).toMatchObject(soldByOldBox(billId));
   });
 
   it("a bill whose whole-bill card charge no sale records yet", async () => {

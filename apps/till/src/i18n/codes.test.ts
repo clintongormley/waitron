@@ -1037,8 +1037,8 @@ it.each([
   ["prior_payment", ...deferredTaken],
   [
     "sold_by_old_box",
-    "The old main box invoiced this bill before it returned its records here, so do not charge it again. Its invoice is in Find a bill.",
-    "El servidor principal anterior facturó esta cuenta antes de devolver aquí sus registros, así que no la cobres de nuevo. Su factura está en Buscar cuenta.",
+    "The old main box already invoiced a card payment for this bill before it returned its records here. Check that invoice in Find a bill before you charge this bill.",
+    "El servidor principal anterior ya facturó un pago con tarjeta de esta cuenta antes de devolver aquí sus registros. Revisa esa factura en Buscar cuenta antes de cobrar esta cuenta.",
   ],
   ["prior_tender", ...deferredTaken],
   ["final_without_deferral", ...deferredTaken],
@@ -1053,6 +1053,16 @@ it.each([
   const params = { reason };
   expect(codeMessage("deferred_close.ineligible", "en", params)).toBe(english);
   expect(codeMessage("deferred_close.ineligible", "es", params)).toBe(spanish);
+});
+
+it("names the invoice the old main box issued, and its day, in the till's English and Spanish", () => {
+  const params = { reason: "sold_by_old_box", invoiceNumber: "OLD/7", issuedOn: "2026-10-15" };
+  expect(codeMessage("deferred_close.ineligible", "en-GB", params)).toBe(
+    "The old main box already invoiced a card payment for this bill (OLD/7, 15/10/2026) before it returned its records here. Check that invoice in Find a bill before you charge this bill.",
+  );
+  expect(codeMessage("deferred_close.ineligible", "es-ES", params)).toBe(
+    "El servidor principal anterior ya facturó un pago con tarjeta de esta cuenta (OLD/7, 15/10/2026) antes de devolver aquí sus registros. Revisa esa factura en Buscar cuenta antes de cobrar esta cuenta.",
+  );
 });
 
 it("says a dish list that no longer matches the invoice is out of date, in English and Spanish", () => {

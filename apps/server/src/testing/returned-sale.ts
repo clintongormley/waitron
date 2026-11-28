@@ -17,6 +17,9 @@ export async function seedReturnedCardSale(
     templateSaleId: string;
     deviceId: string;
     personId: string;
+    /** The sale's issue time and offset, when not the template's. */
+    issuedAt?: string;
+    issuedOffsetMinutes?: number;
   },
 ): Promise<string> {
   const at = "2026-10-16T12:00:00.000Z";
@@ -35,6 +38,8 @@ export async function seedReturnedCardSale(
     nodeId: args.nodeId,
     invoiceNumber: 1,
     workingOrderId: null,
+    issuedAt: args.issuedAt ?? template!.issuedAt,
+    issuedOffsetMinutes: args.issuedOffsetMinutes ?? template!.issuedOffsetMinutes,
   });
   await tx.execute(sql`insert into tenders (id, sale_id, method, amount, settled_at)
     values (${tenderId}, ${saleId}, 'card', ${template!.total}, ${at})`);

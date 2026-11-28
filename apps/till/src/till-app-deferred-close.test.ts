@@ -241,6 +241,26 @@ it("closes the window and shows the refusal when the re-read bill can no longer 
   );
 });
 
+const SOLD_BY_OLD_BOX = {
+  code: "deferred_close.ineligible",
+  reason: "sold_by_old_box",
+  workingOrderId: "wo-4",
+  invoiceNumber: "OLD/7",
+  issuedOn: "2026-10-15",
+  status: 409,
+};
+const SOLD_BY_OLD_BOX_SAID =
+  "The old main box already invoiced a card payment for this bill (OLD/7, 15/10/2026) before it returned its records here. Check that invoice in Find a bill before you charge this bill.";
+
+it("keeps the window open naming the old main box's invoice when the re-read bill still looks closeable", async () => {
+  const api = deferredApi({ closeDeferred: vi.fn().mockRejectedValue(SOLD_BY_OLD_BOX) });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await openClosing(el);
+  await confirm(el);
+  expect(api.closeDeferred).toHaveBeenCalledOnce();
+  expect(closing(el)!.refusal).toBe(SOLD_BY_OLD_BOX_SAID);
+});
+
 it("a failed receipt read after the close is a load failure; nothing is sent again", async () => {
   const api = deferredApi({
     getFiledTicket: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
@@ -1017,6 +1037,17 @@ it("a refused Counter close closes the window and says why on the screen", async
   );
   expect(vi.mocked(api.retrieveWorkingOrder).mock.calls.length).toBeGreaterThan(reads);
   expect(api.getPartyBills).not.toHaveBeenCalled();
+});
+
+it("a Counter close refused because the old main box invoiced the bill names that invoice on the screen", async () => {
+  const { el } = await counterPay({
+    closeDeferred: vi.fn().mockRejectedValue(SOLD_BY_OLD_BOX),
+  });
+  deferredButton(el)!.click();
+  await flush(el);
+  await confirm(el);
+  expect(closing(el)).toBeNull();
+  expect(text(el.shadowRoot!.querySelector(".error"))).toContain(SOLD_BY_OLD_BOX_SAID);
 });
 
 it("Cancel on a Counter close returns to the Counter's Pay window", async () => {

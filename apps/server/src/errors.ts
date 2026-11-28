@@ -815,17 +815,25 @@ declare module "@waitron/shared" {
       fullInvoice?: true;
     };
     /** The bill cannot be closed as a deferred payment: it is not one whole, positive bill. */
-    "deferred_close.ineligible": {
-      workingOrderId: string;
-      reason:
-        | "non_positive"
-        | "prior_payment"
-        | "sold_by_old_box"
-        | "prior_tender"
-        | "correction"
-        | "void"
-        | "final_without_deferral";
-    };
+    "deferred_close.ineligible":
+      | {
+          workingOrderId: string;
+          reason:
+            | "non_positive"
+            | "prior_payment"
+            | "prior_tender"
+            | "correction"
+            | "void"
+            | "final_without_deferral";
+        }
+      | {
+          workingOrderId: string;
+          /** An old box invoiced a card charge of this bill before it returned its records. */
+          reason: "sold_by_old_box";
+          /** That invoice, as printed, and the day it was issued (`YYYY-MM-DD`). */
+          invoiceNumber: string;
+          issuedOn: string;
+        };
     /** The request's invoice type or total is not the bill's. */
     "deferred_close.conflict": { workingOrderId: string };
     "draft.taken_over":

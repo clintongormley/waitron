@@ -174,13 +174,18 @@ export interface DeferredClosing {
 /** A deferred close's refusal: its code, the server's reason, and the sentence for both. */
 export function deferredRefusal(error: unknown): {
   code: string;
-  reason: string | undefined;
+  /** The refusal's own words: its `reason`, and the invoice and day a `sold_by_old_box` names. */
+  words: { reason?: string; invoiceNumber?: string; issuedOn?: string };
   said: string;
 } {
-  const refused = error as { code?: unknown; reason?: unknown } | undefined;
+  const refused = error as Record<string, unknown> | undefined;
   const code = typeof refused?.code === "string" ? refused.code : "server.internal";
-  const reason = typeof refused?.reason === "string" ? refused.reason : undefined;
-  return { code, reason, said: codeMessage(code, undefined, { reason }) };
+  const words: { reason?: string; invoiceNumber?: string; issuedOn?: string } = {};
+  for (const key of ["reason", "invoiceNumber", "issuedOn"] as const) {
+    const value = refused?.[key];
+    if (typeof value === "string") words[key] = value;
+  }
+  return { code, words, said: codeMessage(code, undefined, words) };
 }
 
 export function deferredView(open: DeferredClosing): DeferredCloseBill {
