@@ -188,12 +188,15 @@ export class TillSentOrders extends LitElement {
   };
   @state() private dragging: string | null = null;
   #headingPress?: { id: string; target: EventTarget; expected: HeldOrder };
-  /** The Serve button a pointer went down on and what it offered then: a redraw keeps the button
-   * and rebinds its click to the new draw, so the release is checked against this. */
-  #servePress?: { target: EventTarget; shown: string };
-  readonly #startPointer = () => {
-    this.#servePress = undefined;
-    this.#releaseHeading();
+  /** By pointer, the Serve button it went down on and what that offered then: a redraw keeps the
+   * button and rebinds its click to the new draw, so the release is checked against this. A press
+   * ends when it is cancelled or let go off its button; one let go on it ends at its click. */
+  readonly #servePresses = new Map<number, { target: EventTarget; shown: string }>();
+  readonly #startPointer = () => this.#releaseHeading();
+  readonly #endServePress = (event: PointerEvent) => {
+    const press = this.#servePresses.get(event.pointerId);
+    if (press && (event.type === "pointercancel" || !event.composedPath().includes(press.target)))
+      this.#servePresses.delete(event.pointerId);
   };
   readonly #endFocusHold = () => {
     this.#focusAfterServe = undefined;
@@ -222,6 +225,8 @@ export class TillSentOrders extends LitElement {
     super.connectedCallback();
     this.addEventListener("pointerdown", this.#startPointer, true);
     document.addEventListener("pointerdown", this.#endFocusHold, true);
+    document.addEventListener("pointerup", this.#endServePress, true);
+    document.addEventListener("pointercancel", this.#endServePress, true);
     // On the shadow root: a move between two of its controls does not reach the host.
     this.renderRoot.addEventListener("focusin", this.#focusMoved);
     this.renderRoot.addEventListener("focusout", this.#focusLeft);
@@ -264,6 +269,9 @@ export class TillSentOrders extends LitElement {
   override disconnectedCallback(): void {
     this.removeEventListener("pointerdown", this.#startPointer, true);
     document.removeEventListener("pointerdown", this.#endFocusHold, true);
+    document.removeEventListener("pointerup", this.#endServePress, true);
+    document.removeEventListener("pointercancel", this.#endServePress, true);
+    this.#servePresses.clear();
     this.renderRoot.removeEventListener("focusin", this.#focusMoved);
     this.renderRoot.removeEventListener("focusout", this.#focusLeft);
     this.#focusAfterServe = undefined;
@@ -465,16 +473,13 @@ export class TillSentOrders extends LitElement {
     opening: string,
     event: Event,
   ): void {
-    const press = this.#servePress;
-    this.#servePress = undefined;
-    if (!this.isConnected || this.busy || !this.#fromOpenRow(row, opening, event)) return;
     const pointer = (event as MouseEvent).detail !== 0;
-    if (
-      pointer &&
-      press !== undefined &&
-      (press.target !== event.currentTarget || press.shown !== shown)
-    )
-      return;
+    const pressed = [...this.#servePresses].find(
+      ([, press]) => press.target === event.currentTarget,
+    );
+    if (pressed !== undefined) this.#servePresses.delete(pressed[0]);
+    if (!this.isConnected || this.busy || !this.#fromOpenRow(row, opening, event)) return;
+    if (pointer && pressed !== undefined && pressed[1].shown !== shown) return;
     const live = this.#model()
       ?.sections.filter((section) => (section.group?.id ?? null) === groupId)
       .flatMap((section) => section.rows)
@@ -771,7 +776,10 @@ export class TillSentOrders extends LitElement {
       row,
       busy: this.busy,
       press: (serve, event) => {
-        this.#servePress = { target: event.currentTarget!, shown: shown(serve) };
+        this.#servePresses.set(event.pointerId, {
+          target: event.currentTarget!,
+          shown: shown(serve),
+        });
       },
       serve: (serve, event) =>
         this.#serveRow(row, serve, drawn, groupId, shown(serve), opening, event),

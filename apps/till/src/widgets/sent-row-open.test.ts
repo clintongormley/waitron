@@ -521,6 +521,70 @@ it("serves on a click no pointer press went down for, and refuses it once the ro
   expect(serves).toHaveLength(1);
 });
 
+const pointer = (target: EventTarget, type: string, pointerId: number) =>
+  target.dispatchEvent(
+    new PointerEvent(type, {
+      bubbles: true,
+      composed: true,
+      pointerId,
+      pointerType: "touch",
+      button: 0,
+      clientX: 10,
+      clientY: 10,
+    }),
+  );
+const noPressClick = (target: EventTarget) =>
+  target.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
+
+it.each<[string, (from: HTMLElement) => void]>([
+  ["cancelled", (from) => pointer(from, "pointercancel", 1)],
+  ["released off it", () => pointer(document.body, "pointerup", 1)],
+])(
+  "a press on Serve %s leaves nothing that refuses a later click with no press, on it after a redraw or on another Serve",
+  async (_how, end) => {
+    const el = await mount(sentCurrent([sentDish("bravas", { quantity: "3.000" })]));
+    const serves = collect(el, "serve-lines");
+    await tap(el, toggle("bravas"));
+    const one = find(el, "[data-sent-serve=one]")!;
+    const rest = find(el, "[data-sent-serve=rest]")!;
+    pointer(one, "pointerdown", 1);
+    end(one);
+    noPressClick(rest);
+    expect(serves).toEqual([{ items: [{ lineId: "bravas", quantity: "3" }] }]);
+    pointer(rest, "pointerdown", 1);
+    end(rest);
+    el.snapshot = {
+      ...el.snapshot!,
+      current: sentCurrent([sentDish("bravas", { quantity: "4.000" })]),
+    };
+    await el.updateComplete;
+    expect(find(el, "[data-sent-serve=rest]")).toBe(rest);
+    noPressClick(rest);
+    expect(serves).toEqual([
+      { items: [{ lineId: "bravas", quantity: "3" }] },
+      { items: [{ lineId: "bravas", quantity: "4" }] },
+    ]);
+  },
+);
+
+it("a second finger going down elsewhere in the list keeps the first finger's press on Serve, which a redraw then refuses", async () => {
+  const el = await mount(sentCurrent([sentDish("bravas", { quantity: "3.000" })]));
+  const serves = collect(el, "serve-lines");
+  await tap(el, toggle("bravas"));
+  const rest = find(el, "[data-sent-serve=rest]")!;
+  pointer(rest, "pointerdown", 1);
+  pointer(find(el, "[data-sent-more]")!, "pointerdown", 2);
+  el.snapshot = {
+    ...el.snapshot!,
+    current: sentCurrent([sentDish("bravas", { quantity: "4.000" })]),
+  };
+  await el.updateComplete;
+  expect(find(el, "[data-sent-serve=rest]")).toBe(rest);
+  pointer(rest, "pointerup", 1);
+  noPressClick(rest);
+  expect(serves).toEqual([]);
+});
+
 const bravasLine: TabLine = {
   ...burgerLine("bravas", 1),
   name: "Bravas",
