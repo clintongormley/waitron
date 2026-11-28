@@ -504,7 +504,7 @@ it.each(["4.000", "2.000"])(
   },
 );
 
-it("serves on a click no pointer press went down for, as an assistive technology may send, and refuses it once the row changed", async () => {
+it("serves on a click no pointer press went down for, and refuses it once the row changed", async () => {
   const el = await mount(sentCurrent([sentDish("bravas", { quantity: "3.000" })]));
   const serves = collect(el, "serve-lines");
   await tap(el, toggle("bravas"));

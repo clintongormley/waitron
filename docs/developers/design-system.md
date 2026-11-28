@@ -6791,7 +6791,7 @@ quantity and name. The sheet holds **Dish details** (`menu-details` icon), which
 details window, as a held press on any of the bill's sent rows does. A row with no Serve buttons,
 because a dish left is held or not released, or because it is wholly served or cancelled but
 charged, shows More alone on the dish's own line, after the price and level with the name's first
-line, so its box is that line alone. Where the box is narrower than 330 px, as on a phone held
+line. Where the box is narrower than 330 px, as on a phone held
 sideways or an upright till, the Serve buttons start under the quantity instead, so "Servir 12" keeps to one line.
 Opening a row with Serve buttons whose box would end under the draft bar scrolls the list until
 the box's lower edge sits `--wt-space-1` above the bar; a box too tall for that brings its last
@@ -6799,7 +6799,7 @@ Serve button's lower edge there instead, but never so far that the top of the di
 and second line) goes above the top of the area the list scrolls in: where the two do not both
 fit, that text stops at the area's top and the Serve buttons may sit under the bar. A row with no
 Serve buttons brings its box's lower edge `--wt-space-2` above the bar instead, as an opened new
-row's does; a box too tall for that stops with the top of More at the area's top, so its line
+row's does; a box too tall for that scrolls no further than the top of More at the area's top, so its line
 stays in view. A change of the screen's width while it is open brings it back the same
 way.
 

@@ -73,7 +73,7 @@ export function scrollAreaOf(element: Element): Element {
  * `scroller`, the area the order scrolls in, by the clearance the aim's `scroll-margin-block-end`
  * holds. When a part is aimed at and the whole box fits above that clearance, the box's own foot
  * is brought there instead. Where the box is taller than the area above that clearance, the scroll
- * stops with `line`'s top at the area's top when `line` is given; when the box itself is aimed at,
+ * goes no further than `line`'s top at the area's top when `line` is given; when the box itself is aimed at,
  * a `line` that starts above the area's top is scrolled down to it. Without `line`, the aim's foot
  * wins. */
 export function revealOpenBox(

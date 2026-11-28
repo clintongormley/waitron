@@ -1294,7 +1294,8 @@ case measures the replacement held-group controls, Fire confirmation and Move ea
 Its twice-pressed Fire/Move cases use scripted clicks.
 
 The native sent rows integration cases in `apps/till/src/till-app-parties.test.ts` double-click an
-opened dish's Serve 1, a group's Serve all and group Fire on till and phone while the API reply waits. They check one
+opened dish's Serve 1 and a group's Serve all, and press group Fire's confirmation then Fire again,
+on till and phone while the API reply waits. They check one
 request, disabled service controls and no premature display change, then the accepted snapshot.
 A subsequent dish press or Undo uses the accepted party revision. These are application checks
 with controlled API replies, not server transaction or physical-till tests.

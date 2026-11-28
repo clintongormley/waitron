@@ -452,11 +452,10 @@ export class TillSentOrders extends LitElement {
       this.renderRoot.querySelector("li[data-open]")?.contains(button) === true
     );
   }
-  /** Sends `serve` only while `row` is still drawn in the section of `groupId` (null: the ungrouped
-   * one) with every portion standing in the live list as `drawn`, and, for a
-   * click from a pointer that went down on the button, only when it offered the same, `shown`, as
-   * the pointer went down. A click with no press recorded, as an assistive technology may send, is
-   * checked at the click alone, as a key's is. */
+  /** Sends `serve` only while the live list holds `row` in the section of `groupId` (null: the
+   * ungrouped one) with every portion as `drawn`, and, for a click from a pointer that went down on
+   * the button, only when it offered the same, `shown`, as the pointer went down. A click with no
+   * press recorded is checked at the click alone, as a key's is. */
   #serveRow(
     row: SentRow,
     serve: SentServe,
@@ -600,8 +599,8 @@ export class TillSentOrders extends LitElement {
   /** The opened row's box, once drawn, above the bar at the foot of the area the list scrolls in,
    * by its last Serve button's clearance when it has one; a box too tall for that brings its last
    * Serve button there instead, though never its line above the area's top. A box with no Serve
-   * that is too tall to fit brings the top of More, which stands taller than the name's first line
-   * it sits on, to the area's top instead, scrolling back to it when it starts above. The screen
+   * that is too tall to fit scrolls no further than the top of More, which stands taller than the
+   * name's first line it sits on, at the area's top, scrolling back to it when it starts above. The screen
    * sets the clearances on its `opened-row` and `opened-serve` parts, and calls this again once it
    * has measured a new bar. */
   async revealOpen(): Promise<void> {
