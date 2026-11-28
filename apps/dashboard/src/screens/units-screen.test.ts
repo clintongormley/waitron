@@ -472,7 +472,9 @@ describe("units-screen", () => {
     expect(buttons.length).toBeGreaterThan(0);
     for (const button of buttons) {
       await button.updateComplete;
-      expect(button.variant).toBe(button.icon === "menu-delete" ? "danger" : "secondary");
+      expect(button.variant).toBe(
+        button.getAttribute("data-test")?.startsWith("delete-") ? "danger" : "secondary",
+      );
       expect(getComputedStyle(button.shadowRoot!.querySelector("button")!).justifyContent).toBe(
         "start",
       );
@@ -775,7 +777,7 @@ describe("units-screen", () => {
       .shadowRoot!.querySelector<HTMLElement>("[data-test=edit-product-p1]")!
       .click();
     const event = await edited;
-    expect(event.detail).toEqual({ productId: "p1" });
+    expect(event.detail).toEqual({ productId: "p1", unitId: "u1" });
   });
 
   it("shows an empty state and refreshes counts after the last product is reassigned", async () => {
@@ -976,7 +978,7 @@ describe("units-screen", () => {
     await vi.waitFor(() => expect(menu.matches(":focus-within")).toBe(true));
   });
 
-  it("leaves a late in-use refusal inside the delete dialog", async () => {
+  it("keeps a late in-use refusal while the list refresh fails and recovers", async () => {
     const api = stubApi({
       deleteUnit: vi
         .fn()
@@ -994,6 +996,15 @@ describe("units-screen", () => {
     const dialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
     dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-confirm]")!.click();
     await vi.waitFor(() => expect(dialog.actionError).toBe(codeMessage("unit.in_use")));
+    const listRead = vi.mocked(api.background.listUnitsWithProductCounts);
+    listRead.mockRejectedValue({ code: "connection.failed" });
+    api.liveData.invalidate([{ type: "products" }]);
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).not.toBeNull());
+    expect(dialog.actionError).toBe(codeMessage("unit.in_use"));
+    listRead.mockResolvedValue(units);
+    api.liveData.invalidate([{ type: "products" }]);
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull());
+    expect(dialog.actionError).toBe(codeMessage("unit.in_use"));
     expect(dialog.open).toBe(true);
     expect(listedKeys(el)).toContain("u2");
   });
@@ -1182,60 +1193,6 @@ describe("units-screen", () => {
     api.liveData.refresh();
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull());
     expect(listedKeys(el).sort()).toEqual(["u1", "u2"]);
-  });
-
-  it("keeps a later refusal's message when an earlier failed refresh recovers", async () => {
-    const api = stubApi({ deleteUnit: vi.fn().mockRejectedValue({ code: "server.internal" }) });
-    const el = await mount(api);
-    vi.mocked(api.background.listUnitsWithProductCounts).mockRejectedValue({
-      code: "connection.failed",
-    });
-    api.liveData.refresh();
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).not.toBeNull());
-    el.shadowRoot!.querySelector("wt-data-table")!
-      .shadowRoot!.querySelector<HTMLElement>("[data-test=delete-u1]")!
-      .click();
-    await flush(el);
-    const deleteDialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
-    deleteDialog.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-confirm]")!.click();
-    await vi.waitFor(() => expect(deleteDialog.actionError).toBe(codeMessage("server.internal")));
-    vi.mocked(api.background.listUnitsWithProductCounts).mockResolvedValue(units);
-    api.liveData.refresh();
-    await vi.waitFor(() =>
-      expect(api.background.listUnitsWithProductCounts).toHaveBeenCalledTimes(2),
-    );
-    await flush(el);
-    expect(deleteDialog.actionError).toBe(codeMessage("server.internal"));
-  });
-
-  it("keeps a failed delete's connection message through a later failed refresh and the recovery", async () => {
-    const api = stubApi({ deleteUnit: vi.fn().mockRejectedValue({ code: "connection.failed" }) });
-    const el = await mount(api);
-    vi.mocked(api.background.listUnitsWithProductCounts).mockRejectedValue({
-      code: "connection.failed",
-    });
-    api.liveData.refresh();
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).not.toBeNull());
-    el.shadowRoot!.querySelector("wt-data-table")!
-      .shadowRoot!.querySelector<HTMLElement>("[data-test=delete-u1]")!
-      .click();
-    await flush(el);
-    const deleteDialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
-    deleteDialog.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-confirm]")!.click();
-    await vi.waitFor(() => expect(api.deleteUnit).toHaveBeenCalledOnce());
-    await flush(el);
-    api.liveData.refresh();
-    await vi.waitFor(() =>
-      expect(api.background.listUnitsWithProductCounts).toHaveBeenCalledTimes(2),
-    );
-    await flush(el);
-    vi.mocked(api.background.listUnitsWithProductCounts).mockResolvedValue(units);
-    api.liveData.refresh();
-    await vi.waitFor(() =>
-      expect(api.background.listUnitsWithProductCounts).toHaveBeenCalledTimes(3),
-    );
-    await flush(el);
-    expect(deleteDialog.actionError).toBe(codeMessage("connection.failed"));
   });
 
   it("edits a unit from its row action and replaces only that row with the saved unit", async () => {

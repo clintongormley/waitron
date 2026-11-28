@@ -83,7 +83,7 @@ export class UnitForm extends LitElement {
     css`
       fieldset {
         min-inline-size: 0;
-        margin: 0 0 var(--wt-space-6);
+        margin: 0 0 var(--wt-space-4);
         padding: 0;
         border: 0;
       }
@@ -114,6 +114,23 @@ export class UnitForm extends LitElement {
       .measure {
         display: block;
         margin-block-start: var(--wt-space-4);
+      }
+      @media (width >= 640px) {
+        .language {
+          display: grid;
+          grid-template-columns: calc(var(--wt-space-6) * 3) minmax(0, 1fr);
+          gap: var(--wt-space-3);
+          align-items: center;
+        }
+        .language-name {
+          margin: 0;
+        }
+        wt-combobox {
+          inline-size: 66.666%;
+        }
+        .measure + .hint {
+          margin-inline-start: calc(var(--wt-space-6) + var(--wt-space-5));
+        }
       }
     `,
   ];

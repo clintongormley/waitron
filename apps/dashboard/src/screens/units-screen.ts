@@ -57,8 +57,8 @@ type UnitDeletion = {
 const REASSIGN_EACH = "__each__";
 const productKey = (product: ProductUsingUnit) => product.id;
 
-function rowMenuOpener(event: Event): HTMLElement | null {
-  const menu = (event.currentTarget as HTMLElement).closest("wt-row-actions");
+function rowMenuOpener(control: HTMLElement | null): HTMLElement | null {
+  const menu = control?.closest("wt-row-actions");
   return menu?.shadowRoot?.querySelector("button") ?? null;
 }
 
@@ -127,6 +127,7 @@ export class UnitsScreen extends LitElement {
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
+  @property({ attribute: false }) resumeProductsUnitId: string | null = null;
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
@@ -241,6 +242,17 @@ export class UnitsScreen extends LitElement {
     } finally {
       this.loading = false;
     }
+    const resume = this.units.find((unit) => unit.id === this.resumeProductsUnitId);
+    if (!this.isConnected || this.inUseUnitId !== null || !resume) return;
+    await this.updateComplete;
+    const table = this.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    if (!this.isConnected || this.inUseUnitId !== null || this.resumeProductsUnitId !== resume.id)
+      return;
+    this.focusTarget = rowMenuOpener(
+      table.shadowRoot!.querySelector(`[data-test="products-${CSS.escape(resume.id)}"]`),
+    );
+    await this.#openUnitProducts(resume);
   }
 
   #showError(error: UnitError | null, fromRead = false): void {
@@ -275,7 +287,7 @@ export class UnitsScreen extends LitElement {
   #openEdit(unit: Unit, event?: Event): void {
     event?.stopPropagation();
     const opener = event
-      ? rowMenuOpener(event)
+      ? rowMenuOpener(event.currentTarget as HTMLElement)
       : this.shadowRoot!.querySelector("wt-data-table")?.shadowRoot?.activeElement;
     this.focusTarget = opener instanceof HTMLElement ? opener : null;
     this.editing = unit;
@@ -350,7 +362,7 @@ export class UnitsScreen extends LitElement {
     event.stopPropagation();
     if (this.busy || this.deleting) return;
     this.#showError(null);
-    this.focusTarget = rowMenuOpener(event);
+    this.focusTarget = rowMenuOpener(event.currentTarget as HTMLElement);
     this.deleting = { unit, impact: null, readError: "", actionError: "" };
     this.#readDeleteImpact(unit.id);
   }
@@ -417,6 +429,7 @@ export class UnitsScreen extends LitElement {
   }
 
   #closeInUse(): void {
+    const unitId = this.inUseUnitId;
     this.#releaseReassignment();
     this.inUseUnitId = null;
     this.inUseProducts = [];
@@ -424,6 +437,14 @@ export class UnitsScreen extends LitElement {
     this.selectedProducts = [];
     this.selectingProducts = false;
     this.reassignTarget = "";
+    if (unitId !== null)
+      this.dispatchEvent(
+        new CustomEvent("wt-unit-products-closed", {
+          detail: { unitId },
+          bubbles: true,
+          composed: true,
+        }),
+      );
     requestAnimationFrame(() => this.focusTarget?.focus());
   }
 
@@ -466,7 +487,7 @@ export class UnitsScreen extends LitElement {
     event.stopPropagation();
     this.dispatchEvent(
       new CustomEvent("wt-edit-product", {
-        detail: { productId },
+        detail: { productId, unitId: this.inUseUnitId },
         bubbles: true,
         composed: true,
       }),
@@ -610,11 +631,12 @@ export class UnitsScreen extends LitElement {
               >${t("action.edit")}</wt-button
             >
             <wt-button
+              icon="menu-list"
               data-test=${`products-${unit.id}`}
               @click=${(event: Event) => {
                 event.stopPropagation();
                 if (this.busy) return;
-                this.focusTarget = rowMenuOpener(event);
+                this.focusTarget = rowMenuOpener(event.currentTarget as HTMLElement);
                 void this.#openUnitProducts(unit);
               }}
               >${t("units.products_action").replace("{count}", String(unit.productCount))}</wt-button

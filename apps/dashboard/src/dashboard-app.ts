@@ -2859,13 +2859,22 @@ export class DashboardApp extends LitElement {
     else this.#selectScreen(screen);
   }
 
-  /** A screen (the units in-use modal) asks to open a product's editor; navigate to the menu
-   * screen with that product deep-linked. No automatic return — the person navigates back themselves. */
-  #onEditProduct(event: CustomEvent<{ productId: string }>): void {
+  #onEditProduct(event: CustomEvent<{ productId: string; unitId?: string }>): void {
     event.stopPropagation();
     const screen = this.#permittedScreen("products");
     if (screen !== "products") return;
+    if (this.screen === "units" && event.detail.unitId)
+      this.#rememberUnitProducts(event.detail.unitId);
     void this.#url.write({ dashboard: screen, view: null, product: event.detail.productId });
+  }
+
+  #rememberUnitProducts(unitId: string | null): void {
+    const guard = navigationGuardFor(window);
+    if (!guard) return;
+    const url = new URL(guard.href);
+    url.pathname = unitId === null ? "/units" : `/units/view/${encodePathSegment(unitId)}`;
+    // The current entry records the open dialog. The subsequent navigation checks its draft.
+    guard.rewrite(url);
   }
 
   #mayOpen(item: AccessRule): boolean {
@@ -3797,7 +3806,14 @@ export class DashboardApp extends LitElement {
       case "products":
         return html`<dashboard-products-screen .api=${this.api}></dashboard-products-screen>`;
       case "units":
-        return html`<dashboard-units-screen .api=${this.api}></dashboard-units-screen>`;
+        return html`<dashboard-units-screen
+          .api=${this.api}
+          .resumeProductsUnitId=${this.#url.read("view")}
+          @wt-unit-products-closed=${(event: CustomEvent<{ unitId: string }>) => {
+            event.stopPropagation();
+            if (this.#url.read("view") === event.detail.unitId) this.#rememberUnitProducts(null);
+          }}
+        ></dashboard-units-screen>`;
       case "courses":
         return html`<dashboard-courses-screen
           .api=${this.api}
