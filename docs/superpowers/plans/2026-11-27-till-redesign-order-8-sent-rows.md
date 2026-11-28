@@ -144,6 +144,10 @@ Measured in `~/waitron-campaign-shared/mockups/2026-11-26-till-handheld-redesign
 
 **8b. Open a sent row in place**
 
+2026-11-28: built to the owner's choice of Impeccable option C (“C, but the 3 should line up with
+Croquettes”, relayed by the watcher); where this section differs, `docs/developers/design-system.md`
+→ “The order's sent rows (till)” describes what was built.
+
 8. **A tap opens the row.** New `apps/till/src/widgets/sent-row-open.ts` holds which sent row is
    open, one at a time, as 7a's `OpenDraftRow` (7a: `draft-row-open.ts`) does for new rows. It
    remembers the row by its first portion's line id. A serve no longer splits a row (item 3), so

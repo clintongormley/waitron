@@ -1223,7 +1223,8 @@ The native partial-serving cases in `apps/till/src/till-app-parties.test.ts` ope
 window through Dish details and choose two of three remaining portions. They check the quantity buttons' 44 px targets,
 one request despite repeated confirmation, unchanged service facts until acceptance, and Undo of
 the accepted two portions. They cover English and Spanish, both themes, at 390 and 1280 px.
-These app checks use a controlled API boundary; server persistence remains separate. Serve 1 on the
+These app checks use a controlled API boundary; server persistence and the physical-till trial
+remain separate. Serve 1 on the
 opened sent row is checked by the "serving from the opened row" cases in the same file: two of three
 served by pressing Serve 1 twice, one request a press, 44 px targets and Undo of the last press, in
 English at one width and theme, plus one Spanish count check. The quantity buttons use the standard size; their previous small setting measured
@@ -1292,16 +1293,16 @@ Send all, Fire and Move buttons at 390 and 1280 px in both languages and themes:
 case measures the replacement held-group controls, Fire confirmation and Move earlier/later.
 Its twice-pressed Fire/Move cases use scripted clicks.
 
-The native sent rows integration cases in `apps/till/src/till-app-parties.test.ts` double-click a
-dish, a group's Serve all and group Fire on till and phone while the API reply waits. They check one
+The native sent rows integration cases in `apps/till/src/till-app-parties.test.ts` double-click an
+opened dish's Serve 1, a group's Serve all and group Fire on till and phone while the API reply waits. They check one
 request, disabled service controls and no premature display change, then the accepted snapshot.
 A subsequent dish press or Undo uses the accepted party revision. These are application checks
 with controlled API replies, not server transaction or physical-till tests.
 
-A press on a disabled row must not freeze that display while it waits: the button receives
-pointer events without a click to release the frozen view.
-`apps/till/src/widgets/sent-orders.test.ts` checks both busy and unreleased rows, then checks
-updated ready-first ordering, the new quantity and a permitted serve. Its existing enabled-row
+A press on a busy or unreleased row must not freeze that display while it waits.
+`apps/till/src/widgets/sent-orders.test.ts` checks both: the opened busy row's Serve is disabled
+and an unreleased row offers none; then it checks updated ready-first ordering, the new quantity
+and a permitted serve. Its existing enabled-row
 case still checks that a real press holds the row's position until released. None of these
 checks replaces the physical-till trial.
 

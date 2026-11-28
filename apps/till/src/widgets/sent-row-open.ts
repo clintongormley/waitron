@@ -263,8 +263,8 @@ export const sentOpenStyles = css`
   [data-sent-details] > wt-menu-row {
     --wt-menu-row-padding-start: 0;
   }
-  /* A sideways phone's or an upright till's box: "Servir 12" wraps unless the buttons start under
-     the quantity and keep a narrower inline padding. */
+  /* A sideways phone's or an upright till's box: Serve 12 in Spanish wraps unless the buttons
+     start under the quantity and keep a narrower inline padding. */
   @container (width < 330px) {
     .sent-open {
       padding-inline-start: 0;

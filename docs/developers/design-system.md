@@ -6762,7 +6762,7 @@ and their headings sit on the page colour, with `--wt-space-3` below the last ro
 the order layout (`apps/till/src/screens/table-order-layout.ts`) paints `till-sent-orders`
 `--wt-color-bg` out to the order column's edge, and the draft bar reaches the same edge, while the
 new dishes keep the column's `--wt-color-surface`. A row is quiet (`apps/till/src/widgets/sent-row.ts`): normal-weight muted text, the quantity
-in its own column on the name's first line (not centred on a two-line row), the name, and the price at the right. Its muted second line holds the
+in its own column, the name, and the price at the right, the quantity and price on the name's first line (not centred on a two-line row). Its muted second line holds the
 dish's extras and note, and the row's state only when that differs from its heading's ("Held",
 "At the pass", "Ready 3 min" in `--wt-color-warning`). A row is one dish, its served and unserved
 portions together: a dish with one of three served is one row ending "1 of 3 served", whether it is
@@ -6790,14 +6790,17 @@ dish, opening the till's menu sheet (`bottom-sheet`, `sheet-variant="menu"`) hea
 quantity and name. The sheet holds **Dish details** (`menu-details` icon), which opens the dish's
 details window, as a held press on any of the bill's sent rows does. A row with no Serve buttons,
 because a dish left is held or not released, or because it is wholly served or cancelled but
-charged, shows More on its own. Where the box is narrower than 330 px, as on a phone held
-sideways, the Serve buttons start under the quantity instead, so "Servir 12" keeps to one line.
-Opening a row whose last Serve button would end under the draft bar scrolls the list until that
-button's lower edge sits `--wt-space-1` above the bar, but never so far that the top of the dish's
-text (its name and second line) goes above the top of the area the list scrolls in: where the two
-do not both fit, that text stops at the area's top and the Serve buttons may sit under the bar. A
-row with no Serve buttons brings its box's lower edge `--wt-space-2` above the bar instead, as an
-opened new row's does. A change of the screen's width while it is open brings it back the same
+charged, shows More alone on the dish's own line, after the price and level with the name's first
+line, so its box is that line alone. Where the box is narrower than 330 px, as on a phone held
+sideways or an upright till, the Serve buttons start under the quantity instead, so "Servir 12" keeps to one line.
+Opening a row with Serve buttons whose box would end under the draft bar scrolls the list until
+the box's lower edge sits `--wt-space-1` above the bar; a box too tall for that brings its last
+Serve button's lower edge there instead, but never so far that the top of the dish's text (its name
+and second line) goes above the top of the area the list scrolls in: where the two do not both
+fit, that text stops at the area's top and the Serve buttons may sit under the bar. A row with no
+Serve buttons brings its box's lower edge `--wt-space-2` above the bar instead, as an opened new
+row's does; a box too tall for that stops with the top of More at the area's top, so its line
+stays in view. A change of the screen's width while it is open brings it back the same
 way.
 
 ### The dish picker

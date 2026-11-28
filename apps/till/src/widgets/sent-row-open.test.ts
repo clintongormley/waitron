@@ -1422,7 +1422,7 @@ it.each([
   [291.2, "a sideways phone's, its box 275.2 wide", ".row-qty", 275.2],
   [390, "an upright phone's", ".row-name", null],
 ] as const)(
-  "in Spanish, in a list %s px wide (%s), Servir 1 starts under %s and Servir 12 keeps to one line",
+  "in Spanish, in a list %s px wide (%s), Serve 1 starts under %s and Serve 12 keeps to one line",
   async (width, _screen, start, box) => {
     setLocale("es");
     const face = await loadPhoneFont();
