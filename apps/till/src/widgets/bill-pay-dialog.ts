@@ -69,6 +69,7 @@ import { trackDialog } from "./track-dialog.js";
 import { nextShareLabel } from "./next-share-label.js";
 import { SplitOpening, splitEquallyScreen } from "./split-equally-pay.js";
 import { paymentsList } from "./bill-payments-list.js";
+import { holdsOtherPayments, shareList, shareTitle } from "./share-pay.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { CapabilityFlag } from "../layout.js";
@@ -365,6 +366,8 @@ export class TillBillPayDialog extends LitElement {
   @state() private nextOffered = false;
   /** Split equally is open over the form. */
   @state() private splitShown: SplitOpening | null = null;
+  /** Back from Split equally shows the ways, the share still chosen. */
+  @state() private shareWays = false;
   #rowWanted = false;
   #run = new ShareRun();
   /** Take the next was pressed since the payment last taken. */
@@ -706,6 +709,7 @@ export class TillBillPayDialog extends LitElement {
 
   #startAgain(): void {
     this.splitShown = null;
+    this.shareWays = false;
     this.ownReceipt = null;
     this.picks = new Map();
     this.typedAmountValue = "";
@@ -994,7 +998,7 @@ export class TillBillPayDialog extends LitElement {
       !this.scanning &&
       !this.nextOffered &&
       !this.confirmationLocked &&
-      this.taken === null &&
+      (this.taken === null || (this.#leftTaken && this.#sharePay)) &&
       this.preview === null &&
       !this.askingSecondCard
     );
@@ -1117,9 +1121,10 @@ export class TillBillPayDialog extends LitElement {
       own.set("guests", t("seat.guest_count_invalid"));
     const errors = this.#fieldErrors(own);
     const manual = this.takesManualCard || (!this.handheld && this.cardReader === "none");
-    const splitBack = this.#splitsOnScreen && this.chosenWay === "share" && this.#canAsk();
+    const splitBack = this.#sharePay;
+    const stillToPay = Number(this.people.trim());
     return quietPay({
-      title: t("action.pay"),
+      title: splitBack ? shareTitle(this.#run, stillToPay) : t("action.pay"),
       subtitle: this.billName,
       back: splitBack
         ? t("bill_pay.way_share")
@@ -1137,11 +1142,16 @@ export class TillBillPayDialog extends LitElement {
           ? undefined
           : quietTipBreakdown({
               bill: this.#money(base),
+              share: splitBack,
               tip: tip === null ? undefined : this.#money(tip),
               busy: this.busy,
               expanded: this.quietTip,
               edit: () => (this.quietTip = !this.quietTip),
             }),
+      shares:
+        splitBack && base !== null && this.balance !== null
+          ? shareList(this.#run, stillToPay, base, this.balance.outstanding)
+          : undefined,
       body: html` ${this.credited === null ? nothing : html`<p class="credited" role="status" data-pay-credited>${this.credited}</p>`}
       ${this.#captureWarning()} ${this.#refundNotice()}
       ${
@@ -1165,24 +1175,28 @@ export class TillBillPayDialog extends LitElement {
           ? html`${this.#wayFields(errors)} ${this.#entryFields(errors)}`
           : html` ${this.quietTip ? this.#quietTipEditor(errors) : nothing}
             ${this.balance === null ? html`<p role="status" data-pay-balance>${t("bill_pay.reading")}</p>` : nothing}
-            ${quietWays(
-              this.chosenWay,
-              this.itemsBarred,
-              this.busy,
-              this.balance === null ? undefined : includingTip(this.balance.outstanding),
-              (way) => {
-                if (way !== this.chosenWay) this.#run.end();
-                if (way === "share" && this.#splitsOnScreen) return this.#openSplit();
-                this.chosenWay = way;
-                this.ownReceipt = null;
-                this.#changedDraft();
-              },
-            )}
+            ${
+              splitBack
+                ? nothing
+                : quietWays(
+                    this.chosenWay,
+                    this.itemsBarred,
+                    this.busy,
+                    this.balance === null ? undefined : includingTip(this.balance.outstanding),
+                    (way) => {
+                      if (way !== this.chosenWay) this.#run.end();
+                      if (way === "share" && this.#splitsOnScreen) return this.#openSplit();
+                      this.chosenWay = way;
+                      this.ownReceipt = null;
+                      this.#changedDraft();
+                    },
+                  )
+            }
             ${this.#wayFields(errors)}
             ${receipt === null ? nothing : this.#itemsReceiptWarning(receipt)}
             ${ownReceipt ? this.#ownReceiptChoice() : nothing}
             ${guests ? this.#guests(errors.get("guests")) : nothing} ${this.#deferred()}
-            ${this.#payments()}
+            ${splitBack && !holdsOtherPayments(this.balance, this.#run) ? nothing : this.#payments()}
             ${!this.takesCash && (card || manual) ? html`<p class="muted cash-at-till">${t("tender.cash_at_till")}</p>` : nothing}
             ${card || manual || this.takesCash ? nothing : html`<p role="status">${t("bill_pay.no_method")}</p>`}`
       }`,
@@ -1246,6 +1260,11 @@ export class TillBillPayDialog extends LitElement {
     return this.quiet && !this.counter;
   }
 
+  /** Pay is one guest's share of Split equally. */
+  get #sharePay(): boolean {
+    return this.#splitsOnScreen && this.chosenWay === "share" && !this.shareWays && this.#canAsk();
+  }
+
   /** Back to the share already chosen keeps its count; from another way, the starting rule. */
   #openSplit(): void {
     const people = this.people.trim();
@@ -1262,6 +1281,7 @@ export class TillBillPayDialog extends LitElement {
     this.people = String(guests - this.#run.paidCount);
     this.chosenWay = "share";
     this.splitShown = null;
+    this.shareWays = false;
     this.ownReceipt = null;
     if (this.#shownRefusal?.field === "shareOf") this.#feedback.dismiss("refusal");
     this.#changedDraft();
@@ -1284,7 +1304,10 @@ export class TillBillPayDialog extends LitElement {
       this,
       opening,
       this.billName,
-      () => (this.splitShown = null),
+      () => {
+        this.shareWays = this.chosenWay === "share";
+        this.splitShown = null;
+      },
       ({ guests }) => this.#startSplit(guests),
     );
   }
@@ -1404,6 +1427,7 @@ export class TillBillPayDialog extends LitElement {
         @click=${() => {
           if (!this.isConnected || !this.#active || this.busy) return;
           this.nextOffered = false;
+          this.quietEntry = false;
           this.#leftTaken = true;
           if (this.refusal?.code === "payment_slip.capture_failed")
             this.#feedback.dismiss("refusal");

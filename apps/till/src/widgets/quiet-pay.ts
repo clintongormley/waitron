@@ -50,11 +50,24 @@ export const quietPayStyles = css`
     gap: var(--wt-space-2);
   }
 
+  .quiet-pay-content > wt-share-list {
+    margin-block: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+  }
+
   @media (max-height: 480px) and (orientation: landscape) {
     .quiet-pay-content {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       align-items: start;
+    }
+
+    .quiet-pay-content > wt-share-list {
+      grid-column: 1;
+    }
+
+    .quiet-pay-content:has(> wt-share-list) > .quiet-pay-controls {
+      grid-column: 2;
+      grid-row: 1 / span 2;
     }
   }
 
@@ -130,6 +143,7 @@ export function quietPay(panel: {
   close: () => void;
   amount: string;
   breakdown?: TemplateResult;
+  shares?: TemplateResult;
   body: TemplateResult;
   actions: TemplateResult;
 }): TemplateResult {
@@ -150,6 +164,7 @@ export function quietPay(panel: {
         <span data-quiet-pay-amount>${panel.amount}</span>
         ${panel.breakdown ?? nothing}
       </wt-amount-block>
+      ${panel.shares ?? nothing}
       <div class="quiet-pay-controls">${panel.body}</div>
     </div>
     <div class="quiet-pay-footer" slot="footer">${panel.actions}</div>
@@ -258,19 +273,28 @@ export function quietWays(
 
 export function quietTipBreakdown({
   bill,
+  share = false,
   tip,
   busy,
   expanded,
   edit,
 }: {
   bill: string;
+  /** `bill` is one guest's share. */
+  share?: boolean;
   tip?: string;
   busy: boolean;
   expanded: boolean;
   edit: () => void;
 }): TemplateResult {
   return html`<div slot="breakdown" data-quiet-pay-breakdown>
-    ${tip === undefined ? nothing : html`<span>${fill(t("bill_pay.quiet_breakdown"), { bill, tip })}</span>`}
+    ${
+      tip === undefined
+        ? nothing
+        : html`<span
+            >${share ? fill(t("bill_pay.quiet_breakdown_share"), { share: bill, tip }) : fill(t("bill_pay.quiet_breakdown"), { bill, tip })}</span
+          >`
+    }
     <wt-button
       variant="ghost"
       data-quiet-pay-tip

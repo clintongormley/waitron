@@ -483,6 +483,20 @@ const shareWay = (el: TillApp | TillBillPayDialog) =>
     '[data-quiet-pay-way="share"], input[name="way"][value="share"]',
   );
 
+/** The share's Pay: one guest of Split equally, its list of shares in place of the ways. */
+const sharePayList = (el: TillApp | TillBillPayDialog) =>
+  payDialog(el).shadowRoot!.querySelector<WtShareList>("[data-quiet-pay] wt-share-list");
+
+/** Opens Split equally from the share's way, or from the share's Pay with its Back. */
+async function openSplit(el: TillApp | TillBillPayDialog): Promise<void> {
+  if (sharePayList(el) !== null)
+    payDialog(el)
+      .shadowRoot!.querySelector("[data-quiet-pay] wt-top-bar")!
+      .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
+  else shareWay(el)!.click();
+  await settle(el);
+}
+
 async function settle(el: TillApp | TillBillPayDialog): Promise<void> {
   const pay = payDialog(el);
   if (pay !== el) return flush(el as TillApp);
@@ -497,10 +511,7 @@ async function settle(el: TillApp | TillBillPayDialog): Promise<void> {
  * typed field. Chooses Split equally first when neither is shown. `el` is the app or the Pay
  * dialog itself. */
 export async function splitAmong(el: TillApp | TillBillPayDialog, n: number): Promise<void> {
-  if (shareField(el) === null && splitScreen(el) === null) {
-    shareWay(el)!.click();
-    await settle(el);
-  }
+  if (shareField(el) === null && splitScreen(el) === null) await openSplit(el);
   const field = shareField(el);
   if (field !== null) {
     const input = field.shadowRoot!.querySelector("input")!;
@@ -527,10 +538,16 @@ export async function splitAmong(el: TillApp | TillBillPayDialog, n: number): Pr
 
 /** The guests the split still waits for. On Counter, the typed count, null when empty; on a
  * table, the unpaid rows of the Split equally screen while it shows guests of the record, null
- * otherwise. The screen is opened from the way already chosen and closed with its Back. */
+ * otherwise. The screen is opened from the way already chosen and closed with its Back; the
+ * share's Pay shows the same rows. */
 export async function guestsStillToPay(el: TillApp | TillBillPayDialog): Promise<number | null> {
   const field = shareField(el);
   if (field !== null) return field.value === "" ? null : Number(field.value);
+  const onPay = sharePayList(el)?.shares;
+  if (onPay !== undefined) {
+    const paid = onPay.findIndex(({ state }) => state === "current");
+    return paid === 0 ? null : onPay.length - paid;
+  }
   const way = shareWay(el);
   if (splitScreen(el) === null) {
     if (way === null || !(way.selected === true || way.checked === true)) return null;

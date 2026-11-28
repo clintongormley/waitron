@@ -1151,7 +1151,8 @@ Para una factura completa, [prepara la cuenta antes de cobrar](table-service.md#
 **Elige qué paga este comensal.** Elige **Toda la cuenta** para cobrar todo lo que
 queda. Elige **Dividir a partes iguales** para cobrar una parte igual, **Artículos** para platos
 concretos o **Una cantidad** para aportar un importe. Para una parte igual en una mesa, indica el
-número de comensales con − y + y pulsa **Empezar** para la parte del siguiente comensal. En
+número de comensales con − y + y pulsa **Empezar** para la parte del siguiente comensal. Su pantalla de Cobrar lista a todos los
+comensales y muestra quién ha pagado. En
 Mostrador, indica cuántas personas quedan
 por pagar, incluida esta. Para artículos, elige los platos y ajusta la cantidad
 si solo se pagan algunos. Si eliges todos los platos, se cobra toda la cuenta. Si la tarjeta se
