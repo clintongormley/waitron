@@ -40,8 +40,8 @@ export const courseSettingsStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
-  .with-course-settings .handle {
-    color: var(--wt-color-text-muted);
+  .with-course-settings .handle wt-icon {
+    --wt-action-native-icon-color: var(--wt-color-field-line);
   }
   .with-course-settings tfoot {
     background: var(--wt-color-bg);
@@ -62,6 +62,9 @@ export const courseSettingsStyles = css`
     }
   }
   @container course-list (width >= 620px) {
+    .with-course-settings .open-name {
+      font-size: var(--wt-text-control-font-size);
+    }
     .with-course-settings tfoot td {
       vertical-align: bottom;
       padding-block: var(--wt-space-1);
@@ -81,6 +84,10 @@ export const courseSettingsStyles = css`
     }
   }
   @container course-list (width < 620px) {
+    .with-course-settings .timing-cell wt-combobox::part(group-label) {
+      text-transform: none;
+      letter-spacing: normal;
+    }
     .with-course-settings thead,
     .with-course-settings tbody,
     .with-course-settings tfoot {
