@@ -772,8 +772,7 @@ export class TillSentOrders extends LitElement {
       row,
       busy: this.busy,
       press: (serve, event) => {
-        if (event.currentTarget !== null)
-          this.#servePress = { target: event.currentTarget, shown: shown(serve) };
+        this.#servePress = { target: event.currentTarget!, shown: shown(serve) };
       },
       serve: (serve, event) =>
         this.#serveRow(row, serve, drawn, groupId, shown(serve), opening, event),

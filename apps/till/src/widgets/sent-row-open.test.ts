@@ -504,6 +504,23 @@ it.each(["4.000", "2.000"])(
   },
 );
 
+it("serves on a click no pointer press went down for, as an assistive technology may send, and refuses it once the row changed", async () => {
+  const el = await mount(sentCurrent([sentDish("bravas", { quantity: "3.000" })]));
+  const serves = collect(el, "serve-lines");
+  await tap(el, toggle("bravas"));
+  const rest = find(el, "[data-sent-serve=rest]")!;
+  const click = () =>
+    rest.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
+  click();
+  expect(serves).toEqual([{ items: [{ lineId: "bravas", quantity: "3" }] }]);
+  el.snapshot = {
+    ...el.snapshot!,
+    current: sentCurrent([sentDish("bravas", { quantity: "4.000" })]),
+  };
+  click();
+  expect(serves).toHaveLength(1);
+});
+
 const bravasLine: TabLine = {
   ...burgerLine("bravas", 1),
   name: "Bravas",
