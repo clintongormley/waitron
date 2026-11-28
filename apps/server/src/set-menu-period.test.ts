@@ -23,6 +23,7 @@ import {
   updateMenuPeriod,
 } from "@waitron/venue-service";
 import { createStation } from "./kitchen.js";
+import { getBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { fireGroup } from "./order-group-release.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -223,6 +224,22 @@ it.each(["handoff", "held"])("applies the set-menu rule before Lunch ends (%s)",
       return bar.id;
     });
     const draft = await draftMenuDish(kind === "held", kind === "held" ? "14:40" : "14:50");
+    if (kind === "handoff") {
+      expect(
+        await tillRequest(
+          app,
+          cookie,
+          "GET",
+          `/api/parties/${draft.partyId}/bills/${draft.billId}/draft-preview`,
+        ),
+      ).toMatchObject({
+        status: 200,
+        json: {
+          total: "4.00",
+          menus: [{ setMenuId: daily.menuId, menuVersionId: daily.versionId }],
+        },
+      });
+    }
     const {
       groups: [group],
     } = await send(draft, kind === "held" ? "hold" : "fire");
@@ -287,6 +304,13 @@ it("asks before sending from an ended unrecorded copy and records the confirmed 
     latePeriodName: "Lunch",
     lateConfirmedBy: venue.operator.personId,
   });
+  expect(await getBillBalance(venue, draft.billId)).toMatchObject({ total: "4.00" });
+  expect(
+    await venue.db
+      .select()
+      .from(billSetMenuCopies)
+      .where(eq(billSetMenuCopies.workingOrderId, draft.billId)),
+  ).toMatchObject([{ setMenuId: daily.menuId, menuVersionId: daily.versionId }]);
 });
 
 it.each(["course", "line", "row"])(

@@ -281,7 +281,7 @@ it("accepts a saved set-menu dish and reports a placed group", async () => {
 });
 
 it("refuses to send a set-menu-only dish after the dashboard marks it sold out", async () => {
-  const { path, body } = await draft(true);
+  const saved = await draft(true);
   const manager = await inTx(venue, async (tx) => {
     const [person] = await seedPersons(tx, { displayName: "Menu Manager", role: "manager" });
     return startManagementSession(tx, { personId: person!.id, method: "password" });
@@ -299,12 +299,13 @@ it("refuses to send a set-menu-only dish after the dashboard marks it sold out",
     });
   expect((await changeAvailability(false)).status).toBe(204);
   try {
-    const result = await request("POST", path, body);
+    const result = await request("POST", saved.path, saved.body);
     expect(result.status).toBe(409);
     expect(result.json).toMatchObject({
       code: "product.unavailable",
       params: { productId: daily.productId },
     });
+    expect(await quote(saved)).toEqual(result);
   } finally {
     expect((await changeAvailability(true)).status).toBe(204);
   }
