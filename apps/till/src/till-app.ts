@@ -51,6 +51,7 @@ import {
 } from "./state/late-send.js";
 import { ZoneMenuMemory, type ZoneMenuIdentity } from "./state/zone-menu-memory.js";
 import { menusMoved, ZoneOfferIndex } from "./state/zone-offer-index.js";
+import type { FloorServeAnswer } from "./state/floor-job-actions.js";
 import { floorViewChoices, type FloorViewChoices } from "./state/floor-view-memory.js";
 import {
   rememberedFloorPlan,
@@ -112,7 +113,6 @@ import {
 } from "@waitron/ui";
 import {
   MONEY_SCALE,
-  QUANTITY_SCALE,
   cancelRefundShare,
   subtractDecimal,
   compareDecimal,
@@ -465,6 +465,7 @@ import {
   billsSeen,
   storedInvoiceOf,
   counterPaymentWindow,
+  unservedAfterServe,
 } from "./state/bill-state.js";
 import { foldRetrievedPortions, portionWireLines } from "./state/counter-portion-rows.js";
 import { describePartyChange, partyOf, tableLabels } from "./state/party-change.js";
@@ -15262,6 +15263,11 @@ export class TillApp extends LitElement {
     });
   }
 
+  readonly #floorServeAnswered: FloorServeAnswer = (partyId, items, sent, revision) => {
+    this.#notePartyRevision(partyId, revision);
+    if (items !== null) this.#takeServedFromMealEnd(partyId, items, sent, revision);
+  };
+
   /** A serve sent from the revision a not-served list describes takes what it served off the list,
    * which then describes the serve's revision. A serve from any other revision takes the list down. */
   #takeServedFromMealEnd(
@@ -15273,20 +15279,7 @@ export class TillApp extends LitElement {
     for (const [billId, answer] of this.mealEndAnswers) {
       const { press, said } = answer;
       if (press.partyId !== partyId || !("shown" in said) || !("unserved" in said.shown)) continue;
-      const unserved =
-        said.revision !== sentRevision
-          ? []
-          : said.shown.unserved.flatMap((dish) => {
-              const left = items
-                .filter((item) => item.lineId === dish.lineId)
-                .reduce(
-                  (rest, item) => subtractDecimal(rest, decimal(item.quantity)),
-                  decimal(dish.quantity),
-                );
-              return compareDecimal(left, decimal("0")) > 0
-                ? [{ ...dish, quantity: toScale(left, QUANTITY_SCALE) }]
-                : [];
-            });
+      const unserved = unservedAfterServe(said.shown.unserved, items, said.revision, sentRevision);
       this.#setMealEndAnswer(
         billId,
         unserved.length === 0
@@ -23712,6 +23705,9 @@ export class TillApp extends LitElement {
         .canOpenStation=${!signingIn && this.#allowsDestination("station")}
         .canChangeToday=${!signingIn && this.capabilities.includes("take-orders")}
         .canMarkSteps=${!signingIn && this.capabilities.includes("take-orders")}
+        .canCollectFloorJobs=${!signingIn && this.capabilities.includes("hand-over-orders")}
+        .floorServeAnswered=${this.#floorServeAnswered}
+        .refreshFloorJobs=${() => this.#refreshFloor()}
         .handheld=${kindOfFormFactor(this.formFactor ?? "") === "handheld"}
         .viewMemory=${this.#floorViewChoices()}
       ></till-floor-screen>`;

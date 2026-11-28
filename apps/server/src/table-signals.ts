@@ -11,7 +11,12 @@ import {
   workingOrders,
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
-import { classifyBand, worstBand, compareStationNames } from "@waitron/shared";
+import {
+  classifyBand,
+  worstBand,
+  compareStationNames,
+  thousandthsToDecimal,
+} from "@waitron/shared";
 import type { KitchenSignal, ReadyAtStation, TableSignal } from "@waitron/shared";
 import { readHeldCounts, onShownBill } from "./order-group-reads.js";
 import type { FamilyBill } from "./parties.js";
@@ -19,6 +24,8 @@ import type { TableParty } from "./working-order-table-state.js";
 import { productSellable } from "./stored-order-lines.js";
 import { firedQuantity } from "./kitchen-ticket-state.js";
 import { earliestTime } from "./time-order.js";
+import { readLineCancellations, serviceQuantities } from "./line-service-state.js";
+import { dishReleased, dishesWithHeldExtra } from "./working-order-serving.js";
 
 /** A fired or requested line nobody has finished serving, with its station and waiting bands. */
 interface KitchenLine {
@@ -103,11 +110,132 @@ async function readKitchenLines(
   );
 }
 
+async function readCollectionDishes(tx: Transaction, lines: readonly KitchenLine[]) {
+  const dishIds = [
+    ...new Set(lines.filter((line) => line.state === "ready").map((line) => line.dishId)),
+  ];
+  if (dishIds.length === 0) return new Map<string, CollectionDish>();
+  const rows = await tx
+    .select({
+      id: workingOrderLines.id,
+      parentLineId: workingOrderLines.parentLineId,
+      name: workingOrderLines.name,
+      variantName: workingOrderLines.variantName,
+      quantity: workingOrderLines.quantity,
+      servedQuantity: workingOrderLines.servedQuantity,
+      sentAt: workingOrderLines.sentAt,
+      groupState: orderGroups.state,
+      ticketItemId: ticketItems.id,
+      ticketFiredAt: ticketItems.firedAt,
+      ticketRequestedAt: ticketItems.requestedAt,
+      ticketMadeHere: ticketItems.madeHere,
+      stationId: ticketItems.stationId,
+      state: ticketItems.state,
+      firedQuantity: ticketItems.quantity,
+    })
+    .from(workingOrderLines)
+    .leftJoin(orderGroups, eq(orderGroups.id, workingOrderLines.groupId))
+    .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
+    .where(
+      or(inArray(workingOrderLines.id, dishIds), inArray(workingOrderLines.parentLineId, dishIds)),
+    )
+    .orderBy(workingOrderLines.workingOrderId, workingOrderLines.lineNo);
+  const cancellations = await readLineCancellations(
+    tx,
+    rows.map((line) => line.id),
+  );
+  const held = dishesWithHeldExtra(rows);
+  const grouped = groupBy(
+    rows.map((line) => {
+      const cancelledQuantity = cancellations.get(line.id) ?? 0;
+      const { active, served, remaining } = serviceQuantities(
+        line.quantity,
+        line.servedQuantity,
+        cancelledQuantity,
+      );
+      return {
+        ...line,
+        cancelledQuantity,
+        remaining,
+        readyQuantity: Math.min(active, line.firedQuantity ?? active) - served,
+      };
+    }),
+    (line) => line.parentLineId ?? line.id,
+  );
+  return new Map(
+    [...grouped].map(([id, components]) => {
+      const parent = components.find((line) => line.parentLineId === null)!;
+      const preparations = components.filter(
+        (line) => line.remaining > 0 && line.ticketItemId !== null && line.ticketMadeHere !== true,
+      );
+      return [id, { parent, preparations, held: held.has(id) }];
+    }),
+  );
+}
+
+type Collection = NonNullable<ReadyAtStation["collection"]>;
+
+interface CollectionPart {
+  stationId: string | null;
+  name: string;
+  variantName: string | null;
+  state: string | null;
+  ticketFiredAt: string | null;
+  readyQuantity: number;
+  remaining: number;
+}
+
+interface CollectionDish {
+  parent: Parameters<typeof dishReleased>[0] & Pick<CollectionPart, "readyQuantity" | "remaining">;
+  preparations: CollectionPart[];
+  held: boolean;
+}
+
+function stationCollection(
+  stationId: string,
+  dishIds: Set<string>,
+  details: ReadonlyMap<string, CollectionDish>,
+): Collection {
+  const dishes: Collection["dishes"] = [];
+  const items: NonNullable<Collection["items"]> = [];
+  for (const lineId of dishIds) {
+    const { parent, preparations, held } = details.get(lineId)!;
+    for (const line of preparations) {
+      if (line.stationId === stationId && line.state === "ready" && line.readyQuantity > 0) {
+        dishes.push({
+          name: staffPresentationName(line),
+          quantity: thousandthsToDecimal(line.readyQuantity),
+        });
+      }
+    }
+    if (
+      parent.readyQuantity > 0 &&
+      parent.readyQuantity === parent.remaining &&
+      dishReleased(parent, held) &&
+      preparations.length > 0 &&
+      preparations.every(
+        (line) =>
+          line.stationId === stationId &&
+          line.state === "ready" &&
+          line.ticketFiredAt !== null &&
+          line.readyQuantity === line.remaining,
+      )
+    ) {
+      items.push({ lineId, quantity: thousandthsToDecimal(parent.readyQuantity) });
+    }
+  }
+  return { dishes, items: items.length === dishIds.size ? items : null };
+}
+
 /** `ready` per station and the worst `long_wait` band over the lines, in that order. */
-function kitchenSignals(lines: readonly KitchenLine[], nowMs: number): KitchenSignal[] {
+function kitchenSignals(
+  lines: readonly KitchenLine[],
+  nowMs: number,
+  collectionDishes?: ReadonlyMap<string, CollectionDish>,
+): KitchenSignal[] {
   const signals: KitchenSignal[] = [];
   const ready = new Map<string, ReadyAtStation>();
-  const readyDishes = new Set<string>();
+  const readyDishes = new Map<string, Set<string>>();
   for (const line of lines) {
     if (line.state !== "ready") continue;
     const station = ready.get(line.stationId) ?? {
@@ -117,9 +245,10 @@ function kitchenSignals(lines: readonly KitchenLine[], nowMs: number): KitchenSi
       oldestReadyAt: null,
       readyWarningAfterMinutes: line.readyWarningAfterMinutes,
     };
-    const key = `${line.stationId}:${line.dishId}`;
-    if (!readyDishes.has(key)) station.count += line.units;
-    readyDishes.add(key);
+    const dishes = readyDishes.get(line.stationId) ?? new Set<string>();
+    if (!dishes.has(line.dishId)) station.count += line.units;
+    dishes.add(line.dishId);
+    readyDishes.set(line.stationId, dishes);
     if (line.readyAt !== null) {
       station.oldestReadyAt = earliestTime(
         station.oldestReadyAt === null ? [line.readyAt] : [station.oldestReadyAt, line.readyAt],
@@ -132,6 +261,15 @@ function kitchenSignals(lines: readonly KitchenLine[], nowMs: number): KitchenSi
       (a, b) =>
         compareStationNames(a.stationName, b.stationName) || a.stationId.localeCompare(b.stationId),
     );
+    if (collectionDishes !== undefined) {
+      for (const station of byStation) {
+        station.collection = stationCollection(
+          station.stationId,
+          readyDishes.get(station.stationId)!,
+          collectionDishes,
+        );
+      }
+    }
     signals.push({ kind: "ready", byStation });
   }
   const band = worstBand(lines.map((line) => classifyBand(Date.parse(line.queuedAt), nowMs, line)));
@@ -172,7 +310,7 @@ export interface SeatedPartyFacts {
  * Each seated party's signals, keyed by party, in {@link TableSignal}'s order; `service_step` and
  * `needs_clearing` are each table's own, added by {@link tableSignals}. Bills and dishes are the
  * party's family's, abandoned bills left out, so a paid bill's dish still waiting shows. Every
- * kind of fact read here is one query for all the parties, whatever their number.
+ * read batches its facts across all parties.
  */
 export async function readPartySignals(
   tx: Transaction,
@@ -188,13 +326,12 @@ export async function readPartySignals(
       facts.get(id)!.bills.filter((bill) => bill.status !== "abandoned" && !bill.leftUnpaid),
     ]),
   );
-  const kitchen = groupBy(
-    await readKitchenLines(
-      tx,
-      [...billsOf.values()].flat().map((bill) => bill.workingOrderId),
-    ),
-    (line) => line.billId,
+  const lines = await readKitchenLines(
+    tx,
+    [...billsOf.values()].flat().map((bill) => bill.workingOrderId),
   );
+  const kitchen = groupBy(lines, (line) => line.billId);
+  const collectionDishes = await readCollectionDishes(tx, lines);
   const unavailableRows = await tx
     .select({
       groupId: orderGroups.id,
@@ -239,6 +376,7 @@ export async function readPartySignals(
       ...kitchenSignals(
         own.flatMap((bill) => kitchen.get(bill.workingOrderId) ?? []),
         nowMs,
+        collectionDishes,
       ),
     );
     const heldCount = heldCounts.get(party.id) ?? 0;

@@ -1,0 +1,305 @@
+import { css, html, nothing, type TemplateResult } from "lit";
+import { repeat } from "lit/directives/repeat.js";
+import { formatMoney, type ServiceStepDue } from "@waitron/shared";
+import type { TableState } from "../api/floor-api.js";
+import { countText, currentLocale, fill, t } from "../i18n/t.js";
+import { readyText } from "../state/floor-look.js";
+import type { FloorJobActions } from "../state/floor-job-actions.js";
+import { collectedMinutes, type floorJobs } from "../state/floor-jobs.js";
+import { currentStep } from "../state/service-steps.js";
+import { quantityText } from "../widgets/dish-format.js";
+
+interface ListActions {
+  open: (table: TableState) => void;
+  card: (table: TableState) => TemplateResult;
+  collect?: FloorJobActions;
+  clear: (table: TableState) => void;
+  move?: (table: TableState) => void;
+  moving: (table: TableState) => boolean;
+  done?: (table: TableState, step: ServiceStepDue) => void;
+}
+
+function action(text: string, name: string, run: () => void, disabled = false): TemplateResult {
+  return html`<wt-button
+    variant="secondary"
+    .disabled=${disabled}
+    aria-label=${`${text} · ${name}`}
+    @click=${run}
+    >${text}</wt-button
+  >`;
+}
+
+function row(
+  table: TableState,
+  kind: string,
+  title: string,
+  detail: string,
+  time: string | undefined,
+  open: ListActions["open"],
+  button: TemplateResult | typeof nothing,
+  warning = false,
+): TemplateResult {
+  return html`<li
+    class="floor-job"
+    data-job=${kind}
+    data-job-table=${table.id}
+    ?data-job-warning=${warning}
+  >
+    <button class="floor-job-open" type="button" @click=${() => open(table)}>
+      <span class="floor-job-title"
+        >${title}${time === undefined ? nothing : html` <span class="floor-job-time">${time}</span>`}</span
+      >
+      <span class="floor-job-detail">${detail}</span>
+    </button>
+    ${button}
+  </li>`;
+}
+
+function tableDetails(table: TableState, name: string): string {
+  const { party } = table;
+  if (party === null) return name;
+  return [
+    name,
+    party.guestCount === null
+      ? null
+      : countText(party.guestCount, "floor.job_guests", "floor.job_guest"),
+    formatMoney(party.outstanding, currentLocale()),
+  ]
+    .filter((part) => part !== null)
+    .join(" · ");
+}
+
+export function floorJobList(
+  jobs: ReturnType<typeof floorJobs>,
+  now: number,
+  actions: ListActions,
+): TemplateResult {
+  const collect = actions.collect;
+  const collectedName = collect?.undoName;
+  return html`<div class="floor-jobs" data-floor-job-list>
+    <div class="floor-job-undo">
+      <span role="status"
+        >${collectedName === undefined ? nothing : fill(t("floor.job_collected_table"), { table: collectedName })}</span
+      >
+      ${collectedName === undefined ? nothing : action(t("expo.undo"), collectedName, () => collect!.undo(), collect!.busy)}
+    </div>
+    ${
+      jobs.stations.length === 0
+        ? nothing
+        : html`
+            <h2 class="floor-job-section">${t("floor.job_to_collect")}</h2>
+            ${repeat(
+              jobs.stations,
+              (rows) => rows[0]!.station.stationId,
+              (rows) => html`
+                <h3 class="floor-job-station">
+                  ${rows[0]!.station.stationName}
+                  <span
+                    >${countText(rows.length, "floor.job_table_count", "floor.job_table_one")}</span
+                  >
+                </h3>
+                <ul>
+                  ${repeat(
+                    rows,
+                    ({ table }) => table.id,
+                    (job) => {
+                      const { table, station, since, name } = job;
+                      const details =
+                        station.collection?.dishes.map(
+                          ({ name, quantity }) => `${quantityText(quantity)} ${name}`,
+                        ) ?? [];
+                      const minutes = Number.isFinite(since)
+                        ? collectedMinutes(since, now)
+                        : undefined;
+                      return row(
+                        table,
+                        "ready",
+                        name,
+                        details.length === 0 ? readyText(station.count) : details.join(" · "),
+                        minutes === undefined
+                          ? undefined
+                          : fill(t("floor.job_minutes"), { m: String(minutes) }),
+                        actions.open,
+                        collect && station.collection?.items?.length
+                          ? action(
+                              t("floor.job_collected"),
+                              name,
+                              () => collect.collect(job),
+                              collect.busy,
+                            )
+                          : nothing,
+                        minutes !== undefined && minutes >= station.readyWarningAfterMinutes,
+                      );
+                    },
+                  )}
+                </ul>
+              `,
+            )}
+          `
+    }
+    ${
+      jobs.other.length === 0
+        ? nothing
+        : html`
+            <h2 class="floor-job-section">${t("floor.job_other")}</h2>
+            <ul>
+              ${repeat(
+                jobs.other,
+                ({ kind, table }) => `${kind}:${table.id}`,
+                ({ table, kind, name, text, time }) => {
+                  const step = kind === "step" ? currentStep(table.signals, now) : null;
+                  const button =
+                    kind === "clearing"
+                      ? action(t("floor.job_cleared"), name, () => actions.clear(table))
+                      : kind === "moving" && actions.move
+                        ? action(
+                            t("floor.mark_moved"),
+                            name,
+                            () => actions.move!(table),
+                            actions.moving(table),
+                          )
+                        : step && actions.done
+                          ? action(t("floor.step_done"), name, () => actions.done!(table, step))
+                          : nothing;
+                  return row(
+                    table,
+                    kind,
+                    text,
+                    tableDetails(table, name),
+                    time,
+                    actions.open,
+                    button,
+                  );
+                },
+              )}
+            </ul>
+          `
+    }
+    <details class="floor-job-tables">
+      <summary>
+        ${countText(jobs.calm.length, "floor.job_seated_count", "floor.job_seated_one")}
+      </summary>
+      <div class="grid">${jobs.calm.map(actions.card)}</div>
+    </details>
+    <details class="floor-job-tables">
+      <summary>
+        ${countText(jobs.free.length, "floor.job_free_count", "floor.job_free_one")}
+      </summary>
+      <div class="grid">${jobs.free.map(actions.card)}</div>
+    </details>
+  </div>`;
+}
+
+export const floorJobListStyles = css`
+  .floor-jobs ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .floor-job-section {
+    margin: var(--wt-space-3) var(--wt-space-4) var(--wt-space-2);
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+    text-transform: uppercase;
+  }
+  .floor-job-station,
+  .floor-job-tables summary,
+  .floor-job-undo:not(:has(span:empty)) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--wt-color-surface);
+    margin: 0;
+    padding: var(--wt-space-2) var(--wt-space-4);
+    border-block-end: 1px solid var(--wt-color-border);
+  }
+  .floor-job-station {
+    font-size: var(--wt-font-size-md);
+  }
+  .floor-job-station span {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  .floor-job-undo:has(span:empty) {
+    display: none;
+  }
+  .floor-job {
+    --job-color: var(--wt-color-text-muted);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    min-block-size: calc(2 * var(--wt-space-6));
+    gap: var(--wt-space-2);
+    padding-inline-end: var(--wt-space-3);
+    border-inline-start: calc(1.5 * var(--wt-space-1)) solid var(--job-color);
+    border-block-end: 1px solid var(--wt-color-border);
+    background: var(--wt-color-surface);
+  }
+  .floor-job[data-job="ready"] {
+    --job-color: var(--wt-color-success);
+  }
+  .floor-job[data-job-warning] {
+    --job-color: var(--wt-color-warning);
+  }
+  .floor-job[data-job="forgotten"] {
+    --job-color: var(--wt-color-danger);
+  }
+  .floor-job:is(
+    [data-job="fire"],
+    [data-job="overdue"],
+    [data-job="waiting"],
+    [data-job="unavailable"],
+    [data-job="reserved"]
+  ) {
+    --job-color: var(--wt-color-warning);
+  }
+  .floor-job[data-job="bill"] {
+    --job-color: var(--wt-color-table-bill);
+  }
+  .floor-job:is([data-job="step"], [data-job="not-sent"], [data-job="delivery"]) {
+    --job-color: var(--wt-color-table-seated);
+  }
+  .floor-job-open {
+    align-self: stretch;
+    border: 0;
+    padding: var(--wt-space-2) var(--wt-space-3);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .floor-job-open:focus-visible,
+  .floor-job-tables summary:focus-visible {
+    outline: 1px solid var(--wt-color-focus);
+    outline-offset: -1px;
+  }
+  .floor-job-title {
+    display: block;
+    font-weight: var(--wt-font-weight-bold);
+  }
+  .floor-job-time {
+    color: var(--job-color);
+    margin-inline-start: var(--wt-space-1);
+    font-size: var(--wt-font-size-md);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .floor-job-detail {
+    display: block;
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-md);
+  }
+  .floor-job-tables summary {
+    cursor: pointer;
+    color: var(--wt-color-text-muted);
+    min-block-size: var(--wt-tap-min);
+  }
+  .floor-job-tables summary::after {
+    content: "›";
+  }
+  .floor-job-tables[open] summary::after {
+    transform: rotate(90deg);
+  }
+`;

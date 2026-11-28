@@ -1,0 +1,130 @@
+import type { ReactiveController, ReactiveControllerHost } from "lit";
+import type { TillApi } from "../api/client.js";
+import type { FloorCollectionJob } from "./floor-jobs.js";
+
+type Items = Parameters<TillApi["markServed"]>[1];
+export type FloorServeAnswer = (
+  partyId: string,
+  items: Items | null,
+  sent: number,
+  revision: number,
+) => void;
+
+interface Host extends ReactiveControllerHost {
+  api?: TillApi;
+  operatorSession: number;
+  isConnected: boolean;
+  canCollectFloorJobs: boolean;
+  floorServeAnswered?: FloorServeAnswer;
+  refreshFloorJobs?: () => Promise<boolean>;
+}
+
+interface Scope {
+  api: TillApi;
+  session: number;
+}
+
+interface Collection {
+  partyId: string;
+  items: Items;
+  revision: number;
+  name: string;
+}
+
+const UNDO_MS = 5_000;
+
+export class FloorJobActions implements ReactiveController {
+  #running?: Scope;
+  #undo?: { scope: Scope; collection: Collection; until: number };
+  #timer?: ReturnType<typeof setTimeout>;
+
+  constructor(
+    private readonly host: Host,
+    private readonly refusal: (cause: unknown) => void,
+  ) {
+    host.addController(this);
+  }
+
+  #current(scope: Scope): boolean {
+    return (
+      this.host.isConnected &&
+      this.host.api === scope.api &&
+      this.host.operatorSession === scope.session
+    );
+  }
+
+  get busy(): boolean {
+    return this.#running !== undefined && this.#current(this.#running);
+  }
+
+  get undoName(): string | undefined {
+    if (
+      this.#undo !== undefined &&
+      this.#current(this.#undo.scope) &&
+      this.#undo.until > Date.now()
+    )
+      return this.#undo.collection.name;
+    return undefined;
+  }
+
+  collect(job: FloorCollectionJob): void {
+    const { party } = job.table;
+    const items = job.station.collection?.items;
+    if (party === null || !items?.length) return;
+    void this.#send({ partyId: party.id, revision: party.revision, items, name: job.name }, false);
+  }
+
+  undo(): void {
+    if (this.undoName !== undefined) void this.#send(this.#undo!.collection, true);
+  }
+
+  hostDisconnected(): void {
+    this.#running = this.#undo = undefined;
+    clearTimeout(this.#timer);
+  }
+
+  async #send(collection: Collection, undo: boolean): Promise<void> {
+    const api = this.host.api;
+    if (api === undefined || !this.host.canCollectFloorJobs || this.busy) return;
+    const scope = { api, session: this.host.operatorSession };
+    this.#running = scope;
+    const current = () => this.#running === scope && this.#current(scope);
+    this.refusal(null);
+    this.host.requestUpdate();
+    const { partyId, items, revision } = collection;
+    try {
+      const command = { expectedPartyRevision: revision, submissionId: crypto.randomUUID() };
+      try {
+        const answer = undo
+          ? await api.unmarkServed(partyId, items, command)
+          : await api.markServed(partyId, items, command);
+        if (!current()) return;
+        this.host.floorServeAnswered?.(partyId, undo ? null : items, revision, answer.revision);
+        clearTimeout(this.#timer);
+        this.#undo = undo
+          ? undefined
+          : {
+              scope,
+              collection: { ...collection, revision: answer.revision },
+              until: Date.now() + UNDO_MS,
+            };
+        if (!undo)
+          this.#timer = setTimeout(() => {
+            this.#undo = undefined;
+            this.host.requestUpdate();
+          }, UNDO_MS);
+      } catch (error) {
+        if (current()) this.refusal(error);
+      }
+      if (current()) {
+        this.host.requestUpdate();
+        await this.host.refreshFloorJobs?.();
+      }
+    } finally {
+      if (this.#running === scope) {
+        this.#running = undefined;
+        this.host.requestUpdate();
+      }
+    }
+  }
+}

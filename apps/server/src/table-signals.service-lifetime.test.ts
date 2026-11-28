@@ -160,6 +160,69 @@ async function expectedSignals(
   ];
 }
 
+describe("the Floor’s station collection rows", () => {
+  const rowsFor = async (order: { partyId: string; billId: string }) => {
+    const { table } = await signalsOf(order);
+    return table.find((signal) => signal.kind === "ready")?.byStation ?? [];
+  };
+
+  it("names the active quantity left and sends the exact amount after a cancellation and partial serve", async () => {
+    const order = await fixture({ cancelled: 1000, served: 1000 });
+    const { lines } = await snapshot(order.billId);
+    expect(await rowsFor(order)).toMatchObject([
+      {
+        stationId: venue.stationId,
+        collection: {
+          dishes: [{ name: "Pizza", quantity: "1.000" }],
+          items: [{ lineId: lines[0]!.id, quantity: "1.000" }],
+        },
+      },
+    ]);
+  });
+
+  it("names a ready extra at its own station and leaves split preparations to the order", async () => {
+    const order = await fixture({ extras: true, cancelled: 1000, served: 1000 });
+    const rows = await rowsFor(order);
+    expect(rows).toHaveLength(2);
+    expect(rows.find((row) => row.stationId === extraStationId)?.collection).toEqual({
+      dishes: [{ name: "Olives", quantity: "2.000" }],
+      items: null,
+    });
+    expect(rows.find((row) => row.stationId === venue.stationId)?.collection).toEqual({
+      dishes: [{ name: "Pizza", quantity: "1.000" }],
+      items: null,
+    });
+  });
+
+  it("keeps the ready parent visible when an extra is still held", async () => {
+    const order = await fixture({ extras: true });
+    const extra = (await snapshot(order.billId)).lines[1]!;
+    await inTx(venue, (tx) =>
+      tx
+        .update(ticketItems)
+        .set({ state: "queued", readyAt: null, firedAt: null, requestedAt: null })
+        .where(eq(ticketItems.workingOrderLineId, extra.id)),
+    );
+    expect(await rowsFor(order)).toMatchObject([
+      {
+        stationId: venue.stationId,
+        collection: { dishes: [{ name: "Pizza", quantity: "3.000" }], items: null },
+      },
+    ]);
+  });
+});
+
+function withCollection(signals: Awaited<ReturnType<typeof expectedSignals>>) {
+  return signals.map((signal) =>
+    "byStation" in signal
+      ? {
+          ...signal,
+          byStation: signal.byStation!.map((row) => ({ ...row, collection: expect.any(Object) })),
+        }
+      : signal,
+  );
+}
+
 describe("A773 no dispatch state — remaining kitchen signals", () => {
   it.each([
     { name: "live food", count: 3 },
@@ -180,7 +243,7 @@ describe("A773 no dispatch state — remaining kitchen signals", () => {
     const before = await snapshot(order.billId);
     const expected = await expectedSignals(count, "ready", order.at);
 
-    expect(await signalsOf(order)).toEqual({ bill: expected, table: expected });
+    expect(await signalsOf(order)).toEqual({ bill: expected, table: withCollection(expected) });
     expect(await snapshot(order.billId)).toEqual(before);
   });
 
@@ -191,7 +254,7 @@ describe("A773 no dispatch state — remaining kitchen signals", () => {
     const order = await fixture({ ...options, state: "preparing" });
     const expected = await expectedSignals(count, "preparing");
 
-    expect(await signalsOf(order)).toEqual({ bill: expected, table: expected });
+    expect(await signalsOf(order)).toEqual({ bill: expected, table: withCollection(expected) });
   });
 
   it.each([
@@ -209,7 +272,7 @@ describe("A773 no dispatch state — remaining kitchen signals", () => {
       expect(before.items.map((item) => item.stationId).sort()).toEqual(
         [venue.stationId, extraStationId].sort(),
       );
-      expect(await signalsOf(order)).toEqual({ bill: expected, table: expected });
+      expect(await signalsOf(order)).toEqual({ bill: expected, table: withCollection(expected) });
       expect(await snapshot(order.billId)).toEqual(before);
     },
   );

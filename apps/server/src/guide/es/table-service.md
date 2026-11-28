@@ -1025,6 +1025,12 @@ Consulta el mapa para ver tu siguiente tarea. Recoge primero los platos listos. 
 su tiempo debajo del nombre de la mesa, cuando haya espacio. El mapa usa el nombre corto de la mesa
 cuando cabe mejor. Abre los detalles de la mesa para ver las demás tareas.
 
+En una pantalla estrecha, abre **Lista** para ver las tareas de la zona. **Para recoger** agrupa las
+mesas por estación de preparación y muestra primero la que más lleva esperando. Comprueba los platos
+y las cantidades y toca **Recogido** cuando ya los hayas servido. Si lo has pulsado por error, toca
+**Deshacer**. Toca la fila para abrir la mesa. Consulta **Otras tareas** o despliega uno de los
+recuentos para encontrar una mesa ocupada o libre.
+
 Toca **Lista** o **Mapa** para cambiar la vista. En una pantalla estrecha, el botón está abajo. El dispositivo guarda tu elección para cada zona, así
 que la zona se abre igual la próxima vez, y cambiar una zona no cambia las demás. Una zona que no
 has cambiado se abre como mapa cuando tiene mesas colocadas en su plano, y como lista cuando no

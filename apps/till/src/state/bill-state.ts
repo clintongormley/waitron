@@ -1,13 +1,14 @@
 import type { HeldOrder } from "../api/orders-api.js";
 import {
   MONEY_SCALE,
+  QUANTITY_SCALE,
   compareDecimal,
   decimal,
   isZeroDecimal,
   subtractDecimal,
   toScale,
 } from "@waitron/shared";
-import type { PartyBill } from "../api/floor-api.js";
+import type { MealEndUnservedDish, PartyBill } from "../api/floor-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { fill, t } from "../i18n/t.js";
 import { moneyPlus, type RefundAsk } from "./bill-payment.js";
@@ -271,4 +272,24 @@ export function counterPaymentWindow(
   const row = waiting.find((order) => order.id === id);
   if (row !== undefined) return row.invoiceNumber === undefined;
   return collecting && !(stored?.orderId === id && stored.invoiced === true);
+}
+
+export function unservedAfterServe(
+  unserved: readonly MealEndUnservedDish[],
+  items: readonly { lineId: string; quantity: string }[],
+  listedRevision: number | undefined,
+  sentRevision: number,
+): MealEndUnservedDish[] {
+  if (listedRevision !== sentRevision) return [];
+  return unserved.flatMap((dish) => {
+    const left = items
+      .filter((item) => item.lineId === dish.lineId)
+      .reduce(
+        (rest, item) => subtractDecimal(rest, decimal(item.quantity)),
+        decimal(dish.quantity),
+      );
+    return compareDecimal(left, decimal("0")) > 0
+      ? [{ ...dish, quantity: toScale(left, QUANTITY_SCALE) }]
+      : [];
+  });
 }

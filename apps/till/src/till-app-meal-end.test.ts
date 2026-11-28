@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { clockUnusableText, overLimitText, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { TillApi } from "./api/client.js";
 import type { EndedMeal, EndMealRequest, PartyBill } from "./api/floor-api.js";
 import type { TabLine } from "./api/kitchen-api.js";
+import { unservedAfterServe } from "./state/bill-state.js";
 import type { CapabilityFlag } from "./layout.js";
 import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import {
@@ -26,6 +27,8 @@ import {
   till,
   type,
 } from "../test/bill-pay-app.js";
+
+vi.mock(import("./state/bill-state.js"), { spy: true });
 
 /** How long a send that gets no answer is given to be sent again. The resends wait real time. */
 const GIVE_UP_MS = 10_000;
@@ -2268,6 +2271,53 @@ describe("till-app: Print the bill with dishes not served", () => {
       [{ lineId: "line-1", quantity: "1" }],
       [{ lineId: "line-1", quantity: "0.5" }],
     ]);
+  });
+
+  it("passes a Floor collection for the bill's party through the open meal-end list", async () => {
+    onTestFinished(resetPage);
+    await pageAt(390, 844);
+    const shown = heldTable();
+    const items = [{ lineId: "line-1", quantity: "1.000" }];
+    shown.signals = [
+      {
+        kind: "ready",
+        byStation: [
+          {
+            stationId: "bar",
+            stationName: "Bar",
+            count: 1,
+            oldestReadyAt: null,
+            readyWarningAfterMinutes: 3,
+            collection: { dishes: [{ name: "Paella", quantity: "1.000" }], items },
+          },
+        ],
+      },
+    ];
+    const { el } = await openBill({
+      getTill: vi
+        .fn()
+        .mockResolvedValue({
+          ...till,
+          formFactor: "phone-portrait",
+          capabilities: ["print-receipt", "hand-over-orders"],
+        }),
+      getDeviceIdentity: vi
+        .fn()
+        .mockResolvedValue({ deviceId: "floor-meal-end", formFactor: "phone-portrait" }),
+      getTablesState: vi.fn().mockResolvedValue([shown]),
+      endMeal: vi.fn().mockRejectedValue(unservedRefusal),
+    });
+    await printBill(el);
+    expect(warning(el)).not.toBeNull();
+    vi.mocked(unservedAfterServe).mockClear();
+
+    emit(shell(el), "screen-select", { screen: "floor" });
+    await flush(el, 6);
+    const action = floor(el).shadowRoot!.querySelector<HTMLElement>('[data-job="ready"] wt-button');
+    expect(action).not.toBeNull();
+    action!.click();
+    await flush(el, 6);
+    expect(unservedAfterServe).toHaveBeenCalledExactlyOnceWith(unservedRefusal.dishes, items, 3, 3);
   });
 
   it("takes the list down once the table changes after it, so Print anyway is never sent over dishes it did not list", async () => {

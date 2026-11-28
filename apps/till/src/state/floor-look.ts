@@ -271,7 +271,7 @@ function oldestLateDish(tables: readonly TableState[], kind: "forgotten" | "over
     .sort((a, b) => stamp(a.waitingSince) - stamp(b.waitingSince))[0];
 }
 
-function mapJob(
+export function floorJob(
   kind: MapKind | undefined,
   members: readonly TableState[],
   now: number,
@@ -371,8 +371,7 @@ function mapJob(
   }
 }
 
-function jobMinuteStart(table: TableState, now: number): number {
-  const kind = mapKinds(table, now)[0];
+function jobMinuteStart(table: TableState, now: number, kind = mapKinds(table, now)[0]): number {
   switch (kind) {
     case "ready":
       return stamp(oldestStation([table])?.oldestReadyAt);
@@ -391,8 +390,8 @@ function jobMinuteStart(table: TableState, now: number): number {
   }
 }
 
-export function nextMapJobMinute(table: TableState, now: number): number {
-  const start = jobMinuteStart(table, now);
+export function nextMapJobMinute(table: TableState, now: number, kind?: MapKind): number {
+  const start = jobMinuteStart(table, now, kind);
   return start + (elapsedMinutes(start, now) + 1) * 60_000;
 }
 
@@ -452,7 +451,7 @@ export function mapLook(members: readonly TableState[], now: number): MapLook {
     outline: outlineOf(kinds, members, now),
     pulse: PULSES.find((pulse) => kinds.includes(pulse)) ?? null,
     cue: top === undefined ? null : kindCue(top, members, now),
-    job: mapJob(top, members, now),
+    job: floorJob(top, members, now),
     top,
     kinds,
     description: describe(kinds, members, now),
