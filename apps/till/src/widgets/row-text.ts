@@ -57,22 +57,6 @@ export const openRowBox = css`
   box-shadow: none;
 `;
 
-/** An opened new row's outlined buttons: the declarations for their rule. */
-export const openRowAction = css`
-  box-sizing: border-box;
-  height: var(--wt-tap-min);
-  margin: 0;
-  padding: 0 var(--wt-space-3);
-  border: 1px solid var(--wt-color-border);
-  border-radius: var(--wt-radius-md);
-  background: var(--wt-color-surface);
-  color: var(--wt-color-text);
-  font: inherit;
-  font-size: var(--wt-font-size-md);
-  font-weight: var(--wt-font-weight-bold);
-  cursor: pointer;
-`;
-
 /** The nearest ancestor of `element` that scrolls, across shadow roots, else the page. */
 export function scrollAreaOf(element: Element): Element {
   const scroller = scrollAncestors(element).find((node): node is Element => {
