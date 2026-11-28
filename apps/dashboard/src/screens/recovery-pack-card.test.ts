@@ -1182,29 +1182,34 @@ describe("making a pack", () => {
       expect(api.markRecoveryPackReceived.mock.calls).toEqual([[2]]);
     });
 
-    it("re-reads a late receipt for a previously offered pack without replacing the current links", async () => {
-      const api = stubApi(STATES.none);
-      api.makeRecoveryPack
-        .mockResolvedValueOnce({ pdf: pdf(), number: 1, madeAt: MADE_AT })
-        .mockResolvedValueOnce({ pdf: pdf(), number: 2, madeAt: MADE_AT });
-      const first = deferred<void>();
-      api.markRecoveryPackReceived.mockReturnValueOnce(first.promise);
-      const el = await mount(api);
-      const opening = await openDialog(el);
-      const closed = dialogClosed(opening.wt);
-      opening.make();
-      await closed;
-      expect(download(el)?.download).toBe("waitron-recovery-pack-1.pdf");
-      (await openDialog(el)).make();
-      await expect.poll(() => download(el)?.download).toBe("waitron-recovery-pack-2.pdf");
-      await settle(el);
-      await openDialog(el);
-      const reads = api.getRecoveryPackStatus.mock.calls.length;
-      first.resolve();
-      await expect.poll(() => api.getRecoveryPackStatus.mock.calls.length).toBeGreaterThan(reads);
-      expect(download(el)?.download).toBe("waitron-recovery-pack-2.pdf");
-      expect(words(el.shadowRoot!.querySelector("[data-test=pack-ready]"))).toContain("2");
-    });
+    it.each(["succeeds", "fails"] as const)(
+      "re-reads the status when an older offer's receipt %s without disturbing the current links",
+      async (receipt) => {
+        const api = stubApi(STATES.none);
+        api.makeRecoveryPack
+          .mockResolvedValueOnce({ pdf: pdf(), number: 1, madeAt: MADE_AT })
+          .mockResolvedValueOnce({ pdf: pdf(), number: 2, madeAt: MADE_AT });
+        const first = deferred<void>();
+        api.markRecoveryPackReceived.mockReturnValueOnce(first.promise);
+        const el = await mount(api);
+        const opening = await openDialog(el);
+        const closed = dialogClosed(opening.wt);
+        opening.make();
+        await closed;
+        expect(download(el)?.download).toBe("waitron-recovery-pack-1.pdf");
+        (await openDialog(el)).make();
+        await expect.poll(() => download(el)?.download).toBe("waitron-recovery-pack-2.pdf");
+        await settle(el);
+        await openDialog(el);
+        const reads = api.getRecoveryPackStatus.mock.calls.length;
+        if (receipt === "succeeds") first.resolve();
+        else first.reject(new Error("Receipt request failed"));
+        await expect.poll(() => api.getRecoveryPackStatus.mock.calls.length).toBeGreaterThan(reads);
+        expect(download(el)?.download).toBe("waitron-recovery-pack-2.pdf");
+        expect(words(el.shadowRoot!.querySelector("[data-test=pack-ready]"))).toContain("2");
+        expect(api.markRecoveryPackReceived.mock.calls).toEqual([[1], [2]]);
+      },
+    );
   });
 
   it("tells the screen when Make is pressed", async () => {

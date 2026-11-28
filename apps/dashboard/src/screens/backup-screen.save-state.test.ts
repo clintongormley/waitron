@@ -359,3 +359,30 @@ it.each(["initial turn-on", "settings editor"] as const)(
     expect(q(el, "[data-test=apply]")).toBeNull();
   },
 );
+
+it.each(["running", "reopened"] as const)(
+  "withdraws the unchanged backup retry when the screen is %s",
+  async (outcome) => {
+    const { el, api } = await openConfigure();
+    vi.mocked(api.applyBackup).mockResolvedValueOnce({
+      ...OFF_WITH_KEY,
+      reloadErrorCode: "backup.reload_in_progress",
+    });
+    await typeInto("destination", "/mnt/usb/waitron")(el);
+    await press(el, "apply");
+    await vi.waitFor(() => expect(q(el, "[data-test=reload-failed]")).not.toBeNull());
+    expect(await state(el, "apply")).toEqual(ready);
+
+    if (outcome === "running") {
+      vi.mocked(api.getBackupStatus).mockResolvedValue(ENABLED);
+      api.liveData.invalidate([{ type: "backup_status" }]);
+      await vi.waitFor(() => expect(q(el, "[data-test=apply]")).toBeNull());
+    } else {
+      const host = el.parentElement!;
+      el.remove();
+      host.append(el);
+      await vi.waitFor(async () => expect(await state(el, "apply")).toEqual(quiet));
+    }
+    expect(q(el, "[data-test=reload-failed]")).toBeNull();
+  },
+);
