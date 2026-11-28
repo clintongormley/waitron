@@ -29,7 +29,7 @@ import { libraryImageName, seedLibraryImages } from "../test/library-images.js";
 
 const fx = useMenuDb();
 beforeEach(() => seedLibraryImages(fx.db, "coffee.webp"));
-let input: Omit<ProductEditorInput, "vatClass">;
+let input: ProductEditorInput;
 
 beforeEach(async () => {
   await seedTaxpayer(fx.db);
@@ -1377,7 +1377,7 @@ it("preserves a variant's later availability on its own page and restores it exp
   expect(restored.available).toBe(true);
 });
 it("creates available products and variants when their save flags are absent", async () => {
-  const body: Omit<ProductEditorSaveBody, "vatClass"> = { ...input };
+  const body: ProductEditorSaveBody = { ...input };
   delete body.available;
   const variants: ProductEditorSaveBody["variants"] = structuredClone(input.variants);
   for (const variant of variants) delete variant.available;

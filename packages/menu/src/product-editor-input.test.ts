@@ -6,7 +6,7 @@ const unitId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const categoryId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const extrasListId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const optionsListId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
-const input: Omit<ProductEditorInput, "vatClass"> = {
+const input: ProductEditorInput = {
   name: "Coffee",
   customerName: { en: "Coffee", es: "Café" },
   // Not the column default, so a parser that dropped the field and let storage default it fails.
@@ -135,7 +135,7 @@ it.each([true, false])(
   },
 );
 it("keeps omitted availability absent on the product and its listed variants", () => {
-  const body: Omit<ProductEditorSaveBody, "vatClass"> = { ...input };
+  const body: ProductEditorSaveBody = { ...input };
   delete body.available;
   const variant = {
     name: "Small",
