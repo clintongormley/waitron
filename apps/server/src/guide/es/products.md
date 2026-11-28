@@ -457,8 +457,9 @@ Elige **Cambiar…** en **Estilo** para probar un estilo en la vista previa. Par
 pulsa **Usar estilo** y luego **Guardar** en la pestaña. Elige **Usar el estilo predeterminado
 del local** para seguir el estilo del local.
 
-Pulsa **Añadir un logotipo** para elegir una imagen de la biblioteca. En **Nombres de los platos**
-y **Líneas** puedes probar las mayúsculas y las líneas entre platos. Elige Noto Sans para los
+En **Logotipo**, pulsa **Añadir un logotipo** para mostrar una imagen de la biblioteca en lugar
+del nombre de la carta. En **Nombres de los platos** y **Líneas** puedes probar las mayúsculas
+y las líneas entre platos. Elige Noto Sans para los
 títulos, el texto o ambos. Antes de pulsar **Guardar estilo**, comprueba qué otras cartas
 comparten el estilo. Si elegiste otro estilo, guarda la pestaña para aplicarlo. Elige **Guardar
 como estilo nuevo…** para dar un nombre a otro estilo y aplicarlo a esta carta en el momento.

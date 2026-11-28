@@ -16,6 +16,7 @@ export const customerMenuPageStyles = [
       --wt-menu-text-font-adjust: none;
       --wt-menu-heading-font-adjust: none;
       --wt-menu-entry-weight: var(--wt-font-weight-bold);
+      --wt-menu-dish-line: var(--wt-color-border);
       --wt-menu-current-section-text: var(--wt-color-primary-text);
       background: var(--wt-color-bg);
       color: var(--wt-color-text);
@@ -37,16 +38,17 @@ export const customerMenuPageStyles = [
       display: grid;
       gap: var(--wt-space-3);
     }
-    .title-row .menu-logo {
-      flex: none;
-      inline-size: calc(var(--wt-space-6) * 3);
-      block-size: calc(var(--wt-space-6) * 2);
+    .menu-logo {
+      display: block;
+      inline-size: auto;
+      max-inline-size: min(100%, calc(var(--wt-space-6) * 7));
+      block-size: calc(1.65 * var(--wt-font-size-xl));
       object-fit: contain;
-      border-radius: 0;
     }
     header .menu-title {
       margin: 0;
       margin-inline-end: auto;
+      min-inline-size: 0;
       font-size: calc(1.65 * var(--wt-font-size-xl));
     }
     .title-row {
@@ -184,7 +186,7 @@ export const customerMenuPageStyles = [
       gap: var(--wt-space-3);
     }
     article[data-dish-lines] .dish:has(+ .dish) {
-      border-block-end: 1px solid var(--wt-color-border);
+      border-block-end: 1px solid var(--wt-menu-dish-line);
       padding-block-end: var(--wt-space-3);
     }
     article[data-uppercase-names] :is(.entry-name, .detail .menu-title) {
@@ -204,6 +206,15 @@ export const customerMenuPageStyles = [
       text-align: start;
       cursor: pointer;
     }
+    .entry-tail {
+      display: inline-block;
+      max-inline-size: 100%;
+    }
+    .entry-tail .declarations {
+      font-size: var(--wt-font-size-md);
+      font-weight: var(--wt-font-weight-normal);
+      text-transform: none;
+    }
     .entry-name:hover,
     .entry-name:focus-visible {
       text-decoration: underline;
@@ -221,7 +232,7 @@ export const customerMenuPageStyles = [
       --wt-button-padding-inline: var(--wt-space-2);
       margin-inline-start: calc(-1 * var(--wt-space-3));
     }
-    img {
+    :is(.dish, .detail-lead) img {
       display: block;
       inline-size: min(84px, 24cqi);
       aspect-ratio: 1;
@@ -328,7 +339,7 @@ export const customerMenuPageStyles = [
     }
     @container (min-width: 640px) {
       article[data-dish-lines] .dish {
-        border-block-end: 1px solid var(--wt-color-border);
+        border-block-end: 1px solid var(--wt-menu-dish-line);
         padding-block-end: var(--wt-space-3);
       }
       article {
@@ -373,7 +384,7 @@ export const customerMenuPageStyles = [
         flex-basis: 100%;
         order: 1;
       }
-      img {
+      :is(.dish, .detail-lead) img {
         grid-row: 1;
         inline-size: 100%;
         aspect-ratio: 4 / 3;

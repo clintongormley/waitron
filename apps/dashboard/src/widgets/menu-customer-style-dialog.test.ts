@@ -92,7 +92,7 @@ it("keeps capitals and dish lines in the draft and saves the selected settings",
   const { saveCustomerStyle } = await mount({ getCustomerStyle: async () => stored({}, []) });
   await openEditor();
   await expect.element(saveButton()).toBeDisabled();
-  await page.getByRole("radio", { name: "Capitals", exact: true }).click();
+  await page.getByRole("radio", { name: "CAPITALS", exact: true }).click();
   await page.getByRole("radio", { name: "Between dishes", exact: true }).click();
   await expect.element(saveButton()).toBeEnabled();
   await saveButton().click();
@@ -112,6 +112,9 @@ it("previews and saves the selected logo and clears a removed draft logo", async
   });
   await openEditor();
   const logo = el.shadowRoot!.querySelector("dashboard-image-upload")!;
+  const field = page.getByRole("group", { name: "Logo", exact: true });
+  await expect.element(field, { timeout: 1000 }).toBeVisible();
+  expect(field.element().contains(logo)).toBe(true);
   const choose = (image: string | null) =>
     logo.dispatchEvent(
       new CustomEvent("image-changed", { detail: { image }, bubbles: true, composed: true }),

@@ -89,6 +89,18 @@ export class MenuCustomerStyleDialog extends LitElement {
         align-content: start;
         gap: var(--wt-space-3);
       }
+      .logo-field {
+        border: 0;
+        margin: 0;
+        min-inline-size: 0;
+        padding: 0;
+      }
+      .logo-field legend {
+        padding: 0;
+        margin-block-end: var(--wt-space-1);
+        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-medium);
+      }
       .fields p:not(.warning) {
         margin: 0;
       }
@@ -526,7 +538,8 @@ export class MenuCustomerStyleDialog extends LitElement {
           ${this.#swatches(tokens)}
           ${names ? html`<span class="style-label">${fill("customer_menu.style.affected", { menus: names })}</span>` : nothing}
         </div>
-        <div>
+        <fieldset class="logo-field">
+          <legend>${t("appearance.logo")}</legend>
           <dashboard-image-upload
             name="logoImage"
             venue-logo
@@ -541,7 +554,7 @@ export class MenuCustomerStyleDialog extends LitElement {
             }}
           ></dashboard-image-upload>
           ${logoError ? html`<p class="error" data-field-error="logoImage">${logoError}</p>` : nothing}
-        </div>
+        </fieldset>
         <div class="fonts">${this.#font("headingFont")} ${this.#font("textFont")}</div>
         <p>${t("customer_menu.style.default_colour")}</p>
         ${this.#color("pageColor", page, errors.pageColor ?? "")}

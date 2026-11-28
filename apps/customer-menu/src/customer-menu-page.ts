@@ -426,13 +426,25 @@ export class CustomerMenuPage extends LitElement {
     button.focus({ preventScroll: true });
   }
 
-  #entryName(member: MenuEntry) {
+  #entryName(member: MenuEntry, words?: Words) {
+    const hasDeclarations =
+      member.kind === "product" &&
+      words &&
+      (member.dietary.length || Object.keys(member.allergens ?? {}).length);
+    const finalWord = hasDeclarations ? member.name.match(/\S+$/) : null;
     return html`<button
       class="entry-name"
       type="button"
+      aria-label=${finalWord ? member.name : nothing}
       @click=${(event: MouseEvent) => void this.#openDetail(member, event)}
     >
-      ${member.name}
+      ${
+        finalWord && member.kind === "product" && words
+          ? html`${member.name.slice(0, finalWord.index)}<span class="entry-tail"
+                >${finalWord[0]} ${declarations(member, words)}</span
+              >`
+          : member.name
+      }
     </button>`;
   }
 
@@ -578,9 +590,7 @@ export class CustomerMenuPage extends LitElement {
               return html`<div class="dish">
                 <div>
                   <div class="dish-heading">
-                    <div class="dish-name">
-                      ${this.#entryName(member)} ${declarations(member, words)}
-                    </div>
+                    <div class="dish-name">${this.#entryName(member, words)}</div>
                     ${member.description ? html`<p class="description">${member.description}</p>` : nothing}
                     ${hasCautionedChoice(member, this.excluded) ? html`<p class="description" lang=${words.language}>${words.text.checkChoices}</p>` : nothing}
                     <p class="price">${dishPrice(member, menu.language)}</p>
@@ -638,8 +648,11 @@ export class CustomerMenuPage extends LitElement {
       <div ?hidden=${detail !== undefined}>
         <header>
           <div class="title-row">
-            ${logo ? html`<img class="menu-logo" src=${logo} alt="" fetchpriority="high" />` : nothing}
-            ${staticHtml`<${titleTag} class="menu-title">${menu.name}</${titleTag}>`}
+            ${staticHtml`<${titleTag} class="menu-title">${
+              logo
+                ? html`<img class="menu-logo" src=${logo} alt=${menu.name} fetchpriority="high" />`
+                : menu.name
+            }</${titleTag}>`}
             <slot name="header-actions"></slot>
           </div>
           <search lang=${words.language}>
