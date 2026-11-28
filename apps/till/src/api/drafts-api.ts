@@ -1,5 +1,5 @@
 import type { AllergyPatch } from "@waitron/module";
-import type { OptionSelection, ExtraSelection, Dining } from "@waitron/shared";
+import type { OptionSelection, ExtraSelection, Dining, ServedSetMenuCopy } from "@waitron/shared";
 import type { TillCourse } from "./device-session-api.js";
 import type { GroupLine, GroupRelease, OrderGroup, TabLine, PrintProblem } from "./kitchen-api.js";
 import type { GroupCommand, BillEditExpected, BillEditState, SaleLine } from "./order-types.js";
@@ -119,6 +119,30 @@ export interface PartyDraftSnapshot {
   billEdits: BillEditState[];
 }
 
+export interface DraftPreview {
+  billId: string;
+  billRevision: number;
+  draftId: string | null;
+  draftRevision: number | null;
+  exact: boolean;
+  total: string;
+  menus: { key: string; setMenuId: string; menuVersionId: string; charge: string }[];
+  copies: {
+    setMenuId: string;
+    versionId: string;
+    name: string;
+    terms: ServedSetMenuCopy["terms"];
+  }[];
+  lines: DraftPreviewLine[];
+}
+
+export type DraftPreviewLine = ({ lineId: string } | { draftLineId: string; portion: number }) & {
+  quantity: string;
+  charge: string;
+  setMenu: { key: string; place: number | null } | null;
+  extras: { charge: string }[];
+};
+
 export interface DraftTakeover {
   revision: number;
   expectedEdit: BillEditExpected;
@@ -225,6 +249,18 @@ export class DraftsApi extends PaymentsApi {
   /** Saved outboxes and every bill's editing state, read together. */
   listDrafts(partyId: string, options: ReadOptions = {}): Promise<PartyDraftSnapshot> {
     return this.#request(`/api/parties/${partyId}/drafts`, "GET", undefined, options.signal);
+  }
+  getDraftPreview(
+    partyId: string,
+    billId: string,
+    options: ReadOptions = {},
+  ): Promise<DraftPreview> {
+    return this.#request(
+      `/api/parties/${partyId}/bills/${billId}/draft-preview`,
+      "GET",
+      undefined,
+      options.signal,
+    );
   }
   /** Every open and presented bill of this party, with its dishes and balance. */
   getSplitSources(partyId: string, options: ReadOptions = {}): Promise<SplitSources> {

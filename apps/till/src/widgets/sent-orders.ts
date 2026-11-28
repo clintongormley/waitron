@@ -6,7 +6,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { keyed } from "lit/directives/keyed.js";
 import { baseStyles, Gestures, preventTouchContextMenu, visuallyHiddenStyles } from "@waitron/ui";
 import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
-import { decimal, formatMoney, type BillSetMenuState } from "@waitron/shared";
+import { decimal, formatMoney, sumDecimals, type BillSetMenuState } from "@waitron/shared";
 import type {
   CurrentOrderRow,
   CurrentOrders,
@@ -24,7 +24,8 @@ import {
   sentSections,
 } from "../state/sent-sections.js";
 import { sentMenuDishes } from "../state/set-menus.js";
-import { setMenuTag, setMenuTagStyles } from "./set-menu-presentation.js";
+import type { CoursePrice } from "../state/table-set-menu-bill.js";
+import { coursePriceText, setMenuTag, setMenuTagStyles } from "./set-menu-presentation.js";
 import {
   delayUntil,
   fireWarningAge,
@@ -99,6 +100,7 @@ export class TillSentOrders extends LitElement {
   /** The bill's lines, which say which rows are identical portions; none known groups none. */
   @property({ attribute: false }) lines: readonly TabLine[] = [];
   @property({ attribute: false }) setMenus: BillSetMenuState | null = null;
+  @property({ attribute: false }) coursePrices?: ReadonlyMap<string, CoursePrice>;
   #setMenuDishes = new Map<string, { setMenuId: string; price: string }>();
 
   static override styles = [
@@ -653,7 +655,7 @@ export class TillSentOrders extends LitElement {
     return formatMoney(decimal(value), currentLocale());
   }
   #marks(row: CurrentOrderRow): TemplateResult {
-    return html`${nutritionIcons(row.nutrition?.allergens, nutritionDietLabels(undefined, row.nutrition?.dietaryDeclarations))}${setMenuTag(this.#setMenuDishes.get(row.lineId)?.price)}${allergyMark(this.allergy, { kind: "working", id: row.lineId })}`;
+    return html`${nutritionIcons(row.nutrition?.allergens, nutritionDietLabels(undefined, row.nutrition?.dietaryDeclarations))}${this.coursePrices === undefined ? setMenuTag(this.#setMenuDishes.get(row.lineId)?.price) : nothing}${allergyMark(this.allergy, { kind: "working", id: row.lineId })}`;
   }
   #courseNames(section: SentSection): string {
     const names = this.#model()?.courseNames;
@@ -771,7 +773,7 @@ export class TillSentOrders extends LitElement {
               heading: section.title.state,
               now,
               heldNow: this.#heldNow(),
-              price: this.#money(row.amount),
+              ...this.#rowPrice(row),
               marks: this.#marks(row.lead.row),
               press: (event) => this.#pressLine(row, event),
               open: (event) => this.#clickRow(row, event),
@@ -811,6 +813,19 @@ export class TillSentOrders extends LitElement {
         if (this.#fromOpenRow(row, opening, event)) this.#info(row);
       },
     });
+  }
+  #rowPrice(row: SentRow) {
+    const total = { price: this.#money(row.amount), inMenu: false };
+    const prices = [...new Set(row.slices.map(({ row: slice }) => slice.lineId))].map((id) =>
+      this.coursePrices?.get(id),
+    );
+    if (prices.some((price) => price === undefined)) return total;
+    const covered = prices.every((price) => price!.covered);
+    const amount =
+      row.state === "cancelled_charged"
+        ? decimal(row.amount)
+        : sumDecimals(prices.map((price) => price!.amount));
+    return { price: coursePriceText({ amount, covered }), inMenu: covered && Number(amount) === 0 };
   }
   #reminder(model: SentModel): TemplateResult | typeof nothing {
     const reminder = model.reminder;

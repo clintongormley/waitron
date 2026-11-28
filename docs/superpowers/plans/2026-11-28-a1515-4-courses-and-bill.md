@@ -30,7 +30,8 @@ to their own slices. Lane N's open #4581 changes sent rows. Build on main and ke
   including the current draft, and uses the same estimate as the foot until a matching quote
   arrives. Unsent dishes carry “not sent yet”. Send can still proceed. When the active grouping has no set menu,
   show Courses alone and retain the existing inexact notice if needed. Any bill change starts on
-  Courses. Use `d` 2 for the menu foot and the approved §2a view switch below the bill picker.
+  Courses. Use the approved §2a view switch below the bill picker and reuse the existing phone
+  controls (watcher, 28 November 23:33 CET). Lanes N and C own the three-button layout.
 - [ ] Put switch markup, token styles and the Comp choice in `screens/table-set-menu-views.ts`.
   Keep the screen within its 7,500-line cap by removing its old summary, the summary's
   `help.order.set_menus` badge, menu-price helpers and markup it hands to the new file. Reuse the

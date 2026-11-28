@@ -701,13 +701,13 @@ la cuenta los agrupa en los menús más baratos que encuentra. Cobra a la carta 
 fuera. La carpeta de un menú muestra qué platos incluye y cuáles tienen suplemento: ábrela
 desde la cuadrícula o escribe su nombre en **Buscar en la carta** y pulsa el resultado.
 
-En una mesa, un plato sin agrupar muestra su propio precio con los extras de pago hasta que lo
-envías. El total del pedido puede bajar si el plato pasa a formar parte de un menú.
+En **Pedido**, usa **Platos** para enviar y marchar los platos. Un plato cubierto muestra
+**en el menú** o el importe que añade por un suplemento o extras de pago. Abre **Cuenta**
+para ver cada menú, sus platos y los sitios por pedir, seguidos de los platos a la carta.
+El total incluye los platos que has añadido y aún están sin enviar.
 
-Abre el resumen de menús en **Pedido** para ver qué platos lleva cada menú y qué sitios quedan
-libres. Para invitar o hacer un descuento en un menú, pulsa **Descuento…** en él dentro del
-resumen. Un plato al que invitas o haces un descuento sale de su menú y se cobra a la carta, menos
-lo que le descuentas. Un menú no se puede anular: anula o mueve sus platos.
+Para invitar a un menú, abre su línea y pulsa **Descuento…**. Para anular o mover algo
+de un menú, elige el plato en **Platos**.
 
 Una invitación o un descuento en un menú cubre su precio y sus suplementos, no los extras de pago.
 Si se anulan, se mueven o se pagan aparte algunos de sus platos, el descuento se quita; si mueves o

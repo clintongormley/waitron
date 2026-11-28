@@ -16,6 +16,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import { type Decimal, decimal, formatMoney, grossOf, multiplyDecimal } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import type { CoursePrice } from "../state/table-set-menu-bill.js";
 import { setMenuTag, setMenuTagStyles } from "./set-menu-presentation.js";
 import { nutritionIcons, nutritionIconStyles } from "./nutrition-icons.js";
 import { nutritionDietLabels } from "../diet-labels.js";
@@ -428,6 +429,7 @@ export class TillBasket extends LitElement {
 
   /** The order this basket shows and mutates. Set before the widget connects (its lifecycle subscribes). */
   @property({ attribute: false }) store!: WorkingOrderStore;
+  @property({ attribute: false }) coursePrices?: ReadonlyMap<OrderLine, CoursePrice>;
   @property({ attribute: false }) placedPrice?: (line: OrderLine) => string | undefined;
   @property({ attribute: false }) ungroupedSetMenuPrice?: (line: OrderLine) => string;
 
@@ -881,7 +883,7 @@ export class TillBasket extends LitElement {
               line,
               index,
               price: draftLinePrice(line, this.placedPrice),
-              ...(setMenuPrice === undefined ? {} : { setMenuPrice }),
+              coursePrice: this.coursePrices?.get(line),
               nutrition: this.#nutrition(line),
               extraNutrition: (extra) => this.#extraOwnNutrition(line, extra),
               lastAdded: this.store.lastAdded === line,

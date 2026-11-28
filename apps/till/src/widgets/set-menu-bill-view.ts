@@ -1,0 +1,220 @@
+import { baseStyles } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-icon.js";
+import { formatMoney, sumDecimals } from "@waitron/shared";
+import { LitElement, css, html, nothing } from "lit";
+import { customElement, property } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
+import { currentLocale, t } from "../i18n/t.js";
+import { LocaleChangeController } from "../state/locale-controller.js";
+import type { BillDish, BillMenu, TableSetMenuBill } from "../state/table-set-menu-bill.js";
+import { quantityText } from "./dish-format.js";
+import { setMenuCourseName } from "./set-menu-presentation.js";
+
+const arrow = html`<wt-icon name="chevron-down" size="lg" aria-hidden="true"></wt-icon>`;
+const money = (amount: BillDish["amount"] | string) => formatMoney(amount, currentLocale());
+
+@customElement("till-set-menu-bill-view")
+export class TillSetMenuBillView extends LitElement {
+  static override styles = [
+    baseStyles,
+    css`
+      :host {
+        display: block;
+        min-width: 0;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-2);
+        min-height: calc(var(--wt-tap-min) + var(--wt-space-2));
+        padding: var(--wt-space-1) var(--wt-space-3);
+        background: var(--wt-color-surface);
+        border-bottom: 1px solid var(--wt-color-border);
+        overflow-wrap: anywhere;
+      }
+      summary.row {
+        list-style: none;
+        cursor: pointer;
+        font-weight: var(--wt-font-weight-bold);
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary:focus-visible {
+        outline-offset: -2px;
+      }
+      summary wt-icon {
+        color: var(--wt-color-text-muted);
+      }
+      details[open] > summary wt-icon {
+        rotate: 180deg;
+      }
+      .plate {
+        min-height: calc(var(--wt-tap-min) - var(--wt-space-1));
+        padding-inline-start: calc(var(--wt-space-4) + var(--wt-space-2));
+        background: var(--wt-color-bg);
+      }
+      .name {
+        flex: 1;
+        min-width: 0;
+      }
+      .more,
+      .free,
+      .notice {
+        color: var(--wt-color-text-muted);
+      }
+      .more {
+        display: block;
+        font-size: var(--wt-font-size-sm);
+      }
+      .amount {
+        font-weight: var(--wt-font-weight-bold);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .total {
+        font-size: var(--wt-font-size-lg);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      .notice {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--wt-space-2);
+        margin: var(--wt-space-2) var(--wt-space-3);
+        padding: var(--wt-space-2) var(--wt-space-3);
+        border: 1px solid var(--wt-color-border);
+        border-radius: var(--wt-radius-md);
+      }
+      .comp {
+        padding: var(--wt-space-2) var(--wt-space-3);
+      }
+    `,
+  ];
+
+  @property({ attribute: false }) bill?: TableSetMenuBill;
+  @property({ attribute: false }) courseNames: Readonly<Record<string, string>> = {};
+  @property({ attribute: false }) compMenu?: (lineId: string, name: string) => void;
+  @property({ type: Boolean }) busy = false;
+  @property({ type: Boolean }) coursesOnly = false;
+
+  constructor() {
+    super();
+    new LocaleChangeController(this);
+  }
+
+  #dish(dish: BillDish, course?: string) {
+    const more = [
+      ...(course === undefined ? [] : [course]),
+      ...dish.options,
+      ...(dish.unsent ? [t("set_menu.unsent")] : []),
+      ...(dish.cancelled ? [t("table.cancelled_charged")] : []),
+    ];
+    const amount = money(dish.amount);
+    return html`<div class=${course === undefined ? "row" : "row plate"} data-bill-dish>
+      ${course === undefined ? html`<span>${quantityText(dish.quantity)}</span>` : nothing}
+      <span class="name"
+        >${dish.name}${more.length === 0 ? nothing : html`<span class="more">${more.join(" · ")}</span>`}</span
+      >
+      ${
+        course === undefined || Number(dish.amount) !== 0
+          ? html`<span class="amount">${course === undefined ? amount : "+" + amount}</span>`
+          : nothing
+      }
+    </div>`;
+  }
+
+  #menu(menu: BillMenu, actionName: string) {
+    return html`<details data-bill-menu ?open=${!this.coursesOnly}>
+      <summary class="row">
+        <span class="name">${menu.name}</span
+        ><span class="amount">${money(menu.amount)}</span>${arrow}
+      </summary>
+      ${
+        this.coursesOnly
+          ? nothing
+          : menu.places.map(({ term, dishes }) => {
+              const course = setMenuCourseName(term.courseIds, this.courseNames);
+              return html`${dishes.map((dish) => this.#dish(dish, course))}
+              ${Array.from(
+                { length: Math.max(0, term.count - dishes.length) },
+                () => html`
+                  <div class="row plate free">
+                    <span class="name"
+                      >${course}<span class="more">${t("set_menu.still_to_order")}</span></span
+                    >
+                  </div>
+                `,
+              )}`;
+            })
+      }
+      ${
+        menu.saved && this.compMenu !== undefined
+          ? html`<div class="comp">
+              <wt-button
+                variant="secondary"
+                size="sm"
+                data-comp-menu
+                aria-label=${t("comp.title") + " · " + actionName}
+                ?disabled=${this.busy}
+                @click=${() => this.compMenu?.(menu.key, actionName)}
+                >${t("comp.title")}</wt-button
+              >
+            </div>`
+          : nothing
+      }
+    </details>`;
+  }
+
+  override render() {
+    const bill = this.bill;
+    if (bill === undefined) return nothing;
+    const groups = new Map<string, BillMenu[]>();
+    for (const menu of bill.menus) {
+      if (this.coursesOnly && !menu.saved) continue;
+      const rows = groups.get(menu.kind) ?? [];
+      rows.push(menu);
+      groups.set(menu.kind, rows);
+    }
+    const renderMenus = (menus: readonly BillMenu[]) =>
+      repeat(
+        menus,
+        ({ key }) => key,
+        (menu, index) =>
+          this.#menu(menu, menus.length === 1 ? menu.name : menu.name + " " + (index + 1)),
+      );
+    const menus = repeat(
+      groups,
+      ([kind]) => kind,
+      ([, rows]) =>
+        this.coursesOnly || bill.menus.length <= 6
+          ? renderMenus(rows)
+          : html` <details data-bill-menu-kind>
+              <summary class="row">
+                <span>${rows.length}</span><span class="name">${rows[0]!.name}</span>
+                <span class="amount"
+                  >${money(sumDecimals(rows.flatMap(({ amount, places }) => [amount, ...places.flatMap(({ dishes }) => dishes.map((dish) => dish.amount))])))}</span
+                >
+                ${arrow}
+              </summary>
+              ${renderMenus(rows)}
+            </details>`,
+    );
+    return this.coursesOnly
+      ? menus
+      : html` <section aria-label=${t("set_menu.view_bill")}>
+          ${bill.exact ? nothing : html`<p class="notice" data-not-cheapest><wt-icon name="info" size="lg" aria-hidden="true"></wt-icon>${t("set_menu.not_cheapest")}</p>`}
+          ${menus} ${bill.other.map((dish) => this.#dish(dish))}
+          <div class="row total">
+            <span class="name">${t("label.total")}</span
+            ><span class="amount">${money(bill.total)}</span>
+          </div>
+        </section>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "till-set-menu-bill-view": TillSetMenuBillView;
+  }
+}

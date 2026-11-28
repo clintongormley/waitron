@@ -1,5 +1,6 @@
 import { formatMoney, type BillSetMenuState } from "@waitron/shared";
 import { css, html, nothing } from "lit";
+import type { CoursePrice } from "../state/table-set-menu-bill.js";
 import { currentLocale, t } from "../i18n/t.js";
 
 export function setMenuPrice(price: string, zero: "set_menu.included" | "set_menu.tag"): string {
@@ -33,4 +34,9 @@ export function setMenuTag(price: string | undefined) {
 export function notCheapestText(bill: BillSetMenuState): string | undefined {
   if (bill.exact) return undefined;
   return t(bill.setMenus.length === 0 ? "set_menu.none_maybe_cheaper" : "set_menu.not_cheapest");
+}
+
+export function coursePriceText({ amount, covered }: CoursePrice): string {
+  if (!covered) return formatMoney(amount, currentLocale());
+  return Number(amount) === 0 ? t("set_menu.in_menu") : "+" + formatMoney(amount, currentLocale());
 }
