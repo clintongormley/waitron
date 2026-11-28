@@ -36,6 +36,7 @@ import {
   provisionBillVenue,
   send,
   statusOf,
+  tartaByReaderBody,
   type BillVenue,
 } from "./testing/bill-venue.js";
 import type { Logger } from "./logger.js";
@@ -136,7 +137,7 @@ const coffeeAndHam = () =>
 
 /** Pays for 0.020 kg of the ham (0.40) by reader. */
 async function someHamByReader(sourceId: string) {
-  const body = await tartaByReaderBody(sourceId);
+  const body = await tartaByReaderBody(venue, sourceId);
   return sendItemsPayment(sourceId, {
     ...body,
     picks: [{ lineId: await lineIdOf(sourceId, 2), quantity: "0.020" }],
@@ -154,27 +155,6 @@ async function lineIdOf(billId: string, lineNo: number): Promise<string> {
       ),
   );
   return row!.id;
-}
-
-/** The request paying for the Tarta by reader, as the till would send it now. */
-async function tartaByReaderBody(sourceId: string) {
-  const [party] = await inTx(venue, (tx) =>
-    tx
-      .select({ partyId: workingOrders.partyId })
-      .from(workingOrders)
-      .where(eq(workingOrders.id, sourceId)),
-  );
-  return {
-    submissionId: randomUUID(),
-    picks: [{ lineId: await lineIdOf(sourceId, 2) }],
-    partyId: party!.partyId,
-    expectedPartyRevision: await partyRevisionOf(venue, sourceId),
-    expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, sourceId))],
-    method: "card",
-    entry: "reader",
-    applied: "18.00",
-    tip: "0.00",
-  };
 }
 
 /** Prints the bill through the till's end-meal route, which places it. */
@@ -199,7 +179,7 @@ function sendItemsPayment(sourceId: string, body: unknown, app = venue.app) {
 }
 
 async function payTartaByReader(sourceId: string) {
-  return sendItemsPayment(sourceId, await tartaByReaderBody(sourceId));
+  return sendItemsPayment(sourceId, await tartaByReaderBody(venue, sourceId));
 }
 
 /** Starts paying for the Tarta with the reader's collect held; answers the request, its release and
@@ -487,7 +467,7 @@ describe("A1515 pay for items on the card reader", () => {
   it("answers a reversed two-dish resend with the original bill and charge", async () => {
     const sourceId = await coffeeAndTarta(true);
     const body = {
-      ...(await tartaByReaderBody(sourceId)),
+      ...(await tartaByReaderBody(venue, sourceId)),
       picks: [{ lineId: await lineIdOf(sourceId, 1) }, { lineId: await lineIdOf(sourceId, 2) }],
       applied: "21.00",
     };
@@ -506,7 +486,7 @@ describe("A1515 pay for items on the card reader", () => {
 
   it("reports the captured charge when the clock prevents a resend from issuing", async () => {
     const sourceId = await coffeeAndTarta();
-    const body = await tartaByReaderBody(sourceId);
+    const body = await tartaByReaderBody(venue, sourceId);
     const calls = venue.card.collectCalls.length;
     venue.card.crashNextCollect("captured");
     expect((await sendItemsPayment(sourceId, body)).status).toBe(500);
@@ -676,7 +656,7 @@ describe("A1515 pay for items on the card reader", () => {
     await openCorrectionOf(await advanceOn(sourceId));
 
     const paid = await sendItemsPayment(sourceId, {
-      ...(await tartaByReaderBody(sourceId)),
+      ...(await tartaByReaderBody(venue, sourceId)),
       picks: [{ lineId: await lineIdOf(sourceId, 1) }],
       applied: "3.00",
     });
@@ -824,7 +804,7 @@ describe("A1515 pay for items on the card reader", () => {
 
   it("part of a weighed line whose part and rest would cost more than it is refused", async () => {
     const sourceId = await coffeeAndHam();
-    const body = await tartaByReaderBody(sourceId);
+    const body = await tartaByReaderBody(venue, sourceId);
     const calls = venue.card.collectCalls.length;
 
     const paid = await sendItemsPayment(sourceId, {
@@ -844,7 +824,11 @@ describe("A1515 pay for items on the card reader", () => {
     const sourceId = await coffeeAndTarta();
     venue.card.failNextCollect();
 
-    await sendItemsPayment(sourceId, await tartaByReaderBody(sourceId), venue.appWith({ log }));
+    await sendItemsPayment(
+      sourceId,
+      await tartaByReaderBody(venue, sourceId),
+      venue.appWith({ log }),
+    );
 
     expect(log).toHaveBeenCalledWith(
       "warn",
@@ -929,7 +913,7 @@ describe("A1515 pay for items on the card reader", () => {
 
   it("the same request sent again after an accepted card answers the same bill, charged once", async () => {
     const sourceId = await coffeeAndTarta();
-    const body = await tartaByReaderBody(sourceId);
+    const body = await tartaByReaderBody(venue, sourceId);
     const calls = venue.card.collectCalls.length;
 
     const first = await sendItemsPayment(sourceId, body);
@@ -946,7 +930,7 @@ describe("A1515 pay for items on the card reader", () => {
 
   it("the same request sent again after a declined card answers the same bill, charged once", async () => {
     const sourceId = await coffeeAndTarta();
-    const body = await tartaByReaderBody(sourceId);
+    const body = await tartaByReaderBody(venue, sourceId);
     const calls = venue.card.collectCalls.length;
     venue.card.failNextCollect();
 
@@ -1184,7 +1168,7 @@ describe("A1515 pay for items on the card reader", () => {
   it("a full disk noted before the card is asked issues a source its own payments cover, once", async () => {
     const sourceId = await coffeeAndTarta();
     await contribute(sourceId, "3.00");
-    const body = (await tartaByReaderBody(sourceId)) as PayForItemsRequest;
+    const body = (await tartaByReaderBody(venue, sourceId)) as PayForItemsRequest;
     const [session] = await inTx(venue, (tx) =>
       tx
         .select({ id: tillSessions.id })
@@ -1255,7 +1239,7 @@ describe("A1515 pay for items on the card reader", () => {
     holdOther(venue.deviceId);
     try {
       const paid = await sendItemsPayment(sourceId, {
-        ...(await tartaByReaderBody(sourceId)),
+        ...(await tartaByReaderBody(venue, sourceId)),
         readerId: other!.id,
       });
 
@@ -1291,7 +1275,7 @@ describe("A1515 pay for items on the card reader", () => {
 
       const paid = await sendItemsPayment(
         sourceId,
-        { ...(await tartaByReaderBody(sourceId)), simulationOutcome },
+        { ...(await tartaByReaderBody(venue, sourceId)), simulationOutcome },
         app,
       );
 
@@ -1306,7 +1290,7 @@ describe("A1515 pay for items on the card reader", () => {
     const calls = venue.card.collectCalls.length;
 
     const paid = await sendItemsPayment(sourceId, {
-      ...(await tartaByReaderBody(sourceId)),
+      ...(await tartaByReaderBody(venue, sourceId)),
       simulationOutcome: "captured",
     });
 
@@ -1336,7 +1320,7 @@ describe("A1515 pay for items on the card reader", () => {
     const sourceId = await coffeeAndTarta();
 
     const paid = await sendItemsPayment(sourceId, {
-      ...(await tartaByReaderBody(sourceId)),
+      ...(await tartaByReaderBody(venue, sourceId)),
       ...change,
     });
 

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, inArray, or } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { billDiscounts, workingOrderLines, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -11,7 +11,7 @@ import {
 import { readBillDiscounts } from "./bill-discounts-read.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { mergeBills, moveDishes } from "./testing/bill-action-fixture.js";
-import { holdDiscount, discountsHeldOn } from "./testing/bill-discounts.js";
+import { holdDiscount, discountRowsHeldOn, discountsHeldOn } from "./testing/bill-discounts.js";
 import {
   billWith,
   inTx,
@@ -86,31 +86,18 @@ async function shown(billId: string) {
   return inTx(venue, async (tx) => {
     const total = await storedOrderTotal(tx, billId);
     const takes = (await readBillDiscounts(tx, [billId])).get(billId)!.takes;
-    const rows = await tx
-      .select({
-        line: workingOrderLines.name,
-        action: billDiscounts.action,
-        percentBp: billDiscounts.percentBp,
-        amount: billDiscounts.amount,
-        origin: billDiscounts.origin,
-        sharedFromPercentBp: billDiscounts.sharedFromPercentBp,
-      })
-      .from(billDiscounts)
+    const rows = await discountRowsHeldOn(tx, billId)
       .leftJoin(workingOrderLines, eq(workingOrderLines.id, billDiscounts.lineId))
-      .where(
-        or(
-          eq(billDiscounts.workingOrderId, billId),
-          inArray(
-            billDiscounts.lineId,
-            tx
-              .select({ id: workingOrderLines.id })
-              .from(workingOrderLines)
-              .where(eq(workingOrderLines.workingOrderId, billId)),
-          ),
-        ),
-      )
       .orderBy(billDiscounts.amount, workingOrderLines.name);
-    return { total: String(total), takes, held: rows };
+    const held = rows.map(({ bill_discounts: row, working_order_lines: line }) => ({
+      line: line?.name ?? null,
+      action: row.action,
+      percentBp: row.percentBp,
+      amount: row.amount,
+      origin: row.origin,
+      sharedFromPercentBp: row.sharedFromPercentBp,
+    }));
+    return { total: String(total), takes, held };
   });
 }
 

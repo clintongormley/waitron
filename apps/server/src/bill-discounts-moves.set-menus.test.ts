@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { eq, inArray, or } from "drizzle-orm";
-import { expect, it } from "vitest";
-import { billDiscounts, workingOrderLines } from "@waitron/db";
+import { describe, expect, it } from "vitest";
+import { billDiscounts } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { insertPartyBill } from "./parties.js";
@@ -13,7 +12,7 @@ import { readBillDiscounts } from "./bill-discounts-read.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { moveOrderLines } from "./working-order-transfer.js";
 import { mergeBills, moveDishes } from "./testing/bill-action-fixture.js";
-import { holdDiscount, type DiscountGiver } from "./testing/bill-discounts.js";
+import { discountRowsHeldOn, holdDiscount, type DiscountGiver } from "./testing/bill-discounts.js";
 import {
   cancelItemForTest,
   COMP_BILL_REASON,
@@ -130,22 +129,7 @@ async function shown(bill: Bill) {
     const names = new Map(
       (await specRows(spec, billId)).map((row) => [row.id, specDishOf(spec, row) ?? row.name]),
     );
-    const rows = await tx
-      .select()
-      .from(billDiscounts)
-      .where(
-        or(
-          eq(billDiscounts.workingOrderId, billId),
-          inArray(
-            billDiscounts.lineId,
-            tx
-              .select({ id: workingOrderLines.id })
-              .from(workingOrderLines)
-              .where(eq(workingOrderLines.workingOrderId, billId)),
-          ),
-        ),
-      )
-      .orderBy(billDiscounts.amount);
+    const rows = await discountRowsHeldOn(tx, billId).orderBy(billDiscounts.amount);
     return {
       total: String(total),
       takes: worked.takes,
@@ -252,60 +236,181 @@ it("keeps a Daily's 10% on its bill when only one of its dishes moves", async ()
   expect(await shown(other)).toEqual({ total: "19.00", takes: 0, held: [] });
 });
 
-// Each bill below starts as a Daily of Soup and Hake (14.00) and a Sea bass (19.00); the Soup
-// and the Sea bass leave as a Special (20.00), the Hake staying as a Daily of its own (14.00).
-
-it("shares 10.00 off by what each bill charges when the moved dishes form a Special on a new bill", async () => {
-  const { bill } = await twoBills(["Soup", "Hake", "Sea bass"], [], []);
-  await inTx(venue, (tx) => holdDiscount(tx, giver, { workingOrderId: bill.tabId, ...tenEuros }));
-
-  const newBill = await move(bill, null, [await id(bill, "Soup"), await id(bill, "Sea bass")]);
-
-  expect(await shown(bill)).toEqual({ total: "9.88", takes: 412, held: [amountOn("bill", 412)] });
-  expect(await shown(newBill)).toEqual({
-    total: "14.12",
-    takes: 588,
-    held: [amountOn("bill", 588)],
-  });
-});
-
-it("puts the share of 10.00 off on the Special the moved dishes form alone on a bill holding a Water", async () => {
-  const { bill, other } = await twoBills(["Soup", "Hake", "Sea bass"], [], ["Water"]);
-  await inTx(venue, (tx) => holdDiscount(tx, giver, { workingOrderId: bill.tabId, ...tenEuros }));
-
-  await move(bill, other, [await id(bill, "Soup"), await id(bill, "Sea bass")]);
-
-  expect(await shown(bill)).toEqual({ total: "9.88", takes: 412, held: [amountOn("bill", 412)] });
-  expect(await shown(other)).toEqual({
-    total: "16.12",
-    takes: 588,
-    held: [amountOn("Special menu", 588, "bill_share")],
-  });
-});
-
-it("puts 10% of the Special the moved dishes form alone on it, the Water untouched", async () => {
-  const { bill, other } = await twoBills(["Soup", "Hake", "Sea bass"], [], ["Water"]);
-  await inTx(venue, (tx) => holdDiscount(tx, giver, { workingOrderId: bill.tabId }));
-
-  await move(bill, other, [await id(bill, "Soup"), await id(bill, "Sea bass")]);
-
-  expect(await shown(bill)).toEqual({
-    total: "12.60",
-    takes: 140,
-    held: [tenPercentOn("bill", 140)],
-  });
-  expect(await shown(other)).toEqual({
-    total: "20.00",
-    takes: 200,
-    held: [amountOn("Special menu", 200, "bill_share")],
-  });
-});
-
 /** What the bill's invoice would total once its held discounts are crystallised. */
 async function crystallised(bill: Bill): Promise<string> {
   await inTx(venue, (tx) => crystalliseBillDiscounts(tx, venue.cfg, bill.tabId, { asked: true }));
   return String(await inTx(venue, (tx) => storedOrderTotal(tx, bill.tabId)));
 }
+
+/** Cancels the bill's line `lineId`. */
+async function cancel(bill: Bill, lineId: string): Promise<void> {
+  const line = (await specRows(spec, bill.tabId)).find((row) => row.id === lineId)!;
+  await inTx(venue, (tx) =>
+    cancelItemForTest(tx, venue.cfg, bill.tabId, line.lineNo, undefined, venue.operator.personId),
+  );
+}
+
+describe("a bill of a Daily of Soup and Hake (14.00) and a Sea bass (19.00), whose Soup and Sea bass move", () => {
+  it("shares 10.00 off by what each bill charges when the moved dishes form a Special on a new bill", async () => {
+    const { bill } = await twoBills(["Soup", "Hake", "Sea bass"], [], []);
+    await inTx(venue, (tx) => holdDiscount(tx, giver, { workingOrderId: bill.tabId, ...tenEuros }));
+
+    const newBill = await move(bill, null, [await id(bill, "Soup"), await id(bill, "Sea bass")]);
+
+    expect(await shown(bill)).toEqual({ total: "9.88", takes: 412, held: [amountOn("bill", 412)] });
+    expect(await shown(newBill)).toEqual({
+      total: "14.12",
+      takes: 588,
+      held: [amountOn("bill", 588)],
+    });
+  });
+
+  it("puts the share of 10.00 off on the Special the moved dishes form alone on a bill holding a Water", async () => {
+    const { bill, other } = await twoBills(["Soup", "Hake", "Sea bass"], [], ["Water"]);
+    await inTx(venue, (tx) => holdDiscount(tx, giver, { workingOrderId: bill.tabId, ...tenEuros }));
+
+    await move(bill, other, [await id(bill, "Soup"), await id(bill, "Sea bass")]);
+
+    expect(await shown(bill)).toEqual({ total: "9.88", takes: 412, held: [amountOn("bill", 412)] });
+    expect(await shown(other)).toEqual({
+      total: "16.12",
+      takes: 588,
+      held: [amountOn("Special menu", 588, "bill_share")],
+    });
+  });
+
+  it("puts 10% of the Special the moved dishes form alone on it, the Water untouched", async () => {
+    const { bill, other } = await twoBills(["Soup", "Hake", "Sea bass"], [], ["Water"]);
+    await inTx(venue, (tx) => holdDiscount(tx, giver, { workingOrderId: bill.tabId }));
+
+    await move(bill, other, [await id(bill, "Soup"), await id(bill, "Sea bass")]);
+
+    expect(await shown(bill)).toEqual({
+      total: "12.60",
+      takes: 140,
+      held: [tenPercentOn("bill", 140)],
+    });
+    expect(await shown(other)).toEqual({
+      total: "20.00",
+      takes: 200,
+      held: [amountOn("Special menu", 200, "bill_share")],
+    });
+  });
+
+  it("keeps the Special's share of 10% on the Sea bass when cancelling the Soup there regroups it away", async () => {
+    // In either order the share goes on what charges most: the Sea bass, not the Soup's Daily.
+    for (const dishes of [
+      ["Soup", "Hake", "Sea bass"],
+      ["Sea bass", "Soup", "Hake"],
+    ] satisfies SpecDish[][]) {
+      const { bill, other } = await twoBills(dishes, [], ["Soup", "Hake"]);
+      const soup = await id(other, "Soup");
+      await inTx(venue, (tx) => holdDiscount(tx, giver, { workingOrderId: bill.tabId }));
+      await move(bill, other, [await id(bill, "Soup"), await id(bill, "Sea bass")]);
+      // A Daily of Soup and Hake (14.00), and the moved Special (20.00) less its share of 2.00.
+      expect(await shown(other)).toMatchObject({
+        total: "32.00",
+        held: [amountOn("Special menu", 200, "bill_share")],
+      });
+
+      await cancel(other, soup);
+
+      // The moved Soup joins the Hake in a Daily (14.00) and the Sea bass is 19.00, less the 2.00.
+      expect(await shown(other)).toEqual({
+        total: "31.00",
+        takes: 200,
+        held: [amountOn("Sea bass", 200, "bill_share")],
+      });
+      expect(await crystallised(other)).toBe("31.00");
+    }
+  });
+
+  it("keeps the Special's share of 10% on the Sea bass when its Soup is cancelled", async () => {
+    const { bill, other } = await twoBills(["Soup", "Hake", "Sea bass"], [], ["Water"]);
+    await inTx(venue, (tx) => holdDiscount(tx, giver, { workingOrderId: bill.tabId }));
+    const soup = await id(bill, "Soup");
+    await move(bill, other, [soup, await id(bill, "Sea bass")]);
+
+    await cancel(other, soup);
+
+    expect(await shown(other)).toEqual({
+      total: "19.00",
+      takes: 200,
+      held: [amountOn("Sea bass", 200, "bill_share")],
+    });
+    expect(await crystallised(other)).toBe("19.00");
+  });
+
+  it("puts the Sea bass's share of 10% on the Special its moved Soup and it make once the Hake there is cancelled", async () => {
+    const { bill, other } = await twoBills(["Soup", "Hake", "Sea bass"], [], ["Hake"]);
+    const hake = await id(other, "Hake");
+    await inTx(venue, (tx) => holdDiscount(tx, giver, { workingOrderId: bill.tabId }));
+    await move(bill, other, [await id(bill, "Soup"), await id(bill, "Sea bass")]);
+    // The moved Soup joins the Hake there in a Daily (14.00); the Sea bass, 19.00, takes 1.90.
+    expect(await shown(other)).toMatchObject({
+      total: "31.10",
+      held: [amountOn("Sea bass", 190, "bill_share")],
+    });
+
+    await cancel(other, hake);
+
+    expect(await shown(other)).toEqual({
+      total: "18.10",
+      takes: 190,
+      held: [amountOn("Special menu", 190, "bill_share")],
+    });
+    expect(await crystallised(other)).toBe("18.10");
+  });
+
+  it("never raises a bill, nor leaves a share to ask about, when a cancel regroups the moved dishes", async () => {
+    const raised = [];
+    for (const there of [
+      ["Water"],
+      ["Soup"],
+      ["Hake"],
+      ["Sirloin"],
+      ["Soup", "Hake"],
+      ["Soup", "Sirloin"],
+      ["Soup", "Sea bass"],
+      ["Hake", "Sirloin"],
+      ["Soup", "Hake", "Sirloin"],
+    ]) {
+      for (const [index, cancelled] of [...there, "moved Soup"].entries()) {
+        const { bill, other } = await twoBills(["Soup", "Hake", "Sea bass"], [], there);
+        const existing = index < there.length ? await id(other, cancelled) : null;
+        await inTx(venue, (tx) => holdDiscount(tx, giver, { workingOrderId: bill.tabId }));
+        const soup = await id(bill, "Soup");
+        await move(bill, other, [soup, await id(bill, "Sea bass")]);
+        const before = await shown(other);
+
+        await cancel(other, existing ?? soup);
+
+        const after = await shown(other);
+        const asked = after.held.some(({ holds }) => holds !== "yes");
+        const written = asked ? after.total : await crystallised(other);
+        if (Number(after.total) > Number(before.total) || asked || written !== after.total) {
+          raised.push({ there, cancelled, before, after, written });
+        }
+      }
+    }
+    expect(raised).toEqual([]);
+  });
+
+  it("gives no share to a moved dish in a set menu there that holds a dish that did not move", async () => {
+    // With the Sirloin's Daily there, the Soup joins that Daily and the Sea bass is 19.00.
+    const { bill, other } = await twoBills(["Soup", "Hake", "Sea bass"], [], ["Sirloin"]);
+    await inTx(venue, (tx) => holdDiscount(tx, giver, { workingOrderId: bill.tabId, ...tenEuros }));
+
+    await move(bill, other, [await id(bill, "Soup"), await id(bill, "Sea bass")]);
+
+    expect(await shown(bill)).toEqual({ total: "9.75", takes: 425, held: [amountOn("bill", 425)] });
+    expect(await shown(other)).toEqual({
+      total: "32.25",
+      takes: 575,
+      held: [amountOn("Sea bass", 575, "bill_share")],
+    });
+  });
+});
 
 it("takes a moved Special's own 10% before the share of its bill's 10% arriving with it", async () => {
   const { bill, other } = await twoBills(["Soup", "Sea bass"], [], ["Water"]);
@@ -334,128 +439,6 @@ it("takes a moved Daily's own 10% before the share of its bill's 10%, the Water 
   // 19.00, less its own 1.90, less 10% of the 17.10 left; and the Water's 2.00.
   expect((await shown(other)).total).toBe("17.39");
   expect(await crystallised(other)).toBe("17.39");
-});
-
-/** Cancels the bill's line `lineId`. */
-async function cancel(bill: Bill, lineId: string): Promise<void> {
-  const line = (await specRows(spec, bill.tabId)).find((row) => row.id === lineId)!;
-  await inTx(venue, (tx) =>
-    cancelItemForTest(tx, venue.cfg, bill.tabId, line.lineNo, undefined, venue.operator.personId),
-  );
-}
-
-it("keeps the Special's share of 10% on the Sea bass when cancelling the Soup there regroups it away", async () => {
-  // In either order the share goes on what charges most: the Sea bass, not the Soup's Daily.
-  for (const dishes of [
-    ["Soup", "Hake", "Sea bass"],
-    ["Sea bass", "Soup", "Hake"],
-  ] satisfies SpecDish[][]) {
-    const { bill, other } = await twoBills(dishes, [], ["Soup", "Hake"]);
-    const soup = await id(other, "Soup");
-    await inTx(venue, (tx) => holdDiscount(tx, giver, { workingOrderId: bill.tabId }));
-    await move(bill, other, [await id(bill, "Soup"), await id(bill, "Sea bass")]);
-    // A Daily of Soup and Hake (14.00), and the moved Special (20.00) less its share of 2.00.
-    expect(await shown(other)).toMatchObject({
-      total: "32.00",
-      held: [amountOn("Special menu", 200, "bill_share")],
-    });
-
-    await cancel(other, soup);
-
-    // The moved Soup joins the Hake in a Daily (14.00) and the Sea bass is 19.00, less the 2.00.
-    expect(await shown(other)).toEqual({
-      total: "31.00",
-      takes: 200,
-      held: [amountOn("Sea bass", 200, "bill_share")],
-    });
-    expect(await crystallised(other)).toBe("31.00");
-  }
-});
-
-it("keeps the Special's share of 10% on the Sea bass when its Soup is cancelled", async () => {
-  const { bill, other } = await twoBills(["Soup", "Hake", "Sea bass"], [], ["Water"]);
-  await inTx(venue, (tx) => holdDiscount(tx, giver, { workingOrderId: bill.tabId }));
-  const soup = await id(bill, "Soup");
-  await move(bill, other, [soup, await id(bill, "Sea bass")]);
-
-  await cancel(other, soup);
-
-  expect(await shown(other)).toEqual({
-    total: "19.00",
-    takes: 200,
-    held: [amountOn("Sea bass", 200, "bill_share")],
-  });
-  expect(await crystallised(other)).toBe("19.00");
-});
-
-it("puts the Sea bass's share of 10% on the Special its moved Soup and it make once the Hake there is cancelled", async () => {
-  const { bill, other } = await twoBills(["Soup", "Hake", "Sea bass"], [], ["Hake"]);
-  const hake = await id(other, "Hake");
-  await inTx(venue, (tx) => holdDiscount(tx, giver, { workingOrderId: bill.tabId }));
-  await move(bill, other, [await id(bill, "Soup"), await id(bill, "Sea bass")]);
-  // The moved Soup joins the Hake there in a Daily (14.00); the Sea bass, 19.00, takes 1.90.
-  expect(await shown(other)).toMatchObject({
-    total: "31.10",
-    held: [amountOn("Sea bass", 190, "bill_share")],
-  });
-
-  await cancel(other, hake);
-
-  expect(await shown(other)).toEqual({
-    total: "18.10",
-    takes: 190,
-    held: [amountOn("Special menu", 190, "bill_share")],
-  });
-  expect(await crystallised(other)).toBe("18.10");
-});
-
-it("never raises a bill, nor leaves a share to ask about, when a cancel regroups the moved dishes", async () => {
-  const raised = [];
-  for (const there of [
-    ["Water"],
-    ["Soup"],
-    ["Hake"],
-    ["Sirloin"],
-    ["Soup", "Hake"],
-    ["Soup", "Sirloin"],
-    ["Soup", "Sea bass"],
-    ["Hake", "Sirloin"],
-    ["Soup", "Hake", "Sirloin"],
-  ]) {
-    for (const [index, cancelled] of [...there, "moved Soup"].entries()) {
-      const { bill, other } = await twoBills(["Soup", "Hake", "Sea bass"], [], there);
-      const existing = index < there.length ? await id(other, cancelled) : null;
-      await inTx(venue, (tx) => holdDiscount(tx, giver, { workingOrderId: bill.tabId }));
-      const soup = await id(bill, "Soup");
-      await move(bill, other, [soup, await id(bill, "Sea bass")]);
-      const before = await shown(other);
-
-      await cancel(other, existing ?? soup);
-
-      const after = await shown(other);
-      const asked = after.held.some(({ holds }) => holds !== "yes");
-      const written = asked ? after.total : await crystallised(other);
-      if (Number(after.total) > Number(before.total) || asked || written !== after.total) {
-        raised.push({ there, cancelled, before, after, written });
-      }
-    }
-  }
-  expect(raised).toEqual([]);
-});
-
-it("gives no share to a moved dish in a set menu there that holds a dish that did not move", async () => {
-  // With the Sirloin's Daily there, the Soup joins that Daily and the Sea bass is 19.00.
-  const { bill, other } = await twoBills(["Soup", "Hake", "Sea bass"], [], ["Sirloin"]);
-  await inTx(venue, (tx) => holdDiscount(tx, giver, { workingOrderId: bill.tabId, ...tenEuros }));
-
-  await move(bill, other, [await id(bill, "Soup"), await id(bill, "Sea bass")]);
-
-  expect(await shown(bill)).toEqual({ total: "9.75", takes: 425, held: [amountOn("bill", 425)] });
-  expect(await shown(other)).toEqual({
-    total: "32.25",
-    takes: 575,
-    held: [amountOn("Sea bass", 575, "bill_share")],
-  });
 });
 
 it("carries a set menu's 10% that lost its row to the bill its bill is merged into, still with no row", async () => {

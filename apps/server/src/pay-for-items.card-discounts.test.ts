@@ -1,19 +1,18 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { billDiscounts, workingOrderLines, workingOrders, withTransaction } from "@waitron/db";
+import { billDiscounts, workingOrders, withTransaction } from "@waitron/db";
 import { createProduct } from "@waitron/menu";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { readBillEditState } from "./bill-editing.js";
 import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
-import { holdDiscount, type DiscountGiver } from "./testing/bill-discounts.js";
+import { discountRowsHeldOn, holdDiscount, type DiscountGiver } from "./testing/bill-discounts.js";
 import {
   inTx,
-  partyRevisionOf,
   provisionBillVenue,
   send,
   statusOf,
+  tartaByReaderBody,
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
@@ -80,36 +79,10 @@ async function discountedBill(row: Parameters<typeof holdDiscount>[2], first = c
   });
 }
 
-async function tartaOf(billId: string): Promise<string> {
-  const [row] = await inTx(venue, (tx) =>
-    tx
-      .select({ id: workingOrderLines.id })
-      .from(workingOrderLines)
-      .where(and(eq(workingOrderLines.workingOrderId, billId), eq(workingOrderLines.lineNo, 2))),
-  );
-  return row!.id;
-}
-
 /** Starts paying `applied` for the Tarta by reader with the collect held; answers the request,
  * its release and the new bill. */
 async function heldTartaPayment(sourceId: string, applied: string) {
-  const [party] = await inTx(venue, (tx) =>
-    tx
-      .select({ partyId: workingOrders.partyId })
-      .from(workingOrders)
-      .where(eq(workingOrders.id, sourceId)),
-  );
-  const body = {
-    submissionId: randomUUID(),
-    picks: [{ lineId: await tartaOf(sourceId) }],
-    partyId: party!.partyId,
-    expectedPartyRevision: await partyRevisionOf(venue, sourceId),
-    expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, sourceId))],
-    method: "card",
-    entry: "reader",
-    applied,
-    tip: "0.00",
-  };
+  const body = await tartaByReaderBody(venue, sourceId, applied);
   const release = venue.card.holdNextCollect();
   const calls = venue.card.collectCalls.length;
   const answer = send(
@@ -150,32 +123,16 @@ async function total(billId: string): Promise<string> {
 
 /** Every discount held on the bill or its lines, as a row of the table. */
 async function heldOn(billId: string) {
-  return inTx(venue, (tx) =>
-    tx
-      .select({
-        id: billDiscounts.id,
-        lineId: billDiscounts.lineId,
-        action: billDiscounts.action,
-        percentBp: billDiscounts.percentBp,
-        amount: billDiscounts.amount,
-        origin: billDiscounts.origin,
-        sharedFrom: billDiscounts.sharedFrom,
-      })
-      .from(billDiscounts)
-      .where(
-        or(
-          eq(billDiscounts.workingOrderId, billId),
-          inArray(
-            billDiscounts.lineId,
-            tx
-              .select({ id: workingOrderLines.id })
-              .from(workingOrderLines)
-              .where(eq(workingOrderLines.workingOrderId, billId)),
-          ),
-        ),
-      )
-      .orderBy(billDiscounts.id),
-  );
+  const rows = await inTx(venue, (tx) => discountRowsHeldOn(tx, billId).orderBy(billDiscounts.id));
+  return rows.map(({ id, lineId, action, percentBp, amount, origin, sharedFrom }) => ({
+    id,
+    lineId,
+    action,
+    percentBp,
+    amount,
+    origin,
+    sharedFrom,
+  }));
 }
 
 /** Every discount row naming the bill itself, whatever its lines. */

@@ -16,6 +16,7 @@ import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/te
 import { departments } from "@waitron/venue-service";
 import { readBillEditState, readPartyBillIds } from "../bill-editing.js";
 import { issueOrderInvoice } from "./issue-order.js";
+import { lineIdOf } from "./adjustment-venue.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
@@ -468,6 +469,27 @@ export function inTx<T>(venue: BillVenue, fn: (tx: Transaction) => Promise<T>): 
 export async function partyRevisionOf(venue: BillVenue, billId: string): Promise<number> {
   const party = await inTx(venue, (tx) => partyRevisionOfOrder(tx, billId));
   return party!.revision;
+}
+
+/** The request paying for the bill's second line by reader, as the till would send it now. */
+export async function tartaByReaderBody(venue: BillVenue, sourceId: string, applied = "18.00") {
+  const [party] = await inTx(venue, (tx) =>
+    tx
+      .select({ partyId: workingOrders.partyId })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, sourceId)),
+  );
+  return {
+    submissionId: randomUUID(),
+    picks: [{ lineId: await lineIdOf(venue, sourceId, 2) }],
+    partyId: party!.partyId,
+    expectedPartyRevision: await partyRevisionOf(venue, sourceId),
+    expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, sourceId))],
+    method: "card",
+    entry: "reader",
+    applied,
+    tip: "0.00",
+  };
 }
 
 export function paymentRows(venue: BillVenue, billId: string) {
