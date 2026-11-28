@@ -1,10 +1,10 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import type { CurrentOrderRow, CurrentOrders, TabLine } from "../api/kitchen-api.js";
 import { es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { PHONE_FONT, cleanupWidgets, loadPhoneFont, mountWidget } from "./test-helpers.js";
 import {
   at,
   burgerDish,
@@ -1136,16 +1136,22 @@ it.each([390, 844, 1280])(
 );
 
 it.each([
-  [310, ".row-qty"],
-  [390, ".row-name"],
+  [273.6, "an upright 800 px till's, its box 257.6 wide", ".row-qty", 257.6],
+  [291.2, "a sideways phone's, its box 275.2 wide", ".row-qty", 275.2],
+  [390, "an upright phone's", ".row-name", null],
 ] as const)(
-  "in Spanish, in a list %i px wide (a sideways phone's, then an upright one's), Servir 1 starts under %s and Servir 12 keeps to one line",
-  async (width, start) => {
+  "in Spanish, in a list %s px wide (%s), Servir 1 starts under %s and Servir 12 keeps to one line",
+  async (width, _screen, start, box) => {
     setLocale("es");
+    const face = await loadPhoneFont();
+    onTestFinished(() => void document.fonts.delete(face));
     const el = await mount(sentCurrent([sentDish("croquetas", { quantity: "12.000" })]));
     el.parentElement!.style.width = `${width}px`;
+    el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
     await tap(el, toggle("croquetas"));
     const li = find(el, "li[data-open]")!;
+    expect(getComputedStyle(li).fontFamily).toBe(PHONE_FONT);
+    if (box !== null) expect(li.getBoundingClientRect().width).toBeCloseTo(box, 1);
     const serves = [...li.querySelectorAll<HTMLElement>("[data-sent-serve]")];
     expect(serves.map(text)).toEqual(["Servir 1", "Servir 12"]);
     const one = serves[0]!.getBoundingClientRect();
