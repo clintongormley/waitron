@@ -6,6 +6,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPassword, hashPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { VenueRequest } from "@waitron/provisioning";
+import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { loadRecoveryKey } from "./backup-config.js";
 import {
@@ -64,6 +65,7 @@ it("verifies a captured Demo backup with practice sales and no fiscal signing ce
       },
     );
     await seedInstalledDemo(suite.db, provisioned, venue);
+    expect(suite.db.all(sql`select 1 from verifactu_records limit 1`)).toHaveLength(1);
     const { nodeId } = provisioned;
     const now = () => new Date();
     await ensureBoxSecrets({ stateDir, hostnames: ["localhost"], now, listIpv4: () => [] });
