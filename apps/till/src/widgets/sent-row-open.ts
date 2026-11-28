@@ -225,6 +225,14 @@ export const sentOpenStyles = css`
     flex: none;
     margin-inline-start: auto;
   }
+  /* The menu row gives up its start padding to the icon in front of it, which the row choice
+     holding them no longer pads. */
+  [data-sent-details] > wt-icon {
+    margin-inline-start: var(--wt-menu-row-padding-start);
+  }
+  [data-sent-details] > wt-menu-row {
+    --wt-menu-row-padding-start: 0;
+  }
   /* A sideways phone's box: Serve buttons starting under the name would wrap "Servir 12", so they
      start under the quantity. */
   @container (width < 330px) {

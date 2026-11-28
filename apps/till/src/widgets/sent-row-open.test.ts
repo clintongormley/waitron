@@ -1037,6 +1037,41 @@ it("More opens the menu sheet, whose Dish details opens the dish window without 
   expect(serves).toEqual([]);
 });
 
+it.each(["en", "es"] as const)(
+  "in %s at 390 wide, Dish details' icon sits a menu row's start padding in from the sheet's edge, its words a --wt-space-3 after it",
+  async (locale) => {
+    setLocale(locale);
+    await page.viewport(390, 844);
+    const el = await mount(sentCurrent([sentDish("bravas", { quantity: "2.000" })]));
+    await tap(el, toggle("bravas"));
+    const more = find(el, "li[data-open] [data-sent-more]") as HTMLElement & {
+      updateComplete: Promise<unknown>;
+    };
+    await userEvent.click(
+      more.shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!,
+    );
+    await more.updateComplete;
+    const sheet = more.shadowRoot!.querySelector<HTMLElement>(".actions")!;
+    const style = getComputedStyle(sheet);
+    const edge =
+      sheet.getBoundingClientRect().left +
+      Number.parseFloat(style.borderLeftWidth) +
+      Number.parseFloat(style.paddingLeft);
+    const start = Number.parseFloat(style.getPropertyValue("--wt-menu-row-padding-start"));
+    const space3 = Number.parseFloat(style.getPropertyValue("--wt-space-3"));
+    expect(start).toBeGreaterThan(0);
+    expect(space3).toBeGreaterThan(0);
+    const choice = more.querySelector<HTMLElement>("[data-sent-details]")!;
+    const icon = choice.querySelector("wt-icon")!.getBoundingClientRect();
+    expect(icon.left - edge).toBeCloseTo(start, 1);
+    const words = choice
+      .querySelector("wt-menu-row")!
+      .shadowRoot!.querySelector(".label")!
+      .getBoundingClientRect();
+    expect(words.left - icon.right).toBeCloseTo(space3, 1);
+  },
+);
+
 it("names the More button for its dish in Spanish", async () => {
   setLocale("es");
   const el = await mount(sentCurrent([sentDish("bravas", { quantity: "2.000" })]));
