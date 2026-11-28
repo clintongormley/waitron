@@ -1414,6 +1414,32 @@ describe("Find a bill emails a corrective full invoice and emails it again", () 
     expect((await statusOf(r1, venue.app)).actions.email).toBeNull();
   });
 
+  it("shows the corrective's email address only to a proven till that may print receipts, as for an order's invoice", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const r1 = await filedR1(
+      await give(
+        saleId,
+        await pressBody(saleId, {
+          correctiveDelivery: { medium: "email", recipient: "ana@example.com" },
+        }),
+      ),
+    );
+    const read = async (cookie: string) => {
+      const answer = await send(mailApp, cookie, "GET", `/api/transactions/${r1}/deliveries`);
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      return answer.json as { current: { invoiceRecipientEmail?: string }; history: unknown[] };
+    };
+    const shown = await read(adminCookie);
+    expect(shown.current.invoiceRecipientEmail).toBe("ana@example.com");
+    expect(shown.history).toEqual([
+      expect.objectContaining({ invoiceRecipientEmail: "ana@example.com" }),
+    ]);
+    const [session] = adminCookie.split("; ");
+    expect(JSON.stringify(await read(session!))).not.toContain("ana@example.com");
+    await tillsMayNotPrint();
+    expect(JSON.stringify(await read(adminCookie))).not.toContain("ana@example.com");
+  });
+
   it("offers a failed email of the corrective again, only on a box that can send it", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     const answer = await give(

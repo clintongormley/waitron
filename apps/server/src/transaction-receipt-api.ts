@@ -10,7 +10,8 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { enqueuePrintJob } from "@waitron/printing";
-import { readJsonBody, requireBodyUuid } from "@waitron/server-kit";
+import { profileAllows } from "@waitron/layouts";
+import { codeOf, readJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError, isUuid } from "@waitron/shared";
 import { advancesTakenOff } from "./advance-taken-off.js";
 import { assertDeviceCapability } from "./device-session.js";
@@ -105,7 +106,7 @@ export function mountTransactionReceiptApi(
   ) {
     await orderlessSale(tx, session, id);
     await expireInvoiceDeliveryClaims(tx);
-    return readState(tx, session, id, false);
+    return readState(tx, session, id, { withEmail: false });
   }
 
   /** With `withEmail`, the state offers email where this box can send the invoice now. */
@@ -113,13 +114,14 @@ export function mountTransactionReceiptApi(
     tx: Transaction,
     session: { deviceId: string },
     id: string,
-    withEmail: boolean,
+    options: { withEmail: boolean; includeInvoiceRecipientEmail?: boolean },
   ) {
     const state = await readInvoiceDeliveryState(tx, id, {
-      emailAvailable: withEmail
+      emailAvailable: options.withEmail
         ? async (sale) =>
             canEmailInvoice(tx, { kind: "sale", saleId: sale.id }, await readEmailTransport(tx))
         : false,
+      includeInvoiceRecipientEmail: options.includeInvoiceRecipientEmail,
       testPages: deps.testPages,
       printers: async () => {
         const printer = await resolveInvoicePrinter(tx, requestCfg(deps.cfg, session).origin);
@@ -132,14 +134,20 @@ export function mountTransactionReceiptApi(
 
   /**
    * The delivery status Find a bill shows. It offers email only for a corrective: the till reads
-   * this status for an orderless F1 but cannot email one.
+   * this status for an orderless F1 but cannot email one. Recipient addresses are shown only when
+   * `canDeliverInvoice`, as `GET /api/sales/:id/deliveries` shows them.
    */
   async function deliveryStatus(
     tx: Transaction,
     session: { deviceId: string },
     sale: { id: string; correctsSaleId: string | null },
+    canDeliverInvoice: boolean,
   ) {
-    return (await readState(tx, session, sale.id, sale.correctsSaleId !== null)).status;
+    const state = await readState(tx, session, sale.id, {
+      withEmail: sale.correctsSaleId !== null,
+      includeInvoiceRecipientEmail: canDeliverInvoice,
+    });
+    return state.status;
   }
 
   app.get("/api/transactions/:saleId/receipt-print", (c) =>
@@ -207,18 +215,27 @@ export function mountTransactionReceiptApi(
     run(c, log, async () => {
       const session = await requireSession(deps, c);
       const id = parsedId(c.req.param("saleId"));
+      const canDeliverInvoice =
+        profileAllows(session.device, "print-receipt") &&
+        (await assertRequestDevice(deps, c, session).then(
+          () => true,
+          (error: unknown) => {
+            if (codeOf(error) === "device.unauthorized") return false;
+            throw error;
+          },
+        ));
       // Only claim expiry needs the draining transaction; an ordinary status read leaves changes waiting.
       const current = await deps.db.withWriteLock(async () => {
         const sale = await orderlessSale(deps.db, session, id);
         if (await invoiceDeliveryClaimsDue(deps.db, new Date())) return null;
-        return { status: await deliveryStatus(deps.db, session, sale) };
+        return { status: await deliveryStatus(deps.db, session, sale, canDeliverInvoice) };
       });
       const status =
         current === null
           ? await withTransaction(deps.db, async (tx) => {
               const sale = await orderlessSale(tx, session, id);
               await expireInvoiceDeliveryClaims(tx);
-              return deliveryStatus(tx, session, sale);
+              return deliveryStatus(tx, session, sale, canDeliverInvoice);
             })
           : current.status;
       return c.json(status);
