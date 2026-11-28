@@ -820,6 +820,7 @@ declare module "@waitron/shared" {
       reason:
         | "non_positive"
         | "prior_payment"
+        | "sold_by_old_box"
         | "prior_tender"
         | "correction"
         | "void"

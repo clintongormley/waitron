@@ -1035,6 +1035,11 @@ const deferredCorrected = [
 
 it.each([
   ["prior_payment", ...deferredTaken],
+  [
+    "sold_by_old_box",
+    "The old main box invoiced this bill before it returned its records here, so do not charge it again. Its invoice is in Find a bill.",
+    "El servidor principal anterior facturó esta cuenta antes de devolver aquí sus registros, así que no la cobres de nuevo. Su factura está en Buscar cuenta.",
+  ],
   ["prior_tender", ...deferredTaken],
   ["final_without_deferral", ...deferredTaken],
   ["void", ...deferredTaken],

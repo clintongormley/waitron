@@ -120,11 +120,9 @@ export async function closeBillDeferredTx(
   });
   await assertBillHasNoUnsent(tx, billId);
   await refusePendingPartPayment(tx, [billId], "any");
-  if (
-    (await billsHoldingMoney(tx, [billId], { besidesAdvances: true })).has(billId) ||
-    (await chargedForASale(tx, billId))
-  )
+  if ((await billsHoldingMoney(tx, [billId], { besidesAdvances: true })).has(billId))
     throw ineligible("prior_payment");
+  if (await chargedForASale(tx, billId)) throw ineligible("sold_by_old_box");
   await refuseRefundInProgress(tx, [billId]);
   await refusePlacedPaymentInFlight(tx, [billId]);
 
@@ -255,7 +253,6 @@ async function chargedForASale(tx: Transaction, billId: string): Promise<boolean
         eq(payments.workingOrderId, billId),
         isNull(payments.billPaymentId),
         isNotNull(payments.saleId),
-        isNotNull(payments.settledAt),
       ),
     )
     .limit(1);

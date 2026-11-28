@@ -1092,6 +1092,10 @@ const DEFERRED_CORRECTED = {
 /** `deferred_close.ineligible`'s words by the server's `reason` (apps/server/src/deferred-close.ts). */
 const DEFERRED_INELIGIBLE: Record<string, { en: string; es: string }> = {
   prior_payment: DEFERRED_TAKEN,
+  sold_by_old_box: {
+    en: "The old main box invoiced this bill before it returned its records here, so do not charge it again. Its invoice is in Find a bill.",
+    es: "El servidor principal anterior facturó esta cuenta antes de devolver aquí sus registros, así que no la cobres de nuevo. Su factura está en Buscar cuenta.",
+  },
   prior_tender: DEFERRED_TAKEN,
   final_without_deferral: DEFERRED_TAKEN,
   void: DEFERRED_TAKEN,

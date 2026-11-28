@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { invoiceSeries, sales, type Transaction } from "@waitron/db";
+import { invoiceSeries, saleSettlements, sales, type Transaction } from "@waitron/db";
 
 /**
  * What an old box returning its records (`receiveReturnedOriginals`) brings for a bill it sold by
  * card whose refund is still pending: its sale, on a series of its own and linked to no bill; the
- * sale's card tender; the card charge, linked to the bill and the sale and to no part payment; and
- * the pending refund. The sale copies `templateSaleId`'s figures. Returns the sale's id.
+ * sale's card tender and its settlement; the card charge, linked to the bill and the sale and to
+ * no part payment; and the pending refund. The sale copies `templateSaleId`'s figures. Returns the
+ * sale's id.
  */
 export async function seedReturnedCardSale(
   tx: Transaction,
@@ -37,6 +38,7 @@ export async function seedReturnedCardSale(
   });
   await tx.execute(sql`insert into tenders (id, sale_id, method, amount, settled_at)
     values (${tenderId}, ${saleId}, 'card', ${template!.total}, ${at})`);
+  await tx.insert(saleSettlements).values({ saleId, settledAt: at });
   await tx.execute(sql`insert into payments (id, working_order_id, source, device_id, node_id,
     sale_id, provider, payment_ref, amount, state, settled_at, created_at, updated_at)
     values (${randomUUID()}, ${args.billId}, 'device', ${args.deviceId}, ${args.nodeId}, ${saleId},

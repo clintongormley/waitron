@@ -20,6 +20,8 @@ import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/share
 import { readBillEditState } from "./bill-editing.js";
 import { saveDraft } from "./order-drafts.js";
 import { readDeferredClosure } from "./deferred-close.js";
+import { parseTransactionsQuery } from "./find-bill-query.js";
+import { readFindTransactions } from "./find-bill-transactions.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import {
@@ -367,7 +369,7 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
     expect(error.params).toEqual({ workingOrderId: billId });
   });
 
-  it("a bill an old box sold before it returned its records, open or placed, serving a bill whose card advance a sale of its own records", async () => {
+  it("a bill an old box sold before it returned its records, open or placed, whose invoice Find a bill lists, serving a bill whose card advance a sale of its own records", async () => {
     for (const state of ["open", "placed"] as const) {
       const billId = await soldByReturningBox(state);
 
@@ -375,7 +377,14 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
         t.close(await counterRequest(billId)),
       );
 
-      expect(error).toMatchObject(ineligible(billId, "prior_payment"));
+      expect(error).toMatchObject(ineligible(billId, "sold_by_old_box"));
+      const found = await inTx(t.venue, (tx) =>
+        readFindTransactions(
+          tx,
+          parseTransactionsQuery(new URLSearchParams({ preset: "any", q: `OLD-${billId}` })),
+        ),
+      );
+      expect(found.rows.map((row) => row.invoiceNumber)).toEqual([`OLD-${billId}/1`]);
     }
 
     const advanced = await seatedWith(t.venue, "House salad");
@@ -389,6 +398,35 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
     expect(advance).toEqual({ saleId: expect.any(String), billPaymentId: expect.any(String) });
     const closed = await t.close(await t.requestFor(advanced.tabId, "7.00", advanced.partyId));
     expect(closed).toMatchObject({ workingOrderId: advanced.tabId, total: "7.00" });
+  });
+
+  it("a bill whose whole-bill card charge no sale records yet", async () => {
+    const billId = await t.counterOrder("placed");
+    const at = "2026-10-16T12:00:00.000Z";
+    await inTx(t.venue, (tx) =>
+      tx.insert(payments).values({
+        workingOrderId: billId,
+        source: "device",
+        deviceId: t.venue.deviceId,
+        nodeId: t.venue.cfg.nodeId,
+        provider: "recorded-provider",
+        paymentRef: `unfiled-${billId}`,
+        amount: 1800,
+        state: "captured",
+        settledAt: at,
+        createdAt: at,
+        updatedAt: at,
+      }),
+    );
+
+    const error = await refusedWithNothingWritten(async () =>
+      t.close(await counterRequest(billId)),
+    );
+
+    expect(error).toMatchObject({
+      code: "order.payment_in_flight",
+      params: { workingOrderId: billId },
+    });
   });
 
   it("a request whose invoice type or total is not the bill's", async () => {
