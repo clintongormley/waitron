@@ -77,7 +77,7 @@ async function move(
 }
 
 /** What the bill shows: its total, what its held discounts take off, and each one it holds, on
- * the bill or named by its line's name, in the order they were written. */
+ * the bill or named by its line's name, ordered by amount (a percentage first), then by line name. */
 async function shown(billId: string) {
   return inTx(venue, async (tx) => {
     const total = await storedOrderTotal(tx, billId);
@@ -146,7 +146,7 @@ async function orderNumberOf(billId: string): Promise<number> {
   return row!.orderNumber;
 }
 
-describe("A1621 4a: a whole-bill discount when dishes move to a new bill", () => {
+describe("a whole-bill discount when dishes move to a new bill", () => {
   it("splits 10.00 off a 50.00 bill by what each bill charges: 3.00 goes with a 15.00 pair, 7.00 stays", async () => {
     const { partyId, billId, line } = await fiftyEuroBill();
     const given = await inTx(venue, (tx) =>
@@ -186,7 +186,7 @@ describe("A1621 4a: a whole-bill discount when dishes move to a new bill", () =>
   });
 });
 
-describe("A1621 4a: a whole-bill discount when dishes move to a bill that already exists", () => {
+describe("a whole-bill discount when dishes move to a bill that already exists", () => {
   /** The 50.00 bill and another bill of its party holding a Burger 12.00. */
   async function twoBills() {
     const bill = await fiftyEuroBill([{ name: "Burger" }]);
@@ -248,7 +248,7 @@ describe("A1621 4a: a whole-bill discount when dishes move to a bill that alread
   });
 });
 
-describe("A1621 4a: a table split's loose dishes from several bills (D9)", () => {
+describe("a table split's loose dishes from several bills (D9)", () => {
   /** A party at two tables with two bills: Steak and Pizza on one, holding 10% off the bill, Salad
    * and Soup on the other, holding `secondBp` off the bill, or nothing when it is null. */
   async function twoDiscountedBills(secondBp: number | null = 2000) {
@@ -330,7 +330,7 @@ describe("A1621 4a: a table split's loose dishes from several bills (D9)", () =>
   });
 });
 
-describe("A1621 4a: merging a bill holding a whole-bill discount into one holding its own", () => {
+describe("merging a bill holding a whole-bill discount into one holding its own", () => {
   /** The 50.00 bill and another bill of its party holding a Burger 12.00 and 1.00 off the bill. */
   async function twoDiscountedBills() {
     const bill = await fiftyEuroBill([{ name: "Burger" }]);

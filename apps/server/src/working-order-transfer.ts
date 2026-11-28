@@ -88,7 +88,8 @@ function modesMatch(
  * over its total (`bill.received_exceeds_total`); the source's balance is its caller's to check.
  * With `deferTarget`, the caller works out the destination's set menus and checks its
  * simplified-invoice limit itself, after its last move into it. `discounts` says how the source's
- * whole-bill discounts follow the lines ({@link DiscountMove}). A set menu's own comp or discount
+ * whole-bill discounts, and the set menus' own discounts whose rows move, follow the lines;
+ * without it neither moves ({@link DiscountMove}). A set menu's own comp or discount
  * that a dish moved without it breaks comes off first, `dish_moved`, or with `paidAlone`
  * `dish_paid_alone` (D50).
  */

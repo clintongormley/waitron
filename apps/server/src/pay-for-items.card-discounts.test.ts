@@ -185,7 +185,7 @@ async function rowsNaming(billId: string) {
   );
 }
 
-describe("A1621 4a: a declined card gives the bill back what Pay for items took of its discounts", () => {
+describe("a declined card gives the bill back what Pay for items took of its discounts", () => {
   it.each([
     ["10%", {}, "18.90", "16.20"],
     ["10.00 off", tenEuros, "11.00", "9.43"],
