@@ -734,21 +734,18 @@ function headingLayout(heading: Element, actions: HTMLElement[]) {
 // screen's whole width and a 1280x800 till, as the table screen lays it out.
 describe.each(["en", "es"] as const)("a long %s heading", (locale) => {
   it.each([309, 326, 390, 501])(
-    "keeps a fired heading's Serve all clear of its title, alone at the right, at %ipx",
+    "keeps a fired heading's Serve all on its title's first line, clear of the title, at %ipx",
     async (width) => {
       const el = await laidOut(longFired(), width, locale);
       const heading = find(el, "[data-sent-section=fired] wt-course-heading");
       const serve = find(el, "[data-sent-section=fired] [data-serve-all]");
       expect(heading.shadowRoot!.querySelector('[part="mark"]')).toBeNull();
       const { besideFirst } = headingLayout(heading, [serve]);
+      expect(besideFirst).toBe(true);
       expect(serve.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
       expect(serve.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
-      if (besideFirst) {
-        const first = firstTitleLine(heading);
-        expect(Math.abs(textMiddle(serve) - (first.top + first.bottom) / 2)).toBeLessThanOrEqual(
-          2.5,
-        );
-      }
+      const first = firstTitleLine(heading);
+      expect(Math.abs(textMiddle(serve) - (first.top + first.bottom) / 2)).toBeLessThanOrEqual(2.5);
     },
   );
 

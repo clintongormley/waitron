@@ -136,7 +136,7 @@ export class TillSentOrders extends LitElement {
       }
       /* A word, not a block: its tap area spills into the heading's own padding (or, on a line of
          its own, the equal gap above it), so the heading stays as tall as its words. Padding equal
-         to each spill keeps the word on the title's line. */
+         to each spill keeps the word where it would sit without the tap area. */
       [data-serve-all] {
         --wt-action-font-size: var(--wt-font-size-md);
         --wt-action-weight: var(--wt-font-weight-bold);
