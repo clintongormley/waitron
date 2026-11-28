@@ -37,9 +37,9 @@ afterEach(() => {
 
 describe("till-shell", () => {
   it.each([
-    ["working", ["Start break", "Clock out", "My hours", "Fix my hours"]],
-    ["on_break", ["End break", "Clock out", "My hours", "Fix my hours"]],
-    ["out", ["Clock in", "My hours", "Fix my hours"]],
+    ["working", ["Start break", "Clock out", "My hours"]],
+    ["on_break", ["End break", "Clock out", "My hours"]],
+    ["out", ["Clock in", "My hours"]],
   ] as const)("the name opens the %s clock actions with a text state", async (state, labels) => {
     const locale = currentLocale();
     const width = innerWidth;
@@ -929,7 +929,6 @@ describe("a handheld's More", () => {
         "Start break",
         "Clock out",
         "My hours",
-        "Fix my hours",
         "—",
         "Pass",
         "Stations",
@@ -986,7 +985,6 @@ describe("a handheld's More", () => {
         "Start break",
         "Clock out",
         "My hours",
-        "Fix my hours",
       ]);
       expect(name.querySelector('[data-test="theme-choices"]')).toBeNull();
       const more = menuOf(el)!;
@@ -1020,7 +1018,7 @@ describe("a handheld's More", () => {
     [
       "as a menu of its actions with",
       { clockAvailable: true, clockState: working.clockState },
-      ["Start break", "Clock out", "My hours", "Fix my hours"],
+      ["Start break", "Clock out", "My hours"],
     ],
   ] as const)(
     "draws a handheld's name on the bar %s the clock, and the same group in a narrow More",
@@ -1073,17 +1071,9 @@ describe("a handheld's More", () => {
         "Start break",
         "Clock out",
         "My hours",
-        "Fix my hours",
       ]);
       expect(name.querySelector('[data-test="theme-choices"]')).not.toBeNull();
-      expect(contents(name)).toEqual([
-        "Start break",
-        "Clock out",
-        "My hours",
-        "Fix my hours",
-        "theme",
-        "vibrate",
-      ]);
+      expect(contents(name)).toEqual(["Start break", "Clock out", "My hours", "theme", "vibrate"]);
       expect(moreItems(el)).toEqual([
         "find-bill",
         "schedule",
