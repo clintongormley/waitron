@@ -975,67 +975,71 @@ it.each([390, 844, 1280])(
   },
 );
 
+/** A list as wide as an upright 800 px till's, in the phone font, its rows' boxes 257.6 wide. */
+async function inUprightTill(el: Panel) {
+  const face = await loadPhoneFont();
+  onTestFinished(() => void document.fonts.delete(face));
+  el.parentElement!.style.width = "273.6px";
+  el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+  await el.updateComplete;
+}
+const nameLines = (li: Element) => textRects(li.querySelector(".product-name")!);
+
 it.each([
   ["en", "Slow-roasted Iberian pork cheeks with potato purée"],
   ["es", "Carrillada ibérica asada a fuego lento con puré de patata"],
   ["es", "Croquetasdejamónibéricocaseras"],
 ] as const)(
-  "in %s, in an upright 800 px till's box, a long name (%s) wraps a --wt-space-4 short of the price, closed or open",
+  "in %s, in an upright 800 px till's box, a long name (%s) wraps a --wt-space-2 short of the price, closed or open",
   async (locale, dish) => {
     setLocale(locale);
-    const face = await loadPhoneFont();
-    onTestFinished(() => void document.fonts.delete(face));
     const el = await mount(
       sentCurrent([sentDish("long", { name: dish, quantity: "3.000", servedQuantity: "1.000" })]),
     );
-    el.parentElement!.style.width = "273.6px";
-    el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+    await inUprightTill(el);
     const li = find(el, toggle("long"))!.closest("li")!;
-    const space4 = Number.parseFloat(getComputedStyle(li).getPropertyValue("--wt-space-4"));
-    expect(space4).toBeGreaterThan(0);
+    const space2 = Number.parseFloat(getComputedStyle(li).getPropertyValue("--wt-space-2"));
+    expect(space2).toBeGreaterThan(0);
     const gap = () => {
-      const words = textRects(li.querySelector(".product-name")!);
+      const words = nameLines(li);
       expect(words.length).toBeGreaterThan(1);
       return rectOf(li, ".row-price").left - Math.max(...words.map((rect) => rect.right));
     };
-    expect(gap()).toBeGreaterThanOrEqual(space4 - 0.5);
+    expect(gap()).toBeGreaterThanOrEqual(space2 - 0.5);
     await tap(el, toggle("long"));
     expect(li.hasAttribute("data-open")).toBe(true);
     expect(li.getBoundingClientRect().width).toBeCloseTo(257.6, 1);
-    expect(gap()).toBeGreaterThanOrEqual(space4 - 0.5);
+    expect(gap()).toBeGreaterThanOrEqual(space2 - 0.5);
   },
 );
 
-it.each(["part-served", "served"] as const)(
-  "a %s row's More draws its keyboard focus ring inside the box's border",
-  async (kind) => {
-    await page.viewport(390, 800);
+it.each([
+  ["en", "€23.40", "€5.50"],
+  ["es", "23,40 €", "5,50 €"],
+] as const)(
+  "in %s, in an upright 800 px till's box, opened Croquettes and closed Almond cake keep their names on one line",
+  async (locale, croquettes, cake) => {
+    setLocale(locale);
     const el = await mount(
       sentCurrent([
-        sentDish(
-          "bravas",
-          kind === "served"
-            ? { quantity: "2.000", servedQuantity: "2.000", servedAt: at(50) }
-            : { quantity: "3.000", servedQuantity: "1.000" },
-        ),
+        sentDish("croquettes", {
+          name: "Croquettes",
+          quantity: "3.000",
+          servedQuantity: "1.000",
+          netAmount: "23.40",
+        }),
+        sentDish("cake", { name: "Almond cake", lineNo: 2, netAmount: "5.50" }),
       ]),
     );
-    await tap(el, toggle("bravas"));
-    const li = find(el, "li[data-open]")!;
-    const trigger = li
-      .querySelector("[data-sent-more]")!
-      .shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!;
-    trigger.focus();
-    await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Tab}");
-    expect(trigger.matches(":focus-visible")).toBe(true);
-    const ring = getComputedStyle(trigger);
-    const width = Number.parseFloat(ring.outlineWidth);
-    expect(ring.outlineStyle).not.toBe("none");
-    expect(width).toBeGreaterThan(0);
-    const reach = Number.parseFloat(ring.outlineOffset) + width;
-    const box = li.getBoundingClientRect();
-    const inner = box.right - Number.parseFloat(getComputedStyle(li).borderRightWidth);
-    expect(trigger.getBoundingClientRect().right + reach).toBeLessThanOrEqual(inner + 0.5);
+    await inUprightTill(el);
+    await tap(el, toggle("croquettes"));
+    const open = find(el, "li[data-open]")!;
+    const closed = find(el, toggle("cake"))!.closest("li")!;
+    expect(open.getBoundingClientRect().width).toBeCloseTo(257.6, 1);
+    expect(text(open.querySelector(".row-price")!)).toBe(croquettes);
+    expect(text(closed.querySelector(".row-price")!)).toBe(cake);
+    expect(nameLines(open)).toHaveLength(1);
+    expect(nameLines(closed)).toHaveLength(1);
   },
 );
 

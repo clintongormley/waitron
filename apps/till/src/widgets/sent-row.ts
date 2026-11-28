@@ -175,10 +175,6 @@ export const sentRowStyles = [
     .sent-row-open > .row-price {
       align-self: baseline;
     }
-    /* On the price's line a long name wraps well short of it. */
-    .sent-row-open > .row-price {
-      margin-inline-start: var(--wt-space-4);
-    }
     button.sent-row-open {
       cursor: pointer;
     }
