@@ -99,9 +99,13 @@ it("keeps the balance due below the full Bill total on a till", async () => {
   await userEvent.click(order.getByRole("button", { name: "Bill", exact: true }));
   const listing = order.getByRole("region", { name: "Bill", exact: true });
   await expect.element(listing.getByText("€47.00", { exact: true })).toBeVisible();
-  expect(el.shadowRoot!.querySelector("[data-party-outstanding]")?.textContent?.trim()).toBe(
-    "€27.00",
+  const amount = el.shadowRoot!.querySelector("[data-party-outstanding]")!;
+  const itemisation = el.shadowRoot!.querySelector("till-set-menu-bill-view")!;
+  expect(amount.textContent?.trim()).toBe("€27.00");
+  expect(amount.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    itemisation.getBoundingClientRect().bottom,
   );
+  expect(el.shadowRoot!.querySelector("[data-order-total]")).toBeNull();
 });
 
 it("waits for the Bill rows before showing a newer total", async () => {
@@ -116,9 +120,14 @@ it("waits for the Bill rows before showing a newer total", async () => {
   const listing = order.getByRole("region", { name: "Bill", exact: true });
   await expect.element(listing.getByText("€47.00", { exact: true })).toBeVisible();
 
+  const savedView = el.shadowRoot!.querySelector("till-set-menu-bill-view");
   el.bills = [partyBill("wo-4", 1, "67.00", { revision: 1, setMenus: bill })];
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("till-set-menu-bill-view")).toBeNull();
+  expect(el.shadowRoot!.querySelector("till-set-menu-bill-view")).toBe(savedView);
+  expect(savedView?.shadowRoot?.querySelector("[data-comp-menu]")?.hasAttribute("disabled")).toBe(
+    true,
+  );
+  await expect.element(listing.getByText("€47.00", { exact: true })).toBeVisible();
 
   el.lines = [
     { ...dailyLine("burger", 4), name: "Burger", productId: "burger", unitPriceGross: "20.00" },

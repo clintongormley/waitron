@@ -6,7 +6,14 @@ import { repeat } from "lit/directives/repeat.js";
 import { keyed } from "lit/directives/keyed.js";
 import { baseStyles, Gestures, preventTouchContextMenu, visuallyHiddenStyles } from "@waitron/ui";
 import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
-import { decimal, formatMoney, sumDecimals, type BillSetMenuState } from "@waitron/shared";
+import {
+  decimal,
+  formatMoney,
+  shareByWeight,
+  subtractDecimal,
+  sumDecimals,
+  type BillSetMenuState,
+} from "@waitron/shared";
 import type {
   CurrentOrderRow,
   CurrentOrders,
@@ -816,14 +823,21 @@ export class TillSentOrders extends LitElement {
   }
   #rowPrice(row: SentRow) {
     const total = { price: this.#money(row.amount), inMenu: false };
-    const prices = [...new Set(row.slices.map(({ row: slice }) => slice.lineId))].map((id) =>
-      this.coursePrices?.get(id),
-    );
+    const lines = new Map(row.slices.map(({ row: line }) => [line.lineId, line]));
+    const prices = [...lines.values()].map((line) => {
+      const price = this.coursePrices?.get(line.lineId);
+      const cancelled = decimal(line.cancelledQuantity ?? "0");
+      if (price === undefined || Number(cancelled) === 0) return price;
+      const active = subtractDecimal(decimal(line.quantity), cancelled);
+      const [cancelledAmount, activeAmount] = shareByWeight(price.amount, [cancelled, active]);
+      return {
+        ...price,
+        amount: row.state === "cancelled_charged" ? cancelledAmount! : activeAmount!,
+      };
+    });
     if (prices.some((price) => price === undefined)) return total;
     const covered = prices.every((price) => price!.covered);
-    const amount = row.slices.some(({ row: line }) => Number(line.cancelledQuantity ?? 0) > 0)
-      ? decimal(row.amount)
-      : sumDecimals(prices.map((price) => price!.amount));
+    const amount = sumDecimals(prices.map((price) => price!.amount));
     return { price: coursePriceText({ amount, covered }), inMenu: covered && Number(amount) === 0 };
   }
   #reminder(model: SentModel): TemplateResult | typeof nothing {

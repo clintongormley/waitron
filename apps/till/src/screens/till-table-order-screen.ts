@@ -1830,6 +1830,7 @@ export class TillTableOrderScreen extends LitElement {
 
   @state() private setMenuBillView = false;
   #setMenuDisplay?: TableSetMenuBill;
+  #savedSetMenuBill?: { bill: PartyBill; lines: readonly TabLine[] };
   readonly #draftPreview = new TableDraftPreview(() => this.requestUpdate());
 
   get #menuCourseNames() {
@@ -1859,13 +1860,15 @@ export class TillTableOrderScreen extends LitElement {
           })
         : undefined,
     );
+    if (bill === undefined || this.loading) this.#savedSetMenuBill = undefined;
+    else if (bill.revision === this.revision) this.#savedSetMenuBill = { bill, lines: this.lines };
+    const saved = this.#savedSetMenuBill;
     const quote = this.#draftPreview.quote;
     this.#setMenuDisplay =
-      bill !== undefined &&
-      bill.revision === this.revision &&
-      !this.loading &&
-      (bill.setMenus !== undefined || quote !== undefined)
-        ? tableSetMenuBill(bill, this.lines, draft, quote, kinds, (line) => this.#nameForLine(line))
+      saved !== undefined && (saved.bill.setMenus !== undefined || quote !== undefined)
+        ? tableSetMenuBill(saved.bill, saved.lines, draft, quote, kinds, (line) =>
+            this.#nameForLine(line),
+          )
         : undefined;
   }
 
@@ -1888,6 +1891,7 @@ export class TillTableOrderScreen extends LitElement {
       this.#menuCourseNames,
       this.#adjustable() ? this.#compMenu : undefined,
       !this.orderingAllowed ||
+        this.#shownBill?.revision !== this.revision ||
         !!store?.editsLocked ||
         !!store?.sending ||
         this.busy ||
@@ -1897,7 +1901,7 @@ export class TillTableOrderScreen extends LitElement {
 
   #compMenu = (lineId: string, name: string) => {
     const line = this.lines.find(({ id }) => id === lineId);
-    if (line !== undefined && this.#adjustable())
+    if (line !== undefined && this.#shownBill?.revision === this.revision && this.#adjustable())
       this.#adjust("comp", lineAdjustTarget(line, this.lines, name));
   };
 
@@ -2462,7 +2466,10 @@ export class TillTableOrderScreen extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("loading") || changed.has("serviceVisit")) this.#watchOrderRead();
-    if (changed.has("orderId") || changed.has("serviceVisit")) this.setMenuBillView = false;
+    if (changed.has("orderId") || changed.has("serviceVisit")) {
+      this.setMenuBillView = false;
+      this.#savedSetMenuBill = undefined;
+    }
     if (changed.has("draftStore")) this.#kitchenNoteVisit++;
     if (changed.has("changeRefusal")) this.#reopenRefusedChange();
     if (this.sentLinePending !== null && this.#sentLine() === undefined)

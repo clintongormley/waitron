@@ -372,10 +372,10 @@ it("serves the active remainder from the opened row, one row per dish, with the 
 it("keeps the charged cancellation apart from the Courses price of the remaining portions", async () => {
   const el = await mount(
     current([row("Bravas", { quantity: "4.000", cancelledQuantity: "1.000", netAmount: "12.00" })]),
-    { coursePrices: new Map([["Bravas", { amount: decimal("12.00"), covered: false }]]) },
+    { coursePrices: new Map([["Bravas", { amount: decimal("8.00"), covered: false }]]) },
   );
-  expect(shownLines(el, "data-fired-line")).toEqual([["Bravas", "3", "Bravas", "€9.00"]]);
-  expect(shownLines(el, "data-served-line")).toEqual([["Bravas", "1", "Bravas", "€3.00"]]);
+  expect(shownLines(el, "data-fired-line")).toEqual([["Bravas", "3", "Bravas", "€6.00"]]);
+  expect(shownLines(el, "data-served-line")).toEqual([["Bravas", "1", "Bravas", "€2.00"]]);
 });
 
 it("draws Ready N min bold in the warning colour", async () => {
