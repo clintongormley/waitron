@@ -406,10 +406,7 @@ it("a wholly served row, a held row and a row not yet released open with no Serv
     const style = getComputedStyle(li);
     const borders =
       Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth);
-    // No second line: what the box holds under the dish's line is less than More's height.
-    expect(li.getBoundingClientRect().height - borders - row.height, line).toBeLessThan(
-      more.height / 2,
-    );
+    expect(li.getBoundingClientRect().height - borders, line).toBeCloseTo(row.height, 1);
   }
 });
 
@@ -917,6 +914,34 @@ it("draws the Serve buttons straight under the dish's line, with --wt-space-2 un
   }
 });
 
+it.each([390, 800, 1280])(
+  "at %i wide an opened part-served row's dish line is a tap and --wt-space-2 tall, its text centred in it, so the box is 108 tall",
+  async (width) => {
+    await page.viewport(width, 800);
+    const el = await mount(
+      sentCurrent([sentDish("bravas", { quantity: "3.000", servedQuantity: "1.000" })]),
+    );
+    await tap(el, toggle("bravas"));
+    const li = find(el, "li[data-open]")!;
+    const style = getComputedStyle(li);
+    const token = (name: string) => {
+      const value = Number.parseFloat(style.getPropertyValue(name));
+      expect(value, name).toBeGreaterThan(0);
+      return value;
+    };
+    const line = rectOf(li, "[data-sent-row]");
+    expect(line.height).toBeCloseTo(token("--wt-tap-min") + token("--wt-space-2"), 1);
+    const text = rectOf(li, "[data-sent-row] .row-text");
+    expect(Math.abs(text.top - line.top - (line.bottom - text.bottom))).toBeLessThanOrEqual(1.5);
+    const borders =
+      Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth);
+    expect(li.getBoundingClientRect().height).toBeCloseTo(
+      borders + line.height + rectOf(li, "[data-sent-serve=one]").height + token("--wt-space-2"),
+      1,
+    );
+  },
+);
+
 /** A colour or length as the page computes `value`, read from a probe in the panel. */
 function computed(el: Panel, property: "color" | "marginTop", value: string): string {
   const probe = document.createElement("span");
@@ -1129,13 +1154,13 @@ it.each([390, 844, 1280])(
       expect(Math.abs(top(li, ".row-qty") - top(li, ".row-name")), line).toBeLessThanOrEqual(0.5);
     }
     const croquettes = find(el, toggle("croquettes"))!.closest("li")!;
-    const closed = top(croquettes, ".row-qty") - top(croquettes, "[data-sent-row]");
+    const closed = top(croquettes, ".row-qty") - top(croquettes, ".row-text");
     await tap(el, toggle("croquettes"));
     expect(croquettes.hasAttribute("data-open")).toBe(true);
     expect(
       Math.abs(top(croquettes, ".row-qty") - top(croquettes, ".row-name")),
     ).toBeLessThanOrEqual(0.5);
-    const open = top(croquettes, ".row-qty") - top(croquettes, "[data-sent-row]");
+    const open = top(croquettes, ".row-qty") - top(croquettes, ".row-text");
     expect(Math.abs(open - closed)).toBeLessThanOrEqual(0.5);
   },
 );

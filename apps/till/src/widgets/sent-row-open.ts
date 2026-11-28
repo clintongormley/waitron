@@ -203,6 +203,9 @@ export const sentOpenStyles = css`
     color: var(--wt-color-text);
     container-type: inline-size;
   }
+  .sent-row[data-open] > .sent-row-open {
+    min-height: calc(var(--wt-tap-min) + var(--wt-space-2));
+  }
   .sent-row[data-open] .row-qty {
     font-weight: var(--wt-font-weight-bold);
   }
