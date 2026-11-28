@@ -151,13 +151,14 @@ const serveWords = (serve: SentServe) =>
     ? t("table.row_serve")
     : t("table.row_serve_n").replace("{n}", quantityText(serve.count));
 
-/** The opened row's line under its dish: its Serve buttons, when it has any, then More, whose
- * menu sheet holds Dish details. */
+/** The opened row's line under its dish: its Serve buttons, then More, whose menu sheet holds Dish
+ * details. With nothing to serve, More alone sits at the end of the dish's own line. */
 export function sentOpenControls(view: SentOpenView): TemplateResult {
   const { row } = view;
   const name = row.lead.row.name;
-  return html`<div class="sent-open" data-sent-open>
-    ${sentServes(row).map(
+  const serves = sentServes(row);
+  return html`<div class="sent-open" data-sent-open ?data-more-only=${serves.length === 0}>
+    ${serves.map(
       (each) =>
         html`<wt-button
           variant="secondary"
@@ -193,9 +194,11 @@ export const sentOpenStyles = css`
   ${actionChoiceStyles}
   .sent-row[data-open] {
     ${openRowBox}
-    /* The end column loses the box's margin and border, so the price keeps the closed rows' end. */
-    grid-template-columns: ${OPEN_LEAD} minmax(0, 1fr) calc(
-        var(--wt-tap-min) - ${OPEN_MARGIN} - ${OPEN_BORDER}
+    /* The end column loses the box's margin and border, so the price keeps the closed rows' end,
+       unless More alone sits in it and widens it. */
+    grid-template-columns: ${OPEN_LEAD} minmax(0, 1fr) minmax(
+        calc(var(--wt-tap-min) - ${OPEN_MARGIN} - ${OPEN_BORDER}),
+        auto
       );
     color: var(--wt-color-text);
     container-type: inline-size;
@@ -214,6 +217,11 @@ export const sentOpenStyles = css`
     align-items: center;
     gap: var(--wt-space-2);
     padding: 0 0 var(--wt-space-2) calc(var(--wt-space-5) + var(--wt-space-1));
+  }
+  .sent-open[data-more-only] {
+    grid-row: 1;
+    grid-column: 3;
+    padding: 0;
   }
   .sent-open > [data-sent-serve] {
     flex: 1 1 0;

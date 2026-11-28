@@ -377,7 +377,7 @@ it("lets go of keyboard focus once it moves out of the panel", async () => {
   }
 });
 
-it("a wholly served row, a held row and a row not yet released open with no Serve, More alone under the dish's line", async () => {
+it("a wholly served row, a held row and a row not yet released open with no Serve, More on the dish's line after its price, the box that line alone", async () => {
   const el = await mount(
     sentCurrent(
       [
@@ -395,16 +395,21 @@ it("a wholly served row, a held row and a row not yet released open with no Serv
     if (line !== "done") await tap(el, toggle(line));
     expect(opened(el).map(([id, , serves]) => [id, serves])).toEqual([[line, []]]);
     const li = find(el, "li[data-open]")!;
-    const gap = Number.parseFloat(getComputedStyle(li).getPropertyValue("--wt-space-2"));
-    expect(gap).toBeGreaterThan(0);
     const controls = [...li.querySelector("[data-sent-open]")!.children];
     expect(controls).toEqual([li.querySelector("[data-sent-more]")]);
     const more = controls[0]!.getBoundingClientRect();
-    const row = li.querySelector("[data-sent-row]")!.getBoundingClientRect();
-    expect(more.top - row.bottom, line).toBeCloseTo(0, 1);
-    const inner =
-      li.getBoundingClientRect().bottom - Number.parseFloat(getComputedStyle(li).borderBottomWidth);
-    expect(inner - more.bottom, line).toBeCloseTo(gap, 1);
+    const row = rectOf(li, "[data-sent-row]");
+    expect(Math.abs(more.top + more.bottom - row.top - row.bottom) / 2, line).toBeLessThanOrEqual(
+      0.5,
+    );
+    expect(more.left, line).toBeGreaterThanOrEqual(rectOf(li, ".row-price").right - 0.5);
+    const style = getComputedStyle(li);
+    const borders =
+      Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth);
+    // No second line: what the box holds under the dish's line is less than More's height.
+    expect(li.getBoundingClientRect().height - borders - row.height, line).toBeLessThan(
+      more.height / 2,
+    );
   }
 });
 
