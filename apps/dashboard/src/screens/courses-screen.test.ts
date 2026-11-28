@@ -263,6 +263,7 @@ describe("dashboard-courses-screen", () => {
       await page.viewport(390, 900);
       setLocale("en");
       const { el } = await mount();
+      el.style.setProperty("--wt-font-family", "Verdana, 'DejaVu Sans', sans-serif");
       const choice = list(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
         'tr[data-course="c2"] wt-combobox',
       )!;
@@ -270,7 +271,9 @@ describe("dashboard-courses-screen", () => {
       await userEvent.click(choice.shadowRoot!.querySelector('button[role="combobox"]')!);
       const heading = choice.shadowRoot!.querySelector('[part="group-label"]')!;
       expect(heading.textContent!.trim()).toBe(t("courses.hold_group"));
-      expect(textLines(heading)).toHaveLength(1);
+      const lines = textLines(heading);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]!.right).toBeLessThanOrEqual(heading.getBoundingClientRect().right);
     } finally {
       await page.viewport(...previous);
     }

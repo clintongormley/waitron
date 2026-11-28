@@ -85,6 +85,8 @@ export const courseSettingsStyles = css`
   }
   @container course-list (width < 620px) {
     .with-course-settings .timing-cell wt-combobox::part(group-label) {
+      padding-inline: var(--wt-space-2);
+      font-weight: var(--wt-font-weight-normal);
       text-transform: none;
       letter-spacing: normal;
     }
