@@ -17,7 +17,7 @@ import { quantityText } from "./dish-format.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { lineProductName, soldByTheUnit } from "./product-name.js";
 import {
-  OPEN_BORDER,
+  OPEN_INSET,
   OPEN_LEAD,
   OPEN_MARGIN,
   openRowBox,
@@ -198,8 +198,6 @@ export function draftRow(view: DraftRowView): TemplateResult {
 }
 
 const LEAD_WIDTH = css`var(--wt-tap-min)`;
-/** How far an opened row's box sits in from a closed row's end: its side margin and border. */
-const OPEN_INSET = css`calc(${OPEN_MARGIN} + ${OPEN_BORDER})`;
 
 /** Last in the basket's styles; each rule matches the specificity of the line-details grid it overrides. */
 export const draftRowStyles = css`

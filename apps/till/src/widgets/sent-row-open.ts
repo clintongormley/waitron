@@ -6,7 +6,7 @@ import type { SentSlice } from "../state/sent-panel.js";
 import { type SentRow, sentPortionId } from "../state/sent-sections.js";
 import { quantityText, trimQuantity } from "./dish-format.js";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
-import { OPEN_BORDER, OPEN_LEAD, OPEN_MARGIN, openRowBox } from "./row-text.js";
+import { OPEN_INSET, OPEN_LEAD, openRowBox } from "./row-text.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
@@ -199,7 +199,7 @@ export const sentOpenStyles = css`
     ${openRowBox}
     /* The end column loses the box's margin and border, so the price keeps the closed rows' end. */
     grid-template-columns: ${OPEN_LEAD} minmax(0, 1fr) minmax(
-        calc(var(--wt-tap-min) - ${OPEN_MARGIN} - ${OPEN_BORDER}),
+        calc(var(--wt-tap-min) - ${OPEN_INSET}),
         auto
       );
     color: var(--wt-color-text);
@@ -253,14 +253,14 @@ export const sentOpenStyles = css`
      box; its tap area reaches on over the border and margin to a closed row's full end column. */
   .sent-open[data-more-only] > [data-sent-more]::part(trigger) {
     min-width: 0;
-    width: calc(var(--wt-tap-min) - ${OPEN_MARGIN} - ${OPEN_BORDER});
+    width: calc(var(--wt-tap-min) - ${OPEN_INSET});
   }
   .sent-open[data-more-only] > [data-sent-more]::part(trigger)::after {
     content: "";
     position: absolute;
     inset-block: 0;
     inset-inline-start: 0;
-    inset-inline-end: calc(-1 * (${OPEN_MARGIN} + ${OPEN_BORDER}));
+    inset-inline-end: calc(-1 * ${OPEN_INSET});
   }
   /* More ends on the box's border, so its ring is drawn inside it, a gap clear of the border so
      the two do not read as one band. */

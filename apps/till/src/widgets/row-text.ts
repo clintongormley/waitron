@@ -44,6 +44,8 @@ export const rowTextStyles = css`
 export const OPEN_BORDER = css`2px`;
 /** How far an opened row's box sits in from the row's edges. */
 export const OPEN_MARGIN = css`var(--wt-space-2)`;
+/** How far an opened row's box sits in from a closed row's end: its side margin and border. */
+export const OPEN_INSET = css`calc(${OPEN_MARGIN} + ${OPEN_BORDER})`;
 /** An opened row's lead column, narrowed by the box's margin so its quantity and name keep a
  * closed row's place, moved by the border alone. */
 export const OPEN_LEAD = css`calc(var(--wt-tap-min) - ${OPEN_MARGIN})`;
