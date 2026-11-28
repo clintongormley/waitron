@@ -22,7 +22,11 @@ export type OptionalDocumentDiagnostic = (
 };
 
 export function reportOptionalDocumentFailure(event: OptionalDocumentDiagnostic): void {
-  console.warn("receipt.optional_document_failed", event);
+  try {
+    console.warn("receipt.optional_document_failed", event);
+  } catch {
+    // Reporting must not turn an omitted optional document into a sale or filing failure.
+  }
 }
 
 /**
@@ -49,21 +53,15 @@ export async function optionalDocument<T>(
     });
   } catch (error) {
     if (!failed || error !== bodyError) throw error;
-    try {
-      reportOptionalDocumentFailure({
-        ...(isPaymentSlip(operation)
-          ? { operation, workingOrderId: id }
-          : { operation, saleId: id }),
-        code: error instanceof AppError ? error.code : "receipt.document_failed",
-        ...(error instanceof AppError &&
-        error.code === "management.request_invalid" &&
-        error.params.field === "operatorId"
-          ? { field: "operatorId" as const }
-          : {}),
-      });
-    } catch {
-      // Reporting must not turn a rolled-back optional document into a sale failure.
-    }
+    reportOptionalDocumentFailure({
+      ...(isPaymentSlip(operation) ? { operation, workingOrderId: id } : { operation, saleId: id }),
+      code: error instanceof AppError ? error.code : "receipt.document_failed",
+      ...(error instanceof AppError &&
+      error.code === "management.request_invalid" &&
+      error.params.field === "operatorId"
+        ? { field: "operatorId" as const }
+        : {}),
+    });
     return undefined;
   }
 }

@@ -1051,6 +1051,27 @@ describe("a way chosen at the press that is gone when a reader's refund is filed
     expect(await undeliveredAlert(r1)).toMatchObject(FAILED_ALERT);
   });
 
+  it("files it and records it as not printed when reporting the unsent way throws", async () => {
+    const r1 = await readerPress(
+      { medium: "print", printerId: officeId },
+      "invoice_delivery.printer_invalid",
+      async () => {
+        await venue.db.update(printers).set({ active: false }).where(eq(printers.id, officeId));
+        onTestFinished(async () => {
+          await venue.db.update(printers).set({ active: true }).where(eq(printers.id, officeId));
+        });
+        vi.mocked(console.warn).mockImplementation((event: unknown) => {
+          if (event === "receipt.optional_document_failed") throw new Error("log down");
+        });
+      },
+    );
+    expect(await failedOf(r1)).toEqual([
+      { medium: "a4", recipient: null, printerId: officeId, failureCode: "printer_disabled" },
+    ]);
+    expect(await jobsOf(r1)).toEqual([]);
+    expect(await undeliveredAlert(r1)).toMatchObject(FAILED_ALERT);
+  });
+
   it("sends nothing by email when this box stopped being able to send it meanwhile", async () => {
     let mailUp = true;
     const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(mailUp) });
