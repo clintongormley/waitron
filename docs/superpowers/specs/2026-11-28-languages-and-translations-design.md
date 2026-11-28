@@ -186,7 +186,15 @@ change. A refusal leaves nothing saved.
   - The title "Translations".
   - One line: "The names customers see, in each language you offer. A blank name shows in {main},
     your main language."
-  - **Translate all** at the right, a secondary button, shown as today (Waitron Cloud).
+  - **Translate all** at the right, a secondary button. Today it sits inside the translation editor
+    (`content-translations-dialog.ts`, with `dashboard-content-suggestions-bar`). It moves here, to
+    the page that lists every language, because it is one run over every missing name in every
+    enabled language (`buildSuggestionJob`, `packages/menu/src/content-suggestion-collect.ts`).
+    The run is unchanged: the same jobs, house-style examples and Cloud connection rules. The
+    suggestions bar (run progress, limits, suggestions waiting) moves with it and sits above the
+    table. Suggestions still arrive in the editor for review, and nothing reaches diners until
+    they are saved there. The editor keeps the bar's "waiting for review" state, but not the
+    start button.
 - **Warning:** when a required language has missing names, a warning note above the table: "{Language}
   is required in {area} and {n} names have no {Language} yet. Customers who choose {Language} see
   them in {main}." This replaces today's per-row long explanation.
@@ -293,5 +301,6 @@ native-speaker review bundle, like the rest of the interface.
 - **What languages, defaults and receipts do.** Provisioning, the fallback rules, receipt snapshots
   and the till's choices are unchanged. Only where the settings are made, and how they are saved,
   changes.
-- **Translate all, and the editor's batch, review and suggestion behaviour.** These are unchanged;
-  §4.5 only hides controls until they apply.
+- **What Translate all sends, and the editor's batch, review and suggestion behaviour.** These are
+  unchanged. Translate all's button moves to the page (§4.4), and §4.5 only hides controls until
+  they apply.
