@@ -146,7 +146,7 @@ export class VenueLanguagesPanel extends LitElement {
         min-width: 0;
       }
       .language-row[data-new] {
-        background: color-mix(in srgb, var(--wt-color-bg) 50%, var(--wt-color-surface));
+        background: var(--wt-color-row-added);
       }
       .language-row[data-removed] .name {
         color: var(--wt-color-text-muted);
@@ -190,10 +190,7 @@ export class VenueLanguagesPanel extends LitElement {
         border-radius: var(--wt-radius-md);
         padding: var(--wt-space-3);
         background: var(--wt-color-surface-lifted);
-        background: light-dark(
-          color-mix(in srgb, var(--wt-color-surface-lifted) 28%, var(--wt-color-surface)),
-          var(--wt-color-surface-lifted)
-        );
+        background: var(--wt-color-surface-lifted-subtle);
       }
       .effects ul {
         margin: var(--wt-space-2) 0 0;

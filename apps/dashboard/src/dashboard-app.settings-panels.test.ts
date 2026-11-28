@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { DashboardContribution } from "@waitron/dashboard-kit";
 import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
-import { setLocale, t } from "./i18n/t.js";
+import { setLocale } from "./i18n/t.js";
 import type { DashboardApi } from "./api/client.js";
 import "./dashboard-app.js";
 import { venueDetailsFixture } from "./testing/venue-details-fixture.js";
@@ -311,31 +311,4 @@ it("shows a supervisor the Defaults card's values with nothing to edit", async (
   expect(defaults()!.querySelector('[data-test="saved-receiptLanguage"]')).not.toBeNull();
   expect(defaults()!.querySelector('[data-test="edit"]')).toBeNull();
   expect(defaults()!.querySelector("wt-combobox")).toBeNull();
-});
-
-it("orders the Venue details cards Business, Venue, Languages, Business day, Defaults, Privacy", async () => {
-  const el = await mount("/venue-settings/view/venue-details", "manager", [
-    "venue.view",
-    "venue.configure",
-  ]);
-  const h2s = (node: Element): string[] => {
-    if (node.matches(".settings-card > header > h2")) return [node.textContent!.trim()];
-    const children =
-      node instanceof HTMLSlotElement
-        ? node.assignedElements()
-        : (node.shadowRoot ?? node).children;
-    return [...children].flatMap(h2s);
-  };
-  const headings = () =>
-    h2s(page(el).shadowRoot!.querySelector('[data-test="venue-settings-venue-details"]')!);
-  await expect
-    .poll(headings)
-    .toEqual([
-      t("venue_settings.card.business"),
-      t("venue_settings.card.venue"),
-      t("venue_languages.title"),
-      t("venue_settings.card.business_day"),
-      t("venue_settings.card.defaults"),
-      t("venue_settings.card.privacy"),
-    ]);
 });

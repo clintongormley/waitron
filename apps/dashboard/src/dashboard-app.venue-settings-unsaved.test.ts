@@ -1252,9 +1252,17 @@ it.each([false, true])(
       day.shadowRoot!.querySelector(".settings-card")!,
       panel.shadowRoot!.querySelector(".settings-card")!,
       privacy.shadowRoot!.querySelector(".settings-card")!,
-    ].map((card) => card.getBoundingClientRect());
-    expect(cards).toHaveLength(6);
-    const gaps = cards.slice(1).map((card, i) => Math.round(card.top - cards[i]!.bottom));
+    ];
+    expect(cards.map((card) => card.querySelector("header h2")?.textContent?.trim())).toEqual([
+      t("venue_settings.card.business"),
+      t("venue_settings.card.venue"),
+      t("venue_languages.title"),
+      t("venue_settings.card.business_day"),
+      t("venue_settings.card.defaults"),
+      t("venue_settings.card.privacy"),
+    ]);
+    const bounds = cards.map((card) => card.getBoundingClientRect());
+    const gaps = bounds.slice(1).map((card, i) => Math.round(card.top - bounds[i]!.bottom));
     expect(gaps[0]).toBeGreaterThan(0);
     expect(gaps).toEqual([gaps[0], gaps[0], gaps[0], gaps[0], gaps[0]]);
   },
