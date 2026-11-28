@@ -9,25 +9,29 @@ ten-minute reminder. The other four fire now. This is decisions 12 and 17 and §
   existing demo names into `packages/venue-service/src/starter-content.ts` so the existing
   provisioning path supplies the staff and regional customer names. Keep the Mains and Desserts
   service-step keys. In venue-service `provisioning.test.ts`, check the exact English and Spanish
-  order, positions, hold flags, ten-minute defaults and keys. In
+  order, positions, hold flags, ten-minute defaults and keys. Keep the retry checks for renamed, deleted and disabled
+  courses. In
   `packages/provisioning/src/venue-apply.test.ts`, extend the working-language, regional names and
   retry checks to the new list, renaming Mains by its starter key for the retry.
-- **Demo.** In `packages/country-es/src/demo/casa-delgado-es.ts`, use the six existing starter-course
-  lookups in order, shared by the regional variants. Keep drinks and coffee products on their
-  existing courses. Remove the Bread course and let house bread use the existing no-course path.
-  The two demo lunches presently require a separate portion of bread. The set-menu rules require
-  every offered dish to have an eligible course. Pending the watcher's answer, the proposed
-  `packages/country-es/src/demo/menu.ts` change removes that slot and its offer from both demo
-  lunches. House bread stays available separately and as an existing extra. The lunches keep their
-  prices, surcharges and other choices. The set-menu engine stays outside this slice.
-- **Demo checks.** Run the changed assertions against main's data before making edits.
-  `packages/country-es/src/demo/data.test.ts` checks the course keys and references in every Spanish
-  data set, including the house-bread exception. In
-  `apps/server/scripts/demo-seed/seed-courses.test.ts`, check that seeding in English or Spanish
-  uses the six provisioned rows and still assigns the correct product course. In
-  `seed-set-menus.test.ts`, check the exact revised lunch slots and offers while keeping the
-  variant, surcharge and allocation checks. Update the declared course and menu differences in
-  `seed.madrid-baseline.test.ts` and run both language cases against the original captures.
+- **Demo.** Have `packages/country-es/src/demo/casa-delgado-es.ts` name the provisioned courses
+  in order for all regional demos. In `packages/country/src/demo.ts` and the server's
+  `scripts/demo-seed/seed-courses.ts`, drop the unused Bread key and the extra-course form and
+  writer. Keep the lookup by English or Spanish staff name. In the Spanish demo's `menu.ts`,
+  make the five other Tapas products' Sharing plates assignments explicit. House bread then
+  keeps its Tapas placement and kitchen routing without inheriting a course. Drop its slot and
+  offer from the two demo lunches as the watcher directed on 29 November at 00:31 CET. Keep
+  its separate offer and the Roast chicken extra, and keep both lunches' prices and other
+  choices. The set-menu engine stays outside this slice.
+- **Demo checks.** Run the changed assertions before editing product code.
+  `packages/country-es/src/demo/data.test.ts` checks course keys and product references across the
+  regional data sets, including unassigned house bread. Under `apps/server/scripts/demo-seed/`,
+  `seed-courses.test.ts` checks the six provisioned rows and the product assignments in both staff
+  languages, and `seed-set-menus.test.ts` checks the revised lunch slots and offers, including
+  the retained separate bread offer, variant, surcharge and allocation checks.
+  In `seed.madrid-baseline.test.ts`, change the provisioned course rows to six, with explicit
+  holds for Mains and Desserts. Remove the demo-only course additions and Bread menu
+  declarations, and update the affected menu projections against the original captures in both
+  languages. Mention the customer names Drinks and Coffee gain in the PR.
 - **Guides.** Update the matching lists in `apps/server/src/guide/{en,es}/{products,kitchen-service}.md`
   and the Products guide's advice about first orders including bread. Update A1650 in
   `docs/backlog.md`. First-order placement, the table warnings, service steps and the schema
@@ -35,4 +39,4 @@ ten-minute reminder. The other four fire now. This is decisions 12 and 17 and §
 
 Run the named files using each package's `pnpm --filter <package> exec vitest run <files>` command
 before and after the change. Run the server guide-content check with the final wording. Allow
-about +35/−55 lines of product and guide changes and +110/−90 lines of tests.
+about +45/−85 lines of product and guide changes and +115/−110 lines of tests.
