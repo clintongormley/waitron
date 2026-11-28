@@ -1983,7 +1983,7 @@ export const en = {
   "waiter_float.payments": "{n} payments",
   "waiter_float.payment_one": "1 payment",
   "waiter_float.return_note":
-    "{amount} goes into {printer}. The difference is recorded against you.",
+    "{amount} goes into the {printer}. The difference is recorded against you.",
   "waiter_float.finish": "Finish · float settled",
   "waiter_float.finished_even": "Float settled. The count matched.",
   "waiter_float.finished_short": "Float settled. Short by {amount}.",

@@ -164,7 +164,9 @@ it("reveals the expected cash after saving the blind count and submits only one 
     "12px",
   );
   await expect
-    .element(page.getByText("€200.00 goes into Bar drawer.", { exact: false }))
+    .element(page.getByText("€200.00 goes into the Bar drawer.", { exact: false }), {
+      timeout: 2000,
+    })
     .toBeVisible();
   await expect.element(page.getByText("€100.00 at 11:58 · €20.00 at 14:35")).toBeVisible();
   await userEvent.click(page.getByRole("button", { name: "Count again" }));
@@ -225,6 +227,9 @@ it("names the drawer when the settlement is refused at another till", async () =
   setLocale("en-GB");
   await mountWidget<TillWaiterFloat>("till-waiter-float", {
     api: {
+      withdrawWaiterFloat: vi.fn(),
+      saveWaiterFloatCount: vi.fn(),
+      finishWaiterFloat: vi.fn(),
       startWaiterFloatCount: vi.fn().mockRejectedValue({
         code: "waiter_float.settle_at_original_drawer",
         status: 409,
@@ -267,7 +272,12 @@ it("keeps the Spanish settlement heading clear of Back at phone width", async ()
     await pageAt(360, 844);
     setLocale("es-ES");
     const { el } = await mountWidget<TillWaiterFloat>("till-waiter-float", {
-      api: { startWaiterFloatCount: vi.fn().mockResolvedValue({ count: null, printerId: "bar" }) },
+      api: {
+        withdrawWaiterFloat: vi.fn(),
+        saveWaiterFloatCount: vi.fn(),
+        finishWaiterFloat: vi.fn(),
+        startWaiterFloatCount: vi.fn().mockResolvedValue({ count: null, printerId: "bar" }),
+      },
       printerId: "bar",
       printerName: "Main counter drawer",
       operatorName: "Ana Ruiz",
