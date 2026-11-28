@@ -38,24 +38,32 @@ it("marks only the day of a pending retime while the recorded total still counts
 it("an open break stays separate from totals and retains its stored offset", async () => {
   const view = hoursView({
     workedMinutes: 0,
-    days: [],
+    days: [{ date: "2026-01-05", sessions: [], workedMinutes: 0 }],
     record: { sessions: [], entries: [], closures: [], closedPeriodImpacts: [] },
     pending: { prompts: [], items: [], automaticEntryIds: [] },
   });
   view.openShifts = [
     {
-      start: { ...hoursView().record.entries[0]!.entry, entryKind: "in" },
+      start: {
+        ...hoursView().record.entries[0]!.entry,
+        entryKind: "in",
+        eventAt: "2026-01-05T23:30:00Z",
+      },
       breakStart: {
         ...hoursView().record.entries[0]!.entry,
         entryKind: "break_start",
+        eventAt: "2026-01-06T00:00:00Z",
         offsetMinutes: 120,
       },
     },
   ];
   const { el } = await mount({ view });
   expect(el.shadowRoot!.querySelector("[data-total]")!.textContent).toContain("0 h 00 min");
-  expect(el.shadowRoot!.querySelector("[data-open-shift]")!.textContent).toContain("On a break");
-  expect(el.shadowRoot!.querySelector("[data-open-shift]")!.textContent).toContain("19:00");
+  const root = el.shadowRoot!;
+  expect(root.querySelector('[data-day="2026-01-05"] [data-open-shift]')).toBeNull();
+  const open = root.querySelector('[data-day="2026-01-06"] [data-open-shift]')!;
+  expect(open.textContent).toContain("On a break");
+  expect(open.textContent).toContain("02:00");
 });
 it("keeps payroll adjustments visible and a closed day openable", async () => {
   const view = hoursView({ payrollClosedBefore: "2026-02-01", workedMinutes: 540 });
@@ -212,4 +220,18 @@ it("shows recorded and rota totals while keeping split and overnight time ranges
   expect(root.textContent).toContain(
     "Up to 31 December is with the payroll and cannot change here.",
   );
+});
+
+it("keeps a past week's label and day rows scoped to the selected week", async () => {
+  const view = hoursView({ businessDay: "2026-02-20" });
+  view.openShifts = [
+    {
+      start: { ...view.record.entries[0]!.entry, eventAt: "2026-02-20T08:00:00Z", entryKind: "in" },
+      breakStart: null,
+    },
+  ];
+  const { el } = await mount({ view });
+  const root = el.shadowRoot!;
+  expect(root.querySelector("[data-open-shift]")).toBeNull();
+  expect(root.querySelector("wt-amount-block [slot=label]")?.textContent).toBe("Worked");
 });

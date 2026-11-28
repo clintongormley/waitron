@@ -246,3 +246,18 @@ it("shows the shared loading stages only while the selected read is outstanding"
   await reading;
   expect(f.snapshot().firstRead).toBeUndefined();
 });
+
+it("keeps the same period's rota visible while refreshing the recorded hours", async () => {
+  const f = await fixture();
+  f.listMyShifts.mockResolvedValueOnce([shift]);
+  await f.controller.start("ana", selection);
+  expect(f.snapshot().shifts).toEqual([shift]);
+  const rota = deferred<MyShift[]>();
+  f.listMyShifts.mockReturnValueOnce(rota.promise);
+  f.getHours.mockResolvedValueOnce({ ...view(), workedMinutes: 540 });
+  await f.controller.refresh();
+  expect(f.snapshot()).toMatchObject({ view: { workedMinutes: 540 }, shifts: [shift] });
+  rota.resolve([]);
+  await rota.promise;
+  expect(f.snapshot().shifts).toEqual([]);
+});

@@ -88,7 +88,14 @@ export class HoursController {
       if (!current()) return;
       if (view.personId !== personId || !sameSelection(view.selection, selection))
         throw new TypeError("Hours belongs to another selection");
-      this.#snapshot = { view, reading: false, readError: null };
+      const samePeriod =
+        previous?.period.start === view.period.start && previous.period.end === view.period.end;
+      this.#snapshot = {
+        view,
+        ...(samePeriod && shifts && { shifts }),
+        reading: false,
+        readError: null,
+      };
     } catch (error) {
       if (!current()) return;
       this.#snapshot = {

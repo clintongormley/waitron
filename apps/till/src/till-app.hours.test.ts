@@ -304,12 +304,13 @@ it("previews a split day and sends only the chosen change before showing it wait
   const reason = root.querySelector("wt-textarea")!;
   await time.updateComplete;
   await reason.updateComplete;
-  await userEvent.fill(page.elementLocator(time.shadowRoot!.querySelector("input")!), "19:30");
-  expect(root.querySelector(".preview")!.textContent).toContain("Worked would be 8 h 30 min");
   await userEvent.fill(
     page.elementLocator(reason.shadowRoot!.querySelector("textarea")!),
     "Finished later",
   );
+  expect(save).toHaveProperty("disabled", true);
+  await userEvent.fill(page.elementLocator(time.shadowRoot!.querySelector("input")!), "19:30");
+  expect(root.querySelector(".preview")!.textContent).toContain("Worked would be 8 h 30 min");
   await userEvent.click(save);
   await vi.waitFor(() => expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1));
   expect(f.api.sendAttendanceCommand.mock.calls[0]![0]).toEqual({

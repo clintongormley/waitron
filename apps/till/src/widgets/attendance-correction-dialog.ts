@@ -428,6 +428,15 @@ export class AttendanceCorrectionDialog extends LitElement {
     }
     return result;
   }
+  #unchangedWorkerTimes(changes: AttendanceChange[]): boolean {
+    return (
+      !!this.workerDay &&
+      changes.every(({ at, offsetMinutes }, index) => {
+        const { original } = this.draft.rows[index]!;
+        return at === original.at && offsetMinutes === original.offsetMinutes;
+      })
+    );
+  }
   #shifts(): Map<number, number[]> {
     const shifts = new Map<number, number[]>();
     this.draft.rows.forEach(({ shift }, index) => {
@@ -611,6 +620,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       return;
     }
     const all = this.#changes()!;
+    if (this.#unchangedWorkerTimes(all)) return;
     const changes = this.managerDay ? managerDayEdits(this.managerDay, all) : all;
     if (this.managerDay && !changes.length) return;
     this.dispatchEvent(
@@ -719,6 +729,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       this.blocked ||
       action.unchanged ||
       invalid ||
+      (all !== null && this.#unchangedWorkerTimes(all)) ||
       (!!manager && all !== null && !managerDayEdits(manager, all).length);
     const shiftDate = (row: TimeDraft) =>
       this.draft.rows.find(({ shift, kind }) => shift === row.shift && kind === "in")?.date ||

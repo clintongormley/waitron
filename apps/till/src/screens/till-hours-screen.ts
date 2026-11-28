@@ -25,6 +25,10 @@ function dateAfter(date: string, days: number): string {
   return value.toISOString().slice(0, 10);
 }
 
+function inPeriod(date: string, { start, end }: PersonHours["period"]): boolean {
+  return date >= start && date < end;
+}
+
 function dateWords(date: string, options: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat(currentLocale(), { ...options, timeZone: "UTC" }).format(
     new Date(date),
@@ -261,7 +265,7 @@ export class TillHoursScreen extends LitElement {
     if (view) {
       for (const { start } of view.openShifts) {
         const date = storedAttendanceTime(start.eventAt, start.offsetMinutes).slice(0, 10);
-        if (!days.some((day) => day.date === date))
+        if (inPeriod(date, view.period) && !days.some((day) => day.date === date))
           days.push({ date, sessions: [], workedMinutes: 0 });
       }
       days.sort((a, b) => b.date.localeCompare(a.date));
@@ -270,7 +274,12 @@ export class TillHoursScreen extends LitElement {
       (sum, shift) => sum + (Date.parse(shift.endsAt) - Date.parse(shift.startsAt)) / 60_000,
       0,
     );
-    const label = this.selection.kind === "month" ? "hours.worked_month" : "hours.worked_week";
+    const label =
+      view && inPeriod(view.businessDay, view.period)
+        ? this.selection.kind === "month"
+          ? "hours.worked_month"
+          : "hours.worked_week"
+        : "hours.worked";
     return html`<section class="content">
       <wt-top-bar
         data-back
