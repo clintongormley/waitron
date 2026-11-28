@@ -617,7 +617,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   data for dishes to send out and dishes cooking. The kitchen boards need
   station titles, upright-phone controls and the shared Back treatment.
   On the narrow Floor, List groups the room's collection jobs by station, names dishes and offers
-  Collected with Undo. All zones, Fire and Pay from the list, and the wide job list remain.
+  Collected for all ready dishes at the table, with Undo. All zones, Fire and Pay from the list, and
+  the wide job list remain.
   The wide floor bar, order, menu,
   table-move and bill action panels, and Send and move allergy prompts remain.
   The saved-invoice summary and presented whole payment follow Table Pay.

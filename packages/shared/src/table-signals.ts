@@ -46,7 +46,7 @@ export interface ReadyAtStation {
   oldestReadyAt: string | null;
   /** This station's ready warning time. */
   readyWarningAfterMinutes: number;
-  /** Sent on the Floor read. A null command leaves collection to the order. */
+  /** Floor station labels and the table-wide batch. Null leaves this row openable without Collected. */
   collection?: {
     dishes: { name: string; quantity: string }[];
     items: { lineId: string; quantity: string }[] | null;

@@ -174,6 +174,7 @@ async function readCollectionDishes(tx: Transaction, lines: readonly KitchenLine
 }
 
 type Collection = NonNullable<ReadyAtStation["collection"]>;
+type CollectionItem = NonNullable<Collection["items"]>[number];
 
 interface CollectionPart {
   stationId: string | null;
@@ -191,23 +192,13 @@ interface CollectionDish {
   held: boolean;
 }
 
-function stationCollection(
-  stationId: string,
-  dishIds: Set<string>,
+function tableCollectionItems(
+  readyDishes: ReadonlyMap<string, Set<string>>,
   details: ReadonlyMap<string, CollectionDish>,
-): Collection {
-  const dishes: Collection["dishes"] = [];
-  const items: NonNullable<Collection["items"]> = [];
-  for (const lineId of dishIds) {
+): Map<string, CollectionItem> {
+  const items = new Map<string, CollectionItem>();
+  for (const lineId of new Set([...readyDishes.values()].flatMap((ids) => [...ids]))) {
     const { parent, preparations, held } = details.get(lineId)!;
-    for (const line of preparations) {
-      if (line.stationId === stationId && line.state === "ready" && line.readyQuantity > 0) {
-        dishes.push({
-          name: staffPresentationName(line),
-          quantity: thousandthsToDecimal(line.readyQuantity),
-        });
-      }
-    }
     if (
       parent.readyQuantity > 0 &&
       parent.readyQuantity === parent.remaining &&
@@ -215,16 +206,35 @@ function stationCollection(
       preparations.length > 0 &&
       preparations.every(
         (line) =>
-          line.stationId === stationId &&
           line.state === "ready" &&
           line.ticketFiredAt !== null &&
           line.readyQuantity === line.remaining,
       )
     ) {
-      items.push({ lineId, quantity: thousandthsToDecimal(parent.readyQuantity) });
+      items.set(lineId, { lineId, quantity: thousandthsToDecimal(parent.readyQuantity) });
     }
   }
-  return { dishes, items: items.length === dishIds.size ? items : null };
+  return items;
+}
+
+function stationCollection(
+  stationId: string,
+  dishIds: Set<string>,
+  details: ReadonlyMap<string, CollectionDish>,
+  items: Collection["items"],
+): Collection {
+  const dishes: Collection["dishes"] = [];
+  for (const lineId of dishIds) {
+    for (const line of details.get(lineId)!.preparations) {
+      if (line.stationId === stationId && line.state === "ready" && line.readyQuantity > 0) {
+        dishes.push({
+          name: staffPresentationName(line),
+          quantity: thousandthsToDecimal(line.readyQuantity),
+        });
+      }
+    }
+  }
+  return { dishes, items };
 }
 
 /** `ready` per station and the worst `long_wait` band over the lines, in that order. */
@@ -262,11 +272,15 @@ function kitchenSignals(
         compareStationNames(a.stationName, b.stationName) || a.stationId.localeCompare(b.stationId),
     );
     if (collectionDishes !== undefined) {
+      const readyItems = tableCollectionItems(readyDishes, collectionDishes);
+      const allItems = [...readyItems.values()];
       for (const station of byStation) {
+        const dishIds = readyDishes.get(station.stationId)!;
         station.collection = stationCollection(
           station.stationId,
-          readyDishes.get(station.stationId)!,
+          dishIds,
           collectionDishes,
+          [...dishIds].some((id) => readyItems.has(id)) ? allItems : null,
         );
       }
     }

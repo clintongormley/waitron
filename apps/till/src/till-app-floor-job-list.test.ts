@@ -52,8 +52,22 @@ async function phone(
 const collect = () => page.getByRole("button", { name: "Collected · 4", exact: true });
 const undo = () => page.getByRole("button", { name: "Undo · 4", exact: true });
 
-it("sends the displayed quantity and revision, rereads the floor and can undo that serve", async () => {
+it("collects the table across stations and restores both rows with one Undo", async () => {
   let revision = 3;
+  const tableItems = [...items, { lineId: "bravas", quantity: "1.000" }];
+  const bar = ready.byStation[0]!;
+  const rows: TableSignal = {
+    kind: "ready",
+    byStation: [
+      { ...bar, collection: { dishes: bar.collection!.dishes, items: tableItems } },
+      {
+        ...bar,
+        stationId: "kitchen",
+        stationName: "Kitchen",
+        collection: { dishes: [{ name: "Bravas", quantity: "1.000" }], items: tableItems },
+      },
+    ],
+  };
   const otherJobs = Array.from({ length: 16 }, (_, index) => {
     const id = `t-${index}`;
     return seated(
@@ -62,18 +76,20 @@ it("sends the displayed quantity and revision, rereads the floor and can undo th
     );
   });
   const getTablesState = vi.fn(async () => [
-    seated({ signals: revision === 4 ? [] : [ready] }, { revision }),
+    seated({ signals: revision === 4 ? [] : [rows] }, { revision }),
     ...otherJobs,
   ]);
   const markServed = vi.fn<TillApi["markServed"]>(async () => ({ revision: ++revision }));
   const unmarkServed = vi.fn<TillApi["unmarkServed"]>(async () => ({ revision: ++revision }));
   const el = await phone({ getTablesState, markServed, unmarkServed });
 
-  await collect().click();
+  await expect.element(collect().nth(0)).toBeVisible();
+  await collect().nth(1).click();
   expect(markServed.mock.calls).toEqual([
-    ["v1", items, { expectedPartyRevision: 3, submissionId: expect.any(String) }],
+    ["v1", tableItems, { expectedPartyRevision: 3, submissionId: expect.any(String) }],
   ]);
-  await expect.element(collect()).not.toBeInTheDocument();
+  await expect.element(page.getByText("1.5 Lager", { exact: true })).not.toBeInTheDocument();
+  await expect.element(page.getByText("1 Bravas", { exact: true })).not.toBeInTheDocument();
   const scroller = shell(el).shadowRoot!.querySelector("main")!;
   scroller.scrollTop = scroller.scrollHeight;
   expect(scroller.scrollTop).toBeGreaterThan(0);
@@ -82,12 +98,13 @@ it("sends the displayed quantity and revision, rereads the floor and can undo th
   );
   await undo().click();
   expect(unmarkServed.mock.calls).toEqual([
-    ["v1", items, { expectedPartyRevision: 4, submissionId: expect.any(String) }],
+    ["v1", tableItems, { expectedPartyRevision: 4, submissionId: expect.any(String) }],
   ]);
   expect(unmarkServed.mock.calls[0]![2].submissionId).not.toBe(
     markServed.mock.calls[0]![2].submissionId,
   );
-  await expect.element(collect()).toBeVisible();
+  await expect.element(collect().nth(0)).toBeVisible();
+  await expect.element(collect().nth(1)).toBeVisible();
   await expect.element(undo()).not.toBeInTheDocument();
 });
 

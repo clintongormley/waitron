@@ -960,8 +960,9 @@ and its time, where there is room. The map uses the table's short name when it f
 the table's details to see its other jobs.
 
 On a narrow screen, open **List** to see the room's jobs. **To collect** groups the tables by prep
-station and puts the longest wait first. Check the dishes and quantities, then tap **Collected**
-once you've served them. Tap **Undo** if you pressed it by mistake. Tap the row to open the table.
+station and puts the longest wait first. When you've served all the table's ready dishes, tap
+**Collected** on any row that offers it. One tap marks those dishes collected across all stations.
+Tap **Undo** if you pressed it by mistake. Tap the row to open the table.
 Use **Other jobs** for the rest, or expand the seated or free count to find a table.
 
 Tap **List** or **Map** to change the view. On a narrow floor, find the button at the bottom. The device keeps your choice for each zone, so the zone opens the same way

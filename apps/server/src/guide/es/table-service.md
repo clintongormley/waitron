@@ -1026,8 +1026,9 @@ su tiempo debajo del nombre de la mesa, cuando haya espacio. El mapa usa el nomb
 cuando cabe mejor. Abre los detalles de la mesa para ver las demás tareas.
 
 En una pantalla estrecha, abre **Lista** para ver las tareas de la zona. **Para recoger** agrupa las
-mesas por estación de preparación y muestra primero la que más lleva esperando. Comprueba los platos
-y las cantidades y toca **Recogido** cuando ya los hayas servido. Si lo has pulsado por error, toca
+mesas por estación de preparación y muestra primero la que más lleva esperando. Cuando hayas servido
+todos los platos listos de la mesa, toca **Recogido** en cualquier fila que lo ofrezca. Un toque
+marca esos platos como recogidos en todas las estaciones. Si lo has pulsado por error, toca
 **Deshacer**. Toca la fila para abrir la mesa. Consulta **Otras tareas** o despliega uno de los
 recuentos para encontrar una mesa ocupada o libre.
 

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -13,6 +14,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { setRoutingCell } from "@waitron/venue-service";
 import { createStation } from "./kitchen.js";
 import { readBillSignals } from "./table-signals.js";
+import { markServed, unmarkServed } from "./working-order-serving.js";
 import { listTablesWithState } from "./working-order-table-state.js";
 import {
   billWith,
@@ -178,41 +180,73 @@ describe("the Floor’s station collection rows", () => {
     });
   });
 
-  it("offers no partial Collected on a station row containing plain and split dishes", async () => {
+  it("collects and undoes every ready dish of the table from either station", async () => {
     const order = await fixture({
       extras: "with-plain-dish",
       cancelled: 1000,
       served: 1000,
     });
+    const { lines } = await snapshot(order.billId);
+    const expectedItems = [lines[0]!.id, lines[2]!.id].map((lineId) => ({
+      lineId,
+      quantity: "1.000",
+    }));
     const rows = await rowsFor(order);
     expect(rows).toHaveLength(2);
-    expect(rows.find((row) => row.stationId === extraStationId)?.collection).toEqual({
+    const extraRow = rows.find((row) => row.stationId === extraStationId)!;
+    expect(extraRow.collection).toEqual({
       dishes: [{ name: "Olives", quantity: "2.000" }],
-      items: null,
+      items: expect.arrayContaining(expectedItems),
     });
+    const items = extraRow.collection!.items!;
+    expect(items).toHaveLength(2);
     const pizza = { name: "Pizza", quantity: "1.000" };
     expect(rows.find((row) => row.stationId === venue.stationId)?.collection).toEqual({
       dishes: [pizza, pizza],
-      items: null,
+      items,
     });
+    const tables = await inTx(venue, (tx) => listTablesWithState(tx));
+    const revision = tables.find((table) => table.party?.id === order.partyId)!.party!.revision;
+    const command = (revision: number) => ({
+      expectedPartyRevision: revision,
+      operatorId: venue.staffId,
+      submissionId: randomUUID(),
+    });
+    const served = await inTx(venue, (tx) =>
+      markServed(tx, venue.cfg, order.partyId, items, command(revision)),
+    );
+    expect(await rowsFor(order)).toEqual([]);
+    await inTx(venue, (tx) =>
+      unmarkServed(tx, venue.cfg, order.partyId, items, command(served.revision)),
+    );
+    expect(await rowsFor(order)).toEqual(rows);
   });
 
-  it("keeps the ready parent visible when an extra is still held", async () => {
-    const order = await fixture({ extras: true });
-    const extra = (await snapshot(order.billId)).lines[1]!;
-    await inTx(venue, (tx) =>
-      tx
-        .update(ticketItems)
-        .set({ state: "queued", readyAt: null, firedAt: null, requestedAt: null })
-        .where(eq(ticketItems.workingOrderLineId, extra.id)),
-    );
-    const rows = await rowsFor(order);
-    expect(rows.map((row) => row.stationId)).toEqual([venue.stationId]);
-    expect(rows[0]?.collection).toEqual({
-      dishes: [{ name: "Pizza", quantity: "3.000" }],
-      items: null,
-    });
-  });
+  it.each([false, true])(
+    "keeps the parent visible when an extra is held (plain dish %s)",
+    async (plain) => {
+      const order = await fixture({ extras: plain ? "with-plain-dish" : true });
+      const { lines } = await snapshot(order.billId);
+      const extra = lines[1]!;
+      await inTx(venue, (tx) =>
+        tx
+          .update(ticketItems)
+          .set({ state: "queued", readyAt: null, firedAt: null, requestedAt: null })
+          .where(eq(ticketItems.workingOrderLineId, extra.id)),
+      );
+      const rows = await rowsFor(order);
+      expect(rows.map((row) => row.stationId)).toEqual([venue.stationId]);
+      expect(rows[0]?.collection).toEqual({
+        dishes: plain
+          ? [
+              { name: "Pizza", quantity: "3.000" },
+              { name: "Pizza", quantity: "1.000" },
+            ]
+          : [{ name: "Pizza", quantity: "3.000" }],
+        items: plain ? [{ lineId: lines[2]!.id, quantity: "1.000" }] : null,
+      });
+    },
+  );
 });
 
 function withCollection(signals: Awaited<ReturnType<typeof expectedSignals>>) {
