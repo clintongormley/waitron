@@ -315,78 +315,47 @@ describe("A803 portions: filing a bill of portions", () => {
     ]);
   });
 
-  it("eaten in, two portions whose extras' stored VAT labels differ still file as one row", async () => {
-    const { billId, portions } = await seed(burgersWithCheese("2"));
-    await payInCash(billId);
+  it.each(["eaten in", "taken away"] as const)(
+    "%s, two portions and their extras file as one row each, and the sale's VAT is worked on those rows",
+    async (dining) => {
+      const { billId, portions } = await seed(burgersWithCheese("2"));
+      if (dining === "taken away")
+        await inTx(venue, (tx) =>
+          tx.update(workingOrders).set({ dining: "takeaway" }).where(eq(workingOrders.id, billId)),
+        );
 
-    // Apart, as four rows, the burgers would file base 3.03 + 3.03 and the sale 6.70 + 0.66.
-    expect(await filedRows(billId)).toEqual([
-      {
-        name: "Burger",
-        quantity: 2000,
-        base: 605,
-        menuId: offers.menuId,
-        portions: portionIdsOf(portions, portions[0]!),
-      },
-      {
-        name: "Cheese",
-        quantity: 2000,
-        base: 64,
-        menuId: offers.menuId,
-        portions: portionIdsOf(portions, portions[0]!),
-      },
-    ]);
-    const [sale] = await inTx(venue, (tx) =>
-      tx
-        .select({ total: sales.total, vatBreakdown: sales.vatBreakdown })
-        .from(sales)
-        .where(eq(sales.workingOrderId, billId)),
-    );
-    expect(sale).toEqual({
-      total: 736,
-      vatBreakdown: [{ rate: "10.00", base: "6.69", tax: "0.67" }],
-    });
-  });
+      await payInCash(billId);
 
-  it("taken away, two portions whose extras' stored takeaway VAT labels differ still file as one row", async () => {
-    const { billId, portions } = await seed(burgersWithCheese("2"));
-    await inTx(venue, async (tx) => {
-      await tx
-        .update(workingOrders)
-        .set({ dining: "takeaway" })
-        .where(eq(workingOrders.id, billId));
-    });
-
-    await payInCash(billId);
-
-    // Both products keep the area's default takeaway rate, 10%.
-    expect(await filedRows(billId)).toEqual([
-      {
-        name: "Burger",
-        quantity: 2000,
-        base: 605,
-        menuId: offers.menuId,
-        portions: portionIdsOf(portions, portions[0]!),
-      },
-      {
-        name: "Cheese",
-        quantity: 2000,
-        base: 64,
-        menuId: offers.menuId,
-        portions: portionIdsOf(portions, portions[0]!),
-      },
-    ]);
-    const [sale] = await inTx(venue, (tx) =>
-      tx
-        .select({ total: sales.total, vatBreakdown: sales.vatBreakdown })
-        .from(sales)
-        .where(eq(sales.workingOrderId, billId)),
-    );
-    expect(sale).toEqual({
-      total: 736,
-      vatBreakdown: [{ rate: "10.00", base: "6.69", tax: "0.67" }],
-    });
-  });
+      // Taken away, both products keep the area's default takeaway rate, 10%. Apart, as four
+      // rows, the burgers would file base 3.03 + 3.03 and the sale 6.70 + 0.66.
+      expect(await filedRows(billId)).toEqual([
+        {
+          name: "Burger",
+          quantity: 2000,
+          base: 605,
+          menuId: offers.menuId,
+          portions: portionIdsOf(portions, portions[0]!),
+        },
+        {
+          name: "Cheese",
+          quantity: 2000,
+          base: 64,
+          menuId: offers.menuId,
+          portions: portionIdsOf(portions, portions[0]!),
+        },
+      ]);
+      const [sale] = await inTx(venue, (tx) =>
+        tx
+          .select({ total: sales.total, vatBreakdown: sales.vatBreakdown })
+          .from(sales)
+          .where(eq(sales.workingOrderId, billId)),
+      );
+      expect(sale).toEqual({
+        total: 736,
+        vatBreakdown: [{ rate: "10.00", base: "6.69", tax: "0.67" }],
+      });
+    },
+  );
 
   it("A803 portions: issuing an unpaid invoice links its rows to their portions", async () => {
     const { billId, portions } = await seed(sweets("3"));
@@ -1415,7 +1384,7 @@ describe("A803 portions: raising a dish", () => {
     const contexts = venue.db.all<Record<string, unknown>>(
       sql`select menu_item_id, menu_id, menu_version_id, menu_name, offer_department_id,
                  department_name, offer_category_name, unit_id, offer_unit_name,
-                 offer_unit_precision, sold_in_each, hardware_unit, offer_vat_class,
+                 offer_unit_precision, sold_in_each, hardware_unit,
                  sent_nutrition, late_period_name, late_confirmed_by
           from working_order_lines
           where working_order_id = ${bound.billId} order by line_no`,

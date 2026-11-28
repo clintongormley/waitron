@@ -166,15 +166,9 @@ function salesOf(workingOrderId: string): number {
   ).length;
 }
 
-/** Each line's two classes, keyed by line number. */
-function classesOf(workingOrderId: string) {
-  return venue.db.all<{
-    id: string;
-    line_no: number;
-    vat_class: string;
-    takeaway_vat_class: string;
-  }>(
-    sql`select id, line_no, vat_class, takeaway_vat_class from working_order_lines
+function storedLines(workingOrderId: string) {
+  return venue.db.all<{ id: string; line_no: number }>(
+    sql`select id, line_no from working_order_lines
         where working_order_id = ${workingOrderId} order by line_no`,
   );
 }
@@ -443,7 +437,7 @@ describe("moving dishes between a party's bills", () => {
     );
   };
 
-  const firstLineId = (billId: string) => classesOf(billId)[0]!.id;
+  const firstLineId = (billId: string) => storedLines(billId)[0]!.id;
 
   it("refuses merging a takeaway bill into one eaten here", async () => {
     const { main, second } = await twoBills();
@@ -458,7 +452,7 @@ describe("moving dishes between a party's bills", () => {
       code: "order.dining_differs",
       params: { fromOrderId: second, toOrderId: main },
     });
-    expect(classesOf(second)).toHaveLength(1);
+    expect(storedLines(second)).toHaveLength(1);
   });
 
   it("refuses moving a dish from a bill eaten here to a takeaway one", async () => {
@@ -477,7 +471,7 @@ describe("moving dishes between a party's bills", () => {
       code: "order.dining_differs",
       params: { fromOrderId: main, toOrderId: second },
     });
-    expect(classesOf(main)).toHaveLength(1);
+    expect(storedLines(main)).toHaveLength(1);
   });
 
   it("moves and merges between two takeaway bills, both lines ending on the main bill", async () => {
@@ -487,7 +481,7 @@ describe("moving dishes between a party's bills", () => {
         200,
       );
     }
-    const [cola] = classesOf(main);
+    const [cola] = storedLines(main);
 
     const moved = await post(`/api/bills/${main}/move-dishes`, {
       toBillId: second,
@@ -497,7 +491,7 @@ describe("moving dishes between a party's bills", () => {
     const merged = await post(`/api/bills/${main}/merge`, { fromBillId: second });
     expect(merged.status).toBe(204);
 
-    const lines = classesOf(main).map(({ id }) => id);
+    const lines = storedLines(main).map(({ id }) => id);
     expect(lines).toHaveLength(2);
     expect(lines).toContain(cola!.id);
   });
@@ -562,13 +556,13 @@ describe("splitting a table with loose dishes", () => {
     expect((await switchTo(tabId, "takeaway", { expectedEdit: await editOf(tabId) })).status).toBe(
       200,
     );
-    const [cola] = classesOf(tabId);
+    const [cola] = storedLines(tabId);
 
     const result = await splitLoose(partyId, second, [{ billId: tabId, lineIds: [cola!.id] }]);
 
     const newBill = result.billIds[0]!;
     expect((await orderOf(newBill)).dining).toBe("takeaway");
-    expect(classesOf(newBill).map((row) => row.id)).toEqual([cola!.id]);
+    expect(storedLines(newBill).map((row) => row.id)).toEqual([cola!.id]);
     const paid = await send(
       venue.app,
       venue.cookie,
@@ -603,18 +597,18 @@ describe("splitting a table with loose dishes", () => {
     expect((await switchTo(tabId, "takeaway", { expectedEdit: await editOf(tabId) })).status).toBe(
       200,
     );
-    const before = [classesOf(tabId), classesOf(eatenHere)];
+    const before = [storedLines(tabId), storedLines(eatenHere)];
 
     await expect(
       splitLoose(partyId, second, [
-        { billId: tabId, lineIds: [classesOf(tabId)[0]!.id] },
-        { billId: eatenHere, lineIds: [classesOf(eatenHere)[0]!.id] },
+        { billId: tabId, lineIds: [storedLines(tabId)[0]!.id] },
+        { billId: eatenHere, lineIds: [storedLines(eatenHere)[0]!.id] },
       ]),
     ).rejects.toMatchObject({
       code: "order.dining_differs",
       params: { fromOrderId: eatenHere },
     });
-    expect([classesOf(tabId), classesOf(eatenHere)]).toEqual(before);
+    expect([storedLines(tabId), storedLines(eatenHere)]).toEqual(before);
   });
 });
 
@@ -629,7 +623,7 @@ describe("the part of a line cut off within its order", () => {
         { menuItemId: counter.offerFor(menu.cola), quantity: "3" },
       ]);
     });
-    expect(classesOf(id)).toHaveLength(1);
+    expect(storedLines(id)).toHaveLength(1);
     return id;
   }
 
@@ -639,14 +633,14 @@ describe("the part of a line cut off within its order", () => {
   }
 
   function expectSourceCutUp(id: string, sourceId: string): void {
-    const rows = classesOf(id);
+    const rows = storedLines(id);
     expect(rows.length).toBeGreaterThan(1);
     expect(rows.map((row) => row.id)).toContain(sourceId);
   }
 
   it("files a discounted cola at its takeaway rate", async () => {
     const id = await threeColas();
-    const [source] = classesOf(id);
+    const [source] = storedLines(id);
     const { revision } = await orderOf(id);
     await inTx(venue, async (tx) => {
       const reason = await createAdjustmentReason(tx, {
@@ -688,7 +682,7 @@ describe("the part of a line cut off within its order", () => {
 
   it("files a cola split into single units at its takeaway rate", async () => {
     const id = await threeColas();
-    const [source] = classesOf(id);
+    const [source] = storedLines(id);
     await inTx(venue, (tx) => splitUnitsWithinOrder(tx, venue.cfg, id, 1));
     expectSourceCutUp(id, source!.id);
 

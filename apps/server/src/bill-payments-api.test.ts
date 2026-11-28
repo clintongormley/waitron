@@ -36,6 +36,7 @@ import {
   invoiceSeries,
   printers,
   parties,
+  productTakeawayVatRates,
   personRoles,
   personStaffRoles,
   printJobs,
@@ -50,7 +51,13 @@ import {
   withFoldedPersonChanges,
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
-import { assignMenuToVenue, createMenu, createCategory, createProduct } from "@waitron/menu";
+import {
+  assignMenuToVenue,
+  createMenu,
+  createCategory,
+  createProduct,
+  setTakeawayVatRate,
+} from "@waitron/menu";
 import { verifactuIdentities, verifactuRecords, VerifactuBackend } from "@waitron/fiscal-verifactu";
 import { DEFAULT_PROFILE_CAPABILITIES } from "@waitron/layouts";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
@@ -3174,19 +3181,37 @@ describe("the invoice at full payment (design §8 test 8)", () => {
     expect(await statusOf(billId)).toBe("settled");
   });
 
-  it("eaten in, files each line at the dine-in rate, whatever class it recorded when added or its product has when the last payment lands", async () => {
+  it("eaten in, files each line at the dine-in rate, whatever takeaway rate its product has when the last payment lands", async () => {
     const billId = await tabWith("Salad");
     expect((await contribute(billId, "5.00")).status).toBe(200);
-    await contribute(billId, "7.00");
-    const [sale] = await saleOf(billId);
-    const [line] = await inTx((tx) =>
+    const saladId = venue.productIds.get("Salad")!;
+    const ownRates = await inTx((tx) =>
       tx
-        .select({ vatRate: saleLines.vatRate, classification: saleLines.classification })
-        .from(saleLines)
-        .where(eq(saleLines.saleId, sale!.id)),
+        .select()
+        .from(productTakeawayVatRates)
+        .where(eq(productTakeawayVatRates.productId, saladId)),
     );
-    expect(basisPointsToDecimal(line!.vatRate)).toBe("10.00");
-    expect(line!.classification).not.toBeNull();
+    await inTx((tx) => setTakeawayVatRate(tx, saladId, "21.00"));
+
+    try {
+      await contribute(billId, "7.00");
+      const [sale] = await saleOf(billId);
+      const [line] = await inTx((tx) =>
+        tx
+          .select({ vatRate: saleLines.vatRate, classification: saleLines.classification })
+          .from(saleLines)
+          .where(eq(saleLines.saleId, sale!.id)),
+      );
+      expect(basisPointsToDecimal(line!.vatRate)).toBe("10.00");
+      expect(line!.classification).not.toBeNull();
+    } finally {
+      await inTx(async (tx) => {
+        await tx
+          .delete(productTakeawayVatRates)
+          .where(eq(productTakeawayVatRates.productId, saladId));
+        if (ownRates.length > 0) await tx.insert(productTakeawayVatRates).values(ownRates);
+      });
+    }
   });
 
   it("puts every payment on the ticket, each with its own change, and prints it once on request", async () => {

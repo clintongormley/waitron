@@ -641,7 +641,7 @@ describe("imported option and extras lists", () => {
 });
 
 describe("set menus in a configuration bundle", () => {
-  const setMenu = { id: "set", kind: "set_menu", set_price: 1400, set_vat_class: "reduced" };
+  const setMenu = { id: "set", kind: "set_menu", set_price: 1400 };
   const menu = { id: "ordinary", kind: "menu" };
   const invalid = (field: string) =>
     expect.objectContaining({ code: "setup.request_invalid", params: { field } });

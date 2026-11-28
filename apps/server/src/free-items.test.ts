@@ -632,7 +632,6 @@ describe("the estimated cost", () => {
 
   it("takes each dish's own rate, and for a whole bill the sum over its lines", async () => {
     await setMargin(departmentId, 3000);
-    // These products' takeaway rates decide; no rate reads the labels reprice writes.
     await takeawayRates(venue, { Bread: "10.00", Salad: "21.00" });
     const dish = await bill([{ name: "Bread" }, { name: "Salad" }], { dining: "takeaway" });
     await reprice(dish.billId, 1, 1100);
@@ -663,7 +662,6 @@ describe("the estimated cost", () => {
 
   it("takes a dish's extra at the extra's own rate", async () => {
     await setMargin(departmentId, 3000);
-    // These products' takeaway rates decide; no rate reads the labels reprice writes.
     await takeawayRates(venue, { Pizza: "10.00", Olives: "21.00" });
     const { billId } = await bill([{ name: "Pizza", olives: 1 }, { name: "Salad" }], {
       dining: "takeaway",
@@ -711,12 +709,12 @@ describe("the estimated cost", () => {
     ]);
   });
 
-  it("takes the dine-in rate for an eaten-in dish, not the label on its line", async () => {
+  it("takes the dine-in rate for an eaten-in dish", async () => {
     await setMargin(departmentId, 3000);
     const { billId } = await bill([{ name: "Bread" }]);
     await reprice(billId, 1, 1100);
     await adjust(billId, { lineId: await lineIdOf(venue, billId, 1), action: "comp" });
-    // 11.00 ÷ 1.10 × 0.70 = 7.00, where the line's `general` label would give 6.36.
+    // 11.00 ÷ 1.10 × 0.70 = 7.00.
     expect(await freeOn(billId)).toEqual([
       row({
         item: "Bread",
@@ -727,7 +725,7 @@ describe("the estimated cost", () => {
     ]);
   });
 
-  it("takes a takeaway dish's own product rate, not the label on its line", async () => {
+  it("takes a takeaway dish's own product rate, not the dine-in rate", async () => {
     await setMargin(departmentId, 3000);
     const [salad] = await inTx(venue, (tx) =>
       tx.select({ id: products.id }).from(products).where(eq(products.name, "Salad")),
@@ -751,7 +749,7 @@ describe("the estimated cost", () => {
         .where(eq(workingOrderLines.workingOrderId, billId));
     });
     await adjust(billId, { lineId: await lineIdOf(venue, billId, 1), action: "comp" });
-    // 11.00 ÷ 1.21 × 0.70 = 6.36, where the line's `reduced` label would give 7.00.
+    // 11.00 ÷ 1.21 × 0.70 = 6.36.
     expect(await freeOn(billId)).toEqual([
       row({
         item: "Salad",

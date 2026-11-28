@@ -34,8 +34,8 @@ describe("permanent course deletion", () => {
     const productId = v.productId("Flan");
     await inTx(v, async (tx) => {
       await tx.execute(sql`
-        insert into menus (id, name, kind, set_price, set_vat_class, created_at, updated_at)
-        values ('lunch', 'Lunch', 'set_menu', 1400, 'reduced',
+        insert into menus (id, name, kind, set_price, created_at, updated_at)
+        values ('lunch', 'Lunch', 'set_menu', 1400,
                 '2026-11-18T12:00:00Z', '2026-11-18T12:00:00Z')
       `);
       await tx.update(products).set({ courseId: main }).where(eq(products.id, productId));
@@ -49,8 +49,8 @@ describe("permanent course deletion", () => {
         values ('first', ${starter}), ('second', ${starter}), ('second', ${main})
       `);
       await tx.execute(sql`
-        insert into menus (id, name, kind, set_price, set_vat_class, active, created_at, updated_at)
-        values ('winter', 'Winter', 'set_menu', 1400, 'reduced', 0,
+        insert into menus (id, name, kind, set_price, active, created_at, updated_at)
+        values ('winter', 'Winter', 'set_menu', 1400, 0,
                 '2026-11-18T12:00:00Z', '2026-11-18T12:00:00Z')
       `);
       await tx.insert(menuItems).values({ id: "winter-offer", menuId: "winter", productId });

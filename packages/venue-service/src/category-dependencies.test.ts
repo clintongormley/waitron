@@ -140,8 +140,8 @@ it("an open order keeps its copied category label after the category is deleted"
     // Raw SQL so the stored counts are written literally; `id` is named because only the insert
     // builder generates one.
     await tx.execute(sql`
-      insert into working_order_lines (id, working_order_id, line_no, product_id, name, descriptions, quantity, unit_price_gross, vat_class, line_total, category, takeaway_vat_class) values (${randomUUID()}, ${order.id}, 1, ${product.id}, 'Bread', '{"en":"Bread"}', 1000,
-         200, 'reduced', 200, 'Bakery', 'reduced')
+      insert into working_order_lines (id, working_order_id, line_no, product_id, name, descriptions, quantity, unit_price_gross, line_total, category) values (${randomUUID()}, ${order.id}, 1, ${product.id}, 'Bread', '{"en":"Bread"}', 1000,
+         200, 200, 'Bakery')
     `);
 
     await deleteCategory(tx, category.id);
@@ -150,15 +150,12 @@ it("an open order keeps its copied category label after the category is deleted"
     const snapshot = await tx.execute<{
       category: string | null;
       quantity: string;
-      vat_class: string;
       line_total: string;
     }>(sql`
-      select category, cast(quantity as text) as quantity, vat_class,
+      select category, cast(quantity as text) as quantity,
              cast(line_total as text) as line_total
         from working_order_lines where working_order_id = ${order.id}
     `);
-    expect(snapshot.rows).toEqual([
-      { category: "Bakery", quantity: "1000", vat_class: "reduced", line_total: "200" },
-    ]);
+    expect(snapshot.rows).toEqual([{ category: "Bakery", quantity: "1000", line_total: "200" }]);
   });
 });
