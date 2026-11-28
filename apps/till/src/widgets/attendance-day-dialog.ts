@@ -10,7 +10,7 @@ import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { trackDialog } from "./track-dialog.js";
 import type { MyShift } from "../api/attendance-api.js";
 import type { StaffMember } from "../api/device-session-api.js";
-import { effectiveClockEntries } from "@waitron/workforce/attendance-day-edit";
+import { effectiveClockEntries, originalEntry } from "@waitron/workforce/attendance-day-edit";
 import { hoursAmountStyles } from "../screens/till-hours-screen.js";
 import {
   attendanceDateInWords,
@@ -34,8 +34,9 @@ export class AttendanceDayDialog extends LitElement {
     firstReadNoticeStyles,
     css`
       .body,
+      [slot="header"],
       wt-foot-button-bar {
-        max-inline-size: var(--wt-form-max-width);
+        inline-size: min(100%, var(--wt-form-max-width));
         margin-inline: auto;
       }
       wt-amount-block,
@@ -58,6 +59,9 @@ export class AttendanceDayDialog extends LitElement {
         background: var(--wt-color-surface);
       }
       dt,
+      wt-amount-block time {
+        font-weight: inherit;
+      }
       small {
         color: var(--wt-color-text-muted);
       }
@@ -70,6 +74,9 @@ export class AttendanceDayDialog extends LitElement {
       dd {
         overflow-wrap: anywhere;
       }
+      wt-amount-block time {
+        font-weight: inherit;
+      }
       small {
         display: block;
       }
@@ -79,7 +86,7 @@ export class AttendanceDayDialog extends LitElement {
       }
       .waiting {
         padding: var(--wt-space-4);
-        border: var(--wt-space-1) solid var(--wt-color-tab-warning-tint);
+        border: calc(var(--wt-space-1) / 2) solid var(--wt-color-palette-amber);
         border-radius: var(--wt-radius-lg);
         background: var(--wt-color-surface);
       }
@@ -168,11 +175,35 @@ export class AttendanceDayDialog extends LitElement {
         minute: "2-digit",
         timeZone: this.view?.timeZone,
       }).format(new Date(sent.recordedAt));
+    const byId = new Map(this.view?.record.entries.map(({ entry }) => [entry.entryId, entry]));
+    for (const entry of item.history) byId.set(entry.entryId, entry);
     return html`<article class="waiting" data-waiting>
       <h3>${attendanceStatus(item.status)}</h3>
       <p>
-        ${item.changes.map(({ at, offsetMinutes }, index) => html`${index ? " · " : nothing}${shortAttendanceTime(at, offsetMinutes, this.date)}`)}
-        · ${item.reason}
+        ${item.changes.map(({ target, at, offsetMinutes }, index) => {
+          const entry = "entryId" in target ? byId.get(target.entryId) : undefined;
+          const root = entry && originalEntry(entry, byId);
+          const kind =
+            "missingKind" in target
+              ? target.missingKind
+              : (root?.extension?.missingEntryKind ?? root?.entryKind);
+          const label =
+            kind === "in" || kind === "out" || kind === "break_start" || kind === "break_end"
+              ? t(`hours.time_${kind}`).toLocaleLowerCase(currentLocale())
+              : t("attendance.time").toLocaleLowerCase(currentLocale());
+          const words = index
+            ? label
+            : fill(
+                t(
+                  "missingKind" in target
+                    ? "hours.asked_to_add_time"
+                    : "hours.asked_to_change_time",
+                ),
+                { entry: label },
+              );
+          return html`${index ? " · " : nothing}${words}
+          ${shortAttendanceTime(at, offsetMinutes, this.date)}`;
+        })}${item.reason ? `: ${fill(t("hours.quoted_reason"), { reason: item.reason })}` : nothing}
       </p>
       ${time ? html`<small>${fill(t("hours.sent_to_managers"), { time })}</small>` : nothing}
     </article>`;
@@ -188,7 +219,7 @@ export class AttendanceDayDialog extends LitElement {
       const addedBy = this.staff.find(({ personId }) => personId === row.author.personId);
       const author =
         row.author.kind === "automatic"
-          ? t("hours.added_by_waitron")
+          ? t(waiting.length ? "hours.added_by_waitron" : "hours.added_from_last_activity")
           : row.author.personId !== view.personId
             ? addedBy
               ? fill(t("hours.added_by_name"), { name: addedBy.displayName })

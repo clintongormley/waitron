@@ -247,6 +247,13 @@ it("previews a split day and sends only the chosen change before showing it wait
   const f = await clockApp({ state: clockState("working", "in") });
   const record = hoursView().record;
   const day = "2026-01-05";
+  record.sessions.push({
+    ...record.sessions[0]!,
+    startedAt: "2026-01-05T14:00:00.000Z",
+    endedAt: "2026-01-05T18:00:00.000Z",
+    workDate: day,
+    workedMinutes: 240,
+  });
   record.entries = (["08:00", "12:00", "14:00", "18:00"] as const).map((time, index) => {
     const entryAt = `${day}T${time}:00.000Z`;
     return {
@@ -298,6 +305,7 @@ it("previews a split day and sends only the chosen change before showing it wait
   await editor.updateComplete;
   const root = editor.shadowRoot!;
   expect(root.querySelector("[data-choose-time]")).not.toBeNull();
+  expect(root.querySelector('wt-input[type="date"]')).toBeNull();
   const save = root.querySelector<HTMLElement>("[data-save]")!;
   expect(save.textContent).toContain("Ask a manager");
   const time = root.querySelector<HTMLElementTagNameMap["wt-input"]>('[type="time"]')!;
@@ -308,7 +316,12 @@ it("previews a split day and sends only the chosen change before showing it wait
     page.elementLocator(reason.shadowRoot!.querySelector("textarea")!),
     "Finished later",
   );
+  await editor.updateComplete;
   expect(save).toHaveProperty("disabled", true);
+  await userEvent.fill(page.elementLocator(time.shadowRoot!.querySelector("input")!), "00:30");
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-input"]>('wt-input[type="date"]')?.value,
+  ).toBe("2026-01-06");
   await userEvent.fill(page.elementLocator(time.shadowRoot!.querySelector("input")!), "19:30");
   expect(root.querySelector(".preview")!.textContent).toContain("Worked would be 8 h 30 min");
   await userEvent.click(save);

@@ -35,6 +35,14 @@ function dateWords(date: string, options: Intl.DateTimeFormatOptions): string {
   );
 }
 
+function weekLabel({ start, end }: PersonHours["period"]): string {
+  const last = dateAfter(end, -1);
+  const day = (date: string) =>
+    `${dateWords(date, { weekday: "short" })} ${dateWords(date, { day: "numeric" })}`;
+  const month = (date: string) => dateWords(date, { month: "short" });
+  return `${day(start)}${start.slice(0, 7) === last.slice(0, 7) ? "" : ` ${month(start)}`} – ${day(last)} ${month(last)}`;
+}
+
 export const hoursAmountStyles = css`
   wt-amount-block {
     padding: var(--wt-space-4);
@@ -79,7 +87,11 @@ export class TillHoursScreen extends LitElement {
         justify-content: space-between;
         gap: var(--wt-space-2);
       }
+      wt-segmented-control::part(button) {
+        font-size: calc(var(--wt-font-size-md) + var(--wt-space-1) / 4);
+      }
       .period {
+        font-size: var(--wt-menu-row-label-size);
         text-align: center;
         min-block-size: var(--wt-menu-row-height);
       }
@@ -133,7 +145,8 @@ export class TillHoursScreen extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
       .automatic {
-        background: var(--wt-color-tab-warning-tint);
+        background: var(--wt-color-palette-amber);
+        color: var(--wt-color-on-palette-amber);
       }
       .working {
         background: var(--wt-color-success);
@@ -198,6 +211,8 @@ export class TillHoursScreen extends LitElement {
 
   #day(day: PersonHours["days"][number], view: PersonHours) {
     const { date, sessions, approval, workedMinutes } = day;
+    const approved = approval?.status === "approved" ? t("hours.approved_inline") : "";
+    const lastBreak = sessions.filter((session) => session.breakMinutes > 0).at(-1);
     const shifts = view.openShifts.filter(({ start }) =>
       storedAttendanceTime(start.eventAt, start.offsetMinutes).startsWith(date),
     );
@@ -225,9 +240,7 @@ export class TillHoursScreen extends LitElement {
     >
       <span
         ><strong>${dateWords(date, { weekday: "short" })}</strong
-        ><small
-          >${dateWords(date, { day: "numeric", month: this.selection.kind === "month" ? undefined : "short" })}</small
-        ></span
+        ><small>${dateWords(date, { day: "numeric" })}</small></span
       >
       <span>
         ${sessions.map(
@@ -236,7 +249,7 @@ export class TillHoursScreen extends LitElement {
               >${shortAttendanceTime(session.startedAt, session.startOffsetMinutes, date)} –
               ${shortAttendanceTime(session.endedAt, session.endOffsetMinutes, date)}</span
             >
-            ${session.breakMinutes ? html`<small>${t("hours.breaks")} ${duration(session.breakMinutes, true)}</small>` : nothing}
+            ${session.breakMinutes ? html`<small>${fill(t("hours.break_minutes"), { minutes: String(session.breakMinutes) })}${session === lastBreak && approved ? ` · ${approved}` : ""}</small>` : nothing}
           `,
         )}
         ${shifts.map(
@@ -248,7 +261,7 @@ export class TillHoursScreen extends LitElement {
             </span>`,
         )}
         ${sessions.length || shifts.length ? nothing : html`<small>${t("attendance.no_times")}</small>`}
-        ${approval?.status === "approved" ? html`<small>${t("attendance.approved")}</small>` : nothing}
+        ${approved && !lastBreak ? html`<small>${approved}</small>` : nothing}
         ${automatic ? html`<span class="pill automatic">${t("hours.automatic_out")}</span>` : nothing}
         ${approval?.status === "pending" ? html`<span class="pill">${t("hours.not_approved")}</span>` : nothing}
         ${items.map(({ status }) => html`<span class="pill">${status === "waiting-manager" ? t("hours.request_waiting") : attendanceStatus(status)}</span>`)}
@@ -314,7 +327,7 @@ export class TillHoursScreen extends LitElement {
               period
                 ? this.selection.kind === "month"
                   ? dateWords(period.start, { month: "long", year: "numeric" })
-                  : `${dateWords(period.start, { weekday: "short", day: "numeric", month: "short" })} – ${dateWords(dateAfter(period.end, -1), { weekday: "short", day: "numeric", month: "short" })}`
+                  : weekLabel(period)
                 : nothing
             }</strong
           >
@@ -375,7 +388,6 @@ export class TillHoursScreen extends LitElement {
             ${impact.deltaWorkedMinutes >= 0 ? "+" : ""}${duration(impact.deltaWorkedMinutes)}
           </p>`,
       )}
-      ${view?.workedMinutes ? html`<small class="note" data-paid-break-note>${t("hours.paidBreakNote")}</small>` : nothing}
     </section>`;
   }
 }

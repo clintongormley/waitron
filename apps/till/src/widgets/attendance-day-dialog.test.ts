@@ -192,6 +192,9 @@ it("shows the pending request with its proposed time and no Fix my hours action"
   expect(el.shadowRoot!.querySelector("[data-waiting]")?.textContent ?? "").toContain(
     "Waiting for a manager",
   );
+  expect(el.shadowRoot!.querySelector("[data-waiting]")?.textContent).toMatch(
+    /You asked to change your clock-out to/,
+  );
   expect(el.shadowRoot!.querySelector("[data-waiting] time")?.textContent ?? "").toContain("18:00");
   expect(el.shadowRoot!.querySelector("[data-fix-entry]")).toBeNull();
 });

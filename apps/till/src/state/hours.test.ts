@@ -261,3 +261,12 @@ it("keeps the same period's rota visible while refreshing the recorded hours", a
   await rota.promise;
   expect(f.snapshot().shifts).toEqual([]);
 });
+
+it("keeps recorded hours when a previously shown rota cannot be refreshed", async () => {
+  const f = await fixture();
+  f.listMyShifts.mockResolvedValueOnce([shift]);
+  await f.controller.start("ana", selection);
+  expect(f.snapshot().shifts).toEqual([shift]);
+  await f.controller.refresh();
+  expect(f.snapshot()).toEqual({ view: view(), reading: false, readError: null });
+});

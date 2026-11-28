@@ -16,7 +16,6 @@ import { formatDuration } from "@waitron/shared";
 import {
   attendanceEditDateInRange,
   dayEditorRows,
-  effectiveClockEntries,
   previewDayMinutes,
 } from "@waitron/workforce/attendance-day-edit";
 import { localTimeOccurrences, offsetMinutes } from "@waitron/venue-service/hours-occurrences";
@@ -29,12 +28,14 @@ import {
   managerDayField,
   managerDayRows,
   recordedDate,
+  workerChoices,
+  workerTimeDate,
   type ManagerDay,
 } from "../screens/till-hours-day-editor.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { attendanceDuration, storedAttendanceTime } from "./attendance-history.js";
+import { attendanceDuration } from "./attendance-history.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import { trackDialog } from "./track-dialog.js";
 
@@ -88,42 +89,6 @@ function offsetLabel(offset: number): string {
   return `${offset < 0 ? "-" : "+"}${String(Math.floor(absolute / 60)).padStart(2, "0")}:${String(absolute % 60).padStart(2, "0")}`;
 }
 
-function workerChoices(day: AttendanceDayView) {
-  const entryById = new Map(
-    effectiveClockEntries(day.record.entries.map(({ entry }) => entry)).map((entry) => [
-      entry.entryId,
-      entry,
-    ]),
-  );
-  const recorded = dayEditorRows(day, []).map((change) => {
-    const entry = "entryId" in change.target ? entryById.get(change.target.entryId) : undefined;
-    const kind = entry?.entryKind;
-    const label =
-      kind === "in" || kind === "out" || kind === "break_start" || kind === "break_end"
-        ? t(`hours.entry_${kind}`)
-        : t("attendance.original");
-    const time = storedAttendanceTime(change.at, change.offsetMinutes);
-    return {
-      label: `${label} · ${time.slice(11, 16)}${dayOffsetSuffix(time.slice(0, 10), day.date)}`,
-      changes: [change],
-    };
-  });
-  const missing = (missingKind: ClockKind): AttendanceChange => ({
-    target: { missingKind },
-    at: "",
-    offsetMinutes: 0,
-  });
-  return [
-    ...recorded,
-    ...(["in", "out", "break_start", "break_end"] as const).map((kind) => ({
-      label: t(`clock.${kind}`),
-      changes: [missing(kind)],
-    })),
-    { label: t("attendance.add_shift"), changes: [missing("in"), missing("out")] },
-    { label: t("attendance.add_break"), changes: [missing("break_start"), missing("break_end")] },
-  ];
-}
-
 @customElement("till-attendance-correction-dialog")
 export class AttendanceCorrectionDialog extends LitElement {
   constructor() {
@@ -162,8 +127,9 @@ export class AttendanceCorrectionDialog extends LitElement {
         margin: 0;
         color: var(--wt-color-text-muted);
       }
+      .worker-header,
       .worker-actions {
-        max-inline-size: var(--wt-form-max-width);
+        inline-size: min(100%, var(--wt-form-max-width));
         margin-inline: auto;
       }
       :is(.manager-fields, .worker-fields) wt-input::part(field),
@@ -431,6 +397,7 @@ export class AttendanceCorrectionDialog extends LitElement {
   #unchangedWorkerTimes(changes: AttendanceChange[]): boolean {
     return (
       !!this.workerDay &&
+      changes.length > 0 &&
       changes.every(({ at, offsetMinutes }, index) => {
         const { original } = this.draft.rows[index]!;
         return at === original.at && offsetMinutes === original.offsetMinutes;
@@ -567,6 +534,12 @@ export class AttendanceCorrectionDialog extends LitElement {
             }
           }
         }
+        if (this.workerDay && row.original.at) {
+          if (key === "date") row.inferDate = false;
+          if (key === "time" && row.inferDate !== false && validTime(row.time)) {
+            row.date = workerTimeDate(this.workerDay, row.original, row.time) ?? row.date;
+          }
+        }
         this.#selectOffset(row, this.managerDay ? this.draft.rows[index] : undefined);
       }
       this.draft = { ...this.draft, rows };
@@ -686,9 +659,10 @@ export class AttendanceCorrectionDialog extends LitElement {
 
   #dateField(row: TimeDraft, index: number, label: string, error: string, showLabel = true) {
     const dateLabel = t("attendance.date");
-    return html`${this.managerDay ? html`<span class=${showLabel ? "clock-label" : "clock-label quiet-date"} aria-hidden="true">${dateLabel} <strong>*</strong></span>` : nothing}
+    return html`${this.managerDay || this.workerDay ? html`<span class=${showLabel ? "clock-label" : "clock-label quiet-date"} aria-hidden="true">${dateLabel} <strong>*</strong></span>` : nothing}
       <wt-input
-        .variant=${this.managerDay ? "outlined" : "filled"}
+        .variant=${this.managerDay || this.workerDay ? "outlined" : "filled"}
+        .hideLabel=${!!this.workerDay}
         name=${`attendanceDate${index}`}
         type="date"
         required
@@ -805,6 +779,11 @@ export class AttendanceCorrectionDialog extends LitElement {
             : nothing
         }
       `;
+      const showDate =
+        !worker ||
+        "missingKind" in row.target ||
+        row.date !== worker.date ||
+        wallTime(row.original).slice(0, 10) !== worker.date;
       if (!manager)
         return html`<fieldset class="time-fields" ?disabled=${this.busy}>
           ${
@@ -814,7 +793,7 @@ export class AttendanceCorrectionDialog extends LitElement {
                 </legend>`
               : nothing
           }
-          ${this.#dateField(row, index, t("attendance.date"), errors.rows[index]!.date)}${time}${offset}
+          ${showDate ? this.#dateField(row, index, t("attendance.date"), errors.rows[index]!.date) : nothing}${time}${offset}
         </fieldset>`;
       const previous = this.draft.rows[index - 1];
       const first = previous?.shift !== row.shift;
@@ -837,16 +816,21 @@ export class AttendanceCorrectionDialog extends LitElement {
     const shifts = this.#shifts();
     const fields = html` ${
         worker
-          ? html`<wt-combobox
-              data-choose-time
-              name="attendanceTarget"
-              preserve-order
-              .label=${t("hours.which_time")}
-              .value=${choiceIndex < 0 ? "" : String(choiceIndex)}
-              .options=${choices.map(({ label }, index) => ({ value: String(index), label }))}
-              .disabled=${this.busy || this.blocked}
-              @wt-change=${this.#chooseTime}
-            ></wt-combobox>`
+          ? html`<div>
+              <span class="clock-label" aria-hidden="true">${t("hours.which_time")}</span
+              ><wt-combobox
+                data-choose-time
+                variant="boxed"
+                hide-label
+                name="attendanceTarget"
+                preserve-order
+                .label=${t("hours.which_time")}
+                .value=${choiceIndex < 0 ? "" : String(choiceIndex)}
+                .options=${choices.map(({ label }, index) => ({ value: String(index), label }))}
+                .disabled=${this.busy || this.blocked}
+                @wt-change=${this.#chooseTime}
+              ></wt-combobox>
+            </div>`
           : nothing
       }
       ${
@@ -887,9 +871,9 @@ export class AttendanceCorrectionDialog extends LitElement {
       ${manager ? html`<span class="spoken-total" aria-live="polite">${minutes === undefined ? pendingTotal : fill(t("hours.worked_would_be"), { time: formatDuration(minutes * 60_000, currentLocale()) })}</span>` : nothing}
       ${workerMinutes === undefined ? nothing : html`<p class="preview" role="status">${fill(t("hours.worked_would_be"), { time: attendanceDuration(workerMinutes) })}</p>`}
       <div class=${manager ? "manager-reason" : nothing}>
-        ${manager ? html`<span class="clock-label" aria-hidden="true">${t("hours.why")} <strong>*</strong></span>` : nothing}
+        ${manager || worker ? html`<span class="clock-label" aria-hidden="true">${t("hours.why")} <strong>*</strong></span>` : nothing}
         <wt-textarea
-          .hideLabel=${!!manager}
+          .hideLabel=${!!(manager || worker)}
           name="attendanceReason"
           required
           .label=${t(manager || worker ? "hours.why" : "attendance.reason")}
@@ -969,13 +953,13 @@ export class AttendanceCorrectionDialog extends LitElement {
       >${
         manager || worker
           ? html`<wt-full-screen-panel .bodyLabel=${title}>
-              <section slot="header">
+              <section slot="header" class=${worker ? "worker-header" : nothing}>
                 <wt-top-bar
                   .heading=${title}
                   .backLabel=${
                     worker
                       ? new Intl.DateTimeFormat(currentLocale(), {
-                          weekday: "short",
+                          weekday: "long",
                           day: "numeric",
                           timeZone: "UTC",
                         }).format(new Date(worker.date))

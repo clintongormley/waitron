@@ -118,11 +118,19 @@ export class HoursController {
     const signal = AbortSignal.any([hoursSignal, AbortSignal.timeout(25_000)]);
     try {
       const shifts = await this.api.listMyShifts(view.period.start, view.period.end, { signal });
-      if (signal.aborted) return;
-      this.#snapshot = { ...this.#snapshot, shifts };
-      this.#publish();
+      if (hoursSignal.aborted) return;
+      if (signal.aborted) this.#clearRota();
+      else {
+        this.#snapshot = { ...this.#snapshot, shifts };
+        this.#publish();
+      }
     } catch {
-      // Recorded hours remain usable when the rota cannot be read.
+      if (!hoursSignal.aborted) this.#clearRota();
     }
+  }
+  #clearRota(): void {
+    if (!this.#snapshot.shifts) return;
+    delete this.#snapshot.shifts;
+    this.#publish();
   }
 }

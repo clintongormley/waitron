@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { mountWidget, cleanupWidgets } from "../widgets/test-helpers.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import { hoursView } from "../../test/hours-fixtures.js";
 import { attendanceItem } from "../../test/attendance-fixtures.js";
 import type { TillHoursScreen } from "./till-hours-screen.js";
@@ -115,7 +115,6 @@ it("an automatic end replaced by an approved correction is labelled historical r
   view.record.entries[0]!.corrected = true;
   const { el } = await mount({ view });
   expect(el.shadowRoot!.textContent).not.toContain("Clocked out automatically");
-  expect(el.shadowRoot!.textContent).not.toContain("This automatic finish already counts");
 });
 it("disables a day while attendance is blocked and keeps Back available", async () => {
   const { el, host } = await mount({ blocked: true });
@@ -167,19 +166,19 @@ it("Back pressed after the screen has gone sends no back event", async () => {
   back.click();
   expect(seen).not.toHaveBeenCalled();
 });
-it.each(["en-GB", "es-ES"] as const)(
-  "explains credited breaks beside completed time in %s",
-  async (language) => {
-    const { el } = await mount();
-    setLocale(language);
-    await el.updateComplete;
-    const total = el.shadowRoot!.querySelector("[data-total]")!;
-    expect(el.shadowRoot!.querySelector("[data-paid-break-note]")?.textContent?.trim()).toBe(
-      t("hours.paidBreakNote"),
-    );
-    expect(total.textContent).toContain("8 h 00 min");
-  },
-);
+it("puts approval on the row's break line and leaves the payroll note last", async () => {
+  const view = hoursView({ payrollClosedBefore: "2026-01-01" });
+  const day = view.days[0]!;
+  day.sessions[0]!.breakMinutes = 30;
+  day.approval = { status: "approved", digest: "digest" };
+  const { el } = await mount({ view });
+  const root = el.shadowRoot!;
+  const details = [...root.querySelectorAll('[data-day="2026-01-05"] small')].map((node) =>
+    node.textContent?.trim(),
+  );
+  expect(details).toContain("Break 30 min · approved");
+  expect(root.querySelector(".content")!.lastElementChild).toHaveClass("payroll");
+});
 
 it("shows recorded and rota totals while keeping split and overnight time ranges on their work day", async () => {
   const view = hoursView({ workedMinutes: 600, payrollClosedBefore: "2026-01-01" });
