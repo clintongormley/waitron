@@ -1,6 +1,6 @@
 # A1620 — after a switch, the old box's bills can be closed as paid later and are tidied at end of day
 
-Status: PLAN FOR APPROVAL (lane B, 2026-11-28). Fiscal: the owner lands it. Read against main
+Status: CLEARED by the watcher 2026-11-28 15:05 with D1–D4 and one change (taken in below); building (lane B). Fiscal: the owner lands it. Read against main
 f462a47c6e; read once by a fresh reader (no Critical; two Important and three Minor findings, all
 taken in below). One pull request, `feat/a1620-old-box-bills`, about two hours of building.
 
@@ -42,9 +42,13 @@ The owner's words, 27 Nov ~09:52, on the watcher's audit
   unchanged. Receipt: `rg -n 'workingOrders\.nodeId|order\.nodeId|bill\.nodeId|node_id' apps packages -g '*.ts' -g '!*.test.ts'`,
   read for bills.
 - An old box returning its records (`packages/fiscal-verifactu/src/handover-return.ts:516-531`)
-  copies its bills in under its own id with `before_restore` 0. Those are only bills holding a card
-  payment whose refund is pending, which already have an issued sale, and the close skips any bill
-  with a sale (`close-of-day.ts:267`), so dropping the node check does not reach them.
+  copies its bills in under its own id with `before_restore` 0, only for a card payment whose refund
+  is pending. Its sale comes in with no link to the bill (`working_order_id` null, `:463`, `:703`),
+  so the close's check for a sale does not find it. What keeps the close off such a bill: no bill
+  lines are copied in, and the close's scan and its per-bill check pass over a bill with no lines
+  (`close-of-day.ts:182`, `:260-265`). Close as paid later still refuses it with `prior_payment`,
+  because the card payment comes in linked to the bill (`handover-return.ts:534`). (The watcher's
+  correction, 28 Nov 15:05, of this plan's first wording.)
 - The only writer of a takeover record is the activation transaction,
   `apps/server/src/handover-activation.ts:151-165` (`insertHandoverActivationTx`), which knows the
   operation's `scenario`, `"emergency"` or `"controlled"`. It runs once: on a repeat the
@@ -99,7 +103,8 @@ The owner's words, 27 Nov ~09:52, on the watcher's audit
   after an emergency switch is still left (`not_due`).
 - `close-of-day-job.test.ts`: the job's own scan (`dueBills`) issues another box's due bill and
   leaves one marked `before_restore` (the `close-of-day.test.ts` cases call `issueBillAtClose`
-  directly and would pass with the scan's filter kept).
+  directly and would pass with the scan's filter kept); and a handed-back bill from another box,
+  open or placed, holding a payment and no lines, is not issued (the watcher, 28 Nov 15:05).
 - `close-of-day.later-sale-date.test.ts`: a due bill another box opened, paid after its day ended,
   is dated by that day's end.
 - `close-of-day-restore.test.ts` and the restore suites pass unchanged (the move in step 2 keeps the
