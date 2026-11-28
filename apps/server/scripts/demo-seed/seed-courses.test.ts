@@ -3,11 +3,7 @@ import { products, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { getCountryPack } from "@waitron/country-packs";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import {
-  departments,
-  listDepartmentCourseSettings,
-  STARTER_COURSE_NAMES,
-} from "@waitron/venue-service";
+import { departments, STARTER_COURSE_NAMES } from "@waitron/venue-service";
 import { listCourses } from "../../src/kitchen.js";
 import { seedDemoRestaurant } from "./seed.js";
 import { CASA_DELGADO_ES } from "./testing/data.js";
@@ -57,30 +53,18 @@ it.each([
         bread,
       ]);
       const ids = new Map(courses.map(({ name, id }) => [name, id]));
-      const settings = await listDepartmentCourseSettings(tx);
       const rows = await tx.select().from(departments);
       expect(rows.map(({ name }) => name).sort()).toEqual(
         Object.values(dataSet.floor.departmentNames)
           .map((name) => name[locale])
           .sort(),
       );
-      for (const { id, name } of rows) {
-        expect(
-          settings[id]!.filter(({ heldUntilFired }) => !heldUntilFired).map(
-            ({ courseId }) => courseId,
-          ),
-          name,
-        ).toEqual([
-          ids.get(starter("Sharing plates")),
-          ids.get(starter("Starters")),
-          ids.get(drinks!),
-          ids.get(bread!),
-        ]);
-        expect(
-          settings[id]!.some(({ courseId }) => courseId === ids.get(coffee!)),
-          name,
-        ).toBe(false);
-      }
+      expect(
+        courses.filter(({ heldUntilFired }) => !heldUntilFired).map(({ name }) => name),
+      ).toEqual([starter("Sharing plates"), starter("Starters"), drinks, bread]);
+      expect(
+        courses.filter(({ heldUntilFired }) => heldUntilFired).map(({ name }) => name),
+      ).toEqual([starter("Mains"), starter("Desserts"), coffee]);
       const seededProducts = await tx
         .select({ name: products.name, courseId: products.courseId })
         .from(products);

@@ -26,9 +26,9 @@ afterEach(async () => {
   vi.restoreAllMocks();
   await page.viewport(...originalViewport);
 });
-const reminder = "venue-service:department:courseSettings";
+const clearing = "venue-service:department:needsClearing";
 it.each(["en-GB", "es-ES"])(
-  "finds the real reminder in %s and opens Tables; Back restores the page",
+  "finds Needs clearing in %s and opens Tables; Back restores the page",
   async (locale) => {
     const { app } = await mountReceiptApp({
       locale,
@@ -39,17 +39,16 @@ it.each(["en-GB", "es-ES"])(
               Response.json({
                 ...venueServiceModel(),
                 courses: [{ id: "mains", name: "Mains" }],
-                courseSettingsByDepartment: {},
               }),
             )
           : undefined,
     });
-    await searchSettings(app, locale === "es-ES" ? "avisar" : "remind");
+    await searchSettings(app, locale === "es-ES" ? "recoger" : "clearing");
     const pushed = vi.spyOn(history, "pushState");
-    await userEvent.click(searchResult(app, reminder)!);
+    await userEvent.click(searchResult(app, clearing)!);
     await expect.poll(() => departmentDialog(app)?.tab).toBe("tables");
     await expect
-      .poll(() => departmentForm(app)?.shadowRoot?.querySelector("[name=course-mains-reminder]"))
+      .poll(() => departmentForm(app)?.shadowRoot?.querySelector("[name=needsClearing]"))
       .toBeTruthy();
     expect(location.pathname).toBe("/venue-operations/department/bar/view/tables");
     expect(searchBox(app).value).toBe("");
@@ -84,8 +83,8 @@ it("retains the real same-department draft and protects a different department w
   );
   await expect.poll(() => leaveCoordinatorFor(app)!.isDirty()).toBe(true);
   // Activate the shell's search handler while its existing department modal holds pointer focus.
-  await searchSettings(app, "remind");
-  searchResult(app, reminder)!.click();
+  await searchSettings(app, "clearing");
+  searchResult(app, clearing)!.click();
   await expect.poll(() => settingChooser(app)?.querySelector("wt-combobox")).toBeTruthy();
   await chooseSettingRow(app, "bar");
   await userEvent.click(
@@ -97,8 +96,8 @@ it("retains the real same-department draft and protects a different department w
   const question = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
   expect(question.open).toBe(false);
   for (const choice of ["keep", "discard"]) {
-    await searchSettings(app, "remind");
-    searchResult(app, reminder)!.click();
+    await searchSettings(app, "clearing");
+    searchResult(app, clearing)!.click();
     await expect.poll(() => settingChooser(app)?.querySelector("wt-combobox")).toBeTruthy();
     await chooseSettingRow(app, "restaurant");
     await userEvent.click(
@@ -112,7 +111,7 @@ it("retains the real same-department draft and protects a different department w
     if (choice === "keep") {
       expect(location.pathname).toBe("/venue-operations/department/bar/view/tables");
       expect(name().value).toBe("Edited bar");
-      expect(searchBox(app).value).toBe("remind");
+      expect(searchBox(app).value).toBe("clearing");
       expect(app.shadowRoot!.querySelector(".layout")!.classList.contains("drawer-open")).toBe(
         true,
       );
@@ -136,8 +135,8 @@ it("Back closes the real chooser when leaving its containing page", async () => 
   });
   await navigationGuardFor(window)!.write("/venue-operations");
   await expect.poll(() => location.pathname).toBe("/venue-operations");
-  await searchSettings(app, "remind");
-  await userEvent.click(searchResult(app, reminder)!);
+  await searchSettings(app, "clearing");
+  await userEvent.click(searchResult(app, clearing)!);
   await expect.poll(() => settingChooser(app)?.querySelector("wt-combobox")).toBeTruthy();
   history.back();
   await expect.poll(() => location.pathname).toBe("/overview");

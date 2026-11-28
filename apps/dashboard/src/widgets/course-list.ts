@@ -11,16 +11,20 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { keyed } from "lit/directives/keyed.js";
+import { live } from "lit/directives/live.js";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import type { ContentLanguages, DeleteImpact } from "@waitron/shared";
 import { courseDeleteCopy } from "./course-delete-copy.js";
+import { courseSettingsStyles } from "./course-settings.styles.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import type { DashboardApi } from "../api/client.js";
-import type { Course } from "../api/kitchen-api.js";
+import type { Course, CourseTimingPatch } from "../api/kitchen-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
@@ -39,6 +43,7 @@ interface Edit {
   saving: boolean;
   /** Saved, abandoned or dropped: losing focus must not commit it. */
   done: boolean;
+  timing?: string;
 }
 
 interface Deleting {
@@ -54,6 +59,38 @@ interface Deleting {
 function namesTheName(error: unknown): boolean {
   const field = (error as { params?: { field?: unknown } } | null)?.params?.field;
   return codeOf(error) === "course.name_taken" || field === "name";
+}
+
+const FIRE_NOW = "fire-now";
+const OFF = "off";
+const WARNING_MINUTES = [0, 5, 10, 15, 20, 30];
+
+function timingValue(course: Course): string {
+  return course.heldUntilFired ? String(course.warnMinutes ?? OFF) : FIRE_NOW;
+}
+
+function timingPatch(value: string): CourseTimingPatch {
+  return value === FIRE_NOW
+    ? { heldUntilFired: false }
+    : { heldUntilFired: true, warnMinutes: value === OFF ? null : Number(value) };
+}
+
+function timingOptions(savedMinutes: number | null) {
+  const minutes =
+    savedMinutes !== null && !WARNING_MINUTES.includes(savedMinutes)
+      ? [...WARNING_MINUTES, savedMinutes].sort((a, b) => a - b)
+      : WARNING_MINUTES;
+  const group = t("courses.hold_group");
+  return [
+    { value: FIRE_NOW, label: t("courses.fire_now") },
+    ...minutes.map((n) => ({
+      value: String(n),
+      label:
+        n === 0 ? t("courses.warn_at_once") : t("courses.warn_after").replace("{n}", String(n)),
+      group,
+    })),
+    { value: OFF, label: t("courses.no_warning"), group },
+  ];
 }
 
 @customElement("dashboard-course-list")
@@ -132,10 +169,14 @@ export class CourseList extends LitElement {
         margin-top: var(--wt-space-3);
       }
     `,
+    courseSettingsStyles,
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) readOnly = false;
+  @property({ type: Boolean, reflect: true, attribute: "show-course-settings" })
+  showCourseSettings = false;
+  @state() private timingPending = new Map<string, string>();
   @property({ attribute: false }) languages?: ContentLanguages;
   @state() private editingNames: Course | null = null;
   /** The active courses, in firing order: the only ones a move reorders. */
@@ -349,7 +390,11 @@ export class CourseList extends LitElement {
       let added: string | null = null;
       try {
         if (edit.id === NEW)
-          ({ id: added } = await this.api.createCourse({ name, displayOrder: this.#nextOrder() }));
+          ({ id: added } = await this.api.createCourse({
+            name,
+            displayOrder: this.#nextOrder(),
+            ...(edit.timing === undefined ? {} : timingPatch(edit.timing)),
+          }));
         else await this.api.updateCourse(edit.id, { name });
       } catch (error) {
         edit.saving = false;
@@ -392,8 +437,56 @@ export class CourseList extends LitElement {
         this.#mark(edit, "");
       }}
       @keydown=${(event: KeyboardEvent) => this.#onKeydown(event, edit)}
-      @focusout=${() => this.#commit(edit, "leave")}
+      @focusout=${() => {
+        if (edit.id !== NEW || !this.showCourseSettings) this.#commit(edit, "leave");
+      }}
     ></wt-input>`;
+  }
+
+  #leaveAddRow(event: FocusEvent, edit: Edit): void {
+    const row = event.currentTarget as HTMLElement;
+    if (!row.contains(event.relatedTarget as Node | null)) this.#commit(edit, "leave");
+  }
+
+  #saveTiming(course: Course, value: string): void {
+    if (this.readOnly || timingValue(course) === value || this.timingPending.has(course.id)) return;
+    this.timingPending = new Map(this.timingPending).set(course.id, value);
+    this.#showError(null);
+    this.#writes.run(SCOPE, async () => {
+      try {
+        await this.api.updateCourse(course.id, timingPatch(value));
+        await this.#load();
+      } catch (error) {
+        this.#showError(codeOf(error));
+      } finally {
+        const pending = new Map(this.timingPending);
+        pending.delete(course.id);
+        this.timingPending = pending;
+      }
+    });
+  }
+
+  #timingSelect(
+    name: string,
+    value: string,
+    savedMinutes: number | null,
+    disabled: boolean,
+    change: (value: string) => void,
+  ): TemplateResult {
+    return html`<wt-combobox
+      name="course-timing"
+      label=${`${t("courses.when_at_table")} · ${name}`}
+      hide-label
+      search="never"
+      preserve-order
+      .options=${timingOptions(savedMinutes)}
+      .value=${live(value)}
+      ?disabled=${disabled}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+        event.stopPropagation();
+        change(event.detail.value);
+      }}
+    ></wt-combobox>`;
   }
 
   #setDeleting(next: Deleting | null): void {
@@ -561,6 +654,22 @@ export class CourseList extends LitElement {
               </button>`
         }
       </td>
+      ${
+        this.showCourseSettings
+          ? html`<td class="timing-cell">
+                ${this.#timingSelect(
+                  course.name,
+                  this.timingPending.get(course.id) ?? timingValue(course),
+                  course.warnMinutes,
+                  this.timingPending.has(course.id),
+                  (value) => this.#saveTiming(course, value),
+                )}
+              </td>
+              <td class="product-count" data-test="course-product-count">
+                ${course.productCount}
+              </td>`
+          : nothing
+      }
       ${this.#actions(course)}
     </tr>`;
   }
@@ -569,12 +678,19 @@ export class CourseList extends LitElement {
     const target = this.deleting;
     if (!target) return nothing;
     const generation = this.#deleteGeneration;
+    const impact =
+      target.impact !== null && !target.course.heldUntilFired
+        ? {
+            ...target.impact,
+            removes: target.impact.removes.filter(({ key }) => key !== "course_products"),
+          }
+        : target.impact;
     return html`${keyed(
       generation,
       html`<wt-delete-dialog
         data-test="delete-course-dialog"
         .open=${true}
-        .impact=${target.impact}
+        .impact=${impact}
         .loading=${target.loading}
         .submitting=${target.busy}
         .readError=${target.readError}
@@ -598,10 +714,42 @@ export class CourseList extends LitElement {
     )}`;
   }
 
+  #timingHeading(): TemplateResult {
+    return html`<th class="timing-heading" scope="col">
+        <span class="heading-label">
+          <span class="column-title">${t("courses.when_at_table")}</span>
+          <wt-help-tooltip
+            mode="help-mode"
+            aria-label=${t("courses.help_label")}
+            guide-href=${guideHref("products.course")}
+            guide-label=${t("courses.help_guide")}
+            >${t("courses.timing_help")}</wt-help-tooltip
+          >
+        </span>
+      </th>
+      <th scope="col" class="product-count">${t("courses.products")}</th>`;
+  }
+
   #table(adding: Edit | null): TemplateResult {
     if (this.readOnly)
       return html`<ul>
-        ${this.courses.map((course) => html`<li data-course=${course.id}>${course.name}</li>`)}
+        ${this.courses.map(
+          (course) =>
+            html`<li data-course=${course.id}>
+              ${course.name}
+              ${
+                this.showCourseSettings
+                  ? html` ·
+                    ${
+                      timingOptions(course.warnMinutes).find(
+                        ({ value }) => value === timingValue(course),
+                      )?.label
+                    }
+                    · ${course.productCount} ${t("courses.products")}`
+                  : nothing
+              }
+            </li>`,
+        )}
       </ul>`;
     return html`<div
       class="table-wrap"
@@ -609,23 +757,34 @@ export class CourseList extends LitElement {
       role="region"
       aria-label=${t("kitchen.courses_title")}
     >
-      <table>
+      <table class=${this.showCourseSettings ? "with-course-settings" : ""}>
         <thead>
           <tr>
             <th scope="col"><span class="visually-hidden">${t("kitchen.reorder_course")}</span></th>
             <th scope="col" class="name-heading">
               <span class="heading-label"
-                ><span class="column-title">${t("kitchen.course_name")}</span
-                ><wt-help-tooltip
-                  mode="help-mode"
-                  aria-label=${t("courses.help_label")}
-                  guide-href=${guideHref("products.course")}
-                  guide-label=${t("courses.help_guide")}
-                  >${t("courses.help")}</wt-help-tooltip
-                ></span
+                ><span class="column-title">${t("kitchen.course_name")}</span>${
+                  this.showCourseSettings
+                    ? nothing
+                    : html`<wt-help-tooltip
+                        mode="help-mode"
+                        aria-label=${t("courses.help_label")}
+                        guide-href=${guideHref("products.course")}
+                        guide-label=${t("courses.help_guide")}
+                        >${t("courses.help")}</wt-help-tooltip
+                      >`
+                }</span
               >
             </th>
-            <th scope="col"><span class="visually-hidden">${t("kitchen.course_actions")}</span></th>
+            ${this.showCourseSettings ? this.#timingHeading() : nothing}
+            <th scope="col" class="actions-heading">
+              <span class="visually-hidden">${t("kitchen.course_actions")}</span>
+              ${
+                this.showCourseSettings
+                  ? html`<wt-icon name="kebab" size="sm" aria-hidden="true"></wt-icon>`
+                  : nothing
+              }
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -638,10 +797,33 @@ export class CourseList extends LitElement {
         ${
           adding
             ? html`<tfoot>
-                <tr data-course=${NEW}>
+                <tr
+                  data-course=${NEW}
+                  @focusout=${
+                    this.showCourseSettings
+                      ? (event: FocusEvent) => this.#leaveAddRow(event, adding)
+                      : nothing
+                  }
+                >
                   <td class="handle-cell"></td>
-                  <td>${this.#nameField(adding, t("kitchen.new_course"))}</td>
-                  <td></td>
+                  <td class="name-cell">${this.#nameField(adding, t("kitchen.new_course"))}</td>
+                  ${
+                    this.showCourseSettings
+                      ? html`<td class="timing-cell">
+                            ${this.#timingSelect(
+                              adding.name.trim() || t("kitchen.new_course"),
+                              adding.timing ?? FIRE_NOW,
+                              null,
+                              adding.saving,
+                              (value) => {
+                                adding.timing = value;
+                                this.requestUpdate();
+                              },
+                            )}
+                          </td>
+                          <td></td>`
+                      : html`<td></td>`
+                  }
                   <td class="actions-cell"></td>
                 </tr>
               </tfoot>`

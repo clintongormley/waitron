@@ -1,14 +1,21 @@
 import { setTipsForTest } from "./testing/payment-settings.js";
-import { departmentCourses } from "@waitron/db";
 import { seedDeviceProfiles, seedVenueSettings } from "@waitron/db/testing/seed.js";
 
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
-import { deviceProfiles, floorZones, kitchenCourses, writeNodeMembership } from "@waitron/db";
+import { describe, expect, it, vi } from "vitest";
+import {
+  deviceProfiles,
+  floorZones,
+  kitchenCourses,
+  products,
+  withTransaction,
+  writeNodeMembership,
+} from "@waitron/db";
 import { SUPPORTED_LOCALES, decimal } from "@waitron/shared";
 import type { PaymentProvider } from "@waitron/payments";
+import { readTillSetup } from "./till-setup.js";
 import { mountTillApi } from "./till-api.js";
 import { resolveCardCollector } from "./till-card-collector.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
@@ -287,7 +294,7 @@ describe("GET /api/staff (pre-login roster) + GET /api/till (public boot info)",
     // offers) and drops the retired one. Cleaned up in `finally` so the shared venue's default `[]`
     // case stays order-independent.
     await suite.db.insert(kitchenCourses).values([
-      { name: "Postres", displayOrder: 2, active: true },
+      { name: "Postres", displayOrder: 2, heldUntilFired: true },
       {
         name: "Entrantes",
         displayOrder: 1,
@@ -299,13 +306,6 @@ describe("GET /api/staff (pre-login roster) + GET /api/till (public boot info)",
       .select({ id: floorZones.id, departmentId: floorZones.departmentId })
       .from(floorZones)
       .where(eq(floorZones.active, true));
-    const [starter] = await suite.db
-      .select({ id: kitchenCourses.id })
-      .from(kitchenCourses)
-      .where(eq(kitchenCourses.name, "Entrantes"));
-    await suite.db
-      .insert(departmentCourses)
-      .values({ departmentId: zone!.departmentId, courseId: starter!.id, heldUntilFired: false });
     try {
       const app = new Hono();
       mountTillApi(app, deps(suite.db), collect([]));
@@ -321,6 +321,20 @@ describe("GET /api/staff (pre-login roster) + GET /api/till (public boot info)",
     } finally {
       await suite.db.execute(sql`delete from kitchen_courses`);
     }
+  });
+
+  it("loads setup courses without requesting the dashboard product counts", async () => {
+    await withTransaction(suite.db, async (tx) => {
+      const select = vi.spyOn(tx, "select");
+      try {
+        await readTillSetup(tx, deps(suite.db), null);
+        expect(select.mock.calls.some(([fields]) => fields?.courseId === products.courseId)).toBe(
+          false,
+        );
+      } finally {
+        select.mockRestore();
+      }
+    });
   });
 
   it("GET /api/till omits authored receipt state and the retired layout field", async () => {

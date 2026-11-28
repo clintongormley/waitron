@@ -35,7 +35,7 @@ function view(): VenueServiceView {
     floorZones: ["z1", "z2"].map((id) => ({ id, name: id, active: true })),
     salePolicies: { departments: [], zones: [] },
     readiness: [],
-    courseSettingsByDepartment: {},
+
     needsClearingDepartmentIds: [],
     lateSendManagerDepartmentIds: [],
     estimatedMarginByDepartment: {},

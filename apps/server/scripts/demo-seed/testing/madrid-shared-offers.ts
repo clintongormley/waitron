@@ -50,12 +50,11 @@ const SLOT = {
   set_menu_lines: (row: Row) => [row.id],
   set_menu_line_courses: (row: Row) => [row.line_id, row.course_id],
   set_menu_variant_exclusions: (row: Row) => [row.menu_item_id, row.product_id, row.variant_id],
-  kitchen_courses: (row: Row) => [row.id, row.display_order],
-  department_courses: (row: Row) => [
-    row.department_id,
-    row.course_id,
+  kitchen_courses: (row: Row) => [
+    row.id,
+    row.display_order,
     row.held_until_fired,
-    row.reminder_minutes,
+    row.warn_minutes,
   ],
   sections: (row: Row) => [row.id],
   section_members: (row: Row) => [row.section_id, row.product_id, row.child_section_id],

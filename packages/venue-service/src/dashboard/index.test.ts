@@ -98,7 +98,7 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
       floorZones: [],
       salePolicies: { departments: [], zones: [] },
       readiness: [],
-      courseSettingsByDepartment: {},
+
       needsClearingDepartmentIds: [],
       lateSendManagerDepartmentIds: [],
       estimatedMarginByDepartment: {},

@@ -108,7 +108,7 @@ describe("VENUE_SERVICE_PROVISIONING", () => {
         const node = { nodeId: await seedNode(db) };
         await withTransaction(db, (tx) => VENUE_SERVICE_PROVISIONING.seed!.run(tx, node));
         const rows = await db.execute(sql`
-        select c.name, c.display_order, coalesce(d.held_until_fired, 1) as held_until_fired, c.active from kitchen_courses c left join department_courses d on d.course_id = c.id order by c.display_order`);
+        select name, display_order, held_until_fired, active from kitchen_courses order by display_order`);
         const names = english ?? [
           STARTER_COURSE_NAMES["Sharing plates"].es,
           STARTER_COURSE_NAMES.Starters.es,

@@ -216,39 +216,35 @@ it("takes the declared changes and additions, and counts the added rows", () => 
   expect(added).toEqual({ products: 1, sections: 1, section_members: 4, menu_items: 3 });
 });
 
-it("compares the declared course and its department firing policy", () => {
+it("compares the declared course and its firing settings", () => {
   const before = semantics(false);
   before.tables.kitchen_courses = table({});
-  before.tables.department_courses = table({});
   const after = semantics(true);
   const drinks = '@kitchen_courses:["Drinks"]';
-  after.tables.kitchen_courses = table({
-    [drinks]: { id: drinks, name: "Drinks", display_order: 5 },
-  });
-  const firePolicy = {
-    department_id: deli,
-    course_id: drinks,
+  const course = {
+    id: drinks,
+    name: "Drinks",
+    display_order: 5,
     held_until_fired: 0,
-    reminder_minutes: 10,
+    warn_minutes: 10,
   };
-  after.tables.department_courses = table({ [stable(firePolicy)]: firePolicy });
+  after.tables.kitchen_courses = table({ [drinks]: course });
   const changes = {
     ...declared,
     added: {
       ...declared.added,
-      kitchen_courses: [[drinks, 5]],
-      department_courses: [[deli, drinks, 0, 10]],
+      kitchen_courses: [[drinks, 5, 0, 10]],
     },
   };
   expect(madridWithSharedOffers(before, after, changes).semantics).toEqual(after);
-  firePolicy.reminder_minutes = 99;
+  course.warn_minutes = 99;
   expect(() => madridWithSharedOffers(before, after, changes)).toThrow(
-    "Madrid added rows differ: department_courses",
+    "Madrid added rows differ: kitchen_courses",
   );
-  firePolicy.reminder_minutes = 10;
-  firePolicy.held_until_fired = 1;
+  course.warn_minutes = 10;
+  course.held_until_fired = 1;
   expect(() => madridWithSharedOffers(before, after, changes)).toThrow(
-    "Madrid added rows differ: department_courses",
+    "Madrid added rows differ: kitchen_courses",
   );
 });
 

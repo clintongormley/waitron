@@ -50,7 +50,7 @@ it("resolves only active departments to encoded Details, Tables and Transfers ad
     },
     { id: "d2", label: "Deli", path: "/venue-operations/department/d2" },
   ]);
-  expect((await resolve("courseSettings", ctx))[0]?.path).toBe(
+  expect((await resolve("needsClearing", ctx))[0]?.path).toBe(
     "/venue-operations/department/room%20%2F%20west/view/tables",
   );
   expect((await resolve("receivingProfileId", ctx))[0]?.path).toBe(

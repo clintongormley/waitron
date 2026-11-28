@@ -63,6 +63,7 @@ it("keeps retained draft, group, course and ready station history through manage
   const { course, station, defaultStation } = await inTx(v, async (tx) => {
     const createdCourse = await createCourse(tx, {
       name: "Recorded dessert",
+      heldUntilFired: true,
       displayOrder: 3,
     });
     const station = {

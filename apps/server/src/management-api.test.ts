@@ -2623,7 +2623,62 @@ describe("/management-api/courses + product course + fire-control (KDS-2 config)
     const name = unique("Starters");
     const id = await createCourse(name, { displayOrder: 3 });
     const found = (await listCourses()).find((c) => c.id === id);
-    expect(found).toMatchObject({ name, displayOrder: 3, active: true });
+    expect(found).toMatchObject({
+      name,
+      displayOrder: 3,
+      active: true,
+      heldUntilFired: false,
+      warnMinutes: 10,
+      productCount: 0,
+    });
+  });
+
+  it("saves Hold with no warning and retains the delay when only Fire now is selected", async () => {
+    const name = unique("Mains");
+    const created = await req(
+      "/courses",
+      { method: "POST", body: JSON.stringify({ name, heldUntilFired: true, warnMinutes: null }) },
+      managerCookie,
+    );
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+    const course = async () => (await listCourses()).find((row) => row.id === id);
+    expect(await course()).toMatchObject({ heldUntilFired: true, warnMinutes: null });
+
+    for (const patch of [{ warnMinutes: 17 }, { heldUntilFired: false }]) {
+      const response = await req(
+        `/courses/${id}`,
+        { method: "PATCH", body: JSON.stringify(patch) },
+        managerCookie,
+      );
+      expect(response.status).toBe(204);
+    }
+    expect(await course()).toMatchObject({ heldUntilFired: false, warnMinutes: 17 });
+  });
+
+  it("refuses non-boolean Hold and invalid warning minutes on create and edit", async () => {
+    const id = await createCourse(unique("Course"));
+    const before = await listCourses();
+    for (const [field, value] of [
+      ["heldUntilFired", null],
+      ["warnMinutes", "10"],
+      ["warnMinutes", -1],
+      ["warnMinutes", 1.5],
+      ["warnMinutes", 121],
+    ]) {
+      const body = JSON.stringify({ name: unique("Invalid"), [field as string]: value });
+      for (const [url, method] of [
+        ["/courses", "POST"],
+        [`/courses/${id}`, "PATCH"],
+      ] as const) {
+        const response = await req(url, { method, body }, managerCookie);
+        expect(response.status).toBe(400);
+        expect(await response.json()).toMatchObject({
+          error: { code: "management.request_invalid", params: { field } },
+        });
+      }
+    }
+    expect(await listCourses()).toEqual(before);
   });
 
   it.each([null, [], { en: 3 }, { "not-a-language": "Name" }].map((value) => ({ value })))(
@@ -2804,8 +2859,8 @@ describe("/management-api/courses + product course + fire-control (KDS-2 config)
       id: string;
       inUse: boolean;
     }[];
-    expect(listed.find((c) => c.id === used)).toMatchObject({ active: true });
-    expect(listed.find((c) => c.id === unused)).toMatchObject({ active: true });
+    expect(listed.find((c) => c.id === used)).toMatchObject({ active: true, productCount: 1 });
+    expect(listed.find((c) => c.id === unused)).toMatchObject({ active: true, productCount: 0 });
     expect(listed.every((c) => !("inUse" in c))).toBe(true);
 
     const deleted = await req(`/courses/${used}`, { method: "DELETE" }, managerCookie);

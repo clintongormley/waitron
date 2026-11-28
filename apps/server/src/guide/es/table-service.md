@@ -532,11 +532,10 @@ los Platos principales. Un local nuevo empieza con **Montar mesa**, **Tomar nota
 de esos órdenes de plato iniciales, un departamento nuevo empieza con los dos primeros pasos.
 Añade tus propias visitas ligadas a un orden de plato en **Mesas**. Cada paso empieza en un momento
 así y vence unos minutos después. Configúralos en **Pasos de servicio**, en la pestaña **Mesas** del
-departamento, en el panel. Allí puedes ver los momentos fijos, los pasos y el orden de los platos
-desde que el grupo se sienta hasta que se va. En cada fila de orden de plato, elige **Marchar ya**
-o **Dejar para después**. Si eliges dejarlo para después, puedes fijar su tiempo de aviso, con
-**Al momento** y **Deshabilitado**. Pulsa **Guardar** para conservar estas opciones con los demás
-ajustes del departamento. Usa **Orden de platos** para cambiar los nombres y el orden compartidos.
+departamento, en el panel. Allí puedes ver los momentos fijos y los pasos desde que el grupo se
+sienta hasta que se va. Pulsa **Guardar** para conservar los cambios en los pasos. En **Orden de
+platos**, elige **Marchar ya** o una opción de **Dejar** para aplicar el mismo ajuste en todo el
+local.
 
 Elige por nombre cuándo empieza un paso, por ejemplo **Tras Montar mesa**, y ajusta su demora.
 La lista lo coloca junto a ese inicio. Cambiar el nombre de otro paso conserva el vínculo;

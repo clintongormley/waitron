@@ -1,6 +1,5 @@
 import { effectiveOrderStart, type OrderStart } from "./zone-order-start.js";
 import { assertNoCounterTables } from "./counter-zone-tables.js";
-import { saveDepartmentCourseSettings, type DepartmentCourseSetting } from "./release-reminders.js";
 import { rangeSpanInDay } from "./service-day.js";
 import { readServiceDayPlan, serviceDayOf } from "./day-resolver.js";
 import { specialDayReadiness } from "./special-days.js";
@@ -18,9 +17,7 @@ import {
   openingHours,
   menus,
   departments,
-  departmentCourses,
   floorZones,
-  insertInChunks,
   menuPeriods,
   refusalOn,
   routingCellPeriods,
@@ -191,21 +188,6 @@ export async function createDepartment(
       tradingName: departments.tradingName,
       active: departments.active,
     });
-  const defaults = await tx
-    .select({
-      courseId: departmentCourses.courseId,
-      heldUntilFired: departmentCourses.heldUntilFired,
-      reminderMinutes: departmentCourses.reminderMinutes,
-    })
-    .from(departmentCourses)
-    .innerJoin(departments, eq(departments.id, departmentCourses.departmentId))
-    .where(and(eq(departments.isDefault, true), eq(departments.active, true)));
-  if (defaults.length > 0)
-    await insertInChunks(
-      tx,
-      departmentCourses,
-      defaults.map((setting) => ({ departmentId: row!.id, ...setting })),
-    );
   const staffLanguage = await readStarterStaffLanguage(tx);
   await addStarterServiceSteps(tx, row!.id, staffLanguage);
   const menuId = await readDefaultMenuId(tx);
@@ -687,7 +669,6 @@ export interface DepartmentEditInput
   needsClearing?: boolean;
   lateSendNeedsManager?: boolean;
   estimatedMarginBp?: number | null;
-  courseSettings?: readonly DepartmentCourseSetting[];
   serviceSteps?: readonly ServiceStepInput[];
 }
 
@@ -717,8 +698,6 @@ export async function saveDepartmentEditSettings(
   await tx.update(departments).set(settings).where(eq(departments.id, departmentId));
   if (input.transfers !== undefined)
     await setDepartmentTransferSettings(tx, departmentId, input.transfers);
-  if (input.courseSettings !== undefined)
-    await saveDepartmentCourseSettings(tx, departmentId, input.courseSettings);
   if (input.serviceSteps !== undefined)
     await saveServiceSteps(tx, departmentId, input.serviceSteps);
 }

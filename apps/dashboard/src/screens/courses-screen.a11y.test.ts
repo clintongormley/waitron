@@ -12,8 +12,26 @@ afterEach(() => {
 });
 
 const COURSES: Course[] = [
-  { id: "c1", name: "Starters", displayOrder: 0, active: true, inUse: false },
-  { id: "c2", name: "Mains", displayOrder: 1, active: true, inUse: true },
+  {
+    id: "c1",
+    name: "Starters",
+    displayOrder: 0,
+    active: true,
+    heldUntilFired: false,
+    warnMinutes: 10,
+    productCount: 0,
+    inUse: false,
+  },
+  {
+    id: "c2",
+    name: "Mains",
+    displayOrder: 1,
+    active: true,
+    heldUntilFired: true,
+    warnMinutes: 10,
+    productCount: 3,
+    inUse: true,
+  },
 ];
 
 function api(courses: Course[]): DashboardApi {
@@ -62,7 +80,12 @@ describe.each(["light", "dark"] as const)("Courses help (%s)", (theme) => {
     const list = el.shadowRoot!.querySelector("dashboard-course-list")!;
     const tooltip = list.shadowRoot!.querySelector("wt-help-tooltip")!;
     await tooltip.updateComplete;
-    tooltip.shadowRoot!.querySelector<HTMLButtonElement>("button")!.click();
+    const trigger = tooltip.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
+    const title = tooltip.parentElement!.querySelector(".column-title")!;
+    expect(trigger.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      title.getBoundingClientRect().right,
+    );
+    trigger.click();
     await tooltip.updateComplete;
     await expectNoA11yViolations(host);
   });

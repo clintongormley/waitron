@@ -222,7 +222,17 @@ it("does not mark a folder covered by its own Every zone cell", async () => {
   expect(await unroutedMarker(el, "folder:d")).not.toBeNull();
 });
 it("hands the courses to the products list", async () => {
-  const courses = [{ id: "k1", name: "Starters", displayOrder: 0, active: true }];
+  const courses = [
+    {
+      id: "k1",
+      name: "Starters",
+      displayOrder: 0,
+      active: true,
+      heldUntilFired: false,
+      warnMinutes: 10,
+      productCount: 0,
+    },
+  ];
   const el = await mountBrowser({ courses });
   await tableOf(el);
   expect(el.shadowRoot!.querySelector("dashboard-product-list")!.courses).toEqual(courses);

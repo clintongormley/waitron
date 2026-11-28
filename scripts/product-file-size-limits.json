@@ -50,7 +50,7 @@
   "packages/media/src/dashboard/image-library.ts": 1500,
   "packages/menu/src/menu-document.ts": 1750,
   "packages/menu/src/operations.ts": 1500,
-  "packages/module/src/module.ts": 2000,
+  "packages/module/src/module.ts": 1750,
   "packages/payments/src/store.ts": 1250,
   "packages/print-agent/src/agent.ts": 1250,
   "packages/provisioning/src/configuration-transfer.ts": 1250,

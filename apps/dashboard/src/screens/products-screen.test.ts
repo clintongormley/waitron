@@ -2796,6 +2796,9 @@ describe("menu-screen", () => {
         name: "Appetizers",
         displayOrder: 0,
         active: true,
+        heldUntilFired: false,
+        warnMinutes: 10,
+        productCount: 0,
         inUse: false,
       },
       {
@@ -2803,6 +2806,9 @@ describe("menu-screen", () => {
         name: "Main dishes",
         displayOrder: 1,
         active: true,
+        heldUntilFired: false,
+        warnMinutes: 10,
+        productCount: 0,
         inUse: false,
       },
     ];
@@ -2825,7 +2831,19 @@ describe("menu-screen", () => {
         createCourse: vi.fn(
           async ({ name, displayOrder }: { name: string; displayOrder: number }) => {
             if (slowCreate) await slowly(null);
-            rows = [...rows, { id: "k-new", name, displayOrder, active: true, inUse: false }];
+            rows = [
+              ...rows,
+              {
+                id: "k-new",
+                name,
+                displayOrder,
+                active: true,
+                heldUntilFired: false,
+                warnMinutes: 10,
+                productCount: 0,
+                inUse: false,
+              },
+            ];
             return { id: "k-new" };
           },
         ),
@@ -2995,6 +3013,9 @@ describe("menu-screen", () => {
         name: "Desserts",
         displayOrder: 2,
         active: true,
+        heldUntilFired: false,
+        warnMinutes: 10,
+        productCount: 0,
         inUse: false,
       };
       const courses = () =>
@@ -3184,6 +3205,9 @@ describe("menu-screen", () => {
         name: "Brunch",
         displayOrder: 2,
         active: false,
+        heldUntilFired: false,
+        warnMinutes: 10,
+        productCount: 0,
         inUse: true,
       };
       const api = courseApi({}, false, [...venueCourses, brunch]);
@@ -3351,6 +3375,9 @@ describe("menu-screen", () => {
           name: "Desserts",
           displayOrder: 2,
           active: true,
+          heldUntilFired: false,
+          warnMinutes: 10,
+          productCount: 0,
           inUse: false,
         },
       ]);

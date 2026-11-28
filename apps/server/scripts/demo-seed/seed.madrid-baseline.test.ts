@@ -2591,28 +2591,22 @@ for (const locale of ["en", "es"] as const) {
               ? "desserts"
               : null;
       }
-      const overrides = Object.values(expected[phase].tables.departments!.rows).flatMap(
-        (department) =>
-          Object.values(coursesNow.rows)
-            .filter((course) => course.held_until_fired === 0)
-            .map((course) => ({
-              department_id: department.id,
-              course_id: course.id,
-              held_until_fired: 0,
-              reminder_minutes: 10,
-            })),
+      coursesNow.columns = coursesNow.columns.filter(
+        (column) => column.name !== "held_until_fired",
       );
+      coursesNow.columns.splice(
+        coursesNow.columns.findIndex((column) => column.name === "display_order") + 1,
+        0,
+        { name: "held_until_fired", type: "INTEGER", notnull: 1, dflt_value: "false", pk: 0 },
+        { name: "warn_minutes", type: "INTEGER", notnull: 0, dflt_value: "10", pk: 0 },
+      );
+      for (const row of Object.values(coursesNow.rows)) row.warn_minutes = 10;
       expected[phase].tables.department_courses = {
         ...structuredClone(canonical[phase].tables.department_courses!),
-        rows: Object.fromEntries(
-          overrides
-            .map((row) => [stable(row), row])
-            .sort(([a], [b]) => String(a).localeCompare(String(b))),
-        ),
+        rows: {},
       };
-      phases[phase]!.department_courses = overrides.length;
+      phases[phase]!.department_courses = 0;
       expected[phase] = madridWithDroppedColumns(expected[phase], {
-        kitchen_courses: ["held_until_fired"],
         departments: ["release_reminder_minutes"],
       });
       const stepsNow = expected[phase].tables.service_steps!;
@@ -3133,15 +3127,12 @@ for (const locale of ["en", "es"] as const) {
               ...shared.added.menu_version_images!,
               ...setMenus.added.menu_version_images,
             ],
-            kitchen_courses: NEW_COURSES.map((name, index) => [courseKey(name), index + 4]),
-            department_courses: departmentKeys.flatMap((department) =>
-              [NEW_COURSES[1], NEW_COURSES[2]].map((course) => [
-                department,
-                courseKey(course),
-                0,
-                10,
-              ]),
-            ),
+            kitchen_courses: NEW_COURSES.map((name, index) => [
+              courseKey(name),
+              index + 4,
+              name === NEW_COURSES[0] ? 1 : 0,
+              10,
+            ]),
           },
         };
         const beforeOffers = madridWithDroppedColumns(

@@ -177,11 +177,12 @@ elegir el de los platos nuevos. Se guarda con el producto. En una mesa, organiza
 en espera. Antes de enviar un plato, puedes cambiar su orden de plato. Usa los grupos para elegir
 qué platos marchas juntos sin tratar cada orden de plato como una sección fija para toda la mesa.
 
-En la pestaña **Mesas** del departamento, elige **Marchar ya** para colocar los platos nuevos directamente en ese grupo de
-la mesa. Elige **Dejar para después** para agrupar el primer pedido por orden de plato. En pedidos
-posteriores, comprueba el grupo propuesto antes de enviar. Puedes mover los platos entre grupos. En
-**Orden de platos**, pulsa **Añadir orden de plato** y guarda el nombre con Intro o al salir del
-campo. Abre el menú ⋮ de la fila para cambiar el nombre o eliminar ese orden de plato.
+En **Orden de platos**, usa **Al pedirlo en mesa** para elegir cuándo se marcha ese orden de plato
+en todo el local. Elige **Marchar ya** para colocar los platos nuevos directamente en ese grupo,
+o una opción de **Dejar** para agrupar el primer pedido por orden de plato. En pedidos posteriores,
+comprueba el grupo propuesto antes de enviar. Puedes mover los platos entre grupos. Pulsa **Añadir
+orden de plato**, escribe el nombre y elige cuándo se marcha. Pulsa Intro en el nombre o sal de la
+fila para guardar. Abre el menú ⋮ de la fila para cambiar el nombre o eliminar ese orden de plato.
 Elige **Nombres para el cliente** en el mismo menú para poner un nombre en cada idioma.
 Para publicar cambios en esos nombres, revisa y publica la carta que ofrece el menú.
 
@@ -389,8 +390,8 @@ En **Qué incluye cada menú**, indica cuántos platos ofreces de cada orden de 
 Por ejemplo, usa una línea para un entrante y otra para un principal. Pon dos órdenes de plato en
 la misma línea para que el cliente elija entre ambos.
 
-Si sirves bebidas o pan con el primer pedido, elige **Marchar ya** para esos órdenes de plato
-en cada departamento.
+Si sirves bebidas o pan con el primer pedido, elige **Marchar ya** para esos órdenes en **Orden
+de platos**.
 
 Consulta **Se ofrece en** para ver qué cartas ofrecen un menú. Elige el nombre de una carta
 para abrirla.

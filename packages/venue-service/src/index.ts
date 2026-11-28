@@ -30,7 +30,6 @@ export { serveRecordedSetMenus } from "./set-menu-copies.js";
 export * from "./dining.js";
 export * from "./service-delete.js";
 export * from "./table-clearing.js";
-export * from "./release-reminders.js";
 export {
   readOpeningHoursModel,
   replaceMenuWeek,
@@ -167,5 +166,3 @@ export {
 } from "./floor-plan-set-store.js";
 export type { DueFloorLayout, FloorPlanSetSummary } from "@waitron/module";
 export { VENUE_SERVICE_BACKUP_VERIFICATION } from "./backup-verification.js";
-
-export { readCourseSettingsByZone } from "./release-reminders.js";

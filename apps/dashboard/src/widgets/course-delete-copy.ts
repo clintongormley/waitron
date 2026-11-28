@@ -6,9 +6,9 @@ import { countOf } from "./count-text.js";
 export function courseDeleteCopy(): DeleteDialogCopy {
   return {
     heading: t("kitchen.delete_course"),
-    refusals: t("printers.delete_refusals"),
-    ends: t("printers.delete_ends"),
-    removes: t("printers.delete_removes"),
+    refusals: t("kitchen.delete_course_refusals"),
+    ends: t("kitchen.delete_course_ends"),
+    removes: t("kitchen.delete_course_removes"),
     irreversible: t("printers.delete_irreversible"),
     cancel: t("action.cancel"),
     confirm: t("action.delete"),

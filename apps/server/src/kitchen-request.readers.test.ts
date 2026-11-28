@@ -9,7 +9,7 @@ import { setRoutingCell } from "@waitron/venue-service";
 import { setupSplitExtrasVenue, useSplitExtrasDb } from "./testing/split-extras-venue.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
-import { setReleaseReminderInEveryDepartment } from "./testing/release-reminder.js";
+import { setCourseWarningMinutes } from "./testing/release-reminder.js";
 import { OPERATOR } from "./testing/party-venue.js";
 import { listOrderGroups, readHeldCounts, readReleaseReminders } from "./order-group-reads.js";
 import { readOrderStateCounts } from "./order-state-counts.js";
@@ -182,7 +182,7 @@ describe("A773 requested lifecycle: readers", () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(AT) });
     const venue = await setupSplitExtrasVenue();
     await withTransaction(db, async (tx) => {
-      await setReleaseReminderInEveryDepartment(tx, 10);
+      await setCourseWarningMinutes(tx, 10);
       await routeBottledToBar(tx, venue);
       await setStationsWaitForPass(tx, true, [venue.stations.grill]);
       const placed = await placeGroups(tx, venue.cfg, venue.party.partyId, {

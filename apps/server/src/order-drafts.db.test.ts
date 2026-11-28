@@ -157,7 +157,11 @@ async function setupVenue(): Promise<Venue> {
   return inTx(async (tx) => {
     const menu = await createMenu(tx, { name: "Daily menu" });
     const category = await createCategory(tx, { name: "Dishes" });
-    const { id: courseId } = await createCourse(tx, { name: "Mains", displayOrder: 1 });
+    const { id: courseId } = await createCourse(tx, {
+      name: "Mains",
+      displayOrder: 1,
+      heldUntilFired: true,
+    });
     const productId = {} as Record<Dish, string>;
     for (const [dish, names] of Object.entries(DISHES) as [Dish, (typeof DISHES)[Dish]][]) {
       const product = await createProduct(tx, {
@@ -1898,13 +1902,19 @@ describe("a refused save writes nothing", () => {
     expect(await draftRow(draft.id)).toMatchObject({ revision: 0 });
   });
 
-  it("a deleted draft course uses held defaults after its overrides are removed", async () => {
+  it("a draft keeps its Fire now course choice after the course is removed from choices", async () => {
     const v = await setupVenue();
     const { partyId } = await seated(v);
     await save(v, partyId, ALEX, null, 0, [item(v, "beer", { courseId: v.courseId })]);
-    await inTx((tx) => deleteCourse(tx, v.courseId));
+    await inTx(async (tx) => {
+      await tx
+        .update(kitchenCourses)
+        .set({ heldUntilFired: false })
+        .where(eq(kitchenCourses.id, v.courseId));
+      await deleteCourse(tx, v.courseId);
+    });
     const [draft] = await draftsOf(partyId);
-    expect(draft!.lines[0]!.course).toMatchObject({ id: v.courseId, fireNowZoneIds: [] });
+    expect(draft!.lines[0]!.course).toMatchObject({ id: v.courseId, fireNowZoneIds: [v.zoneId] });
   });
 
   it("reads authoritative retained course metadata and ignores spoofed read metadata on new selections", async () => {

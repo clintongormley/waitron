@@ -20,17 +20,22 @@ export class CoursesScreen extends LitElement {
     css`
       :host {
         display: block;
+        container-type: inline-size;
       }
       .heading {
-        display: flex;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-        margin-bottom: var(--wt-space-4);
+        column-gap: var(--wt-space-2);
+        margin-block-end: var(--wt-space-4);
       }
       h1 {
         margin: 0;
+      }
+      .description {
+        grid-column: 1 / -1;
+        margin-block: var(--wt-space-1) 0;
+        color: var(--wt-color-text-muted);
       }
       .header-actions {
         display: flex;
@@ -52,6 +57,16 @@ export class CoursesScreen extends LitElement {
       /* Tucks the last row's divider under the card's own border. */
       .card > dashboard-course-list {
         margin-block-end: -1px;
+      }
+      @container (width < 620px) {
+        .card {
+          border: 0;
+          background: transparent;
+          overflow: visible;
+        }
+        .card > dashboard-course-list {
+          margin-block-end: 0;
+        }
       }
     `,
   ];
@@ -80,6 +95,7 @@ export class CoursesScreen extends LitElement {
                 >
               </div>`
         }
+        <p class="description">${t("courses.description")}</p>
       </div>
       <div class="card">
         <dashboard-course-list
@@ -87,6 +103,7 @@ export class CoursesScreen extends LitElement {
           .readOnly=${this.readOnly}
           .languages=${currentContentLanguages()}
           .showAddButton=${false}
+          show-course-settings
           @focus-add-course=${() =>
             this.shadowRoot!.querySelector<HTMLElement>("[data-test=add-course]")?.focus()}
         ></dashboard-course-list>

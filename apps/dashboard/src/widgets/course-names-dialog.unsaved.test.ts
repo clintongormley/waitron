@@ -12,7 +12,15 @@ import "./course-names-dialog.js";
 useLocale("en-GB");
 afterEach(cleanupWidgets);
 
-const course: Course = { id: "starters", name: "Starters", displayOrder: 0, active: true };
+const course: Course = {
+  id: "starters",
+  name: "Starters",
+  displayOrder: 0,
+  active: true,
+  heldUntilFired: false,
+  warnMinutes: 10,
+  productCount: 0,
+};
 const languages = { defaultLanguage: "en", languages: ["en"] };
 
 class CourseNamesLeaveHost extends LitElement {

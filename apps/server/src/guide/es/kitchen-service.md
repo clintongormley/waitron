@@ -450,9 +450,9 @@ preparación. En una estación o en el pase, lee la copia que acompaña a cada p
 no abren el editor de alergias de la mesa. En la estación, confirma las correcciones.
 
 Un grupo en espera vence unos minutos después de que se hayan servido los platos marchados antes
-que él. Fija el tiempo de cada recordatorio en la pestaña **Mesas** del departamento en el panel,
-bajo **Dejar para después**. Elige **Al momento** para recibir el aviso en cuanto se hayan servido
-esos platos, o **Deshabilitado** para desactivar ese recordatorio. El aviso nunca marcha
+que él. Fija el tiempo de cada recordatorio en **Orden de platos**, en el panel. Elige
+**Dejar · avisar en cuanto se sirva lo anterior** para recibir el aviso en cuanto se hayan servido
+esos platos, o **Dejar · sin aviso** para desactivar el recordatorio. El aviso nunca marcha
 los platos por ti.
 
 ## Haz que una estación espere al pase {#station-waits}

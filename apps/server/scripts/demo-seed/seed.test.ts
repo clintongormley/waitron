@@ -25,7 +25,6 @@ import {
   setRoutingCell,
   saveSpecialDay,
   readBusinessDayScheduleRevision,
-  listDepartmentCourseSettings,
 } from "@waitron/venue-service";
 import { VENUE_SERVICE } from "../../src/modules.js";
 import { listAdjustmentReasons } from "@waitron/adjustments";
@@ -1057,12 +1056,15 @@ describe("seedDemoRestaurant", () => {
     })();
     const readCourseSetup = () =>
       withTransaction(suite.db, async (tx) => ({
-        courses: (await listCourses(tx)).map(({ id, name, displayOrder }) => ({
-          id,
-          name,
-          displayOrder,
-        })),
-        settings: await listDepartmentCourseSettings(tx),
+        courses: (await listCourses(tx)).map(
+          ({ id, name, displayOrder, heldUntilFired, warnMinutes }) => ({
+            id,
+            name,
+            displayOrder,
+            heldUntilFired,
+            warnMinutes,
+          }),
+        ),
       }));
     const beforeCourses = await readCourseSetup();
     await seedDemoRestaurant(suite.db, {
@@ -1113,9 +1115,6 @@ describe("seedDemoRestaurant", () => {
     ]);
     const afterCourses = await readCourseSetup();
     expect(afterCourses.courses).toEqual(beforeCourses.courses);
-    expect(Object.values(afterCourses.settings)).toEqual(
-      Object.values(beforeCourses.settings).flatMap((settings) => [settings, settings]),
-    );
     expect(
       (await suite.db.execute(sql`select course_id from products where course_id is not null`))
         .rows,

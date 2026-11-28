@@ -1,4 +1,3 @@
-import type { DepartmentCourseSetting } from "../release-reminders.js";
 import type { DeleteImpact, Dining, DiningPolicy } from "@waitron/shared";
 import type { FloorPlanSetDeleteImpact, FloorPlanSetsModel } from "../floor-plan-set-types.js";
 import type { LocalDate } from "../hours-types.js";
@@ -51,7 +50,6 @@ export interface DepartmentSettingsInput extends Pick<
   lateSendNeedsManager?: boolean;
   /** A dot-decimal percent from 0 to 100 with at most two places; `null` clears it. */
   estimatedMargin?: string | null;
-  courseSettings?: DepartmentCourseSetting[];
   transfers?: { receivingProfileId: string | null; destinationDepartmentIds: string[] };
   serviceSteps?: ServiceStepInput[];
 }
@@ -97,7 +95,6 @@ export interface VenueServiceModel {
   zones: ServiceZone[];
   salePolicies: { departments: DepartmentSalePolicy[]; zones: ZoneSalePolicy[] };
   readiness: VenueReadinessIssue[];
-  courseSettingsByDepartment: Record<string, DepartmentCourseSetting[]>;
   /** The active departments whose tables stay "Needs clearing" after the party leaves. */
   needsClearingDepartmentIds: string[];
   /** The active departments where a dish sent after its period ended needs someone holding

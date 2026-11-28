@@ -493,9 +493,9 @@ it("reads the recovery-pack status on pack, master key, maker, backup and time-z
   expect(query.refreshMs).toBe(60_000);
 });
 
-it("reads the active course list on course changes alone", () => {
+it("refreshes course settings and product counts when either changes", () => {
   const query = dashboardQuery(new DashboardApi("", vi.fn()), "listCourses", []);
-  expect(query.dependencies).toEqual([{ type: "kitchen_courses" }]);
+  expect(query.dependencies).toEqual([{ type: "kitchen_courses" }, { type: "products" }]);
 });
 
 it("reads the categories' routing again when a routing cell's period lines change", () => {

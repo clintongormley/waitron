@@ -22,7 +22,6 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
-import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-tabs.js";
 import "./service-settings-fields.js";
@@ -75,9 +74,7 @@ interface ReceiptEditor {
 /** `operationDescription` is the receipt record's, present while the receipt editor offers it; it
  * is saved through that editor, never with the department's settings. */
 type DepartmentDraft = Omit<DepartmentSettingsInput, "serviceSteps" | "estimatedMargin"> &
-  Required<
-    Pick<DepartmentSettingsInput, "needsClearing" | "lateSendNeedsManager" | "courseSettings">
-  > & {
+  Required<Pick<DepartmentSettingsInput, "needsClearing" | "lateSendNeedsManager">> & {
     serviceSteps: ServiceStepDraft[];
     operationDescription?: string;
     /** The field's text; `""` is none. */
@@ -101,7 +98,6 @@ const sameMargin = (a: string, b: string) => {
     ? a.trim() === b.trim()
     : (left === null ? null : Number(left)) === (right === null ? null : Number(right));
 };
-const REMINDER_MINUTES = [0, 5, 10, 15, 20, 30];
 const POLICY_FIELDS = ["orderStart", "paidWhen", "collectionNumber"] as const;
 const DINING_FIELDS = ["dining", "diningStartsAs"] as const;
 const SERVICE_FIELDS = [...POLICY_FIELDS, ...DINING_FIELDS] as const;
@@ -118,7 +114,6 @@ const fieldTab: Record<Field, DepartmentTab> = {
   diningStartsAs: "service",
   needsClearing: "tables",
   lateSendNeedsManager: "service",
-  courseSettings: "tables",
   serviceSteps: "tables",
   transfers: "transfers",
   receivingProfileId: "transfers",
@@ -135,7 +130,6 @@ export const departmentSettingFields = (
     ["collectionNumber", "venue.print_collection_ticket"],
     ["dining", "venue.dining"],
     ["diningStartsAs", "venue.dining_starts_as"],
-    ["courseSettings", "venue.release_reminder"],
     ["lateSendNeedsManager", "venue.late_send_needs_manager"],
     ["needsClearing", "venue.needs_clearing"],
     ["serviceSteps", "venue.service_steps"],
@@ -151,7 +145,6 @@ export const departmentSettingFields = (
 }));
 const copy = (value: DepartmentDraft): DepartmentDraft => ({
   ...value,
-  courseSettings: value.courseSettings.map((row) => ({ ...row })),
   serviceSteps: value.serviceSteps.map((step) => ({ ...step })),
   ...(value.transfers
     ? {
@@ -175,15 +168,6 @@ const settingsEqual = (a: DepartmentDraft, b: DepartmentDraft) =>
   (a.dining !== "till_choice" || a.diningStartsAs === b.diningStartsAs) &&
   a.needsClearing === b.needsClearing &&
   a.lateSendNeedsManager === b.lateSendNeedsManager &&
-  a.courseSettings.length === b.courseSettings.length &&
-  a.courseSettings.every((row) =>
-    b.courseSettings.some(
-      (other) =>
-        row.courseId === other.courseId &&
-        row.heldUntilFired === other.heldUntilFired &&
-        row.reminderMinutes === other.reminderMinutes,
-    ),
-  ) &&
   stepsEqual(a.serviceSteps, b.serviceSteps) &&
   a.transfers?.receivingProfileId === b.transfers?.receivingProfileId &&
   (a.transfers?.destinationDepartmentIds.length ?? 0) ===
@@ -235,8 +219,7 @@ export class DepartmentSettings extends LitElement {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
-      .meal-fixed,
-      .meal-course {
+      .meal-fixed {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -244,17 +227,6 @@ export class DepartmentSettings extends LitElement {
         padding: var(--wt-space-3);
         border-inline-start: var(--wt-space-1) solid var(--wt-color-text-muted);
         background: var(--wt-color-surface-sunken);
-      }
-      .meal-course {
-        border-color: var(--wt-color-warning);
-        background: var(--wt-color-surface);
-      }
-      .meal-course wt-combobox {
-        flex-basis: 100%;
-        min-width: 0;
-      }
-      .meal-course wt-icon {
-        color: var(--wt-color-warning);
       }
       .meal-fixed wt-icon {
         color: var(--wt-color-text-muted);
@@ -467,14 +439,6 @@ export class DepartmentSettings extends LitElement {
       diningStartsAs: policy?.diningStartsAs ?? "eat_in",
       needsClearing: this.model!.needsClearingDepartmentIds.includes(row.id),
       lateSendNeedsManager: this.model!.lateSendManagerDepartmentIds.includes(row.id),
-      courseSettings: this.model!.courses.map((course) => ({
-        courseId: course.id,
-        heldUntilFired: true,
-        reminderMinutes: 10,
-        ...this.model!.courseSettingsByDepartment[row.id]?.find(
-          (setting) => setting.courseId === course.id,
-        ),
-      })),
       serviceSteps: this.modelSteps(row.id),
     };
     if (this.opened !== row.id) {
@@ -575,26 +539,6 @@ export class DepartmentSettings extends LitElement {
           Object.assign(baseline, { [field]: source[field] });
         }
       }
-      const courses = source.courseSettings.map((row) => {
-        const saved = baseline.courseSettings.find((other) => other.courseId === row.courseId);
-        const edited = draft.courseSettings.find((other) => other.courseId === row.courseId);
-        const heldTouched = saved && edited && edited.heldUntilFired !== saved.heldUntilFired;
-        const reminderTouched = saved && edited && edited.reminderMinutes !== saved.reminderMinutes;
-        return {
-          draft: {
-            ...row,
-            ...(heldTouched ? { heldUntilFired: edited.heldUntilFired } : {}),
-            ...(reminderTouched ? { reminderMinutes: edited.reminderMinutes } : {}),
-          },
-          baseline: {
-            ...row,
-            ...(heldTouched ? { heldUntilFired: saved.heldUntilFired } : {}),
-            ...(reminderTouched ? { reminderMinutes: saved.reminderMinutes } : {}),
-          },
-        };
-      });
-      draft.courseSettings = courses.map(({ draft }) => draft);
-      baseline.courseSettings = courses.map(({ baseline }) => baseline);
       if (!equal(this.draft!, draft) || !equal(this.baseline!, baseline)) {
         this.draft = draft;
         this.baseline = baseline;
@@ -719,58 +663,6 @@ export class DepartmentSettings extends LitElement {
     this.scope?.changed();
     if (saveActionState(this.scope).unchanged) this.failure = "";
   }
-  /** The latest saved value and the draft value are offered even when the list lacks them, so the
-   * dropdown never shows a value it does not list. */
-  private releaseReminder(
-    courseId: string,
-    saved: number | null,
-    minutes: number | null,
-    error: string | undefined,
-    disabled: boolean,
-  ) {
-    const choices = [
-      ...new Set([...REMINDER_MINUTES, ...[saved, minutes].filter((m) => m !== null)]),
-    ].sort((a, b) => a - b);
-    return html`<wt-combobox
-      ?preserve-order=${true /* Preserve off/at once/minute sequence. */}
-      name=${`course-${courseId}-reminder`}
-      label=${t("venue.release_reminder")}
-      hint=${t("venue.release_reminder_hint")}
-      search="auto"
-      show-empty-option
-      searchPlaceholder=${t("venue.combobox_search")}
-      noResultsLabel=${t("venue.combobox_no_results")}
-      .options=${[
-        { value: "", label: t("venue.release_reminder.off") },
-        ...choices.map((choice) => ({
-          value: String(choice),
-          label:
-            choice === 0
-              ? t("venue.release_reminder.at_once")
-              : t("venue.release_reminder.minutes").replace("{n}", String(choice)),
-        })),
-      ]}
-      .value=${minutes === null ? "" : String(minutes)}
-      error=${error ?? ""}
-      ?disabled=${disabled}
-      @wt-change=${(e: CustomEvent<{ value: string }>) => {
-        e.stopPropagation();
-        const value = e.detail.value;
-        this.courseChanged(courseId, { reminderMinutes: value === "" ? null : Number(value) });
-      }}
-    ></wt-combobox>`;
-  }
-  private courseChanged(
-    courseId: string,
-    patch: Partial<DepartmentDraft["courseSettings"][number]>,
-  ) {
-    this.changed(
-      "courseSettings",
-      this.draft!.courseSettings.map((row) =>
-        row.courseId === courseId ? { ...row, ...patch } : row,
-      ),
-    );
-  }
   private stepsChanged(steps: ServiceStepDraft[]) {
     const before = new Map(this.draft!.serviceSteps.map((step) => [step.key, step]));
     const kept: ServiceStepErrors = {};
@@ -886,7 +778,6 @@ export class DepartmentSettings extends LitElement {
       ...(this.model?.takeawayVat ? DINING_FIELDS : []),
       "needsClearing",
       "lateSendNeedsManager",
-      "courseSettings",
       ...(this.draft?.transfers
         ? (["receivingProfileId", "destinationDepartmentIds"] as const)
         : []),
@@ -965,8 +856,6 @@ export class DepartmentSettings extends LitElement {
       : { ...unchanged, serviceSteps: toStepInputs(serviceSteps) };
     for (const field of ["needsClearing", "lateSendNeedsManager"] as const)
       if (kept[field] === this.baseline![field]) delete submitted[field];
-    if (settingsEqual({ ...kept, courseSettings: this.baseline!.courseSettings }, kept))
-      delete submitted.courseSettings;
     if (settingsEqual({ ...kept, transfers: this.baseline!.transfers }, kept))
       delete submitted.transfers;
     const publish = this.publishSaved;
@@ -1276,34 +1165,6 @@ export class DepartmentSettings extends LitElement {
                 this.stepsChanged(e.detail.steps);
               }}
             ></department-service-steps>
-            ${this.model!.courses.map((course) => {
-              const setting = draft.courseSettings.find((row) => row.courseId === course.id)!;
-              const saved = this.model!.courseSettingsByDepartment[row.id]?.find(
-                (setting) => setting.courseId === course.id,
-              );
-              return html`<div class="meal-course" data-course=${course.id}>
-                <wt-icon name="section-service"></wt-icon><strong>${course.name}</strong>
-                <wt-segmented-control
-                  hide-label
-                  name=${`course-${course.id}-held`}
-                  label=${course.name}
-                  .options=${[
-                    { value: "false", label: t("venue.meal_fire") },
-                    { value: "true", label: t("venue.meal_hold") },
-                  ]}
-                  .value=${String(setting.heldUntilFired)}
-                  ?disabled=${disabled}
-                  @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                    event.stopPropagation();
-                    this.courseChanged(course.id, {
-                      heldUntilFired: event.detail.value === "true",
-                    });
-                  }}
-                ></wt-segmented-control>
-                ${setting.heldUntilFired ? this.releaseReminder(course.id, saved?.reminderMinutes ?? 10, setting.reminderMinutes, errors.courseSettings, disabled) : nothing}
-              </div>`;
-            })}
-            ${errors.courseSettings ? html`<p class="error" data-field-error="courseSettings">${errors.courseSettings}</p>` : nothing}
             <p class="meal-fixed" data-moment="bill">
               <wt-icon name="floor-bill"></wt-icon>${t("venue.meal_bill")}
             </p>

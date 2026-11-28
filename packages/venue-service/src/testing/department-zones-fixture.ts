@@ -100,7 +100,6 @@ export const zonesModel: VenueServiceView = {
       },
     ],
   },
-  courseSettingsByDepartment: {},
   needsClearingDepartmentIds: [],
   lateSendManagerDepartmentIds: [],
   estimatedMarginByDepartment: {},
