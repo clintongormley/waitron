@@ -148,7 +148,11 @@ for (const route of ["escape"] as const) {
       )
       .toBe("BUTTON");
     await cancel(f, "escape");
+    const closed = new Promise<void>((resolve) => {
+      f.screen.addEventListener("wt-unit-products-closed", () => resolve(), { once: true });
+    });
     await choose(f, "discard");
+    await closed;
     await expect.poll(() => f.modal.open).toBe(false);
     expect(f.api.reassignProductsUnit).not.toHaveBeenCalled();
     expect(f.api.deleteUnit).not.toHaveBeenCalled();

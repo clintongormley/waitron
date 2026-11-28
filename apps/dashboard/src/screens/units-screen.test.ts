@@ -344,8 +344,11 @@ describe("units-screen", () => {
     );
   });
 
-  it("narrows the list with the precision filter, labelled with the marker", async () => {
-    setLocale("es-ES");
+  it.each([
+    ["en-GB", "Any"],
+    ["es-ES", "Cualquiera"],
+  ])("filters the list by the displayed number of decimal places in %s", async (locale, any) => {
+    setLocale(locale);
     const el = await mount();
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
@@ -353,8 +356,12 @@ describe("units-screen", () => {
       'wt-combobox[data-filter="precision"]',
     )!;
     const optionLabels = filter.options.map((o) => o.label);
-    expect(optionLabels).toEqual([t("units.filter_precision_all"), "0", ",000"]);
-    expect([filter.searchPlaceholder, filter.noResultsLabel]).toEqual(["Buscar", "Sin resultados"]);
+    expect(optionLabels).toEqual([any, "0", "3"]);
+    if (locale === "es-ES")
+      expect([filter.searchPlaceholder, filter.noResultsLabel]).toEqual([
+        "Buscar",
+        "Sin resultados",
+      ]);
     await chooseOptions(filter, ["3"]);
     await el.updateComplete;
     await table.updateComplete;
@@ -380,7 +387,7 @@ describe("units-screen", () => {
     await chooseOptions(filter, ["0", "3"]);
     await table.updateComplete;
     expect(listedKeys(el)).toEqual(["u2", "u1"]);
-    expect(filter.shadowRoot!.querySelector(".value")!.textContent!.trim()).toBe("2 precisiones");
+    expect(filter.shadowRoot!.querySelector(".value")!.textContent!.trim()).toBe("2 seleccionados");
   });
 
   it("names the Filters panel and its always visible precision choice in Spanish", async () => {
@@ -391,7 +398,7 @@ describe("units-screen", () => {
     expect(root.querySelector(".filters-clear-all")!.textContent).toContain("Borrar todo");
     expect(root.querySelector(".filter-section h3")!.textContent).toBe("Decimales");
     expect(root.querySelector("wt-combobox.table-filter")!.getAttribute("placeholder")).toBe(
-      "Cualquier precisión",
+      "Cualquiera",
     );
     expect(root.querySelector(".filter-clear")).toBeNull();
   });
@@ -919,6 +926,45 @@ describe("units-screen", () => {
       "Close",
     );
     expect(inUseDialog(el).querySelector("[data-test=delete-unit]")).toBeNull();
+  });
+
+  it("keeps Add unit in front when the Units list loads after returning from a product", async () => {
+    const list = deferred<UnitWithProductCount[]>();
+    const api = inUseApi();
+    vi.mocked(api.listUnitsWithProductCounts).mockReturnValue(list.promise);
+    vi.mocked(api.background.listUnitsWithProductCounts).mockReturnValue(list.promise);
+    const { el } = await mountWidget<UnitsScreen>("dashboard-units-screen", {
+      api,
+      resumeProductsUnitId: "u1",
+    });
+    expect(unitsTable(el).loading).toBe(true);
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>(".header-actions wt-button")!);
+    const form = el.shadowRoot!.querySelector("dashboard-unit-form")!;
+    expect(form.open).toBe(true);
+
+    list.resolve(units);
+    await flush(el);
+    expect(listedKeys(el)).toEqual(["u2", "u1"]);
+    expect(form.open).toBe(true);
+    expect(inUseDialog(el).open).toBe(false);
+  });
+
+  it("keeps Add unit in front when the Products read finishes after opening the form", async () => {
+    const products = deferred<ProductUsingUnit[]>();
+    const listUnitProducts = vi.fn().mockReturnValue(products.promise);
+    const { el } = await mountWidget<UnitsScreen>("dashboard-units-screen", {
+      api: stubApi({ listUnitProducts }),
+      resumeProductsUnitId: "u1",
+    });
+    await vi.waitFor(() => expect(listUnitProducts).toHaveBeenCalledExactlyOnceWith("u1"));
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>(".header-actions wt-button")!);
+    const form = el.shadowRoot!.querySelector("dashboard-unit-form")!;
+    expect(form.open).toBe(true);
+
+    products.resolve(inUseProducts);
+    await flush(el);
+    expect(form.open).toBe(true);
+    expect(inUseDialog(el).open).toBe(false);
   });
 
   it.each([

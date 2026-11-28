@@ -3,7 +3,6 @@ import {
   rowActionTail,
   baseStyles,
   currentContentLanguages,
-  decimalMark,
   pageTitleStyles,
   setContentLanguages,
   leaveCoordinatorFor,
@@ -260,7 +259,13 @@ export class UnitsScreen extends LitElement {
     await this.updateComplete;
     const table = this.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
-    if (!this.isConnected || this.inUseUnitId !== null || this.resumeProductsUnitId !== resume.id)
+    if (
+      !this.isConnected ||
+      this.editorOpen ||
+      this.deleting ||
+      this.inUseUnitId !== null ||
+      this.resumeProductsUnitId !== resume.id
+    )
       return;
     this.focusTarget = rowMenuOpener(
       table.shadowRoot!.querySelector(`[data-test="products-${CSS.escape(resume.id)}"]`),
@@ -413,6 +418,7 @@ export class UnitsScreen extends LitElement {
     this.#showError(null);
     try {
       const products = await this.api.listUnitProducts(unit.id);
+      if (this.editorOpen) return;
       this.#openInUse(unit.id, products);
       await this.updateComplete;
       const modal = this.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
@@ -550,15 +556,10 @@ export class UnitsScreen extends LitElement {
     ];
   }
 
-  /** Written with the reader's decimal marker, as a price of that precision prints, not as a bare digit. */
-  #precisionLabel(precision: number): string {
-    return precision === 0 ? "0" : decimalMark(currentLocale()) + "0".repeat(precision);
-  }
-
   #precisionOptions(): { value: string; label: string }[] {
     return [...new Set(this.units.map((unit) => unit.precision))]
       .sort((a, b) => a - b)
-      .map((precision) => ({ value: String(precision), label: this.#precisionLabel(precision) }));
+      .map((precision) => ({ value: String(precision), label: String(precision) }));
   }
 
   #columnKey = "";
@@ -609,8 +610,7 @@ export class UnitsScreen extends LitElement {
           label: t("units.precision"),
           allLabel: t("units.filter_precision_all"),
           multiple: {
-            countLabel: (count) =>
-              t("units.filter_precision_count").replace("{count}", String(count)),
+            countLabel: (count) => t("units.selected_count").replace("{count}", String(count)),
           },
           value: (unit) => String(unit.precision),
           options,
