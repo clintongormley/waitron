@@ -6,6 +6,15 @@
 Status: written 2026-11-28 for lane L; revised the same day after one fresh-context review; not yet
 cleared. FISCAL: the owner lands every pull request, the verifactu library's included.
 
+**PR 0's answers (AEAT's test service, 2026-11-28 22:53 UTC, run
+[46198869219](https://github.com/waitron-io/verifactu/actions/runs/46198869219) on verifactu `main`
+`09184b4`, exit 0).** A, B, D, E, F and G: every record `Correcto`. C: the F1 and its R1 "S" carrying
+`FechaOperacion`, both `Correcto`. I: the receipt dated tomorrow `Incorrecto` 1112, its replacement
+and the restatement naming the replacement both `Correcto`. H (reported only): the receipt dated
+tomorrow `Incorrecto` 1112, and the restatement naming it `Correcto`. So the gate holds for PR 3 and
+PR 4 (C), S4 stands as written (C and G accept `FechaOperacion` on a restatement), and H's answer goes
+to the adviser with S11: the test service accepted a restatement naming a receipt it had refused.
+
 **Goal:** when staff give money back and something is left to pay, Waitron files one corrective that
 states the corrected invoice and the figures of the version it replaces (AEAT's `TipoRectificativa`
 "S", option 1), and prints the corrected bill with the amount of the change. A correction that takes
