@@ -1,3 +1,4 @@
+import { published } from "@waitron/customer-menu/testing";
 import { registerIcons } from "@waitron/ui";
 import type { CustomerMenuAppearance, CustomerMenuStyle } from "@waitron/shared";
 import { afterEach, expect, it, vi } from "vitest";
@@ -39,6 +40,7 @@ const stored = (
 async function mount(
   options: {
     getCustomerStyle?: (id: string) => Promise<CustomerMenuStyle>;
+    getCustomerPreview?: MenuApi["getCustomerPreview"];
     saveCustomerStyle?: MenuApi["saveCustomerStyle"];
   } = {},
 ) {
@@ -62,7 +64,7 @@ async function mount(
       },
       readApi: {
         getCustomerStyles: async (id) => [await getCustomerStyle(id)],
-        getCustomerPreview: async () => ({ state: "unpublished" }),
+        getCustomerPreview: options.getCustomerPreview ?? (async () => ({ state: "unpublished" })),
       },
       menuId: "menu",
     },
@@ -100,6 +102,36 @@ it("keeps capitals and dish lines in the draft and saves the selected settings",
       uppercaseNames: true,
       dishLines: true,
     });
+});
+
+it("previews and saves the selected logo and clears a removed draft logo", async () => {
+  const logoImage = `${"ab".repeat(32)}.webp`;
+  const { el, saveCustomerStyle } = await mount({
+    getCustomerStyle: async () => stored({}, []),
+    getCustomerPreview: async () => ({ state: "published", menu: published().menu }),
+  });
+  await openEditor();
+  const logo = el.shadowRoot!.querySelector("dashboard-image-upload")!;
+  const choose = (image: string | null) =>
+    logo.dispatchEvent(
+      new CustomEvent("image-changed", { detail: { image }, bubbles: true, composed: true }),
+    );
+  const header = () =>
+    el
+      .shadowRoot!.querySelector("dashboard-menu-online-preview")
+      ?.shadowRoot?.querySelector("customer-menu-page")
+      ?.shadowRoot?.querySelector("header");
+  await expect.poll(() => header()).toBeTruthy();
+  choose(logoImage);
+  await expect.poll(() => header()?.querySelector("img")).toBeTruthy();
+  await expect.element(saveButton(), { timeout: 1000 }).toBeEnabled();
+  choose(null);
+  await expect.poll(() => header()?.querySelector("img")).toBeNull();
+  await expect.element(saveButton(), { timeout: 1000 }).toBeDisabled();
+  choose(logoImage);
+  await expect.element(saveButton(), { timeout: 1000 }).toBeEnabled();
+  await saveButton().click();
+  await expect.poll(() => saveCustomerStyle.mock.calls[0]?.[2]).toEqual({ logoImage });
 });
 
 it("shows a single logo refusal while saving a named style copy", async () => {

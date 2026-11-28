@@ -307,8 +307,7 @@ export class MenuCustomerStyleDialog extends LitElement {
       if (this.isConnected) {
         this.refusal = error;
         this.#feedback.newRefusal();
-        if (fieldOf(error) === "name" || (fieldOf(error) === "logoImage" && name === undefined))
-          await this.#feedback.focus(this.renderRoot);
+        if (fieldOf(error) === "name") await this.#feedback.focus(this.renderRoot);
       }
       return;
     } finally {

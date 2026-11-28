@@ -124,11 +124,15 @@ it("saves a new style for this menu without changing its other settings", async 
   expect(await (await f.send("GET")).json()).toEqual({ ...settings, styleId: created.id });
 });
 
-it("saves a library logo, carries it to a style copy, and removes it from that copy", async () => {
+it("saves a library logo, uses a replacement for a style copy, and removes it from that copy", async () => {
   const f = await fixture();
   const prepared = await samplePreparedImage({ width: 43 });
   const { image } = await withTransaction(suite.db, (tx) =>
     uploadImage(tx, { image: prepared, names: { en: "Logo" } }),
+  );
+  const preparedReplacement = await samplePreparedImage({ width: 47 });
+  const { image: replacement } = await withTransaction(suite.db, (tx) =>
+    uploadImage(tx, { image: preparedReplacement, names: { en: "Replacement logo" } }),
   );
   const appearance = {
     logoImage: image.filename,
@@ -141,10 +145,11 @@ it("saves a library logo, carries it to a style copy, and removes it from that c
   const saved = await save({ styleId, appearance });
   expect(saved.status).toBe(200);
   expect(await saved.json()).toMatchObject({ appearance });
-  const copied = await save({ styleId, name: "Garden", appearance }, "POST");
+  const copiedAppearance = { ...appearance, logoImage: replacement.filename };
+  const copied = await save({ styleId, name: "Garden", appearance: copiedAppearance }, "POST");
   expect(copied.status).toBe(201);
   const copy = await copied.json();
-  expect(copy).toMatchObject({ appearance });
+  expect(copy).toMatchObject({ appearance: copiedAppearance });
   const refusal = await save({
     styleId: copy.id,
     appearance: { logoImage: `${"a".repeat(64)}.webp` },
