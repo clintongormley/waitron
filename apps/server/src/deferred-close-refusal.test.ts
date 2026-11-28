@@ -5,7 +5,6 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   invoiceSeries,
-  nodes,
   saleSettlements,
   saleVoids,
   sales,
@@ -184,20 +183,6 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
 
     expect(error.code).toBe("working_order.not_open");
     expect(error.params).toEqual({ workingOrderId: missing });
-  });
-
-  it("a bill another node holds", async () => {
-    const billId = await t.counterOrder("open");
-    const request = await counterRequest(billId);
-    const otherNode = randomUUID();
-    await inTx(t.venue, async (tx) => {
-      await tx.insert(nodes).values({ id: otherNode, name: "Spare" });
-      await tx.update(workingOrders).set({ nodeId: otherNode }).where(eq(workingOrders.id, billId));
-    });
-
-    const error = await refusedWithNothingWritten(() => t.close(request));
-
-    expect(error).toMatchObject(ineligible(billId, "other_node"));
   });
 
   it("a bill already paid in full the ordinary way", async () => {

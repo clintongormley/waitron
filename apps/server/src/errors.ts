@@ -823,8 +823,7 @@ declare module "@waitron/shared" {
         | "prior_tender"
         | "correction"
         | "void"
-        | "final_without_deferral"
-        | "other_node";
+        | "final_without_deferral";
     };
     /** The request's invoice type or total is not the bill's. */
     "deferred_close.conflict": { workingOrderId: string };

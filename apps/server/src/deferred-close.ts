@@ -101,7 +101,6 @@ export async function closeBillDeferredTx(
   if (order === undefined) throw new AppError("working_order.not_open", { workingOrderId: billId });
   const ineligible = (reason: IneligibleReason) =>
     new AppError("deferred_close.ineligible", { workingOrderId: billId, reason });
-  if (order.nodeId !== cfg.nodeId) throw ineligible("other_node");
   const finishing = request.partyFinish;
   const family =
     finishing === null || order.partyId === null ? null : await partyFamily(tx, finishing.partyId);
@@ -127,7 +126,6 @@ export async function closeBillDeferredTx(
 
   const [issued] = await tx.select().from(sales).where(eq(sales.workingOrderId, billId));
   if (issued !== undefined) {
-    if (issued.nodeId !== cfg.nodeId) throw ineligible("other_node");
     if (issued.correctsSaleId !== null) throw ineligible("correction");
     await refuseTouchedSale(tx, issued.id, ineligible);
   }

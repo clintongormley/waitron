@@ -342,8 +342,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este artículo está en espera y todavía no se puede enviar ni servir",
   },
   "deferred_close.ineligible": {
-    en: "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, it belongs to another box, or its total is zero",
-    es: "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, pertenece a otro servidor o su total es cero",
+    en: "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, or its total is zero",
+    es: "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, o su total es cero",
   },
   "deferred_close.conflict": {
     en: "This bill's total or invoice changed since you opened this window. Check the new details and confirm again.",
@@ -1089,8 +1089,7 @@ const DEFERRED_CORRECTED = {
   es: "La factura de esta cuenta se ha rectificado, así que no se puede cerrar como pago aplazado. Cobra la cuenta con Cobrar.",
 };
 
-/** `deferred_close.ineligible`'s words by the server's `reason` (apps/server/src/deferred-close.ts);
- * `other_node` keeps the code's general sentence. */
+/** `deferred_close.ineligible`'s words by the server's `reason` (apps/server/src/deferred-close.ts). */
 const DEFERRED_INELIGIBLE: Record<string, { en: string; es: string }> = {
   prior_payment: DEFERRED_TAKEN,
   prior_tender: DEFERRED_TAKEN,

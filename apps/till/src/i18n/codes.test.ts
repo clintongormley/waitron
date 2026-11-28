@@ -1002,8 +1002,8 @@ it("A773 pass asks the pass to check a refreshed screen when its card went stale
 it.each([
   [
     "deferred_close.ineligible",
-    "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, it belongs to another box, or its total is zero",
-    "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, pertenece a otro servidor o su total es cero",
+    "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, or its total is zero",
+    "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, o su total es cero",
   ],
   [
     "deferred_close.conflict",
@@ -1043,11 +1043,6 @@ it.each([
     "non_positive",
     "This bill owes nothing now, so there is nothing to close.",
     "Esta cuenta ya no debe nada, así que no hay nada que cerrar.",
-  ],
-  [
-    "other_node",
-    "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, it belongs to another box, or its total is zero",
-    "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, pertenece a otro servidor o su total es cero",
   ],
 ])("words deferred_close.ineligible by its reason %s", (reason, english, spanish) => {
   const params = { reason };
