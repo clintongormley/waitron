@@ -347,6 +347,7 @@ CREATE TABLE `order_events` (
 CREATE INDEX `order_events_party_idx` ON `order_events` (`party_id`);--> statement-breakpoint
 CREATE INDEX `order_events_group_idx` ON `order_events` (`group_id`);--> statement-breakpoint
 CREATE INDEX `order_events_draft_idx` ON `order_events` (`draft_id`);--> statement-breakpoint
+CREATE INDEX `order_events_line_idx` ON `order_events` (`line_id`);--> statement-breakpoint
 CREATE TABLE `sale_line_dishes` (
 	`id` text PRIMARY KEY NOT NULL,
 	`sale_line_id` text NOT NULL,

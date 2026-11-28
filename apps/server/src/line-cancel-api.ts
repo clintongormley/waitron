@@ -10,7 +10,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { authorize, canUseDeviceProfile, type PinThrottle } from "@waitron/identity";
-import { AppError, thousandthsToDecimal } from "@waitron/shared";
+import { AppError, stringToThousandths, thousandthsToDecimal } from "@waitron/shared";
 import { staffPresentationName } from "@waitron/menu";
 import { readRawJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { parseCancellationContext, parseWithFree } from "./line-cancel-input.js";
@@ -66,8 +66,13 @@ async function admittedSession(
   return { ...session, device };
 }
 
-async function makeNowCancellations(tx: Transaction, profileId: string, lineIds: string[]) {
-  if (lineIds.length === 0) return [];
+async function makeNowCancellations(
+  tx: Transaction,
+  profileId: string,
+  asked: ReadonlyMap<string, number>,
+) {
+  if (asked.size === 0) return [];
+  const lineIds = [...asked.keys()];
   const lines = await tx
     .select({
       lineId: workingOrderLines.id,
@@ -78,16 +83,28 @@ async function makeNowCancellations(tx: Transaction, profileId: string, lineIds:
     .where(inArray(workingOrderLines.id, lineIds));
   const found = new Set(lines.map(({ lineId }) => lineId));
   const counts = await readLineCancellations(tx, [...found]);
-  const cancelled = lines.filter(({ lineId, quantity }) => (counts.get(lineId) ?? 0) >= quantity);
+  const cancelled = lines.filter(
+    ({ lineId, quantity }) => (counts.get(lineId) ?? 0) >= Math.max(quantity, asked.get(lineId)!),
+  );
   const missing = lineIds.filter((id) => !found.has(id));
   const removed =
     missing.length === 0
       ? []
       : await tx
-          .selectDistinct({ lineId: orderEvents.lineId, orderId: orderEvents.fromOrderId })
+          .select({
+            lineId: orderEvents.lineId,
+            orderId: orderEvents.fromOrderId,
+            detail: orderEvents.detail,
+          })
           .from(orderEvents)
           .where(and(eq(orderEvents.kind, "dish.cancelled"), inArray(orderEvents.lineId, missing)));
-  const candidates = [...cancelled, ...removed];
+  const candidates = [
+    ...cancelled,
+    ...removed.filter(
+      ({ lineId, detail }) =>
+        typeof detail.voidedQuantity === "number" && detail.voidedQuantity >= asked.get(lineId!)!,
+    ),
+  ];
   if (candidates.length === 0) return [];
   const inZones = await orderZoneCondition(tx, profileId);
   const orders = await tx
@@ -211,12 +228,20 @@ export function mountLineCancelApi(
       const session = await requireSession(deps, c, { action: "take-orders", passive: true });
       const supplied = c.req.queries("lineIds") ?? [];
       if (supplied.length > 50) throw invalid("lineIds");
-      const lineIds = [
-        ...new Set(supplied.map((id) => requireBodyUuid(id, "lineIds").toLowerCase())),
-      ];
+      const lineIds = supplied.map((id) => requireBodyUuid(id, "lineIds").toLowerCase());
+      const quantities = c.req.queries("quantities") ?? [];
+      if (quantities.length !== lineIds.length) throw invalid("quantities");
+      const asked = new Map<string, number>();
+      for (const [index, lineId] of lineIds.entries()) {
+        const quantity = quantities[index]!;
+        if (!/^(?:0|[1-9]\d{0,8})(?:\.\d{1,3})?$/.test(quantity)) throw invalid("quantities");
+        const count = stringToThousandths(quantity);
+        if (count <= 0) throw invalid("quantities");
+        asked.set(lineId, Math.max(count, asked.get(lineId) ?? 0));
+      }
       const cancelledLineIds = await withTransaction(deps.db, async (tx) => {
         const current = await admittedSession(tx, session);
-        return makeNowCancellations(tx, current.device.deviceProfileId, lineIds);
+        return makeNowCancellations(tx, current.device.deviceProfileId, asked);
       });
       return c.json({ cancelledLineIds });
     }),

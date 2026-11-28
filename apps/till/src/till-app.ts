@@ -2768,7 +2768,7 @@ export class TillApp extends LitElement {
     const signIn = this.#signIns;
     await this.#makeNow.refreshCancellations(
       device,
-      async (ids) => api.getMakeNowCancellations(ids),
+      (items) => api.getMakeNowCancellations(items),
       () =>
         this.isConnected &&
         api === this.api &&

@@ -355,7 +355,6 @@ Usa × para quitar un plato que aún no has enviado. En un plato enviado, × y *
 quitas el cobro y selecciona un motivo. Quitar ese cobro puede requerir el PIN de un supervisor.
 
 **Atrás** deja el plato como está. Tras confirmar, la cesta se actualiza desde la cuenta guardada.
-Si cancelas un plato por completo, desaparece de **Preparar ahora** en la caja que lo prepara.
 Si eliges **Descartar** en un pedido aparcado con platos enviados, la caja abre primero ese
 pedido. Cancela sus platos enviados antes de descartarlo. Si conservas el cobro de un plato
 cancelado, cobra la cuenta.

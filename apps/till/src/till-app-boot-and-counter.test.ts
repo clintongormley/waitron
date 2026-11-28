@@ -1191,15 +1191,15 @@ describe("till-app session activity", () => {
     const voided = { ...oldDrink, lineId: crypto.randomUUID(), name: "Hake" };
     const kept = { ...oldDrink, lineId: crypto.randomUUID(), name: "Water" };
     const storage = "waitron.makeNow.till-dev";
-    const otherStorage = "waitron.makeNow.other-device";
-    onTestFinished(() => localStorage.removeItem(otherStorage));
     localStorage.setItem(storage, JSON.stringify([voided, kept]));
     sessionStorage.setItem(DEV_DEVICE_STORAGE_KEY, "till-dev");
     let reply = () => Promise.resolve(Response.json({ code: "server.internal" }, { status: 500 }));
     const read = vi.fn<typeof fetch>(async (input) => {
       const asked = new URL(input instanceof Request ? input.url : input, location.origin);
       expect(asked.pathname).toBe("/api/make-now/cancellations");
-      expect(asked.searchParams.getAll("lineIds")).toContain(kept.lineId);
+      const ids = asked.searchParams.getAll("lineIds");
+      expect(ids).toContain(kept.lineId);
+      expect(asked.searchParams.getAll("quantities")).toEqual(ids.map(() => "1.000"));
       return reply();
     });
     const client = new TillClient("", read);
@@ -1211,7 +1211,7 @@ describe("till-app session activity", () => {
         formFactor: "till",
       })),
       getDevDevices: vi.fn().mockResolvedValue({ devices: [] }),
-      getMakeNowCancellations: (ids: string[]) => client.getMakeNowCancellations(ids),
+      getMakeNowCancellations: (items: MadeHereItem[]) => client.getMakeNowCancellations(items),
       readLiveEvents: vi.fn(
         (_: readonly string[], onEvent: typeof change, { signal }: { signal: AbortSignal }) => {
           change = onEvent;
@@ -1247,17 +1247,16 @@ describe("till-app session activity", () => {
     read.mockClear();
     change("change", '[{"type":"line_service_cancellations"}]');
     await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
-    localStorage.setItem(otherStorage, JSON.stringify([kept]));
-    emit(reloaded.shadowRoot!.querySelector(".app")!, "switch-device");
+    reply = () => Promise.resolve(Response.json({ cancelledLineIds: [] }));
+    emit(shell(reloaded)!, "logout");
     await flush(reloaded);
-    sessionStorage.setItem(DEV_DEVICE_STORAGE_KEY, "other-device");
-    emit(reloaded.shadowRoot!.querySelector(".app")!, "enrolled");
+    emit(lock(reloaded)!, "logged-in", { personId: "p2", displayName: "Sam", permissions: [] });
     await flush(reloaded);
-    expect(cards(reloaded)).toEqual(["1× Water"]);
+    expect(counter(reloaded)).not.toBeNull();
     answer(Response.json({ cancelledLineIds: [kept.lineId] }));
     await flush(reloaded);
     expect(cards(reloaded)).toEqual(["1× Water"]);
-    expect(JSON.parse(localStorage.getItem(otherStorage)!)).toEqual([kept]);
+    expect(JSON.parse(localStorage.getItem(storage)!)).toEqual([kept]);
   });
 
   it("keeps new instructions and honours Done while the same device is checked again", async () => {

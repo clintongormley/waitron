@@ -145,12 +145,12 @@ export class MakeNowController {
 
   async refreshCancellations(
     device: string,
-    read: (lineIds: string[]) => Promise<string[]>,
+    read: (items: readonly MadeHereItem[]) => Promise<string[]>,
     current: () => boolean,
   ): Promise<void> {
     const asked = this.items;
     if (this.#source !== device || asked.length === 0) return;
-    const ids = await read(asked.map(({ lineId }) => lineId)).catch(() => []);
+    const ids = await read(asked).catch(() => []);
     if (ids.length === 0 || this.#source !== device || !current()) return;
     const cancelledIds = new Set(ids);
     const cancelled = new Set(asked.filter(({ lineId }) => cancelledIds.has(lineId)));

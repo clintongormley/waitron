@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "49fba495-2db6-4913-9e8e-5652cbb00a19",
+  "id": "ed609c09-29a8-4517-9db5-726deade5eb8",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -2130,6 +2130,13 @@
           "name": "order_events_draft_idx",
           "columns": [
             "draft_id"
+          ],
+          "isUnique": false
+        },
+        "order_events_line_idx": {
+          "name": "order_events_line_idx",
+          "columns": [
+            "line_id"
           ],
           "isUnique": false
         }

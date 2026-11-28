@@ -178,7 +178,13 @@ export async function removeFromLine(
   await bumpRevision(tx, [tabId]);
   if (removed === null) {
     if (target.parentLineId === null)
-      await cancelPortions(tx, tabId, [target.id], operatorId ?? null);
+      await cancelPortions(
+        tx,
+        tabId,
+        [target.id],
+        operatorId ?? null,
+        new Map([[target.id, target.quantity]]),
+      );
     // Takes the line's child modifier lines in the same statement: the parent alone would be
     // refused by the self-referencing foreign key.
     await tx
@@ -273,7 +279,13 @@ export async function removePortions(
   );
   await correctHoldTickets(tx, cfg, held, { kind: "HOLD CANCELLED" });
   await bumpRevision(tx, [tabId]);
-  await cancelPortions(tx, tabId, ids, operatorId ?? null);
+  await cancelPortions(
+    tx,
+    tabId,
+    ids,
+    operatorId ?? null,
+    new Map(targets.map(({ id, quantity }) => [id, quantity])),
+  );
   await tx
     .delete(workingOrderLines)
     .where(

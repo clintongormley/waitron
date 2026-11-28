@@ -335,7 +335,6 @@ Choose how many to cancel. If preparation has started, choose whether to keep it
 it, then choose a reason. Removing that charge may need a supervisor's PIN.
 
 **Back** leaves the dish as it is. After you confirm, the basket refreshes from the saved bill.
-When a dish is cancelled in full, it clears from **Make now** on the till preparing it.
 If you choose **Discard** on a parked order with sent dishes, the till opens that order first.
 Cancel its sent dishes before discarding it. If you keep a cancelled dish's charge, pay the bill.
 

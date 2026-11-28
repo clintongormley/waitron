@@ -23,6 +23,7 @@ import type {
   StationPrinterDown,
   StationQueue,
 } from "./station-queue-types.js";
+import type { MadeHereItem } from "./made-here-types.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
 
 /** Whether a submitted group goes to the kitchen now or waits until it is fired. */
@@ -505,11 +506,16 @@ export class KitchenApi extends DeviceSessionApi {
     this.#request = request;
   }
 
-  async getMakeNowCancellations(lineIds: readonly string[]): Promise<string[]> {
+  async getMakeNowCancellations(
+    items: readonly Pick<MadeHereItem, "lineId" | "quantity">[],
+  ): Promise<string[]> {
     const cancelled: string[] = [];
-    for (let start = 0; start < lineIds.length; start += 50) {
+    for (let start = 0; start < items.length; start += 50) {
       const query = new URLSearchParams();
-      for (const id of lineIds.slice(start, start + 50)) query.append("lineIds", id);
+      for (const { lineId, quantity } of items.slice(start, start + 50)) {
+        query.append("lineIds", lineId);
+        query.append("quantities", quantity);
+      }
       const answer = await this.#request<{ cancelledLineIds: string[] }>(
         `/api/make-now/cancellations?${query}`,
         "GET",
