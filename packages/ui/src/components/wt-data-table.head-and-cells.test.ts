@@ -79,20 +79,31 @@ async function clickPadding(cell: Element, x = 3): Promise<void> {
   await userEvent.click(cell, { position });
 }
 
-test.each(["heading", "cell"] as const)(
-  "focus reveals a %s control under a pinned column at phone width",
-  async (kind) => {
+test.each([
+  { kind: "heading", dir: "ltr" },
+  { kind: "cell", dir: "ltr" },
+  { kind: "cell", dir: "rtl" },
+  { kind: "row button", dir: "ltr" },
+] as const)(
+  "focus reveals the $kind under a pinned column at phone width ($dir)",
+  async ({ kind, dir }) => {
     const width = innerWidth;
     const height = innerHeight;
     await page.viewport(390, 844);
     onTestFinished(() => page.viewport(width, height));
+    const rowButton = kind === "row button";
     const el = await table({
+      rowClick: rowButton ? () => {} : undefined,
       columns: [
-        { ...nameColumn, cell: () => "A long staff name in the first column" },
+        {
+          ...nameColumn,
+          activatesRow: rowButton ? false : undefined,
+          cell: () => "A long staff name in the first column",
+        },
         {
           key: "measure",
           label: "Measure",
-          cell: () => html`<wt-button>Weight</wt-button>`,
+          cell: () => (rowButton ? "Weight" : html`<wt-button>Weight</wt-button>`),
           sortValue: (row) => row.name,
         },
         { key: "count", label: "Products sold in this unit", cell: () => 15 },
@@ -104,29 +115,59 @@ test.each(["heading", "cell"] as const)(
         },
       ],
     });
+    el.dir = dir;
     const root = el.shadowRoot!;
-    const cellButton = root.querySelector<WtButton>(
-      "tbody tr:first-child td:nth-child(2) wt-button",
-    )!;
-    await cellButton.updateComplete;
+    const cell = root.querySelector<HTMLTableCellElement>("tbody tr:first-child td:nth-child(2)")!;
+    const cellButton = cell.querySelector<WtButton>("wt-button");
+    await cellButton?.updateComplete;
     const control =
       kind === "heading"
         ? root.querySelector<HTMLButtonElement>('[data-sort="measure"]')!
-        : cellButton;
+        : (cellButton ?? cell.querySelector<HTMLButtonElement>(".row-activate")!);
+    const focused =
+      cellButton && kind === "cell" ? cellButton.shadowRoot!.querySelector("button")! : control;
+    const target = rowButton ? cell : focused;
     const pinned = control.closest("tr")!.querySelector('[data-pinned="end"]')!;
     const scroll = root.querySelector<HTMLElement>(".scroll")!;
+    const gap = () =>
+      dir === "rtl" ? box(target).left - box(pinned).right : box(pinned).left - box(target).right;
 
-    expect(box(control).right).toBeGreaterThan(box(pinned).left);
+    expect(gap()).toBeLessThan(0);
     control.focus();
     expect(root.activeElement).toBe(control);
-    expect(box(control).left).toBeGreaterThanOrEqual(box(scroll).left);
-    const focused = kind === "heading" ? control : cellButton.shadowRoot!.querySelector("button")!;
+    expect(box(target).left).toBeGreaterThanOrEqual(box(scroll).left);
+    expect(box(target).right).toBeLessThanOrEqual(box(scroll).right);
     const { outlineWidth, outlineOffset } = getComputedStyle(focused);
-    expect(
-      box(focused).right + parseFloat(outlineWidth) + parseFloat(outlineOffset),
-    ).toBeLessThanOrEqual(box(pinned).left);
+    expect(gap()).toBeGreaterThanOrEqual(parseFloat(outlineWidth) + parseFloat(outlineOffset));
   },
 );
+
+test("focus keeps the start of a control wider than the space beside Actions visible", async () => {
+  const el = await table({
+    columns: [
+      { ...nameColumn, cell: () => "A long staff name in the first column" },
+      {
+        key: "measure",
+        label: "Measure",
+        cell: () => html`<button style="inline-size: 450px">Weight or volume</button>`,
+      },
+      { key: "actions", label: "Actions", pinned: "end", cell: () => "Edit" },
+    ],
+  });
+  el.style.inlineSize = "390px";
+  const root = el.shadowRoot!;
+  const control = root.querySelector<HTMLButtonElement>("tbody button")!;
+  const scroll = root.querySelector<HTMLElement>(".scroll")!;
+  const pinned = control.closest("tr")!.querySelector('[data-pinned="end"]')!;
+  expect(box(control).width).toBeGreaterThan(box(pinned).left - box(scroll).left);
+
+  control.focus();
+
+  expect(root.activeElement).toBe(control);
+  expect(scroll.scrollLeft).toBeGreaterThan(0);
+  expect(box(control).left).toBeGreaterThanOrEqual(box(scroll).left);
+  expect(box(control).left).toBeLessThan(box(pinned).left);
+});
 
 test.each(["tree", "pinned"] as const)("sorts from blank %s heading space once", async (mode) => {
   const pinned = mode === "pinned";

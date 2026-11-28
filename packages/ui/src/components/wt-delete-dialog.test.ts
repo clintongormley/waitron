@@ -452,7 +452,10 @@ test("an action error alone leaves Delete usable, and clearing the read error ke
 
 test("a delete in flight keeps Delete red and busy, sends nothing more and cannot be closed", async () => {
   const el = await openDialog();
+  el.copy = { ...copy, secondary: "Show products" };
+  await settle(el);
   const confirms = record(el, "wt-delete-confirm");
+  const secondaryActions = record(el, "wt-delete-secondary");
   const closes = record(el, "wt-close");
   el.addEventListener("wt-delete-confirm", () => (el.submitting = true));
   await userEvent.dblClick(inner(el, "confirm"));
@@ -464,6 +467,10 @@ test("a delete in flight keeps Delete red and busy, sends nothing more and canno
   expect(inner(el, "confirm").disabled).toBe(true);
   button(el, "confirm").dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
   expect(confirms).toHaveLength(1);
+
+  expect.soft(inner(el, "secondary").disabled).toBe(true);
+  button(el, "secondary").dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+  expect(secondaryActions).toEqual([]);
 
   expect(inner(el, "cancel").disabled).toBe(true);
   button(el, "cancel").dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));

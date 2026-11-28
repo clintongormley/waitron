@@ -6257,7 +6257,8 @@ Cancel and Escape do nothing. The screen owns the requests: it sets `submitting`
 `wt-delete-confirm` listener, reads again on `wt-delete-retry`, and closes the dialog itself after a
 delete succeeds. A failed read goes in `readError` and a refused delete in `actionError`, which
 alone leaves Delete usable. Set `copy.secondary` to offer a secondary choice and handle it with
-`wt-delete-secondary`. Retry takes that slot after a failed read. The secondary choice is disabled
+`wt-delete-secondary`. Set the label when the choice applies. If the choice depends on the impact,
+wait for that read before setting it. Retry takes that slot after a failed read. The secondary choice is disabled
 while the delete is being sent. The Themes card builds its impact on the screen instead of reading it;
 see "Appearance (venue themes)" above.
 
