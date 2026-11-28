@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { dueStepSignal } from "../test/service-steps.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillApi } from "./api/client.js";
@@ -12,9 +12,10 @@ import type { TillApp } from "./till-app.js";
 import "./till-app.js";
 
 const locale = currentLocale();
-afterEach(() => {
+afterEach(async () => {
   cleanupWidgets();
   setLocale(locale);
+  await resetPage();
 });
 
 const room: FloorZone = {
@@ -83,6 +84,7 @@ async function mount(
   options: { capabilities?: string[]; readFailsAfterDone?: boolean } = {},
 ) {
   setLocale("en-GB");
+  await pageAt(390, 844);
   const api = {
     getLocales: vi
       .fn()
@@ -137,18 +139,17 @@ async function mount(
     }),
   );
   const floor = () => el.shadowRoot!.querySelector<TillFloorScreen>("till-floor-screen");
-  const ready =
-    options.capabilities === undefined ? "[data-step-done]" : '[data-chip="service-step"]';
   await vi.waitFor(() =>
-    expect(floor()?.shadowRoot?.querySelector(`[data-table="t9"] ${ready}`)).toBeTruthy(),
+    expect(options.capabilities === undefined ? done(floor()) : stepRow(floor())).toBeTruthy(),
   );
   return { el, floor: floor()!, api };
 }
 
-const done = (floor: TillFloorScreen) =>
-  floor.shadowRoot!.querySelector<HTMLButtonElement>('[data-table="t9"] [data-step-done]');
+const stepRow = (floor: TillFloorScreen | null) =>
+  floor?.shadowRoot?.querySelector('[data-job-table="t9"][data-job="step"]') ?? null;
+const done = (floor: TillFloorScreen | null) => stepRow(floor)?.querySelector("wt-button") ?? null;
 
-it("sends Done on the card's step to the server, then reads the floor without it", async () => {
+it("sends Done on the row's step to the server, then reads the floor without it", async () => {
   const markServiceStepDone = vi.fn().mockResolvedValue({ cleared: ["step-Dessert?"] });
   const { floor, api } = await mount(markServiceStepDone);
   const reads = api.getTablesState.mock.calls.length;
@@ -162,9 +163,7 @@ it("sends Done on the card's step to the server, then reads the floor without it
   );
   await vi.waitFor(() => expect(api.getTablesState.mock.calls.length).toBe(reads + 1));
   await vi.waitFor(() => expect(done(floor)).toBeNull());
-  expect(
-    floor.shadowRoot!.querySelector('[data-table="t9"] [data-chip="service-step"]'),
-  ).toBeNull();
+  expect(stepRow(floor)).toBeNull();
 });
 
 it("says a deleted step no longer exists, and still reads the floor", async () => {
@@ -229,10 +228,8 @@ it("shows no error when Done succeeds and the floor read after it fails", async 
   expect(el.shadowRoot!.querySelector(".error")).toBeNull();
 });
 
-it("shows the plain step chip and no Done on a device that cannot take orders", async () => {
+it("shows the step and no Done on a device that cannot take orders", async () => {
   const { floor } = await mount(vi.fn(), { capabilities: [] });
-  expect(
-    floor.shadowRoot!.querySelector('[data-table="t9"] [data-chip="service-step"]'),
-  ).not.toBeNull();
+  expect(stepRow(floor)?.textContent).toContain("Dessert?");
   expect(done(floor)).toBeNull();
 });

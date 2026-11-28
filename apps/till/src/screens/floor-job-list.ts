@@ -8,6 +8,7 @@ import type { FloorJobActions } from "../state/floor-job-actions.js";
 import { collectedMinutes, type floorJobs } from "../state/floor-jobs.js";
 import { currentStep } from "../state/service-steps.js";
 import { quantityText } from "../widgets/dish-format.js";
+import { unsentText } from "../widgets/table-details-sheet.js";
 
 interface ListActions {
   open: (table: TableState) => void;
@@ -55,7 +56,7 @@ function row(
   </li>`;
 }
 
-function tableDetails(table: TableState, name: string): TemplateResult {
+function tableDetails(table: TableState, name: string, kind: string): TemplateResult {
   const { party } = table;
   const guests =
     party?.guestCount == null
@@ -63,6 +64,10 @@ function tableDetails(table: TableState, name: string): TemplateResult {
       : ` · ${countText(party.guestCount, "floor.job_guests", "floor.job_guest")}`;
   return html`<strong>${name}</strong>${guests}${
       party === null ? nothing : ` · ${formatMoney(party.outstanding, currentLocale())}`
+    }${
+      kind === "not-sent"
+        ? party?.unsentDrafts.map((draft) => html` · <span data-unsent>${unsentText(draft)}</span>`)
+        : nothing
     }`;
 }
 
@@ -178,7 +183,7 @@ export function floorJobList(
                     table,
                     kind,
                     text,
-                    tableDetails(table, name),
+                    tableDetails(table, name, kind),
                     time,
                     actions.open,
                     button,
