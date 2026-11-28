@@ -18,7 +18,7 @@ import { insertA4Printer, setPrinterListsForTest } from "@waitron/db/testing/pri
 import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { createPrinter, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
+import { columnsFor, createPrinter, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { departments } from "@waitron/venue-service";
 import type { Hono } from "hono";
 import { invoiceDeliveryAlertSource } from "./alert-sources.js";
@@ -29,6 +29,7 @@ import { createPageTestPages } from "./page-test-pages.js";
 import { deletePrinter } from "./printer-delete.js";
 import { runMailPass } from "./mail-sender.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
+import { printedLines } from "./testing/decode-ticket.js";
 import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { ask } from "./testing/full-invoice-give-back.js";
@@ -344,6 +345,48 @@ describe("a give-back sends the corrective full invoice the way staff chose", ()
     const resent = (again.json as { parts: { corrective?: Record<string, unknown> }[] }).parts[0]!;
     expect(resent.corrective?.printedOnReceiptNotA4).toBe(false);
     expect(await jobsOf(r1)).toHaveLength(1);
+  });
+
+  it("lays it out for the paper of the receipt printer staff chose", async () => {
+    const narrow = await inTx(venue, (tx) =>
+      createPrinter(tx, {
+        name: "Narrow receipt",
+        transport: "cloud_poll",
+        pollId: `poll-${randomUUID()}`,
+      }),
+    );
+    await venue.db.update(printers).set({ paperWidth: "58mm" }).where(eq(printers.id, narrow.id));
+    const [device] = await venue.db
+      .select({ profileId: devices.deviceProfileId })
+      .from(devices)
+      .where(eq(devices.id, venue.deviceId));
+    await inTx(venue, (tx) =>
+      setPrinterListsForTest(tx, device!.profileId, {
+        invoice: { ids: [officeId, receiptPrinterId(), narrow.id], defaultId: null },
+      }),
+    );
+    onTestFinished(async () => {
+      await inTx(venue, (tx) =>
+        setPrinterListsForTest(tx, device!.profileId, {
+          invoice: { ids: [officeId, receiptPrinterId()], defaultId: null },
+        }),
+      );
+      await inTx(venue, (tx) => deletePrinter(tx, narrow.id));
+    });
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const body = await pressBody(saleId, {
+      correctiveDelivery: { medium: "print", printerId: narrow.id },
+    });
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const r1 = await filedR1(answer);
+    const [job] = await venue.db
+      .select({ printerId: printJobs.printerId, payload: printJobs.payload })
+      .from(printJobs)
+      .where(eq(printJobs.saleId, r1));
+    expect(job!.printerId).toBe(narrow.id);
+    const widest = Math.max(...printedLines(job!.payload).map((line) => line.trimEnd().length));
+    expect(widest).toBeLessThanOrEqual(columnsFor("58mm"));
   });
 
   it("lets Find a bill retry a failed chosen receipt print of the corrective only on the till's own invoice printer, as for any print request", async () => {

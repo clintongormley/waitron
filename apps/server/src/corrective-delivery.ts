@@ -1,12 +1,12 @@
 import "./errors.js";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, or } from "drizzle-orm";
 import { correctionTargetFor, formatInvoiceNumber } from "@waitron/core";
 import {
   invoiceDeliveries,
   invoiceSeries,
+  isA4Printer,
   isReceiptPrinter,
   printers,
-  receiptRollColumns,
   sales,
   type Transaction,
 } from "@waitron/db";
@@ -35,6 +35,7 @@ import {
   enqueueOriginalReceipt,
   printerLookup,
   resolveInvoicePrinter,
+  type DevicePrinter,
   resolveReceiptPrinter,
   type PrinterLookup,
 } from "./receipt-print.js";
@@ -43,19 +44,26 @@ import type { DeviceRequestConfig } from "./trading-context.js";
 
 const correctiveRequestKey = (correctionId: string) => `corrective:${correctionId}`;
 
-/** How the invoice `targetId` went; for a replacement that never went out, how the invoice it
- * replaced went. */
-async function readWayOf(tx: Transaction, targetId: string): Promise<OriginalWay | null> {
+/** How the invoice `targetId` went (for a replacement that never went out, how the invoice it
+ * replaced went), and the customer it names. */
+async function readWayOf(
+  tx: Transaction,
+  targetId: string,
+): Promise<{ way: OriginalWay | null; customerName: string | null }> {
   const [target] = await tx
-    .select({ corrects: sales.correctsSaleId, replaces: sales.replacesOriginal })
+    .select({
+      corrects: sales.correctsSaleId,
+      replaces: sales.replacesOriginal,
+      customerName: sales.counterpartyLegalName,
+    })
     .from(sales)
     .where(eq(sales.id, targetId));
   // A replacement is never itself replaced (packages/core/src/record-replacement.ts), so one
   // step back reaches the invoice it replaced.
-  return (
+  const way =
     (await readOriginalWay(tx, targetId)) ??
-    (target!.replaces ? await readOriginalWay(tx, target!.corrects!) : null)
-  );
+    (target!.replaces ? await readOriginalWay(tx, target!.corrects!) : null);
+  return { way, customerName: target!.customerName };
 }
 
 /** How the invoice `correctiveSaleId` corrects went, as {@link readWayOf}. */
@@ -67,7 +75,7 @@ async function readCorrectedWay(
     .select({ corrects: sales.correctsSaleId })
     .from(sales)
     .where(eq(sales.id, correctiveSaleId));
-  return readWayOf(tx, corrective!.corrects!);
+  return (await readWayOf(tx, corrective!.corrects!)).way;
 }
 
 /** Where a corrective full invoice goes. */
@@ -81,19 +89,18 @@ export type CorrectiveDelivery =
   { medium: "print"; printerId: string } | { medium: "email"; recipient: string };
 
 /**
- * The way a corrective full invoice of the invoice `targetId` goes when nobody chooses: by email to
- * the address that invoice went to (for a replacement that never went out, the invoice it replaced)
- * when this box can email the corrective now (`emailable`, asked only then); on
- * `cfg`'s device's own A4 printer when that way was A4 and the device has one; otherwise on the
- * device's receipt printer when its profile may print receipts. Null when none of these is there.
+ * The way a corrective full invoice goes when nobody chooses, given the `way` the invoice it
+ * corrects went ({@link readWayOf}): by email to that address when this box can email the
+ * corrective now (`emailable`, asked only then); on `cfg`'s device's own A4 printer when that way
+ * was A4 and the device has one; otherwise on the device's receipt printer when its profile may
+ * print receipts. Null when none of these is there.
  */
 async function defaultCorrectiveWay(
   tx: Transaction,
   cfg: DeviceRequestConfig,
-  targetId: string,
+  way: OriginalWay | null,
   emailable: () => Promise<boolean>,
 ): Promise<CorrectiveWay | null> {
-  const way = await readWayOf(tx, targetId);
   if (way?.medium === "email" && way.recipient !== null && (await emailable()))
     return { medium: "email", recipient: way.recipient };
   if (way?.medium === "a4") {
@@ -196,20 +203,16 @@ export async function readCorrectiveChoice(
   let email: Promise<EmailNow> | undefined;
   const emailNow = () => (email ??= readEmailNow(tx, deps, originalSaleId));
   const offers = await readCorrectiveOffers(tx, device, emailNow);
-  const targetId = await correctionTargetFor(tx, brandSaleId(originalSaleId));
+  const target = await readWayOf(tx, await correctionTargetFor(tx, brandSaleId(originalSaleId)));
   const way = await defaultCorrectiveWay(
     tx,
     cfg,
-    targetId,
+    target.way,
     async () => (await emailNow()).emailAvailable,
   );
-  const [target] = await tx
-    .select({ customerName: sales.counterpartyLegalName })
-    .from(sales)
-    .where(eq(sales.id, targetId));
   const first = way !== null && way.medium !== "email" ? way.printerId : null;
   return {
-    customerName: target!.customerName,
+    customerName: target.customerName,
     default:
       way?.medium === "email" && !offers.mayPrint ? { medium: "email", recipient: null } : way,
     printers: [
@@ -277,26 +280,12 @@ export async function checkCorrectiveDelivery(
     });
 }
 
-/** The receipt printer `printerId` as the receipt path lays a document out for it, while it is an
- * active receipt printer. */
-function receiptPrinterLookup(tx: Transaction, cfg: DeviceRequestConfig, printerId: string) {
+/** The receipt path's printer lookup, answering `printer` for the receipt printer. */
+function receiptPrinterLookup(tx: Transaction, cfg: DeviceRequestConfig, printer: DevicePrinter) {
   const fallback = printerLookup(tx, cfg.origin);
   return Object.assign(
-    async (role: Parameters<PrinterLookup>[0], includeSwitchedOff?: boolean) => {
-      if (role !== "receipt") return fallback(role, includeSwitchedOff);
-      const [printer] = await tx
-        .select({ id: printers.id, hasCashDrawer: printers.hasCashDrawer, ...receiptRollColumns })
-        .from(printers)
-        .where(
-          and(
-            isReceiptPrinter(),
-            eq(printers.id, printerId),
-            eq(printers.active, true),
-            isNull(printers.deletedAt),
-          ),
-        );
-      return printer === undefined ? undefined : { ...printer, opensDrawer: false };
-    },
+    async (role: Parameters<PrinterLookup>[0], includeSwitchedOff?: boolean) =>
+      role === "receipt" ? printer : fallback(role, includeSwitchedOff),
     { whileSwitchedOff: false },
   ) satisfies PrinterLookup;
 }
@@ -319,17 +308,25 @@ export async function sendFiledCorrective(
   await optionalDocument(tx, "sendFiledCorrective", correctiveSaleId, async () => {
     const requestKey = correctiveRequestKey(correction.id);
     const personId = correction.requestedBy;
-    let way: CorrectiveWay | { medium: "receipt"; printerId: string | null } | null;
+    let way: CorrectiveWay | { medium: "receipt"; printer: DevicePrinter | null } | null;
     if (chosen?.medium === "email") {
       if (!(await readEmailNow(tx, deps, correctiveSaleId)).emailAvailable)
         throw new AppError("invoice_delivery.email_unavailable", {});
       way = chosen;
     } else if (chosen?.medium === "print") {
+      // Staff may choose a printer of either kind.
       const [printer] = await tx
-        .select({ kind: printers.kind, name: printers.name })
+        .select({
+          kind: printers.kind,
+          name: printers.name,
+          hasCashDrawer: printers.hasCashDrawer,
+          paperWidth: printers.paperWidth,
+          resolution: printers.resolution,
+        })
         .from(printers)
         .where(
           and(
+            or(isReceiptPrinter(), isA4Printer()),
             eq(printers.id, chosen.printerId),
             eq(printers.active, true),
             isNull(printers.deletedAt),
@@ -339,7 +336,17 @@ export async function sendFiledCorrective(
       way =
         printer.kind === "a4"
           ? { medium: "a4", printerId: chosen.printerId, printerName: printer.name }
-          : { medium: "receipt", printerId: chosen.printerId };
+          : {
+              medium: "receipt",
+              // printers_kind_fields_ck gives a receipt printer both.
+              printer: {
+                id: chosen.printerId,
+                hasCashDrawer: printer.hasCashDrawer,
+                paperWidth: printer.paperWidth!,
+                resolution: printer.resolution!,
+                opensDrawer: false,
+              },
+            };
     } else {
       const [corrective] = await tx
         .select({ corrects: sales.correctsSaleId })
@@ -348,10 +355,10 @@ export async function sendFiledCorrective(
       way = await defaultCorrectiveWay(
         tx,
         cfg,
-        corrective!.corrects!,
+        (await readWayOf(tx, corrective!.corrects!)).way,
         async () => (await readEmailNow(tx, deps, correctiveSaleId)).emailAvailable,
       );
-      if (way?.medium === "receipt") way = { medium: "receipt", printerId: null };
+      if (way?.medium === "receipt") way = { medium: "receipt", printer: null };
     }
     if (way === null) return;
     if (way.medium === "email") {
@@ -380,9 +387,9 @@ export async function sendFiledCorrective(
       {
         personId,
         requestKey,
-        ...(way.printerId === null
+        ...(way.printer === null
           ? {}
-          : { printers: receiptPrinterLookup(tx, cfg, way.printerId), printerChosen: true }),
+          : { printers: receiptPrinterLookup(tx, cfg, way.printer), printerChosen: true }),
       },
     );
   });
