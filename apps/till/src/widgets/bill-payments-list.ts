@@ -1,0 +1,139 @@
+import { html, nothing, type TemplateResult } from "lit";
+import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
+import { currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
+import type { StringKey } from "../i18n/strings.js";
+import type { AdvanceTicket, BillBalance, BillPaymentView } from "../api/payments-api.js";
+import { PAYMENT_STATES, moneyPlus, refundOffered, refundableOf } from "../state/bill-payment.js";
+import { outsideCardSummary } from "./outside-card.js";
+
+export interface PaymentsListHost {
+  readonly balance: BillBalance | null;
+  readonly busy: boolean;
+  /** The sheet shows a card at the reader itself, so its row does not say where it waits. */
+  readonly pendingShown: boolean;
+  emit(type: string, detail: unknown): void;
+}
+
+const money = (amount: string): string => formatMoney(amount, currentLocale());
+
+/** A part payment's own ticket as printed: number, issue day, total and each VAT rate's split. */
+function advanceTicket(ticket: AdvanceTicket): string {
+  const [year, month, day] = ticket.issuedOn.split("-").map(Number);
+  const date = new Intl.DateTimeFormat(currentLocale(), {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(Date.UTC(year!, month! - 1, day!));
+  return [
+    fill(t("bill_pay.payment_ticket"), {
+      number: ticket.invoiceNumber,
+      date,
+      total: money(ticket.total),
+    }),
+    ...ticket.vatBreakdown.map(vatSplitText),
+  ].join(" · ");
+}
+
+/** The bill's payments, oldest first, each with a Refund while it has money to give back. */
+export function paymentsList(host: PaymentsListHost): TemplateResult | typeof nothing {
+  const balance = host.balance;
+  if (balance === null || balance.payments.length === 0) return nothing;
+  return html`<section class="payments" data-pay-payments aria-labelledby="payments-heading">
+    <h3 id="payments-heading">${t("bill_pay.payments")}</h3>
+    <ol>
+      ${balance.payments.map((payment, index) =>
+        paymentRow(host, payment, index + 1, balance.status),
+      )}
+    </ol>
+  </section>`;
+}
+
+function paymentRow(
+  host: PaymentsListHost,
+  payment: BillPaymentView,
+  n: number,
+  status: BillBalance["status"],
+): TemplateResult {
+  const REFUNDS: Record<BillPaymentView["refunds"][number]["state"], StringKey> = {
+    completed: "bill_pay.refunded",
+    pending: "bill_pay.refund_waiting",
+    failed: "bill_pay.refund_failed_row",
+  };
+  const method = t(payment.method === "cash" ? "tender.cash" : "tender.card");
+  const left = refundableOf(payment);
+  const leftTotal = moneyPlus(left.applied, left.tip);
+  return html`<li class="payment" data-payment=${payment.id}>
+    <div class="payment-text">
+      ${outsideCardSummary(payment)}
+      ${payment.externalRef ? html`<p>${t("tender.operation_number")} ${payment.externalRef}</p>` : nothing}
+      <span class="payment-head">
+        ${t("bill_pay.payment")
+          .replace("{n}", String(n))
+          .replace("{method}", () => method)}
+        · ${t(PAYMENT_STATES[payment.state])}
+      </span>
+      ${payment.ticket === undefined ? nothing : html`<p data-payment-ticket>${advanceTicket(payment.ticket)}</p>`}
+      ${
+        payment.takenOffBy === undefined
+          ? nothing
+          : html`<p data-payment-taken-off>
+              ${t("bill_pay.taken_off_on").replace("{number}", () => payment.takenOffBy!.invoiceNumber)}
+            </p>`
+      }
+      <p>
+        ${t("bill_pay.applied")} ${money(payment.left ?? payment.applied)} · ${t("bill_pay.tip")}
+        ${money(payment.tipLeft ?? payment.tip)}
+      </p>
+      ${
+        payment.givenBack !== undefined &&
+        compareDecimal(decimal(payment.givenBack), decimal("0")) > 0
+          ? html`<p class="muted" data-payment-given-back>
+              ${t("bill_pay.given_back").replace("{amount}", () => money(payment.givenBack!))}
+            </p>`
+          : nothing
+      }
+      ${payment.refunds.map(
+        (refund) =>
+          html`<p class="muted" data-payment-refunded>
+              ${t(REFUNDS[refund.state]).replace("{amount}", () =>
+                money(moneyPlus(refund.appliedAmount, refund.tipAmount)),
+              )}
+            </p>
+            ${
+              refund.state === "completed"
+                ? html`<wt-button
+                    variant="secondary"
+                    size="sm"
+                    data-payment-refund-ack=${refund.id}
+                    .disabled=${host.busy}
+                    @click=${() => host.emit("bill-refund-acknowledgment", { refundId: refund.id })}
+                    >${t("refund_ack.open")}</wt-button
+                  >`
+                : nothing
+            }`,
+      )}
+      ${
+        payment.state === "pending" && !host.pendingShown
+          ? html`<p class="muted" data-payment-pending>${t("bill_pay.pending_where")}</p>`
+          : nothing
+      }
+    </div>
+    ${
+      refundOffered(payment, status)
+        ? html`<wt-button
+            variant="secondary"
+            size="sm"
+            data-payment-refund=${payment.id}
+            aria-label=${t("bill_pay.refund_label")
+              .replace("{n}", String(n))
+              .replace("{amount}", () => money(leftTotal))}
+            .disabled=${host.busy}
+            @click=${() => host.emit("bill-refund", { paymentId: payment.id })}
+          >
+            ${t("bill_pay.refund")}
+          </wt-button>`
+        : nothing
+    }
+  </li>`;
+}

@@ -68,29 +68,17 @@ import { guestsStepper, guestsStepperStyles, guestsText, parseGuestCount } from 
 import { trackDialog } from "./track-dialog.js";
 import { nextShareLabel } from "./next-share-label.js";
 import { SplitOpening, splitEquallyScreen } from "./split-equally-pay.js";
-import { currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
+import { paymentsList } from "./bill-payments-list.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { CapabilityFlag } from "../layout.js";
-import type {
-  AdvanceTicket,
-  AllocationPreview,
-  BillBalance,
-  BillPaymentView,
-} from "../api/payments-api.js";
+import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
 import type {
   DeviceEquipment,
   EquipmentRole,
   TillActiveReader,
 } from "../api/device-session-api.js";
-import {
-  BILL_PAY_WAYS,
-  PAYMENT_STATES,
-  moneyPlus,
-  refundOffered,
-  refundableOf,
-  typedAmount,
-  typedMoney,
-} from "../state/bill-payment.js";
+import { BILL_PAY_WAYS, moneyPlus, typedAmount, typedMoney } from "../state/bill-payment.js";
 import type { CardEntry, PayChoice, PayMethod } from "../state/bill-payment.js";
 import type { DeferredOffer } from "../state/deferred-close.js";
 import { portionGroups } from "../state/portion-groups.js";
@@ -1462,121 +1450,13 @@ export class TillBillPayDialog extends LitElement {
       : message;
   }
 
-  /** A part payment's own ticket as printed: number, issue day, total and each VAT rate's split. */
-  #advanceTicket(ticket: AdvanceTicket): string {
-    const [year, month, day] = ticket.issuedOn.split("-").map(Number);
-    const date = new Intl.DateTimeFormat(currentLocale(), {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-      timeZone: "UTC",
-    }).format(Date.UTC(year!, month! - 1, day!));
-    return [
-      fill(t("bill_pay.payment_ticket"), {
-        number: ticket.invoiceNumber,
-        date,
-        total: this.#money(ticket.total),
-      }),
-      ...ticket.vatBreakdown.map(vatSplitText),
-    ].join(" · ");
-  }
-
-  /** The bill's payments, oldest first, each with a Refund while it has money to give back. */
   #payments(): TemplateResult | typeof nothing {
-    const balance = this.balance;
-    if (balance === null || balance.payments.length === 0) return nothing;
-    return html`<section class="payments" data-pay-payments aria-labelledby="payments-heading">
-      <h3 id="payments-heading">${t("bill_pay.payments")}</h3>
-      <ol>
-        ${balance.payments.map((payment, index) =>
-          this.#paymentRow(payment, index + 1, balance.status),
-        )}
-      </ol>
-    </section>`;
-  }
-
-  #paymentRow(payment: BillPaymentView, n: number, status: BillBalance["status"]): TemplateResult {
-    const REFUNDS: Record<BillPaymentView["refunds"][number]["state"], StringKey> = {
-      completed: "bill_pay.refunded",
-      pending: "bill_pay.refund_waiting",
-      failed: "bill_pay.refund_failed_row",
-    };
-    const method = t(payment.method === "cash" ? "tender.cash" : "tender.card");
-    const left = refundableOf(payment);
-    const leftTotal = moneyPlus(left.applied, left.tip);
-    return html`<li class="payment" data-payment=${payment.id}>
-      <div class="payment-text">
-        ${outsideCardSummary(payment)}
-        ${payment.externalRef ? html`<p>${t("tender.operation_number")} ${payment.externalRef}</p>` : nothing}
-        <span class="payment-head">
-          ${t("bill_pay.payment")
-            .replace("{n}", String(n))
-            .replace("{method}", () => method)}
-          · ${t(PAYMENT_STATES[payment.state])}
-        </span>
-        ${payment.ticket === undefined ? nothing : html`<p data-payment-ticket>${this.#advanceTicket(payment.ticket)}</p>`}
-        ${
-          payment.takenOffBy === undefined
-            ? nothing
-            : html`<p data-payment-taken-off>
-                ${t("bill_pay.taken_off_on").replace("{number}", () => payment.takenOffBy!.invoiceNumber)}
-              </p>`
-        }
-        <p>
-          ${t("bill_pay.applied")} ${this.#money(payment.left ?? payment.applied)} ·
-          ${t("bill_pay.tip")} ${this.#money(payment.tipLeft ?? payment.tip)}
-        </p>
-        ${
-          payment.givenBack !== undefined &&
-          compareDecimal(decimal(payment.givenBack), decimal("0")) > 0
-            ? html`<p class="muted" data-payment-given-back>
-                ${t("bill_pay.given_back").replace("{amount}", () => this.#money(payment.givenBack!))}
-              </p>`
-            : nothing
-        }
-        ${payment.refunds.map(
-          (refund) =>
-            html`<p class="muted" data-payment-refunded>
-                ${t(REFUNDS[refund.state]).replace("{amount}", () =>
-                  this.#money(moneyPlus(refund.appliedAmount, refund.tipAmount)),
-                )}
-              </p>
-              ${
-                refund.state === "completed"
-                  ? html`<wt-button
-                      variant="secondary"
-                      size="sm"
-                      data-payment-refund-ack=${refund.id}
-                      .disabled=${this.busy}
-                      @click=${() => this.#emit("bill-refund-acknowledgment", { refundId: refund.id })}
-                      >${t("refund_ack.open")}</wt-button
-                    >`
-                  : nothing
-              }`,
-        )}
-        ${
-          payment.state === "pending" && !(this.handheld && this.taken?.pending !== undefined)
-            ? html`<p class="muted" data-payment-pending>${t("bill_pay.pending_where")}</p>`
-            : nothing
-        }
-      </div>
-      ${
-        refundOffered(payment, status)
-          ? html`<wt-button
-              variant="secondary"
-              size="sm"
-              data-payment-refund=${payment.id}
-              aria-label=${t("bill_pay.refund_label")
-                .replace("{n}", String(n))
-                .replace("{amount}", () => this.#money(leftTotal))}
-              .disabled=${this.busy}
-              @click=${() => this.#emit("bill-refund", { paymentId: payment.id })}
-            >
-              ${t("bill_pay.refund")}
-            </wt-button>`
-          : nothing
-      }
-    </li>`;
+    return paymentsList({
+      balance: this.balance,
+      busy: this.busy,
+      pendingShown: this.handheld && this.taken?.pending !== undefined,
+      emit: (type, detail) => this.#emit(type, detail),
+    });
   }
 
   /** The form, or the confirmation of what the server allocated. */
