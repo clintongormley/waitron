@@ -310,6 +310,9 @@ export const floorJobListStyles = css`
     color: var(--wt-color-text-muted);
     min-block-size: var(--wt-tap-min);
   }
+  .floor-job-tables > .grid {
+    padding: var(--wt-space-2) var(--wt-space-3);
+  }
   .floor-job-tables summary {
     cursor: pointer;
   }
