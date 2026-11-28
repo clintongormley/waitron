@@ -6,6 +6,7 @@ import {
   rulesIn,
   type ContrastGroupId,
 } from "../theme/contrast-rules.js";
+import { contrastRatio } from "../theme/colour.js";
 import { WAITRON_DEFAULTS } from "../theme/waitron.js";
 import { mountTokenRoot, token } from "./token-test-helpers.js";
 // The tokens barrel, not the package's — `token-test-helpers.ts` beside this file imports the same way.
@@ -487,6 +488,36 @@ describe.each(["light", "dark"] as const)("floor ring and calm edge colours (%s)
     await commands.emulateColorScheme(theme);
     const byPreference = mount();
     expect(names.map((name) => token(byPreference, name))).toEqual(fromTheme);
+  });
+});
+
+const NOTICE_TINTS = [
+  ["--wt-color-notice-danger-tint", "--wt-color-danger", "--wt-color-danger"],
+  ["--wt-color-notice-warning-tint", "--wt-color-warning", "--wt-color-text"],
+  ["--wt-color-notice-info-tint", "--wt-color-primary", "--wt-color-text"],
+] as const;
+
+describe.each(["light", "dark"] as const)("notice strip tints (%s)", (theme) => {
+  test("keep headings and hints at 4.5:1 and icons at 3:1", () => {
+    const colour = resolve(mount(theme));
+    for (const [tint, icon, heading] of NOTICE_TINTS) {
+      const fill = colour(tint);
+      expect(contrastRatio(colour(heading), fill), tint).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(colour("--wt-color-text-muted"), fill), tint).toBeGreaterThanOrEqual(
+        4.5,
+      );
+      expect(contrastRatio(colour(icon), fill), tint).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  test("the OS preference gives the same values as the explicit theme", async () => {
+    await commands.emulateColorScheme(theme === "light" ? "dark" : "light");
+    const explicit = mount(theme);
+    const fills = NOTICE_TINTS.map(([tint]) => resolve(explicit)(tint));
+    explicit.remove();
+    await commands.emulateColorScheme(theme);
+    const byPreference = mount();
+    expect(NOTICE_TINTS.map(([tint]) => resolve(byPreference)(tint))).toEqual(fills);
   });
 });
 

@@ -163,12 +163,27 @@ export class TillNoticeStrip extends LitElement {
         border-block-end: 1px solid var(--wt-color-border);
       }
 
+      .line[data-notice-tone="error"] {
+        background: var(--wt-color-notice-danger-tint);
+      }
+
+      .line[data-notice-tone="error"] .main {
+        color: var(--wt-color-danger);
+      }
+
+      .line[data-notice-tone="warning"] {
+        background: var(--wt-color-notice-warning-tint);
+      }
+
+      .line[data-notice-tone="notice"] {
+        background: var(--wt-color-notice-info-tint);
+      }
+
       button.line {
         inline-size: 100%;
         min-block-size: var(--wt-tap-min);
         font: inherit;
         text-align: start;
-        background: none;
         border-block: 0;
         border-inline-end: 0;
         cursor: pointer;

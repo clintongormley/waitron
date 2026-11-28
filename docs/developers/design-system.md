@@ -3469,7 +3469,9 @@ and the staffing grid's block editor in the A761 entry):
   while its inner button is disabled;
 - a create form with nothing typed is unchanged. A form whose opened state is already savable (a
   duplicate, a pre-filled value the operator must confirm) passes `{ savableAtOpen: true }`, so it
-  is never stuck disabled;
+  is never stuck disabled. **Turn on backups** uses this option for switched-off stored settings
+  and for an unchanged retry when the box could not reload usable settings after saving them
+  (watcher, 2026-11-24);
 - a changed form that is blocked — failing its own checks after the first press, busy, a nested
   window open — stays drawn `primary` and disabled. A refused save leaves the draft changed, so the
   action stays enabled;
@@ -7135,13 +7137,12 @@ remains above the floor content. The shell omits it on a kiosk or a station disp
 words-only strip above the clock-in and attendance pages (below). The update bar and the
 mode line stay where they are.
 
-- **Tones.** Each line takes `wt-banner`'s raised surface and bottom border, with an inline-start
-  edge `--wt-space-1` wide and a 16×16 icon in the tone's colour: `--wt-color-danger` with a
-  circled "!" for `error`, `--wt-color-warning` with a triangle for `warning`, and
-  `--wt-color-primary` with a circled "i" for `notice` and for any severity the till does not know.
-  The words stay `--wt-color-text`, bold, then " · " and the hint in `--wt-color-text-muted`.
-  There is no tinted background and the words are not coloured: no token names a pale alert
-  background, and `color-mix()` is refused here.
+- **Tones.** The strip gives each line an inline-start edge and a 16×16 icon in the tone's
+  colour. An error uses `--wt-color-notice-danger-tint` and a bold `--wt-color-danger` heading.
+  A warning uses `--wt-color-notice-warning-tint` with a triangle icon, and an informational
+  notice uses `--wt-color-notice-info-tint` with a circled “i”. The latter also covers severity
+  values the till does not know. Warning and informational headings use `--wt-color-text`, and
+  hints use `--wt-color-text-muted`. The PIN screen uses the raised surface for its shared lines.
 - **One notice** is a plain status line, not a control; an action on it is its only button.
 - **Several** make the strip's line one native `<button>` at least `--wt-tap-min` high, with
   `aria-expanded` and `aria-controls`, showing the first notice and "+N" at its trailing end. When

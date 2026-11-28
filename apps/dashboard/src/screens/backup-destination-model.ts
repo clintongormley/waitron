@@ -44,7 +44,7 @@ export function heldBucket(status: BackupStatusView | undefined): HeldBucket | n
   return status?.destinations.find((d): d is HeldBucket => d.kind === "s3") ?? null;
 }
 
-interface Place {
+export interface BucketPlace {
   endpoint: string | null;
   region: string;
   bucket: string;
@@ -52,7 +52,7 @@ interface Place {
   accessKeyId: string;
 }
 
-function samePlace(a: Place, b: Place): boolean {
+function samePlace(a: BucketPlace, b: BucketPlace): boolean {
   return (
     a.endpoint === b.endpoint &&
     a.region === b.region &&
@@ -62,7 +62,7 @@ function samePlace(a: Place, b: Place): boolean {
   );
 }
 
-export function keepsHeldSecret(custom: CustomBucket, held: HeldBucket | null): boolean {
+export function keepsHeldSecret(custom: CustomBucket, held: BucketPlace | null): boolean {
   return (
     held !== null &&
     samePlace(

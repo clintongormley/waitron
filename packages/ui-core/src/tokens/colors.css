@@ -132,6 +132,9 @@
   --wt-color-on-table-calm: #16181d;
   --wt-color-on-success: #ffffff;
   --wt-color-tab-danger-tint: #f1d8d7;
+  --wt-color-notice-danger-tint: #f5e5e4;
+  --wt-color-notice-warning-tint: #eee6da;
+  --wt-color-notice-info-tint: #e9f0fc;
   --wt-color-tab-warning-tint: #eae0d1;
   --wt-color-tab-bill-tint: #e8dcf2;
   --wt-color-tab-ready-tint: #d6e8e1;
@@ -265,6 +268,9 @@
     --wt-color-on-table-calm: #eceef2;
     --wt-color-on-success: #06190f;
     --wt-color-tab-danger-tint: #422e31;
+    --wt-color-notice-danger-tint: #3a2a2d;
+    --wt-color-notice-warning-tint: #393226;
+    --wt-color-notice-info-tint: #273546;
     --wt-color-tab-warning-tint: #40372a;
     --wt-color-tab-bill-tint: #383347;
     --wt-color-tab-ready-tint: #223a35;
@@ -398,6 +404,9 @@
   --wt-color-on-table-calm: #16181d;
   --wt-color-on-success: #ffffff;
   --wt-color-tab-danger-tint: #f1d8d7;
+  --wt-color-notice-danger-tint: #f5e5e4;
+  --wt-color-notice-warning-tint: #eee6da;
+  --wt-color-notice-info-tint: #e9f0fc;
   --wt-color-tab-warning-tint: #eae0d1;
   --wt-color-tab-bill-tint: #e8dcf2;
   --wt-color-tab-ready-tint: #d6e8e1;
@@ -530,6 +539,9 @@
   --wt-color-on-table-calm: #eceef2;
   --wt-color-on-success: #06190f;
   --wt-color-tab-danger-tint: #422e31;
+  --wt-color-notice-danger-tint: #3a2a2d;
+  --wt-color-notice-warning-tint: #393226;
+  --wt-color-notice-info-tint: #273546;
   --wt-color-tab-warning-tint: #40372a;
   --wt-color-tab-bill-tint: #383347;
   --wt-color-tab-ready-tint: #223a35;

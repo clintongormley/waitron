@@ -4,7 +4,7 @@ Staff can distinguish notice tones at a glance. Managers see the Recovery pack c
 setup, count a printed pack as received once its links are offered, and can choose **Turn on backups**
 again with the same settings after a failed reload leaves backups off.
 
-Use the two [Box backlog bundles](../../backlog/box.md#bundle-full-disk-the-till-read-that-fails-and-the-words),
+Use the full-disk and recovery-pack bundles recorded in `docs/backlog/box.md` before A1657, together with
 [picture 2](../specs/2026-10-19-a798-degraded-trading-design.md#42-the-strip-on-every-device-that-sells-picture-2)
 and the [Backups pictures](../specs/2026-10-29-a1187-one-recovery-pack-design.md#mock-ups).
 Recover the pictures from `2a19b2647cb547efd7a95e9e5155fb379eba1824` under `docs/backlog/mockups/`.

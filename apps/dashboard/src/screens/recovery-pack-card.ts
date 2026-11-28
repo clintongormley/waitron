@@ -15,6 +15,7 @@ import "../widgets/backup-key-dialog.js";
 import { keepDate, packDate, withStrong } from "../widgets/recovery-pack-words.js";
 
 type Status = RecoveryPackStatus;
+type OfferedPack = { url: string; number: number; madeAt: string };
 /**
  * The Backups screen's Recovery pack card: what the box knows of the last pack, and the button that
  * makes a new one.
@@ -26,6 +27,7 @@ export class RecoveryPackCard extends LitElement {
     css`
       :host {
         display: block;
+        container-type: inline-size;
       }
       h2 {
         font-size: var(--wt-font-size-lg);
@@ -72,7 +74,7 @@ export class RecoveryPackCard extends LitElement {
         overflow-wrap: break-word;
         min-width: 0;
       }
-      @media (max-width: 600px) {
+      @container (max-width: 600px) {
         dl {
           grid-template-columns: 1fr;
           row-gap: var(--wt-space-1);
@@ -87,6 +89,13 @@ export class RecoveryPackCard extends LitElement {
         gap: var(--wt-space-4);
         align-items: center;
         justify-content: flex-end;
+      }
+      @container (max-width: 480px) {
+        .pack-actions {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: var(--wt-space-2);
+        }
       }
       .made {
         margin-block-start: var(--wt-space-4);
@@ -106,11 +115,7 @@ export class RecoveryPackCard extends LitElement {
   @property({ type: Boolean }) openRequested = false;
   @state() private status: Status | null = null;
   @state() private failed = false;
-  @state() private made: {
-    url: string;
-    number: number;
-    madeAt: string;
-  } | null = null;
+  @state() private made: OfferedPack | null = null;
   @query("dashboard-recovery-pack-dialog") private dialog!: RecoveryPackDialog | null;
   @query("dashboard-backup-key-dialog") private keyDialog!: BackupKeyDialog | null;
 
@@ -207,24 +212,32 @@ export class RecoveryPackCard extends LitElement {
     this.failed = false;
   }
 
-  /**
-   * The PDF can hold secrets, so no link to it outlives the card or its permission. A pack older than
-   * the one on offer, whose receipt was confirmed late, never replaces it; its receipt changes the
-   * status either way.
-   */
   #madeOne(made: RecoveryPackMade): void {
     if (!this.isConnected || !this.canManage) return;
     if (this.made !== null && made.number < this.made.number) {
-      this.reload();
+      if (made.received) this.reload();
       return;
     }
     this.#dropMade();
-    this.made = {
-      url: URL.createObjectURL(made.pdf),
-      number: made.number,
-      madeAt: made.madeAt,
-    };
-    if (!this.dialog?.isOpen) this.reload();
+    const offer = { url: URL.createObjectURL(made.pdf), number: made.number, madeAt: made.madeAt };
+    this.made = offer;
+    if (!made.received) void this.#acknowledgeOffer(this.api, offer);
+    else if (!this.dialog?.isOpen) this.reload();
+  }
+
+  async #acknowledgeOffer(api: DashboardApi, offer: OfferedPack): Promise<void> {
+    // A receipt is evidence that the PDF's links reached the card.
+    await this.updateComplete;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (!this.isConnected || !this.canManage || this.api !== api || this.made !== offer) break;
+      try {
+        await api.markRecoveryPackReceived(offer.number);
+        break;
+      } catch {
+        // The next attempt checks that the same offer is still available.
+      }
+    }
+    if (this.isConnected && this.canManage && this.api === api) this.reload();
   }
 
   #make(): void {
@@ -274,7 +287,7 @@ export class RecoveryPackCard extends LitElement {
       }
       ${this.status && !this.failed ? this.#line(this.status) : nothing}
       ${this.status && !this.failed ? this.#rows(this.status) : nothing}
-      <div class="actions">
+      <div class="actions pack-actions">
         ${
           this.failed
             ? html`<wt-button

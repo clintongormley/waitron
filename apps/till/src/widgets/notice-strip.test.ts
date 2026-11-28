@@ -254,6 +254,36 @@ describe("till-notice-strip", () => {
     expect(getComputedStyle(line).color).toBe(tokenColour(host, "--wt-color-text"));
   });
 
+  it.each(["light", "dark"] as const)("paints all three strip tones in %s", async (theme) => {
+    const { el, host } = await mountWidget<TillNoticeStrip>(
+      "till-notice-strip",
+      { notices: [DISK] },
+      theme,
+    );
+    const error = tokenColour(host, "--wt-color-notice-danger-tint");
+    const main = tokenColour(host, "--wt-color-text");
+    const line = root(el).querySelector<HTMLElement>(".line")!;
+    expect(getComputedStyle(line).backgroundColor).toBe(error);
+    expect(getComputedStyle(line.querySelector(".main")!).color).toBe(
+      tokenColour(host, "--wt-color-danger"),
+    );
+
+    el.notices = [DISK, SPACE, UNSENT];
+    await settle(el);
+    expect(getComputedStyle(button(el)!).backgroundColor).toBe(error);
+    await userEvent.click(button(el)!);
+    await settle(el);
+    const [warning, info] = Array.from(list(el)!.querySelectorAll(".line"));
+    expect(getComputedStyle(warning!).backgroundColor).toBe(
+      tokenColour(host, "--wt-color-notice-warning-tint"),
+    );
+    expect(getComputedStyle(info!).backgroundColor).toBe(
+      tokenColour(host, "--wt-color-notice-info-tint"),
+    );
+    expect(getComputedStyle(warning!.querySelector(".main")!).color).toBe(main);
+    expect(getComputedStyle(info!.querySelector(".main")!).color).toBe(main);
+  });
+
   it("draws a severity it does not know in the notice tone", async () => {
     const { el, host } = await mountWidget<TillNoticeStrip>("till-notice-strip", {
       notices: [{ ...DISK, severity: "critical" as StaffNotice["severity"] }],
