@@ -841,6 +841,12 @@ it("names only menus following the default and updates the preview after confirm
   const makeDefault = page.getByRole("button", { name: "Make default", exact: true });
   await makeDefault.click({ timeout: 2000 });
   await expect.element(page.getByText("Lunch menu will use Terrace.")).toBeVisible();
+  const modal = screen
+    .querySelector("dashboard-menu-customer-style-dialog")!
+    .shadowRoot!.querySelector("wt-modal")!;
+  expect(modal.shadowRoot!.querySelector("dialog")!.getBoundingClientRect().height).toBeLessThan(
+    window.innerHeight / 2,
+  );
   await expect.element(page.getByText("Dinner will use Terrace.")).not.toBeInTheDocument();
   await expect.poll(() => canvasColor(screen)).toBe("rgb(251, 247, 239)");
   await makeDefault.click();
