@@ -114,6 +114,8 @@ async function defaultCorrectiveWay(
 
 /** What the give-back form offers for the corrective full invoice of `originalSaleId`. */
 export interface CorrectiveChoice {
+  /** The customer the corrective full invoice names, as the invoice it corrects names them. */
+  customerName: string | null;
   /** The way it goes unless staff choose another; the email address is null on a device that may
    * not print receipts, as the till's delivery read hides it. */
   default:
@@ -166,7 +168,7 @@ async function readCorrectiveOffers(
   tx: Transaction,
   device: Pick<DeviceBinding, "deviceId" | "deviceProfileId">,
   emailNow: () => Promise<EmailNow>,
-): Promise<{ mayPrint: boolean } & Omit<CorrectiveChoice, "default">> {
+): Promise<{ mayPrint: boolean } & Omit<CorrectiveChoice, "default" | "customerName">> {
   const mayPrint = await deviceMayPrintReceipts(tx, device.deviceId);
   if (!mayPrint)
     return { mayPrint, printers: [], emailAvailable: false, emailNeedsReceiptContact: false };
@@ -195,14 +197,20 @@ export async function readCorrectiveChoice(
   let email: Promise<EmailNow> | undefined;
   const emailNow = () => (email ??= readEmailNow(tx, deps, originalSaleId));
   const offers = await readCorrectiveOffers(tx, device, emailNow);
+  const targetId = await correctionTargetFor(tx, brandSaleId(originalSaleId));
   const way = await defaultCorrectiveWay(
     tx,
     cfg,
-    await correctionTargetFor(tx, brandSaleId(originalSaleId)),
+    targetId,
     async () => (await emailNow()).emailAvailable,
   );
+  const [target] = await tx
+    .select({ customerName: sales.counterpartyLegalName })
+    .from(sales)
+    .where(eq(sales.id, targetId));
   const first = way !== null && way.medium !== "email" ? way.printerId : null;
   return {
+    customerName: target!.customerName,
     default:
       way?.medium === "email" && !offers.mayPrint ? { medium: "email", recipient: null } : way,
     printers: [
@@ -232,6 +240,17 @@ export function parseCorrectiveDelivery(value: unknown): CorrectiveDelivery {
   if (typeof given.recipient !== "string" || !isValidEmail(given.recipient))
     refuseChoice("correctiveDelivery.recipient");
   return { medium: "email", recipient: given.recipient.trim() };
+}
+
+/** Whether `stored` (null: nobody chose) is the way `given` names (absent: nobody chose). */
+export function sameCorrectiveDelivery(
+  stored: CorrectiveDelivery | null,
+  given: CorrectiveDelivery | undefined,
+): boolean {
+  if (stored === null || given === undefined) return stored === null && given === undefined;
+  return stored.medium === "print"
+    ? given.medium === "print" && given.printerId === stored.printerId
+    : given.medium === "email" && given.recipient === stored.recipient;
 }
 
 /** Refuses `chosen` unless `device` is offered it now for a corrective whose email contact

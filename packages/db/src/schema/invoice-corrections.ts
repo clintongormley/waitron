@@ -22,8 +22,7 @@ import { sales } from "./sales.js";
 
 /** Where staff chose to send the corrective full invoice. */
 export type InvoiceCorrectionDelivery =
-  | { medium: "print"; printerId: string }
-  | { medium: "email"; recipient: string };
+  { medium: "print"; printerId: string } | { medium: "email"; recipient: string };
 
 export const invoiceCorrectionState = enumType(["open", "filed", "discarded", "closed"]);
 

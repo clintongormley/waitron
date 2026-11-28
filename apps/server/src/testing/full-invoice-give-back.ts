@@ -15,14 +15,21 @@ import { testTradingAdmission } from "./trading-admission.js";
 /** The customer every full invoice here names. */
 export const CUSTOMER_TAX_ID = "B12345674";
 
-/** The administrator signed in on the venue's first till, holding every right; its cookie. */
-export async function adminTillCookie(tx: Transaction, venue: BillVenue): Promise<string> {
+/** The administrator signed in on the venue's first till (with `second`, its second), holding
+ * every right; its cookie. */
+export async function adminTillCookie(
+  tx: Transaction,
+  venue: BillVenue,
+  second = false,
+): Promise<string> {
   const session = await loginWithPin(tx, {
-    deviceId: venue.deviceId,
+    deviceId: second ? venue.device2Id : venue.deviceId,
     personId: venue.adminId,
     pin: "1234",
   });
-  const proof = venue.cookie.split("; ").find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
+  const proof = (second ? venue.cookie2 : venue.cookie)
+    .split("; ")
+    .find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
   return `${SESSION_COOKIE}=${session.token}; ${proof}`;
 }
 

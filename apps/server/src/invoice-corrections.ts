@@ -86,6 +86,8 @@ export interface InvoiceCorrectionAsk {
   note: string | null;
   /** The split the preview answered, positive. */
   expectedSplit: SplitLine[];
+  /** Where staff chose to send the corrective full invoice; absent, it goes the original's way. */
+  delivery?: CorrectiveDelivery;
 }
 
 export interface InvoiceCorrectionView {
@@ -317,6 +319,7 @@ export async function openInvoiceCorrection(
     reasonId: ask.reasonId,
     note: ask.note,
     expectedSplit: splitKey(ask.expectedSplit),
+    ...(ask.delivery === undefined ? {} : { delivery: ask.delivery }),
   });
   const [earlier] = await tx
     .select({ id: invoiceCorrections.id, fingerprint: invoiceCorrections.fingerprint })
@@ -353,6 +356,7 @@ export async function openInvoiceCorrection(
       fingerprint: print,
       gross: decimalToCents(preview.gross),
       lineIds: ask.lineIds ?? null,
+      delivery: ask.delivery ?? null,
       reason: (ask.note === null ? reason.name : `${reason.name}: ${ask.note}`).slice(0, 500),
       requestedBy: actor.personId,
       authorizedBy: actor.authorization.authorizedBy,
@@ -451,9 +455,10 @@ export async function listOpenInvoiceCorrections(
  * Files the corrective of the open correction `correctionId` (an R1 in the full invoices' series
  * where the regime's admission says so, else an R5) for the money its refunds have given back,
  * after the filing checks run again, and marks the correction filed. The one place a correction's
- * corrective is filed. An R1 is sent by {@link sendFiledCorrective}, whoever files it. For an R5,
- * when a person asked (`asked`) and `cfg`'s device may print receipts, queues its original on that
- * device's receipt printer when one resolves; an automatic filing queues none.
+ * corrective is filed. An R1 is sent by {@link sendFiledCorrective}, whoever files it, the way the
+ * correction holds. For an R5, when a person asked (`asked`) and `cfg`'s device may print receipts,
+ * queues its original on that device's receipt printer when one resolves; an automatic filing
+ * queues none.
  */
 export async function fileCorrectionIn(
   tx: Transaction,
@@ -464,8 +469,6 @@ export async function fileCorrectionIn(
   /** Null when filed automatically, with nobody asking. */
   endedBy: string | null,
   asked?: { expectedSplit?: readonly SplitLine[]; print: true },
-  /** For an R1, the way staff chose on the give-back form. */
-  correctiveDelivery?: CorrectiveDelivery,
 ): Promise<SaleId> {
   const correction = await openCorrection(tx, correctionId);
   const { completed, legs } = await readSettledMoney(tx, correction);
@@ -527,7 +530,14 @@ export async function fileCorrectionIn(
       filed: { allocations: preview.allocations, openedAt: correction.createdAt },
     });
   if (fullInvoice)
-    await sendFiledCorrective(tx, deps, cfg, correction, correctiveSaleId, correctiveDelivery);
+    await sendFiledCorrective(
+      tx,
+      deps,
+      cfg,
+      correction,
+      correctiveSaleId,
+      correction.delivery ?? undefined,
+    );
   else if (asked?.print)
     await optionalDocument(tx, "enqueueCorrectiveReceipt", correctiveSaleId, async () => {
       if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId))) return;

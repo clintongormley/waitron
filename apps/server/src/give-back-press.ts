@@ -341,6 +341,9 @@ export async function openCorrectionPart(
       reasonId: ask.reasonId,
       note: ask.note,
       expectedSplit: split.vatBreakdown.map(({ rate, base, tax }) => ({ rate, base, tax })),
+      ...(ask.request.correctiveDelivery === undefined
+        ? {}
+        : { delivery: ask.request.correctiveDelivery }),
     },
     actor,
   );
