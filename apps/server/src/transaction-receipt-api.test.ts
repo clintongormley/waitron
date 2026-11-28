@@ -19,6 +19,7 @@ import {
   saleLines,
   sales,
   saleSettlements,
+  taxpayer,
   tenders,
   workingOrderLines,
   workingOrders,
@@ -621,6 +622,103 @@ it("orderless writes require device proof while reads and handover need no print
     ),
   ).toMatchObject({ status: 409, json: { code: "receipt.not_printed" } });
   expect(await jobs()).toEqual(before);
+});
+async function serveZones(allowedZoneIds: string[]) {
+  const profileId = await profile();
+  await inTx(venue, async (tx) => {
+    const [zone] = await tx.select().from(floorZones).where(eq(floorZones.id, venue.zoneId));
+    await setProfileServiceAccess(tx, profileId, {
+      departmentId: zone!.departmentId,
+      allowedZoneIds,
+      startingZoneId: venue.zoneId,
+    });
+  });
+}
+it("orderless delivery checks its corrected invoice's zone before any status or action", async () => {
+  await store.db.update(taxpayer).set({ taxpayerDomicile: "Calle Mayor 1, 28013 Madrid" });
+  const order = await parked(venue, "Croquettes");
+  await inTx(venue, (tx) =>
+    tx
+      .update(workingOrders)
+      .set({
+        invoiceType: "F1",
+        recipientTaxId: "B00000000",
+        recipientLegalName: "Recipient",
+        recipientCountryCode: "ES",
+        recipientAddress: "Calle Mayor 2, 28013 Madrid, Madrid",
+      })
+      .where(eq(workingOrders.id, order)),
+  );
+  const deps = { db: venue.db, backend: venue.backend, clock: venue.clock };
+  await placeOrder(
+    { ...deps, admission: testTradingAdmission() },
+    venue.cfg,
+    order,
+    venue.operatorId,
+  );
+  await issueOrderInvoice(
+    { ...deps, admission: testTradingAdmission() },
+    venue.cfg,
+    order,
+    venue.operatorId,
+  );
+  const original = await saleOf(order);
+  expect(original.counterpartyTaxId).toBe("B00000000");
+  const own = await correctiveOf(original.id, false, {
+    counterpartyTaxId: original.counterpartyTaxId,
+    counterpartyLegalName: original.counterpartyLegalName,
+    counterpartyCountryCode: original.counterpartyCountryCode,
+    counterpartyAddress: original.counterpartyAddress,
+  });
+  await serveZones([venue.zoneId]);
+  const before = await jobs();
+  for (const [method, suffix] of [
+    ["GET", "deliveries"],
+    ["POST", "deliveries"],
+    ["POST", `deliveries/${randomUUID()}/to-receipt`],
+    ["GET", "receipt-print"],
+    ["POST", "receipt-print/retry"],
+    ["POST", "receipt-print/handover"],
+  ] as const) {
+    const answer = await send(
+      venue.app,
+      venue.cookie,
+      method,
+      `/api/transactions/${own.id}/${suffix}`,
+      method === "GET"
+        ? undefined
+        : { medium: "print", printerId: venue.printerId, requestKey: randomUUID() },
+    );
+    expect(answer, suffix).toMatchObject({
+      status: 403,
+      json: { code: "service_zone.not_allowed" },
+    });
+  }
+  expect(await jobs()).toEqual(before);
+  await serveZones([venue.zoneId, venue.counterZone]);
+  expect(
+    await send(venue.app, venue.cookie, "GET", `/api/transactions/${own.id}/deliveries`),
+  ).toMatchObject({ status: 200 });
+  expect(await jobs()).toEqual(before);
+});
+it("checks a receipt's own zone and its corrective's source zone on read and reprint", async () => {
+  const original = await saleOf(await placedIssuedBill(venue, "Small beer"));
+  const refund = await correctiveOf(original.id, false);
+  await serveZones([venue.zoneId]);
+  const before = await jobs();
+  for (const id of [original.id, refund.id]) {
+    expect(await get(id)).toMatchObject({
+      status: 403,
+      json: { code: "service_zone.not_allowed" },
+    });
+    expect(await reprint(id)).toMatchObject({
+      status: 403,
+      json: { code: "service_zone.not_allowed" },
+    });
+  }
+  expect(await jobs()).toEqual(before);
+  await serveZones([venue.zoneId, venue.counterZone]);
+  for (const id of [original.id, refund.id]) expect((await get(id)).status).toBe(200);
 });
 it.each([false, true])(
   "a historical full invoice retains its own recipient, domicile and offset, paid=%s",
