@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import type { WtShareList, WtStepper, WtTopBar } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -485,6 +485,58 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
         unknown.getBoundingClientRect().bottom,
     ).toBeGreaterThanOrEqual(8);
     expect(root(el).querySelector("[data-pay-payments]")).toBeNull();
+  });
+
+  it("on a phone on its side, scrolls the paying guest's row into view above the foot, and leaves one already in view", async () => {
+    await page.viewport(844, 390);
+    onTestFinished(() => page.viewport(414, 896));
+    const el = await onPhone();
+    const quotes = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
+    el.quoteContext = "table bill";
+    await choose(el, "share");
+    await splitAmong(el, 3);
+    await quoted(el, quotes, "24.44");
+    const body = () =>
+      root(el)
+        .querySelector("[data-quiet-pay]")!
+        .shadowRoot!.querySelector<HTMLElement>("[part=body]")!;
+    const paying = () =>
+      root(el)
+        .querySelector("wt-share-list")!
+        .shadowRoot!.querySelector<HTMLElement>('li[aria-current="step"]')!;
+    expect(body().scrollTop).toBe(0);
+
+    await chargeThenNext(
+      el,
+      quotes,
+      "24.44",
+      { received: "24.44", outstanding: "48.86", payments: [payment("p1", "24.44")] },
+      { change: null, paymentId: "p1" },
+    );
+    await chargeThenNext(
+      el,
+      quotes,
+      "24.43",
+      {
+        received: "48.87",
+        outstanding: "24.43",
+        payments: [payment("p1", "24.44"), payment("p2", "24.43")],
+      },
+      { change: null, paymentId: "p2" },
+    );
+    expect(payTopBar(el).heading).toBe("Guest 3 of 3");
+
+    await expect.poll(() => body().scrollTop).toBeGreaterThan(0);
+    const row = paying().getBoundingClientRect();
+    const visible = body().getBoundingClientRect();
+    const footTop = root(el).querySelector(".quiet-pay-footer")!.getBoundingClientRect().top;
+    expect(row.top).toBeGreaterThanOrEqual(visible.top);
+    expect(row.bottom).toBeLessThanOrEqual(Math.min(visible.bottom, footTop) + 0.5);
+
+    body().scrollTop = 0;
+    el.requestUpdate();
+    await settle(el);
+    expect(body().scrollTop).toBe(0);
   });
 
   it.each([

@@ -45,6 +45,7 @@ import {
   type DraftScope,
   type LeaveCoordinator,
   type LeaveReason,
+  type WtShareList,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -372,6 +373,8 @@ export class TillBillPayDialog extends LitElement {
   @state() private shareWays = false;
   #rowWanted = false;
   #run = new ShareRun();
+  /** The paying guest's row last brought into view, so a waiter's own scrolling is left alone. */
+  #shownPaying = -1;
   /** Take the next was pressed since the payment last taken. */
   #leftTaken = false;
   /** The payment last taken paid for items, which wait for its card on a bill of their own. */
@@ -1056,6 +1059,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   override updated(): void {
+    this.#showPaying();
     if (this.busy || !this.#opening || this.quietEntry) return;
     const request = this.#quoteRequest();
     const key = request === null ? "" : JSON.stringify(request);
@@ -1069,6 +1073,21 @@ export class TillBillPayDialog extends LitElement {
         if (this.busy) this.#quoteKey = "";
         else this.#emit("bill-pay-quote", request);
       }, wait);
+  }
+
+  /** On a phone on its side the guests sit beside the amount with little room above the foot. */
+  #showPaying(): void {
+    const list = this.shadowRoot!.querySelector<WtShareList>("[data-quiet-pay] wt-share-list");
+    const paying = list?.shares.findIndex(({ state }) => state === "current") ?? -1;
+    if (paying === this.#shownPaying) return;
+    this.#shownPaying = paying;
+    if (paying < 0 || !matchMedia("(max-height: 480px) and (orientation: landscape)").matches)
+      return;
+    void list!.updateComplete.then(() =>
+      list!.shadowRoot!.querySelector('li[aria-current="step"]')?.scrollIntoView({
+        block: "nearest",
+      }),
+    );
   }
 
   override render() {

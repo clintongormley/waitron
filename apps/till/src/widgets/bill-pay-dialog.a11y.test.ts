@@ -957,12 +957,15 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
             expect(list.left).toBeGreaterThanOrEqual(amount.right);
             expect(list.top).toBeLessThan(amount.bottom);
             expect(controls.left).toBe(list.left);
-            const first = root
+            const paying = root
               .querySelector("[data-quiet-pay] wt-share-list")!
-              .shadowRoot!.querySelector("li")!
-              .getBoundingClientRect();
-            expect(first.top).toBeGreaterThanOrEqual(box("wt-top-bar").bottom);
-            expect(first.bottom).toBeLessThanOrEqual(box(".quiet-pay-footer").top);
+              .shadowRoot!.querySelector('li[aria-current="step"]')!;
+            await expect
+              .poll(() => paying.getBoundingClientRect().bottom)
+              .toBeLessThanOrEqual(box(".quiet-pay-footer").top);
+            expect(paying.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+              box("wt-top-bar").bottom,
+            );
           } else {
             expect(list.top).toBeGreaterThanOrEqual(amount.bottom);
             expect(list.width).toBe(controls.width);
