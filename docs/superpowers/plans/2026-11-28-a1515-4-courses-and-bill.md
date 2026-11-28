@@ -3,47 +3,57 @@
 Staff can work a table order in Courses and check the same bill, including its unsent dishes, in Bill. Follow
 [grouping design §2a](../specs/2026-11-24-set-menus-automatic-grouping-design.md#2a-how-set-menus-show-on-the-tills-order-screen)
 and its approved HTML frames `sm-ab` 2–3, `sm-ac` and `sm-ad`, in the shared mock-up folder named there.
-This is the screen part of [slice 2](2026-11-27-a1515-4-till-set-menus.md#slices). On 27 November at
-20:50 CET the watcher recorded the owner's preview choice, “The box (Recommended)”. The quote is
-on main in #4598. Items pricing, discount authoring and the dish-discount warning belong to their
-own slices. Lane N's open #4581 changes sent rows. Build on main and keep both changes on rebase.
+This is the screen part of [slice 2](2026-11-27-a1515-4-till-set-menus.md#slices). The owner's preview
+choice was “The box (Recommended)” (watcher in Lane E `questions.md`, 27 November at 20:50 CET).
+The quote is on main in #4598. Items pricing, discount authoring and the dish-discount warning belong
+to their own slices. Lane N's open #4581 changes sent rows. Build on main and keep both changes on rebase.
 
 - [ ] Add `getDraftPreview(partyId, billId, options?)` in `apps/till/src/api/drafts-api.ts` using
-  #4598's GET and reply. `state/table-draft-preview.ts` owns one request at a time and asks for the
-  latest saved draft when an earlier request finishes. In `screens/till-table-order-screen.ts`, use
-  the existing bill, lines revision, bill edit and routing revision. Match party, bill, draft id
-  and both revisions before applying a quote. The routing revision is null while the till has
-  unsaved edits. Another person's displayed draft can be quoted when its id and revision match the
-  active bill's edit. Clear the quote during an edit, bill change or reopen. On a refusal keep
-  Courses and Send usable and say that the preview is unavailable. Use the saved bill as the
-  confirmed amount until a matching quote arrives. Leave the existing payment path in place.
-- [ ] `state/table-set-menu-bill.ts` maps saved `PartyBill` and `TabLine` rows, or the matching
-  box quote, to one display used for Courses prices, Bill rows and the order total. Join quotes by
-  saved line id or draft line id and portion number. Sum dish and extra charges once and show
-  the box's discount deductions as separate rows. A partial payment changes what is due, while
-  Bill still shows what was charged. Reuse `menusWithCopies`, `tabLineGross`, the existing course
-  and money formatters and the saved bill total. Use the declared menu-kind and dish order from §2a.
-- [ ] In `till-table-order-screen.ts` show the switch below the bill picker, start on Courses and
-  show it only when the current grouping contains a set menu. Keep the inexact notice in Courses
-  when no menu was found. Put quoted covered-dish prices in the price column in `widgets/basket.ts`,
-  `draft-row.ts` and `sent-orders.ts`, keeping Counter's current display. Replace
-  `widgets/set-menu-summary.ts` with `widgets/set-menu-bill-view.ts` for the read-only Bill and its
-  disclosures, free places, unsent labels and total. Use `wt-segmented-control` with an opt-in
-  style matching the frame and register the shared `info` icon. Keep every saved menu's existing
-  Comp target under **Comp the bill** in the bill's menu. Show a choice of the whole bill or a
-  named saved menu there, reusing the current adjustment dialog and its target checks. Show that
-  choice to the watcher with the frames before build.
-- [ ] Run the first new case red in `till-app-set-menus.test.ts`: save a draft-only €14 menu dish
-  with a €2 extra, check Courses says +€2 and Bill and the order total say €16, then Send and
-  check the saved result. Hold an old reply across a bill/revision change and refuse the next
-  quote to check scope, fallback and Send. Move the summary's behavioral and axe cases to
-  `set-menu-bill-view.test.ts` and `.a11y.test.ts` for free places, six/seven menus, disclosure,
-  options, charged cancellation, discounts and total. Keep the Comp target and partly paid bill
-  checks in the screen tests. Run the changed Till and UI suites, Server guide guards, fiscal goldens
-  and normal push hook. Update the EN/ES table guides and backlog. Compare 390 px, upright and wide
-  in both themes and languages. Lane P reviews the pictures before the owner sees them. The owner
-  lands after the visual OK and green current-head CI.
+  #4598's GET and reply. Let `state/table-draft-preview.ts` keep one passive read in flight and
+  follow changes to the saved draft or bill. Quote only a nonempty saved draft with a possible
+  set menu. Check the bill's recorded copies, the screen's `menus` for set-menu members including
+  ended periods, and any folder dish already in the draft. Match party, bill, draft id and
+  revision, and both the shown `PartyBill.revision` and lines revision to the quote. Use the
+  screen's routing revision for our draft and the displayed id and revision for another person's
+  matching bill edit. Clear the quote on edits or scope changes. A new matching revision may quote
+  again. Keep the payment and sending paths independent.
+- [ ] `state/table-set-menu-bill.ts` builds one display from `PartyBill` and matching `TabLine`
+  rows or the current quote. Use `PartyBill.total` for saved charges and the box's `total` for
+  projected charges. Join by saved line id or by draft line id and portion number.
+  Count each extra once and sum deductions into one Discounts row. A covered link, including its
+  place, decides “in menu”. Use saved copy terms, dish order and the menu's listing order from
+  the zone's ordered menu members, falling back to the saved copy order for an absent kind. Reuse
+  `menusWithCopies`, `tabLineGross`, and the course and money formatters. Partial payments affect
+  the existing amount due. Bill still shows the full charge.
+- [ ] Keep today's local row and foot estimates while a quote is pending or refused, using
+  `PartyBill.total` as their saved base. If a saved set menu exists, the switch stays available and
+  Bill shows matching saved rows and their total, captioned “Sent dishes” while a draft remains.
+  Courses remains usable, and Send can still proceed. When the active grouping has no set menu,
+  show Courses alone and retain the existing inexact notice if needed. Any bill change starts on
+  Courses. Use `d` 2 for the menu foot and the approved §2a view switch below the bill picker.
+- [ ] Put switch markup, token styles and the Comp choice in `screens/table-set-menu-views.ts`,
+  alongside the extracted opt-in order view. Keep the screen within its 7,500-line cap by removing
+  its old summary, menu-price helpers and markup it hands to the new file. Reuse the table's
+  button-group pattern. Replace the tags in `widgets/basket.ts`, `draft-row.ts` and `sent-orders.ts`
+  with Courses prices here. Counter keeps its own display. Replace `widgets/set-menu-summary.ts`
+  with `widgets/set-menu-bill-view.ts` for the disclosures, free and unsent places, note, rows and
+  total. Register the shared `info` icon and rotate the existing down chevron to point up.
+- [ ] The watcher put saved-menu Comp under **Comp the bill** (Lane E `questions.md`,
+  27 November 20:46 CET). Mock up a whole-bill choice that opens the current discount window and
+  named saved-menu choices that open the existing Comp window. Confirm both languages and
+  coordinate A1621 PR 6c's set-menu discount entry there. Take this, the Discounts row, a partly
+  paid Bill and the estimate and sent-only fallback to the owner through the watcher before build.
+- [ ] Run red in `till-app-set-menus.test.ts`: a saved draft with a €14 menu and €2 extra shows
+  +€2 in Courses and €16 in Bill and the foot. Hold an old reply across a bill or revision change
+  and refuse the next one. Check the fallback, Send, and no read on a bill with no possible menu.
+  The existing server test owns real quote-to-Send parity. In `table-set-menu-bill.test.ts` check
+  portion joins across two draft lines, discounts and the sum to Total. Move the summary's cases
+  and axe checks to `set-menu-bill-view.test.ts` and `.a11y.test.ts` for order, disclosure, six/seven
+  menus, free places, options and charged cancellation. Keep Comp targeting and the partly paid
+  display checks in the screen tests. Run the changed suites, Server guide guards and unchanged
+  fiscal goldens. Update the EN/ES table guides and backlog and run the normal push hook.
 
-Estimated change is 540 product lines added and 190 removed, and 225 test lines added and 120
-removed. Keep the screen within its 7,500-line cap by moving display and quote work to the named
-files. Both layouts already pass the API and draft state to the screen.
+Estimate including strings and guides is +540/−190 product and +260/−120 tests. Move display and
+request work out of the screen and check `scripts/product-file-size.test.ts`. Compare the build at
+390 px, upright and wide in both themes and languages. Lane P reviews the pictures before the owner
+sees them. The owner lands after the visual OK and green current-head CI.
