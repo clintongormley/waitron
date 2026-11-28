@@ -15,7 +15,7 @@ import { WAITRON_CHOICES } from "./theme.js";
 import { deriveTheme, WAITRON_DEFAULTS } from "./waitron.js";
 
 const MEANING =
-  /^(on-)?(station-|palette-|table-|tab-|day-|danger|success|warning|google-|highlight)/;
+  /^(on-)?(station-|palette-|table-|tab-|notice-|day-|danger|success|warning|google-|highlight)/;
 const PREFIX = "--wt-color-";
 // Colours other than the scrim that stay the same in both themes and that no venue theme writes.
 const FIXED: Record<string, string> = {

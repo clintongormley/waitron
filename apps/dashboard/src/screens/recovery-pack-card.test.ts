@@ -62,6 +62,8 @@ it("stacks the three full-width card actions in order at 390 pixels", async () =
   for (const action of [change!, make!, print!]) expect(action.width).toBe(actions.width);
   expect(change!.bottom).toBeLessThan(make!.top);
   expect(make!.bottom).toBeLessThan(print!.top);
+  const inner = buttons[1]!.shadowRoot!.querySelector("button")!;
+  expect(getComputedStyle(inner).borderTopColor).not.toBe("rgba(0, 0, 0, 0)");
 });
 
 it("keeps desktop status labels and values side by side at the dashboard card's width", async () => {
@@ -75,6 +77,12 @@ it("keeps desktop status labels and values side by side at the dashboard card's 
   const value = el.shadowRoot!.querySelector("dd")!.getBoundingClientRect();
   expect(label.top).toBe(value.top);
   expect(label.right).toBeLessThan(value.left);
+  const actions = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".pack-actions wt-button")].map(
+    (button) => button.getBoundingClientRect(),
+  );
+  expect(actions).toHaveLength(3);
+  expect(actions.map((action) => action.top)).toEqual(Array(3).fill(actions[0]!.top));
+  expect(actions.at(-1)!.right).toBe(el.getBoundingClientRect().right);
 });
 
 it.each([

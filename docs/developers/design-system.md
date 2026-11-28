@@ -7137,12 +7137,13 @@ remains above the floor content. The shell omits it on a kiosk or a station disp
 words-only strip above the clock-in and attendance pages (below). The update bar and the
 mode line stay where they are.
 
-- **Tones.** The strip gives each line an inline-start edge and a 16×16 icon in the tone's
-  colour. An error uses `--wt-color-notice-danger-tint` and a bold `--wt-color-danger` heading.
-  A warning uses `--wt-color-notice-warning-tint` with a triangle icon, and an informational
-  notice uses `--wt-color-notice-info-tint` with a circled “i”. The latter also covers severity
-  values the till does not know. Warning and informational headings use `--wt-color-text`, and
-  hints use `--wt-color-text-muted`. The PIN screen uses the raised surface for its shared lines.
+- **Tones.** The strip paints each line in its tone. An error uses
+  `--wt-color-notice-danger-tint` and a bold `--wt-color-danger` heading. A warning uses
+  `--wt-color-notice-warning-tint` with a triangle icon. An informational notice uses
+  `--wt-color-notice-info-tint` with a blue circled “i”, including severity values the till does
+  not know. The strip pairs its fills with fixed notice text, hint and icon colours so venue
+  branding cannot lower their contrast. The rows are at least `--wt-tap-min` tall. The PIN screen
+  uses the raised surface and coloured edge for its shared lines.
 - **One notice** is a plain status line, not a control; an action on it is its only button.
 - **Several** make the strip's line one native `<button>` at least `--wt-tap-min` high, with
   `aria-expanded` and `aria-controls`, showing the first notice and "+N" at its trailing end. When

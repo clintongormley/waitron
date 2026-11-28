@@ -81,6 +81,17 @@ export class RecoveryPackCard extends LitElement {
         align-items: center;
         justify-content: flex-end;
       }
+      @container (width > 480px) {
+        .pack-actions:has(> wt-button:nth-child(3)) {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: var(--wt-space-2);
+          align-items: stretch;
+        }
+      }
+      .pack-actions > wt-button::part(button) {
+        block-size: 100%;
+      }
       @container (max-width: 480px) {
         dl {
           grid-template-columns: 1fr;
@@ -315,7 +326,7 @@ export class RecoveryPackCard extends LitElement {
                   >${t("recovery_pack.change_backup_key")}</wt-button
                 ><wt-button
                   data-test="make-master-key"
-                  variant="ghost"
+                  variant="secondary"
                   @click=${() => this.#makeMasterKey()}
                   >${t("recovery_pack.make_master_key")}</wt-button
                 >`

@@ -163,6 +163,21 @@ export class TillNoticeStrip extends LitElement {
         border-block-end: 1px solid var(--wt-color-border);
       }
 
+      .strip .line {
+        border-inline-start: 0;
+        min-block-size: var(--wt-tap-min);
+        color: var(--wt-color-notice-text);
+      }
+
+      .strip .hint {
+        color: var(--wt-color-notice-hint);
+      }
+
+      .strip .line wt-icon {
+        inline-size: var(--wt-font-size-xl);
+        block-size: var(--wt-font-size-xl);
+      }
+
       .line[data-notice-tone="error"] {
         background: var(--wt-color-notice-danger-tint);
       }
@@ -177,6 +192,14 @@ export class TillNoticeStrip extends LitElement {
 
       .line[data-notice-tone="notice"] {
         background: var(--wt-color-notice-info-tint);
+      }
+
+      .strip .line[data-notice-tone="notice"] wt-icon {
+        color: var(--wt-color-notice-info-mark);
+      }
+
+      ul .line + .line {
+        border-block-start: 1px solid var(--wt-color-border);
       }
 
       button.line {

@@ -493,8 +493,8 @@ describe.each(["light", "dark"] as const)("floor ring and calm edge colours (%s)
 
 const NOTICE_TINTS = [
   ["--wt-color-notice-danger-tint", "--wt-color-danger", "--wt-color-danger"],
-  ["--wt-color-notice-warning-tint", "--wt-color-warning", "--wt-color-text"],
-  ["--wt-color-notice-info-tint", "--wt-color-primary", "--wt-color-text"],
+  ["--wt-color-notice-warning-tint", "--wt-color-warning", "--wt-color-notice-text"],
+  ["--wt-color-notice-info-tint", "--wt-color-notice-info-mark", "--wt-color-notice-text"],
 ] as const;
 
 describe.each(["light", "dark"] as const)("notice strip tints (%s)", (theme) => {
@@ -503,7 +503,7 @@ describe.each(["light", "dark"] as const)("notice strip tints (%s)", (theme) => 
     for (const [tint, icon, heading] of NOTICE_TINTS) {
       const fill = colour(tint);
       expect(contrastRatio(colour(heading), fill), tint).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio(colour("--wt-color-text-muted"), fill), tint).toBeGreaterThanOrEqual(
+      expect(contrastRatio(colour("--wt-color-notice-hint"), fill), tint).toBeGreaterThanOrEqual(
         4.5,
       );
       expect(contrastRatio(colour(icon), fill), tint).toBeGreaterThanOrEqual(3);
@@ -511,13 +511,19 @@ describe.each(["light", "dark"] as const)("notice strip tints (%s)", (theme) => 
   });
 
   test("the OS preference gives the same values as the explicit theme", async () => {
+    const tokens = [
+      ...NOTICE_TINTS.map(([tint]) => tint),
+      "--wt-color-notice-info-mark",
+      "--wt-color-notice-text",
+      "--wt-color-notice-hint",
+    ];
     await commands.emulateColorScheme(theme === "light" ? "dark" : "light");
     const explicit = mount(theme);
-    const fills = NOTICE_TINTS.map(([tint]) => resolve(explicit)(tint));
+    const fills = tokens.map(resolve(explicit));
     explicit.remove();
     await commands.emulateColorScheme(theme);
     const byPreference = mount();
-    expect(NOTICE_TINTS.map(([tint]) => resolve(byPreference)(tint))).toEqual(fills);
+    expect(tokens.map(resolve(byPreference))).toEqual(fills);
   });
 });
 
