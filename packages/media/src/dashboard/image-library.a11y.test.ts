@@ -17,6 +17,8 @@ const image: LibraryImage = {
   revision: 1,
   sourceFilename: "bread.png",
   originalFilename: null,
+  width: 1200,
+  height: 900,
   usageCount: 1,
 };
 beforeEach(() => {

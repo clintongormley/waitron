@@ -217,6 +217,8 @@ it("breaks an equal upload date by image id rather than the insertion order", as
       names: { en: id },
       createdAt: at,
       sourceHash: third.filename.slice(0, 64),
+      width: third.width,
+      height: third.height,
       focusX: 1000,
       zoom: 175,
       originalFilename: `${id}.webp`,

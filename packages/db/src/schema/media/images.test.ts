@@ -11,8 +11,8 @@ const blob = (key = hash, format = "jpg") =>
   insert into media_blobs(hash,format,bytes) values (${key},${format},x'1234')`);
 const image = (filename = `${hash}.jpg`, original = hash) =>
   suite.db.execute(sql`
-  insert into media_images(id,filename,names,original_hash,created_at,updated_at)
-  values ('photo',${filename},'{}',${original},'2026-10-01T00:00:00.000Z','2026-10-01T00:00:00.000Z')`);
+  insert into media_images(id,filename,names,original_hash,created_at,updated_at,width,height)
+  values ('photo',${filename},'{}',${original},'2026-10-01T00:00:00.000Z','2026-10-01T00:00:00.000Z',8,6)`);
 
 it.each(["jpg", "png", "webp"])("accepts a %s original with default framing", async (format) => {
   await blob(hash, format);

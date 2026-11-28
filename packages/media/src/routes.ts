@@ -97,6 +97,7 @@ export const MEDIA_ROUTES: ModuleRoutes = {
           query: query.search,
           sort: query.sort as ListImagesOptions["sort"],
           direction: query.direction as ListImagesOptions["direction"],
+          show: query.show as ListImagesOptions["show"],
           language: query.language,
           fallbackLanguage,
         };

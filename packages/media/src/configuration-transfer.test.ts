@@ -13,6 +13,8 @@ function validate(
 const bytes = Buffer.from([0xff, 0xd8, 0xff, 1]);
 const hash = (data: Uint8Array) => createHash("sha256").update(data).digest("hex");
 const defaults = {
+  width: 8,
+  height: 6,
   source_hash: null as string | null,
   focus_x: 5000,
   focus_y: 5000,
@@ -102,6 +104,15 @@ function twoImages() {
   return input;
 }
 const refused = expect.objectContaining({ code: "image.invalid_metadata" });
+
+it.each([{ width: 0 }, { height: 6.5 }, { width: undefined }])(
+  "refuses invalid photo dimensions %j",
+  (dimensions) => {
+    const input = wire(tables());
+    Object.assign(input.media_images[0]!, dimensions);
+    expect(() => validate(input)).toThrow(refused);
+  },
+);
 
 it("accepts two valid images", () => {
   expect(() => validate(wire(twoImages()))).not.toThrow();

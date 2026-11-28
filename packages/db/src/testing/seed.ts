@@ -549,7 +549,7 @@ export async function seedDepartmentReceipt(
 /** Metadata-only fixtures need a referenced blob, without claiming its empty bytes are a picture. */
 export async function seedPhotoMetadata(
   db: Database | Transaction,
-  image: Omit<typeof mediaImages.$inferInsert, "originalHash">,
+  image: Omit<typeof mediaImages.$inferInsert, "originalHash" | "width" | "height">,
 ): Promise<void> {
   const hash = image.filename.slice(0, 64);
   await db
@@ -562,7 +562,7 @@ export async function seedPhotoMetadata(
     .onConflictDoNothing({ target: mediaBlobs.hash });
   await db
     .insert(mediaImages)
-    .values({ ...image, originalHash: hash })
+    .values({ ...image, originalHash: hash, width: 1, height: 1 })
     .onConflictDoNothing({ target: mediaImages.filename });
 }
 

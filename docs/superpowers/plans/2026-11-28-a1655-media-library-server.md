@@ -7,11 +7,8 @@ slices. Rebuilding core resets venues and reseeding restores demo photos with th
 
 ## Save and return photo dimensions
 
-- §4.3 says original size and §5.2 points to upload metadata. Recommend
-  upright upload dimensions. The other choice is the upright stored copy. A 6000 × 2000 upload
-  becomes 1600 × 533, which triggers Low resolution only with the second choice.
-- Extend `PreparedImage` in `packages/media/src/prepare.ts` with `width` and `height` from sharp's
-  `metadata().autoOrient` result before resizing if that recommendation is cleared. Save on upload
+- Write the stored WebP's dimensions in design §4.3 and §5.2, as the watcher cleared at 21:05 CET.
+  Read `width` and `height` from sharp's WebP output info in `prepare.ts`. Save on upload
   in `images.ts` and on replacement in `image-edits.ts`. Name or framing edits retain them. Duplicate uploads
   return the reused row. Add both to `ImageRecord`, `image-page-query.ts` and dashboard `LibraryImage`
   so list, detail, upload and edit return the same dimensions.
@@ -22,8 +19,8 @@ slices. Rebuilding core resets venues and reseeding restores demo photos with th
   `packages/provisioning/src/configuration-transfer.ts`, update the active format pins in provisioning
   and server fixtures, and test the previous version refusal in `apps/server/src/configuration-import.test.ts`.
   Check dimensions in the existing media import and backup checks. The demo seed uses the same upload path.
-- Start with `prepare.test.ts` asserting 2400 × 3200 for the existing rotated 3200 × 2400 input
-  alongside its stored 1200 × 1600 assertion if upload size is chosen. In `routes-edit.test.ts`,
+- Start with `prepare.test.ts` asserting reported dimensions of 1200 × 1600 for the existing rotated
+  3200 × 2400 input, alongside its check of the encoded bytes. In `routes-edit.test.ts`,
   replace a photo with a different size and read it back after a metadata-only edit. Add dimensions to the existing
   server transfer round trip and exercise invalid dimensions in the media import and backup
   suites. In `image-table.test.ts` check an invalid size is refused. Supply sizes in direct inserts
@@ -44,12 +41,14 @@ slices. Rebuilding core resets venues and reseeding restores demo photos with th
   It returns true when the shorter side is under 800 px.
 - In `images.test.ts`, put unused photos beyond the first unfiltered date page. Combine search,
   Show and offset so `unusedTotal` differs from the filtered total and the library-wide count.
-  Cover 799 and 800 in both orientations. Verify the default list executes its SQL limit and offset.
-  Retain use-kind assertions and check unused counts for queued menus, receipt and theme logos in
-  their existing suites. `routes.test.ts` checks valid and invalid Show and the added JSON fields.
+  Check one low-resolution and one other photo. Test 799 and 800 in both orientations in
+  `image-quality.test.ts`. Verify the default list executes its SQL limit and offset. Use existing
+  suites to check that products, sections, include folders, live or queued menus, receipt logos
+  and theme logos keep a photo out of Not used. Count a photo used in both theme slots once.
+  `routes.test.ts` checks valid and invalid Show and the added JSON fields.
   `dashboard/client.test.ts` checks Show on the wire.
 
 Run each changed test file, the four root migration guards and unchanged fiscal `inmutabilidad`.
-Add only the new names to the schema CHECK inventory, subject to watcher clearance for that edit.
+Add the two positive-size CHECK names to the schema inventory as cleared at 21:07 CET.
 Update A1655's backlog entry to record this slice. Estimate 150 production and 250–350 test and
 fixture lines, plus the generated core migration. Migration and wire changes get two Claude reviews.

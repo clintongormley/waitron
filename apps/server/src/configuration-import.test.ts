@@ -48,7 +48,7 @@ afterEach(async () => {
 });
 
 const bundle: ConfigurationBundle = {
-  version: 66,
+  version: 67,
   contentLanguages: null,
   holidayArea: null,
   settings: {},
@@ -95,6 +95,7 @@ const validate = (candidate: ConfigurationBundle) => {
 
 describe("staged configuration import", () => {
   it.each([
+    ["pre-photo-size export", { version: 66 }],
     [
       "pre-canvas-retirement export with an empty canvas list",
       { version: 2, tables: { ...bundle.tables, canvases: [] } },

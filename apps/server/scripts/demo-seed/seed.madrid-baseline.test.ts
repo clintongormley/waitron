@@ -26,6 +26,7 @@ import {
   type CanonicalMadridSemantics,
 } from "./testing/madrid-semantics.js";
 import { readFile } from "node:fs/promises";
+import sharp from "sharp";
 import { migrationOptionsFor, manifestSets } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { DEMO_BASELINE_FIXTURE_ROOTS } from "@waitron/country-packs/demo/testing";
@@ -704,24 +705,25 @@ for (const locale of ["en", "es"] as const) {
       provisioned: await canonicalMadridSemantics(provisioned),
       seeded: await canonicalMadridSemantics(seeded),
     };
+    const photoSizes = new Map<string, { width: number; height: number }>();
+    const storedPhotoFilename = async (basename: string) => {
+      const source = demoMediaPath(CASA_DELGADO_ES.mediaDataSet, basename, undefined);
+      const { filename, bytes } = await prepareImage(await readFile(source), {
+        maxUploadBytes: DEFAULT_MAX_UPLOAD_BYTES,
+      });
+      const { width, height } = await sharp(bytes).metadata();
+      photoSizes.set(filename, { width, height });
+      return filename;
+    };
     const sectionPhotos = new Map(
       await Promise.all(
         SECTION_PHOTOS.map(async ([enMenu, esMenu, enName, esName, photo, role = "section"]) => {
           const menu = `@menus:${stable([locale === "en" ? enMenu : esMenu])}`;
           const section = `@sections:${stable([menu, role, locale === "en" ? enName : esName])}`;
-          const source = demoMediaPath(
-            CASA_DELGADO_ES.mediaDataSet,
-            `section-${photo}.png`,
-            undefined,
-          );
-          const { filename } = await prepareImage(await readFile(source), {
-            maxUploadBytes: DEFAULT_MAX_UPLOAD_BYTES,
-          });
-          return [section, filename] as const;
+          return [section, await storedPhotoFilename(`section-${photo}.png`)] as const;
         }),
       ),
     );
-    removeMadridSectionPhotos(canonical.seeded, sectionPhotos);
     const root = DEMO_BASELINE_FIXTURE_ROOTS[CASA_DELGADO_ES.id];
     expect(root).toBeInstanceOf(URL);
     const previousPhotoHashes = JSON.parse(
@@ -730,14 +732,25 @@ for (const locale of ["en", "es"] as const) {
     const photoAliases = new Map(
       await Promise.all(
         Object.entries(previousPhotoHashes).map(async ([basename, previousHash]) => {
-          const source = demoMediaPath(CASA_DELGADO_ES.mediaDataSet, basename, undefined);
-          const { filename } = await prepareImage(await readFile(source), {
-            maxUploadBytes: DEFAULT_MAX_UPLOAD_BYTES,
-          });
+          const filename = await storedPhotoFilename(basename);
           return [filename.split(".")[0]!, previousHash] as const;
         }),
       ),
     );
+    await storedPhotoFilename("negroni.png");
+    for (const phase of ["before", "provisioned", "seeded"] as const) {
+      for (const { filename, width, height } of Object.values(
+        canonical[phase].tables.media_images!.rows,
+      )) {
+        expect({ width, height }, `${phase}/${String(filename)}`).toEqual(
+          photoSizes.get(String(filename)),
+        );
+      }
+      canonical[phase] = madridWithDroppedColumns(canonical[phase], {
+        media_images: ["width", "height"],
+      });
+    }
+    removeMadridSectionPhotos(canonical.seeded, sectionPhotos);
     expect(photoAliases.size).toBe(Object.keys(previousPhotoHashes).length);
     // The frozen capture's row identities use the old photos' hashes.
     recomputeMadridHashes(canonical.seeded, {

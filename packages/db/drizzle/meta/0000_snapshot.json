@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "168a96e7-774d-4137-acfc-bc20f4bb55ad",
+  "id": "96b5c699-37ff-4f61-9d93-80c27c33615c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -12137,6 +12137,20 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "width": {
+          "name": "width",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "height": {
+          "name": "height",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -12232,6 +12246,14 @@
         "media_images_original_filename_ck": {
           "name": "media_images_original_filename_ck",
           "value": "\"media_images\".\"original_filename\" is null or (length(\"media_images\".\"original_filename\") <= 255 and instr(\"media_images\".\"original_filename\", char(0)) = 0 and instr(\"media_images\".\"original_filename\", char(10)) = 0 and instr(\"media_images\".\"original_filename\", char(13)) = 0)"
+        },
+        "media_images_width_ck": {
+          "name": "media_images_width_ck",
+          "value": "typeof(\"media_images\".\"width\") = 'integer' and \"media_images\".\"width\" between 1 and 9007199254740991"
+        },
+        "media_images_height_ck": {
+          "name": "media_images_height_ck",
+          "value": "typeof(\"media_images\".\"height\") = 'integer' and \"media_images\".\"height\" between 1 and 9007199254740991"
         }
       }
     },

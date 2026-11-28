@@ -15,6 +15,8 @@ const image: LibraryImage = {
   revision: 3,
   sourceFilename: "bread.png",
   originalFilename: null,
+  width: 1200,
+  height: 900,
   usageCount: 0,
 };
 let el: ImageLibrary;

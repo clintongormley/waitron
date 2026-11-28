@@ -535,7 +535,8 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   on phones; the upload results list only what needs the owner, with Replace, Adjust framing or Try
   again. Delete goes through `wt-delete-dialog` with a thumbnail; Edit drops the stored file code;
   framing previews the menu list and dish page, which the customer menu then follows in both photo
-  sizes. Not started.
+  sizes. The API supplies the Show filters, the unused count and the stored sizes. The dashboard
+  controls and customer-menu framing remain open.
   [Design](superpowers/specs/2026-11-28-image-library-design.md)
 
 - **A1654. Languages move to Venue settings; the menu page becomes Translations (owner, 28 November

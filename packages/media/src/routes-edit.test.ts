@@ -98,7 +98,7 @@ it("commits names, replacement, upload basename and adjusted framing in one requ
     });
     return rasters;
   });
-  const { app, image, headers, multipart } = await fixture(rendered);
+  const { app, image, headers, edit, multipart } = await fixture(rendered);
   const response = await app.request(`/management-api/images/${image.id}`, {
     method: "PATCH",
     headers,
@@ -111,12 +111,21 @@ it("commits names, replacement, upload basename and adjusted framing in one requ
       filename: image.filename,
       names: { en: "Changed" },
       originalFilename: "new.png",
+      width: 30,
+      height: 20,
       revision: 2,
       framing: frame,
     },
   });
   expect(rendered).toHaveBeenCalledTimes(1);
   expect((await readImageBytes(suite.db, image.filename))!.bytes).toEqual(first.bytes);
+  const renamed = await edit({ names: { en: "Renamed" }, framing: frame, expectedRevision: 2 });
+  expect(renamed.status).toBe(200);
+  expect(await readImage(suite.db, image.id)).toMatchObject({
+    names: { en: "Renamed" },
+    width: 30,
+    height: 20,
+  });
 });
 it("accepts names-only edits without requiring image work", async () => {
   const { image, edit } = await fixture();

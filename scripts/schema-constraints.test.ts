@@ -659,6 +659,8 @@ const EXPECTED_CHECK_CONSTRAINTS = [
   "media_blobs_format_ck",
   "media_images_original_hash_ck",
   "media_images_original_filename_ck",
+  "media_images_width_ck",
+  "media_images_height_ck",
   "media_images_focus_x_ck",
   "media_images_focus_y_ck",
   "media_images_zoom_ck",

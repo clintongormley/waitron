@@ -175,7 +175,7 @@ A `wt-modal` about 760px wide. Desktop: two columns.
 - **Left, 300px:** the photo as its framed square, 300×300, `--wt-radius-md`. Under it two
   equal-width `wt-button variant="secondary"`s side by side: **Adjust framing** and **Replace
   photo** (Replace opens the file chooser; it is a button, not a field; see §4.8). Under those, in
-  muted 13px, two lines: "1600 × 1200 px · from patatas-bravas.jpg" (the original's pixel size and
+  muted 13px, two lines: "1600 × 1200 px · from patatas-bravas.jpg" (the stored photo's pixel size and
   `originalFilename`; the "from …" part only when there is one) and "Uploaded 28/11/2026".
 - **Right:** the group label "NAME" (house group label: small, bold, uppercase, muted), then one
   `wt-input` per language as today, the main language first and marked required. Then the group
@@ -275,14 +275,11 @@ the use counts for the whole library in one pass per request, not one query per 
 
 ### 5.2 Each photo's pixel size
 
-The library does not keep a photo's size. `media_images` gains `width` and `height`: the current
-source's size, upright, after EXIF orientation, read when the photo is prepared
-(`packages/media/src/prepare.ts` already reads `declared.width`/`height`) and updated when it is
-replaced. They travel in configuration transfer with the row. `LibraryImage` gains `width` and
-`height`. Low resolution is `min(width, height) < 800`, decided in one shared function the server
-filter and the screen both use. Before go-live this is a change to the schema and a rebuild of the
-media set's starting migration (CLAUDE.md §3), not a new migration; existing demo photos get their
-size at reseed.
+`media_images` keeps `width` and `height` from sharp's output for the current stored WebP, after
+rotation and resizing. Replacing a photo updates the two values. They travel in configuration
+transfer with the row and `LibraryImage` returns them. The server filter and the screen use the
+same rule, `min(width, height) < 800`. This schema change rebuilds the core starting migration
+(CLAUDE.md §3). Reseeding the demo fills in the sizes for its photos.
 
 ### 5.3 Taking a photo
 

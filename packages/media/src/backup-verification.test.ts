@@ -64,6 +64,8 @@ beforeEach(async () => {
       originalHash: hash,
       sourceHash: replacementHash,
       revision: 2,
+      width: 9,
+      height: 6,
     });
   }
 });
@@ -141,6 +143,8 @@ describe("media backup evidence", () => {
     "update media_images set focus_x=10001",
     "update media_images set zoom=99",
     "update media_images set revision=0",
+    "update media_images set width=0",
+    "update media_images set height=6.5",
     "update media_images set original_filename=char(0)",
     "update media_images set names='null'",
     "update media_images set names='broken'",
@@ -192,6 +196,8 @@ describe("media backup evidence", () => {
           id: menu,
           filename: name,
           names: { en: "Soup" },
+          width: 11,
+          height: 6,
           createdAt: stamp,
           updatedAt: stamp,
         });

@@ -14,6 +14,8 @@ const image = (id: string, name: string): LibraryImage => ({
   revision: 1,
   sourceFilename: `${id}.png`,
   originalFilename: null,
+  width: 1200,
+  height: 900,
   usageCount: 0,
 });
 const file = (name: string) => new File(["photo"], name, { type: "image/png" });

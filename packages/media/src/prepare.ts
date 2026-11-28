@@ -27,6 +27,8 @@ export declare const preparedImageBrand: unique symbol;
 export interface PreparedImage {
   readonly bytes: Uint8Array;
   readonly filename: string;
+  readonly width: number;
+  readonly height: number;
   readonly [preparedImageBrand]: true;
 }
 
@@ -51,18 +53,20 @@ export async function prepareImage(
   }
   if (declared.width * declared.height > MAX_INPUT_PIXELS)
     throw new AppError("image.too_many_pixels", { maxPixels: MAX_INPUT_PIXELS });
-  let output: Buffer;
+  let output: { data: Buffer; info: { width: number; height: number } };
   try {
     output = await sharp(bytes, DECODE_OPTIONS)
       .resize(STORED_LONG_EDGE, STORED_LONG_EDGE, { fit: "inside", withoutEnlargement: true })
       .webp({ quality: STORED_WEBP_QUALITY })
-      .toBuffer();
+      .toBuffer({ resolveWithObject: true });
   } catch {
     throw new AppError("image.invalid_file", {});
   }
-  const stored = new Uint8Array(output);
+  const stored = new Uint8Array(output.data);
   return {
     bytes: stored,
     filename: imageFilename(stored),
+    width: output.info.width,
+    height: output.info.height,
   } as PreparedImage;
 }

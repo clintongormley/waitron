@@ -26,6 +26,8 @@ const image: LibraryImage = {
   revision: 1,
   sourceFilename: mediaTestReference("one.jpg"),
   originalFilename: null,
+  width: 1200,
+  height: 900,
   usageCount: 0,
 };
 let el: ImageLibrary;

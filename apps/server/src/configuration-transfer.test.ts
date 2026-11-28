@@ -356,6 +356,8 @@ it("transfers two photo identities sharing replacement bytes with framing, names
     expect(imported.names).toEqual(original!.names);
     expect(imported).toMatchObject({
       sourceHash: replacement.filename.slice(0, 64),
+      width: replacement.width,
+      height: replacement.height,
       focusX: frames[index]!.x,
       focusY: frames[index]!.y,
       zoom: frames[index]!.zoom,
@@ -481,7 +483,7 @@ function venue(taxId: string): VenueRequest {
 }
 
 const bundle: ConfigurationBundle = {
-  version: 66,
+  version: 67,
   contentLanguages: null,
   holidayArea: null,
   settings: {},
@@ -530,6 +532,8 @@ describe("configuration transfer archive", () => {
             zoom: 100,
             revision: 1,
             original_filename: null,
+            width: 8,
+            height: 6,
             names: { en: "Bread" },
           },
         ],
@@ -6466,7 +6470,7 @@ it("A725 transfers station and department choices", async () => {
     new Date("2026-10-06T10:00:00Z"),
     versions,
   );
-  expect(exported.version).toBe(66);
+  expect(exported.version).toBe(67);
   expect(exported.tables).not.toHaveProperty("table_service_statuses");
   expect(exported.tables.kitchen_stations!.length).toBeGreaterThan(0);
   for (const station of exported.tables.kitchen_stations!)

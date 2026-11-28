@@ -748,7 +748,7 @@ it("refuses the previous configuration format before reading its contents", () =
         packArchive([
           {
             name: "configuration.json",
-            bytes: Buffer.from(JSON.stringify({ ...configurationBundle(), version: 65 })),
+            bytes: Buffer.from(JSON.stringify({ ...configurationBundle(), version: 66 })),
           },
         ]),
         passphrase,
