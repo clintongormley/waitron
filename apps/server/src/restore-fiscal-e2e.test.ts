@@ -146,7 +146,9 @@ async function seedImage(db: Database): Promise<void> {
   const filename = `${createHash("sha256").update(BASELINE_MEDIA).digest("hex")}.jpg`;
   const hash = filename.slice(0, 64);
   await db.insert(mediaBlobs).values({ hash, format: "jpg", bytes: BASELINE_MEDIA });
-  await db.insert(mediaImages).values({ filename, originalHash: hash, names: { es: "Pan" } });
+  await db
+    .insert(mediaImages)
+    .values({ filename, originalHash: hash, names: { es: "Pan" }, width: 8, height: 6 });
 }
 
 let scratchRoot: string;

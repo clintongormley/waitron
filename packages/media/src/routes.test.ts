@@ -296,9 +296,16 @@ it("reads a limited page, and refuses an unknown id and malformed bodies", async
   expect(
     (await app.request("/management-api/images", { method: "POST", headers, body: body() })).status,
   ).toBe(201);
-  const page = await app.request("/management-api/images?limit=1", { headers });
+  const page = await app.request("/management-api/images?limit=1&show=low_resolution", { headers });
   expect(page.status).toBe(200);
-  expect(((await page.json()) as { images: unknown[] }).images).toHaveLength(1);
+  expect(await page.json()).toMatchObject({
+    images: [{ width: 8, height: 6, usageCount: 0 }],
+    total: 1,
+    unusedTotal: 1,
+  });
+  const invalidShow = await app.request("/management-api/images?show=used", { headers });
+  expect(invalidShow.status).toBe(400);
+  expect(await invalidShow.json()).toEqual({ error: { code: "image.invalid_query", params: {} } });
 
   const unknownId = crypto.randomUUID();
   const unknown = await app.request(`/management-api/images/${unknownId}`, { headers });
@@ -374,6 +381,7 @@ it("stores a photo's name alone, and ignores alt text and labels a caller still 
     "createdAt",
     "filename",
     "framing",
+    "height",
     "id",
     "names",
     "originalFilename",
@@ -381,6 +389,7 @@ it("stores a photo's name alone, and ignores alt text and labels a caller still 
     "sourceFilename",
     "updatedAt",
     "usageCount",
+    "width",
   ]);
   const edited = await app.request(`/management-api/images/${image.id}`, {
     method: "PATCH",
@@ -420,6 +429,7 @@ it("stores a photo's name alone, and ignores alt text and labels a caller still 
     "createdAt",
     "filename",
     "framing",
+    "height",
     "id",
     "names",
     "originalFilename",
@@ -427,5 +437,6 @@ it("stores a photo's name alone, and ignores alt text and labels a caller still 
     "sourceFilename",
     "updatedAt",
     "usageCount",
+    "width",
   ]);
 });

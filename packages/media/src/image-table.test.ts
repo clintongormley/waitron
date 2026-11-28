@@ -29,6 +29,8 @@ it("has no alt text or labels columns", async () => {
     "zoom",
     "revision",
     "original_filename",
+    "width",
+    "height",
   ]);
 });
 
@@ -51,12 +53,27 @@ it("refuses names that are not an object, and accepts names that are", async () 
       sql`insert into media_blobs(hash,format,bytes) values (${filename.slice(0, 64)},'jpg',x'1234')`,
     );
     await suite.db.execute(sql`
-      insert into media_images (id, filename, names, original_hash, created_at, updated_at)
-      values (${filename}, ${filename}, ${names}, ${filename.slice(0, 64)}, '2026-10-01T00:00:00.000Z', '2026-10-01T00:00:00.000Z')`);
+      insert into media_images (id, filename, names, original_hash, created_at, updated_at, width, height)
+      values (${filename}, ${filename}, ${names}, ${filename.slice(0, 64)}, '2026-10-01T00:00:00.000Z', '2026-10-01T00:00:00.000Z', 8, 6)`);
   };
   await expect(insert(photo("a"), "[]")).rejects.toMatchObject({
     message: expect.stringContaining("media_images_names_ck"),
   });
   await insert(photo("b"), "{}");
   expect(await imageExists(photo("b"))).toBe(true);
+});
+
+it("refuses nonpositive or fractional photo dimensions", async () => {
+  const filename = photo("a");
+  await suite.db.execute(
+    sql`insert into media_blobs(hash,format,bytes) values (${filename.slice(0, 64)},'jpg',x'1234')`,
+  );
+  const insert = (width: number, height: number) =>
+    suite.db.execute(sql`
+    insert into media_images (id, filename, names, original_hash, created_at, updated_at, width, height)
+    values (${filename}, ${filename}, '{}', ${filename.slice(0, 64)}, '2026-10-01T00:00:00.000Z', '2026-10-01T00:00:00.000Z', ${width}, ${height})`);
+  expect(() => insert(0, 6)).toThrow("media_images_width_ck");
+  expect(() => insert(8, 6.5)).toThrow("media_images_height_ck");
+  insert(8, 6);
+  expect(await imageExists(filename)).toBe(true);
 });

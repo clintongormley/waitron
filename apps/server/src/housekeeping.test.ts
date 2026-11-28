@@ -308,6 +308,8 @@ describe("daily housekeeping steps", () => {
       names: {},
       originalHash: originalHash!,
       sourceHash,
+      width: 1,
+      height: 1,
     });
     await pass();
     expect((await suite.db.select().from(mediaBlobs)).map((row) => row.hash).sort()).toEqual([

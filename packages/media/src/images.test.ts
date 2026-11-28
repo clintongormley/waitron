@@ -3,10 +3,12 @@ import { createHash } from "node:crypto";
 import { columnsFromOverrides } from "@waitron/menu";
 import { storedMenuParts } from "@waitron/menu/test/menu-parts.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, type Logger } from "drizzle-orm";
 import {
   withTransaction,
   CORE_MIGRATIONS,
+  customThemes,
+  departments,
   menus,
   products,
   workingOrderLines,
@@ -103,6 +105,7 @@ describe("image library", () => {
       expect(first.created).toBe(true);
       expect(first.image.filename).toBe(photo.filename);
       expect(first.image.filename).toMatch(/^[a-f0-9]{64}\.webp$/);
+      expect(first.image).toMatchObject({ width: 8, height: 6 });
       // Prepared again from the same upload, not the same object: the reuse rests on prepareImage
       // giving identical bytes for identical input.
       const duplicate = await uploadImage(
@@ -410,29 +413,74 @@ describe("search and sorting", () => {
           .set({ createdAt: new Date(2026, 0, index + 1) })
           .where(eq(mediaImages.id, added[index]!.id));
       }
-      const result = await listImages(tx, {
-        sort: "date",
-        direction: "desc",
-        offset: 1,
-        limit: 1,
-      });
+      const product = { unitPrice: 200, image: added[3]!.filename };
+      await tx.insert(products).values([
+        { ...product, name: "First dish" },
+        { ...product, name: "Second dish" },
+      ]);
+      const { logger } = (tx as unknown as { session: { logger: Logger } }).session;
+      const logQuery = vi.spyOn(logger, "logQuery");
+      const result = await listImages(tx, { offset: 1, limit: 1 });
+      const statements = [...logQuery.mock.calls];
+      logQuery.mockRestore();
       expect(result.total).toBe(4);
+      expect(result.unusedTotal).toBe(3);
       expect(result.images.map((image) => image.id)).toEqual([added[2]!.id]);
 
       const statement = datedImagePageQuery(tx, "desc", 1, 1).toSQL();
       expect(statement.sql).toMatch(/order by .*created_at.*desc.*id.*asc/);
       expect(statement.sql).toMatch(/limit \? offset \?/);
       expect(statement.params).toEqual([1, 1]);
+      expect(statements).toContainEqual([statement.sql, [1, 1]]);
       const ascending = datedImagePageQuery(tx, "asc", 2, 3).toSQL();
       expect(ascending.sql).toMatch(/order by .*created_at.*asc.*id.*asc/);
       expect(ascending.params).toEqual([3, 2]);
     });
   });
 
+  it("returns zero totals for an empty library with or without Show", async () => {
+    await withTransaction(suite.db, async (tx) => {
+      const empty = { images: [], total: 0, unusedTotal: 0 };
+      expect(await listImages(tx)).toEqual(empty);
+      expect(await listImages(tx, { show: "unused" })).toEqual(empty);
+    });
+  });
+
+  it("applies search and Show before paging and reports the unused count for the search", async () => {
+    await withTransaction(suite.db, async (tx) => {
+      const add = async (name: string, width: number, height: number) =>
+        (
+          await uploadImage(
+            tx,
+            { image: await samplePreparedImage({ width, height }), names: { en: name } },
+            { fallbackLanguage: "en" },
+          )
+        ).image;
+      const used = await add("Bread A", 799, 900);
+      await tx.insert(products).values({ name: "Bread", unitPrice: 200, image: used.filename });
+      await add("Bread B", 800, 900);
+      const unused = await add("Bread C", 798, 900);
+      await add("Bread D", 2400, 900);
+      await add("Cheese", 797, 900);
+
+      const search = { query: "bread", sort: "name", offset: 1, limit: 1 } as const;
+      const unusedPage = await listImages(tx, { ...search, show: "unused" });
+      expect(unusedPage).toMatchObject({ total: 3, unusedTotal: 3 });
+      expect(unusedPage.images.map(({ id }) => id)).toEqual([unused.id]);
+      const lowResolution = await listImages(tx, { ...search, show: "low_resolution" });
+      expect(lowResolution).toMatchObject({ total: 2, unusedTotal: 3 });
+      expect(lowResolution.images.map(({ id }) => id)).toEqual([unused.id]);
+    });
+  });
+
   it("matches a finished word whole, and treats a query as text", async () => {
     await withTransaction(suite.db, async (tx) => {
       await uploadImage(tx, { image: photo, names: { en: "Bread" } }, { fallbackLanguage: "en" });
-      expect(await listImages(tx, { query: "bre " })).toEqual({ images: [], total: 0 });
+      expect(await listImages(tx, { query: "bre " })).toEqual({
+        images: [],
+        total: 0,
+        unusedTotal: 0,
+      });
       expect((await listImages(tx, { query: "'; drop table products; --" })).total).toBe(0);
     });
   });
@@ -488,7 +536,7 @@ describe("search and sorting", () => {
       expect(second.total).toBe(3);
       expect([...ids(first), ...ids(second)]).toEqual(ids(await listImages(tx)));
       expect(first.images[0]).not.toHaveProperty("bytes");
-      expect(await listImages(tx, { offset: 9 })).toEqual({ images: [], total: 3 });
+      expect(await listImages(tx, { offset: 9 })).toEqual({ images: [], total: 3, unusedTotal: 3 });
     });
   });
 });
@@ -508,7 +556,11 @@ describe("one search rule with every other search", () => {
       await add(tx, 401, { en: "Fish & chips" });
       expect(await ids(tx, { query: "leche cafe" })).toEqual([coffee]);
       expect(await ids(tx, { query: "ech" })).toEqual([coffee]);
-      expect(await listImages(tx, { query: "&" })).toEqual({ images: [], total: 0 });
+      expect(await listImages(tx, { query: "&" })).toEqual({
+        images: [],
+        total: 0,
+        unusedTotal: 0,
+      });
     });
   });
 
@@ -612,6 +664,8 @@ describe("one search rule with every other search", () => {
           originalHash: picture.filename.slice(0, 64),
           names: { en: "Gin" },
           createdAt,
+          width: picture.width,
+          height: picture.height,
         });
       }
       for (const sort of ["relevance", "date"] as const)
@@ -658,9 +712,13 @@ describe("input boundaries", () => {
         format: extension as "jpg" | "png" | "webp",
         bytes,
       });
-      await tx
-        .insert(mediaImages)
-        .values({ filename, originalHash: filename.slice(0, 64), names: { en: "Dish" } });
+      await tx.insert(mediaImages).values({
+        filename,
+        originalHash: filename.slice(0, 64),
+        names: { en: "Dish" },
+        width: 8,
+        height: 6,
+      });
       expect(await readImageBytes(tx, filename)).toEqual({ bytes, contentType });
       expect(
         await readImageBytes(tx, filename.slice(0, 64) + (extension === "webp" ? ".jpg" : ".webp")),
@@ -783,6 +841,7 @@ it("protects an image used by sections, a menu's own list among them, and counts
     expect(await listImageUsages(tx, image.id)).toEqual(uses);
     expect((await readImage(tx, image.id)).usageCount).toBe(2);
     expect((await listImages(tx, {})).images[0]!.usageCount).toBe(2);
+    expect((await listImages(tx, { show: "unused" })).unusedTotal).toBe(0);
     expect(await deleteImage(tx, image.id, null)).toEqual({ deleted: false, uses });
     await updateSection(tx, drinks.id, { image: null });
     await tx.update(sections).set({ image: null }).where(eq(sections.id, root!.id));
@@ -842,6 +901,7 @@ it("protects the photo an include's folder names, even switched off, and counts 
       .where(eq(sectionMembers.id, member!.id));
     expect(await listImageUsages(tx, image.id)).toEqual(uses);
     expect((await listImages(tx, {})).images[0]!.usageCount).toBe(1);
+    expect((await listImages(tx, { show: "unused" })).unusedTotal).toBe(0);
     await tx
       .update(sectionMembers)
       .set({ ...columnsFromOverrides({ image: null }) })
@@ -1011,12 +1071,42 @@ it("protects an image only a queued menu edition names, counts it as a use, and 
     expect(await listImageUsages(tx, image.id)).toEqual(uses);
     expect((await readImage(tx, image.id)).usageCount).toBe(1);
     expect((await listImages(tx, {})).images[0]!.usageCount).toBe(1);
+    expect((await listImages(tx, { show: "unused" })).unusedTotal).toBe(0);
     expect(await deleteImage(tx, image.id, null)).toEqual({ deleted: false, uses });
     await cancelMenuPublication(tx, menu.id, queued.versionId, "manager-luis");
     expect(await listImageUsages(tx, image.id)).toEqual([]);
     expect((await readImage(tx, image.id)).usageCount).toBe(0);
     expect((await listImages(tx, {})).images[0]!.usageCount).toBe(0);
+    expect((await listImages(tx, { show: "unused" })).unusedTotal).toBe(1);
     expect(await deleteImage(tx, image.id, null)).toEqual({ deleted: true, uses: [] });
+  });
+});
+
+it("keeps receipt and theme logos out of Not used and counts both slots of one theme once", async () => {
+  await seedTaxpayer(suite.db);
+  await withTransaction(suite.db, async (tx) => {
+    const { image: receipt } = await uploadImage(tx, { image: photo, names: { en: "Receipt" } });
+    const { image: theme } = await uploadImage(tx, {
+      image: await prepare(9),
+      names: { en: "Theme" },
+    });
+    await tx
+      .insert(departments)
+      .values({ name: "Dining", tradingName: "Dining", receiptLogoImageId: receipt.id });
+    await tx.insert(customThemes).values({
+      name: "House theme",
+      nameKey: "House theme",
+      theme: {},
+      logoLightImage: theme.filename,
+      logoDarkImage: theme.filename,
+    });
+    const page = await listImages(tx);
+    expect(page.images.map(({ usageCount }) => usageCount)).toEqual([1, 1]);
+    expect(await listImages(tx, { show: "unused" })).toEqual({
+      images: [],
+      total: 0,
+      unusedTotal: 0,
+    });
   });
 });
 
@@ -1168,6 +1258,8 @@ describe("relevance scores and tie-breaks", () => {
           originalHash: picture.filename.slice(0, 64),
           names: { en: "Bread" },
           createdAt,
+          width: picture.width,
+          height: picture.height,
         });
       }
       for (const sort of ["name", "date"] as const) {
@@ -1196,6 +1288,8 @@ describe("relevance scores and tie-breaks", () => {
           filename: picture.filename,
           originalHash: picture.filename.slice(0, 64),
           names: { en: name },
+          width: picture.width,
+          height: picture.height,
         });
       }
       const options = { fallbackLanguage: "en" } as const;

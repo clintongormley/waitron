@@ -61,6 +61,7 @@ describe("prepareImage", () => {
     const prepared = await prepareImage(new Uint8Array(sideways), {
       maxUploadBytes: DEFAULT_MAX_UPLOAD_BYTES,
     });
+    expect([prepared.width, prepared.height]).toEqual([2400, 3200]);
     const after = await sharp(prepared.bytes).metadata();
     expect([after.width, after.height]).toEqual([1200, 1600]);
     expect(after.orientation).toBeUndefined();

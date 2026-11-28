@@ -10,6 +10,10 @@ function invalid(): never {
   throw new AppError("image.invalid_metadata", {});
 }
 
+function positiveInteger(value: unknown): boolean {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
 /**
  * A `json` column, read back out of the bundle.
  *
@@ -78,7 +82,12 @@ export function validateMediaConfiguration(
     if (typeof defaultLanguage !== "string") invalid();
     const language = contentLanguageCode(defaultLanguage);
     if (resolveContentText(metadata.names, language, language) === "") invalid();
-    if (!Number.isSafeInteger(image.revision) || (image.revision as number) < 1) invalid();
+    if (
+      !positiveInteger(image.revision) ||
+      !positiveInteger(image.width) ||
+      !positiveInteger(image.height)
+    )
+      invalid();
     try {
       validateFraming({ x: image.focus_x, y: image.focus_y, zoom: image.zoom });
       if (

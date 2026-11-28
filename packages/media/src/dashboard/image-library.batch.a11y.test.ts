@@ -29,6 +29,8 @@ describe.each(["light", "dark"] as const)("batch accessibility (%s)", (theme) =>
       revision: 1,
       sourceFilename: "new.png",
       originalFilename: null,
+      width: 1200,
+      height: 900,
       usageCount: 0,
     };
     const upload = vi

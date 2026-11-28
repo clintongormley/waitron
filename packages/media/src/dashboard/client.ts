@@ -1,5 +1,6 @@
 import { invalidateMediaImages } from "@waitron/ui/src/live-media-image.js";
 import type { ImageEditInput, ImageFraming } from "../framing.js";
+import type { ListImagesOptions } from "../images.js";
 import type { DashboardRequest, LiveData } from "@waitron/dashboard-kit";
 
 export interface ImageMetadata {
@@ -15,6 +16,8 @@ export interface LibraryImage extends ImageMetadata {
   revision: number;
   sourceFilename: string;
   originalFilename: string | null;
+  width: number;
+  height: number;
 }
 export type ImageUsage =
   | { kind: "section"; id: string; internalName: string; ownerMenuId: string }
@@ -50,6 +53,7 @@ export interface ImageQuery {
   language: string;
   sort: "relevance" | "date" | "name";
   direction?: "asc" | "desc";
+  show?: ListImagesOptions["show"];
   offset: number;
   limit: number;
 }
@@ -62,9 +66,13 @@ export class ImageApi {
   get background(): ImageApi {
     return new ImageApi(this.request, this.liveData, true);
   }
-  listImages(query: ImageQuery): Promise<{ images: LibraryImage[]; total: number }> {
+  listImages(
+    query: ImageQuery,
+  ): Promise<{ images: LibraryImage[]; total: number; unusedTotal: number }> {
     const params = new URLSearchParams(
-      Object.entries(query).map(([key, value]) => [key, String(value)]),
+      Object.entries(query)
+        .filter(([, value]) => value !== undefined)
+        .map(([key, value]) => [key, String(value)]),
     );
     return this.request(`/management-api/images?${params}`, "GET", undefined, {
       passive: this.passive,

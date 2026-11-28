@@ -266,23 +266,20 @@ another screen uses `wt-file-input`'s compact form as a button, fix the compact 
 
 ### 5.1 Uses before paging
 
-The list route counts uses after it has cut out the page (`packages/media/src/images.ts`, around
-`listImages`: `page.map((row) => ({ ...row, usageCount: usage.get(row.filename) ?? 0 }))`). The
-Show filter needs the count before paging. `ImageQuery` gains `show: "all" | "unused" |
-"low_resolution"`, the server filters before `offset` and `limit`, and the answer gains
-`unusedTotal` (for "6 not used") alongside `total`. Keep the cost of a page read in view: work out
-the use counts for the whole library in one pass per request, not one query per photo.
+The list route counts uses across the library and applies `show: "all" | "unused" |
+"low_resolution"` before `offset` and `limit`. `total` counts photos after search and Show.
+`unusedTotal` counts unused photos that match the search. The route reads each kind of use once
+per request. Each default date-list request reads all filenames for the library totals and asks
+SQLite for just the rows on the requested page.
 
 ### 5.2 Each photo's pixel size
 
-The library does not keep a photo's size. `media_images` gains `width` and `height`: the current
-source's size, upright, after EXIF orientation, read when the photo is prepared
-(`packages/media/src/prepare.ts` already reads `declared.width`/`height`) and updated when it is
-replaced. They travel in configuration transfer with the row. `LibraryImage` gains `width` and
-`height`. Low resolution is `min(width, height) < 800`, decided in one shared function the server
-filter and the screen both use. Before go-live this is a change to the schema and a rebuild of the
-media set's starting migration (CLAUDE.md §3), not a new migration; existing demo photos get their
-size at reseed.
+`media_images` keeps `width` and `height` for the original upload, with its rotation flag applied.
+`prepare.ts` reads them from sharp's metadata before resizing. Replacing a photo updates the two
+values. They travel in configuration transfer with the row and `LibraryImage` returns them. The
+server filter and the screen use the same rule, `min(width, height) < 800`. This schema change
+rebuilds the core starting migration (CLAUDE.md §3). Reseeding the demo fills in the sizes for its
+photos.
 
 ### 5.3 Taking a photo
 

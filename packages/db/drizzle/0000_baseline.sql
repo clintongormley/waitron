@@ -1833,6 +1833,8 @@ CREATE TABLE `media_images` (
 	`zoom` integer DEFAULT 100 NOT NULL,
 	`revision` integer DEFAULT 1 NOT NULL,
 	`original_filename` text,
+	`width` integer NOT NULL,
+	`height` integer NOT NULL,
 	FOREIGN KEY (`original_hash`) REFERENCES `media_blobs`(`hash`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`source_hash`) REFERENCES `media_blobs`(`hash`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "media_images_filename_ck" CHECK(length("media_images"."filename") = length(cast("media_images"."filename" as blob)) and substr("media_images"."filename", 1, 64) not glob '*[^0-9a-f]*' and (substr("media_images"."filename", 65) glob '.jpg' or substr("media_images"."filename", 65) glob '.png' or substr("media_images"."filename", 65) glob '.webp')),
@@ -1842,7 +1844,9 @@ CREATE TABLE `media_images` (
 	CONSTRAINT "media_images_focus_y_ck" CHECK(typeof("media_images"."focus_y") = 'integer' and "media_images"."focus_y" between 0 and 10000),
 	CONSTRAINT "media_images_zoom_ck" CHECK(typeof("media_images"."zoom") = 'integer' and "media_images"."zoom" between 100 and 400),
 	CONSTRAINT "media_images_revision_ck" CHECK(typeof("media_images"."revision") = 'integer' and "media_images"."revision" between 1 and 9007199254740991),
-	CONSTRAINT "media_images_original_filename_ck" CHECK("media_images"."original_filename" is null or (length("media_images"."original_filename") <= 255 and instr("media_images"."original_filename", char(0)) = 0 and instr("media_images"."original_filename", char(10)) = 0 and instr("media_images"."original_filename", char(13)) = 0))
+	CONSTRAINT "media_images_original_filename_ck" CHECK("media_images"."original_filename" is null or (length("media_images"."original_filename") <= 255 and instr("media_images"."original_filename", char(0)) = 0 and instr("media_images"."original_filename", char(10)) = 0 and instr("media_images"."original_filename", char(13)) = 0)),
+	CONSTRAINT "media_images_width_ck" CHECK(typeof("media_images"."width") = 'integer' and "media_images"."width" between 1 and 9007199254740991),
+	CONSTRAINT "media_images_height_ck" CHECK(typeof("media_images"."height") = 'integer' and "media_images"."height" between 1 and 9007199254740991)
 );
 --> statement-breakpoint
 CREATE INDEX `media_images_date_idx` ON `media_images` (`created_at`,`id`);--> statement-breakpoint

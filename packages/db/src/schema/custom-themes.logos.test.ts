@@ -17,8 +17,8 @@ function photo(filename: string) {
     sql`insert into media_blobs (hash, format, bytes) values (${hash}, 'webp', x'00')`,
   );
   suite.db.execute(sql`
-    insert into media_images (id, filename, names, original_hash, created_at, updated_at)
-    values (${hash}, ${filename}, '{}', ${hash}, 0, 0)
+    insert into media_images (id, filename, names, original_hash, created_at, updated_at, width, height)
+    values (${hash}, ${filename}, '{}', ${hash}, 0, 0, 8, 6)
   `);
 }
 

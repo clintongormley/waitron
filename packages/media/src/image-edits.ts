@@ -104,6 +104,8 @@ export async function saveImage(
       zoom: framing.zoom,
       revision: current.revision + 1,
       originalFilename,
+      width: prepared?.width ?? current.width,
+      height: prepared?.height ?? current.height,
     })
     .where(eq(mediaImages.id, id));
   if (sourceFilename !== current.sourceFilename)

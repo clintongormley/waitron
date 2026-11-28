@@ -29,6 +29,8 @@ export const mediaImages = table(
     zoom: count("zoom").notNull().default(100),
     revision: count("revision").notNull().default(1),
     originalFilename: label("original_filename"),
+    width: count("width").notNull(),
+    height: count("height").notNull(),
   },
   (t) => [
     unique("media_images_filename_key").on(t.filename),
@@ -72,6 +74,14 @@ export const mediaImages = table(
     check(
       "media_images_original_filename_ck",
       sql`${t.originalFilename} is null or (length(${t.originalFilename}) <= 255 and instr(${t.originalFilename}, char(0)) = 0 and instr(${t.originalFilename}, char(10)) = 0 and instr(${t.originalFilename}, char(13)) = 0)`,
+    ),
+    check(
+      "media_images_width_ck",
+      sql`typeof(${t.width}) = 'integer' and ${t.width} between 1 and 9007199254740991`,
+    ),
+    check(
+      "media_images_height_ck",
+      sql`typeof(${t.height}) = 'integer' and ${t.height} between 1 and 9007199254740991`,
     ),
   ],
 );

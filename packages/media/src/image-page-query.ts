@@ -16,6 +16,8 @@ export const IMAGE_LIST_COLUMNS = {
   revision: mediaImages.revision,
   sourceFilename: sql<string>`coalesce(${mediaImages.sourceHash} || '.webp', ${mediaImages.filename})`,
   originalFilename: mediaImages.originalFilename,
+  width: mediaImages.width,
+  height: mediaImages.height,
 };
 
 export function datedImagePageQuery(

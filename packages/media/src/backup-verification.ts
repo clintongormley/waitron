@@ -103,7 +103,9 @@ async function checkMedia(query: BackupQuery): Promise<boolean> {
         !integer(row.focus_x, 0, 10000) ||
         !integer(row.focus_y, 0, 10000) ||
         !integer(row.zoom, 100, 400) ||
-        !integer(row.revision, 1, Number.MAX_SAFE_INTEGER)
+        !integer(row.revision, 1, Number.MAX_SAFE_INTEGER) ||
+        !integer(row.width, 1, Number.MAX_SAFE_INTEGER) ||
+        !integer(row.height, 1, Number.MAX_SAFE_INTEGER)
       )
         return false;
       if (

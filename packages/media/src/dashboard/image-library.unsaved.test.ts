@@ -17,6 +17,8 @@ const image: LibraryImage = {
   revision: 1,
   sourceFilename: "one.jpg",
   originalFilename: null,
+  width: 1200,
+  height: 900,
   usageCount: 0,
 };
 class ImageLeaveApp extends LitElement {

@@ -1,3 +1,4 @@
+import type { Metadata } from "sharp";
 import { validateImageBytes } from "@waitron/menu";
 import { AppError } from "@waitron/shared";
 import { DECODE_OPTIONS, loadSharp, MAX_INPUT_PIXELS } from "./load-sharp.js";
@@ -27,6 +28,9 @@ export declare const preparedImageBrand: unique symbol;
 export interface PreparedImage {
   readonly bytes: Uint8Array;
   readonly filename: string;
+  /** Upright upload dimensions, so the resolution check measures the photo staff can replace. */
+  readonly width: number;
+  readonly height: number;
   readonly [preparedImageBrand]: true;
 }
 
@@ -43,7 +47,7 @@ export async function prepareImage(
     throw new AppError("image.too_large", { maxBytes: options.maxUploadBytes });
   validateImageBytes(bytes);
   const sharp = await loadSharp();
-  let declared: { width: number; height: number };
+  let declared: Metadata;
   try {
     declared = await sharp(bytes, { limitInputPixels: false }).metadata();
   } catch {
@@ -64,5 +68,7 @@ export async function prepareImage(
   return {
     bytes: stored,
     filename: imageFilename(stored),
+    width: declared.autoOrient.width,
+    height: declared.autoOrient.height,
   } as PreparedImage;
 }

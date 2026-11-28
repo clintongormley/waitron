@@ -31,9 +31,10 @@ import {
   textSearch,
   type SearchRank,
 } from "@waitron/shared";
-import { and, asc, count, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { IMAGE_LIST_COLUMNS, datedImagePageQuery } from "./image-page-query.js";
+import { isLowResolution } from "./image-quality.js";
 import type { PreparedImage } from "./prepare.js";
 import type { ImageFraming } from "./framing.js";
 import { normalizeUploadFilename, saveImage } from "./image-edits.js";
@@ -51,6 +52,8 @@ export interface ImageRecord extends ImageMetadataInput {
   revision: number;
   sourceFilename: string;
   originalFilename: string | null;
+  width: number;
+  height: number;
   /** How many products (variants among them), sections, include folders, live or queued menu
    * versions, receipt logos and theme logos reference this photo. `readImage` uses
    * `listImageUsagesForFilename` and `listImages` uses `countUsages`; the counters must stay in step
@@ -299,7 +302,7 @@ export async function uploadImage(
   input: ImageMetadataInput & { image: PreparedImage; originalFilename?: string | null },
   options: UploadImageOptions = {},
 ): Promise<{ created: boolean; image: ImageRecord }> {
-  const { filename, bytes } = input.image;
+  const { filename, bytes, width, height } = input.image;
   const values = await validateImageMetadata(
     tx,
     input,
@@ -334,7 +337,14 @@ export async function uploadImage(
       .values({ hash, bytes, format: filename.slice(65) as "jpg" | "png" | "webp" });
   const [row] = await tx
     .insert(mediaImages)
-    .values({ filename, ...values, originalHash: filename.slice(0, 64), originalFilename })
+    .values({
+      filename,
+      ...values,
+      originalHash: filename.slice(0, 64),
+      originalFilename,
+      width,
+      height,
+    })
     .returning({ id: mediaImages.id });
   return { created: true, image: await readImage(tx, row!.id) };
 }
@@ -439,6 +449,7 @@ export interface ListImagesOptions {
   query?: string;
   sort?: "relevance" | "date" | "name";
   direction?: "asc" | "desc";
+  show?: "all" | "unused" | "low_resolution";
   offset?: number;
   limit?: number;
   language?: string;
@@ -454,17 +465,19 @@ export interface ListImagesOptions {
 export async function listImages(
   tx: Transaction,
   options: ListImagesOptions = {},
-): Promise<{ images: ImageRecord[]; total: number }> {
+): Promise<{ images: ImageRecord[]; total: number; unusedTotal: number }> {
   const typed = options.query ?? "";
   const query = typed.trim();
   const sort = options.sort ?? (query ? "relevance" : "date");
   const direction = options.direction ?? (sort === "name" ? "asc" : "desc");
+  const show = options.show === undefined ? "all" : options.show;
   const offset = options.offset ?? 0;
   const limit = options.limit ?? 40;
   if (
     typed.length > 500 ||
     !["relevance", "date", "name"].includes(sort) ||
     !["asc", "desc"].includes(direction) ||
+    !["all", "unused", "low_resolution"].includes(show) ||
     !Number.isSafeInteger(offset) ||
     offset < 0 ||
     !Number.isSafeInteger(limit) ||
@@ -485,35 +498,40 @@ export async function listImages(
   // Untrimmed, so a trailing space still finishes the last word.
   const search = textSearch(typed);
 
-  if (!query && effectiveSort === "date") {
-    const [{ total }] = await tx.select({ total: count() }).from(mediaImages);
+  if (!query && effectiveSort === "date" && show === "all") {
+    const filenames = await tx.select({ filename: mediaImages.filename }).from(mediaImages);
+    if (filenames.length === 0) return { images: [], total: 0, unusedTotal: 0 };
     const page = await datedImagePageQuery(tx, direction, offset, limit);
-    const usage = await countUsages(
-      tx,
-      page.map((row) => row.filename),
-    );
+    const usage = await countUsages(tx);
     return {
       images: page.map((row) => ({ ...row, usageCount: usage.get(row.filename) ?? 0 })),
-      total,
+      total: filenames.length,
+      unusedTotal: filenames.filter(({ filename }) => !usage.has(filename)).length,
     };
   }
 
   const rows = await tx.select(IMAGE_LIST_COLUMNS).from(mediaImages);
+  if (rows.length === 0) return { images: [], total: 0, unusedTotal: 0 };
+  const usage = await countUsages(tx);
 
   const matched: { row: (typeof rows)[number]; rank: SearchRank | undefined }[] = [];
+  let unusedTotal = 0;
   for (const row of rows) {
-    if (search === undefined) {
-      matched.push({ row, rank: undefined });
-      continue;
-    }
-    // Each translation is searched alone, so every word must be in one language.
     let best: SearchRank | undefined;
-    for (const name of Object.values(row.names)) {
-      const rank = search.rank(foldForSearch(name));
-      if (rank !== undefined && (best === undefined || compareSearchRanks(rank, best) < 0))
-        best = rank;
+    if (search !== undefined) {
+      // Each translation is searched alone, so every word must be in one language.
+      for (const name of Object.values(row.names)) {
+        const rank = search.rank(foldForSearch(name));
+        if (rank !== undefined && (best === undefined || compareSearchRanks(rank, best) < 0))
+          best = rank;
+      }
+      if (best === undefined) continue;
     }
-    if (best !== undefined) matched.push({ row, rank: best });
+    const unused = !usage.has(row.filename);
+    if (unused) unusedTotal++;
+    if (show === "unused" && !unused) continue;
+    if (show === "low_resolution" && !isLowResolution(row)) continue;
+    matched.push({ row, rank: best });
   }
 
   // An empty or whitespace-only translation is not a name: it falls through to the site default.
@@ -541,78 +559,62 @@ export async function listImages(
   });
 
   const page = matched.slice(offset, offset + limit);
-  const usage = await countUsages(
-    tx,
-    page.map((entry) => entry.row.filename),
-  );
   return {
     images: page.map((entry) => ({ ...entry.row, usageCount: usage.get(entry.row.filename) ?? 0 })),
     total: matched.length,
+    unusedTotal,
   };
 }
 
 /**
  * How many products (variants among them), sections, include folders, live or queued menu versions,
- * receipt logos and theme logos name each of `filenames`; a theme naming one photo as both its light
+ * receipt logos and theme logos name each photo. A theme naming one photo as both its light
  * and dark logo counts once.
  *
  * The reads count the sources `listImageUsages` lists, and a source added there is added here too
  * — or the library shows a free photo that then refuses to delete. They are separate statements on
  * one transaction and are awaited in turn, never `Promise.all` (`CLAUDE.md` §3).
  */
-async function countUsages(
-  tx: Transaction,
-  filenames: readonly string[],
-): Promise<Map<string, number>> {
+async function countUsages(tx: Transaction): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
-  if (filenames.length === 0) return counts;
-  const wanted = [...filenames];
   const tally = (image: string | null): void => {
     if (image !== null) counts.set(image, (counts.get(image) ?? 0) + 1);
   };
   for (const row of await tx
     .select({ image: products.image })
     .from(products)
-    .where(inArray(products.image, wanted))) {
+    .where(isNotNull(products.image))) {
     tally(row.image);
   }
   for (const row of await tx
     .select({ image: sections.image })
     .from(sections)
-    .where(inArray(sections.image, wanted))) {
+    .where(isNotNull(sections.image))) {
     tally(row.image);
   }
   for (const row of await tx
     .select({ image: folderImage })
     .from(sectionMembers)
-    .where(inArray(folderImage, wanted))) {
+    .where(isNotNull(folderImage))) {
     tally(row.image);
   }
   for (const row of await tx
     .select({ image: menuVersionImages.filename })
     .from(menuVersionImages)
     .innerJoin(menuReleases, eq(menuReleases.versionId, menuVersionImages.versionId))
-    .where(
-      and(
-        inArray(menuVersionImages.filename, wanted),
-        inArray(menuReleases.state, ["live", "queued"]),
-      ),
-    )) {
+    .where(inArray(menuReleases.state, ["live", "queued"]))) {
     tally(row.image);
   }
   for (const row of await tx
     .select({ image: mediaImages.filename })
     .from(departments)
-    .innerJoin(mediaImages, eq(mediaImages.id, departments.receiptLogoImageId))
-    .where(inArray(mediaImages.filename, wanted))) {
+    .innerJoin(mediaImages, eq(mediaImages.id, departments.receiptLogoImageId))) {
     tally(row.image);
   }
   for (const row of await tx
     .select({ light: customThemes.logoLightImage, dark: customThemes.logoDarkImage })
     .from(customThemes)
-    .where(
-      or(inArray(customThemes.logoLightImage, wanted), inArray(customThemes.logoDarkImage, wanted)),
-    )) {
+    .where(or(isNotNull(customThemes.logoLightImage), isNotNull(customThemes.logoDarkImage)))) {
     tally(row.light);
     if (row.dark !== row.light) tally(row.dark);
   }

@@ -12,6 +12,8 @@ const image: LibraryImage = {
   filename: "photo.png",
   sourceFilename: "photo.png",
   originalFilename: "spicy-potatoes.jpg",
+  width: 1200,
+  height: 900,
   names: { en: "Spicy potatoes", es: "Patatas" },
   framing: { x: 2500, y: 7500, zoom: 200 },
   revision: 3,
