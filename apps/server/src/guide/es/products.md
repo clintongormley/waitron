@@ -390,9 +390,6 @@ En **Qué incluye cada menú**, indica cuántos platos ofreces de cada orden de 
 Por ejemplo, usa una línea para un entrante y otra para un principal. Pon dos órdenes de plato en
 la misma línea para que el cliente elija entre ambos.
 
-Si sirves bebidas con el primer pedido, elige **Marchar ya** para **Bebidas** en **Orden de
-platos**.
-
 Consulta **Se ofrece en** para ver qué cartas ofrecen un menú. Elige el nombre de una carta
 para abrirla.
 

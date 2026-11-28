@@ -363,8 +363,6 @@ Under **What one set menu includes**, set how many dishes you offer from each co
 use one line for one starter and another for one main. Put two courses on the same line to let
 guests choose from either.
 
-If you serve drinks with the first order, set **Drinks** to **Fire now** on **Courses**.
-
 Check **Offered on** to see which menus sell a set menu. Choose a menu name to open it.
 
 Open the full menu that will offer the set menu. In **Structure**, open the actions for the

@@ -146,9 +146,7 @@ export async function setupVenue(countryCourses = false): Promise<Venue> {
     const courseIds: Record<string, string> = {};
     let displayOrder = 1;
     for (const [key, name] of Object.entries(COURSES)) {
-      const seeded = seededCourses.find(
-        (course) => course.name === (key === "drinks" ? "Sharing plates" : name),
-      );
+      const seeded = seededCourses.find((course) => course.name === name);
       courseIds[key] = countryCourses
         ? seeded!.id
         : (await createCourse(tx, { name, displayOrder: displayOrder++ })).id;
