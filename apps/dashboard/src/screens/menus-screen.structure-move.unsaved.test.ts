@@ -93,7 +93,7 @@ function client(
       },
     ],
     listCategories: async () => [],
-    getMenuSettings: async () => ({ defaultProductVatClass: "general", defaultColor: null }),
+    getMenuSettings: async () => ({ defaultColor: null }),
     getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
     getMenuStatuses: async () => ({ menu: { state: "unpublished", clashes: 0 } }),
     moveSectionMembersInto: vi.fn(async () => []),

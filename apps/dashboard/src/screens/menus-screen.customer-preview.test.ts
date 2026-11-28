@@ -88,7 +88,7 @@ async function open(
       ],
       "/management-api/products": [],
       "/management-api/categories": [],
-      "/management-api/menu-settings": { defaultProductVatClass: "general", defaultColor: null },
+      "/management-api/menu-settings": { defaultColor: null },
       "/management-api/menus/lunch/structure": structure,
       "/management-api/menus/lunch/status": currentStatus,
       "/management-api/menus/lunch/preview": draft,

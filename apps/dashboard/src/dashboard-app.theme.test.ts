@@ -180,7 +180,6 @@ function signedInApi(
       .fn()
       .mockResolvedValue({ defaultLanguage: "es", languages: ["es", "en"] }),
     getMenuSettings: vi.fn().mockResolvedValue({
-      defaultProductVatClass: "general",
       defaultColor: null,
       dineInVatRate: "10.00",
     }),

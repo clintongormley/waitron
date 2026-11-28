@@ -30,7 +30,7 @@ class ModifierOwnersApp extends LitElement {
 customElements.define("modifier-owners-leave-test-app", ModifierOwnersApp);
 function api(overrides: Partial<DashboardApi> = {}): DashboardApi {
   const client = {
-    getMenuSettings: async () => ({ defaultProductVatClass: "general", defaultColor: null }),
+    getMenuSettings: async () => ({ defaultColor: null }),
     getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
     listMenus: async () => [{ id: "menu", name: "Menu", active: true }],
     listCategories: async () => [],

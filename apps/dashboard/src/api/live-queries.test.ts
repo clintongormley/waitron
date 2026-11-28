@@ -759,10 +759,7 @@ it("does not subscribe a Structure-only shared read to unrelated publication tab
 });
 
 it("subscribes menu defaults to their stored settings, the rows that decide takeaway VAT and the saved time zone that dates the dine-in rate", async () => {
-  const api = new DashboardApi(
-    "",
-    async () => new Response('{"defaultProductVatClass":"reduced","takeawayVat":true}'),
-  );
+  const api = new DashboardApi("", async () => new Response('{"takeawayVat":true}'));
   const query = dashboardQuery(api, "getMenuSettings", []);
   expect(query.dependencies).toEqual([
     { type: "settings.menu" },
@@ -770,7 +767,7 @@ it("subscribes menu defaults to their stored settings, the rows that decide take
     { type: "taxpayer" },
     { type: "settings.business_day" },
   ]);
-  expect(await query.read()).toEqual({ defaultProductVatClass: "reduced", takeawayVat: true });
+  expect(await query.read()).toEqual({ takeawayVat: true });
 });
 
 // The dine-in rate is the one in force on the venue's date, and no table change announces a new

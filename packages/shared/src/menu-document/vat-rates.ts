@@ -3,9 +3,6 @@ import { compareDecimal, decimal, toScale } from "../money.js";
 import type { Decimal } from "../money.js";
 import { RATE_SCALE } from "../scales.js";
 
-export const VAT_CLASSES = ["general", "reduced", "super_reduced", "zero"] as const;
-export type VatClass = (typeof VAT_CLASSES)[number];
-
 /**
  * One VAT rate and the local calendar date (`YYYY-MM-DD`, inclusive) it takes effect. `from:
  * null` is the first entry only, and covers every date before the next entry's.

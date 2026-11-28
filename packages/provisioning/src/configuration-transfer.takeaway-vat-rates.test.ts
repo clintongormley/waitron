@@ -145,7 +145,6 @@ function withMenuDefault(bundle: ConfigurationBundle, defaultTakeawayVatRate: st
     menu: {
       version: MENU_SETTINGS.version,
       doc: {
-        defaultProductVatClass: "general",
         defaultTakeawayVatRate,
         defaultColor: null,
         starterUnitsCreated: true,
@@ -197,7 +196,7 @@ it("refuses as outdated a format-56 export, whose menu document has no takeaway 
   bundle.settings = {
     menu: {
       version: 1,
-      doc: { defaultProductVatClass: "general", defaultColor: null, starterUnitsCreated: true },
+      doc: { defaultColor: null, starterUnitsCreated: true },
     },
   };
   const artifact = encryptArtifact(

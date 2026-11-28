@@ -2195,7 +2195,7 @@ it("reads /legal/about passively", async () => {
 });
 
 it("reads the new-product default through the menu settings route", async () => {
-  const config = { defaultProductVatClass: "reduced" as const, defaultColor: null };
+  const config = { defaultColor: null };
   const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(config));
   const api = new DashboardApi("", fetchImpl);
   expect(typeof api.getMenuSettings).toBe("function");
@@ -2204,7 +2204,7 @@ it("reads the new-product default through the menu settings route", async () => 
 });
 
 it("saves the venue default colour through its own menu settings route", async () => {
-  const config = { defaultProductVatClass: "reduced" as const, defaultColor: "#b12525" };
+  const config = { defaultColor: "#b12525" };
   const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(config));
   const api = new DashboardApi("", fetchImpl);
   expect(await api.saveMenuDefaultColor("#b12525")).toEqual(config);

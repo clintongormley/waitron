@@ -137,7 +137,7 @@ import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/te
 import { planVenue, type VenueRequest } from "@waitron/provisioning";
 import { deviceProfileAdmissionRoles, persons, startManagementSession } from "@waitron/identity";
 import { recordSale } from "@waitron/core";
-import { units, MENU_SETTINGS, saveMenuSettings, saveMenuDefaultColor } from "@waitron/menu";
+import { units, MENU_SETTINGS, saveMenuDefaultColor } from "@waitron/menu";
 import { availability, employments, shiftTemplates } from "@waitron/workforce";
 import { convenioConfig, resolveWorkTimeRuleset } from "@waitron/workforce-es";
 import { bookings } from "@waitron/bookings";
@@ -1296,47 +1296,6 @@ describe("configuration transfer database path", () => {
         .select({ label: diningTables.label, onFloor: diningTables.onFloor })
         .from(diningTables),
     ).toEqual([{ label: "Former table", onFloor: false }]);
-  });
-
-  it("carries the venue's authored new-product VAT default through export and import", async () => {
-    const source = await applyVenue(planVenue(venue("B66778899"), ALL_MODULES), {
-      db: suite.db,
-      modules: ALL_MODULES,
-    });
-    await withTransaction(suite.db, (tx) =>
-      saveMenuSettings(tx, { defaultProductVatClass: "zero" }),
-    );
-    const versions = await schemaVersionsByModule(
-      { venue: suite.db, node: suite.node },
-      ALL_MODULES,
-    );
-    const transferred = await buildConfigurationBundle(
-      suite.db,
-      source,
-      ALL_MODULES,
-      new Date("2026-10-05T12:00:00Z"),
-      versions,
-    );
-    expect(transferred.settings.menu).toEqual({
-      version: 1,
-      doc: {
-        defaultProductVatClass: "zero",
-        defaultTakeawayVatRate: null,
-        defaultColor: "#abcced",
-        starterUnitsCreated: true,
-      },
-    });
-    await applyVenue(planVenue(venue("B99887766"), ALL_MODULES), {
-      db: targetSuite.db,
-      modules: ALL_MODULES,
-      beforeCommit: (tx) => importConfigurationTables(tx, transferred, ALL_MODULES, versions),
-    });
-    expect((await readSettings(targetSuite.db, MENU_SETTINGS)).doc).toEqual({
-      defaultProductVatClass: "zero",
-      defaultTakeawayVatRate: null,
-      defaultColor: "#abcced",
-      starterUnitsCreated: true,
-    });
   });
 
   it("carries the venue's default colour through export and import", async () => {

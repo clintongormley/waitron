@@ -515,8 +515,6 @@ export {
   isCalendarDate,
   localCalendarDate,
   localToday,
-  VAT_CLASSES,
-  type VatClass,
   type DatedRate,
 } from "./menu-document/vat-rates.js";
 export {

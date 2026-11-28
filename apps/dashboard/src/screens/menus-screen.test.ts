@@ -453,9 +453,7 @@ function api(overrides: ApiOverrides = {}, nodes: MenuStructureNode[] = lunchNod
     getCustomerMenuCloudStatus: vi.fn().mockResolvedValue({ status: "unavailable" }),
     listLibraryProducts: vi.fn().mockResolvedValue(products),
     listCategories: vi.fn().mockResolvedValue(categories),
-    getMenuSettings: vi
-      .fn()
-      .mockResolvedValue({ defaultProductVatClass: "general", defaultColor: null }),
+    getMenuSettings: vi.fn().mockResolvedValue({ defaultColor: null }),
     getVenueTheme: vi.fn().mockResolvedValue({ hash: "waitron", css: "", logo: null }),
     getLegalAbout: vi.fn().mockResolvedValue({ release: null, build: "test" }),
     getContentLanguages: vi
@@ -9236,9 +9234,7 @@ describe("colour swatches on the Structure tab", () => {
             item.id === "p-burger" ? { ...item, categoryId: null, color: null } : item,
           ),
         ),
-      getMenuSettings: vi
-        .fn()
-        .mockResolvedValue({ defaultProductVatClass: "general", defaultColor: "#b12525" }),
+      getMenuSettings: vi.fn().mockResolvedValue({ defaultColor: "#b12525" }),
     });
     const el = await mountLunch(client);
     await settleStructure(el);
@@ -9247,7 +9243,6 @@ describe("colour swatches on the Structure tab", () => {
     expect(getComputedStyle(burgerChip()).backgroundColor).toBe("rgb(177, 37, 37)");
 
     client.getMenuSettings.mockResolvedValue({
-      defaultProductVatClass: "general",
       defaultColor: "#256bb1",
     });
     live.invalidate([{ type: "settings.menu" }]);

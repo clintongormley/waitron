@@ -69,7 +69,6 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
     listMyAbsences: vi.fn().mockResolvedValue([]),
     listMenus: vi.fn().mockResolvedValue([]),
     getMenuSettings: async () => ({
-      defaultProductVatClass: "general",
       defaultColor: null,
       dineInVatRate: "10.00",
     }),
@@ -87,7 +86,6 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
       receiptLanguage: "es-ES",
       receiptLanguageChoices: ["es-ES"],
       fixedReceiptLanguage: null,
-      defaultProductVatClass: "general",
     }),
     getVenuePrivacy: vi.fn().mockResolvedValue({ privacyNoticeUrl: null, privacyEmail: null }),
     previewReceiptDraft: vi.fn(() => new Promise(() => undefined)),

@@ -9,13 +9,11 @@ import {
 } from "@waitron/db";
 import type { ModuleProvisioning } from "@waitron/module";
 import {
-  getCountryPack,
   resolveInstalledStarterLanguages,
   resolveInstalledStartingContentLanguages,
   starterName,
   starterNames,
 } from "@waitron/country-packs";
-import type { VatClass } from "@waitron/shared";
 import { readSavedContentLanguages, writeContentLanguages } from "./content-languages.js";
 import { createMenuShell } from "./menu-structure.js";
 import { assignMenuToVenue } from "./operations.js";
@@ -69,18 +67,8 @@ export const MENU_PROVISIONING: ModuleProvisioning = {
       const venue = await readVenue(tx);
       const country = (await readTaxpayer(tx))?.country;
       const area = venue.province;
-      const defaultProductVatClass =
-        (country === undefined ? undefined : getCountryPack(country)?.defaultProductVatClass) ??
-        "general";
       const { doc: saved, revision } = await readSettings(tx, MENU_SETTINGS);
-      const doc =
-        revision === 0
-          ? {
-              ...saved,
-              defaultProductVatClass: defaultProductVatClass as VatClass,
-              defaultColor: NEW_VENUE_DEFAULT_COLOR,
-            }
-          : saved;
+      const doc = revision === 0 ? { ...saved, defaultColor: NEW_VENUE_DEFAULT_COLOR } : saved;
       const { defaultLanguage, languages } = resolveInstalledStartingContentLanguages({
         country,
         area,

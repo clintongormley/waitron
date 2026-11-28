@@ -84,7 +84,6 @@ async function mount(overrides: Partial<DashboardApi> = {}, request?: DashboardA
       getProfile: async () => profile,
       getGoogleConfig: async () => ({ configured: false }),
       getMenuSettings: async () => ({
-        defaultProductVatClass: "general",
         defaultColor: null,
         dineInVatRate: "10.00",
       }),

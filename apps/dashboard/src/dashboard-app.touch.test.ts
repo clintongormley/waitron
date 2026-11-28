@@ -189,7 +189,6 @@ it.each<[number, number, "capped" | "page", number]>([
       listLibraryProducts: async () => products,
       listCategories: async () => [],
       getMenuSettings: async () => ({
-        defaultProductVatClass: "general",
         defaultColor: null,
         dineInVatRate: "10.00",
       }),

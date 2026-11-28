@@ -250,7 +250,6 @@ it("moves both captured menu settings rows and keeps the capture", () => {
       version: 1,
       revision: 1,
       doc: {
-        defaultProductVatClass: "reduced",
         defaultColor: "#abcced",
         starterUnitsCreated: true,
         defaultTakeawayVatRate: null,
@@ -262,7 +261,6 @@ it("moves both captured menu settings rows and keeps the capture", () => {
       version: 1,
       revision: 1,
       doc: {
-        defaultProductVatClass: "reduced",
         defaultColor: "#abcced",
         starterUnitsCreated: true,
         defaultTakeawayVatRate: null,

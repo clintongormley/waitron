@@ -240,7 +240,6 @@ const sections: SectionDetails[] = [
 function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
   const api = {
     getMenuSettings: vi.fn().mockResolvedValue({
-      defaultProductVatClass: "general",
       defaultColor: null,
       dineInVatRate: "10.00",
     }),
@@ -4551,7 +4550,6 @@ it("waits for the venue's dine-in VAT rate before enabling Add product", async (
   await el.updateComplete;
   expect(editor(el).open).toBe(false);
   resolve({
-    defaultProductVatClass: "reduced",
     defaultTakeawayVatRate: "10.00",
     defaultColor: null,
     takeawayVat: false,
@@ -4581,9 +4579,7 @@ it("paints All products' square, an uncategorised product and a new product's in
   };
   const api = Object.assign(
     stubApi({
-      getMenuSettings: vi
-        .fn()
-        .mockResolvedValue({ defaultProductVatClass: "general", defaultColor: "#b12525" }),
+      getMenuSettings: vi.fn().mockResolvedValue({ defaultColor: "#b12525" }),
       listProducts: vi.fn().mockResolvedValue([...products, loose]),
     }),
     { liveData },
@@ -4610,7 +4606,6 @@ it("paints All products' square, an uncategorised product and a new product's in
   expect(inherited()).toBe("rgb(177, 37, 37)");
 
   vi.mocked(api.getMenuSettings).mockResolvedValue({
-    defaultProductVatClass: "general",
     defaultTakeawayVatRate: "10.00",
     defaultColor: "#256bb1",
     takeawayVat: false,
@@ -4628,7 +4623,6 @@ it("reads the venue's default into a new editor without replacing an open draft"
   const api = Object.assign(
     stubApi({
       getMenuSettings: vi.fn().mockResolvedValue({
-        defaultProductVatClass: "general",
         defaultTakeawayVatRate: "4.00",
         defaultColor: null,
         takeawayVat: true,
@@ -4657,7 +4651,6 @@ it("reads the venue's default into a new editor without replacing an open draft"
   );
   await editor(el).updateComplete;
   vi.mocked(api.getMenuSettings).mockResolvedValue({
-    defaultProductVatClass: "general",
     defaultTakeawayVatRate: "21.00",
     defaultColor: null,
     takeawayVat: true,
@@ -4681,9 +4674,7 @@ it.each([true, false])(
   "hands the editor whether the venue's region charges takeaway its own VAT rate (%s)",
   async (takeawayVat) => {
     const api = stubApi({
-      getMenuSettings: vi
-        .fn()
-        .mockResolvedValue({ defaultProductVatClass: "general", defaultColor: null, takeawayVat }),
+      getMenuSettings: vi.fn().mockResolvedValue({ defaultColor: null, takeawayVat }),
     });
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);
@@ -4777,7 +4768,6 @@ it.each(["allergen.kinds_required", "allergen.invalid_kind"])(
 it("tells the product list and editor whether the region charges a takeaway class", async () => {
   const api = stubApi({
     getMenuSettings: vi.fn().mockResolvedValue({
-      defaultProductVatClass: "reduced",
       defaultColor: null,
       takeawayVat: true,
     }),

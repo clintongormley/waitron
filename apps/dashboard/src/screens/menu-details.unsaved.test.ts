@@ -54,7 +54,6 @@ for (const kind of ["menu", "section"] as const) {
         listLibraryProducts: async () => [],
         listCategories: async () => [],
         getMenuSettings: async () => ({
-          defaultProductVatClass: "general",
           defaultColor: null,
         }),
         getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
@@ -179,7 +178,7 @@ for (const succeeds of [true, false]) {
       listMenus: async () => [{ id: "menu", name: "Menu", active: true }],
       listLibraryProducts: async () => [],
       listCategories: async () => [],
-      getMenuSettings: async () => ({ defaultProductVatClass: "general", defaultColor: null }),
+      getMenuSettings: async () => ({ defaultColor: null }),
       getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
       getMenuStatuses: async () => ({ menu: { state: "unpublished", clashes: 0 } }),
       getMenuStatus: async () => ({ state: "unpublished", clashes: 0 }),

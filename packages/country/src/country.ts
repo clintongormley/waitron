@@ -179,7 +179,6 @@ export interface CountryPack {
   readonly defaultTimeZone: string;
   readonly timeZones: readonly string[];
   readonly timeZoneNames?: Readonly<Record<string, Readonly<Record<string, string>>>>;
-  readonly defaultProductVatClass?: string;
   readonly invoiceLocales: readonly string[];
   /** Resource locales can include display translations beyond the offered invoice locales. */
   readonly receiptLabels?: Readonly<Record<string, ReceiptLabels>>;

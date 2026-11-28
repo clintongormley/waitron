@@ -1,12 +1,6 @@
 export * from "./pricing.js";
 export type { PricingUnit } from "@waitron/shared";
-export {
-  localCalendarDate,
-  localToday,
-  VAT_CLASSES,
-  type VatClass,
-  type DatedRate,
-} from "@waitron/shared";
+export { localCalendarDate, localToday, type DatedRate } from "@waitron/shared";
 export { isProductOrdering, PRODUCT_ORDERINGS, type ProductOrdering } from "@waitron/shared";
 export * from "./units.js";
 export { customItemProduct } from "./custom-item-products.js";

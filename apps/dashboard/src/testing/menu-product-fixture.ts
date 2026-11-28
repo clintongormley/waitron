@@ -71,7 +71,6 @@ export function menuProductApi(product: Product = menuProduct): MenuProductApi {
     listOptionLists: async () => [],
     getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en", "es"] }),
     getMenuSettings: async () => ({
-      defaultProductVatClass: "general",
       defaultColor: null,
       defaultTakeawayVatRate: "10.00",
       dineInVatRate: "10.00",

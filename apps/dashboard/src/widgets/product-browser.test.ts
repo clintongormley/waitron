@@ -91,9 +91,7 @@ export async function mountBrowser(overrides: Partial<ProductBrowser> = {}) {
       ]),
     createCategory: vi.fn().mockResolvedValue(folder("new", "Juice", "d")),
     updateCategory: vi.fn().mockResolvedValue(folder("d", "Beverages", null)),
-    saveMenuDefaultColor: vi
-      .fn()
-      .mockResolvedValue({ defaultProductVatClass: "general", defaultColor: null }),
+    saveMenuDefaultColor: vi.fn().mockResolvedValue({ defaultColor: null }),
   } as unknown as DashboardApi;
   return (
     await mountWidget<ProductBrowser>("dashboard-product-browser", {
@@ -1870,11 +1868,7 @@ it.each([
   async (locale, heading) => {
     setLocale(locale);
     const el = await mountBrowser({ defaultColor: "#b12525" });
-    let finish!: (value: {
-      defaultProductVatClass: "general";
-      defaultTakeawayVatRate: "10.00";
-      defaultColor: string;
-    }) => void;
+    let finish!: (value: { defaultTakeawayVatRate: "10.00"; defaultColor: string }) => void;
     vi.mocked(el.api.saveMenuDefaultColor).mockImplementationOnce(
       () => new Promise((resolve) => (finish = resolve)),
     );
@@ -1893,7 +1887,6 @@ it.each([
     expect(vi.mocked(el.api.saveMenuDefaultColor).mock.calls).toStrictEqual([["#256bb1"]]);
     expect(chooserClosed(el)).toBe(false);
     finish({
-      defaultProductVatClass: "general",
       defaultTakeawayVatRate: "10.00",
       defaultColor: "#256bb1",
     });
