@@ -4,12 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { CORE_MIGRATIONS, readVenueClock, withTransaction, type Database } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { FiscalBackend } from "@waitron/fiscal";
-import {
-  seedSale,
-  seedSubstitution,
-  seedVenueWithSeries,
-  seedVoid,
-} from "@waitron/reporting/test/fixtures.js";
+import { seedSale, seedVenueWithSeries, seedVoid } from "@waitron/reporting/test/fixtures.js";
 import type { SaleId } from "@waitron/shared";
 import { mountTaxOfficeApi } from "./tax-office-api.js";
 import type { TaxOfficeMonthBuilds } from "./tax-office-month-builds.js";
@@ -60,7 +55,7 @@ const suite = useVenueDb({
       total: "7.70",
       lines: [{ vatRate: "10.00", lineTotal: "7.00" }],
     });
-    await sale("f3", {
+    await sale("f1b", {
       invoiceNumber: 4,
       issuedAt: at("04"),
       total: "13.20",
@@ -68,8 +63,6 @@ const suite = useVenueDb({
       counterpartyTaxId: "B98765432",
       counterpartyLegalName: "Casa Pepe",
     });
-    await seedSubstitution(db, { substitutionSaleId: ids.f3!, substitutedSaleId: ids.f2a! });
-    await seedSubstitution(db, { substitutionSaleId: ids.f3!, substitutedSaleId: ids.f2b! });
     await sale("f2c", {
       invoiceNumber: 5,
       issuedAt: at("05"),
@@ -194,7 +187,7 @@ describe("the tax office's invoice list", () => {
       ["A/7", "F2"],
       ["A/6", "R5"],
       ["A/5", "F2"],
-      ["A/4", "F3"],
+      ["A/4", "F1"],
       ...[[ids.f2a!, ["A/2", "F2"]] as const, [ids.f2b!, ["A/3", "F2"]] as const]
         .sort(([left], [right]) => (left < right ? 1 : -1))
         .map(([, row]) => row),
@@ -217,12 +210,6 @@ describe("the tax office's invoice list", () => {
       total: "12.10",
       corrects: [],
       cancelledAt: null,
-    });
-    expect(byNumber.get("A/4")).toMatchObject({
-      kind: "F3",
-      customerName: "Casa Pepe",
-      customerTaxId: "B98765432",
-      corrects: ["A/2", "A/3"],
     });
     expect(byNumber.get("A/6")).toMatchObject({
       kind: "R5",
@@ -258,7 +245,6 @@ describe("the tax office's invoice list", () => {
     ["a negative amount", "amount=-2.20", ["A/6"]],
     ["an operation date range", "operationFrom=2026-11-01&operationTo=2026-11-01", ["A/9", "A/8"]],
     ["an operation date from", "operationFrom=2026-11-10", ["A/10"]],
-    ["a kind", "kind=F3", ["A/4"]],
     ["a corrective kind", "kind=R5", ["A/9", "A/6"]],
     ["two filters together", "kind=F2&rate=10&amount=3.30", ["A/7"]],
   ])("narrows to %s", async (_name, filter, expected) => {
@@ -326,7 +312,7 @@ describe("the tax office's invoice list", () => {
   });
 
   it("continues a page from its cursor", async () => {
-    const { json } = await list(`${NOVEMBER}&afterAt=${at("04")}&afterId=${ids.f3}`);
+    const { json } = await list(`${NOVEMBER}&afterAt=${at("04")}&afterId=${ids.f1b}`);
     expect((json.rows as TaxOfficeInvoice[]).map((row) => row.number).sort()).toEqual([
       "A/1",
       "A/2",

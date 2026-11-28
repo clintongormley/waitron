@@ -24,7 +24,6 @@ import {
   seedNodeAndSeries,
   seedSale,
   seedVoid,
-  seedSubstitution,
   seedPurchaseInvoice,
   seedTender,
   seedBillPayment,
@@ -925,17 +924,6 @@ describe("accountant period selection", () => {
       total: "12.10",
       lines: [{ vatRate: "21.00", lineTotal: "10.00" }],
     });
-    const replacement = await seedSale(suite.db, venue, {
-      invoiceNumber: 3,
-      issuedAt: "2026-11-03T12:00:00.000Z",
-      total: "12.10",
-      counterpartyTaxId: "B12345674",
-      lines: [{ vatRate: "21.00", lineTotal: "10.00" }],
-    });
-    await seedSubstitution(suite.db, {
-      substitutionSaleId: replacement,
-      substitutedSaleId: ticket,
-    });
     await seedVoid(suite.db, { saleId: ticket }, "2026-12-05T12:34:56.789Z");
 
     const rows = (await list()).invoices;
@@ -1281,11 +1269,6 @@ describe("accountant period selection", () => {
       });
     const voided = await ticket(1, "21.78", "18.00");
     const kept = await ticket(2, "60.50", "50.00");
-    const fullInvoice = await ticket(3, "60.50", "50.00");
-    await seedSubstitution(suite.db, {
-      substitutionSaleId: fullInvoice,
-      substitutedSaleId: kept,
-    });
     const replacement = await seedSale(suite.db, venue, {
       invoiceNumber: 4,
       issuedAt: at("03"),
@@ -1294,8 +1277,7 @@ describe("accountant period selection", () => {
       replacesOriginal: true,
       lines: [{ vatRate: "21.00", lineTotal: "50.00" }],
     });
-    for (const saleId of [voided, fullInvoice, replacement])
-      await seedVoid(suite.db, { saleId }, at("05"));
+    for (const saleId of [voided, replacement]) await seedVoid(suite.db, { saleId }, at("05"));
 
     const rows = (await list()).invoices;
     expect(rows.map((row) => row.invoiceType)).toEqual(["F2", "F2", "replacement", "void"]);

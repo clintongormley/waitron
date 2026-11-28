@@ -1002,19 +1002,6 @@ it("draws no operation line for an invoice whose operation was on its issue day"
   expect(await tableText(el)).not.toContain(en["tax_office.operation_on"].replace(" {date}", ""));
 });
 
-it("names the simplified invoices a full invoice replaces", async () => {
-  const el = await mount({
-    listTaxOfficeInvoices: vi
-      .fn()
-      .mockResolvedValue(page([invoice({ kind: "F3", corrects: ["T/90", "T/91"] })])),
-  });
-  await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
-
-  expect(await tableText(el)).toContain(
-    en["tax_office.replaces"].replace("{numbers}", "T/90, T/91"),
-  );
-});
-
 it("shows the load message, not an empty list, when the read fails", async () => {
   const el = await mount({
     listTaxOfficeInvoices: vi.fn().mockRejectedValue({ code: "report.failed" }),

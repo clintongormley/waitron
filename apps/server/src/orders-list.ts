@@ -175,8 +175,7 @@ function rowsSql(filter: OrderListFilter, off: PendingOff): SQL {
   left join sale_settlements ss on ss.sale_id = s.id
   left join sale_voids sv on sv.sale_id = s.id
   left join persons op on op.id = s.operator_id
-  where s.working_order_id is null and s.corrects_sale_id is null
-    and not exists (select 1 from sale_substitutions sub where sub.substitution_sale_id = s.id)`;
+  where s.working_order_id is null and s.corrects_sale_id is null`;
 }
 
 interface RawRow extends Record<string, unknown> {
