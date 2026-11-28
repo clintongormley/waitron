@@ -413,13 +413,18 @@ describe("search and sorting", () => {
           .set({ createdAt: new Date(2026, 0, index + 1) })
           .where(eq(mediaImages.id, added[index]!.id));
       }
+      await tx.insert(products).values({
+        name: "Newest photo's dish",
+        unitPrice: 200,
+        image: added[3]!.filename,
+      });
       const { logger } = (tx as unknown as { session: { logger: Logger } }).session;
       const logQuery = vi.spyOn(logger, "logQuery");
       const result = await listImages(tx, { offset: 1, limit: 1 });
       const statements = [...logQuery.mock.calls];
       logQuery.mockRestore();
       expect(result.total).toBe(4);
-      expect(result.unusedTotal).toBe(4);
+      expect(result.unusedTotal).toBe(3);
       expect(result.images.map((image) => image.id)).toEqual([added[2]!.id]);
 
       const statement = datedImagePageQuery(tx, "desc", 1, 1).toSQL();
@@ -707,15 +712,13 @@ describe("input boundaries", () => {
         format: extension as "jpg" | "png" | "webp",
         bytes,
       });
-      await tx
-        .insert(mediaImages)
-        .values({
-          filename,
-          originalHash: filename.slice(0, 64),
-          names: { en: "Dish" },
-          width: 8,
-          height: 6,
-        });
+      await tx.insert(mediaImages).values({
+        filename,
+        originalHash: filename.slice(0, 64),
+        names: { en: "Dish" },
+        width: 8,
+        height: 6,
+      });
       expect(await readImageBytes(tx, filename)).toEqual({ bytes, contentType });
       expect(
         await readImageBytes(tx, filename.slice(0, 64) + (extension === "webp" ? ".jpg" : ".webp")),

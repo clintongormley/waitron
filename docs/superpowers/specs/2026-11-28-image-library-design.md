@@ -266,12 +266,10 @@ another screen uses `wt-file-input`'s compact form as a button, fix the compact 
 
 ### 5.1 Uses before paging
 
-The list route counts uses after it has cut out the page (`packages/media/src/images.ts`, around
-`listImages`: `page.map((row) => ({ ...row, usageCount: usage.get(row.filename) ?? 0 }))`). The
-Show filter needs the count before paging. `ImageQuery` gains `show: "all" | "unused" |
-"low_resolution"`, the server filters before `offset` and `limit`, and the answer gains
-`unusedTotal` (for "6 not used") alongside `total`. Keep the cost of a page read in view: work out
-the use counts for the whole library in one pass per request, not one query per photo.
+The list route counts uses across the library and applies `show: "all" | "unused" |
+"low_resolution"` before `offset` and `limit`. `total` counts photos after search and Show.
+`unusedTotal` counts unused photos that match the search. The route reads each kind of use once
+per request. The default date list pages in SQLite and reads filenames for the library totals.
 
 ### 5.2 Each photo's pixel size
 
@@ -280,6 +278,10 @@ rotation and resizing. Replacing a photo updates the two values. They travel in 
 transfer with the row and `LibraryImage` returns them. The server filter and the screen use the
 same rule, `min(width, height) < 800`. This schema change rebuilds the core starting migration
 (CLAUDE.md §3). Reseeding the demo fills in the sizes for its photos.
+
+**28 November, server review.** The watcher confirmed at 21:05 CET that the warning uses the stored
+size. A 4000 × 1500 upload becomes 1600 × 600 and appears under Low resolution. A larger upload with
+the same proportions still appears there.
 
 ### 5.3 Taking a photo
 
