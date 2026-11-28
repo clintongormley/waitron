@@ -146,10 +146,10 @@ const NOT_PERSONAL: ReadonlyMap<string, string> = new Map([
   ["table.short_name_taken.takenBy", "the name of the table holding the short name"],
   ["ticket.already_fired.stationName", "the name of a prep station"],
   ["ticket.already_started.stationName", "the name of a prep station"],
+  ["unit.name_taken.name", "the name of a unit"],
   ["zone.counter_has_tables.zoneName", "the name of a zone"],
   ["zone.name_taken.name", "the name of a zone"],
   ["zone.table_in_use.tableName", "the name of a table"],
-  ["unit.name_taken.name", "the name of a unit"],
 ]);
 
 interface RegistryType {
