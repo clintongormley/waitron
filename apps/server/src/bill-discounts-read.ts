@@ -136,6 +136,23 @@ function discountLinesFrom(rows: readonly DiscountSourceRow[]): BillDiscountLine
   });
 }
 
+/** Each of `billIds`' lines as `workOutBillDiscounts` takes them, by bill, in line order; a bill
+ * with no line is left out. */
+export async function readBillDiscountLines(
+  tx: Transaction,
+  billIds: readonly string[],
+): Promise<Map<string, BillDiscountLine[]>> {
+  const rows = await readDiscountRows(tx, [...billIds]);
+  const inputs = discountLinesFrom(rows);
+  const bills = new Map<string, BillDiscountLine[]>();
+  rows.forEach(({ workingOrderId }, at) => {
+    const lines = bills.get(workingOrderId);
+    if (lines === undefined) bills.set(workingOrderId, [inputs[at]!]);
+    else lines.push(inputs[at]!);
+  });
+  return bills;
+}
+
 /** {@link gatherHeldBills}' inputs alone. */
 export async function gatherBillDiscountInputs(
   tx: Transaction,

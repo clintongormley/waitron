@@ -691,6 +691,7 @@ async function movedItemsBack(
         await withSentOrderOpen(tx, sourceId, async () => {
           await moveOrderLines(tx, cfg, billId, sourceId, undefined, {
             actorId: failed.requestedBy,
+            discounts: "undo",
           });
           await bumpRevision(tx, [sourceId, billId]);
           await tx

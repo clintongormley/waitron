@@ -368,7 +368,8 @@ invoice fails to issue, the transaction rolls back and the discounts stay as the
    target costs after the ones before it. So a percentage on the whole bill is a percentage of
    the bill after the dishes' own discounts, and its set menus are worked out first (the owner's
    25 November example: "the set menus are worked out first, then the discount", lane B
-   `questions.md`, 20:02).
+   `questions.md`, 20:02). _(2026-11-28: a share of a bill arriving on an existing bill (plan D8)
+   is worked out after the set menus' and before the whole bill's.)_
 2. **How much.** A percentage: that percentage of what its target costs now, rounded half up to the
    cent, as today. An amount: the amount, cut down to what its target costs now (kind 3 in 6.6).
 3. **Shared over the target's lines** in proportion to what each is charged, by today's

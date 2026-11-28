@@ -120,6 +120,38 @@ export async function moveShare(
   return into;
 }
 
+/** Puts set-menu discount `id` on `billId`, on its row `setMenuLineId`, or on no row. */
+export async function placeSetMenuDiscount(
+  tx: Transaction,
+  id: string,
+  billId: string,
+  setMenuLineId: string | null,
+): Promise<void> {
+  await tx
+    .update(billDiscounts)
+    .set({ workingOrderId: billId, setMenuLineId })
+    .where(eq(billDiscounts.id, id));
+}
+
+/** Puts whole-bill discount `id` on `billId`. */
+export async function placeBillDiscount(
+  tx: Transaction,
+  id: string,
+  billId: string,
+): Promise<void> {
+  await tx.update(billDiscounts).set({ workingOrderId: billId }).where(eq(billDiscounts.id, id));
+}
+
+/** Puts discount `id`, held on a line (a dish's, an extra's, or a share of a bill, D8), on line
+ * `lineId`. */
+export async function placeLineDiscount(
+  tx: Transaction,
+  id: string,
+  lineId: string,
+): Promise<void> {
+  await tx.update(billDiscounts).set({ lineId }).where(eq(billDiscounts.id, id));
+}
+
 type Held = typeof billDiscounts.$inferSelect;
 
 const asPending = (row: Held, lineId: string, amount: number | null, id = row.id) =>

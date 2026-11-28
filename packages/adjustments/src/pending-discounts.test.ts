@@ -3,6 +3,8 @@ import type { Query } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   CORE_MIGRATIONS,
+  menus,
+  menuVersions,
   withTransaction,
   workingOrderLines,
   type Database,
@@ -17,6 +19,9 @@ import {
   deletePendingDiscounts,
   insertPendingDiscount,
   moveShare,
+  placeBillDiscount,
+  placeLineDiscount,
+  placeSetMenuDiscount,
   readPendingDiscounts,
   type NewPendingDiscount,
 } from "./pending-discounts.js";
@@ -70,6 +75,39 @@ async function lineOf(workingOrderId: string, quantity: number): Promise<string>
     })
     .returning({ id: workingOrderLines.id });
   return row!.id;
+}
+
+/** A Daily's own row on `workingOrderId`; returns the row's id and the menu's. */
+async function setMenuRow(workingOrderId: string): Promise<{ lineId: string; menuId: string }> {
+  const [menu] = await db.insert(menus).values({ name: "Daily" }).returning({ id: menus.id });
+  const [version] = await db
+    .insert(menuVersions)
+    .values({
+      menuId: menu!.id,
+      number: 1,
+      document: {} as never,
+      contentHash: "hash",
+      createdAt: new Date(),
+      createdBy: WAITER,
+    })
+    .returning({ id: menuVersions.id });
+  lineCount += 1;
+  const [row] = await db
+    .insert(workingOrderLines)
+    .values({
+      workingOrderId,
+      lineNo: lineCount,
+      name: "Daily",
+      descriptions: { es: "Daily" },
+      quantity: stringToThousandths("1"),
+      unitPriceGross: 2200,
+      lineTotal: 2200,
+      setMenuRole: "set_menu",
+      setMenuId: menu!.id,
+      setMenuVersionId: version!.id,
+    })
+    .returning({ id: workingOrderLines.id });
+  return { lineId: row!.id, menuId: menu!.id };
 }
 
 async function bill(): Promise<string> {
@@ -219,6 +257,54 @@ describe("pending-discounts: the store's writer of bill_discounts", () => {
     expect((await held([order])).map(({ id }) => id)).toEqual([kept]);
     await inTx((tx) => deletePendingDiscounts(tx, []));
     expect((await held([order])).map(({ id }) => id)).toEqual([kept]);
+  });
+
+  it("puts a whole-bill discount on another bill, the rest left where they were", async () => {
+    const from = await bill();
+    const to = await bill();
+    const moved = await give({ workingOrderId: from, ...amountOff(500) });
+    const kept = await give({ workingOrderId: from, position: 2 });
+    await inTx((tx) => placeBillDiscount(tx, moved, to));
+    expect(await held([from, to])).toEqual([
+      { id: kept, billId: from, amount: null, sharedFrom: null },
+      { id: moved, billId: to, amount: 500, sharedFrom: null },
+    ]);
+  });
+
+  it("puts a set-menu discount on another bill's row, and on no row", async () => {
+    const from = await bill();
+    const to = await bill();
+    const first = await setMenuRow(from);
+    const second = await setMenuRow(to);
+    const daily = { setMenuId: first.menuId, setMenuName: "Daily" };
+    const moved = await give({ workingOrderId: from, setMenuLineId: first.lineId, ...daily });
+    const placed = async () => {
+      const rows = await inTx((tx) => readPendingDiscounts(tx, [from, to]));
+      return rows.map(({ id, billId, setMenuLineId }) => ({ id, billId, setMenuLineId }));
+    };
+    await inTx((tx) => placeSetMenuDiscount(tx, moved, to, second.lineId));
+    expect(await placed()).toEqual([{ id: moved, billId: to, setMenuLineId: second.lineId }]);
+    await inTx((tx) => placeSetMenuDiscount(tx, moved, from, null));
+    expect(await placed()).toEqual([{ id: moved, billId: from, setMenuLineId: null }]);
+  });
+
+  it("puts a line's discount on another line of its bill, the rest left where they were", async () => {
+    const order = await bill();
+    const from = await burger(order);
+    const to = await burger(order);
+    const share = {
+      origin: "bill_share",
+      sharedFromBillName: "Table 4",
+      ...amountOff(200),
+    } as const;
+    const moved = await give({ lineId: from, ...share });
+    const kept = await give({ lineId: from, ...share, position: 2 });
+    await inTx((tx) => placeLineDiscount(tx, moved, to));
+    const rows = await inTx((tx) => readPendingDiscounts(tx, [order]));
+    expect(rows.map(({ id, lineId, amount }) => ({ id, lineId, amount }))).toEqual([
+      { id: moved, lineId: to, amount: 200 },
+      { id: kept, lineId: from, amount: 200 },
+    ]);
   });
 
   it("moves part of an amount into a new share, and the share back into it", async () => {

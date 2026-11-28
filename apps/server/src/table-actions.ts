@@ -3,6 +3,11 @@ import { diningTables, nowIso, parties, partyTables, workingOrders } from "@wait
 import type { Transaction } from "@waitron/db";
 import { AppError, MAX_GUEST_COUNT } from "@waitron/shared";
 import { moveCheckedDishes, resolveMoveLines } from "./bill-actions.js";
+import {
+  setMenuDiscountsArriving,
+  shareMovedDiscounts,
+  type MovedLines,
+} from "./bill-discounts-moves.js";
 import { storedOrderDining } from "./order-dining.js";
 import {
   readPartyBillIds,
@@ -445,13 +450,17 @@ export async function splitTable(
       await storedOrderDining(tx, looseSourceIds[0]!),
     );
     const before = await totalBeforeEdit(tx, cfg, newBill);
+    const moved: MovedLines[] = [];
     for (const { billId, transfers } of looseMoves) {
-      await moveCheckedDishes(tx, cfg, billId, newBill, transfers, {
+      const lineIds = await moveCheckedDishes(tx, cfg, billId, newBill, transfers, {
         actorId: options.operatorId,
         deferTarget: true,
       });
+      moved.push({ fromBillId: billId, lineIds });
     }
+    const setMenus = await setMenuDiscountsArriving(tx, newBill, moved);
     await regroupBills(tx, [newBill]);
+    await shareMovedDiscounts(tx, newBill, "into_new", moved, setMenus);
     await refuseOrderOverSimplifiedLimit(tx, cfg, newBill, before);
     await assertBillInvariant(tx, looseSourceIds);
     const left = await leaveParty(tx, newBill, "keep", { keepWaiting: true });

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import {
   adjustmentLines,
   adjustments,
@@ -8,7 +8,13 @@ import {
   policySnapshotOf,
   type NewPendingDiscount,
 } from "@waitron/adjustments";
-import { activityLog, sales, workingOrderLines, type Transaction } from "@waitron/db";
+import {
+  activityLog,
+  billDiscounts,
+  sales,
+  workingOrderLines,
+  type Transaction,
+} from "@waitron/db";
 import { inTx, lineIdOf, type AdjustmentVenue } from "./adjustment-venue.js";
 
 /** Who gives a discount: the complaint reason's id and the staff member asking. */
@@ -104,6 +110,27 @@ export function discountsHeldOn(venue: Pick<AdjustmentVenue, "db">, billId: stri
   return venue.db.all(sql`
     select id from bill_discounts where working_order_id = ${billId}
       or line_id in (select id from working_order_lines where working_order_id = ${billId})`);
+}
+
+/** Every discount row still held on `billId`, on the whole bill or on one of its lines, as a
+ * query the caller may join and order. */
+export function discountRowsHeldOn(tx: Transaction, billId: string) {
+  return tx
+    .select()
+    .from(billDiscounts)
+    .where(
+      or(
+        eq(billDiscounts.workingOrderId, billId),
+        inArray(
+          billDiscounts.lineId,
+          tx
+            .select({ id: workingOrderLines.id })
+            .from(workingOrderLines)
+            .where(eq(workingOrderLines.workingOrderId, billId)),
+        ),
+      ),
+    )
+    .$dynamic();
 }
 
 /**

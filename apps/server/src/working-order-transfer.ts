@@ -25,6 +25,12 @@ import {
 } from "@waitron/shared";
 import { or, eq, and, inArray, sql, isNull, isNotNull, exists } from "drizzle-orm";
 import { setImmediate as nextTurn } from "node:timers/promises";
+import {
+  giveSharesBack,
+  setMenuDiscountsArriving,
+  shareMovedDiscounts,
+  type DiscountMove,
+} from "./bill-discounts-moves.js";
 import { assertLinesKeptExcess, readBillExcess } from "./bill-payment-rows.js";
 import { copyAllergyWorkingTicks } from "./kitchen-allergy.js";
 import { copyKitchenJobLines, copyKitchenPrintLinks } from "./kitchen-ticket-links.js";
@@ -81,7 +87,9 @@ function modesMatch(
  * source's context onto the destination. The destination's regrouping may not raise what it holds
  * over its total (`bill.received_exceeds_total`); the source's balance is its caller's to check.
  * With `deferTarget`, the caller works out the destination's set menus and checks its
- * simplified-invoice limit itself, after its last move into it. A set menu's own comp or discount
+ * simplified-invoice limit itself, after its last move into it. `discounts` says how the source's
+ * whole-bill discounts, and the set menus' own discounts whose rows move, follow the lines;
+ * without it neither moves ({@link DiscountMove}). A set menu's own comp or discount
  * that a dish moved without it breaks comes off first, `dish_moved`, or with `paidAlone`
  * `dish_paid_alone` (D50).
  */
@@ -91,7 +99,12 @@ export async function moveOrderLines(
   fromTabId: string,
   toTabId: string,
   lineNos: number[] | undefined,
-  opts: { actorId?: string; deferTarget?: boolean; paidAlone?: boolean } = {},
+  opts: {
+    actorId?: string;
+    deferTarget?: boolean;
+    paidAlone?: boolean;
+    discounts?: DiscountMove;
+  } = {},
 ): Promise<string[]> {
   const deferTarget = opts.deferTarget === true;
   // A self-transfer would allocate line numbers that collide with the rows being moved.
@@ -196,8 +209,16 @@ export async function moveOrderLines(
       );
   }
   if (source.length > 0) {
-    await regroupBills(tx, deferTarget ? [fromTabId] : [fromTabId, toTabId]);
     const lineIds = source.map((line) => line.id);
+    const moved = [{ fromBillId: fromTabId, lineIds }];
+    const into = opts.discounts;
+    if (into === "undo") await giveSharesBack(tx, fromTabId, toTabId);
+    const arriving =
+      into === undefined
+        ? []
+        : await setMenuDiscountsArriving(tx, toTabId, moved, lineNos === undefined);
+    await regroupBills(tx, deferTarget ? [fromTabId] : [fromTabId, toTabId]);
+    if (into !== undefined) await shareMovedDiscounts(tx, toTabId, into, moved, arriving);
     await stampSentOrderNumber(tx, lineIds, from.orderNumber);
 
     await recordPortionEvents(tx, lineIds, {
@@ -373,8 +394,14 @@ export async function carveOffLines(
   fromTabId: string,
   toTabId: string,
   transfers: { lineNo: number; quantity?: string }[],
-  opts: { splitExtras?: boolean; actorId?: string; deferTarget?: boolean; paidAlone?: boolean },
-): Promise<{ splitLines: Map<string, SplitRow> }> {
+  opts: {
+    splitExtras?: boolean;
+    actorId?: string;
+    deferTarget?: boolean;
+    paidAlone?: boolean;
+    discounts?: DiscountMove;
+  },
+): Promise<{ splitLines: Map<string, SplitRow>; movedLineIds: string[] }> {
   return carveLines(tx, cfg, fromTabId, toTabId, transfers, opts);
 }
 
@@ -390,8 +417,9 @@ async function carveLines(
     actorId?: string;
     deferTarget?: boolean;
     paidAlone?: boolean;
+    discounts?: DiscountMove;
   },
-): Promise<{ splitLines: Map<string, SplitRow> }> {
+): Promise<{ splitLines: Map<string, SplitRow>; movedLineIds: string[] }> {
   // Every line, not only the named ones: which dishes carry modifiers needs the whole tab.
   const sourceRows = await tx
     .select({
@@ -517,6 +545,7 @@ async function carveLines(
           actorId: opts.actorId,
           deferTarget: opts.deferTarget,
           paidAlone: opts.paidAlone,
+          discounts: opts.discounts,
         })
       : [];
 
@@ -636,7 +665,7 @@ async function carveLines(
     await copyPendingDiscountsToParts(tx, carried);
   }
   if (fromTabId !== toTabId) await copyKitchenPrintLinks(tx, fromTabId, toTabId, movedLineIds);
-  return { splitLines };
+  return { splitLines, movedLineIds };
 }
 /**
  * Refuse `group.held_leaves_party` for the lowest-numbered of these lines whose group is held: a

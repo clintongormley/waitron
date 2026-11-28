@@ -12,6 +12,7 @@ import { readSplitOrderLabel } from "./receipt-order.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { requireBillEditors } from "./bill-editing.js";
+import { setMenusHeldWhole, type DiscountMove } from "./bill-discounts-moves.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import {
   carryMergeInvoice,
@@ -184,6 +185,7 @@ export async function mergeCheckedBills(
   const before = await readSentWork(tx, fromBillId);
   await moveOrderLines(tx, cfg, fromBillId, intoBillId, undefined, {
     actorId: known.operatorId,
+    discounts: "into_existing",
   });
   await moveDraftsToBill(
     tx,
@@ -205,7 +207,8 @@ export async function mergeCheckedBills(
 
 /**
  * The ids travel as one JSON value, so they take one bound value however many are named. A set
- * menu a comp or discount reduced goes too once every one of its dishes is named (D51).
+ * menu a comp or discount reduced, or one holding a discount of its own or a share of a bill (D8)
+ * still to be written, goes too once every one of its dishes is named (D51, spec 6.4).
  */
 export async function resolveMoveLines(
   tx: Transaction,
@@ -240,12 +243,14 @@ export async function resolveMoveLines(
   });
   assertDistinctTransferLines(billId, transfers);
   const menuIds = rows.filter((row) => row.setMenuRole === "set_menu").map((row) => row.id);
-  const { whole } = await setMenuDiscountsLeftBy(
-    tx,
-    billId,
-    rows.filter((row) => row.setMenuRole === "dish").map((row) => row.id),
-  );
-  const wholeIds = whole.map(({ setMenuLineId }) => setMenuLineId);
+  const dishIds = rows.filter((row) => row.setMenuRole === "dish").map((row) => row.id);
+  const { whole } = await setMenuDiscountsLeftBy(tx, billId, dishIds);
+  const wholeIds = [
+    ...new Set([
+      ...whole.map(({ setMenuLineId }) => setMenuLineId),
+      ...(await setMenusHeldWhole(tx, billId, dishIds)),
+    ]),
+  ];
   menuIds.push(...wholeIds);
   if (menuIds.length > 0) {
     const named = new Set(transfers.map(({ lineNo }) => lineNo));
@@ -416,6 +421,7 @@ export async function moveDishes(
   await moveCheckedDishes(tx, cfg, fromBillId, destinationId, transfers, {
     actorId: command.operatorId,
     paidAlone: options.paidAlone,
+    discounts: toBillId === null ? "into_new" : "into_existing",
   });
   if (options.sourceMayBeOverpaid !== true) await assertBillInvariant(tx, [fromBillId]);
   if (before !== null) await enqueueMovedSlips(tx, cfg, before, destinationId);
@@ -433,8 +439,14 @@ export async function moveCheckedDishes(
   fromBillId: string,
   toBillId: string,
   transfers: Transfers,
-  options: { actorId: string; deferTarget?: boolean; paidAlone?: boolean },
-): Promise<void> {
-  await carveOffLines(tx, cfg, fromBillId, toBillId, transfers, options);
+  options: {
+    actorId: string;
+    deferTarget?: boolean;
+    paidAlone?: boolean;
+    discounts?: DiscountMove;
+  },
+): Promise<string[]> {
+  const { movedLineIds } = await carveOffLines(tx, cfg, fromBillId, toBillId, transfers, options);
   await bumpRevision(tx, [fromBillId, toBillId]);
+  return movedLineIds;
 }

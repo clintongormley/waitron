@@ -337,14 +337,14 @@ function refuseValue(discount: PendingBillDiscount): void {
   if (wrong) throw new RangeError(`discount ${discount.id}'s value does not fit its action`);
 }
 
-/** Spec 7.2's order, with a share of a bill (plan D8) in the dishes' step: extras, then dishes and
- * shares of a bill, then set menus, then the bill. */
+/** Spec 7.2's order, with a share of a bill (plan D8) after the set menus, where the move worked it
+ * out: extras, then dishes, then set menus, then shares of a bill, then the bill. */
 function stepOf(discount: PendingBillDiscount, lineOf: (id: string) => BillDiscountLine): number {
   const { target } = discount;
-  if (target.kind === "bill") return 4;
+  if (target.kind === "bill") return 5;
+  if (discount.origin === "bill_share") return 4;
   if (target.kind === "set_menu") return 3;
-  const line = lineOf(target.lineId);
-  return line.parentLineId !== null && discount.origin === "given" ? 1 : 2;
+  return lineOf(target.lineId).parentLineId !== null ? 1 : 2;
 }
 
 const targetKey = (target: BillDiscountTarget) =>
