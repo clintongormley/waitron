@@ -2,6 +2,9 @@ import type { CustomerMenuPhotoSize, PublicGuestMenu } from "@waitron/shared";
 
 export interface PreparedMenuAppearance {
   scheme: "light" | "dark";
+  logoImage?: string;
+  uppercaseNames?: boolean;
+  dishLines?: boolean;
   tokens: Readonly<Record<string, string>>;
 }
 

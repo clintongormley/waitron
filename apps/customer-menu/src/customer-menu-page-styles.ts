@@ -13,11 +13,14 @@ export const customerMenuPageStyles = [
       --wt-menu-heading-color: var(--wt-color-primary-text);
       --wt-menu-heading-font: var(--wt-font-family);
       --wt-menu-heading-weight: initial;
+      --wt-menu-text-font-adjust: none;
+      --wt-menu-heading-font-adjust: none;
       --wt-menu-entry-weight: var(--wt-font-weight-bold);
       --wt-menu-current-section-text: var(--wt-color-primary-text);
       background: var(--wt-color-bg);
       color: var(--wt-color-text);
       font-family: var(--wt-font-family);
+      font-size-adjust: var(--wt-menu-text-font-adjust);
       font-size: var(--wt-font-size-md);
       padding: var(--menu-padding);
       border: 1px solid var(--wt-color-border);
@@ -34,8 +37,16 @@ export const customerMenuPageStyles = [
       display: grid;
       gap: var(--wt-space-3);
     }
+    .title-row .menu-logo {
+      flex: none;
+      inline-size: calc(var(--wt-space-6) * 3);
+      block-size: calc(var(--wt-space-6) * 2);
+      object-fit: contain;
+      border-radius: 0;
+    }
     header .menu-title {
       margin: 0;
+      margin-inline-end: auto;
       font-size: calc(1.65 * var(--wt-font-size-xl));
     }
     .title-row {
@@ -126,6 +137,7 @@ export const customerMenuPageStyles = [
     .section-title,
     .subheading {
       font-family: var(--wt-menu-heading-font);
+      font-size-adjust: var(--wt-menu-heading-font-adjust);
     }
     .menu-title,
     .section-title {
@@ -170,6 +182,13 @@ export const customerMenuPageStyles = [
       align-content: start;
       align-items: start;
       gap: var(--wt-space-3);
+    }
+    article[data-dish-lines] .dish:has(+ .dish) {
+      border-block-end: 1px solid var(--wt-color-border);
+      padding-block-end: var(--wt-space-3);
+    }
+    article[data-uppercase-names] :is(.entry-name, .detail .menu-title) {
+      text-transform: uppercase;
     }
     .entry-name,
     .set-price {

@@ -1,7 +1,7 @@
 import {
   CUSTOMER_MENU_PHOTO_SIZES,
   isCustomerMenuAddress,
-  type CustomerMenuAppearance,
+  type CustomerMenuStyleAppearance,
   type CustomerMenuOnlineSettings,
   type CustomerMenuStyle,
   type CustomerMenuPhotoSize,
@@ -269,7 +269,7 @@ export class MenuOnlineSave implements ReactiveController {
   #menuId: string | null = null;
   #generation = 0;
   #saved: CustomerMenuOnlineSettings | null = null;
-  #pickedStyle?: { id: string | null; appearance: CustomerMenuAppearance };
+  #pickedStyle?: { id: string | null; appearance: CustomerMenuStyleAppearance };
   #scope?: DraftScope<boolean>;
   #refusal: unknown;
   #loadFailed = false;
@@ -382,14 +382,14 @@ export class MenuOnlineSave implements ReactiveController {
     return this.#saved?.styleId;
   }
 
-  get draftAppearance(): CustomerMenuAppearance | undefined {
+  get draftAppearance(): CustomerMenuStyleAppearance | undefined {
     const id = this.draft?.styleId;
     return id !== this.savedStyleId && this.#pickedStyle?.id === id
       ? this.#pickedStyle?.appearance
       : undefined;
   }
 
-  defaultStyleChanged(appearance: CustomerMenuAppearance): void {
+  defaultStyleChanged(appearance: CustomerMenuStyleAppearance): void {
     if (this.draft?.styleId === null) {
       this.#pickedStyle = { id: null, appearance };
       this.host.requestUpdate();

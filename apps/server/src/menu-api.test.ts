@@ -4836,7 +4836,7 @@ describe("publishing a menu", () => {
     expect(await versionsOf(menuId)).toEqual(before);
   });
 
-  it("refuses customer style edits without menu permission and refuses a logo on save", async () => {
+  it("refuses customer style edits without menu permission and rejects an unknown style field", async () => {
     const app = mountApp();
     const menuId = await createMenuVia(app, "Customer style permissions");
     const path = `/management-api/menus/${menuId}/customer-style`;

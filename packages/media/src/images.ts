@@ -15,6 +15,7 @@ import {
   recordActivity,
   menus,
   customThemes,
+  customerMenuStyles,
   products,
   type Transaction,
   mediaBlobs,
@@ -54,10 +55,6 @@ export interface ImageRecord extends ImageMetadataInput {
   originalFilename: string | null;
   width: number;
   height: number;
-  /** How many products (variants among them), sections, include folders, live or queued menu
-   * versions, receipt logos and theme logos reference this photo. `readImage` uses
-   * `listImageUsagesForFilename` and `listImages` uses `countUsages`; the counters must stay in step
-   * or the library shows a free photo that then refuses to delete. */
   usageCount: number;
 }
 export type ImageUsage =
@@ -110,7 +107,8 @@ export type ImageUsage =
     }
   | { kind: "department_receipt"; id: string; name: string; active: boolean }
   /** A theme naming the photo as its light or dark logo, or both: one use per theme. */
-  | { kind: "theme_logo"; id: string; name: string };
+  | { kind: "theme_logo"; id: string; name: string }
+  | { kind: "customer_menu_style"; id: string; name: string };
 const folderImage = sectionMembers.folderImage;
 const includedRoots = alias(sections, "included_roots");
 const includedMenus = alias(menus, "included_menus");
@@ -253,6 +251,11 @@ async function listImageUsagesForFilename(
     .from(customThemes)
     .where(or(eq(customThemes.logoLightImage, filename), eq(customThemes.logoDarkImage, filename)))
     .orderBy(customThemes.nameKey, customThemes.id);
+  const customerStyles = await tx
+    .select({ id: customerMenuStyles.id, name: customerMenuStyles.name })
+    .from(customerMenuStyles)
+    .where(eq(customerMenuStyles.logoImage, filename))
+    .orderBy(customerMenuStyles.nameKey, customerMenuStyles.id);
   const usage = ({
     parentId,
     parentName,
@@ -282,6 +285,7 @@ async function listImageUsagesForFilename(
     ),
     ...departmentRows.map((row): ImageUsage => ({ kind: "department_receipt", ...row })),
     ...themeRows.map((row): ImageUsage => ({ kind: "theme_logo", ...row })),
+    ...customerStyles.map((row): ImageUsage => ({ kind: "customer_menu_style", ...row })),
   ];
 }
 
@@ -567,10 +571,6 @@ export async function listImages(
 }
 
 /**
- * How many products (variants among them), sections, include folders, live or queued menu versions,
- * receipt logos and theme logos name each photo. A theme naming one photo as both its light
- * and dark logo counts once.
- *
  * The reads count the sources `listImageUsages` lists, and a source added there is added here too
  * — or the library shows a free photo that then refuses to delete. They are separate statements on
  * one transaction and are awaited in turn, never `Promise.all` (`CLAUDE.md` §3).
@@ -617,6 +617,12 @@ async function countUsages(tx: Transaction): Promise<Map<string, number>> {
     .where(or(isNotNull(customThemes.logoLightImage), isNotNull(customThemes.logoDarkImage)))) {
     tally(row.light);
     if (row.dark !== row.light) tally(row.dark);
+  }
+  for (const row of await tx
+    .select({ image: customerMenuStyles.logoImage })
+    .from(customerMenuStyles)
+    .where(isNotNull(customerMenuStyles.logoImage))) {
+    tally(row.image);
   }
   return counts;
 }

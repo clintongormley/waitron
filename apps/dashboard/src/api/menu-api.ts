@@ -13,7 +13,7 @@ import type {
   MenuHomeSaveResult,
   MenuStatus,
   MenuPreview,
-  CustomerMenuAppearance,
+  CustomerMenuStyleAppearance,
   CustomerMenuOnlineSettings,
   CustomerMenuPreview,
   CustomerMenuStyle,
@@ -265,7 +265,7 @@ export class MenuApi {
   saveCustomerStyle(
     id: string,
     styleId: string,
-    appearance: CustomerMenuAppearance,
+    appearance: CustomerMenuStyleAppearance,
     name?: string,
   ): Promise<CustomerMenuStyle> {
     return this.#request(

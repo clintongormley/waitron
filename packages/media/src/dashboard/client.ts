@@ -47,7 +47,8 @@ export type ImageUsage =
       activatesAt: string;
     }
   | { kind: "department_receipt"; id: string; name: string; active: boolean }
-  | { kind: "theme_logo"; id: string; name: string };
+  | { kind: "theme_logo"; id: string; name: string }
+  | { kind: "customer_menu_style"; id: string; name: string };
 export interface ImageQuery {
   search: string;
   language: string;

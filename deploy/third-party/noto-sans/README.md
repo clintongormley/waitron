@@ -1,4 +1,4 @@
-# Noto Sans for invoice pages
+# Noto Sans
 
 Invoice PDFs embed this font, and invoice raster pages draw its glyph outlines. The file is the
 unmodified variable Noto Sans TTF from Google's fonts repository, at commit
@@ -31,3 +31,19 @@ Bold font SHA-256: `87cb2d84472a7d66da659ee47b6cdb9552326e8c128245231f191b6ac725
 The archive's `OFL.txt` is byte for byte the `OFL.txt` here (`cmp`, 2026-11-23). The source font
 lives at `apps/server/src/assets/invoice-noto-sans-bold.ttf` and is built and shipped beside the
 regular face, at `/app/assets/invoice-noto-sans-bold.ttf` in the image.
+
+## Customer menu web subset
+
+Build `apps/customer-menu/src/assets/menu-noto-sans.woff2` from the pinned invoice TTF above.
+The Latin and Latin Extended subset is 172,376 bytes. Its SHA-256 is
+`b8aefb40f77cf2f91c0b97b538c57da1e645c930b7bfbade4a6fb35fc7273888`.
+
+```sh
+uv run --no-project --python 3.13.12 --with fonttools==4.61.1 --with brotli==1.2.0 \
+  pyftsubset apps/server/src/assets/invoice-noto-sans.ttf \
+  --unicodes=U+0000-00FF,U+0100-024F,U+0300-036F,U+1E00-1EFF,U+2000-206F,U+20AC \
+  --flavor=woff2 --output-file=apps/customer-menu/src/assets/menu-noto-sans.woff2
+```
+
+Vite gives the subset a content-hashed name in the customer menu build. The same subset also
+ships in the dashboard build for the customer menu preview. Both use the notice in `OFL.txt`.

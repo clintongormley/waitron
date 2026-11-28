@@ -43,6 +43,54 @@ afterEach(async () => {
 });
 
 describe("Customer menu page", () => {
+  it("applies optional capitals to dish names without changing their text", async () => {
+    const { customer } = await openMenu(published().menu);
+    const name = customer.shadowRoot!.querySelector(".dish .entry-name")!;
+    customer.appearance = prepared({ uppercaseNames: true });
+    await customer.updateComplete;
+    expect(name.textContent?.trim()).toBe("Roast pepper");
+    expect(getComputedStyle(name).textTransform).toBe("uppercase");
+    customer.appearance = prepared({ uppercaseNames: false });
+    await customer.updateComplete;
+    expect(getComputedStyle(name).textTransform).toBe("none");
+  });
+
+  it("shows a line below a dish only while dish lines are enabled", async () => {
+    const { customer } = await openMenu(published().menu);
+    const [row, last] = customer.shadowRoot!.querySelectorAll(".dish");
+    expect(getComputedStyle(row!).borderBlockEndStyle).toBe("none");
+    customer.appearance = prepared({ dishLines: true });
+    await customer.updateComplete;
+    expect(getComputedStyle(row!).borderBlockEndStyle).toBe("solid");
+    expect(getComputedStyle(last!).borderBlockEndStyle).toBe("none");
+  });
+
+  it("loads the bundled Noto Sans only where it was chosen", async () => {
+    const { customer } = await openMenu(published().menu);
+    customer.appearance = prepared({ textFont: "noto-sans", headingFont: "serif" });
+    await customer.updateComplete;
+    const article = customer.shadowRoot!.querySelector("article")!;
+    expect(getComputedStyle(article).fontFamily).toContain("Waitron Menu Noto Sans");
+    expect(getComputedStyle(article.querySelector("h2")!).fontFamily).toContain("Georgia");
+    const fonts = await document.fonts.load('600 16px "Waitron Menu Noto Sans"', "Menú del día");
+    expect(fonts.map(({ status }) => status)).toEqual(["loaded"]);
+  });
+
+  it("draws the selected header logo even when dish photos are off", async () => {
+    const { customer } = await openMenu(published().menu);
+    const logoImage = `${"cd".repeat(32)}.png`;
+    customer.photos = "none";
+    customer.appearance = prepared({ logoImage });
+    await customer.updateComplete;
+    const logo = customer.shadowRoot!.querySelector("header img");
+    expect(logo?.getAttribute("src")).toBe(photo);
+    expect(logo?.getAttribute("alt")).toBe("");
+    expect(customer.shadowRoot!.querySelector(".dish img")).toBeNull();
+    customer.appearance = prepared({});
+    await customer.updateComplete;
+    expect(customer.shadowRoot!.querySelector("header img")).toBeNull();
+  });
+
   it("uses the supplied heading and text fonts independently and clears them with the style", async () => {
     const { customer } = await openMenu(published().menu);
     const article = customer.shadowRoot!.querySelector("article")!;
@@ -657,7 +705,12 @@ describe("Customer menu page", () => {
     "keeps the standalone menu and its details accessible in %s",
     async (theme) => {
       const { customer, host } = await openMenu(published().menu, theme, true);
-      customer.appearance = prepared(menuAppearances[theme]);
+      customer.appearance = prepared({
+        ...menuAppearances[theme],
+        uppercaseNames: true,
+        dishLines: true,
+        logoImage: `${"cd".repeat(32)}.png`,
+      });
       await customer.updateComplete;
       const canvas = customer.shadowRoot!.querySelector<HTMLElement>("article")!;
       await expectNoA11yViolations(host);

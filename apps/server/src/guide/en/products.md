@@ -420,8 +420,10 @@ within **Customer menu**.
 Choose **Change…** in **Style** to try a style in the preview. Choose **Use style**, then
 **Save** on the tab to apply it. Choose **Use venue default** to follow the venue’s default style.
 
-After editing colours or fonts, check which other menus share the style before choosing
-**Save style**. If you picked a different style, save the tab to apply your choice. Choose
+Choose **Add a logo** to pick an image from the library. The logo stays visible when you turn
+dish photos off. Use **Dish names** and **Lines** to try capitals or lines between dishes. You can
+choose Noto Sans for the headings, the text, or both. Before choosing **Save style**, check which
+other menus share the style. If you picked a different style, save the tab to apply your choice. Choose
 **Save as new style…** to name a separate style and apply it to this menu straight away. You can
 change styles without publishing the menu again.
 

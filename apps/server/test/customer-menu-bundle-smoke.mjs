@@ -21,7 +21,10 @@ const snapshot = {
   address: "lunch",
   defaultLanguage: "en",
   photos: "large",
-  appearance: prepareMenuAppearance(SERVER_THEME_DEFAULTS, menuAppearances.dark),
+  appearance: prepareMenuAppearance(SERVER_THEME_DEFAULTS, {
+    ...menuAppearances.dark,
+    headingFont: "noto-sans",
+  }),
   menu: published().menu,
   photoUrls: { [photoReference]: photoUrl },
 };
@@ -69,6 +72,11 @@ try {
     errors.push(`Unexpected customer menu request: ${request.method()} ${url}`);
     return route.abort();
   });
+  const fontResponse = page.waitForResponse((response) =>
+    /^\/_customer-menu\/assets\/menu-noto-sans-[^/]+\.woff2$/.test(
+      new URL(response.url()).pathname,
+    ),
+  );
   const photoRequest = page.waitForRequest(origin + photoUrl);
   await page.goto(origin + path, { waitUntil: "domcontentloaded", timeout: 15_000 });
   await page
@@ -87,6 +95,15 @@ try {
     assert(response.ok(), icon);
     assert.match(response.headers()["content-type"], /^image\//, icon);
   }
+  const font = await fontResponse;
+  assert(font.ok(), font.url());
+  assert.match(font.headers()["content-type"], /^font\/woff2/);
+  const fontStatuses = await page.evaluate(async () =>
+    (await document.fonts.load('600 24px "Waitron Menu Noto Sans"', "Menú del día")).map(
+      ({ status }) => status,
+    ),
+  );
+  assert.deepEqual(fontStatuses, ["loaded"]);
   const photo = page.locator(`img[src="${photoUrl}"]`);
   await photo.waitFor();
   await photo.evaluate((image) => {
@@ -96,7 +113,9 @@ try {
   releasePhoto.resolve();
   await photo.evaluate((image) => image.decode());
   assert.deepEqual(errors, []);
-  log("Built customer menu rendered before its published photo was released.");
+  log(
+    "Built customer menu loaded its hashed Noto Sans font and rendered before its published photo was released.",
+  );
 } finally {
   releasePhoto.resolve();
   try {

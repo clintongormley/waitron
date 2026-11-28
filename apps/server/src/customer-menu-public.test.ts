@@ -32,7 +32,8 @@ import {
   writeContentLanguages,
 } from "@waitron/menu";
 import * as menuPackage from "@waitron/menu";
-import { AppError } from "@waitron/shared";
+import { AppError, type CustomerMenuPhotoSize } from "@waitron/shared";
+import { eq } from "drizzle-orm";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createCustomerMenuApp, startCustomerMenuListener } from "./customer-menu-public.js";
 import { mintSelfSignedServerCert } from "./self-signed-cert.js";
@@ -46,7 +47,7 @@ async function fixture(
   {
     inSection = false,
     photos = online.photos,
-  }: { inSection?: boolean; photos?: "small" | "large" } = {},
+  }: { inSection?: boolean; photos?: CustomerMenuPhotoSize } = {},
 ) {
   await installChangeFeed(suite.db, [
     ...CORE_CHANGE_SOURCES,
@@ -90,6 +91,37 @@ async function fixture(
   onTestFinished(() => view.close());
   return { menu, person, photo, view };
 }
+
+it("serves only the chosen logo with dish photos off, then withdraws it", async () => {
+  const { menu, photo, view } = await fixture(true, { photos: "none" });
+  const logo = await samplePreparedImage({ width: 42 });
+  const filename = await withTransaction(suite.db, async (tx) => {
+    const { image } = await uploadImage(tx, { image: logo, names: { en: "Logo" } });
+    await tx
+      .update(customerMenuStyles)
+      .set({ logoImage: image.filename })
+      .where(eq(customerMenuStyles.isDefault, true));
+    return image.filename;
+  });
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    view,
+    async () => true,
+    () => {},
+  );
+  const snapshot = (await view.read()).menus.get("lunch")?.get("en");
+  expect(snapshot?.appearance?.logoImage).toBe(filename);
+  expect(snapshot?.photoUrls[photo!.filename]).toBeUndefined();
+  const logoUrl = snapshot!.photoUrls[filename]!;
+  expect(logoUrl).toMatch(/^\/_customer-menu\/photos\//);
+  const response = await ask(app, logoUrl);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toBe("image/webp");
+  await withTransaction(suite.db, (tx) =>
+    saveCustomerMenuOnlineSettings(tx, menu.id, { ...online, enabled: false }),
+  );
+  expect((await ask(app, logoUrl)).status).toBe(404);
+});
 
 it("redraws the published text after a new edition and removes an address switched off", async () => {
   const { menu, person, view } = await fixture();

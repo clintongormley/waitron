@@ -1,3 +1,4 @@
+import "./customer-menu-font.css";
 import {
   ALLERGEN_CODES,
   DIETARY_LABELS,
@@ -601,9 +602,14 @@ export class CustomerMenuPage extends LitElement {
       </div>`;
     const photo = detail?.member.kind === "product" ? detail.member.image : null;
     const detailImage = this.#photo(photo);
+    const logoImage = this.appearance?.logoImage;
+    const logo =
+      logoImage && MEDIA_FILENAME.test(logoImage) ? this.photoSource?.(logoImage) : undefined;
     return html`<article
       lang=${menu.language}
       data-theme=${this.appearance?.scheme ?? "light"}
+      ?data-uppercase-names=${this.appearance?.uppercaseNames === true}
+      ?data-dish-lines=${this.appearance?.dishLines === true}
       style=${styleMap(this.appearance?.tokens ?? {})}
     >
       ${
@@ -629,6 +635,7 @@ export class CustomerMenuPage extends LitElement {
       <div ?hidden=${detail !== undefined}>
         <header>
           <div class="title-row">
+            ${logo ? html`<img class="menu-logo" src=${logo} alt="" fetchpriority="high" />` : nothing}
             ${staticHtml`<${titleTag} class="menu-title">${menu.name}</${titleTag}>`}
             <slot name="header-actions"></slot>
           </div>

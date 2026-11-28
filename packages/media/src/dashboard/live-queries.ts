@@ -9,5 +9,6 @@ export const QUERY_DEPENDENCIES = {
     "menu_version_images",
     "departments",
     "custom_themes",
+    "customer_menu_styles",
   ],
 } as const;

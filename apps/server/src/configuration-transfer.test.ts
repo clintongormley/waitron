@@ -1988,16 +1988,23 @@ it("round-trips the edited customer menu style and its menu reference", async ()
     db: suite.db,
     modules: ALL_MODULES,
   });
-  const appearance = { pageColor: "#fbf7ef", headingFont: "serif" } as const;
+  const appearance = {
+    pageColor: "#fbf7ef",
+    headingFont: "noto-sans",
+    uppercaseNames: true,
+    dishLines: true,
+  } as const;
+  const preparedLogo = await samplePreparedImage({ width: 42 });
   const sourceStyle = await withTransaction(suite.db, async (tx) => {
+    const { image } = await uploadImage(tx, { image: preparedLogo, names: { es: "Logo" } });
     const [style] = await tx
       .update(customerMenuStyles)
-      .set({ appearance })
+      .set({ appearance, logoImage: image.filename })
       .where(eq(customerMenuStyles.isDefault, true))
       .returning({ id: customerMenuStyles.id });
     const menu = await createMenu(tx, { name: "Customer style menu" });
     await tx.update(menus).set({ customerMenuStyleId: style!.id }).where(eq(menus.id, menu.id));
-    return style!.id;
+    return { id: style!.id, logo: image.filename };
   });
   const versions = await schemaVersionsByModule({ venue: suite.db, node: suite.node }, ALL_MODULES);
   const bundle = await buildConfigurationBundle(
@@ -2008,7 +2015,12 @@ it("round-trips the edited customer menu style and its menu reference", async ()
     versions,
   );
   expect(bundle.tables.customer_menu_styles).toMatchObject([
-    { id: sourceStyle, appearance: JSON.stringify(appearance), is_default: 1 },
+    {
+      id: sourceStyle.id,
+      logo_image: sourceStyle.logo,
+      appearance: JSON.stringify(appearance),
+      is_default: 1,
+    },
   ]);
   await applyVenue(planVenue(venue("B88776655"), ALL_MODULES), {
     db: targetSuite.db,
@@ -2017,8 +2029,9 @@ it("round-trips the edited customer menu style and its menu reference", async ()
   });
   const styles = await targetSuite.db.select().from(customerMenuStyles);
   expect(styles).toHaveLength(1);
-  expect(styles[0]!.id).not.toBe(sourceStyle);
+  expect(styles[0]!.id).not.toBe(sourceStyle.id);
   expect(styles[0]!.appearance).toEqual(appearance);
+  expect(styles[0]!.logoImage).toBe(sourceStyle.logo);
   const [menu] = await targetSuite.db
     .select()
     .from(menus)

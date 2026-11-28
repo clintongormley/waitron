@@ -51,19 +51,27 @@ export interface PublicGuestMenu {
   members: GuestMember[];
 }
 
+export type CustomerMenuFont = "system" | "serif" | "noto-sans";
+
 export interface CustomerMenuAppearance {
   readonly pageColor?: string;
   readonly textColor?: string;
   readonly headingColor?: string;
-  readonly headingFont?: "system" | "serif";
-  readonly textFont?: "system" | "serif";
+  readonly headingFont?: CustomerMenuFont;
+  readonly textFont?: CustomerMenuFont;
+  readonly uppercaseNames?: boolean;
+  readonly dishLines?: boolean;
 }
+
+export type CustomerMenuStyleAppearance = CustomerMenuAppearance & {
+  readonly logoImage?: string | null;
+};
 
 export interface CustomerMenuStyle {
   id: string;
   isDefault: boolean;
   name: string;
-  appearance: CustomerMenuAppearance;
+  appearance: CustomerMenuStyleAppearance;
   affectedMenus: { id: string; name: string }[];
   defaultMenus?: { id: string; name: string }[];
 }
@@ -73,7 +81,7 @@ export type CustomerMenuStyleCommand =
 
 export type CustomerMenuPreview =
   | { state: "unpublished" }
-  | { state: "published"; menu: PublicGuestMenu; appearance?: CustomerMenuAppearance };
+  | { state: "published"; menu: PublicGuestMenu; appearance?: CustomerMenuStyleAppearance };
 
 export const CUSTOMER_MENU_PHOTO_SIZES = ["none", "small", "large"] as const;
 export type CustomerMenuPhotoSize = (typeof CUSTOMER_MENU_PHOTO_SIZES)[number];

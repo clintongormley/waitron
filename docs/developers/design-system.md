@@ -6402,8 +6402,10 @@ Settings. In the narrow editor, Computer can scroll inside the preview to show i
 Phone uses the narrower canvas. The language picker changes the content and
 its price formatting. Search matches displayed dish and set-menu names. Top-level section links
 remain visible while scrolling and underline the current section. The preview and
-`apps/customer-menu` share a renderer that accepts page, text and heading colours and separate
-typefaces for headings and text. The page colour also fills the menu's cards and fields. The heading
+`apps/customer-menu` share a renderer that accepts a library logo, page, text and heading colours,
+and separate System, Serif or Noto Sans typefaces for headings and text. The logo stays visible
+when dish photos are off. **Dish names** changes the display to capitals while preserving the
+published text. **Lines** adds rules between dishes. The page colour also fills the menu's cards and fields. The heading
 colour supplies the accent from which the renderer derives the section underline, set-menu border
 and control colours. The page colour sets the canvas's light or dark scheme, independently of the
 dashboard. A menu with no appearance or an unsupported colour or typeface uses Waitron's built-in

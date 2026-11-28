@@ -5,7 +5,7 @@ import {
   writeCustomerMenuStyle,
 } from "@waitron/menu";
 import { readRawJsonBody, requireManagementSession, type Logger } from "@waitron/server-kit";
-import type { CustomerMenuStyleCommand } from "@waitron/shared";
+import { MEDIA_FILENAME, type CustomerMenuStyleCommand } from "@waitron/shared";
 import type { Hono } from "hono";
 import type { GatedWork } from "./content-translations-api.js";
 import { run } from "./menu-api-errors.js";
@@ -45,7 +45,14 @@ export function mountMenuCustomerStyleRoutes(app: Hono, gated: GatedWork, log: L
       const menuId = requireUuidParam(c.req.param("id"), "MenuId");
       const input = object(await readRawJsonBody<unknown>(c), "body");
       const styleId = bodyId(input.styleId, "styleId");
-      const appearance = checkedCustomerMenuAppearance(input.appearance, invalid);
+      const { logoImage, ...changes } = object(input.appearance, "appearance");
+      const logo =
+        logoImage == null
+          ? logoImage
+          : typeof logoImage === "string" && MEDIA_FILENAME.test(logoImage)
+            ? logoImage
+            : invalid("logoImage");
+      const appearance = checkedCustomerMenuAppearance(changes, invalid);
       const copy = c.req.method === "POST";
       const name = copy
         ? typeof input.name === "string"
@@ -53,7 +60,7 @@ export function mountMenuCustomerStyleRoutes(app: Hono, gated: GatedWork, log: L
           : invalid("name")
         : undefined;
       const style = await gated(c, sessionId, (tx) =>
-        writeCustomerMenuStyle(tx, menuId, styleId, appearance, name),
+        writeCustomerMenuStyle(tx, menuId, styleId, { ...appearance, logoImage: logo }, name),
       );
       return c.json(style, copy ? 201 : 200);
     }),

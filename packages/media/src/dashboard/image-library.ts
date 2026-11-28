@@ -43,6 +43,7 @@ import { DEFAULT_FRAMING, type ImageFraming } from "../framing.js";
 
 /** Where a blocking use sends the operator: a variant opens its own product page. */
 function usageHref(use: ImageUsage): string {
+  if (use.kind === "customer_menu_style") return "/menus";
   if (use.kind === "theme_logo") return "/appearance";
   if (use.kind === "department_receipt")
     return `/venue-operations/department/${encodeURIComponent(use.id)}/view/receipt`;
@@ -69,6 +70,8 @@ function usageName(use: ImageUsage): string {
       return `${use.menuName} (${t("image.published_menu")})`;
     case "scheduled_menu_version":
       return `${use.menuName} (${t("image.scheduled_menu")})`;
+    case "customer_menu_style":
+      return t("image.customer_menu_style_logo").replace("{name}", () => use.name);
     case "theme_logo":
       return t("image.theme_logo").replace("{name}", () => use.name);
     default:

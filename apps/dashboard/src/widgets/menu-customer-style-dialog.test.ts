@@ -53,6 +53,9 @@ async function mount(
     {
       api: {
         saveCustomerStyle,
+        async imageLibraryRequest() {
+          throw new Error("Unexpected image library request");
+        },
         async manageCustomerStyle() {
           throw new Error("Unexpected style management request");
         },
@@ -82,6 +85,37 @@ async function openEditor() {
   await changeButton().click();
   await expect.element(dialog()).toBeVisible();
 }
+
+it("keeps capitals and dish lines in the draft and saves the selected settings", async () => {
+  const { saveCustomerStyle } = await mount({ getCustomerStyle: async () => stored({}, []) });
+  await openEditor();
+  await expect.element(saveButton()).toBeDisabled();
+  await page.getByRole("radio", { name: "Capitals", exact: true }).click();
+  await page.getByRole("radio", { name: "Between dishes", exact: true }).click();
+  await expect.element(saveButton()).toBeEnabled();
+  await saveButton().click();
+  await expect
+    .poll(() => saveCustomerStyle.mock.calls[0]?.[2])
+    .toEqual({
+      uppercaseNames: true,
+      dishLines: true,
+    });
+});
+
+it("shows a single logo refusal while saving a named style copy", async () => {
+  const { el } = await mount({
+    saveCustomerStyle: async () => {
+      throw { code: "management.request_invalid", params: { field: "logoImage" } };
+    },
+  });
+  await openEditor();
+  await page.getByRole("button", { name: "Save as new style…", exact: true }).click();
+  await page.getByRole("textbox", { name: "Style name", exact: true }).fill("Garden");
+  await page.getByRole("button", { name: "Save as new style", exact: true }).click();
+  await expect
+    .poll(() => formErrorOf(el))
+    .toBe("This logo is unavailable. Choose another or remove it.");
+});
 
 it("offers Try again when the style cannot be read, and shows the style once it loads", async () => {
   const retry = gate<CustomerMenuStyle>();
