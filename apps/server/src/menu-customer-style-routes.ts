@@ -5,6 +5,7 @@ import {
   writeCustomerMenuStyle,
 } from "@waitron/menu";
 import { readRawJsonBody, requireManagementSession, type Logger } from "@waitron/server-kit";
+import type { CustomerMenuStyleCommand } from "@waitron/shared";
 import type { Hono } from "hono";
 import type { GatedWork } from "./content-translations-api.js";
 import { run } from "./menu-api-errors.js";
@@ -29,7 +30,7 @@ export function mountMenuCustomerStyleRoutes(app: Hono, gated: GatedWork, log: L
       const { action } = input;
       if (action !== "rename" && action !== "make-default" && action !== "delete")
         invalid("action");
-      const command =
+      const command: CustomerMenuStyleCommand =
         action === "rename"
           ? { action, name: typeof input.name === "string" ? input.name : invalid("name") }
           : { action };
