@@ -922,6 +922,9 @@ describe("units-screen", () => {
     await vi.waitFor(() => expect(inUseDialog(el).open).toBe(true));
     expect(listUnitProducts).toHaveBeenCalledExactlyOnceWith("u1");
     expect(inUseDialog(el).getAttribute("heading")).toBe("Products sold in Portion");
+    expect(inUseDialog(el).querySelector("wt-data-table")?.getAttribute("aria-label")).toBe(
+      "Products sold in this unit",
+    );
     expect(inUseDialog(el).querySelector("[data-test=cancel-in-use]")!.textContent?.trim()).toBe(
       "Close",
     );

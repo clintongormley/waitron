@@ -910,7 +910,7 @@ export class UnitsScreen extends LitElement {
                 }
                 <wt-data-table
                   noMatchesMessage=${tableNoMatches()}
-                  aria-label=${productHeading}
+                  aria-label=${t("units.in_use_title")}
                   .rows=${this.inUseProducts}
                   .searchTerm=${this.inUseSearch}
                   .columns=${this.#productColumns()}
