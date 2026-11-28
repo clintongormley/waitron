@@ -88,6 +88,13 @@ async function mount(
       api: {
         liveData: new LiveData(),
         getVenueDetails: async () => venueDetailsFixture(),
+        getVenueLanguages: async () => ({
+          content: { defaultLanguage: "es", languages: ["es", "en"] },
+          contentRules: { required: ["es"], official: ["es"] },
+          requiredNote: null,
+          kitchenLanguages: ["en", "es"],
+        }),
+        getContentTranslationGaps: async () => [],
         listStations: async () => [],
         listCourses: async () => [],
         getDepartmentReceipt: async () => ({
@@ -1166,27 +1173,32 @@ it("leaving Venue settings with a changed Privacy draft asks, and Discard leaves
   expect(unload.defaultPrevented).toBe(false);
 });
 
-it("the Venue details tab's five cards are spaced evenly", async () => {
+it("the Venue details tab's six cards are spaced evenly", async () => {
   const { app } = await mount("/venue-settings/view/venue-details", "en-GB", "light", {
     getVenueDefaults: async () => defaultsModel,
     getVenuePrivacy: async () => ({ privacyNoticeUrl: null, privacyEmail: null }),
   });
   const panel = await readyDefaults(app);
   const details = settings(app).shadowRoot!.querySelector("dashboard-venue-details-panel")!;
+  const languages = details.querySelector("dashboard-venue-languages-panel")!;
+  await expect
+    .poll(() => languages.shadowRoot?.querySelector("[data-test=main-language]"))
+    .toBeTruthy();
   const day = details.shadowRoot!.querySelector("dashboard-business-day-start-editor")!;
   await expect.poll(() => day.shadowRoot?.querySelector(".settings-card")).toBeTruthy();
   const privacy = settings(app).shadowRoot!.querySelector("dashboard-venue-privacy-panel")!;
   await expect.poll(() => privacy.shadowRoot?.querySelector(".settings-card")).toBeTruthy();
   const cards = [
     ...details.shadowRoot!.querySelectorAll(".settings-card"),
+    languages.shadowRoot!.querySelector(".settings-card")!,
     day.shadowRoot!.querySelector(".settings-card")!,
     panel.shadowRoot!.querySelector(".settings-card")!,
     privacy.shadowRoot!.querySelector(".settings-card")!,
   ].map((card) => card.getBoundingClientRect());
-  expect(cards).toHaveLength(5);
+  expect(cards).toHaveLength(6);
   const gaps = cards.slice(1).map((card, i) => Math.round(card.top - cards[i]!.bottom));
   expect(gaps[0]).toBeGreaterThan(0);
-  expect(gaps).toEqual([gaps[0], gaps[0], gaps[0], gaps[0]]);
+  expect(gaps).toEqual([gaps[0], gaps[0], gaps[0], gaps[0], gaps[0]]);
 });
 
 for (const locale of ["en-GB", "es-ES"]) {
