@@ -504,11 +504,10 @@ elimina** cuando aparezcan esas secciones, y decide si quieres eliminar la estac
 
 ## Elige el idioma del papel de estación {#paper-language}
 
-Para cambiar las palabras fijas de las comandas de estación y los comprobantes del número de recogida,
-cambia el idioma predeterminado en **Idiomas del contenido**, dentro de **Productos y cartas**. Con español como
-predeterminado, las cabeceras salen en español; con otros idiomas, salen en inglés hasta que esté
-disponible su traducción de estación. Sin un idioma del contenido guardado, el papel sale en inglés.
-El panel y los tickets tienen sus propias opciones de idioma.
+Para cambiar los encabezados de las comandas de estación y los comprobantes del número de
+recogida, abre **Datos del local → Idiomas** y elige **Editar**. Cambia el **Idioma principal**
+y revisa **Al guardar** para ver qué idioma usarán las comandas. El español imprime encabezados
+en español. Los demás idiomas usan el inglés hasta que haya textos de cocina en esos idiomas.
 
 El siguiente ticket, corrección o reimpresión de estación usa el predeterminado guardado al momento.
 Cambiarlo no imprime nada por sí solo. Reenviar un trabajo fallido conserva su texto original.

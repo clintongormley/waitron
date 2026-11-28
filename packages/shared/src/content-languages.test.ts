@@ -11,6 +11,8 @@ import {
   resolveContentText,
   resolveEnabledContentText,
   resolveSnapshotText,
+  sameContentLanguages,
+  wordingLanguage,
 } from "./content-languages.js";
 
 describe("content languages", () => {
@@ -411,5 +413,39 @@ describe("optional translation maps", () => {
       es: "é".repeat(2048),
     });
     expect(normalizeOptionalTranslations({ es: "é".repeat(2048) + "a" })).toBeNull();
+  });
+});
+
+describe("wording language chooser", () => {
+  const available = ["en", "es", "ca"] as const;
+  it.each([
+    ["ca-ES", "ca"],
+    ["ca-ES-valencia", "ca"],
+    ["CA", "ca"],
+    ["fr-FR", "en"],
+    ["es-MX", "es"],
+    ["", "en"],
+  ])("chooses %s as %s from an injected list", (locale, expected) => {
+    expect(wordingLanguage(available, locale, "en")).toBe(expected);
+  });
+  it.each([
+    ["pt-BR", "pt-BR"],
+    ["pt-br", "pt-BR"],
+    ["pt-PT", "pt"],
+  ])("prefers a regional wording over its bare language: %s as %s", (locale, expected) => {
+    expect(wordingLanguage(["en", "pt", "pt-BR"], locale, "en")).toBe(expected);
+  });
+});
+
+describe("comparing saved language choices", () => {
+  const saved = { defaultLanguage: "en", languages: ["en", "es", "fr"] };
+  it.each([
+    [{ defaultLanguage: "en", languages: ["fr", "es", "en"] }, true],
+    [{ defaultLanguage: "fr", languages: ["en", "es", "fr"] }, false],
+    [{ defaultLanguage: "en", languages: ["en", "fr"] }, false],
+    [{ defaultLanguage: "en", languages: ["en", "es", "es"] }, false],
+    [{ defaultLanguage: "en", languages: ["en", "es", "de"] }, false],
+  ])("compares the main language and the offered set in %j", (expected, equal) => {
+    expect(sameContentLanguages(saved, expected)).toBe(equal);
   });
 });

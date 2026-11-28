@@ -1,0 +1,681 @@
+import { LitElement, css, html, nothing } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
+import {
+  installedContentLanguagePresentation,
+  RECIPIENT_COUNTRY_CODES,
+} from "@waitron/country-packs";
+import {
+  contentLanguageChoices,
+  contentLanguageCode,
+  contentLanguageDisplayName,
+  isRegionalContentLanguage,
+  mainContentLanguages,
+  resolveContentText,
+  sameContentLanguages,
+  wordingLanguage,
+  type ContentLanguages,
+} from "@waitron/shared";
+import {
+  baseStyles,
+  draftScopeFor,
+  saveActionState,
+  submitOnEnter,
+  UrlStateController,
+  type DraftScope,
+  type LeaveCoordinator,
+  type LeaveReason,
+  type WtModal,
+} from "@waitron/ui";
+import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-combobox.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-help-tooltip.js";
+import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-modal.js";
+import type { DashboardApi } from "../api/client.js";
+import { DashboardQueries } from "../api/query-controller.js";
+import type { VenueLanguages } from "../api/venue-api.js";
+import { guideHref } from "../help-guide.js";
+import { codeMessage, codeOf } from "../i18n/codes.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import { dashboardPath, leftToBrowser } from "../navigation.js";
+import { receiptLanguageName } from "../widgets/receipt-language.js";
+import { settingsCard, settingsCardStyles, settingsRows } from "../widgets/settings-card.js";
+
+type Addition = { id: number; language: string; version: string };
+
+function contentName(code: string): string {
+  return contentLanguageDisplayName(code, currentLocale(), installedContentLanguagePresentation());
+}
+
+function otherLanguages(codes: readonly string[], main: string): string[] {
+  const collator = new Intl.Collator(currentLocale());
+  return codes
+    .filter((code) => code !== main)
+    .sort((a, b) => collator.compare(contentName(a), contentName(b)));
+}
+
+function originalLanguages(opening: VenueLanguages): string[] {
+  return [...new Set([...opening.content.languages, ...opening.contentRules.required])];
+}
+
+function requiredLanguage(model: VenueLanguages, code: string) {
+  const note = model.requiredNote;
+  if (!note || !model.contentRules.required.includes(code)) return nothing;
+  const locale = currentLocale();
+  const label = fill("venue_languages.required_in", {
+    area: resolveContentText(note.area, locale, "en"),
+  });
+  return html`<span class="required">
+    ${label}
+    <wt-help-tooltip
+      mode="help-mode"
+      aria-label=${label}
+      guide-href=${guideHref("content.languages")}
+      guide-label=${t("venue_languages.guide")}
+      >${resolveContentText(note.reason, locale, "en")}</wt-help-tooltip
+    >
+  </span>`;
+}
+
+function languageNotice(model: VenueLanguages) {
+  const { foreignLanguageNotice, official } = model.contentRules;
+  if (!foreignLanguageNotice) return nothing;
+  const foreign = mainContentLanguages(model.content.languages).filter(
+    (code) => !official.includes(code),
+  );
+  if (foreign.length >= foreignLanguageNotice.minimumForeign) return nothing;
+  const text = resolveContentText(foreignLanguageNotice.text, currentLocale(), "en");
+  return text
+    ? html`<p class="warning" role="note" data-test="foreign-language-notice">${text}</p>`
+    : nothing;
+}
+
+@customElement("dashboard-venue-languages-panel")
+export class VenueLanguagesPanel extends LitElement {
+  static override styles = [
+    baseStyles,
+    settingsCardStyles,
+    css`
+      :host {
+        display: block;
+        min-width: 0;
+      }
+      p {
+        margin: 0;
+      }
+      .hint {
+        margin-block-start: var(--wt-space-1);
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+      }
+      .language-list {
+        border: 1px solid var(--wt-color-border);
+        border-radius: var(--wt-radius-md);
+        margin: var(--wt-space-2) 0;
+        padding: 0;
+        list-style: none;
+      }
+      .language-row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: var(--wt-space-2);
+        padding: var(--wt-space-2) var(--wt-space-3);
+      }
+      .language-row + .language-row {
+        border-block-start: 1px solid var(--wt-color-border);
+      }
+      .language-row:not(.adding) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+      .language-row wt-combobox {
+        flex: 1 1 calc(var(--wt-form-max-width) / 3);
+        min-width: 0;
+      }
+      .language-row[data-new] {
+        background: var(--wt-color-surface-raised);
+      }
+      .language-row[data-removed] .name {
+        color: var(--wt-color-text-muted);
+        text-decoration: line-through;
+      }
+      .required {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: var(--wt-space-1);
+        border-radius: var(--wt-radius-lg);
+        padding-inline: var(--wt-space-2);
+        background: var(--wt-color-field-fill);
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+      }
+      form {
+        display: grid;
+        gap: var(--wt-space-4);
+      }
+      .editor {
+        --wt-modal-medium-height: fit-content;
+      }
+      .main-choice wt-combobox {
+        --wt-field-max-width: none;
+      }
+      .effects {
+        border: 1px solid var(--wt-color-primary);
+        border-radius: var(--wt-radius-md);
+        padding: var(--wt-space-3);
+        background: var(--wt-color-surface-lifted);
+      }
+      .effects p + p {
+        margin-block-start: var(--wt-space-2);
+      }
+      .effects > strong {
+        display: block;
+        margin-block-end: var(--wt-space-2);
+      }
+      .warning {
+        padding: var(--wt-space-2);
+        border-inline-start: var(--wt-space-1) solid var(--wt-color-warning);
+        margin-block-start: var(--wt-space-2);
+      }
+      .translations {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-2);
+        border-block-start: 1px solid var(--wt-color-border);
+        margin-block-start: var(--wt-space-4);
+        padding-block-start: var(--wt-space-3);
+        color: var(--wt-color-primary-text);
+      }
+    `,
+  ];
+
+  @property({ attribute: false }) api!: DashboardApi;
+  @property({ type: Boolean }) readOnly = false;
+  @property({ type: Boolean }) canTranslate = false;
+  @state() private model?: VenueLanguages;
+  @state() private draft?: ContentLanguages;
+  @state() private busy = false;
+  @state() private readError = "";
+  @state() private saveError = "";
+  @state() private missing = 0;
+  #removed = new Set<string>();
+  #additions: Addition[] = [];
+  #nextAddition = 0;
+  #opening?: VenueLanguages;
+  #scope?: DraftScope<ContentLanguages>;
+  #leave?: LeaveCoordinator;
+  #place = 0;
+  #shownPlace = 0;
+  readonly #url = new UrlStateController(this, () => {}, dashboardPath);
+  readonly #queries = new DashboardQueries(
+    this,
+    () => this.api,
+    (error) => {
+      this.readError = codeMessage(codeOf(error));
+    },
+  );
+
+  constructor() {
+    super();
+    this.addEventListener("venue-settings-hidden", () => {
+      if (!this.busy && saveActionState(this.#scope).unchanged) this.#close();
+    });
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    void this.#load();
+  }
+
+  override disconnectedCallback(): void {
+    this.#close();
+    super.disconnectedCallback();
+  }
+
+  override updated(changed: Map<PropertyKey, unknown>): void {
+    if (changed.has("canTranslate")) {
+      if (this.canTranslate) {
+        void this.#queries
+          .watch("getContentTranslationGaps", [], (counts) => {
+            this.missing = counts.reduce((total, { count }) => total + count, 0);
+          })
+          .catch(() => {});
+      } else {
+        this.#queries.release("getContentTranslationGaps");
+        this.missing = 0;
+      }
+    }
+    if (changed.has("readOnly") && this.readOnly) this.#close();
+  }
+
+  async #load(): Promise<void> {
+    await this.#queries
+      .watchSent(
+        "getVenueLanguages",
+        [],
+        async (read) => {
+          const place = ++this.#place;
+          return { place, value: await read() };
+        },
+        ({ place, value }) => {
+          if (place < this.#shownPlace) return;
+          this.#shownPlace = place;
+          this.model = value;
+          this.readError = "";
+        },
+      )
+      .catch(() => {});
+  }
+
+  #begin(): void {
+    if (!this.model || this.draft || this.readOnly) return;
+    this.#opening = this.model;
+    const opening = this.#opening;
+    this.draft = opening.content;
+    const { scope, coordinator } = draftScopeFor<ContentLanguages>(this, {
+      id: this,
+      current: () => this.draft!,
+      snapshot: (selection) => selection,
+      equal: sameContentLanguages,
+      restore: () => this.#close(),
+    });
+    this.#scope = scope;
+    this.#leave = coordinator;
+    scope.commit(opening.content);
+    this.#replace({ ...opening.content, languages: originalLanguages(opening) });
+  }
+
+  #replace(selection: ContentLanguages): void {
+    if (!this.draft || this.busy) return;
+    this.draft = selection;
+    this.saveError = "";
+    this.#scope?.changed();
+  }
+
+  #close(): void {
+    this.#scope?.dispose();
+    this.#scope = undefined;
+    this.#leave = undefined;
+    this.#opening = undefined;
+    this.draft = undefined;
+    this.busy = false;
+    this.saveError = "";
+    this.#removed.clear();
+    this.#additions = [];
+  }
+
+  readonly #beforeClose = async (reason: LeaveReason) =>
+    !this.#leave ||
+    !this.#scope ||
+    (await this.#leave.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
+
+  #updateLanguages(): void {
+    const opening = this.#opening;
+    const draft = this.draft;
+    if (!opening || !draft || this.busy) return;
+    const original = originalLanguages(opening).filter((code) => !this.#removed.has(code));
+    const added = this.#additions.flatMap(({ language, version }) =>
+      version ? [language, version] : language ? [language] : [],
+    );
+    const codes = [...new Set([...original, ...added])];
+    const enabled = new Set([...codes, ...codes.map(contentLanguageCode)]);
+    const main = enabled.has(draft.defaultLanguage)
+      ? draft.defaultLanguage
+      : opening.content.defaultLanguage;
+    enabled.add(main);
+    this.#replace({
+      defaultLanguage: main,
+      languages: [main, ...[...enabled].filter((code) => code !== main)],
+    });
+  }
+
+  #updateAddition(id: number, next?: Addition): void {
+    this.#additions = next
+      ? this.#additions.map((row) => (row.id === id ? next : row))
+      : this.#additions.filter((row) => row.id !== id);
+    this.#updateLanguages();
+  }
+
+  #customerChoices(opening: VenueLanguages, draft: ContentLanguages) {
+    const others = otherLanguages(originalLanguages(opening), draft.defaultLanguage);
+    const enabled = draft.languages;
+    const official = opening.contentRules.official;
+    const options = this.#additions.length
+      ? contentLanguageChoices(currentLocale(), installedContentLanguagePresentation())
+          .sort((a, b) => Number(official.includes(b.code)) - Number(official.includes(a.code)))
+          .map(({ code, name }) => ({
+            value: code,
+            label: name,
+            group: t(
+              official.includes(code)
+                ? "content_languages.official_group"
+                : "content_languages.other_group",
+            ),
+          }))
+      : [];
+    return html`<div>
+      <strong>${t("venue_languages.customers")}</strong>
+      <ul class="language-list">
+        ${others.map((code) => {
+          const present = enabled.includes(code);
+          const base = contentLanguageCode(code);
+          const versions = enabled.filter(
+            (other) => other !== code && contentLanguageCode(other) === code,
+          );
+          return html`<li
+            class="language-row"
+            ?data-removed=${!present}
+            ?data-new=${!opening.content.languages.includes(code)}
+          >
+            <div>
+              <span class="name">${contentName(code)}</span> ${requiredLanguage(opening, code)}
+              ${isRegionalContentLanguage(code) ? html`<span class="hint"> · ${fill("content_languages.inherits", { language: contentName(base) })}</span>` : nothing}
+              ${
+                versions.length
+                  ? html`<p class="hint">
+                      ${fill("content_languages.remove_versions", {
+                        languages: new Intl.ListFormat(currentLocale()).format(
+                          versions.map(contentName),
+                        ),
+                      })}
+                    </p>`
+                  : nothing
+              }
+            </div>
+            ${
+              opening.contentRules.required.includes(code)
+                ? nothing
+                : html`<wt-button
+                    icon=${present ? "menu-delete" : "undo"}
+                    data-test=${present ? "remove-" + code : "undo-" + code}
+                    aria-label=${(present ? t("action.remove") : t("venue_languages.undo")) + " " + contentName(code)}
+                    ?disabled=${this.busy || versions.length > 0}
+                    @click=${() => {
+                      if (present) this.#removed.add(code);
+                      else {
+                        this.#removed.delete(code);
+                        this.#removed.delete(base);
+                      }
+                      this.#updateLanguages();
+                    }}
+                    >${t(present ? "action.remove" : "venue_languages.undo")}</wt-button
+                  >`
+            }
+          </li>`;
+        })}
+        ${repeat(
+          this.#additions,
+          (row) => row.id,
+          (row) => {
+            const versions =
+              row.language && !row.language.includes("-")
+                ? RECIPIENT_COUNTRY_CODES.map((region) => row.language + "-" + region)
+                    .filter((code) => code === row.version || !enabled.includes(code))
+                    .map((code) => ({ value: code, label: contentName(code) }))
+                    .sort((a, b) => a.label.localeCompare(b.label, currentLocale()))
+                : [];
+            return html`<li class="language-row adding" data-new>
+              <wt-combobox
+                name="language"
+                label=${t("content_languages.language")}
+                placeholder=${t("content_languages.choose")}
+                search="auto"
+                .options=${options}
+                .value=${row.language}
+                ?disabled=${this.busy}
+                @wt-change=${(event: CustomEvent<{ value: string }>) =>
+                  this.#updateAddition(row.id, {
+                    ...row,
+                    language: event.detail.value,
+                    version: "",
+                  })}
+              ></wt-combobox>
+              <wt-combobox
+                name="regionalVersion"
+                label=${t("venue_languages.regional_version")}
+                search="auto"
+                .options=${[{ value: "", label: t("venue_languages.no_version") }, ...versions]}
+                .value=${row.version}
+                ?disabled=${this.busy || versions.length === 0}
+                @wt-change=${(event: CustomEvent<{ value: string }>) =>
+                  this.#updateAddition(row.id, { ...row, version: event.detail.value })}
+              ></wt-combobox>
+              <wt-button
+                icon="menu-delete"
+                ?disabled=${this.busy}
+                @click=${() => this.#updateAddition(row.id)}
+              >
+                ${t("action.remove")}
+              </wt-button>
+            </li>`;
+          },
+        )}
+      </ul>
+      <wt-button
+        icon="menu-add"
+        data-test="add-language"
+        ?disabled=${this.busy}
+        @click=${() => {
+          this.#additions = [
+            ...this.#additions,
+            { id: this.#nextAddition++, language: "", version: "" },
+          ];
+          this.requestUpdate();
+        }}
+        >${t("content_languages.add")}</wt-button
+      >
+    </div>`;
+  }
+
+  async #save(): Promise<void> {
+    const { draft } = this;
+    const opening = this.#opening;
+    if (!draft || !opening || this.busy || saveActionState(this.#scope).unchanged) return;
+    this.busy = true;
+    this.saveError = "";
+    try {
+      const answer = await this.api.putVenueLanguages({
+        content: { expected: opening.content, value: draft },
+      });
+      if (!this.isConnected) return;
+      this.#shownPlace = ++this.#place;
+      this.model = answer;
+      if (opening === this.#opening) {
+        this.#scope?.commit(draft);
+        this.renderRoot.querySelector<WtModal>("wt-modal")?.closeAfter("saved");
+        this.#close();
+      }
+      this.api.liveData?.invalidate([{ type: "settings.venue" }]);
+    } catch (error) {
+      if (opening !== this.#opening) return;
+      this.busy = false;
+      const code = codeOf(error);
+      if (code === "venue.detail_changed") {
+        this.saveError = t("venue_details.changed");
+        this.api.liveData?.invalidate([{ type: "settings.venue" }]);
+      } else this.saveError = codeMessage(code);
+    }
+  }
+
+  #effects(opening: VenueLanguages, draft: ContentLanguages) {
+    const main = draft.defaultLanguage;
+    const oldMain = opening.content.defaultLanguage;
+    const kitchen = wordingLanguage(opening.kitchenLanguages, main, "en");
+    return html`<div class="effects" data-test="language-effects">
+      <strong>${t("venue_languages.effects")}</strong>
+      ${
+        kitchen !== wordingLanguage(opening.kitchenLanguages, oldMain, "en")
+          ? html`<p>
+              <b>${t("venue_languages.kitchen")}:</b> ${fill(
+                kitchen === main
+                  ? "venue_languages.kitchen_prints"
+                  : "venue_languages.kitchen_fallback",
+                {
+                  language: receiptLanguageName(kitchen, false),
+                  main: receiptLanguageName(main, false),
+                },
+              )}
+            </p>`
+          : nothing
+      }
+      ${
+        main !== oldMain
+          ? html`<p>
+                <b>${t("venue_languages.new_receipts")}:</b>
+                ${fill("venue_languages.new_receipt_names", { language: receiptLanguageName(main, false) })}
+              </p>
+              <p>
+                <b>${t("venue_languages.blank_names")}:</b>
+                ${fill("venue_languages.blank_change", { language: receiptLanguageName(main, false), old: receiptLanguageName(oldMain, false) })}
+              </p>`
+          : nothing
+      }
+      ${draft.languages
+        .filter((code) => !opening.content.languages.includes(code))
+        .map(
+          (code) =>
+            html`<p>
+              <b>${contentName(code)}:</b>
+              ${fill("venue_languages.added", { language: contentName(code), main: contentName(main) })}
+            </p>`,
+        )}
+      ${opening.content.languages
+        .filter((code) => !draft.languages.includes(code))
+        .map((code) => html`<p><b>${contentName(code)}:</b> ${t("venue_languages.removed")}</p>`)}
+    </div>`;
+  }
+
+  #editor(opening: VenueLanguages, draft: ContentLanguages) {
+    const action = saveActionState(this.#scope);
+    return html`<wt-modal
+      class="editor"
+      size="standard"
+      height="medium"
+      .open=${true}
+      heading=${t("venue_languages.title")}
+      .dismissible=${!this.busy}
+      .beforeClose=${this.#beforeClose}
+      @wt-close=${(event: Event) => {
+        if (event.target !== event.currentTarget) return;
+        event.stopPropagation();
+        this.#close();
+      }}
+    >
+      <form
+        @submit=${(event: SubmitEvent) => {
+          event.preventDefault();
+          void this.#save();
+        }}
+        @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector<HTMLElement>("[data-test=save]"))}
+      >
+        <div class="main-choice">
+          <wt-combobox
+            name="defaultLanguage"
+            label=${t("venue_languages.main")}
+            required
+            autofocus
+            .options=${mainContentLanguages(draft.languages).map((code) => ({ value: code, label: contentName(code) }))}
+            .value=${draft.defaultLanguage}
+            ?disabled=${this.busy}
+            @wt-change=${(event: CustomEvent<{ value: string }>) => {
+              const defaultLanguage = event.detail.value;
+              this.#replace({
+                defaultLanguage,
+                languages: [
+                  defaultLanguage,
+                  ...draft.languages.filter((code) => code !== defaultLanguage),
+                ],
+              });
+            }}
+          ></wt-combobox>
+          <p class="hint" data-test="main-language-hint">${t("venue_languages.main_hint")}</p>
+        </div>
+        ${this.#customerChoices(opening, draft)}
+        ${action.unchanged ? nothing : this.#effects(opening, draft)}
+      </form>
+      <wt-form-actions slot="footer" .error=${this.saveError}>
+        <wt-button
+          slot="cancel"
+          data-test="cancel"
+          ?disabled=${this.busy}
+          @click=${() => void this.renderRoot.querySelector<WtModal>("wt-modal")?.requestClose("cancel")}
+          >${t("action.cancel")}</wt-button
+        >
+        <wt-button
+          data-test="save"
+          variant=${action.variant}
+          ?disabled=${action.unchanged || this.busy}
+          @click=${() => void this.#save()}
+          >${t("action.save")}</wt-button
+        >
+      </wt-form-actions>
+    </wt-modal>`;
+  }
+
+  override render() {
+    const { model, draft } = this;
+    return html`${settingsCard({
+      id: "venue-languages",
+      dataTest: "languages-card",
+      heading: t("venue_languages.title"),
+      editing: !!draft,
+      action:
+        this.readOnly || !model
+          ? nothing
+          : html`<wt-button data-test="edit" @click=${() => this.#begin()}
+              >${t("action.edit")}</wt-button
+            >`,
+      body: model
+        ? html`
+            ${settingsRows([
+              {
+                label: t("venue_languages.main"),
+                dataTest: "main-language",
+                value: html` ${contentName(model.content.defaultLanguage)}
+                  ${requiredLanguage(model, model.content.defaultLanguage)}
+                  <p class="hint">${t("venue_languages.main_hint")}</p>`,
+              },
+              {
+                label: t("venue_languages.customers"),
+                dataTest: "customer-languages",
+                value: html` ${otherLanguages(model.content.languages, model.content.defaultLanguage).map((code) => html`<p>${contentName(code)} ${requiredLanguage(model, code)}</p>`)}`,
+              },
+            ])}
+            ${languageNotice(model)}
+            ${
+              this.canTranslate
+                ? html`<a
+                    data-test="translations"
+                    class="translations"
+                    href="/content-languages"
+                    @click=${(event: MouseEvent) => {
+                      if (leftToBrowser(event)) return;
+                      event.preventDefault();
+                      void this.#url.write({ dashboard: "content-languages" });
+                    }}
+                  >
+                    ${this.missing > 0 ? fill("venue_languages.missing", { count: String(this.missing) }) : t("content_languages.completeness")}
+                    <wt-icon name="chevron-right"></wt-icon>
+                  </a>`
+                : nothing
+            }
+          `
+        : this.readError
+          ? html`<p role="alert">${this.readError}</p>
+              <wt-button @click=${() => void this.#load()}>${t("venue_settings.retry")}</wt-button>`
+          : html`<p role="status">${t("content_languages.loading")}</p>`,
+    })}
+    ${draft && this.#opening ? this.#editor(this.#opening, draft) : nothing}`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "dashboard-venue-languages-panel": VenueLanguagesPanel;
+  }
+}

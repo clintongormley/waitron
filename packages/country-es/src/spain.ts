@@ -179,7 +179,11 @@ function localeFor(code: string): string | undefined {
 
 type LanguageRules = Pick<
   AdministrativeArea,
-  "requiredContentLocales" | "defaultContentLocale" | "foreignLanguageNotice" | "fixedReceiptLocale"
+  | "requiredContentLocales"
+  | "requiredContentLanguageNote"
+  | "defaultContentLocale"
+  | "foreignLanguageNotice"
+  | "fixedReceiptLocale"
 >;
 
 // Catalonia: Llei 1/1998 art. 32.3 puts "documents offering services" at least in Catalan, which
@@ -196,6 +200,13 @@ type LanguageRules = Pick<
 // Sources: docs/compliance/regional-language-rules.md, Catalonia table, "Receipts / invoices" rows.
 const CATALONIA: LanguageRules = {
   requiredContentLocales: ["ca-ES", "es-ES"],
+  requiredContentLanguageNote: {
+    area: { en: "Catalonia", es: "Cataluña" },
+    reason: {
+      en: "Catalonia requires service documents such as menus in Catalan (Llei 1/1998, art. 32.3). Waitron also keeps Spanish available for customers who choose it (STC 88/2017).",
+      es: "Cataluña exige el catalán en los documentos de oferta de servicios, como las cartas (Ley 1/1998, art. 32.3). Waitron también mantiene disponible el castellano para quien lo elija (STC 88/2017).",
+    },
+  },
   defaultContentLocale: "ca-ES",
   fixedReceiptLocale: {
     locale: "ca-ES",
@@ -211,6 +222,13 @@ const CATALONIA: LanguageRules = {
 // not distinguish them and keeps both languages enabled everywhere in the region.
 const VALENCIAN_COMMUNITY: LanguageRules = {
   requiredContentLocales: ["ca-ES-valencia", "es-ES"],
+  requiredContentLanguageNote: {
+    area: { en: "the Valencian Community", es: "la Comunitat Valenciana" },
+    reason: {
+      en: "Menus in restaurants and price lists in bars must be available in Valencian and Spanish. Takeaway-only and delivery-only venues are exempt (Decree 36/2023, arts. 1.2.g, 9.9 and 12.4).",
+      es: "Las cartas de los restaurantes y las listas de precios de los bares deben estar disponibles en valenciano y castellano. Los establecimientos de solo comida para llevar o a domicilio están exentos (Decreto 36/2023, arts. 1.2.g, 9.9 y 12.4).",
+    },
+  },
   defaultContentLocale: "ca-ES-valencia",
   foreignLanguageNotice: {
     minimumForeign: 1,
@@ -226,6 +244,13 @@ const VALENCIAN_COMMUNITY: LanguageRules = {
 // languages enabled everywhere in the region.
 const GALICIA: LanguageRules = {
   requiredContentLocales: ["gl-ES", "es-ES"],
+  requiredContentLanguageNote: {
+    area: { en: "Galicia", es: "Galicia" },
+    reason: {
+      en: "Galician restaurants must offer their menus in Galician and Spanish (Decree 108/2006, as amended by Decree 8/2007).",
+      es: "Los restaurantes gallegos deben ofrecer sus cartas en gallego y castellano (Decreto 108/2006, modificado por el Decreto 8/2007).",
+    },
+  },
   defaultContentLocale: "gl-ES",
   foreignLanguageNotice: {
     minimumForeign: 2,
@@ -241,6 +266,13 @@ const GALICIA: LanguageRules = {
 // "Content languages per region".
 const BALEARIC_ISLANDS: LanguageRules = {
   requiredContentLocales: ["ca-ES", "es-ES"],
+  requiredContentLanguageNote: {
+    area: { en: "the Balearic Islands", es: "las Illes Balears" },
+    reason: {
+      en: "Waitron keeps Catalan and Spanish available for customers in the Balearic Islands.",
+      es: "Waitron mantiene disponibles el catalán y el castellano para los clientes en las Illes Balears.",
+    },
+  },
   defaultContentLocale: "ca-ES",
 };
 
@@ -248,6 +280,13 @@ const BALEARIC_ISLANDS: LanguageRules = {
 // "Content languages per region".
 const SPANISH: LanguageRules = {
   requiredContentLocales: ["es-ES"],
+  requiredContentLanguageNote: {
+    area: { en: "Spain", es: "España" },
+    reason: {
+      en: "Waitron keeps Spanish available for customers in Spain.",
+      es: "Waitron mantiene disponible el castellano para los clientes en España.",
+    },
+  },
   defaultContentLocale: "es-ES",
 };
 
@@ -384,6 +423,7 @@ export const SPAIN: CountryPack = {
   officialLocales: ["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"],
   contentLanguageNames: { "ca-ES-valencia": { en: "Valencian", es: "valenciano" } },
   requiredContentLocales: ["es-ES"],
+  requiredContentLanguageNote: SPANISH.requiredContentLanguageNote!,
   moduleIds: ["workforce-es"],
   starterCourses: [
     { name: "Drinks", heldUntilFired: false },

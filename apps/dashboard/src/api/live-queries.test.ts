@@ -15,7 +15,7 @@ it("quiets only the audited database queries while connected", () => {
     listPendingAbsences listPendingSwaps getRoster listMySwaps listMyAbsences listDeviceProfiles
     getDeviceProfile listProfileKitchenScreens getProfileScopeChoices listDevices listStations
     listCourses listZones getFloorPlan getStationDeleteImpact getCourseDeleteImpact getReceiptLanguage
-    getVenueDefaults getVenuePrivacy listPurchaseInvoices
+    getVenueLanguages getVenueDefaults getVenuePrivacy listPurchaseInvoices
     getContentLanguages getContentTranslationGaps getContentTranslationTargets getContentTranslationCells
     getGoogleConfig getLocales getDepartmentReceipt getReceiptPaperWidths pairingMode
     getTaxOfficeMonthDownload`.split(/\s+/);
@@ -260,6 +260,7 @@ it.each([
   ["listServers", [], "node_membership"],
   ["listServers", [], "nodes"],
   ["getReceiptLanguage", [], "settings.business_day"],
+  ["getVenueLanguages", [], "settings.venue"],
   ["getVenueDefaults", [], "settings.business_day"],
   ["getVenueDefaults", [], "settings.menu"],
   ["getLocales", [], "taxpayer"],

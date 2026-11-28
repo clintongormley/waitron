@@ -3,20 +3,14 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   languageDisplayName,
-  contentLanguageCode,
   contentLanguageDisplayName,
-  mainContentLanguages,
   isRegionalContentLanguage,
-  resolveContentText,
   type ContentLanguageRules,
   type ContentLanguages,
 } from "@waitron/shared";
 import {
-  rowActionTail,
   baseStyles,
   pageTitleStyles,
-  formMessage,
-  formMessageStyles,
   setContentLanguages,
   type DataTableColumn,
 } from "@waitron/ui";
@@ -29,9 +23,7 @@ import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import type { DashboardApi, LanguageTranslationGapCount } from "../api/client.js";
 import { DashboardQueries } from "../api/query-controller.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import "../widgets/add-content-language.js";
 import "../widgets/content-translations-dialog.js";
 import { receiptLanguageWarning } from "../widgets/receipt-language.js";
 
@@ -40,7 +32,6 @@ export class ContentLanguagesScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
-    formMessageStyles,
     css`
       :host {
         display: block;
@@ -65,11 +56,6 @@ export class ContentLanguagesScreen extends LitElement {
         color: var(--wt-color-text-muted);
         white-space: normal;
       }
-      .note {
-        font-size: var(--wt-font-size-sm);
-        color: var(--wt-color-text-muted);
-        margin: var(--wt-space-2) 0 var(--wt-space-3);
-      }
       .warning {
         max-width: 60ch;
         margin: var(--wt-space-4) 0 0;
@@ -78,40 +64,14 @@ export class ContentLanguagesScreen extends LitElement {
         background: var(--wt-color-surface);
         color: var(--wt-color-text);
       }
-      .button-group {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
-      }
-      .card-footer {
-        display: flex;
-        justify-content: flex-end;
-        padding-top: var(--wt-space-3);
-        border-top: 1px solid var(--wt-color-border);
-      }
-      .card-action {
-        min-width: 12ch;
-      }
-      .card-action.accent-primary::part(button):hover {
-        border-color: var(--wt-color-primary);
-        color: var(--wt-color-primary-text);
-      }
-      .card-action.accent-danger::part(button):hover {
-        border-color: var(--wt-color-danger);
-        color: var(--wt-color-danger);
-      }
     `,
   ];
   @property({ attribute: false }) api!: DashboardApi;
   @state() private config: ContentLanguages | null = null;
   @state() private rules: ContentLanguageRules | null = null;
   @state() private loadFailed = false;
-  @state() private adding = false;
-  @state() private regionalBase = "";
   @state() private translating = false;
   @state() private translationLanguage = "";
-  @state() private busy = false;
-  @state() private saveError = "";
   @state() private gaps: LanguageTranslationGapCount[] | null = null;
   @state() private gapsFailed = false;
   @state() private receiptLanguage: string | null = null;
@@ -142,10 +102,6 @@ export class ContentLanguagesScreen extends LitElement {
       this.receiptLanguage = null;
     },
   );
-  /** How many configurations the server has delivered, so a save can tell whether one arrived while
-   * it was in flight. */
-  #reads = 0;
-  readonly #saveAdded = (config: ContentLanguages) => this.#write(config);
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -184,7 +140,6 @@ export class ContentLanguagesScreen extends LitElement {
         this.rules = rules;
       });
       await this.#queries.watch("getContentLanguages", [], (value) => {
-        this.#reads += 1;
         this.config = value;
         this.loadFailed = false;
         setContentLanguages(value);
@@ -193,79 +148,6 @@ export class ContentLanguagesScreen extends LitElement {
       this.#loadStopped = true;
       this.loadFailed = true;
     }
-  }
-
-  async #write(requested: ContentLanguages): Promise<void> {
-    const reads = this.#reads;
-    // The server refuses a list lacking any required language, so a list missing two could never be
-    // repaired one addition at a time.
-    const missing = (this.rules?.required ?? []).filter(
-      (code) => !requested.languages.includes(code),
-    );
-    const config = { ...requested, languages: [...requested.languages, ...missing] };
-    await this.api.updateContentLanguages(config);
-    this.saveError = "";
-    if (this.#reads === reads) {
-      this.config = config;
-      setContentLanguages(config);
-    } else {
-      // A configuration read during the save may predate it or follow it; only a fresh read can say.
-      this.api.liveData.invalidate([{ type: "settings.venue" }]);
-    }
-  }
-
-  async #save(defaultLanguage: string, languages: string[]): Promise<void> {
-    if (this.busy) return;
-    this.busy = true;
-    this.saveError = "";
-    const config = {
-      defaultLanguage,
-      languages: [defaultLanguage, ...languages.filter((code) => code !== defaultLanguage)],
-    };
-    try {
-      await this.#write(config);
-    } catch (error) {
-      this.saveError = codeMessage(codeOf(error));
-    } finally {
-      this.busy = false;
-    }
-  }
-
-  #remove(code: string, config: ContentLanguages): void {
-    const versions = config.languages.filter(
-      (language) => isRegionalContentLanguage(language) && contentLanguageCode(language) === code,
-    );
-    if (versions.length) {
-      this.saveError = fill("content_languages.remove_versions", {
-        languages: versions
-          .map((language) =>
-            contentLanguageDisplayName(
-              language,
-              currentLocale(),
-              installedContentLanguagePresentation(),
-            ),
-          )
-          .join(", "),
-      });
-      return;
-    }
-    void this.#save(
-      config.defaultLanguage,
-      config.languages.filter((language) => language !== code),
-    );
-  }
-
-  #renderNotice(config: ContentLanguages, rules: ContentLanguageRules) {
-    const notice = rules.foreignLanguageNotice;
-    if (!notice) return nothing;
-    const foreign = mainContentLanguages(config.languages).filter(
-      (code) => !rules.official.includes(code),
-    ).length;
-    if (foreign >= notice.minimumForeign) return nothing;
-    const text = resolveContentText(notice.text, currentLocale(), "en");
-    return text
-      ? html`<p class="warning" role="note" data-test="foreign-language-notice">${text}</p>`
-      : nothing;
   }
 
   #renderConfig(config: ContentLanguages, rules: ContentLanguageRules) {
@@ -277,8 +159,7 @@ export class ContentLanguagesScreen extends LitElement {
       .filter((code) => code !== config.defaultLanguage)
       .map((code) => ({ code, name: name(code) }))
       .sort((a, b) => collator.compare(a.name, b.name));
-    return html`${this.#renderNotice(config, rules)}
-      ${this.receiptLanguage === null ? nothing : receiptLanguageWarning(this.receiptLanguage, config)}
+    return html`${this.receiptLanguage === null ? nothing : receiptLanguageWarning(this.receiptLanguage, config)}
       <wt-card>
         <wt-data-table
           data-test="languages"
@@ -288,7 +169,6 @@ export class ContentLanguagesScreen extends LitElement {
           .columns=${this.#languageColumns(config, rules)}
           .rowKey=${(code: string) => code}
         ></wt-data-table>
-        <p class="note">${t("content_languages.preserve")}</p>
         ${
           this.gapsFailed
             ? html`<p role="alert" data-test="gaps-error">${t("content_gaps.load_error")}</p>
@@ -300,35 +180,7 @@ export class ContentLanguagesScreen extends LitElement {
                 >`
             : nothing
         }
-        ${formMessage(this.saveError)}
-        <div class="card-footer">
-          <wt-button
-            data-test="add-language"
-            variant="secondary"
-            class="card-action accent-primary"
-            ?disabled=${this.busy}
-            @click=${() => {
-              this.regionalBase = "";
-              this.adding = true;
-            }}
-            >${t("content_languages.add")}</wt-button
-          >
-        </div>
-      </wt-card>
-      <dashboard-add-content-language
-        .open=${this.adding}
-        .config=${config}
-        .baseLanguage=${this.regionalBase}
-        .official=${rules.official}
-        .save=${this.#saveAdded}
-        @languages-closed=${() => {
-          this.adding = false;
-        }}
-        @languages-saved=${(event: Event) => {
-          event.stopPropagation();
-          this.adding = false;
-        }}
-      ></dashboard-add-content-language>`;
+      </wt-card>`;
   }
 
   #languageColumns(
@@ -374,71 +226,20 @@ export class ContentLanguagesScreen extends LitElement {
         key: "actions",
         label: t("content_languages.actions"),
         pinned: "end",
-        cell: (code) => html`
-          <wt-row-actions label=${`${t("content_languages.actions")}: ${name(code)}`}>
-            ${
-              code === config.defaultLanguage
-                ? nothing
-                : html`
-                    ${
-                      isRegionalContentLanguage(code)
-                        ? nothing
-                        : html`<wt-button
-                            icon="menu-default"
-                            data-test=${`set-default-${code}`}
-                            ?disabled=${this.busy}
-                            aria-label=${`${t("content_languages.set_default")}: ${name(code)}`}
-                            @click=${() => void this.#save(code, config.languages)}
-                            >${t("content_languages.set_default")}</wt-button
-                          >`
-                    }
-                  `
-            }
-            ${
-              !code.includes("-")
-                ? html`<wt-button
-                    icon="menu-translations"
-                    data-test=${`add-version-${code}`}
-                    aria-label=${`${t("content_languages.add_version_dialog")}: ${name(code)}`}
-                    ?disabled=${this.busy}
-                    @click=${() => {
-                      this.regionalBase = code;
-                      this.adding = true;
-                    }}
-                    >${t("content_languages.add_version_dialog")}</wt-button
-                  >`
-                : nothing
-            }
-            ${
-              isRegionalContentLanguage(code)
-                ? nothing
-                : html`<wt-button
-                    icon="menu-translations"
-                    data-test=${`edit-translations-${code}`}
-                    ?disabled=${this.busy}
-                    @click=${() => {
-                      this.translationLanguage = code;
-                      this.translating = true;
-                    }}
-                    >${t("content_languages.edit_translations_dialog")}</wt-button
-                  >`
-            }
-            ${
-              code === config.defaultLanguage || rules.required.includes(code)
-                ? nothing
-                : rowActionTail(!isRegionalContentLanguage(code), [
-                    html`<wt-button
-                      icon="menu-remove"
-                      data-test=${`remove-${code}`}
-                      ?disabled=${this.busy}
-                      aria-label=${`${t("content_languages.remove")}: ${name(code)}`}
-                      @click=${() => this.#remove(code, config)}
-                      >${t("content_languages.remove")}</wt-button
-                    >`,
-                  ])
-            }
-          </wt-row-actions>
-        `,
+        cell: (code) =>
+          isRegionalContentLanguage(code)
+            ? nothing
+            : html`<wt-row-actions label=${`${t("content_languages.actions")}: ${name(code)}`}>
+                <wt-button
+                  icon="menu-translations"
+                  data-test=${`edit-translations-${code}`}
+                  @click=${() => {
+                    this.translationLanguage = code;
+                    this.translating = true;
+                  }}
+                  >${t("content_languages.edit_translations_dialog")}</wt-button
+                >
+              </wt-row-actions>`,
       },
     ];
   }

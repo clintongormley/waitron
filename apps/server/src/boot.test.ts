@@ -3839,17 +3839,18 @@ describe("startServer — what a trading boot wires behind its management routes
       ),
     );
 
+    const next = { defaultLanguage: "fr", languages: ["fr", "es"] };
     try {
       const response = await fetch(
-        `http://127.0.0.1:${httpPort()}/management-api/content-languages`,
+        `http://127.0.0.1:${httpPort()}/management-api/venue-languages`,
         {
           method: "PUT",
           headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
-          body: JSON.stringify({ defaultLanguage: "fr", languages: ["fr", "es"] }),
+          body: JSON.stringify({ content: { expected: current, value: next } }),
         },
       );
 
-      expect(response.status).toBe(204);
+      expect(response.status).toBe(200);
       expect(
         await (await fetch(`http://127.0.0.1:${httpPort()}/api/content-languages`)).json(),
       ).toEqual({
@@ -3868,14 +3869,14 @@ describe("startServer — what a trading boot wires behind its management routes
       });
     } finally {
       const restored = await fetch(
-        `http://127.0.0.1:${httpPort()}/management-api/content-languages`,
+        `http://127.0.0.1:${httpPort()}/management-api/venue-languages`,
         {
           method: "PUT",
           headers: { cookie, origin: ORIGIN, "content-type": "application/json" },
-          body: JSON.stringify(current),
+          body: JSON.stringify({ content: { expected: next, value: current } }),
         },
       );
-      expect(restored.status).toBe(204);
+      expect(restored.status).toBe(200);
     }
   }, 60_000);
 

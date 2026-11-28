@@ -979,6 +979,31 @@ export const en = {
   "receipt_language.warning":
     "By default, receipts print in {receipt}, which is not one of your content languages. Product names on them print in {default}, the default language.",
   "nav.content_languages": "Content languages",
+  "venue_languages.undo": "Undo",
+  "venue_languages.regional_version": "Regional version (optional)",
+  "venue_languages.no_version": "None",
+  "venue_languages.added":
+    "Customers can choose {language} on the online menu. Blank names show in {main} until translated.",
+  "venue_languages.removed":
+    "Customers can no longer choose it. Its names are kept if you add it back.",
+  "venue_languages.title": "Languages",
+  "venue_languages.required_in": "Required in {area}",
+  "venue_languages.guide": "About language choices",
+  "venue_languages.main": "Main language",
+  "venue_languages.main_hint":
+    "Blank names in other languages show in it. Kitchen tickets, and the dish names on receipts, use it.",
+  "venue_languages.customers": "Customers can also choose",
+  "venue_languages.missing": "Translations: {count} missing",
+  "venue_languages.effects": "When you save",
+  "venue_languages.kitchen": "Kitchen tickets",
+  "venue_languages.kitchen_prints": "print in {language}.",
+  "venue_languages.kitchen_fallback":
+    "print in {language}, because there is no kitchen wording in {main} yet.",
+  "venue_languages.new_receipts": "New receipts",
+  "venue_languages.new_receipt_names":
+    "show dish names in {language}. Receipts already printed do not change.",
+  "venue_languages.blank_names": "Blank names",
+  "venue_languages.blank_change": "in other languages show in {language} instead of {old}.",
   "venue_settings.required": "Enter the invoice operation description.",
   "venue_settings.invalid":
     "The description was rejected. Use at most 500 characters and remove hidden control characters.",
@@ -991,11 +1016,9 @@ export const en = {
   "content_languages.load_error": "Content languages could not be loaded.",
   "content_languages.retry": "Try again",
   "content_languages.help":
-    "Choose the languages for products, menus, online content and image names. Missing translations use your default language.",
+    "Review missing names and edit translations for the languages you offer. You choose languages in Venue settings.",
   "content_languages.default": "Default language",
   "content_languages.enabled": "Enabled languages",
-  "content_languages.add_version": "Add regional version",
-  "content_languages.add_version_dialog": "Add regional version…",
   "content_languages.inherits": "Blank names use {language}",
   "content_languages.remove_versions": "Remove these regional versions first: {languages}.",
   "content_languages.add": "Add language",
@@ -1004,10 +1027,7 @@ export const en = {
   "content_languages.completeness": "Translations",
   "content_languages.edit_translations": "Edit translations",
   "content_languages.edit_translations_dialog": "Edit translations…",
-  "content_languages.remove": "Delete",
-  "content_languages.set_default": "Make default",
   "content_languages.language": "Language",
-  "content_languages.preserve": "Deleting a language keeps its translations.",
   "content_languages.required": "Required",
   "content_languages.official_group": "Official languages",
   "content_languages.other_group": "Other languages",
@@ -6002,6 +6022,31 @@ export const es: Record<StringKey, string> = {
   "receipt_language.warning":
     "Por defecto, los recibos se imprimen en {receipt}, que no es uno de tus idiomas del contenido. Los nombres de los productos salen en {default}, el idioma predeterminado.",
   "nav.content_languages": "Idiomas del contenido",
+  "venue_languages.undo": "Deshacer",
+  "venue_languages.regional_version": "Variante regional (opcional)",
+  "venue_languages.no_version": "Ninguna",
+  "venue_languages.added":
+    "Los clientes pueden elegir {language} en la carta en línea. Los nombres sin traducir se muestran en {main}.",
+  "venue_languages.removed":
+    "Los clientes ya no pueden elegirlo. Si vuelves a añadirlo, se conservan sus nombres.",
+  "venue_languages.title": "Idiomas",
+  "venue_languages.required_in": "Obligatorio en {area}",
+  "venue_languages.guide": "Sobre la elección de idiomas",
+  "venue_languages.main": "Idioma principal",
+  "venue_languages.main_hint":
+    "Los nombres que falten en otros idiomas se muestran en este. Se usa en los tiques de cocina y para los nombres de los platos en los recibos.",
+  "venue_languages.customers": "Los clientes también pueden elegir",
+  "venue_languages.missing": "Traducciones: faltan {count}",
+  "venue_languages.effects": "Al guardar",
+  "venue_languages.kitchen": "Tiques de cocina",
+  "venue_languages.kitchen_prints": "se imprimen en {language}.",
+  "venue_languages.kitchen_fallback":
+    "se imprimen en {language} porque aún no hay textos de cocina en {main}.",
+  "venue_languages.new_receipts": "Recibos nuevos",
+  "venue_languages.new_receipt_names":
+    "muestran los nombres de los platos en {language}. Los recibos ya impresos siguen igual.",
+  "venue_languages.blank_names": "Nombres sin traducir",
+  "venue_languages.blank_change": "en otros idiomas se muestran en {language} en lugar de {old}.",
   "venue_settings.required": "Introduce la descripción de la operación.",
   "venue_settings.invalid":
     "La descripción no es válida. Usa como máximo 500 caracteres y elimina los caracteres de control ocultos.",
@@ -6014,11 +6059,9 @@ export const es: Record<StringKey, string> = {
   "content_languages.load_error": "No se pudieron cargar los idiomas del contenido.",
   "content_languages.retry": "Reintentar",
   "content_languages.help":
-    "Elige los idiomas de productos, cartas, contenido online y nombres de imágenes. Si falta una traducción, se utiliza el idioma predeterminado.",
+    "Revisa los nombres pendientes y edita las traducciones de los idiomas que ofreces. Elige los idiomas en Datos del local.",
   "content_languages.default": "Idioma predeterminado",
   "content_languages.enabled": "Idiomas disponibles",
-  "content_languages.add_version": "Añadir versión regional",
-  "content_languages.add_version_dialog": "Añadir versión regional…",
   "content_languages.inherits": "Los nombres en blanco usan {language}",
   "content_languages.remove_versions": "Elimina primero estas versiones regionales: {languages}.",
   "content_languages.add": "Añadir idioma",
@@ -6027,10 +6070,7 @@ export const es: Record<StringKey, string> = {
   "content_languages.completeness": "Traducciones",
   "content_languages.edit_translations": "Editar traducciones",
   "content_languages.edit_translations_dialog": "Editar traducciones…",
-  "content_languages.remove": "Eliminar",
-  "content_languages.set_default": "Hacer predeterminado",
   "content_languages.language": "Idioma",
-  "content_languages.preserve": "Al eliminar un idioma se conservan sus traducciones.",
   "content_languages.required": "Obligatorio",
   "content_languages.official_group": "Idiomas oficiales",
   "content_languages.other_group": "Otros idiomas",

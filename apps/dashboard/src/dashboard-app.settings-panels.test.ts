@@ -116,6 +116,13 @@ function stubApi(role = "manager", permissions = ["test.use", "venue.view"]): Da
     listAlerts: vi.fn().mockResolvedValue({ visible: false, alerts: [] }),
     getDiskStop: vi.fn().mockResolvedValue({ stopped: false, deleted: null }),
     getVenueDetails: vi.fn().mockResolvedValue(venueDetailsFixture()),
+    getVenueLanguages: vi.fn().mockResolvedValue({
+      content: { defaultLanguage: "es", languages: ["es", "en"] },
+      contentRules: { required: ["es"], official: ["es"] },
+      requiredNote: null,
+      kitchenLanguages: ["en", "es"],
+    }),
+    getContentTranslationGaps: vi.fn().mockResolvedValue([{ language: "en", count: 3 }]),
     getVenueDefaults: vi.fn().mockResolvedValue({
       receiptLanguage: "es-ES",
       receiptLanguageChoices: ["es-ES"],
@@ -148,6 +155,30 @@ async function mount(
   return el;
 }
 const page = (el: DashboardApp) => el.shadowRoot!.querySelector("dashboard-venue-settings-screen")!;
+
+it.each([
+  [["venue.view"], false, false],
+  [["venue.view", "venue.configure", "menu.manage"], true, true],
+] as const)(
+  "places the Languages card between Venue and Business day with its own permissions",
+  async (permissions, canEdit, canTranslate) => {
+    const el = await mount("/venue-settings/view/venue-details", "manager", [...permissions]);
+    const panel = page(el).shadowRoot!.querySelector("dashboard-venue-details-panel")!;
+    await expect.poll(() => panel.shadowRoot?.querySelector('slot[name="languages"]')).toBeTruthy();
+    const slot = panel.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="languages"]')!;
+    expect(slot.previousElementSibling?.querySelector("#venue-card")).toBeTruthy();
+    expect(slot.nextElementSibling?.localName).toBe("dashboard-business-day-start-editor");
+    const languages = slot.assignedElements()[0]!;
+    expect(languages.localName).toBe("dashboard-venue-languages-panel");
+    await expect
+      .poll(() => languages.shadowRoot?.querySelector("[data-test=main-language]"))
+      .toBeTruthy();
+    expect(Boolean(languages.shadowRoot!.querySelector("[data-test=edit]"))).toBe(canEdit);
+    expect(Boolean(languages.shadowRoot!.querySelector("[data-test=translations]"))).toBe(
+      canTranslate,
+    );
+  },
+);
 const tabKeys = (el: DashboardApp) =>
   [
     ...page(el).shadowRoot!.querySelector("wt-tabs")!.shadowRoot!.querySelectorAll('[role="tab"]'),
@@ -312,16 +343,19 @@ it("shows a supervisor the Defaults card's values with nothing to edit", async (
   expect(defaults()!.querySelector("wt-combobox")).toBeNull();
 });
 
-it("orders the Venue details cards Business, Venue, Business day, Defaults, Privacy", async () => {
+it("orders the Venue details cards Business, Venue, Languages, Business day, Defaults, Privacy", async () => {
   const el = await mount("/venue-settings/view/venue-details", "manager", [
     "venue.view",
     "venue.configure",
   ]);
-  const h2s = (root: ParentNode): string[] =>
-    [...root.querySelectorAll("*")].flatMap((node) => [
-      ...(node.matches(".settings-card > header > h2") ? [node.textContent!.trim()] : []),
-      ...(node.shadowRoot ? h2s(node.shadowRoot) : []),
-    ]);
+  const h2s = (node: Element): string[] => {
+    if (node.matches(".settings-card > header > h2")) return [node.textContent!.trim()];
+    const children =
+      node instanceof HTMLSlotElement
+        ? node.assignedElements()
+        : (node.shadowRoot ?? node).children;
+    return [...children].flatMap(h2s);
+  };
   const headings = () =>
     h2s(page(el).shadowRoot!.querySelector('[data-test="venue-settings-venue-details"]')!);
   await expect
@@ -329,6 +363,7 @@ it("orders the Venue details cards Business, Venue, Business day, Defaults, Priv
     .toEqual([
       t("venue_settings.card.business"),
       t("venue_settings.card.venue"),
+      t("venue_languages.title"),
       t("venue_settings.card.business_day"),
       t("venue_settings.card.defaults"),
       t("venue_settings.card.privacy"),

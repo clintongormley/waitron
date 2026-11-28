@@ -3250,6 +3250,8 @@ async function bootServer(
     {
       db,
       fiscal: enabledFiscal,
+      venueLocale,
+      contentLanguageRules,
       readBackupDeadlines: () => ({ ...backupDeadlines }),
       addressLookup: { connection: cloudConnection, isPrimary: () => cloudServing() },
     },

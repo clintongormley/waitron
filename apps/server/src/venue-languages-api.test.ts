@@ -1,0 +1,106 @@
+import { Hono } from "hono";
+import { beforeEach, expect, it } from "vitest";
+import { readVenueSettings, saveVenueFields, withTransaction } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { venueFiscalSelection } from "@waitron/provisioning";
+import { ALL_MODULES } from "./modules.js";
+import { setupVenue, type Venue } from "./testing/venue-fixtures.js";
+import { mountVenueSettingsApi } from "./venue-settings-api.js";
+
+const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+const path = "/management-api/venue-languages";
+const spanish = { defaultLanguage: "es", languages: ["es", "en"] };
+const english = { defaultLanguage: "en", languages: ["en", "es", "gl"] };
+let venue: Venue;
+let app: Hono;
+
+beforeEach(async () => {
+  venue = await setupVenue(suite.db);
+  await withTransaction(suite.db, (tx) =>
+    saveVenueFields(tx, { defaultContentLanguage: "es", contentLanguages: ["es", "en"] }, null),
+  );
+  app = new Hono();
+  mountVenueSettingsApi(
+    app,
+    {
+      db: suite.db,
+      fiscal: venueFiscalSelection(ALL_MODULES, "ES-common").contribution!,
+      contentLanguageRules: { required: ["es"], official: ["es", "ca", "gl", "eu"] },
+    },
+    () => {},
+  );
+});
+
+function read(cookie = venue.managerCookie) {
+  return app.request(path, { headers: { cookie } });
+}
+
+function write(body: unknown, cookie = venue.managerCookie) {
+  return app.request(path, {
+    method: "PUT",
+    headers: { cookie, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+const change = { content: { expected: spanish, value: english } };
+const stored = () => withTransaction(suite.db, readVenueSettings);
+
+it("reads area wording and saves the main and offered languages in one revision", async () => {
+  const before = await stored();
+  const initial = await read();
+  expect(initial.status).toBe(200);
+  expect(await initial.json()).toMatchObject({
+    content: spanish,
+    contentRules: { required: ["es"], official: ["es", "ca", "gl", "eu"] },
+    requiredNote: { area: { en: "Spain" } },
+    kitchenLanguages: ["en", "es"],
+  });
+
+  const saved = await write(change);
+  expect(saved.status).toBe(200);
+  expect((await saved.json()).content).toEqual(english);
+  const after = await stored();
+  expect(after.revision).toBe(before.revision + 1);
+  expect(after.doc.defaultContentLanguage).toBe("en");
+  expect(after.doc.contentLanguages).toEqual(["en", "es", "gl"]);
+  expect(after.doc.invoiceLocales).toEqual(["es-ES"]);
+});
+
+it("refuses a stale draft without overwriting the language choices saved elsewhere", async () => {
+  expect((await write(change)).status).toBe(200);
+  const before = await stored();
+  const stale = await write({ content: { expected: spanish, value: spanish } });
+  expect(stale.status).toBe(409);
+  expect((await stale.json()).error.code).toBe("venue.detail_changed");
+  expect(await stored()).toEqual(before);
+});
+
+it.each([
+  ["content.language_required", { defaultLanguage: "en", languages: ["en"] }],
+  ["content.languages_invalid", { defaultLanguage: "es", languages: ["es", "en-GB"] }],
+])("preserves the refusal %s and saves no settings", async (code, value) => {
+  const before = await stored();
+  const refused = await write({ content: { expected: spanish, value } });
+  expect(refused.status).toBe(400);
+  expect((await refused.json()).error.code).toBe(code);
+  expect(await stored()).toEqual(before);
+});
+
+it("requires venue.view to read and venue.configure to write", async () => {
+  const before = await stored();
+  const reading = await read(venue.staffCookie);
+  expect(reading.status).toBe(403);
+  expect((await reading.json()).error).toMatchObject({
+    code: "authorization.not_permitted",
+    params: { permission: "venue.view" },
+  });
+  const writing = await write(change, venue.staffCookie);
+  expect(writing.status).toBe(403);
+  expect((await writing.json()).error).toMatchObject({
+    code: "authorization.not_permitted",
+    params: { permission: "venue.configure" },
+  });
+  expect(await stored()).toEqual(before);
+});

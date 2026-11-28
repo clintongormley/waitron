@@ -4876,22 +4876,19 @@ from these cards: the edit form no longer needs to fit the page's own (narrower)
 modal sizes itself independently; and there's no more "why doesn't the current page highlight in
 the sidebar while editing" confusion, since the page never stopped being the page. See "Card action
 buttons" below for the button styling this pairs with, and the `wt-modal` entry under "Primitives"
-above for the close-event race a shared, reused modal needs to guard against. One exception (C111,
-owner 2026-09-30): Content languages' Make default and Delete save straight away, without a modal
-(deleting a language from the enabled list keeps its translations). Its table shows each language's
-missing-name count, or a loading/read-failure message while the report cannot supply that count.
-Every row has a pinned Actions menu; the default has no Make default or Delete, and a language kept
-enabled for the venue's area has no Delete and shows "Required". Add language opens its own dialog.
-Edit translations opens a dialog where the missing names for one language are typed in and saved
-together, with its Kind and Why filters, links to the relevant editors, and Translate all. A second exception (A212): the course
-list, on the Courses page and in the product editor's Courses window, adds and renames
-courses in place without a modal, saving each change as it is made, and asks in a dialog before a Delete; the Courses window has one Done
-button. A third: Profile's Add passkey
-and its authenticator and Google Set up start with no window of their own first (a stale sign-in is
-still asked to prove itself); an account with an authenticator app gets one for Add passkey and
-Google. In the Venue settings exception (owner, 2026-10-16, A755), the Venue details
-tab draws five cards — Business, Venue, Business day, Defaults and Privacy (A980 S1a), in that
-order — with `apps/dashboard/src/widgets/settings-card.ts`; with the Veri\*Factu module, a sixth,
+above for the close-event race a shared, reused modal needs to guard against. The Languages card
+on Venue settings opens one window. Its main language, offered languages and regional versions
+stay in the draft until Save. The effects box shows what the draft changes. A required language
+carries its area's name and a help-mode reason. A1654 retires the C111 instant-save exception.
+
+The Courses list (A212) adds and renames courses in place, saving each change as it is made. It
+asks in a dialog before Delete. The Courses window in the product editor has one Done button.
+Profile's Add passkey and its authenticator and Google Set up can start directly. A stale sign-in
+asks the person to prove themselves. An account with an authenticator app gets a window for Add
+passkey and Google.
+
+The Venue details tab shows Business, Venue, Languages, Business day, Defaults and Privacy in
+that order, with `apps/dashboard/src/widgets/settings-card.ts`. With the Veri\*Factu module,
 the AEAT certificate card, comes after them from
 `packages/fiscal-verifactu/src/dashboard/certificate-card.ts`. Each card's heading is inside the card and its
 action sits in the card's header. The Venue, Defaults and Privacy cards edit in place rather than in a

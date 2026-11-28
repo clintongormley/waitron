@@ -18,6 +18,11 @@ export interface ForeignLanguageNotice {
   readonly text: Readonly<Record<string, string>>;
 }
 
+export interface RequiredContentLanguageNote {
+  readonly area: Readonly<Record<string, string>>;
+  readonly reason: Readonly<Record<string, string>>;
+}
+
 export interface AdministrativeArea {
   readonly code: string;
   readonly name: string;
@@ -29,6 +34,7 @@ export interface AdministrativeArea {
   readonly timeZone?: string;
   /** Locales Waitron keeps enabled for a venue in this area. */
   readonly requiredContentLocales?: readonly string[];
+  readonly requiredContentLanguageNote?: RequiredContentLanguageNote;
   /** A new venue's default content language in this area. */
   readonly defaultContentLocale?: string;
   readonly foreignLanguageNotice?: ForeignLanguageNotice;
@@ -187,6 +193,7 @@ export interface CountryPack {
   readonly officialLocales?: readonly string[];
   readonly contentLanguageNames?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   readonly requiredContentLocales?: readonly string[];
+  readonly requiredContentLanguageNote?: RequiredContentLanguageNote;
   readonly moduleIds: readonly string[];
   readonly starterCourses?: readonly {
     readonly name: string;

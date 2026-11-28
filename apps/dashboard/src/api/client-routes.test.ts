@@ -229,20 +229,31 @@ describe("DashboardApi routes", () => {
     ]);
   });
 
-  it("reads content languages from the public route and saves them on the management one", async () => {
+  it("reads public language choices and sets them through Venue settings", async () => {
     const config = { defaultLanguage: "es", languages: ["es", "en"] };
+    const answer = {
+      content: config,
+      contentRules: { required: ["es"], official: ["es"] },
+      requiredNote: null,
+      kitchenLanguages: ["en", "es"],
+    };
+    const change = {
+      content: { expected: { defaultLanguage: "es", languages: ["es"] }, value: config },
+    };
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse(config))
-      .mockResolvedValueOnce(emptyResponse());
+      .mockResolvedValueOnce(jsonResponse(answer))
+      .mockResolvedValueOnce(jsonResponse(answer));
     const api = new DashboardApi("", fetchImpl);
 
     await expect(api.getContentLanguages()).resolves.toEqual(config);
-    await expect(api.updateContentLanguages(config)).resolves.toBeUndefined();
-
+    await expect(api.getVenueLanguages()).resolves.toEqual(answer);
+    await expect(api.putVenueLanguages(change)).resolves.toEqual(answer);
     expect(callsOf(fetchImpl)).toEqual([
       ["/api/content-languages", "GET", undefined],
-      ["/management-api/content-languages", "PUT", config],
+      ["/management-api/venue-languages", "GET", undefined],
+      ["/management-api/venue-languages", "PUT", change],
     ]);
   });
 
@@ -1080,10 +1091,16 @@ describe("DashboardApi routes", () => {
       (api: DashboardApi) => api.deactivatePerson("p-1"),
     ],
     [
-      "updateContentLanguages",
+      "putVenueLanguages",
       "content.languages_invalid",
       400,
-      (api: DashboardApi) => api.updateContentLanguages({ defaultLanguage: "xx", languages: [] }),
+      (api: DashboardApi) =>
+        api.putVenueLanguages({
+          content: {
+            expected: { defaultLanguage: "es", languages: ["es"] },
+            value: { defaultLanguage: "xx", languages: [] },
+          },
+        }),
     ],
     [
       "reassignProductsUnit",

@@ -28,22 +28,23 @@ A new venue starts with its content languages already chosen: the languages Wait
 for its region, plus English. Spanish stays enabled throughout Spain; your region can add other
 required languages and choose a regional language as the default. For example, a new venue in
 the Valencian Community starts with Valencian as its default, plus Spanish and English.
-To add another, open **Content languages** under **Products and menus**, which shows your languages and
-their missing-name counts in a table, with the default first. Select **Add language**, then choose
-the language to add it. The choices show your country's official languages first, under
-**Official languages**, while any of them is not yet added. The added language's translation fields are then available throughout your content editors.
-To change the default, open that language's ⋮ menu and select **Make default**.
+Open **Venue settings → Languages** and choose **Edit**. Choose the **Main language** and use
+**Add language** for the languages your customers can also choose. Review **When you save** for
+the effects on kitchen tickets, new receipts and blank names, then choose **Save**.
 
-For regional wording, open a main language's ⋮ menu and choose **Add regional version**.
+To offer local wording, use **Add language**, choose its language and pick a **Regional version**.
 For example, keep **English** for your London menu, add **English (United States)**, and write
 **chips** in English and **fries** in the US field for one dish. Leave its other US fields blank:
 they use their English names. Edit regional names in the product and menu editors. In the menu’s
 **Preview** tab, select the regional language to check its wording. **Edit translations** and
 **Translate all** cover the main languages.
 
-A language Waitron keeps enabled for your region is marked **Required** and has no **Delete**, and
-if it is ever missing, your next save on this page adds it back. Where the region also asks for
-foreign languages, the page shows a notice while you have fewer than it asks for.
+A **Required in** label names the area that keeps a language enabled. Turn on help and open the
+? beside the label to see why. If your area asks for more foreign languages, the card shows a
+notice.
+
+Choose **Translations** on the Languages card to see the missing names in **Content languages**.
+Use **Edit translations** beside the language you want to work on.
 
 For example, with Spanish as the default and English alongside, a product whose customer-facing name
 reads **Pan de verano** in Spanish can leave its English one empty while you prepare the translation.
@@ -100,12 +101,11 @@ correction to a staff name takes you to its existing editor. Use **All names** t
 on items that have no missing translations. When Translate all stops, even part-way through,
 the alerts bell tells you how many suggestions are waiting for review. The
 box asks you to reduce your enabled content languages before starting Translate all if you
-have more than 20 main languages. Choose **Delete** in a language's menu to remove it from the enabled list.
+have more than 20 main languages.
 
-Selecting **Delete** in an additional language's ⋮ menu hides its ordinary translation fields
-but keeps the saved text.
-Add the language again to resume using those translations. The default language's row has no
-**Delete**: choose another default first. A required language's row has none either.
+Choose **Remove** beside a language in the Languages window to stop offering it. Its names
+stay saved, ready to use when you add the language again. To remove the main language, choose
+another main language first. Review the changes and save them together.
 
 During setup, the receipt-language choices and review use the wizard's screen language for their
 names. Changing the wizard's screen language keeps your selected receipt language.

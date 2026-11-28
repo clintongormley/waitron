@@ -31,22 +31,25 @@ El español se mantiene activado en toda España. La región puede añadir otros
 establecer uno de ellos como predeterminado. Por ejemplo, un local nuevo en la Comunidad Valenciana
 empieza con el valenciano como predeterminado, además del español y del inglés.
 
-Abre **Idiomas del contenido** en **Productos y cartas** para ver tus idiomas y cuántos nombres faltan en cada
-uno. El predeterminado aparece primero. Selecciona **Añadir idioma** y elige uno de la lista.
-Los idiomas oficiales que aún no has añadido aparecen primero, bajo **Idiomas oficiales**.
-Al añadirlo, sus campos de traducción quedan disponibles en los editores del contenido.
-Para cambiar el predeterminado, elige **Hacer predeterminado** en el menú ⋮ de ese idioma.
+Abre **Datos del local → Idiomas** y elige **Editar**. Elige el **Idioma principal** y usa
+**Añadir idioma** para los idiomas que también podrán elegir tus clientes. Revisa **Al guardar**
+para ver los efectos en los tiques de cocina, los recibos nuevos y los nombres sin traducir.
+Después, elige **Guardar**.
 
-Para usar palabras regionales, elige **Añadir versión regional** en el menú ⋮ de un idioma principal.
+Para ofrecer palabras locales, elige **Añadir idioma**, selecciona el idioma y elige una
+**Variante regional**.
 Por ejemplo, conserva **Inglés** para tu carta de Londres y añade **Inglés (Estados Unidos)**.
 Escribe **chips** en inglés y **fries** en el campo estadounidense de un plato. Deja los demás campos
 estadounidenses vacíos para que usen sus nombres en inglés. Edita estos nombres en los editores
 de productos y cartas. En la pestaña **Vista previa** de la carta, selecciona el idioma regional
 para revisar el texto. **Editar traducciones** y **Traducir todo** incluyen los idiomas principales.
 
-Un idioma que Waitron mantiene activado para tu región aparece como **Obligatorio** y no tiene
-**Eliminar**. Si falta, el siguiente guardado en esta página lo vuelve a añadir. Donde la región
-pide también idiomas extranjeros, aparece un aviso mientras tengas menos de los que pide.
+La etiqueta **Obligatorio en** indica la zona que mantiene activado un idioma. Activa la ayuda y
+abre el signo ? junto a la etiqueta para saber por qué. Si tu zona pide más idiomas extranjeros,
+la tarjeta muestra un aviso.
+
+Elige **Traducciones** en la tarjeta de idiomas para ver qué nombres faltan en **Idiomas del
+contenido**. Usa **Editar traducciones** junto al idioma en el que quieras trabajar.
 
 Por ejemplo, con el español como predeterminado y el inglés al lado, puedes guardar **Pan de verano**
 en español y dejar el inglés vacío. Si seleccionas inglés en **Vista previa**, verás **Pan de verano**
@@ -102,11 +105,11 @@ cambio tuyo. Una corrección del nombre del personal te lleva a su editor. Usa *
 para encontrar correcciones de elementos sin traducciones pendientes. Cuando Traducir todo termina,
 aunque sea a medias, la campana de avisos indica cuántas sugerencias esperan revisión.
 Si tienes más de 20 idiomas principales de contenido activados, la caja te pide reducirlos antes de iniciar
-Traducir todo. Elige **Eliminar** en el menú de un idioma para retirarlo de la lista de activados.
+Traducir todo.
 
-**Eliminar**, en el menú ⋮ de un idioma adicional, oculta sus campos pero conserva su texto.
-Añade el idioma de nuevo para volver a usarlo. El predeterminado no tiene **Eliminar**: elige otro
-primero. Los idiomas obligatorios tampoco se pueden eliminar.
+Elige **Eliminar** junto a un idioma en la ventana de idiomas para dejar de ofrecerlo. Sus nombres
+quedan guardados y podrás volver a usarlos si lo añades de nuevo. Para eliminar el idioma
+principal, elige otro primero. Revisa los cambios y guárdalos juntos.
 
 Durante la configuración, las opciones del idioma del ticket y el resumen muestran sus nombres
 en el idioma de la pantalla. Cambiar el idioma de la pantalla conserva el idioma del ticket elegido.
