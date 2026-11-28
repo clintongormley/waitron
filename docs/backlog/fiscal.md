@@ -1400,7 +1400,7 @@ its day is the calendar day of that moment (the owner's D1, "Calendar day it end
 watcher, lane L `questions.md`, "WATCHER 2026-11-19 17:05"). Serving marks date nothing. Card
 recovery and a bill payment the box completes later pass the moment the last payment still holding
 money was accepted. A table bill the close of day counts as due (`closeOfDayEnd`, `close-of-day.ts`:
-this node's, with a trusted opening time, not left by a restore, no dish the kitchen was never asked
+opened by any box, with a trusted opening time, not left for staff by a restore or an emergency switch, no dish the kitchen was never asked
 for), issued after the business day it was opened in ended, is dated no later than that day's end,
 whichever path issues it: the owner's "whichever comes first" above (the owner's D2, "Yes, leave
 them to close of day", same record, chose to build nothing for these bills on this branch; the
