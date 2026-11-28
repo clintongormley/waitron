@@ -8,6 +8,11 @@ answer to where the unsent preview is calculated, “The box (Recommended)”. T
 of [slice 2](2026-11-27-a1515-4-till-set-menus.md#slices). A1621 PRs 1, 2a and 2b supplied the
 shared discount calculation and read. The screen, Counter, chosen-item payments and discount
 controls have their own slices. Allow about 330 changed product lines and 240 test lines.
+Product estimate by file: 160 in `set-menu-draft-preview.ts`, 45 in `order-drafts.ts`
+(about 1,640 of its 1,750-line cap), 22 in `till-draft-routes.ts`, 28 in
+`working-order-open.ts`, 12 in `working-order-pricing.ts` (about 984 of 1,000),
+22 in `set-menu-links.ts` and 40 in the regrouping and discount readers.
+Test estimate: 220 in `till-api.set-menu-send.test.ts` and 20 across the till profile inventories.
 
 Reuse Send's read steps and apply its grouping plan in memory. Claude proposed running
 `insertTabRound` inside a rolled-back savepoint. That saves code, but runs the bill's writes
@@ -37,10 +42,11 @@ also keeps previews read-only.
   Include held discount deductions so the charges and deductions add up to the total.
 - [ ] In `set-menu-draft-preview.ts`, reuse `working-order-open.ts`'s read-side round pricing
   and `expandPortionRows`. Keep `priceOrderLines`'s “added” period and last-orders selection for
-  the quote. Use the quote mode only to price through the closed-zone and late-send questions.
-  Return the existing refusals for unavailable offers, `menu_period.not_running` and
-  `menu_period.last_orders`. Keep confirmation and PIN handling in Send. If extraction is
-  needed for the file cap, move the late-send decision to `working-order-late-send.ts`.
+  the quote. Add `periodCheck: "quote"` to run last-orders and offer selection while pricing
+  through the closed-zone and late-send questions. It records no confirmation, and Send keeps
+  the default `"added"` behavior and its PIN handling. Return the existing refusals for unavailable
+  offers, `menu_period.not_running` and `menu_period.last_orders`. If extraction is needed for
+  the file cap, move the late-send decision to `working-order-late-send.ts`.
   Extract the copy selection from `linkSetMenusFor` for both callers. Use pricing's selected
   source menus and same clock time, retaining copies the bill already records.
   Append the priced portions and extras to the saved grouping lines, reuse
@@ -50,8 +56,7 @@ also keeps previews read-only.
   path in place. Update `docs/backlog.md` to show which preview work remains.
 - [ ] Extend the quote suite with saved-only parity, a held bill discount that also covers the
   new dishes, and a dessert after lunch where the cutoff must select Lunch's copy. Check that
-  the quote through a closed zone and late-send question matches confirmed Send and that
-  unconfirmed Send still asks. Add the route to the till profile inventories and check a refused zone and wrong
-  party/bill pair. Run the changed files and the existing draft, Send, set-menu period and
+  the quote through a closed zone and late-send question matches confirmed Send. Add the route
+  to the till profile inventories and check a refused zone and wrong party/bill pair. Run the changed files and the existing draft, Send, set-menu period and
   discount-grouping tests with `pnpm --filter @waitron/server exec vitest run <files>`.
   Run the unedited golden huella and inmutabilidad checks. The owner lands after review and green CI.
