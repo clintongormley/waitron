@@ -4653,7 +4653,7 @@ export const es: Record<StringKey, string> = {
   "waiter_float.finished_short": "Fondo liquidado. Faltan {amount}.",
   "waiter_float.finished_over": "Fondo liquidado. Sobran {amount}.",
   "waiter_float.opening": "Abriendo el cajón…",
-  "waiter_float.unavailable": "No se pudo leer o guardar tu fondo. Inténtalo de nuevo.",
+  "waiter_float.unavailable": "No se pudo cargar o guardar tu fondo. Inténtalo de nuevo.",
   "waiter_float.reopen": "El cajón ha cambiado. Vuelve a Más y abre el fondo de nuevo.",
   "drawer_entry.direction": "Movimiento de efectivo",
   "drawer_entry.in": "Entrada",
