@@ -149,15 +149,27 @@ async function placeArriving(
   destination: readonly BillDiscountLine[],
   menuRows: ReadonlyMap<string, string>,
 ): Promise<void> {
-  const rowOf = new Map(destination.map(({ id, setMenuLineId }) => [id, setMenuLineId]));
   for (const { id, setMenuId, dishIds } of arriving) {
-    const rowId = rowOf.get(dishIds[0]!) ?? null;
-    const holds =
-      rowId !== null &&
-      menuRows.get(rowId) === setMenuId &&
-      dishIds.every((dishId) => rowOf.get(dishId) === rowId);
-    await placeSetMenuDiscount(tx, id, toBillId, holds ? rowId : null);
+    const rowId = rowHoldingEvery(destination, menuRows, setMenuId, dishIds);
+    await placeSetMenuDiscount(tx, id, toBillId, rowId);
   }
+}
+
+/** The row of set menu `setMenuId` that `lines` place every one of `dishIds` in, `menuRows` each
+ * set-menu row's set menu; null when there is none. */
+export function rowHoldingEvery(
+  lines: readonly BillDiscountLine[],
+  menuRows: ReadonlyMap<string, string>,
+  setMenuId: string,
+  dishIds: readonly string[],
+): string | null {
+  const rowOf = new Map(lines.map(({ id, setMenuLineId }) => [id, setMenuLineId]));
+  const rowId = dishIds.length === 0 ? null : (rowOf.get(dishIds[0]!) ?? null);
+  return rowId !== null &&
+    menuRows.get(rowId) === setMenuId &&
+    dishIds.every((dishId) => rowOf.get(dishId) === rowId)
+    ? rowId
+    : null;
 }
 
 /**
@@ -184,7 +196,8 @@ function sharingLines(
   });
 }
 
-const charges = (lines: readonly BillDiscountLine[]) =>
+/** What `lines` charge before any discount, in cents. */
+export const charges = (lines: readonly BillDiscountLine[]) =>
   lines.reduce((sum, { lineTotal }) => sum + lineTotal, 0);
 
 /** What each discount of `worked` takes off each line it moved, by discount, then by line. */

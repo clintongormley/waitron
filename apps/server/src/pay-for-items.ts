@@ -31,6 +31,8 @@ import { refuseBelowAdvances } from "./bill-advances.js";
 import { invalid, money, previewAllocation, ZERO, type BillFunds } from "./bill-allocation.js";
 import { readBillEditState, requireBillEditors } from "./bill-editing.js";
 import { diskFullBeforePayment, takeBillPaymentIn } from "./bill-payments.js";
+import { refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
+import { unissuedFigures } from "./bill-payment-rows.js";
 import {
   beginReaderBillPayment,
   collectBegunReaderPayment,
@@ -38,7 +40,7 @@ import {
   type ReaderPaymentHold,
 } from "./bill-reader-payment.js";
 import { afterCardCharged } from "./bill-payment-failures.js";
-import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { issueIfFullyPaid, refuseIssuingAsIf } from "./bill-payment-settlement.js";
 import {
   type BillPaymentDeps,
   type BillPaymentRequest,
@@ -217,8 +219,12 @@ function pickedThousandths(quantity: string): number | null {
 
 /**
  * What the chosen items come to on a bill of their own, its set menus worked out, after the
- * discounts the move would take with them ({@link owedAfterPayingFor}); refused, as the move
- * refuses it, when what the bill would keep, after its own discounts, is below what it has taken.
+ * discounts the move would leave on it ({@link owedAfterPayingFor}). Refused, before a hand-keyed
+ * card is charged on its own machine, as the payment would refuse it: `bill.below_advances` when
+ * what the bill would keep, after its own discounts, is below what it has taken; when the bill's
+ * money would pay off what it keeps, as issuing it refuses ({@link refuseIssuingAsIf}); and
+ * `adjustment.no_longer_applies` when a discount the new bill would hold would not hold, naming
+ * the bill and its held discounts.
  */
 export async function priceItemPicks(
   tx: Transaction,
@@ -227,9 +233,14 @@ export async function priceItemPicks(
 ): Promise<Decimal> {
   const { taken, ending } = await readPicks(tx, fromBillId, picks);
   const { own, left } = await owedAfterPayingFor(tx, fromBillId, taken, ending);
-  // Refused here as the move would refuse it, before a hand-keyed card is charged on its machine.
-  await refuseBelowAdvances(tx, fromBillId, async () => centsToDecimal(left));
-  return centsToDecimal(own);
+  await refuseBelowAdvances(tx, fromBillId, async () => centsToDecimal(left().cents));
+  // A printed bill is issued as the bill reopened from it, with no invoice.
+  await refuseIssuingAsIf(tx, fromBillId, async (advances) => {
+    const { cents, discounts } = left();
+    return { ...unissuedFigures(fromBillId, advances, centsToDecimal(cents)), discounts };
+  });
+  await refuseDiscountsNotHolding(tx, fromBillId, own.discounts);
+  return centsToDecimal(own.cents);
 }
 
 /**
@@ -598,9 +609,10 @@ export interface PayForItemsAsk {
 }
 
 /**
- * What paying for the chosen items would take, writing nothing: their price after their share of
- * the bill's discounts, as {@link priceItemPicks} reads it, allocated as a whole payment of a bill of that total. A printed
- * bill is priced by its own dishes, which a reopen would copy, after Reopen bill's refusals.
+ * What paying for the chosen items would take, writing nothing: their price after the discounts
+ * their own bill would hold, as {@link priceItemPicks} reads it and with its refusals, allocated as
+ * a whole payment of a bill of that total. A printed bill is priced by its own dishes, which a
+ * reopen would copy, after Reopen bill's refusals.
  */
 export async function previewPayForItems(
   deps: { db: Database; admission: TradingAdmission; backend: FiscalBackend },

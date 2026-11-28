@@ -1,15 +1,23 @@
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import type { NewPendingDiscount } from "@waitron/adjustments";
+import { workingOrderLines } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { AppError } from "@waitron/shared";
+import { insertPartyBill } from "./parties.js";
 import { payForItems, previewPayForItems, type ItemPick } from "./pay-for-items.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
+import { moveDishes } from "./testing/bill-action-fixture.js";
+import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
-import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
+import { COMP_BILL_REASON, cancelLine, reasonIdOf } from "./testing/cancel-line.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
-import { inTx, seatWithNoAllergies, type PartyVenue } from "./testing/party-venue.js";
+import { commandFor, inTx, seatWithNoAllergies, type PartyVenue } from "./testing/party-venue.js";
 import {
   addSpecDishesToFullMenu,
+  makeSpecRowOfTwo,
   setupSetMenuSpecVenue,
   specDeps,
   specLineId,
@@ -39,8 +47,9 @@ useVenueDb({
 
 type Bill = { partyId: string; tabId: string };
 
-/** A bill at a fresh table with `lines` sent in one round, each a menu item and its quantity. */
-async function billWith(lines: [string, string][]): Promise<Bill> {
+/** A bill at a fresh table with `lines` sent in one round, each a menu item, its quantity and,
+ * for a Soup, its Bread. */
+async function billWith(lines: [string, string, "with bread"?][]): Promise<Bill> {
   const bill = await seatWithNoAllergies(venue, await venue.table(randomUUID()));
   await inTx(venue, (tx) =>
     placeGroups(tx, venue.cfg, bill.partyId, {
@@ -48,7 +57,11 @@ async function billWith(lines: [string, string][]): Promise<Bill> {
       billId: bill.tabId,
       groups: [
         {
-          lines: lines.map(([menuItemId, quantity]) => ({ menuItemId, quantity })),
+          lines: lines.map(([menuItemId, quantity, bread]) => ({
+            menuItemId,
+            quantity,
+            ...(bread === undefined ? {} : { extras: [spec.bread] }),
+          })),
           release: "fire",
         },
       ],
@@ -59,12 +72,13 @@ async function billWith(lines: [string, string][]): Promise<Bill> {
 
 /** Holds `row` off the whole of the bill: 10% unless it says otherwise. */
 function holdOffBill(bill: Bill, row: { action?: "discount_amount"; amount?: number } = {}) {
+  return hold({ workingOrderId: bill.tabId, ...(row.action ? { ...row, percentBp: null } : {}) });
+}
+
+/** Holds 10% off what `row` names, unless it says otherwise. */
+function hold(row: Partial<NewPendingDiscount>) {
   return inTx(venue, (tx) =>
-    holdDiscount(
-      tx,
-      { reasonId: { complaint }, staffId: venue.operator.personId },
-      { workingOrderId: bill.tabId, ...(row.action ? { ...row, percentBp: null } : {}) },
-    ),
+    holdDiscount(tx, { reasonId: { complaint }, staffId: venue.operator.personId }, row),
   );
 }
 
@@ -95,6 +109,47 @@ async function pay(bill: Bill, picks: ItemPick[], applied: string): Promise<stri
 
 function totalOf(billId: string) {
   return inTx(venue, (tx) => storedOrderTotal(tx, billId));
+}
+
+/** The refusal `attempt` ends with: its code and its parameters. */
+async function refusalOf(attempt: Promise<unknown>) {
+  const error = await attempt.then(
+    () => undefined,
+    (thrown: unknown) => thrown,
+  );
+  expect(error).toBeInstanceOf(AppError);
+  const { code, params } = error as AppError;
+  return { code, params };
+}
+
+/** Takes `amount` towards the bill in cash, with a receipt of its own. */
+async function advance(bill: Bill, amount: string) {
+  await takeBillPayment(
+    specDeps(spec),
+    venue.cfg,
+    bill.tabId,
+    {
+      submissionId: randomUUID(),
+      kind: "contribution",
+      amount,
+      method: "cash",
+      tendered: amount,
+      applied: amount,
+      tip: "0.00",
+      ownReceipt: true,
+    },
+    venue.operator,
+  );
+}
+
+/** The id of the Bread added to the Soup `soupId`, made a row of two at 3.00. */
+async function breadOfTwo(soupId: string): Promise<string> {
+  const [bread] = await venue.db
+    .update(workingOrderLines)
+    .set({ quantity: 2000, lineTotal: 300 })
+    .where(eq(workingOrderLines.parentLineId, soupId))
+    .returning({ id: workingOrderLines.id });
+  return bread!.id;
 }
 
 const tenEuros = { action: "discount_amount", amount: 1000 } as const;
@@ -190,5 +245,258 @@ describe("Pay for items' preview takes the chosen dishes' share of the bill's di
 
     expect(await totalOf(newBill)).toBe("2.70");
     expect(await totalOf(bill.tabId)).toBe("20.70");
+  });
+});
+
+describe("Pay for items' preview leaves each held discount where the move leaves it", () => {
+  it("previews and charges one Soup of a row of two holding 10% off, copied onto the part", async () => {
+    const bill = await billWith([
+      [ordinary.Soup, "1"],
+      [venue.item("Water"), "1"],
+    ]);
+    const soup = await specLineId(spec, bill.tabId, "Soup");
+    await makeSpecRowOfTwo(spec, soup, 1200);
+    await hold({ lineId: soup });
+    expect(await totalOf(bill.tabId)).toBe("12.80");
+    const picks = [{ lineId: soup, quantity: "1" }];
+
+    expect(await preview(bill, picks)).toBe("5.40");
+    const newBill = await pay(bill, picks, "5.40");
+
+    expect(await totalOf(newBill)).toBe("5.40");
+    expect(await totalOf(bill.tabId)).toBe("7.40");
+  });
+
+  it("previews and charges one Soup of a row of two holding 3.01 off, shared with the part", async () => {
+    const bill = await billWith([
+      [ordinary.Soup, "1"],
+      [venue.item("Water"), "1"],
+    ]);
+    const soup = await specLineId(spec, bill.tabId, "Soup");
+    await makeSpecRowOfTwo(spec, soup, 1200);
+    await hold({ lineId: soup, action: "discount_amount", percentBp: null, amount: 301 });
+    const picks = [{ lineId: soup, quantity: "1" }];
+
+    expect(await preview(bill, picks)).toBe("4.50");
+    const newBill = await pay(bill, picks, "4.50");
+
+    expect(await totalOf(newBill)).toBe("4.50");
+    expect(await totalOf(bill.tabId)).toBe("6.49");
+  });
+
+  it("previews and charges one Soup of two with its Bread's 10% off, copied onto the Bread's part", async () => {
+    const bill = await billWith([
+      [ordinary.Soup, "1", "with bread"],
+      [venue.item("Water"), "1"],
+    ]);
+    const soup = await specLineId(spec, bill.tabId, "Soup");
+    await makeSpecRowOfTwo(spec, soup, 1200);
+    await hold({ lineId: await breadOfTwo(soup) });
+    expect(await totalOf(bill.tabId)).toBe("16.70");
+    const picks = [{ lineId: soup, quantity: "1" }];
+
+    expect(await preview(bill, picks)).toBe("7.35");
+    const newBill = await pay(bill, picks, "7.35");
+
+    expect(await totalOf(newBill)).toBe("7.35");
+    expect(await totalOf(bill.tabId)).toBe("9.35");
+  });
+
+  it.each([
+    ["nothing", null],
+    ["19.50", "19.50"],
+  ])(
+    "moves a share of a bill held on a Special the Soup leaves onto the Sea bass, %s paid ahead",
+    async (_, paidAhead) => {
+      const source = await billWith([
+        [ordinary.Soup, "1"],
+        [ordinary.Hake, "1"],
+        [ordinary["Sea bass"], "1"],
+      ]);
+      await holdOffBill(source);
+      const bill: Bill = {
+        partyId: source.partyId,
+        tabId: await inTx(venue, (tx) => insertPartyBill(tx, venue.cfg, source.partyId)),
+      };
+      await inTx(venue, (tx) =>
+        placeGroups(tx, venue.cfg, bill.partyId, {
+          operatorId: venue.operator.personId,
+          billId: bill.tabId,
+          groups: [
+            { lines: [{ menuItemId: venue.item("Water"), quantity: "1" }], release: "fire" },
+          ],
+        }),
+      );
+      const soup = await specLineId(spec, source.tabId, "Soup");
+      const seaBass = await specLineId(spec, source.tabId, "Sea bass");
+      const command = await commandFor(venue, source.partyId);
+      await inTx(venue, (tx) =>
+        moveDishes(tx, venue.cfg, source.tabId, bill.tabId, [soup, seaBass], command),
+      );
+      // The Special (20.00) less its share of 10%, and the Water.
+      expect(await totalOf(bill.tabId)).toBe("20.00");
+      const picks = [{ lineId: soup }];
+
+      if (paidAhead === null) {
+        expect(await preview(bill, picks)).toBe("6.00");
+        const newBill = await pay(bill, picks, "6.00");
+        expect(await totalOf(newBill)).toBe("6.00");
+        expect(await totalOf(bill.tabId)).toBe("19.00");
+      } else {
+        await advance(bill, paidAhead);
+        const refused = { code: "bill.below_advances" };
+        expect(await refusalOf(preview(bill, picks))).toMatchObject(refused);
+        expect(await refusalOf(pay(bill, picks, "6.00"))).toMatchObject(refused);
+      }
+    },
+  );
+
+  it("keeps 10% off a Daily that stays with the Hake on the bill, refusing below 12.60 paid ahead", async () => {
+    for (const [paidAhead, refused] of [
+      ["12.61", true],
+      ["12.60", false],
+    ] as const) {
+      const bill = await billWith([
+        [ordinary.Soup, "1"],
+        [ordinary.Hake, "1"],
+        [venue.item("Water"), "1"],
+      ]);
+      const daily = await specLineId(spec, bill.tabId, "Daily menu");
+      await hold({
+        workingOrderId: bill.tabId,
+        setMenuId: spec.daily.menuId,
+        setMenuName: spec.daily.name,
+        setMenuLineId: daily,
+      });
+      await advance(bill, paidAhead);
+      const picks = [
+        { lineId: await specLineId(spec, bill.tabId, "Soup") },
+        { lineId: await specLineId(spec, bill.tabId, "Water") },
+      ];
+
+      if (refused) {
+        const below = { code: "bill.below_advances", params: { excess: "0.01" } };
+        expect(await refusalOf(preview(bill, picks))).toMatchObject(below);
+        expect(await refusalOf(pay(bill, picks, "8.00"))).toMatchObject(below);
+      } else {
+        expect(await preview(bill, picks)).toBe("8.00");
+        expect(await totalOf(await pay(bill, picks, "8.00"))).toBe("8.00");
+      }
+    }
+  });
+
+  it.each([
+    ["10% off", ["Tarta", "Flan"], {}, "13.50", ["4.50", "4.51"]],
+    ["10.00 off", ["Red wine bottle", "Tarta", "Flan"], tenEuros, "12.00", ["28.00", "28.01"]],
+  ] as const)(
+    "takes the Tarta from a bill holding %s only while what stays covers what was paid ahead",
+    async (_, items, row, charged, [covered, over]) => {
+      for (const paidAhead of [covered, over]) {
+        const bill = await billWith(items.map((name) => [venue.item(name), "1"]));
+        await holdOffBill(bill, row);
+        await advance(bill, paidAhead);
+        const picks = [{ lineId: await specLineId(spec, bill.tabId, "Tarta") }];
+
+        if (paidAhead === over) {
+          const below = { code: "bill.below_advances", params: { excess: "0.01" } };
+          expect(await refusalOf(preview(bill, picks))).toMatchObject(below);
+          expect(await refusalOf(pay(bill, picks, charged))).toMatchObject(below);
+        } else {
+          expect(await preview(bill, picks)).toBe(charged);
+          expect(await totalOf(await pay(bill, picks, charged))).toBe(charged);
+        }
+      }
+    },
+  );
+
+  it("refuses, as the payment does, a dish's 7.00 off that no longer holds once its Bread is cancelled", async () => {
+    const bill = await billWith([
+      [ordinary.Soup, "1", "with bread"],
+      [venue.item("Caña"), "1"],
+      [venue.item("Flan"), "1"],
+    ]);
+    const soup = await specLineId(spec, bill.tabId, "Soup");
+    const discountId = await hold({
+      lineId: soup,
+      action: "discount_amount",
+      percentBp: null,
+      amount: 700,
+    });
+    await inTx(venue, async (tx) => {
+      const [bread] = await tx
+        .select({ lineNo: workingOrderLines.lineNo })
+        .from(workingOrderLines)
+        .where(eq(workingOrderLines.parentLineId, soup));
+      await cancelLine(
+        tx,
+        venue.cfg,
+        bill.tabId,
+        bread!.lineNo,
+        undefined,
+        venue.operator.personId,
+      );
+    });
+    expect(await totalOf(bill.tabId)).toBe("8.00");
+    const picks = [{ lineId: soup }, { lineId: await specLineId(spec, bill.tabId, "Caña") }];
+
+    const shown = await refusalOf(preview(bill, picks));
+    const paid = await refusalOf(pay(bill, picks, "3.00"));
+
+    const discounts = [
+      {
+        discountId,
+        why: "cut_down",
+        on: { kind: "dish", targetName: "Soup" },
+        action: "discount_amount",
+        percentBp: null,
+        amount: "7.00",
+      },
+    ];
+    expect(shown).toEqual({
+      code: "adjustment.no_longer_applies",
+      params: { workingOrderId: bill.tabId, discounts },
+    });
+    expect(paid).toMatchObject({ code: "adjustment.no_longer_applies", params: { discounts } });
+  });
+
+  it("refuses a dish's discount that no longer holds on what stays only when the money paid ahead pays it off", async () => {
+    for (const paidAhead of [null, "3.00"]) {
+      const bill = await billWith([
+        [ordinary.Soup, "1", "with bread"],
+        [venue.item("Caña"), "1"],
+        [venue.item("Flan"), "1"],
+      ]);
+      const soup = await specLineId(spec, bill.tabId, "Soup");
+      await hold({ lineId: soup, action: "discount_amount", percentBp: null, amount: 700 });
+      await inTx(venue, async (tx) => {
+        const [bread] = await tx
+          .select({ lineNo: workingOrderLines.lineNo })
+          .from(workingOrderLines)
+          .where(eq(workingOrderLines.parentLineId, soup));
+        await cancelLine(
+          tx,
+          venue.cfg,
+          bill.tabId,
+          bread!.lineNo,
+          undefined,
+          venue.operator.personId,
+        );
+      });
+      if (paidAhead !== null) await advance(bill, paidAhead);
+      const picks = [{ lineId: await specLineId(spec, bill.tabId, "Flan") }];
+
+      if (paidAhead === null) {
+        expect(await preview(bill, picks)).toBe("5.00");
+        expect(await totalOf(await pay(bill, picks, "5.00"))).toBe("5.00");
+        expect(await totalOf(bill.tabId)).toBe("3.00");
+      } else {
+        const refused = {
+          code: "adjustment.no_longer_applies",
+          params: { workingOrderId: bill.tabId, discounts: [{ why: "cut_down" }] },
+        };
+        expect(await refusalOf(preview(bill, picks))).toMatchObject(refused);
+        expect(await refusalOf(pay(bill, picks, "5.00"))).toMatchObject(refused);
+      }
+    }
   });
 });

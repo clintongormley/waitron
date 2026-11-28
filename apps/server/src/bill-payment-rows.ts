@@ -435,19 +435,22 @@ export async function readBillFigures(
   pricedMeal?: Decimal,
 ): Promise<BillFigures> {
   const issued = await readOutstandingSaleForOrder(tx, id);
-  const taken = sumDecimals((advances.credits.get(id) ?? []).map((credit) => credit.gross));
-  if (issued !== undefined)
+  if (issued !== undefined) {
+    const taken = sumDecimals((advances.credits.get(id) ?? []).map((credit) => credit.gross));
     return { issued, meal: addDecimal(issued.amountDue, taken), due: issued.amountDue, advances };
-  if (pricedMeal !== undefined)
-    return { issued, meal: pricedMeal, due: subtractDecimal(pricedMeal, taken), advances };
+  }
+  if (pricedMeal !== undefined) return unissuedFigures(id, advances, pricedMeal);
   const { total: meal, discounts } = await storedOrderFigures(tx, id);
   return {
-    issued,
-    meal,
-    due: subtractDecimal(meal, taken),
-    advances,
+    ...unissuedFigures(id, advances, meal),
     ...(discounts === undefined ? {} : { discounts }),
   };
+}
+/** The {@link BillFigures} of bill `id` before its invoice, `meal` its priced total and
+ * `advances` the bill's. */
+export function unissuedFigures(id: string, advances: BillAdvances, meal: Decimal): BillFigures {
+  const taken = sumDecimals((advances.credits.get(id) ?? []).map((credit) => credit.gross));
+  return { issued: undefined, meal, due: subtractDecimal(meal, taken), advances };
 }
 /**
  * When the bill's money already covers it, refuses as a payment that covers it is refused:
