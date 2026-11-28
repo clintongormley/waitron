@@ -381,6 +381,15 @@ async function signIn(el: TillApp, personId = "p1", displayName = "Ana"): Promis
   await flush(el);
 }
 
+async function revealFloorCard(el: TillApp, narrow: boolean): Promise<HTMLButtonElement> {
+  const root = () => floor(el)!.shadowRoot!;
+  if (narrow) await expect.poll(() => root().querySelector("[data-floor-job-list]")).not.toBeNull();
+  const card = root().querySelector<HTMLButtonElement>("[data-table=t4]")!;
+  const summary = card.closest("details:not([open])")?.querySelector("summary");
+  if (summary) await userEvent.click(summary);
+  return card;
+}
+
 async function openTable(el: TillApp, tableId = "t4"): Promise<TillTableOrderScreen> {
   await flush(el);
   await signIn(el);
@@ -732,8 +741,7 @@ describe("W69 unassigned table draft", () => {
             await tap(el, "Beer");
             const original = draft(el);
             await back(el);
-            const target =
-              floor(el)!.shadowRoot!.querySelector<HTMLButtonElement>("[data-table=t4]")!;
+            const target = await revealFloorCard(el, width === 390);
             await userEvent.click(target);
             const q = await question(el);
             expect(q.open).toBe(true);
@@ -1124,7 +1132,9 @@ function submitRecordingWho(sentBy: string[], lostFirst?: (lose: () => void) => 
 
 const unsentMark = (el: TillApp, tableId: string) =>
   floor(el)!
-    .shadowRoot!.querySelector(`[data-table="${tableId}"] [data-unsent]`)
+    .shadowRoot!.querySelector(
+      `:is([data-table="${tableId}"], [data-job-table="${tableId}"][data-job="not-sent"]) [data-unsent]`,
+    )
     ?.textContent?.trim();
 
 beforeEach(() => {
@@ -9195,9 +9205,7 @@ describe("native app phone order view with mixed dish families", () => {
             setLocale(locale);
             emit(shell(el), "screen-select", { screen: "floor" });
             await flush(el);
-            await userEvent.click(
-              floor(el)!.shadowRoot!.querySelector<HTMLElement>('[data-table="t4"]')!,
-            );
+            await userEvent.click(await revealFloorCard(el, true));
             await expect.poll(() => tableOrder(el)?.draftStore?.lines.length).toBe(3);
             const order = tableOrder(el)!;
             const q = (selector: string) => order.shadowRoot!.querySelector<HTMLElement>(selector)!;

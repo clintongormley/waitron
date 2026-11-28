@@ -51,6 +51,7 @@ import {
 } from "./state/late-send.js";
 import { ZoneMenuMemory, type ZoneMenuIdentity } from "./state/zone-menu-memory.js";
 import { menusMoved, ZoneOfferIndex } from "./state/zone-offer-index.js";
+import { newestOpeningParty, type FloorServeSettled } from "./state/floor-job-actions.js";
 import { floorViewChoices, type FloorViewChoices } from "./state/floor-view-memory.js";
 import {
   rememberedFloorPlan,
@@ -112,7 +113,6 @@ import {
 } from "@waitron/ui";
 import {
   MONEY_SCALE,
-  QUANTITY_SCALE,
   cancelRefundShare,
   subtractDecimal,
   compareDecimal,
@@ -465,6 +465,7 @@ import {
   billsSeen,
   storedInvoiceOf,
   counterPaymentWindow,
+  unservedAfterServe,
 } from "./state/bill-state.js";
 import { foldRetrievedPortions, portionWireLines } from "./state/counter-portion-rows.js";
 import { describePartyChange, partyOf, tableLabels } from "./state/party-change.js";
@@ -12884,7 +12885,7 @@ export class TillApp extends LitElement {
       this.billGone = null;
       this.reprintSent = [];
       if (guestCount === undefined) {
-        this.orderParty = table?.party ?? null;
+        this.orderParty = newestOpeningParty(table, this.#openingFloor(fromBar));
         this.activeTabId = billId ?? this.orderParty?.openingBillId ?? undefined;
         await this.#savesOutFor(this.orderParty?.id);
         if (left() || session !== this.#operatorSession || this.#openClaimed > offerRequest) return;
@@ -15262,8 +15263,19 @@ export class TillApp extends LitElement {
     });
   }
 
-  /** A serve sent from the revision a not-served list describes takes what it served off the list,
-   * which then describes the serve's revision. A serve from any other revision takes the list down. */
+  readonly #floorServeSettled: FloorServeSettled = async ({ api, session }, partyId, answer) => {
+    const current = () => this.isConnected && api === this.api && session === this.#operatorSession;
+    if (!current()) return;
+    const read = this.#refreshFloor();
+    const showing = () => this.orderParty?.id === partyId && this.#orderScreenShown();
+    if (answer === undefined || !showing()) await read;
+    if (answer === undefined || !current()) return;
+    this.#notePartyRevision(partyId, answer.revision);
+    if (answer.items !== null)
+      this.#takeServedFromMealEnd(partyId, answer.items, answer.sent, answer.revision);
+    await Promise.all([read, showing() ? this.#loadTabLines() : undefined]);
+  };
+
   #takeServedFromMealEnd(
     partyId: string,
     items: { lineId: string; quantity: string }[],
@@ -15273,29 +15285,12 @@ export class TillApp extends LitElement {
     for (const [billId, answer] of this.mealEndAnswers) {
       const { press, said } = answer;
       if (press.partyId !== partyId || !("shown" in said) || !("unserved" in said.shown)) continue;
-      const unserved =
-        said.revision !== sentRevision
-          ? []
-          : said.shown.unserved.flatMap((dish) => {
-              const left = items
-                .filter((item) => item.lineId === dish.lineId)
-                .reduce(
-                  (rest, item) => subtractDecimal(rest, decimal(item.quantity)),
-                  decimal(dish.quantity),
-                );
-              return compareDecimal(left, decimal("0")) > 0
-                ? [{ ...dish, quantity: toScale(left, QUANTITY_SCALE) }]
-                : [];
-            });
-      this.#setMealEndAnswer(
-        billId,
-        unserved.length === 0
-          ? undefined
-          : {
-              ...answer,
-              said: { shown: { ...said.shown, unserved }, revision: answerRevision },
-            },
-      );
+      const unserved = unservedAfterServe(said.shown.unserved, items, said.revision, sentRevision);
+      const updated = {
+        ...answer,
+        said: { shown: { ...said.shown, unserved }, revision: answerRevision },
+      };
+      this.#setMealEndAnswer(billId, unserved.length === 0 ? undefined : updated);
     }
   }
 
@@ -23712,6 +23707,8 @@ export class TillApp extends LitElement {
         .canOpenStation=${!signingIn && this.#allowsDestination("station")}
         .canChangeToday=${!signingIn && this.capabilities.includes("take-orders")}
         .canMarkSteps=${!signingIn && this.capabilities.includes("take-orders")}
+        .canCollectFloorJobs=${!signingIn && this.capabilities.includes("hand-over-orders")}
+        .floorServeSettled=${this.#floorServeSettled}
         .handheld=${kindOfFormFactor(this.formFactor ?? "") === "handheld"}
         .viewMemory=${this.#floorViewChoices()}
       ></till-floor-screen>`;

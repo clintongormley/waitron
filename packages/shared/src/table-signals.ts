@@ -46,6 +46,11 @@ export interface ReadyAtStation {
   oldestReadyAt: string | null;
   /** This station's ready warning time. */
   readyWarningAfterMinutes: number;
+  /** Floor station labels and the table-wide batch. Null leaves this row openable without Collected. */
+  collection?: {
+    dishes: { name: string; quantity: string }[];
+    items: { lineId: string; quantity: string }[] | null;
+  };
 }
 
 /** The signals a bill with no party can carry: the counter's tab list shows them. */

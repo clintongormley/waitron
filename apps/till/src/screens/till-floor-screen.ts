@@ -155,6 +155,10 @@ import {
 } from "../state/table-precedence.js";
 import { helpAnchorStyles, helpBadge } from "../widgets/help-badge.js";
 
+import { floorJobList, floorJobListStyles } from "./floor-job-list.js";
+import { floorJobs } from "../state/floor-jobs.js";
+import { FloorJobActions, type FloorServeSettled } from "../state/floor-job-actions.js";
+
 import {
   WAITING,
   type Waiting,
@@ -307,6 +311,7 @@ export class TillFloorScreen extends LitElement {
     edgeFadeStyles,
     floorTrayStyles,
     floorScreenLayoutStyles,
+    floorJobListStyles,
     firstReadNoticeStyles,
     floorMapStyles,
     floorRingStyles,
@@ -880,6 +885,12 @@ export class TillFloorScreen extends LitElement {
   /** The device's profile allows `take-orders`, so a card offers Done on its step. Its own
    * property, not `canChangeToday`: Done must not follow if today's floor gets its own action. */
   @property({ attribute: false }) canMarkSteps = false;
+  @property({ attribute: false }) canCollectFloorJobs = false;
+  @property({ attribute: false }) floorServeSettled?: FloorServeSettled;
+  readonly #jobActions = new FloorJobActions(this, (cause) => {
+    this.refusal = cause === null ? null : this.#refusalText((cause ?? {}) as Refused);
+  });
+  #jobChange = Number.POSITIVE_INFINITY;
   /** The device has a station view, so each station's ready work links into it. */
   @property({ attribute: false }) canOpenStation = false;
   /** On a handheld, which draws the Ready bar in place of the stations' summary. */
@@ -1063,6 +1074,10 @@ export class TillFloorScreen extends LitElement {
   #shownZone?: FloorZone;
 
   override updated(changed: PropertyValues<this>): void {
+    this.toggleAttribute(
+      "data-floor-job-list",
+      this.shadowRoot!.querySelector("[data-floor-job-list]") !== null,
+    );
     if (
       this.useFloorFooter &&
       (this.#footerZone !== this.#zone || changed.has("firstRead") || changed.has("knownZones"))
@@ -1110,7 +1125,7 @@ export class TillFloorScreen extends LitElement {
   #watchReminders(): void {
     clearTimeout(this.#reminderTimer);
     if (this.now !== undefined || !this.isConnected) return;
-    let next = Number.POSITIVE_INFINITY;
+    let next = this.#jobChange;
     const zone = this.#zone;
     const mapIds = zone?.view === "map" ? new Set(zone.onMap.map((table) => table.id)) : undefined;
     for (const table of this.tables) {
@@ -2354,6 +2369,11 @@ export class TillFloorScreen extends LitElement {
             () => this.#requestFloorRefresh({ zones: true }),
           )
         : nothing;
+    const jobs =
+      this.useFloorFooter && view === "list" && firstRead === undefined && empty === nothing
+        ? floorJobs(listed, this.#drawnAt)
+        : null;
+    this.#jobChange = jobs?.nextChange ?? Number.POSITIVE_INFINITY;
     return html`
       <section
         class="screen"
@@ -2450,7 +2470,19 @@ export class TillFloorScreen extends LitElement {
             : empty !== nothing
               ? empty
               : view === "list"
-                ? html`<div class="grid">${listed.map((table) => this.#card(table))}</div>`
+                ? jobs === null
+                  ? html`<div class="grid">${listed.map((table) => this.#card(table))}</div>`
+                  : floorJobList(jobs, this.#drawnAt, {
+                      open: (table) => this.#openTable(table),
+                      card: (table) => this.#card(table),
+                      collect: this.canCollectFloorJobs ? this.#jobActions : undefined,
+                      clear: (table) => this.#markCleared(table),
+                      move: this.canChangeToday ? (table) => this.#markMoved(table) : undefined,
+                      moving: (table) => this.sendingToday.has(table.id),
+                      done: this.canMarkSteps
+                        ? (table, step) => this.#onStepDone(table, step)
+                        : undefined,
+                    })
                 : this.#plannedMap(onMap, unplaced, activeKey)
         }
         ${this.#seatDialog()} ${this.#waitingDialog("clear")} ${this.#waitingDialog("move")}
