@@ -269,7 +269,7 @@ it("keeps the Spanish settlement heading clear of Back at phone width", async ()
     const { el } = await mountWidget<TillWaiterFloat>("till-waiter-float", {
       api: { startWaiterFloatCount: vi.fn().mockResolvedValue({ count: null, printerId: "bar" }) },
       printerId: "bar",
-      printerName: "Cajón de la barra",
+      printerName: "Main counter drawer",
       operatorName: "Ana Ruiz",
       intent: { floatId: "float", mode: "settle", opener: null },
     });
