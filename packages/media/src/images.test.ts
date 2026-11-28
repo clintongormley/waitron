@@ -413,11 +413,11 @@ describe("search and sorting", () => {
           .set({ createdAt: new Date(2026, 0, index + 1) })
           .where(eq(mediaImages.id, added[index]!.id));
       }
-      await tx.insert(products).values({
-        name: "Newest photo's dish",
-        unitPrice: 200,
-        image: added[3]!.filename,
-      });
+      const product = { unitPrice: 200, image: added[3]!.filename };
+      await tx.insert(products).values([
+        { ...product, name: "First dish" },
+        { ...product, name: "Second dish" },
+      ]);
       const { logger } = (tx as unknown as { session: { logger: Logger } }).session;
       const logQuery = vi.spyOn(logger, "logQuery");
       const result = await listImages(tx, { offset: 1, limit: 1 });

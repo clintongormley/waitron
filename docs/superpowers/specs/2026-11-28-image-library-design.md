@@ -269,7 +269,8 @@ another screen uses `wt-file-input`'s compact form as a button, fix the compact 
 The list route counts uses across the library and applies `show: "all" | "unused" |
 "low_resolution"` before `offset` and `limit`. `total` counts photos after search and Show.
 `unusedTotal` counts unused photos that match the search. The route reads each kind of use once
-per request. The default date list pages in SQLite and reads filenames for the library totals.
+per request. Each default date-list request reads all filenames for the library totals and asks
+SQLite for just the rows on the requested page.
 
 ### 5.2 Each photo's pixel size
 
