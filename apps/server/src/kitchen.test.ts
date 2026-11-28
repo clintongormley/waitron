@@ -12,7 +12,7 @@ import {
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
+import { seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import {
   AppError,
   DEFAULT_READY_WARNING_AFTER_MINUTES,
@@ -695,10 +695,24 @@ async function seedVariant(parentId: string): Promise<string> {
 }
 
 describe("kitchen-course config", () => {
-  it("new courses have no department Fire-now exceptions", async () => {
+  it("defaults a new course to Fire now in active zones only", async () => {
+    await setupVenue();
+    const { id: activeZone, departmentId } = await seedZone(db, { name: "Main room" });
+    await seedZone(db, { name: "Closed terrace", active: false, departmentId });
+    const { id } = await asApp((tx) => createCourse(tx, { name: "Mains" }));
+    expect(await asApp((tx) => listCourses(tx))).toMatchObject([
+      { id, heldUntilFired: false, fireNowZoneIds: [activeZone] },
+    ]);
+  });
+
+  it("counts only active products on a course", async () => {
     await setupVenue();
     const { id } = await asApp((tx) => createCourse(tx, { name: "Mains" }));
-    expect(await asApp((tx) => listCourses(tx))).toMatchObject([{ id, fireNowZoneIds: [] }]);
+    const active = await seedProduct();
+    await asApp((tx) => setProductCourse(tx, active, id));
+    expect(await asApp((tx) => listCourses(tx))).toMatchObject([{ id, productCount: 1 }]);
+    await db.update(products).set({ active: false }).where(eq(products.id, active));
+    expect(await asApp((tx) => listCourses(tx))).toMatchObject([{ id, productCount: 0 }]);
   });
 
   it("creates/lists/updates/deletes a course and orders by display_order then name", async () => {
@@ -716,6 +730,9 @@ describe("kitchen-course config", () => {
       displayOrder: 1,
       active: true,
       fireNowZoneIds: [],
+      heldUntilFired: false,
+      warnMinutes: 10,
+      productCount: 0,
     });
     await asApp((tx) => updateCourse(tx, a, { name: "Seconds", displayOrder: 9 }));
     const productId = await seedProduct();
@@ -743,6 +760,9 @@ describe("kitchen-course config", () => {
       displayOrder: 0,
       active: true,
       fireNowZoneIds: [],
+      heldUntilFired: false,
+      warnMinutes: 10,
+      productCount: 0,
     });
   });
 
@@ -821,11 +841,19 @@ describe("moveCourse", () => {
     await setupVenue();
     const [a, b, c, d] = await fourCourses();
     const moved = await asApp((tx) => moveCourse(tx, a!, 2));
+    const defaults = {
+      customerNames: {},
+      active: true,
+      fireNowZoneIds: [],
+      heldUntilFired: false,
+      warnMinutes: 10,
+      productCount: 0,
+    };
     expect(moved).toEqual([
-      { id: b, name: "B", customerNames: {}, displayOrder: 0, active: true, fireNowZoneIds: [] },
-      { id: c, name: "C", customerNames: {}, displayOrder: 1, active: true, fireNowZoneIds: [] },
-      { id: a, name: "A", customerNames: {}, displayOrder: 2, active: true, fireNowZoneIds: [] },
-      { id: d, name: "D", customerNames: {}, displayOrder: 3, active: true, fireNowZoneIds: [] },
+      { ...defaults, id: b, name: "B", displayOrder: 0 },
+      { ...defaults, id: c, name: "C", displayOrder: 1 },
+      { ...defaults, id: a, name: "A", displayOrder: 2 },
+      { ...defaults, id: d, name: "D", displayOrder: 3 },
     ]);
     expect(await storedOrders([b!, c!, a!, d!])).toEqual([0, 1, 2, 3]);
     expect(await asApp((tx) => listCourses(tx))).toEqual(moved);
