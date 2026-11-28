@@ -1029,8 +1029,8 @@ const deferredTaken = [
   "Alguien ya ha cobrado un pago de esta cuenta, la ha cerrado o la ha anulado. La cuenta en pantalla ya muestra lo que ha pasado.",
 ] as const;
 const deferredCorrected = [
-  "This bill's invoice has been corrected or replaced, so it can't be closed as a deferred payment. Take payment with Pay instead.",
-  "La factura de esta cuenta se ha rectificado o sustituido, así que no se puede cerrar como pago aplazado. Cobra la cuenta con Cobrar.",
+  "This bill's invoice has been corrected, so it can't be closed as a deferred payment. Take payment with Pay instead.",
+  "La factura de esta cuenta se ha rectificado, así que no se puede cerrar como pago aplazado. Cobra la cuenta con Cobrar.",
 ] as const;
 
 it.each([
@@ -1107,20 +1107,20 @@ it("words sale.correction_unsupported for every flow that meets it, the whole-or
   );
 });
 
-it("words a full invoice made from receipts in both places", () => {
+it("words a not_simplified refusal in both places", () => {
   const notSimplified = { reason: "not_simplified" };
   const pins: [string, Record<string, string>, string, string][] = [
     [
       "codeMessage",
       notSimplified,
-      "A full invoice made from receipts cannot be corrected here.",
-      "Aquí no se puede rectificar una factura completa que sustituye tickets.",
+      "This invoice cannot be corrected here.",
+      "Aquí no se puede rectificar esta factura.",
     ],
     [
       "giveBackFilingMessage",
       notSimplified,
-      "This is a full invoice made from receipts, so the refund cannot be recorded on it here.",
-      "Es una factura completa que sustituye tickets, así que aquí no se puede registrar en ella el dinero devuelto.",
+      "The refund cannot be recorded on this invoice here.",
+      "Aquí no se puede registrar en esta factura el dinero devuelto.",
     ],
   ];
   const words = { codeMessage, giveBackFilingMessage };
