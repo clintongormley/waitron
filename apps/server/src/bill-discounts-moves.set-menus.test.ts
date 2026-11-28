@@ -388,7 +388,28 @@ it("keeps the Special's share of 10% on the Sea bass when its Soup is cancelled"
   expect(await crystallised(other)).toBe("19.00");
 });
 
-it("never raises a bill when a cancel regroups away the Special holding a share of 10%", async () => {
+it("puts the Sea bass's share of 10% on the Special its moved Soup and it make once the Hake there is cancelled", async () => {
+  const { bill, other } = await twoBills(["Soup", "Hake", "Sea bass"], [], ["Hake"]);
+  const hake = await id(other, "Hake");
+  await inTx(venue, (tx) => holdDiscount(tx, giver, { workingOrderId: bill.tabId }));
+  await move(bill, other, [await id(bill, "Soup"), await id(bill, "Sea bass")]);
+  // The moved Soup joins the Hake there in a Daily (14.00); the Sea bass, 19.00, takes 1.90.
+  expect(await shown(other)).toMatchObject({
+    total: "31.10",
+    held: [amountOn("Sea bass", 190, "bill_share")],
+  });
+
+  await cancel(other, hake);
+
+  expect(await shown(other)).toEqual({
+    total: "18.10",
+    takes: 190,
+    held: [amountOn("Special menu", 190, "bill_share")],
+  });
+  expect(await crystallised(other)).toBe("18.10");
+});
+
+it("never raises a bill, nor leaves a share to ask about, when a cancel regroups the moved dishes", async () => {
   const raised = [];
   for (const there of [
     ["Water"],
@@ -412,10 +433,9 @@ it("never raises a bill when a cancel regroups away the Special holding a share 
       await cancel(other, existing ?? soup);
 
       const after = await shown(other);
-      // A share its dish's new set menu leaves nothing to take is asked about (D7), not written.
       const asked = after.held.some(({ holds }) => holds !== "yes");
       const written = asked ? after.total : await crystallised(other);
-      if (Number(after.total) > Number(before.total) || written !== after.total) {
+      if (Number(after.total) > Number(before.total) || asked || written !== after.total) {
         raised.push({ there, cancelled, before, after, written });
       }
     }

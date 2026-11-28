@@ -277,7 +277,9 @@ Recommendations, each with why. None changes what the owner decided, except wher
   after its share), and shows on the till as "Share of Table 4's 10%". When a regrouping deletes
   the set-menu row a share is on, the share moves to whichever line now holding that row's dishes
   charges most (the set-menu row holding one, or a dish in none), so a cancel never raises the bill
-  by losing it; it goes with its row only once none of that row's dishes is left.
+  by losing it; it goes with its row only once none of that row's dishes is left. Likewise, when a
+  regrouping puts a dish holding a share into a set menu, the share moves to that set menu's row,
+  so the guest keeps it and nobody is asked whether it still applies.
   **Consequence for the watcher to weigh (possible question for the owner):** being on the item, a
   share goes when that item is cancelled, unlike a whole-bill amount, which a cancel never shrinks
   (Q2). Recommended: accept it as the literal reading of Q4 (the watcher cleared it, 12:52).

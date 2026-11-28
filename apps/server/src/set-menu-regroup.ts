@@ -150,13 +150,15 @@ export async function planGrouping(
 }
 
 /**
- * Puts each share of a bill (D8) held on a set-menu row of `billId` that a regrouping is about to
- * delete on the line charging most of those now holding the row's dishes: the set-menu row holding
- * one, or the dish itself when it is in none, so a cancel never raises the bill by losing a share.
- * `dishesOf` names each such row's dishes still on the bill, by the row; a row it leaves out (none
- * left) takes its shares with it. Called once every dish is on its new row.
+ * Puts each share of a bill (D8) held on a line of `billId` that `dishesOf` names on the line
+ * charging most of those now holding that line's dishes: the set-menu row holding one, or the dish
+ * itself when it is in none, so a cancel neither raises the bill by losing a share nor leaves one
+ * on a dish its new set menu charges nothing for. `dishesOf` names, by the line, each set-menu row
+ * the regrouping is about to delete with its dishes still on the bill (a row it leaves out, none
+ * left, takes its shares with it), and each dish it puts in a set menu with itself. Called once
+ * every dish is on its new row.
  */
-async function keepSharesOfDeletedRows(
+async function keepSharesOfRegroupedLines(
   tx: Transaction,
   billId: string,
   dishesOf: ReadonlyMap<string, readonly string[]>,
@@ -230,18 +232,24 @@ async function writeBillGrouping(
       .set({ unitPriceGross: priceCents, lineTotal: priceCents, creditedTo })
       .where(eq(workingOrderLines.id, id));
   }
+  const wasInNone = new Set(
+    lines.flatMap(({ id, setMenuLineId }) => (setMenuLineId === null ? [id] : [])),
+  );
+  const dishesOf = new Map([
+    ...plan.deletes
+      .map((rowId): [string, string[]] => [
+        rowId,
+        lines.flatMap(({ id, setMenuRole, setMenuLineId }) =>
+          setMenuRole === "dish" && setMenuLineId === rowId ? [id] : [],
+        ),
+      ])
+      .filter(([, dishes]) => dishes.length > 0),
+    ...plan.dishUpdates.flatMap(({ id, setMenuLineId }): [string, string[]][] =>
+      setMenuLineId !== null && wasInNone.has(id) ? [[id, [id]]] : [],
+    ),
+  ]);
+  if (dishesOf.size > 0) await keepSharesOfRegroupedLines(tx, billId, dishesOf);
   if (plan.deletes.length > 0) {
-    const dishesOf = new Map(
-      plan.deletes
-        .map((rowId): [string, string[]] => [
-          rowId,
-          lines.flatMap(({ id, setMenuRole, setMenuLineId }) =>
-            setMenuRole === "dish" && setMenuLineId === rowId ? [id] : [],
-          ),
-        ])
-        .filter(([, dishes]) => dishes.length > 0),
-    );
-    await keepSharesOfDeletedRows(tx, billId, dishesOf);
     await tx
       .delete(workingOrderLines)
       .where(
