@@ -17,7 +17,8 @@ import { parkOrder } from "./working-order-open.js";
 import { markServed } from "./working-order-serving.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
-import { ensureOperator } from "./testing/cancel-line.js";
+import { holdDiscount } from "./testing/bill-discounts.js";
+import { COMP_BILL_REASON, ensureOperator, reasonIdOf } from "./testing/cancel-line.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { commandFor, inTx, seatWithNoAllergies, type PartyVenue } from "./testing/party-venue.js";
 import {
@@ -454,6 +455,39 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     const newBill = await pay(bill, picks, "19.00");
 
     expect(await totalOf(newBill)).toBe("19.00");
+    expect(await totalOf(bill.tabId)).toBe("2.00");
+  });
+
+  it("takes every dish of a Daily holding a discount of its own, one reduced inside it, as the move takes them", async () => {
+    const bill = await seatedBill("Soup", "Sirloin");
+    const sirloin = await specLineId(spec, bill.tabId, "Sirloin");
+    await inTx(venue, (tx) => freezeBillLine(tx, sirloin));
+    const complaint = await inTx(venue, (tx) => reasonIdOf(tx, COMP_BILL_REASON));
+    const daily = await specLineId(spec, bill.tabId, "Daily menu");
+    await inTx(venue, (tx) =>
+      holdDiscount(
+        tx,
+        { reasonId: { complaint }, staffId: venue.operator.personId },
+        {
+          workingOrderId: bill.tabId,
+          setMenuId: spec.daily.menuId,
+          setMenuName: spec.daily.name,
+          setMenuLineId: daily,
+        },
+      ),
+    );
+    await sendWater(bill);
+    const picks = [{ lineId: await specLineId(spec, bill.tabId, "Soup") }, { lineId: sirloin }];
+
+    await expect(preview(bill, picks)).resolves.toEqual(expect.any(String));
+    const newBill = await pay(bill, picks, "17.10");
+
+    expect(await totalOf(newBill)).toBe("17.10");
+    expect((await specGrouping(spec, newBill)).rows).toEqual([
+      { what: "Soup", price: 0, in: "Daily menu 1" },
+      { what: "Sirloin", price: 450, in: "Daily menu 1" },
+      { what: "Daily menu 1", price: 1260 },
+    ]);
     expect(await totalOf(bill.tabId)).toBe("2.00");
   });
 
