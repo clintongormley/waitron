@@ -113,10 +113,14 @@ export function floorJobList(
                     ({ table }) => table.id,
                     (job) => {
                       const { table, station, since, name } = job;
-                      const details =
+                      const [first, ...rest] =
                         station.collection?.dishes.map(
                           ({ name, quantity }) => `${quantityText(quantity)} ${name}`,
                         ) ?? [];
+                      const detail =
+                        first === undefined
+                          ? readyText(station.count)
+                          : html`<strong>${first}</strong>${rest.map((dish) => ` · ${dish}`)}`;
                       const minutes = Number.isFinite(since)
                         ? collectedMinutes(since, now)
                         : undefined;
@@ -124,7 +128,7 @@ export function floorJobList(
                         table,
                         "ready",
                         name,
-                        details.length === 0 ? readyText(station.count) : details.join(" · "),
+                        detail,
                         minutes === undefined
                           ? undefined
                           : fill(t("floor.job_minutes"), { m: String(minutes) }),
@@ -190,6 +194,9 @@ export function floorJobList(
 }
 
 export const floorJobListStyles = css`
+  .screen[data-floor-footer]:has(> .floor-jobs) {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
   .floor-jobs ul {
     list-style: none;
     margin: 0;
@@ -218,7 +225,8 @@ export const floorJobListStyles = css`
   }
   .floor-job-station span {
     color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
+    font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+    font-weight: var(--wt-font-weight-normal);
   }
   .floor-job-undo {
     position: sticky;
@@ -294,6 +302,9 @@ export const floorJobListStyles = css`
     display: block;
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-md);
+  }
+  .floor-job-detail strong {
+    color: var(--wt-color-text);
   }
   .floor-job-count {
     color: var(--wt-color-text-muted);

@@ -1074,6 +1074,10 @@ export class TillFloorScreen extends LitElement {
   #shownZone?: FloorZone;
 
   override updated(changed: PropertyValues<this>): void {
+    this.toggleAttribute(
+      "data-floor-job-list",
+      this.shadowRoot!.querySelector("[data-floor-job-list]") !== null,
+    );
     if (
       this.useFloorFooter &&
       (this.#footerZone !== this.#zone || changed.has("firstRead") || changed.has("knownZones"))

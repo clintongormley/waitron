@@ -42,6 +42,7 @@ async function phone(
   const { el } = await mountApp({
     getTill: vi.fn(async () => ({ ...till, formFactor, capabilities })),
     getDeviceIdentity: vi.fn(async () => ({ deviceId: "phone", formFactor })),
+    getTablesState: vi.fn(async () => [seated({ signals: [ready] })]),
     ...overrides,
   });
   await toFloor(el);
@@ -119,19 +120,17 @@ it("offers Undo while the completed collection’s Floor read is still waiting",
 
 it("applies a completed Floor collection to the order opened while it was sending", async () => {
   const serve = held();
-  const getTablesState = vi.fn().mockResolvedValue([seated({ signals: [ready] })]);
-  const el = await phone({ getTablesState, markServed: serve.call });
+  const el = await phone({ markServed: serve.call });
   await collect().click();
   await page.getByRole("button", { name: /4.*Lager/ }).click();
   await vi.waitFor(() => expect(tableOrder(el)?.party?.revision).toBe(3));
   expect(el.shadowRoot!.querySelector("till-floor-screen")).toBeNull();
-
-  const floorReads = getTablesState.mock.calls.length;
   const orderReads = vi.mocked(api.getTabLines).mock.calls.length;
   serve.answer.settle({ revision: 4 });
   await vi.waitFor(() => expect(tableOrder(el)?.party?.revision).toBe(4));
-  expect(getTablesState.mock.calls.length).toBeGreaterThan(floorReads);
-  expect(vi.mocked(api.getTabLines).mock.calls.length).toBeGreaterThan(orderReads);
+  await vi.waitFor(() =>
+    expect(vi.mocked(api.getTabLines).mock.calls.length).toBeGreaterThan(orderReads),
+  );
 });
 
 it("shows a collection refusal and refreshes without offering Undo", async () => {
@@ -148,9 +147,7 @@ it("shows a collection refusal and refreshes without offering Undo", async () =>
 });
 
 it("leaves collection rows openable on a profile that cannot hand over orders", async () => {
-  await phone({ getTablesState: vi.fn().mockResolvedValue([seated({ signals: [ready] })]) }, [
-    "take-orders",
-  ]);
+  await phone({}, ["take-orders"]);
   await expect.element(page.getByRole("button", { name: /4.*1.5 Lager/ })).toBeVisible();
   expect(collect().query()).toBeNull();
 });

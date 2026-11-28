@@ -1,5 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import type { TillApi } from "../api/client.js";
+import type { TableState, TableParty } from "../api/floor-api.js";
 import type { FloorCollectionJob } from "./floor-jobs.js";
 
 type Items = Parameters<TillApi["markServed"]>[1];
@@ -27,6 +28,17 @@ interface Collection {
   items: Items;
   revision: number;
   name: string;
+}
+
+export function newestOpeningParty(
+  table: TableState | undefined,
+  tables: readonly TableState[],
+): TableParty | null {
+  if (table?.party == null) return null;
+  const latest = tables.find((candidate) => candidate.id === table.id)?.party;
+  return latest?.id === table.party.id && latest.revision >= table.party.revision
+    ? latest
+    : table.party;
 }
 
 const UNDO_MS = 5_000;

@@ -74,7 +74,6 @@ async function fixture({
   served = 0,
   weighed = false,
   extras = false,
-  plainAlongside = false,
   legacyQuantity = false,
   held = false,
   madeHere = false,
@@ -83,8 +82,7 @@ async function fixture({
   cancelled?: number;
   served?: number;
   weighed?: boolean;
-  extras?: boolean;
-  plainAlongside?: boolean;
+  extras?: boolean | "with-plain-dish";
   legacyQuantity?: boolean;
   held?: boolean;
   madeHere?: boolean;
@@ -98,7 +96,7 @@ async function fixture({
         quantity: weighed ? "0.350" : "3",
         ...(extras ? { olives: 2 } : {}),
       },
-      ...(plainAlongside ? [{ name: "Pizza", quantity: "1" }] : []),
+      ...(extras === "with-plain-dish" ? [{ name: "Pizza", quantity: "1" }] : []),
     ],
     { release: held ? "hold" : "fire", shape: "grouped" },
   );
@@ -119,7 +117,7 @@ async function fixture({
         actorId: venue.staffId,
       });
     for (const line of lines) {
-      const ratio = line.parentLineId === null ? 1 : 2;
+      const ratio = line.parentLineId === parent.id ? 2 : Number(line.id === parent.id);
       await tx
         .update(workingOrderLines)
         .set({ servedQuantity: served * ratio, servedAt: null })
@@ -181,18 +179,20 @@ describe("the Floor’s station collection rows", () => {
   });
 
   it("offers no partial Collected on a station row containing plain and split dishes", async () => {
-    const order = await fixture({ extras: true, plainAlongside: true });
+    const order = await fixture({
+      extras: "with-plain-dish",
+      cancelled: 1000,
+      served: 1000,
+    });
     const rows = await rowsFor(order);
     expect(rows).toHaveLength(2);
     expect(rows.find((row) => row.stationId === extraStationId)?.collection).toEqual({
-      dishes: [{ name: "Olives", quantity: "6.000" }],
+      dishes: [{ name: "Olives", quantity: "2.000" }],
       items: null,
     });
+    const pizza = { name: "Pizza", quantity: "1.000" };
     expect(rows.find((row) => row.stationId === venue.stationId)?.collection).toEqual({
-      dishes: [
-        { name: "Pizza", quantity: "3.000" },
-        { name: "Pizza", quantity: "1.000" },
-      ],
+      dishes: [pizza, pizza],
       items: null,
     });
   });

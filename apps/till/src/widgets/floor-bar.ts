@@ -22,6 +22,9 @@ export const floorToastStyles = css`
   :host {
     --wt-floor-controls-height: 0px;
   }
+  till-shell:has(> till-floor-screen[data-floor-job-list]) {
+    --wt-floor-job-list-margin: calc(-1 * var(--wt-page-padding, 0px));
+  }
   .submitted-toast {
     position: fixed;
     inset-inline: var(--wt-space-3);
@@ -126,6 +129,9 @@ export const floorBarStyles = css`
     }
   }
   @media (orientation: landscape) {
+    .shell > .region {
+      margin-inline: var(--wt-floor-job-list-margin, 0px);
+    }
     .floor-controls {
       margin-block-end: calc(-1 * max(0px, var(--wt-page-padding, 0px) - var(--wt-space-2)));
     }

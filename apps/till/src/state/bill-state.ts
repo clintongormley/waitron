@@ -274,6 +274,7 @@ export function counterPaymentWindow(
   return collecting && !(stored?.orderId === id && stored.invoiced === true);
 }
 
+/** A different starting revision leaves the old list unable to describe what remains. */
 export function unservedAfterServe(
   unserved: readonly MealEndUnservedDish[],
   items: readonly { lineId: string; quantity: string }[],

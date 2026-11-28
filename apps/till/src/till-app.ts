@@ -51,7 +51,7 @@ import {
 } from "./state/late-send.js";
 import { ZoneMenuMemory, type ZoneMenuIdentity } from "./state/zone-menu-memory.js";
 import { menusMoved, ZoneOfferIndex } from "./state/zone-offer-index.js";
-import type { FloorServeSettled } from "./state/floor-job-actions.js";
+import { newestOpeningParty, type FloorServeSettled } from "./state/floor-job-actions.js";
 import { floorViewChoices, type FloorViewChoices } from "./state/floor-view-memory.js";
 import {
   rememberedFloorPlan,
@@ -12885,7 +12885,7 @@ export class TillApp extends LitElement {
       this.billGone = null;
       this.reprintSent = [];
       if (guestCount === undefined) {
-        this.orderParty = table?.party ?? null;
+        this.orderParty = newestOpeningParty(table, this.#openingFloor(fromBar));
         this.activeTabId = billId ?? this.orderParty?.openingBillId ?? undefined;
         await this.#savesOutFor(this.orderParty?.id);
         if (left() || session !== this.#operatorSession || this.#openClaimed > offerRequest) return;
@@ -15264,22 +15264,18 @@ export class TillApp extends LitElement {
   }
 
   readonly #floorServeSettled: FloorServeSettled = async ({ api, session }, partyId, answer) => {
-    if (!this.isConnected || api !== this.api || session !== this.#operatorSession) return;
-    if (answer !== undefined) {
-      const { items, sent, revision } = answer;
-      this.#notePartyRevision(partyId, revision);
-      if (items !== null) this.#takeServedFromMealEnd(partyId, items, sent, revision);
-    }
-    await Promise.all([
-      this.#refreshFloor(),
-      answer && this.orderParty?.id === partyId && this.#orderScreenShown()
-        ? this.#loadTabLines()
-        : undefined,
-    ]);
+    const current = () => this.isConnected && api === this.api && session === this.#operatorSession;
+    if (!current()) return;
+    const read = this.#refreshFloor();
+    const showing = () => this.orderParty?.id === partyId && this.#orderScreenShown();
+    if (answer === undefined || !showing()) await read;
+    if (answer === undefined || !current()) return;
+    this.#notePartyRevision(partyId, answer.revision);
+    if (answer.items !== null)
+      this.#takeServedFromMealEnd(partyId, answer.items, answer.sent, answer.revision);
+    await Promise.all([read, showing() ? this.#loadTabLines() : undefined]);
   };
 
-  /** A serve sent from the revision a not-served list describes takes what it served off the list,
-   * which then describes the serve's revision. A serve from any other revision takes the list down. */
   #takeServedFromMealEnd(
     partyId: string,
     items: { lineId: string; quantity: string }[],
