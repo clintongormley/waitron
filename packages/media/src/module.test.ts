@@ -51,6 +51,8 @@ describe("the media module descriptor", () => {
           zoom: 100,
           revision: 1,
           original_filename: null,
+          width: 8,
+          height: 6,
           names: JSON.stringify({ en: "Bread" }),
         },
       ],
