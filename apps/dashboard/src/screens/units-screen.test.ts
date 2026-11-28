@@ -947,9 +947,10 @@ describe("units-screen", () => {
     expect(listedKeys(el)).toEqual(["u2", "u1"]);
     expect(form.open).toBe(true);
     expect(inUseDialog(el).open).toBe(false);
+    expect(api.listUnitProducts).not.toHaveBeenCalled();
   });
 
-  it("keeps Add unit in front when the Products read finishes after opening the form", async () => {
+  it("lets Add unit cancel before an old Products read returns", async () => {
     const products = deferred<ProductUsingUnit[]>();
     const listUnitProducts = vi.fn().mockReturnValue(products.promise);
     const { el } = await mountWidget<UnitsScreen>("dashboard-units-screen", {
@@ -960,10 +961,15 @@ describe("units-screen", () => {
     await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>(".header-actions wt-button")!);
     const form = el.shadowRoot!.querySelector("dashboard-unit-form")!;
     expect(form.open).toBe(true);
+    const cancel = form
+      .shadowRoot!.querySelector("[data-test=cancel]")!
+      .shadowRoot!.querySelector("button")!;
+    expect(cancel.disabled).toBe(false);
+    await userEvent.click(cancel);
+    await vi.waitFor(() => expect(form.open).toBe(false));
 
     products.resolve(inUseProducts);
     await flush(el);
-    expect(form.open).toBe(true);
     expect(inUseDialog(el).open).toBe(false);
   });
 

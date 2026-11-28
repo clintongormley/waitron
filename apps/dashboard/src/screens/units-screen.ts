@@ -169,6 +169,7 @@ export class UnitsScreen extends LitElement {
   @state() private fieldErrors: UnitFormErrors = {};
   @state() private inUseUnitId: string | null = null;
   @state() private inUseProducts: ProductUsingUnit[] = [];
+  #pendingProductsRead?: symbol;
   @state() private inUseSearch = "";
   @state() private selectedProducts: string[] = [];
   @state() private selectingProducts = false;
@@ -295,6 +296,7 @@ export class UnitsScreen extends LitElement {
 
   #openCreate(event: Event): void {
     event.stopPropagation();
+    this.#pendingProductsRead = undefined;
     this.focusTarget = event.currentTarget as HTMLElement;
     this.editing = null;
     this.#showError(null);
@@ -304,6 +306,7 @@ export class UnitsScreen extends LitElement {
 
   #openEdit(unit: Unit, event?: Event): void {
     event?.stopPropagation();
+    this.#pendingProductsRead = undefined;
     const opener = event
       ? rowMenuOpener(event.currentTarget as HTMLElement)
       : this.shadowRoot!.querySelector("wt-data-table")?.shadowRoot?.activeElement;
@@ -379,6 +382,7 @@ export class UnitsScreen extends LitElement {
   #requestDelete(unit: Unit, event: Event): void {
     event.stopPropagation();
     if (this.busy || this.deleting) return;
+    this.#pendingProductsRead = undefined;
     this.#showError(null);
     this.focusTarget = rowMenuOpener(event.currentTarget as HTMLElement);
     this.deleting = { unit, impact: null, readError: "", actionError: "" };
@@ -413,12 +417,13 @@ export class UnitsScreen extends LitElement {
   }
 
   async #openUnitProducts(unit: Unit): Promise<void> {
-    if (this.busy) return;
-    this.busy = true;
+    if (this.busy || this.#pendingProductsRead) return;
+    const read = Symbol();
+    this.#pendingProductsRead = read;
     this.#showError(null);
     try {
       const products = await this.api.listUnitProducts(unit.id);
-      if (this.editorOpen) return;
+      if (this.#pendingProductsRead !== read) return;
       this.#openInUse(unit.id, products);
       await this.updateComplete;
       const modal = this.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
@@ -431,9 +436,9 @@ export class UnitsScreen extends LitElement {
       await close.updateComplete;
       if (this.inUseUnitId === unit.id) close.focus();
     } catch (error) {
-      this.#showReadError(error);
+      if (this.#pendingProductsRead === read) this.#showReadError(error);
     } finally {
-      this.busy = false;
+      if (this.#pendingProductsRead === read) this.#pendingProductsRead = undefined;
     }
   }
 

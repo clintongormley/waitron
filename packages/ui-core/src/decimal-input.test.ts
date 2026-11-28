@@ -29,7 +29,7 @@ test("decimal display uses a full stop if formatting supplies no decimal separat
     .spyOn(Intl.NumberFormat.prototype, "formatToParts")
     .mockReturnValue([{ type: "integer", value: "1" }]);
   try {
-    expect(formatDecimalInput("1,250", "de-CH")).toBe("1.250");
+    expect(formatDecimalInput("1,250", "fr-FR")).toBe("1.250");
   } finally {
     parts.mockRestore();
   }
