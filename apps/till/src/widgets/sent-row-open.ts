@@ -236,6 +236,10 @@ export const sentOpenStyles = css`
     flex: none;
     margin-inline-start: auto;
   }
+  /* More ends on the box's border, so its ring is drawn inside it, as the dish line's is. */
+  .sent-open > [data-sent-more]::part(trigger):focus-visible {
+    outline-offset: calc(-1 * var(--wt-focus-offset));
+  }
   /* The menu row gives up its start padding to the icon in front of it, which the row choice
      holding them no longer pads. */
   [data-sent-details] > wt-icon {
