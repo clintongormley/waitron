@@ -15286,15 +15286,11 @@ export class TillApp extends LitElement {
       const { press, said } = answer;
       if (press.partyId !== partyId || !("shown" in said) || !("unserved" in said.shown)) continue;
       const unserved = unservedAfterServe(said.shown.unserved, items, said.revision, sentRevision);
-      this.#setMealEndAnswer(
-        billId,
-        unserved.length === 0
-          ? undefined
-          : {
-              ...answer,
-              said: { shown: { ...said.shown, unserved }, revision: answerRevision },
-            },
-      );
+      const updated = {
+        ...answer,
+        said: { shown: { ...said.shown, unserved }, revision: answerRevision },
+      };
+      this.#setMealEndAnswer(billId, unserved.length === 0 ? undefined : updated);
     }
   }
 
