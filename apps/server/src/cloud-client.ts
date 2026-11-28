@@ -509,6 +509,9 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     returnSignIn: signIn.returnSignIn,
     emailRelayEnabled: services.emailRelayEnabled,
     emailRelay: services.emailRelay,
+    staffEmailStatus: services.staffEmailStatus,
+    startStaffEmailApproval: services.startStaffEmailApproval,
+    checkStaffEmail: services.checkStaffEmail,
     sendEmail: services.sendEmail,
     emergencyHints(staffOrigin: string): { address: string } | null {
       const hints = heldEmergencyHints;

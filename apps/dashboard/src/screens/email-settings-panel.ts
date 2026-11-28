@@ -60,6 +60,8 @@ export class EmailSettingsPanel extends LitElement {
   @state() private removeOpen = false;
   @state() private removing = false;
   @state() private actionError?: string;
+  @state() private cloudBusy = false;
+  @state() private cloudMessage?: Parameters<typeof t>[0];
   @state() private modeKnown = true;
   #generation = 0;
   #lifetime = 0;
@@ -78,6 +80,8 @@ export class EmailSettingsPanel extends LitElement {
     this.removeOpen = false;
     this.removing = false;
     this.actionError = undefined;
+    this.cloudBusy = false;
+    this.cloudMessage = undefined;
     this.#focusAfterRemove = false;
     super.disconnectedCallback();
   }
@@ -157,8 +161,44 @@ export class EmailSettingsPanel extends LitElement {
     await this.#focusChange();
     if (this.isConnected && lifetime === this.#lifetime) void this.#load();
   }
+  async #staffEmail(action: "enable" | "check"): Promise<void> {
+    if (!this.isConnected || this.cloudBusy || this.view?.cloudStaffEmail === undefined) return;
+    const tab = action === "enable" ? window.open("about:blank", "_blank") : undefined;
+    if (tab === null) {
+      this.cloudMessage = "email.cloud.blocked";
+      return;
+    }
+    if (tab) tab.opener = null;
+    const lifetime = this.#lifetime;
+    const current = () => this.isConnected && this.#lifetime === lifetime;
+    this.cloudBusy = true;
+    this.cloudMessage = undefined;
+    try {
+      if (tab) {
+        const { url } = await this.api.startStaffEmailApproval();
+        if (current() && url) {
+          tab.location.replace(url);
+          this.cloudMessage = "email.cloud.approve";
+        } else {
+          tab.close();
+          if (current()) this.cloudMessage = "email.cloud.unsupported";
+        }
+      } else {
+        const { status } = await this.api.checkStaffEmail();
+        if (!current()) return;
+        this.cloudMessage = status === "on" ? "email.cloud.on" : "email.cloud.off";
+      }
+    } catch {
+      tab?.close();
+      if (current()) this.cloudMessage = "email.cloud.failed";
+    } finally {
+      if (current()) this.cloudBusy = false;
+    }
+  }
   override render(): TemplateResult {
     const view = this.view;
+    const cloudStatus =
+      this.cloudMessage ?? (view?.cloudStaffEmail ? "email.cloud.on" : "email.cloud.off");
     return html`<section class="card" aria-labelledby="email-settings-heading">
       <h2 id="email-settings-heading">${t("email.settings.heading")}</h2>
       ${
@@ -244,6 +284,29 @@ export class EmailSettingsPanel extends LitElement {
                 }
               </div>`
             : nothing
+      }
+      ${
+        view?.cloudStaffEmail !== undefined
+          ? html`<p role="status" data-test="cloud-status">
+                ${t(cloudStatus === "email.cloud.on" && view.mode === "smtp" ? "email.cloud.smtp" : cloudStatus)}
+              </p>
+              <div class="actions">
+                <wt-button
+                  data-test="cloud-enable"
+                  variant="secondary"
+                  .disabled=${this.cloudBusy}
+                  @click=${() => void this.#staffEmail("enable")}
+                  >${t("email.cloud.enable")}</wt-button
+                >
+                <wt-button
+                  data-test="cloud-check"
+                  variant="secondary"
+                  .disabled=${this.cloudBusy}
+                  @click=${() => void this.#staffEmail("check")}
+                  >${t("email.cloud.check")}</wt-button
+                >
+              </div>`
+          : nothing
       }
       ${
         this.canConfigureDailyReport && this.intent !== "demo"

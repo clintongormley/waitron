@@ -1193,8 +1193,9 @@ Android Chrome controls are UNVERIFIED / NOT RUN; historical constraint failure 
 - **Resetting a box without a terminal** — open for the recovery page and boxes that joined another box. [Detail](backlog/box.md#resetting-a-box-without-a-terminal)
 
 - **A venue preparing to go live sends real email through SMTP (A987) — BUILD.** Prepare can
-  use a mail server or test Cloud for staff email. Settings lets admins
-  save and remove the relay, with manager reads and actionable SMTP tests. Users and Account settings
+  use a mail server or test Cloud for staff email. An owner can approve Cloud staff email
+  from System → Email on a paired Prepare test box after setup. Settings lets admins save and
+  remove the mail server, with manager reads and actionable SMTP tests. Users and Account settings
   distinguish queued, captured and unconfigured account mail, and an immediate invitation
   retry says when nothing changed. Ordinary SMTP and Settings tests use the venue sender name.
   A saved server takes priority for invitations, password resets and email-change codes. Demo
@@ -1205,7 +1206,8 @@ Android Chrome controls are UNVERIFIED / NOT RUN; historical constraint failure 
   relay. The two new notice classes need the compatible Cloud release, and box alerts have a
   joint inbox check pending.
   Left: qualify invitations, resets and email-change codes against the live test Cloud
-  (BOX-EMAIL-RELAY), the paid Cloud plan and the remaining free notice work. To take with a later email
+  (BOX-EMAIL-RELAY), including an invitation after approving from System → Email. The paid Cloud
+  plan and the remaining free notice work are also open. To take with a later email
   pass, the account-security emails still undecided: notify the old address on an own-account email
   change; notices and wording for other administrator-made security changes (administrator email edits
   already notify the old address) and break-glass changes; grouping a burst.
