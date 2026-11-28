@@ -56,6 +56,13 @@ reading the code, what its settings reach:
    Basque and Valencian is not. It must exist, and is added with the regional-languages work (C125,
    [backlog/languages.md](../../backlog/languages.md)). Until then, the "When you save" list says
    which language tickets will actually print in.
+6. **Translations covers every name customers see, and stays under Products and menus** (owner,
+   2026-11-28, after the spec was first written). The owner pointed out that names are translated
+   in more places than menus. Today the counts, the editor and Translate all cover only products,
+   variants, options, extras, menus, sections, included menus and units (`TRANSLATION_GAP_KINDS`,
+   `packages/shared/src/content-translation-kinds.ts`). Image names, courses, set-menu wording and
+   Voids and comps reasons each have per-language fields on their own screens, with no missing
+   count and no Translate all. Those four join, as §4.7 says.
 
 The owner approved the look from the frames below with "Looks right".
 
@@ -256,6 +263,34 @@ saving, with fewer controls on screen until they do something:
   by law (the Balearic Islands, Spanish elsewhere: `packages/country-es/src/spain.ts`), the
   bubble says so and cites no law.
 
+### 4.7 Every name customers see (decision 6)
+
+- **What joins:** every per-language name field on these screens:
+  - the Image library (image names, `packages/media`);
+  - Courses;
+  - Set menus (the wording `set-menu-terms-form.ts` edits);
+  - Voids and comps reasons (`packages/adjustments`).
+
+  Each counts toward its language's "{n} missing". Each appears in the editor with its own **Kind**
+  ("Image", "Course", "Set menu", "Reason"), and each row links to its own screen, as products do
+  today.
+- **Through the module seat, never by import.** Media and adjustments are modules, and the menu code
+  must not learn they exist (CLAUDE.md §3, module seams). `WaitronModule.contentTranslations` in
+  `packages/module/src/module.ts` is the seat. Today it declares `gaps()` and nothing implements
+  it. The plan widens it so that a module supplies its kinds, its missing names, its rows for the
+  editor, its saves and its link. Courses and set menus belong to whichever package owns them, by
+  the same rule. The list of kinds stops being a fixed list in `@waitron/shared` for anything a
+  module owns.
+- **Translate all:** the box sends Cloud only the kinds Cloud accepts. Today Cloud accepts
+  `course` (`translationKinds` in waitron-cloud's `packages/translation/src/job-body.ts`), which
+  the box never sends, so courses join Translate all here. Image names, set-menu wording and
+  reasons join once Cloud accepts them: that Cloud change is D655, and it lands first. Until then,
+  those rows are counted and editable but left out of the run. The suggestions bar says so in one
+  line, for example "Translate all doesn't cover image names, set menus or reasons yet." The line
+  goes away when Cloud accepts them.
+- **The page's line** stays "The names customers see, in each language you offer", which is now
+  true of everything the page counts.
+
 ## 5. Words
 
 | Where | English | Spanish |
@@ -301,6 +336,8 @@ native-speaker review bundle, like the rest of the interface.
 - **What languages, defaults and receipts do.** Provisioning, the fallback rules, receipt snapshots
   and the till's choices are unchanged. Only where the settings are made, and how they are saved,
   changes.
-- **What Translate all sends, and the editor's batch, review and suggestion behaviour.** These are
+- **Cloud accepting image names, set-menu wording and reasons.** That is D655, in waitron-cloud.
+  Until it lands, the box leaves those kinds out of Translate all (§4.7).
+- **What Translate all sends for the kinds it covers today, and the editor's batch, review and suggestion behaviour.** These are
   unchanged. Translate all's button moves to the page (§4.4), and §4.5 only hides controls until
   they apply.

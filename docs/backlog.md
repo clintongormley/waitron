@@ -533,7 +533,10 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   receipt language (moved from Defaults), edited in one staged window that lists what will change
   before Save (retiring C111's instant saves; `venue.configure`). Content languages becomes
   Translations, whose missing counts open the editor on that language; the editor shows its extra
-  controls only when they apply; "Required" names its area with a help-mode reason. Not started.
+  controls only when they apply; "Required" names its area with a help-mode reason. Translations
+  also counts and edits image names, courses, set-menu wording and Voids and comps reasons, through
+  the modules' `contentTranslations` seat; Translate all covers them as Cloud accepts them (Cloud
+  D655 first). Not started.
   [Design](superpowers/specs/2026-11-28-languages-and-translations-design.md)
 
 
