@@ -149,6 +149,7 @@ const NOT_PERSONAL: ReadonlyMap<string, string> = new Map([
   ["zone.counter_has_tables.zoneName", "the name of a zone"],
   ["zone.name_taken.name", "the name of a zone"],
   ["zone.table_in_use.tableName", "the name of a table"],
+  ["unit.name_taken.name", "the name of a unit"],
 ]);
 
 interface RegistryType {

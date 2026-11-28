@@ -18,7 +18,7 @@ import {
   validateOptionalTranslations,
 } from "./optional-translations.js";
 import { EACH_UNIT_ID, unitStaffText, validateUnitPrecision } from "./unit-validation.js";
-import { foldName } from "./name-uniqueness.js";
+import { firstNewClash, foldName } from "./name-uniqueness.js";
 import { isTopLevelProduct, productWithId } from "./variant-fallback.js";
 export {
   EACH_UNIT_ID,
@@ -107,14 +107,14 @@ async function requireAvailableUnitName(
   name: string,
   unitId?: string,
 ): Promise<void> {
-  const key = foldName(name);
   const names = await tx.select({ id: units.id, name: units.staffName }).from(units);
-  if (unitId !== undefined) {
-    const stored = names.find((unit) => unit.id === unitId);
-    if (!stored) throw new AppError("unit.not_found", { unitId });
-    if (foldName(stored.name) === key) return;
-  }
-  if (names.some((unit) => foldName(unit.name) === key)) {
+  const stored = names.find((unit) => unit.id === unitId);
+  if (unitId !== undefined && !stored) throw new AppError("unit.not_found", { unitId });
+  if (stored && foldName(stored.name) === foldName(name)) return;
+  const unchanged = names
+    .filter((unit) => unit.id !== unitId)
+    .map((unit) => ({ name: unit.name, changed: false }));
+  if (firstNewClash([...unchanged, { name, changed: true }])) {
     throw new AppError("unit.name_taken", { field: "staffName", name });
   }
 }

@@ -9,6 +9,7 @@ import {
   optionLists,
   productModifiers,
   products,
+  units,
   withTransaction,
   type Transaction,
 } from "@waitron/db";
@@ -231,7 +232,7 @@ describe("unit operations", () => {
         },
         "en",
       );
-      expect(reads).toHaveBeenCalledTimes(1);
+      expect(reads).toHaveBeenCalledExactlyOnceWith({ id: units.id, name: units.staffName });
       reads.mockClear();
       await updateUnit(tx, unit.id, { precision: 2 }, "en");
       expect(reads).not.toHaveBeenCalled();
