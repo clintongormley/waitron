@@ -169,7 +169,8 @@ export class BackupScreen extends LitElement {
         max-width: var(--wt-form-max-width);
       }
       .recovery-pack {
-        max-width: calc(var(--wt-form-max-width) * 1.5);
+        /* The desktop row needs room for the full Spanish action labels. */
+        max-width: calc(var(--wt-form-max-width) * 1.6);
       }
       .status {
         padding: var(--wt-space-3);
