@@ -1,0 +1,311 @@
+import { registerIcons } from "@waitron/ui";
+import type {
+  CustomerMenuAppearance,
+  CustomerMenuStyle,
+  CustomerMenuStyleCommand,
+} from "@waitron/shared";
+import { afterEach, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
+import type { MenuApi } from "../api/menu-api.js";
+import { DASHBOARD_ICONS } from "../icons.js";
+import { codeMessage } from "../i18n/codes.js";
+import { useLocale } from "../testing/locale-setup.js";
+import type { MenuCustomerStyleDialog } from "./menu-customer-style-dialog.js";
+import { cleanupWidgets, dialogMessageOf, mountWidget } from "./test-helpers.js";
+import "./menu-customer-style-dialog.js";
+
+registerIcons(DASHBOARD_ICONS);
+useLocale("en");
+afterEach(cleanupWidgets);
+
+const venueDefault = (defaultMenus = [{ id: "dinner", name: "Dinner" }]): CustomerMenuStyle => ({
+  id: "default",
+  isDefault: true,
+  name: "Default",
+  appearance: { pageColor: "#fbf7ef", textColor: "#222222" },
+  affectedMenus: [],
+  defaultMenus,
+});
+const terrace: CustomerMenuStyle = {
+  id: "terrace",
+  isDefault: false,
+  name: "Terrace",
+  appearance: { pageColor: "#1f2928", textColor: "#ffffff", headingColor: "#ffd27a" },
+  affectedMenus: [],
+};
+
+async function mount(
+  options: {
+    styleId?: string | null;
+    savedStyleId?: string | null;
+    styles?: CustomerMenuStyle[];
+    manage?: (styleId: string, command: CustomerMenuStyleCommand) => Promise<CustomerMenuStyle[]>;
+    save?: MenuApi["saveCustomerStyle"];
+  } = {},
+) {
+  const styleId = options.styleId === undefined ? "terrace" : options.styleId;
+  const manageCustomerStyle = vi.fn(
+    async (_menuId: string, styleId: string, command: CustomerMenuStyleCommand) =>
+      options.manage!(styleId, command),
+  );
+  const saveCustomerStyle = vi.fn(
+    options.save ??
+      (async () => {
+        throw new Error("Unexpected style save");
+      }),
+  );
+  const { el } = await mountWidget<MenuCustomerStyleDialog>(
+    "dashboard-menu-customer-style-dialog",
+    {
+      api: { saveCustomerStyle, manageCustomerStyle },
+      readApi: {
+        getCustomerStyles: async () => options.styles ?? [venueDefault(), terrace],
+        getCustomerPreview: async () => ({ state: "unpublished" }),
+      },
+      menuId: "menu",
+      styleId,
+      savedStyleId: options.savedStyleId === undefined ? styleId : options.savedStyleId,
+    },
+  );
+  const changed = vi.fn();
+  const defaultChanged = vi.fn();
+  el.addEventListener("customer-style-change", changed);
+  el.addEventListener("customer-style-default-changed", (event) =>
+    defaultChanged((event as CustomEvent<CustomerMenuAppearance>).detail),
+  );
+  const button = page.getByRole("button", { name: "Change…", exact: true });
+  await expect.element(button).toBeEnabled();
+  await button.click();
+  await expect.element(dialog()).toBeVisible();
+  return { el, manageCustomerStyle, saveCustomerStyle, changed, defaultChanged };
+}
+
+const dialog = () => page.getByRole("dialog", { name: "Customer menu style" });
+const button = (name: string) => page.getByRole("button", { name, exact: true });
+const styleChoice = (current: string) =>
+  page.getByRole("combobox", { name: `Style ${current}`, exact: true });
+const nameField = () => page.getByRole("textbox", { name: "Style name", exact: true });
+const prompt = () => page.getByRole("status").getByText(/\?$|will use/);
+const messageOf = (el: MenuCustomerStyleDialog) =>
+  dialogMessageOf(el.shadowRoot!.querySelector("wt-modal")!);
+const focusedIn = (el: MenuCustomerStyleDialog) => {
+  const field = el.shadowRoot!.activeElement;
+  return field?.getAttribute("name") ?? field?.hasAttribute("data-style-cancel");
+};
+
+it("renames the chosen style once its name changes, and stays on it", async () => {
+  const { el, manageCustomerStyle } = await mount({
+    manage: async (_styleId, command) => [
+      venueDefault(),
+      { ...terrace, name: (command as { name: string }).name },
+    ],
+  });
+  await button("Rename…").click();
+  await expect.element(nameField()).toHaveValue("Terrace");
+  expect(focusedIn(el)).toBe("name");
+  await expect.element(button("Rename")).toBeDisabled();
+  await nameField().fill("Terrace ");
+  await expect.element(button("Rename")).toBeDisabled();
+  await nameField().fill("Garden");
+  await button("Rename").click();
+  await expect.element(styleChoice("Garden")).toBeVisible();
+  expect(manageCustomerStyle).toHaveBeenCalledExactlyOnceWith("menu", "terrace", {
+    action: "rename",
+    name: "Garden",
+  });
+  expect(focusedIn(el)).toBe("customer-menu-style");
+});
+
+it("shows a rename refusal about the name beside the name field and keeps the typed name", async () => {
+  const { el } = await mount({
+    manage: async () => {
+      throw { code: "customer_menu.style_name_taken", params: { field: "name" } };
+    },
+  });
+  await button("Rename…").click();
+  await nameField().fill("Default");
+  await button("Rename").click();
+  await expect.element(nameField()).toHaveAttribute("aria-invalid", "true");
+  await expect.element(page.getByText(codeMessage("customer_menu.style_name_taken"))).toBeVisible();
+  await expect.element(nameField()).toHaveValue("Default");
+  expect(await messageOf(el)).toBe("Correct the highlighted fields to continue.");
+});
+
+it("shows a rename refusal that names no field at the bottom", async () => {
+  const { el } = await mount({
+    manage: async () => {
+      throw { code: "connection.failed" };
+    },
+  });
+  await button("Rename…").click();
+  await nameField().fill("Garden");
+  await button("Rename").click();
+  await vi.waitFor(async () => expect(await messageOf(el)).toBe(codeMessage("connection.failed")));
+  await expect.element(nameField()).not.toHaveAttribute("aria-invalid", "true");
+  await expect.element(button("Rename")).toBeEnabled();
+});
+
+it("asks before deleting another style, then deletes it and returns to this menu's style", async () => {
+  const { el, manageCustomerStyle } = await mount({
+    styleId: null,
+    manage: async () => [venueDefault()],
+  });
+  await styleChoice("Use venue default").click();
+  await page.getByRole("option", { name: "Terrace", exact: true }).click();
+  await button("Delete…").click();
+  await expect.element(page.getByRole("status").getByText("Delete Terrace?")).toBeVisible();
+  expect(focusedIn(el)).toBe(true);
+  expect(
+    el.shadowRoot!.querySelector<HTMLElement & { variant: string }>("[data-save-style]")!.variant,
+  ).toBe("danger");
+  expect(manageCustomerStyle).not.toHaveBeenCalled();
+  await button("Delete").click();
+  await expect.element(styleChoice("Use venue default")).toBeVisible();
+  expect(manageCustomerStyle).toHaveBeenCalledExactlyOnceWith("menu", "terrace", {
+    action: "delete",
+  });
+  await styleChoice("Use venue default").click();
+  await expect
+    .element(page.getByRole("option", { name: "Use venue default", exact: true }))
+    .toBeVisible();
+  expect(page.getByRole("option", { name: "Terrace", exact: true }).query()).toBeNull();
+});
+
+it("goes back to the chosen style's settings without a request when a confirmation is cancelled", async () => {
+  const { manageCustomerStyle } = await mount({ styleId: null, manage: async () => [] });
+  await styleChoice("Use venue default").click();
+  await page.getByRole("option", { name: "Terrace", exact: true }).click();
+  await button("Delete…").click();
+  await expect.element(prompt()).toBeVisible();
+  await button("Cancel").click();
+  await expect.element(styleChoice("Terrace")).toBeVisible();
+  await expect
+    .element(page.getByRole("textbox", { name: "Page colour", exact: true }))
+    .toHaveValue(terrace.appearance.pageColor);
+  await expect.element(button("Use style")).toBeVisible();
+  expect(manageCustomerStyle).not.toHaveBeenCalled();
+});
+
+it("refuses to delete the style this tab has chosen but not saved, without asking", async () => {
+  const { el, manageCustomerStyle } = await mount({ savedStyleId: null });
+  await button("Delete…").click();
+  await vi.waitFor(async () =>
+    expect(await messageOf(el)).toBe("Choose another style on this tab before deleting Terrace."),
+  );
+  expect(prompt().query()).toBeNull();
+  await expect.element(styleChoice("Terrace")).toBeVisible();
+  expect(manageCustomerStyle).not.toHaveBeenCalled();
+});
+
+it.each([
+  {
+    refusal: { code: "customer_menu.style_in_use", params: { menus: ["Lunch", "Brunch"] } },
+    words: "Save another style for Lunch and Brunch before deleting this one.",
+  },
+  {
+    refusal: { code: "customer_menu.style_is_default", params: { menus: ["Lunch"] } },
+    words:
+      "Make another style the venue default. Check Lunch and save a different style for any menu still using this one.",
+  },
+  {
+    refusal: { code: "customer_menu.style_in_use", params: { menus: [] } },
+    words: codeMessage("customer_menu.style_in_use"),
+  },
+  {
+    refusal: { code: "connection.failed", params: { menus: ["Lunch"] } },
+    words: codeMessage("connection.failed"),
+  },
+])(
+  "explains a refused delete ($refusal.code, $refusal.params.menus)",
+  async ({ refusal, words }) => {
+    const { el } = await mount({
+      manage: async () => {
+        throw refusal;
+      },
+    });
+    await button("Delete…").click();
+    await button("Delete").click();
+    await vi.waitFor(async () => expect(await messageOf(el)).toBe(words));
+    await expect.element(page.getByRole("status").getByText("Delete Terrace?")).toBeVisible();
+  },
+);
+
+it.each([
+  {
+    defaultMenus: [
+      { id: "dinner", name: "Dinner" },
+      { id: "lunch", name: "Lunch" },
+    ],
+    words: "Dinner and Lunch will use Terrace.",
+  },
+  { defaultMenus: [], words: "Use Terrace as the venue default?" },
+])(
+  "asks before making a style the venue default ($words), then announces the new default",
+  async ({ defaultMenus, words }) => {
+    const answered = { pageColor: "#000000", textColor: "#f0f0f0" };
+    const { manageCustomerStyle, defaultChanged } = await mount({
+      styles: [venueDefault(defaultMenus), terrace],
+      manage: async () => [
+        { ...venueDefault(), isDefault: false },
+        { ...terrace, isDefault: true, appearance: answered },
+      ],
+    });
+    await button("Make default").click();
+    await expect.element(page.getByRole("status").getByText(words)).toBeVisible();
+    expect(manageCustomerStyle).not.toHaveBeenCalled();
+    await button("Make default").click();
+    await expect.element(styleChoice("Terrace")).toBeVisible();
+    expect(manageCustomerStyle).toHaveBeenCalledExactlyOnceWith("menu", "terrace", {
+      action: "make-default",
+    });
+    expect(defaultChanged).toHaveBeenCalledExactlyOnceWith(answered);
+    await expect.element(button("Make default")).toBeDisabled();
+  },
+);
+
+it("keeps the edited colours when naming a new style is cancelled", async () => {
+  const { saveCustomerStyle } = await mount();
+  await page.getByRole("textbox", { name: "Page colour", exact: true }).fill("#ffffff");
+  await button("Save as new style…").click();
+  await expect.element(nameField()).toBeVisible();
+  await button("Cancel").click();
+  await expect.element(nameField()).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("textbox", { name: "Page colour", exact: true }))
+    .toHaveValue("#ffffff");
+  await expect.element(button("Save style")).toBeEnabled();
+  expect(saveCustomerStyle).not.toHaveBeenCalled();
+});
+
+it("refuses to name a new style while a colour code is not #rrggbb", async () => {
+  const { saveCustomerStyle } = await mount();
+  const pageColour = page.getByRole("textbox", { name: "Page colour", exact: true });
+  await pageColour.fill("#12");
+  await button("Save as new style…").click();
+  await expect.element(pageColour).toHaveAttribute("aria-invalid", "true");
+  await expect.element(page.getByText("Enter a colour code like #a12b3c.")).toBeVisible();
+  expect(nameField().query()).toBeNull();
+  expect(saveCustomerStyle).not.toHaveBeenCalled();
+});
+
+it("shows a new style's name refusal beside its name field and keeps the typed name", async () => {
+  const { el, saveCustomerStyle, changed } = await mount({
+    save: async () => {
+      throw { code: "customer_menu.style_name_taken", params: { field: "name" } };
+    },
+  });
+  await button("Save as new style…").click();
+  await nameField().fill("Default");
+  await button("Save as new style").click();
+  await expect.element(nameField()).toHaveAttribute("aria-invalid", "true");
+  await expect.element(page.getByText(codeMessage("customer_menu.style_name_taken"))).toBeVisible();
+  await expect.element(nameField()).toHaveValue("Default");
+  expect(await messageOf(el)).toBe("Correct the highlighted fields to continue.");
+  expect(saveCustomerStyle).toHaveBeenCalledExactlyOnceWith(
+    "menu",
+    "terrace",
+    terrace.appearance,
+    "Default",
+  );
+  expect(changed).not.toHaveBeenCalled();
+});

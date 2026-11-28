@@ -1,6 +1,13 @@
 import { WebAuthnError } from "@simplewebauthn/browser";
-import { describe, expect, it } from "vitest";
-import { classifyPasskeyRegistrationError, classifyPasskeySignInError } from "./passkey-errors.js";
+import { render } from "lit";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { PasskeyChallenge } from "./api/account-api.js";
+import {
+  authenticateWithPasskey,
+  classifyPasskeyRegistrationError,
+  classifyPasskeySignInError,
+  linkAddress,
+} from "./passkey-errors.js";
 
 // Build a WebAuthnError the way @simplewebauthn/browser's identifyRegistrationError does: no explicit
 // `name`, so the constructor takes it from the wrapped DOMException's name.
@@ -128,5 +135,58 @@ describe("classifyPasskeySignInError", () => {
     ).toBeNull();
     expect(classifyPasskeySignInError(null)).toBeNull();
     expect(classifyPasskeySignInError(undefined)).toBeNull();
+  });
+});
+
+describe("authenticateWithPasskey", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const refusedAt = (origin: unknown): Promise<unknown> => {
+    vi.spyOn(navigator.credentials, "get").mockRejectedValueOnce(
+      new DOMException("x", "SecurityError"),
+    );
+    return authenticateWithPasskey({
+      challengeHandle: "h1",
+      options: { challenge: "AQID", rpId: "waitron.local" },
+      origin,
+    } as PasskeyChallenge).catch((error: unknown) => error);
+  };
+
+  it("names the box's address when the browser refuses the passkey at another address", async () => {
+    expect(await refusedAt("https://waitron.local/login")).toEqual({
+      code: "passkey.wrong_address",
+      params: { address: "https://waitron.local" },
+    });
+  });
+
+  it("names no address when the server's address is not a web address", async () => {
+    for (const origin of ["ftp://waitron.local", "not an address", undefined]) {
+      const error = await refusedAt(origin);
+      expect(error, String(origin)).not.toHaveProperty("code", "passkey.wrong_address");
+      expect((error as Error).name, String(origin)).toBe("SecurityError");
+    }
+  });
+});
+
+describe("linkAddress", () => {
+  const drawn = (message: string, address: string) => {
+    const host = document.createElement("div");
+    render(linkAddress(message, { address }), host);
+    return host;
+  };
+
+  it("draws a plain-http address as a link to it", () => {
+    const host = drawn("Open the box at http://waitron.local to use one.", "http://waitron.local");
+    expect(host.textContent).toBe("Open the box at http://waitron.local to use one.");
+    expect(host.querySelector("a")?.getAttribute("href")).toBe("http://waitron.local");
+  });
+
+  it("leaves the words unlinked when the address is not a web address or is not in them", () => {
+    expect(linkAddress("Open javascript:alert(1) now.", { address: "javascript:alert(1)" })).toBe(
+      "Open javascript:alert(1) now.",
+    );
+    expect(linkAddress("Open the box to use one.", { address: "https://waitron.local" })).toBe(
+      "Open the box to use one.",
+    );
   });
 });
