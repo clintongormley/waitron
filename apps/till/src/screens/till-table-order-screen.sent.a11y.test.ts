@@ -165,10 +165,19 @@ describe.each(["en", "es"] as const)("Sent on the table in %s", (locale) => {
           path: `__screenshots__/a773-sent-integrated-${locale}-${theme}-${width}-panel.png`,
         });
         const details = await sentDetailsButton(panel, "l-croq");
-        const opened = [...details.closest("li")!.querySelectorAll<HTMLElement>("button")].filter(
-          (button) => button !== details.closest("li")!.querySelector("[data-sent-row]"),
-        );
-        expect(opened.length).toBeGreaterThan(1);
+        const opened = [
+          ...details
+            .closest("li")!
+            .querySelectorAll<HTMLElement>(
+              "[data-sent-serve], [data-sent-more], [data-sent-details]",
+            ),
+        ];
+        expect(opened.map((control) => control.localName)).toEqual([
+          "wt-button",
+          "wt-button",
+          "wt-row-actions",
+          "button",
+        ]);
         for (const button of opened) {
           expect(button.checkVisibility()).toBe(true);
           expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);

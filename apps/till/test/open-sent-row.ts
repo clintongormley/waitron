@@ -40,13 +40,22 @@ export async function openSentRow(
   return button.closest("li")!;
 }
 
-/** The open row's Dish details button, after opening `lineId`'s row. */
+/** The open row's Dish details choice, after opening `lineId`'s row and its More menu sheet. */
 export async function sentDetailsButton(
   panel: LitElement,
   lineId: string,
   kind?: SentRowKind,
 ): Promise<HTMLButtonElement> {
   const row = await openSentRow(panel, lineId, kind);
+  const more = row.querySelector<LitElement>("[data-sent-more]");
+  expect(more, `More for ${lineId} is offered`).not.toBeNull();
+  await more!.updateComplete;
+  const trigger = more!.shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!;
+  expect(trigger.checkVisibility(), `More for ${lineId} is visible`).toBe(true);
+  if (trigger.getAttribute("aria-expanded") !== "true") await userEvent.click(trigger);
+  expect(trigger.getAttribute("aria-expanded"), `More for ${lineId} opened`).toBe("true");
+  // The sheet slides in; a pointer press waits for it to stop, so wait for that here once.
+  await Promise.all(more!.shadowRoot!.getAnimations().map((animation) => animation.finished));
   const details = row.querySelector<HTMLButtonElement>("[data-sent-details]");
   expect(details, `Dish details for ${lineId} is offered`).not.toBeNull();
   expect(details!.checkVisibility(), `Dish details for ${lineId} is visible`).toBe(true);

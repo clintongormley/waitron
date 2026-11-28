@@ -388,7 +388,7 @@ nombre cuando lo abras en su nueva mesa o mostrador.
 
 Cuando una mesa ha pagado un plato que no va a llegar, cancélalo para que la estación deje de
 prepararlo y el cliente pueda recuperar el dinero. Entre los platos enviados de la mesa, toca el plato,
-elige **Detalles del plato** y elige **Cancelar…** en su menú **Más**. En una cuenta pagada solo se ofrece para lo que aún no se ha servido.
+pulsa **Más** (⋮) al final de su fila, elige **Detalles del plato** y elige **Cancelar…** en el menú **Más** de la ventana. En una cuenta pagada solo se ofrece para lo que aún no se ha servido.
 
 La ventana **Cancelar plato** indica **Esta cuenta ya está cerrada**. Elige **Cuántos**, hasta los que
 aún no se han servido. Si el plato ha pasado a la estación pero nadie lo ha marcado como empezado,
@@ -577,7 +577,7 @@ entre los platos enviados, arriba del pedido. La fila se separa en cuanto un pla
 ejemplo cuando a una hamburguesa se le aplica un descuento. Entre los platos enviados, una
 hamburguesa servida sigue en su fila, que entonces dice **1 de 2 servidos**. Toca una fila enviada
 para abrirla: **Servir 1** sirve un plato y, cuando quedan más, un segundo botón como **Servir 3**
-los sirve todos. **Detalles del plato** tiene las demás acciones de la fila, y su **Marcar servido** pregunta cuántos. Para cancelar o hacer un
+los sirve todos. **Más** (⋮), al final de la fila, ofrece **Detalles del plato**, que tiene las demás acciones de la fila, y su **Marcar servido** pregunta cuántos. Para cancelar o hacer un
 descuento a la hamburguesa ya servida, elige **Cancelar servido…** o **Descuento servido…** en el
 menú **Más** de **Detalles del plato**; **Cancelar…** y **Descuento…** solo toman las hamburguesas aún no servidas. [**Mover platos**](table-service.md#move-dishes) te deja
 elegir cuántos platos de una fila pasan a otra cuenta, cada uno con sus extras. **Descuento** y
@@ -593,8 +593,8 @@ publicada** también imprime un aviso de corrección cuando la corrección añad
 en un plato enviado y aún no servido, marcado para un comensal con esa alergia; una publicación
 normal no imprime ninguno.
 
-Para consultar los alérgenos y las etiquetas dietéticas de un plato enviado, toca su fila, elige
-**Detalles del plato** y lee **Registrado al enviar**. Un plato en espera muestra lo que está publicado ahora hasta que lo
+Para consultar los alérgenos y las etiquetas dietéticas de un plato enviado, toca su fila, pulsa
+**Más** (⋮), elige **Detalles del plato** y lee **Registrado al enviar**. Un plato en espera muestra lo que está publicado ahora hasta que lo
 liberas.
 
 Cada plato al peso va en su propia línea y pasa entero a otra cuenta. Para una medida como un
@@ -870,8 +870,8 @@ Si **Reabrir cuenta** muestra platos sin servir, elige **Marcar como servidos** 
 llegaron. Cuando algo de la cuenta ya se ha servido y no se ha pagado nada, **Parar estos platos y
 reabrir** para cada plato que siga en la lista y lo deja fuera de la cuenta reabierta, salvo uno que
 la cocina había empezado o terminado, que se queda en ella y se cobra. Para quitar ese cobro, toca
-el plato entre los platos enviados, arriba del pedido, elige **Detalles del plato** y elige
-**Descuento…** en su menú **Más**.
+el plato entre los platos enviados, arriba del pedido, pulsa **Más** (⋮) al final de su fila, elige **Detalles del plato** y elige
+**Descuento…** en el menú **Más** de la ventana.
 
 Si los clientes se van antes de que se sirva nada, abre **⋮** y elige **No se sirvió nada**. Se
 ofrece en una cuenta impresa que no ha recibido ningún pago y no lleva el nombre de un cliente.

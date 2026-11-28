@@ -9548,7 +9548,7 @@ describe("till-app: Current orders", () => {
               el.shadowRoot!.querySelector<WtToast>("[data-served-toast]")?.open ?? false,
             ).toBe(false);
             for (const button of panel.shadowRoot!.querySelectorAll<HTMLElement>(
-              "[data-sent-serve],[data-sent-details],[data-serve-all],[data-group-fire]",
+              "[data-sent-serve],[data-sent-more],[data-sent-details],[data-serve-all],[data-group-fire]",
             )) {
               expect(native(button).disabled).toBe(true);
             }
@@ -9773,7 +9773,7 @@ describe("till-app: Current orders", () => {
         await flush(el);
         const panel = await visiblePanel(tableOrder(el)!);
         const box = await openSentRow(panel, "line-1");
-        const count = () => box.querySelector("[data-sent-open-count]")!.textContent!.trim();
+        const count = () => box.querySelector(".row-more")?.textContent!.trim() ?? null;
         const serveOne = () => box.querySelector<HTMLButtonElement>('[data-sent-serve="one"]')!;
         return { el, panel, box, count, serveOne, markServed, unmarkServed };
       }
@@ -9782,7 +9782,7 @@ describe("till-app: Current orders", () => {
 
       it("serves two of three by Serve 1 twice, one request a press, and Undo takes back the last", async () => {
         const { el, box, count, serveOne, markServed, unmarkServed } = await openThree("en");
-        expect(count()).toBe("0 of 3 served");
+        expect(count()).toBeNull();
         const serves = [...box.querySelectorAll<HTMLButtonElement>("[data-sent-serve]")];
         expect(serves.map((button) => button.textContent!.trim())).toEqual(["Serve 1", "Serve 3"]);
         for (const button of serves) {
@@ -9828,7 +9828,7 @@ describe("till-app: Current orders", () => {
 
       it("counts the served portions in Spanish on the opened row", async () => {
         const { el, count, serveOne } = await openThree("es");
-        expect(count()).toBe("0 de 3 servidos");
+        expect(count()).toBeNull();
         expect(serveOne().textContent!.trim()).toBe("Servir 1");
         await userEvent.click(serveOne());
         await flush(el, 6);
@@ -9896,7 +9896,7 @@ describe("till-app: Current orders", () => {
         const openRows = () =>
           [...panel.shadowRoot!.querySelectorAll<HTMLElement>("li[data-open]")].map((li) => [
             li.querySelector("[data-sent-row]")!.getAttribute("data-sent-row"),
-            li.querySelector("[data-sent-open-count]")?.textContent!.trim(),
+            li.querySelector(".row-more")?.textContent!.trim(),
             [...li.querySelectorAll("[data-sent-serve]")].map((b) => b.textContent!.trim()),
           ]);
         expect(openRows()).toEqual([["line-2", "1 of 3 served", ["Serve 1", "Serve 2"]]]);

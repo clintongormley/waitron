@@ -1,11 +1,16 @@
-import { type TemplateResult, css, html, nothing } from "lit";
+import { type TemplateResult, css, html } from "lit";
 import { t } from "../i18n/t.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { portionLineFacts } from "../state/portion-groups.js";
 import type { SentSlice } from "../state/sent-panel.js";
 import { type SentRow, sentPortionId } from "../state/sent-sections.js";
 import { quantityText, trimQuantity } from "./dish-format.js";
-import { OPEN_BORDER, OPEN_LEAD, OPEN_MARGIN, openRowAction, openRowBox } from "./row-text.js";
+import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
+import { OPEN_BORDER, OPEN_LEAD, OPEN_MARGIN, openRowBox } from "./row-text.js";
+import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-menu-row.js";
+import "@waitron/ui/src/components/wt-row-actions.js";
 
 export interface ServeItem {
   lineId: string;
@@ -146,50 +151,46 @@ const serveWords = (serve: SentServe) =>
     ? t("table.row_serve")
     : t("table.row_serve_n").replace("{n}", quantityText(serve.count));
 
-/** The opened row's line under it: the count and its Serve buttons, when it has any, then Dish
- * details. */
+/** The opened row's line under its dish: its Serve buttons, when it has any, then More, whose
+ * menu sheet holds Dish details. */
 export function sentOpenControls(view: SentOpenView): TemplateResult {
   const { row } = view;
-  const serves = sentServes(row);
-  const serve =
-    serves.length === 0
-      ? nothing
-      : html`<div class="sent-open-serve">
-          <span class="sent-open-count" data-sent-open-count
-            >${t("table.row_served_of")
-              .replace("{served}", quantityText(row.served))
-              .replace("{quantity}", quantityText(row.quantity))}</span
-          ><span class="sent-open-acts"
-            >${serves.map(
-              (each) =>
-                html`<button
-                  type="button"
-                  class="sent-open-act"
-                  part="opened-serve"
-                  data-sent-serve=${each.kind}
-                  ?disabled=${view.busy}
-                  @click=${(event: Event) => view.serve(each, event)}
-                >
-                  ${serveWords(each)}
-                </button>`,
-            )}</span
-          >
-        </div>`;
+  const name = row.lead.row.name;
   return html`<div class="sent-open" data-sent-open>
-    ${serve}
-    <button
-      type="button"
-      class="sent-open-act"
-      data-sent-details
+    ${sentServes(row).map(
+      (each) =>
+        html`<wt-button
+          variant="secondary"
+          part="opened-serve"
+          data-sent-serve=${each.kind}
+          ?disabled=${view.busy}
+          @click=${(event: Event) => view.serve(each, event)}
+          >${serveWords(each)}</wt-button
+        >`,
+    )}<wt-row-actions
+      data-sent-more
+      bottom-sheet
+      sheet-variant="menu"
+      label=${t("table.sent_more").replace("{name}", name)}
+      sheet-heading=${`${quantityText(row.quantity)} ${name}`}
       ?disabled=${view.busy}
-      @click=${view.details}
     >
-      ${t("table.sent_info")}
-    </button>
+      <button
+        type="button"
+        data-row-choice
+        data-sent-details
+        ?disabled=${view.busy}
+        @click=${view.details}
+      >
+        <wt-icon name="menu-details" size="lg" aria-hidden="true"></wt-icon>
+        <wt-menu-row label=${t("table.sent_info")}></wt-menu-row>
+      </button>
+    </wt-row-actions>
   </div>`;
 }
 
 export const sentOpenStyles = css`
+  ${actionChoiceStyles}
   .sent-row[data-open] {
     ${openRowBox}
     /* The end column loses the box's margin and border, so the price keeps the closed rows' end. */
@@ -197,6 +198,7 @@ export const sentOpenStyles = css`
         var(--wt-tap-min) - ${OPEN_MARGIN} - ${OPEN_BORDER}
       );
     color: var(--wt-color-text);
+    container-type: inline-size;
   }
   .sent-row[data-open] .row-qty {
     font-weight: var(--wt-font-weight-bold);
@@ -204,43 +206,30 @@ export const sentOpenStyles = css`
   .sent-row[data-open] .row-name {
     font-weight: var(--wt-font-weight-medium);
   }
+  /* One line under the dish, starting under its name: the quantity column's least width, which
+     .sent-row-open sets. */
   .sent-open {
     grid-column: 2 / -1;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: var(--wt-space-2);
-    /* No spacing token is 2 px: half of --wt-space-1 makes frame e 3's 10 px under the last button. */
-    padding-block: var(--wt-space-2) calc(var(--wt-space-2) + var(--wt-space-1) / 2);
-    padding-inline: 0 var(--wt-space-2);
+    padding: 0 0 var(--wt-space-2) calc(var(--wt-space-5) + var(--wt-space-1));
   }
-  .sent-open-serve {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--wt-space-2);
-    width: 100%;
+  .sent-open > [data-sent-serve] {
+    flex: 1 1 0;
   }
-  .sent-open-count {
-    /* Under the name: the quantity column's least width, which .sent-row-open sets. */
-    margin-inline-start: calc(var(--wt-space-5) + var(--wt-space-1));
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-md);
+  .sent-open > [data-sent-serve]:not([disabled]) {
+    --wt-action-text: var(--wt-color-primary-text);
   }
-  .sent-open-acts {
-    display: flex;
-    gap: var(--wt-space-2);
+  .sent-open > [data-sent-more] {
+    flex: none;
     margin-inline-start: auto;
   }
-  .sent-open-act {
-    ${openRowAction}
-  }
-  .sent-open-act:disabled {
-    cursor: default;
-  }
-  .sent-open-act:focus-visible {
-    outline: var(--wt-focus-ring);
-    outline-offset: var(--wt-focus-offset);
+  /* A sideways phone's box: Serve buttons starting under the name would wrap "Servir 12", so they
+     start under the quantity. */
+  @container (width < 330px) {
+    .sent-open {
+      padding-inline-start: 0;
+    }
   }
 `;

@@ -55,6 +55,9 @@ it.each(["held", "fired"] as const)(
     const shown = panel.shadowRoot!.querySelector<HTMLElement>(`[data-${state}-line="dish"]`)!;
     expect(shown.textContent).toContain("Recorded dish");
     expect(shown.contains(await sentDetailsButton(panel, "dish", state))).toBe(true);
+    // Close the More menu sheet that showed Dish details, which covers the list while open.
+    await userEvent.keyboard("{Escape}");
+    await panel.updateComplete;
     const commands: CustomEvent[] = [];
     el.addEventListener(state === "held" ? "fire-group" : "serve-lines", (event) =>
       commands.push(event as CustomEvent),

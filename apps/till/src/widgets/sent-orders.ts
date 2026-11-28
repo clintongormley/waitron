@@ -481,17 +481,25 @@ export class TillSentOrders extends LitElement {
       return;
     }
     const usable = (selector: string) =>
-      [...box.querySelectorAll<HTMLButtonElement>(selector)].filter((button) => !button.disabled);
+      [...box.querySelectorAll<HTMLElement & { disabled: boolean }>(selector)].filter(
+        (control) => !control.disabled,
+      );
     const serves = usable("[data-sent-serve]");
     const target =
-      serves.find((button) => button.dataset.sentServe === hold.kind) ??
+      serves.find((control) => control.dataset.sentServe === hold.kind) ??
       serves[0] ??
-      usable("[data-sent-details]")[0] ??
+      usable("[data-sent-more]")[0] ??
       box.querySelector<HTMLElement>("[data-sent-row]");
     if (at === null || (at as HTMLButtonElement).disabled || at.matches("[data-sent-row]")) {
-      this.#focusing = true;
-      target?.focus();
-      this.#focusing = false;
+      const focus = () => {
+        this.#focusing = true;
+        if (target?.isConnected) target.focus();
+        this.#focusing = false;
+      };
+      // A control drawn by its own element enables its inner button only once it has drawn too.
+      if (target instanceof LitElement && target.isUpdatePending)
+        void target.updateComplete.then(focus);
+      else focus();
     }
     const live = this.#model()
       ?.sections.flatMap((section) => section.rows)

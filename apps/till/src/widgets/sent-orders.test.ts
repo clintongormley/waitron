@@ -69,9 +69,12 @@ async function serveLeft(el: Panel, li: string) {
   await userEvent.click(page.elementLocator(serves.at(-1)!));
   await el.updateComplete;
 }
-/** Opens the row and presses its Dish details. */
+/** Opens the row, its More menu sheet, and presses Dish details there. */
 async function openDetails(el: Panel, li: string) {
   await openRow(el, li);
+  const more = find(el, `${li} [data-sent-more]`);
+  await userEvent.click(more.shadowRoot!.querySelector<HTMLElement>("button[part=trigger]")!);
+  expect(find(el, `${li} [data-sent-details]`).checkVisibility()).toBe(true);
   await click(el, `${li} [data-sent-details]`);
 }
 function collect(el: Panel, name: string) {
@@ -137,7 +140,7 @@ it("draws every row with a hidden level-2 Sent heading and level-3 section headi
     await userEvent.click(page.elementLocator(li.querySelector("[data-sent-row]")!));
     await el.updateComplete;
     const line = li.getBoundingClientRect();
-    const actions = [...li.querySelectorAll("[data-sent-open] button")];
+    const actions = [...li.querySelectorAll("[data-sent-open] > *")];
     expect(actions.length).toBeGreaterThan(0);
     for (const info of actions) {
       expect(info.getBoundingClientRect().right).toBeLessThanOrEqual(line.right);
@@ -830,9 +833,9 @@ it("shows Spanish ready age, information and charged cancellations without a mis
   expect(find(el, "h2").textContent).toBe("Enviado");
   expect(second(el, "[data-fired-line=Bravas]")).toBe("Listo 1 min");
   await openRow(el, "[data-fired-line=Bravas]");
-  expect(text(find(el, "[data-fired-line=Bravas] [data-sent-details]"))).toBe(
-    es["table.sent_info"],
-  );
+  expect(
+    find(el, "[data-fired-line=Bravas] [data-sent-details] wt-menu-row").getAttribute("label"),
+  ).toBe(es["table.sent_info"]);
   expect(second(el, "[data-served-line=Cancelado]")).toBe("Cancelado, cobrado");
   expect(text(find(el, "[data-serve-all]"))).toBe(es["table.serve_group"]);
 });

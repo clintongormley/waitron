@@ -93,7 +93,7 @@ export function sentRow(view: SentRowView): TemplateResult {
   const state = stateText(view);
   const open = view.opened !== nothing;
   const served =
-    !open && row.left.length > 0 && row.served !== "0"
+    row.left.length > 0 && row.served !== "0"
       ? t("table.row_served_of")
           .replace("{served}", quantityText(row.served))
           .replace("{quantity}", quantityText(row.quantity))
@@ -157,6 +157,7 @@ export const sentRowStyles = [
         minmax(calc(var(--wt-space-5) + var(--wt-space-1)), max-content) minmax(0, 1fr)
         auto;
       align-items: center;
+      align-content: center;
       min-height: var(--wt-tap-min);
       margin: 0;
       padding: var(--wt-space-1) 0;
@@ -167,6 +168,11 @@ export const sentRowStyles = [
       text-align: start;
       -webkit-user-select: none;
       user-select: none;
+    }
+    /* The quantity sits on the name's first line, so a second line does not move it. */
+    .sent-row-open > .row-qty,
+    .sent-row-open > .row-text {
+      align-self: baseline;
     }
     button.sent-row-open {
       cursor: pointer;

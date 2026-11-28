@@ -47,7 +47,17 @@ describe.each(["light", "dark"] as const)("Sent accessibility (%s)", (theme) => 
     await el.updateComplete;
     expect(li.hasAttribute("data-open")).toBe(true);
     expect(li.querySelectorAll("[data-sent-serve]")).toHaveLength(serves);
-    expect(li.querySelector("[data-sent-details]")).not.toBeNull();
+    const more = li.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
+      "[data-sent-more]",
+    )!;
+    await more.updateComplete;
+    const trigger = more.shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!;
+    expect(trigger.getAttribute("aria-label")).toMatch(/^More for /);
+    await expectNoA11yViolations(host);
+    trigger.click();
+    await more.updateComplete;
+    expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+    expect(li.querySelector<HTMLElement>("[data-sent-details]")!.checkVisibility()).toBe(true);
     await expectNoA11yViolations(host);
   });
   it("has no violations for busy service, unknown reads and an empty bill", async () => {
@@ -100,8 +110,12 @@ describe.each(["light", "dark"] as const)("Sent accessibility (%s)", (theme) => 
       '[data-fired-line="l-croq"] [data-sent-row]',
     )!.click();
     await el.updateComplete;
-    const buttons = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-sent-open] button")];
-    expect(buttons.length).toBe(3);
+    const buttons = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-sent-open] > *")];
+    expect(buttons.map((button) => button.localName)).toEqual([
+      "wt-button",
+      "wt-button",
+      "wt-row-actions",
+    ]);
     for (const button of buttons) {
       expect(button.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
       expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);

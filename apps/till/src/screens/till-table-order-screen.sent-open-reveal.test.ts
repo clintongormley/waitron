@@ -147,11 +147,16 @@ describe("on a handheld turned sideways, with the strip the app leaves above the
   // this screen alone draws no total under its bar, so its scroll area starts lower to match.
   const head = 141;
   const noted = dishes.map((dish, n) =>
-    n === 4 ? { ...dish, note: "no onions, sauce on the side, well done please" } : dish,
+    n === 4
+      ? {
+          ...dish,
+          note: "no onions, sauce on the side, well done please, and the chips on a separate plate",
+        }
+      : dish,
   );
   const visibleTop = (host: HTMLElement) => host.getBoundingClientRect().top + host.clientTop;
 
-  it("a sent dish whose line runs to two lines, opened low, keeps its line in view, its Serve buttons giving way", async () => {
+  it("a sent dish whose line runs to three lines, opened low, keeps its line in view, its Serve buttons giving way", async () => {
     const { el, host } = await onOrder(844, 390, noted, head);
     const n = 4;
     await lastShowing(el, host, n);

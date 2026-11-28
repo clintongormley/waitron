@@ -57,7 +57,7 @@ export const openRowBox = css`
   box-shadow: none;
 `;
 
-/** An opened row's outlined buttons, new or sent: the declarations for their rule. */
+/** An opened new row's outlined buttons: the declarations for their rule. */
 export const openRowAction = css`
   box-sizing: border-box;
   height: var(--wt-tap-min);

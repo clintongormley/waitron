@@ -58,11 +58,11 @@ function collect(el: Panel, name: string) {
   el.addEventListener(name, (event) => calls.push((event as CustomEvent).detail));
   return calls;
 }
-/** The open row's line id, its count line and its Serve buttons' words. */
+/** The open row's line id, its second line (where the count is) and its Serve buttons' words. */
 const opened = (el: Panel) =>
   [...root(el).querySelectorAll<HTMLElement>("li[data-open]")].map((li) => [
     li.querySelector("[data-sent-row]")!.getAttribute("data-sent-row"),
-    li.querySelector("[data-sent-open-count]") && text(li.querySelector("[data-sent-open-count]")!),
+    li.querySelector(".row-more") && text(li.querySelector(".row-more")!),
     [...li.querySelectorAll("[data-sent-serve]")].map(text),
   ]);
 
@@ -70,10 +70,10 @@ it("a tap opens one row, a second tap closes it, and a tap on another row moves 
   const el = await mount(sentCurrent([sentDish("bravas"), sentDish("water", { lineNo: 2 })]));
   expect(find(el, toggle("bravas"))!.getAttribute("aria-expanded")).toBe("false");
   await tap(el, toggle("bravas"));
-  expect(opened(el)).toEqual([["bravas", "0 of 1 served", ["Serve 1"]]]);
+  expect(opened(el)).toEqual([["bravas", null, ["Serve 1"]]]);
   expect(find(el, toggle("bravas"))!.getAttribute("aria-expanded")).toBe("true");
   await tap(el, toggle("water"));
-  expect(opened(el)).toEqual([["water", "0 of 1 served", ["Serve 1"]]]);
+  expect(opened(el)).toEqual([["water", null, ["Serve 1"]]]);
   expect(find(el, toggle("bravas"))!.getAttribute("aria-expanded")).toBe("false");
   await tap(el, toggle("water"));
   expect(opened(el)).toEqual([]);
@@ -87,13 +87,13 @@ it("a tap serves nothing on its own", async () => {
   expect(serves).toEqual([]);
 });
 
-it("counts two identical portions as 0 of 2 and serves the first by line number, or both, once each", async () => {
+it("offers Serve 1 and Serve 2 on two identical portions and serves the first by line number, or both, once each", async () => {
   const el = await mount(sentCurrent([burgerDish("burger-2", 2), burgerDish("burger-1", 1)]), {
     lines: burgers,
   });
   const serves = collect(el, "serve-lines");
   await tap(el, toggle("burger-1"));
-  expect(opened(el)).toEqual([["burger-1", "0 of 2 served", ["Serve 1", "Serve 2"]]]);
+  expect(opened(el)).toEqual([["burger-1", null, ["Serve 1", "Serve 2"]]]);
   await tap(el, "[data-sent-serve=one]");
   expect(serves).toEqual([{ items: [{ lineId: "burger-1", quantity: "1" }] }]);
   await tap(el, "[data-sent-serve=rest]");
@@ -134,7 +134,7 @@ it("Serve 1 on one line showing 3 sends 1, and Serve 3 sends all of it", async (
   const el = await mount(sentCurrent([sentDish("bravas", { quantity: "3.000" })]));
   const serves = collect(el, "serve-lines");
   await tap(el, toggle("bravas"));
-  expect(opened(el)).toEqual([["bravas", "0 of 3 served", ["Serve 1", "Serve 3"]]]);
+  expect(opened(el)).toEqual([["bravas", null, ["Serve 1", "Serve 3"]]]);
   await tap(el, "[data-sent-serve=one]");
   await tap(el, "[data-sent-serve=rest]");
   expect(serves).toEqual([
@@ -152,10 +152,10 @@ it("a weighed dish, or one not counted in whole portions, offers one Serve for t
   );
   const serves = collect(el, "serve-lines");
   await tap(el, toggle("ham"));
-  expect(opened(el)).toEqual([["ham", "0 of 0.35 served", ["Serve"]]]);
+  expect(opened(el)).toEqual([["ham", null, ["Serve"]]]);
   await tap(el, "[data-sent-serve=whole]");
   await tap(el, toggle("wine"));
-  expect(opened(el)).toEqual([["wine", "0 of 2 served", ["Serve"]]]);
+  expect(opened(el)).toEqual([["wine", null, ["Serve"]]]);
   await tap(el, "[data-sent-serve=whole]");
   expect(serves).toEqual([
     { items: [{ lineId: "ham", quantity: "0.35" }] },
@@ -247,7 +247,7 @@ it("follows the open row with keyboard focus when a serve regroups it, then clos
     ]),
     [burgers[0]!, { ...burgers[1]!, servedAt: at(59) }, burgers[2]!],
   );
-  expect(opened(el)).toEqual([["burger-3", "0 of 1 served", ["Serve 1"]]]);
+  expect(opened(el)).toEqual([["burger-3", null, ["Serve 1"]]]);
   expect(focused(el)).toBe(find(el, "li[data-open] [data-sent-serve=one]"));
   await keyboardServe(el);
   await served(
@@ -267,7 +267,7 @@ it("follows the open row with keyboard focus when a serve regroups it, then clos
   ]);
 });
 
-it("moves keyboard focus to Dish details once nothing is left to serve", async () => {
+it("moves keyboard focus to the More button once nothing is left to serve", async () => {
   const el = await mount(sentCurrent([sentDish("bravas", { quantity: "2.000" })]));
   find(el, toggle("bravas"))!.focus();
   await userEvent.keyboard("{Enter}");
@@ -283,7 +283,11 @@ it("moves keyboard focus to Dish details once nothing is left to serve", async (
     ]),
   );
   expect(find(el, "li[data-open] [data-sent-serve]")).toBeNull();
-  expect(focused(el)).toBe(find(el, "li[data-open] [data-sent-details]"));
+  const more = find(el, "li[data-open] [data-sent-more]")!;
+  expect(focused(el)).toBe(more);
+  expect(more.shadowRoot!.activeElement).toBe(
+    more.shadowRoot!.querySelector("button[part=trigger]"),
+  );
 });
 
 it("leaves keyboard focus where the person moves it after a serve that did not land", async () => {
@@ -373,7 +377,7 @@ it("lets go of keyboard focus once it moves out of the panel", async () => {
   }
 });
 
-it("a wholly served row, a held row and a row not yet released open with no Serve and no count line", async () => {
+it("a wholly served row, a held row and a row not yet released open with no Serve, More alone under the dish's line", async () => {
   const el = await mount(
     sentCurrent(
       [
@@ -386,19 +390,21 @@ it("a wholly served row, a held row and a row not yet released open with no Serv
   await tap(el, toggle("done"));
   // Its second line already reads Served, so no count repeats it.
   expect(text(find(el, "li[data-open] .row-more")!)).toBe("Served");
-  expect(find(el, "li[data-open] [data-sent-open-count]")).toBeNull();
   expect(find(el, "li[data-open] [data-sent-serve]")).toBeNull();
-  expect(find(el, "li[data-open] [data-sent-details]")).not.toBeNull();
   for (const line of ["done", "waiting", "held"]) {
     if (line !== "done") await tap(el, toggle(line));
-    // With nothing to press, no count line: the box holds the dish's line and Dish details.
-    expect(opened(el)).toEqual([[line, null, []]]);
+    expect(opened(el).map(([id, , serves]) => [id, serves])).toEqual([[line, []]]);
     const li = find(el, "li[data-open]")!;
     const gap = Number.parseFloat(getComputedStyle(li).getPropertyValue("--wt-space-2"));
     expect(gap).toBeGreaterThan(0);
-    const details = li.querySelector("[data-sent-details]")!.getBoundingClientRect();
+    const controls = [...li.querySelector("[data-sent-open]")!.children];
+    expect(controls).toEqual([li.querySelector("[data-sent-more]")]);
+    const more = controls[0]!.getBoundingClientRect();
     const row = li.querySelector("[data-sent-row]")!.getBoundingClientRect();
-    expect(details.top - row.bottom, line).toBeCloseTo(gap, 1);
+    expect(more.top - row.bottom, line).toBeCloseTo(0, 1);
+    const inner =
+      li.getBoundingClientRect().bottom - Number.parseFloat(getComputedStyle(li).borderBottomWidth);
+    expect(inner - more.bottom, line).toBeCloseTo(gap, 1);
   }
 });
 
@@ -556,7 +562,7 @@ it("follows the open row when Serve 1 joins its portion to another row, and clos
   );
   const serves = collect(el, "serve-lines");
   await tap(el, toggle("burger-2"));
-  expect(opened(el)).toEqual([["burger-2", "0 of 2 served", ["Serve 1", "Serve 2"]]]);
+  expect(opened(el)).toEqual([["burger-2", null, ["Serve 1", "Serve 2"]]]);
   await tap(el, "[data-sent-serve=one]");
   const served = { servedQuantity: "1.000", servedAt: at(59) };
   el.snapshot = {
@@ -569,7 +575,7 @@ it("follows the open row when Serve 1 joins its portion to another row, and clos
   };
   el.lines = [burgers[0]!, { ...burgers[1]!, servedAt: at(59) }, burgers[2]!];
   await el.updateComplete;
-  expect(opened(el)).toEqual([["burger-3", "0 of 1 served", ["Serve 1"]]]);
+  expect(opened(el)).toEqual([["burger-3", null, ["Serve 1"]]]);
   await tap(el, "[data-sent-serve=one]");
   expect(serves).toEqual([
     { items: [{ lineId: "burger-2", quantity: "1" }] },
@@ -594,14 +600,14 @@ it("follows what the row held when it was served from, not when it was opened", 
     lines: burgers.slice(0, 2),
   });
   await tap(el, toggle("burger-1"));
-  expect(opened(el)).toEqual([["burger-1", "0 of 2 served", ["Serve 1", "Serve 2"]]]);
+  expect(opened(el)).toEqual([["burger-1", null, ["Serve 1", "Serve 2"]]]);
   const ready = { readyAt: at(55) };
   el.snapshot = {
     ...el.snapshot!,
     current: sentCurrent([burgerDish("burger-1", 1), burgerDish("burger-2", 2, ready)]),
   };
   await el.updateComplete;
-  expect(opened(el)).toEqual([["burger-1", "0 of 1 served", ["Serve 1"]]]);
+  expect(opened(el)).toEqual([["burger-1", null, ["Serve 1"]]]);
   await tap(el, "[data-sent-serve=one]");
   el.snapshot = {
     ...el.snapshot!,
@@ -675,11 +681,22 @@ it("keeps the box open with its buttons disabled while busy, and sends nothing",
   find(el, "[data-sent-serve=one]")!.click();
   find(el, "[data-sent-details]")!.click();
   await el.updateComplete;
-  expect(opened(el)).toEqual([["bravas", "0 of 2 served", ["Serve 1", "Serve 2"]]]);
+  expect(opened(el)).toEqual([["bravas", null, ["Serve 1", "Serve 2"]]]);
   const buttons = [
-    ...root(el).querySelectorAll<HTMLButtonElement>("li[data-open] [data-sent-open] button"),
+    ...root(el).querySelectorAll<HTMLElement & { disabled: boolean }>(
+      "li[data-open] :is([data-sent-serve], [data-sent-more], [data-sent-details])",
+    ),
   ];
-  expect(buttons.map((button) => button.disabled)).toEqual([true, true, true]);
+  expect(buttons.map((button) => [button.localName, button.disabled])).toEqual([
+    ["wt-button", true],
+    ["wt-button", true],
+    ["wt-row-actions", true],
+    ["button", true],
+  ]);
+  for (const control of buttons.slice(0, 3)) {
+    await (control as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+    expect(control.shadowRoot!.querySelector<HTMLButtonElement>("button")!.disabled).toBe(true);
+  }
   for (const button of buttons) button.click();
   expect(serves).toEqual([]);
   expect(details).toEqual([]);
@@ -724,32 +741,6 @@ it("closes when the bill changes or no row holds its line any more", async () =>
   expect(opened(el)).toEqual([]);
 });
 
-it("Dish details opens the dish window, without serving", async () => {
-  const el = await mount(
-    sentCurrent([
-      burgerDish("burger-3", 3),
-      burgerDish("burger-1", 1, { servedQuantity: "1.000", servedAt: at(50) }),
-      burgerDish("burger-2", 2),
-    ]),
-    { lines: burgers },
-  );
-  const serves = collect(el, "serve-lines");
-  const details = collect(el, "sent-line-info");
-  await tap(el, toggle("burger-2"));
-  expect(text(find(el, "[data-sent-details]")!)).toBe("Dish details");
-  await tap(el, "[data-sent-details]");
-  expect(details).toEqual([
-    {
-      lineId: "burger-2",
-      workingOrderId: "b1",
-      kind: "fired",
-      lineIds: ["burger-2", "burger-3"],
-      servedLineIds: ["burger-1"],
-    },
-  ]);
-  expect(serves).toEqual([]);
-});
-
 it.each<[string, Partial<CurrentOrderRow>]>([
   ["a released row", { readyAt: at(59) }],
   ["a row not yet released", { released: false, firedAt: null }],
@@ -781,7 +772,9 @@ it.each<[string, Partial<CurrentOrderRow>]>([
 });
 
 it("draws the opened row as the new rows' box, its text in full colour and weight", async () => {
-  const el = await mount(sentCurrent([sentDish("bravas", { quantity: "2.000" })]));
+  const el = await mount(
+    sentCurrent([sentDish("bravas", { quantity: "3.000", servedQuantity: "1.000" })]),
+  );
   const li = find(el, "[data-fired-line=bravas]")!;
   const closedQty = getComputedStyle(li.querySelector(".row-qty")!).fontWeight;
   await tap(el, toggle("bravas"));
@@ -807,12 +800,19 @@ it("draws the opened row as the new rows' box, its text in full colour and weigh
   const qty = getComputedStyle(li.querySelector(".row-qty")!).fontWeight;
   expect(qty).toBe(want.fontWeight);
   expect(qty).not.toBe(closedQty);
-  for (const button of li.querySelectorAll<HTMLElement>("[data-sent-open] button")) {
-    const rect = button.getBoundingClientRect();
-    expect(rect.height).toBe(44);
+  const serves = [...li.querySelectorAll<HTMLElement>("[data-sent-serve]")];
+  expect(serves).toHaveLength(2);
+  for (const serve of serves) {
+    const button = serve.shadowRoot!.querySelector("button")!;
+    expect(button.getBoundingClientRect().height).toBe(44);
     expect(getComputedStyle(button).fontWeight).toBe(want.fontWeight);
   }
-  const count = getComputedStyle(li.querySelector("[data-sent-open-count]")!);
+  const trigger = li
+    .querySelector("[data-sent-more]")!
+    .shadowRoot!.querySelector("button[part=trigger]")!
+    .getBoundingClientRect();
+  expect([trigger.width, trigger.height]).toEqual([44, 44]);
+  const count = getComputedStyle(li.querySelector(".row-more")!);
   expect(count.color).not.toBe(want.outlineColor);
   probe.remove();
 });
@@ -824,30 +824,13 @@ it("reads the count and Serve words in Spanish", async () => {
   );
   await tap(el, toggle("bravas"));
   expect(opened(el)).toEqual([["bravas", "1 de 3 servidos", ["Servir 1", "Servir 2"]]]);
-  expect(text(find(el, "[data-sent-details]")!)).toBe(es["table.sent_info"]);
-});
-
-it("an opened part-served row shows its count once, on the count line, not under its name", async () => {
-  const el = await mount(
-    sentCurrent([
-      sentDish("bravas", {
-        quantity: "3.000",
-        servedQuantity: "1.000",
-        note: "no salt",
-      }),
-    ]),
+  expect(find(el, "[data-sent-details] wt-menu-row")!.getAttribute("label")).toBe(
+    es["table.sent_info"],
   );
-  const more = () => text(find(el, "[data-fired-line=bravas] .row-more")!);
-  expect(more()).toBe("Station note: no salt · 1 of 3 served");
-  await tap(el, toggle("bravas"));
-  expect(more()).toBe("Station note: no salt");
-  expect(opened(el)).toEqual([["bravas", "1 of 3 served", ["Serve 1", "Serve 2"]]]);
-  await tap(el, toggle("bravas"));
-  expect(more()).toBe("Station note: no salt · 1 of 3 served");
 });
 
 it.each([390, 844, 1280])(
-  "at %i wide the last Serve stops a space in from the box's border, the price keeps the closed rows' end, and the count starts under the name",
+  "at %i wide More ends at the box's border, the price keeps the closed rows' end, and Serve 1 starts under the name",
   async (width) => {
     await page.viewport(width, 800);
     const el = await mount(
@@ -859,10 +842,8 @@ it.each([390, 844, 1280])(
     expect(gap).toBeGreaterThan(0);
     const box = li.getBoundingClientRect();
     const inner = box.right - Number.parseFloat(getComputedStyle(li).borderRightWidth);
-    const serves = [...li.querySelectorAll("[data-sent-serve]")];
-    const last = serves.at(-1)!.getBoundingClientRect();
-    expect(inner - last.right).toBeGreaterThanOrEqual(gap - 0.5);
-    expect(inner - last.right).toBeLessThanOrEqual(gap + 0.5);
+    const more = li.querySelector("[data-sent-more]")!.getBoundingClientRect();
+    expect(Math.abs(inner - more.right)).toBeLessThanOrEqual(0.5);
     // The price keeps the closed rows' end column: a tap's width in from the row's edge.
     const tapMin = Number.parseFloat(getComputedStyle(li).getPropertyValue("--wt-tap-min"));
     const border = Number.parseFloat(getComputedStyle(li).borderRightWidth);
@@ -870,8 +851,8 @@ it.each([390, 844, 1280])(
     expect(inner - price.right).toBeGreaterThanOrEqual(tapMin - gap - border - 0.5);
     expect(inner - price.right).toBeLessThanOrEqual(tapMin - gap - border + 0.5);
     const name = li.querySelector(".row-name")!.getBoundingClientRect();
-    const count = li.querySelector("[data-sent-open-count]")!.getBoundingClientRect();
-    expect(Math.abs(count.left - name.left)).toBeLessThanOrEqual(0.5);
+    const one = li.querySelector("[data-sent-serve=one]")!.getBoundingClientRect();
+    expect(Math.abs(one.left - name.left)).toBeLessThanOrEqual(0.5);
   },
 );
 
@@ -908,7 +889,7 @@ it.each([390, 844, 1280])(
   },
 );
 
-it("leaves frame e 3's space above the Serve buttons and under Dish details", async () => {
+it("draws the Serve buttons straight under the dish's line, with --wt-space-2 under them", async () => {
   await page.viewport(390, 800);
   const el = await mount(
     sentCurrent([sentDish("bravas", { quantity: "3.000", servedQuantity: "1.000" })]),
@@ -920,11 +901,224 @@ it("leaves frame e 3's space above the Serve buttons and under Dish details", as
     expect(value, name).toBeGreaterThan(0);
     return value;
   };
-  const [space1, space2] = [token("--wt-space-1"), token("--wt-space-2")];
+  const space2 = token("--wt-space-2");
   const line = rectOf(li, "[data-sent-row]");
-  const serve = rectOf(li, "[data-sent-serve]");
-  expect(serve.top - line.bottom).toBeCloseTo(space2, 1);
   const inner =
     li.getBoundingClientRect().bottom - Number.parseFloat(getComputedStyle(li).borderBottomWidth);
-  expect(inner - rectOf(li, "[data-sent-details]").bottom).toBeCloseTo(space2 + space1 / 2, 1);
+  for (const selector of ["[data-sent-serve=one]", "[data-sent-serve=rest]", "[data-sent-more]"]) {
+    const control = rectOf(li, selector);
+    expect(control.top - line.bottom, selector).toBeCloseTo(0, 1);
+    expect(inner - control.bottom, selector).toBeCloseTo(space2, 1);
+  }
 });
+
+/** A colour or length as the page computes `value`, read from a probe in the panel. */
+function computed(el: Panel, property: "color" | "marginTop", value: string): string {
+  const probe = document.createElement("span");
+  probe.style[property] = value;
+  root(el).append(probe);
+  const want = getComputedStyle(probe)[property];
+  probe.remove();
+  return want;
+}
+
+it("an opened part-served row keeps its count on its second line, where the closed row draws it", async () => {
+  const el = await mount(
+    sentCurrent([
+      sentDish("bravas", { quantity: "3.000", servedQuantity: "1.000", note: "no salt" }),
+    ]),
+  );
+  const li = find(el, "[data-fired-line=bravas]")!;
+  const more = () => text(li.querySelector(".row-more")!);
+  const under = () => {
+    const name = rectOf(li, ".row-name");
+    const second = rectOf(li, ".row-more");
+    return [second.left - name.left, second.top - name.bottom];
+  };
+  expect(more()).toBe("Station note: no salt · 1 of 3 served");
+  const closed = under();
+  await tap(el, toggle("bravas"));
+  expect(li.hasAttribute("data-open")).toBe(true);
+  expect(more()).toBe("Station note: no salt · 1 of 3 served");
+  expect(li.querySelectorAll(".row-more")).toHaveLength(1);
+  expect(li.querySelector("[data-sent-open-count], .sent-open-count")).toBeNull();
+  const open = under();
+  expect(Math.abs(open[0]! - closed[0]!)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(open[1]! - closed[1]!)).toBeLessThanOrEqual(0.5);
+});
+
+it.each([390, 1280])(
+  "at %i wide Serve 1 and Serve N are equal outlined buttons with teal words, starting under the name, the More button at the end",
+  async (width) => {
+    await page.viewport(width, 800);
+    const el = await mount(
+      sentCurrent([sentDish("bravas", { quantity: "3.000", servedQuantity: "1.000" })]),
+    );
+    await tap(el, toggle("bravas"));
+    const li = find(el, "li[data-open]")!;
+    const space2 = Number.parseFloat(getComputedStyle(li).getPropertyValue("--wt-space-2"));
+    expect(space2).toBeGreaterThan(0);
+    const teal = computed(el, "color", "var(--wt-color-primary-text)");
+    expect(teal).not.toBe(computed(el, "color", "var(--wt-color-text)"));
+    const serves = [...li.querySelectorAll<HTMLElement>("[data-sent-serve]")];
+    expect(serves.map(text)).toEqual(["Serve 1", "Serve 2"]);
+    for (const serve of serves) {
+      expect(serve.localName).toBe("wt-button");
+      expect(serve.getAttribute("variant")).toBe("secondary");
+      expect(serve.getAttribute("part")).toBe("opened-serve");
+      const inner = serve.shadowRoot!.querySelector("button")!;
+      expect(getComputedStyle(inner).color).toBe(teal);
+      expect(inner.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      expect(getComputedStyle(serve).flexGrow).toBe("1");
+      expect(getComputedStyle(serve).flexBasis).toBe("0px");
+    }
+    const [one, rest] = serves.map((serve) => serve.getBoundingClientRect());
+    expect(Math.abs(one!.width - rest!.width)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(one!.left - rectOf(li, ".row-name").left)).toBeLessThanOrEqual(0.5);
+    expect(rest!.left - one!.right).toBeCloseTo(space2, 1);
+    const more = li.querySelector<HTMLElement>("[data-sent-more]")!;
+    expect(more.localName).toBe("wt-row-actions");
+    const trigger = more.getBoundingClientRect();
+    expect(trigger.left - rest!.right).toBeCloseTo(space2, 1);
+    expect(Math.abs(trigger.top - one!.top)).toBeLessThanOrEqual(0.5);
+    const inner =
+      li.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(li).borderRightWidth);
+    expect(Math.abs(inner - trigger.right)).toBeLessThanOrEqual(0.5);
+    expect([...li.querySelector("[data-sent-open]")!.children]).toEqual([...serves, more]);
+  },
+);
+
+it("More opens the menu sheet, whose Dish details opens the dish window without serving", async () => {
+  const el = await mount(
+    sentCurrent([
+      burgerDish("burger-3", 3),
+      burgerDish("burger-1", 1, { servedQuantity: "1.000", servedAt: at(50) }),
+      burgerDish("burger-2", 2),
+    ]),
+    { lines: burgers },
+  );
+  const serves = collect(el, "serve-lines");
+  const details = collect(el, "sent-line-info");
+  await tap(el, toggle("burger-2"));
+  const more = find(el, "li[data-open] [data-sent-more]") as HTMLElement & {
+    bottomSheet: boolean;
+    sheetVariant: string;
+    icon: string;
+    updateComplete: Promise<unknown>;
+  };
+  expect(more.bottomSheet).toBe(true);
+  expect(more.sheetVariant).toBe("menu");
+  expect(more.icon).toBe("kebab");
+  expect(more.getAttribute("sheet-heading")).toBe("3 Burger");
+  const trigger = more.shadowRoot!.querySelector<HTMLButtonElement>("button[part=trigger]")!;
+  expect(trigger.getAttribute("aria-label")).toBe("More for Burger");
+  const choice = more.querySelector<HTMLElement>("[data-sent-details]")!;
+  expect(choice.checkVisibility()).toBe(false);
+  await userEvent.click(trigger);
+  await more.updateComplete;
+  const popup = more.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  expect(popup.matches(":popover-open")).toBe(true);
+  expect(choice.checkVisibility()).toBe(true);
+  expect(choice.querySelector("wt-menu-row")!.getAttribute("label")).toBe("Dish details");
+  expect(choice.querySelector("wt-icon")!.getAttribute("name")).toBe("menu-details");
+  expect(details).toEqual([]);
+  await userEvent.click(choice);
+  await el.updateComplete;
+  expect(popup.matches(":popover-open")).toBe(false);
+  expect(details).toEqual([
+    {
+      lineId: "burger-2",
+      workingOrderId: "b1",
+      kind: "fired",
+      lineIds: ["burger-2", "burger-3"],
+      servedLineIds: ["burger-1"],
+    },
+  ]);
+  expect(serves).toEqual([]);
+});
+
+it("names the More button for its dish in Spanish", async () => {
+  setLocale("es");
+  const el = await mount(sentCurrent([sentDish("bravas", { quantity: "2.000" })]));
+  await tap(el, toggle("bravas"));
+  const more = find(el, "li[data-open] [data-sent-more]")!;
+  expect(more.shadowRoot!.querySelector("button[part=trigger]")!.getAttribute("aria-label")).toBe(
+    es["table.sent_more"].replace("{name}", "bravas"),
+  );
+  expect(es["table.sent_more"]).toContain("{name}");
+});
+
+it("a held row and a wholly served row show the More button on its own, at the box's end", async () => {
+  const el = await mount(
+    sentCurrent(
+      [sentDish("done", { quantity: "2.000", servedQuantity: "2.000", servedAt: at(50) })],
+      [sentGroup("g", [sentDish("held", { released: false, firedAt: null, lineNo: 3 })])],
+    ),
+  );
+  for (const line of ["done", "held"]) {
+    await tap(el, toggle(line));
+    const li = find(el, "li[data-open]")!;
+    const controls = [...li.querySelector("[data-sent-open]")!.children];
+    expect(
+      controls.map((each) => each.localName),
+      line,
+    ).toEqual(["wt-row-actions"]);
+    expect(controls[0]!.hasAttribute("data-sent-more")).toBe(true);
+    const inner =
+      li.getBoundingClientRect().right - Number.parseFloat(getComputedStyle(li).borderRightWidth);
+    expect(Math.abs(inner - controls[0]!.getBoundingClientRect().right), line).toBeLessThanOrEqual(
+      0.5,
+    );
+  }
+});
+
+it.each([390, 844, 1280])(
+  "at %i wide the quantity sits on the name's first line, closed or open, so opening a row does not move it",
+  async (width) => {
+    await page.viewport(width, 800);
+    const el = await mount(
+      sentCurrent([
+        sentDish("croquettes", { quantity: "3.000", servedQuantity: "1.000" }),
+        sentDish("water", { lineNo: 2, servedQuantity: "1.000", servedAt: at(50) }),
+        sentDish("sirloin", { lineNo: 3 }),
+      ]),
+    );
+    const top = (li: Element, cell: string) => rectOf(li, cell).top;
+    for (const line of ["croquettes", "water", "sirloin"]) {
+      const li = find(el, toggle(line))!.closest("li")!;
+      expect(Math.abs(top(li, ".row-qty") - top(li, ".row-name")), line).toBeLessThanOrEqual(0.5);
+    }
+    const croquettes = find(el, toggle("croquettes"))!.closest("li")!;
+    const closed = top(croquettes, ".row-qty") - top(croquettes, "[data-sent-row]");
+    await tap(el, toggle("croquettes"));
+    expect(croquettes.hasAttribute("data-open")).toBe(true);
+    expect(
+      Math.abs(top(croquettes, ".row-qty") - top(croquettes, ".row-name")),
+    ).toBeLessThanOrEqual(0.5);
+    const open = top(croquettes, ".row-qty") - top(croquettes, "[data-sent-row]");
+    expect(Math.abs(open - closed)).toBeLessThanOrEqual(0.5);
+  },
+);
+
+it.each([
+  [310, ".row-qty"],
+  [390, ".row-name"],
+] as const)(
+  "in Spanish, in a list %i px wide (a sideways phone's, then an upright one's), Servir 1 starts under %s and Servir 12 keeps to one line",
+  async (width, start) => {
+    setLocale("es");
+    const el = await mount(sentCurrent([sentDish("croquetas", { quantity: "12.000" })]));
+    el.parentElement!.style.width = `${width}px`;
+    await tap(el, toggle("croquetas"));
+    const li = find(el, "li[data-open]")!;
+    const serves = [...li.querySelectorAll<HTMLElement>("[data-sent-serve]")];
+    expect(serves.map(text)).toEqual(["Servir 1", "Servir 12"]);
+    const one = serves[0]!.getBoundingClientRect();
+    expect(Math.abs(one.left - rectOf(li, start).left)).toBeLessThanOrEqual(0.5);
+    for (const serve of serves) {
+      const button = serve.shadowRoot!.querySelector("button")!;
+      expect(button.getBoundingClientRect().height).toBe(44);
+      expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
+    }
+  },
+);
