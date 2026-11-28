@@ -7,7 +7,7 @@ import { QUERY_DEPENDENCIES, dashboardQuery, type DashboardQueryName } from "./l
 
 it("quiets only the audited database queries while connected", () => {
   const expected = `listMenus getMenuStructure getMenuStructures getMenuHome
-    listCategories getCategory listLibraryProducts listProducts listUnits listOptionLists getOptionList
+    listCategories getCategory listLibraryProducts listProducts listUnits listUnitsWithProductCounts getUnitDeleteImpact listOptionLists getOptionList
     listExtraLists getExtraList getVenueTheme listThemes listPrinters listPrinterProfiles
     listPrinterStationNames listPagePrinters listPagePrinterSummaries listPrinterStations getPrinterDeleteImpact listReaders
     listReaderHolders getProfileReaders listHeldPayments getDailyClose getSalesPeriod getCategorySales
@@ -1091,6 +1091,16 @@ const stationDeleteReads = [
   "floor_zones",
   "table_merges",
 ] as const;
+it("refreshes the unit count and delete impact when either source changes", () => {
+  const api = new DashboardApi();
+  for (const query of [
+    dashboardQuery(api, "listUnitsWithProductCounts", []),
+    dashboardQuery(api, "getUnitDeleteImpact", ["u1"]),
+  ]) {
+    expect(query.dependencies).toEqual([{ type: "units" }, { type: "products" }]);
+  }
+});
+
 it("kitchen delete impact subscribes to every refusal, setting and naming source", () => {
   const api = new DashboardApi("", vi.fn());
   expect(dashboardQuery(api, "getStationDeleteImpact", ["station"]).dependencies).toEqual(

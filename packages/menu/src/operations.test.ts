@@ -236,7 +236,7 @@ describe("menu operations", () => {
         await createUnit(
           tx,
           {
-            staffName: "Staff unit",
+            staffName: "Kilogram",
             staffAbbreviation: "su",
             name: { en: "kg" },
             precision: 3,
@@ -306,7 +306,7 @@ describe("menu operations", () => {
       expect(products.map((p) => p.id).sort()).toEqual([ham.id, water.id, olives.id].sort());
       const seenHam = products.find((p) => p.id === ham.id)!;
       expect(seenHam.unit).toEqual({
-        staffName: "Staff unit",
+        staffName: "Kilogram",
         staffAbbreviation: "su",
         id: kgUnitId,
         name: { en: "kg" },
@@ -587,7 +587,7 @@ describe("menu operations", () => {
         where id = ${ham.id}`);
       expect(assignments.rows).toEqual([{ unit_id: kgUnitId }]);
       expect(ham.unit).toEqual({
-        staffName: "Staff unit",
+        staffName: "Kilogram",
         staffAbbreviation: "su",
         id: kgUnitId,
         name: { en: "kg" },

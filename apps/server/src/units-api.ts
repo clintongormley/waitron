@@ -1,6 +1,6 @@
 import type { Context, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { AppError } from "@waitron/shared";
+import { AppError, type DeleteImpact } from "@waitron/shared";
 import { withTransaction, type Database, type Transaction } from "@waitron/db";
 import {
   countProductsWithAttachedExtras,
@@ -9,6 +9,7 @@ import {
   extraOfferUsageForUnitPrecisionChange,
   getUnit,
   listUnits,
+  listUnitsWithProductCounts,
   productsUsingUnit,
   reassignProductsToUnit,
   updateUnit,
@@ -38,6 +39,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "unit.not_found": 404,
   "unit.target_not_found": 400,
   "unit.in_use": 409,
+  "unit.name_taken": 409,
   "product.not_found": 404,
   "product.deleted": 409,
 };
@@ -83,7 +85,9 @@ export function mountUnitsApi(app: Hono, deps: UnitsApiDeps, log: Logger): void 
   app.get("/management-api/units", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      return c.json(await gated(sessionId, (tx) => listUnits(tx)));
+      const read =
+        c.req.query("include") === "productCounts" ? listUnitsWithProductCounts : listUnits;
+      return c.json(await gated(sessionId, read));
     }),
   );
 
@@ -91,6 +95,25 @@ export function mountUnitsApi(app: Hono, deps: UnitsApiDeps, log: Logger): void 
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       return c.json(await gated(sessionId, (tx) => getUnit(tx, unitId(c))));
+    }),
+  );
+
+  app.get("/management-api/units/:id/delete-impact", (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const id = unitId(c);
+      return c.json(
+        await gated(sessionId, async (tx): Promise<DeleteImpact> => {
+          const unit = await getUnit(tx, id);
+          const count = (await productsUsingUnit(tx, id)).length;
+          return {
+            target: { id, name: unit.staffName },
+            refusals: count === 0 ? [] : [{ code: "unit.in_use", params: { count }, targets: [] }],
+            ends: [],
+            removes: [],
+          };
+        }),
+      );
     }),
   );
 

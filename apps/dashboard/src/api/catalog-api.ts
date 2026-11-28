@@ -13,6 +13,7 @@ import type {
   ExtraList,
   ExtraListInput,
   ExtraListDependants,
+  DeleteImpact,
 } from "@waitron/shared";
 import type { ProductItemsRoutingPreview, RoutingView } from "@waitron/venue-service/routing";
 import { MenuApi } from "./menu-api.js";
@@ -72,6 +73,8 @@ export interface Unit {
   precision: number;
   measure?: true;
 }
+
+export type UnitWithProductCount = Unit & { productCount: number };
 
 export interface UnitInput {
   staffName: string;
@@ -156,6 +159,12 @@ export class CatalogApi extends MenuApi {
   }
   listUnits(): Promise<Unit[]> {
     return this.#request<Unit[]>("/management-api/units", "GET");
+  }
+  listUnitsWithProductCounts(): Promise<UnitWithProductCount[]> {
+    return this.#request("/management-api/units?include=productCounts", "GET");
+  }
+  getUnitDeleteImpact(id: string): Promise<DeleteImpact> {
+    return this.#request(`/management-api/units/${encodeURIComponent(id)}/delete-impact`, "GET");
   }
   listUnitProducts(id: string): Promise<ProductUsingUnit[]> {
     return this.#request<ProductUsingUnit[]>(`/management-api/units/${id}/products`, "GET");

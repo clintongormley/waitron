@@ -92,7 +92,7 @@ beforeEach(async () => {
     const largeGlass = await createUnit(
       tx,
       {
-        staffName: "Staff unit",
+        staffName: "Large glass",
         staffAbbreviation: "su",
         name: { en: "large glass" },
         precision: 0,

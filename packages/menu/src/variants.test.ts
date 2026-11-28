@@ -277,7 +277,7 @@ describe("product variants", () => {
       const unit = await createUnit(
         tx,
         {
-          staffName: "Staff unit",
+          staffName: "Plate",
           staffAbbreviation: "su",
           name: { en: "plate" },
           precision: 0,

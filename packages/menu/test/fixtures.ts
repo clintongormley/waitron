@@ -92,7 +92,7 @@ export interface SeededVenue {
 export async function seedLegacySellingUnits(db: Database): Promise<void> {
   await db.insert(units).values([
     {
-      staffName: "Staff unit",
+      staffName: "Seeded portion",
       staffAbbreviation: "su",
       seedKey: "each",
       name: { en: "each", fr: "unité" },
@@ -101,7 +101,7 @@ export async function seedLegacySellingUnits(db: Database): Promise<void> {
       hardwareUnit: null,
     },
     {
-      staffName: "Staff unit",
+      staffName: "Seeded kilogram",
       staffAbbreviation: "su",
       seedKey: "kg",
       name: { en: "kg", fr: "kg" },
@@ -139,7 +139,7 @@ export async function seedMenuFixture(tx: Transaction): Promise<SeededMenu> {
     await createUnit(
       tx,
       {
-        staffName: "Staff unit",
+        staffName: "Menu portion",
         staffAbbreviation: "su",
         name: { en: "each" },
         precision: 0,
@@ -152,7 +152,7 @@ export async function seedMenuFixture(tx: Transaction): Promise<SeededMenu> {
     await createUnit(
       tx,
       {
-        staffName: "Staff unit",
+        staffName: "Menu kilogram",
         staffAbbreviation: "su",
         name: { en: "kg" },
         precision: 3,

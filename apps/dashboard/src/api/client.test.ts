@@ -710,6 +710,30 @@ describe("DashboardApi", () => {
     ]);
   });
 
+  it("opts into unit counts and reads delete impact by unit ID", async () => {
+    const unit = {
+      id: "u1",
+      staffName: "Crate",
+      staffAbbreviation: "c",
+      name: {},
+      abbreviation: {},
+      precision: 0,
+      productCount: 0,
+    };
+    const impact = { target: { id: "u1", name: "Crate" }, refusals: [], ends: [], removes: [] };
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse([unit]))
+      .mockResolvedValueOnce(jsonResponse(impact));
+    const api = new DashboardApi("", fetchImpl);
+    await expect(api.listUnitsWithProductCounts()).resolves.toEqual([unit]);
+    await expect(api.getUnitDeleteImpact("u1")).resolves.toEqual(impact);
+    expect(fetchImpl.mock.calls.map(([url, init]) => [url, init.method])).toEqual([
+      ["/management-api/units?include=productCounts", "GET"],
+      ["/management-api/units/u1/delete-impact", "GET"],
+    ]);
+  });
+
   it("uses the canonical unit collection and item routes", async () => {
     const unit = {
       staffName: "Staff unit",

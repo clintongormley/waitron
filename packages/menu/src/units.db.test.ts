@@ -84,6 +84,40 @@ it("rolls back unit creation and editing with the caller's transaction", async (
   expect(await app((tx) => getUnit(tx, unit.id))).toMatchObject({ name: { en: "box" } });
 });
 
+const crate = {
+  staffName: "Crate",
+  staffAbbreviation: "c",
+  name: { en: "box" },
+  abbreviation: { en: "b" },
+  precision: 0,
+};
+
+it.each(["create", "rename"] as const)("refuses a duplicate staff name on %s", async (action) => {
+  await seedTaxpayer(suite.db);
+  await app((tx) => createUnit(tx, crate, "en"));
+  const other = await app((tx) => createUnit(tx, { ...crate, staffName: "Carton" }, "en"));
+  const staffName = "  CRATE  ";
+  await expect(
+    action === "create"
+      ? app((tx) => createUnit(tx, { ...crate, staffName }, "en"))
+      : app((tx) => updateUnit(tx, other.id, { staffName }, "en")),
+  ).rejects.toMatchObject({
+    code: "unit.name_taken",
+    params: { field: "staffName", name: "CRATE" },
+  });
+  expect((await app(listUnits)).map((unit) => unit.staffName).sort()).toEqual(["Carton", "Crate"]);
+});
+
+it("saves other fields when a unit keeps an existing duplicate name", async () => {
+  await seedTaxpayer(suite.db);
+  await app((tx) => createUnit(tx, crate, "en"));
+  const other = await app((tx) => createUnit(tx, { ...crate, staffName: "Carton" }, "en"));
+  await suite.db.update(units).set({ staffName: crate.staffName }).where(eq(units.id, other.id));
+  await expect(
+    app((tx) => updateUnit(tx, other.id, { staffName: crate.staffName, precision: 1 }, "en")),
+  ).resolves.toMatchObject({ ...crate, id: other.id, precision: 1 });
+});
+
 it("serializes assignment against deletion so the committed product reference wins", async () => {
   await seedTaxpayer(suite.db);
   const productId = await product();
@@ -164,7 +198,7 @@ it("skips a product another manager moved off the source unit while the selectio
     await createUnit(
       tx,
       {
-        staffName: "Staff unit",
+        staffName: "Kilogram",
         staffAbbreviation: "su",
         name: { en: "kg" },
         precision: 3,
@@ -175,7 +209,7 @@ it("skips a product another manager moved off the source unit while the selectio
     await createUnit(
       tx,
       {
-        staffName: "Staff unit",
+        staffName: "Litre",
         staffAbbreviation: "su",
         name: { en: "litre" },
         precision: 2,
@@ -216,7 +250,7 @@ it("two bulk reassignments listing the same products in opposite orders both com
     await createUnit(
       tx,
       {
-        staffName: "Staff unit",
+        staffName: "Kilogram",
         staffAbbreviation: "su",
         name: { en: "kg" },
         precision: 3,
@@ -292,7 +326,7 @@ it("reassigning to null returns the products to each-priced and leaves products 
     createUnit(
       tx,
       {
-        staffName: "Staff unit",
+        staffName: "Litre",
         staffAbbreviation: "su",
         name: { en: "litre" },
         precision: 2,
@@ -324,12 +358,12 @@ async function variantOf(parent: string): Promise<string> {
   return variantRow!.id;
 }
 
-const kg = () =>
+const kg = (staffName = "Kilogram") =>
   app((tx) =>
     createUnit(
       tx,
       {
-        staffName: "Staff unit",
+        staffName,
         staffAbbreviation: "su",
         name: { en: "kg" },
         precision: 3,
@@ -399,7 +433,7 @@ describe("a variant's stored unit, from before a variant always took its product
       createUnit(
         tx,
         {
-          staffName: "Staff unit",
+          staffName: "Litre",
           staffAbbreviation: "su",
           name: { en: "litre" },
           precision: 2,
@@ -423,7 +457,7 @@ it.each(["target", "each"])(
     const active = await product();
     const archived = await product();
     const source = await kg();
-    const target = await kg();
+    const target = await kg("Large bag");
     await app(async (tx) => {
       await assignProductUnit(tx, active, source.id);
       await assignProductUnit(tx, archived, source.id);
@@ -452,8 +486,8 @@ it("skips an archived selection already moved off the source while moving an act
   const active = await product();
   const archived = await product();
   const source = await kg();
-  const other = await kg();
-  const target = await kg();
+  const other = await kg("Small bag");
+  const target = await kg("Large bag");
   await app(async (tx) => {
     await assignProductUnit(tx, active, source.id);
     await assignProductUnit(tx, archived, other.id);
@@ -487,7 +521,7 @@ it("keeps a deleted product's unit until removing the unit and refuses reassignm
     createUnit(
       tx,
       {
-        staffName: "Staff unit",
+        staffName: "Other portion",
         staffAbbreviation: "su",
         name: { en: "other" },
         abbreviation: { en: "o" },
@@ -547,7 +581,7 @@ it("stores the unit on the product and refuses deleting a unit in use", async ()
   await seedTaxpayer(suite.db);
   const productId = await product();
   const used = await kg();
-  const unused = await kg();
+  const unused = await kg("Bag");
   await app((tx) => assignProductUnit(tx, productId, used.id));
   const columns = await suite.db.execute<{ name: string }>(sql`pragma table_info(products)`);
   expect(columns.rows.map((column) => column.name)).toContain("unit_id");

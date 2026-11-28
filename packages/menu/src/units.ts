@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray } from "drizzle-orm";
 import {
   settings,
   decodeSettingsRow,
@@ -18,6 +18,7 @@ import {
   validateOptionalTranslations,
 } from "./optional-translations.js";
 import { EACH_UNIT_ID, unitStaffText, validateUnitPrecision } from "./unit-validation.js";
+import { firstNewClash, foldName } from "./name-uniqueness.js";
 import { isTopLevelProduct, productWithId } from "./variant-fallback.js";
 export {
   EACH_UNIT_ID,
@@ -86,6 +87,7 @@ function toUnit({ measure, ...row }: { measure: boolean } & Omit<Unit, "measure"
   return { ...row, ...unitMeasure(measure) };
 }
 const SELLABLE_UNIT_COLUMNS = { ...UNIT_COLUMNS, hardwareUnit: units.hardwareUnit };
+const activeUnitProduct = and(isTopLevelProduct, eq(products.active, true));
 
 function toSellableUnit(row: {
   id: string;
@@ -100,6 +102,23 @@ function toSellableUnit(row: {
   return { ...toUnit(row), hardwareUnit: row.hardwareUnit as SellableUnit["hardwareUnit"] };
 }
 
+async function requireAvailableUnitName(
+  tx: Transaction,
+  name: string,
+  unitId?: string,
+): Promise<void> {
+  const names = await tx.select({ id: units.id, name: units.staffName }).from(units);
+  const stored = names.find((unit) => unit.id === unitId);
+  if (unitId !== undefined && !stored) throw new AppError("unit.not_found", { unitId });
+  if (stored && foldName(stored.name) === foldName(name)) return;
+  const unchanged = names
+    .filter((unit) => unit.id !== unitId)
+    .map((unit) => ({ name: unit.name, changed: false }));
+  if (firstNewClash([...unchanged, { name, changed: true }])) {
+    throw new AppError("unit.name_taken", { field: "staffName", name });
+  }
+}
+
 export async function createUnit(
   tx: Transaction,
   input: CreateUnitInput,
@@ -111,6 +130,7 @@ export async function createUnit(
   const name = validateOptionalTranslations(input.name);
   const abbreviation = validateOptionalTranslations(input.abbreviation);
   validateUnitPrecision(input.precision);
+  await requireAvailableUnitName(tx, staffName);
   const [row] = await tx
     .insert(units)
     .values({
@@ -128,6 +148,18 @@ export async function createUnit(
 export async function listUnits(tx: Transaction): Promise<SellableUnit[]> {
   const rows = await tx.select(SELLABLE_UNIT_COLUMNS).from(units).orderBy(asc(units.id));
   return rows.map(toSellableUnit);
+}
+
+export async function listUnitsWithProductCounts(
+  tx: Transaction,
+): Promise<(SellableUnit & { productCount: number })[]> {
+  const rows = await tx
+    .select({ ...SELLABLE_UNIT_COLUMNS, productCount: count(products.id) })
+    .from(units)
+    .leftJoin(products, and(eq(products.unitId, units.id), activeUnitProduct))
+    .groupBy(units.id)
+    .orderBy(asc(units.id));
+  return rows.map(({ productCount, ...unit }) => ({ ...toSellableUnit(unit), productCount }));
 }
 
 export async function getUnit(tx: Transaction, unitId: string): Promise<SellableUnit> {
@@ -196,6 +228,7 @@ export async function updateUnit(
     }
   }
   if (patch.measure !== undefined) values.measure = patch.measure;
+  if (values.staffName !== undefined) await requireAvailableUnitName(tx, values.staffName, unitId);
   if (Object.keys(values).length === 0) return getUnit(tx, unitId);
   const [row] = await tx
     .update(units)
@@ -266,7 +299,7 @@ export async function productsUsingUnit(
   return tx
     .select({ id: products.id, name: products.name, active: products.active })
     .from(products)
-    .where(and(eq(products.unitId, unitId), isTopLevelProduct, eq(products.active, true)))
+    .where(and(eq(products.unitId, unitId), activeUnitProduct))
     .orderBy(asc(products.id));
 }
 

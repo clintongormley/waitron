@@ -324,6 +324,8 @@ export const QUERY_DEPENDENCIES = {
   getCategory: ["categories"],
   listLibraryProducts: ["products", "product_takeaway_vat_rates"],
   listUnits: ["units"],
+  listUnitsWithProductCounts: ["units", "products"],
+  getUnitDeleteImpact: ["units", "products"],
   listProducts: [
     "products",
     "product_takeaway_vat_rates",
@@ -493,6 +495,8 @@ export const QUIET_WHILE_CONNECTED: ReadonlySet<DashboardQueryName> = new Set([
   "listLibraryProducts",
   "listProducts",
   "listUnits",
+  "listUnitsWithProductCounts",
+  "getUnitDeleteImpact",
   "listOptionLists",
   "getOptionList",
   "listExtraLists",
