@@ -67,6 +67,7 @@ describe("Customer menu page", () => {
     customer.appearance = prepared({ uppercaseNames: true });
     await customer.updateComplete;
     const name = page.getByRole("button", { name: "Wood-fired pepper", exact: true });
+    await expect.element(name, { timeout: 1000 }).toHaveAccessibleDescription("Fish");
     const fish = customer.shadowRoot!.querySelector(".dish wt-icon[name='allergen-fish']")!;
     const text = document.createTreeWalker(name.element(), NodeFilter.SHOW_TEXT);
     while (text.nextNode() && !text.currentNode.textContent?.includes("pepper")) continue;
@@ -113,6 +114,22 @@ describe("Customer menu page", () => {
       dishes[1]!.getBoundingClientRect().bottom,
     );
   });
+
+  it.each(["light", "dark"] as const)(
+    "uses the %s menu's dish divider for set-menu choices",
+    async (scheme) => {
+      await page.viewport(390, 650);
+      const { customer } = await openMenu(published().menu);
+      customer.appearance = prepared({ ...menuAppearances[scheme], dishLines: true });
+      await customer.updateComplete;
+      const dish = customer.shadowRoot!.querySelector(".dish")!;
+      const divider = getComputedStyle(dish).borderBlockEndColor;
+
+      await page.getByRole("button", { name: "Two courses", exact: true }).click();
+      const choice = page.getByText("Side salad", { exact: true }).element().closest("li")!;
+      expect(getComputedStyle(choice).borderBlockEndColor).toBe(divider);
+    },
+  );
 
   it("loads the bundled Noto Sans only where it was chosen", async () => {
     const { customer } = await openMenu(published().menu);

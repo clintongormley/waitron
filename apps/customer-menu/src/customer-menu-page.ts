@@ -69,8 +69,12 @@ function allergenLabels(allergens: GuestDeclarations["allergens"], { text }: Wor
   );
 }
 
-function declarations({ allergens, dietary }: GuestDeclarations, { language, text }: Words) {
-  return html`<span class="declarations" lang=${language}>
+function declarations(
+  { allergens, dietary }: GuestDeclarations,
+  { language, text }: Words,
+  id: string,
+) {
+  return html`<span class="declarations" lang=${language} id=${id}>
     ${allergenLabels(allergens, { language, text }).map(
       ({ code, kinds, label }) =>
         html`<span>
@@ -203,7 +207,7 @@ function detailContent(
           html`${subheading(tag, courseLabel(line, language))}
           ${
             line.choices.length
-              ? html`<ul class="choices" role="list">
+              ? html`<ul class="choices" role="list" data-set-menu-choices>
                   ${line.choices.map((choice) =>
                     choiceRow(
                       choice.name,
@@ -426,22 +430,24 @@ export class CustomerMenuPage extends LitElement {
     button.focus({ preventScroll: true });
   }
 
-  #entryName(member: MenuEntry, words?: Words) {
+  #entryName(member: MenuEntry, context?: { words: Words; declarationsId: string }) {
     const hasDeclarations =
       member.kind === "product" &&
-      words &&
+      context &&
       (member.dietary.length || Object.keys(member.allergens ?? {}).length);
     const finalWord = hasDeclarations ? member.name.match(/\S+$/) : null;
     return html`<button
       class="entry-name"
       type="button"
       aria-label=${finalWord ? member.name : nothing}
+      aria-describedby=${finalWord && context ? context.declarationsId : nothing}
       @click=${(event: MouseEvent) => void this.#openDetail(member, event)}
     >
       ${
-        finalWord && member.kind === "product" && words
+        finalWord && member.kind === "product" && context
           ? html`${member.name.slice(0, finalWord.index)}<span class="entry-tail"
-                >${finalWord[0]} ${declarations(member, words)}</span
+                >${finalWord[0]}
+                ${declarations(member, context.words, context.declarationsId)}</span
               >`
           : member.name
       }
@@ -547,6 +553,7 @@ export class CustomerMenuPage extends LitElement {
         : words.text.noFilteredDishes;
     const money = (value: string) => formatMoney(value, menu.language);
     let firstPhoto = true;
+    let dishIndex = 0;
 
     const members = (items: PageMember[], level: number): TemplateResult =>
       html` <div class="members">
@@ -590,7 +597,9 @@ export class CustomerMenuPage extends LitElement {
               return html`<div class="dish">
                 <div>
                   <div class="dish-heading">
-                    <div class="dish-name">${this.#entryName(member, words)}</div>
+                    <div class="dish-name">
+                      ${this.#entryName(member, { words, declarationsId: `dish-declarations-${dishIndex++}` })}
+                    </div>
                     ${member.description ? html`<p class="description">${member.description}</p>` : nothing}
                     ${hasCautionedChoice(member, this.excluded) ? html`<p class="description" lang=${words.language}>${words.text.checkChoices}</p>` : nothing}
                     <p class="price">${dishPrice(member, menu.language)}</p>

@@ -320,6 +320,11 @@ export const customerMenuPageStyles = [
       padding-block: var(--wt-space-2);
       border-block-end: 1px solid var(--wt-color-border);
     }
+    @supports (color: color-mix(in oklab, currentColor, transparent)) {
+      .choices[data-set-menu-choices] li {
+        border-block-end-color: var(--wt-menu-dish-line);
+      }
+    }
     .choices .description {
       grid-column: 1;
     }
