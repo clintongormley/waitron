@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { bill, daily, seaBass, special } from "../../test/set-menu-widgets.js";
 import type { TabLine } from "../api/kitchen-api.js";
+import { en, es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { setMenuProduct } from "../widgets/product-pick.js";
@@ -51,11 +52,11 @@ it("shows an unsent dish in Bill and the same included price in Courses while a 
 });
 
 it.each([
-  ["en-GB", "light", "Set menus might make this bill cheaper.", "Courses or Bill"],
-  ["es-ES", "dark", "Puede que con menús esta cuenta salga más barata.", "Platos o cuenta"],
+  ["en-GB", "light", en],
+  ["es-ES", "dark", es],
 ] as const)(
   "keeps the estimate notice and view switch accessible in %s",
-  async (locale, theme, note, label) => {
+  async (locale, theme, strings) => {
     const previous = currentLocale();
     try {
       setLocale(locale);
@@ -75,12 +76,16 @@ it.each([
       );
       await showView(el, "order", { ifShown: true });
       const order = page.elementLocator(el);
-      await expect.element(order.getByText(note, { exact: true })).toBeVisible();
+      await expect
+        .element(order.getByText(strings["set_menu.none_maybe_cheaper"], { exact: true }))
+        .toBeVisible();
       await expectNoA11yViolations(host);
 
       el.bills = [partyBill("wo-4", 1, "47.00", { setMenus: bill })];
       await el.updateComplete;
-      await expect.element(order.getByRole("group", { name: label })).toBeVisible();
+      await expect
+        .element(order.getByRole("group", { name: strings["set_menu.view_switch"] }))
+        .toBeVisible();
       await expectNoA11yViolations(host);
     } finally {
       setLocale(previous);
