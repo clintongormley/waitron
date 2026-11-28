@@ -405,14 +405,25 @@ it("a wholly served row, a held row and a row not yet released open with no Serv
     expect(controls).toEqual([li.querySelector("[data-sent-more]")]);
     const more = controls[0]!.getBoundingClientRect();
     const row = rectOf(li, "[data-sent-row]");
-    expect(Math.abs(more.top + more.bottom - row.top - row.bottom) / 2, line).toBeLessThanOrEqual(
-      0.5,
+    const name = rectOf(li, ".row-name");
+    expect(Math.abs(more.top + more.bottom - name.top - name.bottom) / 2, line).toBeLessThanOrEqual(
+      1.5,
     );
     expect(more.left, line).toBeGreaterThanOrEqual(rectOf(li, ".row-price").right - 0.5);
     const style = getComputedStyle(li);
+    const box = li.getBoundingClientRect();
+    expect(more.top, line).toBeGreaterThanOrEqual(
+      box.top + Number.parseFloat(style.borderTopWidth),
+    );
+    expect(more.bottom, line).toBeLessThanOrEqual(
+      box.bottom - Number.parseFloat(style.borderBottomWidth),
+    );
     const borders =
       Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth);
-    expect(li.getBoundingClientRect().height - borders, line).toBeCloseTo(row.height, 1);
+    // No line of its own: raised to the name's line, More can push the box past the dish line by
+    // a few pixels, never by a line.
+    expect(box.height - borders, line).toBeGreaterThanOrEqual(row.height - 0.5);
+    expect(box.height - borders, line).toBeLessThan(row.height + more.height / 2);
   }
 });
 

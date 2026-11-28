@@ -224,7 +224,18 @@ export const sentOpenStyles = css`
   .sent-open[data-more-only] {
     grid-row: 1;
     grid-column: 3;
+    gap: 0;
     padding: 0;
+  }
+  /* More centres on an empty line of the name's size, whose baseline the dish line's is aligned
+     with, so it stays level with the name's first line however many lines follow it. */
+  .sent-open[data-more-only]::before {
+    content: "\\200b";
+    font-size: var(--wt-font-size-lg);
+  }
+  .sent-row[data-open]:has(> .sent-open[data-more-only]) > .sent-row-open,
+  .sent-open[data-more-only] {
+    align-self: baseline;
   }
   .sent-open > [data-sent-serve] {
     flex: 1 1 0;
