@@ -30,6 +30,7 @@ import {
 import { tableHeadingStyles } from "./wt-data-table-heading.js";
 import { tableMessage, tableMessageStyles } from "./wt-data-table-message.js";
 import { FilterExpansion, visibleTree } from "./wt-data-table-filter-expansion.js";
+import { revealFocusedTableControl } from "./wt-data-table-focus.js";
 import { tableFilterStyles } from "./wt-data-table-filter-styles.js";
 import { mergeColumnOrder } from "./wt-data-table-column-order.js";
 import {
@@ -418,49 +419,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
         margin-bottom: var(--wt-space-3);
       }
 
-      .table-search {
-        flex: 1 1 calc(var(--wt-tap-min) * 8);
-        min-width: 0;
-        min-height: var(--wt-tap-min);
-        padding: var(--wt-space-2) var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-bg);
-        color: var(--wt-color-text);
-        font: inherit;
-        font-size: var(--wt-text-control-font-size);
-      }
-
-      .table-search-end {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-3);
-        min-width: 0;
-        margin-inline-start: auto;
-      }
-
-      .table-search-end:not([data-search]):not([data-chooser]) {
-        display: contents;
-      }
-
-      .table-end + .table-search-end:not([data-search]) {
-        margin-inline-start: 0;
-      }
-
-      .table-search-end[data-search] {
-        flex: 1 1 calc(var(--wt-tap-min) * 8);
-      }
-
-      :host([stacked-search]) .table-search-end[data-search] {
-        flex-basis: 100%;
-      }
-
-      /* Outside contrast themes, the border marks focus without a second line. */
-      .table-search:focus-visible {
-        border-color: var(--wt-color-primary);
-        outline: none;
-      }
-
       .filters-clear-all,
       .filters-close {
         min-height: var(--wt-tap-min);
@@ -798,11 +756,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
       @media (forced-colors: active) {
         th[data-filtered]::after {
           border-block-end: var(--wt-field-line-width-active) solid Highlight;
-        }
-
-        .table-search:focus-visible {
-          outline: var(--wt-field-line-width-active) solid Highlight;
-          outline-offset: var(--wt-focus-offset);
         }
 
         tr.joined {
@@ -1211,10 +1164,10 @@ export class WtDataTable<Row = unknown> extends LitElement {
         node instanceof HTMLElement && node.matches("tbody tr.clickable"),
     );
     const control = path[0];
-    row?.toggleAttribute(
-      "data-focus-visible",
-      event.type !== "focusout" && control instanceof Element && control.matches(":focus-visible"),
-    );
+    const visible = control instanceof Element && control.matches(":focus-visible");
+    row?.toggleAttribute("data-focus-visible", event.type !== "focusout" && visible);
+    if (event.type === "focusin" && visible)
+      revealFocusedTableControl(control, path, this.renderRoot);
   };
 
   readonly #treeKey = (event: KeyboardEvent): void => {

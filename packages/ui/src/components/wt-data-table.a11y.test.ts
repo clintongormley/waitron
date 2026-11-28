@@ -12,6 +12,21 @@ import "./wt-data-table.js";
 import "./wt-switch.js";
 import "./wt-input.js";
 
+// axe does not measure the placeholder against the search field's fill.
+function contrastRatio(a: string, b: string): number {
+  const luminance = (rgb: string) => {
+    expect(rgb).toMatch(/^rgb\(/);
+    const channels = rgb.match(/\d+(?:\.\d+)?/g)!.map((channel) => Number(channel) / 255);
+    const [red, green, blue] = channels.map((v) =>
+      v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
+    );
+    return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
+  };
+  const first = luminance(a);
+  const second = luminance(b);
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
+
 afterEach(cleanup);
 afterEach(() => setHelpMode(false));
 
@@ -159,6 +174,14 @@ describe.each(["light", "dark"] as const)("wt-data-table a11y (%s theme)", (them
     const search = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
     search.focus();
     expect(search.matches(":focus-visible")).toBe(true);
+    const style = getComputedStyle(search);
+    const placeholder = getComputedStyle(search, "::placeholder");
+    expect
+      .soft(contrastRatio(placeholder.color, style.backgroundColor))
+      .toBeGreaterThanOrEqual(4.5);
+    expect.soft(placeholder.opacity).toBe("1");
+    expect.soft(style.outlineStyle).toBe("solid");
+    expect.soft(style.outlineWidth).toBe("2px");
     await expectNoA11yViolations(host);
   });
 

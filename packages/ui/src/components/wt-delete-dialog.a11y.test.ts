@@ -51,6 +51,10 @@ type State = Partial<
 const states: [string, State][] = [
   ["open and ready", { impact: ready }],
   ["open and refused", { impact: refused }],
+  [
+    "refused with a secondary action",
+    { impact: refused, copy: { ...copy, secondary: "Show products" } },
+  ],
   ["loading", { impact: null, loading: true }],
   ["after a failed read", { impact: null, readError: "Could not load what this affects." }],
   ["after a failed delete", { impact: ready, actionError: "The printer could not be deleted." }],
@@ -89,6 +93,11 @@ describe.each(["light", "dark"] as const)("delete dialog a11y (%s)", (theme) => 
     await modal.updateComplete;
     for (const button of el.shadowRoot!.querySelectorAll("wt-button")) await button.updateComplete;
     expect(modal.shadowRoot!.querySelector("dialog")!.open).toBe(state.open ?? true);
+    if (state.copy && "secondary" in state.copy) {
+      expect(el.shadowRoot!.querySelector('[slot="secondary"]')?.textContent?.trim()).toBe(
+        "Show products",
+      );
+    }
     await expectNoA11yViolations(host);
   });
 });
