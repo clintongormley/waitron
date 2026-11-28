@@ -454,6 +454,7 @@ import {
   billToShow,
   canCloseRefundedZeroBill,
   givesBackOverpaid,
+  outstandingAmountsSeen,
   overpaidOf,
   owing,
   paidInPart,
@@ -13560,8 +13561,8 @@ export class TillApp extends LitElement {
         ? Promise.resolve()
         : Promise.all([
             this.#refreshBillDraft(),
-            this.#rereadBillsOnTimer(),
-            this.#rereadOpenTableOrder(),
+            this.#rereadBillsOnTimer(true),
+            this.#rereadOpenTableOrder(true),
           ]);
       void refresh.finally(() => {
         if (
@@ -13575,7 +13576,7 @@ export class TillApp extends LitElement {
     }, 15_000);
   }
 
-  async #rereadOpenTableOrder(): Promise<void> {
+  async #rereadOpenTableOrder(timed = false): Promise<void> {
     const partyId = this.orderParty?.id;
     const billId = this.activeTabId;
     if (
@@ -13584,7 +13585,10 @@ export class TillApp extends LitElement {
       !this.isConnected ||
       !this.#tableMenuActive() ||
       this.operatorName === "" ||
-      document.hidden
+      document.hidden ||
+      (timed &&
+        this.renderRoot.querySelector<TillTableOrderScreen>("till-table-order-screen")
+          ?.dishActionOpen === true)
     )
       return;
     const visit = this.#orderVisit;
@@ -13592,7 +13596,7 @@ export class TillApp extends LitElement {
     const current = () =>
       this.isConnected && !this.#hasLeftOrder(billId, visit) && !this.#hasLeftParty(partyId, sent);
     const read = ++this.#groupsRead;
-    const floor = this.#pollFloor();
+    const floor = timed ? undefined : this.#pollFloor();
     const paying = this.billPaying?.surface === "table" && this.billPaying.billId === billId;
     const lines = paying ? undefined : this.#refreshTableLines(current);
     const [groups, orders] = await Promise.all([this.#readGroups(), this.#readCurrentOrders()]);
@@ -13601,7 +13605,7 @@ export class TillApp extends LitElement {
     await Promise.all([floor, lines]);
   }
 
-  async #rereadBillsOnTimer(): Promise<void> {
+  async #rereadBillsOnTimer(checkFloor = false): Promise<void> {
     const paying = this.billPaying;
     const partyId =
       this.#draftSync?.partyId ??
@@ -13617,9 +13621,24 @@ export class TillApp extends LitElement {
       document.hidden
     )
       return;
-    await this.#loadPartyBills(undefined, true, true);
+    const before = this.partyBills;
+    const { read, bills } = await this.#loadPartyBills(undefined, true, true);
+    const amountsChanged =
+      checkFloor &&
+      bills !== null &&
+      read === this.#partyBillsRead &&
+      outstandingAmountsSeen(before) !== outstandingAmountsSeen(bills);
+    const floor =
+      checkFloor &&
+      this.orderParty?.id === partyId &&
+      this.#tableMenuActive() &&
+      this.#splitPanel?.reloading !== true &&
+      (amountsChanged || this.floorReadFailed)
+        ? this.#pollFloor()
+        : undefined;
     if (this.billPaying?.surface === "table" && this.billPaying.billId === this.activeTabId)
       await this.#refreshTableLines();
+    await floor;
   }
 
   /** Holds the window for this till's own change to the bills while `run` is under way. Move this

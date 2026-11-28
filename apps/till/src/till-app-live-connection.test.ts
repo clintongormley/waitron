@@ -381,39 +381,66 @@ it.each(["lines", "groups"])(
   },
 );
 
-it("updates the table's outstanding amount when a sibling bill changes", async () => {
-  const stream = liveReadFixture();
-  const floorWith = (revision: number, outstanding: string) => [
-    table("t4", "4", party({ revision, outstanding, billCount: 2 })),
-  ];
-  const first = { ...tabBill, total: "89.90", outstanding: "89.90" };
-  const sibling = { ...checkBill, total: "19.00", outstanding: "19.00" };
-  const { el } = await mountApp({
-    readLiveEvents: stream.read,
-    getPartyBills: vi.fn().mockResolvedValue([first, sibling]),
-    getTablesState: vi.fn().mockResolvedValue(floorWith(3, "108.90")),
-  });
-  const order = await openTable(el);
-  stream.event("ready");
-  await flush(el);
-  await showView(order, "order", { ifShown: true });
-  const outstanding = () =>
-    order.shadowRoot!.querySelector("[data-party-outstanding]")?.textContent;
-  expect(outstanding()).toBe(formatMoney("108.90", "en"));
+it.each([
+  ["till", "live"],
+  ["phone-portrait", "timer"],
+  ["phone-portrait", "timer retry"],
+] as const)(
+  "updates the table's outstanding amount when a sibling bill changes on %s (%s)",
+  async (formFactor, refresh) => {
+    const stream = liveReadFixture();
+    if (formFactor === "phone-portrait")
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    const floorWith = (revision: number, outstanding: string) => [
+      table("t4", "4", party({ revision, outstanding, billCount: 2 })),
+    ];
+    const first = { ...tabBill, total: "89.90", outstanding: "89.90" };
+    const sibling = { ...checkBill, total: "19.00", outstanding: "19.00" };
+    const { el } = await mountApp({
+      readLiveEvents: stream.read,
+      getTill: vi.fn().mockResolvedValue(till(formFactor)),
+      getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "till-dev", formFactor }),
+      getPartyBills: vi.fn().mockResolvedValue([first, sibling]),
+      getTablesState: vi.fn().mockResolvedValue(floorWith(3, "108.90")),
+    });
+    const order = await openTable(el);
+    if (formFactor === "till") {
+      stream.event("ready");
+      await flush(el);
+    }
+    await showView(order, "order", { ifShown: true });
+    const outstanding = () =>
+      order.shadowRoot!.querySelector("[data-party-outstanding]")?.textContent;
+    expect(outstanding()).toBe(formatMoney("108.90", "en"));
 
-  api.getPartyBills!.mockResolvedValue([
-    first,
-    { ...sibling, total: "36.50", outstanding: "36.50" },
-  ]);
-  api.getTablesState!.mockResolvedValue(floorWith(4, "126.40"));
-  const floorReads = api.getTablesState!.mock.calls.length;
-  stream.event("change", '[{"type":"working_orders"}]');
-  await flush(el);
+    api.getPartyBills!.mockResolvedValue([
+      first,
+      { ...sibling, total: "36.50", outstanding: "36.50" },
+    ]);
+    api.getTablesState!.mockResolvedValue(floorWith(4, "126.40"));
+    const floorReads = api.getTablesState!.mock.calls.length;
+    if (refresh === "timer retry") {
+      api.getTablesState!.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      await vi.advanceTimersByTimeAsync(15_000);
+      await flush(el);
+      expect(outstanding()).toBe(formatMoney("108.90", "en"));
+      expect(api.getTablesState).toHaveBeenCalledTimes(floorReads + 1);
+    }
+    if (formFactor === "till") stream.event("change", '[{"type":"working_orders"}]');
+    else await vi.advanceTimersByTimeAsync(15_000);
+    await flush(el);
 
-  expect(outstanding()).toBe(formatMoney("126.40", "en"));
-  expect(api.getTablesState).toHaveBeenCalledTimes(floorReads + 1);
-  expect(order.orderId).toBe("wo-4");
-});
+    expect(outstanding()).toBe(formatMoney("126.40", "en"));
+    const expectedReads = floorReads + (refresh === "timer retry" ? 2 : 1);
+    expect(api.getTablesState).toHaveBeenCalledTimes(expectedReads);
+    expect(order.orderId).toBe("wo-4");
+    if (refresh === "timer retry") {
+      await vi.advanceTimersByTimeAsync(15_000);
+      await flush(el);
+      expect(api.getTablesState).toHaveBeenCalledTimes(expectedReads);
+    }
+  },
+);
 
 it("the bill-draft timer quiets while connected and resumes after a connection ends", async () => {
   const stream = liveReadFixture();

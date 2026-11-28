@@ -243,6 +243,14 @@ export const billsSeen = (bills: readonly PartyBill[]): string =>
     ]),
   );
 
+export const outstandingAmountsSeen = (bills: readonly PartyBill[]): string =>
+  JSON.stringify(
+    bills
+      .filter((bill) => !bill.leftUnpaid && !isZeroDecimal(decimal(bill.outstanding)))
+      .map((bill) => [bill.workingOrderId, bill.outstanding])
+      .sort(),
+  );
+
 export function storedInvoiceOf(
   orderId: string,
   { invoiceType, recipient, invoiceDelivery, invoiced }: HeldOrder,

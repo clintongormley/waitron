@@ -1713,12 +1713,16 @@ export class TillTableOrderScreen extends LitElement {
     this.#actionScope?.commit(this.#actionBaseline);
   }
 
+  get dishActionOpen(): boolean {
+    return (
+      this.actionVerb === "move-dishes" ||
+      this.actionStep === "split-table" ||
+      this.actionStep === "split-table-pick"
+    );
+  }
+
   #watchActions(): void {
-    if (
-      this.actionVerb !== "move-dishes" &&
-      this.actionStep !== "split-table" &&
-      this.actionStep !== "split-table-pick"
-    ) {
+    if (!this.dishActionOpen) {
       this.#retireActions();
       return;
     }
