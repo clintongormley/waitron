@@ -6,7 +6,6 @@ import {
   devices,
   floorZones,
   invoiceCorrections,
-  invoiceSeries,
   products,
   readLiveSeriesIdTx,
   sales,
@@ -17,7 +16,7 @@ import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { loginWithPin } from "@waitron/identity";
-import { recordReplacement, recordSubstitution } from "@waitron/core";
+import { recordReplacement } from "@waitron/core";
 import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
@@ -1195,46 +1194,6 @@ describe("Refund a payment gives back only what Correct invoice would not take n
       });
     },
   );
-
-  it("takes it on a ticket a full invoice replaced", async () => {
-    const saleId = await sold(["10.00"]);
-    const [full] = await venue.db
-      .select({ id: invoiceSeries.id })
-      .from(invoiceSeries)
-      .where(eq(invoiceSeries.purpose, "full"));
-    await inTx(venue, (tx) =>
-      recordSubstitution(tx, venue.backend, {
-        operationDescription: "Restaurante",
-        origin: venue.cfg.origin,
-        nodeId: venue.cfg.nodeId,
-        seriesId: brandSeriesId(full!.id),
-        substitutedSaleIds: [saleId],
-        counterparty: { taxId: "B12345674", legalName: "Customer SL", countryCode: "ES" },
-        total: "10.00",
-        lines: [
-          {
-            lineNo: 1,
-            name: "Croquettes",
-            descriptions: { [venue.cfg.locale]: "Croquettes" },
-            quantity: "1",
-            unitPrice: "9.09",
-            vatRate: "10.00",
-            lineTotal: "9.09",
-          },
-        ],
-        locale: venue.cfg.locale,
-        invoiceLocales: [venue.cfg.locale],
-        clock: venue.clock,
-      }),
-    );
-    expect(await preview(saleId, { gross: "2.00" })).toMatchObject({
-      json: { code: "sale.correction_not_admitted", params: { reason: "replaced" } },
-    });
-    expect(await plainRefund(saleId, await cashOf(saleId), "4.00")).toMatchObject({
-      status: 200,
-      json: { state: "completed", appliedAmount: "4.00" },
-    });
-  });
 
   it("refuses it on a ticket replaced after the tax agency refused it: Correct invoice corrects the replacement", async () => {
     const saleId = await sold(["10.00"]);

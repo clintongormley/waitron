@@ -263,8 +263,6 @@ export async function makeOldBoxWorkbook(input: OldBoxWorkbookInput): Promise<Ol
     (await readAccountantInvoices(input.db, { saleIds })).map((invoice) => [invoice.id, invoice]),
   );
   const headings: Cell[] = [
-    // The accountant's notes column names that export's own omissions, F3 among them; this tab omits
-    // none, so it has no such column.
     ...INVOICE_LINE_KEYS.map((key) =>
       key === "voidedAt" ? words.voidedAtColumn : accountant.invoiceColumns[key],
     ),

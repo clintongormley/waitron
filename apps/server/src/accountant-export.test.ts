@@ -350,7 +350,7 @@ describe("accountant workbook", () => {
       "Original invoice number",
       "Voided at (UTC)",
     ]);
-    expect(en[18]).toMatch(/^Notes: F3 replacements omitted;/);
+    expect(en[18]).toMatch(/^Notes: voids listed again as minus rows /);
     expect(en.slice(19)).toEqual([
       "Sale date, when earlier than the issue date",
       "Payment on account",
@@ -459,7 +459,7 @@ describe("accountant workbook", () => {
     expect(row(xml, 4)[3]).toBe("Corrective invoice");
     expect(xml).toContain('<c r="M2" t="n" s="1"><v>10.00</v></c>');
     expect(row(xml, 1)[17]).toBe("Voided at (UTC)");
-    expect(row(xml, 1)[18]).toContain("original tickets retained");
+    expect(row(xml, 1)[18]).toMatch(/^Notes: voids listed again as minus rows /);
     expect(strFromU8(files["xl/styles.xml"]!)).toContain('numFmtId="2"');
   });
 
@@ -1293,7 +1293,7 @@ describe("accountant period selection", () => {
     const words = ACCOUNTANT_EXPORT_WORDS.en;
     expect(invoiceLineCells(minus, words)[0]![3]).toBe("Voided");
     expect(words.invoiceNotesColumn).toContain(
-      "; voids listed again as minus rows under the day this column gives;",
+      "Notes: voids listed again as minus rows under the day this column gives;",
     );
     const bases = rows
       .filter((row) => row.invoiceType !== "replacement")
