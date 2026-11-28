@@ -1085,6 +1085,7 @@ export function shownLines(name: HTMLElement): { text: DOMRect; right: number; c
   const boxes = textRects(nameText(name)).filter((box) => box.top < bottom);
   const pen = document.createElement("canvas").getContext("2d")!;
   pen.font = getComputedStyle(name).font;
+  pen.textRendering = "geometricPrecision";
   return [...new Set(boxes.map((box) => box.top))].map((top) => {
     const line = boxes.filter((box) => box.top === top);
     const text = line.reduce((narrowest, box) => (box.width < narrowest.width ? box : narrowest));

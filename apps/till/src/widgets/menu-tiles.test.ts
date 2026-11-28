@@ -14,6 +14,7 @@ import {
   nameText,
   resetPage,
   shownLines,
+  textRects,
   clearOf,
   type Mounted,
 } from "./test-helpers.js";
@@ -443,6 +444,9 @@ describe("menu tiles", () => {
           const room = own.width - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight);
           const pen = document.createElement("canvas").getContext("2d")!;
           pen.font = look.font;
+          // Linux's Chromium measures canvas text in whole pixels unless asked, as the page is by
+          // placeGlyphsFractionally.
+          pen.textRendering = "geometricPrecision";
           const text = [...name.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)!;
           expect(text.textContent).toBe(dish.name);
           const tops = new Set<number>();
@@ -686,18 +690,26 @@ describe("menu tiles", () => {
   });
 
   it("places a one-line name mixing writing directions as it places one in a single direction", async () => {
+    // The same glyphs, in the phone font on every platform; the override makes the "b" a run of
+    // its own, drawn as a separate box on the line.
+    const mixed = "Pan \u202Eb\u202C pan";
     const { el } = await mount(390, {
       menu: { ...menu, structure: { members: [member("mixed"), member("plain")] } },
-      products: [product("mixed", "Pan ب pan"), product("plain", "Pan b pan")],
+      products: [product("mixed", mixed), product("plain", "Pan b pan")],
       inOrder: new Map([
         ["p-mixed", 2],
         ["p-plain", 2],
       ]),
     });
     await nextPaint();
-    for (const name of ["Pan b pan", "Pan ب pan"]) {
+    for (const [name, boxes] of [
+      ["Pan b pan", 1],
+      [mixed, 3],
+    ] as const) {
       const dish = tile(el, name);
-      expect(shownLines(dish.querySelector<HTMLElement>(".name")!), name).toHaveLength(1);
+      const shown = dish.querySelector<HTMLElement>(".name")!;
+      expect(textRects(nameText(shown)), name).toHaveLength(boxes);
+      expect(shownLines(shown), name).toHaveLength(1);
       expect(dish.hasAttribute("data-name-room"), name).toBe(false);
     }
   });
