@@ -175,6 +175,8 @@ export interface PersonHours {
     automaticEntryIds: string[];
   };
   closures: HoursClosure[];
+  /** The worker's read includes the exclusive end of the latest payroll closure. */
+  payrollClosedBefore?: string | null;
 }
 export interface ManagerHours {
   selection: HoursSelection;

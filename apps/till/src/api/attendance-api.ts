@@ -144,8 +144,13 @@ export class AttendanceApi extends DepartmentTransfersApi {
   // session, never from the request body. ---
 
   /** My shifts over a half-open `[from, to)` window (`YYYY-MM-DD`) → `GET /api/schedule/shifts`. */
-  listMyShifts(from: string, to: string): Promise<MyShift[]> {
-    return this.#request<MyShift[]>(`/api/schedule/shifts?from=${from}&to=${to}`, "GET");
+  listMyShifts(from: string, to: string, options: ReadOptions = {}): Promise<MyShift[]> {
+    return this.#request<MyShift[]>(
+      `/api/schedule/shifts?from=${from}&to=${to}`,
+      "GET",
+      undefined,
+      options.signal,
+    );
   }
   /** The swaps I'm party to (offered to me, or requested by me) → `GET /api/schedule/swaps`. */
   listMySwaps(): Promise<MySwap[]> {

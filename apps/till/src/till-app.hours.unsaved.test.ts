@@ -22,8 +22,13 @@ async function edit() {
   );
   const day = () => f.el.shadowRoot!.querySelector("till-attendance-day-dialog");
   await vi.waitFor(() => expect(day()?.view).not.toBeNull());
-  await userEvent.click(day()!.shadowRoot!.querySelector<HTMLElement>('[data-add-pair="shift"]')!);
+  await userEvent.click(day()!.shadowRoot!.querySelector<HTMLElement>("[data-fix-entry]")!);
   const editor = f.el.shadowRoot!.querySelector("till-attendance-correction-dialog")!;
+  await editor.updateComplete;
+  const picker = editor.shadowRoot!.querySelector("wt-combobox")!;
+  picker.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "4" }, bubbles: true, composed: true }),
+  );
   await editor.updateComplete;
   const field = editor.shadowRoot!.querySelector("wt-textarea")!;
   await field.updateComplete;

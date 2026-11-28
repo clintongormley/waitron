@@ -15,10 +15,12 @@ import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitr
 import { formatDuration } from "@waitron/shared";
 import {
   attendanceEditDateInRange,
+  dayEditorRows,
+  effectiveClockEntries,
   previewDayMinutes,
 } from "@waitron/workforce/attendance-day-edit";
 import { localTimeOccurrences, offsetMinutes } from "@waitron/venue-service/hours-occurrences";
-import type { AttendanceChange } from "../api/client.js";
+import type { AttendanceChange, AttendanceDayView } from "../api/client.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import {
   type ClockKind,
@@ -32,6 +34,8 @@ import {
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
+import { attendanceDuration, storedAttendanceTime } from "./attendance-history.js";
+import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import { trackDialog } from "./track-dialog.js";
 
 interface TimeDraft {
@@ -84,6 +88,42 @@ function offsetLabel(offset: number): string {
   return `${offset < 0 ? "-" : "+"}${String(Math.floor(absolute / 60)).padStart(2, "0")}:${String(absolute % 60).padStart(2, "0")}`;
 }
 
+function workerChoices(day: AttendanceDayView) {
+  const entryById = new Map(
+    effectiveClockEntries(day.record.entries.map(({ entry }) => entry)).map((entry) => [
+      entry.entryId,
+      entry,
+    ]),
+  );
+  const recorded = dayEditorRows(day, []).map((change) => {
+    const entry = "entryId" in change.target ? entryById.get(change.target.entryId) : undefined;
+    const kind = entry?.entryKind;
+    const label =
+      kind === "in" || kind === "out" || kind === "break_start" || kind === "break_end"
+        ? t(`hours.entry_${kind}`)
+        : t("attendance.original");
+    const time = storedAttendanceTime(change.at, change.offsetMinutes);
+    return {
+      label: `${label} · ${time.slice(11, 16)}${dayOffsetSuffix(time.slice(0, 10), day.date)}`,
+      changes: [change],
+    };
+  });
+  const missing = (missingKind: ClockKind): AttendanceChange => ({
+    target: { missingKind },
+    at: "",
+    offsetMinutes: 0,
+  });
+  return [
+    ...recorded,
+    ...(["in", "out", "break_start", "break_end"] as const).map((kind) => ({
+      label: t(`clock.${kind}`),
+      changes: [missing(kind)],
+    })),
+    { label: t("attendance.add_shift"), changes: [missing("in"), missing("out")] },
+    { label: t("attendance.add_break"), changes: [missing("break_start"), missing("break_end")] },
+  ];
+}
+
 @customElement("till-attendance-correction-dialog")
 export class AttendanceCorrectionDialog extends LitElement {
   constructor() {
@@ -110,20 +150,36 @@ export class AttendanceCorrectionDialog extends LitElement {
         padding: var(--wt-space-4);
         gap: calc((var(--wt-space-2) + var(--wt-space-3)) / 2);
       }
-      .manager-fields wt-input::part(field),
-      .manager-fields wt-textarea::part(field),
-      .manager-fields wt-combobox::part(field) {
+      .worker-fields {
+        padding: var(--wt-space-3) var(--wt-space-4);
+        margin-inline: auto;
+      }
+      .worker-fields .time-fields {
+        display: grid;
+        gap: var(--wt-space-2);
+      }
+      .worker-fields .preview {
+        margin: 0;
+        color: var(--wt-color-text-muted);
+      }
+      .worker-actions {
+        max-inline-size: var(--wt-form-max-width);
+        margin-inline: auto;
+      }
+      :is(.manager-fields, .worker-fields) wt-input::part(field),
+      :is(.manager-fields, .worker-fields) wt-textarea::part(field),
+      :is(.manager-fields, .worker-fields) wt-combobox::part(field) {
         background: var(--wt-color-surface);
       }
-      .manager-fields :is(wt-textarea, wt-combobox)::part(field) {
+      :is(.manager-fields, .worker-fields) :is(wt-textarea, wt-combobox)::part(field) {
         border: var(--wt-field-line-width) solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
         box-shadow: none;
       }
-      .manager-fields :is(wt-textarea, wt-combobox):focus-within::part(field) {
+      :is(.manager-fields, .worker-fields) :is(wt-textarea, wt-combobox):focus-within::part(field) {
         border-color: var(--wt-color-primary);
       }
-      .manager-fields wt-textarea::part(control) {
+      :is(.manager-fields, .worker-fields) wt-textarea::part(control) {
         box-sizing: border-box;
         color: var(--wt-color-text);
         field-sizing: content;
@@ -243,6 +299,7 @@ export class AttendanceCorrectionDialog extends LitElement {
   @property({ type: Boolean }) open = false;
   @property({ attribute: false }) initialChanges: AttendanceChange[] = [];
   @property({ attribute: false }) managerDay?: ManagerDay;
+  @property({ attribute: false }) workerDay?: AttendanceDayView;
   @property() timeZone = "UTC";
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) blocked = false;
@@ -297,7 +354,11 @@ export class AttendanceCorrectionDialog extends LitElement {
             }))
           : this.reasonOnly
             ? []
-            : this.initialChanges.map((change) => timeDraft(change)),
+            : this.workerDay
+              ? dayEditorRows(this.workerDay, [])
+                  .slice(-1)
+                  .map((change) => timeDraft(change))
+              : this.initialChanges.map((change) => timeDraft(change)),
         reason: "",
       };
       this.#baseline = structuredClone(this.draft);
@@ -503,6 +564,18 @@ export class AttendanceCorrectionDialog extends LitElement {
     }
     this.#scope?.changed();
   }
+  #chooseTime(event: CustomEvent<{ value: string }>): void {
+    event.stopPropagation();
+    if (!this.workerDay || !this.isConnected || !this.open || this.busy || this.blocked) return;
+    const option = workerChoices(this.workerDay)[Number(event.detail.value)];
+    if (!option || event.detail.value === "") return;
+    const rows = option.changes.map((change) => timeDraft(change, this.workerDay!.date));
+    this.draft = { ...this.draft, rows };
+    this.#baseline = { rows: structuredClone(rows), reason: "" };
+    this.#scope?.commit(this.#baseline);
+    this.#scope?.changed();
+  }
+
   #selectOffset(row: TimeDraft, previous?: TimeDraft): void {
     const choices = this.#choices(row);
     const originalWall = wallTime(row.original);
@@ -623,7 +696,24 @@ export class AttendanceCorrectionDialog extends LitElement {
     const reasonRefusal = this.#feedback.shows("reason") ? this.reasonRefusal : "";
     const error = this.reasonRefusal ? "" : this.error;
     const manager = this.managerDay;
-    const all = manager ? this.#changes() : null;
+    const worker = this.workerDay;
+    const all = manager || worker ? this.#changes() : null;
+    const workerMinutes =
+      worker && all?.length ? previewDayMinutes(worker, dayEditorRows(worker, all)) : undefined;
+    const choices = worker ? workerChoices(worker) : [];
+    const choiceIndex = choices.findIndex(
+      ({ changes }) =>
+        changes.length === this.draft.rows.length &&
+        changes.every(({ target }, index) => {
+          const other = this.draft.rows[index]?.target;
+          return (
+            other &&
+            ("entryId" in target
+              ? "entryId" in other && other.entryId === target.entryId
+              : "missingKind" in other && other.missingKind === target.missingKind)
+          );
+        }),
+    );
     const blocked =
       this.busy ||
       this.blocked ||
@@ -668,16 +758,17 @@ export class AttendanceCorrectionDialog extends LitElement {
     const timeRows = this.draft.rows.map((row, index) => {
       const field = dayFields?.[index];
       const dateSuffix = manager ? dayOffsetSuffix(row.date, referenceDate(row)) : "";
-      const label = field?.label ?? t("attendance.time");
+      const label = field?.label ?? t(worker ? "hours.right_time" : "attendance.time");
       const time = html`
-        ${manager ? html`<span class="clock-label" aria-hidden="true">${label} <strong>*</strong></span>` : nothing}
+        ${manager || worker ? html`<span class="clock-label" aria-hidden="true">${label} <strong>*</strong></span>` : nothing}
         <div class="time-field">
           <wt-input
             name=${`attendanceTime${index}`}
             type="time"
             required
             .label=${`${label}${dateSuffix}`}
-            .variant=${manager ? "outlined" : "filled"}
+            .variant=${manager || worker ? "outlined" : "filled"}
+            .hideLabel=${!!worker}
             .value=${live(row.time)}
             .disabled=${this.busy || this.blocked}
             .error=${this.#feedback.attempted ? errors.rows[index]!.time : ""}
@@ -705,9 +796,13 @@ export class AttendanceCorrectionDialog extends LitElement {
       `;
       if (!manager)
         return html`<fieldset class="time-fields" ?disabled=${this.busy}>
-          <legend>
-            ${"missingKind" in row.target ? t(`clock.${row.target.missingKind}`) : t("attendance.original")}
-          </legend>
+          ${
+            !worker || this.draft.rows.length > 1
+              ? html`<legend>
+                  ${"missingKind" in row.target ? t(`clock.${row.target.missingKind}`) : t("attendance.original")}
+                </legend>`
+              : nothing
+          }
           ${this.#dateField(row, index, t("attendance.date"), errors.rows[index]!.date)}${time}${offset}
         </fieldset>`;
       const previous = this.draft.rows[index - 1];
@@ -730,6 +825,20 @@ export class AttendanceCorrectionDialog extends LitElement {
     });
     const shifts = this.#shifts();
     const fields = html` ${
+        worker
+          ? html`<wt-combobox
+              data-choose-time
+              name="attendanceTarget"
+              preserve-order
+              .label=${t("hours.which_time")}
+              .value=${choiceIndex < 0 ? "" : String(choiceIndex)}
+              .options=${choices.map(({ label }, index) => ({ value: String(index), label }))}
+              .disabled=${this.busy || this.blocked}
+              @wt-change=${this.#chooseTime}
+            ></wt-combobox>`
+          : nothing
+      }
+      ${
         manager
           ? html`
               ${[...shifts].map(
@@ -765,13 +874,14 @@ export class AttendanceCorrectionDialog extends LitElement {
       }
       ${lastNote === -1 && worked !== nothing ? html`<p>${worked}</p>` : nothing}
       ${manager ? html`<span class="spoken-total" aria-live="polite">${minutes === undefined ? pendingTotal : fill(t("hours.worked_would_be"), { time: formatDuration(minutes * 60_000, currentLocale()) })}</span>` : nothing}
+      ${workerMinutes === undefined ? nothing : html`<p class="preview" role="status">${fill(t("hours.worked_would_be"), { time: attendanceDuration(workerMinutes) })}</p>`}
       <div class=${manager ? "manager-reason" : nothing}>
         ${manager ? html`<span class="clock-label" aria-hidden="true">${t("hours.why")} <strong>*</strong></span>` : nothing}
         <wt-textarea
           .hideLabel=${!!manager}
           name="attendanceReason"
           required
-          .label=${t(manager ? "hours.why" : "attendance.reason")}
+          .label=${t(manager || worker ? "hours.why" : "attendance.reason")}
           .value=${live(this.draft.reason)}
           .disabled=${this.busy || this.blocked}
           .error=${this.#feedback.attempted && errors.reason ? errors.reason : reasonRefusal}
@@ -784,7 +894,7 @@ export class AttendanceCorrectionDialog extends LitElement {
     const retry =
       this.recovery === "retry"
         ? html`<wt-button
-            slot="secondary"
+            slot=${worker ? nothing : "secondary"}
             data-retry-command
             variant="primary"
             .disabled=${this.busy}
@@ -797,51 +907,83 @@ export class AttendanceCorrectionDialog extends LitElement {
       variant=${blocked && !this.busy ? "secondary" : action.variant}
       .disabled=${blocked}
       @click=${(event: Event) => void this.#save(event)}
-      >${manager ? fill(t("hours.save_to_worker"), { name: manager.name }) : t("attendance.save")}</wt-button
+      >${manager ? fill(t("hours.save_to_worker"), { name: manager.name }) : t(worker ? "hours.ask_manager" : "attendance.save")}</wt-button
     >`;
-    const actions = manager
-      ? html`${formMessage(message)}${retry}${save}`
-      : html` <wt-form-actions .error=${message}>
-          <wt-button
-            slot="cancel"
-            data-cancel
-            variant="secondary"
-            .disabled=${this.busy}
-            @click=${this.#cancel}
-            >${t("action.cancel")}</wt-button
-          >
-          ${this.recovery ? html`<wt-button slot="secondary" data-retry-read variant="secondary" .disabled=${this.busy} @click=${(event: Event) => this.#retry(event, false)}>${t("attendance.retry_read")}</wt-button>` : nothing}
-          ${retry}${save}
-        </wt-form-actions>`;
+    const retryRead = this.recovery
+      ? html`<wt-button
+          data-retry-read
+          variant="secondary"
+          .disabled=${this.busy}
+          @click=${(event: Event) => this.#retry(event, false)}
+          >${t("attendance.retry_read")}</wt-button
+        >`
+      : nothing;
+    const actions =
+      manager || worker
+        ? html`${formMessage(message)}${worker ? retryRead : nothing}${retry}${save}`
+        : html` <wt-form-actions .error=${message}>
+            <wt-button
+              slot="cancel"
+              data-cancel
+              variant="secondary"
+              .disabled=${this.busy}
+              @click=${this.#cancel}
+              >${t("action.cancel")}</wt-button
+            >
+            ${this.recovery ? html`<wt-button slot="secondary" data-retry-read variant="secondary" .disabled=${this.busy} @click=${(event: Event) => this.#retry(event, false)}>${t("attendance.retry_read")}</wt-button>` : nothing}
+            ${retry}${save}
+          </wt-form-actions>`;
     const title = manager
       ? `${manager.name} · ${new Intl.DateTimeFormat(currentLocale(), {
           weekday: "short",
           day: "numeric",
           timeZone: "UTC",
         }).format(new Date(manager.view.date))}`
-      : t(this.reasonOnly ? "attendance.disagree_heading" : "attendance.edit_heading");
+      : t(
+          worker
+            ? "attendance.fix_hours"
+            : this.reasonOnly
+              ? "attendance.disagree_heading"
+              : "attendance.edit_heading",
+        );
     return html`<wt-dialog
       ${trackDialog()}
       .open=${this.open}
-      .fullScreen=${!!manager}
+      .fullScreen=${!!(manager || worker)}
       .beforeClose=${this.#beforeClose}
-      .ariaLabel=${manager ? title : ""}
-      .heading=${manager ? "" : title}
+      .ariaLabel=${manager || worker ? title : ""}
+      .heading=${manager || worker ? "" : title}
       @wt-close=${this.#closed}
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector<HTMLElement>("[data-save]"))}
       >${
-        manager
+        manager || worker
           ? html`<wt-full-screen-panel .bodyLabel=${title}>
               <section slot="header">
                 <wt-top-bar
                   .heading=${title}
-                  .backLabel=${t("hours.approval")}
+                  .backLabel=${
+                    worker
+                      ? new Intl.DateTimeFormat(currentLocale(), {
+                          weekday: "short",
+                          day: "numeric",
+                          timeZone: "UTC",
+                        }).format(new Date(worker.date))
+                      : t("hours.approval")
+                  }
                   .backDisabled=${this.busy}
                   @wt-back=${this.#cancel}
                 ></wt-top-bar>
               </section>
-              <div class="fields manager-fields">${fields}</div>
-              <div slot="footer" class="manager-actions">${actions}</div>
+              <div class=${worker ? "fields worker-fields" : "fields manager-fields"}>
+                ${fields}
+              </div>
+              ${
+                worker
+                  ? html`<section slot="footer">
+                      <wt-foot-button-bar class="worker-actions">${actions}</wt-foot-button-bar>
+                    </section>`
+                  : html`<div slot="footer" class="manager-actions">${actions}</div>`
+              }
             </wt-full-screen-panel>`
           : html`<div class="fields">${fields}${actions}</div>`
       }</wt-dialog

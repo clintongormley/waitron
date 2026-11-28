@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { attendanceEntry, attendanceItem } from "../../test/attendance-fixtures.js";
 import type { AttendanceDayView } from "../api/client.js";
@@ -31,7 +31,7 @@ function view(): AttendanceDayView {
         },
       ],
     },
-    items: [attendanceItem({ direction: "worker_request", status: "waiting-manager" })],
+    items: [],
   };
 }
 async function mount(props: Partial<AttendanceDayDialog> = {}) {
@@ -87,11 +87,10 @@ describe("chosen-day attendance detail", () => {
   it("shows effective stored times and their automatic/worker confirmation separately", async () => {
     const { el } = await mount();
     const time = el.shadowRoot!.querySelector("[data-effective] time")!;
-    expect(time.textContent).toBe("2026-10-14 01:30 +02:00");
+    expect(time.textContent).toBe("01:30");
+    expect(time.getAttribute("title")).toBe("2026-10-14 01:30 +02:00");
     expect(time.getAttribute("datetime")).toBe("2026-10-13T23:30:00.000Z");
-    expect(el.shadowRoot!.textContent).toContain(
-      "This automatic finish already counts towards your hours.",
-    );
+    expect(el.shadowRoot!.textContent).toContain("Added by Waitron");
     expect(el.shadowRoot!.textContent).not.toContain("Confirmed by the worker");
     const next = view();
     next.record.entries[0]!.confirmedByWorker = true;
@@ -100,23 +99,13 @@ describe("chosen-day attendance detail", () => {
     expect(el.shadowRoot!.textContent).toContain("Confirmed by the worker");
   });
 
-  it("retimes the effective event and offers explicit missing-event and complementary-pair targets", async () => {
-    const { el } = await mount();
-    const fixes = watch(el, "fix-entry");
-    await userEvent.click(button(el, "[data-fix-entry]"));
-    await userEvent.click(button(el, '[data-add-kind="in"]'));
-    await userEvent.click(button(el, '[data-add-pair="shift"]'));
-    await userEvent.click(button(el, '[data-add-pair="break"]'));
-    expect(fixes.map((event) => [event.detail, event.bubbles, event.composed])).toEqual([
-      [{ target: { entryId: "automatic-out" } }, true, true],
-      [{ target: { missingKind: "in" } }, true, true],
-      [{ targets: [{ missingKind: "in" }, { missingKind: "out" }] }, true, true],
-      [{ targets: [{ missingKind: "break_start" }, { missingKind: "break_end" }] }, true, true],
-    ]);
-  });
-
   it("shows the worker a pending request without any manager decision buttons", async () => {
-    const { el } = await mount();
+    const { el } = await mount({
+      view: {
+        ...view(),
+        items: [attendanceItem({ direction: "worker_request", status: "waiting-manager" })],
+      },
+    });
     expect(el.shadowRoot!.textContent).toContain("Waiting for a manager");
     expect(el.shadowRoot!.querySelector("[data-approve]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-decline]")).toBeNull();
@@ -135,27 +124,7 @@ describe("chosen-day attendance detail", () => {
     expect(el.shadowRoot!.textContent).toContain("Waiting for the worker");
     expect(el.shadowRoot!.querySelector("[data-approve]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-decline]")).toBeNull();
-    expect(
-      [...el.shadowRoot!.querySelectorAll("[data-item] time")].map((t) => t.textContent),
-    ).toContain("2026-10-13 17:00 +02:00");
     expect(el.shadowRoot!.textContent).toContain("Finished the stock count");
-  });
-
-  it("the date selector requests the exact selection and hides stale actions immediately", async () => {
-    const { el } = await mount();
-    const days = watch(el, "attendance-day");
-    const date = el.shadowRoot!.querySelector<import("@waitron/ui").WtInput>(
-      "wt-input[name=attendanceDay]",
-    )!;
-    await date.updateComplete;
-    await userEvent.fill(
-      page.elementLocator(date.shadowRoot!.querySelector("input")!),
-      "2026-10-15",
-    );
-    await el.updateComplete;
-    expect(days.map((event) => event.detail)).toEqual([{ date: "2026-10-15" }]);
-    expect(el.shadowRoot!.querySelector("[data-fix-entry]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-approve]")).toBeNull();
   });
 
   it("a successful read can show no entries and still offer missing times", async () => {
@@ -164,7 +133,7 @@ describe("chosen-day attendance detail", () => {
     data.items = [];
     const { el } = await mount({ view: data });
     expect(el.shadowRoot!.textContent).toContain("No recorded times on this date.");
-    expect(button(el, '[data-add-pair="shift"]').hasAttribute("disabled")).toBe(false);
+    expect(button(el, "[data-fix-entry]").hasAttribute("disabled")).toBe(false);
   });
 
   it("loading/unknown day prevents writes, while a request refusal alone does not", async () => {
@@ -186,7 +155,7 @@ describe("chosen-day attendance detail", () => {
   it("a close announced by a field inside the dialog leaves it open", async () => {
     const { el } = await mount();
     const closes = watch(el, "attendance-day-close");
-    el.shadowRoot!.querySelector("wt-input")!.dispatchEvent(
+    el.shadowRoot!.querySelector("wt-top-bar")!.dispatchEvent(
       new CustomEvent("wt-close", { bubbles: true, composed: true }),
     );
     await el.updateComplete;
@@ -201,7 +170,9 @@ describe("chosen-day attendance detail", () => {
     const closed = new Promise((resolve) =>
       el.addEventListener("attendance-day-close", resolve, { once: true }),
     );
-    await userEvent.click(button(el, "[data-close]"));
+    await userEvent.click(
+      el.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("wt-button")!,
+    );
     await closed;
     expect(closes).toHaveLength(1);
     expect(fixes).toEqual([]);
@@ -209,4 +180,18 @@ describe("chosen-day attendance detail", () => {
     fix.click();
     expect(fixes).toEqual([]);
   });
+});
+
+it("shows the pending request with its proposed time and no Fix my hours action", async () => {
+  const { el } = await mount({
+    view: {
+      ...view(),
+      items: [attendanceItem({ direction: "worker_request", status: "waiting-manager" })],
+    },
+  });
+  expect(el.shadowRoot!.querySelector("[data-waiting]")?.textContent ?? "").toContain(
+    "Waiting for a manager",
+  );
+  expect(el.shadowRoot!.querySelector("[data-waiting] time")?.textContent ?? "").toContain("18:00");
+  expect(el.shadowRoot!.querySelector("[data-fix-entry]")).toBeNull();
 });

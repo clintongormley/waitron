@@ -7,7 +7,11 @@ import type { HoursDay, HoursSelection, ManagerHours, PersonHours } from "./atte
 import { projectAttendanceInboxWork, readAttendanceInboxInputs } from "./attendance-reads.js";
 import { dayApprovalsForPerson } from "./day-approvals.js";
 import { compareEvents, compareRecording, effectiveClockEntries } from "./effective-entries.js";
-import { readClosedPeriodContaining, readClosures } from "./pay-period-reads.js";
+import {
+  readClosedPeriodContaining,
+  readClosures,
+  readLatestPayrollEnd,
+} from "./pay-period-reads.js";
 import type { PayPeriodClosure } from "./record-types.js";
 import { readPayPeriodSettings, resolvePayPeriod } from "./pay-periods.js";
 import type { Period } from "./projection.js";
@@ -209,7 +213,8 @@ export async function readPersonHours(
 ): Promise<PersonHours> {
   const window = await windowFor(tx, input);
   const saved = await readClosures(tx, { period: window.period });
-  return personInWindow(tx, input, window, policy, saved);
+  const hours = await personInWindow(tx, input, window, policy, saved);
+  return { ...hours, payrollClosedBefore: await readLatestPayrollEnd(tx) };
 }
 export async function readManagerHours(
   tx: Transaction,

@@ -1,15 +1,26 @@
-import { LitElement, css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import type { WtDialog } from "@waitron/ui";
-import type { AttendanceDayView, AttendanceChange, CorrectionItem } from "../api/client.js";
-import { t } from "../i18n/t.js";
+import type { AttendanceDayView, CorrectionItem } from "../api/client.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
+import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
+import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { trackDialog } from "./track-dialog.js";
-import { attendanceHistory, attendanceStatus, storedAttendanceTime } from "./attendance-history.js";
-
-export type FixEntryDetail =
-  { target: AttendanceChange["target"] } | { targets: AttendanceChange["target"][] };
+import type { MyShift } from "../api/attendance-api.js";
+import type { StaffMember } from "../api/device-session-api.js";
+import { effectiveClockEntries } from "@waitron/workforce/attendance-day-edit";
+import { hoursAmountStyles } from "../screens/till-hours-screen.js";
+import {
+  attendanceDateInWords,
+  attendanceDuration,
+  attendanceStatus,
+  shortAttendanceTime,
+  storedAttendanceTime,
+} from "./attendance-history.js";
+import "@waitron/ui/src/components/wt-foot-button-bar.js";
+import "@waitron/ui/src/components/wt-full-screen-panel.js";
 
 @customElement("till-attendance-day-dialog")
 export class AttendanceDayDialog extends LitElement {
@@ -19,51 +30,92 @@ export class AttendanceDayDialog extends LitElement {
   }
   static override styles = [
     baseStyles,
+    hoursAmountStyles,
+    firstReadNoticeStyles,
     css`
       .body,
-      .selectors,
-      article,
-      ul {
-        display: grid;
-        gap: var(--wt-space-3);
+      wt-foot-button-bar {
+        max-inline-size: var(--wt-form-max-width);
+        margin-inline: auto;
       }
-      .body {
-        width: var(--wt-form-max-width);
-        max-width: 100%;
+      wt-amount-block,
+      .waiting,
+      .message {
+        margin: var(--wt-space-3) var(--wt-space-4);
       }
-      h2,
-      p,
-      ul {
+      .times {
         margin: 0;
+      }
+      .first-content-read {
+        margin: var(--wt-space-3) var(--wt-space-4);
+      }
+      .time-row {
+        display: grid;
+        grid-template-columns: calc(4 * var(--wt-space-5)) minmax(0, 1fr);
+        gap: var(--wt-space-1) var(--wt-space-2);
+        padding: var(--wt-space-3) var(--wt-space-4);
+        border-block-start: 1px solid var(--wt-color-border);
+        background: var(--wt-color-surface);
+      }
+      dt,
+      small {
+        color: var(--wt-color-text-muted);
+      }
+      dd,
+      h3,
+      p {
+        margin: 0;
+      }
+      p,
+      dd {
         overflow-wrap: anywhere;
       }
-      h2 {
-        font-size: var(--wt-font-size-lg);
-      }
-      article {
-        padding-block: var(--wt-space-3);
-        border-bottom: 1px solid var(--wt-color-border);
-      }
-      ul {
-        padding-inline-start: var(--wt-space-4);
-      }
-      li {
-        overflow-wrap: anywhere;
-      }
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
+      small {
+        display: block;
       }
       time {
+        font-weight: var(--wt-font-weight-bold);
         font-variant-numeric: tabular-nums;
+      }
+      .waiting {
+        padding: var(--wt-space-4);
+        border: var(--wt-space-1) solid var(--wt-color-tab-warning-tint);
+        border-radius: var(--wt-radius-lg);
+        background: var(--wt-color-surface);
+      }
+      .waiting h3 {
+        margin-block-end: var(--wt-space-2);
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        text-transform: uppercase;
+      }
+      .waiting small {
+        margin-block-start: var(--wt-space-2);
       }
     `,
   ];
   @property({ type: Boolean }) open = false;
   @property({ attribute: false }) view: AttendanceDayView | null = null;
+  @property({ attribute: false }) shifts?: MyShift[];
+  @property({ attribute: false }) staff: StaffMember[] = [];
   @property() date = "";
   @property({ type: Boolean }) reading = false;
+  @property({ type: Boolean }) handheld = false;
+  @state() private firstRead: FirstReadView = "quiet";
+  #stopLoading?: () => void;
+  override disconnectedCallback(): void {
+    this.#stopLoading?.();
+    super.disconnectedCallback();
+  }
+  override willUpdate(changed: PropertyValues): void {
+    if (!changed.has("reading") && !changed.has("open")) return;
+    this.#stopLoading?.();
+    this.firstRead = "quiet";
+    if (this.reading && this.open)
+      this.#stopLoading = watchFirstRead((stage) => {
+        this.firstRead = stage;
+      });
+  }
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) blocked = false;
   @property({ type: Boolean }) canRetry = false;
@@ -81,23 +133,10 @@ export class AttendanceDayDialog extends LitElement {
       this.view.date === this.date
     );
   }
-  #emit(event: Event, type: string, detail: unknown): void {
+  #fix(event: Event): void {
     event.stopPropagation();
     if (!this.#current()) return;
-    this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
-  }
-  #select(event: CustomEvent<{ value: string }>): void {
-    event.stopPropagation();
-    if (!this.isConnected || !this.open || this.busy) return;
-    this.date = event.detail.value;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(this.date)) return;
-    this.dispatchEvent(
-      new CustomEvent("attendance-day", {
-        detail: { date: this.date },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    this.dispatchEvent(new CustomEvent("fix-entry", { bubbles: true, composed: true }));
   }
   #retry(event: Event, command: boolean): void {
     event.stopPropagation();
@@ -120,96 +159,196 @@ export class AttendanceDayDialog extends LitElement {
     this.open = false;
     this.dispatchEvent(new CustomEvent("attendance-day-close", { bubbles: true, composed: true }));
   }
-  #item(item: CorrectionItem) {
-    return html`<article data-item=${item.id}>
-      <h2>${attendanceStatus(item.status)}</h2>
-      ${item.selfApproved ? html`<p>${t("attendance.self_approved")}</p>` : nothing}
-      <p>${item.reason}</p>
-      <ul>
-        ${item.history.map(attendanceHistory)}
-      </ul>
+  #proposal(item: CorrectionItem) {
+    const sent = item.history.find((entry) => item.requestEntryIds.includes(entry.entryId));
+    const time =
+      sent &&
+      new Intl.DateTimeFormat(currentLocale(), {
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: this.view?.timeZone,
+      }).format(new Date(sent.recordedAt));
+    return html`<article class="waiting" data-waiting>
+      <h3>${attendanceStatus(item.status)}</h3>
+      <p>
+        ${item.changes.map(({ at, offsetMinutes }, index) => html`${index ? " · " : nothing}${shortAttendanceTime(at, offsetMinutes, this.date)}`)}
+        · ${item.reason}
+      </p>
+      ${time ? html`<small>${fill(t("hours.sent_to_managers"), { time })}</small>` : nothing}
     </article>`;
   }
+
+  #times(view: AttendanceDayView, waiting: readonly CorrectionItem[]) {
+    const rows = new Map(view.record.entries.map((row) => [row.entry.entryId, row]));
+    const entries = effectiveClockEntries(view.record.entries.map(({ entry }) => entry)).sort(
+      (a, b) => Date.parse(a.eventAt) - Date.parse(b.eventAt),
+    );
+    const renderTime = (entry: (typeof entries)[number]) => {
+      const row = rows.get(entry.entryId)!;
+      const addedBy = this.staff.find(({ personId }) => personId === row.author.personId);
+      const author =
+        row.author.kind === "automatic"
+          ? t("hours.added_by_waitron")
+          : row.author.personId !== view.personId
+            ? addedBy
+              ? fill(t("hours.added_by_name"), { name: addedBy.displayName })
+              : t("hours.added_by_manager")
+            : "";
+      return html`${shortAttendanceTime(entry.eventAt, entry.offsetMinutes, view.date)}
+      ${author ? html`<small>${author}</small>` : nothing}
+      ${row.confirmedByWorker ? html`<small>${t("attendance.confirmed_by_worker")}</small>` : nothing}
+      ${row.selfApproved ? html`<small>${t("attendance.self_approved")}</small>` : nothing}
+      ${row.disputed ? html`<small>${t("attendance.disputed")}</small>` : nothing}
+      ${row.corrected ? html`<small>${t("attendance.corrected")}</small>` : nothing}`;
+    };
+    return html`<dl class="times">
+        ${entries.map((entry, index) => {
+          const next = entries[index + 1];
+          const paired = entry.entryKind === "break_start" && next?.entryKind === "break_end";
+          if (entry.entryKind === "break_end" && entries[index - 1]?.entryKind === "break_start")
+            return nothing;
+          const kind = entry.entryKind;
+          if (kind !== "in" && kind !== "out" && kind !== "break_start" && kind !== "break_end")
+            return nothing;
+          return html`<div class="time-row" data-effective=${entry.entryId}>
+            <dt>${t(paired ? "hours.break_label" : `hours.entry_${kind}`)}</dt>
+            <dd>
+              ${renderTime(entry)}${paired ? html` – ${renderTime(next)}` : nothing}
+              ${view.items
+                .filter(
+                  (item) =>
+                    !waiting.includes(item) &&
+                    item.changes.some(
+                      ({ target }) =>
+                        "entryId" in target &&
+                        (target.entryId === entry.entryId ||
+                          (paired && target.entryId === next.entryId)),
+                    ),
+                )
+                .map((item) => this.#outcome(item))}
+            </dd>
+          </div>`;
+        })}
+      </dl>
+      ${entries.length ? nothing : html`<p class="message">${t("attendance.no_times")}</p>`}
+      ${view.items
+        .filter(
+          (item) =>
+            !waiting.includes(item) &&
+            !item.changes.some(
+              ({ target }) =>
+                "entryId" in target && entries.some(({ entryId }) => entryId === target.entryId),
+            ),
+        )
+        .map((item) => html`<p class="message">${this.#outcome(item)}</p>`)}`;
+  }
+
+  #outcome(item: CorrectionItem) {
+    return html`<small data-item=${item.id}
+      >${attendanceStatus(item.status)}
+      ${item.selfApproved ? html` · ${t("attendance.self_approved")}` : nothing}
+      ${item.reason ? html` · ${item.reason}` : nothing}
+    </small>`;
+  }
+
   override render() {
-    const matches = !this.reading && this.view !== null && this.view.date === this.date;
+    const view = this.view?.date === this.date && !this.reading ? this.view : null;
+    const title = this.date ? attendanceDateInWords(this.date) : t("hours.mine");
+    const waiting = view?.items.filter((item) => item.status === "waiting-manager") ?? [];
+    const rota = this.shifts?.filter((shift) =>
+      storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes).startsWith(this.date),
+    );
     return html`<wt-dialog
       ${trackDialog()}
       .open=${this.open}
+      .fullScreen=${true}
       .beforeClose=${this.#beforeClose}
-      .heading=${t("attendance.fix_hours")}
+      .ariaLabel=${title}
       @wt-close=${this.#closed}
     >
-      <div class="body">
-        <div class="selectors">
-          <wt-input
-            name="attendanceDay"
-            type="date"
-            required
-            .label=${t("attendance.date")}
-            .value=${this.date}
-            .disabled=${this.busy}
-            @wt-change=${(event: CustomEvent<{ value: string }>) => this.#select(event)}
-          ></wt-input>
+      <wt-full-screen-panel .bodyLabel=${title}>
+        <section slot="header">
+          <wt-top-bar
+            data-close
+            .heading=${title}
+            .backLabel=${t("hours.mine")}
+            .backDisabled=${this.busy}
+            @wt-back=${this.#cancel}
+          ></wt-top-bar>
+        </section>
+        <div class="body" aria-busy=${this.reading ? "true" : "false"}>
+          ${this.error ? html`<p class="message" role="status">${this.error}</p>` : nothing}
+          ${
+            view && !waiting.length
+              ? html`<wt-amount-block>
+                  <span slot="label">${t("hours.worked")}</span>
+                  ${attendanceDuration(view.record.sessions.reduce((sum, row) => sum + row.workedMinutes, 0))}
+                  ${
+                    rota?.length
+                      ? html`<span slot="breakdown"
+                          >${t("hours.rota_day")}
+                          ${rota.map((shift, index) => html`${index ? " · " : nothing}${shortAttendanceTime(shift.startsAt, shift.startsOffsetMinutes, this.date)} – ${shortAttendanceTime(shift.endsAt, shift.endsOffsetMinutes, this.date)}`)}
+                        </span>`
+                      : nothing
+                  }
+                </wt-amount-block>`
+              : nothing
+          }
+          ${
+            view
+              ? this.#times(view, waiting)
+              : this.reading && this.firstRead !== "quiet"
+                ? html`<div class="first-content-read">
+                    <wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder
+                    ><wt-placeholder></wt-placeholder>
+                    ${firstReadNotice(this.firstRead, this.handheld)}
+                  </div>`
+                : nothing
+          }
+          ${waiting.map((item) => this.#proposal(item))}
         </div>
-        ${this.error ? html`<p role="status">${this.error}</p>` : this.reading ? html`<p role="status">${t("attendance.reading")}</p>` : nothing}
         ${
-          matches
-            ? html`
-                ${this.view!.record.entries.filter((row) => row.effective).map(
-                  (row) =>
-                    html`<article data-effective=${row.entry.entryId}>
-                      <time datetime=${row.entry.eventAt}
-                        >${storedAttendanceTime(row.entry.eventAt, row.entry.offsetMinutes)}</time
-                      >
-                      ${row.author.kind === "automatic" ? html`<p>${t("attendance.automatic_counted")}</p>` : nothing}
-                      ${row.confirmedByWorker ? html`<p>${t("attendance.confirmed_by_worker")}</p>` : nothing}
-                      ${row.selfApproved ? html`<p>${t("attendance.self_approved")}</p>` : nothing}
-                      ${row.disputed ? html`<p>${t("attendance.disputed")}</p>` : nothing}
-                      ${row.corrected ? html`<p>${t("attendance.corrected")}</p>` : nothing}
-                      <wt-button
-                        data-fix-entry
-                        variant="secondary"
-                        .disabled=${this.busy || this.blocked}
-                        @click=${(event: Event) => this.#emit(event, "fix-entry", { target: { entryId: row.entry.entryId } })}
-                        >${t("attendance.fix_time")}</wt-button
-                      >
-                    </article>`,
-                )}
-                ${this.view!.record.entries.some((row) => row.effective) ? nothing : html`<p>${t("attendance.no_times")}</p>`}
-                <div class="actions">
-                  ${(["in", "out", "break_start", "break_end"] as const).map((kind) => html`<wt-button data-add-kind=${kind} variant="secondary" .disabled=${this.busy || this.blocked} @click=${(event: Event) => this.#emit(event, "fix-entry", { target: { missingKind: kind } })}>${t(`clock.${kind}`)}</wt-button>`)}
-                  <wt-button
-                    data-add-pair="shift"
-                    variant="secondary"
-                    .disabled=${this.busy || this.blocked}
-                    @click=${(event: Event) => this.#emit(event, "fix-entry", { targets: [{ missingKind: "in" }, { missingKind: "out" }] })}
-                    >${t("attendance.add_shift")}</wt-button
-                  >
-                  <wt-button
-                    data-add-pair="break"
-                    variant="secondary"
-                    .disabled=${this.busy || this.blocked}
-                    @click=${(event: Event) => this.#emit(event, "fix-entry", { targets: [{ missingKind: "break_start" }, { missingKind: "break_end" }] })}
-                    >${t("attendance.add_break")}</wt-button
-                  >
-                </div>
-                ${this.view!.items.map((item) => this.#item(item))}
-              `
+          this.error || this.canRetry || (view && !waiting.length)
+            ? html`<section slot="footer">
+                <wt-foot-button-bar>
+                  ${
+                    this.error
+                      ? html`<wt-button
+                          data-retry
+                          variant="secondary"
+                          .disabled=${this.busy || this.reading}
+                          @click=${(event: Event) => this.#retry(event, false)}
+                          >${t("attendance.retry_read")}</wt-button
+                        >`
+                      : nothing
+                  }
+                  ${
+                    this.canRetry
+                      ? html`<wt-button
+                          data-retry-command
+                          variant="primary"
+                          .disabled=${this.busy || this.reading}
+                          @click=${(event: Event) => this.#retry(event, true)}
+                          >${t("attendance.retry_response")}</wt-button
+                        >`
+                      : nothing
+                  }
+                  ${
+                    view && !waiting.length
+                      ? html`<wt-button
+                          data-fix-entry
+                          variant="secondary"
+                          .disabled=${this.busy || this.blocked}
+                          @click=${this.#fix}
+                          >${t("attendance.fix_hours")}</wt-button
+                        >`
+                      : nothing
+                  }
+                </wt-foot-button-bar>
+              </section>`
             : nothing
         }
-        <wt-form-actions>
-          ${this.error ? html`<wt-button slot="secondary" data-retry variant="secondary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#retry(event, false)}>${t("attendance.retry_read")}</wt-button>` : nothing}
-          ${this.canRetry ? html`<wt-button data-retry-command variant="primary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#retry(event, true)}>${t("attendance.retry_response")}</wt-button>` : nothing}
-          <wt-button
-            slot="cancel"
-            data-close
-            variant="secondary"
-            .disabled=${this.busy}
-            @click=${this.#cancel}
-            >${t("action.cancel")}</wt-button
-          ></wt-form-actions
-        >
-      </div>
+      </wt-full-screen-panel>
     </wt-dialog>`;
   }
 }

@@ -42,6 +42,7 @@ describe.each(["light", "dark"] as const)("My hours in %s", (theme) => {
         if (state === "disputed") view.pending.items[0]!.status = "disputed";
         if (state === "self-approved") view.record.entries[0]!.selfApproved = true;
         if (state === "frozen") {
+          view.payrollClosedBefore = "2026-02-01";
           view.closures = [
             {
               closureId: "closure",
@@ -72,7 +73,7 @@ describe.each(["light", "dark"] as const)("My hours in %s", (theme) => {
           },
           theme,
         );
-        expect(el.shadowRoot!.querySelector("h1")).not.toBeNull();
+        expect(el.shadowRoot!.querySelector("wt-top-bar")?.heading).toBeTruthy();
         await expectNoA11yViolations(host);
         host.remove();
       }

@@ -243,14 +243,14 @@ abrir el TPV sin registrar ninguna de estas acciones.
 
 Usa **Iniciar descanso** y **Terminar descanso** para una pausa durante tu turno. Cuando termines de trabajar, elige **Fichar salida**, revisa tu jornada y confirma. Si te vas del terminal y quieres seguir con la jornada abierta, usa **Salir**.
 
-Si falta un fichaje o su hora es incorrecta, elige **Corregir mis horas** en el menú de tu nombre.
-En un dispositivo de mano, abre **Más** si tu nombre está ahí. La opción aparece cuando puedes
-fichar. Elige la **Fecha** y pulsa **Corregir hora** junto a un fichaje, o **Fichar entrada**,
-**Fichar salida**, **Iniciar descanso** o **Terminar descanso** para añadir uno que falta.
-También puedes añadir juntos la entrada y la salida que faltan, o el inicio y el fin de un descanso.
+Abre **Mis horas** en el menú de tu nombre o en **Más** si usas un dispositivo de mano.
+Elige **Semana** o **Mes** para comparar las horas registradas con el cuadrante. Abre un
+día para ver los fichajes y quién los añadió.
 
-Introduce las fechas y horas reales y un **Motivo**, y pulsa **Guardar** para registrar tu
-solicitud. Se envía a los encargados. Consulta su estado en **Mis horas**.
+Si falta un fichaje o su hora es incorrecta, pulsa **Corregir mis horas** en ese día. Elige
+el fichaje que quieres cambiar o añadir, indica la hora correcta y el motivo, y pulsa
+**Pedir a un responsable**. Abre el mismo día para ver la solicitud. Si un responsable te
+envía un cambio, responde en **Comprueba tus horas** al iniciar sesión.
 
 ## Aprobar los días terminados {#approve-hours}
 

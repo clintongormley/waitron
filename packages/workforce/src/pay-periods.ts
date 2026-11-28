@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
   defineSettingsDocument,
   readSettings,
@@ -8,7 +8,7 @@ import {
 } from "@waitron/db";
 import { AppError, businessDayBoundaryAt, type BusinessDayClock } from "@waitron/shared";
 import { payPeriodSettings } from "./schema/pay-period-settings.js";
-import { payPeriodClosures } from "./schema/pay-period-closures.js";
+import { readLatestPayrollEnd } from "./pay-period-reads.js";
 import { readFirstEffectiveClockInDate } from "./record-reads.js";
 import { isRecordDate } from "./record-dates.js";
 import type { Period } from "./projection.js";
@@ -141,12 +141,8 @@ export async function payPeriodCloseBoundary(
 export async function readNextMonthlyPayPeriod(tx: Transaction): Promise<Period | null> {
   const settings = await readPayPeriodSettings(tx);
   if (settings.frequency !== "monthly") return null;
-  const [last] = await tx
-    .select({ end: payPeriodClosures.periodEnd })
-    .from(payPeriodClosures)
-    .orderBy(desc(payPeriodClosures.periodEnd))
-    .limit(1);
-  if (last !== undefined) return resolvePayPeriod(settings, last.end);
+  const end = await readLatestPayrollEnd(tx);
+  if (end !== null) return resolvePayPeriod(settings, end);
   const first = await readFirstEffectiveClockInDate(tx);
   return first === null ? null : resolvePayPeriod(settings, first);
 }

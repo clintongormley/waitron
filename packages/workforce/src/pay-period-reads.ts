@@ -1,4 +1,4 @@
-import { and, gt, lt, lte } from "drizzle-orm";
+import { and, desc, gt, lt, lte } from "drizzle-orm";
 import type { Database, Transaction } from "@waitron/db";
 import type { Period } from "./projection.js";
 import type { PayPeriodClosure } from "./record-types.js";
@@ -35,4 +35,13 @@ export async function readClosedPeriodContaining(
     .where(and(lte(payPeriodClosures.periodStart, date), gt(payPeriodClosures.periodEnd, date)))
     .limit(1);
   return period ?? null;
+}
+
+export async function readLatestPayrollEnd(tx: Transaction): Promise<string | null> {
+  const [last] = await tx
+    .select({ end: payPeriodClosures.periodEnd })
+    .from(payPeriodClosures)
+    .orderBy(desc(payPeriodClosures.periodEnd))
+    .limit(1);
+  return last?.end ?? null;
 }
