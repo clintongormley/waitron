@@ -90,7 +90,6 @@ import {
   resolveNewOrderZone,
   resolveSalePolicy,
   saleReceiptHeader,
-  readSaleReceiptHeader,
   resolveZoneContext,
   retargetOrderServiceContext,
   setDepartmentSalePolicyField,
@@ -1919,6 +1918,20 @@ async function seedSellingVenue() {
 
 type SellingVenue = Awaited<ReturnType<typeof seedSellingVenue>>;
 
+/** The receipt header `saleId` recorded. */
+const recordedHeader = (saleId: string) =>
+  scoped(async (tx) => {
+    const [row] = await tx
+      .select({
+        departmentId: sales.receiptDepartmentId,
+        tradingName: sales.receiptTradingName,
+        printTradingName: sales.receiptPrintsTradingName,
+      })
+      .from(sales)
+      .where(eq(sales.id, saleId));
+    return row;
+  });
+
 it("keeps the receipt's department heading after the department is renamed and its switch changes", async () => {
   const venue = await seedSellingVenue();
   const saleId = await scoped(async (tx) => {
@@ -1963,7 +1976,7 @@ it("keeps the receipt's department heading after the department is renamed and i
     });
     await setDepartmentSalePolicyField(tx, venue.barId, "printTradingName", false);
   });
-  await expect(scoped((tx) => readSaleReceiptHeader(tx, saleId))).resolves.toEqual({
+  await expect(recordedHeader(saleId)).resolves.toEqual({
     departmentId: venue.barId,
     tradingName: "Bar La Buena",
     printTradingName: true,
@@ -2000,12 +2013,11 @@ it("records an empty receipt heading for a sale without a service zone", async (
       .returning({ id: sales.id });
     return sale!.id;
   });
-  await expect(scoped((tx) => readSaleReceiptHeader(tx, saleId))).resolves.toEqual({
+  await expect(recordedHeader(saleId)).resolves.toEqual({
     departmentId: null,
     tradingName: "",
     printTradingName: false,
   });
-  await expect(scoped((tx) => readSaleReceiptHeader(tx, randomUUID()))).resolves.toBeNull();
 });
 
 it.each(["prepay", "ticket_then_pay"] as const)(

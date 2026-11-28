@@ -77,7 +77,6 @@ describe("VENUE_SERVICE", () => {
       "readProfileZones",
       "readProfilesZones",
       "readRetainedDepartmentReceipt",
-      "readSaleReceiptHeader",
       "readSentLineNutrition",
       "readServiceDay",
       "readStationScreens",
