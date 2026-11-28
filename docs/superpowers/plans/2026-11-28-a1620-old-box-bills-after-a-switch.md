@@ -46,7 +46,7 @@ The owner's words, 27 Nov ~09:52, on the watcher's audit
   is pending. Its sale comes in with no link to the bill (`working_order_id` null, `:463`, `:703`),
   so the close's check for a sale does not find it. What keeps the close off such a bill: no bill
   lines are copied in, and the close's scan and its per-bill check pass over a bill with no lines
-  (`close-of-day.ts:182`, `:260-265`). Close as paid later refuses it with `sold_by_old_box`
+  (`close-of-day.ts:182`, `:260-265`). Close as paid later refuses an open or placed one with `sold_by_old_box`
   (`chargedForASale`, added after review), because the card payment comes in linked to the bill and
   to the returned sale (`handover-return.ts:534`). (The watcher's
   correction, 28 Nov 15:05, of this plan's first wording.)
