@@ -135,7 +135,26 @@ export class MakeNowController {
 
   readonly dismiss = (): void => {
     this.#unconfirmedItems = [];
-    this.#replaceItems([]);
-    if (typeof this.#source === "string") this.#save(this.#source, []);
+    this.#saveVisible([]);
   };
+
+  #saveVisible(items: MadeHereItem[]): void {
+    this.#replaceItems(items);
+    if (typeof this.#source === "string") this.#save(this.#source, items);
+  }
+
+  async refreshCancellations(
+    device: string,
+    read: (lineIds: string[]) => Promise<string[]>,
+    current: () => boolean,
+  ): Promise<void> {
+    const asked = this.items;
+    if (this.#source !== device || asked.length === 0) return;
+    const ids = await read(asked.map(({ lineId }) => lineId)).catch(() => []);
+    if (ids.length === 0 || this.#source !== device || !current()) return;
+    const cancelledIds = new Set(ids);
+    const cancelled = new Set(asked.filter(({ lineId }) => cancelledIds.has(lineId)));
+    this.#unconfirmedItems = this.#unconfirmedItems.filter((item) => !cancelled.has(item));
+    this.#saveVisible(this.#items.filter((item) => !cancelled.has(item)));
+  }
 }

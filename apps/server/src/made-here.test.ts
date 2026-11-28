@@ -7,6 +7,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   kitchenStations,
+  lineServiceCancellations,
   printJobs,
   ticketItems,
   workingOrderLines,
@@ -209,6 +210,28 @@ describe("device made-here stations", () => {
 
   it("drops an id without a committed made-here record", async () => {
     expect(await readMadeHereItems(suite.db, new Set([randomUUID()]))).toEqual([]);
+  });
+
+  it("omits fully voided lines when answering made-here instructions again", async () => {
+    const venue = await setupVenue(suite.db);
+    const [voided, current] = await withTransaction(suite.db, async (tx) => {
+      const deviceId = await deviceAt(tx, venue.defaultStationId);
+      const orderId = randomUUID();
+      await createOpenOrder(tx, venue.cfg, orderId, [], null);
+      const voided = await rawLine(tx, orderId, venue.coffeeId, 1);
+      const current = await rawLine(tx, orderId, venue.coffeeId, 2);
+      await fireLines(tx, { ...venue.cfg, sendingDeviceId: deviceId }, orderId, [voided, current]);
+      await tx.insert(lineServiceCancellations).values({
+        lineId: voided.id,
+        quantity: 1000,
+        wasStarted: true,
+        cancelledAt: "2026-11-28T14:00:00.000Z",
+        actorId: (await seedActivityActor(tx)).personId,
+      });
+      return [voided.id, current.id];
+    });
+    const items = await readMadeHereItems(suite.db, new Set([voided, current]));
+    expect(items.map(({ lineId }) => lineId)).toEqual([current]);
   });
   // The till writes these in its own screen language, as it writes the dish above them.
   it("answers each extra as data: its saved amount and unit names, and its count per dish", async () => {

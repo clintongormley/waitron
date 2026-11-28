@@ -13,6 +13,7 @@ import {
   deviceProfiles,
   devices,
   lineServiceCancellations,
+  orderEvents,
   parties,
   printJobs,
   saleLines,
@@ -52,6 +53,8 @@ import {
 } from "./testing/adjustment-venue.js";
 import { cashPayment, fiscalRecordCount, send as rawPaymentSend } from "./testing/bill-venue.js";
 import { createZone } from "./testing/service-zone.js";
+import { leaveSessionAlone } from "./testing/tab-person.js";
+import { SESSION_COOKIE } from "./till-session.js";
 import {
   watchDerivationsAndLock,
   watchedDerivationCount,
@@ -1600,3 +1603,130 @@ describe("the public cancellation read and command", () => {
 });
 
 const send = observedPaymentSender(() => venue.db, rawPaymentSend);
+
+describe("Make now cancellation evidence", () => {
+  const readPath = "/api/make-now/cancellations";
+
+  it("returns only visible full voids for Make now", async () => {
+    await inTx(venue, (tx) => setMadeHere(tx, venue.deviceId, [venue.stationId]));
+    const [device] = await venue.db.select().from(devices).where(eq(devices.id, venue.deviceId));
+    const profileId = device!.deviceProfileId;
+    const [profile] = await venue.db
+      .select()
+      .from(deviceProfiles)
+      .where(eq(deviceProfiles.id, profileId));
+    try {
+      const p = await billWith(
+        { ...venue, cfg: { ...venue.cfg, sendingDeviceId: venue.deviceId } },
+        [{ name: "Pizza" }, { name: "Water" }, { name: "Water" }],
+        { release: "hold" },
+      );
+      const [pizza, removed, moved] = await rowsOf(venue, p.billId);
+      const dish = { ...p, parent: removed!, extra: pizza!, water: moved! };
+      const voided = await post(
+        dish,
+        await bodyFor(dish, { quantity: "1" }),
+        venue.cookie.supervisor,
+      );
+      expect(voided.status, JSON.stringify(voided.json)).toBe(200);
+      const [party] = await venue.db.select().from(parties).where(eq(parties.id, p.partyId));
+      const move = await send(
+        venue.app,
+        venue.cookie.supervisor,
+        "POST",
+        `/api/bills/${p.billId}/move-dishes`,
+        {
+          lineIds: [moved!.id],
+          toBillId: null,
+          partyId: p.partyId,
+          expectedPartyRevision: party!.revision,
+          expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, p.billId))],
+        },
+      );
+      expect(move.status, JSON.stringify(move.json)).toBe(200);
+      expect(
+        await venue.db
+          .select({ kind: orderEvents.kind })
+          .from(orderEvents)
+          .where(eq(orderEvents.lineId, removed!.id)),
+      ).toEqual([{ kind: "dish.cancelled" }]);
+
+      const retained = await fixture("fire", true);
+      const partial = await fixture("fire", true);
+      for (const [bill, quantity] of [
+        [retained, "2"],
+        [partial, "1"],
+      ] as const) {
+        const result = await post(bill, await bodyFor(bill, { quantity, outcome: "keep_charge" }));
+        expect(result.status, JSON.stringify(result.json)).toBe(200);
+      }
+      const ids = [
+        removed!.id,
+        moved!.id,
+        retained.parent.id,
+        partial.parent.id,
+        randomUUID(),
+        removed!.id.toUpperCase(),
+      ];
+      const query = new URLSearchParams(ids.map((id) => ["lineIds", id]));
+      const read = () => send(venue.app, venue.cookie.staff, "GET", `${readPath}?${query}`);
+      const visible = await read();
+      expect(visible.status, JSON.stringify(visible.json)).toBe(200);
+      expect((visible.json.cancelledLineIds as string[]).sort()).toEqual(
+        [removed!.id, retained.parent.id].sort(),
+      );
+
+      const [department] = await listDepartments(venue.db);
+      const elsewhere = await inTx(venue, (tx) =>
+        createZone(tx, { name: `Elsewhere-${randomUUID()}` }),
+      );
+      await inTx(venue, (tx) =>
+        setProfileServiceAccess(tx, profileId, {
+          departmentId: department!.id,
+          allowedZoneIds: [elsewhere.id],
+          startingZoneId: elsewhere.id,
+        }),
+      );
+      expect(await read()).toEqual({ status: 200, json: { cancelledLineIds: [] } });
+      await inTx(venue, (tx) =>
+        tx.update(deviceProfiles).set({ capabilities: [] }).where(eq(deviceProfiles.id, profileId)),
+      );
+      expect(await read()).toMatchObject({
+        status: 403,
+        json: { code: "device.forbidden_action" },
+      });
+    } finally {
+      await inTx(venue, async (tx) => {
+        await setMadeHere(tx, venue.deviceId, []);
+        await setProfileServiceAccess(tx, profileId, {
+          departmentId: null,
+          allowedZoneIds: null,
+          startingZoneId: null,
+        });
+        await tx
+          .update(deviceProfiles)
+          .set({ capabilities: profile!.capabilities })
+          .where(eq(deviceProfiles.id, profileId));
+      });
+    }
+  });
+
+  it("requires a named till session for Make now evidence", async () => {
+    const cookie = venue.cookie.supervisor;
+    leaveSessionAlone(cookie.match(new RegExp(`${SESSION_COOKIE}=([^;]+)`))![1]!);
+    const result = await send(venue.app, cookie, "GET", `${readPath}?lineIds=${randomUUID()}`);
+    expect(result).toMatchObject({ status: 409, json: { code: "session.person_not_signed_in" } });
+  });
+
+  it.each([{ ids: ["not-a-line"] }, { ids: Array.from({ length: 51 }, () => randomUUID()) }])(
+    "refuses a malformed or oversized Make now batch (%#)",
+    async ({ ids }) => {
+      const query = new URLSearchParams(ids.map((id) => ["lineIds", id]));
+      const result = await send(venue.app, venue.cookie.staff, "GET", `${readPath}?${query}`);
+      expect(result).toMatchObject({
+        status: 400,
+        json: { code: "management.request_invalid", params: { field: "lineIds" } },
+      });
+    },
+  );
+});

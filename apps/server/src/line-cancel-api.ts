@@ -1,7 +1,8 @@
 import { withIssuanceTransaction } from "@waitron/core";
 import type { Hono } from "hono";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
+  orderEvents,
   sales,
   workingOrders,
   workingOrderLines,
@@ -50,7 +51,7 @@ import {
 import { type Run } from "./till-api-errors.js";
 import { type TillApiDeps } from "./till-api-deps.js";
 import { assertStillSignedIn, requireSession } from "./till-session.js";
-import { checkZones } from "./zone-access.js";
+import { checkZones, orderZoneCondition } from "./zone-access.js";
 import "./errors.js";
 
 async function admittedSession(
@@ -63,6 +64,51 @@ async function admittedSession(
   if (!(await canUseDeviceProfile(tx, device.deviceProfileId, session.personId)))
     throw new AppError("device_profile.not_admitted", {});
   return { ...session, device };
+}
+
+async function makeNowCancellations(tx: Transaction, profileId: string, lineIds: string[]) {
+  if (lineIds.length === 0) return [];
+  const lines = await tx
+    .select({
+      lineId: workingOrderLines.id,
+      orderId: workingOrderLines.workingOrderId,
+      quantity: workingOrderLines.quantity,
+    })
+    .from(workingOrderLines)
+    .where(inArray(workingOrderLines.id, lineIds));
+  const found = new Set(lines.map(({ lineId }) => lineId));
+  const counts = await readLineCancellations(tx, [...found]);
+  const cancelled = lines.filter(({ lineId, quantity }) => (counts.get(lineId) ?? 0) >= quantity);
+  const missing = lineIds.filter((id) => !found.has(id));
+  const removed =
+    missing.length === 0
+      ? []
+      : await tx
+          .selectDistinct({ lineId: orderEvents.lineId, orderId: orderEvents.fromOrderId })
+          .from(orderEvents)
+          .where(and(eq(orderEvents.kind, "dish.cancelled"), inArray(orderEvents.lineId, missing)));
+  const candidates = [...cancelled, ...removed];
+  if (candidates.length === 0) return [];
+  const inZones = await orderZoneCondition(tx, profileId);
+  const orders = await tx
+    .select({ id: workingOrders.id })
+    .from(workingOrders)
+    .where(
+      and(
+        inArray(workingOrders.id, [
+          ...new Set(candidates.flatMap(({ orderId }) => (orderId === null ? [] : [orderId]))),
+        ]),
+        inZones?.(sql`${workingOrders.id}`),
+      ),
+    );
+  const visible = new Set(orders.map(({ id }) => id));
+  return [
+    ...new Set(
+      candidates.flatMap(({ lineId, orderId }) =>
+        lineId !== null && orderId !== null && visible.has(orderId) ? [lineId] : [],
+      ),
+    ),
+  ];
 }
 
 function oneOf<T extends string>(value: unknown, choices: readonly T[], field: string): T {
@@ -160,6 +206,21 @@ export function mountLineCancelApi(
     "/api/parties/:id/lines/:lineId/cancel-item",
     "/api/working-orders/:id/lines/:lineId/cancel-item",
   ];
+  app.get("/api/make-now/cancellations", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders", passive: true });
+      const supplied = c.req.queries("lineIds") ?? [];
+      if (supplied.length > 50) throw invalid("lineIds");
+      const lineIds = [
+        ...new Set(supplied.map((id) => requireBodyUuid(id, "lineIds").toLowerCase())),
+      ];
+      const cancelledLineIds = await withTransaction(deps.db, async (tx) => {
+        const current = await admittedSession(tx, session);
+        return makeNowCancellations(tx, current.device.deviceProfileId, lineIds);
+      });
+      return c.json({ cancelledLineIds });
+    }),
+  );
   app.on("GET", cancellationPaths, (c) =>
     run(c, log, async () => {
       const counter = c.req.path.startsWith("/api/working-orders/");

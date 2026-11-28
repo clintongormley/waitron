@@ -68,6 +68,7 @@ export const TILL_LIVE_TYPES: Readonly<Record<string, readonly string[]>> = {
   signIn: [...DEVICE_TYPES, "staff_roles", "person_staff_roles", "persons"],
   station: KITCHEN_TYPES,
   pass: KITCHEN_TYPES,
+  makeNow: ["ticket_items", "line_service_cancellations"],
   deliveries: [
     ...DEVICE_TYPES,
     "persons",

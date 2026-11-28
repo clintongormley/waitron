@@ -579,7 +579,7 @@ import {
 } from "./built-in-screens.js";
 import type { FormFactor, CapabilityFlag, DeviceKind, NavigationScreen } from "./layout.js";
 import { SessionActivity } from "./session-activity.js";
-import { MenuStatePoll } from "./state/menu-state-poll.js";
+import { keepOpenMoved, MenuStatePoll, zoneKeepOpenMoved } from "./state/menu-state-poll.js";
 import { EquipmentPoll } from "./state/equipment-poll.js";
 import {
   checkTimeOffered,
@@ -593,6 +593,7 @@ import { EquipmentNfc, type EquipmentCode } from "./state/equipment-nfc.js";
 import {
   type BasketRefresh,
   isStale,
+  isVersionRefusal,
   refreshBasket,
   repriceRebuilt,
 } from "./state/menu-refresh.js";
@@ -1597,11 +1598,6 @@ function submittedText(tally: { fired: number; held: number; joined: number }): 
   ].join(" ");
 }
 
-/** A request asserting a menu version that is no longer live (D9): nothing was written. */
-function isVersionRefusal(error: unknown): boolean {
-  return (error as { code?: string } | undefined)?.code === "menu.version_changed";
-}
-
 /** `manualCard`: the tender is a card already charged on a terminal the box does not talk to. */
 function saleRefusalOf(
   error: unknown,
@@ -1714,31 +1710,6 @@ function settlingErrorOf(
 function isReaderRefusal(error: unknown): boolean {
   const refused = error as { code?: string; action?: unknown } | undefined;
   return refused?.code === "device.forbidden_action" && refused.action === "pay";
-}
-
-function keepOpenMoved(
-  next: MenuStateAnswer["service"]["keepOpen"],
-  current: MenuStateAnswer["service"]["keepOpen"] | undefined,
-): boolean {
-  return (
-    next?.periodId !== current?.periodId ||
-    next?.periodName !== current?.periodName ||
-    next?.endsAt !== current?.endsAt ||
-    next?.running !== current?.running
-  );
-}
-
-function zoneKeepOpenMoved(
-  next: MenuStateAnswer["service"]["zoneKeepOpen"],
-  current: MenuStateAnswer["service"]["zoneKeepOpen"] | undefined,
-): boolean {
-  return (
-    next?.zoneId !== current?.zoneId ||
-    next?.zoneName !== current?.zoneName ||
-    next?.closesAt !== current?.closesAt ||
-    next?.running !== current?.running ||
-    next?.extendedUntil !== current?.extendedUntil
-  );
 }
 
 /**
@@ -2016,6 +1987,7 @@ export class TillApp extends LitElement {
   #billDraftLive?: { stop(): void };
   #tableOrderLive?: { stop(): void };
   #deliveryLive?: { stop(): void };
+  #makeNowLive?: { stop(): void };
   readonly #routerLive = () => this.router?.setLive(this.#live?.up ?? false);
   readonly #pauseLive = () => {
     this.#live?.stop();
@@ -2506,6 +2478,7 @@ export class TillApp extends LitElement {
     this.#billDraftLive?.stop();
     this.#tableOrderLive?.stop();
     this.#deliveryLive?.stop();
+    this.#makeNowLive?.stop();
     this.removeEventListener("hold-reload", this.#onHoldReload);
     void this.sessionActivity.stop();
     super.disconnectedCallback();
@@ -2785,6 +2758,26 @@ export class TillApp extends LitElement {
   @state() private deviceName?: string;
   @state() private deviceId?: string;
   readonly #makeNow = new MakeNowController(this);
+
+  async #refreshMakeNow(): Promise<void> {
+    const device = this.deviceId;
+    const person = this.#tabPerson;
+    if (device === undefined || person === null || this.screen === "lock") return;
+    const api = this.api;
+    const boot = this.#bootGeneration;
+    const signIn = this.#signIns;
+    await this.#makeNow.refreshCancellations(
+      device,
+      async (ids) => api.getMakeNowCancellations(ids),
+      () =>
+        this.isConnected &&
+        api === this.api &&
+        person === this.#tabPerson &&
+        boot === this.#bootGeneration &&
+        signIn === this.#signIns &&
+        this.screen !== "lock",
+    );
+  }
   /** Prefetched by the boot probe, so the station screen does not read `GET /api/device/station` again. */
   @state() private initialDeviceStation?: DeviceStationScreen;
   @state() private initialDevicePass?: DevicePassBoard;
@@ -4918,6 +4911,7 @@ export class TillApp extends LitElement {
         this.#onKitchenLogout(false);
       this.#holdIdentity(identity);
       this.#makeNow.selectDevice(identity.deviceId);
+      void this.#refreshMakeNow();
       this.#deviceKind = kind ?? "till";
       if (kind !== undefined && LIVE_STREAM_KINDS.includes(kind)) {
         if (
@@ -4945,7 +4939,12 @@ export class TillApp extends LitElement {
           this.#billDraftLive?.stop();
           this.#tableOrderLive?.stop();
           this.#deliveryLive?.stop();
+          this.#makeNowLive?.stop();
           const live = this.#live;
+          this.#makeNowLive = queuedLiveRefresh(live, {
+            types: TILL_LIVE_TYPES.makeNow!,
+            run: () => this.#refreshMakeNow(),
+          });
           this.#billDraftLive = queuedLiveRefresh(live, {
             types: TILL_LIVE_TYPES.billDraft!,
             beforeRun: () => this.#billDraftReadDone,
@@ -5912,6 +5911,7 @@ export class TillApp extends LitElement {
       !this.#store.persisted &&
       !this.#counterOrderInFlight();
     this.#setScreen(landsOnFloor ? "floor" : "counter");
+    void this.#refreshMakeNow();
     if (switched) this.#writeUrl({ "till-view": null, "till-station": null }, true);
     else this.#restoreDestination();
     const initialTab = this.activeTabKey;

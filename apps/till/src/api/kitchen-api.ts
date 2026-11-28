@@ -504,6 +504,21 @@ export class KitchenApi extends DeviceSessionApi {
     super(request);
     this.#request = request;
   }
+
+  async getMakeNowCancellations(lineIds: readonly string[]): Promise<string[]> {
+    const cancelled: string[] = [];
+    for (let start = 0; start < lineIds.length; start += 50) {
+      const query = new URLSearchParams();
+      for (const id of lineIds.slice(start, start + 50)) query.append("lineIds", id);
+      const answer = await this.#request<{ cancelledLineIds: string[] }>(
+        `/api/make-now/cancellations?${query}`,
+        "GET",
+      );
+      cancelled.push(...answer.cancelledLineIds);
+    }
+    return cancelled;
+  }
+
   /** The venue's ACTIVE kitchen stations → `GET /api/stations`, by display order then name. */
   listStations(options: ReadOptions = {}): Promise<Station[]> {
     return this.#request<Station[]>("/api/stations", "GET", undefined, options.signal);
