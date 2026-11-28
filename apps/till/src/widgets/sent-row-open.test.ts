@@ -774,6 +774,45 @@ it("refuses a press from a button drawn before the row stopped being released", 
   expect(serves).toEqual([]);
 });
 
+const fired = (id: string, displayNumber: number, rows: CurrentOrderRow[]) =>
+  sentGroup(id, rows, { state: "fired", firedAt: at(40), position: displayNumber, displayNumber });
+it.each<[string, CurrentOrders, CurrentOrders]>([
+  [
+    "one fired group to another",
+    sentCurrent(
+      [],
+      [fired("a", 1, [sentDish("bravas")]), fired("b", 2, [sentDish("water", { lineNo: 2 })])],
+    ),
+    sentCurrent(
+      [],
+      [fired("a", 1, []), fired("b", 2, [sentDish("water", { lineNo: 2 }), sentDish("bravas")])],
+    ),
+  ],
+  [
+    "the ungrouped dishes into a fired group",
+    sentCurrent([sentDish("bravas")], [fired("b", 2, [sentDish("water", { lineNo: 2 })])]),
+    sentCurrent([], [fired("b", 2, [sentDish("water", { lineNo: 2 }), sentDish("bravas")])]),
+  ],
+])(
+  "refuses a press from a button drawn before its row moved from %s, and serves from the row where it is now drawn",
+  async (_move, before, after) => {
+    const el = await mount(before);
+    const serves = collect(el, "serve-lines");
+    await tap(el, toggle("bravas"));
+    const one = find(el, "[data-sent-serve=one]")!;
+    el.snapshot = { ...el.snapshot!, current: after };
+    one.click();
+    expect(serves).toEqual([]);
+    await el.updateComplete;
+    expect(opened(el)).toEqual([["bravas", null, ["Serve 1"]]]);
+    expect(
+      find(el, "li[data-open]")!.closest("[data-sent-section]")!.getAttribute("data-sent-section"),
+    ).toBe("b");
+    await tap(el, "[data-sent-serve=one]");
+    expect(serves).toEqual([{ items: [{ lineId: "bravas", quantity: "1" }] }]);
+  },
+);
+
 it("closes when the bill changes or no row holds its line any more", async () => {
   const el = await mount(sentCurrent([sentDish("bravas"), sentDish("water", { lineNo: 2 })]));
   await tap(el, toggle("bravas"));

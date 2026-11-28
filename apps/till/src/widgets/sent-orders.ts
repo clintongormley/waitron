@@ -452,7 +452,8 @@ export class TillSentOrders extends LitElement {
       this.renderRoot.querySelector("li[data-open]")?.contains(button) === true
     );
   }
-  /** Sends `serve` only while every portion of `row` stands in the live list as `drawn`, and, for a
+  /** Sends `serve` only while `row` is still drawn in the section of `groupId` (null: the ungrouped
+   * one) with every portion standing in the live list as `drawn`, and, for a
    * click from a pointer that went down on the button, only when it offered the same, `shown`, as
    * the pointer went down. A click with no press recorded, as an assistive technology may send, is
    * checked at the click alone, as a key's is. */
@@ -460,6 +461,7 @@ export class TillSentOrders extends LitElement {
     row: SentRow,
     serve: SentServe,
     drawn: string,
+    groupId: string | null,
     shown: string,
     opening: string,
     event: Event,
@@ -475,7 +477,8 @@ export class TillSentOrders extends LitElement {
     )
       return;
     const live = this.#model()
-      ?.sections.flatMap((section) => section.rows)
+      ?.sections.filter((section) => (section.group?.id ?? null) === groupId)
+      .flatMap((section) => section.rows)
       .find((each) => each.id === row.id);
     if (live === undefined || sentRowDrawn(live, this.lines) !== drawn) return;
     this.#open.serving(opening, live);
@@ -745,7 +748,7 @@ export class TillSentOrders extends LitElement {
               press: (event) => this.#pressLine(row, event),
               open: (event) => this.#clickRow(row, event),
               opened: this.#open.is(this.#opening, row.id)
-                ? this.#openControls(row, opening)
+                ? this.#openControls(row, opening, section.group?.id ?? null)
                 : nothing,
             }),
         )}
@@ -759,9 +762,9 @@ export class TillSentOrders extends LitElement {
       </ul>
     </section>`;
   }
-  #openControls(row: SentRow, opening: string): TemplateResult {
+  #openControls(row: SentRow, opening: string, groupId: string | null): TemplateResult {
     const drawn = sentRowDrawn(row, this.lines);
-    const shown = (serve: SentServe) => JSON.stringify([serve, drawn]);
+    const shown = (serve: SentServe) => JSON.stringify([serve, drawn, groupId]);
     return sentOpenControls({
       row,
       busy: this.busy,
@@ -769,7 +772,8 @@ export class TillSentOrders extends LitElement {
         if (event.currentTarget !== null)
           this.#servePress = { target: event.currentTarget, shown: shown(serve) };
       },
-      serve: (serve, event) => this.#serveRow(row, serve, drawn, shown(serve), opening, event),
+      serve: (serve, event) =>
+        this.#serveRow(row, serve, drawn, groupId, shown(serve), opening, event),
       details: (event) => {
         if (this.#fromOpenRow(row, opening, event)) this.#info(row);
       },
