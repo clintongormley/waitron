@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  loadPhoneFont,
+  mountWidget,
+  PHONE_FONT,
+} from "./test-helpers.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./bill-pay-dialog.js";
@@ -835,8 +841,10 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
   );
 
   /** A table's Pay on a phone split three ways: Guest 1 paid by card, Guest 2's card still at the
-   * reader, and Take the next pressed for Guest 3. */
-  async function sharePayMidSplit() {
+   * reader, and Take the next pressed for Guest 3. `font` is set before Guest 3's row is scrolled
+   * to, as a phone draws in its own font from the start: the screen scrolls only when the paying
+   * guest changes. */
+  async function sharePayMidSplit(font?: string) {
     const total = "62.40";
     const mounted = await mount({
       quiet: true,
@@ -853,6 +861,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
       balance: { ...balance, total, received: "0.00", reserved: "0.00", outstanding: total },
     });
     const { el } = mounted;
+    if (font) mounted.host.style.setProperty("--wt-font-family", font);
     const quotes: TablePayQuoteRequest[] = [];
     el.addEventListener("bill-pay-quote", (event) =>
       quotes.push((event as CustomEvent<TablePayQuoteRequest>).detail),
@@ -944,8 +953,9 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
       it(`stacks the share's Pay with its list in ${locale} at ${width}×${height}`, async () => {
         setLocale(locale);
         await page.viewport(width, height);
+        const face = await loadPhoneFont();
         try {
-          const { el, host } = await sharePayMidSplit();
+          const { el, host } = await sharePayMidSplit(PHONE_FONT);
           const root = el.shadowRoot!;
           const box = (selector: string) =>
             root.querySelector(`[data-quiet-pay] ${selector}`)!.getBoundingClientRect();
@@ -973,6 +983,9 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
           const back = root
             .querySelector("[data-quiet-pay] wt-top-bar")!
             .shadowRoot!.querySelector<HTMLElement>(".back-label")!;
+          expect(getComputedStyle(back).fontFamily).toBe(PHONE_FONT);
+          expect(face.status).toBe("loaded");
+          expect(document.fonts.has(face)).toBe(true);
           expect(back.scrollWidth).toBeLessThanOrEqual(back.clientWidth);
           const words = document.createRange();
           words.selectNodeContents(back);
@@ -984,6 +997,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
             path: `__screenshots__/share-pay-${locale}-${theme}-${width}x${height}.png`,
           });
         } finally {
+          document.fonts.delete(face);
           setLocale("es-ES");
           await page.viewport(1280, 900);
         }
