@@ -18,16 +18,19 @@ export class WtCourseHeading extends LitElement {
         background: var(--wt-color-bg);
       }
 
-      /* The mark and the action never wrap below the title: they stay on its first line, and the
-         title wraps in the space left of them. */
+      /* The mark and the action stay on the title's first line, and the title wraps left of them,
+         while that leaves the title ten of its letter sizes; with less, they wrap as one group
+         onto their own line. The row gap matches the top padding, so an action whose tap area
+         spills into that padding spills into the gap, not the title. */
       .line {
         display: flex;
+        flex-wrap: wrap;
         align-items: first baseline;
-        gap: var(--wt-space-2);
+        gap: var(--wt-space-3) var(--wt-space-2);
       }
 
       [role="heading"] {
-        flex: 1 1 0;
+        flex: 1 1 calc(var(--wt-font-size-sm) * 10);
         min-width: 0;
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);

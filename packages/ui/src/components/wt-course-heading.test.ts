@@ -272,6 +272,44 @@ describe("laying out a title, the mark and an action", () => {
     endOnFirstLine(el, 8);
   });
 
+  /** The mark and the action on a line of their own under the title, at the right, a row gap
+   * below it, and the title across the whole heading. */
+  function endDropped(el: Element, rowGap: number) {
+    const { title: words, mark: pill, button, left, right } = parts(el);
+    const end = rect(el.shadowRoot!.querySelector(".end")!);
+    expect(words.left).toBeCloseTo(left, 0);
+    expect(words.right).toBeCloseTo(right, 0);
+    expect(pill.top).toBeGreaterThanOrEqual(words.bottom);
+    expect(button.top).toBeGreaterThanOrEqual(words.bottom);
+    expect(end.top - words.bottom).toBeCloseTo(rowGap, 0);
+    expect(sameLine(pill, button)).toBe(true);
+    expect(button.right).toBeCloseTo(right, 0);
+  }
+
+  it("keeps the mark and action beside the title while it has ten of its letter sizes beside them, and drops them under it, at the right, once it has less", async () => {
+    const el = (await laidOut(900)) as HTMLElement;
+    el.style.setProperty("--wt-font-size-sm", "12px");
+    el.style.setProperty("--wt-space-2", "8px");
+    el.style.setProperty("--wt-space-3", "12px");
+    el.style.setProperty("--wt-space-4", "16px");
+    const end = rect(el.shadowRoot!.querySelector(".end")!).width;
+    el.style.width = `${16 + 120 + 8 + end + 16 + 1}px`;
+    endOnFirstLine(el, 8);
+    expect(parts(el).title.width).toBeGreaterThanOrEqual(120);
+    el.style.width = `${16 + 120 + 8 + end + 16 - 1}px`;
+    endDropped(el, 12);
+  });
+
+  it("drops the mark and action under a title that would be narrower than its least column beside them, keeping the title to two lines", async () => {
+    const el = await laidOut(300);
+    el.style.setProperty("--wt-space-2", "8px");
+    el.style.setProperty("--wt-space-3", "12px");
+    endDropped(el, 12);
+    expect(lines(el).length).toBeLessThanOrEqual(2);
+    const { mark: pill, button } = parts(el);
+    expect(button.left - pill.right).toBeCloseTo(8, 0);
+  });
+
   it("balances a title that takes two lines beside the mark and action", async () => {
     const el = await laidOut(480);
     const drawn = lines(el);
@@ -300,7 +338,9 @@ describe("laying out a title, the mark and an action", () => {
       expect(ink.left).toBeGreaterThanOrEqual(left - 0.5);
       expect(Math.max(pill.right, button.right, words.right)).toBeLessThanOrEqual(right + 0.5);
       expect(button.right).toBeCloseTo(right, 0);
-      endOnFirstLine(el, Number.parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2")));
+      const gap = Number.parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2"));
+      if (width >= 390) endOnFirstLine(el, gap);
+      else endDropped(el, Number.parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-3")));
     },
   );
 
@@ -308,7 +348,7 @@ describe("laying out a title, the mark and an action", () => {
     "Drinks\u00a0· Fired\u00a05\u00a0min\u00a0ago",
     "Sharing plates · fired\u00a08\u00a0minutes\u00a0ago",
   ])("with a time phrase that cannot break, %j", (words) => {
-    it.each([480, 600, 900])("keeps the phrase on one line at %ipx", async (width) => {
+    it.each([250, 300, 480, 600, 900])("keeps the phrase on one line at %ipx", async (width) => {
       const el = await laidOut(width, words);
       const phrase = document.createRange();
       phrase.setStart(el.firstChild!, words.lastIndexOf(" ") + 1);

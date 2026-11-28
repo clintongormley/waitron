@@ -605,100 +605,167 @@ async function laidOut(data: CurrentOrders, width: number, locale: "en" | "es") 
   return el;
 }
 
-it("keeps a one-line fired heading 44px tall, Serve all's word centred on the Sent mark's", async () => {
-  const el = await twoHeadings(600);
-  const heading = find(el, "[data-sent-section=fired] wt-course-heading");
-  const serve = find(el, "[data-sent-section=fired] [data-serve-all]");
-  const mark = heading.shadowRoot!.querySelector('[part="mark"]')!;
-  expect(titleInk(heading).lines).toBe(1);
-  expect(Math.abs(textMiddle(serve) - textMiddle(mark))).toBeLessThanOrEqual(1);
-  // Within a pixel or so: CI's fonts draw these lines a pixel shorter than a Mac's.
-  expect(Math.abs(heading.getBoundingClientRect().height - 44)).toBeLessThanOrEqual(1.5);
-});
+/** Whether the heading's mark and actions are drawn on a line of their own, under its title. */
+const wrapped = (heading: Element) =>
+  heading.shadowRoot!.querySelector(".end")!.getBoundingClientRect().top >=
+  heading.shadowRoot!.querySelector('[role="heading"]')!.getBoundingClientRect().bottom;
 
-// The sent panel's width on an upright 800x1280 till, a sideways 844x390 phone, a 390 phone screen's whole width
-// and a 1280x800 till, as the table screen lays it out.
-describe.each(["en", "es"] as const)("a long %s heading's title", (locale) => {
+it.each([
+  [600, false, 44],
+  [200, true, 71],
+] as const)(
+  "centres Serve all's word on the Sent mark's line at %ipx (wrapped: %s), %ipx tall",
+  async (width, stacked, height) => {
+    const el = await twoHeadings(width);
+    const heading = find(el, "[data-sent-section=fired] wt-course-heading");
+    expect(wrapped(heading)).toBe(stacked);
+    const serve = find(el, "[data-sent-section=fired] [data-serve-all]");
+    const mark = heading.shadowRoot!.querySelector('[part="mark"]')!;
+    expect(Math.abs(textMiddle(serve) - textMiddle(mark))).toBeLessThanOrEqual(1);
+    // Within a pixel or so: CI's fonts draw these lines a pixel shorter than a Mac's.
+    expect(Math.abs(heading.getBoundingClientRect().height - height)).toBeLessThanOrEqual(1.5);
+    expect(serve.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(serve.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+    const title = find(
+      el,
+      "[data-sent-section=fired] [data-section-title]",
+    ).getBoundingClientRect();
+    if (stacked)
+      expect(serve.getBoundingClientRect().top).toBeGreaterThanOrEqual(title.bottom - 0.5);
+  },
+);
+
+it.each([
+  [600, false],
+  [200, true],
+] as const)(
+  "centres Serve all's word on Fire's line on a held heading with a released dish at %ipx (wrapped: %s)",
+  async (width, stacked) => {
+    const el = await mount(
+      current([], [group("g", [row("own", { released: false }), row("drink", { lineNo: 2 })])]),
+    );
+    el.style.width = `${width}px`;
+    for (let frame = 0; frame < 2; frame++)
+      await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+    const heading = find(el, "[data-sent-section=g] wt-course-heading");
+    expect(wrapped(heading)).toBe(stacked);
+    const fire = find(el, "[data-group-fire=g]");
+    const serve = find(el, "[data-sent-section=g] [data-serve-all]");
+    expect(Math.abs(textMiddle(serve) - textMiddle(fire))).toBeLessThanOrEqual(1);
+  },
+);
+
+/** A fired heading's two courses, fired 95 minutes ago: the Sent mark and Serve all at its end. */
+const longFired = () =>
+  current(
+    [],
+    [
+      group(
+        "fired",
+        [row("beer", { courseId: "share" }), row("wine", { courseId: "drink", lineNo: 2 })],
+        { state: "fired", firedAt: "2026-10-18T10:25:00Z" },
+      ),
+    ],
+  );
+/** Two held headings of two courses, each with a released dish: More, Fire and Serve all. */
+const longHeld = () => {
+  const held = (id: string, position: number) =>
+    group(
+      id,
+      [
+        row(`${id}-own`, { released: false, courseId: "share" }),
+        row(`${id}-drink`, { courseId: "drink", lineNo: position * 2 }),
+      ],
+      { position },
+    );
+  return current([], [held("g", 1), held("h", 2)]);
+};
+
+/** Where a heading's actions sit: on its title's first line, at the right with the title left of
+ * them, or on a line of their own under the title, at the right. Neither overlaps the title. */
+function headingLayout(heading: Element, actions: HTMLElement[]) {
+  const first = firstTitleLine(heading);
+  const ink = titleInk(heading);
+  const gap = Number.parseFloat(getComputedStyle(heading).getPropertyValue("--wt-space-2"));
+  const boxes = actions.map((each) => each.getBoundingClientRect());
+  const start = Math.min(...boxes.map((box) => box.left));
+  const besideFirst = boxes.every((box) => box.top < first.bottom && box.bottom > first.top);
+  const box = heading.getBoundingClientRect();
+  const style = getComputedStyle(heading);
+  const inner = {
+    left: box.left + parseFloat(style.paddingLeft),
+    right: box.right - parseFloat(style.paddingRight),
+  };
+  expect(ink.box.left).toBeGreaterThanOrEqual(inner.left - 0.5);
+  expect(ink.box.right).toBeLessThanOrEqual(inner.right + 0.5);
+  expect(boxes.at(-1)!.right).toBeCloseTo(edge(heading), 0);
+  for (let at = 1; at < boxes.length; at++)
+    expect(boxes[at - 1]!.right).toBeLessThanOrEqual(boxes[at]!.left + 0.5);
+  if (besideFirst) expect(ink.box.right).toBeLessThanOrEqual(start - gap + 0.5);
+  else
+    for (const each of boxes)
+      expect((each.top + each.bottom) / 2).toBeGreaterThanOrEqual(ink.box.bottom);
+  return { besideFirst, lines: ink.lines };
+}
+
+// The sent panel's width on an upright 800x1280 till, a sideways 844x390 phone, a 390 phone
+// screen's whole width and a 1280x800 till, as the table screen lays it out.
+describe.each(["en", "es"] as const)("a long %s heading", (locale) => {
   it.each([309, 326, 390, 501])(
-    "wraps left of the Sent mark and Serve all, which stay on its first line at the right, at %ipx",
+    "keeps a fired heading's Sent mark and Serve all clear of its title, Serve all's word on the mark's, at %ipx",
     async (width) => {
-      const el = await laidOut(
-        current(
-          [],
-          [
-            group(
-              "fired",
-              [row("beer", { courseId: "share" }), row("wine", { courseId: "drink", lineNo: 2 })],
-              { state: "fired", firedAt: "2026-10-18T10:25:00Z" },
-            ),
-          ],
-        ),
-        width,
-        locale,
-      );
+      const el = await laidOut(longFired(), width, locale);
       const heading = find(el, "[data-sent-section=fired] wt-course-heading");
       const serve = find(el, "[data-sent-section=fired] [data-serve-all]");
       const mark = heading.shadowRoot!.querySelector<HTMLElement>('[part="mark"]')!;
-      const first = firstTitleLine(heading);
-      const ink = titleInk(heading);
-      const gap = Number.parseFloat(getComputedStyle(heading).getPropertyValue("--wt-space-2"));
-      expect(Math.abs(textMiddle(mark) - (first.top + first.bottom) / 2)).toBeLessThanOrEqual(1.5);
+      const { besideFirst } = headingLayout(heading, [mark, serve]);
       expect(Math.abs(textMiddle(serve) - textMiddle(mark))).toBeLessThanOrEqual(1);
-      expect(serve.getBoundingClientRect().right).toBeCloseTo(edge(heading), 0);
       expect(serve.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
       expect(serve.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
-      expect(mark.getBoundingClientRect().right).toBeLessThanOrEqual(
-        serve.getBoundingClientRect().left + 0.5,
-      );
-      const start =
-        heading.getBoundingClientRect().left + parseFloat(getComputedStyle(heading).paddingLeft);
-      expect(ink.box.left).toBeGreaterThanOrEqual(start - 0.5);
-      expect(ink.box.right).toBeLessThanOrEqual(mark.getBoundingClientRect().left - gap + 0.5);
-      const box = heading.getBoundingClientRect();
-      expect(ink.box.bottom).toBeLessThanOrEqual(
-        box.bottom - parseFloat(getComputedStyle(heading).paddingBottom) + 0.5,
-      );
-      if (width <= 390) expect(ink.lines).toBeGreaterThanOrEqual(2);
+      if (besideFirst) {
+        const first = firstTitleLine(heading);
+        expect(Math.abs(textMiddle(mark) - (first.top + first.bottom) / 2)).toBeLessThanOrEqual(
+          1.5,
+        );
+      }
     },
   );
 
+  it("keeps a fired heading's Sent mark and Serve all on its title's first line at 390px, the title wrapping left of them", async () => {
+    const el = await laidOut(longFired(), 390, locale);
+    const heading = find(el, "[data-sent-section=fired] wt-course-heading");
+    const serve = find(el, "[data-sent-section=fired] [data-serve-all]");
+    const mark = heading.shadowRoot!.querySelector<HTMLElement>('[part="mark"]')!;
+    const { besideFirst, lines } = headingLayout(heading, [mark, serve]);
+    expect(besideFirst).toBe(true);
+    expect(lines).toBeGreaterThanOrEqual(2);
+  });
+
   it.each([309, 326, 390, 501])(
-    "wraps left of More, Fire and Serve all on a held heading, which stay on its first line, at %ipx",
+    "keeps a held heading's More, Fire and Serve all clear of its title, on one line, at %ipx",
     async (width) => {
-      const held = (id: string, position: number) =>
-        group(
-          id,
-          [
-            row(`${id}-own`, { released: false, courseId: "share" }),
-            row(`${id}-drink`, { courseId: "drink", lineNo: position * 2 }),
-          ],
-          { position },
-        );
-      const el = await laidOut(current([], [held("g", 1), held("h", 2)]), width, locale);
+      const el = await laidOut(longHeld(), width, locale);
       const heading = find(el, "[data-sent-section=g] wt-course-heading");
       const fire = find(el, "[data-group-fire=g]");
       const serve = find(el, "[data-sent-section=g] [data-serve-all]");
       const more = find(el, "[data-group-more=g]");
-      const first = firstTitleLine(heading);
-      const ink = titleInk(heading);
-      const gap = Number.parseFloat(getComputedStyle(heading).getPropertyValue("--wt-space-2"));
-      for (const action of [more, fire, serve]) {
-        const each = action.getBoundingClientRect();
-        expect(each.top).toBeLessThan(first.bottom);
-        expect(each.bottom).toBeGreaterThan(first.top);
-      }
+      headingLayout(heading, [more, fire, serve]);
       expect(Math.abs(textMiddle(serve) - textMiddle(fire))).toBeLessThanOrEqual(1);
-      expect(Math.abs(textMiddle(fire) - (first.top + first.bottom) / 2)).toBeLessThanOrEqual(2.5);
-      expect(serve.getBoundingClientRect().right).toBeCloseTo(edge(heading), 0);
-      expect(ink.box.right).toBeLessThanOrEqual(more.getBoundingClientRect().left - gap + 0.5);
-      expect(more.getBoundingClientRect().right).toBeLessThanOrEqual(
-        fire.getBoundingClientRect().left + 0.5,
-      );
-      expect(fire.getBoundingClientRect().right).toBeLessThanOrEqual(
-        serve.getBoundingClientRect().left + 0.5,
-      );
     },
   );
+
+  it("drops a held heading's More, Fire and Serve all under its title at 309px, the title in at most three lines", async () => {
+    const el = await laidOut(longHeld(), 309, locale);
+    const heading = find(el, "[data-sent-section=g] wt-course-heading");
+    const actions = [
+      find(el, "[data-group-more=g]"),
+      find(el, "[data-group-fire=g]"),
+      find(el, "[data-sent-section=g] [data-serve-all]"),
+    ];
+    const { besideFirst, lines } = headingLayout(heading, actions);
+    expect(besideFirst).toBe(false);
+    expect(lines).toBeLessThanOrEqual(3);
+  });
 });
 
 it.each(["en", "es"] as const)(
