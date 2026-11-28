@@ -168,12 +168,15 @@ describe("unit operations", () => {
       defaultContentLanguage: "en",
       contentLanguages: ["en", "es"],
     });
-    for (const abbreviation of [{ en: "l" }, {}] as Record<string, string>[]) {
+    for (const [staffName, abbreviation] of [
+      ["Labelled litre", { en: "l" }],
+      ["Unlabelled litre", {}],
+    ] as const) {
       const saved = await run((tx) =>
         createUnit(
           tx,
           {
-            staffName: "Staff unit",
+            staffName,
             staffAbbreviation: "su",
             name: { es: "Litro" },
             precision: 3,
@@ -185,7 +188,7 @@ describe("unit operations", () => {
       expect(saved).toEqual({
         id: expect.any(String),
         hardwareUnit: null,
-        staffName: "Staff unit",
+        staffName,
         staffAbbreviation: "su",
         name: { es: "Litro" },
         precision: 3,
@@ -228,8 +231,10 @@ describe("unit operations", () => {
         },
         "en",
       );
-      expect(reads).toHaveBeenCalledTimes(0);
+      expect(reads).toHaveBeenCalledTimes(1);
       reads.mockClear();
+      await updateUnit(tx, unit.id, { precision: 2 }, "en");
+      expect(reads).not.toHaveBeenCalled();
       await updateUnit(tx, unit.id, { name: { en: "Liter" }, abbreviation: { en: "L" } }, "en");
       expect(reads).toHaveBeenCalledTimes(1);
     });
@@ -364,7 +369,7 @@ describe("unit operations", () => {
       const to = await createUnit(
         tx,
         {
-          staffName: "Staff unit",
+          staffName: "Kilogram",
           staffAbbreviation: "su",
           name: { en: "kg" },
           precision: 3,
@@ -401,7 +406,7 @@ describe("unit operations", () => {
       const to = await createUnit(
         tx,
         {
-          staffName: "Staff unit",
+          staffName: "Kilogram",
           staffAbbreviation: "su",
           name: { en: "kg" },
           precision: 3,

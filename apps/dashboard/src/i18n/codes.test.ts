@@ -638,6 +638,15 @@ it("has English and Spanish copy for each unit code", () => {
   }
 });
 
+it("names the duplicate unit in English and Spanish and explains a refusal without its name", () => {
+  const code = "unit.name_taken";
+  const params = { name: "Crate $&" };
+  expect.soft(codeMessage(code, "en", params)).toBe("Another unit is already called Crate $&.");
+  expect.soft(codeMessage(code, "es", params)).toBe("Ya hay otra unidad llamada Crate $&.");
+  expect(codeMessage(code, "en")).toBe("Another unit already uses that name.");
+  expect(codeMessage(code, "es")).toBe("Ya hay otra unidad con ese nombre.");
+});
+
 it("says a booking's table needs clearing on the till first, in both languages", () => {
   expect(codeMessage("table.needs_clearing", "en")).toBe(
     "That table needs clearing first. Mark it cleared on the till, then try again",

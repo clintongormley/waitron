@@ -549,7 +549,7 @@ it("changes the product's unit on update", async () => {
     createUnit(
       tx,
       {
-        staffName: "Staff unit",
+        staffName: "Kilogram",
         staffAbbreviation: "su",
         name: { en: "kg" },
         precision: 3,
@@ -745,7 +745,7 @@ describe("a variant's own page", () => {
       const kg = await createUnit(
         tx,
         {
-          staffName: "Staff unit",
+          staffName: "Kilogram",
           staffAbbreviation: "su",
           name: { en: "kg" },
           precision: 3,

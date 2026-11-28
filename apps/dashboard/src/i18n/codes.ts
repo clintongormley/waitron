@@ -506,6 +506,10 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
     en: "The unit you chose no longer exists. Choose another unit.",
     es: "La unidad que elegiste ya no existe. Elige otra unidad.",
   },
+  "unit.name_taken": {
+    en: "Another unit already uses that name.",
+    es: "Ya hay otra unidad con ese nombre.",
+  },
   "unit.in_use": {
     en: "That unit can't be deleted because products are still using it.",
     es: "Esa unidad no se puede eliminar porque todavía la usan algunos productos.",
@@ -2215,6 +2219,13 @@ export function codeMessage(
         en: `${name} has ${count} ${count === 1 ? "problem" : "problems"}. Correct the set-menu draft before publishing this menu.`,
         es: `${name} tiene ${count} ${count === 1 ? "problema" : "problemas"}. Corrige el borrador del menú antes de publicar esta carta.`,
       },
+      locale,
+    );
+  }
+  if (code === "unit.name_taken" && typeof params?.name === "string") {
+    const { name } = params;
+    return pickLocale(
+      { en: `Another unit is already called ${name}.`, es: `Ya hay otra unidad llamada ${name}.` },
       locale,
     );
   }

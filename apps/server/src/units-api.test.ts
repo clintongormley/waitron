@@ -150,6 +150,25 @@ describe("unit management routes", () => {
     expect((await send("DELETE", `/management-api/units/${unit.id}`)).status).toBe(204);
   });
 
+  it("returns 409 to one of two simultaneous creates of the same staff name", async () => {
+    const input = {
+      staffName: "Crate",
+      staffAbbreviation: "c",
+      name: {},
+      abbreviation: {},
+      precision: 0,
+    };
+    const responses = await Promise.all([
+      send("POST", "/management-api/units", input),
+      send("POST", "/management-api/units", input),
+    ]);
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
+    const refused = responses.find((response) => response.status === 409)!;
+    expect(await refused.json()).toEqual({
+      error: { code: "unit.name_taken", params: { field: "staffName", name: "Crate" } },
+    });
+  });
+
   it("reads and writes a unit's measure switch", async () => {
     const created = await send("POST", "/management-api/units", {
       staffName: "Millilitre",
@@ -357,7 +376,7 @@ describe("unit management routes", () => {
     ).json()) as { id: string };
     const to = (await (
       await send("POST", "/management-api/units", {
-        staffName: "Staff unit",
+        staffName: "Kilogram",
         staffAbbreviation: "su",
         name: { en: "kg" },
         precision: 3,
@@ -381,6 +400,85 @@ describe("unit management routes", () => {
     });
     expect(response.status).toBe(200);
     expect(((await response.json()) as { id: string }[]).map((p) => p.id)).toEqual([b]);
+  });
+
+  it("counts the same active top-level products in the optional list, the users and the impact", async () => {
+    const [unit, unused, active] = await withTransaction(suite.db, async (tx) => {
+      const input = {
+        staffName: "Crate",
+        staffAbbreviation: "c",
+        precision: 0,
+        name: {},
+        abbreviation: {},
+      };
+      const unit = await createUnit(tx, input, "en");
+      const unused = await createUnit(tx, { ...input, staffName: "Carton" }, "en");
+      const active = await seedProduct(tx, "Soup", unit.id);
+      const inactive = await seedProduct(tx, "Off menu", unit.id);
+      await tx.update(products).set({ active: false }).where(eq(products.id, inactive));
+      await tx.insert(products).values({ parentId: active, name: "Small", unitId: unit.id });
+      return [unit, unused, active] as const;
+    });
+    const list = await send("GET", "/management-api/units?include=productCounts");
+    expect(list.status).toBe(200);
+    const counted = await list.json();
+    expect(counted).toHaveLength(2);
+    expect(counted).toEqual(
+      expect.arrayContaining([
+        { ...unit, productCount: 1 },
+        { ...unused, productCount: 0 },
+      ]),
+    );
+    const users = await send("GET", `/management-api/units/${unit.id}/products`);
+    expect(await users.json()).toEqual([{ id: active, name: "Soup", active: true }]);
+    const impact = await send("GET", `/management-api/units/${unit.id}/delete-impact`);
+    expect(impact.status).toBe(200);
+    expect(await impact.json()).toEqual({
+      target: { id: unit.id, name: "Crate" },
+      refusals: [{ code: "unit.in_use", params: { count: 1 }, targets: [] }],
+      ends: [],
+      removes: [],
+    });
+  });
+
+  it("refuses deletion when a product takes the unit after a ready preview", async () => {
+    const unit = await withTransaction(suite.db, (tx) =>
+      createUnit(
+        tx,
+        { staffName: "Crate", staffAbbreviation: "c", precision: 0, name: {}, abbreviation: {} },
+        "en",
+      ),
+    );
+    const path = `/management-api/units/${unit.id}`;
+    const ready = await send("GET", `${path}/delete-impact`);
+    expect(ready.status).toBe(200);
+    expect(await ready.json()).toEqual({
+      target: { id: unit.id, name: "Crate" },
+      refusals: [],
+      ends: [],
+      removes: [],
+    });
+    await withTransaction(suite.db, (tx) => seedProduct(tx, "Soup", unit.id));
+    const refused = await send("DELETE", path);
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ error: { code: "unit.in_use" } });
+  });
+
+  it("requires menu permission before reading the delete impact and reports a missing unit", async () => {
+    const path = `/management-api/units/${randomUUID()}/delete-impact`;
+    const missing = await send("GET", path);
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toMatchObject({ error: { code: "unit.not_found" } });
+
+    const session = await withTransaction(suite.db, async (tx) => {
+      const [staff] = await seedPersons(tx, { displayName: "Staff", role: "staff" });
+      return startManagementSession(tx, { method: "password", personId: staff!.id });
+    });
+    const refused = await app().request(path, {
+      headers: { cookie: `${MANAGEMENT_COOKIE}=${session.token}` },
+    });
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ error: { code: "authorization.not_permitted" } });
   });
 
   it("GET /management-api/units/:id/products lists current users of the unit", async () => {
@@ -635,7 +733,7 @@ it.each(["target", "each"])(
     const makeUnit = async (name: string) =>
       (await (
         await send("POST", "/management-api/units", {
-          staffName: "Staff unit",
+          staffName: name,
           staffAbbreviation: "su",
           name: { en: name },
           precision: 0,
