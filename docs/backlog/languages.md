@@ -26,11 +26,11 @@ their full text.
     produced and checked, and what shows when one is missing; Valencian as a variant of Catalan
     (decided 2026-11-08); and an order of work that keeps `main` green.
 
-- **Kitchen tickets in every official language (owner, 2026-11-28, A1651):** kitchen wording
+- **Kitchen tickets in every official language (owner, 2026-11-28, A1654):** kitchen wording
   exists only in English and Spanish (`KITCHEN_TICKET_WORDS`, `apps/server/src/i18n/kitchen-ticket.ts`),
   so a Catalan, Galician, Basque or Valencian main language prints English kitchen tickets
   (`kitchenLanguageFor`; read in code, not printed). The owner: the translations come later, "but
-  yet they should exist". Add them with this work; until then A1651's Languages window says which
+  yet they should exist". Add them with this work; until then A1654's Languages window says which
   language tickets will print in.
 
 - **Content-language names outside English and Spanish (A419 review, 2026-10-08):** when you add
