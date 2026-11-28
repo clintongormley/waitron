@@ -1131,7 +1131,7 @@ it("counts a customer menu logo and names the style blocking deletion", async ()
     });
     expect((await listImages(tx, {})).images[0]!.usageCount).toBe(1);
     expect((await readImage(tx, image.id)).usageCount).toBe(1);
-    expect(await deleteImage(tx, image.id)).toEqual({ deleted: false, uses });
+    expect(await deleteImage(tx, image.id, "manager-ana")).toEqual({ deleted: false, uses });
   });
 });
 
