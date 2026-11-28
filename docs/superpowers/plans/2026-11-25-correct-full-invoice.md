@@ -318,6 +318,14 @@ as the original; the same for Finish on another till; the trigger refuses a chan
 (`till-sale-receipt-routes.ts:249-345`); the dashboard's `invoice_delivery.*` alerts name Find a bill for a
 corrective. Failing first: email, retry, each refused where an F1's button is. **Leaves:** the server takes both;
 no till screen sends them until PR 5.
+_2026-11-29, as built: at filing, a stored choice is checked against the box (email can be sent; the chosen
+printer is still on and not deleted), not against the filing till's own offers; the press still checks it against
+the pressing till, with `checkCorrectiveDelivery` (PR 4a-choice's check) rather than `checkedInvoiceChoiceDelivery`.
+When the chosen way has gone, nothing is sent, the filing stands and a failed delivery is recorded, so the
+dashboard's alert sends staff to Find a bill; nothing falls back to the original's way (watcher decision 2026-11-28
+23:56, lane L's default; the owner has not ruled on it). Beyond the tasks: a corrective's and a replacement's
+documents carry the letterhead of the invoice they stand for (`readSaleLetterhead`), and the venue service's
+`readSaleReceiptHeader` is gone._
 
 ## PR 5 — staff can change it (till)
 

@@ -747,7 +747,7 @@ export function invoiceDeliveryAlertSource(deps: {
       const alerts: OngoingAlert[] = [];
       for (const { sale, found } of await readUndeliveredInvoices(tx, now, deps.testPages)) {
         const invoice = formatInvoiceNumber(sale.code, sale.number);
-        // A corrective has no order of its own: it is sent again from Find a bill on the till.
+        // A corrective has no order of its own, so its alert names no screen.
         const corrective = sale.correctsSaleId !== null;
         const params = corrective
           ? { invoice, corrective: true }

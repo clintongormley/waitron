@@ -586,8 +586,8 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       corrective: {
         mode: "replace",
-        en: "Corrective invoice {invoice} has not reached its customer: the last attempt to send or print it failed. Send it again from Find a bill on the till.",
-        es: "La factura rectificativa {invoice} no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado. Vuelve a enviarla desde Buscar cuenta en el TPV.",
+        en: "Corrective invoice {invoice} has not reached its customer: the last attempt to send or print it failed. Print it again with Reprint in Find a bill on the till.",
+        es: "La factura rectificativa {invoice} no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado. Vuelve a imprimirla con Reimprimir en Buscar cuenta en el TPV.",
       },
     },
   },
@@ -630,8 +630,8 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       corrective: {
         mode: "replace",
-        en: "Corrective invoice {invoice} may still print on office printer “{printer}”: the printer was holding it when Waitron lost track of it. Check the printer first. If it did not print, check that the customer does not already have it before sending it again from Find a bill on the till.",
-        es: "Puede que la factura rectificativa {invoice} aún se imprima en la impresora de oficina «{printer}»: la impresora la tenía retenida cuando Waitron perdió su rastro. Comprueba primero la impresora. Si no se ha imprimido, comprueba que el cliente no la tenga ya antes de volver a enviarla desde Buscar cuenta en el TPV.",
+        en: "Corrective invoice {invoice} may still print on office printer “{printer}”: the printer was holding it when Waitron lost track of it. Check the printer first. If it did not print, check that the customer does not already have it before printing it again with Reprint in Find a bill on the till.",
+        es: "Puede que la factura rectificativa {invoice} aún se imprima en la impresora de oficina «{printer}»: la impresora la tenía retenida cuando Waitron perdió su rastro. Comprueba primero la impresora. Si no se ha imprimido, comprueba que el cliente no la tenga ya antes de volver a imprimirla con Reimprimir en Buscar cuenta en el TPV.",
       },
     },
   },

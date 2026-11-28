@@ -49,6 +49,7 @@ export const invoiceCorrections = table(
     endedAt: tsString("ended_at"),
     endedBy: id("ended_by"),
     // Null: the corrective full invoice goes the way the original went, worked out when it files.
+    // The printer id has no foreign key: filing records a failed delivery when that printer is gone.
     delivery: json<InvoiceCorrectionDelivery>("delivery"),
   },
   (t) => [

@@ -337,9 +337,9 @@ and since PR 4b the choice is stored on the correction, so it holds whichever ti
 corrective and whenever (a late card answer, the background check, a refund finished from Find a
 bill's Refunds under way, File now), while the box can still send email or the chosen printer is
 still on and not deleted; otherwise nothing is sent, the attempt is recorded as failed and the
-dashboard shows the corrective as not delivered. The server half of Find a bill's corrective email
-is in: its routes email a corrective and email a failed one again, and a corrective's delivery
-status offers both. The till does not use them yet; that, and the rest of PR 5's till side, is
+dashboard shows the corrective as not delivered (watcher decision 2026-11-28 23:56, lane L's default;
+the owner has not ruled on it). The server half of Find a bill's corrective email
+is in: its routes email a corrective and email a failed one again. The till does not use them yet; that, and the rest of PR 5's till side, is
 still to come.
 
 ## When the business e-invoicing regime starts

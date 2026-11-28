@@ -218,10 +218,10 @@ it("names the undelivered full invoice, and says how to hand an unclaimed one to
 it("sends staff to Find a bill on the till for a corrective invoice, which has no order", () => {
   const params = { invoice: "R1A/3", corrective: true };
   expect(alertMessage("invoice_delivery.failed", params, "en")).toBe(
-    "Corrective invoice R1A/3 has not reached its customer: the last attempt to send or print it failed. Send it again from Find a bill on the till.",
+    "Corrective invoice R1A/3 has not reached its customer: the last attempt to send or print it failed. Print it again with Reprint in Find a bill on the till.",
   );
   expect(alertMessage("invoice_delivery.failed", params, "es")).toBe(
-    "La factura rectificativa R1A/3 no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado. Vuelve a enviarla desde Buscar cuenta en el TPV.",
+    "La factura rectificativa R1A/3 no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado. Vuelve a imprimirla con Reimprimir en Buscar cuenta en el TPV.",
   );
   const held = { ...params, printer: "Back office", hold: "paper_out" };
   for (const code of ["invoice_delivery.uncertain_held", "invoice_delivery.queued_behind_hold"]) {
