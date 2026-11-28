@@ -183,7 +183,7 @@ export async function removeFromLine(
         tabId,
         [target.id],
         operatorId ?? null,
-        new Map([[target.id, target.quantity]]),
+        new Map([[target.id, { voidedQuantity: target.quantity }]]),
       );
     // Takes the line's child modifier lines in the same statement: the parent alone would be
     // refused by the self-referencing foreign key.
@@ -208,6 +208,14 @@ export async function removeFromLine(
     return regrouped;
   }
   const children = await readExtras(tx, target.id);
+  if (target.parentLineId === null && target.firedAt !== null)
+    await cancelPortions(
+      tx,
+      tabId,
+      [target.id],
+      operatorId ?? null,
+      new Map([[target.id, { voidedQuantity: removed, quantityBeforeVoid: target.quantity }]]),
+    );
   await reduceLine(tx, target, removed, keptExtrasOf(children, target.quantity));
   const regrouped = await regroupAfterRemoval(tx, tabId);
   await assertBillInvariant(tx, [tabId]);
@@ -284,7 +292,7 @@ export async function removePortions(
     tabId,
     ids,
     operatorId ?? null,
-    new Map(targets.map(({ id, quantity }) => [id, quantity])),
+    new Map(targets.map(({ id, quantity }) => [id, { voidedQuantity: quantity }])),
   );
   await tx
     .delete(workingOrderLines)

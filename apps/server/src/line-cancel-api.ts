@@ -83,12 +83,11 @@ async function makeNowCancellations(
     .where(inArray(workingOrderLines.id, lineIds));
   const found = new Set(lines.map(({ lineId }) => lineId));
   const counts = await readLineCancellations(tx, [...found]);
-  const cancelled = lines.filter(
-    ({ lineId, quantity }) => (counts.get(lineId) ?? 0) >= Math.max(quantity, asked.get(lineId)!),
-  );
+  const cancelled = lines.filter(({ lineId, quantity }) => (counts.get(lineId) ?? 0) >= quantity);
   const missing = lineIds.filter((id) => !found.has(id));
+  const needEvents = [...missing, ...cancelled.map(({ lineId }) => lineId)];
   const removed =
-    missing.length === 0
+    needEvents.length === 0
       ? []
       : await tx
           .select({
@@ -97,14 +96,10 @@ async function makeNowCancellations(
             detail: orderEvents.detail,
           })
           .from(orderEvents)
-          .where(and(eq(orderEvents.kind, "dish.cancelled"), inArray(orderEvents.lineId, missing)));
-  const candidates = [
-    ...cancelled,
-    ...removed.filter(
-      ({ lineId, detail }) =>
-        typeof detail.voidedQuantity === "number" && detail.voidedQuantity >= asked.get(lineId!)!,
-    ),
-  ];
+          .where(
+            and(eq(orderEvents.kind, "dish.cancelled"), inArray(orderEvents.lineId, needEvents)),
+          );
+  const candidates = [...cancelled, ...removed];
   if (candidates.length === 0) return [];
   const inZones = await orderZoneCondition(tx, profileId);
   const orders = await tx
@@ -119,12 +114,31 @@ async function makeNowCancellations(
       ),
     );
   const visible = new Set(orders.map(({ id }) => id));
+  const removedByLine = new Map<string, { total: number; before: number }>();
+  for (const { lineId, orderId, detail } of removed) {
+    if (lineId === null || orderId === null || !visible.has(orderId)) continue;
+    const { voidedQuantity, quantityBeforeVoid } = detail;
+    if (typeof voidedQuantity !== "number") continue;
+    const known = removedByLine.get(lineId) ?? { total: 0, before: 0 };
+    known.total += voidedQuantity;
+    if (typeof quantityBeforeVoid === "number")
+      known.before = Math.max(known.before, quantityBeforeVoid);
+    removedByLine.set(lineId, known);
+  }
+  const fullyVoided = (lineId: string, keptCharge: number) => {
+    const recorded = removedByLine.get(lineId);
+    // A retried Send can first show a card after an earlier removal reduced its quantity.
+    const required = Math.max(asked.get(lineId)!, recorded?.before ?? 0);
+    return keptCharge + (recorded?.total ?? 0) >= required;
+  };
   return [
-    ...new Set(
-      candidates.flatMap(({ lineId, orderId }) =>
-        lineId !== null && orderId !== null && visible.has(orderId) ? [lineId] : [],
-      ),
-    ),
+    ...cancelled
+      .filter(
+        ({ lineId, orderId }) =>
+          visible.has(orderId) && fullyVoided(lineId, counts.get(lineId) ?? 0),
+      )
+      .map(({ lineId }) => lineId),
+    ...missing.filter((lineId) => fullyVoided(lineId, 0)),
   ];
 }
 
