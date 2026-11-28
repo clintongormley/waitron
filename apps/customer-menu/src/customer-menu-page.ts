@@ -207,7 +207,7 @@ function detailContent(
           html`${subheading(tag, courseLabel(line, language))}
           ${
             line.choices.length
-              ? html`<ul class="choices" role="list" data-set-menu-choices>
+              ? html`<ul class="choices" role="list">
                   ${line.choices.map((choice) =>
                     choiceRow(
                       choice.name,

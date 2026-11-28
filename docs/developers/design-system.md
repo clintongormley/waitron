@@ -6408,7 +6408,8 @@ remain visible while scrolling and underline the current section. The preview an
 and separate System, Serif or Noto Sans typefaces for headings and text. The logo replaces the visible
 menu name, which remains the heading's accessible name. **Dish names** changes the display to
 capitals while preserving the published text. **Lines** mixes the menu's text and page colours to
-mark dish boundaries. The page colour also fills the menu's cards and fields. The heading colour
+mark dish boundaries. Choice rows in dish and set-menu details use the same divider colour.
+The page colour also fills the menu's cards and fields. The heading colour
 supplies the accent from which the renderer derives the section underline, set-menu border
 and control colours. The page colour sets the canvas's light or dark scheme, independently of the
 dashboard. A menu with no appearance or an unsupported colour or typeface uses Waitron's built-in

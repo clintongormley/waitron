@@ -116,7 +116,7 @@ describe("Customer menu page", () => {
   });
 
   it.each(["light", "dark"] as const)(
-    "uses the %s menu's dish divider for set-menu choices",
+    "uses the %s menu's dish divider for set-menu and dish choices",
     async (scheme) => {
       await page.viewport(390, 650);
       const { customer } = await openMenu(published().menu);
@@ -128,6 +128,15 @@ describe("Customer menu page", () => {
       await page.getByRole("button", { name: "Two courses", exact: true }).click();
       const choice = page.getByText("Side salad", { exact: true }).element().closest("li")!;
       expect(getComputedStyle(choice).borderBlockEndColor).toBe(divider);
+
+      await page.getByRole("button", { name: "Back to menu" }).click();
+      await page.getByRole("button", { name: "Roast pepper", exact: true }).click();
+      const detailDividers = ["Variants", "Sides"].map((name) => {
+        const heading = page.getByRole("heading", { name, exact: true }).element();
+        const row = heading.nextElementSibling!.firstElementChild!;
+        return getComputedStyle(row).borderBlockEndColor;
+      });
+      expect(detailDividers).toEqual([divider, divider]);
     },
   );
 
