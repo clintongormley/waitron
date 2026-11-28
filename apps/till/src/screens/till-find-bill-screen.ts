@@ -18,6 +18,7 @@ import { LocaleChangeController } from "../state/locale-controller.js";
 import { findBillRow, findBillRowStyles } from "./find-bill-row.js";
 import {
   findBillChip,
+  findBillPageRow,
   findBillSheetRow,
   findBillSheetStyles,
   findBillStrip,
@@ -26,8 +27,6 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-input.js";
-import "@waitron/ui/src/components/wt-menu-row.js";
-import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 
 const presets = [
@@ -149,7 +148,7 @@ export class TillFindBillScreen extends LitElement {
   @state() private staffId?: string;
   @state() private kind: (typeof kinds)[number] = "any";
   @state() private rows: TransactionRow[] = [];
-  /** The count the answer to the current search and days gave; null until it arrives. */
+  /** The count the answer to the current search, days, staff and kind gave; null until it arrives. */
   @state() private found: number | null = null;
   @state() private more = false;
   @state() private listLoading: "list" | "more" | null = null;
@@ -237,14 +236,16 @@ export class TillFindBillScreen extends LitElement {
         { signal: controller.signal },
       );
       if (controller !== this.#owedController) return;
+      const pageRowFocused =
+        more && this.shadowRoot?.activeElement?.hasAttribute("data-page-row") === true;
       const shown = new Set(more ? this.owed.map((row) => row.workingOrderId) : []);
-      this.owed = [
-        ...(more ? this.owed : []),
-        ...result.rows.filter((row) => !shown.has(row.workingOrderId)),
-      ];
+      const added = result.rows.filter((row) => !shown.has(row.workingOrderId));
+      this.owed = [...(more ? this.owed : []), ...added];
       this.#owedPage = page;
       this.owedTotal = result.total;
       this.owedMore = (page + 1) * result.pageSize < result.total;
+      if (pageRowFocused)
+        void this.#focusAfterPage(new Set(added.map((row) => row.workingOrderId)));
     } catch {
       if (controller !== this.#owedController) return;
       this.owedError = more ? "more" : "list";
@@ -255,6 +256,20 @@ export class TillFindBillScreen extends LitElement {
     } finally {
       if (controller === this.#owedController) this.owedLoading = false;
     }
+  }
+  async #focusAfterPage(added: Set<string>): Promise<void> {
+    await this.updateComplete;
+    const menu = this.renderRoot.querySelector<HTMLElement>(
+      '[data-sheet="owed-strip"] [role="menu"]',
+    );
+    if (!menu) return;
+    const bills = [...menu.querySelectorAll<HTMLButtonElement>("[data-bill]")];
+    const target =
+      bills.find((bill) => added.has(bill.dataset.bill!)) ??
+      (menu.querySelector("[data-page-row]") ? undefined : bills.at(-1));
+    if (!target) return;
+    // A busy till disables every bill, and a disabled one cannot take focus.
+    (target.disabled ? menu : target).focus();
   }
   #billText(row: BillRow, timeZone: string): string {
     const place =
@@ -285,10 +300,7 @@ export class TillFindBillScreen extends LitElement {
   }
   #owedFailure() {
     return html`<p role="alert" class="error">${label("load_failed")}</p>
-      <wt-button
-        variant="secondary"
-        data-owed-retry
-        @click=${() => void this.#loadOwed(this.owedError === "more")}
+      <wt-button variant="secondary" data-owed-retry @click=${() => void this.#loadOwed()}
         >${label("retry")}</wt-button
       >`;
   }
@@ -301,7 +313,9 @@ export class TillFindBillScreen extends LitElement {
     if (this.owed.length === 0) return nothing;
     const owed = this.owed.filter((row) => row.partyId !== null);
     const counter = this.owed.filter((row) => row.partyId === null);
-    const last = [...owed, ...counter].at(-1);
+    const failed = this.owedError === "more";
+    const pageRow = failed || this.owedMore;
+    const last = pageRow ? undefined : [...owed, ...counter].at(-1);
     const group = (rows: BillRow[], counterOrders: boolean, heading: string) =>
       rows.length === 0
         ? nothing
@@ -326,23 +340,24 @@ export class TillFindBillScreen extends LitElement {
       title: countText(this.owedTotal, "find_page.bills_open", "find_page.bills_open_one"),
       detail: this.#billText(this.owed[0]!, timeZone),
       heading: label("unpaid_and_counter_orders"),
-      rows: html`<div role="menu" aria-label=${label("unpaid_and_counter_orders")}>
+      rows: html`<div role="menu" tabindex="-1" aria-label=${label("unpaid_and_counter_orders")}>
           ${group(owed, false, t("find_bill.unpaid"))}${group(counter, true, label("counter_orders"))}
+          ${
+            pageRow
+              ? findBillPageRow({
+                  failed,
+                  loading: this.owedLoading,
+                  read: () => void this.#loadOwed(true),
+                })
+              : nothing
+          }
         </div>
         ${
-          this.owedError === "more"
-            ? html`<div class="sheet-more" data-keep-open>${this.#owedFailure()}</div>`
-            : this.owedMore
-              ? html`<div class="sheet-more" data-keep-open>
-                  <wt-button
-                    variant="secondary"
-                    data-owed-more
-                    ?loading=${this.owedLoading}
-                    @click=${() => void this.#loadOwed(true)}
-                    >${label("show_more")}</wt-button
-                  >
-                </div>`
-              : nothing
+          failed
+            ? html`<div class="sheet-more">
+                <p role="alert" class="error">${label("load_failed")}</p>
+              </div>`
+            : nothing
         }`,
     });
   }
@@ -442,6 +457,7 @@ export class TillFindBillScreen extends LitElement {
       const options = await this.api.findBillOptions({ signal: controller.signal });
       if (generation !== this.#optionsGeneration || !this.active || !this.isConnected) return;
       this.options = options;
+      if (!options.transactionStaff.some(({ id }) => id === this.staffId)) this.staffId = undefined;
       void this.#read();
     } catch {
       if (generation === this.#optionsGeneration && this.active && this.isConnected)
@@ -581,7 +597,7 @@ export class TillFindBillScreen extends LitElement {
       { key: "any", label: label("any_staff") },
       ...(this.options?.transactionStaff ?? []).map(({ id, name }) => ({ key: id, label: name })),
     ];
-    const kindLabel = (kind: string) => label(kind === "any" ? "any_type" : kind);
+    const kindLabel = (kind: string) => label(kind === "any" ? "any_kind" : kind);
     const chosenStaff = staff.find((choice) => choice.key === (this.staffId ?? "any"));
     return html`${findBillChip({
       name: "staff",
@@ -593,7 +609,7 @@ export class TillFindBillScreen extends LitElement {
     })}${findBillChip({
       name: "kind",
       label: fill(label("kind_chip"), { kind: kindLabel(this.kind) }),
-      heading: label("type"),
+      heading: label("kind"),
       chosen: this.kind,
       choices: kinds.map((kind) => ({ key: kind, label: kindLabel(kind) })),
       choose: (kind) => this.#setKind(kind),
@@ -621,38 +637,14 @@ export class TillFindBillScreen extends LitElement {
     return fill(label("paid_custom"), { from: dayText(this.dateFrom), to: dayText(this.dateTo) });
   }
   #daysChip() {
-    const chosen = this.dates.preset;
-    return html`<wt-row-actions
-      class="chip"
-      data-days
-      bottom-sheet
-      sheet-variant="menu"
-      label=${fill(label("days_chip"), { dates: label(chosen) })}
-      sheet-heading=${label("dates")}
-    >
-      <span slot="trigger"
-        >${label(chosen)}<wt-icon name="chevron-down" aria-hidden="true"></wt-icon
-      ></span>
-      <div role="menu" aria-label=${label("dates")}>
-        ${presets.map(
-          (preset, index) =>
-            html`<button
-              type="button"
-              role="menuitemradio"
-              data-row-choice
-              data-preset=${preset}
-              aria-checked=${preset === chosen ? "true" : "false"}
-              @click=${() => this.#setDates(preset)}
-            >
-              <wt-menu-row
-                label=${label(preset)}
-                .check=${preset === chosen}
-                ?divider=${index < presets.length - 1}
-              ></wt-menu-row>
-            </button>`,
-        )}
-      </div>
-    </wt-row-actions>`;
+    return findBillChip({
+      name: "days",
+      label: fill(label("days_chip"), { dates: label(this.dates.preset) }),
+      heading: label("dates"),
+      chosen: this.dates.preset,
+      choices: presets.map((preset) => ({ key: preset, label: label(preset) })),
+      choose: (preset) => this.#setDates(preset),
+    });
   }
   #dateFields() {
     if (this.dates.preset !== "custom") return nothing;

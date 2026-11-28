@@ -48,7 +48,7 @@ describe.each(["light", "dark"] as const)("Find a bill %s", (theme) => {
                             departedAt: "2026-10-15T21:30:00Z",
                           }),
                         ],
-                        2,
+                        51,
                       )
                     : {
                         ...listPage(
@@ -94,7 +94,7 @@ describe.each(["light", "dark"] as const)("Find a bill %s", (theme) => {
         await userEvent.keyboard("{Escape}");
         await vi.waitFor(() => expect(popup().matches(":popover-open")).toBe(false));
       };
-      const days = () => el.shadowRoot!.querySelector("wt-row-actions[data-days]")!;
+      const days = () => el.shadowRoot!.querySelector('wt-row-actions[data-sheet="days"]')!;
       const choose = async (preset: string) => {
         await userEvent.click(days().shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
         await vi.waitFor(() =>
@@ -103,7 +103,7 @@ describe.each(["light", "dark"] as const)("Find a bill %s", (theme) => {
           ),
         );
         await expectNoA11yViolations(host);
-        await userEvent.click(days().querySelector<HTMLElement>(`[data-preset="${preset}"]`)!);
+        await userEvent.click(days().querySelector<HTMLElement>(`[data-choice="${preset}"]`)!);
       };
       await vi.waitFor(() => expect(shown()).toHaveLength(1));
       await vi.waitFor(() =>
@@ -115,6 +115,7 @@ describe.each(["light", "dark"] as const)("Find a bill %s", (theme) => {
       expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
       expect(shown()[0]!.textContent).toContain(transactionRow().customerName!);
       await expectNoA11yViolations(host);
+      expect(el.shadowRoot!.querySelector('[role="menuitem"][data-owed-more]')).not.toBeNull();
       for (const name of ["refunds-strip", "owed-strip", "staff", "kind"]) await openAndCheck(name);
       await choose("custom");
       await vi.waitFor(() =>

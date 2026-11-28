@@ -1,5 +1,6 @@
 import { css, html, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
+import { fill, t } from "../i18n/t.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -61,9 +62,13 @@ export const findBillSheetStyles = css`
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .strip [data-row-choice]:disabled {
+    color: var(--wt-color-text-muted);
+    background: transparent;
+    cursor: not-allowed;
+  }
 `;
 
-/** A rounded chip whose menu sheet offers one choice, checked, each choice reading the list again. */
 export function findBillChip<Key extends string>(options: {
   name: string;
   label: string;
@@ -106,7 +111,6 @@ export function findBillChip<Key extends string>(options: {
   </wt-row-actions>`;
 }
 
-/** A lifted strip, a count over its first row, opening a menu sheet of the rows it counts. */
 export function findBillStrip(options: {
   name: string;
   title: string;
@@ -119,7 +123,7 @@ export function findBillStrip(options: {
     data-sheet=${options.name}
     bottom-sheet
     sheet-variant="menu"
-    label=${`${options.title} ${options.detail}`}
+    label=${fill(t("find_page.strip_label"), { title: options.title, detail: options.detail })}
     sheet-heading=${options.heading}
   >
     <span slot="trigger"
@@ -149,5 +153,27 @@ export function findBillSheetRow(
     @click=${open}
   >
     <wt-menu-row label=${label} ?divider=${divider}></wt-menu-row>
+  </button>`;
+}
+
+/** Show more, or Retry once a later page fails: one element, so focus stays on it across the change. */
+export function findBillPageRow(options: { failed: boolean; loading: boolean; read: () => void }) {
+  return html`<button
+    type="button"
+    role="menuitem"
+    data-row-choice
+    data-keep-open
+    data-page-row
+    ?data-owed-more=${!options.failed}
+    ?data-owed-retry=${options.failed}
+    aria-disabled=${options.loading ? "true" : "false"}
+    aria-busy=${options.loading ? "true" : "false"}
+    @click=${() => {
+      if (!options.loading) options.read();
+    }}
+  >
+    <wt-menu-row
+      label=${t(options.failed ? "find_page.retry" : "find_page.show_more")}
+    ></wt-menu-row>
   </button>`;
 }

@@ -8,6 +8,7 @@ import {
   PHONE_FONT,
   resetPage,
   textRects,
+  tokenColour,
 } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import {
@@ -20,7 +21,7 @@ import {
   transactionRow,
 } from "../../test/find-bill-fixtures.js";
 import type { TillApi } from "../api/client.js";
-import type { TransactionRow } from "../api/find-bill-types.js";
+import type { BillRow, TransactionRow } from "../api/find-bill-types.js";
 const modules = import.meta.glob("./till-find-bill-screen.ts");
 type Screen = HTMLElement & {
   api: TillApi;
@@ -82,7 +83,7 @@ async function type(el: Screen, value: string) {
 }
 const daysMenu = (el: Screen) =>
   el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
-    "wt-row-actions[data-days]",
+    'wt-row-actions[data-sheet="days"]',
   )!;
 async function choose(el: Screen, preset: string) {
   const menu = daysMenu(el);
@@ -91,7 +92,7 @@ async function choose(el: Screen, preset: string) {
   await vi.waitFor(() =>
     expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true),
   );
-  await userEvent.click(menu.querySelector<HTMLElement>(`[data-preset="${preset}"]`)!);
+  await userEvent.click(menu.querySelector<HTMLElement>(`[data-choice="${preset}"]`)!);
 }
 type Sheet = HTMLElement & { updateComplete: Promise<unknown> };
 const sheetOf = (el: Screen, name: string) =>
@@ -266,8 +267,8 @@ it.each([
   expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe(chip);
   expect(topBar(el).subtitle).toBe(subtitle);
   expect(daysMenu(el).shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
-  const rows = [...daysMenu(el).querySelectorAll<HTMLElement>("[data-preset]")];
-  expect(rows.map((r) => r.dataset.preset)).toEqual([
+  const rows = [...daysMenu(el).querySelectorAll<HTMLElement>("[data-choice]")];
+  expect(rows.map((r) => r.dataset.choice)).toEqual([
     "today",
     "yesterday",
     "business-day",
@@ -277,7 +278,7 @@ it.each([
     "any",
   ]);
   expect(rows.filter((r) => r.getAttribute("aria-checked") === "true")).toHaveLength(1);
-  const checked = rows.find((r) => r.dataset.preset === preset)!;
+  const checked = rows.find((r) => r.dataset.choice === preset)!;
   expect(checked.getAttribute("aria-checked")).toBe("true");
   expect((checked.querySelector("wt-menu-row") as HTMLElement & { check: boolean }).check).toBe(
     true,
@@ -640,7 +641,7 @@ it("sets a row's time on its first line beside the place, pads its label and dra
   const tag = getComputedStyle(sale.querySelector("[data-tag]")!);
   expect([tag.paddingTop, tag.paddingBottom]).toEqual(["1px", "1px"]);
   const chevron = el
-    .shadowRoot!.querySelector("[data-days]")!
+    .shadowRoot!.querySelector('[data-sheet="days"]')!
     .querySelector('wt-icon[name="chevron-down"]')!
     .getBoundingClientRect();
   expect([chevron.width, chevron.height]).toEqual([16, 16]);
@@ -1028,7 +1029,7 @@ it("draws a line between the Days sheet's rows, and none under the last", async 
   const menu = daysMenu(el);
   await menu.updateComplete;
   await userEvent.click(menu.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
-  const rows = [...menu.querySelectorAll<HTMLElement>("[data-preset] > wt-menu-row")];
+  const rows = [...menu.querySelectorAll<HTMLElement>("[data-choice] > wt-menu-row")];
   await vi.waitFor(() => expect(rows.at(-2)!.hasAttribute("divider")).toBe(true));
   const lines = rows.map((r) => getComputedStyle(r).borderBottomWidth);
   expect(lines).toEqual([...Array(rows.length - 1).fill("1px"), "0px"]);
@@ -1302,6 +1303,39 @@ it.each([
     expect(requests(fetcher)[2]!.searchParams.has(param)).toBe(false);
   },
 );
+it.each([
+  ["no longer lists", [{ id: "staff-3", name: "New starter" }], null, "Any staff"],
+  ["still lists", billOptions.transactionStaff, "staff-2", "Former worker"],
+] as const)(
+  "a new API context that %s the chosen staff member reads with the staff its chip shows",
+  async (_, staff, staffId, chip) => {
+    const { el, fetcher } = await mount();
+    await ready(el);
+    await pick(el, "staff", "staff-2");
+    await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
+    expect(requests(fetcher)[1]!.searchParams.get("staffId")).toBe("staff-2");
+    await ready(el);
+    const next = findBillApi(async (url) =>
+      json(
+        url.pathname.endsWith("options")
+          ? { ...billOptions, transactionStaff: staff }
+          : url.pathname === "/api/bills"
+            ? listPage([])
+            : { ...listPage([transactionRow()]), dates: resolvedDates },
+      ),
+    );
+    el.api = next.api;
+    await vi.waitFor(() => expect(requests(next.fetcher)).toHaveLength(1));
+    expect(requests(next.fetcher)[0]!.searchParams.get("staffId")).toBe(staffId);
+    await ready(el);
+    const sheet = sheetOf(el, "staff")!;
+    await sheet.updateComplete;
+    expect(words(sheet.querySelector('[slot="trigger"]'))).toBe(chip);
+    expect(sheet.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute("aria-label")).toBe(
+      `${chip}, choose the staff`,
+    );
+  },
+);
 it("offers no Show more when every sale is shown, and says when nothing matches", async () => {
   const { el } = await mount(answering([transactionRow()], 1));
   await ready(el);
@@ -1359,6 +1393,10 @@ it("lists the refunds under way in a lifted strip whose sheet opens the one chos
     "chevron-right",
   );
   expect(strip.getAttribute("sheet-heading")).toBe("Refunds under way");
+  await strip.updateComplete;
+  expect(strip.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute("aria-label")).toBe(
+    "2 refunds under way, T/0013 · €15.00 waiting for the card company, open the list",
+  );
   expect(requests(fetcher, "/api/invoice-corrections")).toHaveLength(1);
   await openSheet(el, "refunds-strip");
   const button = el.shadowRoot!.querySelector<HTMLElement>('[data-correction="correction-1"]')!;
@@ -1598,6 +1636,42 @@ it.each([
   },
 );
 
+it.each([
+  ["owed-strip", "[data-bill]"],
+  ["refunds-strip", "[data-correction]"],
+])("paints the %s sheet's rows muted and untappable while the till is busy", async (name, rows) => {
+  const { el } = await mount(
+    findBillApi(
+      async (url) =>
+        json(
+          url.pathname.endsWith("options")
+            ? billOptions
+            : url.pathname === "/api/bills"
+              ? listPage([departed], 1)
+              : { ...listPage([transactionRow()]), dates: resolvedDates },
+        ),
+      [openCorrection()],
+    ),
+  );
+  await ready(el);
+  await openSheet(el, name);
+  const button = el.shadowRoot!.querySelector<HTMLButtonElement>(rows)!;
+  el.busy = true;
+  await el.updateComplete;
+  expect(button.disabled).toBe(true);
+  await userEvent.hover(button, { force: true });
+  expect(button.matches(":hover")).toBe(true);
+  const style = getComputedStyle(button);
+  expect([style.color, style.backgroundColor, style.cursor]).toEqual([
+    tokenColour(el.shadowRoot!, "--wt-color-text-muted"),
+    "rgba(0, 0, 0, 0)",
+    "not-allowed",
+  ]);
+  el.busy = false;
+  await el.updateComplete;
+  expect(getComputedStyle(button).color).toBe(tokenColour(el.shadowRoot!, "--wt-color-text"));
+});
+
 it("names the unpaid bills and counter orders in Spanish", async () => {
   const { el } = await mount(owedSource([departed, counterRow("held")]));
   setLocale("es-ES");
@@ -1614,6 +1688,11 @@ it("names the unpaid bills and counter orders in Spanish", async () => {
   );
   expect(el.shadowRoot!.querySelector("[data-strip-title]")!.textContent).toBe(
     "2 cuentas abiertas",
+  );
+  const strip = sheetOf(el, "owed-strip")!;
+  await strip.updateComplete;
+  expect(strip.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute("aria-label")).toBe(
+    "2 cuentas abiertas, T4 · Ana · Se fueron sin pagar el 15/10/2026 · Debe 30,00\u00a0€, abrir la lista",
   );
 });
 
@@ -1786,7 +1865,7 @@ it("reads the next page of unpaid bills and counter orders when more exist than 
   expect(el.shadowRoot!.querySelector('[data-bill="counter-51"]')).toBeNull();
   const strip = await openSheet(el, "owed-strip");
   const more = el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!;
-  expect(more.textContent!.trim()).toBe("Show more");
+  expect(rowLabel(more)).toBe("Show more");
   await userEvent.click(more);
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector('[role="alert"]')).not.toBeNull());
   expect(bills()).toHaveLength(50);
@@ -1805,6 +1884,121 @@ it("reads the next page of unpaid bills and counter orders when more exist than 
     "1",
     "1",
   ]);
+});
+
+it("reaches Show more and Retry from the keyboard, keeping the sheet open and focus in it", async () => {
+  let failMore = true;
+  const { el, fetcher } = await mount(pagedSource(() => !failMore));
+  await ready(el);
+  const bills = () => el.shadowRoot!.querySelectorAll("[data-bill]");
+  await vi.waitFor(() => expect(bills()).toHaveLength(50));
+  const strip = await openSheet(el, "owed-strip");
+  const focused = () => el.shadowRoot!.activeElement as HTMLElement | null;
+  await vi.waitFor(() => expect(focused()?.dataset.bill).toBe("counter-1"));
+  await userEvent.keyboard("{End}");
+  expect(focused()!.hasAttribute("data-owed-more")).toBe(true);
+  expect(focused()!.getAttribute("role")).toBe("menuitem");
+  expect(rowLabel(focused()!)).toBe("Show more");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(focused()?.hasAttribute("data-owed-retry")).toBe(true));
+  expect(rowLabel(focused()!)).toBe("Retry");
+  expect(isOpen(strip)).toBe(true);
+  expect(words(el.shadowRoot!.querySelector('[role="alert"]'))).toBe(
+    "The list could not be loaded. Try again.",
+  );
+  await userEvent.keyboard("{Home}");
+  expect(focused()?.dataset.bill).toBe("counter-1");
+  await userEvent.keyboard("{End}");
+  expect(focused()?.hasAttribute("data-owed-retry")).toBe(true);
+  failMore = false;
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(focused()?.dataset.bill).toBe("counter-51"));
+  expect(isOpen(strip)).toBe(true);
+  expect(el.shadowRoot!.querySelector("[data-owed-more], [data-owed-retry]")).toBeNull();
+  expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+  expect(requests(fetcher, "/api/bills").map((url) => url.searchParams.get("page"))).toEqual([
+    "0",
+    "1",
+    "1",
+  ]);
+});
+
+const partyBill = (index: number) =>
+  billRow({
+    workingOrderId: `party-${index}`,
+    partyId: `party-${index}`,
+    partyName: "Ana",
+    tables: ["T4"],
+    label: null,
+    state: "unpaid",
+    departedAt: "2026-10-15T21:30:00Z",
+  });
+const firstFifty = Array.from({ length: 50 }, (_, index) => counterOrder(index + 1));
+const pagesSource = (pages: Record<string, { rows: BillRow[]; total: number }>) =>
+  findBillApi(async (url) => {
+    if (url.pathname.endsWith("options")) return json(billOptions);
+    if (url.pathname !== "/api/bills")
+      return json({ ...listPage([transactionRow()]), dates: resolvedDates });
+    const page = url.searchParams.get("page")!;
+    return json(listPage(pages[page]!.rows, pages[page]!.total, Number(page)));
+  });
+async function pressPageRow(el: Screen, fetcher: ReturnType<typeof findBillApi>["fetcher"]) {
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-page-row]")).not.toBeNull());
+  const strip = await openSheet(el, "owed-strip");
+  const focused = () => el.shadowRoot!.activeElement as HTMLElement | null;
+  await userEvent.keyboard("{End}");
+  expect(focused()?.hasAttribute("data-page-row")).toBe(true);
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(requests(fetcher, "/api/bills")).toHaveLength(2));
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector('[data-page-row][aria-busy="true"]')).toBeNull(),
+  );
+  await el.updateComplete;
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  expect(isOpen(strip)).toBe(true);
+  return focused();
+}
+it.each([
+  [
+    "holding only bills already shown, while more remain, leaves focus on Show more",
+    { 0: { rows: firstFifty, total: 101 }, 1: { rows: firstFifty.slice(48), total: 101 } },
+    "[data-owed-more]",
+  ],
+  [
+    "arriving while more remain focuses its first new bill as the sheet draws it",
+    {
+      0: { rows: firstFifty, total: 101 },
+      1: { rows: [counterOrder(51), partyBill(1)], total: 101 },
+    },
+    '[data-bill="party-1"]',
+  ],
+  [
+    "that is the last and holds only bills already shown focuses the last bill as the sheet draws it",
+    {
+      0: { rows: [...firstFifty.slice(0, 49), partyBill(1)], total: 51 },
+      1: { rows: [partyBill(1)], total: 50 },
+    },
+    '[data-bill="counter-49"]',
+  ],
+])("a later page of bills %s", async (_, pages, target) => {
+  const { el, fetcher } = await mount(pagesSource(pages));
+  await ready(el);
+  const focused = await pressPageRow(el, fetcher);
+  expect(focused).toBe(el.shadowRoot!.querySelector(target));
+});
+it("keeps focus in the sheet when the last page of bills arrives while the till is busy", async () => {
+  const { el, fetcher } = await mount(
+    pagesSource({
+      0: { rows: firstFifty, total: 51 },
+      1: { rows: [firstFifty[49]!, counterOrder(51)], total: 51 },
+    }),
+  );
+  await ready(el);
+  el.busy = true;
+  await el.updateComplete;
+  const focused = await pressPageRow(el, fetcher);
+  expect(el.shadowRoot!.querySelector("[data-page-row]")).toBeNull();
+  expect(focused).toBe(el.shadowRoot!.querySelector('[data-sheet="owed-strip"] [role="menu"]'));
 });
 
 it("offers no Show more when every unpaid bill and counter order is shown", async () => {
@@ -1844,12 +2038,13 @@ it("marks Show more busy while unpaid bills and counter orders are read, and rea
   await vi.waitFor(() => expect(bills()).toHaveLength(50));
   await openSheet(el, "owed-strip");
   const more = el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!;
-  expect(more.hasAttribute("loading")).toBe(false);
+  expect(more.getAttribute("aria-busy")).toBe("false");
   await userEvent.click(more);
   await el.updateComplete;
-  expect(more.hasAttribute("loading")).toBe(true);
-  more.shadowRoot!.querySelector("button")!.click();
-  more.shadowRoot!.querySelector("button")!.click();
+  expect(more.getAttribute("aria-busy")).toBe("true");
+  expect(more.getAttribute("aria-disabled")).toBe("true");
+  more.click();
+  more.click();
   release();
   await vi.waitFor(() => expect(bills()).toHaveLength(51));
   expect(requests(fetcher, "/api/bills").map((url) => url.searchParams.get("page"))).toEqual([
