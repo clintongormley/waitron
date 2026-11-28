@@ -84,23 +84,19 @@ const gapOf = (el: TillTableOrderScreen, token: "--wt-space-1" | "--wt-space-2")
   return gap;
 };
 
-/** The last Serve button's foot stops --wt-space-1 above the bar's top, the dish's own line
- * showing whole below the top of the scroll area; Dish details may sit under the bar. */
+/** The whole box, which fits between the top of the scroll area and the bar, shows: its foot
+ * stops --wt-space-1 above the bar's top, its top below the scroll area's top. */
 function expectAboveBar(el: TillTableOrderScreen, host: HTMLElement, box: HTMLElement) {
   const top = barTop(el);
   const gap = gapOf(el, "--wt-space-1");
-  const serves = [...box.querySelectorAll("[data-sent-serve]")];
-  expect(serves.length).toBeGreaterThan(0);
-  const foot = serves.at(-1)!.getBoundingClientRect().bottom;
+  expect(box.querySelectorAll("[data-sent-serve]").length).toBeGreaterThan(0);
+  const { top: boxTop, bottom: foot } = box.getBoundingClientRect();
   expect(top - foot).toBeGreaterThanOrEqual(gap - 0.5);
   expect(top - foot).toBeLessThanOrEqual(gap + 1.5);
-  for (const serve of serves) expect(serve.getBoundingClientRect().bottom).toBeLessThanOrEqual(top);
-  const name = box.querySelector(".row-name")!.getBoundingClientRect();
-  expect(name.top).toBeGreaterThanOrEqual(host.getBoundingClientRect().top);
-  expect(name.bottom).toBeLessThanOrEqual(top);
+  expect(boxTop).toBeGreaterThanOrEqual(host.getBoundingClientRect().top + host.clientTop);
 }
 
-it("on a handheld turned sideways, a sent row opened low in the list brings its Serve buttons above the bar", async () => {
+it("on a handheld turned sideways, a sent row opened low in the list brings its whole box above the bar", async () => {
   const { el, host } = await onOrder(844, 390);
   const n = 4;
   await lastShowing(el, host, n);
@@ -182,7 +178,7 @@ describe("on a handheld turned sideways, with the strip the app leaves above the
     expect(name.top).toBeGreaterThanOrEqual(visibleTop(host));
   });
 
-  it("a one-line sent dish, opened low, still brings its Serve buttons above the bar", async () => {
+  it("a one-line sent dish, opened low, brings its whole box above the bar, its foot clear of it", async () => {
     const { el, host } = await onOrder(844, 390, dishes, head);
     const n = 4;
     await lastShowing(el, host, n);

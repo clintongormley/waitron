@@ -570,9 +570,11 @@ export class TillSentOrders extends LitElement {
     this.#releasePointer();
     if (this.#open.is(this.#opening, row.id)) void this.revealOpen();
   }
-  /** The opened row's last Serve button, else its box, once drawn, above the bar at the foot of the area the list scrolls in,
-   * though never its line above the area's top; the screen sets the clearances on its `opened-row`
-   * and `opened-serve` parts, and calls this again once it has measured a new bar. */
+  /** The opened row's box, once drawn, above the bar at the foot of the area the list scrolls in,
+   * by its last Serve button's clearance when it has one; a box too tall for that brings its last
+   * Serve button there instead, though never its line above the area's top. The screen sets the
+   * clearances on its `opened-row` and `opened-serve` parts, and calls this again once it has
+   * measured a new bar. */
   async revealOpen(): Promise<void> {
     await this.updateComplete;
     const box = this.renderRoot.querySelector("li[data-open]");
