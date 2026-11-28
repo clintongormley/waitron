@@ -494,3 +494,32 @@ it.each([
     expect(warning).not.toContain(CONNECTION_TEXT[lang].spaceRetry);
   },
 );
+
+it.each([
+  ["other-box-answers", "", "https://192.168.1.20:8080"],
+  ["other-box-answers", "?app=till", "https://192.168.1.20:8080/till/"],
+  ["ask-failed", "", "https://waitron.local:8080"],
+] as const)(
+  "while the venue-name watch reads %s, Continue%s goes to %s",
+  async (state, query, continueTo) => {
+    const f = await fixture();
+    const app = new Hono();
+    mountConnectionBootstrap(app, {
+      stateDir: f.stateDir,
+      hostnames: ["waitron.local"],
+      listIpv4: () => [],
+      now: () => now,
+      origins: ["http://192.168.1.20:8080"],
+      reachUrls: ["https://waitron.local:8080", "https://192.168.1.20:8080"],
+      onRepaired: async () => {},
+      log: () => {},
+      venueNameState: () => state,
+    });
+    const html = await (
+      await app.request(`http://192.168.1.20:8080/setup/connection${query}`)
+    ).text();
+    expect(html.match(/id="connection-continue" class="button" href="([^"]*)"/)?.[1]).toBe(
+      continueTo,
+    );
+  },
+);

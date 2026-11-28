@@ -998,7 +998,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           seams: {
             mdnsQuerySocket: querySocket,
             mdnsSocket: () => mdns.socket,
-            setupAskRandom: random,
+            venueNameAskRandom: random,
           },
         },
       );
@@ -1059,7 +1059,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           seams: {
             mdnsQuerySocket: querySocket,
             mdnsSocket: () => mdns.socket,
-            setupAskRandom: random,
+            venueNameAskRandom: random,
           },
         },
       );

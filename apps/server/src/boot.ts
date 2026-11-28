@@ -443,7 +443,8 @@ import {
 import { keepRunningDeclaration, keptDeclarationsReader } from "./keep-declaration.js";
 import {
   startMdnsResponder,
-  watchVenueNameInSetup,
+  VENUE_NAME_GIVE_WAY_AFTER_MS,
+  watchVenueName,
   type VenueNameState,
   type MdnsResponder,
   type MdnsSocket,
@@ -826,10 +827,15 @@ export interface StartServerSeams {
   declarationRoot?: string;
   /** The mDNS responder's socket; unset, the real multicast one. */
   mdnsSocket?: () => MdnsSocket;
-  /** The socket the setup start asks whether another box answers `waitron.local`. */
+  /**
+   * The socket a setup or pre-production main box's trading start asks whether another box answers
+   * `waitron.local`.
+   */
   mdnsQuerySocket?: () => MdnsQuerySocket;
-  /** Draws the setup start's delay between those asks; unset, `Math.random`. */
-  setupAskRandom?: () => number;
+  /** Draws the delay between those asks; unset, `Math.random`. */
+  venueNameAskRandom?: () => number;
+  /** The steady clock a pre-production main box times its give-way window on; unset, `performance.now`. */
+  venueNameClock?: () => number;
   /**
    * Resolves another box's name for the setup routes, adopt, the start check and the store pipe;
    * unset, `lookupBoxName`.
@@ -1330,7 +1336,8 @@ async function bootServer(
   // Help, guide pages and certificate downloads precede every mode-specific gate and SPA catch-all.
   // Machine discovery remains setup-only; the fallback CA does not certify operator TLS.
   let spare = false;
-  // Only setup mode runs a venue-name watch, and it starts after this mount.
+  // The certificate pages read the venue-name watch of the setup start or of a pre-production main
+  // box's full start, which starts after this mount.
   let readVenueNameState: () => VenueNameState = () => "not-asked";
   const fromBox = seams.requestProvenFromBox ?? requestProvenFromBox;
   mountDiscovery(
@@ -1714,11 +1721,11 @@ async function bootServer(
     const server = startListening({ ...config, tls }, app, now, log);
     attachRequestReceiveLimits(server as HttpsServer);
     undoOnFailure.push(() => closeListener(server));
-    const venueName = watchVenueNameInSetup({
+    const venueName = watchVenueName({
       hostname: BOX_HOSTNAME,
       devMode: config.devMode,
       httpHost: config.httpHost,
-      random: seams.setupAskRandom ?? Math.random,
+      random: seams.venueNameAskRandom ?? Math.random,
       makeSocket: seams.mdnsQuerySocket,
       ownAddresses: () => [...ownInterfaceAddresses(), ...(config.boxAddresses ?? [])],
     });
@@ -4789,13 +4796,40 @@ async function bootServer(
     ),
   );
 
+  // A stepdown closes the gate while admitted requests drain; tills must stop finding it then.
+  const answersVenueName = () =>
+    (acceptingSales && !handoverGate.isClosed() && !health.adminPaused?.()) ||
+    mainSilence?.state().silent === true;
+  let venueNameGivenWay = false;
+  const venueName =
+    config.environment === "production" || isMirror
+      ? undefined
+      : watchVenueName({
+          hostname: BOX_HOSTNAME,
+          devMode: config.devMode,
+          httpHost: config.httpHost,
+          random: seams.venueNameAskRandom ?? Math.random,
+          makeSocket: seams.mdnsQuerySocket,
+          ownAddresses: () => [...ownInterfaceAddresses(), ...(config.boxAddresses ?? [])],
+          giveWayAfterMs: VENUE_NAME_GIVE_WAY_AFTER_MS,
+          answering: answersVenueName,
+          now: seams.venueNameClock,
+          onChange: (state) => {
+            const gaveWay = state === "other-box-answers";
+            if (gaveWay === venueNameGivenWay) return;
+            venueNameGivenWay = gaveWay;
+            log("info", gaveWay ? "venue_name.given_way" : "venue_name.taken_back", {});
+          },
+        });
+  undoOnFailure.push(async () => venueName?.stop());
+  if (venueName !== undefined) readVenueNameState = venueName.state;
+  // It gives way only once asks it made while answering have kept hearing another box for the whole
+  // window, long enough for a box in setup mode beside it to have heard it and gone quiet if this box
+  // answered throughout; an ask that heard nobody ends that, and a failed ask changes nothing, so a
+  // failure never takes this box away from its tills.
+  const givenWay = () => venueName?.state() === "other-box-answers";
   const mdns = startMdnsResponder({
-    // A stepdown closes the gate while admitted requests drain; tills must stop finding it then.
-    names: () =>
-      (acceptingSales && !handoverGate.isClosed() && !health.adminPaused?.()) ||
-      mainSilence?.state().silent === true
-        ? ownAndVenueNames
-        : ownNameOnly,
+    names: () => (!givenWay() && answersVenueName() ? ownAndVenueNames : ownNameOnly),
     makeSocket: seams.mdnsSocket,
     devMode: config.devMode,
     httpHost: config.httpHost,
@@ -4891,8 +4925,13 @@ async function bootServer(
       settleRequests: settleManagementRequests,
       closePools: () => store.close(),
     },
-    mdns,
-    startLandingListener(landingHostFor(config, isMirror), log, declarationPages),
+    {
+      stop: async () => {
+        await venueName?.stop();
+        await mdns.stop();
+      },
+    },
+    startLandingListener(landingHostFor(config, isMirror), log, declarationPages, venueName?.state),
     isMirror ? promoteMirrorRun : undefined,
   );
   const stepDownDeps: StepDownDeps = {

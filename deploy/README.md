@@ -1040,8 +1040,9 @@ replaced (`restore.membership_invalid`, described under
 **`WAITRON_BOX_ADDRESSES`** is a comma-separated list of IPv4 literals that REPLACES interface
 sniffing in the server: the SANs in the leaf certificate it presents, the reach URLs and QR the
 setup wizard shows, the mDNS responder's answers, and the addresses a new box sends when it asks
-to join a main box (unset, that list is every interface address that is not loopback). The setup start's check for another box
-answering `waitron.local` counts both these and every interface address as this box's own. The
+to join a main box (unset, that list is every interface address that is not loopback). The check that a box in setup, or a
+pre-production main box that is trading, makes for another box answering `waitron.local` counts both
+these and every interface address as this box's own. The
 addresses `waitron.sh` prints on the console do not use it. Leave it empty on a
 real box — unset, the box advertises only its **default-route interface** (its real uplink), so the
 Docker bridge interfaces every box carries (`docker0`/`br-*`, on 172.x) are not advertised and

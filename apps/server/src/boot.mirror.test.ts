@@ -21,7 +21,7 @@ import {
   type Database,
   type VenueDatabase,
 } from "@waitron/db";
-import { MDNS_TTL_SECONDS } from "./box-lookup.js";
+import { MDNS_TTL_SECONDS, type MdnsQuerySocket } from "./box-lookup.js";
 import type { MainAskResult } from "./main-silence-watch.js";
 import { readNodeMode, setNodeMode, writeMirrorLink } from "@waitron/node-db";
 import { deletePairLinkTx, loadKeyRing, writePairLinkTx } from "@waitron/credentials";
@@ -926,6 +926,63 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
         await server.close();
       }
       expect(new Set(venueAnswers().map((a) => a.ttl))).toEqual(new Set([0]));
+    } finally {
+      await removeChart();
+    }
+  }, 60_000);
+
+  it("a mirror whose main box is silent answers the venue's name without asking who else does", async () => {
+    const removeChart = await holdMainBoxChart("mirror");
+    const { main, seam } = scriptedMainBox();
+    main.result = "unreachable";
+    const mdns = fakeMdnsSocket();
+    let asks = 0;
+    // Another box answers the venue's name on this network, as the main box itself would.
+    const querySocket = (): MdnsQuerySocket => {
+      let onResponse:
+        ((r: { answers: { name: string; type: string; data: unknown }[] }) => void) | undefined;
+      return {
+        on: ((event: string, handler: never) => {
+          if (event === "response") onResponse = handler;
+        }) as MdnsQuerySocket["on"],
+        query: () => {
+          asks += 1;
+          queueMicrotask(() =>
+            onResponse?.({ answers: [{ name: "waitron.local", type: "A", data: "192.0.2.50" }] }),
+          );
+        },
+        destroy: (cb) => cb?.(),
+      };
+    };
+    try {
+      const server = await startServer(
+        {
+          ...KEY_ENV,
+          WAITRON_VENUE_DIR: venueDir.mirror,
+          WAITRON_HTTP_HOST: "0.0.0.0",
+          WAITRON_HTTP_PORT: String(await freePort()),
+          WAITRON_MIGRATIONS_DIR: migrationsRoot,
+        },
+        {},
+        {
+          mdnsSocket: () => mdns.socket,
+          mdnsQuerySocket: querySocket,
+          venueNameAskRandom: () => 0,
+          ...seam,
+        },
+      );
+      try {
+        // Longer than an ask's two-second limit, so an ask started at boot would have finished.
+        await delay(2_500);
+        mdns.clear();
+        for (const name of ["box-3333.waitron.local", "waitron.local"]) mdns.query(name);
+        expect({ asks, answered: mdns.answered() }).toEqual({
+          asks: 0,
+          answered: ["box-3333.waitron.local", "waitron.local"],
+        });
+      } finally {
+        await server.close();
+      }
     } finally {
       await removeChart();
     }

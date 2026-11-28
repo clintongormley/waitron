@@ -661,12 +661,31 @@ page offers for download (#330); a person clicks past the browser's certificate 
 nothing in `apps/server` sets a `Strict-Transport-Security` header (`landing-listener.test.ts`
 pins its absence on the plain-HTTP page only, #290); or an operator gives the box a `WAITRON_TLS_*`
 pair from an authority the tills already trust (#141). Each matters only while the box answers
-`waitron.local` (`watchVenueNameInSetup` in `apps/server/src/mdns.ts`). The owner answered "y" to the watcher's "D plus B": accept the three ways as a deliberate
+`waitron.local` (`watchVenueName` in `apps/server/src/mdns.ts`). The owner answered "y" to the watcher's "D plus B": accept the three ways as a deliberate
 limit (D), and warn on the new box's certificate page (B). Since A947-SETUP-MODE-WARNING, a box with no node identity
 says not to install its certificate where the venue already has a Waitron server, and to switch to
 the spare instead. It says so over plain HTTP and HTTPS, on its certificate guide (in English and
 Spanish, before the first step) and on its connection page (in the page's language, beside the
 download). On a box in setup mode, the guide leaves it out while the box's latest ask heard another box answer `waitron.local`, since the guide then tells a person adding a spare that they do not need this certificate; a box showing its recovery page does not ask, so its guide always shows it (`apps/server/src/trust-page.ts`, `apps/server/src/connection-bootstrap-page.ts`).
+
+**A pre-production main box that is trading gives `waitron.local` way to another box; a production one keeps
+answering it, with no alert (watcher, 2026-11-28, A1648).** A pre-production main box that is
+trading runs the same ask as setup mode (`watchVenueName`, `apps/server/src/mdns.ts`), but stops
+answering `waitron.local` only once asks it made while answering have kept hearing another box for
+longer than the other box's slowest whole ask (`VENUE_NAME_GIVE_WAY_AFTER_MS`); it answers again
+when an ask hears nobody. A box in setup mode beside it hears it and goes quiet within that time,
+so the trading box keeps the name, unless it stopped answering between two of its asks. Of two
+trading boxes, the one already answering usually keeps it; when both make their deciding asks
+within one ask of each other, both go quiet until their next asks and the choice then starts
+again, so it can happen more than once; in a simulation about one start in four of two boxes
+switched on together did this. The cost: when a second box starts, both answer for up to about two
+minutes; the watcher accepted about 80 s (2026-11-28 19:43) before this was measured. Until it
+gives way it answers, and a failed ask changes nothing, so a failure never takes it away from its
+tills (lane A's choice, looser than setup mode's). While it has given way, its certificate guide and
+connection page send a person to its own address instead of `waitron.local`. A box in setup mode
+does the same on its connection page, as its certificate guide already did. Production boxes and
+spares never ask; a spare answers the name only while its main box is silent. A box in its waiting
+start answers the name without asking, in either environment.
 
 **`cloud/replacement.json` and `cloud/recovery.json` stay until a reset (owner, 2026-11-09).** They are not deleted when the replacement flow ends: every start resumes a completed replacement, and a later stop is recorded in it. The owner's answer: "option A — move the files only; both stay until a reset, as today." Since 2026-11-20 (CLOUD-RECONNECT-AFTER-REMOVAL, lane C's choice; kept by the watcher 2026-11-24, not asked): **Connect again** moves a completed `cloud/replacement.json` to a second name in the same folder (`replacement.json.set-aside-<time>`), so the next start does not bring back the forgotten Cloud venue; its contents still stay until a reset.
 

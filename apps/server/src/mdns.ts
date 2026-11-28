@@ -1,5 +1,10 @@
 import multicastDns from "multicast-dns";
-import { askedAndHeardOthers, MDNS_TTL_SECONDS, type MdnsQuerySocket } from "./box-lookup.js";
+import {
+  ASK_TIME_LIMIT_MS,
+  askedAndHeardOthers,
+  MDNS_TTL_SECONDS,
+  type MdnsQuerySocket,
+} from "./box-lookup.js";
 import type { Logger } from "./logger.js";
 import { isLoopbackHost } from "./primary-url.js";
 
@@ -203,8 +208,19 @@ export function startMdnsResponder(deps: MdnsDeps): MdnsResponder {
   };
 }
 
-export const SETUP_ASK_INTERVAL_MS = 30_000;
-export const SETUP_ASK_JITTER_MS = 10_000;
+export const VENUE_NAME_ASK_INTERVAL_MS = 30_000;
+export const VENUE_NAME_ASK_JITTER_MS = 10_000;
+
+/**
+ * Counted from the start of the first ask that heard the other box while this box answered. The
+ * other box's first ask to start after that one starts within an ask and its longest wait, and ends
+ * within another ask. So if this box answered all that time, a later ask this far on that still
+ * hears the other box shows it kept answering through a whole ask of its own, and a box in setup
+ * mode would have gone quiet. Whether this box answers is read only as each of its asks starts, so
+ * a pause between two of them goes unseen.
+ */
+export const VENUE_NAME_GIVE_WAY_AFTER_MS =
+  ASK_TIME_LIMIT_MS + VENUE_NAME_ASK_INTERVAL_MS + VENUE_NAME_ASK_JITTER_MS + ASK_TIME_LIMIT_MS;
 
 export interface VenueNameWatchDeps {
   hostname: string;
@@ -214,19 +230,35 @@ export interface VenueNameWatchDeps {
   random: () => number;
   makeSocket?: () => MdnsQuerySocket;
   ownAddresses?: () => string[];
+  /** Called with the new state each time an ask that ends before stop() changes it, a failed ask included. */
+  onChange?: (state: VenueNameState) => void;
+  /**
+   * The state becomes "other-box-answers" only at an ask starting at least this long after the
+   * first of a run of asks that each heard another box while this box answered; an ask that hears
+   * nobody ends the run, and failed asks are passed over. Unset, at the first ask that hears
+   * another box.
+   */
+  giveWayAfterMs?: number;
+  /**
+   * Whether this box answers the name now; an ask begun while it does not answers no one, so it
+   * starts no run of hearing asks and ends any. Unset, always.
+   */
+  answering?: () => boolean;
+  /** A steady clock for `giveWayAfterMs`; unset, `performance.now`. */
+  now?: () => number;
 }
 
 export type VenueNameState = "other-box-answers" | "no-other-box" | "not-asked" | "ask-failed";
 
 export interface VenueNameWatch {
-  /** `[hostname]` only while the last ask finished and heard no other box, else none. */
+  /** `[hostname]` only while the state is "no-other-box", else none. */
   names(): readonly string[];
   state(): VenueNameState;
   stop(): Promise<void>;
 }
 
 /** The random delay keeps two boxes switched on together from asking in step for ever. */
-export function watchVenueNameInSetup(deps: VenueNameWatchDeps): VenueNameWatch {
+export function watchVenueName(deps: VenueNameWatchDeps): VenueNameWatch {
   const { hostname } = deps;
   const answering: readonly string[] = [hostname];
   const silent: readonly string[] = [];
@@ -234,24 +266,45 @@ export function watchVenueNameInSetup(deps: VenueNameWatchDeps): VenueNameWatch 
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let inFlight: Promise<void> = Promise.resolve();
+  let heardSince: number | undefined;
+  const now = deps.now ?? (() => performance.now());
+  const stopping = new AbortController();
+  const become = (next: VenueNameState) => {
+    if (next === state) return;
+    state = next;
+    deps.onChange?.(next);
+  };
 
   const ask = async (): Promise<void> => {
+    const startedAt = now();
+    const wasAnswering = deps.answering?.() ?? true;
     try {
       const heardOthers = await askedAndHeardOthers(hostname, {
         makeSocket: deps.makeSocket,
         ownAddresses: deps.ownAddresses,
+        signal: stopping.signal,
       });
-      state = heardOthers ? "other-box-answers" : "no-other-box";
+      // An ask cut short by stop() heard too little to change what the box knows.
+      if (stopped) return;
+      if (!heardOthers) {
+        heardSince = undefined;
+        become("no-other-box");
+      } else {
+        if (!wasAnswering) heardSince = undefined;
+        else heardSince ??= startedAt;
+        if (heardSince !== undefined && startedAt - heardSince >= (deps.giveWayAfterMs ?? 0))
+          become("other-box-answers");
+      }
     } catch {
       // A failed ask is no evidence that the other box has gone.
-      if (state !== "other-box-answers") state = "ask-failed";
+      if (!stopped && state !== "other-box-answers") become("ask-failed");
     }
     if (stopped) return;
     timer = setTimeout(
       () => {
         inFlight = ask();
       },
-      SETUP_ASK_INTERVAL_MS + Math.floor(deps.random() * SETUP_ASK_JITTER_MS),
+      VENUE_NAME_ASK_INTERVAL_MS + Math.floor(deps.random() * VENUE_NAME_ASK_JITTER_MS),
     );
     timer.unref();
   };
@@ -265,6 +318,7 @@ export function watchVenueNameInSetup(deps: VenueNameWatchDeps): VenueNameWatch 
     async stop() {
       stopped = true;
       clearTimeout(timer);
+      stopping.abort();
       await inFlight;
     },
   };

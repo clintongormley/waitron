@@ -173,6 +173,21 @@ describe("lookupBoxName", () => {
     }
   });
 
+  it.each([
+    ["aborted while it waits", false],
+    ["aborted before it starts", true],
+  ])("an ask %s ends at once with what it heard and closes its socket", async (_label, before) => {
+    const fake = fakeSocket([]);
+    const controller = new AbortController();
+    if (before) controller.abort();
+    const started = Date.now();
+    const pending = askedAndHeardOthers(VENUE, { ...opts(fake, 3_000), signal: controller.signal });
+    controller.abort();
+    await expect(pending).resolves.toBe(false);
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(fake.isDestroyed()).toBe(true);
+  });
+
   it("refuses when the socket fails before anyone answers", async () => {
     const fake = fakeSocket([]);
     const pending = refusal(lookupBoxName(NAME, opts(fake, 60_000)));

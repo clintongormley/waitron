@@ -223,7 +223,7 @@ it("shows a QR only when one was rendered, and says nothing when there is none",
 
 it.each([
   ["plain", {}],
-  ["with the spare's lead line", { ownAddress: "https://192.168.1.50" }],
+  ["with the spare's lead line", { ownAddress: "https://192.168.1.50", notSetUp: true }],
   ["in setup mode", { notSetUp: true }],
 ])("calls it a box, never a server (%s)", (_name, extra) => {
   const html = renderTrustPage({ ...base, ...extra });
@@ -264,12 +264,13 @@ it("gives a safe device alternative when certificate removal or installation is 
 });
 
 describe("a page opened while another box answers waitron.local", () => {
+  const inSetup: TrustPageInput = { ...base, notSetUp: true };
   const LEAD =
     "Adding a spare? You don't need this box's certificate: open this address " +
     '(<a href="https://192.168.1.50">https://192.168.1.50</a>) and accept your browser\'s warning once.';
 
   it("leads with the spare's way in, above the certificate steps, and keeps those steps", () => {
-    const html = renderTrustPage({ ...base, ownAddress: "https://192.168.1.50" });
+    const html = renderTrustPage({ ...inSetup, ownAddress: "https://192.168.1.50" });
     expect(html).toContain(LEAD);
     expect(html.indexOf(LEAD)).toBeLessThan(
       html.indexOf("1. Remove this box’s previous certificate"),
@@ -281,7 +282,7 @@ describe("a page opened while another box answers waitron.local", () => {
   });
 
   it("sends the button and the first link to this box's own address, keeping waitron.local after it", () => {
-    const html = renderTrustPage({ ...base, ownAddress: "https://192.168.1.50" });
+    const html = renderTrustPage({ ...inSetup, ownAddress: "https://192.168.1.50" });
     expect(html).toContain('<a class="button" href="https://192.168.1.50">Continue to Waitron</a>');
     expect(html).toContain(
       '<ul><li><a href="https://192.168.1.50">https://192.168.1.50</a></li>' +
@@ -291,7 +292,7 @@ describe("a page opened while another box answers waitron.local", () => {
 
   it("gives the Spanish spare instructions and sends Continue to this box", () => {
     const ownAddress = "https://192.168.1.50";
-    const html = renderTrustPage({ ...base, locale: "es", ownAddress });
+    const html = renderTrustPage({ ...inSetup, locale: "es", ownAddress });
     const link = `<a href="${ownAddress}">${ownAddress}</a>`;
     expect(html).toContain(`<p>${TRUST_PAGE_WORDS.es.spareLead(link)}</p>`);
     expect(html).toContain(`<p>${TRUST_PAGE_WORDS.es.intro(true)}</p>`);
@@ -303,7 +304,7 @@ describe("a page opened while another box answers waitron.local", () => {
 
   it("keeps the till's path on this box's own address", () => {
     const html = renderTrustPage({
-      ...base,
+      ...inSetup,
       httpsUrl: "https://waitron.local:8080/till/",
       reachUrls: ["https://waitron.local:8080", "https://192.168.1.50:8080"],
       ownAddress: "https://192.168.1.50:8080",
@@ -315,7 +316,7 @@ describe("a page opened while another box answers waitron.local", () => {
 
   it("sends the lead line's link where Continue goes, naming the address", () => {
     const html = renderTrustPage({
-      ...base,
+      ...inSetup,
       httpsUrl: "https://waitron.local:8080/till/",
       reachUrls: ["https://waitron.local:8080", "https://192.168.1.50:8080"],
       ownAddress: "https://192.168.1.50:8080",
@@ -328,7 +329,7 @@ describe("a page opened while another box answers waitron.local", () => {
   it("makes the certificate a choice only after the lead line", () => {
     const SENTENCE =
       "install the Waitron secure certificate before entering passwords and sensitive information into this website:";
-    const led = renderTrustPage({ ...base, ownAddress: "https://192.168.1.50" });
+    const led = renderTrustPage({ ...inSetup, ownAddress: "https://192.168.1.50" });
     expect(led).toContain(`warning once.</p>\n<p>Otherwise, you need to ${SENTENCE}</p>`);
     const plain = renderTrustPage(base);
     expect(plain).toContain(`<p>You need to ${SENTENCE}</p>`);
@@ -336,9 +337,16 @@ describe("a page opened while another box answers waitron.local", () => {
   });
 
   it("escapes the address it leads with", () => {
-    const html = renderTrustPage({ ...base, ownAddress: 'https://x"<y' });
+    const html = renderTrustPage({ ...inSetup, ownAddress: 'https://x"<y' });
     expect(html).toContain('href="https://x&quot;&lt;y"');
     expect(html).not.toContain('https://x"<y');
+  });
+
+  it("on a box that is set up, sends Continue to its own address without the spare's lead", () => {
+    const html = renderTrustPage({ ...base, ownAddress: "https://192.168.1.50" });
+    expect(html).toContain('<a class="button" href="https://192.168.1.50">Continue to Waitron</a>');
+    expect(html).not.toContain("Adding a spare");
+    expect(html).toContain(`<p>${TRUST_PAGE_WORDS.en.intro(false)}</p>`);
   });
 
   it("is today's page when there is no own address to offer", () => {
