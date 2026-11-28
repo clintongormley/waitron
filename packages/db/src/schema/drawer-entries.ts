@@ -7,6 +7,7 @@ import { persons } from "./identity/persons.js";
 import { nodes } from "./nodes.js";
 import { printers } from "./printers.js";
 import { refunds } from "./refunds.js";
+import { waiterFloats } from "./waiter-floats.js";
 
 export const drawerEntries = table(
   "drawer_entries",
@@ -32,6 +33,9 @@ export const drawerEntries = table(
     billPaymentId: id("bill_payment_id"),
     refundId: id("refund_id"),
     firstCountId: id("first_count_id"),
+    waiterFloatId: id("waiter_float_id").references(() => waiterFloats.id, {
+      onDelete: "restrict",
+    }),
     facts: json<Record<string, string | number | boolean | null>>("facts"),
   },
   (t) => [
@@ -54,6 +58,7 @@ export const drawerEntries = table(
       (${t.billPaymentId} is not null) = (${t.kind} in ('cash_payment', 'card_payment'))
       and (${t.refundId} is not null) = (${t.kind} = 'cash_refund')
       and (${t.firstCountId} is not null) = (${t.kind} in ('recount', 'finish'))
+      and (${t.waiterFloatId} is null or ${t.kind} in ('cash_in', 'cash_out'))
     `,
     ),
     check(

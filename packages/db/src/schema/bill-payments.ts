@@ -17,6 +17,7 @@ import { devices } from "./devices.js";
 import { persons } from "./identity/persons.js";
 import { workingOrders } from "./orders.js";
 import { originChecks, saleSourceColumn } from "./origin.js";
+import { waiterFloats } from "./waiter-floats.js";
 
 export const billPaymentKind = enumType(["contribution", "share"]);
 export const billPaymentMethod = enumType(["cash", "card"]);
@@ -51,6 +52,9 @@ export const billPayments = table(
     remainingAfter: money("remaining_after"),
     state: billPaymentState("state").notNull(),
     requestedBy: id("requested_by").notNull(),
+    waiterFloatId: id("waiter_float_id").references(() => waiterFloats.id, {
+      onDelete: "restrict",
+    }),
     source: saleSourceColumn("source").notNull(),
     deviceId: id("device_id").references(() => devices.id, { onDelete: "restrict" }),
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
@@ -88,6 +92,7 @@ export const billPayments = table(
     check("bill_payments_kind_ck", enumCheck(t.kind)),
     ...originChecks("bill_payments", t.source, t.deviceId),
     check("bill_payments_method_ck", enumCheck(t.method)),
+    check("bill_payments_waiter_float_ck", sql`${t.waiterFloatId} is null or ${t.method} = 'cash'`),
     check("bill_payments_state_ck", enumCheck(t.state)),
     check(
       "bill_payments_share_of_ck",

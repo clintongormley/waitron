@@ -9,7 +9,13 @@ import { selectOrderInvoice } from "./invoice-selection.js";
 import { reopenedChainIds } from "./reopened-bills.js";
 import { hasInvoice } from "./sent-order-open.js";
 import { and, eq, sql } from "drizzle-orm";
-import { refunds as refundRows, billPayments, withTransaction, workingOrders } from "@waitron/db";
+import {
+  refunds as refundRows,
+  billPayments,
+  openWaiterFloat,
+  withTransaction,
+  workingOrders,
+} from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import {
   AppError,
@@ -575,6 +581,7 @@ export async function beginBillPayment(
   if (state === "pending") await prepareIssueClock(tx, cfg, pinnedAt(deps.clock, reading));
   const slipWanted =
     state === "pending" && (await readerSlipWanted(tx, cfg, req.printCardSlip, deps.readerId));
+  const float = req.method === "cash" ? await openWaiterFloat(tx, operator.personId) : undefined;
   const [payment] = await tx
     .insert(billPayments)
     .values({
@@ -590,6 +597,7 @@ export async function beginBillPayment(
       ownReceipt: req.ownReceipt === true,
       state,
       requestedBy: operator.personId,
+      waiterFloatId: float?.id,
       source: cfg.origin.source,
       deviceId: cfg.origin.deviceId,
       receivedAt: state === "received" ? reading.instant.toISOString() : null,
@@ -739,7 +747,7 @@ async function takeBillPaymentWithin(
       requestedBy: operator.personId,
     });
     await enqueueBillCardSlipDrawer(tx, cfg, payment.id, operator.personId, printers);
-  } else {
+  } else if (payment.waiterFloatId === null) {
     await enqueueBillPaymentDrawer(tx, cfg, payment.id, operator.personId, printers);
   }
   await recordBillDrawerPayment(tx, cfg, payment, printers);

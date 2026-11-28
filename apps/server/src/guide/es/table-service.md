@@ -47,6 +47,22 @@ caja asignada al cajón. Elige **Entrada** o **Salida**, indica el importe y el 
 **Añadir** o **Retirar** con el importe. Waitron registra el movimiento y abre el cajón. Si sigue
 cerrado, usa la llave.
 
+## Retirar y liquidar un fondo de cambio {#waiter-float}
+
+Si necesitas cambio, abre **Más** en una caja con cajón de efectivo y elige **Retirar fondo de
+cambio**. Comprueba el nombre del cajón, elige o introduce el importe y pulsa **Retirar**. Si el
+cajón sigue cerrado, usa la llave.
+
+Mientras tengas un fondo, guarda el efectivo que cobres a clientes, también cuando cobres en una
+caja. En **Más** puedes ver cuánto deberías tener desde cualquier dispositivo. Para retirar más
+cambio, elige **Añadir al fondo** en una caja. Si devuelves un pago cobrado en un fondo, entrega el
+efectivo desde el cajón de una caja.
+
+Antes de irte, elige **Liquidar** en una caja. Cuenta el efectivo que tienes, ponlo en el cajón y
+pulsa **Guardar recuento**. Comprueba la diferencia y, si hace falta, elige **Volver a contar** una
+vez. Pulsa **Terminar** para registrar lo que has devuelto y liquidar el fondo. Si sales después
+de guardar el recuento, elige **Liquidar** en una caja asignada al mismo cajón para continuar.
+
 ## Cerrar un cajón de efectivo {#close-drawer}
 
 En una caja asignada al cajón, abre **Más** y elige **Cerrar cajón**. Si no se abre, usa la

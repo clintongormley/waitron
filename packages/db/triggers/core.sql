@@ -86,6 +86,7 @@ BEGIN
       OR (old.state = 'pending' AND new.state = 'received' AND old.method = 'card'))
     AND new.tendered IS old.tendered
     AND new.requested_by IS old.requested_by
+    AND new.waiter_float_id IS old.waiter_float_id
     AND new.source IS old.source
     AND new.device_id IS old.device_id
     AND new.created_at IS old.created_at
@@ -112,6 +113,26 @@ BEFORE DELETE ON bill_payments
 FOR EACH ROW
 BEGIN
   SELECT raise(abort, 'a bill payment is never deleted');
+END;
+--> statement-breakpoint
+CREATE TRIGGER waiter_floats_guard_update
+BEFORE UPDATE ON waiter_floats
+FOR EACH ROW
+BEGIN
+  SELECT raise(abort, 'waiter float cannot make that change')
+  WHERE old.settled_at IS NOT NULL
+    OR new.id IS NOT old.id
+    OR new.person_id IS NOT old.person_id
+    OR new.opened_at IS NOT old.opened_at
+    OR (old.first_count IS NOT NULL AND new.first_count IS NOT old.first_count)
+    OR (old.recount IS NOT NULL AND new.recount IS NOT old.recount);
+END;
+--> statement-breakpoint
+CREATE TRIGGER waiter_floats_no_delete
+BEFORE DELETE ON waiter_floats
+FOR EACH ROW
+BEGIN
+  SELECT raise(abort, 'a waiter float is never deleted');
 END;
 --> statement-breakpoint
 CREATE TRIGGER sale_settlements_check_coverage

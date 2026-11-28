@@ -464,6 +464,7 @@ export async function recordBillDrawerPayment(
   payment: PaymentRow,
   printers: PrinterLookup,
 ): Promise<void> {
+  if (payment.waiterFloatId !== null) return;
   const drawer = await resolveDrawerAssignment(printers);
   if (drawer === undefined) return;
   await appendDrawerEntry(tx, {

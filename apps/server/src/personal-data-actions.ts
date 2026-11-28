@@ -9,10 +9,11 @@ import {
   receiptReprints,
   sales,
   saleVoids,
+  waiterFloats,
   type Database,
 } from "@waitron/db";
 import { jsonFile, type PersonalDataFile, type PersonalDataPart } from "@waitron/module";
-import { centsToDecimal } from "@waitron/shared";
+import { centsToDecimal, subtractDecimal } from "@waitron/shared";
 
 // The actions part reads in its own short withWriteLock turns after the snapshot. Each
 // turn leaves change delivery alone so a download can still run on a full disk.
@@ -233,6 +234,19 @@ export function actionsPersonalData(
                 .where(eq(receiptReprints.personId, person))
                 .orderBy(asc(receiptReprints.requestedAt), asc(receiptReprints.id)),
             );
+            const floats = await db.withWriteLock(() =>
+              db
+                .select({
+                  openedAt: waiterFloats.openedAt,
+                  settledAt: waiterFloats.settledAt,
+                  firstCount: waiterFloats.firstCount,
+                  recount: waiterFloats.recount,
+                  expected: waiterFloats.expectedAtSettlement,
+                })
+                .from(waiterFloats)
+                .where(eq(waiterFloats.personId, person))
+                .orderBy(asc(waiterFloats.openedAt), asc(waiterFloats.id)),
+            );
             if (
               rows.voids.length === 0 &&
               rows.refunds.length === 0 &&
@@ -240,7 +254,8 @@ export function actionsPersonalData(
               openings.length === 0 &&
               entries.length === 0 &&
               payments.length === 0 &&
-              reprints.length === 0
+              reprints.length === 0 &&
+              floats.length === 0
             )
               return [];
             const saleIds = [
@@ -354,6 +369,22 @@ export function actionsPersonalData(
               sale: sale(row.saleId).number,
               at: row.at,
             }));
+            const floatActions = floats.map(
+              ({ openedAt, settledAt, firstCount, recount, expected }) => ({
+                openedAt,
+                settledAt,
+                firstCount: firstCount === null ? null : centsToDecimal(firstCount),
+                recount: recount === null ? null : centsToDecimal(recount),
+                expected: expected === null ? null : centsToDecimal(expected),
+                difference:
+                  expected === null
+                    ? null
+                    : subtractDecimal(
+                        centsToDecimal((recount ?? firstCount)!),
+                        centsToDecimal(expected),
+                      ),
+              }),
+            );
             return [
               jsonFile("actions.json", {
                 counts: {
@@ -363,6 +394,7 @@ export function actionsPersonalData(
                   drawerEntries: drawerMoves.length,
                   billPayments: billsPaid.length,
                   receiptReprints: receiptCopies.length,
+                  ...(floatActions.length > 0 ? { waiterFloats: floatActions.length } : {}),
                 },
                 voids,
                 refunds,
@@ -370,6 +402,7 @@ export function actionsPersonalData(
                 drawerEntries: drawerMoves,
                 billPayments: billsPaid,
                 receiptReprints: receiptCopies,
+                ...(floatActions.length > 0 ? { waiterFloats: floatActions } : {}),
               }),
             ];
           };

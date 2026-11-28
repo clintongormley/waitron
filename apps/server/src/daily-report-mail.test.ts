@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import {
   appendDrawerEntry,
@@ -185,4 +185,40 @@ it("emails drawer counts and differences even on a day without sales", async () 
   expect(en).not.toContain("Later drawer");
   expect(en).toContain("https://box.test/sales");
   expect(es).toContain("https://box.test/sales");
+});
+
+it("lists who still held a float at the business day boundary", async () => {
+  const venue = await provisionBillVenue(suite.db);
+  await withTransaction(suite.db, async (tx) => {
+    const [manager, late, early, nextDay] = await seedPersons(tx, [
+      { displayName: "Manager", email: "manager@example.test", role: "manager" },
+      { displayName: "Returned late", role: "staff" },
+      { displayName: "Returned early", role: "staff" },
+      { displayName: "Started later", role: "staff" },
+    ]);
+    const drawer = await createPrinter(tx, {
+      name: "Drawer",
+      transport: "network_tcp",
+      host: "drawer.test",
+      hasCashDrawer: true,
+    });
+    tx.run(sql`insert into waiter_floats (id, person_id, opened_at, settled_at,
+      settlement_drawer_id, first_count, expected_at_settlement) values
+      ('late', ${late!.id}, '2026-10-12T12:00:00.000Z', '2026-10-13T05:00:00.000Z', ${drawer.id}, 5000, 5000),
+      ('early', ${early!.id}, '2026-10-12T12:00:00.000Z', '2026-10-13T02:00:00.000Z', ${drawer.id}, 5000, 5000)`);
+    tx.run(sql`insert into waiter_floats (id, person_id, opened_at) values
+      ('next', ${nextDay!.id}, '2026-10-13T03:00:00.000Z')`);
+    await tx.update(persons).set({ locale: "en-GB" }).where(eq(persons.id, manager!.id));
+    await saveSettings(tx, DAILY_REPORT_MAIL_SETTINGS, {
+      doc: { enabled: true, recipientIds: [manager!.id] },
+      expectedRevision: 0,
+      personId: null,
+    });
+    await queueDailyReportMail(tx, businessDay, now);
+  });
+  const { deps, sent } = mailPass(venue.cfg.nodeId);
+  await runMailPass(deps);
+  expect(sent[0]?.text).toContain("Open waiter floats\nReturned late");
+  expect(sent[0]?.text).not.toContain("Returned early");
+  expect(sent[0]?.text).not.toContain("Started later");
 });

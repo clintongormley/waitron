@@ -666,6 +666,22 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "That payment is no longer on this bill. Reload the bill and try again",
     es: "Ese pago ya no está en esta cuenta. Vuelve a cargar la cuenta e inténtalo de nuevo",
   },
+  "waiter_float.changed": {
+    en: "Your float changed. Go back to More and open it again.",
+    es: "Tu fondo de cambio ha cambiado. Vuelve a Más y ábrelo de nuevo.",
+  },
+  "waiter_float.count_started": {
+    en: "You saved a count for this float. Go back to More and choose Settle to finish.",
+    es: "Ya guardaste el recuento de este fondo. Vuelve a Más y elige Liquidar para terminar.",
+  },
+  "waiter_float.settle_at_original_drawer": {
+    en: "Finish this float at the drawer where you saved the count{printer}.",
+    es: "Termina de liquidar este fondo en el cajón donde guardaste el recuento{printer}.",
+  },
+  "waiter_float.refund_at_till": {
+    en: "Use a till with a cash drawer to give this refund.",
+    es: "Usa una caja con cajón de efectivo para hacer esta devolución.",
+  },
   "bill.refund_exceeds_payment": {
     en: "That is more than can be refunded from this payment. A tip is refunded only with the whole payment",
     es: "Es más de lo que se puede devolver de este pago. La propina solo se devuelve con el pago entero",
@@ -1246,6 +1262,7 @@ export function codeMessage(
     dishName?: unknown;
     dishNames?: unknown;
     invoiceNumber?: unknown;
+    printer?: unknown;
     finalMoneyLeft?: unknown;
     finalNotFullyPaid?: unknown;
     reopenBill?: unknown;
@@ -1286,6 +1303,10 @@ export function codeMessage(
   // Object.prototype member under a bare lookup.
   const entry = Object.hasOwn(CODE_MESSAGES, code) ? CODE_MESSAGES[code]! : GENERIC;
   const message = pickLocale(entry, locale);
+  if (code === "waiter_float.settle_at_original_drawer")
+    return message.replace("{printer}", () =>
+      typeof params?.printer === "string" ? ` (${params.printer})` : "",
+    );
   if (code === "ticket.already_started" || code === "ticket.already_fired")
     return named(
       typeof params?.stationName === "string" ? params.stationName : "",

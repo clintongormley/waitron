@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "ff5122ac-cb50-4f3f-87fa-229cc52fcdb1",
+  "id": "168a96e7-774d-4137-acfc-bc20f4bb55ad",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -7276,6 +7276,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "waiter_float_id": {
+          "name": "waiter_float_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "facts": {
           "name": "facts",
           "type": "text",
@@ -7309,6 +7316,19 @@
         }
       },
       "foreignKeys": {
+        "drawer_entries_waiter_float_id_waiter_floats_id_fk": {
+          "name": "drawer_entries_waiter_float_id_waiter_floats_id_fk",
+          "tableFrom": "drawer_entries",
+          "tableTo": "waiter_floats",
+          "columnsFrom": [
+            "waiter_float_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
         "drawer_entries_printer_id_printers_id_fk": {
           "name": "drawer_entries_printer_id_printers_id_fk",
           "tableFrom": "drawer_entries",
@@ -7410,11 +7430,122 @@
         },
         "drawer_entries_target_ck": {
           "name": "drawer_entries_target_ck",
-          "value": "\n      (\"drawer_entries\".\"bill_payment_id\" is not null) = (\"drawer_entries\".\"kind\" in ('cash_payment', 'card_payment'))\n      and (\"drawer_entries\".\"refund_id\" is not null) = (\"drawer_entries\".\"kind\" = 'cash_refund')\n      and (\"drawer_entries\".\"first_count_id\" is not null) = (\"drawer_entries\".\"kind\" in ('recount', 'finish'))\n    "
+          "value": "\n      (\"drawer_entries\".\"bill_payment_id\" is not null) = (\"drawer_entries\".\"kind\" in ('cash_payment', 'card_payment'))\n      and (\"drawer_entries\".\"refund_id\" is not null) = (\"drawer_entries\".\"kind\" = 'cash_refund')\n      and (\"drawer_entries\".\"first_count_id\" is not null) = (\"drawer_entries\".\"kind\" in ('recount', 'finish'))\n      and (\"drawer_entries\".\"waiter_float_id\" is null or \"drawer_entries\".\"kind\" in ('cash_in', 'cash_out'))\n    "
         },
         "drawer_entries_amount_ck": {
           "name": "drawer_entries_amount_ck",
           "value": "\n      typeof(\"drawer_entries\".\"amount\") = 'integer'\n      and (\"drawer_entries\".\"kind\" not in ('cash_payment', 'card_payment', 'cash_in') or \"drawer_entries\".\"amount\" > 0)\n      and (\"drawer_entries\".\"kind\" not in ('cash_refund', 'cash_out') or \"drawer_entries\".\"amount\" < 0)\n    "
+        }
+      }
+    },
+    "waiter_floats": {
+      "name": "waiter_floats",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "opened_at": {
+          "name": "opened_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "settlement_drawer_id": {
+          "name": "settlement_drawer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "first_count": {
+          "name": "first_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "recount": {
+          "name": "recount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "expected_at_settlement": {
+          "name": "expected_at_settlement",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "settled_at": {
+          "name": "settled_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "waiter_floats_open_person_key": {
+          "name": "waiter_floats_open_person_key",
+          "columns": [
+            "person_id"
+          ],
+          "isUnique": true,
+          "where": "\"waiter_floats\".\"settled_at\" is null"
+        }
+      },
+      "foreignKeys": {
+        "waiter_floats_person_id_persons_id_fk": {
+          "name": "waiter_floats_person_id_persons_id_fk",
+          "tableFrom": "waiter_floats",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "waiter_floats_settlement_drawer_id_printers_id_fk": {
+          "name": "waiter_floats_settlement_drawer_id_printers_id_fk",
+          "tableFrom": "waiter_floats",
+          "tableTo": "printers",
+          "columnsFrom": [
+            "settlement_drawer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "waiter_floats_counts_ck": {
+          "name": "waiter_floats_counts_ck",
+          "value": "(\"waiter_floats\".\"first_count\" is null or (typeof(\"waiter_floats\".\"first_count\") = 'integer' and \"waiter_floats\".\"first_count\" >= 0))\n        and (\"waiter_floats\".\"recount\" is null or (typeof(\"waiter_floats\".\"recount\") = 'integer' and \"waiter_floats\".\"recount\" >= 0 and \"waiter_floats\".\"first_count\" is not null))"
+        },
+        "waiter_floats_settlement_ck": {
+          "name": "waiter_floats_settlement_ck",
+          "value": "(\"waiter_floats\".\"settled_at\" is null and \"waiter_floats\".\"expected_at_settlement\" is null)\n        or (\"waiter_floats\".\"settled_at\" is not null and \"waiter_floats\".\"settlement_drawer_id\" is not null and \"waiter_floats\".\"first_count\" is not null\n          and typeof(\"waiter_floats\".\"expected_at_settlement\") = 'integer' and \"waiter_floats\".\"expected_at_settlement\" >= 0)"
         }
       }
     },
@@ -8818,6 +8949,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "waiter_float_id": {
+          "name": "waiter_float_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "source": {
           "name": "source",
           "type": "text",
@@ -8895,6 +9033,19 @@
         }
       },
       "foreignKeys": {
+        "bill_payments_waiter_float_id_waiter_floats_id_fk": {
+          "name": "bill_payments_waiter_float_id_waiter_floats_id_fk",
+          "tableFrom": "bill_payments",
+          "tableTo": "waiter_floats",
+          "columnsFrom": [
+            "waiter_float_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
         "bill_payments_device_id_devices_id_fk": {
           "name": "bill_payments_device_id_devices_id_fk",
           "tableFrom": "bill_payments",
@@ -8966,6 +9117,10 @@
         "bill_payments_method_ck": {
           "name": "bill_payments_method_ck",
           "value": "\"bill_payments\".\"method\" in ('cash', 'card')"
+        },
+        "bill_payments_waiter_float_ck": {
+          "name": "bill_payments_waiter_float_ck",
+          "value": "\"bill_payments\".\"waiter_float_id\" is null or \"bill_payments\".\"method\" = 'cash'"
         },
         "bill_payments_state_ck": {
           "name": "bill_payments_state_ck",

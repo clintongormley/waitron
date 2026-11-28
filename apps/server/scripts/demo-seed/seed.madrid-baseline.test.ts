@@ -469,6 +469,7 @@ const ADDED_TABLES = [
   "document_delivery_sequences",
   "document_page_reprints",
   "drawer_entries",
+  "waiter_floats",
   "verifactu_series_conflicts",
   "handover_activations",
   "handover_return_batches",
@@ -3507,6 +3508,23 @@ for (const locale of ["en", "es"] as const) {
           ...table.foreignKeys.map((key) => ({ ...key, id: key.id + columns.length })),
         ];
       }
+      const billPayments = expected[phase].tables.bill_payments!;
+      billPayments.columns.splice(
+        billPayments.columns.findIndex((column) => column.name === "requested_by") + 1,
+        0,
+        { name: "waiter_float_id", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+      );
+      billPayments.foreignKeys.push({
+        id: billPayments.foreignKeys.length,
+        seq: 0,
+        table: "waiter_floats",
+        from: "waiter_float_id",
+        to: "id",
+        on_update: "NO ACTION",
+        on_delete: "RESTRICT",
+        match: "NONE",
+      });
+      for (const row of Object.values(billPayments.rows)) row.waiter_float_id = null;
       const adjustmentKeys = expected[phase].tables.adjustments!;
       adjustmentKeys.foreignKeys = [
         {

@@ -60,6 +60,11 @@ export const CORE_OWN_CLASSIFICATION: readonly ClassifiedTable[] = [
   ),
   classify("ticket_items", "ledger", LEDGER),
   appendOnly("drawer_entries", "ledger", "cash and card movements recorded against a drawer"),
+  classify(
+    "waiter_floats",
+    "ledger",
+    "cash held by a waiter, with the saved counts and settlement",
+  ),
   classify("drawer_opens", "ledger", LEDGER),
   classify("purchase_invoices", "ledger", LEDGER),
   classify("purchase_invoice_vat", "ledger", LEDGER),

@@ -3,13 +3,18 @@ import { eq } from "drizzle-orm";
 import {
   appendDrawerEntry,
   drawerEntries,
+  drawerOpens,
   finishDrawerClose,
+  openWaiterFloat,
   persons,
   readDrawerClose,
   readHistoryNodes,
   recountDrawer,
   saveDrawerCount,
+  settleWaiterFloat,
+  waiterFloatSummary,
   withTransaction,
+  withdrawWaiterFloat,
   type Transaction,
 } from "@waitron/db";
 import { authorize, type Authorization } from "@waitron/identity";
@@ -37,9 +42,15 @@ import {
 import { requestCfg } from "./request-config.js";
 import type { Run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
-import { assertStillSignedIn, canonicaliseUuid, requireSession } from "./till-session.js";
+import {
+  assertRequestDevice,
+  assertStillSignedIn,
+  canonicaliseUuid,
+  requireSession,
+} from "./till-session.js";
 
 const DRAWER_CLOSE = "/api/drawer/close";
+const WAITER_FLOAT = "/api/waiter-float";
 
 function invalidField(field: string): never {
   throw new AppError("drawer.close_invalid_field", { field });
@@ -161,6 +172,87 @@ export function mountDrawerApi(app: Hono, deps: TillApiDeps, log: Logger, run: R
       }),
     ),
   );
+
+  app.get(WAITER_FLOAT, (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { passive: true });
+      await assertRequestDevice(deps, c, session);
+      return c.json(
+        await withTransaction(deps.db, async (tx) => {
+          await assertStillSignedIn(tx, session);
+          const float = await openWaiterFloat(tx, session.personId);
+          return { float: float === undefined ? null : await waiterFloatSummary(tx, float) };
+        }),
+      );
+    }),
+  );
+
+  function onFloat(c: Context, action: "take" | "start" | "count" | "recount" | "finish") {
+    return onDrawer(c, async (tx, actor, body, lookup, { authorizedBy, viaOverride }) => {
+      const printerId = canonicaliseUuid(body.printerId) ?? invalidEntry("printerId");
+      if (printerId !== actor.printerId) throw new AppError("drawer.assignment_changed", {});
+      const floatId =
+        action === "take" && body.floatId === null
+          ? null
+          : (canonicaliseUuid(body.floatId) ?? invalidEntry("floatId"));
+      const startId =
+        action === "start"
+          ? (canonicaliseUuid(body.submissionId) ?? invalidEntry("submissionId"))
+          : undefined;
+      const prepare = async () => {
+        const reading = deps.clock.now();
+        await deps.backend.refuseUntilRecordable(tx, reading);
+        if ((await lookup("cash_drawer"))?.id !== printerId)
+          throw new AppError("drawer.no_printer", { deviceId: actor.deviceId });
+        if (action === "take" || action === "start")
+          await enqueueManualDrawerOpen(
+            tx,
+            requestCfg(deps.cfg, actor),
+            printerId,
+            actor.personId,
+            authorizedBy,
+            viaOverride,
+            startId,
+          );
+      };
+      if (action === "take") {
+        const submissionId = canonicaliseUuid(body.submissionId) ?? invalidEntry("submissionId");
+        const cents = decimalToCents(amount(body.amount, "amount", invalidEntry));
+        if (cents === 0) return invalidEntry("amount");
+        return withdrawWaiterFloat(tx, actor, { floatId, submissionId, cents }, prepare);
+      }
+      let replay = false;
+      if (startId !== undefined) {
+        const [earlier] = await tx.select().from(drawerOpens).where(eq(drawerOpens.id, startId));
+        if (earlier !== undefined) {
+          if (
+            earlier.reason !== "manual" ||
+            earlier.deviceId !== actor.deviceId ||
+            earlier.personId !== actor.personId ||
+            earlier.printerId !== printerId
+          )
+            throw new AppError("submission.id_reused", { submissionId: startId });
+          replay = true;
+        }
+      }
+      const change =
+        action === "count" || action === "recount"
+          ? { kind: action, cents: decimalToCents(amount(body.counted, "counted", invalidEntry)) }
+          : action === "start"
+            ? { kind: action, replay }
+            : { kind: action };
+      const result = await settleWaiterFloat(tx, actor, floatId!, change, prepare);
+      return "summary" in result
+        ? { ...result, timeZone: (await resolveVenueClock(tx, deps.cfg.nodeId)).timeZone }
+        : result;
+    });
+  }
+
+  app.post(`${WAITER_FLOAT}/take`, (c) => onFloat(c, "take"));
+  app.post(`${WAITER_FLOAT}/start`, (c) => onFloat(c, "start"));
+  app.post(`${WAITER_FLOAT}/count`, (c) => onFloat(c, "count"));
+  app.post(`${WAITER_FLOAT}/recount`, (c) => onFloat(c, "recount"));
+  app.post(`${WAITER_FLOAT}/finish`, (c) => onFloat(c, "finish"));
 
   app.get(DRAWER_CLOSE, (c) => onDrawer(c, (tx, actor) => readDrawerClose(tx, actor.printerId)));
   app.post(`${DRAWER_CLOSE}/count`, (c) =>

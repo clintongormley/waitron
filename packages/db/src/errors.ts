@@ -12,6 +12,10 @@ declare module "@waitron/shared" {
     "drawer.close_changed": Record<string, never>;
     "drawer.recount_unavailable": Record<string, never>;
     "drawer.close_invalid_amount": { field: "amountLeft" };
+    "waiter_float.changed": Record<string, never>;
+    "waiter_float.count_started": Record<string, never>;
+    "waiter_float.settle_at_original_drawer": { printer: string };
+    "submission.id_reused": { submissionId: string };
     /** A save named a revision that is no longer current. */
     "settings.out_of_date": { module: string; revision: number };
     /** A stored or offered settings document fails its definition. */

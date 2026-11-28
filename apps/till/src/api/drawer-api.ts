@@ -1,4 +1,4 @@
-import { AttendanceApi } from "./attendance-api.js";
+import { WaiterFloatApi } from "./waiter-float-api.js";
 import type { StaffMember } from "./device-session-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
 
@@ -49,7 +49,7 @@ export type FinishedDrawerClose = {
   slip: "queued" | "unavailable" | "already_closed";
 };
 
-export class DrawerApi extends AttendanceApi {
+export class DrawerApi extends WaiterFloatApi {
   readonly #request: TillRequest;
   constructor(request: TillRequest) {
     super(request);

@@ -1109,7 +1109,9 @@ CREATE TABLE `drawer_entries` (
 	`bill_payment_id` text,
 	`refund_id` text,
 	`first_count_id` text,
+	`waiter_float_id` text,
 	`facts` text,
+	FOREIGN KEY (`waiter_float_id`) REFERENCES `waiter_floats`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`printer_id`) REFERENCES `printers`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`node_id`) REFERENCES `nodes`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
@@ -1122,6 +1124,7 @@ CREATE TABLE `drawer_entries` (
       ("drawer_entries"."bill_payment_id" is not null) = ("drawer_entries"."kind" in ('cash_payment', 'card_payment'))
       and ("drawer_entries"."refund_id" is not null) = ("drawer_entries"."kind" = 'cash_refund')
       and ("drawer_entries"."first_count_id" is not null) = ("drawer_entries"."kind" in ('recount', 'finish'))
+      and ("drawer_entries"."waiter_float_id" is null or "drawer_entries"."kind" in ('cash_in', 'cash_out'))
     ),
 	CONSTRAINT "drawer_entries_amount_ck" CHECK(
       typeof("drawer_entries"."amount") = 'integer'
@@ -1133,6 +1136,25 @@ CREATE TABLE `drawer_entries` (
 CREATE UNIQUE INDEX `drawer_entries_printer_sequence_key` ON `drawer_entries` (`printer_id`,`sequence`);--> statement-breakpoint
 CREATE UNIQUE INDEX `drawer_entries_bill_payment_key` ON `drawer_entries` (`bill_payment_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `drawer_entries_refund_key` ON `drawer_entries` (`refund_id`);--> statement-breakpoint
+CREATE TABLE `waiter_floats` (
+	`id` text PRIMARY KEY NOT NULL,
+	`person_id` text NOT NULL,
+	`opened_at` text NOT NULL,
+	`settlement_drawer_id` text,
+	`first_count` integer,
+	`recount` integer,
+	`expected_at_settlement` integer,
+	`settled_at` text,
+	FOREIGN KEY (`person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`settlement_drawer_id`) REFERENCES `printers`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "waiter_floats_counts_ck" CHECK(("waiter_floats"."first_count" is null or (typeof("waiter_floats"."first_count") = 'integer' and "waiter_floats"."first_count" >= 0))
+        and ("waiter_floats"."recount" is null or (typeof("waiter_floats"."recount") = 'integer' and "waiter_floats"."recount" >= 0 and "waiter_floats"."first_count" is not null))),
+	CONSTRAINT "waiter_floats_settlement_ck" CHECK(("waiter_floats"."settled_at" is null and "waiter_floats"."expected_at_settlement" is null)
+        or ("waiter_floats"."settled_at" is not null and "waiter_floats"."settlement_drawer_id" is not null and "waiter_floats"."first_count" is not null
+          and typeof("waiter_floats"."expected_at_settlement") = 'integer' and "waiter_floats"."expected_at_settlement" >= 0))
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `waiter_floats_open_person_key` ON `waiter_floats` (`person_id`) WHERE "waiter_floats"."settled_at" is null;--> statement-breakpoint
 CREATE TABLE `drawer_opens` (
 	`id` text PRIMARY KEY NOT NULL,
 	`device_id` text,
@@ -1347,6 +1369,7 @@ CREATE TABLE `bill_payments` (
 	`remaining_after` integer,
 	`state` text NOT NULL,
 	`requested_by` text NOT NULL,
+	`waiter_float_id` text,
 	`source` text NOT NULL,
 	`device_id` text,
 	`created_at` text NOT NULL,
@@ -1356,6 +1379,7 @@ CREATE TABLE `bill_payments` (
 	`attestation_note` text,
 	`slip_wanted` integer DEFAULT false NOT NULL,
 	`own_receipt` integer DEFAULT false NOT NULL,
+	FOREIGN KEY (`waiter_float_id`) REFERENCES `waiter_floats`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`device_id`) REFERENCES `devices`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`working_order_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`requested_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
@@ -1364,6 +1388,7 @@ CREATE TABLE `bill_payments` (
 	CONSTRAINT "bill_payments_source_ck" CHECK("bill_payments"."source" in ('device', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')),
 	CONSTRAINT "bill_payments_source_device_ck" CHECK(("bill_payments"."source" = 'device') = ("bill_payments"."device_id" is not null)),
 	CONSTRAINT "bill_payments_method_ck" CHECK("bill_payments"."method" in ('cash', 'card')),
+	CONSTRAINT "bill_payments_waiter_float_ck" CHECK("bill_payments"."waiter_float_id" is null or "bill_payments"."method" = 'cash'),
 	CONSTRAINT "bill_payments_state_ck" CHECK("bill_payments"."state" in ('pending', 'received', 'failed', 'declined')),
 	CONSTRAINT "bill_payments_share_of_ck" CHECK(("bill_payments"."kind" = 'share') = ("bill_payments"."share_of" is not null) and ("bill_payments"."share_of" is null or "bill_payments"."share_of" >= 1)),
 	CONSTRAINT "bill_payments_amounts_ck" CHECK("bill_payments"."applied" >= 0 and "bill_payments"."tip" >= 0 and "bill_payments"."applied" + "bill_payments"."tip" > 0),
@@ -3049,6 +3074,7 @@ BEGIN
       OR (old.state = 'pending' AND new.state = 'received' AND old.method = 'card'))
     AND new.tendered IS old.tendered
     AND new.requested_by IS old.requested_by
+    AND new.waiter_float_id IS old.waiter_float_id
     AND new.source IS old.source
     AND new.device_id IS old.device_id
     AND new.created_at IS old.created_at
@@ -3075,6 +3101,26 @@ BEFORE DELETE ON bill_payments
 FOR EACH ROW
 BEGIN
   SELECT raise(abort, 'a bill payment is never deleted');
+END;
+--> statement-breakpoint
+CREATE TRIGGER waiter_floats_guard_update
+BEFORE UPDATE ON waiter_floats
+FOR EACH ROW
+BEGIN
+  SELECT raise(abort, 'waiter float cannot make that change')
+  WHERE old.settled_at IS NOT NULL
+    OR new.id IS NOT old.id
+    OR new.person_id IS NOT old.person_id
+    OR new.opened_at IS NOT old.opened_at
+    OR (old.first_count IS NOT NULL AND new.first_count IS NOT old.first_count)
+    OR (old.recount IS NOT NULL AND new.recount IS NOT old.recount);
+END;
+--> statement-breakpoint
+CREATE TRIGGER waiter_floats_no_delete
+BEFORE DELETE ON waiter_floats
+FOR EACH ROW
+BEGIN
+  SELECT raise(abort, 'a waiter float is never deleted');
 END;
 --> statement-breakpoint
 CREATE TRIGGER sale_settlements_check_coverage

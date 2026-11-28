@@ -4,8 +4,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import {
   CORE_MIGRATIONS,
+  billPayments,
   deviceProfiles,
   devices,
+  drawerEntries,
   drawerOpens,
   invoiceSeries,
   printers,
@@ -13,12 +15,21 @@ import {
   sales,
   refunds,
   tenders,
+  waiterFloats,
   withTransaction,
 } from "@waitron/db";
-import { seedDevice, seedNode, seedPerson, seedVenue } from "@waitron/db/testing/seed.js";
+import {
+  seedDevice,
+  seedNode,
+  seedPerson,
+  seedVenue,
+  seedWorkingOrder,
+} from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { deviceOrigin, jobOrigin } from "@waitron/shared";
 import { enqueueRefundDrawer } from "./receipt-print.js";
+import { systemClock } from "./till-backend.js";
+import { completeRefundReservation } from "./tender-refund-completion.js";
 import type { DeviceRequestConfig, OriginConfig } from "./trading-context.js";
 
 const store = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -132,6 +143,85 @@ async function empty() {
 }
 
 describe("settled-tender refund audited drawer", () => {
+  it.each(["bill", "tender"] as const)(
+    "returns cash from a float payment's %s refund only at a drawer",
+    async (kind) => {
+      const order = await seedWorkingOrder(store.db, { nodeId: cfg.nodeId, source: "dashboard" });
+      const [float] = await store.db
+        .insert(waiterFloats)
+        .values({ personId: PERSON, openedAt: AT })
+        .returning();
+      const [payment] = await store.db
+        .insert(billPayments)
+        .values({
+          workingOrderId: order.id,
+          submissionId: randomUUID(),
+          fingerprint: "float",
+          kind: "contribution",
+          method: "cash",
+          applied: 1000,
+          tendered: 1000,
+          state: "received",
+          requestedBy: PERSON,
+          ...cfg.origin,
+          receivedAt: AT,
+          waiterFloatId: float!.id,
+        })
+        .returning();
+      const target =
+        kind === "bill"
+          ? { billPaymentId: payment!.id, saleId: null, tenderId: null }
+          : {
+              saleId,
+              tenderId: (
+                await store.db
+                  .insert(tenders)
+                  .values({
+                    saleId,
+                    method: "cash",
+                    amount: 1000,
+                    settledAt: AT,
+                    billPaymentId: payment!.id,
+                  })
+                  .returning()
+              )[0]!.id,
+            };
+      const pending = await refund({ ...target, state: "pending", completedAt: null });
+      const complete = () =>
+        withTransaction(store.db, (tx) =>
+          completeRefundReservation(tx, {}, systemClock().now(), pending, {
+            openDrawer: (done, lookup) =>
+              enqueueRefundDrawer(tx, cfg, done.id, PERSON, AUTH, lookup),
+          }),
+        );
+      await store.db
+        .update(deviceProfiles)
+        .set({ capabilities: ["take-cash"] })
+        .where(eq(deviceProfiles.id, profileId));
+      await expect(complete()).rejects.toMatchObject({ code: "waiter_float.refund_at_till" });
+      expect(await store.db.select({ state: refunds.state }).from(refunds)).toEqual([
+        { state: "pending" },
+      ]);
+      expect(await store.db.select().from(drawerEntries)).toEqual([]);
+      await empty();
+      await store.db
+        .update(deviceProfiles)
+        .set({ capabilities: ["take-cash", "open-cash-drawer"] })
+        .where(eq(deviceProfiles.id, profileId));
+      expect((await complete()).state).toBe("completed");
+      expect(await store.db.select().from(drawerEntries)).toMatchObject([
+        {
+          printerId: drawerId,
+          kind: "cash_refund",
+          amount: -200,
+          refundId: pending.id,
+          waiterFloatId: null,
+        },
+      ]);
+      expect(await audits()).toMatchObject([{ printerId: drawerId }]);
+    },
+  );
+
   it("uses the drawer's profile default and records the original sale and refund", async () => {
     const row = await refund();
     await enqueue(row.id);

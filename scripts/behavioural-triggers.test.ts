@@ -120,6 +120,8 @@ const EXPECTED_TRIGGERS = [
   "day_cutover_changes_no_update",
   "bill_payments_guard_update",
   "bill_payments_no_delete",
+  "waiter_floats_guard_update",
+  "waiter_floats_no_delete",
   "device_profile_form_factor_locked",
   "devices_receipt_printer_kind_insert",
   "devices_receipt_printer_kind_update",

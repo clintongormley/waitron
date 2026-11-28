@@ -104,6 +104,7 @@ export class WtChoiceTile extends LitElement {
       >${this.selected ? html`<wt-icon name="choice-check" size="md"></wt-icon>` : nothing}</span
     >`;
     return html`<button
+      part="button"
       type="button"
       ?disabled=${this.disabled}
       aria-pressed=${this.variant === "tile" && checkPosition === "none" ? nothing : String(this.selected)}

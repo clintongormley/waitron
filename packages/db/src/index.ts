@@ -219,6 +219,13 @@ export {
 } from "./drawer-closes.js";
 export { appendDrawerEntry } from "./drawer-entries.js";
 export { drawerEntries } from "./schema/drawer-entries.js";
+export { waiterFloats } from "./schema/waiter-floats.js";
+export {
+  openWaiterFloat,
+  settleWaiterFloat,
+  waiterFloatSummary,
+  withdrawWaiterFloat,
+} from "./waiter-floats.js";
 export { drawerOpens } from "./schema/drawer-opens.js";
 export type { DrawerOpenReason } from "./schema/drawer-opens.js";
 export { incidents } from "./schema/incidents.js";

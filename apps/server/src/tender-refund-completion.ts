@@ -1,10 +1,11 @@
 import { eq } from "drizzle-orm";
-import { appendDrawerEntry, refunds, type Transaction } from "@waitron/db";
+import { appendDrawerEntry, billPayments, refunds, tenders, type Transaction } from "@waitron/db";
 import type { TrustedReading } from "@waitron/fiscal";
-import { centsToDecimal, readSaleOrigin, type NodeId } from "@waitron/shared";
+import { AppError, centsToDecimal, readSaleOrigin, type NodeId } from "@waitron/shared";
 import { recordManualRefund } from "@waitron/payments";
 import { printerLookup, resolveDrawerAssignment, type PrinterLookup } from "./receipt-print.js";
 import type { BillRefundDeps } from "./bill-refunds.js";
+import "./errors.js";
 
 type RefundRow = typeof refunds.$inferSelect;
 type RefundCompletion = {
@@ -90,7 +91,24 @@ async function recordCashDrawerRefund(
   printers: PrinterLookup,
 ): Promise<void> {
   const drawer = await resolveDrawerAssignment(printers);
-  if (drawer === undefined) return;
+  if (drawer === undefined) {
+    const paymentId =
+      refund.billPaymentId ??
+      (
+        await tx
+          .select({ id: tenders.billPaymentId })
+          .from(tenders)
+          .where(eq(tenders.id, refund.tenderId!))
+      )[0]?.id;
+    if (paymentId != null) {
+      const [payment] = await tx
+        .select({ floatId: billPayments.waiterFloatId })
+        .from(billPayments)
+        .where(eq(billPayments.id, paymentId));
+      if (payment?.floatId != null) throw new AppError("waiter_float.refund_at_till", {});
+    }
+    return;
+  }
   await appendDrawerEntry(tx, {
     nodeId: refund.nodeId,
     printerId: drawer.id,

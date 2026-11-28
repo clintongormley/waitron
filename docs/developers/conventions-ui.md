@@ -658,6 +658,9 @@ was (W100).
   `packages/layouts/src/device-profile.ts`). A handheld whose profile has it opens the drawer like a
   till; a till whose profile lacks it opens none, and so does a kitchen display, whatever its
   stored list names.
+- **Cash held in a waiter's float.** Taking cash with an open float credits the signed-in waiter
+  and skips the drawer entry and opening, including on a till. The till that refunds the payment
+  records the cash out of its own drawer and leaves the waiter's float balance as it was.
 - **The Open drawer button** (`POST /api/drawer/open`, `apps/server/src/till-drawer-and-cancel-routes.ts`) needs a
   signed-in session, and a session always belongs to a device. Deleting a device ends its
   sessions, so they answer `session.required`; a session left open on a device turned off outside
@@ -697,7 +700,7 @@ active printer's drawer for a manager holding both `hardware.manage` and `cash.d
 device behind it: its audit row names the printer and the manager and no device. The owner chose to
 leave it as it is (2026-10-02, B29).
 
-Printing never opens the cash drawer. A cash payment, or a card hand-keyed on a machine Waitron does
+Printing never opens the cash drawer. A cash payment taken for a drawer, or a card hand-keyed on a machine Waitron does
 not talk to (its slip is kept in the drawer, owner 2026-10-01), enqueues a separate audited `drawer`
 job; receipt jobs are `document` jobs and contain no drawer command. Drawer jobs cannot be manually
 resent. The receipt review reproduced a resent cash receipt opening the drawer without a new audit

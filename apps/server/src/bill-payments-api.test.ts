@@ -32,6 +32,7 @@ import {
   billPayments,
   deviceProfiles,
   devices,
+  drawerEntries,
   drawerOpens,
   invoiceSeries,
   printers,
@@ -1029,6 +1030,51 @@ describe("a contribution (design §8 test 2)", () => {
       cookie,
     );
   }
+
+  it("attributes both devices' cash to the waiter and skips the drawer on the till", async () => {
+    const floatId = randomUUID();
+    await inTx(async (tx) =>
+      tx.run(sql`insert into waiter_floats (id, person_id, opened_at)
+      values (${floatId}, ${venue.staffId}, '2026-09-27T12:00:00.000Z')`),
+    );
+    try {
+      const devices = [venue.deviceId, venue.handheldDeviceId];
+      const paymentIds = [];
+      const jobsBefore = drawerJobCount();
+      for (const cookie of [venue.cookie, venue.handheldCookie]) {
+        const paid = await cashTenOn(cookie);
+        expect(paid.status).toBe(200);
+        paymentIds.push(paymentIdOf(paid));
+      }
+      for (const [index, paymentId] of paymentIds.entries()) {
+        expect(
+          (await suite.db.select().from(billPayments).where(eq(billPayments.id, paymentId)))[0],
+        ).toMatchObject({ waiterFloatId: floatId, deviceId: devices[index] });
+        expect(
+          await suite.db
+            .select()
+            .from(drawerEntries)
+            .where(eq(drawerEntries.billPaymentId, paymentId)),
+        ).toEqual([]);
+        expect(
+          await suite.db.select().from(drawerOpens).where(eq(drawerOpens.billPaymentId, paymentId)),
+        ).toEqual([]);
+      }
+      expect(drawerJobCount()).toBe(jobsBefore);
+      expect(
+        await request("GET", "/api/waiter-float", undefined, venue.handheldCookie),
+      ).toMatchObject({
+        status: 200,
+        json: { float: { guestCash: "20.00", paymentCount: 2 } },
+      });
+    } finally {
+      await inTx(async (tx) =>
+        tx.run(sql`update waiter_floats set
+        settled_at = '2026-09-27T12:01:00.000Z', settlement_drawer_id = ${venue.printerId},
+        first_count = 0, expected_at_settlement = 0 where id = ${floatId}`),
+      );
+    }
+  });
 
   it("a cash bill payment from a device on the seeded handheld profile opens no drawer", async () => {
     const jobsBefore = drawerJobCount();
