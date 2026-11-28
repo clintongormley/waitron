@@ -26,9 +26,9 @@ to their own slices. Lane N's open #4581 changes sent rows. Build on main and ke
   `menusWithCopies`, `tabLineGross`, and the course and money formatters. Partial payments affect
   the existing amount due. Bill still shows the full charge.
 - [ ] Keep today's local row and foot estimates while a quote is pending or refused, using
-  `PartyBill.total` as their saved base. If a saved set menu exists, the switch stays available and
-  Bill shows matching saved rows and their total, captioned “Sent dishes” while a draft remains.
-  Courses remains usable, and Send can still proceed. When the active grouping has no set menu,
+  `PartyBill.total` as their saved base. If a saved set menu exists, the switch stays available. Bill includes every ordered dish,
+  including the current draft, and uses the same estimate as the foot until a matching quote
+  arrives. Unsent dishes carry “not sent yet”. Send can still proceed. When the active grouping has no set menu,
   show Courses alone and retain the existing inexact notice if needed. Any bill change starts on
   Courses. Use `d` 2 for the menu foot and the approved §2a view switch below the bill picker.
 - [ ] Put switch markup, token styles and the Comp choice in `screens/table-set-menu-views.ts`.
@@ -39,12 +39,11 @@ to their own slices. Lane N's open #4581 changes sent rows. Build on main and ke
   with `widgets/set-menu-bill-view.ts` for the disclosures, free and unsent places, note, rows and
   total. Register the shared `info` icon and rotate the existing down chevron to point up.
   Leave `data-draft-preview` unused.
-- [ ] The watcher put saved-menu Comp under **Comp the bill** (Lane E `questions.md`,
-  27 November 20:46 CET). Mock up a whole-bill choice that opens the current discount window and
-  named saved-menu choices that open the existing Comp window. On a bill with no saved set menu,
-  **Comp the bill** still opens today's discount window directly. Confirm both languages and coordinate
-  A1621 PR 6c's set-menu discount entry there. Take the chooser, a partly paid Bill and the
-  Courses estimate and Bill's sent-only fallback to the owner through the watcher before build.
+- [ ] The owner chose “Comp on the row (Recommended)” (watcher, 28 November 21:43 CET).
+  Put Comp where dish actions appear on saved set-menu rows in Bill and Courses. Leave the
+  fold button and the whole-bill discount action separate. Use the existing line adjustment
+  and its open-bill check. At 21:46 the owner asked for the total of all dishes ordered.
+  The watcher gets the English light Bill picture before the PR goes to Lane P.
 - [ ] Run red in `till-app-set-menus.test.ts`: a saved draft with a €14 menu and €2 extra shows
   +€2 in Courses and €16 in Bill and the foot. Hold an old reply across a bill or revision change
   and refuse the next one. Check the fallback, Send, and no read on a bill with no possible menu.
