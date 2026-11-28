@@ -3850,7 +3850,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
         expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("120.00"));
         expect(inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(true);
         const bar = dialog(el)!.shadowRoot!.querySelector<WtTopBar>("[data-quiet-pay] wt-top-bar")!;
-        expect(bar.backLabel).not.toBe(t("bill_pay.way_share"));
+        expect(bar.backLabel).not.toBe(t("bill_pay.share_back"));
         await press(el, '[data-quiet-pay-way="share"]');
         expect(text(inSplit(el, "wt-button[data-split-start]"))).toBe(
           `Start with Guest 1 · ${money("30.00")}`,

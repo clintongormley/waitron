@@ -971,6 +971,9 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
             .querySelector("[data-quiet-pay] wt-top-bar")!
             .shadowRoot!.querySelector<HTMLElement>(".back-label")!;
           expect(back.scrollWidth).toBeLessThanOrEqual(back.clientWidth);
+          const words = document.createRange();
+          words.selectNodeContents(back);
+          expect(new Set([...words.getClientRects()].map(({ top }) => top)).size).toBe(1);
           for (const each of [amount, list, controls])
             expect(each.right).toBeLessThanOrEqual(width);
           await expectNoA11yViolations(host);

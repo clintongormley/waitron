@@ -167,7 +167,7 @@ describe("till-bill-pay-dialog: Split equally on a table's Pay", () => {
     const el = await mount({ receiptGuests: 2 });
     await choose(el, "share");
     await splitAmong(el, 5);
-    expect(payTopBar(el).backLabel).toBe(t("bill_pay.way_share"));
+    expect(payTopBar(el).backLabel).toBe(t("bill_pay.share_back"));
 
     await back(payTopBar(el), el);
 

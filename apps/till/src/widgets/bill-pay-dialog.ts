@@ -1143,7 +1143,7 @@ export class TillBillPayDialog extends LitElement {
       title: sharePay ? shareTitle(this.#run, stillToPay) : t("action.pay"),
       subtitle: this.billName,
       back: sharePay
-        ? t("bill_pay.way_share")
+        ? t("bill_pay.share_back")
         : this.openingBack || this.tableName || t("action.back"),
       wrapBack: sharePay || this.openingBack !== "",
       close: () => (sharePay ? this.#openSplit() : this.#requestClose()),
