@@ -142,7 +142,8 @@ export async function placeBillDiscount(
   await tx.update(billDiscounts).set({ workingOrderId: billId }).where(eq(billDiscounts.id, id));
 }
 
-/** Puts dish or extra discount `id` on line `lineId`. */
+/** Puts discount `id`, held on a line (a dish's, an extra's, or a share of a bill, D8), on line
+ * `lineId`. */
 export async function placeLineDiscount(
   tx: Transaction,
   id: string,

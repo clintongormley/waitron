@@ -341,10 +341,11 @@ async function billNames(tx: Transaction, billIds: string[]): Promise<Map<string
 /**
  * Gives `sourceId` back what Pay for items' move to `billId` took of its whole-bill amounts, as the
  * items go back, working out no share: each goes back into the row it was shared from, or onto
- * `sourceId` when the move took all of that row. A copied percentage stays, for the abandoning of
- * `billId` to delete (`working_orders_abandoned_clears_bill_discounts`). Called by the move back
- * once its lines have crossed and before both bills are worked out again. An invoiced source is
- * refused before this runs (`tab.not_open`), so the share stays on `billId`.
+ * `sourceId` when that row is gone (the move took all of it, or it was removed since). A copied
+ * percentage stays, for the abandoning of `billId` to delete
+ * (`working_orders_abandoned_clears_bill_discounts`). Called by the move back once its lines have
+ * crossed and before both bills are worked out again. An invoiced source is refused before this
+ * runs (`tab.not_open`), so the share stays on `billId`.
  */
 export async function giveSharesBack(
   tx: Transaction,

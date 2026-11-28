@@ -362,7 +362,7 @@ describe("a bill of a Daily of Soup and Hake (14.00) and a Sea bass (19.00), who
     expect(await crystallised(other)).toBe("18.10");
   });
 
-  it("never raises a bill, nor leaves a share to ask about, when a cancel regroups the moved dishes", async () => {
+  it("never raises a bill when a cancel regroups the moved dishes at 10% or 96%, nor leaves a share to ask about but one larger than what the cancel left of its dishes", async () => {
     const raised = [];
     for (const percentBp of [1000, 9600])
       for (const there of [

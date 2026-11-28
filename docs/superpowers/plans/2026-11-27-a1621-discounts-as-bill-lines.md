@@ -275,11 +275,14 @@ Recommendations, each with why. None changes what the owner decided, except wher
   rule), is crystallised after the set menus' step and before the whole bill's, where the move
   worked it out (review of PR 4a, 2026-11-28: in the dishes' step a moved set menu's own 10% came
   after its share), and shows on the till as "Share of Table 4's 10%". When a regrouping deletes
-  the set-menu row a share is on, the share moves to whichever line now holding that row's dishes
-  charges most (the set-menu row holding one, or a dish in none), so a cancel never raises the bill
-  by losing it; it goes with its row only once none of that row's dishes is left. Likewise, when a
-  regrouping puts a dish holding a share into a set menu, the share moves to that set menu's row,
-  so the guest keeps it and nobody is asked whether it still applies.
+  the set-menu row a share is on, the share is spread over the lines now holding that row's dishes
+  (the set-menu row holding one, or a dish in none), dearest first, each taking only what it can
+  still take as the shown total works the bill's discounts out, so a cancel never raises the bill
+  by losing it; what none can take stays on the dearest, to be asked about. It goes with its row
+  only once none of that row's dishes is left on the bill, and a move or Pay for items that takes
+  every dish of such a row takes the row along. Likewise, when a regrouping puts a dish holding a
+  share into a set menu, the share moves to that set menu's row, so the guest keeps it and nobody
+  is asked whether it still applies while that row can take it.
   **Consequence for the watcher to weigh (possible question for the owner):** being on the item, a
   share goes when that item is cancelled, unlike a whole-bill amount, which a cancel never shrinks
   (Q2). Recommended: accept it as the literal reading of Q4 (the watcher cleared it, 12:52).
@@ -612,9 +615,9 @@ sees changes.
    quantity, price quantity, unit and total in cents, unit precision, and each line's bound-portion
    group when the bill has any, read by the caller) and its pending discounts (target, action,
    percentage or amount, origin, position). It works the discounts out in spec 7.2's order (extras,
-   then dishes and `bill_share` amounts, then set menus, then the bill; within a target Free first,
-   then by position), each on its target as the earlier ones left it. A line one discount prices at
-   two prices becomes two rows for the next, numbered after the bill's last line number, as
+   then dishes, then set menus, then `bill_share` amounts (D8), then the bill; within a target Free
+   first, then by position), each on its target as the earlier ones left it. A line one discount
+   prices at two prices becomes two rows for the next, numbered after the bill's last line number, as
    `splitLinesWithinOrder` numbers them (`rowsAfter` already simulates this,
    `apps/server/src/adjustment-bill-total.ts:115-134` (†)); 2b's test checks the numbers against the
    real split. A later discount on a line an earlier one split works out as 2b's copy on a split
@@ -946,23 +949,24 @@ mode, `into_new`, `into_existing` or `undo`:
 1. A dish or extra discount needs nothing (its bill is its line's, D3).
 2. (Line splits: 2b.)
 3. A whole-bill discount when dishes move: to a **new** bill, a percentage is copied (the source
-   keeps it) and an amount is split by what each bill charges after the move, before discounts (spec
-   6.4; the owner's 50.00/10.00 → 3.00 and 7.00); to an **existing** bill, the moved dishes' share
-   (a percentage worked out on them, an amount's share) becomes an amount on each moved line, origin
+   keeps it) and an amount is split by what each bill charges after the move, before discounts, the
+   new bill taking only what its lines can take, the rest staying on the source (spec 6.4; the
+   owner's 50.00/10.00 → 3.00 and 7.00); to an **existing** bill, the moved dishes' share (a
+   percentage worked out on them, an amount's share) becomes an amount on each moved line, origin
    `bill_share` (D8), the source's amount reduced by it; from several bills, D9.
 4. A set-menu discount whose set menu's every dish moved moves with them and attaches to the
    destination's set-menu row of the same type holding them, else stays with no row (spec 6.4's last
    paragraph); `resolveMoveLines` reads pending set-menu discounts beside today's.
 5. A merge is a move of every line into an existing bill.
 6. **Undo mode** (fresh read I-3), passed by the declined card's put-back (`movedItemsBack`,
-   `bill-payments.ts:2379-2410`, which moves the items back with `moveOrderLines` into the existing
-   source): no share is worked out. Before the move back, inside the put-back's own savepoint, the
-   Pay for items bill's copied whole-bill percentages are deleted, and each of its amounts is added
-   back to the row named by `shared_from` and deleted. An empty `shared_from` means the source's row
-   was written by an invoice made while the card was in the reader (`pay-for-items.ts:294-298`); the
-   source is then not open, `moveOrderLines` refuses the move back, the savepoint undoes the deletes,
-   and the items stay on their own bill with their share, to be paid there, as the put-back already
-   does for a source no longer open (`bill-payments.ts:2333-2339`).
+   `bill-payment-settlement.ts`, which moves the items back with `moveOrderLines` into the existing
+   source): no share is worked out. Once the lines have crossed back and before both bills are
+   worked out again, each of the Pay for items bill's whole-bill amounts goes back into the row
+   named by `shared_from`, or onto the source when that row is gone; a copied percentage stays for
+   the bill's abandoning to delete (`working_orders_abandoned_clears_bill_discounts`). A source
+   invoiced while the card was in the reader is no longer open, so `moveOrderLines` refuses the move
+   back first, and the items stay on their own bill with their share, as the put-back already does
+   for a source no longer open.
 
 **Tests (failing first).** With inserted rows: the owner's 50.00/10.00 example to a new bill (3.00
 and 7.00) and to an existing one (amounts on the two moved items adding to 3.00); 10% to a new bill

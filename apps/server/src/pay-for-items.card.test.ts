@@ -40,6 +40,7 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import type { Logger } from "./logger.js";
+import { lineIdOf } from "./testing/adjustment-venue.js";
 import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
 import { expectedDraftEditForTest, saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
@@ -140,21 +141,9 @@ async function someHamByReader(sourceId: string) {
   const body = await tartaByReaderBody(venue, sourceId);
   return sendItemsPayment(sourceId, {
     ...body,
-    picks: [{ lineId: await lineIdOf(sourceId, 2), quantity: "0.020" }],
+    picks: [{ lineId: await lineIdOf(venue, sourceId, 2), quantity: "0.020" }],
     applied: "0.40",
   });
-}
-
-async function lineIdOf(billId: string, lineNo: number): Promise<string> {
-  const [row] = await inTx(venue, (tx) =>
-    tx
-      .select({ id: workingOrderLines.id })
-      .from(workingOrderLines)
-      .where(
-        and(eq(workingOrderLines.workingOrderId, billId), eq(workingOrderLines.lineNo, lineNo)),
-      ),
-  );
-  return row!.id;
 }
 
 /** Prints the bill through the till's end-meal route, which places it. */
@@ -468,7 +457,10 @@ describe("A1515 pay for items on the card reader", () => {
     const sourceId = await coffeeAndTarta(true);
     const body = {
       ...(await tartaByReaderBody(venue, sourceId)),
-      picks: [{ lineId: await lineIdOf(sourceId, 1) }, { lineId: await lineIdOf(sourceId, 2) }],
+      picks: [
+        { lineId: await lineIdOf(venue, sourceId, 1) },
+        { lineId: await lineIdOf(venue, sourceId, 2) },
+      ],
       applied: "21.00",
     };
     const calls = venue.card.collectCalls.length;
@@ -657,7 +649,7 @@ describe("A1515 pay for items on the card reader", () => {
 
     const paid = await sendItemsPayment(sourceId, {
       ...(await tartaByReaderBody(venue, sourceId)),
-      picks: [{ lineId: await lineIdOf(sourceId, 1) }],
+      picks: [{ lineId: await lineIdOf(venue, sourceId, 1) }],
       applied: "3.00",
     });
 
@@ -809,7 +801,7 @@ describe("A1515 pay for items on the card reader", () => {
 
     const paid = await sendItemsPayment(sourceId, {
       ...body,
-      picks: [{ lineId: await lineIdOf(sourceId, 2), quantity: "0.025" }],
+      picks: [{ lineId: await lineIdOf(venue, sourceId, 2), quantity: "0.025" }],
       applied: "0.51",
     });
 
