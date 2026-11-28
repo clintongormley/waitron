@@ -6,7 +6,7 @@ import {
   type CustomerMenuStyle,
   type CustomerMenuStyleCommand,
 } from "@waitron/shared";
-import { and, eq, ne, isNull, or } from "drizzle-orm";
+import { and, eq, ne, isNotNull, isNull, or } from "drizzle-orm";
 import { foldName } from "./name-uniqueness.js";
 import { assertMenuWritable } from "./delete.js";
 import { refuseSetMenu } from "./set-menus.js";
@@ -68,7 +68,7 @@ export async function readCustomerMenuStyles(
   if (!defaultStyle) throw new AppError("menu.reset_required", { menuId });
   const users = await activeStyleUsers(tx);
   const defaultMenus = users
-    .filter(({ styleId, kind }) => styleId === null && kind === "menu")
+    .filter(({ styleId }) => styleId === null)
     .map(({ id, name }) => ({ id, name }));
   const affected = new Map<string, CustomerMenuStyle["affectedMenus"]>();
   for (const { id, name, styleId } of users) {
@@ -117,16 +117,19 @@ export async function writeCustomerMenuStyle(
 }
 
 function activeStyleUsers(tx: Transaction) {
-  return tx
-    .select({
-      id: menus.id,
-      name: menus.name,
-      styleId: menus.customerMenuStyleId,
-      kind: menus.kind,
-    })
-    .from(menus)
-    .where(eq(menus.active, true))
-    .orderBy(menus.name);
+  return (
+    tx
+      .select({ id: menus.id, name: menus.name, styleId: menus.customerMenuStyleId })
+      .from(menus)
+      // A set menu follows its outer menu, but an explicit reference still blocks deletion.
+      .where(
+        and(
+          eq(menus.active, true),
+          or(eq(menus.kind, "menu"), isNotNull(menus.customerMenuStyleId)),
+        ),
+      )
+      .orderBy(menus.name)
+  );
 }
 
 export async function manageCustomerMenuStyle(
@@ -159,11 +162,7 @@ export async function manageCustomerMenuStyle(
     }
   } else {
     const users = (await activeStyleUsers(tx))
-      .filter(
-        (menu) =>
-          menu.styleId === styleId ||
-          (style.isDefault && menu.kind === "menu" && menu.styleId === null),
-      )
+      .filter((menu) => menu.styleId === styleId || (style.isDefault && menu.styleId === null))
       .map(({ name }) => name);
     if (style.isDefault) throw new AppError("customer_menu.style_is_default", { menus: users });
     if (users.length) throw new AppError("customer_menu.style_in_use", { menus: users });

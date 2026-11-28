@@ -761,9 +761,9 @@ async function discardTabChanges(app: OnlineSettingsLeaveApp): Promise<void> {
   question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
 }
 
-async function chooseStyle(name: string): Promise<void> {
+async function chooseStyle(name: string, current = "Use venue default"): Promise<void> {
   await styleButton().click();
-  await page.getByRole("combobox", { name: "Style Use venue default", exact: true }).click();
+  await page.getByRole("combobox", { name: `Style ${current}`, exact: true }).click();
   await page.getByRole("option", { name, exact: true }).click();
 }
 
@@ -851,24 +851,25 @@ it("uses a newly named style immediately and keeps an unsaved address", async ()
     .toBeVisible();
 });
 
-it("names only menus following the default and updates the preview after confirmation", async () => {
-  const { app } = await open();
+it.each([null, "default"])("confirms and previews a new default (%s)", async (styleId) => {
+  const { app } = await open(undefined, { ...initial, styleId });
+  if (styleId) {
+    await chooseStyle("Use venue default", "Default");
+    await page.getByRole("button", { name: "Use style", exact: true }).click();
+    await expect.element(styleDialog()).not.toBeInTheDocument();
+  }
   const screen = app.shadowRoot!.querySelector("dashboard-menus-screen")!.shadowRoot!;
   await chooseStyle("Terrace");
   const makeDefault = page.getByRole("button", { name: "Make default", exact: true });
   await makeDefault.click({ timeout: 2000 });
-  await expect.element(page.getByText("Lunch menu will use Terrace.")).toBeVisible();
-  const modal = screen
-    .querySelector("dashboard-menu-customer-style-dialog")!
-    .shadowRoot!.querySelector("wt-modal")!;
-  expect(modal.shadowRoot!.querySelector("dialog")!.getBoundingClientRect().height).toBeLessThan(
-    window.innerHeight / 2,
-  );
+  const prompt = styleId ? "Use Terrace as the venue default?" : "Lunch menu will use Terrace.";
+  await expect.element(page.getByText(prompt, { exact: true })).toBeVisible();
+  expect(styleDialog().element().clientHeight).toBeLessThan(window.innerHeight / 2);
   await expect.element(page.getByText("Dinner will use Terrace.")).not.toBeInTheDocument();
   await expect.poll(() => canvasColor(screen)).toBe("rgb(251, 247, 239)");
   await makeDefault.click();
   await expect.poll(() => canvasColor(screen)).toBe("rgb(31, 41, 40)");
-  await expect.element(saveButton()).toBeDisabled();
+  expect(saveButton().element()).toHaveProperty("disabled", styleId === null);
 });
 
 it("refuses to delete the tab's staged style and keeps it selected", async () => {
