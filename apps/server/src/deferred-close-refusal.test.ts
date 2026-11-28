@@ -174,6 +174,56 @@ async function soldByReturningBox(state: "open" | "placed"): Promise<string> {
   return billId;
 }
 
+/** A counter bill another box opened and, when `issued`, invoiced on its own series; left for
+ * staff as an emergency switch leaves the copy's bills, or as a planned handover leaves it. */
+async function anotherBoxBill(
+  state: "open" | "placed" | "issued",
+  { leftForStaff }: { leftForStaff: boolean },
+): Promise<string> {
+  const template =
+    state === "issued" ? await issuedSaleOf(await t.counterOrder("placed", true)) : null;
+  const billId = await t.counterOrder("open");
+  const other = await inTx(t.venue, async (tx) => {
+    const node = await seedNode(tx);
+    await tx.update(workingOrders).set({ nodeId: node }).where(eq(workingOrders.id, billId));
+    return node;
+  });
+  if (state !== "open")
+    await placeOrder(
+      {
+        db: t.venue.db,
+        backend: t.venue.backend,
+        clock: t.venue.clock,
+        admission: testTradingAdmission(),
+      },
+      t.venue.cfg,
+      billId,
+      t.venue.operatorId,
+    );
+  await inTx(t.venue, async (tx) => {
+    if (template !== null) {
+      const [series] = await tx
+        .insert(invoiceSeries)
+        .values({ nodeId: other, code: `OLD-${billId}` })
+        .returning({ id: invoiceSeries.id });
+      await tx.insert(sales).values({
+        ...template,
+        id: randomUUID(),
+        nodeId: other,
+        seriesId: series!.id,
+        invoiceNumber: 1,
+        workingOrderId: billId,
+      });
+    }
+    if (leftForStaff)
+      await tx
+        .update(workingOrders)
+        .set({ beforeRestore: true })
+        .where(eq(workingOrders.id, billId));
+  });
+  return billId;
+}
+
 /** 00:30 on 15 October in Madrid, still 14 October in UTC. */
 const RETURNED_ISSUED_AT = "2026-10-14T22:30:00.000Z";
 
@@ -394,6 +444,34 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
 
     expect(error.code).toBe("order.payment_in_flight");
     expect(error.params).toEqual({ workingOrderId: billId });
+  });
+
+  it("a bill another box opened that an emergency switch left for staff, open, placed or issued, serving the same bills after a planned handover and this box's own bill a restore left", async () => {
+    for (const state of ["open", "placed", "issued"] as const) {
+      const billId = await anotherBoxBill(state, { leftForStaff: true });
+
+      const error = await refusedWithNothingWritten(async () =>
+        t.close(await counterRequest(billId)),
+      );
+
+      expect(error.code).toBe("deferred_close.ineligible");
+      expect(error.params).toEqual({ workingOrderId: billId, reason: "copied_from_old_box" });
+    }
+
+    for (const state of ["open", "placed", "issued"] as const) {
+      const billId = await anotherBoxBill(state, { leftForStaff: false });
+      const closed = await t.close(await counterRequest(billId));
+      expect(closed).toMatchObject({ workingOrderId: billId, total: "18.00" });
+    }
+
+    const own = await t.counterOrder("placed");
+    await inTx(t.venue, (tx) =>
+      tx.update(workingOrders).set({ beforeRestore: true }).where(eq(workingOrders.id, own)),
+    );
+    expect(await t.close(await counterRequest(own))).toMatchObject({
+      workingOrderId: own,
+      total: "18.00",
+    });
   });
 
   it("a bill an old box sold before it returned its records, open or placed, whose invoice Find a bill lists, serving a bill whose card advance a sale of its own records", async () => {

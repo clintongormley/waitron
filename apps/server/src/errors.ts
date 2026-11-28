@@ -824,7 +824,9 @@ declare module "@waitron/shared" {
             | "prior_tender"
             | "correction"
             | "void"
-            | "final_without_deferral";
+            | "final_without_deferral"
+            /** Another box opened it, and an emergency switch or a restore left it for staff. */
+            | "copied_from_old_box";
         }
       | {
           workingOrderId: string;

@@ -7,7 +7,9 @@ taken in below). One pull request, `feat/a1620-old-box-bills`, about two hours o
 ## What staff can do when it lands
 
 - **Close as paid later** works on a bill another box opened or already issued, as **Pay** does
-  today. Today the till refuses with "This bill can't be closed as a deferred payment: … it belongs
+  today, except one an emergency switch or a restore left for staff (below), which it refuses with
+  `copied_from_old_box` (the watcher's option (b), lane B `questions.md`, "WATCHER 2026-11-28
+  19:37"). Today the till refuses with "This bill can't be closed as a deferred payment: … it belongs
   to another box …".
 - After a **planned handover**, the new main box's end-of-day close issues the old box's bills still
   open from an earlier trading day, as it does its own. Today it skips them, and they stay open until
@@ -64,7 +66,9 @@ The owner's words, 27 Nov ~09:52, on the watcher's audit
    `deferred_close.ineligible` in `apps/server/src/errors.ts:833`, and drop "it belongs to another
    box" / "pertenece a otro servidor" from the code's general sentence in
    `apps/till/src/i18n/codes.ts:353-354` and `apps/dashboard/src/i18n/codes.ts:1093-1094`, plus
-   the till comment at `:1077` that names the reason.
+   the till comment at `:1077` that names the reason. Afterwards (the watcher, 28 Nov 19:37): a
+   bill another box opened that is marked `before_restore` is refused again, with
+   `copied_from_old_box`, worded in the till; `sold_by_old_box`, checked first, is unchanged.
 2. **The emergency switch leaves the old box's bills for staff.** Move restore's update into one
    small function (`leaveOpenBillsForStaffTx`, new file `apps/server/src/bills-left-for-staff.ts`),
    called by the restore as today and by the activation transaction right after

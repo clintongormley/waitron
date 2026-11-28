@@ -1274,9 +1274,9 @@ Not in any track until the standalone primary is done.
   unplanned. A filing result held only by the old box is not applied to a record
   already on the new main; a late payment on an older box's sale whose invoice record the new main already holds is not
   included in this return. After an emergency switch, a bill the new main's copy still holds open may
-  already have been sold by the old box, whose returned sale is not linked to it: Pay, and Close as
-  paid later unless that sale's card charge came back with it, which it does only while a refund of it is
-  pending (A1620), can issue it a second invoice.
+  already have been sold by the old box, whose returned sale is not linked to it: Pay can issue it a
+  second invoice. Close as paid later refuses every bill another box opened that the switch left for
+  staff (A1620).
   An A802 correction's row and refund links do not travel (`invoice_corrections` and
   `invoice_correction_refunds` are not in the return), so cash an unfinished correction gave back
   arrives as ordinary refunds, and no correction on the new main can cover it.
