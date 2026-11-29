@@ -82,7 +82,4 @@ export class TranslationsApi extends CatalogApi {
   saveContentTranslations(batch: TranslationBatch): Promise<{ saved: TranslationCell[] }> {
     return this.#request("/management-api/content-translations", "PUT", batch);
   }
-  updateContentLanguages(config: ContentLanguages): Promise<void> {
-    return this.#request<void>("/management-api/content-languages", "PUT", config);
-  }
 }

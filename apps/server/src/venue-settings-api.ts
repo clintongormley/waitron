@@ -1,8 +1,16 @@
 import type { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
-import { readMenuSettings, readVenueVatRates, saveMenuDefaultTakeawayVatRate } from "@waitron/menu";
+import {
+  checkedContentLanguages,
+  contentLanguagesOr,
+  readMenuSettings,
+  readVenueVatRates,
+  saveMenuDefaultTakeawayVatRate,
+  savedContentLanguagesIn,
+} from "@waitron/menu";
 import {
   readVenue,
+  readVenueSettings,
   saveVenueFields,
   taxpayer,
   withTransaction,
@@ -10,7 +18,7 @@ import {
   type Transaction,
   type Venue,
 } from "@waitron/db";
-import type { ReceiptLanguageRules } from "@waitron/country";
+import type { ReceiptLanguageRules, RequiredContentLanguageNote } from "@waitron/country";
 import { getCountryPack } from "@waitron/country-packs";
 import type { FiscalContribution } from "@waitron/fiscal";
 import { authorizeManager, requireFreshManagementSignIn } from "@waitron/identity";
@@ -23,13 +31,19 @@ import {
 } from "@waitron/provisioning";
 import {
   AppError,
+  FALLBACK_LOCALE,
   hasCode,
   isAppError,
   normalizeIban,
+  sameContentLanguages,
   timeZoneOffsetMinutes,
+  type ContentLanguageRules,
+  type ContentLanguages,
 } from "@waitron/shared";
 import { createErrorBoundary, readJsonBody, requireManagementSession } from "@waitron/server-kit";
 import { queueBankAccountChangedMail } from "./bank-account-mail.js";
+import { KITCHEN_TICKET_WORDS } from "./i18n/kitchen-ticket.js";
+import { configuredKitchenLanguage } from "./kitchen-language.js";
 import type { Logger } from "./logger.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { readVenueReceiptLanguageRules } from "./venue-locale.js";
@@ -123,6 +137,23 @@ async function writeReceiptLanguage(
   const invoiceLocales = [language];
   await saveVenueFields(tx, { invoiceLocales }, personId);
   return { rules, venue: { ...venue, invoiceLocales } };
+}
+
+function objectIn(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function contentLanguageRequest(input: unknown): ContentLanguages {
+  const { defaultLanguage, languages } = objectIn(input);
+  if (
+    typeof defaultLanguage !== "string" ||
+    !Array.isArray(languages) ||
+    !languages.every((language): language is string => typeof language === "string")
+  )
+    throw new AppError("management.request_invalid", { field: "languages" });
+  return { defaultLanguage, languages };
 }
 
 async function readVenueDefaults(
@@ -229,6 +260,9 @@ export function mountVenueSettingsApi(
     addressLookup?: AddressLookupAccess;
     now?: () => Date;
     readBackupDeadlines?: () => VenueClockPreview["backupDeadlines"];
+    venueLocale?: string;
+    contentLanguageRules?: ContentLanguageRules;
+    contentLanguageNote?: RequiredContentLanguageNote | null;
   },
   log: Logger,
 ): void {
@@ -244,6 +278,53 @@ export function mountVenueSettingsApi(
       });
       return fn(tx, authorizedBy);
     });
+  const contentRules = deps.contentLanguageRules ?? { required: [], official: [] };
+  const contentFor = (configured: ContentLanguages | undefined) =>
+    contentLanguagesOr(configured, deps.venueLocale ?? FALLBACK_LOCALE);
+  const languageAnswer = (configured: ContentLanguages | undefined) => ({
+    content: contentFor(configured),
+    contentRules,
+    requiredNote: deps.contentLanguageNote ?? null,
+    kitchenLanguage: configuredKitchenLanguage(configured),
+    kitchenLanguages: Object.keys(KITCHEN_TICKET_WORDS),
+  });
+  app.get("/management-api/venue-languages", (c) =>
+    run(c, log, async () => {
+      const answer = await gated(
+        requireManagementSession(c),
+        async (tx) => languageAnswer(savedContentLanguagesIn((await readVenueSettings(tx)).doc)),
+        "venue.view",
+      );
+      return c.json(answer);
+    }),
+  );
+  app.put("/management-api/venue-languages", (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const body = objectIn(await readJsonBody<unknown>(c));
+      const answer = await gated(sessionId, async (tx, personId) => {
+        if (Object.keys(body).length !== 1 || !("content" in body))
+          throw new AppError("management.request_invalid", { field: "body" });
+        const request = objectIn(body.content);
+        const expected = contentLanguageRequest(request.expected);
+        const requested = contentLanguageRequest(request.value);
+        const { doc } = await readVenueSettings(tx);
+        if (!sameContentLanguages(contentFor(savedContentLanguagesIn(doc)), expected))
+          throw new AppError("venue.detail_changed", { field: "languages" });
+        const content = checkedContentLanguages(requested, contentRules.required);
+        await saveVenueFields(
+          tx,
+          {
+            defaultContentLanguage: content.defaultLanguage,
+            contentLanguages: content.languages,
+          },
+          personId,
+        );
+        return languageAnswer(content);
+      });
+      return c.json(answer);
+    }),
+  );
   if (deps.addressLookup)
     mountAddressLookupApi(
       app,

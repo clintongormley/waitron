@@ -3,7 +3,6 @@ import {
   KITCHEN_TICKET_WORDS,
   kitchenLanguageFor,
   kitchenTicketWords,
-  wordingLanguage,
   type KitchenLanguage,
   type KitchenTicketWords,
 } from "./kitchen-ticket.js";
@@ -53,26 +52,5 @@ describe("A964 frame catalogue", () => {
     } finally {
       delete catalogue.ca;
     }
-  });
-});
-
-describe("wording language chooser", () => {
-  const available = ["en", "es", "ca"] as const;
-  it.each([
-    ["ca-ES", "ca"],
-    ["ca-ES-valencia", "ca"],
-    ["CA", "ca"],
-    ["fr-FR", "en"],
-    ["es-MX", "es"],
-    ["", "en"],
-  ])("chooses %s as %s from an injected list", (locale, expected) => {
-    expect(wordingLanguage(available, locale, "en")).toBe(expected);
-  });
-  it.each([
-    ["pt-BR", "pt-BR"],
-    ["pt-br", "pt-BR"],
-    ["pt-PT", "pt"],
-  ])("prefers a regional wording over its bare language: %s as %s", (locale, expected) => {
-    expect(wordingLanguage(["en", "pt", "pt-BR"], locale, "en")).toBe(expected);
   });
 });

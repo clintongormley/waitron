@@ -153,8 +153,8 @@ dashboard dialog holding staged input. Top to bottom:
   same "Staff can print a copy in …" line as on the card. When the chosen receipt language is not
   enabled, today's receipt-language warning appears under this field, live as the draft changes.
 - **"When you save":** a box tinted with the brand's light fill and outlined in the brand colour,
-  shown only once the draft differs from what is saved. One short line per effect, each starting
-  with its subject in bold. A line appears only when its subject actually changes:
+  shown only once the draft differs from what is saved. One short line per effect, with its
+  subject in bold. A line appears only when its subject actually changes:
   - **Kitchen tickets:** when the language the tickets will print in changes. It names that
     language, computed the same way as `readKitchenLanguage`. When that is not the main language,
     it says why, for example "(today: English, because there is no Valencian kitchen wording
@@ -163,8 +163,8 @@ dashboard dialog holding staged input. Top to bottom:
     printed do not change."
   - **Blank names:** when the main language changes: "in other languages show in {new} instead of
     {old}."
-  - **{Language}** (added): "Customers can choose {language} on the online menu. Every name starts
-    blank in {language} and shows in {main} until it is translated."
+  - **{Language}** (added): "Customers can choose **{language}** on the online menu. Names without a
+    {language} translation show in {main} until translated."
   - **{Language}** (removed): "is no longer offered to customers. Its {n} names are kept if you add
     it back." {n} is the count of names holding text in that language. Leave the number out if the
     page has no such count to hand.

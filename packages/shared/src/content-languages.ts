@@ -6,6 +6,28 @@ export interface ContentLanguages {
   languages: string[];
 }
 
+export function sameContentLanguages(saved: ContentLanguages, expected: ContentLanguages): boolean {
+  return (
+    saved.defaultLanguage === expected.defaultLanguage &&
+    saved.languages.length === expected.languages.length &&
+    saved.languages.every((language) => expected.languages.includes(language))
+  );
+}
+
+export function wordingLanguage<L extends string>(
+  available: readonly L[],
+  locale: string,
+  fallback: L,
+): L {
+  const parts = locale.toLowerCase().split("-");
+  for (let length = parts.length; length > 0; length--) {
+    const tag = parts.slice(0, length).join("-");
+    const match = available.find((key) => key.toLowerCase() === tag);
+    if (match !== undefined) return match;
+  }
+  return fallback;
+}
+
 /** The content-language rules for a venue's area, as language codes. */
 export interface ContentLanguageRules {
   /** The content-languages route refuses a save that leaves one out. */

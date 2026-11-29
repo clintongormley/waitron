@@ -79,7 +79,6 @@ export const STILL_TO_CLEAN: readonly string[] = [
   "apps/dashboard/src/screens/venue-details-panel.test.ts",
   "apps/dashboard/src/testing/department-receipt-app-fixture.ts",
   "apps/dashboard/src/testing/venue-logo-fixture.ts",
-  "apps/dashboard/src/widgets/add-content-language.test.ts",
   "apps/dashboard/src/widgets/alert-format.test.ts",
   "apps/dashboard/src/widgets/alerts-bell.a11y.test.ts",
   "apps/dashboard/src/widgets/alerts-bell.test.ts",

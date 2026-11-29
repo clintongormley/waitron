@@ -23,12 +23,30 @@ import {
   receiptLabelsFor,
   receiptSampleItemsFor,
   resolveInstalledContentLanguageRules,
+  resolveInstalledContentLanguageNote,
   resolveInstalledCountryLocale,
   resolveInstalledReceiptLanguageRules,
   resolveInstalledStartingContentLanguages,
   vatRatesFor,
 } from "./registry.js";
 import { basisPointsToDecimal, rateOn, stringToBasisPoints } from "@waitron/shared";
+
+describe("required content-language wording", () => {
+  it.each([
+    ["ES", "Barcelona", "Catalonia", "Cataluña"],
+    ["ES", "Valencia", "the Valencian Community", "la Comunitat Valenciana"],
+    ["ES", "A Coruña", "Galicia", "Galicia"],
+    ["ES", "Illes Balears", "the Balearic Islands", "las Illes Balears"],
+    ["ES", "Madrid", "Spain", "España"],
+    ["ES", null, "Spain", "España"],
+    ["GB", null, null, null],
+    ["XX", null, null, null],
+  ])("looks up the area for %s / %s", (country, area, en, es) => {
+    expect(resolveInstalledContentLanguageNote({ country, area })?.area ?? null).toEqual(
+      en === null ? null : { en, es },
+    );
+  });
+});
 
 describe("installed country packs", () => {
   it("has one pack per unique country code", () => {

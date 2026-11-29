@@ -1,6 +1,7 @@
 import { currentLocale } from "./i18n/t.js";
 
 export const GUIDE_LINKS = {
+  "content.languages": { page: "content-and-images", section: "languages" },
   "backups.overview": { page: "backups" },
   "staff.access-roles": { page: "staff", section: "access-roles" },
   "servers.reconciliation": { page: "servers", section: "reconciliation" },

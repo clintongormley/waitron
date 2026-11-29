@@ -88,6 +88,14 @@ async function mount(
       api: {
         liveData: new LiveData(),
         getVenueDetails: async () => venueDetailsFixture(),
+        getVenueLanguages: async () => ({
+          content: { defaultLanguage: "es", languages: ["es", "en"] },
+          contentRules: { required: ["es"], official: ["es"] },
+          requiredNote: null,
+          kitchenLanguage: "es",
+          kitchenLanguages: ["en", "es"],
+        }),
+        getContentTranslationGaps: async () => [],
         listStations: async () => [],
         listCourses: async () => [],
         getDepartmentReceipt: async () => ({
@@ -1166,28 +1174,99 @@ it("leaving Venue settings with a changed Privacy draft asks, and Discard leaves
   expect(unload.defaultPrevented).toBe(false);
 });
 
-it("the Venue details tab's five cards are spaced evenly", async () => {
+it("keeps a Languages draft through Keep and discards it without a write", async () => {
+  const put = vi.fn<DashboardApi["putVenueLanguages"]>();
   const { app } = await mount("/venue-settings/view/venue-details", "en-GB", "light", {
-    getVenueDefaults: async () => defaultsModel,
-    getVenuePrivacy: async () => ({ privacyNoticeUrl: null, privacyEmail: null }),
+    putVenueLanguages: put,
   });
-  const panel = await readyDefaults(app);
   const details = settings(app).shadowRoot!.querySelector("dashboard-venue-details-panel")!;
-  const day = details.shadowRoot!.querySelector("dashboard-business-day-start-editor")!;
-  await expect.poll(() => day.shadowRoot?.querySelector(".settings-card")).toBeTruthy();
-  const privacy = settings(app).shadowRoot!.querySelector("dashboard-venue-privacy-panel")!;
-  await expect.poll(() => privacy.shadowRoot?.querySelector(".settings-card")).toBeTruthy();
-  const cards = [
-    ...details.shadowRoot!.querySelectorAll(".settings-card"),
-    day.shadowRoot!.querySelector(".settings-card")!,
-    panel.shadowRoot!.querySelector(".settings-card")!,
-    privacy.shadowRoot!.querySelector(".settings-card")!,
-  ].map((card) => card.getBoundingClientRect());
-  expect(cards).toHaveLength(5);
-  const gaps = cards.slice(1).map((card, i) => Math.round(card.top - cards[i]!.bottom));
-  expect(gaps[0]).toBeGreaterThan(0);
-  expect(gaps).toEqual([gaps[0], gaps[0], gaps[0], gaps[0]]);
+  const panel = details.querySelector("dashboard-venue-languages-panel")!;
+  const editLanguage = () => panel.shadowRoot!.querySelector<HTMLElement>("[data-test=edit]");
+  await expect.poll(editLanguage).toBeTruthy();
+  const initialMain = panel.shadowRoot!.querySelector("[data-test=main-language]")!.textContent;
+  await userEvent.click(page.elementLocator(editLanguage()!));
+  const field =
+    panel.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      "[name=defaultLanguage]",
+    )!;
+  field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "en" } }));
+  await panel.updateComplete;
+
+  const proceed = vi.fn();
+  const leave = () =>
+    leaveCoordinatorFor(panel)!.request({ scopes: "all", reason: "navigation", proceed });
+  let request = leave();
+  await choose(app, "keep");
+  expect(await request).toBe("kept");
+  expect(field.value).toBe("en");
+  expect(proceed).not.toHaveBeenCalled();
+  request = leave();
+  await choose(app, "discard");
+  expect(await request).toBe("proceeded");
+  expect(proceed).toHaveBeenCalledOnce();
+  await expect.poll(() => panel.shadowRoot!.querySelector("wt-modal")).toBeNull();
+  await expect
+    .poll(() => panel.shadowRoot!.querySelector("[data-test=main-language]")?.textContent)
+    .toBe(initialMain);
+  expect(put).not.toHaveBeenCalled();
 });
+
+it.each([false, true])(
+  "places and spaces the six Venue details cards with edit and menu access %s",
+  async (allowed) => {
+    const gapsRead = vi.fn(async () => [{ language: "en", count: 3 }]);
+    const { app } = await mount(
+      "/venue-settings/view/venue-details",
+      "en-GB",
+      "light",
+      {
+        getVenueDefaults: async () => defaultsModel,
+        getVenuePrivacy: async () => ({ privacyNoticeUrl: null, privacyEmail: null }),
+        getContentTranslationGaps: gapsRead,
+      },
+      allowed ? ["venue.view", "venue.configure", "menu.manage"] : ["venue.view"],
+    );
+    await expect
+      .poll(() => defaultsPanel(app)?.shadowRoot?.querySelector(".settings-card"))
+      .toBeTruthy();
+    const panel = defaultsPanel(app)!;
+    const details = settings(app).shadowRoot!.querySelector("dashboard-venue-details-panel")!;
+    const slot = details.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="languages"]')!;
+    expect(slot.previousElementSibling?.querySelector("#venue-card")).toBeTruthy();
+    expect(slot.nextElementSibling?.localName).toBe("dashboard-business-day-start-editor");
+    const languages = slot.assignedElements()[0]!;
+    expect(languages.localName).toBe("dashboard-venue-languages-panel");
+    await expect
+      .poll(() => languages.shadowRoot?.querySelector("[data-test=main-language]"))
+      .toBeTruthy();
+    expect(Boolean(languages.shadowRoot!.querySelector("[data-test=edit]"))).toBe(allowed);
+    expect(Boolean(languages.shadowRoot!.querySelector("[data-test=translations]"))).toBe(allowed);
+    if (!allowed) expect(gapsRead).not.toHaveBeenCalled();
+    const day = details.shadowRoot!.querySelector("dashboard-business-day-start-editor")!;
+    await expect.poll(() => day.shadowRoot?.querySelector(".settings-card")).toBeTruthy();
+    const privacy = settings(app).shadowRoot!.querySelector("dashboard-venue-privacy-panel")!;
+    await expect.poll(() => privacy.shadowRoot?.querySelector(".settings-card")).toBeTruthy();
+    const cards = [
+      ...details.shadowRoot!.querySelectorAll(".settings-card"),
+      languages.shadowRoot!.querySelector(".settings-card")!,
+      day.shadowRoot!.querySelector(".settings-card")!,
+      panel.shadowRoot!.querySelector(".settings-card")!,
+      privacy.shadowRoot!.querySelector(".settings-card")!,
+    ];
+    expect(cards.map((card) => card.querySelector("header h2")?.textContent?.trim())).toEqual([
+      t("venue_settings.card.business"),
+      t("venue_settings.card.venue"),
+      t("venue_languages.title"),
+      t("venue_settings.card.business_day"),
+      t("venue_settings.card.defaults"),
+      t("venue_settings.card.privacy"),
+    ]);
+    const bounds = cards.map((card) => card.getBoundingClientRect());
+    const gaps = bounds.slice(1).map((card, i) => Math.round(card.top - bounds[i]!.bottom));
+    expect(gaps[0]).toBeGreaterThan(0);
+    expect(gaps).toEqual([gaps[0], gaps[0], gaps[0], gaps[0], gaps[0]]);
+  },
+);
 
 for (const locale of ["en-GB", "es-ES"]) {
   for (const theme of ["light", "dark"] as const) {

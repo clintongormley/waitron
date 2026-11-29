@@ -114,6 +114,7 @@ import "./screens/courses-screen.js";
 import "./screens/department-receipt-editor.js";
 import "./screens/venue-details-panel.js";
 import "./screens/venue-defaults-panel.js";
+import "./screens/venue-languages-panel.js";
 import "./screens/venue-privacy-panel.js";
 import "./screens/appearance-screen.js";
 import "./screens/content-languages-screen.js";
@@ -444,6 +445,7 @@ type CoreSettingsPanel = AccessRule & {
     api: DashboardApi,
     canConfigure: boolean,
     lateRefusalFor: (key: StringKey) => () => void,
+    canTranslate: boolean,
   ): TemplateResult;
 };
 
@@ -452,11 +454,22 @@ const CORE_SETTINGS_PANELS: readonly CoreSettingsPanel[] = [
     key: "venue-details",
     tab: "venue-details",
     requiresPermission: "venue.view",
-    render: (api, canConfigure, lateRefusalFor) =>
+    render: (api, canConfigure, lateRefusalFor, canTranslate) =>
       html`<dashboard-venue-details-panel
         .api=${api}
         .lateRefusalFor=${lateRefusalFor}
         .readOnly=${!canConfigure}
+        @venue-settings-hidden=${(event: Event) => {
+          (event.currentTarget as HTMLElement)
+            .querySelector("dashboard-venue-languages-panel")
+            ?.dispatchEvent(new Event("venue-settings-hidden"));
+        }}
+        ><dashboard-venue-languages-panel
+          slot="languages"
+          .api=${api}
+          .readOnly=${!canConfigure}
+          .canTranslate=${canTranslate}
+        ></dashboard-venue-languages-panel
       ></dashboard-venue-details-panel>`,
   },
   {
@@ -2910,6 +2923,7 @@ export class DashboardApp extends LitElement {
           this.api,
           this.#sessionPermissions.includes("venue.configure"),
           this.#lateRefusalFor,
+          this.#sessionPermissions.includes("menu.manage"),
         ),
     }));
     const modules = this.#activePanels

@@ -5,10 +5,12 @@ import type {
   FiscalModules,
   ReceiptLabels,
   ReceiptLanguageRules,
+  RequiredContentLanguageNote,
   RecipientIdentifierResult,
 } from "@waitron/country";
 import {
   contentLanguageRules,
+  findAdministrativeArea,
   receiptLanguageRules,
   resolveCountryLocale,
   resolveCountryDemoIdentity,
@@ -34,7 +36,7 @@ import {
 } from "@waitron/country-es";
 import { UNITED_KINGDOM } from "@waitron/country-gb";
 
-export type { DatedVatRate, FiscalModules } from "@waitron/country";
+export type { DatedVatRate, FiscalModules, RequiredContentLanguageNote } from "@waitron/country";
 export type {
   RecipientIdentifier,
   RecipientIdentifierType,
@@ -197,6 +199,15 @@ export function resolveInstalledContentLanguageRules(input: VenueGeography): Con
       ? {}
       : { foreignLanguageNotice: rules.foreignLanguageNotice }),
   };
+}
+
+export function resolveInstalledContentLanguageNote(
+  input: VenueGeography,
+): RequiredContentLanguageNote | null {
+  const pack = packFor(input);
+  if (!pack) return null;
+  const area = input.area == null ? undefined : findAdministrativeArea(pack, input.area);
+  return area?.requiredContentLanguageNote ?? pack.requiredContentLanguageNote ?? null;
 }
 
 export interface StartingContentLanguages {

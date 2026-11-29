@@ -533,15 +533,12 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   Image library controls and the two live previews in Adjust framing remain open.
   [Design](superpowers/specs/2026-11-28-image-library-design.md)
 
-- **A1654. Languages move to Venue settings; the menu page becomes Translations (owner, 28 November
-  2026).** A Languages card on Venue settings holds the main language, the other languages and the
-  receipt language (moved from Defaults), edited in one staged window that lists what will change
-  before Save (retiring C111's instant saves; `venue.configure`). Content languages becomes
-  Translations, whose missing counts open the editor on that language; the editor shows its extra
-  controls only when they apply; "Required" names its area with a help-mode reason. Translations
-  also counts and edits image names, courses, set-menu wording and Voids and comps reasons, through
-  the modules' `contentTranslations` seat; Translate all covers them as Cloud accepts them (Cloud
-  D655 first). Not started.
+- **A1654. Languages and Translations (owner, 28 November 2026).** The Languages card and
+  staged main and offered languages are in Venue settings. Move the receipt language there
+  from Defaults and save it in the same request as any other language changes (slice 1b).
+  Rename Content languages to Translations and open the editor from each missing count.
+  Then cover image names, courses, set-menu wording and Voids and comps reasons through the
+  modules' `contentTranslations` seat and Cloud's Translate all.
   [Design](superpowers/specs/2026-11-28-languages-and-translations-design.md)
 
 

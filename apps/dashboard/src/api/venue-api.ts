@@ -1,6 +1,16 @@
-import type { CloudAddressOperation, CloudAddressReply } from "@waitron/country-packs";
+import type {
+  CloudAddressOperation,
+  CloudAddressReply,
+  RequiredContentLanguageNote,
+} from "@waitron/country-packs";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
-import type { BusinessDayClock, DepartmentReceiptWrite, DeleteImpact } from "@waitron/shared";
+import type {
+  BusinessDayClock,
+  ContentLanguageRules,
+  ContentLanguages,
+  DepartmentReceiptWrite,
+  DeleteImpact,
+} from "@waitron/shared";
 import type { PlanPlacement } from "@waitron/ui";
 import type { DepartmentReceiptModel as DepartmentReceiptSettings } from "./department-receipts.js";
 import { PaymentsApi } from "./payments-api.js";
@@ -184,6 +194,18 @@ export interface VenueDefaults {
   vatRates: string[];
 }
 
+export interface VenueLanguages {
+  content: ContentLanguages;
+  contentRules: ContentLanguageRules;
+  kitchenLanguage: string;
+  kitchenLanguages: readonly string[];
+  requiredNote: RequiredContentLanguageNote | null;
+}
+
+export interface VenueLanguagesChange {
+  content: { expected: ContentLanguages; value: ContentLanguages };
+}
+
 export interface VenuePrivacy {
   privacyNoticeUrl: string | null;
   privacyEmail: string | null;
@@ -321,6 +343,12 @@ export class VenueApi extends PaymentsApi {
   }
   getReceiptLanguage(): Promise<ReceiptLanguage> {
     return this.#request<ReceiptLanguage>("/management-api/receipt-language", "GET");
+  }
+  getVenueLanguages(): Promise<VenueLanguages> {
+    return this.#request("/management-api/venue-languages", "GET");
+  }
+  putVenueLanguages(changes: VenueLanguagesChange): Promise<VenueLanguages> {
+    return this.#request("/management-api/venue-languages", "PUT", changes);
   }
   getVenueDefaults(): Promise<VenueDefaults> {
     return this.#request<VenueDefaults>("/management-api/venue-defaults", "GET");

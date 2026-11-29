@@ -1043,6 +1043,7 @@ export class VenueDetailsPanel extends LitElement {
                       },
                     ]),
             })}
+            <slot name="languages"></slot>
             <dashboard-business-day-start-editor
               .api=${this.api}
               .model=${model.businessDayClock}

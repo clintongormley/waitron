@@ -549,7 +549,7 @@ import { fetchPeerMembershipDocument, reconcileMembershipOnBoot } from "./member
 import { readFilingModule } from "./node-config.js";
 import { offeredOperationDescriptionDefault } from "./operation-description-default.js";
 import type { TradingContext } from "./trading-context.js";
-import { readVenueContentLanguageRules, readVenueLocale } from "./venue-locale.js";
+import { readVenueContentLanguagePolicy, readVenueLocale } from "./venue-locale.js";
 import { readVenueTimeZone } from "./venue-time-zone.js";
 import { makeFiscalBackend, systemClock } from "./till-backend.js";
 import { buildServeOptions, watchTlsFiles } from "./tls.js";
@@ -2791,7 +2791,7 @@ async function bootServer(
     },
     log,
   );
-  const contentLanguageRules = await readVenueContentLanguageRules(db);
+  const { contentLanguageRules, contentLanguageNote } = await readVenueContentLanguagePolicy(db);
   const cardSimulator = await createCardSimulatorSeat({
     db,
     onboardingIntent: config.onboardingIntent,
@@ -3250,6 +3250,9 @@ async function bootServer(
     {
       db,
       fiscal: enabledFiscal,
+      venueLocale,
+      contentLanguageRules,
+      contentLanguageNote,
       readBackupDeadlines: () => ({ ...backupDeadlines }),
       addressLookup: { connection: cloudConnection, isPrimary: () => cloudServing() },
     },

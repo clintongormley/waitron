@@ -122,6 +122,7 @@ export const PATH_PATTERNS = [
   "/management-api/venue-details/legal-name",
   "/management-api/venue-details/registered-address",
   "/management-api/venue-details/time-zone-repair",
+  "/management-api/venue-languages",
   "/management-api/venue-privacy",
   "/management-api/venue-service/departments-and-zones",
   "/management-api/venue-service/routing",

@@ -456,6 +456,12 @@ happened on the server.
 
 ## Content languages per region
 
+Choose the main and offered languages in **Venue settings → Languages**. The window previews
+the effects on kitchen ticket wording, new receipt names and missing translations. Its one Save
+uses `PUT /management-api/venue-languages` with the language choices the window opened on.
+If another session changed those choices, close and reopen the window to review the latest values.
+Content languages in Products and menus keeps the counts and translation editor.
+
 A canonical tag containing a variant, such as `sl-rozaj` or `ca-ES-valencia`, is an independent
 main content language. You can enable it and choose it as the default without enabling its base.
 Tags with only a region or script remain versions of their base language: `en-US` still needs `en`.

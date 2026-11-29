@@ -14,7 +14,7 @@
         "groups": {
           "mountMenuLanguageRoutes": {
             "first": "get /management-api/content-languages",
-            "last": "put /management-api/content-languages",
+            "last": "get /api/content-languages",
             "parameters": {
               "app": "Hono",
               "deps": "MenuApiDeps",

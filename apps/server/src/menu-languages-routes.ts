@@ -1,10 +1,6 @@
-import {
-  readContentLanguages,
-  listTranslationGapCounts,
-  writeContentLanguages,
-} from "@waitron/menu";
-import { type Logger, requireManagementSession, readJsonBody } from "@waitron/server-kit";
-import { type ContentLanguageRules, FALLBACK_LOCALE, AppError } from "@waitron/shared";
+import { readContentLanguages, listTranslationGapCounts } from "@waitron/menu";
+import { type Logger, requireManagementSession } from "@waitron/server-kit";
+import { type ContentLanguageRules, FALLBACK_LOCALE } from "@waitron/shared";
 import type { Hono } from "hono";
 import type { GatedWork } from "./content-translations-api.js";
 import type { MenuApiDeps } from "./menu-api-deps.js";
@@ -64,28 +60,6 @@ export function mountMenuLanguageRoutes(
         return readContentLanguages(tx, deps.venueLocale ?? FALLBACK_LOCALE);
       });
       return c.json(config);
-    }),
-  );
-
-  app.put("/management-api/content-languages", (c) =>
-    run(c, log, async () => {
-      const sessionId = requireManagementSession(c);
-      const body = await readJsonBody<{ defaultLanguage?: unknown; languages?: unknown }>(c);
-      if (
-        typeof body.defaultLanguage !== "string" ||
-        !Array.isArray(body.languages) ||
-        !body.languages.every((language): language is string => typeof language === "string")
-      ) {
-        throw new AppError("management.request_invalid", { field: "languages" });
-      }
-      const config = {
-        defaultLanguage: body.defaultLanguage,
-        languages: body.languages as string[],
-      };
-      await gated(c, sessionId, (tx, personId) =>
-        writeContentLanguages(tx, config, deps.contentLanguageRules?.required, personId),
-      );
-      return c.body(null, 204);
     }),
   );
 }

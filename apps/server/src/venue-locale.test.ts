@@ -10,7 +10,7 @@ import {
   saleLanguageFor,
   offeredReceiptLanguages,
   readOfferedReceiptLanguages,
-  readVenueContentLanguageRules,
+  readVenueContentLanguagePolicy,
   readVenueLocale,
   readVenueReceiptLanguageRules,
 } from "./venue-locale.js";
@@ -73,7 +73,7 @@ it.each([
       ),
   ],
   ["readVenueLocale", () => readVenueLocale(suite.db)],
-  ["readVenueContentLanguageRules", () => readVenueContentLanguageRules(suite.db)],
+  ["readVenueContentLanguagePolicy", () => readVenueContentLanguagePolicy(suite.db)],
   ["readVenueReceiptLanguageRules", () => withTransaction(suite.db, readVenueReceiptLanguageRules)],
 ])("%s refuses when no venue is set up", async (_name, read) => {
   const [venue] = await suite.db.select().from(settings).where(eq(settings.module, "venue"));
@@ -85,11 +85,11 @@ it.each([
   }
 });
 
-describe("readVenueContentLanguageRules", () => {
+describe("readVenueContentLanguagePolicy", () => {
   const SPAIN_OFFICIAL = ["es", "ca", "ca-ES-valencia", "gl", "eu"];
 
   it("requires Catalan and Spanish for the Barcelona venue", async () => {
-    expect(await readVenueContentLanguageRules(suite.db)).toStrictEqual({
+    expect((await readVenueContentLanguagePolicy(suite.db)).contentLanguageRules).toStrictEqual({
       required: ["ca", "es"],
       official: SPAIN_OFFICIAL,
     });
@@ -97,7 +97,7 @@ describe("readVenueContentLanguageRules", () => {
 
   it("requires Spanish for a Madrid venue", async () => {
     await inMadrid(async () => {
-      expect(await readVenueContentLanguageRules(suite.db)).toStrictEqual({
+      expect((await readVenueContentLanguagePolicy(suite.db)).contentLanguageRules).toStrictEqual({
         required: ["es"],
         official: SPAIN_OFFICIAL,
       });
@@ -107,7 +107,7 @@ describe("readVenueContentLanguageRules", () => {
   it("requires nothing when there is no taxpayer row to read a country from", async () => {
     await suite.db.execute(sql`delete from taxpayer`);
     try {
-      expect(await readVenueContentLanguageRules(suite.db)).toStrictEqual({
+      expect((await readVenueContentLanguagePolicy(suite.db)).contentLanguageRules).toStrictEqual({
         required: [],
         official: [],
       });

@@ -1,3 +1,5 @@
+import { wordingLanguage } from "@waitron/shared";
+
 const ENGLISH_KITCHEN_WORDS = {
   collectionOrder: "Order",
   forKitchen: "For the station: ",
@@ -78,20 +80,6 @@ export const KITCHEN_TICKET_WORDS = {
 } satisfies Readonly<Record<string, KitchenTicketWords>>;
 
 export type KitchenLanguage = keyof typeof KITCHEN_TICKET_WORDS;
-
-export function wordingLanguage<L extends string>(
-  available: readonly L[],
-  locale: string,
-  fallback: L,
-): L {
-  const parts = locale.toLowerCase().split("-");
-  for (let length = parts.length; length > 0; length--) {
-    const tag = parts.slice(0, length).join("-");
-    const match = available.find((key) => key.toLowerCase() === tag);
-    if (match !== undefined) return match;
-  }
-  return fallback;
-}
 
 export function kitchenLanguageFor(locale: string): KitchenLanguage {
   return wordingLanguage(Object.keys(KITCHEN_TICKET_WORDS) as KitchenLanguage[], locale, "en");

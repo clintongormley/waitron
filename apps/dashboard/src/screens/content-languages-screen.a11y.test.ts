@@ -5,7 +5,6 @@ import type {
 } from "@waitron/menu/src/content-translation-types.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DashboardApi, LanguageTranslationGaps } from "../api/client.js";
-import type { AddContentLanguageDialog } from "../widgets/add-content-language.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { page, userEvent } from "vitest/browser";
 import { registerIcons } from "@waitron/ui";
@@ -21,22 +20,16 @@ const NO_RULES = { required: [], official: [] };
 const VALENCIA = {
   required: ["ca", "es"],
   official: ["es", "ca", "gl", "eu"],
-  foreignLanguageNotice: {
-    minimumForeign: 1,
-    text: { en: "Offer one foreign language too.", es: "Ofrece también un idioma extranjero." },
-  },
 };
 
 function stubApi(
   read: () => Promise<unknown>,
-  save: () => Promise<void> = () => Promise.resolve(),
   rules: unknown = NO_RULES,
   gaps: unknown = [],
 ): DashboardApi {
   return {
     getContentLanguages: vi.fn(read),
     getContentLanguageRules: vi.fn().mockResolvedValue(rules),
-    updateContentLanguages: vi.fn(save),
     getContentTranslationGaps: vi.fn(async () =>
       (gaps as LanguageTranslationGaps[]).map(({ language, gaps }) => ({
         language,
@@ -137,7 +130,7 @@ describe.each(["light", "dark"] as const)("content-languages-screen a11y (%s the
       const { el, host } = await mountWidget<ContentLanguagesScreen>(
         "dashboard-content-languages-screen",
         {
-          api: stubApi(LOADED, undefined, VALENCIA, [
+          api: stubApi(LOADED, VALENCIA, [
             { language: "es", gaps: [] },
             {
               language: "ca",
@@ -242,20 +235,19 @@ describe.each(["light", "dark"] as const)("content-languages-screen a11y (%s the
     await expectNoA11yViolations(host);
   });
 
-  it("renders required languages and the foreign-language notice accessibly", async () => {
+  it("renders required languages accessibly", async () => {
     const { el, host } = await mountWidget<ContentLanguagesScreen>(
       "dashboard-content-languages-screen",
       {
         api: stubApi(
           () => Promise.resolve({ defaultLanguage: "es", languages: ["es", "ca"] }),
-          undefined,
           VALENCIA,
         ),
       },
       theme,
     );
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-test=foreign-language-notice]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-data-table")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 
@@ -294,7 +286,7 @@ describe.each(["light", "dark"] as const)("content-languages-screen a11y (%s the
   ])("renders the missing translations with %s accessibly", async (_state, gaps) => {
     const { el, host } = await mountWidget<ContentLanguagesScreen>(
       "dashboard-content-languages-screen",
-      { api: stubApi(LOADED, undefined, VALENCIA, gaps) },
+      { api: stubApi(LOADED, VALENCIA, gaps) },
       theme,
     );
     await flush(el);
@@ -313,7 +305,7 @@ describe.each(["light", "dark"] as const)("content-languages-screen a11y (%s the
   });
 
   it("renders a failed read of the missing translations accessibly", async () => {
-    const api = stubApi(LOADED, undefined, VALENCIA);
+    const api = stubApi(LOADED, VALENCIA);
     vi.mocked(api.getContentTranslationGaps).mockRejectedValue(new Error("offline"));
     const { el, host } = await mountWidget<ContentLanguagesScreen>(
       "dashboard-content-languages-screen",
@@ -331,67 +323,6 @@ describe.each(["light", "dark"] as const)("content-languages-screen a11y (%s the
       .shadowRoot!.querySelector<HTMLElement>("[data-test=edit-translations-ca]")!
       .click();
     await flush(el);
-    await expectNoA11yViolations(host);
-  });
-
-  it("renders the Add language dialog with the official languages grouped accessibly", async () => {
-    const { el, host } = await mountWidget<ContentLanguagesScreen>(
-      "dashboard-content-languages-screen",
-      { api: stubApi(LOADED, undefined, VALENCIA) },
-      theme,
-    );
-    await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=add-language]")!.click();
-    await flush(el);
-    const add = el.shadowRoot!.querySelector<AddContentLanguageDialog>(
-      "dashboard-add-content-language",
-    )!;
-    const language = add.shadowRoot!.querySelector("wt-combobox[name=language]")!;
-    expect(language.shadowRoot!.querySelectorAll('[role="group"]')).toHaveLength(2);
-    await expectNoA11yViolations(host);
-  });
-
-  it("renders a refused save accessibly", async () => {
-    const { el, host } = await mountWidget<ContentLanguagesScreen>(
-      "dashboard-content-languages-screen",
-      { api: stubApi(LOADED, () => Promise.reject({ code: "content.languages_invalid" })) },
-      theme,
-    );
-    await flush(el);
-    await el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
-      "wt-data-table[data-test=languages]",
-    )!.updateComplete;
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
-      "wt-data-table[data-test=languages]",
-    )!
-      .shadowRoot!.querySelector<HTMLElement>("[data-test=set-default-ca]")!
-      .click();
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-error]")).not.toBeNull());
-    await expectNoA11yViolations(host);
-  });
-
-  it.each([
-    ["open", false],
-    ["closed without a choice", true],
-  ] as const)("renders the Add language dialog %s accessibly", async (_state, close) => {
-    const api = stubApi(LOADED);
-    const { el, host } = await mountWidget<ContentLanguagesScreen>(
-      "dashboard-content-languages-screen",
-      { api },
-      theme,
-    );
-    await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=add-language]")!.click();
-    await flush(el);
-    if (close) {
-      const add = el.shadowRoot!.querySelector<AddContentLanguageDialog>(
-        "dashboard-add-content-language",
-      )!;
-      add.shadowRoot!.querySelector<HTMLElement>('wt-button[slot="cancel"]')!.click();
-      await add.updateComplete;
-      expect(add.open).toBe(false);
-      expect(api.updateContentLanguages).not.toHaveBeenCalled();
-    }
     await expectNoA11yViolations(host);
   });
 });

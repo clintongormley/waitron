@@ -721,17 +721,32 @@ function mountApp(venueLocale = "es-ES", contentLanguageRules?: ContentLanguageR
 }
 
 /** The menu routes beside the venue-defaults route. */
-function mountWithVenueDefaults(): Hono {
-  const app = mountApp();
+function mountWithVenueDefaults(
+  venueLocale = "es-ES",
+  contentLanguageRules?: ContentLanguageRules,
+): Hono {
+  const app = mountApp(venueLocale, contentLanguageRules);
   mountVenueSettingsApi(
     app,
     {
       db: suite.db,
+      venueLocale,
+      ...(contentLanguageRules === undefined ? {} : { contentLanguageRules }),
       fiscal: venueFiscalSelection(ALL_MODULES, "ES-common").contribution!,
     },
     noopLog,
   );
   return app;
+}
+
+async function saveContentLanguages(app: Hono, value: unknown, cookie?: string) {
+  const read = await send(app, "GET", "/management-api/venue-languages");
+  expect(read.status).toBe(200);
+  const { content: expected } = await read.json();
+  return send(app, "PUT", "/management-api/venue-languages", {
+    cookie,
+    body: { content: { expected, value } },
+  });
 }
 
 /** A live kitchen course of the seeded venue. */
@@ -776,14 +791,12 @@ describe("content-language configuration", () => {
   });
 
   it("starts from the configured site language and saves additional content languages", async () => {
-    const app = mountApp("en-GB");
+    const app = mountWithVenueDefaults("en-GB");
     const initial = await send(app, "GET", "/management-api/content-languages");
     expect(initial.status).toBe(200);
     expect(await initial.json()).toEqual({ defaultLanguage: "en", languages: ["en"] });
     const settings = { defaultLanguage: "en", languages: ["en", "fr", "ca"] };
-    expect(
-      (await send(app, "PUT", "/management-api/content-languages", { body: settings })).status,
-    ).toBe(204);
+    expect((await saveContentLanguages(app, settings)).status).toBe(200);
     expect(await (await send(app, "GET", "/management-api/content-languages")).json()).toEqual(
       settings,
     );
@@ -791,7 +804,7 @@ describe("content-language configuration", () => {
   });
 
   it("switches the default over a partial customer name without copying staff or kitchen text", async () => {
-    const app = mountApp("en-GB");
+    const app = mountWithVenueDefaults("en-GB");
     const created = await send(app, "POST", "/management-api/products", {
       body: {
         categoryId: null,
@@ -805,10 +818,11 @@ describe("content-language configuration", () => {
     expect(created.status).toBe(201);
     const { id } = (await created.json()) as { id: string };
     const before = (await suite.db.execute(sql`select * from products where id = ${id}`)).rows;
-    const response = await send(app, "PUT", "/management-api/content-languages", {
-      body: { defaultLanguage: "es", languages: ["en", "es"] },
+    const response = await saveContentLanguages(app, {
+      defaultLanguage: "es",
+      languages: ["en", "es"],
     });
-    expect(response.status).toBe(204);
+    expect(response.status).toBe(200);
     expect(await (await send(app, "GET", "/management-api/content-languages")).json()).toEqual({
       defaultLanguage: "es",
       languages: ["es", "en"],
@@ -825,19 +839,15 @@ describe("content-language configuration", () => {
     expect(await response.json()).toEqual({ defaultLanguage: "en", languages: ["en"] });
   });
 
-  it("requires a management session and refuses staff writes", async () => {
-    const app = mountApp();
+  it("requires a management session for language choices and has retired the old write route", async () => {
+    const app = mountWithVenueDefaults();
     expect(
       (await send(app, "GET", "/management-api/content-languages", { cookie: null })).status,
     ).toBe(401);
+    const config = { defaultLanguage: "es", languages: ["es", "fr"] };
     expect(
-      (
-        await send(app, "PUT", "/management-api/content-languages", {
-          cookie: staffCookie,
-          body: { defaultLanguage: "es", languages: ["es", "fr"] },
-        })
-      ).status,
-    ).toBe(403);
+      (await send(app, "PUT", "/management-api/content-languages", { body: config })).status,
+    ).toBe(404);
   });
 
   it("saves a new product without customer text in the configured default", async () => {
@@ -873,11 +883,12 @@ describe("content-language configuration", () => {
   ])(
     "creates optional customer maps through the direct product API: %j",
     async (customerName, expected) => {
-      const app = mountApp("es-ES");
-      const configured = await send(app, "PUT", "/management-api/content-languages", {
-        body: { defaultLanguage: "es", languages: ["es", "en"] },
+      const app = mountWithVenueDefaults("es-ES");
+      const configured = await saveContentLanguages(app, {
+        defaultLanguage: "es",
+        languages: ["es", "en"],
       });
-      expect(configured.status).toBe(204);
+      expect(configured.status).toBe(200);
       const response = await send(app, "POST", "/management-api/products", {
         body: {
           categoryId: null,
@@ -928,31 +939,13 @@ describe("content-language configuration", () => {
     official: ["es", "ca", "gl", "eu"],
   };
 
-  it("refuses removing a language the venue must keep", async () => {
-    const app = mountApp("es-ES", BARCELONA);
-    const all = { defaultLanguage: "es", languages: ["es", "ca", "en"] };
-    expect(
-      (await send(app, "PUT", "/management-api/content-languages", { body: all })).status,
-    ).toBe(204);
-    const withoutCatalan = await send(app, "PUT", "/management-api/content-languages", {
-      body: { defaultLanguage: "es", languages: ["es", "en"] },
-    });
-    expect(withoutCatalan.status).toBe(400);
-    expect(await withoutCatalan.json()).toEqual({
-      error: { code: "content.language_required", params: { language: "ca" } },
-    });
-    expect(await (await send(app, "GET", "/management-api/content-languages")).json()).toEqual(all);
-  });
-
   it("lets a venue with no required language remove any language but its default", async () => {
-    const app = mountApp("es-ES", { required: [], official: BARCELONA.official });
+    const app = mountWithVenueDefaults("es-ES", { required: [], official: BARCELONA.official });
     for (const settings of [
       { defaultLanguage: "es", languages: ["es", "ca", "en"] },
       { defaultLanguage: "es", languages: ["es"] },
     ])
-      expect(
-        (await send(app, "PUT", "/management-api/content-languages", { body: settings })).status,
-      ).toBe(204);
+      expect((await saveContentLanguages(app, settings)).status).toBe(200);
   });
 
   it("answers the venue's content-language rules to a manager", async () => {
@@ -988,9 +981,7 @@ describe("content-language configuration", () => {
     { defaultLanguage: "es", languages: "es" },
     { defaultLanguage: "es", languages: [4] },
   ])("rejects malformed language configuration %j", async (body) => {
-    expect(
-      (await send(mountApp(), "PUT", "/management-api/content-languages", { body })).status,
-    ).toBe(400);
+    expect((await saveContentLanguages(mountWithVenueDefaults(), body)).status).toBe(400);
   });
 });
 
@@ -1004,11 +995,9 @@ describe("the missing-translations report", () => {
   });
 
   it("answers a manager each enabled language's gaps under the saved configuration", async () => {
-    const app = mountApp("es-ES");
+    const app = mountWithVenueDefaults("es-ES");
     const settings = { defaultLanguage: "es", languages: ["es", "ca", "en"] };
-    expect(
-      (await send(app, "PUT", "/management-api/content-languages", { body: settings })).status,
-    ).toBe(204);
+    expect((await saveContentLanguages(app, settings)).status).toBe(200);
     const beforeCountResponse = await send(app, "GET", PATH);
     expect(beforeCountResponse.status).toBe(200);
     const beforeCounts = (await beforeCountResponse.json()) as {
@@ -4275,14 +4264,10 @@ describe("mountMenuApi — extras lists", () => {
   });
 
   it("saves incomplete customer names with the venue's own default, on create and update", async () => {
-    const app = mountApp("fr-FR");
+    const app = mountWithVenueDefaults("fr-FR");
     expect(
-      (
-        await send(app, "PUT", "/management-api/content-languages", {
-          body: { defaultLanguage: "fr", languages: ["fr", "es"] },
-        })
-      ).status,
-    ).toBe(204);
+      (await saveContentLanguages(app, { defaultLanguage: "fr", languages: ["fr", "es"] })).status,
+    ).toBe(200);
     const [aioli] = await twoProducts(app);
     const created = await send(app, "POST", "/management-api/modifiers/extras", {
       body: sauces([aioli]),

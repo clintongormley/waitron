@@ -461,10 +461,10 @@ when those sections appear, then decide whether to delete the station.
 
 ## Choose the language on station paper {#paper-language}
 
-To change the fixed words on station tickets and collection-number slips, change the default
-in **Content languages** under **Products and menus**. A Spanish default prints Spanish headings; other
-defaults use English until their station wording is available. With no saved content language,
-station paper uses English. Your dashboard language and receipt language have their own choices.
+To change the headings on station tickets and collection-number slips, open **Venue settings →
+Languages** and choose **Edit**. Change the **Main language** and read **When you save** to see
+the language the tickets will use. Spanish prints Spanish headings. Other languages use English
+until their station wording is available.
 
 The next new ticket, correction or station reprint uses the saved default immediately. Changing
 the default prints nothing by itself. Resending a failed job keeps its original words.

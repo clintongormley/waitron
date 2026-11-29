@@ -149,6 +149,8 @@ export {
   contentLanguageDisplayName,
   isRegionalContentLanguage,
   mainContentLanguages,
+  sameContentLanguages,
+  wordingLanguage,
   contentLanguageChoices,
   languageDisplayName,
   resolveContentText,
