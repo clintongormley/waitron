@@ -33,16 +33,16 @@ const printStyles = `
   .sheet + .sheet { break-before: page; }
   @media print {
     html, body { background: var(--paper-background, var(--paper-color)); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .sheet { margin-inline: 1mm; }
-    .sheet[data-panel] { position: relative; }
+    .sheet { margin-inline: 1mm; position: relative; }
     /* Shadows paint the clearance without adding boxes for the print engine to paginate. */
-    .sheet[data-panel]::before, .sheet[data-panel]::after {
-      content: ""; position: absolute; inset-block-end: 0; inset-inline-start: 0;
-      block-size: var(--print-clearance); inline-size: var(--panel-start);
+    .sheet::before, .sheet[data-panel]::after {
+      content: ""; position: absolute; inset-block-end: 0; inset-inline-start: -1mm;
+      block-size: var(--print-clearance); inline-size: calc(100% + 2mm);
       box-shadow: 0 var(--print-clearance) var(--paper-color);
     }
+    .sheet[data-panel]::before { inline-size: calc(var(--panel-start) + 1mm); }
     .sheet[data-panel]::after {
-      inset-inline-start: var(--panel-start); inline-size: calc(100% - var(--panel-start));
+      inset-inline-start: var(--panel-start); inline-size: calc(100% - var(--panel-start) + 1mm);
       box-shadow: 0 var(--print-clearance) var(--panel-fill);
     }
   }
@@ -65,13 +65,24 @@ const printStyles = `
   [data-layout="two-columns"] .sheet, .sheet[data-panel] {
     display: grid; grid-template-rows: auto minmax(0, 1fr);
   }
-  [data-layout="two-columns"] .sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8mm; }
-  [data-layout="two-columns"] header { grid-column: 1 / -1; }
+  [data-layout="two-columns"] .sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 11mm; }
+  [data-layout="two-columns"] header { grid-area: 1 / 1 / 2 / -1; }
+  [data-layout="two-columns"] .column { grid-row: 2; }
+  [data-layout="two-columns"] .column:first-of-type { grid-column: 1; }
+  [data-layout="two-columns"] .column + .column { grid-column: 2; }
+  [data-layout="two-columns"] .sheet > footer {
+    grid-area: 2 / 1 / 3 / -1; align-self: end; padding-block-start: 4mm;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0 2mm;
+  }
+  [data-layout="two-columns"] footer h2 { margin: 0; }
+  [data-layout="two-columns"] .sheet:not(:has(.column > *)) > footer { align-self: start; }
   .sheet[data-panel] {
     grid-template-columns: var(--panel-start) minmax(0, 1fr);
     padding-inline: 0; background-image: var(--paper-background);
   }
-  .sheet[data-panel] header, .sheet[data-panel] .column { padding-inline: 8mm; }
+  .sheet[data-panel] header, .sheet[data-panel] .column:not(.panel) {
+    padding-inline: max(8mm, calc((100% - 128mm) / 2));
+  }
   .sheet[data-panel] header { grid-area: 1 / 1; align-items: start; text-align: start; }
   .sheet[data-panel] .column:not(.panel), .sheet[data-panel] > footer { grid-area: 2 / 1; }
   .sheet[data-panel] > footer { align-self: end; margin-inline: 8mm; padding-block-start: 8mm; }
@@ -125,6 +136,7 @@ const printStyles = `
   .declarations > span { margin-inline-start: 1.5mm; }
   .declarations > span:has(svg) { vertical-align: middle; }
   .block + footer { padding-block-start: 14mm; }
+  [data-layout="card"] .block + footer { padding-block-start: 6mm; }
   footer h2 { margin-block-end: 2mm; }
   .legend-row { margin-inline: 1.5mm; }
   svg { inline-size: 6.5mm; block-size: 6.5mm; fill: currentColor; flex: none; }
@@ -319,7 +331,11 @@ function printAppearance({ defaults, appearance, preferences }: PrintMenuOptions
     ...appearance,
     pageColor: "#ffffff",
     textColor: onWhite(appearance?.textColor),
-    headingColor: onWhite(appearance?.headingColor),
+    headingColor:
+      onWhite(appearance?.headingColor) ??
+      (preferences.layout === "side-panel"
+        ? (onWhite(appearance?.textColor) ?? onWhite(appearance?.pageColor))
+        : undefined),
   })!;
 }
 
@@ -497,6 +513,8 @@ export async function renderPrintMenu(
   }
   const fits = (column: HTMLElement, block: Element) =>
     block.getBoundingClientRect().bottom <= column.getBoundingClientRect().bottom;
+  const filledTo = (column: HTMLElement) =>
+    column.lastElementChild?.getBoundingClientRect().bottom ?? column.getBoundingClientRect().top;
   function flow(blocks: HTMLElement[], columnAt: (index: number) => HTMLElement) {
     let index = 0;
     let column = columnAt(index);
@@ -565,18 +583,36 @@ export async function renderPrintMenu(
     last = sheets.at(-1)!;
     if (twoColumns) balance(last);
   }
-  if (legend) {
+  if (legend && twoColumns) {
+    const [left, right] = last;
+    left.parentElement!.append(legend);
+    if (
+      legend.getBoundingClientRect().top < Math.max(filledTo(left), filledTo(right)) ||
+      !fits(left, legend)
+    ) {
+      const [next] = addSheet();
+      next.parentElement!.append(legend);
+      if (!fits(next, legend)) return null;
+    }
+  } else if (legend) {
     const column = last[1].childElementCount ? last[1] : last[0];
     column.append(legend);
     if (!fits(column, legend)) {
       if (sidePanel && column === last[1]) {
         const main = last[0];
         main.parentElement!.append(legend);
-        const end =
-          main.lastElementChild?.getBoundingClientRect().bottom ?? main.getBoundingClientRect().top;
-        if (legend.getBoundingClientRect().top >= end) return root.childElementCount;
+        if (legend.getBoundingClientRect().top >= filledTo(main) && fits(main, legend))
+          return root.childElementCount;
       }
-      const next = twoColumns && column === last[0] ? last[1] : addSheet()[0];
+      const [next] = addSheet();
+      const lastBlock = column.querySelector<HTMLElement>(":scope > .block:last-of-type");
+      if (preferences.layout === "card" && lastBlock?.previousElementSibling?.matches(".block")) {
+        continueIn(next, lastBlock);
+        next.append(lastBlock, legend);
+        if (fits(next, legend)) return root.childElementCount;
+        column.append(lastBlock);
+        next.replaceChildren();
+      }
       next.append(legend);
       if (!fits(next, legend)) return null;
     }

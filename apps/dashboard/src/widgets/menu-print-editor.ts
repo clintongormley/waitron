@@ -62,7 +62,10 @@ export const menuPrintStyles = css`
     background: var(--wt-color-text-muted);
   }
   [data-layout="card"] .layout-diagram span {
-    inline-size: 50%;
+    inline-size: 60%;
+    background-size: 65% 100%;
+    background-repeat: no-repeat;
+    background-position: center;
     border-block-end: var(--wt-space-1) solid currentColor;
     background-clip: content-box;
     padding-block-end: var(--wt-space-1);
@@ -173,6 +176,9 @@ export class MenuPrintSections extends LitElement {
       td {
         overflow-wrap: anywhere;
       }
+      [data-side-panel] td:nth-child(2) {
+        vertical-align: top;
+      }
       td:first-child {
         padding: 0;
       }
@@ -267,7 +273,7 @@ export class MenuPrintSections extends LitElement {
   protected override render() {
     if (this.available.length === 0) return nothing;
     const rows = new Map(this.#rows.map((row) => [row.id, row]));
-    return html`<table>
+    return html`<table ?data-side-panel=${this.print.layout === "side-panel"}>
         <caption>
           ${t("customer_menu.print_sections")}
         </caption>
@@ -302,7 +308,17 @@ export class MenuPrintSections extends LitElement {
                   >
                   ${
                     this.print.layout === "side-panel"
-                      ? html`<label class="page-break"
+                      ? html`<label
+                          class="page-break"
+                          @mousedown=${(event: MouseEvent) => {
+                            const input = (event.currentTarget as HTMLLabelElement).querySelector(
+                              "input",
+                            )!;
+                            if (event.button !== 0 || input.disabled) return;
+                            // Moving focus to the tabs above can scroll this row away before mouseup.
+                            event.preventDefault();
+                            input.focus({ preventScroll: true });
+                          }}
                           ><input
                             type="checkbox"
                             .checked=${this.print.sidePanelSections?.includes(id) ?? false}

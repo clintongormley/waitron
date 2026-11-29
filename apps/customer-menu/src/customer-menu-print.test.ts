@@ -557,6 +557,10 @@ it("prints two columns in reading order and starts a new sheet before a marked r
     (dish) => dish.textContent === "Pudding",
   )!;
   expect(pudding.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const lastColumns = [...last.querySelectorAll(".column")];
+  const keyBox = key.getBoundingClientRect();
+  expect(keyBox.left).toBeLessThan(lastColumns[1]!.getBoundingClientRect().left);
+  expect(keyBox.right).toBeGreaterThan(lastColumns[0]!.getBoundingClientRect().right);
   const printed = await commands.printMenuPdf(`<!doctype html>${doc.documentElement.outerHTML}`);
   expect(
     printed.map((sheet) => sheet.match(/Soup|Toast|Pasta|Steak|Cake|Pudding/g)?.sort()),
@@ -566,43 +570,55 @@ it("prints two columns in reading order and starts a new sheet before a marked r
   ]);
 });
 
-it("uses the remaining space beside a long side panel for the allergen key", async () => {
-  const doc = printDocument();
-  const count = await renderPrintMenu(doc, {
-    menuId: "lunch",
-    menu: {
-      name: "Lunch",
-      language: "en",
-      languages: ["en"],
-      members: [
-        pepper,
-        printSection(
-          "drinks",
-          "Drinks",
-          Array.from({ length: 16 }, (_, i) => `Drink ${i + 1}`),
-        ),
-      ],
-    },
-    defaults: WAITRON_DEFAULTS,
-    preferences: {
-      ...DEFAULT_CUSTOMER_MENU_PRINT,
-      layout: "side-panel",
-      paper: "a5",
-      sidePanelSections: ["drinks"],
-    },
-    defaultLanguage: "en",
-  });
-  expect(count).toBe(2);
-  const panel = doc.querySelector(".sheet:last-child .panel")!;
-  const key = doc.querySelector("footer")!;
-  expect(panel.textContent).toContain("Drink 16");
-  expect(panel.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(key.getBoundingClientRect().right).toBeLessThan(panel.getBoundingClientRect().left);
-  const printed = await commands.printMenuPdf(`<!doctype html>${doc.documentElement.outerHTML}`);
-  expect(printed).toHaveLength(2);
-  expect(printed[1]).toContain("Drink 16");
-  expect(printed[1]).toContain("Allergen key");
-});
+it.each([1, 22])(
+  "fits the allergen key beside the panel with %s main dishes",
+  async (mainDishes) => {
+    const doc = printDocument();
+    const count = await renderPrintMenu(doc, {
+      menuId: "lunch",
+      menu: {
+        name: "Lunch",
+        language: "en",
+        languages: ["en"],
+        members: [
+          ...Array.from({ length: mainDishes }, (_, i) => ({ ...pepper, name: `Main ${i + 1}` })),
+          printSection(
+            "drinks",
+            "Drinks",
+            Array.from({ length: 16 }, (_, i) => `Drink ${i + 1}`),
+          ),
+        ],
+      },
+      defaults: WAITRON_DEFAULTS,
+      preferences: {
+        ...DEFAULT_CUSTOMER_MENU_PRINT,
+        layout: "side-panel",
+        paper: "a5",
+        sidePanelSections: ["drinks"],
+      },
+      defaultLanguage: "en",
+    });
+    expect(count).toBe(2);
+    const sheets = [...doc.querySelectorAll(".sheet")];
+    const panel = sheets[1]!.querySelector(".panel")!;
+    const key = doc.querySelector("footer")!;
+    expect(panel.textContent).toContain("Drink 16");
+    expect(panel.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(key.closest(".sheet")).toBe(sheets.at(-1));
+    expect(key.getBoundingClientRect().right).toBeLessThan(panel.getBoundingClientRect().left);
+    const printed = await commands.printMenuPdf(`<!doctype html>${doc.documentElement.outerHTML}`);
+    expect(printed).toHaveLength(2);
+    expect(printed[1]).toContain("Drink 16");
+    expect(printed.at(-1)).toContain("Allergen key");
+    if (mainDishes > 1) {
+      expect(printed[1]).toContain(`Main ${mainDishes}`);
+      const main = sheets[1]!.querySelector(".column")!;
+      expect(key.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        main.lastElementChild!.getBoundingClientRect().bottom,
+      );
+    }
+  },
+);
 
 it.each([
   ["style", "#102030", "rgb(16, 32, 48)", "rgb(255, 255, 255)"],
@@ -632,7 +648,7 @@ it.each([
         sidePanelSections: ["second", "fourth"],
         pageBreakSections: ["third"],
       },
-      appearance: { pageColor: "#f3e7dc", headingColor },
+      appearance: { pageColor: "#24302c", headingColor },
       defaultLanguage: "en",
     });
     const sheets = [...doc.querySelectorAll(".sheet")];
@@ -641,6 +657,8 @@ it.each([
     expect(count).toBe(2);
     expect(css(sheets[0]!).backgroundImage).toContain(fill);
     expect(css(panel!.querySelector("h2")!).color).toBe(ink);
+    if (pageColor === "white")
+      expect(css(sheets[0]!.querySelector("h1")!).color).toBe("rgb(36, 48, 44)");
     const [mainBox, panelBox] = [main!, panel!].map((column) => column.getBoundingClientRect());
     expect(panelBox!.left).toBeGreaterThanOrEqual(mainBox!.right);
     expect(panelBox!.width).toBeLessThan(mainBox!.width);

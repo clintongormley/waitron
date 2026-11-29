@@ -6487,7 +6487,7 @@ on a fresh sheet. An included menu occupies one row and prints under that row's 
 label appears only in the editor. The menu's own id identifies this row in the saved choices.
 
 The **Layout** tiles show a diagram and a label. Two columns fills the first column before the
-second and balances a short sheet. **New page** starts a new sheet in every layout. With **Side
+second and balances a short sheet. Its allergen key spans both columns. **New page** starts a new sheet in every layout. With **Side
 panel** selected, a tick on each included row puts it in the narrower column. The panel uses
 the style's heading colour with contrasting text, including when the rest of the sheet is white.
 **Card** uses wider insets and a larger set-menu price after the courses.
