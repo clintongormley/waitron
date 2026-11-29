@@ -1092,8 +1092,8 @@ This replaces the keep-or-remove question above:_
   shared over its rows in proportion to what each held, the cents left over one each from the first
   row (`byQuantity`). Raising it is giving a larger discount, which needs the limit and PIN checks
   of adding one (spec §6.3, §10); those come with PR 7c, so for now Edit only lowers it
-  (**builder's call**, put to the watcher with this PR's ready report on 29 November). An amount above what it was is refused
-  `management.request_invalid`, like a malformed answer.
+  (**builder's call**, to be put to the watcher in this PR's ready report). An amount above what it
+  was is refused `adjustment.exceeds_amount` (409).
 - **Where it appears.** The counter's save of a held order (`PUT /api/working-orders/:id`) and the
   counter payment that saves the order as it pays: either is refused
   `adjustment.amount_on_changed_dish` (409), naming each discount, the dish before and after and its
@@ -1109,7 +1109,7 @@ with them, spec §6.4 "Dish cancelled"); it is named by the first row that stays
 those rows' total. The single-dish edit (`PUT /api/working-orders/:id/lines/:lineNo`) asks and takes
 answers too. An Edit above the discount's total is refused `adjustment.exceeds_amount` (409), not
 `management.request_invalid`. Remove and Edit need the person saving to hold `adjustment.apply`, or
-the save is refused `authorization.not_permitted` (403) before anything is written; Keep needs
+the save is refused `authorization.not_permitted` (403) and changes nothing; Keep needs
 nothing more. A variant change that also raises a discounted dish's quantity or weight writes the
 new variant at the old quantity, which the discount follows, and the rest on a line of its own
 holding nothing. Removing or lowering a discount this way records no activity entry yet (PR 7a).

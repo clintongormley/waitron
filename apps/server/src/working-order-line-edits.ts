@@ -220,8 +220,8 @@ export async function applyLineEdits(
     zoneConfirmation,
   );
   let chargesUnchanged = preparedChargesUnchanged;
-  // `readEditableOrder` read these in this transaction, and the save puts no held discount on a dish
-  // that held none, so the held-discount steps below skip such dishes.
+  // `readEditableOrder` read these in this transaction; a dish that holds no discount and whose
+  // extras hold none has nothing to park, carry or ask about, so the steps below skip it.
   const holdsOwn = new Set(order.lines.filter((line) => line.holdsDiscount).map(({ id }) => id));
   const holdsAny = new Set(
     order.lines.filter((line) => line.holdsDiscount).map((line) => line.parentLineId ?? line.id),

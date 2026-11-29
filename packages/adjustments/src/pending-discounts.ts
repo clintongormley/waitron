@@ -121,7 +121,7 @@ export async function moveShare(
 }
 
 /** For an update of the rows `values` names, by id: the row's new value, and the rows. `values`
- * binds as one JSON object, so a statement binds two values however many rows it changes. */
+ * binds as one JSON object, so the statement's bound values do not grow with the rows it changes. */
 function byRow(values: ReadonlyMap<string, string | number>): { value: SQL; rows: SQL } {
   const json = JSON.stringify(Object.fromEntries(values));
   return {
