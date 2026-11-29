@@ -215,9 +215,9 @@ it("adds trimmed available options from Enter and Add and keeps focus in New opt
   expect(saveOf(el).disabled).toBe(true);
   expect(input.element().getAttribute("aria-invalid")).toBe("false");
   await expect.element(input).toHaveAccessibleDescription("Type a name and press Enter");
-  await expect
-    .element(page.getByText("Add the new option or clear its name before saving.", { exact: true }))
-    .not.toBeInTheDocument();
+  expect(el.shadowRoot!.textContent).not.toContain(
+    "Add the new option or clear its name before saving.",
+  );
   input.element().dispatchEvent(
     new KeyboardEvent("keydown", {
       key: "Enter",
