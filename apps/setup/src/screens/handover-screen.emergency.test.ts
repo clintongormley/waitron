@@ -1175,6 +1175,8 @@ it.each([
   ["restore.manifest_invalid", "shell.restore.manifest_unsupported", "es-ES", "unsupported"],
   ["backup.artifact_invalid", "handover.emergency.backup_invalid", "en-GB", "bad_version"],
   ["backup.artifact_invalid", "handover.emergency.backup_invalid", "es-ES", "bad_version"],
+  ["restore.upload_interrupted", "shell.restore.upload_interrupted", "en-GB", undefined],
+  ["restore.upload_interrupted", "shell.restore.upload_interrupted", "es-ES", undefined],
 ] as const)(
   "keeps the archive choice after admission is refused: %s (%s, %s)",
   async (code, key, locale, reason) => {
