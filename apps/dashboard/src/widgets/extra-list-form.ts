@@ -106,17 +106,6 @@ export class ExtraListForm extends LitElement {
         gap: var(--wt-space-3);
         align-items: start;
       }
-      @container (max-width: 30rem) {
-        .picks-row {
-          grid-template-columns: minmax(0, 1fr);
-        }
-        /* The unit moves under the amount as text, breaking inside a word where it must. */
-        td wt-price-input::part(unit) {
-          flex-basis: 100%;
-          min-width: 0;
-          overflow-wrap: anywhere;
-        }
-      }
       .required,
       .error {
         color: var(--wt-color-danger);
@@ -208,6 +197,102 @@ export class ExtraListForm extends LitElement {
         inset-inline-end: var(--wt-space-1);
         inset-block-start: var(--wt-space-2);
         white-space: nowrap;
+      }
+      .card-label {
+        display: none;
+      }
+      @container (max-width: 30rem) {
+        .picks-row {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        table,
+        tbody {
+          display: block;
+          min-width: 0;
+        }
+        colgroup,
+        thead,
+        .fixed-portion {
+          display: none;
+        }
+        tbody tr {
+          --price-width: calc(var(--wt-price-field-width) + var(--wt-space-6));
+          display: grid;
+          reading-flow: grid-rows;
+          grid-template-columns:
+            var(--wt-tap-min) minmax(0, 1fr) minmax(0, 1fr)
+            calc(var(--price-width) - var(--remove-button-width) - var(--wt-space-2))
+            var(--remove-button-width);
+          gap: var(--wt-space-1) var(--wt-space-2);
+          align-items: end;
+          padding-block: var(--wt-space-1) var(--wt-space-3);
+          border-block-end: 1px solid var(--wt-color-border);
+        }
+        .table-wrap tbody td {
+          display: block;
+          width: auto;
+          min-width: 0;
+          white-space: normal;
+          padding: 0;
+          border: 0;
+        }
+        .card-label {
+          display: block;
+          margin-block-end: var(--wt-space-1);
+          color: var(--wt-color-text-muted);
+          font-size: var(--wt-font-size-sm);
+        }
+        .table-wrap tbody td:first-child {
+          grid-area: 1 / 1;
+          align-self: start;
+        }
+        .table-wrap tbody td:nth-child(2) {
+          grid-area: 1 / 2;
+          align-self: start;
+          padding-block-start: calc((var(--wt-tap-min) - 1lh) / 2);
+          font-weight: var(--wt-font-weight-bold);
+        }
+        .table-wrap tbody td:nth-child(3) {
+          grid-area: 2 / 1 / 3 / 3;
+        }
+        .table-wrap tbody td:nth-child(4) {
+          grid-area: 1 / 3 / 2 / 5;
+          display: flex;
+          align-items: center;
+          justify-content: end;
+          align-self: center;
+          gap: var(--wt-space-2);
+        }
+        .table-wrap tbody td:nth-child(4) .card-label {
+          margin: 0;
+        }
+        .table-wrap tbody td:nth-child(5) {
+          grid-area: 2 / 3;
+        }
+        .table-wrap tbody td:nth-child(6) {
+          grid-area: 2 / 4 / 3 / 6;
+        }
+        .table-wrap tbody td:nth-child(6) .card-label {
+          text-align: end;
+        }
+        .table-wrap tbody td:last-child {
+          grid-area: 1 / 5;
+          align-self: center;
+        }
+        wt-price-input {
+          --wt-space-3: var(--wt-space-2);
+          inline-size: var(--price-width);
+        }
+        wt-price-input::part(amount) {
+          width: calc(var(--wt-space-6) * 3 + var(--wt-space-4));
+          min-width: 0;
+        }
+        wt-price-input::part(unit) {
+          flex: 1 1 0;
+          min-width: 0;
+          padding-inline: 0;
+          overflow-wrap: anywhere;
+        }
       }
     `,
   ];
@@ -789,9 +874,9 @@ export class ExtraListForm extends LitElement {
     const productError =
       errors[`item-${index}-product`] ??
       (this.#hasActiveVariant(item.productId) ? t("extras.has_variants_remove") : undefined);
-    return html`<tr data-item=${item.id}>
-      <td class="handle-cell">${this.#reorder.handle(item.id)}</td>
-      <td>
+    return html`<tr role="row" data-item=${item.id}>
+      <td role="cell" class="handle-cell">${this.#reorder.handle(item.id)}</td>
+      <td role="cell">
         <span data-test=${`item-${index}-product`}>${named}</span>
         ${
           productError
@@ -799,7 +884,8 @@ export class ExtraListForm extends LitElement {
             : nothing
         }
       </td>
-      <td>
+      <td role="cell">
+        <span class="card-label" aria-hidden="true">${t("extras.max_quantity")}</span>
         <wt-number-stepper
           name=${`item-${index}-max-quantity`}
           label=${t("extras.max_quantity")}
@@ -819,7 +905,8 @@ export class ExtraListForm extends LitElement {
           }}
         ></wt-number-stepper>
       </td>
-      <td>
+      <td role="cell">
+        <span class="card-label" aria-hidden="true">${t("extras.preselected")}</span>
         <wt-switch
           name=${`item-${index}-preselected`}
           data-test=${`item-${index}-preselected`}
@@ -833,24 +920,25 @@ export class ExtraListForm extends LitElement {
           }}
         ></wt-switch>
       </td>
-      <td data-test=${`item-${index}-portion-cell`}>
+      <td role="cell" data-test=${`item-${index}-portion-cell`}>
         ${
           this.#asksPortion(item)
-            ? html`<wt-input
-                name=${`item-${index}-portion`}
-                decimal-locale=${currentLocale()}
-                label=${t("extras.portion")}
-                hide-label
-                required
-                hint=${this.#unitLabel(item.productId)}
-                .disabled=${this.busy}
-                .value=${item.portion ?? ""}
-                .error=${errors[`item-${index}-portion`] ?? ""}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                  event.stopPropagation();
-                  this.#editItem(item.id, { portion: event.detail.value }, "portion");
-                }}
-              ></wt-input>`
+            ? html`<span class="card-label" aria-hidden="true">${t("extras.portion")}</span
+                ><wt-input
+                  name=${`item-${index}-portion`}
+                  decimal-locale=${currentLocale()}
+                  label=${t("extras.portion")}
+                  hide-label
+                  required
+                  hint=${this.#unitLabel(item.productId)}
+                  .disabled=${this.busy}
+                  .value=${item.portion ?? ""}
+                  .error=${errors[`item-${index}-portion`] ?? ""}
+                  @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                    event.stopPropagation();
+                    this.#editItem(item.id, { portion: event.detail.value }, "portion");
+                  }}
+                ></wt-input>`
             : this.#portionKind(item.productId) === "each"
               ? html`<span class="fixed-portion" data-test=${`item-${index}-portion-fixed`}
                   >1</span
@@ -865,8 +953,10 @@ export class ExtraListForm extends LitElement {
             : nothing
         }
       </td>
-      <td>
+      <td role="cell">
+        <span class="card-label" aria-hidden="true">${t("extras.price")}</span>
         <wt-price-input
+          ?overriding=${item.price.trim() !== ""}
           name=${`item-${index}-price`}
           label=${t("extras.price")}
           hide-label
@@ -883,7 +973,7 @@ export class ExtraListForm extends LitElement {
           }}
         ></wt-price-input>
       </td>
-      <td>
+      <td role="cell">
         <wt-button
           variant="ghost"
           data-test=${`remove-item-${index}`}
@@ -912,7 +1002,7 @@ export class ExtraListForm extends LitElement {
         ${this.addedMessage}
       </div>
       <div class="table-wrap" tabindex="0" role="region" aria-label=${t("extras.items")}>
-        <table>
+        <table role="table">
           <colgroup>
             <col />
             <col />
@@ -942,7 +1032,7 @@ export class ExtraListForm extends LitElement {
               <th scope="col" colspan="2">${t("extras.price_heading")}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             ${repeat(
               this.items,
               (item) => item.id,
@@ -1057,7 +1147,7 @@ export class ExtraListForm extends LitElement {
               <wt-number-stepper
                 name="max-picks"
                 label=${t("extras.max_picks")}
-                placeholder=${t("extras.picks_none")}
+                placeholder=${t("extras.picks_no_limit")}
                 clearable
                 .min=${1}
                 .decreaseLabel=${decreaseLabel}

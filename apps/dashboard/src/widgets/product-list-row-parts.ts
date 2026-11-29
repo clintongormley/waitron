@@ -112,9 +112,6 @@ export const productRowStyles = css`
   wt-data-table::part(column-available) {
     inline-size: 0;
   }
-  wt-data-table::part(column-sort-available) {
-    min-block-size: var(--wt-space-5);
-  }
   wt-data-table:not([narrow])::part(column-price) {
     inline-size: calc(var(--wt-tap-min) * 4);
   }
@@ -123,8 +120,13 @@ export const productRowStyles = css`
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--products-unit-width);
     column-gap: var(--wt-space-1);
-    align-items: baseline;
     inline-size: 100%;
+  }
+  wt-data-table:not([narrow])::part(column-sort-price) {
+    box-sizing: content-box;
+  }
+  wt-data-table:not([narrow])::part(price-layout) {
+    align-items: baseline;
   }
   wt-data-table::part(column-heading-price),
   wt-data-table::part(price-layout) {
@@ -141,7 +143,6 @@ export const productRowStyles = css`
   }
   wt-data-table[narrow]::part(column-sort-price) {
     flex-direction: row-reverse;
-    align-items: baseline;
   }
   wt-data-table[narrow]::part(price-layout) {
     display: flex;

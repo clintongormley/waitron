@@ -235,6 +235,58 @@ test.each(["tree", "pinned"] as const)("sorts from blank %s heading space once",
   expect(cell.getAttribute("aria-sort")).toBe("descending");
 });
 
+test.each([false, true])(
+  "sort buttons fit the tap target in a compact heading (hidden label %s)",
+  async (hideHeadingLabel) => {
+    const el = await table({
+      columns: [{ ...nameColumn, hideHeadingLabel, sortValue: (row) => row.name }],
+    });
+    const button = el.shadowRoot!.querySelector<HTMLButtonElement>("button.sort")!;
+    const tapHeight = parseFloat(getComputedStyle(button).getPropertyValue("--wt-tap-min"));
+    expect(tapHeight).toBeGreaterThan(0);
+    expect(box(button).height).toBeGreaterThanOrEqual(tapHeight);
+    if (hideHeadingLabel) expect(box(button).width).toBeGreaterThanOrEqual(tapHeight);
+    expect(box(button.closest("th")!).height).toBeLessThanOrEqual(tapHeight + 1);
+  },
+);
+
+test("sort and plain heading labels line up in the same table", async () => {
+  const el = await table({
+    columns: [
+      { ...nameColumn, sortValue: (row) => row.name },
+      { ...statusColumn, filter: undefined },
+    ],
+  });
+  const root = el.shadowRoot!;
+  const sorted = box(root.querySelector('[part="column-heading-name"]')!);
+  const plain = box(root.querySelector('[part="column-heading-status"]')!);
+  expect(sorted.top).toBeCloseTo(plain.top, 0);
+});
+
+test("the keyboard focus ring clears the sort label and arrow", async () => {
+  const el = await table({
+    columns: [
+      { ...nameColumn, sortValue: (row) => row.name },
+      { ...statusColumn, filter: undefined, sortValue: (row) => row.status },
+    ],
+    sortKey: "status",
+  });
+  const root = el.shadowRoot!;
+  root.querySelector<HTMLButtonElement>('[data-sort="name"]')!.focus();
+  await userEvent.tab();
+
+  const button = root.querySelector<HTMLButtonElement>('[data-sort="status"]')!;
+  expect(button.matches(":focus-visible")).toBe(true);
+  const { outlineStyle, outlineOffset } = getComputedStyle(button);
+  expect(outlineStyle).toBe("solid");
+  const bounds = box(button);
+  const label = box(button.querySelector('[part="column-heading-status"]')!);
+  const arrow = box(button.querySelector(".indicator")!);
+  const inset = -parseFloat(outlineOffset);
+  expect(label.left).toBeGreaterThan(bounds.left + inset);
+  expect(arrow.right).toBeLessThan(bounds.right - inset);
+});
+
 test("sorts from a visible heading without scrolling to its hidden button", async () => {
   const el = await table({
     columns: [
@@ -277,8 +329,8 @@ test.each(["sort", "checkbox"] as const)(
     const cell = control.closest("th, td")!;
     const from = box(control);
     const to = box(cell);
-    const x = from.left + from.width / 2;
-    const y = from.top - 2;
+    const x = kind === "sort" ? from.left - 2 : from.left + from.width / 2;
+    const y = kind === "sort" ? from.top + from.height / 2 : from.top - 2;
     const hit = root.elementFromPoint(x, y);
     expect(cell.contains(hit)).toBe(true);
     expect(control.contains(hit)).toBe(false);

@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
@@ -12,7 +12,6 @@ import { t } from "../i18n/t.js";
 registerIcons(DASHBOARD_ICONS);
 afterEach(cleanupWidgets);
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RARE = "11111111-1111-4111-8111-111111111111";
 
 /** The three names read DIFFERENTLY (CLAUDE.md §3), so a field seeded from the wrong one fails. */
@@ -132,13 +131,9 @@ it("never hints a customer-facing name with the kitchen name, which keeps its ow
   expect(hints()).toEqual(["Rare", "Barely cooked"]);
 });
 
-it.each([
-  ["Edit option", rare],
-  ["Add option", null],
-])(
-  "%s shows every name with no fold: Name, Kitchen name, the customer-facing names under their heading, then Available",
-  async (_, value) => {
-    const { el } = await mount({ value });
+describe("option editor fields", () => {
+  it("shows all names and Available in order, with no fold", async () => {
+    const { el } = await mount({ value: rare });
     await el.updateComplete;
 
     expect(el.shadowRoot!.querySelector("wt-disclosure")).toBeNull();
@@ -166,16 +161,12 @@ it.each([
       field(el, "label-customer-name-es"),
     ])
       expect(node.checkVisibility(), node.getAttribute("name") ?? "heading").toBe(true);
-  },
-);
+  });
 
-it("opens empty and headed Add option when it is given no option", async () => {
-  const { el } = await mount({ value: null });
-
-  expect(heading(el)).toBe(t("options.add_option"));
-  expect(field(el, "label-name").value).toBe("");
-  expect(field(el, "label-kitchen-name").value).toBe("");
-  expect(field<HTMLElementTagNameMap["wt-switch"]>(el, "label-available").checked).toBe(true);
+  it("keeps the option editor closed when there is no option to edit", async () => {
+    const { el } = await mount({ value: null });
+    expect(el.shadowRoot!.querySelector("wt-modal")!.open).toBe(false);
+  });
 });
 
 it("refuses a blank name beside the name and in the bottom message, and emits nothing", async () => {
@@ -212,24 +203,6 @@ it("submits the edited option once, under the id it was given", async () => {
       customerName: { en: "Blue", es: "Poco hecho" },
       kitchenName: "VR",
       available: false,
-    },
-  ]);
-});
-
-it("gives a new option an id of its own", async () => {
-  const { el, host } = await mount({ value: null });
-  const submitted = record(host);
-
-  await type(el, "label-name", "Well done");
-  await click(el, "save");
-
-  expect(submitted).toEqual([
-    {
-      id: expect.stringMatching(UUID),
-      name: "Well done",
-      customerName: {},
-      kitchenName: "",
-      available: true,
     },
   ]);
 });
@@ -381,8 +354,9 @@ it("on an invalid submission focuses the name, keeps what was typed and disables
 });
 
 it("re-checks every change after a failed submission, and Save works again once the name is fixed", async () => {
-  const { el } = await mount({ value: null });
+  const { el } = await mount({ value: rare });
   await type(el, "label-kitchen-name", "WD");
+  await type(el, "label-name", " ");
   await click(el, "save");
   expect(field(el, "label-name").error).toBe(t("options.label_name_required"));
 
@@ -478,8 +452,9 @@ it("shows a refusal naming no field and the generic sentence together when both 
 });
 
 it("starts again when reopened: no messages, Save quiet, and working after an edit", async () => {
-  const { el } = await mount({ value: null });
+  const { el } = await mount({ value: rare });
   await type(el, "label-kitchen-name", "WD");
+  await type(el, "label-name", " ");
   await click(el, "save");
   expect(field(el, "label-name").error).toBe(t("options.label_name_required"));
   expect(saveOf(el).hasAttribute("disabled")).toBe(true);

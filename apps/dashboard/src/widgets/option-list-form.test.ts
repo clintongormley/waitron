@@ -1,6 +1,7 @@
 import { commands, page, userEvent } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
 import { registerIcons } from "@waitron/ui";
+import { createLeaveCoordinator } from "@waitron/ui-core/unsaved-changes";
 import { DASHBOARD_ICONS } from "../icons.js";
 import {
   cleanupWidgets,
@@ -120,9 +121,8 @@ function editor(el: OptionListForm): OptionLabelForm {
   return el.shadowRoot!.querySelector<OptionLabelForm>("dashboard-option-label-form")!;
 }
 
-/** Opens the option editor from a row's Edit action, or empty from Add option. */
-async function openEditor(el: OptionListForm, index: number | "new"): Promise<OptionLabelForm> {
-  await click(el, index === "new" ? "add-option" : `edit-label-${index}`);
+async function openEditor(el: OptionListForm, index: number): Promise<OptionLabelForm> {
+  await click(el, `edit-label-${index}`);
   await editor(el).updateComplete;
   return editor(el);
 }
@@ -132,16 +132,9 @@ async function saveEditor(el: OptionListForm): Promise<void> {
   await el.updateComplete;
 }
 
-/** Adds an option through the editor, as the operator does. */
-async function addOption(
-  el: OptionListForm,
-  name: string,
-  fill?: (form: OptionLabelForm) => Promise<void>,
-) {
-  const form = await openEditor(el, "new");
-  await type(form, "label-name", name);
-  if (fill) await fill(form);
-  await saveEditor(el);
+async function addOption(el: OptionListForm, name: string) {
+  await type(el, "new-option", name);
+  await click(el, "add-option");
 }
 
 /** Edits one option through its row's editor. */
@@ -185,6 +178,107 @@ function record(host: HTMLElement) {
   return seen;
 }
 
+it.each([1440, 390])(
+  "places Add beside New option within the Name field at %ipx",
+  async (frame) => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(frame, 844);
+    try {
+      const { el } = await mount();
+      const add = el.shadowRoot!.querySelector('[data-test="add-option"]')!;
+      const nameBox = field(el, "name").getBoundingClientRect();
+      const entryBox = field(el, "new-option").getBoundingClientRect();
+      const addBox = add.getBoundingClientRect();
+      expect(entryBox.left).toBeCloseTo(nameBox.left);
+      expect(addBox.left).toBeGreaterThan(entryBox.right);
+      expect(addBox.right).toBeCloseTo(nameBox.right);
+    } finally {
+      await page.viewport(innerWidth, innerHeight);
+    }
+  },
+);
+
+it("adds trimmed available options from Enter and Add and keeps focus in New option", async () => {
+  const { el, host } = await mount();
+  const submitted = record(host);
+  await type(el, "name", "Cooked");
+  const input = page.getByRole("textbox", { name: "New option", exact: true });
+  await expect.element(input).toBeVisible();
+  const add = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    '[data-test="add-option"]',
+  )!;
+  await input.fill("   ");
+  expect(add.disabled).toBe(true);
+  expect(saveOf(el).disabled).toBe(false);
+  await expect.element(input).toHaveAccessibleDescription("Type a name and press Enter");
+  await input.fill(" Rare ");
+  expect(saveOf(el).disabled).toBe(true);
+  expect(input.element().getAttribute("aria-invalid")).toBe("false");
+  await expect.element(input).toHaveAccessibleDescription("Type a name and press Enter");
+  expect(el.shadowRoot!.textContent).not.toContain(
+    "Add the new option or clear its name before saving.",
+  );
+  input.element().dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: "Enter",
+      isComposing: true,
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll("tbody tr")).toHaveLength(0);
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(field(el, "new-option").shadowRoot!.activeElement).toBe(input.element()),
+  );
+  expect(field(el, "new-option").value).toBe("");
+  expect(text(el, "label-0-name")).toBe("Rare");
+  expect(checkedDefault(el)).toEqual([0]);
+  await userEvent.keyboard("{Enter}");
+  expect(submitted).toEqual([]);
+  await input.fill("Medium");
+  add.shadowRoot!.querySelector("button")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(field(el, "new-option").shadowRoot!.activeElement).toBe(input.element()),
+  );
+  expect(text(el, "label-1-name")).toBe("Medium");
+  expect(submitted).toEqual([]);
+  await click(el, "save");
+  expect(submitted[0]!.labels.map(({ name, available }) => ({ name, available }))).toEqual([
+    { name: "Rare", available: true },
+    { name: "Medium", available: true },
+  ]);
+  expect(submitted[0]).not.toHaveProperty("newOption");
+});
+
+it("treats an unadded name as a draft and restores it when the operator discards", async () => {
+  const choose = vi.fn(async () => "discard" as const);
+  const coordinator = createLeaveCoordinator(choose, window);
+  const accept = (event: Event) =>
+    (event as CustomEvent<{ accept(value: typeof coordinator): void }>).detail.accept(coordinator);
+  document.body.addEventListener("wt-leave-coordinator", accept);
+  try {
+    const { el, host } = await mount({ value: cooked });
+    const submitted = record(host);
+    await type(el, "new-option", "   ");
+    expect(coordinator.isDirty()).toBe(false);
+    await type(el, "new-option", "Blue");
+    await click(el, "save");
+    expect(submitted).toEqual([]);
+    expect(coordinator.isDirty()).toBe(true);
+    await coordinator.request({ scopes: [el], reason: "navigation", proceed() {} });
+    await el.updateComplete;
+    expect(choose).toHaveBeenCalledOnce();
+    expect(field(el, "new-option").value).toBe("");
+    expectSaveQuiet(el);
+  } finally {
+    document.body.removeEventListener("wt-leave-coordinator", accept);
+    coordinator.dispose();
+  }
+});
+
 it("submits a new list once, minting an id for every option so a brand-new one can be the default", async () => {
   const { el, host } = await mount();
   const submitted = record(host);
@@ -193,11 +287,13 @@ it("submits a new list once, minting an id for every option so a brand-new one c
   await type(el, "customer-name-en", "How would you like it?");
   await type(el, "customer-name-es", "¿En qué punto?");
   await type(el, "kitchen-name", "COOK");
-  await addOption(el, "Rare", async (form) => {
+  await addOption(el, "Rare");
+  await editOption(el, 0, async (form) => {
     await type(form, "label-customer-name-en", "Barely cooked");
     await type(form, "label-kitchen-name", "R");
   });
-  await addOption(el, "Medium", async (form) => {
+  await addOption(el, "Medium");
+  await editOption(el, 1, async (form) => {
     await type(form, "label-customer-name-es", "Al punto");
     await type(form, "label-kitchen-name", "M");
   });
@@ -269,7 +365,7 @@ it("refuses an active list with no available option itself, beside the options a
   expect(el.shadowRoot!.querySelector('[data-test="labels-error"]')!.textContent).toContain(
     message,
   );
-  expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+  expect(await bottomOf(el)).toBe(t("options.labels_required"));
   expect(saveOf(el).hasAttribute("disabled")).toBe(true);
 
   await toggle(el, "active", false);
@@ -645,28 +741,7 @@ it("focuses the kitchen field when a refusal naming it arrives, keeping customer
   );
 });
 
-it("opens the option editor empty from Add option, and its Save appends the option", async () => {
-  const { el, host } = await mount({ value: cooked });
-  const submitted = record(host);
-
-  const add = el.shadowRoot!.querySelector('[data-test="add-option"]')!;
-  expect(add.textContent!.trim()).toBe(t("options.add_option"));
-  expect(editor(el).open).toBe(false);
-  const form = await openEditor(el, "new");
-  expect(form.open).toBe(true);
-  expect(form.value).toBeNull();
-  expect(form.languages).toEqual(languages);
-  await type(form, "label-name", "Well done");
-  await saveEditor(el);
-
-  expect(form.open).toBe(false);
-  expect(submitted).toEqual([]);
-  expect(text(el, "label-2-name")).toBe("Well done");
-  await click(el, "save");
-  expect(submitted[0]!.labels.map((label) => label.name)).toEqual(["Rare", "Medium", "Well done"]);
-});
-
-it("opens the option editor on a row's option, and its Save replaces that row without sending the list", async () => {
+it("opens the option editor on a row's option, and Done replaces that row without sending the list", async () => {
   const { el, host } = await mount({ value: cooked });
   const submitted = record(host);
 
@@ -674,6 +749,8 @@ it("opens the option editor on a row's option, and its Save replaces that row wi
   expect(form.open).toBe(true);
   expect(form.value).toEqual({ ...cooked.labels[1]!, kitchenName: "M" });
   expect(form.errors).toEqual({});
+  expect(saveOf(form).textContent?.trim()).toBe(t("action.done"));
+  expect(nameButton(el, 1).tabIndex).toBe(-1);
   await type(form, "label-name", "Medium rare");
   await saveEditor(el);
 
@@ -705,7 +782,7 @@ it("opens the option editor on an option when its name is clicked", async () => 
   expect(field(editor(el), "label-name").value).toBe("Medium");
 });
 
-it("opens an option from the rest of its row, including Enter on the focused row", async () => {
+it.each(["{Enter}", " "])("opens an option from the rest of its row, including %s", async (key) => {
   const { el } = await mount({ value: cooked });
   const row = el.shadowRoot!.querySelector<HTMLTableRowElement>(`tr[data-label="${MEDIUM}"]`)!;
 
@@ -716,7 +793,7 @@ it("opens an option from the rest of its row, including Enter on the focused row
 
   await click(editor(el), "cancel");
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(row));
-  await userEvent.keyboard("{Enter}");
+  await userEvent.keyboard(key);
   await el.updateComplete;
   expect(editor(el).open).toBe(true);
   expect(editor(el).value).toEqual({ ...cooked.labels[1]!, kitchenName: "M" });
@@ -1350,20 +1427,6 @@ it("puts focus back on the option's name when the editor its name opened closes"
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(nameButton(el, 1)));
 });
 
-it("puts focus back on Add option after a new option is saved", async () => {
-  const { el } = await mount({ value: cooked });
-  const add = el.shadowRoot!.querySelector<HTMLElement>('[data-test="add-option"]')!;
-  await userEvent.click(add);
-  await editor(el).updateComplete;
-  await vi.waitFor(() => expect(dialogOf(editor(el)).open).toBe(true));
-
-  await type(editor(el), "label-name", "Well done");
-  await userEvent.click(editor(el).shadowRoot!.querySelector('[data-test="save"]')!);
-  await vi.waitFor(() => expect(dialogOf(editor(el)).open).toBe(false));
-
-  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(add));
-});
-
 it("focuses the next option's actions after deleting a middle option", async () => {
   const { el } = await mount({ value: { ...cooked, labels: [...cooked.labels, wellDone] } });
   const actions = el.shadowRoot!.querySelectorAll("wt-row-actions")[1]!;
@@ -1377,15 +1440,14 @@ it("focuses the next option's actions after deleting a middle option", async () 
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(next));
 });
 
-it("focuses Add option after deleting the only option", async () => {
+it("focuses New option after deleting the only option", async () => {
   const { el } = await mount({ value: { ...cooked, labels: [cooked.labels[0]!] } });
   const actions = el.shadowRoot!.querySelector("wt-row-actions")!;
   await userEvent.click(actions.shadowRoot!.querySelector("button")!);
   await userEvent.click(el.shadowRoot!.querySelector('[data-test="remove-label-0"]')!);
   await el.updateComplete;
-  const add = el.shadowRoot!.querySelector<HTMLElement>('[data-test="add-option"]')!;
-  expect(add).not.toBeNull();
-  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(add));
+  const input = field(el, "new-option");
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(input));
 });
 
 it("renders the option editor outside the list's saving wrapper, and passes it the saving state", async () => {

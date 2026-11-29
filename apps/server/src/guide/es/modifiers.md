@@ -20,17 +20,11 @@ que cuesta cada selección. Pulsa − de 2 a 1 y después hasta dejar la casilla
 límite del elemento. El marcador ∞ indica ese valor vacío. Las **Selecciones máximas** de la lista
 siguen limitando el total de selecciones cuando fijas un valor. Para un producto que se vende en
 cualquier unidad que no sea Unidad, introduce también la **Porción** que añade cada selección, en la
-unidad del propio producto, en su propia columna entre **Preseleccionado** y el precio. Un producto
-que se cuenta por unidades añade siempre una, así que su fila muestra ahí un 1 fijo. Un precio
-introducido sustituye al precio del producto para esa porción: 1,50 significa 1,50 por selección. Si
-dejas el precio en blanco, Waitron multiplica la porción por el precio unitario del producto y
-redondea una vez al céntimo en cada selección; mientras está en blanco, el campo muestra ese precio
-calculado. La unidad del producto aparece junto al precio (debajo, en un teléfono), o pone Unidad
-cuando el producto no tiene ninguna. La propia lista fija, bajo el encabezado **Número de
-selecciones**, las **Selecciones mínimas** (vacío, la lista es opcional; 1 o más, es obligatoria) y
-las **Selecciones máximas**, como mínimo 1, o vacío para no tener límite. Cada uno de estos números
-tiene botones − y +, y también puedes escribirlo. Pulsar − en 1 vacía la casilla, que entonces
-muestra "Ninguna".
+unidad del propio producto. Un producto que se cuenta por unidades añade siempre una. Escribe un
+precio para fijarlo para esta porción o deja el campo en blanco para usar el importe que se muestra
+según el precio del producto. En **Número de selecciones**, deja **Selecciones mínimas** en blanco
+para que la lista sea opcional. Deja **Selecciones máximas** en blanco para que aparezca **Sin
+límite**. Usa − y + o escribe un número. Pulsa − en 1 para borrar un límite.
 
 Usa **Opciones** cuando el comensal elige exactamente una opción, como una taza o un vaso. Una opción
 solo lleva nombres: no tiene precio, ni IVA, ni alérgenos. Cada opción tiene su propio interruptor
@@ -38,12 +32,10 @@ solo lleva nombres: no tiene precio, ni IVA, ni alérgenos. Cada opción tiene s
 **Predeterminada** una vez guardada la lista (el editor elige la primera opción disponible cuando abres
 una lista que no tiene ninguna).
 
-Cada opción es una fila de texto en la lista: su nombre, una marca **No disponible** cuando está
-desactivada, un botón de opción **Predeterminada** (una opción no disponible no puede tenerlo) y un menú
-con **Editar** y **Eliminar**. Arrastra una fila por el asa de su inicio para moverla. **Editar** abre la
-opción en su propia ventana sobre la lista, igual que un clic en el nombre de la opción (o pulsar Intro
-o Espacio sobre él); **Añadir opción**, bajo las filas, abre una vacía. Al guardar esa ventana cambia la
-lista que estás editando, no lo guardado: no se envía nada hasta que guardas la propia lista.
+Para añadir una opción, escribe su nombre en **Nueva opción** y pulsa Intro o selecciona **Añadir**.
+Para cambiar sus nombres o su disponibilidad, selecciona su nombre o elige **Editar** en el menú.
+Selecciona **Listo** para aplicar el cambio al borrador y después **Guardar** en la lista para
+conservarlo. Usa el asa para mover una opción o selecciona **Eliminar** en su menú para quitarla.
 
 ## Ponle nombre a una lista y decide si está activa {#names}
 

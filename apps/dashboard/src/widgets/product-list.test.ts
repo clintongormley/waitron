@@ -1715,6 +1715,15 @@ describe("product-list", () => {
       checkPriceAndSwitch("list");
       checkActions("List");
 
+      const priceSort = root.querySelector<HTMLButtonElement>('button[data-sort="price"]')!;
+      root.querySelector<HTMLButtonElement>('button[data-sort="name"]')!.focus();
+      await userEvent.tab();
+      expect(root.activeElement).toBe(priceSort);
+      const priceButton = priceSort.getBoundingClientRect();
+      expect(
+        root.elementFromPoint(priceButton.right - 1, priceButton.top + priceButton.height / 2),
+      ).toBe(priceSort);
+
       el.view = "tree";
       await el.updateComplete;
       await table.updateComplete;
@@ -4623,7 +4632,7 @@ describe("the Products tree's Name column", () => {
     "puts the Name heading over the first name in the column (selecting: %s)",
     async (selecting) => {
       const { root } = await mountDeep({ selecting });
-      const heading = root.querySelector<HTMLElement>('thead th button[data-sort="name"]')!;
+      const heading = root.querySelector('[part="column-heading-name"]')!;
       expect(heading.getBoundingClientRect().left).toBeCloseTo(pieces(root, ROOT_KEY).name.left, 0);
     },
   );
@@ -4822,10 +4831,14 @@ describe("the Products tree's Name column", () => {
           selecting ? 'thead th[data-pinned="end"]' : 'thead th button[data-sort="price"]',
         )!;
         const nameLeft = pieces(root, ROOT_KEY).name.left;
-        const bounds = heading.getBoundingClientRect();
-        if (selecting) expect(bounds.left).toBeLessThanOrEqual(nameLeft);
-        else expect(bounds.left).toBeCloseTo(nameLeft, 0);
-        expect(bounds.right).toBeLessThanOrEqual(next.getBoundingClientRect().left);
+        const labelLeft = heading
+          .querySelector('[part="column-heading-name"]')!
+          .getBoundingClientRect().left;
+        if (selecting) expect(labelLeft).toBeLessThanOrEqual(nameLeft);
+        else expect(labelLeft).toBeCloseTo(nameLeft, 0);
+        expect(heading.getBoundingClientRect().right).toBeLessThanOrEqual(
+          next.getBoundingClientRect().left,
+        );
       },
     );
   });
@@ -4890,7 +4903,7 @@ describe("the Products tree's Name column", () => {
     it.each([1280, 390])("puts the Name heading over All products' name at %i px", (width) =>
       at(width, async () => {
         const { root } = await mountOff(width);
-        const heading = root.querySelector<HTMLElement>('thead th button[data-sort="name"]')!;
+        const heading = root.querySelector('[part="column-heading-name"]')!;
         expect(heading.getBoundingClientRect().left).toBeCloseTo(
           pieces(root, ROOT_KEY).name.left,
           0,
@@ -6911,7 +6924,10 @@ describe("product-list filters (A463)", () => {
 
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     const root = await tableRoot(el);
-    root.querySelector<HTMLElement>('button[data-sort="available"]')!.click();
+    const sort = root.querySelector<HTMLButtonElement>('button[data-sort="available"]')!;
+    const tapHeight = parseFloat(getComputedStyle(sort).getPropertyValue("--wt-tap-min"));
+    expect(sort.getBoundingClientRect().height).toBeGreaterThanOrEqual(tapHeight);
+    sort.click();
     await table.updateComplete;
     expect(rowKeys(root)).toEqual(["c-ok", "b-sold-out"]);
   });

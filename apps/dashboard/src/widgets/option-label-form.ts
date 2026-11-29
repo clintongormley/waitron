@@ -11,7 +11,7 @@ import {
 } from "@waitron/ui";
 import { LitElement, css, html, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { newRowId, type ContentLanguages } from "@waitron/shared";
+import type { ContentLanguages } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
@@ -67,7 +67,6 @@ export class OptionLabelForm extends LitElement {
   @property({ type: Boolean }) open = false;
   @property({ attribute: false }) draftParent?: object;
   @property({ type: Boolean }) busy = false;
-  /** The option to edit; null adds a new one. */
   @property({ attribute: false }) value: DraftLabel | null = null;
   @property({ attribute: false }) languages: ContentLanguages = {
     defaultLanguage: "en",
@@ -110,7 +109,7 @@ export class OptionLabelForm extends LitElement {
   }
 
   #registerDraft(): void {
-    if (!this.open) {
+    if (!this.open || this.value === null) {
       this.#scope?.dispose();
       this.#scope = undefined;
       this.#leave = undefined;
@@ -201,7 +200,7 @@ export class OptionLabelForm extends LitElement {
 
   #submit(event: Event): void {
     event.stopPropagation();
-    if (this.busy) return;
+    if (this.busy || this.value === null) return;
     if (this.#saveAction().unchanged) return;
     this.#feedback.press(...Object.keys(this.errors));
     if (Object.keys(this.#validate()).length > 0) {
@@ -210,9 +209,7 @@ export class OptionLabelForm extends LitElement {
     }
     this.#emit(event, "wt-submit", {
       value: {
-        // A new option gets its id here, not from the server: the list may name it as its default
-        // in the same save, and `parseOptionListInput` refuses a default naming no submitted label.
-        id: this.value?.id ?? newRowId(),
+        id: this.value.id,
         name: this.name,
         customerName: { ...this.customerName },
         kitchenName: this.kitchenName,
@@ -305,10 +302,10 @@ export class OptionLabelForm extends LitElement {
     const bottom = this.#feedback.message(errors, fieldKeys, t("form.fix_fields"));
     return html`<wt-modal
       size="standard"
-      .open=${this.open}
+      .open=${this.open && this.value !== null}
       .dismissible=${!this.busy}
       .beforeClose=${this.#leave ? this.#beforeClose : undefined}
-      heading=${t(this.value ? "options.edit_option" : "options.add_option")}
+      heading=${t("options.edit_option")}
       @keydown=${(event: KeyboardEvent) => {
         if (this.busy && event.key === "Escape") event.preventDefault();
       }}
@@ -363,7 +360,7 @@ export class OptionLabelForm extends LitElement {
           variant=${saveAction.variant}
           .disabled=${saveAction.unchanged || this.busy || invalid}
           @click=${(event: Event) => this.#submit(event)}
-          >${t("action.save")}</wt-button
+          >${t("action.done")}</wt-button
         ></wt-form-actions
       >
     </wt-modal>`;

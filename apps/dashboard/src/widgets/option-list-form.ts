@@ -12,8 +12,8 @@ import { ReorderController, reorder, type ReorderModel } from "@waitron/ui";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
-import { baseStyles, submitOnEnter } from "@waitron/ui";
-import type { ContentLanguages } from "@waitron/shared";
+import { baseStyles, belongsToComposition, submitOnEnter } from "@waitron/ui";
+import { newRowId, type ContentLanguages } from "@waitron/shared";
 import { effectiveDefaultLabelId } from "@waitron/menu/src/option-default.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -27,6 +27,8 @@ import "./option-label-form.js";
 import type { DraftLabel } from "./option-label-form.js";
 import type { OptionList, OptionListInput, OptionListSaveBody } from "../api/client.js";
 import { t } from "../i18n/t.js";
+
+type OptionListDraft = OptionListInput & { newOption: string };
 
 /**
  * An ACTIVE list with no available option is refused here before saving, as `parseOptionListInput`
@@ -156,9 +158,11 @@ export class OptionListForm extends LitElement {
       .open-label:hover:not(:disabled) {
         opacity: var(--wt-opacity-hover);
       }
-      .label-actions {
-        display: flex;
-        flex-wrap: wrap;
+      .new-option-row {
+        display: grid;
+        max-inline-size: var(--wt-field-max-width);
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
         gap: var(--wt-space-2);
       }
     `,
@@ -180,7 +184,8 @@ export class OptionListForm extends LitElement {
   @state() private active = true;
   @state() private labels: DraftLabel[] = [];
   @state() private defaultLabelId: string | null = null;
-  @state() private editingLabel: DraftLabel | "new" | null = null;
+  @state() private editingLabel: DraftLabel | null = null;
+  @state() private newOption = "";
   readonly #feedback = new FormFeedback(this);
   /** `fieldErrors` with each path turned into one of this form's own keys. A label's message is
    * held against the label's ID rather than the position the server named, so moving a label
@@ -188,7 +193,7 @@ export class OptionListForm extends LitElement {
   @state() private serverErrors: Record<string, string> = {};
   #rowPointerStart: EventTarget | null = null;
 
-  #scope?: DraftScope<OptionListInput>;
+  #scope?: DraftScope<OptionListDraft>;
   #baseline?: OptionListInput;
   #leave?: LeaveCoordinator;
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
@@ -213,10 +218,10 @@ export class OptionListForm extends LitElement {
       this.#scope = undefined;
       this.#leave = undefined;
     } else if (this.isConnected && !this.#scope) {
-      const { coordinator, scope } = draftScopeFor<OptionListInput>(this, {
+      const { coordinator, scope } = draftScopeFor<OptionListDraft>(this, {
         id: this,
         parent: this.draftParent,
-        current: () => this.#comparisonValue(),
+        current: () => ({ ...this.#comparisonValue(), newOption: this.#pendingOptionName }),
         snapshot: (value) => structuredClone(value),
         equal: sameValue,
         restore: (value) => this.#restoreDraft(value),
@@ -224,7 +229,7 @@ export class OptionListForm extends LitElement {
       this.#leave = coordinator;
       this.#scope = scope;
       this.#baseline ??= structuredClone(this.#comparisonValue());
-      scope.commit(this.#baseline);
+      scope.commit({ ...this.#baseline, newOption: "" });
     }
   }
 
@@ -280,6 +285,7 @@ export class OptionListForm extends LitElement {
     this.customerName = { ...value?.customerName };
     this.kitchenName = value?.kitchenName ?? "";
     this.active = value?.active ?? true;
+    this.newOption = "";
     this.labels = (value?.labels ?? []).map((label) => ({
       id: label.id,
       name: label.name,
@@ -401,11 +407,8 @@ export class OptionListForm extends LitElement {
     event.stopPropagation();
     const saved = event.detail.value;
     this.shadowRoot!.querySelector("dashboard-option-label-form")!.closeSaved(saved);
-    const known = this.labels.some((label) => label.id === saved.id);
     this.#editLabels(() => {
-      this.labels = known
-        ? this.labels.map((label) => (label.id === saved.id ? saved : label))
-        : [...this.labels, saved];
+      this.labels = this.labels.map((label) => (label.id === saved.id ? saved : label));
       this.#keepDefault();
       this.serverErrors = Object.fromEntries(
         Object.entries(this.serverErrors).filter(([key]) => !key.startsWith(`label:${saved.id}:`)),
@@ -414,9 +417,27 @@ export class OptionListForm extends LitElement {
     this.#closeEditor();
   }
 
+  get #pendingOptionName(): string {
+    return this.newOption.trim();
+  }
+
+  #addOption(): void {
+    const name = this.#pendingOptionName;
+    if (this.busy || name === "") return;
+    this.#editLabels(() => {
+      this.labels = [
+        ...this.labels,
+        { id: newRowId(), name, customerName: {}, kitchenName: "", available: true },
+      ];
+      this.newOption = "";
+      this.#keepDefault();
+    });
+    void this.#returnFocus(null);
+  }
+
   #openedFrom: "name" | "menu" | "row" = "menu";
 
-  #openEditor(label: DraftLabel | "new", from: "name" | "menu" | "row" = "menu"): void {
+  #openEditor(label: DraftLabel, from: "name" | "menu" | "row" = "menu"): void {
     this.editingLabel = label;
     this.#openedFrom = from;
   }
@@ -426,10 +447,7 @@ export class OptionListForm extends LitElement {
   #closeEditor(): void {
     const editing = this.editingLabel;
     this.editingLabel = null;
-    void this.#returnFocus(
-      editing === null || editing === "new" ? null : editing.id,
-      this.#openedFrom,
-    );
+    void this.#returnFocus(editing?.id ?? null, this.#openedFrom);
   }
 
   async #returnFocus(id: string | null, to: "name" | "menu" | "row" = "menu"): Promise<void> {
@@ -437,7 +455,9 @@ export class OptionListForm extends LitElement {
     await this.shadowRoot!.querySelector("dashboard-option-label-form")!.updateComplete;
     const target =
       id === null
-        ? this.shadowRoot!.querySelector<HTMLElement>('[data-test="add-option"]')
+        ? this.shadowRoot!.querySelector('wt-input[name="new-option"]')?.shadowRoot?.querySelector(
+            "input",
+          )
         : this.shadowRoot!.querySelector<HTMLElement>(
             `tr[data-label="${id}"]${to === "row" ? "" : to === "name" ? " .open-label" : " wt-row-actions"}`,
           );
@@ -475,7 +495,7 @@ export class OptionListForm extends LitElement {
 
   #submit(event: Event): void {
     event.stopPropagation();
-    if (this.busy) return;
+    if (this.busy || this.#pendingOptionName !== "") return;
     if (saveActionState(this.#scope).unchanged) return;
     this.#feedback.press(...Object.keys(this.serverErrors));
     if (Object.keys(this.#validate()).length) {
@@ -510,7 +530,8 @@ export class OptionListForm extends LitElement {
     };
   }
 
-  #restoreDraft(value: OptionListInput): void {
+  #restoreDraft(value: OptionListDraft): void {
+    this.newOption = value.newOption;
     this.name = value.name;
     this.customerName = { ...value.customerName };
     this.kitchenName = value.kitchenName ?? "";
@@ -526,7 +547,7 @@ export class OptionListForm extends LitElement {
 
   commitSaved(submitted: OptionListInput): void {
     this.#baseline = structuredClone(submitted);
-    this.#scope?.commit(submitted);
+    this.#scope?.commit({ ...submitted, newOption: "" });
   }
   closeSaved(submitted: OptionListInput): void {
     this.commitSaved(submitted);
@@ -608,7 +629,12 @@ export class OptionListForm extends LitElement {
         this.#openEditor(label, "row");
       }}
       @keydown=${(event: KeyboardEvent) => {
-        if (this.busy || event.target !== event.currentTarget || event.key !== "Enter") return;
+        if (
+          this.busy ||
+          event.target !== event.currentTarget ||
+          (event.key !== "Enter" && event.key !== " ")
+        )
+          return;
         event.preventDefault();
         this.#openEditor(label, "row");
       }}
@@ -619,6 +645,7 @@ export class OptionListForm extends LitElement {
           <button
             type="button"
             class="open-label"
+            tabindex="-1"
             data-test=${`open-label-${index}`}
             aria-label=${`${t("options.edit_option")}: ${label.name}`}
             @click=${(event: Event) => {
@@ -681,6 +708,7 @@ export class OptionListForm extends LitElement {
   }
 
   #labelsSection(errors: Record<string, string>, byLabel: Map<string, Record<string, string>>) {
+    const pendingName = this.#pendingOptionName;
     return html`${this.#reorder.liveRegion()}
       <div class="table-wrap" tabindex="0" role="region" aria-label=${t("options.list_options")}>
         <table>
@@ -708,16 +736,35 @@ export class OptionListForm extends LitElement {
           ? html`<p class="error" data-test="labels-error">${errors.labels}</p>`
           : nothing
       }
-      <div class="label-actions">
+      <div class="new-option-row">
+        <wt-input
+          name="new-option"
+          label=${t("options.new_option")}
+          hint=${t("options.new_option_hint")}
+          .value=${this.newOption}
+          .disabled=${this.busy}
+          @wt-change=${(event: CustomEvent<{ value: string }>) => {
+            event.stopPropagation();
+            this.#edit(() => (this.newOption = event.detail.value));
+          }}
+          @keydown=${(event: KeyboardEvent) => {
+            if (event.key !== "Enter" || !(event.composedPath()[0] instanceof HTMLInputElement))
+              return;
+            event.stopPropagation();
+            if (belongsToComposition(event)) return;
+            submitOnEnter(event, this.shadowRoot!.querySelector('[data-test="add-option"]'));
+            event.preventDefault();
+          }}
+        ></wt-input>
         <wt-button
           variant="secondary"
           data-test="add-option"
-          .disabled=${this.busy}
+          .disabled=${this.busy || pendingName === ""}
           @click=${(event: Event) => {
             event.stopPropagation();
-            this.#openEditor("new");
+            this.#addOption();
           }}
-          >${t("options.add_option")}</wt-button
+          >${t("action.add")}</wt-button
         >
       </div>`;
   }
@@ -729,8 +776,8 @@ export class OptionListForm extends LitElement {
       .draftParent=${this}
       .busy=${this.busy}
       .languages=${this.languages}
-      .value=${editing === "new" ? null : editing}
-      .errors=${editing === null || editing === "new" ? {} : (byLabel.get(editing.id) ?? {})}
+      .value=${editing}
+      .errors=${editing === null ? {} : (byLabel.get(editing.id) ?? {})}
       @wt-submit=${(event: CustomEvent<{ value: DraftLabel }>) => this.#saveLabel(event)}
       @wt-cancel=${(event: Event) => {
         event.stopPropagation();
@@ -743,13 +790,14 @@ export class OptionListForm extends LitElement {
     const { errors, fieldKeys } = this.#messages();
     const fields = this.#fields(errors);
     const byLabel = this.#errorsByLabel(errors);
-    // The options table shows its own message, even one that marks no field.
+    const validation = this.#feedback.attempted ? this.#validate() : {};
+    if (validation.labels) fieldKeys.delete("labels");
     const bottom = this.#feedback.message(
-      { ...errors, labels: undefined },
+      { ...errors, labels: validation.labels },
       fieldKeys,
       t("form.fix_fields"),
     );
-    const invalid = this.#feedback.attempted && Object.keys(this.#validate()).length > 0;
+    const invalid = Object.keys(validation).length > 0 || this.#pendingOptionName !== "";
     const saveAction = saveActionState(this.#scope);
     return html`<wt-modal
         size="standard"

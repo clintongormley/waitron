@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController, registerIcons } from "@waitron/ui";
@@ -565,13 +565,8 @@ for (const kind of ["extras", "options"] as const) {
 }
 async function openLabelForm(
   form: LitElement,
-  mode: "edit" | "create",
 ): Promise<HTMLElementTagNameMap["dashboard-option-label-form"]> {
-  form
-    .shadowRoot!.querySelector<HTMLElement>(
-      mode === "edit" ? "[data-test=open-label-0]" : "[data-test=add-option]",
-    )!
-    .click();
+  form.shadowRoot!.querySelector<HTMLElement>("[data-test=open-label-0]")!.click();
   await form.updateComplete;
   const label = form.shadowRoot!.querySelector("dashboard-option-label-form")!;
   await label.updateComplete;
@@ -583,12 +578,12 @@ function isModal(form: HTMLElement) {
     .shadowRoot!.querySelector("dialog")!
     .matches(":modal");
 }
-for (const mode of ["edit", "create"] as const) {
-  const openedName = mode === "edit" ? "Rare" : "";
+describe("option label draft", () => {
+  const openedName = "Rare";
   for (const how of ["at once", "after a detached update"] as const) {
-    it(`${mode} option label: an edit made before it was taken out still counts when put back ${how}`, async () => {
+    it(`an edit made before it was taken out still counts when put back ${how}`, async () => {
       const { app, form } = await mount("options");
-      const label = await openLabelForm(form, mode);
+      const label = await openLabelForm(form);
       await edit(label, "label-name", "Child draft");
       await putBack(label, how);
       expect(field(label, "label-name").value).toBe("Child draft");
@@ -605,15 +600,15 @@ for (const mode of ["edit", "create"] as const) {
       expect(label.open).toBe(false);
       await label.updateComplete;
       expect(app.leave.coordinator.isDirty()).toBe(false);
-      const reopened = await openLabelForm(form, mode);
+      const reopened = await openLabelForm(form);
       expect(reopened.open).toBe(true);
       expect(field(reopened, "label-name").value).toBe(openedName);
       expect(app.leave.coordinator.isDirty()).toBe(false);
       expectSaveQuiet(reopened);
     });
-    it(`${mode} option label: an edit made after being put back ${how} is what its Save and the list's send`, async () => {
+    it(`an edit made after being put back ${how} is what its Save and the list's send`, async () => {
       const { app, form } = await mount("options");
-      const label = await openLabelForm(form, mode);
+      const label = await openLabelForm(form);
       await edit(label, "label-name", "Child draft");
       await putBack(label, how);
       await typeInLabel(label, "Later option");
@@ -623,23 +618,21 @@ for (const mode of ["edit", "create"] as const) {
       expect(app.leave.coordinator.isDirty([label])).toBe(false);
       saveOf(form).click();
       const sent = (app.submitted[0] as OptionListInput).labels.map((each) => each.name);
-      expect(sent).toEqual(
-        mode === "edit" ? ["Later option", "Well"] : ["Rare", "Well", "Later option"],
-      );
+      expect(sent).toEqual(["Later option", "Well"]);
     });
-    it(`${mode} option label: an edit undone after being put back ${how} is unchanged again`, async () => {
+    it(`an edit undone after being put back ${how} is unchanged again`, async () => {
       const { app, form } = await mount("options");
-      const label = await openLabelForm(form, mode);
+      const label = await openLabelForm(form);
       await edit(label, "label-name", "Child draft");
       await putBack(label, how);
       await typeInLabel(label, openedName);
       expect(app.leave.coordinator.isDirty([label])).toBe(false);
       expectSaveQuiet(label);
     });
-    it(`${mode} option label: taking out the option list with its window open keeps both edits when put back ${how}`, async () => {
+    it(`taking out the option list with its window open keeps both edits when put back ${how}`, async () => {
       const { app, form } = await mount("options");
       await edit(form, "name", "Parent draft");
-      const label = await openLabelForm(form, mode);
+      const label = await openLabelForm(form);
       await edit(label, "label-name", "Child draft");
       await putBack(form, how);
       await label.updateComplete;
@@ -665,29 +658,28 @@ for (const mode of ["edit", "create"] as const) {
       expect(app.leave.coordinator.isDirty()).toBe(false);
     });
   }
-  it(`${mode} option label closed after a saved write reopens unchanged`, async () => {
+  it(`an option label closed after a saved write reopens unchanged`, async () => {
     const { app, form } = await mount("options");
-    const label = await openLabelForm(form, mode);
+    const label = await openLabelForm(form);
     await edit(label, "label-name", "Saved option");
     saveOf(label).click();
     await expect.poll(() => label.open).toBe(false);
     await label.updateComplete;
-    const reopened = await openLabelForm(form, mode);
-    expect(field(reopened, "label-name").value).toBe(mode === "edit" ? "Saved option" : "");
+    const reopened = await openLabelForm(form);
+    expect(field(reopened, "label-name").value).toBe("Saved option");
     expect(app.leave.coordinator.isDirty([reopened])).toBe(false);
     expectSaveQuiet(reopened);
   });
-}
-it("a new option opened after editing another option starts unchanged", async () => {
+});
+it("New option stays empty after closing an unchanged option", async () => {
   const { app, form } = await mount("options");
-  const label = await openLabelForm(form, "edit");
+  const label = await openLabelForm(form);
   const closed = dialogClosed(label.shadowRoot!.querySelector("wt-modal")!);
   cancel(label);
   await closed;
   expect(label.open).toBe(false);
   await label.updateComplete;
-  const reopened = await openLabelForm(form, "create");
-  expect(field(reopened, "label-name").value).toBe("");
+  expect(field(form, "new-option").value).toBe("");
   expect(app.leave.coordinator.isDirty()).toBe(false);
-  expectSaveQuiet(reopened);
+  expectSaveQuiet(form);
 });

@@ -55,6 +55,7 @@ const states = [
   "names-blank",
   "names-error",
   "option-editor",
+  "pending-name",
 ] as const;
 
 describe.each(["light", "dark"] as const)("option list form (%s)", (theme) => {
@@ -92,6 +93,15 @@ describe.each(["light", "dark"] as const)("option list form (%s)", (theme) => {
       expect(
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="name"]')!.error,
       ).not.toBe("");
+    }
+    if (state === "pending-name") {
+      const input = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+        'wt-input[name="new-option"]',
+      )!;
+      await input.updateComplete;
+      await userEvent.fill(page.elementLocator(input.shadowRoot!.querySelector("input")!), "Blue");
+      await el.updateComplete;
+      expect(input.value).toBe("Blue");
     }
     if (state === "option-editor") {
       el.shadowRoot!.querySelector<HTMLElement>('[data-test="edit-label-3"]')!.click();

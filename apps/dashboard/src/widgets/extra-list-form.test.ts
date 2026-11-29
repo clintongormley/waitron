@@ -324,6 +324,61 @@ it("submits a typed price as a string, even when it is the product's own price",
   expect(submitted[0]!.items[0]!.price).toBe("0.80");
 });
 
+it("marks a typed zero as an override and returns to the inherited price when cleared", async () => {
+  const { el } = await mount({ value: addons });
+  const price = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-1-price");
+  expect(price.overriding).toBe(false);
+  await type(el, "item-1-price", "0");
+  await price.updateComplete;
+  expect(price.overriding).toBe(true);
+  await type(el, "item-1-price", "");
+  await price.updateComplete;
+  expect(price.overriding).toBe(false);
+  expect(price.inherited?.value).toBe("0.80");
+  await type(el, "item-1-price", " ");
+  await price.updateComplete;
+  expect(price.overriding).toBe(false);
+});
+
+it.each([390, 310])(
+  "lays out whole and measured extras as two-line cards at %ipx",
+  async (frame) => {
+    const width = innerWidth;
+    const height = innerHeight;
+    await page.viewport(frame, 844);
+    onTestFinished(() => page.viewport(width, height));
+    const { el } = await mount({
+      value: { ...addons, items: [addons.items[0]!, { ...addons.items[1]!, portion: "0.250" }] },
+      products: [products[0]!, product({ ...products[1]!, unitId: KG.id, unit: KG })],
+    });
+    const wrap = el.shadowRoot!.querySelector<HTMLElement>(".table-wrap")!;
+    expect(wrap.scrollWidth).toBe(wrap.clientWidth);
+    expect(wrap.querySelector("thead")!.checkVisibility()).toBe(false);
+    const [whole, measured] = wrap.querySelectorAll("tbody tr");
+    expect(whole!.querySelector('wt-input[name$="-portion"]')).toBeNull();
+    await expect
+      .element(page.getByRole("textbox", { name: t("extras.portion"), exact: true }))
+      .toBeVisible();
+    const box = (row: Element, tag: string) => row.querySelector(tag)!.getBoundingClientRect();
+    const price = box(whole!, "wt-price-input");
+    expect(box(whole!, "wt-switch").bottom).toBeLessThanOrEqual(price.top);
+    const measuredPrice = box(measured!, "wt-price-input");
+    expect(measuredPrice.left).toBeCloseTo(price.left, 0);
+    expect(measuredPrice.right).toBeCloseTo(price.right, 0);
+    expect(box(measured!, 'wt-input[name$="-portion"]').right).toBeLessThanOrEqual(
+      measuredPrice.left,
+    );
+    expect(box(measured!, "wt-number-stepper").right).toBeLessThanOrEqual(
+      box(measured!, 'wt-input[name$="-portion"]').left,
+    );
+    whole!.querySelector<HTMLElement>(".handle")!.focus();
+    for (const control of ["wt-switch", "wt-button", "wt-number-stepper"]) {
+      await userEvent.keyboard("{Tab}");
+      expect(el.shadowRoot!.activeElement).toBe(whole!.querySelector(control));
+    }
+  },
+);
+
 it("refuses a list with no staff name, beside the name field and in the bottom message", async () => {
   const { el, host } = await mount();
   const submitted = record(host);
@@ -1201,7 +1256,7 @@ it("focuses the kitchen field when a refusal naming it arrives, leaving the name
   expect(kitchen.shadowRoot!.activeElement).toBe(kitchen.shadowRoot!.querySelector("input"));
 });
 
-it("puts the minimum and maximum choices side by side as clearable steppers from 1, each showing None while empty", async () => {
+it("puts the minimum and maximum choices side by side as clearable steppers from 1, showing None and No limit while empty", async () => {
   const { el } = await mount({ value: addons });
   const row = el.shadowRoot!.querySelector('[data-test="picks-row"]')!;
   const min = field<HTMLElementTagNameMap["wt-number-stepper"]>(el, "min-picks");
@@ -1212,7 +1267,7 @@ it("puts the minimum and maximum choices side by side as clearable steppers from
   expect([min.label, max.label]).toEqual([t("extras.min_picks"), t("extras.max_picks")]);
   expect([min.placeholder, max.placeholder]).toEqual([
     t("extras.picks_none"),
-    t("extras.picks_none"),
+    t("extras.picks_no_limit"),
   ]);
   expect([min.hint, max.hint]).toEqual(["", ""]);
   const maxInput = max.shadowRoot!.querySelector("input")!;
@@ -1287,22 +1342,25 @@ it("leaves the product editor's group-heading gap between the choices heading an
 });
 
 it.each([
-  [1280, "en", "None"],
-  [1280, "es", "Ninguna"],
-  [390, "en", "None"],
-  [390, "es", "Ninguna"],
+  [1280, "en", "None", "No limit"],
+  [1280, "es", "Ninguna", "Sin límite"],
+  [390, "en", "None", "No limit"],
+  [390, "es", "Ninguna", "Sin límite"],
 ] as const)(
-  "shows the whole None in both empty boxes at %ipx in %s",
-  async (frame, locale, word) => {
+  "shows both choices placeholders in full at %ipx in %s",
+  async (frame, locale, minimum, maximum) => {
     const width = window.innerWidth,
       height = window.innerHeight;
     await page.viewport(frame, 844);
     setLocale(locale);
     try {
       const { el } = await mount({ value: { ...addons, minPicks: 0, maxPicks: null } });
-      for (const name of ["min-picks", "max-picks"]) {
+      for (const [name, placeholder] of [
+        ["min-picks", minimum],
+        ["max-picks", maximum],
+      ] as const) {
         const input = field(el, name).shadowRoot!.querySelector("input")!;
-        expect([input.value, input.placeholder], name).toEqual(["", word]);
+        expect([input.value, input.placeholder], name).toEqual(["", placeholder]);
         expect(input.matches(":placeholder-shown"), name).toBe(true);
         expect(input.hasAttribute("aria-describedby"), name).toBe(false);
         expect(field(el, name).shadowRoot!.querySelector("[data-hint]"), name).toBeNull();
@@ -1524,9 +1582,20 @@ it.each([
     expect(cells[1]!.getBoundingClientRect().width).toBeGreaterThan(
       cells[0]!.getBoundingClientRect().width,
     );
-    expect(cells[3]!.getBoundingClientRect().width, "Preselected column").toBeLessThanOrEqual(
-      preselected.getBoundingClientRect().width + 8,
-    );
+    if (frame === 1280)
+      expect(cells[3]!.getBoundingClientRect().width, "Preselected column").toBeLessThanOrEqual(
+        preselected.getBoundingClientRect().width + 8,
+      );
+    else {
+      const label = cells[3]!.querySelector(".card-label")!;
+      expect(label.checkVisibility()).toBe(true);
+      expect(label.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+        cells[1]!.getBoundingClientRect().right,
+      );
+      expect(label.getBoundingClientRect().right).toBeLessThan(
+        preselected.getBoundingClientRect().left,
+      );
+    }
     expect(cells[6]!.getBoundingClientRect().width, "remove column").toBeLessThanOrEqual(
       remove.getBoundingClientRect().width + 2,
     );
@@ -1539,10 +1608,12 @@ it.each([
     wrap.scrollLeft = wrap.scrollWidth;
     const bounds = wrap.getBoundingClientRect();
     for (const row of wrap.querySelectorAll("tbody tr")) {
-      const price = row
-        .querySelector<HTMLElementTagNameMap["wt-price-input"]>("wt-price-input")!
-        .shadowRoot!.querySelector("input")!;
+      const priceField = row.querySelector("wt-price-input")!.shadowRoot!;
+      const price = priceField.querySelector("input")!;
       const bin = row.querySelector("wt-button")!;
+      const unit = document.createRange();
+      unit.selectNodeContents(priceField.querySelector('[part="unit"]')!);
+      expect(unit.getClientRects(), "the unit abbreviation fits on one line").toHaveLength(1);
       expect(price.scrollWidth, "all price digits fit").toBeLessThanOrEqual(price.clientWidth);
       expect(price.getBoundingClientRect().left).toBeGreaterThanOrEqual(bounds.left);
       expect(bin.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right + 0.5);
@@ -1556,8 +1627,6 @@ it.each([
 it.each([
   [1280, "en"],
   [1280, "es"],
-  [390, "en"],
-  [390, "es"],
 ] as const)(
   "keeps an empty extras table's Preselected heading readable at %ipx in %s",
   async (frame, locale) => {
@@ -1591,8 +1660,6 @@ it.each([
 it.each([
   [1280, "en"],
   [1280, "es"],
-  [390, "en"],
-  [390, "es"],
 ] as const)(
   "keeps extras columns in place when a longer product is added at %ipx in %s",
   async (frame, locale) => {
@@ -1849,7 +1916,7 @@ function inputBaseline(control: Element): number {
   return top;
 }
 
-it.each([1280, 390])("lines up the text baselines across a product row at %ipx", async (frame) => {
+it.each([1280])("lines up the text baselines across a product row at %ipx", async (frame) => {
   const width = window.innerWidth,
     height = window.innerHeight;
   await page.viewport(frame, 844);
@@ -1905,42 +1972,6 @@ it.each([1280, 390])(
     }
   },
 );
-
-it("on a phone the price's unit moves under the amount and keeps its inset in the field box", async () => {
-  const width = window.innerWidth,
-    height = window.innerHeight;
-  await page.viewport(390, 844);
-  try {
-    const { el } = await mount({
-      value: addons,
-      products: [
-        product({ unitId: PORTION.id, unit: PORTION }),
-        product({
-          id: EGG,
-          name: "Fried egg",
-          unitPrice: "0.80",
-          unitId: PORTION.id,
-          unit: PORTION,
-        }),
-      ],
-    });
-    const root = field(el, "item-0-price").shadowRoot!;
-    const box = root.querySelector(".field")!.getBoundingClientRect();
-    const amount = root.querySelector("input")!.getBoundingClientRect();
-    const unit = root.querySelector('[part="unit"]')!;
-    const text = document.createRange();
-    text.selectNodeContents(unit);
-    const drawn = text.getBoundingClientRect();
-    const inset = parseFloat(getComputedStyle(unit).getPropertyValue("--wt-space-2"));
-    expect(window.innerWidth).toBe(390);
-    expect(inset).toBeGreaterThan(0);
-    expect(drawn.top, "under the amount").toBeGreaterThanOrEqual(amount.bottom);
-    expect(drawn.left - box.left, "start inset").toBeGreaterThanOrEqual(inset);
-    expect(box.bottom - drawn.bottom, "bottom inset").toBeGreaterThanOrEqual(inset);
-  } finally {
-    await page.viewport(width, height);
-  }
-});
 
 it("draws every row's price box the same width, whatever its unit", async () => {
   const { el } = await mount({
@@ -2039,6 +2070,7 @@ async function phoneOverflow(unit: Product["unit"]) {
     },
     products: products.map((each) => ({ ...each, unitId: unit!.id, unit })),
   });
+  el.style.setProperty("--wt-text-control-font-size", "18px");
   const wrap = el.shadowRoot!.querySelector<HTMLElement>(".table-wrap")!;
   const clipped = ["item-0-price", "item-1-price"].some((name) => {
     const input = field(el, name).shadowRoot!.querySelector("input")!;
@@ -2058,7 +2090,7 @@ it("keeps a long unit from widening the table on a phone, in English and Spanish
     for (const locale of ["en", "es"] as const) {
       setLocale(locale);
       const short = await phoneOverflow(GRAM);
-      expect(short.overflow, locale).toBeGreaterThan(0);
+      expect(short.overflow, locale).toBe(0);
       for (const unit of [LONG_ABBREVIATION, ONE_LONG_WORD, LONG_NAME]) {
         const long = await phoneOverflow(unit);
         expect(long.clipped, `${locale} ${unit.id}`).toBe(false);
@@ -2115,14 +2147,11 @@ it("draws the euro sign in each item's price where the language writes it, on a 
   }
 });
 
-it("puts the unit under the amount on a phone and beside it on a wide screen", async () => {
+it("puts the unit beside the amount on a phone and a wide screen", async () => {
   const width = window.innerWidth,
     height = window.innerHeight;
   try {
-    for (const [frame, under] of [
-      [1280, false],
-      [390, true],
-    ] as const) {
+    for (const frame of [1280, 390]) {
       await page.viewport(frame, 844);
       expect(window.innerWidth).toBe(frame);
       const { el } = await mount({
@@ -2133,37 +2162,11 @@ it("puts the unit under the amount on a phone and beside it on a wide screen", a
       const input = price.querySelector("input")!.getBoundingClientRect();
       const unit = price.querySelector(".unit")!.getBoundingClientRect();
       expect(
-        under
-          ? unit.top >= input.bottom && unit.left === input.left
-          : unit.top === input.top && unit.left === input.right,
+        unit.top === input.top && unit.left === input.right,
         `at ${frame}px: ${JSON.stringify({ input, unit })}`,
       ).toBe(true);
       cleanupWidgets();
     }
-  } finally {
-    await page.viewport(width, height);
-  }
-});
-
-it("keeps a price's baseline on its amount when the unit sits under it on a phone", async () => {
-  const width = window.innerWidth,
-    height = window.innerHeight;
-  await page.viewport(390, 844);
-  try {
-    const { el } = await mount({
-      value: addons,
-      products: [product({ unitId: LONG_NAME.id, unit: LONG_NAME }), products[1]!],
-    });
-    const row = el.shadowRoot!.querySelector(`tr[data-item="${BACON_ITEM}"]`)!;
-    const name = textBaseline(row.querySelector('[data-test="item-0-product"]')!);
-    const price = row.querySelector("wt-price-input")!;
-    const input = price.shadowRoot!.querySelector("input")!.getBoundingClientRect();
-
-    expect(window.innerWidth).toBe(390);
-    expect(
-      price.shadowRoot!.querySelector(".unit")!.getBoundingClientRect().top,
-    ).toBeGreaterThanOrEqual(input.bottom);
-    expect(Math.abs(inputBaseline(price) - name)).toBeLessThanOrEqual(1);
   } finally {
     await page.viewport(width, height);
   }

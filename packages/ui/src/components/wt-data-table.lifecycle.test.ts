@@ -182,7 +182,7 @@ test("a sticky table's scroll padding follows its headings as they grow", async 
   const { el, scroll } = await stickyTable();
   const before = headHeight(el);
   expect(scroll.style.scrollPaddingBlockStart).toBe(before);
-  el.style.setProperty("--wt-space-3", "40px");
+  el.style.setProperty("--wt-tap-min", "80px");
   await frames();
   expect(headHeight(el)).not.toBe(before);
   expect(scroll.style.scrollPaddingBlockStart).toBe(headHeight(el));
@@ -192,7 +192,7 @@ test("a sticky table moved in the page still follows its headings as they grow",
   const { el, scroll } = await stickyTable();
   const before = headHeight(el);
   await reattach(el);
-  el.style.setProperty("--wt-space-3", "40px");
+  el.style.setProperty("--wt-tap-min", "80px");
   await frames();
   expect(headHeight(el)).not.toBe(before);
   expect(scroll.style.scrollPaddingBlockStart).toBe(headHeight(el));
@@ -207,8 +207,10 @@ test("a loading replacement keeps following its new headings without revealing a
   await el.updateComplete;
   expect(part(el, "thead")).not.toBe(before);
   await frames();
-  el.style.setProperty("--wt-space-3", "40px");
+  const beforeResize = headHeight(el);
+  el.style.setProperty("--wt-tap-min", "80px");
   await frames();
+  expect(headHeight(el)).not.toBe(beforeResize);
   expect(part(el, ".scroll").style.scrollPaddingBlockStart).toBe(headHeight(el));
 });
 

@@ -17,7 +17,7 @@ const rare: DraftLabel = {
   available: true,
 };
 
-const states = ["closed", "add", "edit", "invalid", "error", "busy"] as const;
+const states = ["closed", "edit", "invalid", "error", "busy"] as const;
 
 describe.each(["light", "dark"] as const)("option editor (%s)", (theme) => {
   it.each(states)("renders %s accessibly", async (state) => {
@@ -26,17 +26,14 @@ describe.each(["light", "dark"] as const)("option editor (%s)", (theme) => {
       {
         open: state !== "closed",
         languages: { defaultLanguage: "en", languages: ["en", "es"] },
-        value: state === "add" || state === "invalid" ? null : rare,
+        value: state === "closed" ? null : rare,
         busy: state === "busy",
         errors: state === "error" ? { "label-kitchen-name": "Too long for the kitchen." } : {},
       },
       theme,
     );
     if (state === "invalid") {
-      el.shadowRoot!.querySelector('[name="label-kitchen-name"]')!.dispatchEvent(
-        new CustomEvent("wt-change", { detail: { value: "WD" }, bubbles: true, composed: true }),
-      );
-      await el.updateComplete;
+      await type(el, "label-name", " ");
       el.shadowRoot!.querySelector<HTMLElement>('[data-test="save"]')!.click();
       await el.updateComplete;
       expect(
@@ -50,10 +47,10 @@ describe.each(["light", "dark"] as const)("option editor (%s)", (theme) => {
   });
 });
 
-async function mountOpen(value: DraftLabel | null, theme: "light" | "dark") {
+async function mountOpen(theme: "light" | "dark") {
   const { el, host } = await mountWidget<OptionLabelForm>(
     "dashboard-option-label-form",
-    { open: true, languages: { defaultLanguage: "en", languages: ["en", "es"] }, value },
+    { open: true, languages: { defaultLanguage: "en", languages: ["en", "es"] }, value: rare },
     theme,
   );
   await el.shadowRoot!.querySelector("wt-modal")!.updateComplete;
@@ -83,17 +80,14 @@ async function type(el: OptionLabelForm, name: string, value: string) {
 }
 
 describe.each(["light", "dark"] as const)("option window Save states (%s)", (theme) => {
-  it("is accessible with Save quiet, for an option and for Add option", async () => {
-    for (const value of [rare, null]) {
-      const { el, host } = await mountOpen(value, theme);
-      expect(await saveState(el)).toEqual(quiet);
-      await expectNoA11yViolations(host);
-      cleanupWidgets();
-    }
+  it("is accessible with Save quiet for an unchanged option", async () => {
+    const { el, host } = await mountOpen(theme);
+    expect(await saveState(el)).toEqual(quiet);
+    await expectNoA11yViolations(host);
   });
 
   it("is accessible with Save primary after an edit", async () => {
-    const { el, host } = await mountOpen(rare, theme);
+    const { el, host } = await mountOpen(theme);
     await type(el, "label-name", "Very rare");
     expect(await saveState(el)).toEqual(ready);
     await expectNoA11yViolations(host);

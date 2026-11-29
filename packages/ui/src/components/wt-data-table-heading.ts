@@ -14,6 +14,14 @@ export const tableHeadingStyles = css`
     background: var(--wt-color-surface);
   }
 
+  thead tr:has(.sort) > th {
+    vertical-align: middle;
+  }
+
+  thead th:has(.sort) {
+    padding-block: 0;
+  }
+
   thead th::after {
     content: "";
     position: absolute;
@@ -26,7 +34,9 @@ export const tableHeadingStyles = css`
     display: inline-flex;
     align-items: center;
     gap: var(--wt-space-1);
-    padding: 0;
+    min-block-size: var(--wt-tap-min);
+    padding: 0 var(--wt-space-1);
+    margin-inline: calc(-1 * var(--wt-space-1));
     border: 0;
     color: inherit;
     background: transparent;
@@ -35,13 +45,15 @@ export const tableHeadingStyles = css`
   }
 
   .sort:has(.visually-hidden) {
-    min-inline-size: var(--wt-space-5);
-    min-block-size: var(--wt-space-5);
+    min-inline-size: var(--wt-tap-min);
   }
 
   .sort:focus-visible {
+    /* An adjacent heading can cover the ring where the buttons meet. */
+    position: relative;
+    z-index: 1;
     outline: var(--wt-focus-ring);
-    outline-offset: var(--wt-focus-offset);
+    outline-offset: calc(-1 * var(--wt-focus-offset));
   }
 
   .head-label {

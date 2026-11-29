@@ -387,7 +387,7 @@ it.each([
       const { el: optionWindow } = await mountWidget<
         HTMLElementTagNameMap["dashboard-option-label-form"]
       >("dashboard-option-label-form", {
-        open: true,
+        open: false,
         value: null,
         languages: { defaultLanguage: "en", languages: ["en", "es"] },
       });
