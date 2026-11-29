@@ -52,7 +52,9 @@ export interface TillSaleResult extends ReceiptPresentation, ReceiptIssuerFacts 
   slipPrintFailed?: true;
   receiptPreview?: readonly ReceiptElement[];
   simulatedCardPayment: boolean;
-  receiptHeader?: { tradingName: string; printTradingName: boolean };
+  /** The letterhead the sale's documents carry, with the department it names; absent when it
+   * names none. */
+  receiptHeader?: { departmentId: string; tradingName: string; printTradingName: boolean };
   /** The language the sale was filed in (`sales.locale`). */
   locale: string;
   /** The language the receipt looks the goods' names up by (`sales.invoice_locales[0]`). Absent

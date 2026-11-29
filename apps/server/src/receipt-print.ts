@@ -43,7 +43,6 @@ import {
   type InvoiceDelivery,
 } from "./invoice-delivery.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { readSaleLetterhead } from "./sale-letterhead.js";
 import { readVenueAddressAndLine } from "./venue-address.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import type { TillSaleResult } from "./till-sale.js";
@@ -298,8 +297,7 @@ async function buildReceiptBytes(
   printer: EscSetting,
   language?: string,
 ): Promise<Uint8Array | undefined> {
-  const header = await readSaleLetterhead(tx, saleId);
-  const departmentId = header?.departmentId ?? null;
+  const departmentId = ticket.receiptHeader?.departmentId ?? null;
   const invoiceLocale = language ?? ticket.locale;
   const venue = await readPrintedVenue(tx, cfg, departmentId, printer, invoiceLocale);
   /* v8 ignore start */
@@ -307,14 +305,13 @@ async function buildReceiptBytes(
     return undefined;
   }
   /* v8 ignore stop */
-  const receiptHeader = departmentId === null ? undefined : (header ?? undefined);
   const guests = await readPrintedGuests(tx, saleId);
   const deferredPayment = await readDeferredPayment(tx, saleId);
   return formatReceipt({
     result: ticket,
     ...venue,
     issuer: ticket.issuer ?? venue.issuer,
-    receiptHeader,
+    receiptHeader: ticket.receiptHeader,
     invoiceLocale,
     namesLocale: ticket.namesLocale ?? ticket.locale,
     printer,

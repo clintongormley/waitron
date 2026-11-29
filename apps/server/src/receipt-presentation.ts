@@ -4,7 +4,11 @@ import { payments } from "@waitron/payments";
 import { readReceiptLanguage } from "@waitron/menu";
 import { resolveReceiptTrim, type ReceiptPresentation } from "@waitron/shared";
 import { VENUE_SERVICE } from "./modules.js";
-import { readSaleLetterhead, type SaleLetterheadRow } from "./sale-letterhead.js";
+import {
+  readSaleLetterhead,
+  type SaleLetterhead,
+  type SaleLetterheadRow,
+} from "./sale-letterhead.js";
 import { readVenueAddressAndLine } from "./venue-address.js";
 import { readPresentations } from "@waitron/media";
 import { readVenueLogoName } from "./receipt-venue-logo.js";
@@ -39,7 +43,7 @@ export async function readReceiptPresentation(
 ): Promise<
   ReceiptPresentation & {
     simulatedCardPayment: boolean;
-    receiptHeader?: { tradingName: string; printTradingName: boolean };
+    receiptHeader?: SaleLetterhead & { departmentId: string };
     venueAddressLine: string;
   }
 > {
@@ -82,7 +86,8 @@ export async function readReceiptPresentation(
   }
   return {
     simulatedCardPayment: await readSimulatedCardPayment(tx, saleId, practiceMode),
-    receiptHeader: header?.departmentId == null ? undefined : header,
+    receiptHeader:
+      header?.departmentId == null ? undefined : { ...header, departmentId: header.departmentId },
     receiptTrim,
     ...address,
     receiptSettings: { printAddress: department?.receipt.printAddress === true },

@@ -62,7 +62,7 @@ const cases = [
   {
     kind: "a full invoice",
     sale: async () => (await fixture.fullInvoice(venue, { cash: "37.00" })).saleId,
-    counts: { presentation: 1, receiptBytes: 3, document: 2, findABill: 1 },
+    counts: { presentation: 1, receiptBytes: 2, document: 2, findABill: 1 },
   },
   {
     kind: "a receipt",
@@ -71,7 +71,7 @@ const cases = [
       await fixture.payPart(venue, billId, { cash: "25.00" });
       return fixture.saleOf(venue, billId);
     },
-    counts: { presentation: 1, receiptBytes: 2, document: 2, findABill: 1 },
+    counts: { presentation: 1, receiptBytes: 1, document: 2, findABill: 1 },
   },
 ];
 
