@@ -161,8 +161,14 @@ describe("content languages after the server comes back", () => {
   const down = { code: "connection.failed" };
 
   it("reads the languages a failed first read of the rules never asked for once the server answers again", async () => {
+    setLocale("es-ES");
     const client = Object.assign(
-      api({ getContentLanguageRules: vi.fn().mockRejectedValue(down) }),
+      api({
+        getContentLanguageRules: vi.fn().mockRejectedValue(down),
+        getContentLanguages: vi
+          .fn()
+          .mockResolvedValue({ ...CONFIG, languages: [...CONFIG.languages, "es"] }),
+      }),
       { liveData: new LiveData() },
     );
     const el = await mount(client);
@@ -172,9 +178,9 @@ describe("content languages after the server comes back", () => {
     expect(client.getContentLanguages).not.toHaveBeenCalled();
     vi.mocked(client.getContentLanguageRules).mockResolvedValue(BARCELONA);
     client.liveData.refresh();
-    await vi.waitFor(() => expect(shown(el)).toEqual(["Catalán", "Alemán", "Inglés"]));
+    await vi.waitFor(() => expect(shown(el)).toEqual(["Catalán", "Alemán", "Español", "Inglés"]));
     expect(q(el, "[role=alert]")).toBeNull();
-    expect(rowOf(el, "ca").textContent).toContain(t("content_languages.default"));
+    expect(rowOf(el, "es").textContent).toContain(t("content_languages.required"));
   });
 
   it("reads the languages again when reattached while the rules' read fails, once it succeeds", async () => {
@@ -505,13 +511,16 @@ it("opens fresh translation fields for a language just added", async () => {
 it("opens only the clicked language's staged editor, keeping it closed until asked", async () => {
   setLocale("es-ES");
   const client = api({
-    getContentTranslationTargets: vi.fn(async () => ({
+    getContentTranslationTargets: vi.fn(async (query: TranslationQuery) => ({
       config: CONFIG,
       required: [],
       configuration: "suggestion-config",
       next: null,
       rows: [],
-      total: 1,
+      total:
+        "missing" in query && query.missing.mode === "language" && query.missing.language === "de"
+          ? 0
+          : 1,
     })),
     getContentTranslationGaps: vi.fn().mockResolvedValue([{ language: "en", count: 1 }]),
   });
@@ -535,6 +544,12 @@ it("opens only the clicked language's staged editor, keeping it closed until ask
     )!.value,
   ).toBe("en");
   expect(translations(el).shadowRoot!.querySelector("[name=jump]")).toBeNull();
+  const show = translations(el).shadowRoot!.querySelector("[name=missing]")!;
+  show.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "de" } }));
+  await vi.waitFor(() =>
+    expect(translations(el).shadowRoot!.querySelector("[data-test=complete]")).not.toBeNull(),
+  );
+  expect(show.isConnected).toBe(true);
   translationModal(el).dispatchEvent(
     new CustomEvent("wt-close", { bubbles: true, composed: true }),
   );
@@ -554,15 +569,6 @@ it("opens All names when Edit all is pressed on a complete language", async () =
     ),
   );
   expect(translations(el).language).toBe("en");
-  const show =
-    translations(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-      "[name=missing]",
-    )!;
-  show.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "de" } }));
-  await vi.waitFor(() =>
-    expect(translations(el).shadowRoot!.querySelector("[data-test=complete]")).not.toBeNull(),
-  );
-  expect(show.isConnected).toBe(true);
 });
 
 it("keeps unknown counts and offers only Close when the chosen language has become complete", async () => {

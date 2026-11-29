@@ -434,14 +434,14 @@ export class ContentLanguagesScreen extends LitElement {
             ${
               main
                 ? html`<span part=${this.narrow ? "language-meta" : "main-language"}>
-                    ${t("content_languages.default")}${this.narrow && !this.#count(code) ? ` · ${status.toLocaleLowerCase(locale)}` : ""}
+                    ${t("content_languages.default")}${this.narrow && !this.gapsFailed && !this.#count(code) ? ` · ${status.toLocaleLowerCase(locale)}` : ""}
                   </span>`
                 : nothing
             }
             ${
               needsChip
                 ? html`<span part="language-meta required-language">
-                    ${required}
+                    ${required}${this.narrow && status === t("content_gaps.none") ? ` · ${status.toLocaleLowerCase(locale)}` : ""}
                     ${
                       rules.requiredNote
                         ? html`<wt-help-tooltip

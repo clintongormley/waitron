@@ -31,7 +31,7 @@ El español se mantiene activado en toda España. La región puede añadir otros
 establecer uno de ellos como predeterminado. Por ejemplo, un local nuevo en la Comunidad Valenciana
 empieza con el valenciano como predeterminado, además del español y del inglés.
 
-Abre **Datos del local → Idiomas** y elige **Editar**. Elige el **Idioma principal** y usa
+Abre **Ajustes del local → Idiomas** y elige **Editar**. Elige el **Idioma principal** y usa
 **Añadir idioma** para los idiomas que también podrán elegir tus clientes. Revisa **Al guardar**
 para ver los efectos en los tiques de cocina, los recibos nuevos y los nombres sin traducir.
 Después, elige **Guardar**.

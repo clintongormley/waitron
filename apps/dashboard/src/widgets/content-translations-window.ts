@@ -398,7 +398,7 @@ export class ContentTranslationWindow extends LitElement {
                                     ? html`<wt-button
                                         data-unstage=${key}
                                         variant="link"
-                                        size="sm"
+                                        size=${this.width === "phone" ? "md" : "sm"}
                                         ?disabled=${this.disabled}
                                         aria-label=${fill("translations.unstage_named", { name: row.name, language: columnName(language), field: t(cell.field === "name" ? "units.name" : "units.abbreviation") })}
                                         @click=${() => {

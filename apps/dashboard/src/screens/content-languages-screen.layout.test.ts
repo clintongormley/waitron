@@ -5,7 +5,7 @@ import { resolveInstalledContentLanguageNote } from "@waitron/country-packs";
 import { resolveContentText } from "@waitron/shared";
 import type { DashboardApi } from "../api/client.js";
 import { DASHBOARD_ICONS } from "../icons.js";
-import { fill, setLocale } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import type { ContentLanguagesScreen } from "./content-languages-screen.js";
 import "./content-languages-screen.js";
@@ -32,14 +32,14 @@ describe.each(["light", "dark"] as const)("regional translation warnings (%s)", 
         const api = {
           getContentLanguages: vi
             .fn()
-            .mockResolvedValue({ defaultLanguage: "es", languages: ["es", "ar", "ca", "en"] }),
+            .mockResolvedValue({ defaultLanguage: "en", languages: ["es", "ar", "ca", "en"] }),
           getContentLanguageRules: vi.fn().mockResolvedValue({
             required: ["es", "ca"],
             official: ["es", "ca"],
             requiredNote,
           }),
           getContentSuggestions: vi.fn().mockResolvedValue({
-            config: { defaultLanguage: "es", languages: ["es", "ar", "ca", "en"] },
+            config: { defaultLanguage: "en", languages: ["es", "ar", "ca", "en"] },
             required: ["es", "ca"],
             configuration: "suggestion-config",
             waitingFixes: 0,
@@ -76,7 +76,13 @@ describe.each(["light", "dark"] as const)("regional translation warnings (%s)", 
         expect(note()!.scrollHeight).toBeLessThanOrEqual(note()!.clientHeight + 1);
         await table()!.updateComplete;
         expect(table()!.columns).toHaveLength(width === 390 ? 2 : 3);
-        expect(table()!.rows).toEqual(["es", "ca", "ar", "en"]);
+        expect(table()!.rows).toEqual(["en", "ca", "ar", "es"]);
+        if (width === 390) {
+          const completeRequired = table()!.shadowRoot!.querySelector('[data-row-key="es"]');
+          expect(completeRequired?.textContent?.toLocaleLowerCase(locale)).toContain(
+            t("content_gaps.none").toLocaleLowerCase(locale),
+          );
+        }
         const action = table()!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
           "[data-test=missing-translations-ca]",
         )!;

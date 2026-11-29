@@ -814,7 +814,6 @@ export class ContentTranslationsDialog extends LitElement {
       !this.staged;
     const closeOnly =
       this.languageView &&
-      !this.allNames &&
       !this.#showChanged &&
       complete &&
       !this.loading &&
@@ -826,8 +825,8 @@ export class ContentTranslationsDialog extends LitElement {
       !reader?.suggestions?.suggestions.length;
     return html`<wt-modal
       data-test="translations-dialog"
-      size="wide"
-      .height=${this.languageView && this.width === "desktop" ? "medium" : undefined}
+      size=${closeOnly ? "compact" : "wide"}
+      .height=${!closeOnly && this.languageView && this.width === "desktop" ? "medium" : undefined}
       .open=${this.open}
       .beforeClose=${this.#beforeClose}
       heading=${this.languageView ? fill("translations.language_title", { language }) : t("content_languages.edit_translations")}

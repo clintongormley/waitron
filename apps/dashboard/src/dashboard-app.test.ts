@@ -4128,7 +4128,8 @@ describe("dashboard-app", () => {
       const card = venueSettings(el)?.shadowRoot!.querySelector("dashboard-venue-languages-panel");
       const box = card!.getBoundingClientRect();
       expect(box.height).toBeGreaterThan(0);
-      expect(box.top).toBeLessThan(window.innerHeight);
+      expect(box.top).toBeGreaterThanOrEqual(0);
+      expect(box.top).toBeLessThan(window.innerHeight * 0.75);
     });
   });
 
