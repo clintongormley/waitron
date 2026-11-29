@@ -5512,19 +5512,13 @@ describe("the takeaway rate the editor read", () => {
     await el.updateComplete;
   }
 
-  it("sends back the rate it loaded, and after a save the rate it saved", async () => {
+  it("sends back the rate it loaded", async () => {
     const el = await mountTakeaway({ ...saved, takeawayVatRateWas: "10.00" });
     await chooseOption(combobox(el, "takeaway-tax")!, "4.00");
     await el.updateComplete;
-    const first = submittedBody(el);
-    expect(first.body).toMatchObject({ takeawayVatRate: "4.00", takeawayVatRateWas: "10.00" });
-    el.commitSaved(first.value);
-    await settle(el);
-    await chooseOption(combobox(el, "takeaway-tax")!, "21.00");
-    await el.updateComplete;
     expect(submittedBody(el).body).toMatchObject({
-      takeawayVatRate: "21.00",
-      takeawayVatRateWas: "4.00",
+      takeawayVatRate: "4.00",
+      takeawayVatRateWas: "10.00",
     });
   });
 
@@ -5544,12 +5538,19 @@ describe("the takeaway rate the editor read", () => {
     });
   });
 
-  it("counts a draft put back to its loaded rate as unchanged after a refusal", async () => {
+  it("counts the refused rate as saved, so choosing the loaded rate again is a change Save sends", async () => {
     const el = await mountTakeaway({ ...saved, takeawayVatRateWas: "10.00" });
     await chooseOption(combobox(el, "takeaway-tax")!, "4.00");
     await el.updateComplete;
     el.takeRateInForce("21.00");
     await chooseOption(combobox(el, "takeaway-tax")!, "10.00");
+    await el.updateComplete;
+    expect(saveButton(el).hasAttribute("disabled")).toBe(false);
+    expect(submittedBody(el).body).toMatchObject({
+      takeawayVatRate: "10.00",
+      takeawayVatRateWas: "21.00",
+    });
+    await chooseOption(combobox(el, "takeaway-tax")!, "21.00");
     await el.updateComplete;
     expect(saveButton(el).hasAttribute("disabled")).toBe(true);
   });

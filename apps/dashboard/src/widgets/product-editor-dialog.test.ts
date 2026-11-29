@@ -181,7 +181,10 @@ describe("a takeaway rate that changed while the editor was open", () => {
     await editor.updateComplete;
     await save(el, editor);
     expect(takeaway(editor).error).toBe(
-      "Su IVA para llevar cambió a 21 % mientras lo editabas. Guarda de nuevo para aplicar tu elección desde hoy.",
+      codeMessage("product.takeaway_vat_changed", "es-ES", refusal.params),
+    );
+    expect(takeaway(editor).error).not.toBe(
+      codeMessage("product.takeaway_vat_changed", "en-GB", refusal.params),
     );
   });
 
@@ -216,22 +219,22 @@ describe("a variant that cannot go back to its product's rate", () => {
     [
       "en-GB",
       "sold_at_own_rate",
-      "This variant has sold at its own rate before today, so it keeps a rate of its own. Choose 10% to match its product from today.",
+      "This variant has sold at its own rate before today, so it keeps a rate of its own. Choose 10% to match its product from today; it will not follow the product's later changes.",
     ],
     [
       "en-GB",
       "scheduled_changes",
-      "This variant has scheduled VAT changes. Remove them first, then choose its product's rate.",
+      "This variant has takeaway VAT changes scheduled, so it keeps a rate of its own.",
     ],
     [
       "es-ES",
       "sold_at_own_rate",
-      "Esta variante se ha vendido antes de hoy con su propio IVA, así que conserva un IVA propio. Elige 10 % para igualarlo al de su producto desde hoy.",
+      codeMessage("product.takeaway_vat_history", "es-ES", history("sold_at_own_rate").params),
     ],
     [
       "es-ES",
       "scheduled_changes",
-      "Esta variante tiene cambios de IVA programados. Quítalos primero y después elige el IVA de su producto.",
+      codeMessage("product.takeaway_vat_history", "es-ES", history("scheduled_changes").params),
     ],
   ])("in %s, words %s under VAT when taken away", async (language, reason, words) => {
     setLocale(language);
@@ -255,4 +258,31 @@ it("shows a wait for the box's time as the message above Save, under no field", 
   await save(el, editor);
   expect(takeaway(editor).error).toBe("");
   expect(await bottomOf(editor)).toBe(codeMessage("clock.unconfirmed"));
+});
+
+it("closes after a saved rate and, reopened, sends the rate it reads again", async () => {
+  const { el, editor, updateProductEditor } = await mountDialog(product, null);
+  updateProductEditor.mockReset().mockResolvedValue({ ...product, declarationMenus: [] });
+  const getProductEditor = vi.mocked(el.api.getProductEditor);
+  getProductEditor.mockResolvedValue({
+    ...product,
+    takeawayVatRate: "4.00",
+    takeawayVatRateWas: "4.00",
+  });
+  await chooseOption(takeaway(editor), "4.00");
+  await editor.updateComplete;
+  await save(el, editor);
+  expect(editor.open).toBe(false);
+  await el.dialog.openExisting("p1");
+  await el.updateComplete;
+  await editor.updateComplete;
+  expect(getProductEditor).toHaveBeenCalledTimes(2);
+  await chooseOption(takeaway(editor), "21.00");
+  await editor.updateComplete;
+  editor.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
+  await vi.waitFor(() => expect(updateProductEditor).toHaveBeenCalledTimes(2));
+  expect(updateProductEditor.mock.calls[1]![1]).toMatchObject({
+    takeawayVatRate: "21.00",
+    takeawayVatRateWas: "4.00",
+  });
 });

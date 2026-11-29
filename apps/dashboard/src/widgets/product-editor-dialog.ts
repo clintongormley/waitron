@@ -209,7 +209,8 @@ export class ProductEditorDialog implements ReactiveController {
       if (generation === this.#editorGeneration) {
         this.#fieldErrors = this.#rejectedField(error, event.detail.value);
         if (Object.keys(this.#fieldErrors).length === 0) {
-          if (this.effects.refused) this.effects.refused(error);
+          if (this.effects.refused && !EDITOR_REFUSALS.has(codeOf(error)))
+            this.effects.refused(error);
           else
             this.#fieldErrors = {
               _form: refusalText(codeOf(error), (error as { params?: unknown }).params),
@@ -601,6 +602,10 @@ const OWN_WORDS = new Set([
   "product.takeaway_vat_changed",
   "product.takeaway_vat_history",
 ]);
+
+/** Refusals naming no field that the editor shows above its Save even where the screen takes the
+ * others. */
+const EDITOR_REFUSALS = new Set(["clock.unconfirmed"]);
 
 export function knowsEditorProduct(products: Product[], productId: string): boolean {
   return products.some(

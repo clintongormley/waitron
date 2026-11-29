@@ -2146,12 +2146,12 @@ const TAKEAWAY_VAT_WORDS: Readonly<Record<string, { en: string; es: string }>> =
     es: "Su IVA para llevar pasó a ser el de su producto mientras lo editabas. Guarda de nuevo para aplicar tu elección desde hoy.",
   },
   sold_at_own_rate: {
-    en: "This variant has sold at its own rate before today, so it keeps a rate of its own. Choose {rate} to match its product from today.",
-    es: "Esta variante se ha vendido antes de hoy con su propio IVA, así que conserva un IVA propio. Elige {rate} para igualarlo al de su producto desde hoy.",
+    en: "This variant has sold at its own rate before today, so it keeps a rate of its own. Choose {rate} to match its product from today; it will not follow the product's later changes.",
+    es: "Esta variante se ha vendido antes de hoy con su propio IVA, así que conserva un IVA propio. Elige {rate} para igualarlo al de su producto desde hoy; no seguirá los cambios posteriores del producto.",
   },
   scheduled_changes: {
-    en: "This variant has scheduled VAT changes. Remove them first, then choose its product's rate.",
-    es: "Esta variante tiene cambios de IVA programados. Quítalos primero y después elige el IVA de su producto.",
+    en: "This variant has takeaway VAT changes scheduled, so it keeps a rate of its own.",
+    es: "Esta variante tiene cambios de IVA para llevar programados, así que conserva un IVA propio.",
   },
 };
 

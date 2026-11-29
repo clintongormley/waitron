@@ -927,23 +927,18 @@ export class ProductEditor extends LitElement {
     return value;
   }
 
-  /** A saved update's rate is the one in force from then on. */
   commitSaved(submitted: ProductEditorDraft): void {
-    const saved =
-      submitted.id === undefined
-        ? submitted
-        : { ...submitted, takeawayVatRateWas: submitted.takeawayVatRate };
-    if (submitted.id !== undefined)
-      this.draft = { ...this.draft, takeawayVatRateWas: submitted.takeawayVatRate };
-    this.#baseline = structuredClone(saved);
-    this.#draftScope?.commit(saved);
+    this.#baseline = structuredClone(submitted);
+    this.#draftScope?.commit(submitted);
   }
 
-  /** A refusal's `rate` (`product.takeaway_vat_changed`) becomes the rate this draft was made over,
-   * so Save again applies the person's choice to it. */
+  /** A refusal's `rate` (`product.takeaway_vat_changed`) is the rate the server holds, so the field
+   * counts as changed against it and Save again applies the person's choice. */
   takeRateInForce(rate: string | null): void {
     this.draft = { ...this.draft, takeawayVatRateWas: rate };
-    if (this.#baseline) this.#baseline.takeawayVatRateWas = rate;
+    if (!this.#baseline) return;
+    this.#baseline = { ...this.#baseline, takeawayVatRate: rate, takeawayVatRateWas: rate };
+    this.#draftScope?.commit(this.#baseline);
   }
 
   closeSaved(submitted: ProductEditorDraft): void {
