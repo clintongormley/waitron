@@ -54,7 +54,7 @@ function pointer(
     }),
   );
 }
-it("a grip drag lifts the complete visible row, marks every target cell and writes one move", async () => {
+it("a grip drag lifts the complete visible row, marks the first zone’s leading edge and writes one move", async () => {
   const { el, table, writes, grip } = await setup();
   const target = table.shadowRoot!.querySelector('[data-row-key="department:d2"]')!;
   pointer(grip, "pointerdown", point(grip));
@@ -66,13 +66,24 @@ it("a grip drag lifts the complete visible row, marks every target cell and writ
   expect(ghost!.getBoundingClientRect().width).toBeGreaterThan(
     grip.getBoundingClientRect().width * 3,
   );
-  expect([...target.querySelectorAll("td")].every((cell) => cell.part.contains("drop-into"))).toBe(
-    true,
-  );
+  const firstZone = table.shadowRoot!.querySelector('[data-row-key="zone:z4"]')!;
+  const line = table.shadowRoot!.querySelector<HTMLElement>('[part~="zone-drop-line"]');
+  expect(line).not.toBeNull();
+  const dropTop = ghost!.getBoundingClientRect().bottom;
+  expect(line!.getBoundingClientRect().top).toBeCloseTo(dropTop);
+  expect(dropTop).toBeLessThanOrEqual(firstZone.querySelector("a")!.getBoundingClientRect().top);
+  expect(dropTop).toBeGreaterThan(target.getBoundingClientRect().bottom);
+  const liftedColour = getComputedStyle(table).getPropertyValue("--wt-color-surface-lifted").trim();
+  const cell = ghost!.querySelector("td")!;
+  const sample = document.createElement("span");
+  sample.style.backgroundColor = liftedColour;
+  expect(getComputedStyle(cell).backgroundColor).toBe(sample.style.backgroundColor);
   pointer(document, "pointerup", point(target));
   await expect
     .poll(() => writes)
-    .toEqual([["/management-api/venue-service/zones/z1", "PUT", { departmentId: "d2" }]]);
+    .toEqual([
+      ["/management-api/venue-service/zones/z1", "PUT", { departmentId: "d2", beforeZoneId: "z4" }],
+    ]);
   expect(el.model!.zones[0]!.departmentId).toBe("d1");
   expect(table.shadowRoot!.querySelector('[part~="dragging"]')).toBeNull();
 });
@@ -86,14 +97,13 @@ it("a Control-click on a grip, a Mac's context-menu click, lifts no row and writ
   await el.updateComplete;
   expect(writes).toEqual([]);
 });
-it.each(["same", "zone", "outside", "cancel", "escape", "disconnect", "refresh"])(
+it.each(["same", "outside", "cancel", "escape", "disconnect", "refresh"])(
   "%s cancels without a move",
   async (state) => {
     const { el, table, writes, grip } = await setup();
     let target = table.shadowRoot!.querySelector('[data-row-key="department:d2"]')!;
     if (state === "same")
       target = table.shadowRoot!.querySelector('[data-row-key="department:d1"]')!;
-    if (state === "zone") target = table.shadowRoot!.querySelector('[data-row-key="zone:z4"]')!;
     pointer(grip, "pointerdown", point(grip));
     const at = state === "outside" ? { clientX: -10, clientY: -10 } : point(target);
     pointer(document, "pointermove", at);
@@ -147,11 +157,13 @@ it("another pointer cannot move, release or cancel the active zone drag", async 
   pointer(document, "pointerup", point(target));
   await expect
     .poll(() => writes)
-    .toEqual([["/management-api/venue-service/zones/z1", "PUT", { departmentId: "d2" }]]);
+    .toEqual([
+      ["/management-api/venue-service/zones/z1", "PUT", { departmentId: "d2", beforeZoneId: "z4" }],
+    ]);
 });
 
 it.each(["Enter", " "])(
-  "keyboard drop with %j and no other live department cancels without writing",
+  "keyboard drop with %j at its original position cancels without writing",
   async (drop) => {
     const { el, table, writes } = await setup();
     el.model = { ...el.model!, departments: [el.model!.departments[0]!] };
@@ -161,57 +173,44 @@ it.each(["Enter", " "])(
     grip.focus();
     await userEvent.keyboard("{Enter}");
     expect(table.shadowRoot!.querySelector('[data-test="lifted-zone-row"]')).not.toBeNull();
-    await userEvent.keyboard("{ArrowDown}{ArrowUp}");
-    expect(table.shadowRoot!.querySelector('[part~="drop-into"]')).toBeNull();
+    await userEvent.keyboard("{ArrowUp}");
+    expect(table.shadowRoot!.querySelector('[part~="zone-drop-line"]')).toBeNull();
     await userEvent.keyboard(drop === "Enter" ? "{Enter}" : " ");
     expect(writes).toEqual([]);
     expect(table.shadowRoot!.querySelector('[data-test="lifted-zone-row"]')).toBeNull();
   },
 );
 
-it("keyboard navigation wraps in both directions and ignores unrelated keys and other grips", async () => {
+it("steps through the next gaps, announces position, and keeps focus when cancelling", async () => {
   const { el, table, writes, grip } = await setup();
-  el.model = {
-    ...el.model!,
-    departments: [
-      ...el.model!.departments,
-      {
-        id: "d4",
-        name: "Last",
-        tradingName: "Last shop",
-        active: true,
-      },
-    ],
-  };
-  await el.updateComplete;
-  await table.updateComplete;
-  const key = (target: Element, value: string) =>
-    target.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key: value,
-        bubbles: true,
-        composed: true,
-        cancelable: true,
-      }),
-    );
-  key(grip, " ");
-  key(grip, "ArrowUp");
-  const marked = () =>
-    [...table.shadowRoot!.querySelectorAll('[part~="drop-into"]')].map(
-      (cell) => cell.closest("tr")!.dataset.rowKey,
-    );
-  expect(marked()).toEqual(Array(4).fill("department:d4"));
-  key(grip, "ArrowDown");
-  expect(marked()).toEqual(Array(4).fill("department:d2"));
-  key(grip, "ArrowUp");
-  expect(marked()).toEqual(Array(4).fill("department:d4"));
-  key(grip, "a");
-  key(table.shadowRoot!.querySelector('[data-test="zone-grip-z2"]')!, "ArrowDown");
-  expect(marked()).toEqual(Array(4).fill("department:d4"));
-  key(grip, " ");
+  expect(grip.getAttribute("aria-label")).toBe("Reorder: Terrace");
+  grip.focus();
+  const status = el.shadowRoot!.querySelector('[role="status"]')!;
+  await userEvent.keyboard(" {ArrowUp}{ArrowDown}");
+  expect(status.textContent).toContain("Terrace is now 2 of 3 in Restaurant.");
+  await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+  expect(status.textContent).toContain("Terrace is now 1 of 2 in Deli.");
+  await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+  expect(status.textContent).toContain("Terrace is now 2 of 2 in Deli.");
+  await userEvent.keyboard("{Escape}");
+  expect(table.shadowRoot!.querySelector('[part~="zone-drop-line"]')).toBeNull();
+  expect(table.shadowRoot!.activeElement).toBe(grip);
+  expect(writes).toEqual([]);
+});
+
+it.each([
+  ["zone:z2", 0.75, { departmentId: "d1", beforeZoneId: "z3" }],
+  ["zone:z4", 0.75, { departmentId: "d2", beforeZoneId: null }],
+] as const)("drops on the trailing half of %s", async (key, fraction, placement) => {
+  const { table, writes, grip } = await setup();
+  const box = table.shadowRoot!.querySelector(`[data-row-key="${key}"]`)!.getBoundingClientRect();
+  const at = { clientX: box.left + box.width / 2, clientY: box.top + box.height * fraction };
+  pointer(grip, "pointerdown", point(grip));
+  pointer(document, "pointermove", at);
+  pointer(document, "pointerup", at);
   await expect
     .poll(() => writes)
-    .toEqual([["/management-api/venue-service/zones/z1", "PUT", { departmentId: "d4" }]]);
+    .toEqual([["/management-api/venue-service/zones/z1", "PUT", placement]]);
 });
 it("a real pointer drag releases over the pinned cell without opening an editor", async () => {
   const { el, table, grip, writes } = await setup();
@@ -224,18 +223,33 @@ it("a real pointer drag releases over the pinned cell without opening an editor"
   await userEvent.dragAndDrop(page.elementLocator(grip), page.elementLocator(target));
   await expect
     .poll(() => writes)
-    .toEqual([["/management-api/venue-service/zones/z1", "PUT", { departmentId: "d2" }]]);
+    .toEqual([
+      ["/management-api/venue-service/zones/z1", "PUT", { departmentId: "d2", beforeZoneId: "z4" }],
+    ]);
   expect(opened).not.toHaveBeenCalled();
 });
-it("keyboard grip pickup, destination selection and drop move once and keep row focus", async () => {
-  const { table, grip, writes } = await setup();
+it("a refused keyboard move keeps grip focus during and after the request", async () => {
+  let reject!: (error: unknown) => void;
+  const { el, table, grip, writes } = await setup(async () => {
+    await new Promise<void>((_resolve, refuse) => {
+      reject = refuse;
+    });
+  });
   grip.focus();
-  await userEvent.keyboard(" ");
-  await userEvent.keyboard("{ArrowDown}");
-  await userEvent.keyboard("{Enter}");
+  await userEvent.keyboard(" {ArrowDown}{ArrowDown}{ArrowDown}{Enter}");
   await expect
     .poll(() => writes)
-    .toEqual([["/management-api/venue-service/zones/z1", "PUT", { departmentId: "d2" }]]);
+    .toEqual([
+      ["/management-api/venue-service/zones/z1", "PUT", { departmentId: "d2", beforeZoneId: "z4" }],
+    ]);
+  await el.updateComplete;
+  await table.updateComplete;
+  const focusedWhileSaving = table.shadowRoot!.activeElement;
+  reject({ code: "zone.not_found" });
+  await expect
+    .poll(() => el.shadowRoot!.querySelector('[role="alert"]')?.textContent)
+    .toBe("The change could not be saved.");
+  expect(focusedWhileSaving).toBe(grip);
   expect(table.shadowRoot!.activeElement).toBe(grip);
 });
 it("a pending move disables only conflicting grips and a refusal preserves assignment", async () => {
@@ -299,25 +313,26 @@ it("explains a counter move refusal and keeps the zone in its original departmen
     );
   expect(el.model!.zones[0]!.departmentId).toBe("d1");
 });
-it("a lifted target makes room and the released full row slides into its slot", async () => {
+it("keeps the destination zone and its department readable below the lifted row", async () => {
   const { table, grip } = await setup();
-  const target = table.shadowRoot!.querySelector('[data-row-key="department:d2"]')!;
+  const target = table.shadowRoot!.querySelector('[data-row-key="zone:z4"]')!;
+  const heading = table.shadowRoot!.querySelector('[data-row-key="department:d2"]')!;
+  const at = { ...point(target), clientY: target.getBoundingClientRect().top + 5 };
   pointer(grip, "pointerdown", point(grip));
-  pointer(document, "pointermove", point(target));
-  const cells = [...target.querySelectorAll<HTMLElement>("td")];
-  await expect
-    .poll(() =>
-      cells.every(
-        (cell) =>
-          parseFloat(getComputedStyle(cell).paddingBlockEnd) >=
-          grip.closest("tr")!.getBoundingClientRect().height,
-      ),
-    )
-    .toBe(true);
-  pointer(document, "pointerup", point(target));
+  pointer(document, "pointermove", at);
+  const visible = table
+    .shadowRoot!.querySelector('[data-test="lifted-zone-row"]')!
+    .getBoundingClientRect();
+  expect(heading.getBoundingClientRect().bottom).toBeLessThanOrEqual(visible.top);
+  expect(visible.bottom).toBeLessThanOrEqual(
+    target.querySelector("a")!.getBoundingClientRect().top,
+  );
+  pointer(document, "pointerup", at);
   const ghost = table.shadowRoot!.querySelector('[data-test="lifted-zone-row"]')!;
-  expect(ghost, "the released row remains visible during its landing").not.toBeNull();
   expect(ghost.getAnimations()).toHaveLength(1);
+  expect(ghost.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    target.querySelector("a")!.getBoundingClientRect().top,
+  );
   await expect
     .poll(() => table.shadowRoot!.querySelector('[data-test="lifted-zone-row"]'))
     .toBeNull();
@@ -352,7 +367,7 @@ it("reduced motion lands immediately without retaining a row animation", async (
     pointer(document, "pointerup", point(target));
     await expect.poll(() => writes.length).toBe(1);
     expect(table.shadowRoot!.querySelector('[data-test="lifted-zone-row"]')).toBeNull();
-    expect(table.shadowRoot!.querySelectorAll('[part~="drop-into"]')).toHaveLength(0);
+    expect(table.shadowRoot!.querySelectorAll('[part~="zone-drop-line"]')).toHaveLength(0);
   } finally {
     media.mockRestore();
   }
@@ -376,8 +391,16 @@ it("another zone can move while the first zone's request is pending", async () =
     await expect
       .poll(() => writes)
       .toEqual([
-        ["/management-api/venue-service/zones/z1", "PUT", { departmentId: "d2" }],
-        ["/management-api/venue-service/zones/z2", "PUT", { departmentId: "d2" }],
+        [
+          "/management-api/venue-service/zones/z1",
+          "PUT",
+          { departmentId: "d2", beforeZoneId: "z4" },
+        ],
+        [
+          "/management-api/venue-service/zones/z2",
+          "PUT",
+          { departmentId: "d2", beforeZoneId: "z4" },
+        ],
       ]);
   } finally {
     for (const release of releases) release();
@@ -408,7 +431,7 @@ it.each(["department", "zone"] as const)(
     pointer(document, "pointerup", releaseAt);
     expect(writes).toEqual([]);
     expect(table.shadowRoot!.querySelector('[data-test="lifted-zone-row"]')).toBeNull();
-    expect(table.shadowRoot!.querySelector('[part~="drop-into"]')).toBeNull();
+    expect(table.shadowRoot!.querySelector('[part~="zone-drop-line"]')).toBeNull();
   },
 );
 it("the drop uses a department's position after scrolling", async () => {
@@ -441,34 +464,32 @@ it("the drop uses a department's position after scrolling", async () => {
   pointer(document, "pointerup", point(target));
   await expect
     .poll(() => writes)
-    .toEqual([["/management-api/venue-service/zones/z1", "PUT", { departmentId: "d12" }]]);
+    .toEqual([
+      [
+        "/management-api/venue-service/zones/z1",
+        "PUT",
+        { departmentId: "d12", beforeZoneId: null },
+      ],
+    ]);
 });
 
-it.each(["ArrowDown", "ArrowUp"])(
-  "%s selects the nearest end from an unselected keyboard move",
-  async (key) => {
-    const { el, table, grip, writes } = await setup();
-    el.model!.departments.push({ ...el.model!.departments[1]!, id: "d3", name: "Last" });
-    el.requestUpdate();
-    await el.updateComplete;
-    await table.updateComplete;
-    for (const pressed of [" ", key, "Enter"])
-      grip.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: pressed,
-          bubbles: true,
-          composed: true,
-          cancelable: true,
-        }),
-      );
-    await expect
-      .poll(() => writes)
-      .toEqual([
-        [
-          "/management-api/venue-service/zones/z1",
-          "PUT",
-          { departmentId: key === "ArrowDown" ? "d2" : "d3" },
-        ],
-      ]);
-  },
-);
+it("keyboard can place a zone in the empty department before its own", async () => {
+  const { el, table, writes } = await setup();
+  el.model = {
+    ...el.model!,
+    departments: [
+      { id: "d4", name: "First", tradingName: "First shop", active: true },
+      ...el.model!.departments,
+    ],
+  };
+  await el.updateComplete;
+  await table.updateComplete;
+  const grip = table.shadowRoot!.querySelector<HTMLElement>('[data-test="zone-grip-z1"]')!;
+  grip.focus();
+  await userEvent.keyboard("{Enter}{ArrowUp} ");
+  await expect
+    .poll(() => writes)
+    .toEqual([
+      ["/management-api/venue-service/zones/z1", "PUT", { departmentId: "d4", beforeZoneId: null }],
+    ]);
+});

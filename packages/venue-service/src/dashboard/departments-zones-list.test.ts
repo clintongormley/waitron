@@ -244,7 +244,7 @@ it("keeps the floor-plan link out of the zone's menu", async () => {
   await userEvent.click(menu.shadowRoot!.querySelector("button")!);
   expect(
     [...menu.querySelectorAll("wt-button")].map((button) => button.textContent!.trim()),
-  ).toEqual(["Edit", "Delete…"]);
+  ).toEqual(["Edit", "Move to department…", "Delete…"]);
   expect(menu.querySelector("a")).toBeNull();
   expect(
     table.shadowRoot!.querySelectorAll("wt-row-actions [data-test^=floor-plan-zone-]"),

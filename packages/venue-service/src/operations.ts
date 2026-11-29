@@ -412,6 +412,56 @@ export async function configureZone(
     );
 }
 
+export async function reorderServiceZone(
+  tx: Transaction,
+  {
+    zoneId,
+    departmentId,
+    beforeZoneId,
+  }: {
+    zoneId: string;
+    departmentId: string;
+    beforeZoneId: string | null;
+  },
+): Promise<void> {
+  const zones = await tx
+    .select({
+      id: floorZones.id,
+      departmentId: floorZones.departmentId,
+      displayOrder: floorZones.displayOrder,
+    })
+    .from(floorZones)
+    .where(eq(floorZones.active, true))
+    .orderBy(floorZones.displayOrder, floorZones.name, floorZones.id);
+  const original = zones.findIndex((zone) => zone.id === zoneId);
+  if (original < 0) throw new AppError("service_zone.not_found", { zoneId });
+  const moved = zones[original]!;
+  const peers = zones.filter((zone) => zone.departmentId === departmentId && zone.id !== zoneId);
+  const anchor =
+    beforeZoneId === null ? peers.at(-1) : peers.find((zone) => zone.id === beforeZoneId);
+  if (beforeZoneId !== null && anchor === undefined)
+    throw new AppError("management.request_invalid", { field: "beforeZoneId" });
+
+  if (moved.departmentId !== departmentId) {
+    await configureZone(tx, { zoneId, departmentId });
+  } else {
+    await assertDepartment(tx, departmentId);
+    const next = zones.slice(original + 1).find((zone) => zone.departmentId === departmentId);
+    if ((next?.id ?? null) === beforeZoneId) return;
+  }
+
+  // An empty department gives no reference for changing the venue-wide position.
+  if (anchor !== undefined) {
+    zones.splice(original, 1);
+    const position = zones.indexOf(anchor) + (beforeZoneId === null ? 1 : 0);
+    zones.splice(position, 0, moved);
+  }
+  for (const [displayOrder, zone] of zones.entries()) {
+    if (zone.displayOrder !== displayOrder)
+      await tx.update(floorZones).set({ displayOrder }).where(eq(floorZones.id, zone.id));
+  }
+}
+
 export async function createServiceZone(
   tx: Transaction,
   input: {

@@ -1,6 +1,6 @@
 import type { ProductItemsChange } from "@waitron/menu";
 import { listDepartmentReceiptReadiness } from "./department-receipts.js";
-import { and, eq } from "drizzle-orm";
+import { and, eq, max } from "drizzle-orm";
 import { readDepartmentDeleteImpact, deleteDepartment } from "./service-delete.js";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import {
@@ -42,6 +42,7 @@ import {
   type DepartmentEditInput,
   type ZoneServiceSettingsInput,
   configureZone,
+  reorderServiceZone,
   createServiceZone,
   createDepartment,
   listDepartments,
@@ -1038,14 +1039,20 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
           throw new AppError("management.request_invalid", { field: "body" });
         const name = requireString(body.name, "name").trim();
         if (name === "") throw new AppError("management.request_invalid", { field: "name" });
-        const zone = await gated(sessionId, (tx) =>
-          createServiceZone(tx, {
-            name,
-            displayOrder:
-              body.displayOrder === undefined ? undefined : requireDisplayOrder(body.displayOrder),
-            departmentId: requireBodyUuid(body.departmentId, "departmentId"),
-          }),
-        );
+        const zone = await gated(sessionId, async (tx) => {
+          const departmentId = requireBodyUuid(body.departmentId, "departmentId");
+          let displayOrder: number;
+          if (body.displayOrder === undefined) {
+            const [latest] = await tx
+              .select({ order: max(floorZones.displayOrder) })
+              .from(floorZones)
+              .where(eq(floorZones.active, true));
+            displayOrder = (latest?.order ?? -1) + 1;
+          } else {
+            displayOrder = requireDisplayOrder(body.displayOrder);
+          }
+          return createServiceZone(tx, { name, departmentId, displayOrder });
+        });
         return c.json(zone, 201);
       }),
     );
@@ -1055,15 +1062,18 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         const sessionId = requireManagementSession(c);
         const zoneId = requireUuidParam(c.req.param("zoneId"), "ServiceZoneId");
         const body = await readJsonBody<Record<string, unknown>>(c);
-        onlyKeys(body, ["departmentId"]);
+        onlyKeys(body, ["departmentId", "beforeZoneId"]);
         await gated(sessionId, async (tx) => {
           const departmentId = requireBodyUuid(body.departmentId, "departmentId");
-          const [zone] = await tx
-            .select({ id: floorZones.id })
-            .from(floorZones)
-            .where(and(eq(floorZones.id, zoneId), eq(floorZones.active, true)));
-          if (zone === undefined) throw new AppError("service_zone.not_found", { zoneId });
-          await configureZone(tx, { zoneId, departmentId });
+          if (body.beforeZoneId === undefined) {
+            await configureZone(tx, { zoneId, departmentId });
+          } else {
+            const beforeZoneId =
+              body.beforeZoneId === null
+                ? null
+                : requireBodyUuid(body.beforeZoneId, "beforeZoneId");
+            await reorderServiceZone(tx, { zoneId, departmentId, beforeZoneId });
+          }
         });
         return c.body(null, 204);
       }),

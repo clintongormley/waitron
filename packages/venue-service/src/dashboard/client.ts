@@ -14,6 +14,10 @@ export interface Department {
   tradingName: string;
   active: boolean;
 }
+
+export function otherActiveDepartments(departments: readonly Department[], current?: string) {
+  return departments.filter((department) => department.active && department.id !== current);
+}
 export interface ServiceZone {
   id: string;
   name: string;
@@ -340,7 +344,10 @@ export class VenueServiceApi {
     );
   }
 
-  configureZone(zoneId: string, input: { departmentId: string }): Promise<void> {
+  configureZone(
+    zoneId: string,
+    input: { departmentId: string; beforeZoneId?: string | null },
+  ): Promise<void> {
     return this.request(`/management-api/venue-service/zones/${zoneId}`, "PUT", input);
   }
 

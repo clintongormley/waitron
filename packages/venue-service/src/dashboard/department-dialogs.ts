@@ -18,7 +18,13 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import type { Department, FloorZone, VenueServiceApi, VenueServiceView } from "./client.js";
+import {
+  otherActiveDepartments,
+  type Department,
+  type FloorZone,
+  type VenueServiceApi,
+  type VenueServiceView,
+} from "./client.js";
 import { t } from "./strings.js";
 import { format } from "./hours-view.js";
 import { clockChangeConflictText } from "./clock-change-conflict.js";
@@ -31,7 +37,7 @@ export type DepartmentDialog =
   | { kind: "add-department" }
   | { kind: "delete-department"; row: Department }
   | { kind: "add-zone"; departmentId: string }
-  | { kind: "add-to-department" | "delete-zone"; row: FloorZone };
+  | { kind: "add-to-department" | "move-to-department" | "delete-zone"; row: FloorZone };
 type Draft = { name: string; departmentId: string };
 const copy = (value: Draft): Draft => ({ ...value });
 const equal = (a: Draft, b: Draft) =>
@@ -45,6 +51,9 @@ export class DepartmentDialogs extends LitElement {
       :host {
         display: block;
         min-width: 0;
+      }
+      .move-to-department {
+        --wt-modal-inline-margin: var(--wt-space-4);
       }
       .form {
         display: grid;
@@ -142,7 +151,7 @@ export class DepartmentDialogs extends LitElement {
     return this.dialog?.kind.startsWith("delete") ?? false;
   }
   private get moving() {
-    return this.dialog?.kind === "add-to-department";
+    return this.dialog?.kind === "add-to-department" || this.dialog?.kind === "move-to-department";
   }
   private get choices() {
     const dialog = this.dialog;
@@ -150,9 +159,9 @@ export class DepartmentDialogs extends LitElement {
       dialog && "row" in dialog
         ? this.model.zones.find((zone) => zone.id === dialog.row.id)?.departmentId
         : undefined;
-    return this.model.departments
-      .filter((row) => row.active && (!this.moving || row.id !== current))
-      .map((row) => ({ value: row.id, label: row.name }));
+    return otherActiveDepartments(this.model.departments, this.moving ? current : undefined).map(
+      (row) => ({ value: row.id, label: row.name }),
+    );
   }
   private get errors(): Partial<Record<keyof Draft, string>> {
     if (this.confirming) return {};
@@ -370,8 +379,10 @@ export class DepartmentDialogs extends LitElement {
           break;
         }
         case "add-to-department":
+        case "move-to-department":
           await this.api.configureZone(dialog.row.id, {
             departmentId: submitted.departmentId,
+            ...(dialog.kind === "move-to-department" ? { beforeZoneId: null } : {}),
           });
           detail = { zoneId: dialog.row.id };
           break;
@@ -411,6 +422,8 @@ export class DepartmentDialogs extends LitElement {
         return t("venue.add_zone");
       case "add-to-department":
         return t("venue.add_to_department");
+      case "move-to-department":
+        return format("venue.move_to_department", { zone: dialog.row.name });
       case "delete-department":
       case "delete-zone":
         return serviceDeleteCopy(dialog.kind === "delete-department" ? "department" : "zone")
@@ -458,8 +471,9 @@ export class DepartmentDialogs extends LitElement {
       dialog,
       html`<wt-modal
         open
-        size=${"standard"}
-        height="medium"
+        class=${dialog.kind === "move-to-department" ? "move-to-department" : nothing}
+        size=${dialog.kind === "move-to-department" ? "compact" : "standard"}
+        height=${dialog.kind === "move-to-department" ? nothing : "medium"}
         heading=${this.heading(dialog)}
         .dismissible=${!this.busy && !this.refreshing}
         .beforeClose=${this.beforeClose}

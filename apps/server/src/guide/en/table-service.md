@@ -976,6 +976,7 @@ If you serve guests seated at a bar and also hand over pickup orders there, make
 **Departments and zones**. Choose **Table service** for the seats and **Counter service** for
 pickup. Draw the seats in **Floor plans**. On the till, choose the seating zone from **Floor**
 when you serve seated guests, and the pickup zone from **Counter** when you hand over orders.
+Drag a zone by its handle in **Departments and zones** to change the order you see on the till.
 
 ## Show a zone as a map or a list {#floor-view}
 

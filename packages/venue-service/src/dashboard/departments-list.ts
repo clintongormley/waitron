@@ -13,13 +13,14 @@ import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import {
+  otherActiveDepartments,
   type Department,
   type ServiceZone,
   type VenueReadinessIssue,
   type VenueServiceApi,
   type VenueServiceView,
 } from "./client.js";
-import { DepartmentsZonesDrag } from "./departments-zones-drag.js";
+import { DepartmentsZonesDrag, type ZonePlacement } from "./departments-zones-drag.js";
 import { format, formatDate } from "./hours-view.js";
 import { t } from "./strings.js";
 import { counterZoneRefusal } from "./refusal.js";
@@ -86,13 +87,28 @@ export class DepartmentsList extends LitElement {
       wt-data-table::part(dragging) {
         opacity: var(--wt-opacity-disabled);
       }
-      wt-data-table::part(drop-into) {
-        background: var(--wt-color-surface-lifted);
-        box-shadow:
-          inset 0 var(--wt-field-line-width-active) 0 var(--wt-color-primary),
-          inset 0 calc(-1 * var(--wt-field-line-width-active)) 0 var(--wt-color-primary);
+      wt-data-table::part(zone-drop-space) {
+        padding: 0;
+        border: 0;
+        vertical-align: bottom;
+        pointer-events: none;
+      }
+      wt-data-table::part(zone-drop-line) {
+        block-size: var(--wt-field-line-width-active);
+        margin-inline-start: var(--wt-space-4);
+        border-radius: var(--wt-radius-full);
+        background: var(--wt-color-primary);
+      }
+      .visually-hidden {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
       wt-data-table::part(zone-row-lift) {
+        --wt-table-row-background: var(--wt-color-surface-lifted);
         background: var(--wt-color-surface-lifted);
         box-shadow: var(--wt-shadow-2);
         border-radius: var(--wt-radius-md);
@@ -189,20 +205,29 @@ export class DepartmentsList extends LitElement {
   @state() private moving = new Set<string>();
   private moveFocus = "";
   @state() private moveFailure = "";
+  @state() private moveAnnouncement = "";
   private generation = {};
   private readonly drag = new DepartmentsZonesDrag(
     () => this.shadowRoot?.querySelector("wt-data-table")?.shadowRoot ?? undefined,
     () => this.model,
-    (zoneId, departmentId, keyboard) => void this.move(zoneId, departmentId, keyboard),
+    (zoneId, placement, keyboard) => void this.move(zoneId, placement, keyboard),
+    (zone, department, index, total) => {
+      this.moveAnnouncement = format("venue.zone_position", {
+        zone,
+        department,
+        index: String(index),
+        total: String(total),
+      });
+    },
   );
-  private async move(zoneId: string, departmentId: string, keyboard: boolean) {
+  private async move(zoneId: string, placement: ZonePlacement, keyboard: boolean) {
     if (!this.api || this.moving.has(zoneId) || !this.isConnected) return;
     const generation = this.generation;
     this.moving = new Set([...this.moving, zoneId]);
     this.moveFailure = "";
     if (keyboard) this.moveFocus = zoneId;
     try {
-      await this.api.configureZone(zoneId, { departmentId });
+      await this.api.configureZone(zoneId, placement);
       if (this.isConnected && this.generation === generation)
         this.#emit("zone-moved", { zoneId, focus: keyboard && this.moveFocus === zoneId });
     } catch (error) {
@@ -214,6 +239,7 @@ export class DepartmentsList extends LitElement {
             : t("venue.save_error"));
     } finally {
       if (this.generation === generation) {
+        if (this.moveFocus === zoneId) this.moveFocus = "";
         const moving = new Set(this.moving);
         moving.delete(zoneId);
         this.moving = moving;
@@ -350,6 +376,16 @@ export class DepartmentsList extends LitElement {
             label: t("venue.edit"),
             event: "edit-zone",
           },
+          ...(otherActiveDepartments(this.model!.departments, row.departmentId).length > 0
+            ? [
+                {
+                  icon: "menu-move",
+                  key: `move-to-department-${row.id}`,
+                  label: t("venue.move_to_department_dialog"),
+                  event: "move-to-department",
+                },
+              ]
+            : []),
         ];
     const detail = department ? { departmentId: row.id } : { zoneId: row.id };
     return html`<wt-row-actions
@@ -415,8 +451,9 @@ export class DepartmentsList extends LitElement {
                     part="zone-grip"
                     data-own-click
                     data-test=${`zone-grip-${row.id}`}
-                    aria-label=${`${row.name}: ${t("venue.move_to_department")}`}
-                    ?disabled=${this.moving.has(row.id)}
+                    aria-label=${format("venue.reorder_zone", { zone: row.name })}
+                    ?disabled=${this.moving.has(row.id) && this.moveFocus !== row.id}
+                    aria-disabled=${this.moving.has(row.id) ? "true" : nothing}
                     @pointerdown=${(event: PointerEvent) => {
                       if (!this.moving.has(row.id)) this.drag.start(event, row.id);
                     }}
@@ -484,6 +521,7 @@ export class DepartmentsList extends LitElement {
       )}
       ${model.departments.length > 0 && model.readiness.some((issue) => issue.code === "venue.department_missing") ? html`<p class="issue" data-test="no-enabled-department">${t("venue.no_enabled_department")}</p>` : nothing}
       ${this.moveFailure ? html`<p role="alert">${this.moveFailure}</p>` : nothing}
+      <span class="visually-hidden" role="status">${this.moveAnnouncement}</span>
       <wt-data-table
         viewKey="waitron.venue.departments-zones"
         aria-label=${t("nav.departments_zones")}
@@ -494,6 +532,7 @@ export class DepartmentsList extends LitElement {
         hide-tree-spacer
         top-aligned
         .rowCollapsible=${() => false}
+        .rowKeepsChildOrder=${() => true}
         .rowCellParts=${(row: DepartmentZoneRow) => (row.kind === "department" ? "department-cell" : "")}
         .rowClick=${(row: DepartmentZoneRow) => this.#open(row)}
         .rowClickLabel=${(row: DepartmentZoneRow) => `${t("venue.edit")}: ${row.name}`}

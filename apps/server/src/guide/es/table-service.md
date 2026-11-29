@@ -1039,6 +1039,7 @@ zonas en **Departamentos y zonas**. Elige **Servicio de mesa** para las mesas y 
 mostrador** para la recogida. Dibuja las mesas en **Planos de sala**. En la caja, elige la zona
 de mesas en **Sala** cuando atiendas a clientes sentados y la zona de recogida en
 **Mostrador** cuando entregues pedidos.
+Arrastra una zona por su asa en **Departamentos y zonas** para cambiar el orden en la caja.
 
 ## Ver una zona como mapa o lista {#floor-view}
 

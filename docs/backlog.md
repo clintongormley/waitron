@@ -535,11 +535,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   to the hours, and opens the new period's week after Add. Three slices for lane D.
   [Design](superpowers/specs/2026-11-29-seasons-and-periods-design.md)
 
-- **A1667. Reorder zones in Departments and zones (owner, 29 November 2026).** The handle reorders
-  zones and moves them past a department's end into the next. The keyboard does the same, and the
-  zone's row menu offers Move to department. Slice 2 for lane D.
-  [Design](superpowers/specs/2026-11-29-departments-and-zones-design.md)
-
 - **A1512. Send the venue's opening hours to Google (owner, 2026-11-11; was SP19).** The hours and
   closures kept in Waitron update the venue's Google listings, so Google Maps never shows a closed
   venue as open. Each listing follows the whole venue or one department; a closed season marks it
