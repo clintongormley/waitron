@@ -8,7 +8,7 @@ import type { OutsideCardDetails } from "./outside-card.js";
 import type { TillSaleResult } from "./till-sale.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import type { CustomItemConfirmation, CustomOrderLine } from "./custom-item.js";
-import type { HeldOrderMenuLine } from "./working-order-edit-state.js";
+import type { HeldOrderMenuLine, UpdateHeldOrderRequest } from "./working-order-edit-state.js";
 
 export type BillPaymentDeps = TillSaleDeps & {
   attendance?: AttendanceRecorder;
