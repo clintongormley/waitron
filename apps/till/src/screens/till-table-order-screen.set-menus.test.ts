@@ -116,6 +116,31 @@ it("keeps the balance due below the full Bill total on a till", async () => {
   expect(el.shadowRoot!.querySelector("[data-order-total]")).toBeNull();
 });
 
+it("disables the Bill view's Send while the New order is sending or holds nothing it can send", async () => {
+  const draft = new WorkingOrderStore();
+  draft.appendLines([seaBass]);
+  const { el } = await mount({
+    party: switcherParty,
+    bills: [partyBill("wo-4", 1, "47.00", { setMenus: bill })],
+    draftStore: draft,
+    setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
+  });
+  await showView(el, "order", { ifShown: true });
+  const order = page.elementLocator(el);
+  await userEvent.click(order.getByRole("button", { name: "Bill", exact: true }));
+  const send = order.getByRole("button", { name: "Send 1", exact: true });
+  await expect.element(send).toBeEnabled();
+
+  draft.sending = true;
+  await expect.element(send).toBeDisabled();
+  draft.sending = false;
+  await expect.element(send).toBeEnabled();
+
+  draft.removeLine(0);
+  draft.appendLines([{ ...seaBass, unavailableOnServer: true }]);
+  await expect.element(send).toBeDisabled();
+});
+
 it("waits for the Bill rows before showing a newer total", async () => {
   const { el } = await mount({
     party: switcherParty,

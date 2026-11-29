@@ -30,6 +30,7 @@ export interface BillDish {
   unsent: boolean;
   cancelled: boolean;
   place: Place | null;
+  line?: OrderLine;
 }
 
 export interface BillMenu {
@@ -200,6 +201,7 @@ export function tableSetMenuBill(
         place,
         unsent: true,
         cancelled: false,
+        line,
         options: [
           ...optionNames(line.optionSnapshots),
           ...(line.extras ?? []).map(({ name }) => name),
@@ -281,16 +283,19 @@ export function tableSetMenuBill(
   };
 }
 
-/** What a New order's lines come to: each at the price its row shows, and, when the bill's unsent
- * dishes are all among them, any set menu the box's quote forms from them, whose charge no dish row
- * carries. */
+/** What a New order's lines come to: each at the price its row shows, plus the charge of each new
+ * set menu whose dishes are all among these lines, since no row carries it. */
 export function newOrderAmount(
   lines: readonly OrderLine[],
   bill: TableSetMenuBill | undefined,
 ): Decimal {
-  const own = bill !== undefined && [...bill.draft.keys()].every((line) => lines.includes(line));
+  const ordered = new Set<OrderLine | undefined>(lines);
+  const own = (bill?.menus ?? []).filter(
+    ({ saved, places }) =>
+      !saved && places.every(({ dishes }) => dishes.every(({ line }) => ordered.has(line))),
+  );
   return sumDecimals([
     ...lines.map((line) => bill?.draft.get(line)?.amount ?? draftLinePrice(line)),
-    ...(own ? bill.menus.filter(({ saved }) => !saved).map(({ amount }) => amount) : []),
+    ...own.map(({ amount }) => amount),
   ]);
 }

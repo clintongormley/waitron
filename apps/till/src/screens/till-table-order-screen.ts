@@ -3316,10 +3316,8 @@ export class TillTableOrderScreen extends LitElement {
   #setMenuSend(draft: WorkingOrderStore | null) {
     return draft === null
       ? nothing
-      : setMenuSend(
-          newOrderItems(draft.lines),
-          this.#draftActionsBusy(draft) || !draft.lines.some((line) => this.#draftSendable(line)),
-          () => this.#submitArrangement(draft, false),
+      : setMenuSend(newOrderItems(draft.lines), this.#sendAllDisabled(draft), () =>
+          this.#submitArrangement(draft, false),
         );
   }
 
@@ -4931,11 +4929,16 @@ export class TillTableOrderScreen extends LitElement {
     );
   }
 
+  #sendAllDisabled(store: WorkingOrderStore): boolean {
+    return this.#draftActionsBusy(store) || !store.lines.some((line) => this.#draftSendable(line));
+  }
+
   #draftBar(store: WorkingOrderStore): TemplateResult {
-    const busy = this.#draftActionsBusy(store);
-    const sendable = store.lines.filter((line) => this.#draftSendable(line));
+    const fireDisabled =
+      this.#draftActionsBusy(store) ||
+      !store.lines.some((line) => this.#selected.has(line) && this.#draftSendable(line));
     const button = (selectedOnly: boolean, key: StringKey, name: string) => {
-      const disabled = busy || !sendable.some((line) => !selectedOnly || this.#selected.has(line));
+      const disabled = selectedOnly ? fireDisabled : this.#sendAllDisabled(store);
       return html`<wt-button
         class="draft-action"
         data-draft-action=${name}
