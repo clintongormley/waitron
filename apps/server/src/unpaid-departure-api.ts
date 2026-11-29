@@ -18,6 +18,7 @@ import { type TillApiDeps } from "./till-api-deps.js";
 import { requestCfg } from "./request-config.js";
 import { requireSession } from "./till-session.js";
 import { recordUnpaidDeparture, type UnpaidDepartureRequest } from "./unpaid-departure.js";
+import { parseShownInvoice } from "./merge-invoice.js";
 import "./errors.js";
 import { checkZones } from "./zone-access.js";
 import type { BillEditExpected } from "./order-drafts.js";
@@ -30,12 +31,14 @@ function parseDeparture(body: Record<string, unknown>): UnpaidDepartureRequest {
   );
   const reason = parseReason(body.reason);
   const override = parseOverrideField(body.override);
+  const shownInvoice = parseShownInvoice(body.shownInvoice);
   return {
     billId: requireBodyUuid(body.billId, "billId").toLowerCase(),
     expectedPartyRevision,
     expectedEdits: body.expectedEdits as BillEditExpected[],
     reason,
     ...(override === undefined ? {} : { override }),
+    ...(shownInvoice === undefined ? {} : { shownInvoice }),
   };
 }
 

@@ -104,6 +104,7 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "fiscal.taxpayer_domicile_missing": 409,
   "invoice.recipient_invalid": 400,
   "invoice.choice_locked": 409,
+  "invoice.choice_changed": 409,
   "invoice_delivery.active": 409,
   "invoice_delivery.receipt_invalid": 409,
   "invoice_delivery.email_unavailable": 409,

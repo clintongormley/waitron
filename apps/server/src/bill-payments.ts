@@ -56,6 +56,7 @@ import type { TillSaleDeps } from "./working-order-context.js";
 import { refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
 import { refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
 import { assertStillSignedIn } from "./till-session.js";
+import { refuseChangedInvoice } from "./merge-invoice.js";
 import "./errors.js";
 import { enqueueRequestedPaymentSlip, readerSlipWanted } from "./payment-slip-print.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
@@ -297,6 +298,7 @@ export async function closeZeroBill(
       if (earlier.payment !== undefined || earlier.refund !== undefined) {
         throw new AppError("submission.id_reused", { submissionId: req.submissionId });
       }
+      await refuseChangedInvoice(tx, workingOrderId, req.shownInvoice);
       const balance = await readBillBalance(tx, workingOrderId);
       if (compareDecimal(balance.total, ZERO) !== 0) throw invalid("amount");
       if (compareDecimal(decimal(req.applied), ZERO) !== 0) throw invalid("applied");
@@ -593,6 +595,7 @@ export async function beginBillPayment(
       counterStatus,
     );
   }
+  await refuseChangedInvoice(tx, workingOrderId, req.shownInvoice);
   const { payable, held, advances, figures } = await checkBillPayable(
     tx,
     workingOrderId,

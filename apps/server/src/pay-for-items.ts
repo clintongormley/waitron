@@ -79,6 +79,7 @@ import {
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { type TillSaleDeps } from "./working-order-context.js";
 import type { BillRead } from "./working-order-counter.js";
+import { refuseChangedInvoice, type InvoiceIdentity } from "./merge-invoice.js";
 import "./errors.js";
 
 /** A dish chosen to pay for: the whole line, or `quantity` of it. */
@@ -322,6 +323,8 @@ export interface PayForItemsRequest {
   externalRef?: string;
   externalProvider?: "connected_account" | "other";
   externalMachine?: string;
+  /** The invoice the till showed for the source bill ({@link parseShownInvoice}). */
+  shownInvoice?: InvoiceIdentity | null;
 }
 
 /** The request as its retry fingerprint reads it: amounts at the money scale, an absent added tip
@@ -519,6 +522,7 @@ export async function payForItems(
   const billFor = async (tx: Transaction, holdSourceInvoice: boolean) => {
     const earlier = await earlierItemsBill(tx, fromBillId, req.submissionId);
     if (earlier !== undefined) return { ...earlier, request: payment(null) };
+    await refuseChangedInvoice(tx, fromBillId, req.shownInvoice);
     const { sourceId, move } = await itemsMove(
       tx,
       deps,

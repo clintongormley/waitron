@@ -32,6 +32,7 @@ import { markOrderPlaced } from "./working-order-counter.js";
 import { issueUnpaidInvoice, priceForIssuance } from "./working-order-invoice.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
 import { isReleased } from "./working-order-serving.js";
+import { refuseChangedInvoice, type InvoiceIdentity } from "./merge-invoice.js";
 import "./errors.js";
 
 export interface EndMealRequest {
@@ -40,6 +41,7 @@ export interface EndMealRequest {
   expectedEdits: BillEditExpected[];
   submissionId: string;
   printAnyway: boolean;
+  shownInvoice?: InvoiceIdentity | null;
 }
 
 export interface EndedMeal {
@@ -78,7 +80,13 @@ export async function endMeal(
     { kind: "party", partyId },
     req.submissionId,
     "party.end_meal",
-    { partyId, billId: req.billId, printAnyway: req.printAnyway, operatorId },
+    {
+      partyId,
+      billId: req.billId,
+      printAnyway: req.printAnyway,
+      operatorId,
+      shownInvoice: req.shownInvoice,
+    },
     async () => {
       await requireEconomicWrite(tx, cfg, deps.admission);
       const reading = deps.clock.now();
@@ -87,6 +95,7 @@ export async function endMeal(
       const bill = await readFamilyBill(tx, partyId, req.billId);
       if (bill === undefined)
         throw new AppError("working_order.not_open", { workingOrderId: req.billId });
+      await refuseChangedInvoice(tx, req.billId, req.shownInvoice);
       await requireBillEditors(
         tx,
         [req.billId],

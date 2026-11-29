@@ -34,6 +34,7 @@ import { markOrderPlaced } from "./working-order-counter.js";
 import { issueUnpaidInvoice, priceForIssuance } from "./working-order-invoice.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
 import { ordersWithUnfiredDish } from "./working-order-serving.js";
+import { refuseChangedInvoice, type InvoiceIdentity } from "./merge-invoice.js";
 import "./errors.js";
 import { dishKitchenItems } from "./dish-kitchen.js";
 import { isStarted } from "./kitchen-ticket-state.js";
@@ -50,6 +51,7 @@ export interface UnpaidDepartureRequest {
   /** Trimmed, 1 to 500 characters. */
   reason: string;
   override?: Override;
+  shownInvoice?: InvoiceIdentity | null;
 }
 
 /** One bill left unpaid, as the departure answers it. */
@@ -89,6 +91,7 @@ export async function recordUnpaidDeparture(
   const bill = bills.find((row) => row.workingOrderId === req.billId);
   if (bill === undefined || !billOwes(bill))
     throw new AppError("unpaid_departure.nothing_outstanding", { partyId });
+  await refuseChangedInvoice(tx, req.billId, req.shownInvoice);
   const expectedEdits = parseBillEditExpecteds(req.expectedEdits);
   await requireBillEditors(
     tx,
