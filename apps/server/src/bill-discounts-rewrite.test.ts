@@ -570,9 +570,9 @@ it("refuses a held-order save route request whose answers are not a list, changi
   expect(await heldOn(billId)).toEqual(heldBefore);
 });
 
-/** A counter order of one Large burger holding 2.00 off, and the body of the till's payment route
- * paying it in cash as one Half burger. */
-async function payCounterAsHalf() {
+/** A counter order of one Large burger holding 2.00 off, and 1.00 off as well when `oneOff`, and
+ * the body of the till's payment route paying it in cash as one Half burger. */
+async function payCounterAsHalf(oneOff = false) {
   const billId = randomUUID();
   await parkOrder({ db: venue.db }, venue.cfg, {
     id: billId,
@@ -589,6 +589,17 @@ async function payCounterAsHalf() {
       amount: 200,
     }),
   );
+  const also = !oneOff
+    ? undefined
+    : await inTx(venue, (tx) =>
+        holdDiscount(tx, giver, {
+          lineId: dishId,
+          action: "discount_amount",
+          percentBp: null,
+          amount: 100,
+          position: 2,
+        }),
+      );
   const body = {
     expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
     submissionId: randomUUID(),
@@ -611,7 +622,7 @@ async function payCounterAsHalf() {
       ],
     },
   };
-  return { billId, twoOff, body };
+  return { billId, twoOff, oneOff: also, body };
 }
 
 const postPayment = (billId: string, body: unknown) =>
@@ -660,4 +671,37 @@ it("refuses a counter basket changing a Burger with 2.00 off to a Half burger wi
   expect((await heldOn(billId)).map(({ id, on }) => ({ id, on }))).toEqual([
     { id: twoOff, on: "Large burger" },
   ]);
+});
+
+it("answers a counter payment's retry as the same payment whichever order it lists its keep and remove answers in", async () => {
+  const { billId, twoOff, oneOff, body } = await payCounterAsHalf(true);
+  const answers = [
+    { discountId: twoOff, keep: true },
+    { discountId: oneOff!, keep: false },
+  ];
+  const paying = (changedDishDiscounts: typeof answers) => ({
+    ...body,
+    basket: { ...body.basket, changedDishDiscounts },
+  });
+
+  const paid = await postPayment(billId, paying(answers));
+  const again = await postPayment(billId, paying(answers));
+  const reordered = await postPayment(billId, paying([...answers].reverse()));
+
+  expect(paid, JSON.stringify(paid.json)).toMatchObject({
+    status: 200,
+    json: { outcome: "received" },
+  });
+  expect(again).toEqual(paid);
+  expect(reordered).toEqual(paid);
+  expect(
+    await inTx(venue, (tx) =>
+      tx.select().from(billPayments).where(eq(billPayments.workingOrderId, billId)),
+    ),
+  ).toHaveLength(1);
+  expect(
+    await inTx(venue, (tx) =>
+      tx.select({ total: sales.total }).from(sales).where(eq(sales.workingOrderId, billId)),
+    ),
+  ).toEqual([{ total: 600 }]);
 });

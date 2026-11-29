@@ -11,7 +11,8 @@ export interface ChangedDishDiscountAnswer {
   keep: boolean;
 }
 
-/** `changedDishDiscounts` from a body, or undefined when it is absent. */
+/** `changedDishDiscounts` from a body, or undefined when it is absent, in discount id order: a
+ * payment's retry fingerprint reads the list, so answers sent in another order are one request. */
 export function parseChangedDishDiscounts(value: unknown): ChangedDishDiscountAnswer[] | undefined {
   if (value === undefined) return undefined;
   if (!Array.isArray(value)) throw invalid("changedDishDiscounts");
@@ -25,7 +26,9 @@ export function parseChangedDishDiscounts(value: unknown): ChangedDishDiscountAn
     if (answers.has(id) && answers.get(id) !== keep) throw invalid("changedDishDiscounts");
     answers.set(id, keep);
   }
-  return [...answers].map(([discountId, keep]) => ({ discountId, keep }));
+  return [...answers]
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([discountId, keep]) => ({ discountId, keep }));
 }
 
 async function linesWithExtras(tx: Transaction, dishIds: readonly string[]) {
