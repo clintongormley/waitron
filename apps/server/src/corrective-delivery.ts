@@ -299,52 +299,67 @@ export function parseCorrectiveDelivery(value: unknown): CorrectiveDelivery {
   if (typeof value !== "object" || value === null || Array.isArray(value))
     refuseChoice("correctiveDelivery");
   const given = value as Record<string, unknown>;
+  if (given.byDefault !== undefined && given.byDefault !== true)
+    refuseChoice("correctiveDelivery.byDefault");
+  const byDefault = given.byDefault === true ? { byDefault: true as const } : {};
   if (given.medium === "print") {
     if (typeof given.printerId !== "string" || !isUuid(given.printerId))
       refuseChoice("correctiveDelivery.printerId");
-    return { medium: "print", printerId: given.printerId.toLowerCase() };
+    return { medium: "print", printerId: given.printerId.toLowerCase(), ...byDefault };
   }
   if (given.medium !== "email") refuseChoice("correctiveDelivery.medium");
   if (typeof given.recipient !== "string" || !isValidEmail(given.recipient))
     refuseChoice("correctiveDelivery.recipient");
-  return { medium: "email", recipient: given.recipient.trim() };
+  return { medium: "email", recipient: given.recipient.trim(), ...byDefault };
 }
 
-/** Whether a press that chose `given` (absent: kept the form's way) stored `stored`. */
+const sameWay = (a: CorrectiveDelivery, b: CorrectiveDelivery) =>
+  a.medium === "print"
+    ? b.medium === "print" && b.printerId === a.printerId
+    : b.medium === "email" && b.recipient === a.recipient;
+
+/** Whether a press that sent `given` (absent: kept the form's way without naming it) stored
+ * `stored`. */
 export function sameCorrectiveDelivery(
   stored: CorrectiveDelivery | null,
   given: CorrectiveDelivery | undefined,
 ): boolean {
   if (given === undefined) return stored === null || stored.byDefault === true;
-  if (stored === null || stored.byDefault === true) return false;
-  return stored.medium === "print"
-    ? given.medium === "print" && given.printerId === stored.printerId
-    : given.medium === "email" && given.recipient === stored.recipient;
+  if (stored === null || (stored.byDefault === true) !== (given.byDefault === true)) return false;
+  return sameWay(stored, given);
+}
+
+function refuseWay(given: CorrectiveDelivery): never {
+  throw given.medium === "email"
+    ? new AppError("invoice_delivery.email_unavailable", { field: "correctiveDelivery.recipient" })
+    : new AppError("invoice_delivery.printer_invalid", { field: "correctiveDelivery.printerId" });
 }
 
 /** Refuses `chosen` unless `device` is offered it now for a corrective whose email contact
- * `contactSaleId` gives. */
+ * `contactSaleId` gives; one marked `byDefault`, unless it is the way the give-back form on `cfg`'s
+ * device would show now for the corrective of `contactSaleId`. */
 export async function checkCorrectiveDelivery(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
+  cfg: DeviceRequestConfig,
   device: Pick<DeviceBinding, "deviceId" | "deviceProfileId">,
   contactSaleId: string,
   chosen: CorrectiveDelivery,
 ): Promise<void> {
+  if (chosen.byDefault === true) {
+    const shown = await readShownCorrectiveDelivery(tx, deps, cfg, contactSaleId);
+    if (shown === null || !sameWay(shown, chosen)) refuseWay(chosen);
+    return;
+  }
   const offers = await readCorrectiveOffers(tx, device, () =>
     readEmailNow(tx, deps, contactSaleId),
   );
-  if (chosen.medium === "email") {
-    if (!offers.emailAvailable)
-      throw new AppError("invoice_delivery.email_unavailable", {
-        field: "correctiveDelivery.recipient",
-      });
-    return;
-  }
-  if (!offers.printers.some((printer) => printer.id === chosen.printerId))
-    throw new AppError("invoice_delivery.printer_invalid", {
-      field: "correctiveDelivery.printerId",
-    });
+  if (
+    chosen.medium === "email"
+      ? !offers.emailAvailable
+      : !offers.printers.some((printer) => printer.id === chosen.printerId)
+  )
+    refuseWay(chosen);
 }
 
 /** The receipt path's printer lookup, answering `printer` for the receipt printer. */

@@ -66,13 +66,17 @@ export interface GiveBackRequest {
   way: string;
   /** The cancels the window was opened filled in with. */
   fromCancel?: string[];
-  /** Where staff chose to send the corrective full invoice. */
-  correctiveDelivery?: CorrectiveDelivery;
+  /** Where the corrective full invoice goes. */
+  correctiveDelivery?: PressedCorrectiveDelivery;
 }
 
 /** A way staff may choose for a corrective full invoice. */
 export type CorrectiveDelivery =
   { medium: "print"; printerId: string } | { medium: "email"; recipient: string };
+
+/** The way a press sends: staff's choice, or, with `byDefault`, the way the form showed when they
+ * kept it. */
+export type PressedCorrectiveDelivery = CorrectiveDelivery & { byDefault?: true };
 
 /** Where a give-back's corrective full invoice goes, and what staff may choose instead. */
 export interface CorrectiveChoice {

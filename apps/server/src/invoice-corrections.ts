@@ -90,8 +90,9 @@ export interface InvoiceCorrectionAsk {
   note: string | null;
   /** The split the preview answered, positive. */
   expectedSplit: SplitLine[];
-  /** Where staff chose to send the corrective full invoice; absent, it goes the way the give-back
-   * form showed this device, worked out when the correction opens. */
+  /** Where the corrective full invoice goes, as staff chose it or kept the form's (`byDefault`),
+   * checked at the press; absent, the way the give-back form shows this device, worked out when the
+   * correction opens. */
   delivery?: CorrectiveDelivery;
 }
 

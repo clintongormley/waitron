@@ -1163,6 +1163,175 @@ describe("a give-back refuses a corrective way that is no longer there, before a
   });
 });
 
+describe("a press keeping the way the window showed is refused when that way is no longer the one it would show, before anything is written", () => {
+  const ORIGINAL = "accounts@harbour.example";
+
+  it("refuses the shown email once this box can no longer send it, though the press names it", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: ORIGINAL });
+    const shown = await preview(saleId, ask("goodwill", "10.00"));
+    expect((shown.json.corrective as { default: unknown }).default).toEqual({
+      medium: "email",
+      recipient: ORIGINAL,
+    });
+    const body = await pressBody(saleId, {
+      correctiveDelivery: { medium: "email", recipient: ORIGINAL, byDefault: true },
+    });
+    const answer = await give(saleId, body, venue.app);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(409);
+    expect(answer.json).toEqual({
+      code: "invoice_delivery.email_unavailable",
+      params: { field: "correctiveDelivery.recipient" },
+    });
+    expect(await writtenOn(saleId)).toEqual(NOTHING);
+  });
+
+  it("refuses the shown receipt printer once it is switched off", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const receipt = receiptPrinterId();
+    const body = await pressBody(saleId, {
+      correctiveDelivery: { medium: "print", printerId: receipt, byDefault: true },
+    });
+    await venue.db.update(printers).set({ active: false }).where(eq(printers.id, receipt));
+    onTestFinished(async () => {
+      await venue.db.update(printers).set({ active: true }).where(eq(printers.id, receipt));
+    });
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(409);
+    expect(answer.json).toEqual({
+      code: "invoice_delivery.printer_invalid",
+      params: { field: "correctiveDelivery.printerId" },
+    });
+    expect(await writtenOn(saleId)).toEqual(NOTHING);
+  });
+
+  it("refuses an offered printer marked as kept when the window would show another", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const answer = await give(saleId, {
+      ...(await pressBody(saleId)),
+      correctiveDelivery: { medium: "print", printerId: officeId, byDefault: true },
+    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(409);
+    expect(answer.json).toEqual({
+      code: "invoice_delivery.printer_invalid",
+      params: { field: "correctiveDelivery.printerId" },
+    });
+    expect(await writtenOn(saleId)).toEqual(NOTHING);
+  });
+
+  it("refuses an address marked as kept when the window would show another", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: ORIGINAL });
+    const answer = await give(saleId, {
+      ...(await pressBody(saleId)),
+      correctiveDelivery: { medium: "email", recipient: "ana@example.com", byDefault: true },
+    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(409);
+    expect(answer.json).toEqual({
+      code: "invoice_delivery.email_unavailable",
+      params: { field: "correctiveDelivery.recipient" },
+    });
+    expect(await writtenOn(saleId)).toEqual(NOTHING);
+  });
+
+  it.each([false, "yes", null])("refuses a kept mark of %s under its field", async (byDefault) => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const body = await pressBody(saleId);
+    const answer = await give(saleId, {
+      ...body,
+      correctiveDelivery: { medium: "print", printerId: receiptPrinterId(), byDefault },
+    });
+    expect(answer.status).toBe(400);
+    expect(answer.json).toEqual({
+      code: "management.request_invalid",
+      params: { field: "correctiveDelivery.byDefault" },
+    });
+    expect(await writtenOn(saleId)).toEqual(NOTHING);
+  });
+});
+
+describe("a press keeping the way the window showed, while it is still that way, stores and sends it", () => {
+  const ORIGINAL = "accounts@harbour.example";
+
+  it("emails it to the shown address, stores it as kept, and answers the same press sent again", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: ORIGINAL });
+    const kept = { medium: "email" as const, recipient: ORIGINAL, byDefault: true as const };
+    const body = await pressBody(saleId, { correctiveDelivery: kept });
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await storedChoiceOf(saleId)).toEqual([kept]);
+    const r1 = await filedR1(answer);
+    expect(await deliveriesOf(r1)).toEqual([
+      { medium: "email", recipient: ORIGINAL, printerId: null },
+    ]);
+    const before = await writtenOn(saleId);
+    const again = await give(saleId, body);
+    expect(again.status, JSON.stringify(again.json)).toBe(200);
+    expect(await writtenOn(saleId)).toEqual(before);
+    expect(await storedChoiceOf(saleId)).toEqual([kept]);
+    expect(await deliveriesOf(r1)).toEqual([
+      { medium: "email", recipient: ORIGINAL, printerId: null },
+    ]);
+    expect(await mailUntilEnded(await onlyDeliveryOf(r1), "sent")).toBe("sent");
+  });
+
+  it("prints it on the shown receipt printer, as kept, not as a printer staff chose", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const kept = {
+      medium: "print" as const,
+      printerId: receiptPrinterId(),
+      byDefault: true as const,
+    };
+    const answer = await give(saleId, await pressBody(saleId, { correctiveDelivery: kept }));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await storedChoiceOf(saleId)).toEqual([kept]);
+    const r1 = await filedR1(answer);
+    expect(await jobsOf(r1)).toEqual([{ printerId: receiptPrinterId(), kind: "document" }]);
+  });
+
+  it.each([
+    ["the same way chosen", { byDefault: undefined }],
+    ["another address kept", { recipient: "ana@example.com" }],
+  ] as const)(
+    "refuses a resend carrying %s as a reused submission, keeping the stored way",
+    async (_, change) => {
+      const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+      await delivered(saleId, { medium: "email", recipient: ORIGINAL });
+      const kept = { medium: "email" as const, recipient: ORIGINAL, byDefault: true as const };
+      const body: Record<string, unknown> = await pressBody(saleId, { correctiveDelivery: kept });
+      const answer = await give(saleId, body);
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      const r1 = await filedR1(answer);
+      const before = await deliveriesOf(r1);
+      const refused = await give(saleId, {
+        ...body,
+        correctiveDelivery: JSON.parse(JSON.stringify({ ...kept, ...change })) as unknown,
+      });
+      expect(refused.status, JSON.stringify(refused.json)).toBe(409);
+      expect(refused.json).toEqual(reusedCorrection(body));
+      expect(await storedChoiceOf(saleId)).toEqual([kept]);
+      expect(await deliveriesOf(r1)).toEqual(before);
+      expect(await mailUntilEnded(await onlyDeliveryOf(r1), "sent")).toBe("sent");
+    },
+  );
+
+  it("refuses a resend keeping the shown way when the press chose that way, as a reused submission", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const chosen = { medium: "print" as const, printerId: receiptPrinterId() };
+    const body = await pressBody(saleId, { correctiveDelivery: chosen });
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const refused = await give(saleId, {
+      ...body,
+      correctiveDelivery: { ...chosen, byDefault: true },
+    });
+    expect(refused.status, JSON.stringify(refused.json)).toBe(409);
+    expect(refused.json).toEqual(reusedCorrection(body));
+    expect(await storedChoiceOf(saleId)).toEqual([chosen]);
+  });
+});
+
 /** The dashboard's undelivered-invoice alert for `saleId`, sending staff to Find a bill. */
 async function undeliveredAlert(saleId: string) {
   const now = new Date();
