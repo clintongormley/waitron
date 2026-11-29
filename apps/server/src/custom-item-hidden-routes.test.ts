@@ -20,6 +20,7 @@ import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { mountMenuApi } from "./menu-api.js";
 import { sessionHolding } from "./testing/session-holding.js";
+import { systemClock } from "./till-backend.js";
 import "./errors.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -28,7 +29,11 @@ async function fixture() {
   await seedVenue(suite.db);
   const { cookie } = await sessionHolding(suite.db, ["menu.manage"]);
   const app = new Hono();
-  mountMenuApi(app, { db: suite.db, venueLocale: "en" }, () => {});
+  mountMenuApi(
+    app,
+    { clock: systemClock(), clockUnconfirmed: () => false, db: suite.db, venueLocale: "en" },
+    () => {},
+  );
   const ids = await withTransaction(suite.db, async (tx) => {
     const hidden = await customItemProduct(tx, null);
     const soup = await createProduct(tx, {

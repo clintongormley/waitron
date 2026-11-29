@@ -25,7 +25,12 @@ import {
   deactivateProduct,
   updateProduct,
 } from "./operations.js";
-import { setTakeawayVatRate } from "./takeaway-vat-rates.js";
+import {
+  followParentTakeawayVatRate,
+  insertFirstTakeawayVatRate,
+  readTakeawayVatRows,
+  setTakeawayVatRateFrom,
+} from "./takeaway-vat-rates.js";
 import { setProductVariants } from "./variants.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -76,14 +81,38 @@ async function outcome(action: () => Promise<unknown>): Promise<unknown> {
 
 type Menus = { menu: string; home: string };
 type Write = (tx: Transaction, productId: string, menus: Menus) => Promise<unknown>;
+/** The ordinary product a row's write is shown to work on, when it is not the soup itself. */
+type Control = (tx: Transaction, soup: string) => Promise<string>;
 
-const writes: [string, Write, boolean?][] = [
+const small = {
+  name: "Small",
+  customerName: null,
+  kitchenName: null,
+  image: null,
+  unitPrice: "3",
+  available: true,
+};
+
+/** A variant of the soup holding its own copy of the soup's rate, so it has rows to give up. */
+const soupVariant: Control = async (tx, soup) => {
+  const [variant] = await setProductVariants(tx, soup, [small], "en");
+  const { own } = await readTakeawayVatRows(tx, soup, null);
+  await insertFirstTakeawayVatRate(tx, variant!.id, own[0]!.rate);
+  return variant!.id;
+};
+
+const writes: [string, Write, boolean?, Control?][] = [
   ["renames it", (tx, id) => updateProduct(tx, id, { name: "Renamed" })],
   ["changes its price", (tx, id) => updateProduct(tx, id, { unitPrice: "9.00" })],
-  ["sets its takeaway VAT rate", (tx, id) => setTakeawayVatRate(tx, id, "10.00")],
   [
-    "sets its takeaway VAT rate through updateProduct",
-    (tx, id) => updateProduct(tx, id, { takeawayVatRate: "10.00" }),
+    "sets its takeaway VAT rate from a day",
+    (tx, id) => setTakeawayVatRateFrom(tx, id, "2026-11-29", "4.00"),
+  ],
+  [
+    "makes it follow its parent's takeaway VAT rate",
+    (tx, id) => followParentTakeawayVatRate(tx, id, "2026-11-29"),
+    true,
+    soupVariant,
   ],
   ["sets its main reporting category", (tx, id) => setMainReportingCategory(tx, id, null)],
   [
@@ -134,7 +163,7 @@ const writes: [string, Write, boolean?][] = [
 describe("a write naming a hidden product by id", () => {
   it.each(writes)(
     "answers as an unknown id and writes nothing when it %s",
-    async (_, write, writes) => {
+    async (_, write, writes, control) => {
       const f = await fixture();
       const before = await footprint(f.hidden);
       const hidden = await outcome(() => app((tx) => write(tx, f.hidden, f.menus)));
@@ -142,9 +171,10 @@ describe("a write naming a hidden product by id", () => {
       const unknown = await outcome(() => app((tx) => write(tx, unknownId, f.menus)));
       expect(hidden).toEqual(JSON.parse(JSON.stringify(unknown).replaceAll(unknownId, f.hidden)));
       expect(await footprint(f.hidden)).toEqual(before);
-      const ordinary = await footprint(f.soup);
-      expect(await outcome(() => app((tx) => write(tx, f.soup, f.menus)))).toBe("done");
-      if (writes !== false) expect(await footprint(f.soup)).not.toEqual(ordinary);
+      const target = control === undefined ? f.soup : await app((tx) => control(tx, f.soup));
+      const ordinary = await footprint(target);
+      expect(await outcome(() => app((tx) => write(tx, target, f.menus)))).toBe("done");
+      if (writes !== false) expect(await footprint(target)).not.toEqual(ordinary);
     },
   );
 

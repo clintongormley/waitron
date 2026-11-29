@@ -123,7 +123,6 @@ export async function assertFamilyNamesFree(
 export interface UpdatedName extends StoredName {
   parentId: string | null;
   parentActive: boolean | null;
-  customItemKey: string | null;
 }
 
 /** The row {@link assertUpdatedNamesFree} judges, or undefined when `id` names none. */
@@ -138,7 +137,6 @@ export async function readUpdatedName(
       active: products.active,
       parentId: products.parentId,
       parentActive: parentProducts.active,
-      customItemKey: products.customItemKey,
     })
     .from(products)
     .leftJoin(parentProducts, parentJoin)

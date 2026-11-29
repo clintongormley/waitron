@@ -99,7 +99,7 @@ async function parentOf(tx: Transaction, productId: string): Promise<string | nu
   const [product] = await tx
     .select({ parentId: products.parentId })
     .from(products)
-    .where(eq(products.id, productId));
+    .where(productWithId(productId, "any"));
   if (product === undefined) throw new AppError("product.not_found", { productId });
   return product.parentId;
 }
