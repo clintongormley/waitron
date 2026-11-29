@@ -312,7 +312,9 @@ export class ProductEditorDialog implements ReactiveController {
       if (name === null) return {};
       const code = codeOf(error);
       return {
-        [name]: OWN_WORDS.has(code) ? refusalText(code, params) : t("editor.field_rejected"),
+        [name]: OWN_WORDS.has(code)
+          ? productSaveRefusalText(code, params)
+          : t("editor.field_rejected"),
       };
     }
     const code = codeOf(error);
@@ -611,9 +613,17 @@ const OWN_WORDS = new Set([
  * others. */
 const EDITOR_REFUSALS = new Set(["clock.unconfirmed"]);
 
+const TAKEAWAY_VAT_REFUSALS = new Set([
+  "product.takeaway_vat_changed",
+  "product.takeaway_vat_history",
+]);
+
 /** A refused product save in words: a wait for the box's time says the product was not saved. */
 export function productSaveRefusalText(code: string, params: unknown): string {
-  return code === "clock.unconfirmed" ? t("editor.clock_unconfirmed") : refusalText(code, params);
+  if (code === "clock.unconfirmed") return t("editor.clock_unconfirmed");
+  if (TAKEAWAY_VAT_REFUSALS.has(code))
+    return codeMessage(code, undefined, params as Parameters<typeof codeMessage>[2]);
+  return refusalText(code, params);
 }
 
 export function knowsEditorProduct(products: Product[], productId: string): boolean {

@@ -2563,6 +2563,25 @@ describe("menu-screen", () => {
     );
   });
 
+  it("names today's takeaway rate when that refusal arrives after the editor closed", async () => {
+    let refuse!: (error: unknown) => void;
+    const api = stubApi({
+      updateProductEditor: vi.fn().mockReturnValue(new Promise((_, reject) => (refuse = reject))),
+    });
+    const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+    await flush(el);
+    emit(list(el), "edit-product", { productId: "p1" });
+    await flush(el);
+    emit(editor(el), "wt-submit", { value });
+    emit(editor(el), "wt-cancel", {});
+    const params = { productId: "p1", field: "takeawayVatRate", rate: "10.00" };
+    refuse({ code: "product.takeaway_vat_changed", params, status: 409 });
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+      "Its takeaway VAT changed to 10% while you were editing. Save again to use your choice from today.",
+    );
+  });
+
   it("reports a refused save beside the field the server named, and clears it on the next product", async () => {
     const api = stubApi({
       updateProductEditor: vi.fn().mockRejectedValue({

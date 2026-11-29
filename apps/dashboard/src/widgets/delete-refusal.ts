@@ -17,8 +17,6 @@ export function refusalText(
   params: unknown,
   options: { includeSingleProduct?: boolean } = {},
 ): string {
-  if (code === "product.takeaway_vat_changed" || code === "product.takeaway_vat_history")
-    return codeMessage(code, undefined, params as Parameters<typeof codeMessage>[2]);
   const sentence = codeMessage(code);
   if (code === "product.offered_as_extra") {
     const lists = names(params, "extraLists");
