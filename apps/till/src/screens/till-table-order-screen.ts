@@ -974,49 +974,6 @@ export class TillTableOrderScreen extends LitElement {
         border-radius: var(--wt-radius-md);
       }
 
-      .print-explanation {
-        font-size: var(--wt-font-size-md);
-      }
-
-      .meal-end-unserved {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .meal-end-unserved li {
-        display: grid;
-        gap: var(--wt-space-1);
-        padding: var(--wt-space-2) var(--wt-space-4);
-        border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
-        background: var(--wt-color-surface);
-        font-size: var(--wt-font-size-lg);
-        font-weight: var(--wt-font-weight-medium);
-      }
-
-      .meal-end-unserved small {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-
-      .print-served {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-2);
-        min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
-        margin: 0 var(--wt-space-3) calc(var(--wt-space-2) + var(--wt-space-1) / 2);
-        padding-inline: var(--wt-space-3);
-        border-radius: calc(var(--wt-radius-md) + var(--wt-field-line-width-active));
-        background: var(--wt-color-text);
-        color: var(--wt-color-surface);
-        box-shadow: var(--wt-shadow-2);
-      }
-
-      .print-served wt-button {
-        --wt-action-text: var(--wt-color-surface);
-      }
-
       .bill-printed {
         margin: var(--wt-space-2) 0 0;
       }
@@ -3308,7 +3265,7 @@ export class TillTableOrderScreen extends LitElement {
   #orderSummary(draft: WorkingOrderStore | null): TemplateResult {
     const notices = this.#billMoneyNotices();
     if (!this.#footFixed())
-      return html`${this.#finishRefusal()} ${this.#billIssuedNotice()} ${notices}
+      return html`${this.#finishRefusal()} ${this.#mealEndOutcome()} ${notices}
         ${
           this.#showingSetMenuBill
             ? html`${this.#partyOutstanding()} ${this.#setMenuSend(draft)}`
@@ -3316,7 +3273,7 @@ export class TillTableOrderScreen extends LitElement {
         }
         <div data-bill-actions>${this.#payOffered() ? this.#paySection() : nothing}</div>`;
     const pays = this.#payOffered();
-    return html`${this.#finishRefusal()} ${this.#billIssuedNotice()} ${notices}
+    return html`${this.#finishRefusal()} ${this.#mealEndOutcome()} ${notices}
       <div data-bill-actions>${pays ? this.#payHeadSection(this.#shownBill) : nothing}</div>`;
   }
 
@@ -5536,10 +5493,12 @@ export class TillTableOrderScreen extends LitElement {
     });
   }
 
-  #billIssuedNotice(): TemplateResult | typeof nothing {
-    return this.mealEnd !== null && "printed" in this.mealEnd
-      ? html`<p class="bill-printed" role="status" data-bill-printed>${t("bill.issued")}</p>`
-      : nothing;
+  #mealEndOutcome(): TemplateResult | typeof nothing {
+    const shown = this.mealEnd;
+    if (shown === null) return nothing;
+    if ("printed" in shown)
+      return html`<p class="bill-printed" role="status" data-bill-printed>${t("bill.issued")}</p>`;
+    return nothing;
   }
 
   #billPrintChoice() {
