@@ -2936,3 +2936,33 @@ describe("Find a bill emails a corrective full invoice and emails it again", () 
     expect(await deliveriesOf(r1)).toEqual(before);
   });
 });
+
+describe("Find a bill prints a corrective full invoice waiting for the office printer on the receipt printer instead", () => {
+  it("offers the receipt printer instead of the office printer's unclaimed job, and prints it there", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const answer = await give(
+      saleId,
+      await pressBody(saleId, { correctiveDelivery: { medium: "print", printerId: officeId } }),
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const r1 = await filedR1(answer);
+    const deliveryId = await onlyDeliveryOf(r1);
+    const read = await send(mailApp, adminCookie, "GET", `/api/transactions/${r1}/deliveries`);
+    expect(read.status, JSON.stringify(read.json)).toBe(200);
+    expect((read.json as { actions: { receiptInstead: unknown } }).actions.receiptInstead).toEqual({
+      deliveryId,
+    });
+    const switched = await send(
+      mailApp,
+      adminCookie,
+      "POST",
+      `/api/transactions/${r1}/deliveries/${deliveryId}/to-receipt`,
+      { requestKey: randomUUID() },
+    );
+    expect(switched.status, JSON.stringify(switched.json)).toBe(200);
+    expect(await jobsOf(r1)).toContainEqual({ printerId: receiptPrinterId(), kind: "document" });
+    expect(await failedOf(r1)).toEqual([
+      { medium: "a4", recipient: null, printerId: officeId, failureCode: "switched" },
+    ]);
+  });
+});

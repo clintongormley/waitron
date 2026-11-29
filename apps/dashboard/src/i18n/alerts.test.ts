@@ -231,6 +231,13 @@ it("sends staff to Find a bill on a till for a corrective invoice, which has no 
     if (code === "invoice_delivery.uncertain_held") {
       expect(en, code).toContain("before sending it again from Find a bill on a till.");
       expect(es, code).toContain("antes de volver a enviarla desde Buscar cuenta en un TPV.");
+    } else {
+      expect(en, code).toContain(
+        " To give the customer the invoice on the receipt printer instead, open it in Find a bill on a till.",
+      );
+      expect(es, code).toContain(
+        " Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en un TPV.",
+      );
     }
     expect(en, code).not.toMatch(/order|Orders/);
     expect(es, code).toContain("factura rectificativa R1A/3");
