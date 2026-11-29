@@ -207,24 +207,15 @@ export class BookingForm extends LitElement {
   }
 
   override updated(changed: PropertyValues): void {
-    const refusal = this.tableRefusal;
     if (
-      !this.open ||
-      !changed.has("tableRefusal") ||
-      refusal === null ||
-      typeof refusal === "string"
-    )
-      return;
-    const table = this.shadowRoot!.querySelector("wt-combobox")!;
-    void table.updateComplete.then(() => {
-      if (
-        table.isConnected &&
-        this.open &&
-        this.tableRefusal === refusal &&
-        this.#feedback.shows("tableId")
-      )
-        table.focus();
-    });
+      this.open &&
+      changed.has("tableRefusal") &&
+      this.tableRefusal !== null &&
+      typeof this.tableRefusal === "object"
+    ) {
+      const table = this.shadowRoot!.querySelector("wt-combobox")!;
+      void this.#feedback.focus(table.shadowRoot!);
+    }
   }
 
   #onFieldChange(

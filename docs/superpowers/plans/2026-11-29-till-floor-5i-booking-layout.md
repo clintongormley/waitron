@@ -10,7 +10,7 @@ The [Floor split](2026-11-26-till-handheld-redesign-pass-1.md) and [spec §9.12]
 
 ## Show the refusal and let staff correct it
 
-- In `packages/bookings/src/dashboard/{bookings-screen,booking-form,strings}.ts`, pass the refusal code and layout name through the existing Table error path. Fill the localized message in the form, “Table {table} isn't on {layout}'s floor plan. Choose another table.” Use the owner’s wording from the 15:25 decision on 29 November and its Spanish equivalent. Follow the design system’s Forms rule to adopt `FormFeedback` for existing feedback while preserving its behavior. Move keyboard focus to Table on this refusal, as requested in the owner’s 16:17 picture decision. Clear the refusal when the table, date or time changes and let staff retry. Update the English and Spanish table-service guides and remove A857 from both backlog files.
+- In `packages/bookings/src/dashboard/{bookings-screen,booking-form,strings}.ts`, pass the refusal code and layout name through the existing Table error path. Fill the localized message in the form, “Table {table} isn't on {layout}'s floor plan. Choose another table.” Use the owner’s wording from the 15:25 decision on 29 November and its Spanish equivalent. Follow the design system’s Forms rule to adopt `FormFeedback` for existing feedback while preserving its behavior. Move keyboard focus to Table on this refusal, as requested in the owner’s 16:17 picture decision. Clear the layout refusal when the table, date or time changes and let staff retry. Update the English and Spanish table-service guides and remove A857 from both backlog files.
 
 ## Verify, then open one pull request
 

@@ -583,9 +583,13 @@ describe("bookings-screen", () => {
       emitFromChild(time, "wt-change", { value: "21:45" });
       await editor.updateComplete;
       expect(table.error).toBe("");
+      save.shadowRoot!.querySelector("button")!.focus();
       save.click();
       await flush(el);
       expect(table.error).toBe(message);
+      await expect
+        .poll(() => table.shadowRoot!.activeElement)
+        .toBe(table.shadowRoot!.querySelector('[role="combobox"]'));
 
       emitFromChild(time, "wt-change", { value: "13:30" });
       await editor.updateComplete;
