@@ -345,13 +345,9 @@ describe("setup-drive-backups", () => {
 
   it("an answer that arrives after the list leaves the page changes nothing", async () => {
     let answer!: (list: DriveBackupList) => void;
-    let refuse!: (error: unknown) => void;
-    const list = vi
-      .fn<() => Promise<DriveBackupList>>()
-      .mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
-      .mockImplementationOnce(() => new Promise((_, reject) => (refuse = reject)));
+    const list = vi.fn(() => new Promise<DriveBackupList>((resolve) => (answer = resolve)));
     const changes: DriveFileChange[] = [];
-    const { el, host } = await mountWidget<SetupDriveBackups>("setup-drive-backups", { list });
+    const { el } = await mountWidget<SetupDriveBackups>("setup-drive-backups", { list });
     el.addEventListener("drive-file-change", (event) =>
       changes.push((event as CustomEvent<DriveFileChange>).detail),
     );
@@ -359,36 +355,17 @@ describe("setup-drive-backups", () => {
     answer({ drives: DRIVES, files: [NEWEST] });
     await new Promise((resolve) => setTimeout(resolve));
     expect(changes).toEqual([]);
+  });
 
-    // Back on the page it reads the drives again, and a refusal after it leaves again says nothing.
-    host.appendChild(el);
-    await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+  it("a refusal that arrives after the list leaves the page says nothing", async () => {
+    let refuse!: (error: unknown) => void;
+    const list = vi.fn(() => new Promise<DriveBackupList>((_, reject) => (refuse = reject)));
+    const { el } = await mountWidget<SetupDriveBackups>("setup-drive-backups", { list });
     el.remove();
     refuse({ code: "box_host.busy" });
     await new Promise((resolve) => setTimeout(resolve));
+    await el.updateComplete;
     expect(text(el, "refusal")).toBeUndefined();
-    expect(changes).toEqual([]);
-  });
-
-  it("a read cut short by leaving is read again, as the first, on return", async () => {
-    let answer!: (list: DriveBackupList) => void;
-    const list = vi
-      .fn<() => Promise<DriveBackupList>>()
-      .mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
-      .mockResolvedValue({ drives: DRIVES, files: [NEWEST, OLDER] });
-    const changes: DriveFileChange[] = [];
-    const { el, host } = await mountWidget<SetupDriveBackups>("setup-drive-backups", { list });
-    el.addEventListener("drive-file-change", (event) =>
-      changes.push((event as CustomEvent<DriveFileChange>).detail),
-    );
-    el.remove();
-    answer({ drives: DRIVES, files: [OLDER] });
-    host.appendChild(el);
-    await vi.waitFor(() => expect(rows(el)).toHaveLength(2));
-    expect(list).toHaveBeenCalledTimes(2);
-    expect(changes).toEqual([
-      { file: { drive: NEWEST.drive, path: NEWEST.path }, automatic: true },
-    ]);
   });
 
   it("rows whose names match show where each file is, and say it", async () => {

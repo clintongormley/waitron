@@ -156,8 +156,6 @@ export class SetupDriveBackups extends LitElement {
   #readingFirst = false;
   /** The first read has not been answered because the list was locked; it runs once unlocked. */
   #firstWaiting = false;
-  /** Set when leaving cut a read short: whether it was the first. */
-  #cut?: boolean;
   readonly #errorId = uniqueId("drive-file-error");
 
   constructor() {
@@ -165,16 +163,8 @@ export class SetupDriveBackups extends LitElement {
     new LocaleChangeController(this);
   }
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    const first = this.#cut;
-    this.#cut = undefined;
-    if (first !== undefined) void this.#look(first);
-  }
-
   /** A reply that arrives after the list leaves the page is dropped. */
   override disconnectedCallback(): void {
-    if (this.looking) this.#cut = this.files === undefined;
     this.#drop();
     super.disconnectedCallback();
   }
