@@ -158,7 +158,8 @@ it("keeps a set menu printable when its choices span several sheets", async () =
   const pages = [...doc.querySelectorAll(".sheet")];
   expect(count).toBe(pages.length);
   expect(pages.length).toBeGreaterThan(1);
-  expect(pages[0]!.textContent).toMatch(/Two courses.*€18\.00[\s\S]*Starters\s+Soup/);
+  expect(pages[0]!.textContent).toMatch(/Two courses\s+Starters\s+Soup/);
+  expect(pages[0]!.textContent).not.toContain("€18.00");
   const firstMain = pages.find((page) => page.textContent!.includes("Mains"));
   expect(firstMain?.textContent).toMatch(/Mains\s+Fish 1\s*\+€3\.00/);
   expect([...firstMain!.querySelectorAll("h3")].map((h) => h.textContent)).toContain("Mains");
@@ -167,13 +168,16 @@ it("keeps a set menu printable when its choices span several sheets", async () =
   }
   const lastChoice = [...pages.at(-1)!.querySelectorAll(".set-choice")].at(-1)!;
   expect(lastChoice.textContent).toContain("Fish 30");
-  expect(doc.defaultView!.getComputedStyle(lastChoice.closest(".block")!).borderBlockEndStyle).toBe(
-    "solid",
-  );
-  expect(
-    doc.defaultView!.getComputedStyle(doc.querySelector(".dish")!.closest(".block")!)
-      .borderBlockEndStyle,
-  ).toBe("none");
+  const lastPage = pages.at(-1)!;
+  expect(lastPage.textContent).toMatch(/Fish 30\s*\+€3\.00\s+€18\.00/);
+  const css = (element: Element) => doc.defaultView!.getComputedStyle(element);
+  const course = firstMain!.querySelector("h3")!;
+  const title = pages[0]!.querySelector("h2")!;
+  const total = [...lastPage.querySelectorAll(".price")].find(
+    ({ textContent }) => textContent === "€18.00",
+  )!;
+  expect(parseFloat(css(title).fontSize)).toBeGreaterThan(parseFloat(css(course).fontSize));
+  expect(parseFloat(css(total).fontSize)).toBeGreaterThan(parseFloat(css(lastChoice).fontSize));
   expect(doc.body.textContent).not.toContain("€0.00");
 });
 
@@ -221,11 +225,21 @@ it("waits for real pictures and prints an allergen key on white paper", async ()
     );
     expect(doc.querySelector(".sheet")!.textContent).toContain("€8.00/g");
     const dish = doc.querySelector(".dish")!;
-    const name = dish.querySelector("strong")!.getBoundingClientRect();
-    expect(
-      Math.abs(dish.querySelector("img")!.getBoundingClientRect().top - name.top),
-    ).toBeLessThan(4);
-    expect(dish.querySelector(".price")!.getBoundingClientRect().left).toBeGreaterThan(name.left);
+    const name = dish.querySelector("strong")!.parentElement!.getBoundingClientRect();
+    const photo = dish.querySelector("img")!.getBoundingClientRect();
+    const value = doc.createRange();
+    value.selectNodeContents(dish.querySelector(".price")!);
+    const price = value.getBoundingClientRect();
+    const sheet = dish.closest(".sheet")!.getBoundingClientRect();
+    const centre = sheet.left + sheet.width / 2;
+    const title = doc.querySelector("h1")!.getBoundingClientRect();
+    expect(title.left + title.width / 2).toBeCloseTo(centre, 0);
+    expect(name.top - photo.bottom).toBeGreaterThan(0);
+    expect(name.top - photo.bottom).toBeLessThan(16);
+    expect(photo.left + photo.width / 2).toBeCloseTo(centre, 0);
+    expect(name.left + name.width / 2).toBeCloseTo(centre, 0);
+    expect(price.left + price.width / 2).toBeCloseTo(centre, 0);
+    expect((photo.width * 25.4) / 96).toBeCloseTo(photos === "small" ? 30 : 60, 0);
     const description = dish.querySelector("p")!.getBoundingClientRect();
     expect(description.top - name.bottom).toBeLessThan(9);
     expect(doc.defaultView!.getComputedStyle(doc.querySelector(".sheet")!).backgroundColor).toBe(
@@ -262,6 +276,12 @@ it("shows distinct declarations and omits a price range when individual prices a
   expect(text).toMatch(/Large[^€]*€8\.00[^A-Z]*Eggs/);
   expect(text.match(/€5\.00/g)).toHaveLength(1);
   expect(text.match(/€8\.00/g)).toHaveLength(1);
+  const [small, large] = [...doc.querySelectorAll(".dish .price")].map((price) =>
+    price.getBoundingClientRect(),
+  );
+  expect(large!.top).toBeCloseTo(small!.top, 0);
+  expect(large!.left).toBeGreaterThan(small!.right);
+  expect(text).toContain("·");
   const sheet = doc.querySelector(".sheet")!;
   const css = (element: Element) => doc.defaultView!.getComputedStyle(element);
   expect(css(sheet).backgroundColor).toBe("rgb(255, 255, 255)");

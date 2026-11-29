@@ -29,40 +29,51 @@ const printStyles = `
   .sheet + .sheet { break-before: page; }
   @media print {
     html, body { background: var(--paper-color); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .sheet { margin-inline: 1mm; }
   }
-  header { display: flex; align-items: center; justify-content: center; gap: 4mm; margin-block-end: 4mm; text-align: center; }
+  header { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4mm; margin-block-end: 6mm; text-align: center; }
   header img { inline-size: 24mm; block-size: 11mm; object-fit: contain; }
-  header, h1, h2, h3, .supplement {
+  header, h1, h2, h3, .supplement, .set-total {
     font-family: var(--wt-menu-heading-font);
     color: var(--wt-menu-heading-color, var(--wt-color-primary-text));
     font-weight: var(--wt-menu-heading-weight, var(--wt-font-weight-bold));
   }
-  h1, h2, h3 { margin: 0; font-weight: inherit; }
-  h1 { font-size: calc(24pt * var(--paper-type)); }
-  h2, h3 { margin-block: 2mm 1mm; text-align: center; font-weight: var(--wt-menu-heading-weight, var(--wt-font-weight-bold)); }
-  h2 { font-size: calc(17pt * var(--paper-type)); } h3 { font-size: calc(12pt * var(--paper-type)); }
-  h2.continued, .running { font-size: calc(10pt * var(--paper-type)); }
-  .running { margin-block-end: 2mm; }
-  .column { flex: 1; min-block-size: 0; text-align: center; }
-  .block { break-inside: avoid; }
-  .dish { padding-block: 2mm; }
-  [data-lines] .block[data-dish-end] { border-block-end: .2mm solid var(--wt-menu-dish-line); }
-  .dish:has(.photo) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3mm; text-align: start; }
-  .dish:has(.photo) .product-details { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: baseline; gap: 0 2mm; }
-  .dish:has(.photo) .product-details > .price { grid-area: 1 / 2; margin: 0; }
-  .dish:has(.photo) .product-details > :is(.description, .choice) { grid-column: 1 / -1; }
+  h1, h2, h3 { margin: 0; }
+  h1 { font-size: calc(35pt * var(--paper-type)); line-height: 1.1; }
+  h2 { font-size: calc(20pt * var(--paper-type)); margin-block-end: 4mm; line-height: 1.15; }
+  h3 { font-size: calc(14pt * var(--paper-type)); margin-block-end: 3mm; }
+  h2 + h3 { margin-block-start: 1mm; }
+  h2.continued, .running, footer h2 { font-size: calc(10pt * var(--paper-type)); }
+  .running { color: var(--wt-color-text-muted); margin-block-end: 3mm; }
+  h2.continued { margin-block-end: 3mm; }
+  .column { flex: 1; min-block-size: 0; inline-size: min(100%, 165mm); margin-inline: auto; text-align: center; }
+  .block { break-inside: avoid; display: flow-root; position: relative; }
+  .block + .block[data-opening="dish"] { padding-block-start: 4mm; }
+  .block + .block[data-opening="section"] { padding-block-start: 10mm; }
+  .block + .block[data-opening="group"] { padding-block-start: 14mm; }
+  [data-lines] .block + .block[data-opening="group"]::before {
+    content: ""; position: absolute; inset-block-start: 7mm; inset-inline: 0; margin-inline: auto;
+    inline-size: 35mm; border-block-start: .2mm solid var(--wt-menu-dish-line);
+  }
   [data-capitals] .dish strong { text-transform: uppercase; }
   .price { white-space: nowrap; }
   .dish > div > .price { display: block; margin-block-start: 1mm; }
   p { margin: 1mm 0 0; }
   .description, .declarations { color: var(--wt-color-text-muted); }
-  .photo { display: block; inline-size: 22mm; block-size: 18mm; object-fit: cover; }
-  [data-photos="large"] .photo { inline-size: 38mm; block-size: 28mm; }
-  .choice { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 2mm; }
-  .dish:has(.photo) .choice { justify-content: start; }
+  .photo { display: block; inline-size: var(--photo-small); max-inline-size: 100%;
+    aspect-ratio: 3 / 2; object-fit: cover; margin: 0 auto 2mm; }
+  [data-photos="large"] .photo { inline-size: calc(2 * var(--photo-small)); }
+  .choice, .variant-prices { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 2mm; }
+  .variant-prices { margin-block-start: 1mm; }
+  .set-title { font-size: calc(23pt * var(--paper-type)); }
+  .set-course { margin-block: 3mm 1mm; }
+  .set-choice { line-height: 1.6; }
+  .set-total { font-size: calc(22pt * var(--paper-type)); margin-block-start: 4mm; }
   .declarations { font-size: calc(9pt * var(--paper-type)); }
   .declarations > span, .legend-row { display: inline-flex; gap: 1mm; align-items: center; }
   .declarations > span { margin-inline-start: 1.5mm; }
+  .block + footer { padding-block-start: 14mm; }
+  footer h2 { margin-block-end: 2mm; }
   .legend-row { margin-inline: 1.5mm; }
   svg { inline-size: 4mm; block-size: 4mm; fill: currentColor; flex: none; }
   @media screen {
@@ -155,7 +166,7 @@ function dishContent(
     formatMoney(choice.price, language) + unitRate(choice.unit);
   if (dish.kind === "set_menu") {
     const courses = dish.lines.flatMap((line) => {
-      const course = html`<h3>${courseLabel(line, language)}</h3>`;
+      const course = html`<h3 class="set-course">${courseLabel(line, language)}</h3>`;
       if (line.choices.length === 0) return [course];
       return line.choices.map(
         (choice, index) => html`
@@ -167,18 +178,15 @@ function dishContent(
         `,
       );
     });
-    const [first, ...rest] = courses;
-    return [
-      html`${title}
-        <div class="dish">
-          <div>
-            <strong>${dish.name}</strong
-            ><span class="price">${formatMoney(dish.price, language)}</span>
-          </div>
-        </div>
-        ${first ?? nothing}`,
-      ...rest,
-    ];
+    const price = html`<div class="price set-total">${formatMoney(dish.price, language)}</div>`;
+    const heading = html`${title}
+      <h2 class="set-title">${dish.name}</h2>`;
+    if (courses.length <= 1) return [html`${heading} ${courses[0] ?? nothing} ${price}`];
+    return courses.map((course, index) => {
+      if (index === 0) return html`${heading} ${course}`;
+      if (index === courses.length - 1) return html`${course} ${price}`;
+      return course;
+    });
   }
   const photo =
     dish.image && photos !== "none" ? options.photoSource?.(dish.image, photos) : undefined;
@@ -203,22 +211,29 @@ function dishContent(
   return [
     html`${title}
       <div class="dish">
-        <div class="product-details">
-          ${name} ${description} ${price}
-          ${choices.map(
-            ({ choice, allergens, dietary }) =>
-              html` <div class="choice">
-                <span>${choice.name}</span><span class="price">${amount(choice)}</span>
-                ${labels({
-                  allergens: allergens.filter(
-                    ({ label }) => !common.allergens.some((item) => item.label === label),
-                  ),
-                  dietary: dietary.filter((diet) => !common.dietary.includes(diet)),
-                })}
-              </div>`,
-          )}
-        </div>
         ${photo ? html`<img class="photo" src=${photo} alt="" />` : nothing}
+        <div>
+          ${name} ${description} ${price}
+          ${
+            choices.length
+              ? html`<div class="variant-prices">
+                  ${choices.map(
+                    ({ choice, allergens, dietary }, index) =>
+                      html`${index ? html`<span aria-hidden="true">·</span>` : nothing}
+                        <span>
+                          ${choice.name} <span class="price">${amount(choice)}</span>
+                          ${labels({
+                            allergens: allergens.filter(
+                              ({ label }) => !common.allergens.some((item) => item.label === label),
+                            ),
+                            dietary: dietary.filter((diet) => !common.dietary.includes(diet)),
+                          })}
+                        </span>`,
+                  )}
+                </div>`
+              : nothing
+          }
+        </div>
       </div>`,
   ];
 }
@@ -266,6 +281,7 @@ export async function renderPrintMenu(
   root.toggleAttribute("data-capitals", uppercaseNames === true);
   root.toggleAttribute("data-lines", dishLines === true);
   root.dataset.photos = preferences.photos;
+  root.style.setProperty("--photo-small", preferences.paper === "a3" ? "40mm" : "30mm");
   const logo = logoImage ? options.photoSource?.(logoImage, "logo") : undefined;
   const header = doc.createElement("header");
   render(
@@ -291,10 +307,17 @@ export async function renderPrintMenu(
   const key = new Set<string>();
   const continuation = new Map<HTMLElement, string>();
   const blocks: HTMLElement[] = [...dishBlocks(menu.members)].flatMap((item) =>
-    dishContent(item, options, words, key).map((content, index, parts) => {
+    dishContent(item, options, words, key).map((content, index) => {
       const block = doc.createElement("div");
       block.className = "block";
-      block.toggleAttribute("data-dish-end", index === parts.length - 1);
+      if (index === 0) {
+        block.dataset.opening =
+          item.dish.kind === "set_menu" || item.headings.some(({ nested }) => !nested)
+            ? "group"
+            : item.headings.length
+              ? "section"
+              : "dish";
+      }
       render(content, block);
       const name = index === 0 ? item.section : item.dish.name;
       if (name) continuation.set(block, name);
