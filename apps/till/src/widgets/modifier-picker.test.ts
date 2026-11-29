@@ -1226,7 +1226,7 @@ describe("till-modifier-picker", () => {
       const field = picker.shadowRoot!.querySelector<WtInput>('wt-input[data-test="line-note"]');
       expect(field).not.toBeNull();
       expect(field!.name).toBe("note");
-      expect(field!.label).toBe(t("line.note.label"));
+      expect(field!.label).toBe(t("line.note.kitchen"));
       expect(field!.placeholder).toBe(t("line.note.kitchen"));
       expect(field!.maxlength).toBe(200);
     });

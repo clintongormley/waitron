@@ -111,7 +111,7 @@ export function renderDishOptionsPanel(props: DishOptionsPanelProps) {
           variant="outlined"
           dashed
           maxlength="200"
-          .label=${t("line.note.label")}
+          .label=${t("line.note.kitchen")}
           placeholder=${t("line.note.kitchen")}
           .value=${props.note}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {

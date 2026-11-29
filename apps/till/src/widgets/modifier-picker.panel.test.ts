@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { DEFAULT_HOME_ORDER, formatMoney, PORTIONS_AT_ONCE } from "@waitron/shared";
 import { LeaveController, type WtChoiceTile, type WtStepper } from "@waitron/ui";
@@ -462,6 +462,9 @@ describe("the dish options panel while adding", () => {
       }
     >('wt-input[data-test="line-note"]')!;
     expect(field.placeholder).toBe(t("line.note.kitchen"));
+    await expect
+      .element(page.elementLocator(picker).getByRole("textbox", { name: t("line.note.kitchen") }))
+      .toBeVisible();
     expect(field.dashed).toBe(true);
     expect(field.variant).toBe("outlined");
     expect(field.maxlength).toBe(200);
