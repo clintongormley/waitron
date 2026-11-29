@@ -219,6 +219,20 @@ function correctiveWent(corrective: SentCorrective | undefined): string | null {
     .replace("{email}", () => email ?? "");
 }
 
+const goingOut = (delivery: SentCorrective["delivery"] | undefined) =>
+  delivery != null && delivery.status !== "failed" && delivery.status !== "unknown";
+
+/** What a filed corrective full invoice's lines say on an end screen: where to print it when
+ * nothing is going out, where it went, and that it went on the receipt printer instead of A4. */
+export function sentCorrectiveLines(corrective: SentCorrective): string[] {
+  const went = correctiveWent(corrective);
+  return [
+    ...(goingOut(corrective.delivery) ? [] : [t("give_back.print_later_invoice")]),
+    ...(went === null ? [] : [went]),
+    ...(corrective.printedOnReceiptNotA4 ? [t("give_back.printing_on_receipt_not_a4")] : []),
+  ];
+}
+
 /** What went back, what waits, and why anything did not, from the write's answer. A receipt's cash
  * correction prints its own receipt; any other says where to print it (D14), unless the box is
  * sending or has sent its corrective invoice. */
@@ -251,8 +265,6 @@ function outcomeLines(
   const corrected = outcome.parts.filter(
     (part) => part.kind === "correction" && part.state === "completed",
   );
-  const goingOut = (delivery: SentCorrective["delivery"] | undefined) =>
-    delivery != null && delivery.status !== "failed" && delivery.status !== "unknown";
   if (
     (way?.way !== "cash" || fullInvoice) &&
     corrected.length > 0 &&

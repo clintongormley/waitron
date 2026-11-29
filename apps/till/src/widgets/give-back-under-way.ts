@@ -17,6 +17,7 @@ import {
   readApprovers,
   recoveryLinkOf,
   recoveryText,
+  sentCorrectiveLines,
   signInEnded,
   terminalStep,
 } from "./give-back-steps.js";
@@ -552,7 +553,12 @@ export class TillGiveBackUnderWay extends LitElement {
       this.cashGiven === null
         ? ""
         : ` ${t("give_back.uw_cash_given").replace("{amount}", () => this.#money(this.cashGiven!))}`;
-    return html`<p data-outcome role="status">${said}${cash}</p>
+    const corrective =
+      correction.corrective === undefined ? [] : sentCorrectiveLines(correction.corrective);
+    return html`<div data-outcome role="status">
+        <p>${said}${cash}</p>
+        ${corrective.map((line) => html`<p>${line}</p>`)}
+      </div>
       <wt-form-actions
         ><wt-button variant="primary" data-done @click=${() => this.close()}
           >${t("give_back.done")}</wt-button
