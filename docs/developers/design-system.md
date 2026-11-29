@@ -1440,7 +1440,8 @@ shown, and under it the row's amount field (a weighed dish, or a count that is n
 flag, routing and station tools and declarations; the foot's stepper never tops out below the row's
 own count, and its button reads “Save · €21.50” (plain “Save” at zero or while the amount cannot be
 read), disabled until something changes. A row that can no longer change (sent, or read-only) shows
-what it holds under × alone, with no note field and no foot.
+what it holds under × alone, with no note field and no foot. A sent dish's change window holds the
+picker `inline`: the same groups, flush with its count field, with no top bar or foot.
 The panel is a `wt-dialog full-screen` holding a `wt-full-screen-panel`. Its `wt-top-bar` sets
 `close-label` (“Close”), so the × sits at the start, with the dish's name as the heading and its
 menu price as the subtitle; a set menu's dish shows the folder's price instead (“Included” or
