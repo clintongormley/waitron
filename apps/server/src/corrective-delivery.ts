@@ -50,9 +50,10 @@ const correctiveRequestKey = (correctionId: string) => `corrective:${correctionI
 
 /**
  * The way the newest earlier corrective full invoice of the correction target `targetId` that has
- * a way went, or was meant to go. Walking them newest first, a corrective's way is how it went
- * under a request other than its filing's own (whose attempt, when it sends nothing, names no way),
- * else the way its correction stored; one with neither is passed over. Null when none has a way.
+ * a way went, or was meant to go; with `before`, among those filed before that corrective only.
+ * Walking them newest first, a corrective's way is how it went under a request other than its
+ * filing's own (whose attempt, when it sends nothing, names no way), else the way its correction
+ * stored; one with neither is passed over. Null when none has a way.
  */
 async function readPreviousCorrectiveWay(
   tx: Transaction,
@@ -208,9 +209,9 @@ async function offeredInvoicePrinter(tx: Transaction, cfg: DeviceRequestConfig, 
 }
 
 /**
- * The way a corrective full invoice goes when nobody chooses, given the previous `way` (the newest
- * earlier corrective's of the same invoice, else that invoice's own, {@link readWayOf}): by email
- * to that address when this box can email the
+ * The way a corrective full invoice goes when nobody chooses, given the previous `way` (that of the
+ * earlier correctives of the same invoice, newest first, passing over any with none, else that
+ * invoice's own, {@link readWayOf}): by email to that address when this box can email the
  * corrective now (`emailable`, asked only then); on that way's printer, A4 or receipt, when `cfg`'s
  * device may print receipts and is offered it now; on the device's own A4 printer when that way was
  * A4 and the device has one; otherwise on the device's receipt printer when its profile may print
@@ -580,9 +581,9 @@ export async function sendFiledCorrective(
           resolution: printer.resolution!,
           opensDrawer: false,
         }),
-        // Find a bill resends a print on the pressing device's own receipt printer, as marked at
-        // the press, wherever it went, as for any receipt; any other printer only while the
-        // device resending it is offered it.
+        // Find a bill resends a kept print on the pressing device's own receipt printer (marked at
+        // the press) wherever it went, as for any receipt; any other only while the device
+        // resending it is offered its printer.
         printerChosen: chosen.ownReceiptPrinter !== true,
       },
     );
@@ -675,7 +676,8 @@ export async function readSentCorrective(
       sentWhenFiled?.medium === "receipt" &&
       // A receipt attempt recorded as sending nothing has no job.
       sentWhenFiled.printJobId !== null &&
-      // `sendFiledCorrective` marks the printer chosen unless staff kept the form's way.
+      // `sendFiledCorrective` leaves the printer unmarked only when staff kept the pressing
+      // till's own receipt printer.
       !sentWhenFiled.printerChosen &&
       (await readWayBefore(tx, correctiveSaleId))?.medium === "a4",
   };
