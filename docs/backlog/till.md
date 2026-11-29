@@ -489,8 +489,8 @@ and 360 px in the till page and bring any zone under either limit back to the ow
 ## A859. Floor plans and the till's layout banner: looks left to the owner
 
 **A859 (2026-10-18).** A504's LOOK passes kept these as built, as judgement calls: no
-explanation line in the Add set dialog; the Delete dialog's "Used by Dinner." reads oddly when a set and a period share a name; the till's
-banner is a plain line where the mock-up draws a tinted box (`wt-banner` would be close); the 390 px
+explanation line in the Add set dialog; the Delete dialog's "Used by Dinner." reads oddly when a
+set and a period share a name; the till's banner is a plain line where the mock-up draws a tinted box (`wt-banner` would be close); the 390 px
 floor menu's heading is in sentence case, not small capitals. Mock-ups:
 removed from the repository on 2026-11-02. Left open by A504.
 

@@ -7775,14 +7775,14 @@ separate `service-delete-dialog` and `service-delete-editors` suites.
 set and one row per zone. At widths below 600 px of content, each set has its own card. See
 [the Floor plans layout](../superpowers/specs/2026-11-29-floor-plans-design.md#3-the-approved-look)
 for the grid, chips, counts and states. The lead links to Periods for viewers and managers.
-Viewers read plain counts and chips. Managers can open the editor for a zone and set, open a period
+Viewers read plain counts and chips. Add set and the set menus are available to managers, who can open the editor for a zone and set, open a period
 from its chip or change how orders start for a department with no table-service zones. The read
 failure appears above the last available data and offers **Try now**.
 
 **Add set** starts from the selected department. Rename… and Copy… start from the set's menu.
-All three open `floor-plan-set-dialog.ts`. The Add form has the department already selected,
-the Name and, once that department has a set, Start
-from, the set the new one copies; Rename and Copy ask only for the Name. Its Save follows the draft
+All three open `floor-plan-set-dialog.ts`. Add preselects the department and asks for a name.
+A department with existing sets also shows **Start from** to choose a set to copy. Rename and Copy
+ask for the name. Save follows the draft
 (Forms, the list below). Delete… opens `floor-plan-set-delete-dialog.ts`, "Delete {set}?", which
 says which periods use the set, that the tables stay and, where any do, which zones keep today's
 layout until Update layout. When periods use it, Replace with offers Inherit with the current

@@ -443,7 +443,7 @@ export class PeriodsList extends LitElement {
       </div>
       ${this.readError ? html`<p role="alert" data-test="read-error">${this.readError}</p>` : nothing}
       ${this.paintedInError ? html`<p role="alert" data-test="painted-in-error">${this.paintedInError}</p>` : nothing}
-      ${this.periods.floorPlansFailed ? html`<p role="alert" data-test="floor-plans-error">${t("floor_plans.load_error")}</p>` : nothing}
+      ${this.periods.floorPlansFailed ? html`<p role="alert" data-test="floor-plans-error">${t("period.floor_plans_load_error")}</p>` : nothing}
       <div ?hidden=${this.address !== null}>
         ${
           !model

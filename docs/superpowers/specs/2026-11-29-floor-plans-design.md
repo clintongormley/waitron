@@ -100,7 +100,8 @@ already opens its layout in one click.
 with a 1px dashed `--wt-color-field-line` border, `--wt-radius-lg`, 14×16 padding, muted text:
 "Deli has no table-service zones, so there is nothing to lay out." followed by a link in
 `--wt-color-primary-text`, "Change how its orders start", to the Departments and zones page for managers.
-Viewers see the sentence alone. The link follows the sentence as a separate piece of text.
+Viewers see the sentence alone. The approved frame runs the link into the sentence.
+The dashboard places the link after the sentence.
 
 **Phone, below about 600 pixels (f3).** The grid becomes one card per set, each a surface box with a
 1px border and `--wt-radius-lg`, 12 pixels apart:
@@ -202,6 +203,7 @@ English, then Spanish. Existing keys are reworded in place; new ones are added b
 | --- | --- | --- |
 | Lead line | A floor plan set is one way of arranging a department's tables, such as a summer layout with the terrace open. Each period uses its department's default set unless you choose another for it on Periods. | Un conjunto de planos es una forma de colocar las mesas de un departamento, como una distribución de verano con la terraza abierta. Cada periodo usa el conjunto predeterminado de su departamento, salvo que elijas otro para él en Periodos. |
 | Help bubble | Each cell is one zone in one set: open it to place that zone's tables. Every set shares the same tables; a table a set does not place is spare. | Cada celda es una zona en un conjunto: ábrela para colocar las mesas de esa zona. Todos los conjuntos comparten las mismas mesas; una mesa que un conjunto no coloca queda de reserva. |
+| Help button label | About floor plan sets | Sobre los conjuntos de planos de sala |
 | Add set | Add set | Añadir conjunto |
 | Zone header | Zone | Zona |
 | Periods row | Periods | Periodos |
@@ -223,8 +225,8 @@ English, then Spanish. Existing keys are reworded in place; new ones are added b
 
 `floor_plans.column.set_zone`, `floor_plans.column.used_by`, `floor_plans.column.tables` and
 `floor_plans.add_heading` go once nothing reads them. A department with table-service zones and no set yet
-shows, in place of its grid, a muted box like the nothing-to-lay-out one: "No sets yet. Add one to place this department's
-tables." / "Todavía no hay conjuntos. Añade uno para colocar las mesas de este departamento."
+shows a muted box in place of the grid. Managers see "No sets yet. Add one to place this
+department's tables." / "Todavía no hay conjuntos. Añade uno para colocar las mesas de este departamento."
 
 Lists of periods use the dashboard's existing list joiner ("Bar and Lunch", "Bar y Lunch").
 
