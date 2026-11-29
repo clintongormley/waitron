@@ -43,11 +43,10 @@ export function clearOrderTopOfDock(screen: Element, root: ParentNode): void {
 }
 
 /** Order opens on the dishes just added: the New order's last row is scrolled clear of the bar
- * stuck at the foot (the dock, otherwise the draft bar), as far as the order's top can rise to the
- * top of the scroll area and no further. */
+ * stuck at the foot (the dock), as far as the order's top can rise to the top of the scroll area
+ * and no further. */
 export function revealLastNewRow(screen: Element, root: ParentNode): void {
-  const dock =
-    root.querySelector("[data-order-dock]") ?? root.querySelector("[data-draft-pane] .draft-bar");
+  const dock = root.querySelector("[data-order-dock]");
   const top = root.querySelector("[data-draft-pane]");
   const baskets = root.querySelectorAll("[data-draft-pane] till-basket");
   const entries = baskets[baskets.length - 1]?.shadowRoot?.querySelectorAll("[part~=entry]");

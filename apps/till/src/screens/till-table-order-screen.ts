@@ -306,7 +306,7 @@ import {
 } from "./bill-money-notice.js";
 
 /** The screen's own width, in CSS pixels, from which browsing and the order show side by side.
- * Narrower, a Menu / Order switch shows one at a time. */
+ * Narrower, one shows at a time. */
 export { DRAFT_SIDE_BY_SIDE_MIN_WIDTH };
 
 /** Group `lineIndexes` refer to `sent`, which may be only part of `store.lines`. */
@@ -1115,9 +1115,6 @@ export class TillTableOrderScreen extends LitElement {
         gap: var(--wt-space-2);
         flex: 0 1 auto;
         min-width: 0;
-        position: sticky;
-        bottom: 0;
-        z-index: 1;
         padding-block: var(--wt-space-2);
         border-block-start: 1px solid var(--wt-color-border);
         background: var(--wt-color-bg);
@@ -1143,8 +1140,7 @@ export class TillTableOrderScreen extends LitElement {
         font-size: var(--wt-font-size-sm);
       }
 
-      /* No boxes of their own, so the draft bar's sticky limit is the whole order pane: a bar inside
-         a box that starts below the window cannot rise into it. The pane's gap spaces their parts. */
+      /* No boxes of their own; the pane's gap spaces their parts. */
       [data-round-controls],
       .round-bar {
         display: contents;
@@ -1220,10 +1216,8 @@ export class TillTableOrderScreen extends LitElement {
       }
 
       /* A draft being sent takes no edit until the answer comes back; the status line says why.
-         The order's wrapper draws no box, so its parts are faded one by one, and the bar's contents
-         rather than the bar so the lines it covers do not show through it. */
-      [data-round-controls][inert] .round-bar > :not(.draft-bar),
-      [data-round-controls][inert] .draft-bar > * {
+         The order's wrapper draws no box, so its parts are faded one by one. */
+      [data-round-controls][inert] .round-bar > * {
         opacity: var(--wt-opacity-disabled);
       }
 
@@ -1234,20 +1228,16 @@ export class TillTableOrderScreen extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
 
-      .order-dock .draft-bar {
-        position: static;
-      }
-
       .order-dock .draft-bar[inert] > * {
         opacity: var(--wt-opacity-disabled);
       }
 
-      /* A line revealed at the scroll area's foot stops above the stuck bar rather than under it.
-         The bar's height depends on how its buttons lay out, so the screen measures it. */
+      /* A line revealed at the scroll area's foot stops above the stuck dock rather than under it.
+         The dock's height depends on how its buttons lay out, so the screen measures it. */
       .round-bar till-basket::part(entry) {
         scroll-margin-block-end: var(--order-dock-size, 0px);
       }
-      /* An opened row's box keeps a space clear above the bar. */
+      /* An opened row's box keeps a space clear above the dock. */
       .round-bar till-basket::part(opened-entry) {
         scroll-margin-block-end: calc(var(--order-dock-size, 0px) + var(--wt-space-2));
       }
@@ -3137,9 +3127,8 @@ export class TillTableOrderScreen extends LitElement {
         </wt-button>`;
   }
 
-  /** Browsing and the order: side by side when the screen is wide enough, otherwise one at a time
-   * under a Menu / Order switch. Browsing is hidden, never removed, on Order, so the menu keeps its
-   * open section. */
+  /** Browsing and the order: side by side when the screen is wide enough, otherwise one at a time.
+   * Browsing is hidden, never removed, on Order, so the menu keeps its open section. */
   #ordering(draft: WorkingOrderStore): TemplateResult {
     const separate = !this.wide;
     const onOrder = separate && this.view === "order";
@@ -3186,12 +3175,15 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   /** At the order's foot, held at the window's foot while the order shows: the draft bar, the
-   * sentence a quiet Pay shows, and the foot. */
+   * sentence a quiet Pay shows, and the foot. The set-menu Bill view hides the rows the draft bar
+   * acts on, so it has no bar. */
   #orderDock(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
     const pays = this.#footPays();
     if (draft === null && !pays) return nothing;
     const bar =
-      draft !== null && (draft.lineCount > 0 || !this.handheld || this.wide)
+      draft !== null &&
+      !this.#showingSetMenuBill &&
+      (draft.lineCount > 0 || !this.handheld || this.wide)
         ? this.#draftBar(draft)
         : nothing;
     return html`<div
@@ -3252,18 +3244,10 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #stillToPay(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
-    if (
-      this.party === null ||
-      !stillToPayShows(this.bills, this.orderId ?? undefined, this.#payAmount(draft))
-    )
-      return nothing;
-    const owed = tableStillToPay(
-      this.party,
-      this.#shownBill,
-      this.#payStore!.total,
-      this.#billDraftLines(draft),
-      this.#setMenuDisplay?.total,
-    );
+    const shownId = this.orderId ?? undefined;
+    const pay = this.#payAmount(draft);
+    if (this.party === null || !stillToPayShows(this.bills, shownId, pay)) return nothing;
+    const owed = tableStillToPay(this.bills, shownId, pay);
     return html`<div class="total-row" data-order-summary data-party-outstanding-row>
       <span class="label">${t("table.still_to_pay")}</span>
       <span class="amount" data-party-outstanding>${this.#money(owed)}</span>

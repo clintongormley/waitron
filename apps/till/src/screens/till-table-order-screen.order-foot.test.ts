@@ -135,7 +135,7 @@ describe("the order foot's Send", () => {
     expect(bar.querySelector("[data-draft-move]")).not.toBeNull();
     expect(bar.querySelector("[data-draft-remove]")).not.toBeNull();
     const docked = [...el.shadowRoot!.querySelectorAll("[data-order-dock] wt-button")];
-    expect(docked.map(words)).not.toContain(t("table.draft_send_all"));
+    expect(docked.map(words)).not.toContain("Send all");
   });
 
   it("is not drawn on a bill this device cannot order on, where the foot has Pay only", async () => {

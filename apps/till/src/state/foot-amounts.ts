@@ -5,6 +5,7 @@ import {
   compareDecimal,
   decimal,
   subtractDecimal,
+  sumDecimals,
   toScale,
 } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
@@ -61,32 +62,36 @@ export function footPayAmount(
   );
 }
 
-/** What the whole table still owes, the shown bill's unsent dishes included as Pay counts them. */
-export function tableStillToPay(
-  party: { readonly outstanding: string },
-  shown: PartyBill | undefined,
-  openTotal: Decimal,
-  unsent: readonly OrderLine[],
-  setMenuTotal?: string,
-): string {
-  const unsentPart = unsentAmount(shown, openTotal, unsent, setMenuTotal);
-  return toScale(addDecimal(decimal(party.outstanding), unsentPart), MONEY_SCALE);
+/** What each of the table's bills other than the shown one still owes, its corrected balance
+ * where its invoice was corrected: the bills the floor's `party.outstanding` sums (open or placed,
+ * not left unpaid), each at least zero, as the floor counts a bill paid over its total. */
+function othersOwed(bills: readonly PartyBill[], shownBillId: string | undefined): Decimal[] {
+  const zero = decimal("0");
+  return bills.flatMap((bill) => {
+    if (bill.workingOrderId === shownBillId || !owing(bill) || bill.leftUnpaid) return [];
+    const owed = decimal(stillOwed(bill));
+    return compareDecimal(owed, zero) > 0 ? [owed] : [];
+  });
 }
 
-/** Still to pay shows only while more than one of the table's bills owes money; the shown bill
- * owes `shownOwes` (Pay's amount), a bill not yet in `bills` included. */
+/** What the whole table still owes: the shown bill at `shownOwes` (Pay's amount), a bill not yet in
+ * `bills` included, and every other bill at what it still owes. */
+export function tableStillToPay(
+  bills: readonly PartyBill[],
+  shownBillId: string | undefined,
+  shownOwes: string,
+): string {
+  const others = sumDecimals(othersOwed(bills, shownBillId));
+  return toScale(addDecimal(decimal(shownOwes), others), MONEY_SCALE);
+}
+
+/** Still to pay shows only while more than one of the table's bills owes money, counted as
+ * {@link tableStillToPay} counts them. */
 export function stillToPayShows(
   bills: readonly PartyBill[],
   shownBillId: string | undefined,
   shownOwes: string,
 ): boolean {
-  const zero = decimal("0");
-  const others = bills.filter(
-    (bill) =>
-      bill.workingOrderId !== shownBillId &&
-      owing(bill) &&
-      !bill.leftUnpaid &&
-      compareDecimal(decimal(stillOwed(bill)), zero) > 0,
-  ).length;
-  return others + (compareDecimal(decimal(shownOwes), zero) > 0 ? 1 : 0) > 1;
+  const shown = compareDecimal(decimal(shownOwes), decimal("0")) > 0 ? 1 : 0;
+  return othersOwed(bills, shownBillId).length + shown > 1;
 }

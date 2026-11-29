@@ -9,7 +9,7 @@ import { setMenuProduct } from "../widgets/product-pick.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import type { AdjustDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
-import { draftRow, mount, showView } from "./till-table-order-screen.test-helpers.js";
+import { draftRow, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
 
 afterEach(cleanupWidgets);
 
@@ -165,6 +165,55 @@ it("disables the Bill view's Send while the New order is sending or holds nothin
   draft.appendLines([{ ...seaBass, unavailableOnServer: true }]);
   await expect.poll(() => send().disabled).toBe(true);
 });
+
+it.each([
+  ["a till", 1280, false],
+  ["a handheld", 390, true],
+] as const)(
+  "leaves Move to…, Remove and Fire off the Bill view on %s, keeping the foot's one Send",
+  async (_, width, handheld) => {
+    const draft = new WorkingOrderStore();
+    draft.appendLines([seaBass]);
+    const { el, host } = await mount({
+      party: switcherParty,
+      handheld,
+      bills: [partyBill("wo-4", 1, "47.00", { setMenus: bill })],
+      draftStore: draft,
+      setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
+    });
+    host.style.width = `${width}px`;
+    await resized(el);
+    await showView(el, "order", { ifShown: true });
+    const root = el.shadowRoot!;
+    const order = page.elementLocator(el);
+    const dock = () => root.querySelector<HTMLElement>("[data-order-dock]")!;
+    const dockSize = () => dock().parentElement!.style.getPropertyValue("--order-dock-size");
+    const drawnSize = () => `${Math.ceil(dock().getBoundingClientRect().height)}px`;
+    const allBar = [
+      "[data-draft-move]",
+      "[data-draft-remove]",
+      '[data-draft-action="fire-selected"]',
+    ];
+    const barControls = () => allBar.filter((selector) => root.querySelector(selector) !== null);
+    const sendOne = () => order.getByRole("button", { name: "Send 1", exact: true });
+    expect(barControls()).toEqual(allBar);
+    await expect.poll(dockSize).toBe(drawnSize());
+    const withBar = dockSize();
+
+    await userEvent.click(order.getByRole("button", { name: "Bill", exact: true }));
+    await el.updateComplete;
+    expect(barControls()).toEqual([]);
+    expect(root.querySelectorAll('[data-draft-action="send-all"]')).toHaveLength(1);
+    await expect.element(sendOne()).toBeEnabled();
+    await expect.poll(dockSize).toBe(drawnSize());
+    expect(parseFloat(dockSize())).toBeLessThan(parseFloat(withBar));
+
+    await userEvent.click(order.getByRole("button", { name: "Courses", exact: true }));
+    await el.updateComplete;
+    expect(barControls()).toEqual(allBar);
+    await expect.poll(dockSize).toBe(withBar);
+  },
+);
 
 it("waits for the Bill rows before showing a newer total", async () => {
   const { el } = await mount({

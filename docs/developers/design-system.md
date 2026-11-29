@@ -1592,9 +1592,9 @@ The bill picker and its actions sit together before the Eat here / Take away con
   the same way); `screens/bill-money-notice.ts`'s `role="status"` notices: "Being paid on Bill 3"
   while the bill's chosen items wait for their card on a bill of their own, and, for a bill paid over
   its total, "Paid €5.00 more than this bill comes to" with Refund €5.00 and, where the venue takes
-  tips, the person takes payments and the bill comes to more than nothing, Keep €5.00 as tip; this
-  bill's total; "Still to pay at this table" with the party's
-  outstanding, only with a party; then the pay section. Both desktop and handheld show one Pay for an open owing bill not paid over its total, followed by the bill's
+  tips, the person takes payments and the bill comes to more than nothing, Keep €5.00 as tip;
+  "Still to pay at this table", what the table's bills still owe, only with a party and while a
+  second bill owes; then the pay section. Both desktop and handheld show one Pay for an open owing bill not paid over its total, followed by the bill's
   Full invoice choice (with a saved customer's name and identifier below it) and its receipt
   language when several are offered. A part-paid bill also shows what it has received and still
   owes. The [shared bill payment window](#shared-bill-payment-window) owns the amount choices.

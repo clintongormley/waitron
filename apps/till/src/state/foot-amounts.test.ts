@@ -127,21 +127,6 @@ describe("which unsent dishes count", () => {
 });
 
 describe("Still to pay at this table", () => {
-  it("adds the shown bill's unsent dishes to the party's outstanding", () => {
-    const shown = bill({ total: "8.90", outstanding: "8.90" });
-    const party = { outstanding: "30.00" };
-    expect(tableStillToPay(party, shown, decimal("8.90"), [beer])).toBe("36.50");
-    expect(tableStillToPay(party, shown, decimal("8.90"), [])).toBe("30.00");
-  });
-
-  it("adds what the set-menu bill's figure holds beyond the saved total", () => {
-    const shown = bill({ total: "28.00", outstanding: "8.00", hasPayments: true });
-    const second = dish("daily", "0.00", { setMenuId: "daily" });
-    expect(
-      tableStillToPay({ outstanding: "13.00" }, shown, decimal("28.00"), [second], "58.00"),
-    ).toBe("43.00");
-  });
-
   const first = bill({ workingOrderId: "wo-1", total: "10.00", outstanding: "10.00" });
   const second = bill({
     workingOrderId: "wo-2",
@@ -150,6 +135,59 @@ describe("Still to pay at this table", () => {
     outstanding: "5.00",
   });
   const paid = bill({ ...second, status: "settled", outstanding: "0.00" });
+
+  it("adds the shown bill's unsent dishes to what the table's bills still owe", () => {
+    const shown = bill({ total: "8.90", outstanding: "8.90" });
+    const others = [
+      bill({ workingOrderId: "wo-2", billNumber: 2, total: "21.10", outstanding: "21.10" }),
+    ];
+    const pay = (unsent: OrderLine[]) => footPayAmount(shown, decimal("8.90"), unsent);
+    expect(tableStillToPay([shown, ...others], "wo-1", pay([beer]))).toBe("36.50");
+    expect(tableStillToPay([shown, ...others], "wo-1", pay([]))).toBe("30.00");
+  });
+
+  it("adds what the set-menu bill's figure holds beyond the saved total", () => {
+    const shown = bill({ total: "28.00", outstanding: "8.00", hasPayments: true });
+    const unsent = [dish("daily", "0.00", { setMenuId: "daily" })];
+    const pay = footPayAmount(shown, decimal("28.00"), unsent, "58.00");
+    expect(tableStillToPay([shown, second], "wo-1", pay)).toBe("43.00");
+  });
+
+  it("counts a corrected bill at what its invoice still owes, as Pay does", () => {
+    const corrected = bill({
+      status: "placed",
+      total: "18.00",
+      outstanding: "18.00",
+      amountDue: "15.80",
+    });
+    const pay = footPayAmount(corrected, decimal("18.00"), []);
+    expect(pay).toBe("15.80");
+    expect(tableStillToPay([corrected, second], "wo-1", pay)).toBe("20.80");
+    expect(tableStillToPay([corrected, second], "wo-2", "5.00")).toBe("20.80");
+  });
+
+  it("leaves out bills the floor's figure leaves out: left unpaid, settled or abandoned", () => {
+    const left = bill({ ...second, workingOrderId: "wo-3", leftUnpaid: true });
+    const gone = bill({ ...second, workingOrderId: "wo-4", status: "abandoned" });
+    expect(tableStillToPay([first, paid, left, gone], "wo-1", "10.00")).toBe("10.00");
+  });
+
+  it("counts a new bill not yet in the bills read by what Pay shows", () => {
+    expect(tableStillToPay([first, second], undefined, "6.50")).toBe("21.50");
+  });
+
+  it("counts another bill corrected below what it received as owing nothing", () => {
+    const over = bill({
+      ...second,
+      status: "placed",
+      total: "20.00",
+      outstanding: "5.00",
+      amountDue: "10.00",
+      hasPayments: true,
+    });
+    expect(tableStillToPay([first, over], "wo-1", "10.00")).toBe("10.00");
+    expect(stillToPayShows([first, over], "wo-1", "10.00")).toBe(false);
+  });
 
   it("shows while two of the table's bills still owe money", () => {
     expect(stillToPayShows([first, second], "wo-1", "10.00")).toBe(true);

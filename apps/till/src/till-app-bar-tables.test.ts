@@ -458,11 +458,14 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     }
   });
 
-  it("after sending everything, a phone's Still to pay at this table shows the floor's new figure", async () => {
+  it("after sending everything, a phone's Still to pay at this table shows the bills' new figure", async () => {
     try {
       // Two other bills owe money, so Still to pay shows.
-      const owing = (partyId: string, id: string, at: number) =>
-        partyBillOf(partyId, id, at, { outstanding: "5.00" });
+      const billsOwing = (second: string) => async (partyId: string) => [
+        partyBillOf(partyId, "wo-9", 1),
+        partyBillOf(partyId, "wo-10", 2, { outstanding: second }),
+        partyBillOf(partyId, "wo-11", 3, { outstanding: "5.00" }),
+      ];
       const el = await sendAllFromT9(
         phone,
         390,
@@ -471,14 +474,9 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
         () => {
           const sent = { ...table9.party!, revision: 12, outstanding: "84.20" };
           api.getTablesState!.mockResolvedValue([table4, table("t9", "T9", sent)]);
+          api.getPartyBills!.mockImplementation(billsOwing("79.20"));
         },
-        {
-          getPartyBills: vi.fn(async (partyId: string) => [
-            partyBillOf(partyId, "wo-9", 1),
-            owing(partyId, "wo-10", 2),
-            owing(partyId, "wo-11", 3),
-          ]),
-        },
+        { getPartyBills: vi.fn(billsOwing("5.00")) },
       );
       const outstanding = () =>
         tableOrder(el)!.shadowRoot!.querySelector("[data-party-outstanding]")!.textContent!.trim();

@@ -4898,31 +4898,30 @@ describe("the document choice on a handheld", () => {
   });
 
   it.each(["party.bill_outstanding", "bill.payments_received"])(
-    "the confirmation for paid dishes not yet served, refused with %s, shows Still to pay as the floor now answers it",
+    "the confirmation for paid dishes not yet served, refused with %s, shows Still to pay as the bills now answer it",
     async (code) => {
+      const refused = () => vi.mocked(api.finishTable).mock.calls.length >= 2;
       const el = await refusedAfterUnserved(
         { code },
         {
           // A second bill still owes, so Still to pay shows.
-          getPartyBills: vi.fn().mockResolvedValue([
+          getPartyBills: vi.fn(async () => [
             billOf(),
             billOf({
               workingOrderId: "wo-5",
               billNumber: 2,
-              total: "30.00",
-              outstanding: "30.00",
+              total: refused() ? "30.00" : "50.00",
+              outstanding: refused() ? "30.00" : "50.00",
             }),
           ]),
           getTablesState: vi.fn(async () => [
-            heldTable({
-              outstanding: vi.mocked(api.finishTable).mock.calls.length < 2 ? "170.00" : "50.00",
-            }),
+            heldTable({ outstanding: refused() ? "150.00" : "170.00" }),
           ]),
         },
       );
 
       expect(documentChoice(el)).toBeNull();
-      expect(text(inOrder(tableOrder(el), "[data-party-outstanding]"))).toBe(money("50.00"));
+      expect(text(inOrder(tableOrder(el), "[data-party-outstanding]"))).toBe(money("150.00"));
     },
   );
 

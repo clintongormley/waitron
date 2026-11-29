@@ -21,6 +21,7 @@ export const orderLayoutStyles = css`
     min-width: 0;
   }
 
+  /* .order-dock.beside's width copies these 3 and 2 shares. */
   .side-by-side .browsing {
     flex: 3 1 0;
   }
