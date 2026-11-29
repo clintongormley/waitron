@@ -65,6 +65,7 @@ async function fixture(
           throw new Error("unused");
         },
       },
+      bookingTableOffLayout: async () => undefined,
       seatTable: async () => {
         throw new Error("unused");
       },

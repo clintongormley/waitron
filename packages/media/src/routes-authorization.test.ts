@@ -70,6 +70,7 @@ function mount(db: Database): Hono {
             throw new Error("unused floor deletion");
           },
         },
+        bookingTableOffLayout: async () => undefined,
         seatTable: async () => {
           throw new Error("unused");
         },

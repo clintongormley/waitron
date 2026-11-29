@@ -25,6 +25,9 @@ const en = {
   "booking.notes": "Notes",
   "booking.table": "Table",
   "booking.table_none": "No table",
+  "booking.table_off_layout": "Table {table} isn't on {layout}'s floor plan. Choose another table.",
+  "booking.table_off_layout_unlabelled":
+    "That table isn't on {layout}'s floor plan. Choose another table.",
   "booking.row_table": "Table {label}",
   "booking.combobox_search": "Search",
   "booking.combobox_no_results": "No results",
@@ -56,6 +59,9 @@ const es: Record<keyof typeof en, string> = {
   "booking.notes": "Notas",
   "booking.table": "Mesa",
   "booking.table_none": "Sin mesa",
+  "booking.table_off_layout": "La mesa {table} no está en el plano de {layout}. Elige otra mesa.",
+  "booking.table_off_layout_unlabelled":
+    "Esa mesa no está en el plano de {layout}. Elige otra mesa.",
   "booking.row_table": "Mesa {label}",
   "booking.combobox_search": "Buscar",
   "booking.combobox_no_results": "Sin resultados",

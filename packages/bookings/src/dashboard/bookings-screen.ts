@@ -11,7 +11,11 @@ import { t, bookingStatusName } from "./strings.js";
 import { codeMessage, codeOf } from "@waitron/dashboard-kit";
 import { today } from "./date-utils.js";
 import "./booking-form.js";
-import { tablesInNumberOrder, type UpdateBookingDetail } from "./booking-form.js";
+import {
+  tablesInNumberOrder,
+  type TableRefusal,
+  type UpdateBookingDetail,
+} from "./booking-form.js";
 import type { Booking, BookingInput, BookingApi, DashboardTable } from "./client.js";
 
 @customElement("dashboard-bookings-screen")
@@ -120,7 +124,7 @@ export class BookingsScreen extends LitElement {
   @state() private seatTableId = "";
   @state() private errorKey: string | null = null;
   /** A save's refusal naming the table, which the form shows under its Table field. */
-  @state() private tableRefusal: string | null = null;
+  @state() private tableRefusal: TableRefusal | null = null;
   @state() private formRefusal: string | null = null;
   /** Whether `errorKey` is a read's failure, the only message the reads' recovery may clear. */
   #readErrorShown = false;
@@ -139,13 +143,18 @@ export class BookingsScreen extends LitElement {
 
   #showSaveRefusal(error: unknown): void {
     const code = codeOf(error);
-    const params = (error as { params?: { field?: unknown; tableId?: unknown } } | null)?.params;
+    const params = (
+      error as { params?: { field?: unknown; tableId?: unknown; layoutName?: unknown } } | null
+    )?.params;
     if (
       params?.field === "tableId" ||
       (code === "table.not_found" && typeof params?.tableId === "string")
-    )
-      this.tableRefusal = code;
-    else this.formRefusal = code;
+    ) {
+      this.tableRefusal =
+        code === "booking.table_off_layout" && typeof params?.layoutName === "string"
+          ? { layoutName: params.layoutName }
+          : code;
+    } else this.formRefusal = code;
   }
 
   /** A read's failure never replaces an action's message. */

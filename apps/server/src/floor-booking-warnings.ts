@@ -10,7 +10,7 @@ export interface FloorBookingWarning {
   joined: boolean;
 }
 
-function placeOf(table: LayoutTable | undefined, layout: ReadonlyMap<string, LayoutTable>) {
+export function placeOf(table: LayoutTable | undefined, layout: ReadonlyMap<string, LayoutTable>) {
   const group = table?.partOf == null ? undefined : layout.get(table.partOf);
   if (group?.placement != null) return group;
   return table?.placement == null ? undefined : table;

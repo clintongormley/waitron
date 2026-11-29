@@ -4,9 +4,9 @@ import { createZone } from "./testing/service-zone.js";
 import { createDepartment, createServiceZone } from "@waitron/venue-service";
 
 import { Hono } from "hono";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { withTransaction } from "@waitron/db";
+import { floorZones, withTransaction } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -23,6 +23,7 @@ import { markTableCleared } from "./party-close.js";
 import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
 import { readLayout, saveLayout, type ZonePlanSave } from "./floor-plan.js";
 import { defaultLayout } from "./testing/floor-sets.js";
+import { standardAndDinner } from "./testing/floor-today-venue.js";
 import { ensureToday, resetZone } from "./floor-today-store.js";
 import { takeOffToday } from "./floor-today-edits.js";
 import "./errors.js";
@@ -479,5 +480,128 @@ describe("bookings seat route → real seatTable", () => {
       );
       expect(open.rows[0]!.n).toBe(1);
     });
+  });
+});
+
+describe("booking writes check the floor plan due at the booked time", () => {
+  async function bookingInService() {
+    const v = await setupVenue();
+    const floor = await standardAndDinner(
+      { db },
+      new Date("2026-10-09T11:00:00Z"),
+      [
+        { key: "six", label: "Table 6" },
+        { key: "seven", label: "Table 7" },
+        { key: "eight", label: "Table 8" },
+        { key: "join", label: "Table 7 + 8", partKeys: ["seven", "eight"] },
+      ],
+      {
+        standard: { six: 0, seven: 10, eight: 20 },
+        dinner: { six: null, join: 0 },
+      },
+    );
+    const app = mountApp(v.ctx);
+    const endpoint = "/management-api/bookings";
+    const draft = {
+      bookingDate: "2026-10-09",
+      partySize: 4,
+      contactName: "Morgan",
+      tableId: floor.live("six"),
+    };
+    return {
+      floor,
+      create: (bookingTime: string, tableId = draft.tableId) =>
+        post(app, endpoint, v.managerCookie, { ...draft, bookingTime, tableId }),
+      edit: (id: string, bookingTime: string) =>
+        app.request(`${endpoint}/${id}`, {
+          method: "PATCH",
+          headers: { cookie: v.managerCookie, "content-type": "application/json" },
+          body: JSON.stringify({ bookingTime }),
+        }),
+      seat: (id: string) => post(app, `${endpoint}/${id}/seat`, v.managerCookie),
+    };
+  }
+
+  async function expectDinnerRefusal(response: Response) {
+    expect(response.status, await response.clone().text()).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: {
+        code: "booking.table_off_layout",
+        params: { field: "tableId", layoutName: "Dinner" },
+      },
+    });
+  }
+
+  it.each(["18:00", "21:30"])("refuses Table 6 at %s and names Dinner", async (time) => {
+    const { create } = await bookingInService();
+    await expectDinnerRefusal(await create(time));
+  });
+
+  it("keeps the Lunch slot when a time-only edit would move Table 6 into Dinner", async () => {
+    const { create, edit } = await bookingInService();
+    const noon = await create("13:00");
+    expect(noon.status, await noon.clone().text()).toBe(201);
+    const { id } = (await noon.json()) as { id: string };
+
+    await expectDinnerRefusal(await edit(id, "21:30"));
+    const saved = await db.execute<{ booking_time: string }>(
+      sql`select booking_time from bookings where id = ${id}`,
+    );
+    expect(saved.rows[0]?.booking_time).toBe("13:00:00");
+  });
+
+  it("accepts a placed join member at Dinner", async () => {
+    const { create, floor } = await bookingInService();
+    const response = await create("21:30", floor.live("seven"));
+    expect(response.status, await response.clone().text()).toBe(201);
+  });
+
+  it("accepts a table in a room without a saved Dinner plan", async () => {
+    const { create, floor } = await bookingInService();
+    const tableId = await withTransaction(db, async (tx) => {
+      const department = await createDepartment(tx, {
+        name: "Terrace service",
+        orderStart: "table",
+      });
+      const { id: zoneId } = await createServiceZone(tx, {
+        name: "Terrace",
+        departmentId: department.id,
+      });
+      const layout = await defaultLayout(tx, zoneId);
+      const { ids } = await saveLayout(tx, enabledTableRemovals(ALL_MODULES), layout, {
+        revision: 0,
+        tables: [
+          {
+            key: "terrace",
+            label: "Terrace 1",
+            seats: 4,
+            fixed: false,
+            partKeys: [],
+            placement: { x: 0, y: 0, width: 8, height: 8, shape: "rect", rotation: 0 },
+          },
+        ],
+      });
+      const plan = await readLayout(tx, layout);
+      await tx
+        .update(floorZones)
+        .set({ departmentId: floor.d.departmentId })
+        .where(eq(floorZones.id, zoneId));
+      return plan.tables.find(({ id }) => id === ids.terrace)!.liveTableId!;
+    });
+    const response = await create("21:30", tableId);
+    expect(response.status, await response.clone().text()).toBe(201);
+  });
+
+  it("keeps a seated booking's status refusal on a layout-conflicting edit", async () => {
+    const { create, edit, seat } = await bookingInService();
+    const noon = await create("13:00");
+    expect(noon.status, await noon.clone().text()).toBe(201);
+    const { id } = (await noon.json()) as { id: string };
+    const seated = await seat(id);
+    expect(seated.status, await seated.clone().text()).toBe(200);
+
+    const response = await edit(id, "21:30");
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: "booking.invalid_transition" } });
   });
 });

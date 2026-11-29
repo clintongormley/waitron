@@ -145,6 +145,7 @@ async function fixture(
         operationDescriptionDefault === undefined ? {} : { operationDescriptionDefault },
       ),
       core: {
+        bookingTableOffLayout: async () => undefined,
         seatTable: () => Promise.reject(new Error("route fixture: seating needs the server seat")),
         floorPlanSets: {
           copyLayouts: () => Promise.reject(new Error("unused floor plan sets")),

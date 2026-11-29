@@ -214,7 +214,7 @@ export async function setsDepartment(
  * place (x, at y 0, 8 by 8) in each; answers the live tables by key and a reset onto either set.
  */
 export async function standardAndDinner(
-  v: PartyVenue,
+  v: Pick<PartyVenue, "db">,
   now: Date,
   tables: { key: string; label: string; partKeys?: string[] }[],
   placedIn: { standard: Record<string, number | null>; dinner: Record<string, number | null> },
