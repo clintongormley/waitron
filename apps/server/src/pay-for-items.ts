@@ -17,6 +17,7 @@ import {
   decimalToThousandths,
   thousandthsToDecimal,
   type Decimal,
+  type ErrorParams,
 } from "@waitron/shared";
 import {
   guardBillParty,
@@ -35,7 +36,8 @@ import {
   diskFullBeforePayment,
   takeBillPaymentIn,
 } from "./bill-payments.js";
-import { refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
+import { namedAsHeld, refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
+import { readHeldBillDiscounts } from "./bill-discounts-read.js";
 import { fundsOf, unissuedFigures } from "./bill-payment-rows.js";
 import {
   beginReaderBillPayment,
@@ -61,7 +63,11 @@ import { fingerprint, partyRevision } from "./parties.js";
 import { lastReopenedBill } from "./reopened-bills.js";
 import { sentCounterOrderWithoutReceipt, withSentOrderOpen } from "./sent-order-open.js";
 import { setMenuDiscountsLeftBy } from "./set-menu-discount-ending.js";
-import { setMenusHeldWhole, traceDiscountOrigins } from "./bill-discounts-moves.js";
+import {
+  renamingByOrigin,
+  setMenusHeldWhole,
+  traceDiscountOrigins,
+} from "./bill-discounts-moves.js";
 import { refuseMovingFrozenDishes } from "./set-menu-moves.js";
 import { owedAfterPayingFor } from "./pay-for-items-discounts.js";
 import type { TakenRows } from "./set-menu-regroup.js";
@@ -256,6 +262,39 @@ export async function priceItemPicks(
   else await refuseIssuingAsIf(tx, fromBillId, leftFigures);
   await refuseDiscountsNotHolding(tx, fromBillId, own.discounts);
   return centsToDecimal(own.cents);
+}
+
+/**
+ * Runs `run`, a move of items off `billId` and the checks after it; an
+ * `adjustment.no_longer_applies` it refuses is named as the till that asked about `tillBillId`
+ * knows it: each discount as the row of `billId` it stands for, as that row was before the move,
+ * once each.
+ */
+async function namingDiscountsAsBefore<T>(
+  tx: Transaction,
+  billId: string,
+  tillBillId: string,
+  run: () => Promise<T>,
+): Promise<T> {
+  const { bill } = await readHeldBillDiscounts(tx, billId);
+  return renamingByOrigin(tx, run, (error, standsFor) => {
+    if (!(error instanceof AppError) || error.code !== "adjustment.no_longer_applies") return error;
+    const named = new Map<
+      string,
+      ErrorParams["adjustment.no_longer_applies"]["discounts"][number]
+    >();
+    for (const entry of (error as AppError<"adjustment.no_longer_applies">).params.discounts) {
+      const origin = standsFor(entry.discountId);
+      const before = namedAsHeld(bill, origin);
+      const as =
+        before === undefined ? { ...entry, discountId: origin } : { ...before, why: entry.why };
+      if (!named.has(as.discountId)) named.set(as.discountId, as);
+    }
+    return new AppError("adjustment.no_longer_applies", {
+      workingOrderId: tillBillId,
+      discounts: [...named.values()],
+    });
+  });
 }
 
 /**
@@ -711,31 +750,35 @@ async function previewIn(
     operator,
     device,
   );
-  const { billId, discountsFrom } = await moveItemsToNewBill(
+  const { held, figures } = await namingDiscountsAsBefore(
     tx,
-    cfg,
     source.fromBillId,
-    source.picks,
-    {
-      operatorId: operator.personId,
-      ...source.party,
-      expectedEdits: source.expectedEdits,
-      admission: deps.admission,
+    fromBillId,
+    async () => {
+      const { billId } = await moveItemsToNewBill(
+        tx,
+        cfg,
+        source.fromBillId,
+        source.picks,
+        {
+          operatorId: operator.personId,
+          ...source.party,
+          expectedEdits: source.expectedEdits,
+          admission: deps.admission,
+        },
+        { deps, cfg },
+        { holdSourceInvoice: ask.entry === "reader", sentOrder: source.sentOrder },
+      );
+      const reading = deps.clock.now();
+      await checkTradingFor(tx, deps, cfg, reading);
+      const payable = await checkBillPayable(tx, billId, operator, {
+        expectedEdit: await readBillEditState(tx, billId),
+      });
+      deps.backend.assertRecordableAt(reading);
+      await checkCoveringPayment(tx, billId, payable.advances, payable.figures);
+      return payable;
     },
-    { deps, cfg },
-    { holdSourceInvoice: ask.entry === "reader", sentOrder: source.sentOrder },
   );
-  const reading = deps.clock.now();
-  await checkTradingFor(tx, deps, cfg, reading);
-  const { held, advances, figures } = await checkBillPayable(tx, billId, operator, {
-    expectedEdit: await readBillEditState(tx, billId),
-  });
-  deps.backend.assertRecordableAt(reading);
-  try {
-    await checkCoveringPayment(tx, billId, advances, figures);
-  } catch (error) {
-    throw asNamedOn(error, fromBillId, discountsFrom);
-  }
   const { doc } = await readPaymentsSettings(tx);
   const preview = previewAllocation(
     fundsOf(fromBillId, figures.meal, held),
@@ -759,22 +802,4 @@ async function previewIn(
     tip: money(preview.tip),
     change: preview.change === null ? null : money(preview.change),
   };
-}
-
-/** `adjustment.no_longer_applies` refused on the new bill, as the till that asked about
- * `fromBillId` knows it: that bill, and each discount as the row it was there. */
-function asNamedOn(
-  error: unknown,
-  fromBillId: string,
-  discountsFrom: Map<string, string>,
-): unknown {
-  if (!(error instanceof AppError) || error.code !== "adjustment.no_longer_applies") return error;
-  const { discounts } = (error as AppError<"adjustment.no_longer_applies">).params;
-  return new AppError("adjustment.no_longer_applies", {
-    workingOrderId: fromBillId,
-    discounts: discounts.map((entry) => ({
-      ...entry,
-      discountId: discountsFrom.get(entry.discountId) ?? entry.discountId,
-    })),
-  });
 }

@@ -79,6 +79,15 @@ function givenWith(stored: HeldBill, id: string): PendingDiscount[] {
   return [row, ...others];
 }
 
+/** Held row `id` of `bill` as a refusal names the till row it is part of, or undefined when the
+ * bill holds no such row. */
+export function namedAsHeld(
+  bill: HeldBill | undefined,
+  id: string,
+): Omit<NotHolding, "why"> | undefined {
+  return bill?.held.has(id) === true ? named(bill, givenWith(bill, id)) : undefined;
+}
+
 /**
  * Each discount of `worked` that does not hold: one for each till row, its rows sharing
  * `given_together`, under the id of its first row, by which Remove takes them all (plan D22), with
