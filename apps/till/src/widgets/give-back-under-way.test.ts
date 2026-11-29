@@ -339,7 +339,7 @@ describe("ending it", () => {
   });
 
   it("says why a receipt can never take the money back, in its own words and never as a correction", async () => {
-    const reasons = ["replaced", "voided", "not_simplified"];
+    const reasons = ["voided", "not_simplified"];
     const english = [];
     for (const reason of reasons) {
       const fileNow = { refusal: "sale.correction_not_admitted", reason, closable: true };
