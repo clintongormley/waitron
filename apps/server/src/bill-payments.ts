@@ -160,37 +160,44 @@ async function requirePayableBill(tx: Transaction, workingOrderId: string): Prom
   throw new AppError("working_order.not_open", { workingOrderId });
 }
 
-/** Design §3.6: what a payment of the bill would be, writing nothing. */
+/** Design §3.6: what a payment of the bill would be, writing nothing, through the payment's checks
+ * from its trading check to its covering checks, in the payment's order. */
 export async function previewBillPayment(
-  deps: TillSaleDeps,
+  deps: BillPaymentDeps,
+  cfg: DeviceRequestConfig,
   workingOrderId: string,
   ask: BillPaymentAsk,
   operatorId: string | undefined,
 ): Promise<AllocationPreview> {
+  const pending = diskFullBeforePayment(deps);
+  const preRead = pending !== false && (await pending);
+  const diskFull = () => preRead || (deps.disk?.noted() ?? false);
   return withTransaction(deps.db, async (tx) => {
-    const payable = await requirePayableBill(tx, workingOrderId);
-    refuseOtherDining(workingOrderId, payable, ask.dining);
-    await requireOrderBillEditor(tx, workingOrderId, {
-      operatorId,
-      expectedEdit: ask.expectedEdit,
-    });
-    await assertBillHasNoUnsent(tx, workingOrderId);
-    const { held, advances } = payable.held ?? (await readHeld(tx, [workingOrderId]));
-    const figures = await readBillFigures(tx, workingOrderId, advances);
-    const funds = fundsOf(workingOrderId, figures.meal, held);
+    const reading = deps.clock.now();
+    await checkTradingFor(tx, deps, cfg, reading);
+    const { payable, held, advances, figures } = await checkBillPayable(
+      tx,
+      workingOrderId,
+      { personId: operatorId },
+      ask,
+    );
+    const total = figures.meal;
     const { doc } = await readPaymentsSettings(tx);
+    await checkIssuable(
+      tx,
+      deps,
+      cfg,
+      workingOrderId,
+      { payable, total, reading },
+      { diskFull, log: deps.log },
+    );
+    const funds = fundsOf(workingOrderId, total, held);
     const preview = previewAllocation(funds, allocationRequestFor(ask), {
       tipsEnabled: doc.tipsEnabled,
     });
     // A hand-keyed card is charged before its payment is sent, so this is where it is asked.
-    if (
-      !payable.invoiced &&
-      compareDecimal(
-        sumDecimals([funds.received, funds.reserved, preview.applied]),
-        funds.total,
-      ) === 0
-    )
-      await refuseDiscountsNotHolding(tx, workingOrderId, figures.discounts);
+    if (coversBill(payable, funds, preview.applied))
+      await checkCoveringPayment(tx, workingOrderId, advances, figures);
     return preview;
   });
 }
@@ -254,7 +261,7 @@ async function requireReadyForPayment(
   tx: Transaction,
   workingOrderId: string,
   payable: PayableBill,
-  operator: { personId: string },
+  operator: { personId: string | undefined },
   req: Pick<BillPaymentRequest, "dining" | "expectedEdit">,
 ): Promise<void> {
   refuseOtherDining(workingOrderId, payable, req.dining);
@@ -438,11 +445,11 @@ export async function checkTradingFor(
   await deps.backend.refuseNewIssuance(tx, cfg.nodeId);
 }
 
-/** The second step of {@link checkTradingFor}'s three: the bill is payable now, and its figures. */
+/** The second step of {@link checkTradingFor}'s four: the bill is payable now, and its figures. */
 export async function checkBillPayable(
   tx: Transaction,
   workingOrderId: string,
-  operator: { personId: string },
+  operator: { personId: string | undefined },
   req: Pick<BillPaymentRequest, "dining" | "expectedEdit" | "ownReceipt">,
 ): Promise<{ payable: PayableBill; figures: BillFigures } & HeldMoney> {
   const payable = await requirePayableBill(tx, workingOrderId);

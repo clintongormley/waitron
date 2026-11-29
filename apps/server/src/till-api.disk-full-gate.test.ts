@@ -311,6 +311,38 @@ describe("the full-disk gate on the till's routes", () => {
     expect(shown.status, JSON.stringify(shown.json)).toBe(200);
   });
 
+  it("refuses the whole bill's payment preview while the stop holds, as it refuses a new payment", async () => {
+    const party = await seatedWith(venue, "Croquettes");
+    const billId = party.tabId;
+    const ask = async () => ({
+      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+      kind: "share",
+      shareOf: 1,
+      method: "cash",
+      tendered: "50.00",
+    });
+    const onBill = async (disk: DiskFullState, path: string, body: unknown) => {
+      const answer = await send(venue.appWith({ disk }), venue.cookie, "POST", path, body);
+      return { status: answer.status, json: answer.json };
+    };
+    const preview = `/api/working-orders/${billId}/payments/preview`;
+
+    const shown = await onBill(diskState({ bytes: 0 }), preview, await ask());
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    const { applied, tip } = shown.json as { applied: string; tip: string };
+
+    expect(await onBill(notedState(), preview, await ask())).toEqual(REFUSED);
+    expect(
+      await onBill(notedState(), `/api/working-orders/${billId}/payments`, {
+        ...(await ask()),
+        submissionId: randomUUID(),
+        applied,
+        tip,
+      }),
+    ).toEqual(REFUSED);
+    expect(count("bill_payments", sql`working_order_id = ${billId}`)).toBe(0);
+  });
+
   it("logs each refusal it gives, naming the route", async () => {
     const lines: { level: string; event: string; fields?: Record<string, unknown> }[] = [];
     const app = venue.appWith({

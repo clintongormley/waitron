@@ -1448,6 +1448,54 @@ describe("a contribution (design §8 test 2)", () => {
     expect(await paymentRows(billId)).toEqual([]);
   });
 
+  it.each([
+    ["cash", { method: "cash", tendered: "50.00" }, {}],
+    ["a hand-keyed card", { method: "card" }, { entry: "manual" }],
+    ["a reader card", { method: "card" }, { entry: "reader", simulationOutcome: "captured" }],
+  ] as const)(
+    "refuses a preview for %s while the department has no operation description, as the payment",
+    async (_, ask, entry) => {
+      const billId = await tabWith("Cake");
+      const held = await inTx((tx) =>
+        tx
+          .select({ id: departments.id, operationDescription: departments.operationDescription })
+          .from(departments),
+      );
+      await inTx((tx) => tx.update(departments).set({ operationDescription: null }));
+      try {
+        const shown = await request("POST", `/api/working-orders/${billId}/payments/preview`, {
+          kind: "share",
+          shareOf: 1,
+          ...ask,
+        });
+        const paid = await request("POST", `/api/working-orders/${billId}/payments`, {
+          submissionId: randomUUID(),
+          kind: "share",
+          shareOf: 1,
+          ...ask,
+          ...entry,
+          applied: "18.00",
+          tip: "0.00",
+        });
+
+        expect(shown).toMatchObject({
+          status: 400,
+          json: { code: "department.operation_description_required" },
+        });
+        expect(paid).toEqual(shown);
+        expect(await paymentRows(billId)).toEqual([]);
+      } finally {
+        await inTx(async (tx) => {
+          for (const { id, operationDescription } of held)
+            await tx
+              .update(departments)
+              .set({ operationDescription })
+              .where(eq(departments.id, id));
+        });
+      }
+    },
+  );
+
   it("refuses a malformed amount by the field it names", async () => {
     const billId = await bill120();
 

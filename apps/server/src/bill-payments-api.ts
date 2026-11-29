@@ -375,7 +375,15 @@ export function mountBillPaymentsApi(
       const id = requireBillParam(c.req.param("id"));
       await gateZones(deps, session, [{ orderId: id }]);
       const ask = parseAsk(asObject(await readRawJsonBody<unknown>(c)));
-      return c.json(await previewBillPayment(fiscal, id, ask, session.personId));
+      return c.json(
+        await previewBillPayment(
+          { ...fiscal, disk: deps.disk },
+          requestCfg(deps.cfg, session),
+          id,
+          ask,
+          session.personId,
+        ),
+      );
     }),
   );
 

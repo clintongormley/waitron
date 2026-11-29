@@ -97,6 +97,7 @@ async function direct(
   if (mode === "preview")
     return previewBillPayment(
       { ...deps(), admission: testTradingAdmission() },
+      cfg,
       billId,
       request as BillPaymentAsk,
       operator.personId,
@@ -346,6 +347,7 @@ describe("payment preview actor", () => {
     await expect(
       previewBillPayment(
         { ...deps(), admission: testTradingAdmission() },
+        { ...venue.cfg, origin: { ...venue.cfg.origin, deviceId: deviceId(venue.deviceId) } },
         p.tabId,
         ask("preview", await edit(p.tabId)),
         undefined,
