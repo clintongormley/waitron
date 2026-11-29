@@ -29,7 +29,9 @@ import { readBillEditState, requireBillEditors } from "./bill-editing.js";
 import {
   checkBillPayable,
   checkCoveringPayment,
+  checkIssuable,
   checkTradingFor,
+  coversBill,
   diskFullBeforePayment,
   takeBillPaymentIn,
 } from "./bill-payments.js";
@@ -200,7 +202,8 @@ function pickedThousandths(quantity: string): number | null {
 /**
  * Runs `run`, a move of items off `billId` and the checks after it; an
  * `adjustment.no_longer_applies` it refuses is named as the till that asked about `tillBillId`
- * knows it: each discount as the row of `billId` it stands for, as that row was before the move.
+ * knows it: each discount as the till row of `billId` that the row it stands for was part of
+ * before the move.
  */
 async function namingDiscountsAsBefore<T>(
   tx: Transaction,
@@ -208,7 +211,7 @@ async function namingDiscountsAsBefore<T>(
   tillBillId: string,
   run: () => Promise<T>,
 ): Promise<T> {
-  const { bill } = await readHeldBillDiscounts(tx, billId);
+  const { bill, worked } = await readHeldBillDiscounts(tx, billId);
   return renamingByOrigin(tx, run, (error, standsFor) => {
     if (!(error instanceof AppError) || error.code !== "adjustment.no_longer_applies") return error;
     const { discounts } = (error as AppError<"adjustment.no_longer_applies">).params;
@@ -216,7 +219,7 @@ async function namingDiscountsAsBefore<T>(
       workingOrderId: tillBillId,
       discounts: discounts.map((entry) => {
         const origin = standsFor(entry.discountId);
-        const before = namedAsHeld(bill, origin);
+        const before = namedAsHeld(bill, worked, origin);
         return before === undefined
           ? { ...entry, discountId: origin }
           : { ...before, why: entry.why };
@@ -615,7 +618,7 @@ class PreviewUndone {
  * on the bill it asked about.
  */
 export async function previewPayForItems(
-  deps: TillSaleDeps,
+  deps: BillPaymentDeps,
   cfg: DeviceRequestConfig,
   fromBillId: string,
   ask: PayForItemsAsk,
@@ -624,9 +627,14 @@ export async function previewPayForItems(
 ): Promise<ItemsPreview> {
   if (ask.method === "cash" ? ask.tendered === undefined : ask.tendered !== undefined)
     throw invalid("tendered");
+  const pending = diskFullBeforePayment(deps);
+  const preRead = pending !== false && (await pending);
+  const diskFull = () => preRead || (deps.disk?.noted() ?? false);
   try {
     await withTransaction(deps.db, async (tx) => {
-      throw new PreviewUndone(await previewIn(tx, deps, cfg, fromBillId, ask, operator, device));
+      throw new PreviewUndone(
+        await previewIn(tx, deps, cfg, fromBillId, ask, operator, device, diskFull),
+      );
     });
   } catch (error) {
     if (error instanceof PreviewUndone) return error.answer;
@@ -637,12 +645,13 @@ export async function previewPayForItems(
 
 async function previewIn(
   tx: Transaction,
-  deps: TillSaleDeps,
+  deps: BillPaymentDeps,
   cfg: DeviceRequestConfig,
   fromBillId: string,
   ask: PayForItemsAsk,
   operator: { personId: string; sessionId: string },
   device: DeviceBinding | null,
+  diskFull: () => boolean,
 ): Promise<ItemsPreview> {
   const [bill] = await tx
     .select({ partyId: workingOrders.partyId })
@@ -666,7 +675,7 @@ async function previewIn(
     operator,
     device,
   );
-  const { held, figures } = await namingDiscountsAsBefore(
+  const { meal, preview } = await namingDiscountsAsBefore(
     tx,
     source.fromBillId,
     fromBillId,
@@ -687,33 +696,46 @@ async function previewIn(
       );
       const reading = deps.clock.now();
       await checkTradingFor(tx, deps, cfg, reading);
-      const payable = await checkBillPayable(tx, billId, operator, {
+      const { payable, held, advances, figures } = await checkBillPayable(tx, billId, operator, {
         expectedEdit: await readBillEditState(tx, billId),
       });
-      deps.backend.assertRecordableAt(reading);
-      await checkCoveringPayment(tx, billId, payable.advances, payable.figures);
-      return payable;
+      const { doc } = await readPaymentsSettings(tx);
+      const total = figures.meal;
+      await checkIssuable(
+        tx,
+        deps,
+        cfg,
+        billId,
+        { payable, total, reading },
+        {
+          diskFull,
+          log: deps.log,
+        },
+      );
+      const funds = fundsOf(fromBillId, total, held);
+      const allocated = previewAllocation(
+        funds,
+        {
+          kind: "share",
+          shareOf: 1,
+          payment:
+            ask.method === "cash"
+              ? {
+                  method: "cash",
+                  tendered: decimal(ask.tendered!),
+                  addedTip: decimal(ask.addedTip ?? "0.00"),
+                }
+              : { method: "card", addedTip: decimal(ask.addedTip ?? "0.00") },
+        },
+        { tipsEnabled: doc.tipsEnabled },
+      );
+      if (coversBill(payable, funds, allocated.applied))
+        await checkCoveringPayment(tx, billId, advances, figures);
+      return { meal: total, preview: allocated };
     },
-  );
-  const { doc } = await readPaymentsSettings(tx);
-  const preview = previewAllocation(
-    fundsOf(fromBillId, figures.meal, held),
-    {
-      kind: "share",
-      shareOf: 1,
-      payment:
-        ask.method === "cash"
-          ? {
-              method: "cash",
-              tendered: decimal(ask.tendered!),
-              addedTip: decimal(ask.addedTip ?? "0.00"),
-            }
-          : { method: "card", addedTip: decimal(ask.addedTip ?? "0.00") },
-    },
-    { tipsEnabled: doc.tipsEnabled },
   );
   return {
-    total: money(figures.meal),
+    total: money(meal),
     applied: money(preview.applied),
     tip: money(preview.tip),
     change: preview.change === null ? null : money(preview.change),

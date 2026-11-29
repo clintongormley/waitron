@@ -489,7 +489,14 @@ export function mountBillPaymentsApi(
       const operator = { personId: session.personId, sessionId: session.sessionId };
       return c.json(
         await itemsOnFullDisk(c.get("venueDiskFull"), () =>
-          previewPayForItems(fiscal, saleCfg, id, ask, operator, session.device),
+          previewPayForItems(
+            { ...fiscal, disk: deps.disk },
+            saleCfg,
+            id,
+            ask,
+            operator,
+            session.device,
+          ),
         ),
       );
     }),

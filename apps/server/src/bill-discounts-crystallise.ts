@@ -7,6 +7,7 @@ import {
   type BillDiscountRow,
   type PendingBillDiscount,
   type PendingDiscount,
+  type WorkedBill,
   type WorkedBillDiscount,
 } from "@waitron/adjustments";
 import {
@@ -70,22 +71,21 @@ function named(bill: HeldBill, rows: readonly PendingDiscount[]): Omit<NotHoldin
   };
 }
 
-/** The rows of `stored` given with its row `id`, that row first. */
-function givenWith(stored: HeldBill, id: string): PendingDiscount[] {
-  const row = stored.held.get(id)!;
-  const others = [...stored.held.values()].filter(
-    (one) => one.givenTogether === row.givenTogether && one.id !== id,
-  );
-  return [row, ...others];
-}
-
-/** Held row `id` of `bill` as a refusal names the till row it is part of, or undefined when the
- * bill holds no such row. */
+/** Held row `id` of `bill`, `worked` its worked-out discounts, as a refusal and the bill's list
+ * name the till row it is part of, or undefined when the bill holds no such row. */
 export function namedAsHeld(
   bill: HeldBill | undefined,
+  worked: WorkedBill,
   id: string,
 ): Omit<NotHolding, "why"> | undefined {
-  return bill?.held.has(id) === true ? named(bill, givenWith(bill, id)) : undefined;
+  if (bill?.held.has(id) !== true) return undefined;
+  const group = givenTogether(bill, worked.discounts).find((rows) =>
+    rows.some((row) => row.id === id),
+  )!;
+  return named(
+    bill,
+    group.map((row) => bill.held.get(row.id)!),
+  );
 }
 
 /**

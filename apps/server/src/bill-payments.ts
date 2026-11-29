@@ -420,10 +420,10 @@ async function saveCounterBasket(
 }
 
 /**
- * The shared checks of a bill payment and its preview come in three steps, because the payment
+ * The shared checks of a bill payment and its preview come in four steps, because the payment
  * runs its own steps between them and each refusal keeps its precedence: the counter basket is
- * saved after the first; the time check, the disk stop, the invoice choice and the allocation come
- * between the second and the third. This first step refuses while trading is stopped, at `reading`.
+ * saved after the first, and the allocation comes between the third and the fourth. This first
+ * step refuses while trading is stopped, at `reading`.
  */
 export async function checkTradingFor(
   tx: Transaction,
@@ -454,7 +454,37 @@ export async function checkBillPayable(
   return { payable, held, advances, figures };
 }
 
-/** The third step of {@link checkTradingFor}'s three, for a payment that covers the bill. */
+/** The third step of {@link checkTradingFor}'s four: the time check, the full-disk stop, and the
+ * invoice the payment would issue, for a bill with none yet. */
+export async function checkIssuable(
+  tx: Transaction,
+  deps: Pick<BillPaymentDeps, "backend">,
+  cfg: DeviceRequestConfig,
+  workingOrderId: string,
+  bill: { payable: { invoiced?: true }; total: Decimal; reading: TrustedReading },
+  refusals: { diskFull: () => boolean; log?: Logger },
+): Promise<void> {
+  deps.backend.assertRecordableAt(bill.reading);
+  if (refusals.diskFull()) refuseForDiskStop(refusals.log, workingOrderId);
+  if (!bill.payable.invoiced) {
+    await selectOrderInvoice(tx, deps.backend, cfg, workingOrderId, bill.total);
+    await readSaleOperationDescription(tx, cfg, { kind: "order", orderId: workingOrderId });
+  }
+}
+
+/** Whether paying `applied` leaves a bill with no invoice yet paid in full, so issues its invoice. */
+export function coversBill(
+  payable: { invoiced?: true },
+  funds: { total: Decimal; received: Decimal; reserved: Decimal },
+  applied: Decimal,
+): boolean {
+  return (
+    !payable.invoiced &&
+    compareDecimal(sumDecimals([funds.received, funds.reserved, applied]), funds.total) === 0
+  );
+}
+
+/** The fourth step of {@link checkTradingFor}'s four, for a payment that covers the bill. */
 export async function checkCoveringPayment(
   tx: Transaction,
   workingOrderId: string,
@@ -593,12 +623,7 @@ export async function beginBillPayment(
   const { tipsEnabled } = (await readPaymentsSettings(tx)).doc;
   const addedTip =
     basket !== undefined && req.entry === "reader" && !tipsEnabled ? ZERO : req.addedTip;
-  deps.backend.assertRecordableAt(reading);
-  if (refusals.diskFull()) refuseForDiskStop(refusals.log, workingOrderId);
-  if (!payable.invoiced) {
-    await selectOrderInvoice(tx, deps.backend, cfg, workingOrderId, total);
-    await readSaleOperationDescription(tx, cfg, { kind: "order", orderId: workingOrderId });
-  }
+  await checkIssuable(tx, deps, cfg, workingOrderId, { payable, total, reading }, refusals);
   const funds = fundsOf(workingOrderId, total, held);
   const allocation = confirmAllocation(
     funds,
@@ -609,13 +634,11 @@ export async function beginBillPayment(
       tip: decimal(basket === undefined ? req.tip : (addedTip ?? ZERO)),
     },
   );
-  const coversBill =
-    !payable.invoiced &&
-    compareDecimal(sumDecimals([funds.received, funds.reserved, allocation.applied]), total) === 0;
+  const covers = coversBill(payable, funds, allocation.applied);
   // Refused before any card is charged: the payment would issue the bill's invoice.
-  if (coversBill) await checkCoveringPayment(tx, workingOrderId, advances, figures);
+  if (covers) await checkCoveringPayment(tx, workingOrderId, advances, figures);
   // A reserved card may finish on recovery, so save the language once the bill is covered.
-  if (req.receiptLanguage !== undefined && coversBill)
+  if (req.receiptLanguage !== undefined && covers)
     await storeSentReceiptLanguage(tx, workingOrderId, payable, req.receiptLanguage);
 
   await requireEconomicWrite(tx, cfg, deps.admission);

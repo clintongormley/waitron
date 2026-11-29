@@ -288,6 +288,29 @@ describe("the full-disk gate on the till's routes", () => {
     expect(counts()).toEqual(after);
   });
 
+  it("refuses Pay for items' preview while the stop holds, as it refuses a new payment", async () => {
+    const party = await seatedWith(venue, "Croquettes", "Croquettes");
+    const billId = party.tabId;
+    const [first] = venue.db.all<{ id: string }>(
+      sql`select id from working_order_lines where working_order_id = ${billId} order by line_no`,
+    );
+    const ask = { picks: [{ lineId: first!.id }], method: "cash", tendered: "10.00" };
+    const previewItems = (disk: DiskFullState) =>
+      send(
+        venue.appWith({ disk }),
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${billId}/item-payments/preview`,
+        ask,
+      );
+
+    const refused = await previewItems(notedState());
+    expect({ status: refused.status, json: refused.json }).toEqual(REFUSED);
+
+    const shown = await previewItems(diskState({ bytes: 0 }));
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+  });
+
   it("logs each refusal it gives, naming the route", async () => {
     const lines: { level: string; event: string; fields?: Record<string, unknown> }[] = [];
     const app = venue.appWith({
