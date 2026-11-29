@@ -7,8 +7,10 @@ slide-up menu, with Home, section path, counts and Last added. Keep the sold-out
 
 **2026-11-29 03:15, watcher (lane C `questions.md`):** after lane P's read, the narrow sheet's
 header drops the period, zone and receipt printer lines (side by side keeps them); search is on the
-surface and the strip above the sheet dims the order. The build keeps one muted line for a closed
-zone or department, which goes to the owner with the pictures.
+surface and the strip above the sheet dims the order. This replaces answer (1) above. The build
+keeps one muted line for a closed zone or department; PR #4631 lists it for the owner, without a
+picture yet.
+
 Design: [§5](../specs/2026-11-26-till-handheld-redesign-design.md#5-the-menu-and-dish-options), §8,
 §14.1, §14.2, §14.4 “The menu”. Too big for one three-hour slice, it lands as **10-0**, **10a**,
 **10b**, in order, each alone. Lines are main at `490f233084` unless a PR is named.
