@@ -138,17 +138,16 @@ las colocaste. Si vendes el plato por peso o en una unidad que admite decimales 
 cantidad (ml, g…) — sin extras** activado, la caja pregunta primero la cantidad. Después muestra
 solo las listas de opciones.
 
-Cada opción es un botón grande. Junto al nombre de cada lista, la caja dice lo que pide la lista,
-según el mínimo y el máximo que fijaste: **Elige uno**, **Opcional**, **Elige hasta 2**,
+Junto al nombre de cada lista, la caja dice lo que pide la lista,
+según el mínimo y el máximo que fijaste: **Elige uno**, **Opcional**, **Elige hasta uno**, **Elige hasta 2**,
 **Elige 2**, **Elige al menos 2** o **Elige de 1 a 3**. Un extra de pago muestra su precio por
-porción, como **+1,50 €**, y uno gratuito no muestra precio; un tamaño muestra su precio completo.
-Bajo el nombre de cada extra aparecen la cantidad que añade cada selección, como **1 ud**, y sus
-propios alérgenos. Un extra que permitiste más de una vez es una fila con − y + en lugar de un
+porción, como **+1,50 €**. Bajo el nombre de cada extra aparecen la cantidad que añade cada
+selección, como **200 g**, y sus propios alérgenos. Un extra que permitiste más de una vez es una fila con − y + en lugar de un
 botón. Una lista de opciones empieza con tu opción predeterminada ya elegida. Mientras la opción
 predeterminada está desactivada, se elige en su lugar la primera opción disponible. Si no hay
 ninguna opción disponible, la pantalla dice que no se puede añadir el plato.
 
-Bajo las listas hay un campo discontinuo, **Nota para la cocina**. Al pie, **Añadir** muestra lo que
+Bajo las listas hay un campo **Nota para la cocina**. Al pie, **Añadir** muestra lo que
 cuesta el plato con lo elegido, como **Añadir · 23,50 €**, y sigue en gris hasta que se cumple la
 regla de cada lista. Antes, − y + fijan cuántos platos añadir a la vez, y el importe de **Añadir**
 lo sigue; un plato pesado y un plato de un menú no tienen cantidad. La × de arriba pregunta antes de

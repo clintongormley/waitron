@@ -347,10 +347,10 @@ the rule, and whether a number pad or a choice picker counts as a form under it 
 below the total and Add disabled while the weight is invalid, before any press, with no message;
 the dish options picker (`apps/till/src/widgets/modifier-picker.ts`) keeps Add or Save disabled
 until its required choices are made, and shows changed or unavailable choices as `role="alert"`
-paragraphs rather than beside a field. Since the till redesign's PR 11a, adding a dish opens the full-screen
-options panel (`apps/till/src/widgets/dish-options-panel.ts`): it draws no line under an unmet
-group, Add stays greyed until every group's rule is met, and each group's rule (“Choose one”,
-“Choose at least 2”) is in its heading and in its accessible name; and the supervisor override dialog
+paragraphs rather than beside a field. Adding a dish opens the full-screen options panel
+(`apps/till/src/widgets/dish-options-panel.ts`): it draws no line under an unmet group, Add stays
+greyed until every group's rule is met, and each group's rule (“Choose one”, “Choose at least 2”)
+is in its heading and in its accessible name. The supervisor override dialog
 (`apps/till/src/widgets/supervisor-override-dialog.ts`) keeps Authorize disabled while the PIN is
 empty, before any press. In the Refund sheet, the approver picker is marked as required.
 
