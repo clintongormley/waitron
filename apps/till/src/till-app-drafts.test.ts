@@ -9528,13 +9528,16 @@ it("Discard refused at its save because a discount on the bill no longer applies
 
   await tap(el, "Beer");
   await showView(order, "order", { ifShown: true });
+  // Whether the automatic save starts before Discard depends on timing; waiting for it makes
+  // Discard's own save always the second.
+  await vi.waitFor(() => expect(saveDraft).toHaveBeenCalledOnce());
   await userEvent.click(order.shadowRoot!.querySelector<HTMLElement>("[data-discard-draft]")!);
   await vi.waitFor(() => expect(tableOrder(el)!.groupCommandBusy).toBe(true));
   answer();
 
   await vi.waitFor(() => expect(checkSheet(el)).not.toBeNull());
   await vi.waitFor(() => expect(tableOrder(el)!.groupCommandBusy).toBe(false));
-  expect(saveDraft).toHaveBeenCalledOnce();
+  expect(saveDraft).toHaveBeenCalledTimes(2);
   expect(discardDraft).not.toHaveBeenCalled();
   await flush(el, 6);
   expect(banner(el), "the sheet alone says what went wrong").toBeNull();
