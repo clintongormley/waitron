@@ -306,6 +306,13 @@ describe("Customer menu page", () => {
       const list = customer.shadowRoot!.querySelector(".dish img")!.getBoundingClientRect();
       expect.soft(list.width).toBeCloseTo(listWidth, 0);
       expect.soft(list.height).toBeCloseTo(list.width, 0);
+      if (size === "large" && width === 1440) {
+        const dish = customer.shadowRoot!.querySelector(".dish")!;
+        const heading = dish.querySelector(".dish-heading")!;
+        expect
+          .soft(heading.getBoundingClientRect().width)
+          .toBeCloseTo(dish.getBoundingClientRect().width, 0);
+      }
       await page.getByRole("button", { name: "Roast pepper", exact: true }).click();
       const photo = customer.shadowRoot!.querySelector<HTMLImageElement>(".detail-lead img")!;
       await photo.decode();
@@ -327,6 +334,28 @@ describe("Customer menu page", () => {
         .toBeVisible();
     },
   );
+
+  it("keeps space for the wide preview's dish photo before its size is known", async () => {
+    await page.viewport(1440, 900);
+    const { customer } = await openMenu(published().menu);
+    const path = "/delayed-dish-photo.webp";
+    customer.photoSource = (_, use) => (use === "detail" ? path : photo);
+    const session = cdp();
+    await session.send("Fetch.enable", { patterns: [{ urlPattern: `*${path}` }] });
+    try {
+      await page.getByRole("button", { name: "Roast pepper", exact: true }).click();
+      const image = customer.shadowRoot!.querySelector<HTMLImageElement>(".detail-lead img")!;
+      expect(image.complete).toBe(false);
+      const bounds = image.getBoundingClientRect();
+      expect.soft(bounds.width).toBeCloseTo((320 * 4) / 3, 0);
+      expect.soft(bounds.height).toBeCloseTo(320, 0);
+      const style = getComputedStyle(image);
+      expect.soft(parseFloat(style.borderBottomLeftRadius)).toBeGreaterThan(0);
+      expect.soft(style.borderBottomRightRadius).toBe(style.borderBottomLeftRadius);
+    } finally {
+      await session.send("Fetch.disable");
+    }
+  });
 
   it("keeps the wide standalone dish photo at its original size inside the menu column", async () => {
     await page.viewport(1440, 900);

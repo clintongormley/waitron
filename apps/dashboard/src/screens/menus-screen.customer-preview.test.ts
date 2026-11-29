@@ -272,12 +272,11 @@ describe("the customer menu Online preview", () => {
     expect(getComputedStyle(priceLabel).fontSize).toBe(getComputedStyle(pepper).fontSize);
     const price = document.createRange();
     price.selectNodeContents(priceLabel);
-    const photo = dish.querySelector("img")!;
     const dishPriceBox = price.getBoundingClientRect();
     const nameBox = pepper.getBoundingClientRect();
     expect(dishPriceBox.top).toBeLessThan(nameBox.bottom);
     expect(dishPriceBox.left).toBeGreaterThan(nameBox.right);
-    expect(dishPriceBox.right).toBeCloseTo(photo.getBoundingClientRect().right, 0);
+    expect(dishPriceBox.right).toBeCloseTo(dish.getBoundingClientRect().right, 0);
     await page.getByRole("radio", { name: "Phone" }).click();
     await vi.waitFor(() => {
       expect(bread.getBoundingClientRect().left).toBe(pepper.getBoundingClientRect().left);

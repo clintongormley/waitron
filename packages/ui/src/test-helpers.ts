@@ -188,7 +188,8 @@ export function mediaTestReference(label: string): string {
 
 /** The rendition address `useMediaPresentations` answers for `source`'s `shape`. */
 export function mediaTestRendition(source: string, shape: "square" | "till" | "display"): string {
-  return `/media/renditions/v1/${source}/${shape}/7500-2500-200.webp`;
+  const version = shape === "till" ? "v2" : "v1";
+  return `/media/renditions/${version}/${source}/${shape}/7500-2500-200.webp`;
 }
 
 /** Supplies the public metadata boundary while keeping the real image directive mounted. */

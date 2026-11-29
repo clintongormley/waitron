@@ -363,9 +363,10 @@ export const customerMenuPageStyles = [
         margin-inline: 0;
       }
       .detail-lead img {
-        inline-size: auto;
+        border-radius: var(--wt-radius-md);
       }
       :host([standalone]) .detail-lead img {
+        inline-size: auto;
         border-radius: var(--wt-radius-md);
       }
       header {
@@ -400,11 +401,8 @@ export const customerMenuPageStyles = [
       .dish img {
         grid-row: 1;
       }
-      :host([photos="large"]) .dish:has(> img) {
-        grid-template-columns: minmax(0, 240px);
-      }
       :host([photos="large"]) .dish img {
-        inline-size: 100%;
+        inline-size: min(100%, 240px);
       }
     }
   `,
