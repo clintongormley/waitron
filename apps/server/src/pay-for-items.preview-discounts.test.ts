@@ -20,7 +20,13 @@ import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
 import { COMP_BILL_REASON, cancelLine, reasonIdOf } from "./testing/cancel-line.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
-import { commandFor, inTx, seatWithNoAllergies, type PartyVenue } from "./testing/party-venue.js";
+import {
+  BEER,
+  commandFor,
+  inTx,
+  seatWithNoAllergies,
+  type PartyVenue,
+} from "./testing/party-venue.js";
 import {
   addSpecDishesToFullMenu,
   addSpecLunch,
@@ -165,7 +171,7 @@ async function breadOfTwo(soupId: string): Promise<string> {
   return bread!.id;
 }
 
-/** A bill of a Soup with its Bread, a Caña and a Flan, holding 7.00 off the Soup, whose Bread is
+/** A bill of a Soup with its Bread, a beer and a Flan, holding 7.00 off the Soup, whose Bread is
  * then cancelled, so the 7.00 is more than the 6.00 Soup costs; the Soup's line and the
  * discount's id. */
 async function soupHoldingMoreThanItCosts(): Promise<{
@@ -175,7 +181,7 @@ async function soupHoldingMoreThanItCosts(): Promise<{
 }> {
   const bill = await billWith([
     [ordinary.Soup, "1", "with bread"],
-    [venue.item("Caña"), "1"],
+    [venue.item(BEER), "1"],
     [venue.item("Flan"), "1"],
   ]);
   const soup = await specLineId(spec, bill.tabId, "Soup");
@@ -235,7 +241,7 @@ describe("Pay for items' preview takes the chosen dishes' share of the bill's di
       [ordinary.Soup, "1"],
       [ordinary.Hake, "1"],
       [venue.item("Flan"), "1"],
-      [venue.item("Caña"), "1"],
+      [venue.item(BEER), "1"],
     ]);
     await holdOffBill(bill, { ...tenEuros, amount: 500 });
     expect(await totalOf(bill.tabId)).toBe("17.00");
@@ -257,14 +263,14 @@ describe("Pay for items' preview takes the chosen dishes' share of the bill's di
     async (_, row) => {
       const bill = await billWith([
         [venue.item("Paella"), "1"],
-        [venue.item("Caña"), "1"],
+        [venue.item(BEER), "1"],
         [venue.item("Tarta"), "1"],
         [venue.item("Flan"), "1"],
         [venue.item("Water"), "1"],
       ]);
       await holdOffBill(bill, row);
       const picks = [
-        { lineId: await specLineId(spec, bill.tabId, "Caña") },
+        { lineId: await specLineId(spec, bill.tabId, BEER) },
         { lineId: await specLineId(spec, bill.tabId, "Tarta") },
       ];
 
@@ -275,13 +281,13 @@ describe("Pay for items' preview takes the chosen dishes' share of the bill's di
     },
   );
 
-  it("previews and charges one Caña of two with its share of 2.60 off", async () => {
+  it("previews and charges one beer of two with its share of 2.60 off", async () => {
     const bill = await billWith([
       [venue.item("Paella"), "1"],
-      [venue.item("Caña"), "2"],
+      [venue.item(BEER), "2"],
     ]);
     await holdOffBill(bill, { ...tenEuros, amount: 260 });
-    const picks = [{ lineId: await specLineId(spec, bill.tabId, "Caña"), quantity: "1" }];
+    const picks = [{ lineId: await specLineId(spec, bill.tabId, BEER), quantity: "1" }];
 
     expect(await preview(bill, picks)).toBe("2.70");
     const newBill = await pay(bill, picks, "2.70");
@@ -456,7 +462,7 @@ describe("Pay for items' preview leaves each held discount where the move leaves
   it("refuses, as the payment does, a dish's 7.00 off that no longer holds once its Bread is cancelled", async () => {
     const { bill, soup, discountId } = await soupHoldingMoreThanItCosts();
     expect(await totalOf(bill.tabId)).toBe("8.00");
-    const picks = [{ lineId: soup }, { lineId: await specLineId(spec, bill.tabId, "Caña") }];
+    const picks = [{ lineId: soup }, { lineId: await specLineId(spec, bill.tabId, BEER) }];
 
     const shown = await refusalOf(preview(bill, picks));
     const paid = await refusalOf(pay(bill, picks, "3.00"));
@@ -508,7 +514,7 @@ describe("Pay for items' preview for a card reader refuses as the reader's payme
   it("refuses a dish's discount that no longer holds on a remainder it pays off, where cash takes it", async () => {
     const { bill } = await soupHoldingMoreThanItCosts();
     const picks = [
-      { lineId: await specLineId(spec, bill.tabId, "Caña") },
+      { lineId: await specLineId(spec, bill.tabId, BEER) },
       { lineId: await specLineId(spec, bill.tabId, "Flan") },
     ];
     const refused = {
