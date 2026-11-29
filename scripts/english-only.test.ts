@@ -320,7 +320,6 @@ describe("the lists", () => {
       "packages/venue-service/src/dashboard/routing-cell-editor.test.ts",
       "packages/venue-service/src/dashboard/routing-grid-model.test.ts",
       "packages/venue-service/src/dashboard/routing-grid.test.ts",
-      "packages/venue-service/src/dashboard/season-chips.test.ts",
       "packages/venue-service/src/dashboard/season-painter.test.ts",
       "packages/venue-service/src/dashboard/service-delete-copy.test.ts",
       "packages/venue-service/src/dashboard/service-edit-dialog.legacy.test.ts",

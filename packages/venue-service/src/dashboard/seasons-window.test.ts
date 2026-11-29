@@ -99,6 +99,10 @@ it("shows both February dates and a new season's source week", async () => {
   expect(root(added).querySelector("[data-test=season-preview]")?.textContent).toContain(
     "It starts with a copy of Winter’s hours.",
   );
+  await change(added, "month", "02");
+  expect(root(added).querySelector("[data-test=season-preview]")?.textContent).toContain(
+    "15–28 Feb (29 Feb in leap years) follow Feria’s hours.",
+  );
 });
 
 it("starts a new season blank in the first unused colour, and creates only it", async () => {
@@ -128,6 +132,13 @@ it("marks required fields visibly and clamps a late day when the month becomes s
   for (const name of ["name", "colour", "day", "month"]) {
     expect(field(el, name).required).toBe(true);
     expect(field(el, name).hasAttribute("hide-label")).toBe(false);
+  }
+  const groupMark = root(el).querySelector("#season-start-label span")!;
+  const nameMark = field(el, "name").shadowRoot!.querySelector("[data-required]")!;
+  expect(getComputedStyle(groupMark).color).toBe(getComputedStyle(nameMark).color);
+  for (const name of ["day", "month"]) {
+    const mark = field(el, name).shadowRoot!.querySelector("[data-required]")!;
+    expect(mark.checkVisibility()).toBe(false);
   }
   await change(el, "day", "31");
   await change(el, "month", "04");

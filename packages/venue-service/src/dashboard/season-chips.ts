@@ -95,7 +95,7 @@ export class SeasonChips extends LitElement {
       }
       .add {
         border-style: dashed;
-        border-color: var(--wt-color-border);
+        border-color: var(--wt-color-field-line);
         background: var(--wt-color-surface);
         color: var(--wt-color-text);
         font-weight: var(--wt-font-weight-bold);

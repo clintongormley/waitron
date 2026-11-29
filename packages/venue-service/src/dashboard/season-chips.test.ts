@@ -5,6 +5,7 @@ import { setLocale } from "@waitron/dashboard-kit";
 import type { SeasonChips, SeasonChip } from "./season-chips.js";
 import { SEASON_TINT_TOKENS } from "./season-tint.js";
 import "./season-chips.js";
+import { t } from "./strings.js";
 
 const winter: SeasonChip = {
   id: "w",
@@ -176,7 +177,7 @@ it("names the chip's options in Spanish, starting with what it shows", async () 
   const { trigger } = await openMenu(3);
   const shown = chips()[3]!.querySelector('[slot="trigger"]')!.textContent!.trim();
   expect(shown).toMatch(/^Winter · /);
-  expect(trigger.getAttribute("aria-label")).toBe(`${shown}, opciones`);
+  expect(trigger.getAttribute("aria-label")).toBe(t("season.options").replace("{label}", shown));
 });
 
 it("read-only, a chip's name still asks for its week, named as showing it", async () => {
@@ -241,6 +242,8 @@ it("slotted content follows the last chip", async () => {
   await el.updateComplete;
   const add = el.shadowRoot!.querySelector("[data-test=add-season]")!;
   expect(add.textContent!.trim()).toBe("+ Add season");
+  el.style.setProperty("--wt-color-field-line", "rgb(90, 100, 110)");
+  expect(getComputedStyle(add).borderTopColor).toBe("rgb(90, 100, 110)");
   const last = chips()[1]!.getBoundingClientRect();
   const box = extra.getBoundingClientRect();
   expect(box.width).toBeGreaterThan(0);

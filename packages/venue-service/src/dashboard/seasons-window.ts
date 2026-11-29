@@ -90,6 +90,12 @@ export class SeasonsWindow extends LitElement {
         margin-block-end: var(--wt-space-2);
         font-weight: var(--wt-font-weight-bold);
       }
+      .start-label [aria-hidden="true"] {
+        color: var(--wt-color-danger);
+      }
+      .start wt-combobox::part(required-mark) {
+        display: none;
+      }
       .preview {
         padding: var(--wt-space-3);
         border: var(--wt-field-line-width) solid var(--wt-color-border);
@@ -390,9 +396,9 @@ export class SeasonsWindow extends LitElement {
               newEnd: formatEnd(change.newEnd),
               dates:
                 change.from === change.to
-                  ? formatMonthDay(change.to)
+                  ? formatEnd(change.to)
                   : change.from.slice(0, 2) === change.to.slice(0, 2)
-                    ? `${Number(change.from.slice(3))}–${formatMonthDay(change.to)}`
+                    ? `${Number(change.from.slice(3))}–${formatEnd(change.to)}`
                     : `${formatMonthDay(change.from)} – ${formatEnd(change.to)}`,
               owner: change.owner,
             })}
