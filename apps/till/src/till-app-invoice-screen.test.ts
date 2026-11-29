@@ -287,6 +287,37 @@ describe("the full invoice on the wide till", () => {
     return dialog.shadowRoot!.querySelector("dialog")!.getBoundingClientRect().left;
   }
 
+  function footButtonMatchesFirstField(screen: Element) {
+    const field = screen.shadowRoot!.querySelector(".invoice-body [name]")!.getBoundingClientRect();
+    const button = screen.shadowRoot!.querySelector("[data-invoice-save]")!.getBoundingClientRect();
+    expect(field.width).toBeGreaterThan(0);
+    expect([button.left, button.width]).toEqual([field.left, field.width]);
+  }
+
+  it.each([
+    {
+      from: "the Counter",
+      dialogInset: 0,
+      open: async () => (await openCounterSaleInvoice()).form,
+    },
+    {
+      from: "the bill's menu",
+      dialogInset: undefined,
+      open: async () => {
+        const { el, order } = await openTableWith();
+        return openFrom(el, order, "menu");
+      },
+    },
+  ])("from $from, puts the foot button in the fields' column", async ({ dialogInset, open }) => {
+    await page.viewport(1280, 800);
+    const screen = await open();
+    const left = await dialogLeft(screen);
+    if (dialogInset === undefined) expect(left).toBeGreaterThan(0);
+    else expect(left).toBe(dialogInset);
+
+    footButtonMatchesFirstField(screen);
+  });
+
   it("from the bill's menu, sits in the order's column", async () => {
     await page.viewport(1280, 800);
     const { el, order } = await openTableWith();

@@ -51,6 +51,13 @@ export class TillInvoiceDetailsScreen extends LitElement {
       wt-foot-button-bar {
         --wt-foot-padding-inline: var(--wt-space-3);
       }
+      /* The foot's actions keep to the fields' column: the same start and the same width cap. */
+      wt-foot-button-bar::part(footer) {
+        padding-inline-end: max(
+          var(--wt-space-3),
+          100% - var(--wt-form-max-width) - var(--wt-space-3)
+        );
+      }
     `,
   ];
 
