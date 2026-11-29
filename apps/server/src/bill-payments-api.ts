@@ -55,10 +55,10 @@ import { fullDiskShaped } from "./boot-failure.js";
 import { diskFullRefusal } from "./disk-full-state.js";
 
 /**
- * Pay for items' failure as `storage.disk_full` when `fullDiskFailure` takes it for one: SQLite
- * refuses a temporary file it cannot make as "cannot open" (14), which the store does not map, so
- * `note` stands in for the store's notice. `venueFull` answers only whether the venue's folder has
- * under FULL_DISK_BYTES free.
+ * Pay for items' failure as `storage.disk_full` when it is {@link fullDiskShaped} and `venueFull`
+ * answers true: SQLite refuses a temporary file it cannot make as "cannot open" (14), which the
+ * store does not map, so `note` stands in for the store's notice. `venueFull` answers only whether
+ * the venue's folder has under FULL_DISK_BYTES free.
  */
 async function itemsOnFullDisk<T>(
   venueFull: (() => Promise<boolean>) | undefined,

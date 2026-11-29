@@ -161,7 +161,8 @@ async function requirePayableBill(tx: Transaction, workingOrderId: string): Prom
 }
 
 /** Design §3.6: what a payment of the bill would be, writing nothing, through the payment's checks
- * from its trading check to its covering checks, in the payment's order. */
+ * from its trading check to its covering checks, but for the own-receipt check its ask does not
+ * carry, in the payment's order. */
 export async function previewBillPayment(
   deps: BillPaymentDeps,
   cfg: DeviceRequestConfig,
@@ -429,7 +430,8 @@ async function saveCounterBasket(
 /**
  * The shared checks of a bill payment and its preview come in four steps, because the payment
  * runs its own steps between them and each refusal keeps its precedence: the counter basket is
- * saved after the first, and the allocation comes between the third and the fourth. This first
+ * saved after the first, a counter basket's bill already paid or costing nothing is closed after the
+ * second, and the allocation comes between the third and the fourth. This first
  * step refuses while trading is stopped, at `reading`.
  */
 export async function checkTradingFor(
@@ -461,8 +463,9 @@ export async function checkBillPayable(
   return { payable, held, advances, figures };
 }
 
-/** The third step of {@link checkTradingFor}'s four: the time check, the full-disk stop, and the
- * invoice the payment would issue, for a bill with none yet. */
+/** The third step of {@link checkTradingFor}'s four: the time check, the full-disk stop, and, for a
+ * bill with no invoice yet, the invoice the payment would issue and its department's operation
+ * description. */
 export async function checkIssuable(
   tx: Transaction,
   deps: Pick<BillPaymentDeps, "backend">,

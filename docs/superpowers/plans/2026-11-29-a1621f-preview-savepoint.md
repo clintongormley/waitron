@@ -6,8 +6,12 @@ in a change that is always undone): **the owner lands it.** One pull request,
 `feat/service-a1621f-preview-savepoint`.
 
 _2026-11-29, after review: both payment previews (Pay for items and the whole bill) also run the
-payment's issuance checks, the full-disk stop included, in the payment's order (`checkIssuable`,
-`bill-payments.ts`), so "Payment only" below no longer lists the full-disk stop._
+payment's issuance checks in the payment's order: the time check, the full-disk stop, the invoice
+choice and the department's operation description (`checkIssuable`, `bill-payments.ts`, a fourth
+shared step that now holds `assertRecordableAt`), so "Payment only" below no longer lists the
+full-disk stop or `selectOrderInvoice`. `itemsOnFullDisk` tests errcode 14 with `fullDiskShaped`,
+the part of `fullDiskFailure` that applies only under 16 MiB, and reads free space only when it
+matches._
 
 ## What staff get
 

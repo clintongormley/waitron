@@ -543,7 +543,7 @@ export class PaymentsApi extends KitchenApi {
   ): Promise<BillPaymentResult> {
     return this.#request(`/api/working-orders/${billId}/payments`, "POST", request, options.signal);
   }
-  /** What paying for the chosen items would take, writing nothing →
+  /** What paying for the chosen items would take, leaving nothing behind →
    * `POST /api/working-orders/:id/item-payments/preview`. Refuses as the payment would. */
   previewItemPayment(
     billId: string,

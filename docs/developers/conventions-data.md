@@ -3057,7 +3057,7 @@ every sale, order, kitchen send and clock-in is refused, even one whose own save
   sign-out and the session's language, because a refused sign-out keeps someone signed in on a
   shared till and a refused sign-in keeps the next shift out. The payment routes can answer replays (below). The payment previews (whole bill and Pay
   for items) are refused inside, where their payment refuses a new one, so staff see the refusal
-  before charging a card. POSTs that keep nothing of their own — the three checks for dishes whose
+  before charging a card. POSTs that save nothing of their own — the three checks for dishes whose
   kitchen station is closed or switched off (`/api/dead-ends/*`), the other previews. A refused send-preview would turn into the till's
   generic table error and the round would never be sent, so the kitchen send itself is what is
   refused. Open on the device mount (`DEVICE_OPEN_WHILE_DISK_FULL`, `device-api.ts`): the device's
@@ -3120,7 +3120,7 @@ answered `409 clock.unusable`, and neither refund reached the provider.
 - Of the engine's refusals, only result code 13 notes the stop (`asDiskFull`,
   `packages/store/src/disk-full.ts`, called from `Connections.refusal`); one reported as 14, 4874 or
   `ENOSPC` leaves it off, except on Pay for items' payment route, which notes one that
-  `fullDiskFailure` takes for a full disk while the venue folder has under 16 MiB free
+  `fullDiskShaped` (`apps/server/src/boot-failure.ts`) matches while the venue folder has under 16 MiB free
   (`itemsOnFullDisk`, `apps/server/src/bill-payments-api.ts`); its preview answers
   `storage.disk_full` without noting.
 - SumUp saves the checkout's `client_transaction_id` after the checkout reaches the reader (T1.5,
@@ -3496,7 +3496,7 @@ venue filesystem, it keeps the ordinary error answer. This leaves a full backup 
 on another filesystem generic when the venue has room; it does not change SQLite classification
 or start the till's stop by itself. Pay for items' preview and payment routes are the exception:
 `itemsOnFullDisk` (`apps/server/src/bill-payments-api.ts`) answers `507 storage.disk_full` for any
-failure `fullDiskFailure` takes for one while the venue folder has under 16 MiB free, and the
+failure `fullDiskShaped` matches while the venue folder has under 16 MiB free, and the
 payment route also notes the stop.
 
 The classification cases in `apps/server/src/boot-failure.test.ts` use stubbed errors and space.
@@ -6374,9 +6374,9 @@ too. Nothing guards it.
 ### A full disk is not one error code
 
 **A full disk is not one error code**: measured 13, 14, 4874 and the system's `ENOSPC`, by
-filesystem and by step, and 14 also comes from a missing folder; the start, the repair page and
-Pay for items' routes name one with `fullDiskFailure` (`apps/server/src/boot-failure.ts`) — 13 always, the others only under 16 MiB
-free. Guard: its cases in `apps/server/src/boot-failure.test.ts`, weaker than the rule — stubbed
+filesystem and by step, and 14 also comes from a missing folder; the start and the repair page
+name one with `fullDiskFailure` (`apps/server/src/boot-failure.ts`) — 13 always, the others only
+under 16 MiB free — and Pay for items' routes use its `fullDiskShaped` half with a free-space read. Guard: its cases in `apps/server/src/boot-failure.test.ts`, weaker than the rule — stubbed
 errors, and no real-disk case reaches `ENOSPC`. Receipt:
 [conventions-data.md](conventions-data.md#a-full-disk-is-not-one-error-code).
 

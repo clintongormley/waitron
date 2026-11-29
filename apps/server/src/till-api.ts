@@ -58,7 +58,7 @@ const TILL_OPEN_WHILE_DISK_FULL: ReadonlySet<string> = new Set([
   // Refused inside, where their payment refuses a new one.
   "POST /api/working-orders/:id/payments/preview",
   "POST /api/working-orders/:id/item-payments/preview",
-  // Keep nothing of their own; a refused send-preview would hide the kitchen send's own refusal.
+  // Save nothing of their own; a refused send-preview would hide the kitchen send's own refusal.
   "POST /api/dead-ends/sale",
   "POST /api/dead-ends/draft",
   "POST /api/dead-ends/order",

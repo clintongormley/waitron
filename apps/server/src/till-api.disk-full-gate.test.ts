@@ -288,7 +288,7 @@ describe("the full-disk gate on the till's routes", () => {
     expect(counts()).toEqual(after);
   });
 
-  it("refuses Pay for items' preview while the stop holds, as it refuses a new payment", async () => {
+  it("refuses Pay for items' preview while the stop holds, and answers once nothing is noted", async () => {
     const party = await seatedWith(venue, "Croquettes", "Croquettes");
     const billId = party.tabId;
     const [first] = venue.db.all<{ id: string }>(
