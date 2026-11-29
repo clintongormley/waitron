@@ -40,11 +40,29 @@ function shortName(name: string): string {
     : `${name.slice(0, NAME_START)}…${name.slice(-NAME_END)}`;
 }
 
-const fileName = (file: DriveFileChoice): string => file.path.split("/").at(-1)!;
-
 function location(file: DriveFileChoice): string {
   const folder = file.path.split("/").slice(0, -1).join("/");
   return folder === "" ? file.drive : `${file.drive}/${folder}`;
+}
+
+interface Row {
+  file: DriveBackupFile;
+  name: string;
+  shown: string;
+  /** Where the file is, for a row whose shown name another row shares. */
+  where?: string;
+}
+
+function rowsOf(files: readonly DriveBackupFile[]): Row[] {
+  const rows = files.map((file) => {
+    const name = file.path.split("/").at(-1)!;
+    return { file, name, shown: shortName(name) };
+  });
+  const counts = new Map<string, number>();
+  for (const { shown } of rows) counts.set(shown, (counts.get(shown) ?? 0) + 1);
+  return rows.map((row) =>
+    counts.get(row.shown)! > 1 ? { ...row, where: location(row.file) } : row,
+  );
 }
 
 /**
@@ -147,7 +165,7 @@ export class SetupDriveBackups extends LitElement {
   /** The page's sentence for this field: a missing choice, or a refusal that names it. */
   @property() error = "";
 
-  @state() private files?: DriveBackupFile[];
+  @state() private rows?: Row[];
   @state() private looking = false;
   @state() private refusal?: unknown;
 
@@ -207,7 +225,7 @@ export class SetupDriveBackups extends LitElement {
     try {
       const answer = await this.list!();
       if (read !== this.#read) return;
-      this.files = answer.files;
+      this.rows = rowsOf(answer.files);
       this.refusal = undefined;
       const newest = answer.files[0];
       if (this.file === undefined) {
@@ -236,8 +254,7 @@ export class SetupDriveBackups extends LitElement {
     return t(key ?? "restore.drive.list_failed");
   }
 
-  #row(file: DriveBackupFile, where: string | undefined): TemplateResult {
-    const name = fileName(file);
+  #row({ file, name, shown, where }: Row): TemplateResult {
     const when = localTime(file.takenAt) ?? file.takenAt;
     const size = formatBytes(file.size, currentLocale());
     return html`<li>
@@ -251,7 +268,7 @@ export class SetupDriveBackups extends LitElement {
           .checked=${live(sameDriveFile(this.file, file))}
           @change=${() => this.#choose({ drive: file.drive, path: file.path }, false)}
         />
-        <span class="name">${shortName(name)}</span>
+        <span class="name">${shown}</span>
         ${where === undefined ? nothing : html`<span class="where" data-test="location">${where}</span>`}
         <time class="when" datetime=${file.takenAt}>${when}</time>
         <span class="size" data-test="size">${size}</span>
@@ -260,9 +277,7 @@ export class SetupDriveBackups extends LitElement {
   }
 
   override render(): TemplateResult {
-    const files = this.files ?? [];
-    const shown = files.map((file) => shortName(fileName(file)));
-    const repeated = new Set(shown.filter((name, index) => shown.indexOf(name) !== index));
+    const rows = this.rows ?? [];
     return html`<fieldset
       tabindex="-1"
       aria-invalid=${this.error === "" ? "false" : "true"}
@@ -276,12 +291,10 @@ export class SetupDriveBackups extends LitElement {
         }<slot name="help"></slot>
       </legend>
       ${
-        files.length === 0
+        rows.length === 0
           ? nothing
           : html`<ul>
-              ${files.map((file, index) =>
-                this.#row(file, repeated.has(shown[index]!) ? location(file) : undefined),
-              )}
+              ${rows.map((row) => this.#row(row))}
             </ul>`
       }
       ${
@@ -291,7 +304,7 @@ export class SetupDriveBackups extends LitElement {
             </p>`
           : this.refusal !== undefined
             ? html`<p class="error" role="alert" data-test="refusal">${this.#refusalText()}</p>`
-            : this.files?.length === 0
+            : this.rows?.length === 0
               ? html`<p data-test="none-found">
                   ${t(this.spare ? "restore.drive.none_found_spare" : "restore.drive.none_found")}
                 </p>`
