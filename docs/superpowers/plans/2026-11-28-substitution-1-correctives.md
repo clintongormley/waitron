@@ -71,7 +71,10 @@ restatement of it. The *restated* figures are a restatement's corrected total an
   "D1, the owner's answer").
 - A corrective never corrects a corrective other than a Q37 replacement (Task 1's trigger, Task 3's
   refusal, Task 6b's admission, which answers a restatement `not_simplified` as it answers an "I"
-  today).
+  today). _2026-11-29 (watcher, lane L `questions.md`, 23:00): PR 1a's trigger refuses only a
+  corrective of a restatement and a restatement of a correction by differences; the full trigger,
+  with the reporting tests that build corrections of corrections rewritten or removed, is the next
+  A1642 PR, before go-live._
 - One rebuild of core's starting migration in flight at a time (PR 1's section lists them).
 
 ## Should this exist?
@@ -258,6 +261,10 @@ null` (cents), `sales.restatedVatBreakdown: { rate: string; base: string; tax: s
   `replaces_original` names Q37's replacement (the invoice's full amounts, moving no money), not every
   "S"; `supply_day` also on a restatement. Add both trigger names to `behavioural-triggers.test.ts`'s
   list with one refusing and one admitted case each. Rebuild core's starting migration.
+  _2026-11-30, as built in PR 1a: `sales_restatement_names_latest` also refuses a restated sale not
+  already stored (so a missing one is its refusal, not the foreign key's), `sales_corrects_an_invoice`
+  refuses a sale earlier in the same INSERT correcting the restatement being inserted, and
+  `sales_restatement_ck` requires `restated_total is not null`._
 - [ ] **Step 4:** run, each exit 0 and a non-zero `Tests` count:
   `pnpm --filter @waitron/db exec vitest run src/schema/sales.test.ts`, then from the root
   `pnpm exec vitest run scripts/schema-constraints.test.ts scripts/append-only-triggers.test.ts scripts/behavioural-triggers.test.ts scripts/starting-migrations.test.ts scripts/id-columns-are-references.test.ts`,
@@ -279,7 +286,8 @@ null` (cents), `sales.restatedVatBreakdown: { rate: string; base: string; tax: s
 
 - `latestVersionOf(tx: Transaction, targetId: SaleId): Promise<SaleId>` — the sale no other sale's
   `restates_sale_id` names, walking from `targetId` one indexed lookup (`sales_one_restatement_uq`)
-  per step; `targetId` when nothing restates it.
+  per step; `targetId` when nothing restates it. _2026-11-30, as built: one recursive query, which throws if the
+  line never ends._
 - `type Figures = FiledVersionFigures` (`{ total: Decimal; vatBreakdown: VatBreakdownLine[] }`,
   `packages/fiscal/src/backend.ts:64-67`), so core and the backend pass one shape.
 - `restate(replaced: Figures, change: Figures): Figures` — per rate by basis points, in whole cents;
@@ -376,6 +384,12 @@ with `replaces` or `restatement`; `replaces` beside `restatement` is refused.
 - [ ] Steps: failing fake test (a restatement's filed figures are its restated ones) → run
   `pnpm --filter @waitron/fiscal exec vitest run` → implement → pass → commit. **PR 1a leaves:**
   nothing changes for anyone; every venue reset.
+
+_2026-11-30, as built in PR 1a: the argument is the exported union `CorrectionRequest`, so `replaces`
+beside `restatement` does not compile and no backend refuses it at run time (Task 6b needs no such
+refusal); the fake records the version each correction names and refuses a restated total that is
+not the replaced total plus the change; `filedReceiptFor` is unchanged (the fake answers only an
+ordinary sale's record, as before)._
 
 *(Task 5 is listed here for its contract but builds in PR 1a, before Task 3.)*
 

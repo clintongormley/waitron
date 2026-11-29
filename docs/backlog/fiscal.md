@@ -282,7 +282,11 @@ _2026-11-26: Give money back files a correction by differences against a full in
 _2026-11-28: planned, not built ([design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md), D1 to D3): a correction that leaves an invoice above
 zero becomes a substitution (`TipoRectificativa` "S") naming the latest version, R5 for a ticket
 and R1 for a full invoice; one that takes it to zero stays by differences. Today's code still
-corrects by differences._
+corrects by differences. A1642 PR 1a adds the `sales` columns and database rules for such a
+restatement and lets the fiscal backend's `recordCorrection` carry one; nothing in the product files one yet. Its
+database rule still admits a corrective of a correction by differences; refusing it, with the
+reporting tests that build such chains rewritten, is the next A1642 PR, before go-live (watcher,
+2026-11-29 23:00)._
 
 <a id="a231-full-invoices-at-the-till--gated-implementation-landed-2026-10-06"></a>
 
