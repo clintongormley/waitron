@@ -349,9 +349,10 @@ queue (`"exists"`, `"not_queued"`). Nothing falls back at filing to the way the 
 2026-11-29: "Always offer a choice of destination for the invoice in the moment if sending, using
 the previous value as the default"; "We don't need to remember the original way, just the previous
 way. So if it is issued in an automated fashion when nobody is there and the previous way is no
-longer available, then create an alert"). The server half of Find a bill's corrective email
-is in: its routes email a corrective and email a failed one again, and email only correctives. The till does not use them yet; that, and the rest of PR 5's till side, is
-still to come.
+longer available, then create an alert"). Since PR 5, Find a bill offers a corrective invoice
+the full invoice's delivery block, email included, and Money back under way's end screen says how the
+corrective invoice went. Still open: the end screen's corrective-receipt line ("A corrective receipt
+(−{amount}) is printing.") is not built, a question for the watcher (lane L, 2026-11-29).
 
 ## When the business e-invoicing regime starts
 
@@ -1349,6 +1350,8 @@ copies._
 _2026-11-28 (CORRECT-FULL-INVOICE PR 4a): a corrective invoice (R1) is sent once when it is filed,
 whoever files it, where it can be sent (the CORRECT-FULL-INVOICE line above), and the till's Reprint prints its original while none has gone out; a corrective
 receipt keeps the rule above._
+_2026-11-29 (CORRECT-FULL-INVOICE PR 5): Find a bill now gives a corrective invoice (R1) the full
+invoice's delivery block and print choices, email included, in place of the Reprint above._
 
 ### A444: a full invoice shows only the date it was created (owner, 2026-11-12)
 

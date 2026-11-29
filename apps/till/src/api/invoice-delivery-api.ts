@@ -220,7 +220,7 @@ export class InvoiceDeliveryApi extends DraftsApi {
       requestKey,
     });
   }
-  /** The server sends only a corrective's email from here (`invoice_delivery.corrective_only`). */
+  /** Only a corrective full invoice (R1) gets through; the server refuses any other sale's email. */
   emailTransactionInvoice(
     saleId: string,
     recipient: string,

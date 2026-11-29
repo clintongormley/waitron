@@ -361,6 +361,16 @@ made at the press and stored.
 **Task 19, a past R1.** `till-ticket-view.ts` (1,199 of 1,250) and `till-app.ts`'s F1 delivery checks, through one
 helper, show an R1 the delivery block and try-again buttons; both guides. **Leaves:** the owner's answers 1 and 3.
 
+_2026-11-29, as built (lane L): Task 16 fell away: Pay's dialog was replaced on main and the
+give-back's sheet stores its own shape, so nothing is lost. Task 17's window was mostly built already; this PR
+adds `fiscal.taxpayer_domicile_missing` to `PROVES_NOTHING` and keeps the way for a `rest`. Task 18's
+corrective-receipt line ("A corrective receipt (−{amount}) is printing.") is not built, asked of the
+watcher; today's words stay. Money back under way's end screen reads the box's new
+`InvoiceCorrectionView.corrective` field. Task 19: an R1 in Find a bill takes the full invoice's delivery
+block and print choices (`deliversAsFullInvoice` in `screens/ticket-delivery.ts`), email included, in
+place of PR 4a's Reprint, and its block says "Corrective invoice"; the guides, the dashboard's
+corrective alerts and the backlog say so._
+
 ## True size
 
 By file, then three times that for production, as before (Give money back came out at 4.4 times on the server,
