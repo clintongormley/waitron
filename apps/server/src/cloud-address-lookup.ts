@@ -16,7 +16,10 @@ export function readSetupAddressLookup(input: Record<string, unknown>) {
 export function readAddressLookup(input: unknown): CloudAddressOperation {
   if (!input || typeof input !== "object" || Array.isArray(input))
     throw new AppError("cloud.request_invalid", {});
-  const { kind, workflowId, query, language, selectedText } = input as Record<string, unknown>;
+  const { kind, workflowId, query, language, selectedText, selectedPlaceId } = input as Record<
+    string,
+    unknown
+  >;
   const keys = Object.keys(input).length;
   if (kind === "available" && keys === 1) return { kind };
   if (cloudSignInId(workflowId)) {
@@ -27,8 +30,10 @@ export function readAddressLookup(input: unknown): CloudAddressOperation {
       (language === "en" || language === "es")
     )
       return { kind, workflowId, query, language };
-    if (kind === "validate" && keys === 3 && validSelectedText(selectedText))
-      return { kind, workflowId, selectedText };
+    if (kind === "validate" && keys === 3) {
+      if (validSelectedText(selectedText)) return { kind, workflowId, selectedText };
+      if (validPlaceId(selectedPlaceId)) return { kind, workflowId, selectedPlaceId };
+    }
   }
   throw new AppError("cloud.request_invalid", {});
 }
@@ -39,6 +44,15 @@ function validText(value: unknown): value is string {
 
 function validSelectedText(value: unknown): value is string {
   return validText(value) && Array.from(value).length <= 278;
+}
+
+function validPlaceId(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 2048 &&
+    !/[^A-Za-z0-9_-]/u.test(value)
+  );
 }
 
 export function fetchSetupAddress(
@@ -130,9 +144,12 @@ async function exchangeAddress(
   if (reply.workflowId !== input.workflowId || reply.provider !== "google")
     throw new AppError("cloud.unavailable", {});
   if (input.kind === "suggest" && Array.isArray(reply.candidates)) {
-    const candidates: { text: string }[] = [];
-    for (const candidate of reply.candidates)
-      if (validSelectedText(candidate?.text)) candidates.push({ text: candidate.text });
+    const candidates: NonNullable<CloudAddressReply["candidates"]> = [];
+    for (const candidate of reply.candidates) {
+      if (!validSelectedText(candidate?.text)) continue;
+      const { text, placeId } = candidate;
+      candidates.push(validPlaceId(placeId) ? { text, placeId } : { text });
+    }
     return { candidates };
   }
   if (input.kind === "validate" && reply.fields && typeof reply.fields === "object") {

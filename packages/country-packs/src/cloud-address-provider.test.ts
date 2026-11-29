@@ -134,6 +134,38 @@ it("uses a fresh search after Cloud refuses to validate the selection", async ()
   expect(after.workflowId).not.toBe(before.workflowId);
 });
 
+it("resolves a business by place ID and returns a partial draft to setup", async () => {
+  const placeId = "ChIJ_synthetic-1";
+  const read = vi.fn(async (operation: CloudAddressOperation): Promise<CloudAddressReply> => {
+    if (operation.kind === "available") return { available: true };
+    if (operation.kind === "suggest")
+      return { candidates: [{ text: "Corner Bistro, Valencia", placeId }] };
+    return { fields: { ...addressFields, postalCode: "" } };
+  });
+  const provider = (await cloudAddressProvider(read, () => "en", { allowPartial: true }))!;
+  const [candidate] = await provider.suggest(searchRequest);
+  expect(candidate).toEqual({
+    id: placeId,
+    label: "Corner Bistro, Valencia",
+    secondaryLabel: "Google Maps",
+  });
+  const suggestion = read.mock.calls[1]?.[0];
+  assert(suggestion?.kind === "suggest");
+  await expect(
+    provider.resolve({ ...selection, suggestionId: candidate!.id }),
+  ).resolves.toMatchObject({
+    lines: ["Main Street 2"],
+    locality: "Valencia",
+    postalCode: "",
+    countryCode: "ES",
+  });
+  expect(read).toHaveBeenLastCalledWith({
+    kind: "validate",
+    workflowId: suggestion.workflowId,
+    selectedPlaceId: placeId,
+  });
+});
+
 it("leaves the search hidden when Cloud says it is unavailable", async () => {
   const read = vi.fn(async () => ({ available: false }));
   expect(await cloudAddressProvider(read, () => "es")).toBeUndefined();

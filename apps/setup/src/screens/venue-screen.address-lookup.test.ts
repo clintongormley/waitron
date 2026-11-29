@@ -178,6 +178,41 @@ describe("the venue screen's address search", () => {
     });
   });
 
+  it("chooses a venue by keyboard and keeps the name the person typed", async () => {
+    const el = await mount({
+      addressProvider: {
+        async suggest({ query }) {
+          return query === "Corner Bistro"
+            ? [{ id: "bistro", label: "Corner Bistro, Madrid" }]
+            : [];
+        },
+        async resolve() {
+          return { ...MADRID, attribution: "Google Maps" };
+        },
+      },
+    });
+    const patches = collect(el);
+    await fillTheRest(el);
+    const field = lookup(el, "name")!;
+    field.delay = 0;
+    const input = field.shadowRoot!.querySelector("input")!;
+    await userEvent.fill(input, "Corner Bistro");
+    await expect
+      .poll(() => field.shadowRoot!.querySelector('[role="option"]')?.textContent ?? "")
+      .toContain("Corner Bistro, Madrid");
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    await expect.poll(() => value(el, "addressLine1")).toBe("Calle Mayor 1");
+    expect(lookup(el)!.appliedAttribution).toBe("Google Maps");
+    expect(patches).toEqual([]);
+    await userEvent.keyboard("{Enter}");
+    expect(patches[0]?.venue).toMatchObject({
+      name: "Corner Bistro",
+      postalCode: "28013",
+      city: "Madrid",
+      province: "Madrid",
+    });
+  });
+
   it("fills the address fields from a chosen address, and Next sends them", async () => {
     const el = await mount({ addressProvider: providerFor(MADRID) });
     const patches = collect(el);
@@ -451,6 +486,7 @@ describe("the venue screen's address search", () => {
       ["addressLine1", "addressLine2"],
       ["addressLine1", "postalCode"],
       ["addressLine1", "city"],
+      ["name", "postalCode"],
       ["registeredStreet", "registeredStreet"],
     ] as const) {
       const answers: ((address: AddressLookupResult) => void)[] = [];
@@ -467,7 +503,7 @@ describe("the venue screen's address search", () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
       await el.updateComplete;
       expect(value(el, edited), edited).toBe("Typed by hand");
-      expect(value(el, which === "addressLine1" ? "city" : "registeredCity"), edited).not.toBe(
+      expect(value(el, which === "registeredStreet" ? "registeredCity" : "city"), edited).not.toBe(
         "Madrid",
       );
       cleanupWidgets();
