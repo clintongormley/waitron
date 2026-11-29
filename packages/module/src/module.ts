@@ -783,13 +783,14 @@ export interface VenueServiceContribution {
     replacements: Readonly<Record<string, string>>,
   ): Promise<void>;
   readServiceDay(tx: Transaction, at: Date): Promise<PreparedServiceDay>;
-  /** One entry per zone named; each department's day is read once. */
+  /** Each department's day is read once. Reconciliation may omit zones with no later service due. */
   dueFloorLayouts(
     tx: Transaction,
     zones: readonly {
       zoneId: string;
       recordedOccurrence: string | null;
       recordedSetId?: string | null;
+      resetForStartedPeriod?: boolean;
     }[],
     at: Date,
     prepared?: PreparedServiceDay,

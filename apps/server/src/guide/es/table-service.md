@@ -1057,6 +1057,12 @@ indicada. Cierra el aviso y vuelve a arrastrar la mesa o a elegir **Unir con…*
 
 ## Restablecer una zona al plano de hoy {#zone-reset}
 
+Cuando empieza el siguiente servicio, el mapa coloca las mesas libres según el plano de ese
+servicio. Las mesas con clientes se quedan donde están y las que hayas retirado siguen fuera.
+Para preparar la sala con antelación, elige **Actualizar plano** cuando se ofrezca el siguiente
+plano y luego coloca las mesas para ese servicio. La distribución que prepares se conserva al
+empezar el servicio.
+
 Para deshacer los cambios de hoy en una zona, abre su menú ⋮, elige **Volver al plano …** con el nombre del plano que aparece y confirma **Restablecer**.
 
 Después de restablecer la zona, coloca las mesas libres como aparecen en el mapa.

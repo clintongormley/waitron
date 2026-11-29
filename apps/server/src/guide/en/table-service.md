@@ -995,6 +995,11 @@ Close the message and drag again or use **Join with…** again.
 
 ## Reset a zone to today's plan {#zone-reset}
 
+When the next service starts, the map puts free tables in place for that service. Tables with guests
+stay where they are, and tables you took off stay off. To set up early, choose **Update layout**
+when the next plan is offered, then arrange the tables for that service. Your early setup carries
+into the service.
+
 To undo today's changes to a zone, open its ⋮ menu, choose **Reset to … plan** for the plan named there, and confirm **Reset**.
 
 After resetting, move the free tables to match the map.
