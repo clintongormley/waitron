@@ -832,8 +832,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este motivo necesita una nota. Añádela e inténtalo de nuevo",
   },
   "adjustment.exceeds_amount": {
-    en: "That comp is more than the amount it applies to. Enter a smaller amount",
-    es: "Ese descuento es mayor que el importe al que se aplica. Introduce un importe menor",
+    en: "That is more than can come off. Enter a smaller amount",
+    es: "Es más de lo que se puede descontar. Introduce un importe menor",
   },
   "adjustment.approval_required": {
     en: "Someone who can approve this must enter their PIN",

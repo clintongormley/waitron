@@ -170,8 +170,9 @@ function extrasByKey(rows: readonly ExtraRow[], dishOf: (extra: ExtraRow) => str
  * discount given with it (its rows sharing `given_together`, but for those on lines the save
  * deletes, which go with them), under the id of its first row: keep leaves it as it was, remove
  * deletes every row of it, and edit shares a new total, no more than it was, over its rows by what
- * each held; with no answer the save is refused `adjustment.amount_on_changed_dish`, and a remove
- * or an edit by someone who may not give discounts `authorization.not_permitted`. An extra's
+ * each held; with no answer the save is refused `adjustment.amount_on_changed_dish`, an edit above
+ * that total `adjustment.exceeds_amount`, and a remove or an edit by someone who may not give
+ * discounts `authorization.not_permitted`. An extra's
  * discount follows to the fresh line's extra of the same list and product, or goes with the old
  * extra. An answer naming any other discount is ignored.
  */
@@ -315,7 +316,12 @@ export async function carryChangedDishDiscounts(
         if (answer.choice === "keep") continue;
         lowers = true;
         const cents = decimalToCents(decimal(answer.amount));
-        if (cents > total) throw invalid("changedDishDiscounts");
+        if (cents > total) {
+          throw new AppError("adjustment.exceeds_amount", {
+            requested: answer.amount,
+            available: centsToDecimal(total),
+          });
+        }
         const shares = byQuantity(
           cents,
           rows.map(({ amount }) => amount),

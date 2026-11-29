@@ -15,7 +15,8 @@ declare module "@waitron/shared" {
     "adjustment.note_required": Record<string, never>;
     /** A percentage or an amount that leaves its subject at €0.00, under a reason not offering Free. */
     "adjustment.free_not_allowed": Record<string, never>;
-    /** A discount larger than the line or bill it is taken off; amounts are decimal strings. */
+    /** A discount larger than the line or bill it is taken off, or an edit of a changed dish's
+     * amount off to more than that discount holds; amounts are decimal strings. */
     "adjustment.exceeds_amount": { requested: string; available: string };
     /** The request needs a PIN from someone `approval` names, and none was given. */
     "adjustment.approval_required": { approval: Approval["by"] };

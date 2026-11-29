@@ -397,19 +397,25 @@ it("takes 1.50 off the Half burger a Burger with 2.00 off is changed to when the
   ).toEqual([{ lineId: half.id, reduction: 150 }]);
 });
 
-it("refuses an edit raising a changed Burger's 2.00 off to 2.01, changing nothing", async () => {
+it("refuses an edit raising a changed Burger's 2.00 off to 2.01 as more than the discount, answering 409 and changing nothing", async () => {
   const { billId, dishId, twoOff } = await twoOffBurger();
   const rowsBefore = await rowsOf(venue, billId);
   const heldBefore = await heldOn(billId);
+  const refusal = {
+    code: "adjustment.exceeds_amount",
+    params: { requested: "2.01", available: "2.00" },
+  };
 
   await expect(
     saveAs(billId, dishId, burger.half, {
       changedDishDiscounts: [{ discountId: twoOff, choice: "edit", amount: "2.01" }],
     }),
-  ).rejects.toMatchObject({
-    code: "management.request_invalid",
-    params: { field: "changedDishDiscounts" },
-  });
+  ).rejects.toMatchObject(refusal);
+  expect(
+    await putOlivesOnLine(billId, {
+      changedDishDiscounts: [{ discountId: twoOff, choice: "edit", amount: "2.01" }],
+    }),
+  ).toMatchObject({ status: 409, json: refusal });
 
   expect(await rowsOf(venue, billId)).toEqual(rowsBefore);
   expect(await heldOn(billId)).toEqual(heldBefore);
