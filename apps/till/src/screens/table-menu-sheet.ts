@@ -57,6 +57,11 @@ export const tableMenuSheetStyles = css`
     padding-inline: var(--wt-space-3);
   }
 
+  /* The menu's weighing keypad reads its height. */
+  .menu-sheet::part(body) {
+    container: menu-sheet-body / size;
+  }
+
   .browsing-header .service-period {
     margin-block-end: var(--wt-space-2);
   }

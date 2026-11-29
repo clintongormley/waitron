@@ -51,12 +51,12 @@ afterEach(async () => {
 });
 
 /** The screen where the till puts an opened table: the real shell's drill box, with a notice. */
-async function inShell(offered = products) {
+async function inShell(offered = products, height = 844) {
   const { el: shell, host } = await mountWidget<TillShell>("till-shell", {
     formFactor: "phone-portrait",
     operatorName: "Ana",
   });
-  host.style.height = "844px";
+  host.style.height = `${height}px`;
   shell.style.height = "100%";
   const notice = document.createElement("p");
   notice.slot = "notices";
@@ -290,6 +290,40 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
       menuSheetBody(el)!.getBoundingClientRect().top,
     );
   });
+
+  it.each([0, 7, 14])(
+    "on a 390 × 667 phone with a notice, keeps the weighed dish's whole row above its keypad, every key in reach (dish at %i)",
+    async (place) => {
+      await page.viewport(390, 667);
+      const tapas = Array.from({ length: 14 }, (_, n) => dish(`tapa-${n}`, `Tapa ${n}`));
+      const { el } = await inShell([...tapas.slice(0, place), ham, ...tapas.slice(place)], 667);
+      await tap(el, ham.name);
+      const pad = browser(el).shadowRoot!.querySelector<TillTenderPay>("till-tender-pay")!;
+      for (let frame = 0; frame < 4; frame++) await resized(el);
+      const body = menuSheetBody(el)!;
+      const weighed = [
+        ...browser(el).shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile"),
+      ].find((tile) => tile.querySelector(".name")?.textContent === ham.name)!;
+      const row = weighed.getBoundingClientRect();
+      expect(row.top).toBeGreaterThanOrEqual(body.getBoundingClientRect().top);
+      expect(row.bottom).toBeLessThanOrEqual(pad.getBoundingClientRect().top + 1);
+
+      const root = pad.shadowRoot!;
+      const keys = [
+        ...root.querySelector("till-numeric-pad")!.shadowRoot!.querySelectorAll("wt-button"),
+        root.querySelector("wt-button.add")!,
+        root.querySelector("wt-button.cancel")!,
+      ];
+      expect(keys.length).toBeGreaterThan(10);
+      // What the keypad cannot show at once, a person scrolls to within it.
+      if (pad.scrollHeight > pad.clientHeight)
+        expect(["auto", "scroll"]).toContain(getComputedStyle(pad).overflowY);
+      for (const key of keys) {
+        key.scrollIntoView({ block: "nearest" });
+        expect(covers(key, hitAt(key)), key.textContent!.trim()).toBe(true);
+      }
+    },
+  );
 
   it("keeps the shell's header and notices above it and usable, the screen's head and dock inert", async () => {
     const { shell, el, notice } = await inShell();
