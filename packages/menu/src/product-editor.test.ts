@@ -601,6 +601,48 @@ describe("a product's and a variant's takeaway VAT rate", () => {
     ).rejects.toMatchObject({ code: "product.invalid", params: { field: "takeawayVatRate" } });
   });
 
+  describe("a product stored at a rate the area no longer offers", () => {
+    const productAt5 = async () => {
+      await seedBusinessDay(fx.db);
+      const saved = await saveNew({ ...input, takeawayVatRate: "10.00" });
+      await fx.db
+        .update(productTakeawayVatRates)
+        .set({ rate: 500 })
+        .where(eq(productTakeawayVatRates.productId, saved.id));
+      return read(saved.id);
+    };
+    const storedName = async (productId: string) =>
+      (
+        await fx.db.select({ name: products.name }).from(products).where(eq(products.id, productId))
+      )[0]!.name;
+
+    it.each([
+      ["equal to the rate sent", "5.00"],
+      ["missing", undefined],
+      ["stale, the rate sent being today's", "10.00"],
+    ])(
+      "saves its other fields with its own rate sent back, the rate it read %s, writing no rate",
+      async (_, was) => {
+        const opened: Partial<ProductEditorValue> = await productAt5();
+        expect(opened.takeawayVatRate).toBe("5.00");
+        if (was === undefined) delete opened.takeawayVatRateWas;
+        else opened.takeawayVatRateWas = was;
+        await save(opened.id!, { ...opened, name: "Coffee renamed" });
+        expect(await ownRows(opened.id!)).toEqual([{ startsOn: null, rate: 500 }]);
+        expect(await storedName(opened.id!)).toBe("Coffee renamed");
+      },
+    );
+
+    it("still refuses a change to a rate the area does not offer", async () => {
+      const opened = await productAt5();
+      await save(opened.id, { ...opened, takeawayVatRate: "10.00" }, day);
+      const changed = await read(opened.id);
+      await expect(
+        save(opened.id, { ...changed, takeawayVatRate: "5.00" }, day),
+      ).rejects.toMatchObject({ code: "product.invalid", params: { field: "takeawayVatRate" } });
+    });
+  });
+
   it("refuses a body still naming the retired takeaway VAT class", async () => {
     for (const takeawayVatClass of ["general", null])
       await expect(saveNew({ ...input, takeawayVatClass })).rejects.toMatchObject({

@@ -290,8 +290,6 @@ async function saveTakeawayVatRate(
   venue: Parameters<typeof readVenueVatRates>[1],
 ): Promise<void> {
   if (sent === was) return;
-  const rates = sent === null ? undefined : await readVenueVatRates(tx, venue);
-  if (sent !== null) checkPickableTakeawayVatRate(sent, rates!);
   const own = (await readOwnTakeawayVatSchedules(tx, [productId])).get(productId);
   // Without a dated row every day has the one rate, so no day is needed to know today's.
   let day: string | undefined;
@@ -308,6 +306,9 @@ async function saveTakeawayVatRate(
       field: "takeawayVatRate",
       rate: today,
     });
+  // Checked only here, so a rate that has left the pick list can still be sent back untouched.
+  const rates = sent === null ? undefined : await readVenueVatRates(tx, venue);
+  if (sent !== null) checkPickableTakeawayVatRate(sent, rates!);
   day ??= await rateDay();
   if (sent === null) await followParentTakeawayVatRate(tx, productId, day);
   else await setTakeawayVatRateFrom(tx, productId, day, sent, rates);
