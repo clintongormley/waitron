@@ -4,6 +4,8 @@ import type {
   InvoiceRecipientDetail,
   TillInvoiceDetailsScreen,
 } from "../widgets/invoice-details-screen.js";
+import { RECIPIENT_REFUSAL_FIELDS } from "../widgets/invoice-details-fields.js";
+import { invoiceDeliveryRefusalOf } from "./ticket-delivery.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 
@@ -55,32 +57,24 @@ export function renderInvoiceDetails(view: InvoiceDetailsView) {
   ></till-invoice-details-screen>`;
 }
 
-const RECIPIENT_FIELDS = [
-  "taxId",
-  "identifierType",
-  "identifierCountryCode",
-  "legalName",
-  "address",
-];
-
 /** What a refused save says, and the field it is shown under ("" for the message above the foot). */
 export function invoiceRefusalOf(error: unknown): {
-  code: unknown;
+  code?: string;
   message: string;
   field: string;
 } {
-  const { code, field } = (error ?? {}) as { code?: unknown; field?: unknown };
+  const { code, field } = invoiceDeliveryRefusalOf(error);
   if (code === "invoice_delivery.printer_invalid")
     return { code, message: t("invoice.delivery_printer_changed"), field: "printer" };
   if (code === "management.request_invalid" && field === "delivery.recipient")
     return { code, message: t("invoice.email_invalid"), field: "email" };
   return {
     code,
-    message: codeMessage(typeof code === "string" ? code : "server.internal"),
+    message: codeMessage(code ?? "server.internal"),
     field:
       code === "invoice.recipient_invalid" &&
-      typeof field === "string" &&
-      RECIPIENT_FIELDS.includes(field)
+      field !== undefined &&
+      RECIPIENT_REFUSAL_FIELDS.includes(field)
         ? field
         : "",
   };

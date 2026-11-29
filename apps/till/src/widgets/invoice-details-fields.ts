@@ -86,13 +86,18 @@ const SEARCH_FILLS: ReadonlySet<string> = new Set([
   "province",
 ]);
 
-const REFUSABLE_FIELDS: ReadonlySet<string> = new Set([
+/** The fields a recipient refusal (`invoice.recipient_invalid`) may name. */
+export const RECIPIENT_REFUSAL_FIELDS: readonly string[] = [
   "taxId",
   "identifierType",
   "identifierCountryCode",
-  "countryCode",
   "legalName",
   "address",
+];
+
+const REFUSABLE_FIELDS: ReadonlySet<string> = new Set([
+  ...RECIPIENT_REFUSAL_FIELDS,
+  "countryCode",
   "email",
   "printer",
 ]);
