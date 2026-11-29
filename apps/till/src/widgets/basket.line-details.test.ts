@@ -865,6 +865,9 @@ describe("editing a row through the dish options panel", () => {
       await picker.updateComplete;
       expect(input.value).toBe("No salt/Sauce separately");
       expect(save(picker)!.disabled).toBe(true);
+      await userEvent.keyboard(" ");
+      await picker.updateComplete;
+      expect(save(picker)!.disabled).toBe(true);
       await userEvent.click(tile(picker, "label-doneness-medium"));
       await picker.updateComplete;
       await userEvent.click(save(picker)!);
@@ -1021,6 +1024,7 @@ describe("editing a row through the dish options panel", () => {
   it("a sent row's note keeps its line breaks", async () => {
     const { picker } = await sentRow("No salt\nSauce separately");
     const note = [...picker.shadowRoot!.querySelectorAll<HTMLElement>(".recorded-value")].at(-1)!;
+    expect(getComputedStyle(note).whiteSpace).toBe("pre-line");
     expect(note.innerText).toBe("No salt\nSauce separately");
   });
 

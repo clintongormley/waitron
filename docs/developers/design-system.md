@@ -1467,7 +1467,8 @@ The panel is a `wt-dialog full-screen` holding a `wt-full-screen-panel`. Its `wt
 menu price as the subtitle; an opened row is headed by the size now picked, named as the order row
 writes it (“Staff soup (Cup)”, then “Staff soup (Bowl)” once Bowl is tapped), over the price of one
 portion of that size, or, for a dish not sold by the unit, over the row's amount as saved and then
-the price per unit (“0.350 kg · €16.50/kg”); a set menu's dish shows the folder's price instead (“Included” or
+the price per unit (“0.350 kg · €16.50/kg”); on a row the box prices inside a set menu only the name
+follows: the line under it stays what the row added when the panel opened, until Save; a set menu's dish shows the folder's price instead (“Included” or
 “+€5.00”). The groups follow one under another. Each is a `role="group"` named “Doneness, Choose
 one”, headed by its name (`lg`, bold) at the start and its rule (`sm`, muted) at the end, from
 `choiceRule` (`apps/till/src/state/choice-rule.ts`): Choose one for an options list, the sizes or an

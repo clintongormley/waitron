@@ -883,7 +883,7 @@ export class TillModifierPicker extends LitElement {
       onNoteChange: (note) => {
         if (!this.isConnected || !this.active) return;
         const saved = this.initialSelections?.note ?? "";
-        this.note = note === noteOnOneLine(saved) ? saved : note;
+        this.note = note.trim() === noteOnOneLine(saved) ? saved : note;
         this.#scope?.changed();
       },
       afterNote:
