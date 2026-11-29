@@ -288,7 +288,7 @@ describe("Customer menu page", () => {
   });
 
   it.each([
-    { width: 390, size: "small", listWidth: 84, detailWidth: (160 * 4) / 3 },
+    { width: 390, size: "small", listWidth: 60, detailWidth: (160 * 4) / 3 },
     { width: 390, size: "large", listWidth: 94, detailWidth: 390 },
     { width: 1440, size: "small", listWidth: 60, detailWidth: (160 * 4) / 3 },
     { width: 1440, size: "large", listWidth: 240, detailWidth: (320 * 4) / 3 },
@@ -321,6 +321,11 @@ describe("Customer menu page", () => {
       } else {
         expect.soft(list.left).toBeGreaterThan(heading.right);
         expect.soft(list.top).toBeCloseTo(heading.top, 0);
+        if (width === 1440) {
+          expect
+            .soft(heading.top)
+            .toBeCloseTo(bread!.querySelector(".dish-heading")!.getBoundingClientRect().top, 0);
+        }
       }
       await page.getByRole("button", { name: "Roast pepper", exact: true }).click();
       const photo = customer.shadowRoot!.querySelector<HTMLImageElement>(".detail-lead img")!;
@@ -370,6 +375,25 @@ describe("Customer menu page", () => {
     } finally {
       await session.send("Fetch.disable");
     }
+  });
+
+  it("keeps normal row spacing when a desktop Large row has no photos", async () => {
+    await page.viewport(1440, 900);
+    const { menu } = published();
+    const section = menu.members[1]!;
+    if (section.kind !== "section") throw new Error("Expected a menu section");
+    section.members.push(
+      ...["Salad", "Rice", "Beans", "Olives"].map((name) => ({ ...section.members[1]!, name })),
+    );
+    const { customer } = await openMenu(menu, "light", true);
+    const dishes = customer.shadowRoot!.querySelectorAll(".dish");
+    const rowGap = () =>
+      dishes[3]!.querySelector(".dish-heading")!.getBoundingClientRect().top -
+      dishes[2]!.getBoundingClientRect().bottom;
+    const withPhotos = rowGap();
+    customer.photos = "none";
+    await customer.updateComplete;
+    expect(withPhotos).toBeCloseTo(rowGap(), 0);
   });
 
   it("shows the declared-allergen notice below a divider on a dish without a photo", async () => {

@@ -244,7 +244,7 @@ export const customerMenuPageStyles = [
       aspect-ratio: 1;
     }
     :host([photos="small"]) .dish img {
-      inline-size: min(84px, 22cqi);
+      inline-size: min(60px, 18cqi);
     }
     .detail-lead:has(img) {
       --detail-photo-height: 320px;
@@ -411,13 +411,15 @@ export const customerMenuPageStyles = [
       :host([photos="small"]) .dish:has(> img) {
         grid-template-columns: minmax(0, 1fr) auto;
       }
-      :host([photos="small"]) .dish img {
-        inline-size: 60px;
+      :host([photos="large"]) .members:has(> .dish > img) {
+        /* An empty photo row still has two gaps between captions. */
+        row-gap: calc(var(--wt-space-5) / 2);
       }
       :host([photos="large"]) .members:has(> .dish > img) > .dish {
         grid-row: span 2;
         grid-template-rows: auto auto;
         grid-template-rows: subgrid;
+        row-gap: inherit;
       }
       :host([photos="large"]) .members:has(> .dish > img) > .dish > div {
         grid-row: 2;
