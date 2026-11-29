@@ -40,6 +40,11 @@ export class TillBillNameDialog extends LitElement {
         max-width: calc(100% - 2 * var(--wt-space-3));
       }
 
+      wt-top-bar::part(subtitle) {
+        text-wrap: wrap;
+        overflow-wrap: anywhere;
+      }
+
       wt-foot-button-bar {
         --wt-foot-padding-inline: var(--wt-space-3);
       }
