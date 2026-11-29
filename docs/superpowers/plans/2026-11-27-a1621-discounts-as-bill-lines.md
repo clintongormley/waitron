@@ -1329,7 +1329,7 @@ Remove route. Everything 1–6b built becomes live for whole-bill discounts. A C
 before it is paid keeps its discounts removable until the guest pays, and its invoice reopens it
 briefly to write them (D23, the owner's answer). A cancel refused because a part-paid bill would come
 to less than its money lists the discounts to remove (D12). The till opens 6b's Check the discount
-sheet from the four requests 6b left showing the code's words: a table split (bringing its panel
+sheet from the four requests 6b left without it: a table split (bringing its panel
 back as Move dishes does), a draft discard (reading the raw error, not `asRefusal`, which drops the
 discounts list), moving a whole bill and Keep as tip. The Remove route answers a repeated Remove of
 a discount already removed as done, since the till resends an unanswered Remove. Owner lands. About five hours, in five
