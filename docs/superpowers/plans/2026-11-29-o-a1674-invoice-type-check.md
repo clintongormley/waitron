@@ -171,7 +171,14 @@ did. Task 1 is about 60 server and 60 till product lines plus about 350 test lin
 Task 2 removes about 200 product lines and rewrites the hold's tests, roughly 2 hours. It takes the
 full `/finish-branch` wave with two Codex run-it reviews. **The owner lands it.**
 
-## Questions for the watcher
+## The watcher's answers (cleared 29 November, 23:05)
+
+1. **Pay for items under a full invoice:** in items mode Pay hides the full-invoice line and shows
+   one line saying the items get a receipt of their own. The check still compares the source bill.
+   This is part of task 1.
+2. **An absent field** is not compared on the box; the till's types require it and its tests pin it.
+
+## Questions the watcher answered
 
 1. **Pay for items under a full invoice.** Pay draws the full-invoice line in items mode
    (`widgets/bill-pay-dialog.ts:1240` hides it only for paying by shares), but the items' new bill is
