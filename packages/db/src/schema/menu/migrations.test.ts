@@ -464,6 +464,7 @@ describe("the menu tables carry no taxpayer column", () => {
 
     expect(checks).toEqual({
       customer_menu_styles_appearance_ck: `json_valid("customer_menu_styles"."appearance") and json_type("customer_menu_styles"."appearance") = 'object'`,
+      menus_customer_print_preferences_ck: `json_valid("menus"."customer_print_preferences") and json_type("menus"."customer_print_preferences") = 'object'`,
       menus_home_order_ck: `"menus"."home_order" in ('home_first', 'menu_first')`,
       menus_kind_ck: `"menus"."kind" in ('menu', 'set_menu')`,
       menus_online_photos_ck: `"menus"."online_photos" in ('none', 'small', 'large')`,
