@@ -222,6 +222,16 @@ export function createCloudClientSignIn({
     async setupSignInAvailable() {
       return options.signIn?.setup === true && (await readState())?.version === 4;
     },
+    async setupStaffEmailStatus(
+      binding: CloudSignInBinding,
+    ): Promise<{ status: "available" | "unavailable" | "expired" }> {
+      const state = await signInState();
+      const attempt = state.attempt;
+      if (attempt?.kind !== "setup") return { status: "unavailable" };
+      if (!sameBinding(attempt, binding)) throw new AppError("cloud.binding_conflict", {});
+      if (Date.parse(attempt.expiresAt) <= Date.now()) return { status: "expired" };
+      return { status: provisionalSetupAttempt(state, binding) ? "available" : "unavailable" };
+    },
     async setupAddressLookup(
       binding: CloudSignInBinding,
       input: Parameters<typeof fetchSetupAddress>[1] | undefined,

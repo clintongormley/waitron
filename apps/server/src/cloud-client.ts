@@ -502,6 +502,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     setupSignInAvailable: signIn.setupSignInAvailable,
     addressLookup: services.addressLookup,
     setupAddressLookup: signIn.setupAddressLookup,
+    setupStaffEmailStatus: signIn.setupStaffEmailStatus,
     publishSetupSignIn: signIn.publishSetupSignIn,
     readSetupAdmin: signIn.readSetupAdmin,
     clearSetupAdmin: signIn.clearSetupAdmin,

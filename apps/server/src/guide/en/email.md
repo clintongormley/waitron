@@ -56,6 +56,10 @@ In Prepare on a test box, sign in to Waitron Cloud and tick **Send staff email t
 Cloud** on the email step. Leave the mail server blank and continue. Once the box restarts and
 connects, Cloud can send staff invitations, password-reset links and email-change codes.
 
+If the box could not check Cloud staff email, choose **Try again**. If it asks you to sign in again,
+choose **Sign in to Waitron Cloud** and continue from the venue details. You can also enter and
+test your mail server settings on the email step.
+
 If you choose Cloud and leave the mail server blank, Cloud also sends account security notices,
 role change notices and the warning to a staff member's previous address when someone else
 changes it in **Users**. Managers with an email address can also receive box alerts about low
@@ -66,7 +70,7 @@ in **System → Email**.
 
 If you have already set up a paired Prepare test box, open **System → Email** and choose
 **Enable Cloud staff email**. Sign in and approve in Cloud, then return to the box and choose
-**Check Cloud staff email**. Use these steps if setup could not confirm Cloud staff email.
+**Check Cloud staff email**. If setup could not confirm Cloud staff email, open **System → Email** from the done screen.
 If Cloud approval is unavailable, use **Set up mail server**. Choose **Sign in as an administrator**
 first if the page offers it.
 

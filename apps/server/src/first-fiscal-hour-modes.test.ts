@@ -198,6 +198,7 @@ it("owned development Live saves its durable hour and marks the matching Cloud s
       origin: "https://box.test",
       connection: {
         setupAddressLookup: async () => ({ available: false }),
+        setupStaffEmailStatus: async () => ({ status: "unavailable" }),
         readSetupAdmin: async () => {
           throw new Error("no held administrator");
         },

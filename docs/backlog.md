@@ -1191,6 +1191,10 @@ Android Chrome controls are UNVERIFIED / NOT RUN; historical constraint failure 
   already notify the old address) and break-glass changes; grouping a burst.
   [Detail](backlog/box.md#a-venue-preparing-to-go-live-sends-real-email-through-smtp-owner-2026-10-03--open)
 
+- **A1662. Suggest addresses from the venue name in setup.** In the venue step, offer address
+  suggestions from the venue's name as well as the street. Check what Waitron Cloud can return
+  before changing the setup screen.
+
 - **A venue on Microsoft 365 uses its own mail server (owner, 2026-11-23).**
   From the end of December 2026 Microsoft switches off password sign-in for sending mail by
   default, so a saved password stops working; support "Sign in with Microsoft" for the venue's

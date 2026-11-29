@@ -121,6 +121,8 @@ export interface RegisteredAddressDraft extends RegisteredAddressParts {
   sameAsVenue: boolean;
 }
 
+export type CloudStaffEmailStatus = "available" | "unavailable" | "expired";
+
 export interface ProvisionBody {
   demoVenueNameSource?: "automatic" | "custom";
   registeredAddress?: RegisteredAddressDraft;
@@ -591,6 +593,10 @@ export class SetupApi {
       prepare: true,
       admin,
     });
+  }
+
+  cloudStaffEmailStatus(tab: string): Promise<{ status: CloudStaffEmailStatus }> {
+    return this.#request("/setup-api/cloud/sign-in/staff-email", "POST", { tab });
   }
 
   cloudAddressLookup(tab: string, operation: CloudAddressOperation): Promise<CloudAddressReply> {

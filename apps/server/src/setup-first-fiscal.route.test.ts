@@ -286,6 +286,7 @@ it.each([false, true])(
         connection: {
           setupSignInAvailable: async () => true,
           setupAddressLookup: async () => ({ available: false }),
+          setupStaffEmailStatus: async () => ({ status: "unavailable" }),
           startSignIn: async () => ({}),
           returnSignIn: async () => {},
           publishSetupSignIn: async () => {},

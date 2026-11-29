@@ -5,6 +5,19 @@ export const venueEn = {
   "email.show_password": "Show password",
   "email.hide_password": "Hide password",
   "email.heading": "Set up email",
+  "email.cloud_checking": "Checking Cloud staff email…",
+  "email.cloud_expired":
+    "Your Cloud sign-in is no longer available here. Sign in to Waitron Cloud again to restart from the venue details, or set up your mail server below.",
+  "email.cloud_failed":
+    "The box could not check Cloud staff email. Try again or set up your mail server below.",
+  "email.cloud_not_configured":
+    "Cloud sign-in is unavailable on this box. Set up your mail server below.",
+  "email.cloud_signed_out":
+    "Sign in to Waitron Cloud to use it for staff email and restart from the venue details, or set up your mail server below.",
+  "email.cloud_unavailable":
+    "Cloud staff email is unavailable for this setup. Set up your mail server below. After setup, check Cloud staff email in System → Email.",
+  "email.cloud_retry": "Try again",
+  "email.cloud_sign_in": "Sign in to Waitron Cloud",
   "email.cloud_staff_email": "Send staff email through Waitron Cloud",
   "email.cloud_staff_email_detail":
     "To use Cloud for staff invitations, password resets, email-change codes and selected notices, leave the mail server, sender email, username and password blank. If you set up your own mail server, Waitron uses it for those messages.",
@@ -279,6 +292,19 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "email.show_password": "Mostrar contraseña",
   "email.hide_password": "Ocultar contraseña",
   "email.heading": "Configura el correo electrónico",
+  "email.cloud_checking": "Comprobando el correo del personal en Cloud…",
+  "email.cloud_expired":
+    "Tu sesión de Cloud ya no está disponible aquí. Vuelve a iniciar sesión en Waitron Cloud para retomar la configuración desde los datos del local o configura tu servidor de correo abajo.",
+  "email.cloud_failed":
+    "El servidor no ha podido comprobar el correo del personal en Cloud. Vuelve a intentarlo o configura tu servidor de correo abajo.",
+  "email.cloud_not_configured":
+    "No se puede iniciar sesión en Cloud en este servidor. Configura tu servidor de correo abajo.",
+  "email.cloud_signed_out":
+    "Inicia sesión en Waitron Cloud para usar el correo del personal y retomar la configuración desde los datos del local, o configura tu servidor de correo abajo.",
+  "email.cloud_unavailable":
+    "El correo del personal en Cloud no está disponible durante esta configuración. Configura tu servidor de correo abajo. Después, comprueba el correo del personal en Cloud en Sistema → Correo.",
+  "email.cloud_retry": "Volver a intentar",
+  "email.cloud_sign_in": "Iniciar sesión en Waitron Cloud",
   "email.cloud_staff_email": "Enviar el correo del personal a través de Waitron Cloud",
   "email.cloud_staff_email_detail":
     "Para usar Cloud para las invitaciones al personal, los enlaces para restablecer contraseñas, los códigos de cambio de correo y algunos avisos, deja en blanco el servidor, el correo del remitente, el nombre de usuario y la contraseña. Si configuras tu propio servidor de correo, Waitron lo usa para esos mensajes.",

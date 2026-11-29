@@ -17,6 +17,7 @@ import {
   SMTP_TEST_CODES,
   type SmtpTestCode,
   type EmailSettingsDraft,
+  type CloudStaffEmailStatus,
 } from "../api/client.js";
 import { dispatchSetupGoto, dispatchSetupPatch } from "../events.js";
 import { t, format, currentLocale } from "../i18n/t.js";
@@ -28,6 +29,16 @@ type Field = keyof EmailSettingsDraft;
 const fields = ["server", "port", "encryption", "user", "password", "from"] as const;
 type Values = Record<Field, string>;
 type EmailDraft = Values & { staffEmail: boolean };
+export type CloudStaffEmailCheck =
+  CloudStaffEmailStatus | "checking" | "failed" | "not-configured" | "signed-out";
+const cloudStaffEmailMessage = {
+  checking: "email.cloud_checking",
+  expired: "email.cloud_expired",
+  failed: "email.cloud_failed",
+  "not-configured": "email.cloud_not_configured",
+  "signed-out": "email.cloud_signed_out",
+  unavailable: "email.cloud_unavailable",
+} as const;
 
 @customElement("setup-email-screen")
 export class SetupEmailScreen extends LitElement {
@@ -62,7 +73,8 @@ export class SetupEmailScreen extends LitElement {
   ];
   @property({ attribute: false }) email?: EmailSettingsDraft;
   @property() errorMessage?: string;
-  @property({ attribute: false }) cloudStaffEmailAvailable?: boolean;
+  @property({ attribute: false }) cloudStaffEmailCheck?: CloudStaffEmailCheck;
+  @property({ attribute: false }) retryCloudStaffEmail?: () => void;
   @property({ type: Boolean }) cloudStaffEmail = false;
   @property() adminEmail = "";
   @property() mode: "live" | "prepare" = "live";
@@ -158,7 +170,7 @@ export class SetupEmailScreen extends LitElement {
   #canSkipMailServer(): boolean {
     const { server, from, user, password } = this.values;
     return (
-      this.cloudStaffEmailAvailable === true &&
+      this.cloudStaffEmailCheck === "available" &&
       this.staffEmail &&
       !server.trim() &&
       !from.trim() &&
@@ -242,8 +254,8 @@ export class SetupEmailScreen extends LitElement {
     if (!this.isConnected || !this.#canContinue()) return;
     dispatchSetupPatch(this, {
       email: this.#canSkipMailServer() ? undefined : this.#settings(),
-      ...((this.cloudStaffEmailAvailable || this.cloudStaffEmail) && {
-        cloudStaffEmail: this.cloudStaffEmailAvailable !== false && this.staffEmail,
+      ...((this.cloudStaffEmailCheck === "available" || this.cloudStaffEmail) && {
+        cloudStaffEmail: this.cloudStaffEmailCheck !== "unavailable" && this.staffEmail,
       }),
     });
     this.#baseline = { ...this.values, staffEmail: this.staffEmail };
@@ -298,14 +310,37 @@ export class SetupEmailScreen extends LitElement {
           : this.#feedback.shows("form")
             ? (this.errorMessage ?? "")
             : "";
+    const cloudCheck = this.cloudStaffEmailCheck;
     return html`<h1>${t("email.heading")}</h1>
       <p class="intro">
         ${format(skipMailServer ? "email.intro_optional" : "email.intro", {
           recipient: this.adminEmail,
         })}
       </p>
+      <div aria-live="polite" data-test="cloud-staff-email-status">
+        ${cloudCheck && cloudCheck !== "available" ? html`<p class="cloud-detail">${t(cloudStaffEmailMessage[cloudCheck])}</p>` : nothing}
+      </div>
       ${
-        this.cloudStaffEmailAvailable
+        cloudCheck === "failed"
+          ? html`<wt-button
+              class="cloud-detail"
+              variant="secondary"
+              data-test="retry-cloud-staff-email"
+              @click=${() => this.retryCloudStaffEmail?.()}
+              >${t("email.cloud_retry")}</wt-button
+            >`
+          : cloudCheck === "expired" || cloudCheck === "signed-out"
+            ? html`<wt-button
+                class="cloud-detail"
+                variant="secondary"
+                data-test="sign-in-cloud-staff-email"
+                @click=${() => dispatchSetupGoto(this, "cloud-sign-in")}
+                >${t("email.cloud_sign_in")}</wt-button
+              >`
+            : nothing
+      }
+      ${
+        cloudCheck === "available"
           ? html`<label class="cloud-choice" for="cloud-staff-email">
                 <input
                   id="cloud-staff-email"

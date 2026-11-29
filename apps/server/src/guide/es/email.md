@@ -64,6 +64,10 @@ marca **Enviar el correo del personal a través de Waitron Cloud**. Deja el serv
 en blanco y continúa. Cuando el servidor se reinicie y se conecte, Cloud podrá enviar invitaciones
 al personal, enlaces para restablecer contraseñas y códigos de cambio de correo.
 
+Si el servidor no ha podido comprobar el correo del personal en Cloud, pulsa **Volver a intentar**.
+Si te pide que vuelvas a iniciar sesión, pulsa **Iniciar sesión en Waitron Cloud** y continúa desde
+los datos del local. También puedes introducir y probar los ajustes de tu servidor de correo en ese paso.
+
 Si eliges Cloud y dejas en blanco el servidor de correo, Cloud también envía los avisos sobre
 cambios de seguridad de la cuenta y de roles, y el aviso a la dirección anterior cuando otra
 persona cambia el correo de un miembro del personal en **Usuarios**. Los encargados con correo
@@ -75,8 +79,8 @@ alertas del servidor por correo.
 
 Si ya has configurado y vinculado un servidor de pruebas en Preparación, abre **Sistema → Correo**
 y pulsa **Activar el correo del personal en Cloud**. Inicia sesión y aprueba el correo en Cloud.
-Luego vuelve al servidor y pulsa **Comprobar el correo del personal en Cloud**. Sigue estos pasos
-si la configuración no pudo confirmar el correo del personal en Cloud. Si la aprobación en Cloud
+Luego vuelve al servidor y pulsa **Comprobar el correo del personal en Cloud**. Si la configuración no pudo confirmar el correo del personal en Cloud, abre **Sistema → Correo**
+desde la pantalla de fin de configuración. Si la aprobación en Cloud
 no está disponible, pulsa **Configurar servidor de correo**. Si la página ofrece
 **Iniciar sesión como administrador**, pulsa primero ese botón.
 

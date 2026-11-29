@@ -124,6 +124,7 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
           origin: "https://box.test",
           connection: {
             setupAddressLookup: async () => ({ available: false }),
+            setupStaffEmailStatus: async () => ({ status: "unavailable" }),
             readSetupAdmin: async () => {
               throw new Error("no held administrator");
             },
@@ -1034,6 +1035,7 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
           origin: "https://box.test",
           connection: {
             setupAddressLookup: async () => ({ available: false }),
+            setupStaffEmailStatus: async () => ({ status: "unavailable" }),
             readSetupAdmin: async () => {
               throw new Error("no held administrator");
             },
@@ -1079,6 +1081,7 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
           origin: "https://box.test",
           connection: {
             setupAddressLookup: async () => ({ available: false }),
+            setupStaffEmailStatus: async () => ({ status: "unavailable" }),
             readSetupAdmin: async () => {
               throw new Error("no held administrator");
             },
