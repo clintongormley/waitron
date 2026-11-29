@@ -25,9 +25,12 @@ Service steps and their editor go in slice 3. Reuse the course settings and `ord
   in **Fire the {course}** and **Marchar {course}**. Keep the amber icon, Fire rank and buttons.
   When a linked tile has several due reminders, use the earliest due one for both name and age.
   Use `jobMinuteStart` for elapsed floor minutes, the existing clock time in Current orders and
-  the name alone in the order status pin. Test the named floor job and elapsed minutes in
-  `floor-look.test.ts`, `till-floor-screen.signals.test.ts` and `till-floor-screen.map-look.test.ts`.
-  Test the named row and its snooze action in `till-table-order-screen.current-orders.test.ts`.
+  the name alone in the order status pin. Keep naming and minutes in `release-reminder.ts` and
+  `floor-look.ts`. Change only a few lines in `till-floor-screen.ts` within its 3,250-line cap.
+  `release-reminder.test.ts` checks configured names in both languages and the unnamed fallback.
+  `floor-look.test.ts` checks due-time minutes and the earliest due reminder on linked tables.
+  `till-floor-screen.signals.test.ts` checks that the floor shows the named job.
+  `till-table-order-screen.current-orders.test.ts` checks the named row and its snooze action.
 - [ ] Run the focused server and till files above, `line-service-operations.test.ts` for completion
   by cancellation, and the guide checks. Check the affected views at phone and till widths in
   EN/ES and both themes. Update both Table service and Kitchen service guides and the A1650
