@@ -237,3 +237,36 @@ it("leaves out the charge of a new set menu that replaces a saved one and holds 
   expect(display.menus.map(({ key, saved }) => [key, saved])).toEqual([["menu-new", false]]);
   expect(Number(newOrderAmount([soup], display))).toBe(0);
 });
+
+it("leaves out the charge of a new set menu tied to a sent dish it gives no place, or to none of the order", () => {
+  const main = newDish("main", "12.00");
+  const unplacedBravas = {
+    lineId: "bravas",
+    ...inMenu(0),
+    setMenu: { key: "menu-new", place: null },
+  };
+  const quote = newMenuQuote("14.00", [
+    unplacedBravas,
+    { draftLineId: "main", portion: 0, ...inMenu(1) },
+  ]);
+  const bravas = sentDish("bravas", 1, "8.00");
+  const display = tableSetMenuBill({ total: "8.00" }, [bravas], [main], quote, [], () => "");
+  expect(display.other.map(({ unsent, place }) => [unsent, place])).toEqual([
+    [false, { key: "menu-new", place: null }],
+  ]);
+  expect(Number(newOrderAmount([main], display))).toBe(0);
+
+  const bread = newDish("bread", "2.50");
+  const breadQuote = newMenuQuote("16.50", [
+    {
+      draftLineId: "bread",
+      portion: 0,
+      quantity: "1.000",
+      charge: "2.50",
+      setMenu: null,
+      extras: [],
+    },
+  ]);
+  const shown = tableSetMenuBill({ total: "0.00" }, [], [bread], breadQuote, [], () => "");
+  expect(Number(newOrderAmount([bread], shown))).toBe(2.5);
+});

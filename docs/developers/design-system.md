@@ -1374,7 +1374,7 @@ count after a " · " hidden from screen readers. The sheet's foot holds Last add
 button (`[data-menu-foot]`) that reads "Order" alone while the New order is empty and otherwise adds
 `table.menu_foot_new`, such as **Order 5 new · €36.50**: the item count, and what the New order
 comes to (`newOrderAmount`: each row at the price it shows, plus the charge of each new set menu
-whose dishes are all New order rows, since no row carries it). The
+that holds at least one New order row and no other dish, since no row carries it). The
 foot only shows Order; nothing is sent from the sheet. While the weighing keypad is up, the sheet
 hides its foot. A table opens
 on Order when the bill on screen has sent lines and on Menu otherwise; a bill switch shows Menu;

@@ -284,18 +284,23 @@ export function tableSetMenuBill(
 }
 
 /** What a New order's lines come to: each at the price its row shows, plus the charge of each new
- * set menu whose dishes are all among these lines, since no row carries it. */
+ * set menu that holds at least one of these lines and no other dish, since no row carries it. */
 export function newOrderAmount(
   lines: readonly OrderLine[],
   bill: TableSetMenuBill | undefined,
 ): Decimal {
   const ordered = new Set<OrderLine | undefined>(lines);
-  const own = (bill?.menus ?? []).filter(
-    ({ saved, places }) =>
-      !saved && places.every(({ dishes }) => dishes.every(({ line }) => ordered.has(line))),
-  );
+  const own = new Set<string>();
+  const shared = new Set<string>();
+  const menus = bill?.menus ?? [];
+  const dishes = menus.flatMap(({ places }) => places.flatMap(({ dishes }) => dishes));
+  for (const { line, place } of [...dishes, ...(bill?.other ?? [])]) {
+    if (place !== null) (ordered.has(line) ? own : shared).add(place.key);
+  }
   return sumDecimals([
     ...lines.map((line) => bill?.draft.get(line)?.amount ?? draftLinePrice(line)),
-    ...own.map(({ amount }) => amount),
+    ...menus
+      .filter(({ key, saved }) => !saved && own.has(key) && !shared.has(key))
+      .map(({ amount }) => amount),
   ]);
 }
