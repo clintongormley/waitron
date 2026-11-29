@@ -326,34 +326,7 @@ the existing recipient checks and F1 series selection remain in place.
 manual-remedy confirmation and current business-invoice delivery qualification as separate work.
 Future structured B2B integration has its own entry above. F3 conversion is decided against
 (2026-11-28, [design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md), D6): a full invoice for a past ticket credits the ticket with a negative
-F2 and issues an F1, in the design's lane A plan. F1's correction path is CORRECT-FULL-INVOICE ([plan](../superpowers/plans/2026-11-25-correct-full-invoice.md)): it is built in full,
-PR 5 (the till) the last: among its parts, a cancelled dish's money goes on the corrective (PR 2b), and a line given
-back in part prints with no quantity and no unit price (PR 3). The corrective goes out once, when it is filed, and the give-back form's
-way is worked out on the till that pressed Give back from the previous way. That is found by going
-back through the earlier correctives of the same invoice, the one filed last first: a corrective's
-way is the last attempt to deliver it that went out, copies such as a reprint left out, else the
-last one tried, leaving out the attempt its filing made; else the way its correction stored; one
-with neither is passed over. With none, it is how the invoice went. From it: email to that address
-when the previous way was email and the box can email now; that way's printer, A4 or receipt, when
-the till may print receipts and is offered it; for an A4 way, else the till's own A4 printer;
-otherwise the till's receipt printer, and otherwise not at all (the till may not print receipts or
-has no receipt printer). Since PR 4a-choice, staff can choose another printer or email address on the give-back form,
-and since PR 4b the way is stored on the correction at the press: the one staff chose, or, when they
-keep the form's way, that way, so a later filing uses it whichever till files the corrective and
-whenever (a late card answer, the background check, a refund finished from Find a bill's Refunds
-under way, File now), while the box can still send email or that printer is still on and not
-deleted; otherwise nothing is sent and the box tries to record a failed attempt (keeping the filing
-if that fails too); once one is recorded, the dashboard shows the corrective as not delivered. It also tries to when
-sending threw or no way was stored, but records none for a receipt print the receipt path does not
-queue (`"exists"`, `"not_queued"`). Nothing falls back at filing to the way the original invoice went (owner,
-2026-11-29: "Always offer a choice of destination for the invoice in the moment if sending, using
-the previous value as the default"; "We don't need to remember the original way, just the previous
-way. So if it is issued in an automated fashion when nobody is there and the previous way is no
-longer available, then create an alert"). Since PR 5, Find a bill offers a corrective invoice
-the full invoice's delivery block, email included, and Money back under way's end screen says how the
-corrective invoice went. The end screen does not say "A corrective receipt (−{amount}) is
-printing.", because the till cannot know it is true; "Its corrective receipt can be printed from
-Find a bill." stays (the watcher, 2026-11-29, on the owner's answer 3).
+F2 and issues an F1, in the design's lane A plan. F1's correction path is CORRECT-FULL-INVOICE ([plan](../superpowers/plans/2026-11-25-correct-full-invoice.md)).
 
 ## When the business e-invoicing regime starts
 
@@ -1348,6 +1321,30 @@ cash correction prints its receipt and a card one does not
 ([plan](../superpowers/plans/2026-11-24-give-money-back.md), D14).
 _2026-11-15 (A1407): a replacement corrective's first till reprint is its original; later ones are
 copies._
+_2026-11-29 (CORRECT-FULL-INVOICE, its corrective's way): The corrective goes out once, when it is filed, and the give-back form's
+way is worked out on the till that pressed Give back from the previous way. That is found by going
+back through the earlier correctives of the same invoice, the one filed last first: a corrective's
+way is the last attempt to deliver it that went out, copies such as a reprint left out, else the
+last one tried, leaving out the attempt its filing made; else the way its correction stored; one
+with neither is passed over. With none, it is how the invoice went. From it: email to that address
+when the previous way was email and the box can email now; that way's printer, A4 or receipt, when
+the till may print receipts and is offered it; for an A4 way, else the till's own A4 printer;
+otherwise the till's receipt printer, and otherwise not at all (the till may not print receipts or
+has no receipt printer). Since PR 4a-choice, staff can choose another printer or email address on the give-back form,
+and since PR 4b the way is stored on the correction at the press: the one staff chose, or, when they
+keep the form's way, that way, so a later filing uses it whichever till files the corrective and
+whenever (a late card answer, the background check, a refund finished from Find a bill's Refunds
+under way, File now), while the box can still send email or that printer is still on and not
+deleted; otherwise nothing is sent and the box tries to record a failed attempt (keeping the filing
+if that fails too); once one is recorded, the dashboard shows the corrective as not delivered. It also tries to when
+sending threw or no way was stored, but records none for a receipt print the receipt path does not
+queue (`"exists"`, `"not_queued"`). Nothing falls back at filing to the way the original invoice went (owner,
+2026-11-29: "Always offer a choice of destination for the invoice in the moment if sending, using
+the previous value as the default"; "We don't need to remember the original way, just the previous
+way. So if it is issued in an automated fashion when nobody is there and the previous way is no
+longer available, then create an alert"). Money back under way's end screen does not say "A corrective receipt (−{amount}) is
+printing.", because the till cannot know it is true; "Its corrective receipt can be printed from
+Find a bill." stays (the watcher, 2026-11-29, on the owner's answer 3)._
 _2026-11-28 (CORRECT-FULL-INVOICE PR 4a): a corrective invoice (R1) is sent once when it is filed,
 whoever files it, where it can be sent (the CORRECT-FULL-INVOICE line above), and the till's Reprint prints its original while none has gone out; a corrective
 receipt keeps the rule above._

@@ -138,8 +138,8 @@ export interface GiveBackWrite extends GiveBackAsk {
   override?: { personId: string; pin: string };
 }
 
-/** A filed corrective full invoice as a give-back's answer shows it (`SentCorrective`,
- * `apps/server/src/corrective-delivery.ts`). */
+/** A filed corrective full invoice as a give-back's answer and an invoice correction's view show it
+ * (`SentCorrective`, `apps/server/src/corrective-delivery.ts`). */
 export interface SentCorrective {
   saleId: string;
   invoiceNumber: string;

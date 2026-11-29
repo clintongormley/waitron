@@ -254,7 +254,6 @@ export class TillTicketView extends LitElement {
       return null;
     if (status === "done" || this.deliveries?.originalCompleted) return "duplicate";
     if (this.receiptCopiesOnly && this.result.invoiceType === "R1") {
-      // The reprint route prints a new original once Retry original can no longer reach a printer.
       const print = this.originalReceiptPrint;
       const retryGone =
         print?.status === "failed" &&

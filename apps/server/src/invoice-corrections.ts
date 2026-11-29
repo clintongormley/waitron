@@ -393,8 +393,8 @@ export async function openInvoiceCorrection(
   };
 }
 
-/** The corrective `correction` filed, as an answer shows it; null when it filed none. Read inside the
- * caller's transaction: a failed read leaves it out of the answer and never undoes the request. */
+/** The corrective `correction` filed, as an answer shows it; null when it filed none, or filed a
+ * receipt's. Read inside the caller's transaction: a failed read leaves it out of the answer and never undoes the request. */
 export async function readFiledCorrective(
   tx: Transaction,
   cfg: DeviceRequestConfig,
