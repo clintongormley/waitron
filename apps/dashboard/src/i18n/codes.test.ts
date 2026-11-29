@@ -1525,6 +1525,13 @@ it("words the takeaway VAT refusals without a rate or reason in both languages",
   }
 });
 
+it("writes a takeaway VAT refusal's rate in the language asked for, not the screen's", () => {
+  expect(currentLocale()).toBe("es-ES");
+  expect(codeMessage("product.takeaway_vat_changed", "en", { rate: "7.50" })).toBe(
+    "Its takeaway VAT changed to 7.5% while you were editing. Save again to use your choice from today.",
+  );
+});
+
 it("words each takeaway VAT refusal's rate and reason in Spanish", () => {
   const history = (reason: string) => ({ reason, productRate: "10.00" });
   expect(codeMessage("product.takeaway_vat_changed", "es", { rate: "21.00" })).toBe(

@@ -7,7 +7,7 @@ import { formatBytes } from "@waitron/shared";
 import { formatRecentMinute } from "../date-utils.js";
 import { t, currentLocale, pickLocale } from "./t.js";
 import { en, es } from "./strings.js";
-import { vatRateNumber } from "./domain.js";
+import { vatRateText } from "./domain.js";
 
 // Add new codes with BOTH columns.
 export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>> = {
@@ -2156,12 +2156,7 @@ const TAKEAWAY_VAT_WORDS: Readonly<Record<string, { en: string; es: string }>> =
 };
 
 function takeawayVatWords(key: string, locale: string, rate = ""): string {
-  const percent = rate
-    ? pickLocale({ en: en["editor.rate_percent"], es: es["editor.rate_percent"] }, locale).replace(
-        "{rate}",
-        vatRateNumber(rate, locale),
-      )
-    : "";
+  const percent = rate ? vatRateText(rate, locale) : "";
   return pickLocale(TAKEAWAY_VAT_WORDS[key]!, locale).replace("{rate}", () => percent);
 }
 
