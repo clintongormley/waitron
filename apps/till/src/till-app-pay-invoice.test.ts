@@ -10,6 +10,7 @@ import {
   equipmentItem,
   flush,
   inDialog,
+  invoiceOf,
   press,
   readyBillCharge,
   resetBillPayDrafts,
@@ -150,6 +151,7 @@ describe("Pay's Full invoice instead on the Counter", () => {
     expect(vi.mocked(api.setOrderInvoiceChoice).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(api.takeBillPayment).mock.invocationCallOrder[0]!,
     );
+    expect(api.setOrderInvoiceChoice).toHaveBeenCalledOnce();
   });
 
   it("keeps a refused save on the screen and Pay on a receipt", async () => {
@@ -294,6 +296,35 @@ describe("Pay's Full invoice instead at a table", () => {
     await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalledOnce());
   });
 
+  it("Receipt instead on Pay leaves a document still offering its own Receipt instead alone", async () => {
+    const switchA4ToReceipt = vi.fn().mockResolvedValue({});
+    const transactionReceiptInstead = vi.fn().mockResolvedValue({});
+    const { el, api } = await openTablePay({
+      ...options,
+      ...billsUntilSaved(fullBill(), billOf({ revision: 9 })),
+      switchA4ToReceipt,
+      transactionReceiptInstead,
+    });
+    await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).not.toBeNull());
+    // An earlier sale's document, its A4 invoice still able to become a receipt.
+    Object.assign(el as unknown as Record<string, unknown>, {
+      result: { ...invoiceOf("30.00"), invoiceType: "F1" },
+      ticketWorkingOrderId: "wo-earlier",
+      invoiceDeliveries: {
+        current: null,
+        originalCompleted: false,
+        originalPrinterId: null,
+        actions: { retryOriginal: null, print: null, receiptInstead: { deliveryId: "d1" } },
+      },
+    });
+
+    await payReceiptInstead(el);
+    await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).toBeNull());
+    expect(api.setOrderInvoiceChoice).toHaveBeenCalledOnce();
+    expect(switchA4ToReceipt).not.toHaveBeenCalled();
+    expect(transactionReceiptInstead).not.toHaveBeenCalled();
+  });
+
   it("shows invoice.choice_locked on Pay when Receipt instead is refused", async () => {
     const { el } = await openTablePay({
       ...options,
@@ -324,6 +355,34 @@ describe("Pay's Full invoice instead at a table", () => {
     });
     await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).not.toBeNull());
     expect(payInvoiceLine(el)!.invoice).toMatchObject({ receiptAllowed: false });
+  });
+
+  it("hides the invoice screen's Receipt instead when Change opens it from Pay over the limit", async () => {
+    const { el } = await openTablePay({
+      ...options,
+      getTill: vi
+        .fn()
+        .mockResolvedValue({ ...till, fullInvoices: true, simplifiedInvoiceLimit: "3000.00" }),
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([fullBill({ total: "3000.01", outstanding: "3000.01" })]),
+      getBillBalance: vi
+        .fn()
+        .mockResolvedValue(balanceOf({ total: "3000.01", outstanding: "3000.01" })),
+    });
+    await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).not.toBeNull());
+    const screen = await openPayInvoice(el);
+    expect(screen.shadowRoot!.querySelector("[data-invoice-simplified]")).toBeNull();
+  });
+
+  it("offers the invoice screen's Receipt instead when Change opens it from Pay under the limit", async () => {
+    const { el } = await openTablePay({
+      ...options,
+      getPartyBills: vi.fn().mockResolvedValue([fullBill()]),
+    });
+    await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).not.toBeNull());
+    const screen = await openPayInvoice(el);
+    expect(screen.shadowRoot!.querySelector("[data-invoice-simplified]")).not.toBeNull();
   });
 
   it("hides Receipt instead once the bill holds a payment", async () => {

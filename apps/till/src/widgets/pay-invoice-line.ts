@@ -36,7 +36,7 @@ export function payInvoiceChoice(offered: boolean, busy: boolean, invoice: PayIn
 
 /**
  * Pay's invoice choice: "Full invoice instead" with none saved, else the saved one's line with
- * Change and, when allowed, "Receipt instead". Raises `choose-invoice` and `receipt-instead`.
+ * Change and, when allowed, "Receipt instead". Raises `pay-choose-invoice` and `pay-receipt-instead`.
  */
 @customElement("till-pay-invoice-line")
 export class TillPayInvoiceLine extends LitElement {
@@ -103,7 +103,7 @@ export class TillPayInvoiceLine extends LitElement {
 
   @property({ attribute: false }) invoice: PayInvoice | null = null;
 
-  #raise(name: "choose-invoice" | "receipt-instead", event: Event) {
+  #raise(name: "pay-choose-invoice" | "pay-receipt-instead", event: Event) {
     event.stopPropagation();
     this.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true }));
   }
@@ -115,7 +115,7 @@ export class TillPayInvoiceLine extends LitElement {
         class="link"
         data-full-invoice-instead
         variant="ghost"
-        @click=${(event: Event) => this.#raise("choose-invoice", event)}
+        @click=${(event: Event) => this.#raise("pay-choose-invoice", event)}
         >${t("invoice.full_instead")}</wt-button
       >`;
     return html`<div class="line" data-pay-invoice-line>
@@ -131,7 +131,7 @@ export class TillPayInvoiceLine extends LitElement {
           class="change"
           data-change-invoice
           variant="ghost"
-          @click=${(event: Event) => this.#raise("choose-invoice", event)}
+          @click=${(event: Event) => this.#raise("pay-choose-invoice", event)}
           >${t("invoice.pay_change")}</wt-button
         >
       </div>
@@ -141,7 +141,7 @@ export class TillPayInvoiceLine extends LitElement {
               class="link"
               data-receipt-instead
               variant="ghost"
-              @click=${(event: Event) => this.#raise("receipt-instead", event)}
+              @click=${(event: Event) => this.#raise("pay-receipt-instead", event)}
               >${t("invoice.choose_receipt")}</wt-button
             >`
           : nothing

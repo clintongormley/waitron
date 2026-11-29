@@ -36,8 +36,8 @@ describe("with no full invoice", () => {
   it("draws Full invoice instead alone, and a press asks for the choice", async () => {
     const { el, link, line, receipt } = await mount(null);
     const chosen = vi.fn();
-    el.addEventListener("choose-invoice", chosen);
-    document.body.addEventListener("choose-invoice", chosen);
+    el.addEventListener("pay-choose-invoice", chosen);
+    document.body.addEventListener("pay-choose-invoice", chosen);
 
     expect(link!.textContent!.trim()).toBe("Full invoice instead");
     expect(line).toBeNull();
@@ -45,7 +45,7 @@ describe("with no full invoice", () => {
     await userEvent.click(link!);
 
     expect(chosen).toHaveBeenCalledTimes(2);
-    document.body.removeEventListener("choose-invoice", chosen);
+    document.body.removeEventListener("pay-choose-invoice", chosen);
   });
 
   it("says it in Spanish", async () => {
@@ -84,12 +84,12 @@ describe("with a full invoice set up", () => {
     expect(el.shadowRoot!.querySelector("[data-pay-invoice-delivery]")).toBeNull();
   });
 
-  it("raises choose-invoice from Change and receipt-instead from Receipt instead, out of its root", async () => {
+  it("raises pay-choose-invoice from Change and pay-receipt-instead from Receipt instead, out of its root", async () => {
     const { change, receipt } = await mount(office);
     const chosen = vi.fn();
     const receiptInstead = vi.fn();
-    document.body.addEventListener("choose-invoice", chosen);
-    document.body.addEventListener("receipt-instead", receiptInstead);
+    document.body.addEventListener("pay-choose-invoice", chosen);
+    document.body.addEventListener("pay-receipt-instead", receiptInstead);
 
     await userEvent.click(change!);
     expect(chosen).toHaveBeenCalledOnce();
@@ -98,8 +98,8 @@ describe("with a full invoice set up", () => {
     expect(receiptInstead).toHaveBeenCalledOnce();
     expect(chosen).toHaveBeenCalledOnce();
 
-    document.body.removeEventListener("choose-invoice", chosen);
-    document.body.removeEventListener("receipt-instead", receiptInstead);
+    document.body.removeEventListener("pay-choose-invoice", chosen);
+    document.body.removeEventListener("pay-receipt-instead", receiptInstead);
   });
 
   it("hides Receipt instead when the caller does not allow it", async () => {

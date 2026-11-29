@@ -11278,11 +11278,8 @@ export class TillApp extends LitElement {
         .ownReceiptOffered=${this.#ownReceiptOffered(open)}
         .fullInvoices=${this.#payInvoiceChoice(open).offered}
         .invoice=${this.#payInvoiceChoice(open).invoice}
-        @choose-invoice=${(event: Event) => {
-          event.stopPropagation();
-          this.#onPayChooseInvoice(open);
-        }}
-        @receipt-instead=${() => void this.#onPayReceiptInstead(open)}
+        @pay-choose-invoice=${() => this.#onPayChooseInvoice(open)}
+        @pay-receipt-instead=${() => void this.#onPayReceiptInstead(open)}
         .itemsBarred=${this.#itemsBarredFor(open)}
         .sentWithoutReceipt=${open.surface === "counter" && open.printed !== true}
         .counter=${open.surface === "counter"}
@@ -20917,12 +20914,14 @@ export class TillApp extends LitElement {
       lookupAddress: this.#lookupInvoiceAddress,
       refusal: this.invoiceRecipientRefusal,
       refusalField: this.invoiceRecipientRefusalField,
-      offerSimplified: bill?.full === true,
-      simplified: (form) =>
+      offerSimplified: this.#invoiceScreenOffersReceipt(),
+      simplified: (form) => {
+        if (!this.#invoiceScreenOffersReceipt()) return;
         void this.#saveBillInvoiceChoice(
           { invoiceType: "F2", recipient: null },
           form.writeCompletion(),
-        ),
+        );
+      },
       edited: (field) => {
         if (field !== this.invoiceRecipientRefusalField) return;
         this.invoiceRecipientRefusal = "";
@@ -20955,6 +20954,14 @@ export class TillApp extends LitElement {
         this.invoiceRecipientRefusalField = "";
       },
     });
+  }
+
+  /** Opened from Pay, the screen's Receipt instead follows Pay's own. */
+  #invoiceScreenOffersReceipt(): boolean {
+    if (this.invoiceRecipientBill?.full !== true) return false;
+    return (
+      !this.#fromPay() || this.#payInvoiceChoice(this.billPaying!).invoice?.receiptAllowed === true
+    );
   }
 
   /** The control that opened the screen is disabled while its delivery read runs, so the browser

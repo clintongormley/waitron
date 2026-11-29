@@ -987,10 +987,12 @@ saved it is a box with a 1 px `--wt-color-border` edge, `--wt-radius-md` corners
 "Printed on A4" or "Emailed to {address}") on the line under it, and a ghost Change at its end
 with a 44 px tap area. A ghost "Receipt instead" sits centred under the box while the bill can
 still become a receipt: at or under the simplified-invoice limit, and before any payment other
-than an advance. The link and Change raise `choose-invoice`, and the till opens the full invoice
-screen with Back reading Pay; Receipt instead raises `receipt-instead`, and the till saves the
-receipt choice without leaving Pay. The element is hidden, not removed, while Pay is busy, so
-focus can come back to it.
+than an advance. The link and Change raise `pay-choose-invoice`, and the till opens the full
+invoice screen with Back reading Pay; for a table's bill, that screen's own Receipt instead
+follows the same two conditions. Receipt instead raises `pay-receipt-instead`, and the till saves
+the receipt choice without leaving Pay. The names are Pay's own because the till's outer handlers
+for `choose-invoice` and `receipt-instead` act on the Counter screen and an issued document. The
+element is hidden, not removed, while Pay is busy, so focus can come back to it.
 
 On a phone's Pay, put `till-device-sheet` (`apps/till/src/widgets/device-sheet.ts`) in the top
 bar's `action` slot to choose the reader and printers. Its button opens a bottom sheet with the

@@ -61,7 +61,7 @@ describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
       el.shadowRoot!.querySelector("[data-pay-way]")!.getBoundingClientRect().bottom,
     );
     const chosen = vi.fn();
-    el.addEventListener("choose-invoice", chosen);
+    el.addEventListener("pay-choose-invoice", chosen);
     await userEvent.click(link);
     expect(chosen).toHaveBeenCalledOnce();
   });
@@ -73,7 +73,7 @@ describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
     expect(line.shadowRoot!.querySelector("[data-full-invoice-instead]")).toBeNull();
     expect(line.shadowRoot!.querySelector("[data-pay-invoice-line]")).not.toBeNull();
     const receipt = vi.fn();
-    el.addEventListener("receipt-instead", receipt);
+    el.addEventListener("pay-receipt-instead", receipt);
     await userEvent.click(line.shadowRoot!.querySelector<HTMLElement>("[data-receipt-instead]")!);
     expect(receipt).toHaveBeenCalledOnce();
   });
