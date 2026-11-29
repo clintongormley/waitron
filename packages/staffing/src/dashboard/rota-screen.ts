@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
-import { baseStyles, navigationGuardFor, UrlStateController } from "@waitron/ui";
+import { baseStyles, navigationGuardFor, pageTitleStyles, UrlStateController } from "@waitron/ui";
 import { businessDateToday } from "@waitron/venue-service/dashboard/business-date";
 import { FIRST_MONTH, LAST_MONTH, mondayOf } from "@waitron/venue-service/dashboard/calendar-grid";
 import { browserToday } from "@waitron/venue-service/dashboard/hours-view";
@@ -24,6 +24,7 @@ import { t } from "./strings.js";
 export class RotaScreen extends LitElement {
   static override styles = [
     baseStyles,
+    pageTitleStyles,
     css`
       :host {
         display: block;

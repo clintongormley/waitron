@@ -61,7 +61,7 @@ Revisa los festivos después de cambiar la ciudad del local. Si eliges otra zona
 
 Abre **Temporadas** en **Configuración del local**. Elige una fila para cambiar su nombre, color o fecha de inicio, o **Añadir temporada** para crear una. Cada temporada dura hasta que empieza la siguiente. Usa el menú **⋯** de la fila para editar o eliminar una temporada; revisa qué horarios se perderán antes de confirmar la eliminación.
 
-Elige **Personal** en el editor de una temporada o un día especial para indicar cuántas personas necesitas. [Planifica los turnos](staff.md#rota) en **Equipo**.
+Elige **Personal** en el editor de una temporada o un día especial para indicar cuántas personas necesitas. [Planifica los turnos](staff.md#rota).
 
 ## Edita los periodos y consulta sus horarios {#periods}
 

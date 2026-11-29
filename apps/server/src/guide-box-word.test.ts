@@ -21,6 +21,7 @@ const OTHER_SERVERS = [
 const OTHER_EQUIPOS: Record<string, string[]> = {
   "staff.md": [
     "roles de acceso del equipo",
+    "**Equipo** →",
     "**Equipo**",
     "activa los equipos que puede usar este perfil",
   ],
