@@ -1573,6 +1573,9 @@ describe("a correction finished later answers how its corrective full invoice we
       },
       adminCookie,
     );
+    expect(await storedChoiceOf(saleId)).toEqual([
+      { medium: "print", printerId: receiptPrinterId(), byDefault: true, ownReceiptPrinter: true },
+    ]);
     const cash = await send(mailApp, adminCookie, "POST", `/api/invoice-corrections/${id}/cash`, {
       submissionId: randomUUID(),
       amount: "10.00",

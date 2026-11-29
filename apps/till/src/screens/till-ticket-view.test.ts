@@ -1496,6 +1496,32 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
       },
     );
 
+    it("a past R1 from Find a bill names its last email address and offers no Receipt before an original has gone out", async () => {
+      const { el } = await mountF1(
+        {
+          historical: true,
+          historicalDelivery: true,
+          receiptCopiesOnly: true,
+          invoicePrintersEnabled: true,
+          originalReceiptPrint: { status: "failed", jobId: "job", canRetry: true },
+          deliveries: statusOf(
+            attempt({
+              id: "d7",
+              medium: "email",
+              status: "failed",
+              invoiceRecipientEmail: "guest@example.test",
+            }),
+            { retryOriginal: { medium: "email" }, email: emailOffer, print: a4Offer },
+          ),
+        },
+        { invoiceType: "R1", invoiceNumber: "R/1" },
+      );
+      expect(label(el, "delivery-email-address")).toBe("Last email address: guest@example.test");
+      await userEvent.click(button(el, "document-print-toggle")!);
+      expect(button(el, "document-invoice")).not.toBeNull();
+      expect(button(el, "document-receipt")).toBeNull();
+    });
+
     it.each([
       [
         "F1",

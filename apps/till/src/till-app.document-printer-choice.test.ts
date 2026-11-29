@@ -21,6 +21,7 @@ import {
 } from "../test/bill-pay-app.js";
 import { equipmentItem, roleOf } from "../test/pay-equipment-fixtures.js";
 import { billOptions, listPage, transactionRow } from "../test/find-bill-fixtures.js";
+import { liveReadFixture } from "../test/live-connection.js";
 
 const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
 const belt = equipmentItem("belt", "Belt", {
@@ -643,13 +644,38 @@ it("an orderless R1's refused email shows the refusal in the delivery block", as
       current: failedEmail,
       actions: { ...emailOffer, retryOriginal: { medium: "email" } },
     }),
-    retryTransactionEmail: vi.fn().mockRejectedValue({ code: "invoice_delivery.corrective_only" }),
+    retryTransactionEmail: vi
+      .fn()
+      .mockRejectedValue({ code: "invoice_delivery.email_unavailable" }),
   });
   expect(part(el, "delivery-refused")).toBeNull();
   await press(el, "email-again");
   expect(part(el, "delivery-refused").textContent!.trim()).toBe(
-    "Find a bill cannot email this invoice.",
+    "This invoice can't be emailed from this box. In the dashboard, check the mail server in System → Email and the Email field on the department's Receipts tab in Departments and zones.",
   );
+});
+
+it("an orderless R1 reads its delivery status again when another till emails or prints it", async () => {
+  const stream = liveReadFixture();
+  const undelivered = {
+    ...delivered,
+    originalCompleted: false,
+    current: failedEmail,
+    actions: { ...emailOffer, retryOriginal: { medium: "email" } },
+  };
+  const { el, api } = await correctiveOrderless({
+    readLiveEvents: stream.read,
+    getTransactionDeliveries: vi.fn().mockResolvedValue(undelivered),
+  });
+  stream.event("ready");
+  await flush(el);
+  expect(part(el, "email-again")).not.toBeNull();
+  const reads = vi.mocked(api.getTransactionDeliveries).mock.calls.length;
+  vi.mocked(api.getTransactionDeliveries).mockResolvedValue(delivered);
+  stream.event("change", '[{"type":"invoice_deliveries"}]');
+  await flush(el);
+  expect(api.getTransactionDeliveries).toHaveBeenCalledTimes(reads + 1);
+  expect(part(el, "email-again")).toBeNull();
 });
 
 it("an orderless R1's Retry original retries the sale's receipt print", async () => {

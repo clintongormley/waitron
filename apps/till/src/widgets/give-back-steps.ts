@@ -222,16 +222,27 @@ function correctiveWent(corrective: SentCorrective | undefined): string | null {
 const goingOut = (delivery: SentCorrective["delivery"] | undefined) =>
   delivery != null && delivery.status !== "failed" && delivery.status !== "unknown";
 
-/** What a filed corrective full invoice's lines say on an end screen: where to print it when
- * nothing is going out, where it went, and that it went on the receipt printer instead of A4. */
-export function sentCorrectiveLines(corrective: SentCorrective): string[] {
-  const went = correctiveWent(corrective);
+/** What filed correctives' lines say on an end screen: where to print them when none is going out
+ * (`printLater`, or no such line when null), where each went, and that one went on the receipt
+ * printer instead of A4. */
+function correctiveLines(
+  correctives: readonly (SentCorrective | undefined)[],
+  printLater: StringKey | null,
+): string[] {
+  const went = correctives.map(correctiveWent).filter((line) => line !== null);
   return [
-    ...(goingOut(corrective.delivery) ? [] : [t("give_back.print_later_invoice")]),
-    ...(went === null ? [] : [went]),
-    ...(corrective.printedOnReceiptNotA4 ? [t("give_back.printing_on_receipt_not_a4")] : []),
+    ...(printLater === null || correctives.some((corrective) => goingOut(corrective?.delivery))
+      ? []
+      : [t(printLater)]),
+    ...went,
+    ...(correctives.some((corrective) => corrective?.printedOnReceiptNotA4 === true)
+      ? [t("give_back.printing_on_receipt_not_a4")]
+      : []),
   ];
 }
+
+export const sentCorrectiveLines = (corrective: SentCorrective): string[] =>
+  correctiveLines([corrective], "give_back.print_later_invoice");
 
 /** What went back, what waits, and why anything did not, from the write's answer. A receipt's cash
  * correction prints its own receipt; any other says where to print it (D14), unless the box is
@@ -265,18 +276,17 @@ function outcomeLines(
   const corrected = outcome.parts.filter(
     (part) => part.kind === "correction" && part.state === "completed",
   );
-  if (
-    (way?.way !== "cash" || fullInvoice) &&
-    corrected.length > 0 &&
-    !corrected.some((part) => goingOut(part.corrective?.delivery))
-  )
-    lines.push(t(fullInvoice ? "give_back.print_later_invoice" : "give_back.print_later"));
-  for (const part of corrected) {
-    const went = correctiveWent(part.corrective);
-    if (went !== null) lines.push(went);
-  }
-  if (corrected.some((part) => part.corrective?.printedOnReceiptNotA4 === true))
-    lines.push(t("give_back.printing_on_receipt_not_a4"));
+  if (corrected.length > 0)
+    lines.push(
+      ...correctiveLines(
+        corrected.map((part) => part.corrective),
+        way?.way === "cash" && !fullInvoice
+          ? null
+          : fullInvoice
+            ? "give_back.print_later_invoice"
+            : "give_back.print_later",
+      ),
+    );
   if (positive(pending))
     lines.push(t("give_back.pending").replace("{amount}", () => money(pending)));
   if (outcome.rest !== null && outcome.refusal === null)

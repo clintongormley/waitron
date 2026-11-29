@@ -10397,7 +10397,7 @@ export class TillApp extends LitElement {
       return;
     const session = this.#operatorSession;
     const visit = this.#receiptPrintVisit;
-    const full = deliversAsFullInvoice(this.result);
+    const full = this.result?.invoiceType === "F1";
     if (
       retry &&
       (this.originalReceiptPrint?.status !== "failed" ||
@@ -24715,7 +24715,7 @@ export class TillApp extends LitElement {
                     event.currentTarget as HTMLElementTagNameMap["till-equipment-dialog"];
                   const answer =
                     (event.detail.role === "receipt" ||
-                      (event.detail.role === "invoice" && deliversAsFullInvoice(this.result))) &&
+                      (event.detail.role === "invoice" && this.result?.invoiceType === "F1")) &&
                     this.capabilities.includes("print-receipt") &&
                     this.ticketWorkingOrderId !== undefined &&
                     (this.settlementDocument !== null || this.drill?.kind === "ticket")
