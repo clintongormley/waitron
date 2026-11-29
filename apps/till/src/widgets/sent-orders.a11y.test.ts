@@ -74,6 +74,20 @@ describe.each(["light", "dark"] as const)("Sent accessibility (%s)", (theme) => 
     expect(last.querySelectorAll("[data-sent-serve]")).toHaveLength(1);
     await expectNoA11yViolations(host);
   });
+  it("has no violations with an open held row of several, its state on its box's line", async () => {
+    const { el, host } = await mount();
+    const root = el.shadowRoot!;
+    const li = root.querySelector<HTMLElement>(
+      'li:not([data-sent-portion])[data-held-line="l-flan"]',
+    )!;
+    li.querySelector<HTMLElement>("[data-sent-row]")!.click();
+    await el.updateComplete;
+    expect(li.hasAttribute("data-open")).toBe(true);
+    expect(li.querySelector("[data-sent-open-state]")!.textContent!.trim()).toBe("Held");
+    expect(li.querySelectorAll("[data-sent-serve]")).toHaveLength(0);
+    expect(root.querySelectorAll("li[data-sent-portion]")).toHaveLength(2);
+    await expectNoA11yViolations(host);
+  });
   it("has no violations for busy service, unknown reads and an empty bill", async () => {
     const { el, host } = await mount({ busy: true });
     await expectNoA11yViolations(host);
