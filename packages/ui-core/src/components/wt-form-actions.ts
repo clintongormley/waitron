@@ -265,7 +265,10 @@ export class WtFormActions extends LitElement {
       <div class="bar" data-bar>
         ${this.showError ? formMessage(this.error) : nothing}
         <div class="actions" data-actions>
-          <div class="cancel"><slot name="cancel" @slotchange=${this.syncEmpty}></slot></div>
+          <div class="cancel">
+            <slot name="start" @slotchange=${this.syncEmpty}></slot>
+            <slot name="cancel" @slotchange=${this.syncEmpty}></slot>
+          </div>
           <div class="primary">
             <slot name="secondary" @slotchange=${this.syncEmpty}></slot
             ><slot @slotchange=${this.syncEmpty}></slot>

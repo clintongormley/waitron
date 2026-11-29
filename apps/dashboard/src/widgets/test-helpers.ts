@@ -629,6 +629,17 @@ export function combinedFixture(
   };
 }
 
+export function lookCardButton(el: HTMLElementTagNameMap["dashboard-look-card"], name: string) {
+  const selector = `[data-test=${name}]`;
+  const root = el.shadowRoot!;
+  if (name === "use-waitron") {
+    return [...root.querySelectorAll<HTMLElementTagNameMap["wt-button"]>(selector)].find(
+      (button) => button.getClientRects().length > 0,
+    )!;
+  }
+  return root.querySelector<HTMLElementTagNameMap["wt-button"]>(selector)!;
+}
+
 /**
  * Where a "fixed from … · Undo" line's "·" is: drawn or not, and whether Undo shares the colour's
  * line. `words` is the span holding the fixed words; the "·" is the element after it.

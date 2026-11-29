@@ -12,6 +12,7 @@ import {
   mountWidget,
   openDisclosure,
   openFoldsAround,
+  lookCardButton as button,
 } from "../widgets/test-helpers.js";
 import { sectionSummary } from "../widgets/theme-words.js";
 import "./look-card.js";
@@ -117,8 +118,6 @@ const choice = (el: Card, name: string) =>
   textRows(el).shadowRoot!.querySelector(
     `wt-combobox[name="${name}"]`,
   ) as HTMLElementTagNameMap["wt-combobox"];
-const button = (el: Card, name: string) =>
-  q(el, `[data-test=${name}]`) as HTMLElementTagNameMap["wt-button"];
 const bottom = async (el: Card) =>
   (
     await formMessageOf(q(el, "wt-form-actions") as HTMLElementTagNameMap["wt-form-actions"])

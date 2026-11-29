@@ -4186,6 +4186,93 @@ describe("dashboard-app", () => {
     expect(face!.canEdit).toBe(canEdit);
   });
 
+  async function appearanceEditor(width: number) {
+    history.replaceState(null, "", "/appearance");
+    const { el, unmount } = await mountInRealPage(
+      stubApi({
+        getMe: vi.fn().mockResolvedValue(venueViewer(["venue.view", "venue.configure"])),
+        listStaff: vi.fn().mockResolvedValue([]),
+        listThemes: themesStub(),
+      }),
+      width,
+      900,
+    );
+    onTestFinished(unmount);
+    const main = el.shadowRoot!.querySelector<HTMLElement>(".main")!;
+    if (width === 1440) main.style.paddingInlineEnd = "15px";
+    const face = main.querySelector("dashboard-appearance-screen")!;
+    const look = face.shadowRoot!.querySelector("dashboard-look-card")!;
+    await userEvent.click(look.shadowRoot!.querySelector<HTMLElement>("[data-test=edit]")!);
+    await look.updateComplete;
+    const form = look.shadowRoot!.querySelector("form")!;
+    const preview = form.querySelector("dashboard-theme-preview")!;
+    return { el, main, form, preview, actions: form.querySelector("wt-form-actions")! };
+  }
+
+  it("holds the full-width Appearance actions and both previews in the desktop scroll area", async () => {
+    const { main, form, preview, actions } = await appearanceEditor(1440);
+    const choices = form.querySelector(".choices")!;
+    main.scrollTop = 0;
+    const before = choices.getBoundingClientRect();
+    main.scrollTop = 185;
+    const after = choices.getBoundingClientRect();
+    const formBox = form.getBoundingClientRect();
+    const row = actions.getBoundingClientRect();
+    const view = main.getBoundingClientRect();
+    expect(after.top).toBeLessThan(before.top - 100);
+    expect(row.left).toBeCloseTo(formBox.left, 0);
+    expect(row.right).toBeCloseTo(formBox.right, 0);
+    expect(row.bottom).toBeCloseTo(
+      view.bottom - parseFloat(getComputedStyle(main).borderBottomWidth),
+      0,
+    );
+    expect(preview.getBoundingClientRect().top).toBeCloseTo(view.top + 16, 0);
+    const panels = [...preview.shadowRoot!.querySelectorAll("figure")].map((fig) =>
+      fig.getBoundingClientRect(),
+    );
+    expect(panels).toHaveLength(2);
+    expect(panels[1]!.left).toBeGreaterThanOrEqual(panels[0]!.right);
+    expect(panels[1]!.top).toBeCloseTo(panels[0]!.top, 0);
+    expect(preview.shadowRoot!.querySelector("wt-segmented-control")?.getClientRects().length).toBe(
+      0,
+    );
+  });
+
+  it("puts the phone Appearance preview before Logo and scrolls it and reset with the form", async () => {
+    const { main, form, preview, actions } = await appearanceEditor(390);
+    const logo = form.querySelector("dashboard-theme-logo-field")!;
+    const reset = form.querySelector<HTMLElement>(":scope > [data-test=use-waitron]")!;
+    const picker = preview.shadowRoot!.querySelector("wt-segmented-control")!;
+    expect(preview.compareDocumentPosition(logo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(preview.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      logo.getBoundingClientRect().top,
+    );
+    await page.elementLocator(picker).getByRole("radio", { checked: true }).click();
+    await userEvent.tab();
+    expect((form.getRootNode() as ShadowRoot).activeElement).toBe(logo);
+
+    main.scrollTop = 0;
+    const before = [preview, reset, actions].map((node) => node.getBoundingClientRect().top);
+    main.scrollTop = 185;
+    expect(preview.getBoundingClientRect().top).toBeCloseTo(before[0]! - 185, 0);
+    expect(reset.getBoundingClientRect().top).toBeCloseTo(before[1]! - 185, 0);
+    expect(actions.getBoundingClientRect().top).toBeCloseTo(before[2]!, 0);
+  });
+
+  it("paints the selected Appearance option with the dashboard text and surface", async () => {
+    const { el, form } = await appearanceEditor(1440);
+    el.style.setProperty("--wt-color-text", "rgb(1, 2, 3)");
+    el.style.setProperty("--wt-color-surface", "rgb(4, 5, 6)");
+    const background = form.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+      "wt-segmented-control[name=background]",
+    )!;
+    await background.updateComplete;
+    const selected = getComputedStyle(
+      background.shadowRoot!.querySelector('[aria-checked="true"]')!,
+    );
+    expect([selected.backgroundColor, selected.color]).toEqual(["rgb(1, 2, 3)", "rgb(4, 5, 6)"]);
+  });
+
   it("hands the Appearance page the taxpayer's legal name, as the banner shows it", async () => {
     history.replaceState(null, "", "/appearance");
     const { el } = await mountWidget<DashboardApp>("dashboard-app", {

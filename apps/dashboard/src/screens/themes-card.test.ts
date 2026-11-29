@@ -106,6 +106,20 @@ describe("dashboard-themes-card", () => {
   });
 
   for (const scheme of ["light", "dark"] as const) {
+    it("the In use tag paints with the text and surface colours", async () => {
+      const el = await mount(four, true, scheme);
+      const tag = row(el, "t-lucia")!.querySelector<HTMLElement>("[data-test=tag-in-use]")!;
+      const probe = document.createElement("span");
+      probe.style.backgroundColor = "var(--wt-color-text)";
+      probe.style.color = "var(--wt-color-surface)";
+      tag.after(probe);
+      expect([getComputedStyle(tag).backgroundColor, getComputedStyle(tag).color]).toEqual([
+        getComputedStyle(probe).backgroundColor,
+        getComputedStyle(probe).color,
+      ]);
+      probe.remove();
+    });
+
     it(`the built in tag is a pill that stands out from the card (${scheme})`, async () => {
       const el = await mount(four, true, scheme);
       const tag = row(el, "waitron")!.querySelector<HTMLElement>("[data-test=tag-built-in]")!;

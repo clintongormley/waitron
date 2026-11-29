@@ -196,8 +196,8 @@ refresh, a new refusal and a new opening; they do not audit other forms.
 
 ### Dialog footer controls must occupy the primitive's real slots
 
-`wt-form-actions` offers `cancel` on the left, `secondary` beside the primary action, and the
-unnamed primary slot. A control assigned another slot is not painted. The A585-7 Chromium LOOK
+`wt-form-actions` offers `start` and `cancel` on the left, `secondary` beside the primary action,
+and the unnamed primary slot. A control assigned another slot is not painted. The A585-7 Chromium LOOK
 found hidden Cancel, Delete and Back controls even though direct `.click()` tests passed.
 `packages/staffing/src/dashboard/shift-edit-dialog.test.ts` and `publish-dialog.test.ts` now check
 their native buttons' rendered width; those tests cover the staffing dialogs, not other callers.

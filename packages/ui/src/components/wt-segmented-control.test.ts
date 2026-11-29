@@ -165,6 +165,26 @@ test("the selection, neutral options, border and hint paint from tokens", async 
   ]);
 });
 
+test("inherits a selected colour pair in the default variant", async () => {
+  const el = await setup(true);
+  const host = (el.getRootNode() as ShadowRoot).host as HTMLElement;
+  host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
+  host.style.setProperty("--wt-color-on-primary", "rgb(4, 5, 6)");
+  host.style.setProperty("--wt-color-text", "rgb(7, 8, 9)");
+  host.style.setProperty("--wt-color-surface", "rgb(10, 11, 12)");
+  const selected = getComputedStyle(buttons(el)[0]!);
+  expect([selected.backgroundColor, selected.color]).toEqual(["rgb(1, 2, 3)", "rgb(4, 5, 6)"]);
+  host.style.setProperty("--wt-segmented-selected-fill", "rgb(13, 14, 15)");
+  host.style.setProperty("--wt-segmented-selected-ink", "rgb(16, 17, 18)");
+  expect([selected.backgroundColor, selected.color]).toEqual([
+    "rgb(13, 14, 15)",
+    "rgb(16, 17, 18)",
+  ]);
+  el.variant = "dark";
+  await el.updateComplete;
+  expect([selected.backgroundColor, selected.color]).toEqual(["rgb(7, 8, 9)", "rgb(10, 11, 12)"]);
+});
+
 test("the dark variant fills the selection with the text colour and leaves the default variant alone", async () => {
   const el = await setup();
   host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");

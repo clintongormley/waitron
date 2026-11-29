@@ -74,17 +74,17 @@ paso a una línea como «Botones en pantallas oscuras: #5fa77a, fijado a mano»,
 marca**, a su lado, quita ese color, de modo que las pantallas oscuras vuelven a calcular sus
 botones a partir del color de marca.
 
-Al lado o debajo de las elecciones, la **Vista previa** pinta una pequeña muestra del panel con el
-aspecto que estás preparando: una **Versión clara** y una **Versión oscura**, cada una encabezada
-por una franja con el logotipo y la razón social del local, y después un elemento del menú
+La **Vista previa** muestra cómo quedará el panel con el aspecto que estás preparando. Puedes verlo
+para **Pantallas claras** y **Pantallas oscuras**. Cada muestra empieza con una franja con el
+logotipo y la razón social del local, y después muestra un elemento del menú
 seleccionado, un campo, los botones Guardar y Cancelar, un interruptor, un enlace, una elección
 entre Claro y Oscuro, y después el botón de un producto de una caja y una línea de la cuenta. Las
 dos versiones se dibujan con el tamaño del texto que has elegido. El nombre del producto está en el
 idioma principal del contenido de la carta del local cuando el panel lo tiene y, si no, en el idioma
 del panel. Es una imagen, así que sus botones no hacen nada. El editor se organiza según el ancho de
-la tarjeta, no el de la ventana. En una tarjeta ancha la vista previa queda al lado de las
-elecciones, y en una estrecha, debajo. Cuando la vista previa tiene espacio,
-las dos versiones quedan una al lado de la otra; si no, la versión clara queda encima de la oscura.
+la tarjeta, no el de la ventana. En una tarjeta ancha, las dos muestras siguen a la vista al lado
+de las opciones mientras te desplazas por ellas. En una tarjeta estrecha, la vista previa aparece
+primero. Elige **Pantallas claras** o **Pantallas oscuras** para ver la muestra correspondiente.
 
 Nada más en la página, ni ninguna otra pantalla, cambia hasta que guardas. **Usar el aspecto de
 Waitron** quita el logotipo y devuelve todas las elecciones a las de Waitron: el color de marca de

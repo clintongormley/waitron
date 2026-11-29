@@ -28,8 +28,8 @@ export const segmentedStyles = css`
     color: var(--wt-color-text);
   }
   .segmented input:checked + span {
-    background: var(--wt-color-primary);
-    color: var(--wt-color-on-primary);
+    background: var(--wt-segmented-selected-fill, var(--wt-color-primary));
+    color: var(--wt-segmented-selected-ink, var(--wt-color-on-primary));
   }
   .segmented input:focus-visible + span {
     outline: var(--wt-focus-ring);

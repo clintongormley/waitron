@@ -1,7 +1,9 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { formatMoney } from "@waitron/shared";
 import { ContentLanguageController, applyTokens, baseStyles } from "@waitron/ui";
+import { ColorSchemeController } from "@waitron/ui/src/color-scheme.js";
+import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-venue-logo.js";
 import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
 import "@waitron/ui/src/components/wt-waitron-lockup.js";
@@ -39,22 +41,30 @@ export class ThemePreview extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
+      .picker {
+        display: var(--wt-theme-preview-picker, none);
+        margin-block-end: var(--wt-space-3);
+      }
       .panels {
         display: grid;
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: var(--wt-theme-preview-columns, minmax(0, 1fr));
         gap: var(--wt-space-4);
       }
       /* A panel's content needs about 280px; this leaves room for larger fonts. */
       @container (min-width: 640px) {
         .panels {
-          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+          grid-template-columns: var(--wt-theme-preview-columns, repeat(2, minmax(0, 1fr)));
         }
+      }
+      figure[data-unselected] {
+        display: var(--wt-theme-preview-other, block);
       }
       figure {
         margin: 0;
         min-width: 0;
       }
       h4 {
+        display: var(--wt-theme-preview-other, block);
         margin-block-end: var(--wt-space-2);
         font-size: var(--wt-font-size-sm);
       }
@@ -206,8 +216,8 @@ export class ThemePreview extends LitElement {
         border-end-end-radius: var(--wt-radius-md);
       }
       .segment.chosen {
-        background: var(--wt-color-primary);
-        color: var(--wt-color-on-primary);
+        background: var(--wt-color-text);
+        color: var(--wt-color-surface);
       }
       .till {
         display: flex;
@@ -263,6 +273,8 @@ export class ThemePreview extends LitElement {
   @property({ attribute: false }) logo: ThemeLogo | null = null;
   @property({ attribute: false }) legalName = "";
 
+  @state() private mode?: Mode;
+  readonly #scheme = new ColorSchemeController(this);
   readonly #draft = new CSSStyleSheet();
 
   constructor() {
@@ -310,8 +322,8 @@ export class ThemePreview extends LitElement {
     </div>`;
   }
 
-  #panel(mode: Mode) {
-    return html`<figure data-mode=${mode}>
+  #panel(mode: Mode, chosen: Mode) {
+    return html`<figure data-mode=${mode} ?data-unselected=${mode !== chosen}>
       <h4>${t(`appearance.preview_${mode}`)}</h4>
       <div class="panel" data-theme=${mode} aria-hidden="true">
         <div class="strip">${this.#logo()}<span class="legal-name">${this.legalName}</span></div>
@@ -343,9 +355,22 @@ export class ThemePreview extends LitElement {
   }
 
   override render() {
+    const chosen = this.mode ?? (this.#scheme.dark ? "dark" : "light");
     return html`<h3>${t("appearance.preview")}</h3>
       <p class="hint">${t("appearance.preview_hint")}</p>
-      <div class="panels">${MODES.map((mode: Mode) => this.#panel(mode))}</div>`;
+      <wt-segmented-control
+        class="picker"
+        name="previewMode"
+        label=${t("appearance.preview")}
+        hide-label
+        .options=${MODES.map((value) => ({ value, label: t(`appearance.preview_${value}`) }))}
+        .value=${chosen}
+        @wt-change=${(event: CustomEvent<{ value: Mode }>) => {
+          event.stopPropagation();
+          this.mode = event.detail.value;
+        }}
+      ></wt-segmented-control>
+      <div class="panels">${MODES.map((mode) => this.#panel(mode, chosen))}</div>`;
   }
 }
 

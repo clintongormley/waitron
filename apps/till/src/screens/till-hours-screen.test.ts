@@ -126,6 +126,18 @@ it("disables a day while attendance is blocked and keeps Back available", async 
   expect(back).toHaveBeenCalledTimes(1);
 });
 
+it("paints the selected My hours option with the till's primary colours", async () => {
+  const { el, host } = await mount();
+  host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
+  host.style.setProperty("--wt-color-on-primary", "rgb(4, 5, 6)");
+  host.style.setProperty("--wt-color-text", "rgb(7, 8, 9)");
+  host.style.setProperty("--wt-color-surface", "rgb(10, 11, 12)");
+  const control = el.shadowRoot!.querySelector("wt-segmented-control")!;
+  await control.updateComplete;
+  const selected = getComputedStyle(control.shadowRoot!.querySelector('[aria-checked="true"]')!);
+  expect([selected.backgroundColor, selected.color]).toEqual(["rgb(1, 2, 3)", "rgb(4, 5, 6)"]);
+});
+
 it("month navigation starts at day one before stepping across the year boundary", async () => {
   const { el } = await mount({
     view: hoursView({ selection: { kind: "week", date: "2026-01-31" } }),

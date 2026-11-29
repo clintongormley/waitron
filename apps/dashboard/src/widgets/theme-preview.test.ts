@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { commands, page } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import { applyTokens, currentContentLanguages, setContentLanguages } from "@waitron/ui";
 import {
@@ -151,6 +151,47 @@ it("each panel paints its own version of the draft", async () => {
   expect(getComputedStyle(dark).colorScheme).toBe("dark");
   expect(getComputedStyle(light.querySelector(".save")!).backgroundColor).toBe("rgb(30, 91, 58)");
 });
+
+it("paints the selected sample with each draft panel's text and surface", async () => {
+  const { el } = await mountWithLogo(null);
+  for (const mode of ["light", "dark"] as const) {
+    const draft = panel(el, mode);
+    const sample = getComputedStyle(draft.querySelector(".segment.chosen")!);
+    const body = getComputedStyle(draft.querySelector(".body")!);
+    expect([sample.backgroundColor, sample.color]).toEqual([
+      getComputedStyle(draft).color,
+      body.backgroundColor,
+    ]);
+  }
+});
+
+it.each([undefined, "light"] as const)(
+  "starts the single-panel preview in the effective mode (%s)",
+  async (forced) => {
+    await commands.emulateColorScheme("dark");
+    const { el, host } = await mountWidget<Preview>(
+      "dashboard-theme-preview",
+      { theme: deriveTheme(LUCIA_DARK_FIX) },
+      forced,
+    );
+    host.style.setProperty("--wt-theme-preview-picker", "block");
+    host.style.setProperty("--wt-theme-preview-other", "none");
+    const initial = forced ?? "dark";
+    const other = initial === "light" ? "dark" : "light";
+    const picker = el.shadowRoot!.querySelector("wt-segmented-control");
+    expect(picker).not.toBeNull();
+    const selected = page.elementLocator(picker!).getByRole("radio", {
+      name: initial === "dark" ? "Dark screens" : "Light screens",
+    });
+    await expect.element(selected).toHaveAttribute("aria-checked", "true");
+    expect(panel(el, initial).getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(panel(el, other).getBoundingClientRect().width).toBe(0);
+    await selected.click();
+    await userEvent.keyboard("{ArrowRight}");
+    await expect.poll(() => panel(el, initial).getBoundingClientRect().width).toBe(0);
+    expect(panel(el, other).getBoundingClientRect().width).toBeGreaterThan(0);
+  },
+);
 
 it("nothing outside the panels changes", async () => {
   paintPage();
