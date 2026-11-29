@@ -7,6 +7,7 @@ import type { BillBalance } from "../api/payments-api.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { InvoiceRecipientDetail } from "../widgets/invoice-details-screen.js";
 import type { PayInvoice, PayInvoiceDelivery } from "../widgets/pay-invoice-line.js";
+import type { storedInvoiceOf } from "./bill-state.js";
 import type { PayingOrder } from "./table-pay-quote.js";
 
 /** A full invoice as Pay's line reads it: the customer's name and how it is sent. */
@@ -69,21 +70,14 @@ export interface PayInvoiceFacts {
   partyOpen: boolean;
   counterOrderId: string;
   chosen: { orderId: string; invoice: InvoiceRecipientDetail } | undefined;
-  stored:
-    | {
-        orderId: string;
-        invoiceType: "F1" | "F2";
-        recipient?: { legalName: string } | null | undefined;
-        invoiceDelivery?: InvoiceDeliveryChoice | undefined;
-      }
-    | undefined;
+  stored: ReturnType<typeof storedInvoiceOf> | undefined;
   equipment: DeviceEquipment | null;
   limit: string | null;
 }
 
 /** Offered where the bill's menu or the Counter's button offers Full invoice: a bill in the
  * table's list with a party open, or the Counter order in the basket. */
-export function payInvoiceChoice(
+export function payInvoiceChoiceFor(
   open: PayingOrder & { balance: BillBalance | null },
   facts: PayInvoiceFacts,
 ): { offered: boolean; invoice: PayInvoice | null } {
@@ -136,14 +130,4 @@ export async function focusPayInvoice(
   );
   await line?.updateComplete;
   if (still()) line?.focus();
-}
-
-/** The Counter order's stored choice once Receipt instead is saved: its customer and delivery go. */
-export function storedAsReceipt<
-  T extends { invoiceType: "F1" | "F2"; recipient?: unknown; invoiceDelivery?: unknown },
->(stored: T): T {
-  const next = { ...stored, invoiceType: "F2" as const };
-  delete next.recipient;
-  delete next.invoiceDelivery;
-  return next;
 }

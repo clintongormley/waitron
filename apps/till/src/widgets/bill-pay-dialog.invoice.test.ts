@@ -52,7 +52,7 @@ const choice = (el: TillBillPayDialog) =>
 
 describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
   it("draws Full invoice instead under the ways to pay with no full invoice set", async () => {
-    const el = await mount({ ...surface, fullInvoices: true });
+    const el = await mount({ ...surface, invoiceChoiceOffered: true });
     const line = choice(el)!;
     expect(line.hidden).toBe(false);
     expect(line.invoice).toBeNull();
@@ -67,7 +67,7 @@ describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
   });
 
   it("draws the saved full invoice's line in the link's place", async () => {
-    const el = await mount({ ...surface, fullInvoices: true, invoice: office });
+    const el = await mount({ ...surface, invoiceChoiceOffered: true, invoice: office });
     const line = choice(el)!;
     expect(line.invoice).toEqual(office);
     expect(line.shadowRoot!.querySelector("[data-full-invoice-instead]")).toBeNull();
@@ -79,7 +79,7 @@ describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
   });
 
   it("hides the choice while Pay is busy", async () => {
-    const el = await mount({ ...surface, fullInvoices: true, invoice: office, busy: true });
+    const el = await mount({ ...surface, invoiceChoiceOffered: true, invoice: office, busy: true });
     expect(choice(el)!.hidden).toBe(true);
   });
 
@@ -91,7 +91,11 @@ describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
 
 describe("Pay while the box's invoice choice is read again", () => {
   it("keeps Other card machine off while reading or after a failed read, and offers Try again once it failed", async () => {
-    const el = await mount({ tableName: "Table 4", fullInvoices: true, takesManualCard: true });
+    const el = await mount({
+      tableName: "Table 4",
+      invoiceChoiceOffered: true,
+      takesManualCard: true,
+    });
     const manual = () =>
       el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-quiet-pay-manual]")!;
     const again = () => el.shadowRoot!.querySelector<HTMLElement>("[data-pay-invoice-reread]");

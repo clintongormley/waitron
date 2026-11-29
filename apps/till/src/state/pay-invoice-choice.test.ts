@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { payInvoiceOf, storedAsReceipt } from "./pay-invoice-choice.js";
+import { payInvoiceOf } from "./pay-invoice-choice.js";
 import { balanceOf, equipmentItem, paymentOf, roleOf } from "../../test/bill-pay-app.js";
 
 const office = equipmentItem("pp-office", "Office", { kind: "a4" });
@@ -56,16 +56,4 @@ describe("Pay's saved full invoice line", () => {
   it("is absent with no full invoice saved", () => {
     expect(payInvoiceOf(null, equipment, balanceOf(), null)).toBeNull();
   });
-});
-
-it("drops the customer and delivery from a stored choice set to a receipt", () => {
-  expect(
-    storedAsReceipt({
-      orderId: "wo-1",
-      invoiceType: "F1" as "F1" | "F2",
-      recipient: { legalName: "Example Guest" },
-      invoiceDelivery: { medium: "receipt" },
-      invoiced: true,
-    }),
-  ).toEqual({ orderId: "wo-1", invoiceType: "F2", invoiced: true });
 });

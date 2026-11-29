@@ -25,7 +25,7 @@ function deliveryText(delivery: Exclude<PayInvoiceDelivery, null>): string {
 }
 
 /** Pay's choice under its ways to pay; hidden, not removed, while busy, so focus can come back. */
-export function payInvoiceChoice(offered: boolean, busy: boolean, invoice: PayInvoice | null) {
+export function renderPayInvoiceLine(offered: boolean, busy: boolean, invoice: PayInvoice | null) {
   if (!offered) return nothing;
   return html`<till-pay-invoice-line
     data-pay-invoice

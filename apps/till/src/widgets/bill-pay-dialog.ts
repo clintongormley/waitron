@@ -20,7 +20,7 @@ import {
 import { payDeviceSheet, showPayDeviceSheet } from "./pay-device-sheet.js";
 import { helpAnchorStyles, helpBadge } from "./help-badge.js";
 import { recoveryLink } from "./recovery-refusal.js";
-import { payInvoiceChoice, type PayInvoice } from "./pay-invoice-line.js";
+import { renderPayInvoiceLine, type PayInvoice } from "./pay-invoice-line.js";
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -272,7 +272,7 @@ export class TillBillPayDialog extends LitElement {
   /** The bill has no invoice and is set for a simplified one, so a part payment may have its own. */
   @property({ type: Boolean }) ownReceiptOffered = false;
   /** Pay offers Full invoice instead, or shows {@link invoice} once one is saved. */
-  @property({ type: Boolean }) fullInvoices = false;
+  @property({ type: Boolean }) invoiceChoiceOffered = false;
   @property({ attribute: false }) invoice: PayInvoice | null = null;
   /** After an invoice write from Pay the box's choice is being read again, or that read failed:
    * no payment starts until it is read, since the box issues the type it holds. */
@@ -1237,7 +1237,7 @@ export class TillBillPayDialog extends LitElement {
                     },
                   )
             }
-            ${sharePay ? nothing : payInvoiceChoice(this.fullInvoices, this.busy || this.invoiceReread !== null, this.invoice)}
+            ${sharePay ? nothing : renderPayInvoiceLine(this.invoiceChoiceOffered, this.busy || this.invoiceReread !== null, this.invoice)}
             ${this.#wayFields(errors)}
             ${receipt === null ? nothing : this.#itemsReceiptWarning(receipt)}
             ${ownReceipt ? this.#ownReceiptChoice() : nothing}

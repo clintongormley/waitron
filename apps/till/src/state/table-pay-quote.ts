@@ -62,9 +62,14 @@ export function tablePayContext(
   edit: BillEditExpected | null | undefined,
   revisions: BillRevisions,
   unsent: boolean,
-  counterVisit?: readonly [session: number, visit: number, revision: number],
-  /** A table bill's invoice type: a change of it from Pay reads the amount again. */
-  invoiceType?: "F1" | "F2",
+  {
+    counterVisit,
+    invoiceType,
+  }: {
+    counterVisit?: readonly [session: number, visit: number, revision: number];
+    /** A table bill's invoice type: a change of it from Pay reads the amount again. */
+    invoiceType?: "F1" | "F2";
+  } = {},
 ): string {
   return JSON.stringify([
     id,
