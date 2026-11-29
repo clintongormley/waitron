@@ -2465,18 +2465,26 @@ export class TillTableOrderScreen extends LitElement {
       this.#lineGrossByLineNo = new Map(
         this.lines.map((line) => [line.lineNo, tabLineGross(line)]),
       );
+    this.#shownBill = this.bills.find((bill) => bill.workingOrderId === this.orderId);
     if (
       (["lines", "bills", "revision", "orderId"] as const).some((key) => changed.has(key)) ||
       this.#payStore === undefined
-    )
-      this.#payStore = new TabPayStore(
-        openBillTotal(
-          billGross(this.lines, (line) => this.#lineGross(line)),
-          this.bills.find((bill) => bill.workingOrderId === this.orderId),
-          this.revision,
-        ),
-        this.lines.length,
+    ) {
+      const total = openBillTotal(
+        billGross(this.lines, (line) => this.#lineGross(line)),
+        this.#shownBill,
+        this.revision,
       );
+      // The tender starts its tip and guests again for a new store, so a bills read that leaves
+      // the charge as it was keeps the one it has.
+      if (
+        this.#payStore === undefined ||
+        changed.has("lines") ||
+        changed.has("orderId") ||
+        compareDecimal(total, this.#payStore.total) !== 0
+      )
+        this.#payStore = new TabPayStore(total, this.lines.length);
+    }
     this.#tidyMovePicks();
     // A tab switch must not carry a half-open action flow across: its targets belong to the OLD tab.
     if (changed.has("orderId") && changed.get("orderId") !== undefined) {
@@ -2509,7 +2517,6 @@ export class TillTableOrderScreen extends LitElement {
     this.#countMoveDestination();
     if (changed.has("busy") && this.busy) this.#actionScope?.changed();
     if (changed.has("busy")) this.#followBusyFocus();
-    this.#shownBill = this.bills.find((bill) => bill.workingOrderId === this.orderId);
     if (
       this.payUnsentFor !== null &&
       (this.payUnsentFor.billId !== this.orderId || !this.#billHasUnsent())

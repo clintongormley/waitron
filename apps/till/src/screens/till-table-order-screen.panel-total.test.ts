@@ -116,15 +116,37 @@ describe("an open bill's total is the box's figure", () => {
     expect(total!.textContent!.trim()).toBe("€8.00");
   });
 
+  const zeroBill = { ...footerBill, total: "0.00", outstanding: "0.00" };
+  const tenderOf = (el: HTMLElement) =>
+    el.shadowRoot!.querySelector<TillTenderPay>("till-tender-pay");
+
   it("charges the box's figure in the embedded tender", async () => {
-    const { el } = await mountFooter({
-      revision: 7,
-      bills: [{ ...footerBill, total: "0.00", outstanding: "0.00" }],
-    });
-    const tender = el.shadowRoot!.querySelector<TillTenderPay>("till-tender-pay")!;
+    const { el } = await mountFooter({ revision: 7, bills: [zeroBill] });
+    const tender = tenderOf(el)!;
     expect(tender.store.total).toBe("0.00");
     el.revision = 8;
     await el.updateComplete;
     expect(tender.store.total).toBe("10.00");
+  });
+
+  it("keeps the tender's guest count through a bills read that changes nothing it charges", async () => {
+    const { el } = await mountFooter({ revision: 7, bills: [zeroBill] });
+    const guests = () =>
+      tenderOf(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
+        '[name="guests"]',
+      )!;
+    await guests().updateComplete;
+    expect(guests().value).toBe("3");
+    guests().shadowRoot!.querySelector<HTMLElement>('button[data-step="1"]')!.click();
+    await tenderOf(el)!.updateComplete;
+    expect(guests().value).toBe("4");
+    el.bills = [{ ...zeroBill }];
+    await el.updateComplete;
+    await tenderOf(el)!.updateComplete;
+    expect(guests().value).toBe("4");
+    el.lines = [...el.lines];
+    await el.updateComplete;
+    await tenderOf(el)!.updateComplete;
+    expect(guests().value, "a lines read starts the tender again, as it always has").toBe("3");
   });
 });
