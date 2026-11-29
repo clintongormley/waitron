@@ -782,6 +782,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "One of these bills is to eat here and the other to take away, so dishes cannot move between them. Switch one bill to match the other first, if it has not gone to the kitchen",
     es: "Una de estas cuentas es para tomar aquí y la otra para llevar, así que los platos no pueden pasar de una a otra. Cambia primero una de ellas para que coincidan, si aún no ha ido a cocina",
   },
+  "order.custom_item_rate_required": {
+    en: "Choose the takeaway VAT for each custom item on this order, then switch again",
+    es: "Elige el IVA para llevar de cada artículo libre de este pedido y vuelve a cambiarlo",
+  },
 
   "station.no_default": {
     en: "No prep station can make one of these dishes. Fix this in the dashboard, on the Prep stations page.",

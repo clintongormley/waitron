@@ -11,7 +11,11 @@ import type { ExtraSelection, OptionSelection } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
-import { type CustomOrderLine, type StoredCustomOrderLine } from "./custom-item.js";
+import {
+  requireCustomItemRates,
+  type CustomOrderLine,
+  type StoredCustomOrderLine,
+} from "./custom-item.js";
 import {
   checkCustomItemApproval,
   checkCustomItemPin,
@@ -272,8 +276,10 @@ export function mountTillWorkingOrderRoutes(
         dining?: unknown;
         revision?: unknown;
         expectedEdit: BillEditExpected | null;
+        customItemRates?: unknown;
       }>(c);
       const dining = requireDining(body.dining);
+      const customItemRates = requireCustomItemRates(body.customItemRates);
       const revision = await withTransaction(deps.db, (tx) =>
         switchOrderDining(
           tx,
@@ -284,6 +290,7 @@ export function mountTillWorkingOrderRoutes(
           deps.attendance === undefined
             ? undefined
             : { recorder: deps.attendance, clock: deps.clock, personId: session.personId },
+          customItemRates,
         ),
       );
       return c.json({ revision });

@@ -1,6 +1,14 @@
 import type { ClosedZoneConfirmation } from "@waitron/module";
-import { inArray } from "drizzle-orm";
-import { kitchenStations, newId, recordActivity, type Transaction } from "@waitron/db";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import {
+  kitchenStations,
+  newId,
+  products,
+  recordActivity,
+  workingOrderLines,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { holds, readPersonAuthority } from "@waitron/identity";
 import {
   classifyLine,
@@ -8,6 +16,7 @@ import {
   grossBasketWithOptions,
   loadClassification,
   readInvoiceLocales,
+  readVenueVatRates,
 } from "@waitron/menu";
 import {
   AppError,
@@ -17,6 +26,7 @@ import {
   decimalToCents,
   type Decimal,
   isUuid,
+  stringToBasisPoints,
   stringToThousandths,
   type Dining,
 } from "@waitron/shared";
@@ -55,6 +65,8 @@ export interface CustomLinesAdded {
 type Priced = Awaited<ReturnType<typeof priceOrderLines>>;
 
 const NAME_LIMIT = 60;
+/** The hidden product key of a custom item whose takeaway rate nobody chose. */
+const UNCHOSEN_KEY = "unchosen";
 // Line breaks and other control characters would reach kitchen and receipt printers.
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
@@ -414,5 +426,94 @@ export async function recordCustomLinesAdded(
       personId: operatorId,
       data: { ...line, authorizedBy: added!.authorizedBy },
     });
+  }
+}
+
+/** A takeaway rate staff chose, in basis points, for a custom line, sent with a switch to takeaway. */
+export interface CustomItemRate {
+  lineId: string;
+  takeawayRateBp: number;
+}
+
+/** `customItemRates` from a request body: absent is none; anything but a list of
+ * `{ lineId, takeawayRateBp }` with a uuid and a whole number is refused `{ field: "customItemRates" }`. */
+export function requireCustomItemRates(value: unknown): CustomItemRate[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw invalid("customItemRates");
+  return value.map((entry: unknown) => {
+    if (typeof entry !== "object" || entry === null || Object.keys(entry).length !== 2)
+      throw invalid("customItemRates");
+    const { lineId, takeawayRateBp } = entry as Record<string, unknown>;
+    if (typeof lineId !== "string" || !isUuid(lineId) || !Number.isSafeInteger(takeawayRateBp))
+      throw invalid("customItemRates");
+    return { lineId, takeawayRateBp: takeawayRateBp as number };
+  });
+}
+
+/** The ids of the order's custom lines whose takeaway rate nobody chose, in line order. */
+export async function unchosenCustomLines(
+  tx: Transaction,
+  workingOrderId: string,
+): Promise<string[]> {
+  const rows = await tx
+    .select({ id: workingOrderLines.id })
+    .from(workingOrderLines)
+    .innerJoin(products, eq(products.id, workingOrderLines.productId))
+    .where(
+      and(
+        eq(workingOrderLines.workingOrderId, workingOrderId),
+        eq(products.customItemKey, UNCHOSEN_KEY),
+      ),
+    )
+    .orderBy(asc(workingOrderLines.lineNo));
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Puts each named custom line of the open order on the hidden product of the takeaway rate chosen
+ * for it, changing only its product and no revision. A line already on that rate is left as it is;
+ * a menu line, another order's line, a line on another rate, a rate the area does not offer, or a
+ * line named twice is refused `{ field: "customItemRates" }`.
+ */
+export async function chooseCustomItemRates(
+  tx: Transaction,
+  workingOrderId: string,
+  rates: readonly CustomItemRate[],
+): Promise<void> {
+  if (rates.length === 0) return;
+  const ids = rates.map((rate) => rate.lineId);
+  if (new Set(ids).size !== ids.length) throw invalid("customItemRates");
+  const [order] = await tx
+    .select({ status: workingOrders.status })
+    .from(workingOrders)
+    .where(eq(workingOrders.id, workingOrderId));
+  if (order?.status !== "open") throw new AppError("working_order.not_open", { workingOrderId });
+  const rows = await tx
+    .select({
+      id: workingOrderLines.id,
+      workingOrderId: workingOrderLines.workingOrderId,
+      customItemKey: products.customItemKey,
+    })
+    .from(workingOrderLines)
+    .innerJoin(products, eq(products.id, workingOrderLines.productId))
+    .where(inArray(workingOrderLines.id, ids));
+  const keyOf = new Map(
+    rows.flatMap((row) =>
+      row.workingOrderId === workingOrderId ? [[row.id, row.customItemKey]] : [],
+    ),
+  );
+  const { pickable } = await readVenueVatRates(tx);
+  const offered = new Set(pickable.map((rate) => stringToBasisPoints(rate)));
+  for (const { lineId, takeawayRateBp } of rates) {
+    const key = keyOf.get(lineId);
+    if (!offered.has(takeawayRateBp) || (key !== UNCHOSEN_KEY && key !== String(takeawayRateBp)))
+      throw invalid("customItemRates");
+  }
+  for (const { lineId, takeawayRateBp } of rates) {
+    if (keyOf.get(lineId) !== UNCHOSEN_KEY) continue;
+    await tx
+      .update(workingOrderLines)
+      .set({ productId: await customItemProduct(tx, takeawayRateBp) })
+      .where(eq(workingOrderLines.id, lineId));
   }
 }

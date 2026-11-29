@@ -78,6 +78,7 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "order.dining_fixed": 409,
   "order.dining_locked": 409,
   "order.dining_differs": 409,
+  "order.custom_item_rate_required": 409,
   "kitchen_note.out_of_date": 409,
   "allergy.invalid": 400,
   "allergy.out_of_date": 409,
