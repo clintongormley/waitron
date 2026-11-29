@@ -12,7 +12,7 @@ export function renderMenuPrintEditor(
       ${Object.entries(CUSTOMER_MENU_PRINT_CHOICES).map(([choice, values]) => {
         const key = choice as keyof typeof CUSTOMER_MENU_PRINT_CHOICES;
         return html`<wt-segmented-control
-          ?equal-width=${key === "paper"}
+          equal-width
           name=${`customer-print-${key}`}
           label=${t(`customer_menu.print_${key}`)}
           .options=${values.map((value) => ({

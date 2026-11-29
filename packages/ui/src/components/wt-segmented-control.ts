@@ -242,7 +242,7 @@ export class WtSegmentedControl extends LitElement {
         ${this.options.map(
           (option, index) =>
             html`<button
-              part="button"
+              part=${index === selected ? "button selected" : "button"}
               type="button"
               role="radio"
               aria-checked=${option.value === this.value}

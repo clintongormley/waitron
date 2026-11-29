@@ -1,7 +1,7 @@
 import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
 import type { CustomerMenuStyleAppearance, MenuStatus } from "@waitron/shared";
 import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
-import { html } from "lit";
+import { html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import type { DashboardApi } from "../api/client.js";
 import type { CustomerMenuCloudStatus } from "../api/cloud-api.js";
@@ -45,6 +45,9 @@ export function renderCustomerOnlineEditor({
       .querySelector("dashboard-menu-online-preview")
       ?.reload();
   return html`<div
+    class="customer-menu-editor"
+    ?data-print=${print !== undefined}
+    data-view=${online.view}
     @customer-style-default-changed=${(event: CustomEvent<CustomerMenuStyleAppearance>) => {
       online.defaultStyleChanged(event.detail);
       reloadPreview(event);
@@ -55,7 +58,7 @@ export function renderCustomerOnlineEditor({
     }}
   >
     <div class="customer-menu-toolbar">
-      ${online.modeControl()}
+      ${online.modeControl()} ${print ? online.viewControl() : nothing}
       ${keyed(
         menuId,
         html`<dashboard-menu-customer-style-dialog
@@ -72,7 +75,7 @@ export function renderCustomerOnlineEditor({
         ></dashboard-menu-customer-style-dialog>`,
       )}
     </div>
-    ${online.viewControl()}
+    ${print ? nothing : online.viewControl()}
     <div class="online-workspace" data-view=${online.view} ?data-print=${print !== undefined}>
       ${
         print

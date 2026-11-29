@@ -4089,8 +4089,8 @@ export const en = {
   "customer_menu.print_style": "From the style",
   "customer_menu.print_white": "White",
   "customer_menu.print_action": "Print or save as PDF",
-  "customer_menu.print_page": "1 page",
-  "customer_menu.print_pages": "{count} pages",
+  "customer_menu.print_position": "Page {page} of {count}",
+  "customer_menu.print_preview": "Print preview",
   "customer_menu.print_too_large":
     "An item does not fit on this paper. Choose larger paper or smaller photos.",
   "customer_menu.print_loading": "Preparing pages…",
@@ -9216,8 +9216,8 @@ export const es: Record<StringKey, string> = {
   "customer_menu.print_style": "Del estilo",
   "customer_menu.print_white": "Blanco",
   "customer_menu.print_action": "Imprimir o guardar como PDF",
-  "customer_menu.print_page": "1 página",
-  "customer_menu.print_pages": "{count} páginas",
+  "customer_menu.print_position": "Página {page} de {count}",
+  "customer_menu.print_preview": "Vista previa de impresión",
   "customer_menu.print_too_large":
     "Un elemento no cabe en este papel. Elige un papel más grande o fotos más pequeñas.",
   "customer_menu.print_loading": "Preparando las páginas…",

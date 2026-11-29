@@ -325,8 +325,10 @@ export async function renderPrintMenu(
   const words = guestMenuWords(menu.language, options.defaultLanguage);
   const key = new Set<string>();
   const continuation = new Map<HTMLElement, string>();
-  const blocks: HTMLElement[] = [...dishBlocks(menu.members)].flatMap((item) =>
-    dishContent(item, options, words, key).map((content, index, parts) => {
+  const setMenus = new Map<HTMLElement, HTMLElement[]>();
+  const blocks: HTMLElement[] = [...dishBlocks(menu.members)].flatMap((item) => {
+    const parts = dishContent(item, options, words, key);
+    const group = parts.map((content, index) => {
       const block = doc.createElement("div");
       block.className = "block";
       block.toggleAttribute(
@@ -345,8 +347,10 @@ export async function renderPrintMenu(
       const name = index === 0 ? item.section : item.dish.name;
       if (name) continuation.set(block, name);
       return block;
-    }),
-  );
+    });
+    if (item.dish.kind === "set_menu" && group.length > 1) setMenus.set(group[0]!, group);
+    return group;
+  });
   if (preferences.allergens === "icons" && key.size > 0) {
     const legend = doc.createElement("footer");
     render(
@@ -378,6 +382,20 @@ export async function renderPrintMenu(
   await doc.fonts.ready;
   column.replaceChildren();
   for (const block of blocks) {
+    if (block.parentElement === column) continue;
+    const setMenu = setMenus.get(block);
+    if (setMenu && column.childElementCount) {
+      const last = setMenu.at(-1)!;
+      column.append(...setMenu);
+      if (last.getBoundingClientRect().bottom <= column.getBoundingClientRect().bottom) continue;
+      const next = addSheet();
+      next.append(...setMenu);
+      if (last.getBoundingClientRect().bottom <= next.getBoundingClientRect().bottom) {
+        column = next;
+        continue;
+      }
+      next.parentElement!.remove();
+    }
     column.append(block);
     if (block.getBoundingClientRect().bottom <= column.getBoundingClientRect().bottom) continue;
     if (column.childElementCount === 1) return null;

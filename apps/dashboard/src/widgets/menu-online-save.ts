@@ -209,17 +209,29 @@ export const menuOnlineStyles = css`
   wt-segmented-control[name="customer-menu-photos"]::part(button) {
     padding-inline: var(--wt-space-3);
   }
-  .print-settings wt-segmented-control {
-    display: grid;
-    grid-template-columns: 12ch minmax(0, 1fr);
-    align-items: center;
-    gap: var(--wt-space-2);
+  .customer-menu-editor[data-print] {
+    display: flex;
+    flex-direction: column;
+    min-block-size: var(--print-editor-min-height, auto);
   }
+  .customer-menu-toolbar wt-segmented-control[name="customer-menu-mode"] {
+    inline-size: min(100%, calc(10 * var(--wt-space-6)));
+  }
+  .customer-menu-toolbar wt-segmented-control::part(button),
+  .print-settings wt-segmented-control::part(button),
   .print-settings wt-segmented-control::part(label) {
-    margin: 0;
+    font-size: var(--wt-font-size-md);
+  }
+  .customer-menu-toolbar wt-segmented-control::part(button),
+  .print-settings wt-segmented-control::part(button) {
+    font-weight: var(--wt-font-weight-normal);
+  }
+  .customer-menu-toolbar wt-segmented-control::part(selected),
+  .print-settings wt-segmented-control::part(selected) {
+    font-weight: var(--wt-font-weight-bold);
   }
   .print-settings wt-segmented-control::part(button) {
-    padding-inline: var(--wt-space-1);
+    padding-inline: var(--wt-space-2);
   }
   .online-workspace {
     display: grid;
@@ -232,6 +244,26 @@ export const menuOnlineStyles = css`
   @container online-editor (inline-size <= 760px) {
     .online-workspace {
       gap: 0;
+    }
+    .customer-menu-toolbar wt-segmented-control[name="customer-menu-mode"] {
+      inline-size: 100%;
+      max-inline-size: none;
+    }
+    .customer-menu-editor[data-print] .customer-menu-toolbar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+    .customer-menu-editor[data-print] .online-view {
+      max-inline-size: none;
+      padding-block-start: var(--wt-space-5);
+    }
+    .customer-menu-editor[data-print] dashboard-menu-customer-style-dialog {
+      margin-block-start: var(--wt-space-4);
+      ${cardFrameStyles}
+    }
+    .customer-menu-editor[data-print][data-view="preview"] dashboard-menu-customer-style-dialog {
+      display: none;
     }
     .online-workspace:not([data-print])[data-view="preview"] .online-settings {
       padding-block-end: 0;
@@ -256,7 +288,7 @@ export const menuOnlineStyles = css`
       .online-card
       > :not(.online-availability),
     .online-workspace:not([data-print])[data-view="preview"] .online-unpublished,
-    .online-workspace[data-view="preview"] + wt-form-actions {
+    .online-workspace:not([data-print])[data-view="preview"] + wt-form-actions {
       display: none;
     }
   }
@@ -265,7 +297,13 @@ export const menuOnlineStyles = css`
       grid-template-columns: minmax(min-content, 1fr) minmax(0, 2fr);
     }
     .online-workspace[data-print] {
-      grid-template-columns: minmax(calc(8 * var(--wt-tap-min)), 1.4fr) minmax(0, 2fr);
+      grid-template-columns: calc(11 * var(--wt-space-6) + var(--wt-space-2)) minmax(0, 1fr);
+      gap: var(--wt-space-5);
+    }
+    .online-workspace[data-print] > dashboard-menu-online-preview {
+      position: sticky;
+      inset-block-start: 0;
+      align-self: start;
     }
     wt-segmented-control[name="customer-menu-photos"] {
       inline-size: max-content;
@@ -534,6 +572,7 @@ export class MenuOnlineSave implements ReactiveController {
   modeControl() {
     return html`<wt-segmented-control
       name="customer-menu-mode"
+      equal-width
       label=${t("customer_menu.online_view")}
       hide-label
       .options=${[
@@ -554,6 +593,7 @@ export class MenuOnlineSave implements ReactiveController {
     return html`<wt-segmented-control
       class="online-view"
       name="customer-menu-view"
+      ?equal-width=${this.mode === "print"}
       label=${t("customer_menu.view_panel")}
       hide-label
       .options=${[

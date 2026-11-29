@@ -152,12 +152,31 @@ async function open(
       for (const style of styles) style.isDefault = style.id === styleId;
       return [...styles];
     },
-    getCustomerPreview: async () => ({
+    getCustomerPreview: async (_id: string, _language: string, mode: string) => ({
       state: "published",
       appearance: styles.find(({ id, isDefault }) =>
         stored.styleId === null ? isDefault : id === stored.styleId,
       )?.appearance,
-      menu: { name: "Lunch for guests", language: "en", languages: ["en"], members: [] },
+      menu: {
+        name: "Lunch for guests",
+        language: "en",
+        languages: ["en"],
+        members:
+          mode === "print"
+            ? Array.from({ length: 40 }, (_, index) => ({
+                kind: "product" as const,
+                name: `Dish ${index + 1}`,
+                description: "",
+                image: null,
+                price: { min: "5.00", max: "5.00" },
+                unit: "",
+                variants: [],
+                modifiers: [],
+                allergens: null,
+                dietary: [],
+              }))
+            : [],
+      },
     }),
   } as unknown as DashboardApi;
   history.replaceState(null, "", "/menus/menu/menu/view/customer-menu");
@@ -202,7 +221,7 @@ it("keeps the Print and Online drafts through a switch and saves them together",
   await expect.element(icons).toBeVisible();
   const allergens = page.getByRole("radiogroup", { name: "Allergens", exact: true }).element();
   const label = (allergens.getRootNode() as ShadowRoot).querySelector("[part=label]")!;
-  expect(label.getBoundingClientRect().right).toBeLessThan(allergens.getBoundingClientRect().left);
+  expect(label.getBoundingClientRect().bottom).toBeLessThan(allergens.getBoundingClientRect().top);
   await group.getByRole("radio", { name: "Online", exact: true }).click();
   await online().click();
   await group.getByRole("radio", { name: "Print", exact: true }).click();
@@ -245,6 +264,46 @@ it("keeps the Print and Online drafts through a switch and saves them together",
     print.mockRestore();
     parentPrint.mockRestore();
   }
+});
+
+it("fits a whole printed sheet above Save and turns pages from the desk", async () => {
+  const { app } = await open();
+  await page.getByRole("radio", { name: "Print", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Print or save as PDF" })).toBeEnabled();
+  const root = app.shadowRoot!.querySelector("dashboard-menus-screen")!.shadowRoot!;
+  const preview = root.querySelector("dashboard-menu-online-preview")!.shadowRoot!;
+  const frame = preview.querySelector("iframe")!;
+  const desk = page.getByRole("region", { name: "Print preview" });
+  expect(desk.query()).not.toBeNull();
+  const viewport = frame.parentElement!;
+  const sheets = await vi.waitFor(() => {
+    const rendered = [...frame.contentDocument!.querySelectorAll<HTMLElement>(".sheet")];
+    expect(rendered.length).toBeGreaterThan(1);
+    return rendered;
+  });
+  const position = page.getByText(`Page 1 of ${sheets.length}`, { exact: true });
+  await expect.element(position).toBeVisible();
+  await vi.waitFor(() => {
+    const visible = viewport.getBoundingClientRect();
+    const first = sheets[0]!.getBoundingClientRect();
+    const scale = frame.getBoundingClientRect().width / frame.offsetWidth;
+    expect(visible.height).toBeCloseTo(first.height * scale, 0);
+    expect(visible.bottom).toBeLessThan(saveButton().element().getBoundingClientRect().top);
+  });
+  (desk.element() as HTMLElement).focus();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(page.getByText(`Page 2 of ${sheets.length}`, { exact: true })).toBeVisible();
+  const second = sheets[1]!;
+  await vi.waitFor(() => {
+    const frameBox = frame.getBoundingClientRect();
+    const scale = frameBox.width / frame.offsetWidth;
+    expect(frameBox.top + second.offsetTop * scale).toBeCloseTo(
+      viewport.getBoundingClientRect().top,
+      0,
+    );
+  });
+  await page.getByRole("button", { name: "Previous page" }).click();
+  await expect.element(position).toBeVisible();
 });
 
 it("previews the default style draft and updates the tab after Save style", async () => {
@@ -400,7 +459,15 @@ it("keeps Print settings while showing only the chosen panel on a phone", async 
     await page.getByRole("radio", { name: "Preview", exact: true }).click();
     await expect.element(print).toBeEnabled();
     expect(page.getByRole("radio", { name: "A5", exact: true }).query()).toBeNull();
-    expect(saveButton().query()).toBeNull();
+    expect(saveButton().query()).not.toBeNull();
+    await expect.element(saveButton()).toBeEnabled();
+    expect(styleButton().query()).toBeNull();
+    const bar = saveButton().element().getBoundingClientRect();
+    expect(window.innerHeight - bar.bottom).toBeLessThan(45);
+    const language = page.getByRole("combobox", { name: "Language" }).element();
+    expect(language.getBoundingClientRect().bottom).toBeLessThan(
+      print.element().getBoundingClientRect().top,
+    );
     await page.getByRole("radio", { name: "Settings", exact: true }).click();
     await expect.element(page.getByRole("radio", { name: "A5", exact: true })).toBeChecked();
     await expect.element(saveButton()).toBeEnabled();
