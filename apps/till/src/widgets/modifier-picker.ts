@@ -36,6 +36,8 @@ import {
 import { renderPanelNutrition, renderRecordedGroups } from "./dish-options-recorded.js";
 import { allowsAllergenChoice, EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
 import type { LineNutrition } from "../api/kitchen-api.js";
+import type { CoursePrice } from "../state/table-set-menu-bill.js";
+import { coursePriceText } from "./set-menu-presentation.js";
 import { lineExtrasEditorStyles, renderLineExtrasEditor } from "./line-extras-editor.js";
 import {
   renderExtraChoices,
@@ -252,9 +254,9 @@ export class TillModifierPicker extends LitElement {
   @property({ type: Boolean }) inline = false;
   /** A set menu's dish: added one at a time, under the folder's price. */
   @property({ type: Boolean }) setMenuDish = false;
-  /** What an opened row adds to the bill when the box prices it inside a set menu; Save then shows
-   * no amount, since the box, not this panel, prices the change. */
-  @property({ attribute: false }) setMenuRowPrice?: string;
+  /** What an opened row adds to the bill when the box prices any of it inside a set menu; Save then
+   * shows no amount, since the box, not this panel, prices the change. */
+  @property({ attribute: false }) setMenuRowPrice?: CoursePrice;
   #reported?: ModifierChangeDetail;
   @state() private courseId = "";
   @state() private editedQuantity = "1";
@@ -842,9 +844,9 @@ export class TillModifierPicker extends LitElement {
       subtitle: this.setMenuDish
         ? setMenuDishSubtitle(this.product)
         : this.setMenuRowPrice !== undefined
-          ? Number(this.setMenuRowPrice) === 0
+          ? Number(this.setMenuRowPrice.amount) === 0
             ? ""
-            : `+${formatMoney(this.setMenuRowPrice, currentLocale())}`
+            : coursePriceText(this.setMenuRowPrice)
           : soldByTheUnit(this.product)
             ? productTilePrice(this.product)
             : `${quantityLabel({ ...this.#previewLine(), quantity: this.quantity })} · ${productTilePrice(this.product)}`,

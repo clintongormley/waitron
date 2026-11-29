@@ -756,10 +756,10 @@ describe("editing a row through the dish options panel", () => {
   });
 
   describe("a row the box prices inside a set menu", () => {
-    async function inMenu(amount: string, covered = true) {
-      const { basket } = await editing();
+    async function inMenu(amount: string, covered = true, partly?: true) {
+      const { basket } = await editing(steak, partly ? "2" : "1");
       basket.coursePrices = new Map([
-        [basket.store.lines[0]!, { amount: decimal(amount), covered }],
+        [basket.store.lines[0]!, { amount: decimal(amount), covered, ...(partly && { partly }) }],
       ]);
       await basket.updateComplete;
       return opened(basket);
@@ -780,6 +780,15 @@ describe("editing a row through the dish options panel", () => {
       const picker = await inMenu("0.00");
       expect(save(picker)!.textContent!.trim()).toBe(t("modifier.save"));
       expect(subtitle(picker)).toBe("");
+    });
+
+    it("reads Save with no amount and shows the box's amount for a row split between a set menu and its own price", async () => {
+      const picker = await inMenu("23.00", false, true);
+      expect(save(picker)!.textContent!.trim()).toBe(t("modifier.save"));
+      expect(subtitle(picker)).toBe(formatMoney("23.00", currentLocale()));
+      tile(picker, "pick-sauce-blue").click();
+      await picker.updateComplete;
+      expect(save(picker)!.textContent!.trim()).toBe(t("modifier.save"));
     });
 
     it("keeps the dish's price and Save's amount on a row priced on its own", async () => {

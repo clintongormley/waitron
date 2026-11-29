@@ -1135,9 +1135,9 @@ export class TillBasket extends LitElement {
     `;
   }
 
-  #setMenuRowPrice(line: OrderLine): string | undefined {
+  #setMenuRowPrice(line: OrderLine): CoursePrice | undefined {
     const price = this.coursePrices?.get(line);
-    return price?.covered ? price.amount : undefined;
+    return price?.covered || price?.partly ? price : undefined;
   }
 
   #toggleEditor(line: OrderLine): void {
