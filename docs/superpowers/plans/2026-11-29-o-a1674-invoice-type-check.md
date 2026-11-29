@@ -1,144 +1,182 @@
-# A1674: the box refuses a payment when the bill's invoice differs from the one Pay showed (lane O)
+# A1674: the box refuses a payment when the bill's invoice type differs from what the till held (lane O)
 
-Queued by the watcher at 17:49 on 29 November. Lines are `main` at `23ddc26b86`, read, not run.
-Terms: a **receipt** is the simplified invoice (`F2`); a **full invoice** (`F1`) names a customer.
+Queued by the watcher at 17:49 on 29 November; revised after a fresh read the same day. Lines are
+`main` at `23ddc26b86`, read, not run. Terms: a **receipt** is the simplified invoice (`F2`); a
+**full invoice** (`F1`) names a customer.
 
 ## Should this exist?
 
 Yes. #4687's hold (`apps/till/src/state/pay-invoice-hold.ts:48-56`) sees only this till's own
-invoice writes. A change from another till moves nothing a payment checks: the save bumps only the
-bill's `revision` (`apps/server/src/working-order-invoice.ts:179-192`), which a table payment does not
-send (`bill-payments-api.ts:109-131`); the code says so at `merge-invoice.ts:114-116`. Simplest
-alternative: send the bill's `revision` and refuse any change. Rejected: every dish, discount and
-language edit moves it too, so payments would be refused for edits that change no invoice.
+writes. A change from another till moves nothing a payment checks: the save bumps only the bill's
+`revision` (`apps/server/src/working-order-invoice.ts:179-192`), which a table payment does not
+send (`bill-payments-api.ts:109-131`), as `merge-invoice.ts:114-116` says. Sending the `revision`
+instead was rejected: every dish, discount or language edit moves it too.
 
-## Where payments come in, and what the box issues from
+## Where documents are issued, and from what
 
-- **Two payment routes.** `POST /api/working-orders/:id/payments` (`bill-payments-api.ts:400`)
-  carries cash, a hand-keyed or other card machine, a reader card, a zero bill and the Counter's
-  basket. `POST …/item-payments` (`:537`) carries Pay for items.
-- **Till senders.** Pay, table or Counter: `takePayment` (`state/pay-for-items.ts:293-306`). The
-  Counter's own buttons: `recordSale`, `pay` (`api/client.ts:241`, `:312`). The presented bill and
-  Find bill: `#sendWholePayment` (`till-app.ts:8849-8877`).
-- **One shared start.** Every money payment on `/payments` goes through `beginBillPayment`
-  (`bill-payments.ts:526`), inside the payment's transaction: cash and hand-keyed (`:740`), and a
-  reader's first transaction, which commits before the reader is asked (`bill-reader-payment.ts:183`,
-  `:264`). A zero bill has its own transaction (`bill-payments.ts:279-299`). Pay for items runs the
-  same start on a new bill, after moving the items (`pay-for-items.ts:552-591`).
-- **What is issued.** The bill's row holds the type and the customer's details
-  (`packages/db/src/schema/orders.ts:99-106`), read at issue (`readOrderInvoiceChoice`,
-  `working-order-invoice.ts:312`). There is no customer id: a customer is its tax number,
-  document kind and issuing country, as merges already compare them (`merge-invoice.ts:6-11`).
-- **Reader start, then settle.** No change can land in between: the invoice save refuses while a
-  card payment is pending on the bill (`working-order-invoice.ts:125-129`). No code is needed for it.
+- **What is issued.** The bill's row holds the type and customer (`packages/db/src/schema/orders.ts:99-106`).
+  There is no customer id: a customer is its tax number, document kind and issuing country, as merges
+  compare it (`merge-invoice.ts:6-11`).
+- **Payments.** `POST /api/working-orders/:id/payments` (`bill-payments-api.ts:400`) carries cash,
+  hand-keyed or other card machine, reader card, zero bill and the Counter's basket. Money goes
+  through `beginBillPayment` (`bill-payments.ts:526`), inside the payment's transaction (`:740`). For
+  a reader, that is the first transaction, which commits before the reader is asked
+  (`bill-reader-payment.ts:183`, `:264`). A zero bill has its own transaction (`bill-payments.ts:279-299`).
+  `POST …/item-payments` (`:537`) is Pay for items.
+- **Print the bill and unpaid departure** issue the bill's document from the stored choice
+  (`meal-end.ts:129`, `unpaid-departure.ts:117`). Today only the hold guards them
+  (`till-app.ts:20028`, `:19753`).
+- **Till senders**, each through a client method that gains the field:
+  - Pay, table or Counter: `takePayment` (`state/pay-for-items.ts:293-306`).
+  - The Counter's own buttons: `recordSale` and `pay` (`api/client.ts:241`, `:312`), and Collect
+    through `collectOrder` (`till-app.ts:8284`).
+  - `closeZeroBillOnReader` (`api/client.ts:295`).
+  - The presented bill, Find bill and the table's own whole-bill payment share `#sendWholePayment`
+    (`till-app.ts:8849-8877`, called at `:8949`, `:21259`).
+  - `endMeal` and `recordUnpaidDeparture` (`api/floor-api.ts:412-419`).
 - **Already covered, left alone.** The Counter's basket may send only a receipt, and is refused on a
-  bill that holds a full invoice (`till-sale.ts:178-185`, `bill-payments.ts:377`, `:385`). Close as
-  deferred payment already compares the whole choice (`deferred-close.ts:150-151`).
+  full-invoice bill (`till-sale.ts:178-185`, `bill-payments.ts:377`, `:385`). Close as deferred
+  payment compares the whole choice (`deferred-close.ts:150-151`).
+- **Not touched, and not guarded by the hold either.** These issue from the stored choice and show no
+  invoice; the cut changes nothing for them:
+  - keeping an overpayment as a tip (`bill-overpaid.ts:137`);
+  - splitting a table (`till-table-routes.ts:545`);
+  - saving a draft (`till-draft-routes.ts:172`);
+  - finishing a refund (`bill-refunds.ts:319`);
+  - close of day (`close-of-day.ts:132`).
 
-## The change
+## Task 1: the box's check, and what the till sends
 
-1. **What the till sends.** Each request gains `shownInvoice`: `null` for a receipt, or the customer
-   `{ taxId, identifierType?, identifierCountryCode? }` (the till's `InvoiceIdentity`,
-   `api/floor-api.ts:114-118`). Pay takes it from the stored choice it draws from (new
-   `shownInvoiceOf` beside `payInvoiceChoiceFor`, `state/pay-invoice-choice.ts:80-102`). Other
-   screens use the bill they read, through the merge code's `identityOf`
-   (`state/merge-invoice.ts:24`). Find bill's row holds no invoice type (`api/find-bill-types.ts:35-56`)
-   and shows none, so it sends nothing. That one call site says why.
-2. **What counts as different.** A different type, or a different tax number, document kind or
-   country. A new legal name or address for the same tax number is not different, as for merges
-   (`merge-invoice.ts:6`): the person is the same and the invoice carries their current details
-   (question 2).
+1. **What the till sends.** Field `shownInvoice`: `null` for a receipt, or
+   `{ taxId, identifierType?, identifierCountryCode? }` (`InvoiceIdentity`, `api/floor-api.ts:114-118`).
+   The rule is **the choice this till holds for the bill**: its in-memory choice first, then the
+   stored one as last read. That is exactly what Pay draws (`state/pay-invoice-choice.ts:94-96`).
+   - **One function both read.** `payInvoiceChoiceFor` and the senders call one new
+     `heldInvoiceOf`, so Pay cannot draw one thing and send another. This matters after a Counter
+     full-invoice save from Pay: the in-memory choice holds the full invoice (`till-app.ts:11474`),
+     while the stored copy stays a receipt until a reload. Only Receipt instead updates it (`:11522`).
+   - **When Pay hides the line** (`:87-92`: a printed bill, or full invoices switched off), the till
+     still sends the stored choice, never an assumed receipt. So a printed full-invoice bill
+     matches. Skipping the check there would leave Print the bill, departure and the table's
+     payments unguarded, since none of them draws the line.
+   - **Find bill's row** holds no invoice (`api/find-bill-types.ts:35-56`). It gains `invoiceType`
+     and the customer identity from `find-bill-bills.ts:197-200`.
+   - The key is required in every client method's TypeScript type.
+2. **Different** means another type, or another tax number, document kind or country. The same tax
+   number with a new legal name or address is the same customer, as for merges (`merge-invoice.ts:6`).
 3. **The check.** New `refuseChangedInvoice(tx, billId, shown)` in `merge-invoice.ts`, reusing
    `identityOf` and `sameIdentity` (`:78-94`). It refuses `invoice.choice_changed`
-   `{ workingOrderId }`, answered 409, beside `invoice.choice_locked` (`errors.ts:625`,
-   `till-api-errors.ts:106`). It runs in:
-   - `beginBillPayment`, after the retry lookup and the basket save, before `checkBillPayable`
-     (`bill-payments.ts:550-597`). A resend of a recorded payment is answered as it was the first
-     time, and nothing is written before a refusal.
-   - `closeZeroBill`, after its submission check (`:296-299`).
-   - Pay for items, against the bill Pay showed, before the move (`pay-for-items.ts:521-523`).
-   - End meal and unpaid departure, if question 1 says yes.
-   A missing `shownInvoice` is not compared (the parser says so). The till's types make the key
-   required, so TypeScript stops any till sender leaving it out (question 3). It stays out of the
-   retry fingerprint: a resend repeats its first body (`api/client.ts:526-530`).
-4. **The till's words** (`i18n/codes.ts`). EN: "This bill's invoice changed, so no payment was
-   taken. Pay now shows the invoice the box holds: check it and take payment again." ES: "La
-   factura de esta cuenta ha cambiado, así que no se ha cobrado nada. Cobrar muestra ahora la
-   factura que tiene el servidor: revísala y vuelve a cobrar."
-5. **Reload.** Pay's refusal handling already clears the chosen way and reads the bill or the
-   Counter order again (`till-app.ts:22760-22779`, `:21811-21823`). A table's line follows that
-   read. **One fix is needed on the Counter.** The reload updates only the stored choice
-   (`till-app.ts:9406`, `:8051`), and the choice this till keeps in memory, `invoiceChoice`, still
-   wins on Pay (`state/pay-invoice-choice.ts:94-96`). Pay would keep showing it, and every payment would
-   be refused again. So on `invoice.choice_changed` the till drops `invoiceChoice` for that order
-   before it reads the order again. The presented sheet and the table's own payments are assumed
-   to read the bill again on a refusal too. Their tests check it.
+   `{ workingOrderId }`, 409, beside `invoice.choice_locked` (`errors.ts:625`,
+   `till-api-errors.ts:106`). It runs after each path's resend lookup and before anything is
+   written:
+   - in `beginBillPayment`, after the basket save and before `checkBillPayable`
+     (`bill-payments.ts:550-597`);
+   - in `closeZeroBill` (`:296-299`);
+   - in Pay for items, against the source bill, before the move (`pay-for-items.ts:521-523`);
+   - in `endMeal` (inside its command, `meal-end.ts:76-86`) and in `recordUnpaidDeparture`.
 
-## What of `pay-invoice-hold.ts` goes (second PR)
+   An absent field is not compared, and the parser says so (question 2). The field enters both
+   payment retry fingerprints, which copy the whole request (`bill-payment-fingerprint.ts:14`,
+   `pay-for-items.ts:334`). That is harmless, because a resend repeats its first body
+   (`api/client.ts:526-530`). End meal names its fingerprint fields (`meal-end.ts:81`), and the field
+   is added there.
+4. **A reader card's start and its settle.** No invoice change can land between them on the bill
+   being paid, because the save refuses while a card payment is pending there
+   (`working-order-invoice.ts:125-129`). **Pay for items by reader is the exception.** The pending
+   payment sits on the new bill, so the source bill's invoice can still change while the card is
+   out (`working-order-edit-state.ts:273-283`). The new bill issues a receipt whatever happens
+   (`working-order-open.ts:273`, `bill-actions.ts:385-387`). The source is not issued by that
+   payment (`pay-for-items.ts:296-300`).
+5. **Words** (`i18n/codes.ts`), one neutral message for every path, in the sibling's "invoice type"
+   (`codes.ts:452-455`):
+   - EN: "This bill's invoice type has changed, so nothing was taken or printed. Check its invoice
+     type and try again."
+   - ES: "El tipo de factura de esta cuenta ha cambiado, así que no se ha cobrado ni impreso nada.
+     Revisa su tipo de factura y vuelve a intentarlo."
+6. **Reload.**
+   - **Pay** already reads the bill or the Counter order again after a refusal
+     (`till-app.ts:22760-22779`, `:21811-21823`).
+   - **The Counter** needs one more step: on this code the till drops its in-memory choice for the
+     order first. Without that, the choice would still win over the reloaded one, and every payment
+     would be refused again.
+   - **The other paths** (presented sheet, table payment, Find bill, End meal, departure) are assumed
+     to read the bill again on a refusal. Their tests check it, and where one does not, it is added.
 
-- **Goes.** `PayInvoiceHold`, `HoldTurn`, `withHold` and `payHoldShown` (`pay-invoice-hold.ts:22-131`).
+## Task 2: cut the hold
+
+- **Goes.**
+  - `PayInvoiceHold`, `HoldTurn`, `withHold` and `payHoldShown` (`pay-invoice-hold.ts:22-131`).
   - The `invoiceHold` field (`state/table-pay-quote.ts:42`).
-  - `payBlocked` becomes `open.busy` at its six call sites (`till-app.ts:11502`, `:11630`, `:22262`,
-    `:22274`, `:22295`, `:22377`).
-  - `#payHold` with its start, end and read-again calls (`:3684-3688`, `:11262`, `:11284-11285`,
-    `:11477-11497`, `:11511-11532`, `:20883-20925`, `:21871`, `:21897`).
-  - The invoice half of `#holdRefusal`, and `#refuseHeldInvoice` (`:3508-3512`, `:7236-7240`).
-  - The dialog's `invoiceReread` and Try again (`widgets/bill-pay-dialog.ts:279`, `:920`, `:948`,
-    `:1240`, `:1263`, `:1301-1309`).
-  - Strings `bill_pay.invoice_unread`, `sale.invoice_unread` and `bill_pay.retry`, in English and
+  - `payBlocked`, which becomes `open.busy` at `till-app.ts:11502`, `:11630`, `:22262`, `:22274`,
+    `:22295` and `:22377`.
+  - `#payHold` (`:3684-3688`, `:11262`, `:11284-11285`, `:21871`, `:21897`).
+  - The hold's half of `#holdRefusal`, and `#refuseHeldInvoice` (`:3508-3512`, `:7236-7240`).
+  - The dialog's `invoiceReread` and its Try again (`widgets/bill-pay-dialog.ts:279`, `:920`,
+    `:948`, `:1240`, `:1263`, `:1301-1309`).
+  - The strings `bill_pay.invoice_unread`, `sale.invoice_unread` and `bill_pay.retry`, in English and
     Spanish.
   - The guide's Try again sentence (`guide/en/table-service.md:173-174`, `es/…:184-186`).
-- **Stays.**
-  - `definitelyRefused`: it decides whether a refused Counter save puts back the earlier choice
-    (`till-app.ts:11492`).
-  - `withinLimit` and `#readPayInvoiceOrder` (`:11431-11455`). After a save the box may have
-    received, Pay still reads the bill again so its line is right, but it no longer blocks
-    payment while it reads.
-  - Pay stays busy only in the window whose own save is running, through its existing `busy`.
+- **Replacement reads again.** `#readPayInvoiceOrder` (`:11431-11455`) loses its only caller, the
+  hold (`:3687`). It is called directly instead, after a save that answered or may have reached the
+  box:
+  - in `#saveBillInvoiceChoice`, in place of `#payHold.end` (`:20906-20907`, `:20925`);
+  - in `#saveCounterPayInvoice` (`:11497`);
+  - in `#onPayReceiptInstead` (`:11532`).
+
+  Each first sets the Pay window `busy: true` and clears it when the read ends. Today the hold's
+  `writing` state is what makes Pay busy (`pay-invoice-hold.ts:33`), and `#onPayReceiptInstead`
+  sets no busy of its own (`till-app.ts:11510`). A failed read leaves Pay on what it last read,
+  and the box refuses if that is wrong.
+- **Stays.** `definitelyRefused` (`till-app.ts:11492`) and `withinLimit`.
 
 ## Tests, failing first
 
-- **Server, new `invoice-choice-changed.test.ts`.** Cases: cash, hand-keyed, reader on the
-  simulator, zero bill, Pay for items, and question 1's two routes. Each reads the bill, changes the
-  choice through `setOrderInvoiceChoice`, then pays with the old `shownInvoice`. It expects 409
-  `invoice.choice_changed`, with no `bill_payments`, `sales` or drawer row, and the reader never
-  asked to charge. Controls: the same request with the current invoice succeeds; a new legal name
-  for the same tax number succeeds; a recorded payment's resend is answered as the first was; a
-  malformed field is refused `management.request_invalid`.
-- **Till.** Each sender's body carries `shownInvoice` (extend `invoice-choice-requests.test.ts`).
-  On a refusal, Pay shows the words in English and Spanish, then the line the box holds
-  (`till-app-pay-invoice.test.ts`). On the Counter, a full invoice this till saved and another
-  till turned back into a receipt: the first payment is refused, the second is sent as a receipt
-  and taken.
-- **Changed test checks** (second PR only). The cases that pin the hold change, because the box now
-  refuses: `till-app-pay-invoice.test.ts:541-1362`, `bill-pay-dialog.invoice.test.ts:92-180` and
-  `pay-invoice-hold.test.ts`, whose `definitelyRefused` and `withinLimit` cases stay. Each is
-  rewritten to assert the box's refusal, not deleted outright.
-- **Guards to run:** `till-api.profile-actions.test.ts` (no new route),
-  `scripts/errors-reachable.test.ts`, `scripts/english-only.test.ts` (fixtures say "Example Trading
-  SL") and `apps/server/src/till-api.session-person.test.ts`.
-  `scripts/alert-codes.test.ts` does not apply: this is not an incident code. The golden huella
-  test and `inmutabilidad.test.ts` pass unedited: no fiscal record changes. **No schema change.**
+- **Server, new `invoice-choice-changed.test.ts`.** Cases:
+  - cash, hand-keyed, reader on the simulator, zero bill;
+  - Pay for items, in cash and by reader;
+  - End meal and departure.
 
-## Two PRs, each leaving `main` working
+  Each changes the choice through `setOrderInvoiceChoice`, then sends the old `shownInvoice`. It
+  expects 409 `invoice.choice_changed`, no `bill_payments`, `sales` or drawer row, and the reader
+  never asked to charge. Controls:
+  - the current invoice is taken;
+  - a new legal name for the same tax number is taken;
+  - a recorded payment's resend is answered as the first was;
+  - a malformed field is refused `management.request_invalid`.
+- **Till** (`till-app-pay-invoice.test.ts`):
+  - Each case Pay draws is taken the first time: a full invoice saved from Pay, then paid, on the
+    Counter and on a table; a printed full-invoice bill paid.
+  - Each path the hold guarded, refused by the box (Pay, presented sheet, table payment, Find
+    bill, End meal, departure): it shows the words in both languages and then the bill as the box
+    holds it.
+  - On the Counter, a full invoice another till turned back into a receipt: the first payment is
+    refused, the second goes as a receipt.
+- **Changed test checks** (task 2). The hold's cases change, because the box now refuses:
+  `till-app-pay-invoice.test.ts:541-1362`, `bill-pay-dialog.invoice.test.ts:92-180`, and
+  `pay-invoice-hold.test.ts`, whose `definitelyRefused` and `withinLimit` cases stay. Each one is
+  rewritten to assert the box's refusal or the replacement read, not deleted.
+- **Guards:**
+  - `till-api.profile-actions.test.ts` (no new route);
+  - `till-api.session-person.test.ts`;
+  - `scripts/errors-reachable.test.ts`;
+  - `scripts/english-only.test.ts`, with fixtures named "Example Trading SL".
 
-| PR | What | Size |
-| --- | --- | --- |
-| A1674a | Box check, till sends `shownInvoice`, words | ~45 server + ~45 till product lines, ~300 test, ~2.5 h |
-| A1674b | Cut the hold, its strings and guide sentence | ~−220 product lines, tests rewritten, ~2 h |
+  Not relevant: `alert-codes`, as this is not an incident code. The golden huella test and
+  `inmutabilidad.test.ts` pass unedited. **No schema change.**
 
-Both take the full `/finish-branch` wave with two Codex run-it reviews: they change the payment
-contract on the invoice path. **The owner lands both.**
+## One PR, two implementer tasks
+
+One PR, A1674, as the item asks: the cut is safe only because the check covers every path the hold
+did. Task 1 is about 60 server and 60 till product lines plus about 350 test lines, roughly 3 hours.
+Task 2 removes about 200 product lines and rewrites the hold's tests, roughly 2 hours. It takes the
+full `/finish-branch` wave with two Codex run-it reviews. **The owner lands it.**
 
 ## Questions for the watcher
 
-1. **End meal and unpaid departure** issue the bill's document from the stored choice
-   (`meal-end.ts:129`, `unpaid-departure.ts:117`). Today only the hold guards them
-   (`till-app.ts:20028`, `:19753`). Recommended: give both the same field and check in A1674a, about
-   10 lines, so the whole hold can go.
-2. **Same tax number, new legal name or address:** accept, as merges do? Recommended: yes.
-   Deferred close compares everything; its check stays as it is.
-3. **Optional on the box?** Making the field required breaks the bodies of about 250 server test
-   files that post to these routes. Recommended: optional on the box; required in the till's
-   TypeScript types; pinned by the till test.
-4. **Two PRs?** Recommended: yes, about 4.5 hours in all.
+1. **Pay for items under a full invoice.** Pay draws the full-invoice line in items mode
+   (`widgets/bill-pay-dialog.ts:1240` hides it only for paying by shares), but the items' new bill is
+   always a receipt. Recommended: hide the line in items mode and show one line saying the items get
+   a receipt of their own. The check still compares the source bill.
+2. **An absent field on the box.** Making it required breaks the request bodies of about 250
+   server test files. Recommended: an absent field is not compared; it is required in the till's
+   types; the till tests pin it.
