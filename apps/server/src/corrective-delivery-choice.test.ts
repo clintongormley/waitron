@@ -172,6 +172,15 @@ const deliveriesOf = (saleId: string) =>
     .from(invoiceDeliveries)
     .where(eq(invoiceDeliveries.saleId, saleId));
 
+async function onlyDeliveryOf(saleId: string) {
+  const [only, ...more] = await venue.db
+    .select({ id: invoiceDeliveries.id })
+    .from(invoiceDeliveries)
+    .where(eq(invoiceDeliveries.saleId, saleId));
+  expect(more).toEqual([]);
+  return only!.id;
+}
+
 const jobsOf = (saleId: string) =>
   venue.db
     .select({ printerId: printJobs.printerId, kind: printJobs.kind })
@@ -303,6 +312,69 @@ describe("the give-back preview shows where the corrective full invoice will go"
     expect(shown.status, JSON.stringify(shown.json)).toBe(200);
     expect(shown.json).not.toHaveProperty("corrective");
   });
+});
+
+describe("a second give-back on the same invoice shows the way the previous corrective went, not the original's", () => {
+  /** A first give-back on an emailed full invoice choosing `chosen`, filed; its R1. */
+  async function firstCorrective(
+    saleId: string,
+    chosen: { medium: "email"; recipient: string } | { medium: "print"; printerId: string },
+  ) {
+    await delivered(saleId, { medium: "email", recipient: "old@example.com" });
+    const answer = await give(saleId, await pressBody(saleId, { correctiveDelivery: chosen }));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    return filedR1(answer);
+  }
+
+  it("shows the address staff typed for the first corrective, and a press keeping it emails the second there", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const first = await firstCorrective(saleId, { medium: "email", recipient: "new@example.com" });
+    expect(await mailUntilEnded(await onlyDeliveryOf(first), "sent")).toBe("sent");
+    const shown = await preview(saleId, ask("goodwill", "10.00"));
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    expect(shown.json.corrective).toMatchObject({
+      default: { medium: "email", recipient: "new@example.com" },
+    });
+    const answer = await give(saleId, await pressBody(saleId));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const second = await filedR1(answer);
+    expect(await storedChoiceOf(saleId)).toContainEqual({
+      medium: "email",
+      recipient: "new@example.com",
+      byDefault: true,
+    });
+    expect(await deliveriesOf(second)).toEqual([
+      { medium: "email", recipient: "new@example.com", printerId: null },
+    ]);
+    expect(await mailUntilEnded(await onlyDeliveryOf(second), "sent")).toBe("sent");
+  });
+
+  it.each([
+    {
+      till: "this till's A4 printer when it has one",
+      ownA4: true,
+      shown: () => ({ medium: "a4", printerId: officeId, printerName: "Office" }),
+    },
+    {
+      till: "this till's receipt printer when it has no A4 printer",
+      ownA4: false,
+      shown: () => ({
+        medium: "receipt",
+        printerId: receiptPrinterId(),
+        printerName: printerName(receiptPrinterId()),
+      }),
+    },
+  ])(
+    "shows $till when the first corrective went on A4 and the original was emailed",
+    async ({ ownA4, shown }) => {
+      if (ownA4) await useOwnA4();
+      const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+      await firstCorrective(saleId, { medium: "print", printerId: officeId });
+      const previewed = await preview(saleId, ask("goodwill", "10.00"));
+      expect(previewed.status, JSON.stringify(previewed.json)).toBe(200);
+      expect((previewed.json.corrective as { default: unknown }).default).toEqual(shown());
+    },
+  );
 });
 
 describe("a give-back sends the corrective full invoice the way staff chose", () => {

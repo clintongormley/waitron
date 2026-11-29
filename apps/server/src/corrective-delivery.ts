@@ -1,5 +1,5 @@
 import "./errors.js";
-import { and, eq, or } from "drizzle-orm";
+import { and, desc, eq, or } from "drizzle-orm";
 import { correctionTargetFor, formatInvoiceNumber } from "@waitron/core";
 import {
   invoiceCorrections,
@@ -46,11 +46,34 @@ import type { DeviceRequestConfig } from "./trading-context.js";
 
 const correctiveRequestKey = (correctionId: string) => `corrective:${correctionId}`;
 
+/** The newest corrective full invoice filed against the correction target `targetId`. */
+async function readNewestCorrective(
+  tx: Transaction,
+  targetId: string,
+): Promise<string | undefined> {
+  const [newest] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+    .where(
+      and(
+        eq(sales.correctsSaleId, targetId),
+        eq(sales.replacesOriginal, false),
+        eq(invoiceSeries.purpose, "full_corrective"),
+      ),
+    )
+    .orderBy(desc(sales.issuedAt), desc(sales.invoiceNumber))
+    .limit(1);
+  return newest?.id;
+}
+
 /** How the invoice `targetId` went (for a replacement that never went out, how the invoice it
- * replaced went), and the customer it names. */
+ * replaced went), and the customer it names. With `previous`, how the newest corrective full
+ * invoice filed against it went instead, when there is one with an attempt. */
 async function readWayOf(
   tx: Transaction,
   targetId: string,
+  previous = false,
 ): Promise<{ way: OriginalWay | null; customerName: string | null }> {
   const [target] = await tx
     .select({
@@ -60,9 +83,11 @@ async function readWayOf(
     })
     .from(sales)
     .where(eq(sales.id, targetId));
+  const corrective = previous ? await readNewestCorrective(tx, targetId) : undefined;
   // A replacement is never itself replaced (packages/core/src/record-replacement.ts), so one
   // step back reaches the invoice it replaced.
   const way =
+    (corrective === undefined ? null : await readOriginalWay(tx, corrective)) ??
     (await readOriginalWay(tx, targetId)) ??
     (target!.replaces ? await readOriginalWay(tx, target!.corrects!) : null);
   return { way, customerName: target!.customerName };
@@ -91,8 +116,9 @@ export type CorrectiveWay =
 export type CorrectiveDelivery = InvoiceCorrectionDelivery;
 
 /**
- * The way a corrective full invoice goes when nobody chooses, given the `way` the invoice it
- * corrects went ({@link readWayOf}): by email to that address when this box can email the
+ * The way a corrective full invoice goes when nobody chooses, given the previous `way` (the newest
+ * earlier corrective's of the same invoice, else that invoice's own, {@link readWayOf}): by email
+ * to that address when this box can email the
  * corrective now (`emailable`, asked only then); on `cfg`'s device's own A4 printer when that way
  * was A4 and the device has one; otherwise on the device's receipt printer when its profile may
  * print receipts. Null when none of these is there.
@@ -202,7 +228,11 @@ async function readDefaultWay(
   originalSaleId: string,
   emailable: () => Promise<boolean>,
 ): Promise<{ way: CorrectiveWay | null; customerName: string | null }> {
-  const target = await readWayOf(tx, await correctionTargetFor(tx, brandSaleId(originalSaleId)));
+  const target = await readWayOf(
+    tx,
+    await correctionTargetFor(tx, brandSaleId(originalSaleId)),
+    true,
+  );
   return {
     way: await defaultCorrectiveWay(tx, cfg, target.way, emailable),
     customerName: target.customerName,
