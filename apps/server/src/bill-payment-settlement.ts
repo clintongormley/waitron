@@ -422,7 +422,7 @@ async function issueOrSettleWhenFullyPaid(
     .set({ label: receiptOrder.orderLabel, status: "settled", settledAt })
     .where(eq(workingOrders.id, workingOrderId));
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [workingOrderId]);
-  await clearBillRequestIfPaid(tx, workingOrderId, deps.log, paid ? settledAt : undefined);
+  await clearBillRequestIfPaid(tx, workingOrderId, deps.log, { at: settledAt, paid });
   if (notSent !== null) {
     await raiseDishesNotSent(
       tx,

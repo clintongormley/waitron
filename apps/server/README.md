@@ -850,10 +850,9 @@ The ones worth grepping for:
 - **`tender_refund.recovery_failed`** (`error`) carries `errorCode`. A `refundId` identifies
   a failed refund row. The other card checks keep their schedule in that case.
 - **`bill_request.clear_failed`** (`warn`) — `{ billId, partyId, error }`. A payment left nothing of
-  the party's family to pay, but taking away the party's bill request was refused
-  (`clearBillRequestIfPaid`, `src/bill-request.ts`). The payment went through; the bill request
-  stays up until staff take it back, a later payment clears it, or the party is closed (Finish
-  table, or merged into another). It raises no alert.
+  the party's family to pay, and the box could not clear the bill request or stop the Quiet table
+  warning (`clearBillRequestIfPaid`, `src/bill-request.ts`). The payment went through. Staff can
+  take back a bill request that stays up, and finishing the table clears both signals.
 - **`transport.close_failed`** (`warn`) — `{ errorCode, message }`. An mTLS
   `Agent` failed to close gracefully at the end of a pass (`aeatClientResolver`'s `closeAll`,
   `packages/fiscal-verifactu/src/aeat-transport.ts`). `message` is the raw `Error#message` — safe to log here, unlike

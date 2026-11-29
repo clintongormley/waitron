@@ -477,7 +477,7 @@ export async function settleIssuedOrder(
     tx,
     order.workingOrderId,
     log,
-    order.paid ? settledAt.toISOString() : undefined,
+    order.paid === undefined ? undefined : { at: settledAt.toISOString(), paid: order.paid },
   );
 }
 
