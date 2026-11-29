@@ -224,6 +224,10 @@ export async function readSettledTicket(
       invoiceLocales: sales.invoiceLocales,
       fiscalBackend: sales.fiscalBackend,
       vatBreakdown: sales.vatBreakdown,
+      correctsSaleId: sales.correctsSaleId,
+      receiptDepartmentId: sales.receiptDepartmentId,
+      receiptTradingName: sales.receiptTradingName,
+      receiptPrintsTradingName: sales.receiptPrintsTradingName,
       settlementId: saleSettlements.id,
     })
     .from(sales)
@@ -260,7 +264,12 @@ export async function readSettledTicket(
 
   return {
     ...(await readReceiptOrder(tx, workingOrderId)),
-    ...(await readReceiptPresentation(tx, issued.saleId, issued.locale, cfg.practiceMode === true)),
+    ...(await readReceiptPresentation(
+      tx,
+      { id: issued.saleId, ...issued },
+      issued.locale,
+      cfg.practiceMode === true,
+    )),
     locale: issued.locale,
     namesLocale: issued.invoiceLocales[0]!,
     invoiceNumber: formatInvoiceNumber(issued.code, issued.number),

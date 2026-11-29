@@ -12,6 +12,7 @@ import { requireReceiptBytes } from "./receipt-print.js";
 import { readSaleLetterhead } from "./sale-letterhead.js";
 import { inTx, provisionBillVenue, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
+import { readSettledTicket } from "./till-sale.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 
 let venue: BillVenue;
@@ -107,6 +108,14 @@ it.each(cases.map((one) => [one.kind, one] as const))(
     expect(counts).toEqual(expected);
   },
 );
+
+it("builds a settled bill's ticket from the sale row it reads, with no letterhead lookup of its own", async () => {
+  const billId = await tabWith(venue, "Steak");
+  await fixture.payPart(venue, billId, { cash: "25.00" });
+  expect(await salesSelects((tx) => readSettledTicket(venue.backend, tx, venue.cfg, billId))).toBe(
+    2,
+  );
+});
 
 /** A corrective's own row, which records no header, correcting `saleId`. */
 const correctiveOf = (saleId: string) => ({

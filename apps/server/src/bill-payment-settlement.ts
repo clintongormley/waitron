@@ -388,13 +388,14 @@ async function issueOrSettleWhenFullyPaid(
     kind: "order",
     orderId: workingOrderId,
   });
+  const receipt = await saleReceiptFacts(
+    tx,
+    workingOrderId,
+    selected.sale.counterparty,
+    options.guestCount,
+  );
   const { saleId, fiscal } = await recordSale(tx, deps.backend, {
-    receipt: await saleReceiptFacts(
-      tx,
-      workingOrderId,
-      selected.sale.counterparty,
-      options.guestCount,
-    ),
+    receipt,
     origin: cfg.origin,
     nodeId: cfg.nodeId,
     ...selected.sale,
@@ -442,7 +443,19 @@ async function issueOrSettleWhenFullyPaid(
   }
   const ticket = {
     ...(await readReceiptIssuer(deps.backend, tx, saleId)),
-    ...(await readReceiptPresentation(tx, saleId, language.locale, cfg.practiceMode === true)),
+    ...(await readReceiptPresentation(
+      tx,
+      // The receipt columns recordSale stored from `receipt`; an order's sale corrects nothing.
+      {
+        id: saleId,
+        correctsSaleId: null,
+        receiptDepartmentId: receipt.departmentId,
+        receiptTradingName: receipt.tradingName,
+        receiptPrintsTradingName: receipt.printsTradingName,
+      },
+      language.locale,
+      cfg.practiceMode === true,
+    )),
     invoiceType: selected.invoiceType,
     ...(selected.recipient === undefined ? {} : { recipient: selected.recipient }),
     ...receiptOrder,
