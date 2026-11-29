@@ -5,10 +5,13 @@ import type { UnreadDiningChoice } from "./widgets/dining-choice.js";
 import { TillLiveConnection, TILL_LIVE_TYPES } from "./api/live-connection.js";
 import {
   DELIVERY_REREAD_MS,
+  deliversAsFullInvoice,
+  emailTicketInvoice,
   invoiceDeliveryRefusalOf,
   invoicePrintDestination,
   readTicketInvoiceDelivery,
   readTicketReceiptPrint,
+  retryTicketEmail,
   shouldRereadDelivery,
   ticketDeliveryTarget,
   type TicketDeliveryTarget,
@@ -4939,7 +4942,7 @@ export class TillApp extends LitElement {
                 !this.#ticketIsCurrent(target, session, visit)
               )
                 return;
-              if (this.result?.invoiceType === "F1")
+              if (deliversAsFullInvoice(this.result))
                 await this.#readTicketDelivery(target, session, visit);
               else await this.#readReceiptPrint(target, session, visit);
             },
@@ -9791,7 +9794,7 @@ export class TillApp extends LitElement {
   ): Promise<void> {
     const receipt = this.historicalReceipt;
     const session = this.#operatorSession;
-    if (this.result?.invoiceType === "F1" && this.#ticketDeliveryTarget() !== undefined) {
+    if (deliversAsFullInvoice(this.result) && this.#ticketDeliveryTarget() !== undefined) {
       await this.#deliveryAction(this.#ticketDeliveryTarget()!, () =>
         transaction
           ? this.api.reprintTransaction(workingOrderId, language)
@@ -10118,7 +10121,7 @@ export class TillApp extends LitElement {
   ): Promise<void> {
     const read = ++this.#invoiceDeliveryReads;
     try {
-      const fullInvoice = this.result?.invoiceType === "F1";
+      const fullInvoice = deliversAsFullInvoice(this.result);
       const status = await readTicketInvoiceDelivery(this.api, target, fullInvoice);
       if (!this.#ticketIsCurrent(target, session, visit) || read !== this.#invoiceDeliveryReads)
         return;
@@ -10171,7 +10174,7 @@ export class TillApp extends LitElement {
         this.invoicePrinterValue = undefined;
         if (
           role === "invoice" &&
-          this.result?.invoiceType === "F1" &&
+          deliversAsFullInvoice(this.result) &&
           this.invoiceEquipment?.resolved?.id !==
             this.invoiceDeliveries?.actions.print?.printers[0]?.id
         ) {
@@ -10285,7 +10288,7 @@ export class TillApp extends LitElement {
   }
 
   #onEmailInvoice(): void {
-    if (this.ticketWorkingOrderId === undefined || this.invoiceDeliveries?.actions.email == null)
+    if (this.#ticketDeliveryTarget() === undefined || this.invoiceDeliveries?.actions.email == null)
       return;
     this.invoiceEmailRefusal = undefined;
     this.invoiceEmailOpen = true;
@@ -10298,11 +10301,11 @@ export class TillApp extends LitElement {
 
   async #onSendEmail(event: Event): Promise<void> {
     const target = this.#ticketDeliveryTarget();
-    if (target === undefined || target.transaction) return;
+    if (target === undefined) return;
     const { recipient } = (event as CustomEvent<InvoiceEmailSendDetail>).detail;
     await this.#deliveryAction(
       target,
-      (requestKey) => this.api.requestEmailDelivery(target.id, recipient, requestKey),
+      (requestKey) => emailTicketInvoice(this.api, target, recipient, requestKey),
       {
         sent: () => this.#onEmailCancel(),
         refused: (refusal) => (this.invoiceEmailRefusal = refusal),
@@ -10314,15 +10317,10 @@ export class TillApp extends LitElement {
     const target = this.#ticketDeliveryTarget();
     const status = this.invoiceDeliveries;
     const deliveryId = status?.current?.id;
-    if (
-      target === undefined ||
-      target.transaction ||
-      status?.actions.retryOriginal?.medium !== "email" ||
-      !deliveryId
-    )
+    if (target === undefined || status?.actions.retryOriginal?.medium !== "email" || !deliveryId)
       return;
     await this.#deliveryAction(target, (requestKey) =>
-      this.api.retryEmailDelivery(target.id, deliveryId, requestKey),
+      retryTicketEmail(this.api, target, deliveryId, requestKey),
     );
   }
 
@@ -10363,7 +10361,7 @@ export class TillApp extends LitElement {
     const print = this.originalReceiptPrint;
     if (
       target === undefined ||
-      this.result?.invoiceType !== "F1" ||
+      !deliversAsFullInvoice(this.result) ||
       print?.status !== "done" ||
       print.handover !== undefined ||
       this.originalReceiptBusy ||
@@ -10399,7 +10397,7 @@ export class TillApp extends LitElement {
       return;
     const session = this.#operatorSession;
     const visit = this.#receiptPrintVisit;
-    const full = this.result?.invoiceType === "F1";
+    const full = deliversAsFullInvoice(this.result);
     if (
       retry &&
       (this.originalReceiptPrint?.status !== "failed" ||
@@ -24717,7 +24715,7 @@ export class TillApp extends LitElement {
                     event.currentTarget as HTMLElementTagNameMap["till-equipment-dialog"];
                   const answer =
                     (event.detail.role === "receipt" ||
-                      (event.detail.role === "invoice" && this.result?.invoiceType === "F1")) &&
+                      (event.detail.role === "invoice" && deliversAsFullInvoice(this.result))) &&
                     this.capabilities.includes("print-receipt") &&
                     this.ticketWorkingOrderId !== undefined &&
                     (this.settlementDocument !== null || this.drill?.kind === "ticket")

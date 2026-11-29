@@ -51,6 +51,28 @@ export function readTicketInvoiceDelivery(
   return fullInvoice ? api.getInvoiceDeliveries(id) : api.getReceiptEmailDeliveries(id);
 }
 
+export function emailTicketInvoice(
+  api: TillApi,
+  { id, transaction }: TicketDeliveryTarget,
+  recipient: string,
+  requestKey: string,
+) {
+  return transaction
+    ? api.emailTransactionInvoice(id, recipient, requestKey)
+    : api.requestEmailDelivery(id, recipient, requestKey);
+}
+
+export function retryTicketEmail(
+  api: TillApi,
+  { id, transaction }: TicketDeliveryTarget,
+  deliveryId: string,
+  requestKey: string,
+) {
+  return transaction
+    ? api.retryTransactionEmail(id, deliveryId, requestKey)
+    : api.retryEmailDelivery(id, deliveryId, requestKey);
+}
+
 export function invoicePrintDestination(
   status: InvoiceDeliveryStatus | null | undefined,
   preferSavedA4: boolean,
