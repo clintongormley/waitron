@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { setMenuCopyOf, sumDecimals } from "@waitron/shared";
 import { daily, seaBass, special } from "../../test/set-menu-widgets.js";
 import type { DraftPreview, DraftPreviewLine } from "../api/drafts-api.js";
@@ -85,6 +85,42 @@ it("joins the box's portions to their own draft lines and counts each charged ex
       ]),
     ),
   ).toBe(Number(display.total));
+});
+
+describe("a row split between a set menu and its own price", () => {
+  const partlyFor = (inMenu: readonly boolean[]) => {
+    const bass = { ...seaBass, quantity: String(inMenu.length) };
+    const quote: DraftPreview = {
+      billId: "bill",
+      billRevision: 5,
+      draftId: "draft",
+      draftRevision: 4,
+      exact: true,
+      total: "22.00",
+      menus: [{ key: "menu-1", setMenuId: daily.menuId, menuVersionId: "lunch", charge: "14.00" }],
+      copies: [
+        { setMenuId: daily.menuId, versionId: "lunch", name: daily.name, terms: daily.terms },
+      ],
+      lines: inMenu.map((menu, portion): DraftPreviewLine => ({
+        draftLineId: bass.draftLineId!,
+        portion,
+        quantity: "1.000",
+        charge: menu ? "0.00" : "8.00",
+        setMenu: menu ? { key: "menu-1", place: 1 } : null,
+        extras: [],
+      })),
+    };
+    const display = tableSetMenuBill({ total: "0.00" }, [], [bass], quote, [], () => "");
+    return display.draft.get(bass);
+  };
+
+  it("is partly in the menu when its first portion is charged on its own", () => {
+    expect(partlyFor([false, true])).toMatchObject({ covered: false, partly: true });
+  });
+
+  it("stays partly in the menu over three portions", () => {
+    expect(partlyFor([false, true, false])).toMatchObject({ covered: false, partly: true });
+  });
 });
 
 it("assigns the charged cancellation to its own portions and share of the Bill total", () => {
