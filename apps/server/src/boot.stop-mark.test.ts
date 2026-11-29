@@ -396,11 +396,15 @@ it.each([
           const wroteMark = () => writeMark.mock.calls.some(([file]) => file === mark);
           expect(wroteMark()).toBe(false);
           if (scenario === "stop-during-hold") {
+            const holdSaved = Promise.withResolvers<void>();
             writeMark.mockImplementation(async (...args) => {
-              if (args[0] === mark) await started.markRestart!();
-              return writeDurable(...args);
+              if (args[0] !== mark) return writeDurable(...args);
+              const saving = started.markRestart!().then(() => writeDurable(...args));
+              void saving.then(holdSaved.resolve, holdSaved.reject);
+              return saving;
             });
             finishCheck();
+            await holdSaved.promise;
             await vi.waitFor(async () =>
               expect((await (await health()).json()).shutdown.phase).toBe("ready"),
             );

@@ -83,6 +83,11 @@ afterEach(() => {
 });
 
 it("saves the request and its ids before sending, and keeps no PIN", async () => {
+  vi.spyOn(crypto, "randomUUID")
+    .mockReturnValueOnce("00000000-0000-4000-8000-000000000001")
+    .mockReturnValueOnce("00000000-0000-4000-8000-000000000002")
+    .mockReturnValueOnce("00000000-0000-4000-8000-000000000003")
+    .mockReturnValueOnce("00000000-0000-4000-8000-000000000004");
   const api = fakeApi();
   api.giveBack.mockImplementationOnce(async (_saleId, body) => {
     const saved = new GiveBackSession(scope, api).read("sale-1")!;
