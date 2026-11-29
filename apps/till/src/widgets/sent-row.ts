@@ -16,6 +16,8 @@ export interface SentRowView {
   /** Set while the list holds time still; otherwise a fired age keeps its own clock. */
   heldNow: number | undefined;
   price: string;
+  inMenu: boolean;
+  options: readonly string[];
   /** Beside the name: nutrition icons, the set-menu tag and the guest allergy mark. */
   marks: TemplateResult;
   press: (event: PointerEvent) => void;
@@ -99,10 +101,11 @@ export function sentRow(view: SentRowView): TemplateResult {
           .replace("{quantity}", quantityText(row.quantity))
       : undefined;
   const contents = html`${cells(dish, row.quantity, view.marks, [
+      ...view.options,
       ...dishWords(dish),
       ...(state === undefined ? [] : [state]),
       ...(served === undefined ? [] : [served]),
-    ])}<span class="row-price">${view.price}</span>`;
+    ])}<span class="row-price" ?data-in-menu=${view.inMenu}>${view.price}</span>`;
   return html`<li
     class="sent-row"
     data-fired-line=${fired ? dish.lineId : nothing}
@@ -142,6 +145,13 @@ export function sentCompanion(
 export const sentRowStyles = [
   rowTextStyles,
   css`
+    [data-course-prices] .row-price {
+      font-size: calc((var(--wt-text-control-font-size) + var(--wt-font-size-md)) / 2);
+    }
+    .sent-row .row-price[data-in-menu] {
+      color: var(--wt-color-text-muted);
+      font-weight: var(--wt-font-weight-normal);
+    }
     .sent-row {
       display: grid;
       grid-template-columns: var(--wt-tap-min) minmax(0, 1fr) minmax(var(--wt-tap-min), auto);

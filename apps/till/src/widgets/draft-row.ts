@@ -24,7 +24,8 @@ import {
   rowMore,
   rowTextStyles,
 } from "./row-text.js";
-import { setMenuTag } from "./set-menu-presentation.js";
+import type { CoursePrice } from "../state/table-set-menu-bill.js";
+import { coursePriceText } from "./set-menu-presentation.js";
 
 registerIcons(DROPDOWN_ICONS);
 
@@ -78,8 +79,7 @@ export interface DraftRowView {
   line: OrderLine;
   index: number;
   price: Decimal;
-  /** The supplement if this dish fits a saved set menu. */
-  setMenuPrice?: string;
+  coursePrice?: CoursePrice;
   /** The dish's own allergen and diet icons. */
   nutrition: TemplateResult | typeof nothing;
   extraNutrition: (
@@ -137,7 +137,10 @@ export function draftRow(view: DraftRowView): TemplateResult {
   const { line, index } = view;
   const name = lineProductName(line.product);
   const quantity = isCounted(line) ? quantityText(line.quantity) : quantityLabel(line);
-  const price = formatMoney(view.price, currentLocale());
+  const price =
+    view.coursePrice === undefined
+      ? formatMoney(view.price, currentLocale())
+      : coursePriceText(view.coursePrice);
   const more = [
     ...(line.extras ?? []).map((extra, i) => {
       const own = view.extraNutrition(extra);
@@ -185,11 +188,14 @@ export function draftRow(view: DraftRowView): TemplateResult {
           ><span class="row-name"
             ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
               >${name}</span
-            >${setMenuTag(view.setMenuPrice)}${view.nutrition}<slot name=${`mark-${index}`}></slot
-            >${lineMarks(line)}</span
+            >${view.nutrition}<slot name=${`mark-${index}`}></slot>${lineMarks(line)}</span
           >${rowMore(more)}</span
         >
-        <span class="row-price">${price}</span>
+        <span
+          class="row-price"
+          ?data-in-menu=${view.coursePrice?.covered && Number(view.coursePrice.amount) === 0}
+          >${price}</span
+        >
       </button>
       <slot class="draft-row-end" name=${`end-${index}`}></slot>
       <slot class="draft-row-opened" name=${`opened-${index}`}></slot>
@@ -201,6 +207,13 @@ const LEAD_WIDTH = css`var(--wt-tap-min)`;
 
 /** Last in the basket's styles; each rule matches the specificity of the line-details grid it overrides. */
 export const draftRowStyles = css`
+  [data-course-prices] .row-price {
+    font-size: calc((var(--wt-text-control-font-size) + var(--wt-font-size-md)) / 2);
+  }
+  .row-price[data-in-menu] {
+    color: var(--wt-color-text-muted);
+    font-weight: var(--wt-font-weight-normal);
+  }
   :host .order-lines > .entry.draft-row {
     display: grid;
     grid-column: 1 / -1;

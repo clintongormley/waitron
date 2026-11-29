@@ -33,6 +33,7 @@ import {
   type,
 } from "../test/bill-pay-app.js";
 import type { TillApp } from "./till-app.js";
+import type { DraftPreview } from "./api/drafts-api.js";
 import type { BillPaymentAsk } from "./api/payments-api.js";
 import type { TabLine } from "./api/kitchen-api.js";
 import { liveReadFixture } from "../test/live-connection.js";
@@ -647,6 +648,135 @@ const tabRow = (over: Partial<TabLine> & Pick<TabLine, "id" | "lineNo">): TabLin
   ...over,
 });
 
+it("shows the box's price for an unsent set menu in Courses, Bill and the order total", async () => {
+  const getDraftPreview = vi.fn(async () => {
+    const [dish, beer] = screen.draftStore!.lines;
+    return {
+      billId: "wo-4",
+      billRevision: 1,
+      draftId: screen.billEdit!.draftId,
+      draftRevision: screen.routingRevision,
+      exact: true,
+      total: beer === undefined ? "16.00" : "21.00",
+      discounts: [],
+      copies: [
+        { setMenuId: daily.menuId, versionId: "lunch", name: daily.name, terms: daily.terms },
+      ],
+      menus: [
+        { key: "projected-menu", setMenuId: daily.menuId, menuVersionId: "lunch", charge: "14.00" },
+      ],
+      lines: [
+        {
+          draftLineId: dish!.draftLineId,
+          portion: 0,
+          quantity: "1.000",
+          charge: "0.00",
+          setMenu: { key: "projected-menu", place: 1 },
+          extras: [{ productId: "sauce", quantity: "1.000", charge: "2.00" }],
+        },
+        ...(beer === undefined
+          ? []
+          : [
+              {
+                draftLineId: beer.draftLineId,
+                portion: 0,
+                quantity: "1.000",
+                charge: "5.00",
+                setMenu: null,
+                extras: [],
+              },
+            ]),
+      ],
+    };
+  });
+  const { screen } = await tableWithSetMenus({
+    getDraftPreview,
+    getPartyBills: vi.fn(async () => [partyBillOf("v1", "wo-4")]),
+    getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 1 }),
+  });
+  expect(getDraftPreview).not.toHaveBeenCalled();
+  const offer = daily.offers[1]!;
+  screen.draftStore!.addProduct(
+    setMenuProduct({ offer, setMenuId: daily.menuId, versionId: "lunch" }),
+    "1",
+    {
+      setMenu: { id: daily.menuId },
+      extras: [{ listId: "extras", productId: "sauce", name: "Sauce", quantity: 1, price: "2.00" }],
+    },
+  );
+  const total = () => screen.shadowRoot!.querySelector("[data-order-total]")?.textContent?.trim();
+  await vi.waitFor(() => expect(total()).toBe("€16.00"), { timeout: 2000 });
+  const order = page.elementLocator(screen);
+  await expect.element(order.getByText("+€2.00", { exact: true })).toBeVisible();
+  await userEvent.click(order.getByRole("button", { name: "Bill", exact: true }));
+  const billView = order.getByRole("region", { name: "Bill", exact: true });
+  await expect.element(billView.getByText("Daily menu", { exact: true })).toBeVisible();
+  await expect.element(billView.getByText(/not sent yet/)).toBeVisible();
+  await expect.element(billView.getByText("€16.00", { exact: true })).toBeVisible();
+
+  const beer = screen.products.find(({ menuItemId }) => menuItemId === "offer-beer")!;
+  screen.draftStore!.addProduct(beer, "1");
+  await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledTimes(2));
+  await expect
+    .element(order.getByRole("button", { name: "Bill", exact: true }), { timeout: 1000 })
+    .toHaveAttribute("aria-pressed", "true");
+  await expect.element(billView.getByText("€21.00", { exact: true })).toBeVisible();
+});
+
+it("keeps the local total when a quote for the previous saved draft finishes and the new quote is refused", async () => {
+  let finishFirst!: (quote: DraftPreview) => void;
+  const first = new Promise<DraftPreview>((resolve) => {
+    finishFirst = resolve;
+  });
+  const getDraftPreview = vi
+    .fn()
+    .mockReturnValueOnce(first)
+    .mockRejectedValueOnce({ code: "server.internal" });
+  const { el, screen } = await tableWithSetMenus({
+    getDraftPreview,
+    getPartyBills: vi.fn(async () => [
+      partyBillOf("v1", "wo-4", 1, {
+        outstanding: "47.00",
+        setMenus: bill,
+        setMenuCopies: [daily, special],
+      }),
+    ]),
+    getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 1 }),
+  });
+  const beer = screen.products.find(({ menuItemId }) => menuItemId === "offer-beer")!;
+  screen.draftStore!.addProduct(beer, "1");
+  await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledOnce(), { timeout: 2000 });
+  const draftId = screen.billEdit!.draftId;
+  const draftRevision = screen.routingRevision;
+
+  screen.draftStore!.setLineQuantity(0, "2");
+  await vi.waitFor(() => expect(screen.routingRevision).toBe((draftRevision ?? 0) + 1), {
+    timeout: 2000,
+  });
+  expect(getDraftPreview).toHaveBeenCalledOnce();
+  finishFirst({
+    billId: "wo-4",
+    billRevision: 1,
+    draftId,
+    draftRevision,
+    total: "99.00",
+    exact: true,
+    copies: [],
+    menus: [],
+    lines: [],
+  });
+  await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledTimes(2));
+  await flush(el);
+
+  const order = page.elementLocator(screen);
+  await userEvent.click(order.getByRole("button", { name: "Bill", exact: true }));
+  const listing = order.getByRole("region", { name: "Bill", exact: true });
+  const itemised = screen.shadowRoot!.querySelector("till-set-menu-bill-view")!;
+  expect(itemised.shadowRoot!.querySelector(".total .amount")!.textContent).toBe("€57.00");
+  await expect.element(listing.getByText(/not sent yet/)).toBeVisible();
+  expect(screen.shadowRoot!.querySelector("[data-order-total]")).toBeNull();
+});
+
 it("pays a set-menu bill by items without its covered dishes", async () => {
   const lines = [
     tabRow({ id: "daily-1", lineNo: 1, name: "Daily menu", unitPriceGross: "14.00" }),
@@ -720,7 +850,7 @@ it("the panel total after a comped set menu equals the server's balance", async 
     getTabLines: vi.fn().mockResolvedValue({ lines, revision: 6 }),
     getPartyBills: vi.fn(async () => [
       {
-        ...partyBillOf("v1", "wo-4", 1, { outstanding: "19.00" }),
+        ...partyBillOf("v1", "wo-4", 1, { outstanding: "19.00", revision: 6 }),
         setMenus: twoDaily,
         setMenuCopies: [daily],
       },

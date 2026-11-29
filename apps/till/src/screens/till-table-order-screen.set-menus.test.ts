@@ -1,21 +1,24 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { bill, daily, seaBass, special } from "../../test/set-menu-widgets.js";
 import type { TabLine } from "../api/kitchen-api.js";
+import { en, es } from "../i18n/strings.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { setMenuProduct } from "../widgets/product-pick.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
-import type { AdjustDetail } from "./till-table-order-screen.js";
+import type { AdjustDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
 import { draftRow, mount, showView } from "./till-table-order-screen.test-helpers.js";
 
 afterEach(cleanupWidgets);
 
-it("shows the bill's set menus above the draft with no count or Cancel, keeping the set menu's included price", async () => {
+it("shows an unsent dish in Bill and the same included price in Courses while a quote is unavailable", async () => {
   const draft = new WorkingOrderStore();
   draft.appendLines([seaBass]);
   const { el } = await mount({
     party: switcherParty,
+    handheld: true,
     bills: [partyBill("wo-4", 1, "47.00", { setMenus: bill })],
     draftStore: draft,
     setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
@@ -23,22 +26,124 @@ it("shows the bill's set menus above the draft with no count or Cancel, keeping 
   await showView(el, "order", { ifShown: true });
   const pane = el.shadowRoot!.querySelector("[data-draft-pane]")!;
   expect(pane.querySelector("till-set-menu-counts")).toBeNull();
-  const help = pane.querySelector(".help-anchor > wt-help-tooltip")!;
-  expect(help.getAttribute("aria-label")).toContain("Set menus");
-  const summary = pane.querySelector("till-set-menu-summary")!;
-  await summary.updateComplete;
-  expect(summary.shadowRoot!.textContent).toContain("3 set menus");
-  await userEvent.click(summary.shadowRoot!.querySelector("summary")!);
-  const buttons = Array.from(summary.shadowRoot!.querySelectorAll("wt-button"), (button) =>
-    button.textContent!.trim(),
+  expect(pane.querySelector("till-set-menu-bill-view")).toBeNull();
+  const order = page.elementLocator(el);
+  const courses = order.getByRole("button", { name: "Courses", exact: true });
+  const billButton = order.getByRole("button", { name: "Bill", exact: true });
+  await expect.element(courses).toHaveAttribute("aria-pressed", "true");
+  const row = draftRow(el, 0)!;
+  const price = row.querySelector(".row-price")!;
+  expect(price.textContent?.trim()).toBe("in menu");
+  expect(getComputedStyle(price).fontSize).toBe("15px");
+
+  await userEvent.click(billButton);
+  const listing = order.getByRole("region", { name: "Bill", exact: true });
+  await expect.element(listing.getByText(/^Sea bass/)).toBeVisible();
+  await expect.element(listing.getByText(/not sent yet/)).toBeVisible();
+  await expect.element(listing.getByText("€47.00", { exact: true })).toBeVisible();
+  expect(pane.querySelector("[data-round-controls]")?.checkVisibility()).toBe(false);
+  const dock = page.elementLocator(el.shadowRoot!.querySelector("[data-order-dock]")!);
+  await expect.element(dock.getByText("€47.00", { exact: true })).toBeVisible();
+  await expect.element(dock.getByRole("button", { name: "Pay", exact: true })).toBeVisible();
+  await expect.element(dock.getByRole("button", { name: "Send all", exact: true })).toBeEnabled();
+
+  el.orderId = "wo-5";
+  el.bills = [...el.bills, partyBill("wo-5", 2, "47.00", { setMenus: bill })];
+  await el.updateComplete;
+  await showView(el, "order", { ifShown: true });
+  await expect.element(courses).toHaveAttribute("aria-pressed", "true");
+});
+
+it.each([
+  ["en-GB", "light", en],
+  ["es-ES", "dark", es],
+] as const)(
+  "keeps the estimate notice and view switch accessible in %s",
+  async (locale, theme, strings) => {
+    const previous = currentLocale();
+    try {
+      setLocale(locale);
+      const { el, host } = await mountWidget<TillTableOrderScreen>(
+        "till-table-order-screen",
+        {
+          party: switcherParty,
+          orderId: "wo-4",
+          bills: [
+            partyBill("wo-4", 1, "0.00", {
+              setMenus: { ...bill, setMenus: [], dishes: [], exact: false },
+            }),
+          ],
+          draftStore: new WorkingOrderStore(),
+        },
+        theme,
+      );
+      await showView(el, "order", { ifShown: true });
+      const order = page.elementLocator(el);
+      await expect
+        .element(order.getByText(strings["set_menu.none_maybe_cheaper"], { exact: true }))
+        .toBeVisible();
+      await expectNoA11yViolations(host);
+
+      el.bills = [partyBill("wo-4", 1, "47.00", { setMenus: bill })];
+      await el.updateComplete;
+      await expect
+        .element(order.getByRole("group", { name: strings["set_menu.view_switch"] }))
+        .toBeVisible();
+      await expectNoA11yViolations(host);
+    } finally {
+      setLocale(previous);
+    }
+  },
+);
+
+it("keeps the balance due below the full Bill total on a till", async () => {
+  const { el } = await mount({
+    party: { ...switcherParty, outstanding: "27.00" },
+    bills: [partyBill("wo-4", 1, "27.00", { setMenus: bill, total: "47.00", hasPayments: true })],
+    setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
+  });
+  await showView(el, "order", { ifShown: true });
+  const order = page.elementLocator(el);
+  await userEvent.click(order.getByRole("button", { name: "Bill", exact: true }));
+  const listing = order.getByRole("region", { name: "Bill", exact: true });
+  await expect.element(listing.getByText("€47.00", { exact: true })).toBeVisible();
+  const amount = el.shadowRoot!.querySelector("[data-party-outstanding]")!;
+  const itemisation = el.shadowRoot!.querySelector("till-set-menu-bill-view")!;
+  expect(amount.textContent?.trim()).toBe("€27.00");
+  expect(amount.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    itemisation.getBoundingClientRect().bottom,
   );
-  expect(buttons).not.toContain("Cancel");
-  expect(buttons).not.toContain("Move");
-  const basket = [...pane.querySelectorAll("till-basket")].find((item) =>
-    item.lineIndexes?.includes(0),
-  )!;
-  await basket.updateComplete;
-  expect(basket.shadowRoot!.textContent).toMatch(/Sea bass\s*menu/);
+  expect(el.shadowRoot!.querySelector("[data-order-total]")).toBeNull();
+});
+
+it("waits for the Bill rows before showing a newer total", async () => {
+  const { el } = await mount({
+    party: switcherParty,
+    bills: [partyBill("wo-4", 1, "47.00", { setMenus: bill })],
+  });
+  await showView(el, "order", { ifShown: true });
+  const order = page.elementLocator(el);
+  const openBill = order.getByRole("button", { name: "Bill", exact: true });
+  await userEvent.click(openBill);
+  const listing = order.getByRole("region", { name: "Bill", exact: true });
+  await expect.element(listing.getByText("€47.00", { exact: true })).toBeVisible();
+
+  const savedView = el.shadowRoot!.querySelector("till-set-menu-bill-view");
+  el.bills = [partyBill("wo-4", 1, "67.00", { revision: 1, setMenus: bill })];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("till-set-menu-bill-view")).toBe(savedView);
+  expect(savedView?.shadowRoot?.querySelector("[data-comp-menu]")?.hasAttribute("disabled")).toBe(
+    true,
+  );
+  await expect.element(listing.getByText("€47.00", { exact: true })).toBeVisible();
+
+  el.lines = [
+    { ...dailyLine("burger", 4), name: "Burger", productId: "burger", unitPriceGross: "20.00" },
+  ];
+  el.revision = 1;
+  await el.updateComplete;
+  await expect.element(listing.getByText("€67.00", { exact: true })).toBeVisible();
+  await expect.element(listing.getByText("Burger", { exact: true })).toBeVisible();
 });
 
 it("shows an unplaced dish's own price and its extra in the row and order total", async () => {
@@ -100,7 +205,7 @@ const dailyLine = (id: string, lineNo: number): TabLine => ({
   parentProductId: null,
 });
 
-async function setMenuSummary(status: "open" | "placed") {
+async function savedMenuRows(status: "open" | "placed") {
   const { el } = await mount({
     party: switcherParty,
     bills: [partyBill("wo-4", 1, "47.00", { setMenus: bill, status })],
@@ -108,28 +213,29 @@ async function setMenuSummary(status: "open" | "placed") {
     setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
   });
   await showView(el, "order", { ifShown: true });
-  const summary = el
-    .shadowRoot!.querySelector("[data-draft-pane]")!
-    .querySelector("till-set-menu-summary")!;
-  await summary.updateComplete;
+  await userEvent.click(page.elementLocator(el).getByRole("button", { name: "Bill", exact: true }));
+  const rows = el.shadowRoot!.querySelector("till-set-menu-bill-view")!;
+  await rows.updateComplete;
   const seen: AdjustDetail[] = [];
   el.addEventListener("adjust", (event) => seen.push((event as CustomEvent<AdjustDetail>).detail));
-  return { summary, seen };
+  return { rows, seen };
 }
 
-it("comps one set menu through the same window a dish's Comp opens", async () => {
-  const { summary, seen } = await setMenuSummary("open");
-  await userEvent.click(summary.shadowRoot!.querySelector("summary")!);
-  const comps = summary.shadowRoot!.querySelectorAll<HTMLElement>("[data-comp-menu]");
-  await userEvent.click(comps[1]!);
+it("comps one saved set-menu row from Bill", async () => {
+  const { rows, seen } = await savedMenuRows("open");
+  const menu = rows.shadowRoot!.querySelectorAll<HTMLDetailsElement>("details[data-bill-menu]")[1]!;
+  expect(menu.open).toBe(true);
+  expect(menu.querySelector("[data-cancel-line], [data-move-station]")).toBeNull();
+  const comp = menu.querySelector<HTMLElement>("[data-comp-menu]")!;
+  expect(comp.textContent?.trim()).toBe(en["comp.title"]);
+  await userEvent.click(comp);
   expect(seen.map(({ kind, target }) => [kind, target.lineId, target.name, target.total])).toEqual([
     ["comp", "daily-2", "Daily menu 2", "14.00"],
   ]);
 });
 
-it("offers no set-menu Comp when the bill can no longer be adjusted", async () => {
-  const { summary } = await setMenuSummary("placed");
-  await userEvent.click(summary.shadowRoot!.querySelector("summary")!);
-  expect(summary.shadowRoot!.querySelector("article")).not.toBeNull();
-  expect(summary.shadowRoot!.querySelector("[data-comp-menu]")).toBeNull();
+it("shows the Menu row without Comp when the bill can no longer be adjusted", async () => {
+  const { rows } = await savedMenuRows("placed");
+  expect(rows.shadowRoot!.querySelector("details[data-bill-menu]")).not.toBeNull();
+  expect(rows.shadowRoot!.querySelector("[data-comp-menu]")).toBeNull();
 });

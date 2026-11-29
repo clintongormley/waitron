@@ -658,13 +658,13 @@ groups them into the cheapest set menus it finds. It charges any dish outside th
 Open a set-menu folder to see the dishes and supplements. Find it in the grid or by name in
 **Search the menu**.
 
-At a table, an ungrouped dish shows its own price with paid extras until you send it. The order
-total can drop when the dish joins a set menu.
+On **Order**, use **Courses** to send and fire dishes. A covered dish shows **in menu** or
+the amount it adds for a supplement or paid extras. Open **Bill** to see each set menu, its
+dishes and free places, then the dishes charged à la carte. The total includes dishes you
+have added and still need to send.
 
-Open the set-menu summary on **Order** to see which dishes each set menu holds and which places
-are free. To comp or discount a set menu, choose **Comp…** on it in the summary. A dish you comp
-or discount leaves its set menu and is charged à la carte, less what you take off. A set menu
-cannot be cancelled: cancel or move its dishes instead.
+To give a set menu on the house, open its row in **Bill** and choose **Comp…**. To cancel or move
+something in a set menu, choose its dish in **Courses**.
 
 A comp or discount on a set menu covers its price and its supplements, not paid extras. If some
 of its dishes are cancelled, moved or paid for on their own, the discount comes off; moving or

@@ -32,8 +32,6 @@ export const helpEn = {
     "Tables with food ready to take out. Amber means the food has waited too long, and those tables come first. Tap one to open it; Open opens the first.",
   "help.menu.dishes":
     "Tap a dish to add it. Hold it down, or press Shift+F10 on it, to see its allergens and diet labels first. A search also lists matches on the other menus you can order from.",
-  "help.order.set_menus":
-    "Add dishes from any folder: the bill groups them by itself into the cheapest set menus it finds. Open the summary to see which dishes each set menu holds.",
   "help.order.send":
     "Fire sends the ticked lines that can go to the station, to be made now, as one group. Send all sends every line that can go: those under Fire now are made at once, and each Group reaches the station held until it is fired.",
   "help.more.profile":
@@ -95,8 +93,6 @@ export const helpEs: Record<HelpKey, string> = {
     "Mesas con comida lista para llevar. El ámbar indica que la comida ha esperado demasiado, y esas mesas van primero. Toca una para abrirla; Abrir abre la primera.",
   "help.menu.dishes":
     "Toca un plato para añadirlo. Mantenlo pulsado, o pulsa Mayús+F10 sobre él, para ver antes sus alérgenos y etiquetas de dieta. Una búsqueda también muestra coincidencias en las otras cartas de las que puedes pedir.",
-  "help.order.set_menus":
-    "Añade platos desde cualquier carpeta: la cuenta los agrupa sola en los menús más baratos que encuentra. Abre el resumen para ver qué platos lleva cada menú.",
   "help.order.send":
     "Marchar envía a la estación las líneas marcadas que pueden salir, para hacerlas ya, como un grupo. Enviar todo envía todas las líneas que pueden salir: las de Marchar ya se hacen enseguida, y cada Grupo llega a la estación en espera hasta que se marcha.",
   "help.more.profile":

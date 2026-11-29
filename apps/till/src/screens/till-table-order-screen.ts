@@ -1,13 +1,19 @@
-import {
-  draftPlacementId,
-  draftPlacements,
-  sentMenuDishes,
-  type OrderingCopy,
-  type OwnSetMenuOffers,
-} from "../state/set-menus.js";
+import { sentMenuDishes, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
 import { tableOrderLoading, tableOrderLoadingStyles } from "./table-order-loading.js";
-import "../widgets/set-menu-summary.js";
+import { TableDraftPreview, draftPreviewAuthority } from "../state/table-draft-preview.js";
+import {
+  setMenuOrder,
+  tableSetMenuBill,
+  type TableSetMenuBill,
+} from "../state/table-set-menu-bill.js";
+import {
+  setMenuSend,
+  tableSetMenuRows,
+  tableSetMenuSwitch,
+  tableOrderViewSwitch,
+  tableSetMenuViewStyles,
+} from "./table-set-menu-views.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import {
   allergyGuestId,
@@ -72,7 +78,6 @@ import {
   conjunctionList,
   addDecimal,
   allowsChangeAfterSending,
-  centsToDecimal,
   compareDecimal,
   decimal,
   formatMoney,
@@ -699,6 +704,7 @@ export class TillTableOrderScreen extends LitElement {
     orderLayoutStyles,
     priceWasStyles,
     billControlStyles,
+    tableSetMenuViewStyles,
     tablePartyMenuStyles,
     tableActionPanelStyles,
     billMoneyNoticeStyles,
@@ -1822,54 +1828,81 @@ export class TillTableOrderScreen extends LitElement {
     );
   }
 
-  #setMenuPrices(draft: readonly OrderLine[]) {
-    const state = this.#setMenus;
-    if (state === undefined) return undefined;
-    const byLine = new Map(
-      draftPlacements(state, draft).placed.map(({ id, priceCents }) => [
-        id,
-        centsToDecimal(priceCents),
-      ]),
-    );
-    return (line: OrderLine) => byLine.get(draftPlacementId(line, draft.indexOf(line)));
-  }
+  @state() private setMenuBillView = false;
+  #setMenuDisplay?: TableSetMenuBill;
+  #savedSetMenuBill?: { bill: PartyBill; lines: readonly TabLine[] };
+  readonly #draftPreview = new TableDraftPreview(() => this.requestUpdate());
 
   get #menuCourseNames() {
     return Object.fromEntries(this.courses.map(({ id, name }) => [id, name]));
   }
 
-  get #menuDishNames() {
-    return new Map(this.lines.map((line) => [line.id, this.#nameForLine(line)]));
+  #updateSetMenuDisplay() {
+    const bill = this.#shownBill;
+    const draft = this.#billDraftLines(this.#draftStore);
+    const kinds = setMenuOrder(this.menus);
+    const possible =
+      kinds.length > 0 ||
+      this.setMenuCopies.length > 0 ||
+      (bill?.setMenus?.copies.length ?? 0) > 0 ||
+      draft.some(({ setMenuId }) => setMenuId !== undefined);
+    this.#draftPreview.follow(
+      possible && !this.loading
+        ? draftPreviewAuthority({
+            api: this.api,
+            bill,
+            linesRevision: this.revision,
+            visit: this.serviceVisit,
+            draftCount: draft.length,
+            edit: this.billEdit,
+            routingRevision: this.routingRevision,
+            others: this.otherDrafts,
+          })
+        : undefined,
+    );
+    if (bill === undefined || this.loading) this.#savedSetMenuBill = undefined;
+    else if (bill.revision === this.revision) this.#savedSetMenuBill = { bill, lines: this.lines };
+    const saved = this.#savedSetMenuBill;
+    const quote = this.#draftPreview.quote;
+    this.#setMenuDisplay =
+      saved !== undefined && (saved.bill.setMenus !== undefined || quote !== undefined)
+        ? tableSetMenuBill(saved.bill, saved.lines, draft, quote, kinds, (line) =>
+            this.#nameForLine(line),
+          )
+        : undefined;
   }
 
-  #setMenuControls(store: WorkingOrderStore) {
-    const bill = this.#setMenus ?? null;
-    if (this.party === null || (this.setMenuCopies.length === 0 && !bill?.setMenus.length))
-      return nothing;
-    const disabled =
+  get #showingSetMenuBill(): boolean {
+    return this.setMenuBillView && !!this.#setMenuDisplay?.menus.length;
+  }
+
+  #setMenuViewSwitch() {
+    return this.#setMenuDisplay?.menus.length
+      ? tableSetMenuSwitch(this.setMenuBillView, (bill) => {
+          this.setMenuBillView = bill;
+        })
+      : nothing;
+  }
+
+  #setMenuRows(store: WorkingOrderStore | null) {
+    return tableSetMenuRows(
+      this.#setMenuDisplay,
+      this.#showingSetMenuBill,
+      this.#menuCourseNames,
+      this.#adjustable() ? this.#compMenu : undefined,
       !this.orderingAllowed ||
-      store.editsLocked ||
-      store.sending ||
-      this.busy ||
-      this.groupCommandBusy;
-    return html`<span class="help-anchor"
-        >${helpBadge("help.order.set_menus", t("set_menu.folders"), {
-          guide: "table-service.set-menus",
-        })}</span
-      >
-      <till-set-menu-summary
-        .bill=${bill}
-        .draft=${store.lines}
-        .courseNames=${this.#menuCourseNames}
-        .dishNames=${this.#menuDishNames}
-        .busy=${disabled}
-        .compMenu=${this.#adjustable() ? this.#compMenu : undefined}
-      ></till-set-menu-summary>`;
+        this.#shownBill?.revision !== this.revision ||
+        !!store?.editsLocked ||
+        !!store?.sending ||
+        this.busy ||
+        this.groupCommandBusy,
+    );
   }
 
   #compMenu = (lineId: string, name: string) => {
     const line = this.lines.find(({ id }) => id === lineId);
-    if (line !== undefined) this.#adjust("comp", lineAdjustTarget(line, this.lines, name));
+    if (line !== undefined && this.#shownBill?.revision === this.revision && this.#adjustable())
+      this.#adjust("comp", lineAdjustTarget(line, this.lines, name));
   };
 
   get #draftStore(): WorkingOrderStore | null {
@@ -1981,6 +2014,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#draftPreview.follow();
     this.#stopOrderRead?.();
     this.#stopOrderRead = undefined;
     this.removeEventListener("pointerdown", this.#pressDraft, true);
@@ -2432,6 +2466,10 @@ export class TillTableOrderScreen extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("loading") || changed.has("serviceVisit")) this.#watchOrderRead();
+    if (changed.has("orderId") || changed.has("serviceVisit")) {
+      this.setMenuBillView = false;
+      this.#savedSetMenuBill = undefined;
+    }
     if (changed.has("draftStore")) this.#kitchenNoteVisit++;
     if (changed.has("changeRefusal")) this.#reopenRefusedChange();
     if (this.sentLinePending !== null && this.#sentLine() === undefined)
@@ -2517,6 +2555,7 @@ export class TillTableOrderScreen extends LitElement {
     this.#countMoveDestination();
     if (changed.has("busy") && this.busy) this.#actionScope?.changed();
     if (changed.has("busy")) this.#followBusyFocus();
+    this.#updateSetMenuDisplay();
     if (
       this.payUnsentFor !== null &&
       (this.payUnsentFor.billId !== this.orderId || !this.#billHasUnsent())
@@ -3122,7 +3161,9 @@ export class TillTableOrderScreen extends LitElement {
           ${
             draft === null
               ? html`<section class="draft-pane" data-draft-pane>
-                  ${this.#sentOrders()} ${this.#orderSummary(null)}
+                  ${this.#setMenuViewSwitch()} ${this.#setMenuRows(null)}
+                  ${this.#showingSetMenuBill ? nothing : this.#sentOrders()}
+                  ${this.#orderSummary(null)}
                 </section>`
               : this.#ordering(draft)
           }
@@ -3168,7 +3209,16 @@ export class TillTableOrderScreen extends LitElement {
     const separate = !this.wide;
     const onOrder = separate && this.view === "order";
     return html`<div class=${separate ? "ordering" : "ordering side-by-side"}>
-      ${separate ? this.#viewSwitch(draft, onOrder) : nothing}
+      ${
+        separate
+          ? tableOrderViewSwitch(
+              newOrderItems(draft.lines),
+              onOrder,
+              () => void this.#showMenu(),
+              () => void this.#showOrder(),
+            )
+          : nothing
+      }
       <div class="browsing" data-browsing ?hidden=${onOrder}>
         ${this.#gridRegion(draft)} ${this.#bottomBar(draft, separate)}
       </div>
@@ -3178,45 +3228,17 @@ export class TillTableOrderScreen extends LitElement {
         aria-labelledby="draft-title"
         ?hidden=${separate && !onOrder}
       >
-        ${this.#sentOrders()}
-        <div class="draft-head">
-          <h2 class="draft-title" id="draft-title" tabindex="-1">${t("table.draft_title")}</h2>
+        ${this.#setMenuViewSwitch()} ${keyed(this.#showingSetMenuBill, this.#setMenuRows(draft))}
+        <div class="set-menu-courses" ?hidden=${this.#showingSetMenuBill}>
+          ${this.#sentOrders()}
+          <div class="draft-head">
+            <h2 class="draft-title" id="draft-title" tabindex="-1">${t("table.draft_title")}</h2>
+          </div>
+          ${this.#roundControl(draft)} ${this.#otherDraftPanels(draft)}
+          ${this.#retainedDraftPanel()}
         </div>
-        ${this.#setMenuControls(draft)} ${this.#roundControl(draft)}
-        ${this.#otherDraftPanels(draft)} ${this.#retainedDraftPanel()} ${this.#orderSummary(draft)}
+        ${this.#orderSummary(draft)}
       </section>
-    </div>`;
-  }
-
-  /** The count's " · " is hidden from screen readers, so Order's name reads "Order 3". */
-  #viewSwitch(draft: WorkingOrderStore, onOrder: boolean): TemplateResult {
-    const items = newOrderItems(draft.lines);
-    return html`<div
-      class="view-switch"
-      data-view-switch
-      role="group"
-      aria-label=${t("table.view_switch")}
-    >
-      <button
-        type="button"
-        class="option"
-        data-view="menu"
-        aria-pressed=${String(!onOrder)}
-        @click=${() => void this.#showMenu()}
-      >
-        ${t("table.view_menu")}
-      </button>
-      <button
-        type="button"
-        class="option"
-        data-view="order"
-        aria-pressed=${String(onOrder)}
-        @click=${() => void this.#showOrder()}
-      >
-        ${t("table.view_order")}${
-          items > 0 ? html`<span aria-hidden="true"> ·</span> ${items}` : nothing
-        }
-      </button>
     </div>`;
   }
 
@@ -3231,7 +3253,11 @@ export class TillTableOrderScreen extends LitElement {
     const notices = this.#billMoneyNotices();
     if (!this.#footFixed())
       return html`${this.#finishRefusal()} ${this.#mealEndOutcome()} ${notices}
-        ${this.#totals(draft)}
+        ${
+          this.#showingSetMenuBill
+            ? html`${this.#partyOutstanding()} ${this.#setMenuSend(draft)}`
+            : this.#totals(draft)
+        }
         <div data-bill-actions>${this.#payOffered() ? this.#paySection() : nothing}</div>`;
     const pays = this.#payOffered();
     return html`${this.#finishRefusal()} ${this.#mealEndOutcome()} ${notices}
@@ -3262,6 +3288,14 @@ export class TillTableOrderScreen extends LitElement {
     </div>`;
   }
 
+  #setMenuSend(draft: WorkingOrderStore | null) {
+    return draft === null
+      ? nothing
+      : setMenuSend(newOrderItems(draft.lines), this.#sendAllDisabled(draft), () =>
+          this.#submitArrangement(draft, false),
+        );
+  }
+
   /** The pay section's parts kept in the flow above a handheld's fixed foot. */
   #payHeadSection(shown: PartyBill | undefined): TemplateResult {
     const partlyPaid =
@@ -3289,27 +3323,29 @@ export class TillTableOrderScreen extends LitElement {
     </section>`;
   }
 
+  #billDraftLines(draft: WorkingOrderStore | null): readonly OrderLine[] {
+    return this.otherDrafts.length === 0
+      ? (draft?.lines ?? [])
+      : this.otherDrafts.flatMap((other) => other.lines);
+  }
+
   #totals(draft: WorkingOrderStore | null): TemplateResult {
-    const lines =
-      this.otherDrafts.length === 0
-        ? (draft?.lines ?? [])
-        : this.otherDrafts.flatMap((other) => other.lines);
+    const total =
+      this.#setMenuDisplay?.total ?? panelTotal(this.#savedTotal(), this.#billDraftLines(draft));
     return html`<div class="total-row" data-order-summary>
         <span class="label">${t("label.total")}</span>
-        <span class="amount" data-order-total
-          >${this.#money(panelTotal(this.#savedTotal(), lines, this.#setMenuPrices(lines)))}</span
-        >
+        <span class="amount" data-order-total>${this.#money(total)}</span>
       </div>
-      ${
-        this.party === null
-          ? nothing
-          : html`<div class="total-row" data-party-outstanding-row>
-              <span class="label">${t("table.still_to_pay")}</span>
-              <span class="amount" data-party-outstanding
-                >${this.#money(this.party.outstanding)}</span
-              >
-            </div>`
-      }`;
+      ${this.#partyOutstanding()}`;
+  }
+
+  #partyOutstanding(): TemplateResult | typeof nothing {
+    return this.party === null
+      ? nothing
+      : html`<div class="total-row" data-party-outstanding-row>
+          <span class="label">${t("table.still_to_pay")}</span>
+          <span class="amount" data-party-outstanding>${this.#money(this.party.outstanding)}</span>
+        </div>`;
   }
 
   #savedTotal(): string {
@@ -3333,6 +3369,7 @@ export class TillTableOrderScreen extends LitElement {
         .allergy=${this.#allergy()?.snapshot ?? null}
         .lines=${this.lines}
         .setMenus=${this.#dishSources().setMenus ?? null}
+        .coursePrices=${this.#setMenuDisplay?.menus.length ? this.#setMenuDisplay.sent : undefined}
         .scope=${scope}
         .billId=${billId}
         .snapshot=${this.currentOrders === null ? null : { scope, billId, current: this.currentOrders }}
@@ -4381,9 +4418,10 @@ export class TillTableOrderScreen extends LitElement {
   #clearOrderTopOfDock(): void {
     const dock = this.renderRoot.querySelector("[data-order-dock]");
     const first = this.renderRoot.querySelector("[data-draft-pane]")?.firstElementChild;
+    const firstBox = first?.matches(".set-menu-courses") ? first.firstElementChild : first;
     const toggle = this.renderRoot.querySelector("[data-view-switch]");
-    if (dock === null || first == null || toggle === null) return;
-    if (first.getBoundingClientRect().bottom <= dock.getBoundingClientRect().top) return;
+    if (dock === null || firstBox == null || toggle === null) return;
+    if (firstBox.getBoundingClientRect().bottom <= dock.getBoundingClientRect().top) return;
     const scroller = scrollAreaOf(this);
     const areaTop =
       scroller === document.scrollingElement
@@ -4662,7 +4700,7 @@ export class TillTableOrderScreen extends LitElement {
                       .store=${store}
                       .revealAdded=${this.wide || this.view === "order"}
                       .lineIndexes=${section.indexes}
-                      .placedPrice=${this.#setMenuPrices(store.lines)}
+                      .coursePrices=${this.#setMenuDisplay?.draft}
                     >
                       ${section.indexes.map((index) => this.#draftLine(store, store.lines[index]!, index))}
                     </till-basket>
