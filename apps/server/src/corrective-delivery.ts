@@ -88,28 +88,35 @@ async function readPreviousCorrectiveWay(
       ),
     ),
   );
-  const storedPrinterIds = correctives.flatMap(({ stored }) =>
-    stored?.medium === "print" ? [stored.printerId] : [],
-  );
-  const kinds = new Map(
-    storedPrinterIds.length === 0
-      ? []
-      : (
-          await tx
-            .select({ id: printers.id, kind: printers.kind })
-            .from(printers)
-            .where(
-              and(or(isReceiptPrinter(), isA4Printer()), inArray(printers.id, storedPrinterIds)),
-            )
-        ).map((printer) => [printer.id, printer.kind]),
-  );
+  const readKinds = async () =>
+    new Map(
+      (
+        await tx
+          .select({ id: printers.id, kind: printers.kind })
+          .from(printers)
+          .where(
+            and(
+              or(isReceiptPrinter(), isA4Printer()),
+              inArray(
+                printers.id,
+                correctives.flatMap(({ stored }) =>
+                  stored?.medium === "print" ? [stored.printerId] : [],
+                ),
+              ),
+            ),
+          )
+      ).map((printer) => [printer.id, printer.kind]),
+    );
+  let kinds: Awaited<ReturnType<typeof readKinds>> | undefined;
   for (const { saleId, stored } of correctives) {
     const sent = went.get(saleId);
     if (sent != null) return sent;
     if (stored?.medium === "email")
       return { medium: "email", recipient: stored.recipient, printerId: null };
-    const kind = stored?.medium === "print" ? kinds.get(stored.printerId) : undefined;
-    if (kind !== undefined) return { medium: kind, recipient: null, printerId: stored!.printerId };
+    if (stored?.medium !== "print") continue;
+    kinds ??= await readKinds();
+    const kind = kinds.get(stored.printerId);
+    if (kind !== undefined) return { medium: kind, recipient: null, printerId: stored.printerId };
   }
   return null;
 }
