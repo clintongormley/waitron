@@ -425,6 +425,7 @@ within **Customer menu**.
 
 Choose **Change…** in **Style** to try a style in the preview. Choose **Use style**, then
 **Save** on the tab to apply it. Choose **Use venue default** to follow the venue’s default style.
+Choose **Paper** in the style window to check how it looks with your current Print settings.
 
 Under **Logo**, choose **Add a logo** to show a library image in place of the menu name.
 Use **Dish names** and **Lines** to try capitals or lines between dishes. You can choose Noto Sans for the headings, the text, or both.
@@ -464,9 +465,11 @@ used the old address.
 
 ## Print a published menu {#customer-menu-print}
 
-Open **Customer menu**, then **Print**. Choose **One column**, **Two columns**, **Side panel**
-or **Card** under **Layout**. For a drinks list beside the dishes, choose **Side panel** and tick
-**Side panel** on the drinks row under **Sections**. Choose **Card** for a short menu or a set menu.
+Open **Customer menu**, then **Print**. For a drinks list beside the dishes, choose **Side panel**
+under **Layout** and tick **Side panel** on the drinks row under **Sections**. Choose **Card** for
+a short menu or a set menu. Choose **Price list** to show variants like Glass and Bottle in their
+own columns. Single prices come before the variant headings in each section. Choose and order your
+sections to control which variant columns appear and in what order.
 
 Choose the paper, orientation, photos, allergen display and page colour.
 Under **Sections**, drag the rows into print order or focus a handle and press

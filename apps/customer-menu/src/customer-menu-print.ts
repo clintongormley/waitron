@@ -18,6 +18,8 @@ import { prepareMenuAppearance } from "./customer-menu-appearance.js";
 
 const paperSize = { a3: [297, 420], a4: [210, 297], a5: [148, 210] } as const;
 const headingsByDepth = [literal`h2`, literal`h3`, literal`h4`, literal`h5`] as const;
+const priceColumnWidth = 26;
+const priceListWidth = 200;
 const fontUrl = new URL("./assets/menu-noto-sans.woff2", import.meta.url).href;
 const printStyles = `
   @font-face { font-family: "Waitron Menu Noto Sans"; src: url("${fontUrl}") format("woff2"); font-weight: 100 900; }
@@ -108,6 +110,40 @@ const printStyles = `
   [data-layout="card"] .set-total {
     font-size: calc(28pt * var(--paper-type)); margin-block-start: 7mm;
   }
+
+  [data-layout="price-list"] .column {
+    text-align: start; inline-size: min(100%, ${priceListWidth}mm); align-self: center;
+  }
+  [data-layout="price-list"] .dish .price { white-space: normal; }
+  .price-item { display: flex; gap: 3mm; align-items: start; }
+  .price-item > div { min-inline-size: 0; }
+  [data-layout="price-list"] .price-item .photo {
+    inline-size: min(20mm, 36%); margin: 0; flex: none;
+  }
+  [data-layout="price-list"][data-photos="large"] .price-item .photo { inline-size: min(32mm, 45%); }
+  .price-grid, .price-plain {
+    display: grid; column-gap: 2mm; align-items: start;
+  }
+  .price-grid {
+    grid-template-columns: minmax(33.333%, 1fr) repeat(var(--price-columns), minmax(0, ${priceColumnWidth - 2}mm));
+  }
+  .price-plain { grid-template-columns: minmax(33.333%, 1fr) minmax(0, max-content); }
+  .price-labels { color: var(--wt-color-text-muted); font-size: calc(9pt * var(--paper-type));
+    margin-block-end: 2mm; }
+  [data-price-row] + .block .price-labels { display: none; }
+  .price-cell { text-align: end; }
+  .price-cell > span, .price-cell .price { display: block; }
+  [data-layout="price-list"] .declarations > span { display: inline; }
+  [data-layout="price-list"] .declarations svg { vertical-align: middle; }
+  [data-layout="price-list"] .set-choice { justify-content: space-between; }
+  [data-layout="price-list"] footer { text-align: center; }
+  [data-layout="price-list"] .block + .block[data-opening="group"] { padding-block-start: 7mm; }
+  [data-layout="price-list"] .block + .block[data-opening="section"] { padding-block-start: 5mm; }
+  [data-layout="price-list"] .block + .block[data-opening="dish"] { padding-block-start: 2mm; }
+  [data-layout="price-list"][data-lines] .block + .block[data-opening="group"]::before { content: none; }
+  [data-layout="price-list"][data-lines] .dish {
+    border-block-end: .2mm dotted var(--wt-menu-dish-line); padding-block-end: 1mm;
+  }
   .block { break-inside: avoid; display: flow-root; position: relative; }
   .block + .block[data-opening="dish"] { padding-block-start: 4mm; }
   .block + .block[data-opening="section"],
@@ -161,19 +197,48 @@ export interface PrintMenuOptions {
 
 type Section = Extract<GuestMember, { kind: "section" }>;
 
+function hasNamedPrice(dish: Dish, columns: readonly string[]) {
+  return dish.kind === "product" && dish.variants.some(({ name }) => columns.includes(name));
+}
+
+function* ordinaryPricesFirst(members: GuestMember[], columns: readonly string[]) {
+  let named: Dish[] = [];
+  for (const member of members) {
+    if (member.kind === "section") {
+      yield* named;
+      named = [];
+      yield member;
+    } else if (hasNamedPrice(member, columns)) named.push(member);
+    else yield member;
+  }
+  yield* named;
+}
+
 function* placedDishes(
   members: GuestMember[],
   path: Section[] = [],
+  firstColumns?: readonly string[],
 ): Generator<{ dish: Dish; path: Section[] }> {
-  for (const member of members) {
-    if (member.kind === "section") yield* placedDishes(member.members, [...path, member]);
+  for (const member of firstColumns ? ordinaryPricesFirst(members, firstColumns) : members) {
+    if (member.kind === "section")
+      yield* placedDishes(member.members, [...path, member], firstColumns);
     else yield { dish: member, path };
   }
 }
 
-function* dishBlocks(members: GuestMember[]) {
+type PriceGroup = { columns: string[]; earlier: ReadonlySet<string> };
+
+function belongsToPriceGroup(dish: Dish, group: PriceGroup) {
+  const firstGroup = group.earlier.size === 0;
+  if (dish.kind === "set_menu" || dish.variants.length === 0) return firstGroup;
+  return dish.variants.some(({ name }) => (name ? group.columns.includes(name) : firstGroup));
+}
+
+function* dishBlocks(members: GuestMember[], priceGroup?: PriceGroup) {
   let previous: Section[] = [];
-  for (const { dish, path } of placedDishes(members)) {
+  const firstColumns = priceGroup?.earlier.size === 0 ? priceGroup.columns : undefined;
+  for (const { dish, path } of placedDishes(members, [], firstColumns)) {
+    if (priceGroup && !belongsToPriceGroup(dish, priceGroup)) continue;
     const diverged = path.findIndex((section, index) => section !== previous[index]);
     const first =
       diverged >= 0 ? diverged : path.length < previous.length ? path.length - 1 : path.length;
@@ -233,6 +298,7 @@ function dishContent(
   options: PrintMenuOptions,
   words: Words,
   key: Set<string>,
+  priceGroup?: PriceGroup,
 ) {
   const { language } = options.menu;
   const { photos, allergens } = options.preferences;
@@ -288,6 +354,52 @@ function dishContent(
   const description = dish.description
     ? html`<p class="description">${dish.description}</p>`
     : nothing;
+  const variantPrice = ({ choice, allergens, dietary }: (typeof choices)[number]) =>
+    html`<span class="price">${amount(choice)}</span>${labels({
+        allergens: allergens.filter(
+          ({ label }) => !common.allergens.some((item) => item.label === label),
+        ),
+        dietary: dietary.filter((diet) => !common.dietary.includes(diet)),
+      })}`;
+  if (priceGroup) {
+    const { columns, earlier } = priceGroup;
+    const repeated =
+      earlier.size > 0 && choices.some(({ choice }) => !choice.name || earlier.has(choice.name));
+    const tracks = columns.length ? `--price-columns: ${columns.length}` : nothing;
+    const named = hasNamedPrice(dish, columns);
+    const unnamed = repeated
+      ? nothing
+      : choices
+          .filter(({ choice }) => !choice.name)
+          .map((choice) => html`<div>${variantPrice(choice)}</div>`);
+    return [
+      html`${title}
+        ${
+          named
+            ? html`<div class="price-grid price-labels" style=${tracks}>
+                <span></span>
+                ${columns.map((column) => html`<span class="price-cell">${column}</span>`)}
+              </div>`
+            : nothing
+        }
+        <div class=${named ? "dish price-grid" : "dish price-plain"} style=${tracks}>
+          <div class="price-item">
+            ${!repeated && photo ? html`<img class="photo" src=${photo} alt="" />` : nothing}
+            <div>${name} ${named ? unnamed : nothing} ${repeated ? nothing : description}</div>
+          </div>
+          ${
+            named
+              ? columns.map((column) => {
+                  const prices = choices.filter(({ choice }) => choice.name === column);
+                  return html`<div class="price-cell">
+                    ${prices.length ? prices.map((choice) => html`<span>${variantPrice(choice)}</span>`) : "–"}
+                  </div>`;
+                })
+              : html`<div class="price-cell">${price} ${unnamed}</div>`
+          }
+        </div>`,
+    ];
+  }
   return [
     html`${title}
       <div class="dish">
@@ -298,16 +410,10 @@ function dishContent(
             choices.length
               ? html`<div class="variant-prices">
                   ${choices.map(
-                    ({ choice, allergens, dietary }, index) =>
+                    (choice, index) =>
                       html`<span>
-                        ${index ? html`<span aria-hidden="true">·&nbsp;</span>` : nothing}${choice.name}
-                        <span class="price">${amount(choice)}</span>
-                        ${labels({
-                          allergens: allergens.filter(
-                            ({ label }) => !common.allergens.some((item) => item.label === label),
-                          ),
-                          dietary: dietary.filter((diet) => !common.dietary.includes(diet)),
-                        })}
+                        ${index ? html`<span aria-hidden="true">·&nbsp;</span>` : nothing}${choice.choice.name}
+                        ${variantPrice(choice)}
                       </span>`,
                   )}
                 </div>`
@@ -390,10 +496,16 @@ export async function renderPrintMenu(
     preferences,
     menuId,
   );
+  const selected = sections
+    .filter((section) => section.included)
+    .map((section) => {
+      const member = selectable.get(section.id)!;
+      return { ...section, members: section.id === menuId ? member.members : [member] };
+    });
   const setMenus = new Map<HTMLElement, HTMLElement[]>();
-  const blocksFor = (members: GuestMember[]): HTMLElement[] =>
-    [...dishBlocks(members)].flatMap((item) => {
-      const parts = dishContent(item, options, words, key);
+  const blocksFor = (members: GuestMember[], priceGroup?: PriceGroup): HTMLElement[] =>
+    [...dishBlocks(members, priceGroup)].flatMap((item) => {
+      const parts = dishContent(item, options, words, key, priceGroup);
       const group = parts.map((content, index) => {
         const block = doc.createElement("div");
         block.className = "block";
@@ -410,6 +522,7 @@ export async function renderPrintMenu(
                 : "dish";
         }
         render(content, block);
+        if (priceGroup && block.querySelector(".price-labels")) block.dataset.priceRow = "";
         const name = index === 0 ? item.section : item.dish.name;
         if (name) continuation.set(block, name);
         return block;
@@ -420,19 +533,42 @@ export async function renderPrintMenu(
   const panelIds = new Set(
     preferences.layout === "side-panel" ? preferences.sidePanelSections : [],
   );
-  let band: [HTMLElement[], HTMLElement[]] = [blocksFor(loose), []];
-  const bands = [band];
-  for (const section of sections) {
-    if (!section.included) continue;
-    const member = selectable.get(section.id)!;
-    const group = blocksFor(section.id === menuId ? member.members : [member]);
-    if (!group.length) continue;
-    if (section.newPage && (band[0].length || band[1].length)) {
-      band = [[], []];
-      bands.push(band);
+  function bandsFor(priceGroup?: PriceGroup): [HTMLElement[], HTMLElement[]][] {
+    let band: [HTMLElement[], HTMLElement[]] = [blocksFor(loose, priceGroup), []];
+    const bands = [band];
+    for (const section of selected) {
+      const blocks = blocksFor(section.members, priceGroup);
+      if (!blocks.length) continue;
+      if (section.newPage && (band[0].length || band[1].length)) {
+        band = [[], []];
+        bands.push(band);
+      }
+      band[panelIds.has(section.id) ? 1 : 0].push(...blocks);
     }
-    band[panelIds.has(section.id) ? 1 : 0].push(...group);
+    return bands;
   }
+
+  let bands: ReturnType<typeof bandsFor>;
+  if (preferences.layout === "price-list") {
+    const names = new Set<string>();
+    for (const members of [loose, ...selected.map((section) => section.members)]) {
+      for (const { dish } of placedDishes(members)) {
+        if (dish.kind !== "product") continue;
+        for (const { name } of dish.variants) if (name) names.add(name);
+      }
+    }
+    // Reserve a third of the area inside the sheet's insets for dish names.
+    const available = Math.min(priceListWidth, width * 0.85 - 2) * (2 / 3);
+    const perSheet = Math.max(1, Math.floor(available / priceColumnWidth));
+    const columns = [...names];
+    bands = [];
+    const earlier = new Set<string>();
+    for (let start = 0; start < Math.max(1, columns.length); start += perSheet) {
+      const group = columns.slice(start, start + perSheet);
+      bands.push(...bandsFor({ columns: group, earlier }));
+      for (const column of group) earlier.add(column);
+    }
+  } else bands = bandsFor();
   const sidePanel = bands.some(([, panel]) => panel.length > 0);
   const fill = options.appearance?.headingColor ?? tokens["--wt-color-primary-text"]!;
   if (sidePanel) {

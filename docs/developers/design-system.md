@@ -6541,6 +6541,10 @@ other edits on the tab. **Rename…**, **Make default** and **Delete…** sit be
 The default confirmation names menus that follow the venue default. Delete names the menus using
 the style when it refuses and protects the tab’s staged choice. On a wide editor, Computer fits the column beside
 Settings. In the narrow editor, Computer can scroll inside the preview to show its wider layout.
+When the menu is published, **Paper** in the style window uses the current Print settings and
+shows a stack of sheets fitted to the preview column. On Paper, the name field stays beside
+the save buttons during copy or rename while the preview stays on the current sheet. The print
+action stays on the Print tab.
 In Print, a wide editor shows a whole sheet on a desk beside the paper settings. Turn pages
 with the buttons in the toolbar or the arrow keys while the desk has focus. On a phone, pick
 **Settings** or **Preview**. The Preview view shows the sheets in a stack, and both views keep the
@@ -6556,7 +6560,12 @@ The **Layout** tiles show a diagram and a label. Two columns fills the first col
 second and balances a short sheet. Its allergen key spans both columns. **New page** starts a new sheet in every layout. With **Side
 panel** selected, a tick on each included row puts it in the narrower column. The panel uses
 the style's heading colour with contrasting text, including when the rest of the sheet is white.
-**Card** uses wider insets and a larger set-menu price after the courses.
+**Card** uses wider insets and a larger set-menu price after the courses. **Price list** shows
+variant columns in the order their displayed names first appear in the selected sections. On a
+later group of columns, a dish appears only if it has a price in one of those columns. A dish
+first appears with its photo and description where it has its first price. Within each section,
+single prices come before variant headings. Price list puts photos beside the dish name and draws
+a rule beneath each row when the style asks for lines.
 
 Phone uses the narrower canvas. The language picker changes the content and
 its price formatting. Search matches displayed dish and set-menu names. Top-level section links

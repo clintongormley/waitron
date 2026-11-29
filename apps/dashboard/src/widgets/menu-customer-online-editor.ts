@@ -10,6 +10,12 @@ import "./menu-customer-style-dialog.js";
 import "./menu-online-preview.js";
 import { renderMenuPrintEditor } from "./menu-print-editor.js";
 
+function printBounds(preview: HTMLElement) {
+  const editor = preview.closest<HTMLElement>(".customer-menu-editor");
+  const actions = editor?.querySelector("wt-form-actions");
+  return editor && actions ? { editor, actions } : undefined;
+}
+
 export function renderCustomerOnlineEditor({
   api,
   menuId,
@@ -70,6 +76,7 @@ export function renderCustomerOnlineEditor({
           .disabled=${!online.draft || online.pendingWrite !== undefined}
           .defaultLanguage=${defaultLanguage}
           .photos=${photos}
+          .print=${online.draft?.print}
           .previewHref=${previewHref}
           .openPreview=${openPreview}
         ></dashboard-menu-customer-style-dialog>`,
@@ -106,6 +113,7 @@ export function renderCustomerOnlineEditor({
         .photos=${photos}
         @customer-print-sections=${(event: CustomEvent<PrintSection[]>) => online.showPrintSections(event.detail)}
         .print=${print}
+        .paperBounds=${print ? printBounds : undefined}
         .printAppearance=${online.draftAppearance}
         .waitingForSettings=${online.loading}
         .savedStyleId=${online.savedStyleId}

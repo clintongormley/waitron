@@ -314,17 +314,17 @@ it("saves the layout and keeps the side panel tick across layout changes", async
   const layout = page.getByRole("group", { name: "Layout", exact: true });
   const one = layout.getByRole("button", { name: "One column", exact: true });
   const side = layout.getByRole("button", { name: "Side panel", exact: true });
-  const card = layout.getByRole("button", { name: "Card", exact: true });
+  const priceList = layout.getByRole("button", { name: "Price list", exact: true });
   const panel = page.getByRole("checkbox", { name: "Side panel: Drinks", exact: true });
   await expect.element(one).toHaveAttribute("aria-pressed", "true");
   const diagrams = [...layout.element().querySelectorAll(".layout-diagram")];
-  expect(diagrams).toHaveLength(4);
+  expect(diagrams).toHaveLength(5);
   for (const diagram of diagrams)
     expect(diagram.getBoundingClientRect().height).toBeGreaterThan(20);
   await side.click();
   await expect.element(saveButton()).toBeEnabled();
   await panel.click();
-  await card.click();
+  await priceList.click();
   await expect.element(panel).not.toBeInTheDocument();
   await side.click();
   await expect.element(panel).toBeChecked();
@@ -338,22 +338,50 @@ it("saves the layout and keeps the side panel tick across layout changes", async
   await include.click();
   await expect.element(panel).toBeDisabled();
   await include.click();
+  await priceList.click();
   await saveButton().click();
   await expect.element(saveButton()).toBeDisabled();
   expect(saveCombined).toHaveBeenCalledExactlyOnceWith("menu", {
     styleId: null,
     online: { enabled: false, address: "lunch", photos: "large" },
     print: expect.objectContaining({
-      layout: "side-panel",
+      layout: "price-list",
       sections: [id],
       sidePanelSections: [id],
     }),
   });
+  await side.click();
   await panel.click();
   await expect.element(saveButton()).toBeEnabled();
   await discardTabChanges(app);
+  await expect.element(priceList).toHaveAttribute("aria-pressed", "true");
+  await side.click();
   await expect.element(panel).toBeChecked();
 });
+
+it.each(["en", "es"] as const)(
+  "fits whole words in the print layout tiles in %s",
+  async (locale) => {
+    setLocale(locale);
+    await open();
+    await page.getByRole("radio", { name: t("customer_menu.print"), exact: true }).click();
+    const layouts = page.getByRole("group", { name: t("customer_menu.print_layout"), exact: true });
+    const label = layouts
+      .element()
+      .querySelector('[data-layout="two-columns"]')!
+      .shadowRoot!.querySelector("[part=label]")!;
+    const word = t("customer_menu.print_two-columns").split(" ").at(-1)!;
+    const range = document.createRange();
+    const text = [...label.childNodes].find((node) => node.textContent?.includes(word))!;
+    range.setStart(text, text.textContent!.indexOf(word));
+    range.setEnd(text, text.textContent!.length);
+    expect(range.getClientRects()).toHaveLength(1);
+    const twoColumns = layouts.getByRole("button", { name: t("customer_menu.print_two-columns") });
+    await twoColumns.click();
+    await expect.element(twoColumns).toHaveAttribute("aria-pressed", "true");
+    expect(range.getClientRects()).toHaveLength(1);
+  },
+);
 
 it("drops a deleted section's side panel tick when saving another section's page break", async () => {
   const drinks = "00000000-0000-4000-8000-000000000001";
@@ -398,6 +426,23 @@ it("keeps the Print and Online drafts through a switch and saves them together",
   expect(label.getBoundingClientRect().bottom).toBeLessThan(allergens.getBoundingClientRect().top);
   await group.getByRole("radio", { name: "Online", exact: true }).click();
   await online().click();
+  await styleButton().click();
+  const dialog = styleDialog();
+  await page.getByRole("radio", { name: "Paper", exact: true }).click({ timeout: 2000 });
+  const screen = app.shadowRoot!.querySelector("dashboard-menus-screen")!.shadowRoot!;
+  const paper = screen
+    .querySelector("dashboard-menu-customer-style-dialog")!
+    .shadowRoot!.querySelector("dashboard-menu-online-preview")!.shadowRoot!;
+  await expect
+    .poll(() =>
+      paper
+        .querySelector("iframe")
+        ?.contentDocument?.querySelector("main")
+        ?.style.getPropertyValue("--paper-width"),
+    )
+    .toBe("148mm");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
   await group.getByRole("radio", { name: "Print", exact: true }).click();
   await expect.element(page.getByRole("radio", { name: "A5", exact: true })).toBeChecked();
   await saveButton().click();

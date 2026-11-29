@@ -1,6 +1,11 @@
 import { published } from "@waitron/customer-menu/testing";
 import { registerIcons } from "@waitron/ui";
-import type { CustomerMenuAppearance, CustomerMenuStyle } from "@waitron/shared";
+import {
+  DEFAULT_CUSTOMER_MENU_PRINT,
+  type CustomerMenuAppearance,
+  type CustomerMenuStyle,
+  type CustomerMenuStyleAppearance,
+} from "@waitron/shared";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { MenuApi } from "../api/menu-api.js";
@@ -27,7 +32,7 @@ function gate<T>() {
 
 const defaultStyleId = "default-style";
 const stored = (
-  appearance: CustomerMenuAppearance = { pageColor: "#fbf7ef", textColor: "#222222" },
+  appearance: CustomerMenuStyleAppearance = { pageColor: "#fbf7ef", textColor: "#222222" },
   affectedMenus = [{ id: "dinner", name: "Dinner" }],
 ): CustomerMenuStyle => ({
   id: defaultStyleId,
@@ -42,6 +47,7 @@ async function mount(
     getCustomerStyle?: (id: string) => Promise<CustomerMenuStyle>;
     getCustomerPreview?: MenuApi["getCustomerPreview"];
     saveCustomerStyle?: MenuApi["saveCustomerStyle"];
+    print?: typeof DEFAULT_CUSTOMER_MENU_PRINT;
   } = {},
 ) {
   const getCustomerStyle = vi.fn(options.getCustomerStyle ?? (async () => stored()));
@@ -67,6 +73,7 @@ async function mount(
         getCustomerPreview: options.getCustomerPreview ?? (async () => ({ state: "unpublished" })),
       },
       menuId: "menu",
+      print: options.print,
     },
   );
   const saved = vi.fn();
@@ -89,8 +96,15 @@ async function openEditor() {
 }
 
 it("keeps capitals and dish lines in the draft and saves the selected settings", async () => {
-  const { saveCustomerStyle } = await mount({ getCustomerStyle: async () => stored({}, []) });
+  const { saveCustomerStyle } = await mount({
+    getCustomerStyle: async () => stored({}, []),
+    print: DEFAULT_CUSTOMER_MENU_PRINT,
+  });
   await openEditor();
+  await expect.element(page.getByText("This menu has never been published.")).toBeVisible();
+  await expect
+    .element(page.getByRole("radio", { name: "Paper", exact: true }))
+    .not.toBeInTheDocument();
   await expect.element(saveButton()).toBeDisabled();
   await page.getByRole("radio", { name: "CAPITALS", exact: true }).click();
   await page.getByRole("radio", { name: "Between dishes", exact: true }).click();
@@ -135,6 +149,123 @@ it("previews and saves the selected logo and clears a removed draft logo", async
   await expect.element(saveButton(), { timeout: 1000 }).toBeEnabled();
   await saveButton().click();
   await expect.poll(() => saveCustomerStyle.mock.calls[0]?.[2]).toEqual({ logoImage });
+});
+
+it("previews the printed sheets while editing a style in the selected language", async () => {
+  await page.viewport(1280, 800);
+  const logoImage = `${"ab".repeat(32)}.webp`;
+  const image = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+  const { el } = await mount({
+    print: { ...DEFAULT_CUSTOMER_MENU_PRINT, paper: "a5" },
+    getCustomerStyle: async () => stored({ pageColor: "#fbf7ef", logoImage }, []),
+    getCustomerPreview: async (_id, language, mode, logo) => {
+      const preview = published(language || "en");
+      return {
+        ...preview,
+        menu: { ...preview.menu, members: Array(35).fill(preview.menu.members[0]) },
+        printPhotos:
+          mode === "print" && logo
+            ? {
+                [logo]: { display: image, square: image },
+              }
+            : undefined,
+      };
+    },
+  });
+  await openEditor();
+  const preview = () => el.shadowRoot!.querySelector("dashboard-menu-online-preview")?.shadowRoot;
+  const frame = () => preview()?.querySelector("iframe");
+  const first = () => frame()?.contentDocument?.querySelector<HTMLElement>(".sheet");
+  const language = () => preview()?.querySelector("wt-combobox");
+  const paper = page.getByRole("radio", { name: "Paper", exact: true });
+  await expect.element(paper).toBeVisible();
+  language()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "es" } }));
+  await expect.poll(() => language()?.value).toBe("es");
+  await paper.click();
+  await expect.poll(() => Boolean(first()?.querySelector("header img"))).toBe(true);
+  expect(frame()!.contentDocument!.documentElement.lang).toBe("es");
+  await expect
+    .element(page.getByRole("button", { name: "Print or save as PDF" }))
+    .not.toBeInTheDocument();
+  const tray = preview()!.querySelector(".paper-tray")!;
+  expect(frame()!.getBoundingClientRect().width).toBeLessThan(tray.getBoundingClientRect().width);
+  await page.getByRole("radio", { name: "Phone", exact: true }).click();
+  await expect.poll(() => Boolean(preview()?.querySelector("customer-menu-page.phone"))).toBe(true);
+  await expect.poll(() => language()?.value).toBe("es");
+  await page.getByRole("radio", { name: "Computer", exact: true }).click();
+  await expect
+    .poll(() => Boolean(preview()?.querySelector("customer-menu-page.computer")))
+    .toBe(true);
+  await paper.click();
+
+  await colourField("Page colour").fill("#ffffff");
+  await expect
+    .poll(
+      () =>
+        first() && first()!.ownerDocument.defaultView!.getComputedStyle(first()!).backgroundColor,
+    )
+    .toBe("rgb(255, 255, 255)");
+  const upload = el.shadowRoot!.querySelector("dashboard-image-upload")!;
+  upload.dispatchEvent(
+    new CustomEvent("image-changed", {
+      detail: { image: null },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  await expect.poll(() => first()?.querySelector("header img")).toBeNull();
+
+  const next = page.getByRole("button", { name: "Next page", exact: true });
+  await expect.element(next).toBeEnabled();
+  const savedFirst = first();
+  const total = frame()!.contentDocument!.querySelectorAll(".sheet").length;
+  await next.click();
+  const second = page.getByText(`Page 2 of ${total}`, { exact: true });
+  await expect.element(second).toBeInTheDocument();
+  await page.getByRole("button", { name: "Save as new style…", exact: true }).click();
+  const name = page.getByRole("textbox", { name: "Style name", exact: true });
+  await expect.element(name).toBeVisible();
+  expect(first() === savedFirst).toBe(true);
+  const input = name.element();
+  const focused = () => (input.getRootNode() as ShadowRoot).activeElement === input;
+  await expect.poll(focused).toBe(true);
+  const field = input.getBoundingClientRect();
+  const window = modalOf(el).shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
+  expect(field.top).toBeGreaterThanOrEqual(window.top);
+  expect(field.bottom).toBeLessThanOrEqual(window.bottom);
+  el.shadowRoot!.querySelector<HTMLElement>('wt-input[name="pageColor"]')!.focus();
+  expect(focused()).toBe(true);
+  await new Promise<void>((ready) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => ready())),
+  );
+  await expect.element(second, { timeout: 1500 }).toBeInTheDocument();
+  await userEvent.keyboard("Garden");
+  await expect.element(name).toHaveValue("Garden");
+  await expect.element(second).toBeInTheDocument();
+  expect(first() === savedFirst).toBe(true);
+});
+
+it("keeps sheet one current when the entire paper stack fits", async () => {
+  await page.viewport(390, 1000);
+  const { el } = await mount({
+    print: { ...DEFAULT_CUSTOMER_MENU_PRINT, paper: "a5", orientation: "landscape" },
+    getCustomerPreview: async () => {
+      const { menu } = published();
+      return { state: "published", menu: { ...menu, members: Array(2).fill(menu.members[0]) } };
+    },
+  });
+  await openEditor();
+  await page.getByRole("radio", { name: "Paper", exact: true }).click();
+  const body = modalOf(el).shadowRoot!.querySelector<HTMLElement>(".body")!;
+  await expect.element(page.getByText("Page 1 of 2", { exact: true })).toBeInTheDocument();
+  body.scrollTop = body.scrollHeight;
+  await new Promise<void>((ready) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => ready())),
+  );
+  await expect
+    .element(page.getByText("Page 1 of 2", { exact: true }), { timeout: 1000 })
+    .toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Next page" })).not.toBeInTheDocument();
 });
 
 it("focuses the logo control when a style save refuses its image", async () => {

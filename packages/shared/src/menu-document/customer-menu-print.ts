@@ -14,6 +14,7 @@ export const CUSTOMER_MENU_PRINT_LAYOUTS = [
   "two-columns",
   "side-panel",
   "card",
+  "price-list",
 ] as const;
 
 type PrintChoices = typeof CUSTOMER_MENU_PRINT_CHOICES;

@@ -21,19 +21,24 @@ export const menuPrintStyles = css`
     font-size: var(--wt-font-size-md);
   }
   .print-layout-options {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(var(--wt-tap-min), 1fr));
-    gap: var(--wt-space-2);
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wt-space-2) var(--wt-space-1);
+  }
+  .print-layout-options wt-choice-tile {
+    flex: 1 0 var(--wt-tap-min);
+    max-inline-size: 100%;
   }
   .print-layout-options wt-choice-tile::part(button) {
     align-items: start;
     block-size: 100%;
-    padding: var(--wt-space-2) var(--wt-space-1);
+    padding: var(--wt-space-2) 0;
     font-size: var(--wt-font-size-sm);
     text-align: center;
   }
   .print-layout-options wt-choice-tile::part(label) {
     order: 1;
+    overflow-wrap: break-word;
   }
   .print-layout-options wt-choice-tile::part(check) {
     display: none;
@@ -70,6 +75,12 @@ export const menuPrintStyles = css`
     background-clip: content-box;
     padding-block-end: var(--wt-space-1);
   }
+  [data-layout="price-list"] .layout-diagram span {
+    inline-size: 24%;
+  }
+  [data-layout="price-list"] .layout-diagram span:first-child {
+    inline-size: 40%;
+  }
 `;
 
 export function renderMenuPrintEditor(
@@ -100,10 +111,11 @@ export function renderMenuPrintEditor(
                 <span class="layout-diagram" slot="detail" aria-hidden="true">
                   <span></span>
                   ${
-                    layout === "two-columns" || layout === "side-panel"
+                    layout === "two-columns" || layout === "side-panel" || layout === "price-list"
                       ? html`<span></span>`
                       : nothing
                   }
+                  ${layout === "price-list" ? html`<span></span>` : nothing}
                 </span>
               </wt-choice-tile>`,
           )}
