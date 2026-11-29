@@ -31,15 +31,6 @@ const REFUSAL_WORDS: Record<string, StringKey> = {
   "setup.owner_required": "shell.setup_not_accepted",
 };
 
-const NAME_START = 34;
-const NAME_END = 15;
-
-function shortName(name: string): string {
-  return name.length <= NAME_START + NAME_END + 3
-    ? name
-    : `${name.slice(0, NAME_START)}…${name.slice(-NAME_END)}`;
-}
-
 function location(file: DriveFileChoice): string {
   const folder = file.path.split("/").slice(0, -1).join("/");
   return folder === "" ? file.drive : `${file.drive}/${folder}`;
@@ -48,20 +39,19 @@ function location(file: DriveFileChoice): string {
 interface Row {
   file: DriveBackupFile;
   name: string;
-  shown: string;
-  /** Where the file is, for a row whose shown name another row shares. */
+  /** Where the file is, for a row whose name another row shares. */
   where?: string;
 }
 
 function rowsOf(files: readonly DriveBackupFile[]): Row[] {
   const rows = files.map((file) => {
     const name = file.path.split("/").at(-1)!;
-    return { file, name, shown: shortName(name) };
+    return { file, name };
   });
   const counts = new Map<string, number>();
-  for (const { shown } of rows) counts.set(shown, (counts.get(shown) ?? 0) + 1);
+  for (const { name } of rows) counts.set(name, (counts.get(name) ?? 0) + 1);
   return rows.map((row) =>
-    counts.get(row.shown)! > 1 ? { ...row, where: location(row.file) } : row,
+    counts.get(row.name)! > 1 ? { ...row, where: location(row.file) } : row,
   );
 }
 
@@ -115,8 +105,8 @@ export class SetupDriveBackups extends LitElement {
         border-top: 1px solid var(--wt-color-border);
       }
       label {
-        display: flex;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
         align-items: center;
         column-gap: var(--wt-space-3);
         min-height: var(--wt-tap-min);
@@ -129,16 +119,26 @@ export class SetupDriveBackups extends LitElement {
         margin: 0;
         accent-color: var(--wt-color-primary);
       }
-      .name {
-        flex: 1 1 0;
-        min-width: 0;
-        font-family: var(--wt-font-family-mono);
-        overflow-wrap: anywhere;
+      .first,
+      .name,
+      .where {
+        grid-column: 2;
+        min-inline-size: 0;
       }
-      .where,
-      .when,
-      .size {
+      .first {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--wt-space-2);
+      }
+      .name,
+      .where {
         color: var(--wt-color-text-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .name {
+        font-family: var(--wt-font-family-mono);
       }
       p {
         margin: 0 0 var(--wt-space-2);
@@ -261,7 +261,7 @@ export class SetupDriveBackups extends LitElement {
     return t(key ?? "restore.drive.list_failed");
   }
 
-  #row({ file, name, shown, where }: Row): TemplateResult {
+  #row({ file, name, where }: Row): TemplateResult {
     const when = localTime(file.takenAt) ?? file.takenAt;
     const size = formatBytes(file.size, currentLocale());
     return html`<li>
@@ -275,10 +275,12 @@ export class SetupDriveBackups extends LitElement {
           .checked=${live(sameDriveFile(this.file, file))}
           @change=${() => this.#choose({ drive: file.drive, path: file.path }, false)}
         />
-        <span class="name">${shown}</span>
+        <span class="first">
+          <time datetime=${file.takenAt}>${when}</time>
+          <span data-test="size">${size}</span>
+        </span>
+        <span class="name" data-test="name">${name}</span>
         ${where === undefined ? nothing : html`<span class="where" data-test="location">${where}</span>`}
-        <time class="when" datetime=${file.takenAt}>${when}</time>
-        <span class="size" data-test="size">${size}</span>
       </label>
     </li>`;
   }

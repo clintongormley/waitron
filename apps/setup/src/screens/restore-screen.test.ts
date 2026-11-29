@@ -110,6 +110,11 @@ describe("SetupRestoreScreen", () => {
     expect(navigation.mock.calls[0]?.[0].detail).toEqual({ screen: "cloud-restore" });
   });
 
+  it("draws the Cloud recovery control as a link", async () => {
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    expect(q(el, "[data-test=cloud-restore]")!.getAttribute("variant")).toBe("link");
+  });
+
   it("marks every required decision and emits nothing when blank", async () => {
     const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
     const listener = vi.fn();

@@ -319,7 +319,7 @@ export class SetupRestoreScreen extends LitElement {
       <h1>${t("restore.heading")}</h1>
       <p>
         <wt-button
-          variant="ghost"
+          variant="link"
           data-test="cloud-restore"
           @click=${() => dispatchSetupGoto(this, "cloud-restore")}
           >${t("restore.cloud_restore")}</wt-button

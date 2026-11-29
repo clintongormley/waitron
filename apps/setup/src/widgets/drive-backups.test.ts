@@ -79,10 +79,13 @@ describe("setup-drive-backups", () => {
   it("lists the drive's files in the order the box sent, with date and size", async () => {
     const { el } = await mount({ list: lists([NEWEST, OLDER]), file: OLDER });
     expect(rows(el).map((row) => row.textContent!.replace(/\s+/g, " ").trim())).toEqual([
-      `waitron-20261122T030000Z-3f2c9b1e-…7d41.backup.enc ${localTime(NEWEST.takenAt)} 3.4 GB`,
-      `waitron-20261001T030000Z-older.backup.enc ${localTime(OLDER.takenAt)} 512 MB`,
+      `${localTime(NEWEST.takenAt)} 3.4 GB ${NEWEST_NAME}`,
+      `${localTime(OLDER.takenAt)} 512 MB waitron-20261001T030000Z-older.backup.enc`,
     ]);
-    // The shortened name is drawn; the full name is what a screen reader hears.
+    expect(rows(el).map((row) => row.getAttribute("title"))).toEqual([
+      NEWEST_NAME,
+      "waitron-20261001T030000Z-older.backup.enc",
+    ]);
     expect(radios(el)[0]!.getAttribute("aria-label")).toBe(
       `${NEWEST_NAME}, ${localTime(NEWEST.takenAt)}, 3.4 GB`,
     );
@@ -434,6 +437,30 @@ describe("setup-drive-backups", () => {
     expect(changes).toEqual([]);
   });
 
+  it("draws the whole name on one muted line, cut off at its end, below the date and size", async () => {
+    const { el } = await mount({ list: lists([NEWEST]), file: NEWEST });
+    el.style.inlineSize = "390px";
+    await el.updateComplete;
+    const row = rows(el)[0]!;
+    const name = row.querySelector<HTMLElement>("[data-test=name]")!;
+    const when = row.querySelector<HTMLElement>("time")!;
+    expect(name.textContent!.trim()).toBe(NEWEST_NAME);
+    const style = getComputedStyle(name);
+    expect([style.whiteSpace, style.overflow, style.textOverflow]).toEqual([
+      "nowrap",
+      "hidden",
+      "ellipsis",
+    ]);
+    expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+    expect(name.getBoundingClientRect().height).toBeLessThan(
+      when.getBoundingClientRect().height * 1.5,
+    );
+    expect(name.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      when.getBoundingClientRect().bottom - 1,
+    );
+    expect(row.getBoundingClientRect().width).toBeLessThanOrEqual(390);
+  });
+
   it("rows whose names match show where each file is, and say it", async () => {
     const name = "waitron-20261128T132644Z-copy.backup.enc";
     const first: DriveBackupFile = { ...OLDER, drive: "sda1", path: name };
@@ -448,6 +475,16 @@ describe("setup-drive-backups", () => {
       `${name}, sda1, ${localTime(OLDER.takenAt)}, 512 MB`,
       `${name}, sda2/backups/old, ${localTime(OLDER.takenAt)}, 512 MB`,
     ]);
+  });
+
+  it("long names that differ only in the middle show no location", async () => {
+    const twin = NEWEST_NAME.replace("0d1f-4a5b", "0d1f-4a5c");
+    const other: DriveBackupFile = { ...NEWEST, drive: "sda2", path: twin };
+    const { el } = await mount({ list: lists([NEWEST, other]), file: NEWEST });
+    expect(rows(el).map((row) => row.querySelector("[data-test=location]"))).toEqual([null, null]);
+    expect(
+      rows(el).map((row) => row.querySelector("[data-test=name]")!.textContent!.trim()),
+    ).toEqual([NEWEST_NAME, twin]);
   });
 
   it("follows the Forms contract: required, marked invalid with its message, and focusable", async () => {
