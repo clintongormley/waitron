@@ -22,15 +22,12 @@ import { seedTermZeroMembership } from "./membership-seed.js";
 import { establishNodeIdentity } from "./node-identity.js";
 import { ensureBoxSecrets } from "./box-secrets.js";
 import { writeBackupKey } from "./backup-env-writer.js";
-import { heldBackupKey } from "./testing/backup-key.js";
+import { HELD_BACKUP_KEY, HELD_MASTER_KEY } from "./testing/recovery-key.js";
 import { mintMasterKey } from "./testing/master-key.js";
 import { httpsVia } from "./testing/boot-harness.js";
 import { writeStreamSettings } from "./stream-host.js";
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
 import { setupVenue } from "./testing/venue-fixtures.js";
-
-/** The master key backup.env names; the start seals the row only to a master_keys row with its id. */
-const MASTER_KEY = Buffer.alloc(16, 17);
 
 vi.mock("@hono/node-server", async () => {
   const { ephemeralHttpMock } = await import("./testing/ephemeral-listener.js");
@@ -259,8 +256,8 @@ function observeStart(options: { restricted: boolean }): () => Observed {
       now: () => new Date(),
       makeKeyRing: () => ({ key: KEY_ENV.WAITRON_CREDENTIALS_KEY, version: 1 }),
     });
-    await writeBackupKey(scratch, heldBackupKey(MASTER_KEY));
-    await mintMasterKey(suite.db, { bytes: MASTER_KEY });
+    await writeBackupKey(scratch, HELD_BACKUP_KEY);
+    await mintMasterKey(suite.db, { bytes: HELD_MASTER_KEY });
     await writeFile(join(scratch, "trading.env"), "");
     const { via, close } = httpsVia(await readFile(join(scratch, "tls", "ca.crt")));
     closeHttp = close;

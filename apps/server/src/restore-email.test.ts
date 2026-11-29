@@ -2,6 +2,7 @@ import { saveSmtpForTest } from "./testing/saved-smtp.js";
 import {
   HELD_BACKUP_FRAME,
   HELD_BACKUP_KEY,
+  HELD_MASTER_KEY,
   HELD_MASTER_KEY_TEXT,
 } from "./testing/recovery-key.js";
 import { BACKUP_NODE_ID } from "./testing/backup-node.js";
@@ -11,7 +12,6 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promi
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { Hono } from "hono";
-import { decodeMasterKeyCode } from "@waitron/shared";
 import { hashPassword, hashPin, startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -109,7 +109,7 @@ beforeAll(async () => {
         modules: ALL_MODULES,
         resolvers: {},
         environment: "production",
-        readSealingKey: async () => sealingPublicKey(decodeMasterKeyCode(HELD_MASTER_KEY_TEXT)),
+        readSealingKey: async () => sealingPublicKey(HELD_MASTER_KEY),
         now: () => NOW,
         log: () => {},
         status,

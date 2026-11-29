@@ -1,8 +1,7 @@
 import { seedModuleSettings } from "../test/module-settings.js";
-import { decodeMasterKeyCode } from "@waitron/shared";
 import {
   HELD_BACKUP_KEY,
-  HELD_MASTER_KEY_TEXT,
+  HELD_MASTER_KEY,
   holdRecoveryKey,
   openUnderHeldKey,
   USABLE_RECOVERY_KEY,
@@ -578,7 +577,7 @@ describe("stream encryption checks at the real trading boot", () => {
         );
         await withTransaction(suite.db, ensureStreamId);
         // The master key backup.env names, which the start's refresh seals the row to.
-        await mintMasterKey(suite.db, { bytes: decodeMasterKeyCode(HELD_MASTER_KEY_TEXT) });
+        await mintMasterKey(suite.db, { bytes: HELD_MASTER_KEY });
         await withTransaction(suite.db, (tx) =>
           writeStreamSettings(
             tx,
@@ -637,7 +636,7 @@ describe("stream encryption checks at the real trading boot", () => {
           "https://localhost",
         );
         await withTransaction(suite.db, ensureStreamId);
-        await mintMasterKey(suite.db, { bytes: decodeMasterKeyCode(HELD_MASTER_KEY_TEXT) });
+        await mintMasterKey(suite.db, { bytes: HELD_MASTER_KEY });
         await withTransaction(suite.db, (tx) =>
           writeStreamSettings(
             tx,

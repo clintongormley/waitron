@@ -19,11 +19,8 @@ import { installShutdownHandlers } from "./run-server.js";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { ensureBoxSecrets } from "./box-secrets.js";
 import { writeBackupKey } from "./backup-env-writer.js";
-import { heldBackupKey } from "./testing/backup-key.js";
+import { HELD_BACKUP_KEY, HELD_MASTER_KEY } from "./testing/recovery-key.js";
 import { mintMasterKey } from "./testing/master-key.js";
-
-/** The master key backup.env names; the start seals the row only to a master_keys row with its id. */
-const MASTER_KEY = Buffer.alloc(16, 17);
 
 vi.mock("@hono/node-server", async () => {
   const { ephemeralHttpMock } = await import("./testing/ephemeral-listener.js");
@@ -49,8 +46,8 @@ it("stops Litestream within its reserved window even while preliminary jobs hold
   await seedModuleSettings(suite.db, { "fiscal-none": false });
   const scratch = await mkdtemp(join(tmpdir(), "waitron-shutdown-stream-"));
   await ensureBoxSecrets({ stateDir: scratch, hostnames: ["localhost"], now: () => new Date() });
-  await writeBackupKey(scratch, heldBackupKey(MASTER_KEY));
-  await mintMasterKey(suite.db, { bytes: MASTER_KEY });
+  await writeBackupKey(scratch, HELD_BACKUP_KEY);
+  await mintMasterKey(suite.db, { bytes: HELD_MASTER_KEY });
   await writeFile(join(scratch, "trading.env"), "");
   const sources = migrationOptionsFor(manifestSets(), null);
   for (const [i, set] of manifestSets().entries())
