@@ -367,7 +367,7 @@ export class LookCard extends LitElement {
   @property({ attribute: false }) list: ThemeList | undefined;
   @property({ attribute: false }) canEdit = false;
   @property({ attribute: false }) legalName = "";
-  @property({ attribute: false }) canOpen = (_screen: string): boolean => false;
+  @property({ attribute: false }) canOpen: (screen: string) => boolean = () => false;
   @state() private draft?: LookDraft;
   @state() private submitted = false;
   @state() private refusedCode = "";

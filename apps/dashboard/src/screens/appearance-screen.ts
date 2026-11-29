@@ -63,7 +63,7 @@ export class AppearanceScreen extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) canEdit = false;
   @property({ attribute: false }) legalName = "";
-  @property({ attribute: false }) canOpen = (_screen: string): boolean => false;
+  @property({ attribute: false }) canOpen: (screen: string) => boolean = () => false;
   @state() private list?: ThemeList;
   @state() private readError = "";
   @state() private editingId: string | null = null;

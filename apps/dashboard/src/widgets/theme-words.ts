@@ -327,7 +327,7 @@ export function saveFixValue(
 ): string | undefined {
   if (isTextWarning(warning)) {
     const key = warning.field.split(".")[2] as TextSizeKey;
-    return `${drawnTextSize(fixed, key, WAITRON_DEFAULTS)} px`;
+    return `${drawnTextSize(fixed, key, WAITRON_DEFAULTS)}\u00a0px`;
   }
   const mode = warning.mode;
   if (warning.field === "brandColor") {
