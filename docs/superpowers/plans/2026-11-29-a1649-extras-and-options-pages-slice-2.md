@@ -25,24 +25,28 @@ its **Tabs selected visible** bundle from `docs/backlog.md` and `docs/backlog/me
 2. **Route and page checks.** Write each new assertion first and see it fail before the fix.
    In `dashboard-app.test.ts`, check sidebar and search destinations, direct-route permission and
    links. Update the existing history and editor assertions in `screens/modifiers-screen.test.ts`
-   and the fixtures in `screens/modifiers-screen.a11y.test.ts`. Check that Options skips Extras and
-   products, and replace the old tab-width matrix with a 310 px Spanish Options header check.
+   and mount each page in `screens/modifiers-screen.a11y.test.ts`. Check that Options skips Extras
+   and products, and replace the old tab-width matrix with a 310 px Spanish Options header check.
    Reuse `navigation.test.ts`, `screens/modifier-owners.unsaved.test.ts` and both
    `widgets/content-translations-dialog{,.fixes}.test.ts` files for path, draft and owner links.
 
-3. **Wording and guides.** Apply §4 in dashboard `i18n/strings.ts` and check the Product editor,
-   Products list and Menus Structure filter in their existing suites. The two source cases in
-   `widgets/menu-preview-changes.ts` describe extras. Update their labels and
-   `widgets/menu-preview.test.ts`. Update `modifier.edit` in till `i18n/strings.ts` and check
-   `widgets/basket.test.ts`. Use **Personalizar** in the Spanish candidate for the pictures and
-   apply the owner’s recorded choice before landing. Update setup `i18n/strings/restore.ts` and its
-   configuration preview test. Update `apps/server/src/i18n/guide-pages.ts`, the EN and ES
-   `modifiers`, `products` and `content-and-images` guides, the matching prose in
+3. **Wording and guides.** Apply §4 in dashboard `i18n/strings.ts`. Use `widgets/product-editor.test.ts`
+   for the editor and `widgets/product-list.test.ts` for the labels shared with the Menus Structure
+   filter. Change both extras source labels in `widgets/menu-preview-changes.ts` to **changed in
+   Extras** / **cambio en Extras** and update `widgets/menu-preview.test.ts`. Change `modifier.edit`
+   in till `i18n/strings.ts` and check `widgets/basket.test.ts`. Use **Personalizar** in the Spanish
+   candidate for the pictures. Apply the owner’s choice, recorded by the watcher in Lane D’s
+   `questions.md`, before landing. In setup `i18n/strings/restore.ts` and
+   `configuration-preview-screen.test.ts`, use **Sections, extras, options and units** /
+   **Secciones, extras, opciones y unidades**. Update `apps/server/src/i18n/guide-pages.ts`, the EN
+   and ES guides `modifiers`, `products` and `content-and-images`,
    `docs/developers/{modifiers,products,design-system}.md` and current wording in
-   `docs/backlog/till.md`. Keep guide anchors and run the guide title, content and link checks.
+   `docs/backlog/till.md`. Keep guide anchors and run `apps/server/src/i18n/guide-pages.test.ts`,
+   `apps/server/src/guide-content.test.ts` and `scripts/guide-links.test.ts`.
 
-Estimate 200 added product lines and 225 added test lines, excluding guides and docs. Allow up to
-three hours to the PR, including focused checks and finish-branch review. Capture both pages and
-the reused phone cards in EN and ES, light and dark, at phone and desktop widths. Send the till
-pictures and proposed Spanish wording through the watcher with Lane P’s comparison. Land after
-the current-head checks pass and the owner gives the screenshot OK.
+Estimate 200 added product lines and 225 added test lines, excluding guides and docs, across about
+35 files altogether. Allow up to three hours to the PR, including focused checks and finish-branch
+review. Capture both pages, the reused phone cards and the till basket button in EN and ES, light
+and dark, at phone and desktop widths. Keep pictures outside Git. Send the till pictures and
+proposed Spanish wording through the watcher with Lane P’s comparison. Land after the current-head
+checks pass and the owner gives the screenshot OK.
