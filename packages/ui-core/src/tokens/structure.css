@@ -157,7 +157,10 @@
   /* The page-coloured ring that parts a count drawn over an edge from what it sits on. */
   --wt-menu-count-ring-width: 2px;
   --wt-color-row-selected: color-mix(in srgb, var(--wt-color-primary) 12%, var(--wt-color-surface));
-  --wt-color-row-added: color-mix(in srgb, var(--wt-color-bg) 50%, var(--wt-color-surface));
+  --wt-color-row-added: light-dark(
+    color-mix(in srgb, var(--wt-color-bg) 50%, var(--wt-color-surface)),
+    color-mix(in srgb, var(--wt-color-surface) 20%, var(--wt-color-surface-raised))
+  );
   --wt-color-surface-lifted-subtle: light-dark(
     color-mix(in srgb, var(--wt-color-surface-lifted) 28%, var(--wt-color-surface)),
     var(--wt-color-surface-lifted)

@@ -173,7 +173,7 @@ export class VenueLanguagesPanel extends LitElement {
         text-decoration: none;
       }
       [data-test="customer-languages"] p {
-        line-height: var(--wt-space-6);
+        line-height: var(--wt-space-5);
       }
       form {
         display: grid;
@@ -213,6 +213,10 @@ export class VenueLanguagesPanel extends LitElement {
         padding-block-start: var(--wt-space-3);
         color: var(--wt-color-primary-text);
         font-weight: var(--wt-font-weight-bold);
+        text-decoration: none;
+      }
+      .translations-label {
+        text-decoration: underline;
       }
     `,
   ];
@@ -703,7 +707,9 @@ export class VenueLanguagesPanel extends LitElement {
                       void this.#url.write({ dashboard: "content-languages" });
                     }}
                   >
-                    ${this.missing > 0 ? fill("venue_languages.missing", { count: String(this.missing) }) : t("content_languages.completeness")}
+                    <span class="translations-label">
+                      ${this.missing > 0 ? fill("venue_languages.missing", { count: String(this.missing) }) : t("content_languages.completeness")}
+                    </span>
                     <span aria-hidden="true">→</span>
                   </a>`
                 : nothing
