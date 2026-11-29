@@ -1,6 +1,7 @@
 import type { Transaction } from "@waitron/db";
 import type { AppError, DeleteImpactRefusal } from "@waitron/shared";
 
+/** A module's part in warning about or removing tables. */
 export interface TableRemoval {
   bookingsOnTables?(
     tx: Transaction,

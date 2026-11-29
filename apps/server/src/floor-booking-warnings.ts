@@ -18,6 +18,10 @@ function placeOf(table: LayoutTable | undefined, layout: ReadonlyMap<string, Lay
   return table?.placement == null ? undefined : table;
 }
 
+function joinedIds(tables: readonly LayoutTable[]): Set<string> {
+  return new Set(tables.flatMap(({ partOf }) => (partOf === null ? [] : [partOf])));
+}
+
 export async function floorBookingWarnings(
   tx: Transaction,
   removals: readonly TableRemoval[],
@@ -28,19 +32,26 @@ export async function floorBookingWarnings(
 ): Promise<FloorBookingWarning[]> {
   const previous = new Map(before.map((table) => [table.id, table]));
   const current = new Map(after.map((table) => [table.id, table]));
+  const previousGroups = joinedIds(before);
+  const currentGroups = joinedIds(after);
   const affected = new Map<string, { tableLabel: string; joined: boolean }>();
   for (const [masterId, liveId] of followers) {
-    const oldPlace = placeOf(previous.get(masterId), previous);
-    const newPlace = placeOf(current.get(masterId), current);
+    const oldTable = previous.get(masterId);
+    const newTable = current.get(masterId);
+    const oldPlace = placeOf(oldTable, previous);
+    const newPlace = placeOf(newTable, current);
     if (
       oldPlace?.id === newPlace?.id &&
       oldPlace?.label === newPlace?.label &&
+      oldTable?.label === newTable?.label &&
+      previousGroups.has(masterId) === currentGroups.has(masterId) &&
       JSON.stringify(oldPlace?.placement) === JSON.stringify(newPlace?.placement)
     )
       continue;
-    const displayed = newPlace ?? oldPlace;
-    if (displayed !== undefined)
-      affected.set(liveId, { tableLabel: displayed.label, joined: displayed.id !== masterId });
+    if (oldPlace === undefined && newPlace === undefined) continue;
+    const table = newPlace === undefined ? oldTable! : newTable!;
+    const groups = newPlace === undefined ? previousGroups : currentGroups;
+    affected.set(liveId, { tableLabel: table.label, joined: groups.has(masterId) });
   }
   if (affected.size === 0) return [];
 

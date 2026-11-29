@@ -6,7 +6,7 @@ import "./floor-plan-editor.js";
 import type { FloorPlanEditor } from "./floor-plan-editor.js";
 import type { DashboardApi } from "../api/client.js";
 import type { FloorPlan } from "../api/venue-api.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, fill, setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import {
   addTables,
@@ -201,25 +201,38 @@ it("Save sends the draft with a key per table", async () => {
   expect(body.tables[0]!.placement!.x).toBe(5);
 });
 
-it.each([
-  ["en-GB", "The ‘Garcia’ booking starts on tables 4+6 at 21:30."],
-  ["es-ES", "La reserva de «Garcia» empieza en las mesas 4+6 a las 21:30."],
-] as const)("shows a booking warning in the save status (%s)", async (locale, expected) => {
-  setLocale(locale);
-  const api = stubApi({
-    saveFloorPlan: vi.fn().mockResolvedValue({
-      revision: 4,
-      ids: savedIds,
-      bookingWarnings: [{ guestName: "Garcia", tableLabel: "4+6", time: "21:30", joined: true }],
-    }),
-  });
-  const el = await open(api);
-  await move(el, "m1", 5);
-  await press(el, "save");
-  await expect
-    .element(page.elementLocator(el).getByRole("status").getByText(expected))
-    .toBeVisible();
-});
+it.each(["en-GB", "es-ES"] as const)(
+  "shows a booking warning in the save status (%s)",
+  async (locale) => {
+    setLocale(locale);
+    const single = { guestName: "Garcia", tableLabel: "4", time: "21:30" };
+    const joined = { guestName: "Lee", tableLabel: "4+6", time: "21:45" };
+    const api = stubApi({
+      saveFloorPlan: vi.fn().mockResolvedValue({
+        revision: 4,
+        ids: savedIds,
+        bookingWarnings: [
+          { ...single, joined: false },
+          { ...joined, joined: true },
+        ],
+      }),
+    });
+    const el = await open(api);
+    await move(el, "m1", 5);
+    await press(el, "save");
+    const status = el.shadowRoot!.querySelector('[role="status"]');
+    expect(status?.textContent).toContain(
+      locale === "en-GB"
+        ? "Booking “Garcia” starts on table 4 at 21:30."
+        : fill("floor_plan_editor.booking_warning", single),
+    );
+    expect(status?.textContent).toContain(
+      locale === "en-GB"
+        ? "Booking “Lee” starts on tables 4+6 at 21:45."
+        : fill("floor_plan_editor.booking_warning_joined", joined),
+    );
+  },
+);
 
 it("lets the keyboard reach every booking warning on a phone", async () => {
   const before = [window.innerWidth, window.innerHeight] as const;

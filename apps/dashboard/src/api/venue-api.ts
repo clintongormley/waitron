@@ -252,7 +252,6 @@ export interface FloorPlan {
 function layoutPath(setId: string, zoneId: string): string {
   return `/management-api/floor-plan-sets/${encodeURIComponent(setId)}/zones/${encodeURIComponent(zoneId)}/floor-plan`;
 }
-/** A master-plan save (`ZonePlanSave`); `key` names a table within the save. */
 export interface FloorPlanSaved {
   revision: number;
   ids: Record<string, string>;
@@ -264,6 +263,7 @@ export interface FloorPlanSaved {
   }[];
 }
 
+/** A master-plan save (`ZonePlanSave`); `key` names a table within the save. */
 export interface FloorPlanSave {
   revision: number;
   tables: {

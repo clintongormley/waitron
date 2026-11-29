@@ -19,7 +19,7 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
       .where(
         and(
           inArray(bookings.tableId, [...tableIds]),
-          inArray(bookings.status, ["booked", "seated"]),
+          eq(bookings.status, "booked"),
           gte(bookings.bookingDate, fromDate),
           lte(bookings.bookingDate, throughDate),
         ),

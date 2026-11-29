@@ -1,7 +1,7 @@
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { asc, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { bookings } from "@waitron/bookings";
@@ -174,9 +174,11 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
     });
   });
 
-  it("warns where a booking starts when joining its table and leaves the booking row alone", async () => {
+  it("names the separately booked tables when joining them and leaves the booking rows alone", async () => {
     vi.setSystemTime(new Date("2026-08-21T11:00:00Z"));
-    onTestFinished(() => vi.useRealTimers());
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const cookie = await login(MANAGER_EMAIL);
     const at = await setAndZone();
     const suffix = randomUUID().slice(0, 6);
@@ -192,21 +194,32 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
     const first = await put({ revision: 0, tables });
     expect(first.status).toBe(200);
     const { ids } = (await first.json()) as { ids: Record<string, string> };
-    const [booking] = await withTransaction(suite.db, async (tx) => {
-      const [live] = await tx
-        .select()
+    const before = await withTransaction(suite.db, async (tx) => {
+      const live = await tx
+        .select({ id: diningTables.id, planTableId: diningTables.planTableId })
         .from(diningTables)
-        .where(eq(diningTables.planTableId, ids.four!));
+        .where(inArray(diningTables.planTableId, [ids.four!, ids.six!]));
+      const createdBy = await seedPerson(tx, { displayName: "Booking clerk" });
       return tx
         .insert(bookings)
-        .values({
-          bookingDate: "2026-08-21",
-          bookingTime: "15:30:00",
-          partySize: 4,
-          contactName: "Garcia",
-          tableId: live!.id,
-          createdBy: await seedPerson(tx, { displayName: "Booking clerk" }),
-        })
+        .values(
+          [
+            {
+              key: "four",
+              contactName: "Already seated",
+              bookingTime: "12:50:00",
+              status: "seated" as const,
+            },
+            { key: "four", contactName: "Garcia", bookingTime: "15:30:00" },
+            { key: "six", contactName: "Lee", bookingTime: "15:45:00" },
+          ].map(({ key, ...slot }) => ({
+            ...slot,
+            bookingDate: "2026-08-21",
+            partySize: 4,
+            tableId: live.find(({ planTableId }) => planTableId === ids[key])!.id,
+            createdBy,
+          })),
+        )
         .returning();
     });
     const response = await put({
@@ -225,10 +238,20 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
     });
     expect(response.status).toBe(200);
     expect((await response.json()).bookingWarnings).toEqual([
-      { guestName: "Garcia", tableLabel: `4+6-${suffix}`, time: "15:30", joined: true },
+      { guestName: "Garcia", tableLabel: `four-${suffix}`, time: "15:30", joined: false },
+      { guestName: "Lee", tableLabel: `six-${suffix}`, time: "15:45", joined: false },
     ]);
-    const after = await suite.db.select().from(bookings).where(eq(bookings.id, booking!.id));
-    expect(after).toEqual([booking]);
+    const after = await suite.db
+      .select()
+      .from(bookings)
+      .where(
+        inArray(
+          bookings.id,
+          before.map(({ id }) => id),
+        ),
+      )
+      .orderBy(asc(bookings.bookingTime));
+    expect(after).toEqual(before);
   });
 
   it("refuses to read or save a counter zone's layout", async () => {

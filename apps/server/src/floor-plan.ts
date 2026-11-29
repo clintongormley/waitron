@@ -464,17 +464,21 @@ export async function saveLayout(
   now: Date = new Date(),
 ): Promise<SavedLayout> {
   const checked = await checkSave(tx, removals, at, input, now);
+  const shared = changedShared(checked.masters, checked.tables);
   const window =
     checked.followers.size > 0 && removals.some((removal) => removal.bookingsOnTables !== undefined)
       ? await floorBookingWindow(tx, checked.departmentId, now)
       : null;
-  const warningLayout = window === null ? null : { ...at, setId: window.setId };
+  const warningLayout =
+    window !== null && (shared || window.setId === at.setId)
+      ? { ...at, setId: window.setId }
+      : null;
   const before =
     warningLayout === null || warningLayout.setId === at.setId
       ? checked.masters
       : await layoutTables(tx, at.zoneId, (await planOf(tx, warningLayout))?.id ?? null);
   const saved = await writeSave(tx, at, checked, now);
-  if (saved.shared) {
+  if (shared) {
     const sets = await VENUE_SERVICE.readFloorPlanSets(tx, {
       departmentId: checked.departmentId,
     });
@@ -504,11 +508,7 @@ export async function saveLayout(
   }
   await firstSaveReset(tx, removals, at.zoneId, now);
   const answer: SavedLayout = { revision: saved.revision, ids: saved.ids };
-  if (
-    warningLayout !== null &&
-    window !== null &&
-    (saved.shared || warningLayout.setId === at.setId)
-  ) {
+  if (warningLayout !== null && window !== null) {
     const after = await layoutTables(tx, at.zoneId, (await planOf(tx, warningLayout))?.id ?? null);
     const bookingWarnings = await floorBookingWarnings(
       tx,
@@ -528,7 +528,7 @@ async function writeSave(
   at: LayoutRef,
   checked: CheckedZonePlanSave,
   now: Date,
-): Promise<{ revision: number; ids: Record<string, string>; shared: boolean }> {
+): Promise<{ revision: number; ids: Record<string, string> }> {
   const { zoneId, setId } = at;
   const { masters, tables } = checked;
   const savedAt = now.toISOString();
@@ -640,18 +640,14 @@ async function writeSave(
   const revision = plan!.revision + 1;
   await tx.update(floorPlans).set({ revision, savedAt }).where(eq(floorPlans.id, planId));
 
-  return { revision, ids: Object.fromEntries(ids), shared: changedShared(masters, tables, ids) };
+  return { revision, ids: Object.fromEntries(ids) };
 }
 
 /**
  * Whether the save added, deleted or renamed a table, or changed its short name, seats,
  * "Moveable" or parts.
  */
-function changedShared(
-  masters: LayoutTable[],
-  tables: CheckedTable[],
-  ids: Map<string, string>,
-): boolean {
+function changedShared(masters: LayoutTable[], tables: CheckedTable[]): boolean {
   if (tables.length !== masters.length || tables.some((t) => t.id === undefined)) return true;
   const masterOf = new Map(masters.map((m) => [m.id, m]));
   for (const table of tables) {
@@ -665,11 +661,10 @@ function changedShared(
       return true;
     }
   }
-  const before = new Set(
-    masters.flatMap((m) => (m.partOf === null ? [] : [`${m.id}>${m.partOf}`])),
+  const parentOf = new Map(
+    tables.flatMap((table) => table.partKeys.map((key) => [key, table.id!] as const)),
   );
-  const after = tables.flatMap((t) =>
-    t.partKeys.map((key) => `${ids.get(key)!}>${ids.get(t.key)!}`),
+  return tables.some(
+    (table) => masterOf.get(table.id!)!.partOf !== (parentOf.get(table.key) ?? null),
   );
-  return after.length !== before.size || after.some((link) => !before.has(link));
 }
