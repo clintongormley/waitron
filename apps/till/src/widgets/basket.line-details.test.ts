@@ -969,19 +969,11 @@ describe("editing a row through the dish options panel", () => {
     expect(save(picker)!.disabled).toBe(true);
   });
 
-  it("a sent row's details show the panel with × only", async () => {
+  async function sentRow(note: string) {
     const store = new WorkingOrderStore();
     store.loadFrom(
       "wo-9",
-      [
-        {
-          product: steak,
-          quantity: "2",
-          workingOrderLineId: "l-1",
-          note: "Well rested",
-          ...answered,
-        },
-      ],
+      [{ product: steak, quantity: "2", workingOrderLineId: "l-1", note, ...answered }],
       undefined,
       4,
     );
@@ -1003,7 +995,11 @@ describe("editing a row through the dish options panel", () => {
         ],
       },
     });
-    const picker = await opened(el);
+    return { el, picker: await opened(el) };
+  }
+
+  it("a sent row's details show the panel with × only", async () => {
+    const { el, picker } = await sentRow("Well rested");
     expect(picker.shadowRoot!.querySelector("wt-dialog")!.fullScreen).toBe(true);
     expect(picker.shadowRoot!.querySelector("wt-top-bar")!.closeLabel).toBe(
       t("table.submitted_close"),
@@ -1020,6 +1016,12 @@ describe("editing a row through the dish options panel", () => {
     ]);
     pickerCancel(picker).click();
     await expect.poll(() => pickerOf(el)).toBeNull();
+  });
+
+  it("a sent row's note keeps its line breaks", async () => {
+    const { picker } = await sentRow("No salt\nSauce separately");
+    const note = [...picker.shadowRoot!.querySelectorAll<HTMLElement>(".recorded-value")].at(-1)!;
+    expect(note.innerText).toBe("No salt\nSauce separately");
   });
 
   it("the basket draws no Modifiers button on a row with choices", async () => {

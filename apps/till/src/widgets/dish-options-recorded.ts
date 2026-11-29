@@ -32,6 +32,10 @@ export const dishOptionsRecordedStyles = css`
     overflow-wrap: break-word;
   }
 
+  .recorded-note {
+    white-space: pre-line;
+  }
+
   .recorded-tools::slotted(*) {
     margin: var(--wt-space-3) var(--wt-space-3) 0;
   }
@@ -66,10 +70,10 @@ function staffName(names: Record<string, string>): string {
   return Object.values(names)[0] ?? "";
 }
 
-function group(heading: string, values: readonly string[]) {
+function group(heading: string, values: readonly string[], valueClass = "recorded-value") {
   return html`<div class="recorded-group">
     <dt class="choice-heading"><span class="choice-heading-name">${heading}</span></dt>
-    ${values.map((value) => html`<dd class="recorded-value">${value}</dd>`)}
+    ${values.map((value) => html`<dd class=${valueClass}>${value}</dd>`)}
   </div>`;
 }
 
@@ -116,7 +120,7 @@ export function renderRecordedGroups(
   return html`<dl class="recorded-line">
       ${group(t("table.split_quantity"), [amount])}${groups}${unlisted}
       ${loose.map((value) => html`<dd class="recorded-value">${value}</dd>`)}
-      ${selection?.note ? group(t("line.note.button"), [selection.note]) : nothing}
+      ${selection?.note ? group(t("line.note.button"), [selection.note], "recorded-value recorded-note") : nothing}
     </dl>
     <slot class="recorded-tools" name="line-details"></slot>`;
 }

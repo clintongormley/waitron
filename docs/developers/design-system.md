@@ -1455,8 +1455,8 @@ what it holds under × alone, with no note field, no tiles and no foot: “Quant
 (12 px under the top bar) over its count (a weighed amount with its unit), then each answered group
 in the menu's order, its heading (the list's name as recorded with the answer, when it was) over
 the chosen answers as plain text where a tile's name starts (a
-single pick without “×1”), then the note under “Note”, then the declarations. Saving with a field to
-correct shows “Correct the highlighted fields to continue.” 8 px above the foot. A sent dish's change
+single pick without “×1”), then the note under “Note”, line by line as it was typed, then the
+declarations. Saving with a field to correct shows “Correct the highlighted fields to continue.” 8 px above the foot. A sent dish's change
 window holds the picker `inline`: the same groups, flush with its count field, two tiles across with
 an 8 px gap, with no top bar or foot. On a phone that window is the screen width less 12 px each side
 (366 at 390), in every language, and at most `--wt-modal-compact-width` elsewhere
