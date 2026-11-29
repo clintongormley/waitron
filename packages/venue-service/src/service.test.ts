@@ -109,6 +109,7 @@ describe("VENUE_SERVICE", () => {
       "saleReceiptHeader",
       "saveDepartmentReceiptSettings",
       "savePartyAllergy",
+      "scheduledFloorLayouts",
       "setAllergyLineTicks",
       "setBillName",
       "setDeviceZoneSelection",
