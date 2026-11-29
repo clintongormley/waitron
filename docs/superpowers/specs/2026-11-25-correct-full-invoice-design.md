@@ -263,6 +263,8 @@ the plan's sections 1, 5 and 6):
 - R1 for a dish that never came is built on lane L's best guess, before the adviser answers.
 - Staff's delivery choice is stored when the give-back opens and cannot be changed after; a press that sends
   none goes out the way the original went.
+  _2026-11-29: superseded by the owner's rule in the plan's PR 4b as-built note: a press that keeps the form's
+  way stores that way, and nothing falls back to the original's way._
 
 ## 7. Left out
 

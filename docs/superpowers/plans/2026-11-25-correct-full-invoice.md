@@ -1,7 +1,7 @@
 # CORRECT-FULL-INVOICE: giving money back on a full invoice files a corrective full invoice
 
 Status: cleared by the watcher 2026-11-25 15:52 with changes, all made here (last section). Give money
-back's PR 3 landed as #4344 (`c19dad836f`); PR 0 landed as #4363 and PR 1 as #4391; PR 2a landed as #4448 (`059f606cd9`); PR 3 landed as #4496 (`8e8349ba4d`); PR 2b landed as #4483 (`30fc335b78`); PR 4a is built on `feat/correct-full-invoice-goes-out`, and PR 4a-choice (staff choose the way on the give-back form, not stored; the owner's ask of 2026-11-28 05:53, cleared by the watcher 06:02) on `feat/correct-full-invoice-choose-way`. Design:
+back's PR 3 landed as #4344 (`c19dad836f`); PR 0 landed as #4363 and PR 1 as #4391; PR 2a landed as #4448 (`059f606cd9`); PR 3 landed as #4496 (`8e8349ba4d`); PR 2b landed as #4483 (`30fc335b78`); PR 4a landed as #4560 (`9eae032090`) and PR 4a-choice as #4572 (`036b5781ef`); PR 4b is on `feat/correct-full-invoice-stored-choice` (#4628). Design:
 [2026-11-25-correct-full-invoice-design.md](../specs/2026-11-25-correct-full-invoice-design.md), with the
 owner's answers at the end of its section 6. FISCAL: the owner lands every pull request.
 
@@ -36,7 +36,7 @@ accountant issues it by hand outside Waitron's numbering and record chain, which
 | D6 | **Staff's choice is stored with the give-back:** one column, `invoice_corrections.delivery` (the JSON type `working_orders.invoice_delivery` uses, `orders.ts:47-50`), written when the give-back opens and never changed after. Whatever files it, a late card answer or Finish on another till included, sends it as staff chose; null means nobody chose, and it goes the way the original went (2026-11-29, owner: superseded; a press that keeps the form's way stores that way, null means no way was there and nothing is sent; PR 4b's as-built note). Core's starting migration is rebuilt and every box reset (PR 4b) |
 | D7 | Whatever files it sends it, under the person who opened it. On paper it prints where the person filing it is (Finish on another till prints there); with nobody asking, at the device that opened it, and with no receipt printer there, nothing prints and it stays in Find a bill |
 | D8 | Preset, and what null sends when it files: the original's delivered attempt, else its newest. Email and A4 are offered only where this device can use them now; otherwise the receipt printer |
-|    | _2026-11-29: superseded by the owner's rule in the PR 4b as-built note_ |
+|    | _2026-11-29: what null sends when it files is superseded by the owner's rule in the PR 4b as-built note; the preset stands, taken from the newest earlier corrective when there is one_ |
 | D9 | "is being emailed to …" until the mail server has taken it, then "has been emailed to …" (the watcher's wording of the owner's answer 3) |
 | D10 | Dropped (section 6) |
 | D11 | The tax-office list keeps R4 for replacements, reworded, and gains R1; Find a bill gains **Corrective invoice** beside **Corrective receipt** |
@@ -306,7 +306,7 @@ by `checkedInvoiceChoiceDelivery` with the original as source, after the ids are
 is written; refused where the press files no full-invoice corrective. `openInvoiceCorrection` stores it and puts
 it in its fingerprint when present; `fileCorrectionIn` reads it from the row, so `/cash`, `/file`, a later leg
 and the sweep take no choice of their own. **Absent means null means the preset, worked out when it files, never
-copied at the press.** _2026-11-29: superseded by the owner's rule in the PR 4b as-built note_. A resend must match the row: absent only a null column, a choice only an equal one (the
+copied at the press.** _2026-11-29: superseded by the owner's rule in the PR 4b as-built note_. A resend must match the row: absent only a null column, a choice only an equal one (as built: absent also matches a kept way, and a way the till names matches only the same way with the same `byDefault` mark; the
 person aside), else `submission.id_reused`, beside the amount and lines check (`give-back.ts:185-191`); it never
 changes the stored choice. The read gains `invoice` where a corrective can be filed (customer name, preset,
 options as `/api/invoice-delivery-options` works them out, the address only where

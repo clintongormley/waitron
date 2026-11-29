@@ -690,7 +690,8 @@ stays above zero and holds no "I"), `apps/server/src/testing/full-invoice-give-b
   its R1 "S" a sale date and `FechaOperacion`; an F1 already holding an R1 "I" takes "I"; the A4 page
   prints the restated lines, the customer, **Fully replaces invoice**, **Amount of the correction**;
   an F1 paid by transfer prints its bank account on the R1 "S" (S13); it is emailed or printed as the
-  original went (PR 4a/4b's paths); the give-back's answer and the end-screen line carry the change.
+  original went (PR 4a/4b's paths; _2026-11-29: since PR 4b `sendFiledCorrective` sends only the way it is
+  given, so the caller passes one_); the give-back's answer and the end-screen line carry the change.
 - [ ] **Step 2:** `pnpm --filter @waitron/server exec vitest run src/give-back-full-invoice.test.ts src/invoice-layout.test.ts` fails.
 - [ ] **Step 3:** implement. **Step 4:** pass, plus the delivery tests. **Step 5:** commit.
 
