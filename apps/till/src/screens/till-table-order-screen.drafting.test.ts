@@ -363,7 +363,7 @@ describe("till-table-order-screen: a note being written while other lines move",
     expect(openNote(el)).toEqual({ dish: "Cola", note: "no ice" });
   });
 
-  it("keeps the line window open when the section above it empties", async () => {
+  it("keeps the row's panel open when the section above it empties", async () => {
     const { el } = await mount({ products: byCourse, menus: menuOf(byCourse), courses });
     await tap(el, "Flan");
     await tap(el, "Cola");

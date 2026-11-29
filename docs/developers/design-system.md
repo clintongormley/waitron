@@ -7543,16 +7543,16 @@ on the Counter, and in the foot of the rising menu (`[data-menu-sheet]`), above 
 table screen. The strip must leave the final product row uncovered; a side-by-side table screen draws none. Adding a dish while the order is in view, including merging into an
 existing line, reveals that line in the order scroller; unrelated updates preserve the scroll position. The strip's
 quantity stepper is drawn only for a whole-unit dish outside a set menu, and at 1 its bin removes
-the line. Its label and name open the matching line window, and a
+the line. Its label and name open the line's full-screen dish options panel, and a
 held press does the same. On a narrow table screen, opening it shows Order.
 
 An unsent Counter row shows the name and nutrition marks, quantity steps, amount, information and
 removal actions. Extras and a note sit on their own indented lines. Amounts share a right edge;
 a note has no invented quantity or charge. Information, a held press, a mouse double click or the
-note opens the same existing modifiers window. Quantity, variant, extras and note are staged there together.
-An unchanged Save stays quiet and disabled; Cancel, Escape and leaving retain the shared draft
+note opens the same full-screen dish options panel. Quantity, variant, extras and note are staged there together.
+An unchanged Save stays quiet and disabled; the ×, Escape and leaving keep the shared draft
 protection. Sent lines are read-only. A sent, unpaid Counter dish can offer Move to station in that
-window using its separately checked movement facts. Table draft, group, course and sending controls
+panel using its separately checked movement facts. Table draft, group, course and sending controls
 keep their own placement and permissions. A sent dish leaves its bill through Cancel item;
 Change dish changes its details or increases its count.
 

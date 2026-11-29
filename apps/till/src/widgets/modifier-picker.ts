@@ -77,9 +77,9 @@ export interface ModifierChangeDetail extends Pick<ModifierConfirmDetail, "quant
   /** The draft differs from what it opened with, or from what it last confirmed; always true for a
    * picker opened with no `initialSelections`, as a new dish may be added unchanged. */
   changed: boolean;
-  /** The windowed Save would be enabled now. */
+  /** Whether {@link confirm} would save now. */
   savable: boolean;
-  /** The windowed footer would show `form.fix_fields` now. */
+  /** Whether the host should show `form.fix_fields` now. */
   fixFields: boolean;
 }
 
@@ -214,7 +214,7 @@ export class TillModifierPicker extends LitElement {
 
   @property({ attribute: false }) product!: TillProduct;
 
-  /** How many of the dish the line holds — the count the running price multiplies every pick by. */
+  /** How many of the dish the line holds — the count the Save amount multiplies every pick by. */
   @property() quantity = "1";
 
   @property({ attribute: false }) retainedExtras: OrderLine["notOfferedExtras"];
@@ -250,8 +250,8 @@ export class TillModifierPicker extends LitElement {
    * change is measured from: a change the server refused, put back as it was left. */
   @property({ attribute: false }) restoredSelection?: ModifierConfirmDetail;
   @property({ attribute: false }) draftParent?: object;
-  /** Draws only the fields, for a host window to hold: no window, actions, variants, course or
-   * total. The host saves through {@link confirm}, guards leaving through {@link requestLeave} and
+  /** Draws only the fields, for a host window to hold: no panel, top bar, foot, variants or course.
+   * The host saves through {@link confirm}, guards leaving through {@link requestLeave} and
    * follows `wt-modifier-change`. */
   @property({ type: Boolean }) inline = false;
   /** A set menu's dish: added one at a time, under the folder's price. */
@@ -723,7 +723,7 @@ export class TillModifierPicker extends LitElement {
     return detail;
   }
 
-  /** Saves as the windowed Save does: the same checks, the same cancelable `wt-modifier-confirm`. */
+  /** Saves as the panel's Save does: the same checks, the same cancelable `wt-modifier-confirm`. */
   confirm(): void {
     this.#confirm();
   }

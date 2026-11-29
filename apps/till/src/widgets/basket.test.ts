@@ -1159,20 +1159,6 @@ it("keeps the picker open on its changed variant when the new price passes the l
   expect(store.lines[0]!.product.variantId).toBe("v-small");
 });
 
-it("offers no Edit on a weighed line whose dish offers only extras", async () => {
-  // The server refuses extras on a dish not sold in whole portions (`extras.unsupported_product`).
-  const store = new WorkingOrderStore();
-  const product: TillProduct = {
-    ...ham,
-    offeredModifiers: [
-      offeredExtras("list-extras", "Extras", [offeredItem("p-cheese", "Queso", "1.00")]),
-    ],
-  };
-  store.addProduct(product, "0.250");
-  const { el } = await mountWidget<TillBasket>("till-basket", { store });
-  expect(el.shadowRoot!.querySelector(".edit-modifiers")).toBeNull();
-});
-
 it("reopens a weighed line's picker on its options list without its extras list", async () => {
   const store = new WorkingOrderStore();
   const product: TillProduct = {
@@ -1193,7 +1179,6 @@ it("reopens a weighed line's picker on its options list without its extras list"
   await picker.updateComplete;
   expect(picker.shadowRoot!.querySelector("#label-list-cut-label-fino")).not.toBeNull();
   expect(picker.shadowRoot!.querySelector('[id^="pick-list-extras-"]')).toBeNull();
-  expect(picker.shadowRoot!.querySelector('[data-test^="pick-list-extras-"]')).toBeNull();
 });
 
 it("reopens the picker on one line's answer and changes only that line", async () => {

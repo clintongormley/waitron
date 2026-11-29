@@ -968,7 +968,7 @@ export class TillBasket extends LitElement {
                           variant="ghost"
                           size="md"
                           data-line-detail=${index}
-                          aria-label=${`${t("modifier.edit")} · ${this.#lineName(line)}`}
+                          aria-label=${`${t("line.options.button")} · ${this.#lineName(line)}`}
                           ?disabled=${this.store.sending || this.store.editsLocked || this.orderInFlight}
                           @click=${() => this.openLineDetails(line)}
                           ><span aria-hidden="true">ⓘ</span></wt-button
@@ -1211,7 +1211,7 @@ export class TillBasket extends LitElement {
             data-edit-amount
             variant="ghost"
             size="sm"
-            aria-label=${`${amount} · ${t("modifier.edit")} · ${this.#lineName(line)}`}
+            aria-label=${`${amount} · ${t("line.options.button")} · ${this.#lineName(line)}`}
             ?disabled=${this.store.sending || this.store.editsLocked || this.orderInFlight}
             @click=${() => this.openLineDetails(line)}
             >${amount}</wt-button

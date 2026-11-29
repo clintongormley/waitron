@@ -63,7 +63,7 @@ describe.each(["light", "dark"] as const)(
         throw new Error(`the scan must include ${selector}`);
     }
 
-    it("has no violations beside browsing, with Remove and Keep in each flagged line window", async () => {
+    it("has no violations beside browsing, with Remove and Keep in each flagged row's panel", async () => {
       const { el, host } = await flaggedDraft("1280px");
       const picker = await openDraftLine(el, 0);
       mustShow(el, '[data-flag-remove="0"]');

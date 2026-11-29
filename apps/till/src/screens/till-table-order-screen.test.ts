@@ -911,7 +911,7 @@ describe("till-table-order-screen", () => {
     expect(optionValues).toEqual(["", "entrantes", "postres"]);
   });
 
-  it("picks a draft line's course from the line window, named for the line", async () => {
+  it("picks a draft line's course from the row's panel, named for the line", async () => {
     const { el } = await mount({ courses });
     grid(el).shadowRoot!.querySelector<HTMLElement>("wt-button.tile")!.click();
     await el.updateComplete;
@@ -954,7 +954,7 @@ describe("till-table-order-screen", () => {
     }
   });
 
-  it("keeps a draft line's course box within its line window when the chosen course has a long name", async () => {
+  it("keeps a draft line's course box within the row's panel when the chosen course has a long name", async () => {
     await page.viewport(1024, 768);
     try {
       const long = {
@@ -1075,7 +1075,7 @@ describe("till-table-order-screen", () => {
     ]);
   });
 
-  it("forwards a per-line note saved in the line window on submission (parity)", async () => {
+  it("forwards a per-line note saved in the row's panel on submission (parity)", async () => {
     const { el } = await mount();
     grid(el).shadowRoot!.querySelector<HTMLElement>("wt-button.tile")!.click();
     await el.updateComplete;
@@ -2546,7 +2546,7 @@ describe("till-table-order-screen", () => {
     expect(captured).toEqual([]);
   });
 
-  it("clears a fresh course override in the saved draft only after confirming the line window", async () => {
+  it("clears a fresh course override in the saved draft only after confirming the row's panel", async () => {
     const { el, draft, form, picker } = await freshCourse();
     await chooseOption(picker, "");
     expect(draft.lines[0]!.courseId).toBe("postres");

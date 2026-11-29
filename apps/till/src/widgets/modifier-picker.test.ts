@@ -493,7 +493,7 @@ describe("till-modifier-picker", () => {
     expect(shownText(picker)).toContain(formatMoney("1.00", currentLocale()));
   });
 
-  it("gives a once-only item a checkbox and a repeatable item a stepper", async () => {
+  it("gives a once-only item a tile and a repeatable item a stepper", async () => {
     const { picker } = await openPicker(burger, "Burger", new WorkingOrderStore());
     expect(pickBox(picker, "list-extras", "p-bacon")!.localName).toBe("wt-choice-tile");
     expect(incButton(picker, "list-extras", "p-bacon")).toBeNull();

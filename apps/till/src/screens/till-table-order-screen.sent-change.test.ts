@@ -827,7 +827,7 @@ it("shows the dish's choices as tiles, chosen as the sent dish holds them", asyn
   expect(extraCount(picker, "pick-list-extras-p-bacon")).toBe(1);
 });
 
-it("sends a tile's change as the old fields did, and keeps the minimum and Void below the count", async () => {
+it("sends a tile's change in the dish's patch, and keeps the minimum and Void below the count", async () => {
   const withExtras = { ...burger, offeredModifiers: [doneness, extrasList] };
   const lines = [burgerLine({ optionSnapshots: [rare] })];
   const el = await openRow({ lines, products: [flan, withExtras], revision: 9, billEdit });

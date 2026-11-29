@@ -199,7 +199,7 @@ for (const route of ["Close", "Escape"]) {
     expect(chosen(reopened)).toBe("");
   });
 }
-it("an untouched line window closes without warning, retaining its draft", async () => {
+it("an untouched row's panel closes without warning, retaining its draft", async () => {
   const { app, picker } = await mount();
   expect(unload()).toBe(false);
   await close(picker);
@@ -233,7 +233,7 @@ it("Save releases protection before direct Send and preserves the exact current-
   expect(picker.isConnected).toBe(false);
   expect((await question(app)).open).toBe(false);
 });
-it("a disconnected line window aborts the question and retains its opening baseline on reconnect", async () => {
+it("a disconnected row's panel aborts the question and retains its opening baseline on reconnect", async () => {
   const { app, screen, picker } = await mount();
   await note(picker, "No ice");
   await close(picker);
@@ -253,7 +253,7 @@ it("a disconnected line window aborts the question and retains its opening basel
   expect((await question(app)).open).toBe(true);
   expect(app.submissions).toEqual([]);
 });
-it("a child close report cannot dismiss an edited line window", async () => {
+it("a child close report cannot dismiss an edited row's panel", async () => {
   const { picker, dialog } = await mount();
   await note(picker, "No ice");
   picker
@@ -299,7 +299,7 @@ it("removing another retained draft line does not silently clear a staged note's
   expect((await question(app)).open).toBe(true);
   expect(app.submissions).toEqual([]);
 });
-it("Save aborts an old question and detached choice events cannot change the next line window", async () => {
+it("Save aborts an old question and detached choice events cannot change the next row's panel", async () => {
   const { app, screen, picker } = await mount();
   await note(picker, "No ice");
   const oldField = picker.shadowRoot!.querySelector(noteField)!;
@@ -319,7 +319,7 @@ it("Save aborts an old question and detached choice events cannot change the nex
   expect(app.submissions).toHaveLength(0);
   expect(app.store.lines[0]!.note).toBe("No ice");
 });
-it("an asynchronous clean Close cannot close a replacement line window", async () => {
+it("an asynchronous clean Close cannot close a replacement row's panel", async () => {
   const { screen, picker } = await mount();
   pickerCancel(picker).click();
   await expect.poll(() => picker.isConnected).toBe(false);

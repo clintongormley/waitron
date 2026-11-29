@@ -75,7 +75,7 @@ function save(picker: TillModifierPicker) {
   return picker.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(".confirm")!;
 }
 
-it("A738 a mouse double click on a row opens and closes it in place, opening no line window and changing neither its quantity nor its selection", async () => {
+it("A738 a mouse double click on a row opens and closes it in place, opening no panel and changing neither its quantity nor its selection", async () => {
   const { el } = await holding();
   const control = el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!;
   await userEvent.dblClick(draftRow(el, 0)!);
@@ -150,7 +150,7 @@ it("a retained line editor cannot write after bill takeover", async () => {
   expect(store(el).lines[0]!.place).toEqual({ kind: "fire" });
 });
 
-it("keeps an unavailable reason and symbol in the row and moves Keep/Remove into its line window", async () => {
+it("keeps an unavailable reason and symbol in the row and moves Keep/Remove into the row's panel", async () => {
   const { el } = await holding();
   store(el).lines[0]!.unavailableOnServer = true;
   store(el).emit("changed");
@@ -173,7 +173,7 @@ it("keeps an unavailable reason and symbol in the row and moves Keep/Remove into
   expect(picker.shadowRoot!.querySelector("[data-more]")).toBeNull();
 });
 
-it("keeps a routing reason on the row and resolves it through its line window", async () => {
+it("keeps a routing reason on the row and resolves it through the row's panel", async () => {
   const { el } = await holding();
   const checked = new Promise<{
     sent: readonly import("../state/working-order.js").OrderLine[];
@@ -251,7 +251,7 @@ it.each(["sending", "locked", "group-command", "departed"] as const)(
 );
 
 it.each(["group-command", "departed", "other-bill"] as const)(
-  "A738 a retained line window refuses edits after %s",
+  "A738 a retained row's panel refuses edits after %s",
   async (state) => {
     const { el } = await holding();
     el.stations = ["bar", "kitchen"].map((id) => ({

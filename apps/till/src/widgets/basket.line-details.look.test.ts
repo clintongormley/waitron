@@ -168,7 +168,7 @@ for (const locale of ["en-GB", "es-ES"])
       { width: 1280, stacked: false },
       { width: 1280, stacked: true },
     ])(
-      `A738 amount columns and line window fit ${locale} ${theme} $width stacked=$stacked`,
+      `A738 amount columns and row's panel fit ${locale} ${theme} $width stacked=$stacked`,
       async ({ width, stacked }) => {
         const priorLocale = currentLocale(),
           priorWidth = window.innerWidth,

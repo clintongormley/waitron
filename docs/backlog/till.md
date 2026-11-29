@@ -1052,7 +1052,7 @@ Park keeps the existing optional name and order number. A blank submission sends
 not mint a timestamp name. Park, Parked orders and Send are Counter display copy. Course/group
 Held, Fire and the table's Send controls retain their own meanings.
 
-Use the existing modifiers window for line details. Sent extras and notes remain read-only; moving
+Use the existing modifiers window for line details. (2026-11-29, TILL-REDESIGN-ORDER-MENU 11b: line details now open the full-screen dish options panel, redesign §5.) Sent extras and notes remain read-only; moving
 a sent unpaid Counter dish uses its separate current movement facts. A739 owns the payment-window
 redesign. Sent-dish removal uses Cancel item. The custom item's permission and identity are decided:
 see [its entry](#custom-item-on-the-counter-a738-residual).
@@ -1245,7 +1245,7 @@ Spanish rows at 390 and 1280 px, unit names containing punctuation, unnamed unit
 trailing zeros. Its native selected Fire checks still emit `0.375` when Spanish shows `0,375`;
 names and notes keep their punctuation. These component checks do not exercise server persistence.
 
-Choosing Keep in an unavailable dish's line window survives a refresh of that saved line in the
+Choosing Keep in an unavailable dish's panel survives a refresh of that saved line in the
 open screen. The warning stays and the dish still cannot be sent. A different draft, bill, store
 or editor, a different warning, a removed line or a cleared warning ends that choice.
 `apps/till/src/screens/till-table-order-screen.keep.test.ts` checks the saved-line refresh in both
@@ -1800,7 +1800,7 @@ the till shows the receipt on screen (`#showTicket`, `apps/till/src/till-app.ts`
 order off a short screen.
 
 2026-11-29, A1649. The information button beside a line opens its details. A screen reader calls
-the button **Choices** followed by the dish name (`apps/till/src/widgets/basket.ts`).
+the button **Options** followed by the dish name (`apps/till/src/widgets/basket.ts`).
 
 ### Custom item on the Counter (A738 residual)
 

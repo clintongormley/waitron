@@ -158,7 +158,7 @@ it.each([
   expect(el.shadowRoot!.querySelector<WtButton>(".confirm")!.disabled).toBe(true);
 });
 
-it("without focusNote the note is shown unfocused, and a read-only window has no note field", async () => {
+it("without focusNote the note is shown unfocused, and a read-only panel has no note field", async () => {
   for (const over of [{}, { focusNote: true, readOnly: true }] as { readOnly?: boolean }[]) {
     const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
       product,

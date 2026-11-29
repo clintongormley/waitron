@@ -857,8 +857,6 @@ export const en = {
   "basket.increase": "Increase",
   "basket.decrease": "Decrease",
   "basket.not_offered": "Not offered now",
-  // The modifier picker's per-option −/+ stepper, combined with the option name at render.
-  "modifier.edit": "Choices",
   "modifier.save": "Save",
   "modifier.variant": "Variant",
   "modifier.no_compatible_size":
@@ -3685,7 +3683,6 @@ export const es: Record<StringKey, string> = {
   "basket.increase": "Aumentar",
   "basket.decrease": "Disminuir",
   "basket.not_offered": "No se ofrece ahora",
-  "modifier.edit": "Personalizar",
   "modifier.save": "Guardar",
   "modifier.variant": "Variante",
   "modifier.no_compatible_size":

@@ -63,7 +63,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("table line windows after editing authority changes", () => {
+describe("table rows' panels after editing authority changes", () => {
   async function opening() {
     const store = new DraftStore();
     store.addProduct(product, "1", {
@@ -102,7 +102,7 @@ describe("table line windows after editing authority changes", () => {
     expect(el.shadowRoot!.querySelector("till-modifier-picker")).toBeNull();
   });
 
-  it("keeps an unconfirmed window through an ordinary availability refresh", async () => {
+  it("keeps an unconfirmed panel through an ordinary availability refresh", async () => {
     const { el, store, picker } = await opening();
     store.setUnavailableOnServer([true]);
     await el.updateComplete;
@@ -179,7 +179,7 @@ describe("table line windows after editing authority changes", () => {
         },
       );
 
-  it("closes the draft line window when ownership becomes read-only", async () => {
+  it("closes the draft row's panel when ownership becomes read-only", async () => {
     const { el, store } = await opening();
     store.ownershipLocked = true;
     await el.updateComplete;
