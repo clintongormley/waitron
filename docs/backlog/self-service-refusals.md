@@ -166,9 +166,9 @@ Screen: Dashboard alerts bell (incident history where applicable). Fix: [backup-
 | EN | The box could not update the locked copy of its own keys and settings that it keeps with your data. A box rebuilt from your bucket might come back with out-of-date keys and settings, or without them if none were ever saved. Sales continue. Contact support. |
 | ES | El equipo no ha podido actualizar la copia cifrada de sus propias claves y ajustes que guarda junto con tus datos. Un equipo reconstruido desde tu bucket podría volver con claves y ajustes desactualizados, o sin ellos si nunca se llegaron a guardar. Las ventas continúan. Contacta con soporte. |
 
-Wording: `apps/dashboard/src/i18n/alert-messages.ts:117` and `apps/dashboard/src/i18n/alert-messages.ts:118`.
+Wording: `apps/dashboard/src/i18n/alert-messages.ts:257` and `apps/dashboard/src/i18n/alert-messages.ts:258`.
 
-State: Reading the master key `backup.env` names, collecting files, sealing, or writing the row threw. Missing files and storage failures are possible without a product bug. Receipt: `apps/server/src/sealed-state.ts:198`; `apps/server/src/alert-sources.ts:230`.
+State: Reading the sealing public key of the master key `backup.env` names (its `master_keys` row), collecting files, sealing, or writing the row threw. Missing files and storage failures are possible without a product bug. Receipt: `apps/server/src/sealed-state.ts:198`; `apps/server/src/alert-sources.ts:305`.
 
 Route: Missing: expose a non-secret cause and an action to retry after fixing it. Do not claim the recovery copy is current until refresh succeeds.
 

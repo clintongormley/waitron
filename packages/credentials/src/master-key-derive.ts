@@ -13,7 +13,7 @@ export function derive(masterKey: Uint8Array, info: string): Buffer {
   return Buffer.from(hkdfSync("sha256", masterKey, SALT, Buffer.from(info, "ascii"), 32));
 }
 
-/** Kept out of `master-key.ts` and the package's entry so nothing outside the package holds it. */
+/** Kept out of `master-key.ts` and the package's entry, so the entry never hands it out. */
 export function sealingPrivateKey(masterKey: Uint8Array): KeyObject {
   return createPrivateKey({
     key: Buffer.concat([X25519_PKCS8_PREFIX, derive(masterKey, "seal.x25519")]),

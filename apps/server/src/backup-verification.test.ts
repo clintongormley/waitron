@@ -726,7 +726,7 @@ insert into bookings
       modules: [],
     });
   });
-  it("verification no longer opens the sealed row", async () => {
+  it("passes a copy whose sealed row holds bytes nothing here can open", async () => {
     const f = await fixture();
     const db = new DatabaseSync(f.databasePath);
     try {
