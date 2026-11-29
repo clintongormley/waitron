@@ -21,6 +21,7 @@ import {
   moveShare,
   placeBillDiscount,
   placeLineDiscount,
+  placeLineDiscounts,
   placeSetMenuDiscount,
   readPendingDiscounts,
   setDiscountTotal,
@@ -170,6 +171,19 @@ async function planOfRead(billIds: readonly string[]): Promise<string[]> {
   });
 }
 
+/** How many statements `fn` sends, in a transaction of its own. */
+async function statementsOf(fn: (tx: Transaction) => Promise<unknown>): Promise<number> {
+  return inTx(async (tx) => {
+    const prepare = vi.spyOn((tx as unknown as { session: Session }).session, "prepareQuery");
+    try {
+      await fn(tx);
+      return prepare.mock.calls.length;
+    } finally {
+      prepare.mockRestore();
+    }
+  });
+}
+
 async function held(billIds: readonly string[]) {
   const rows = await inTx((tx) => readPendingDiscounts(tx, billIds));
   return rows.map(({ id, billId, amount, sharedFrom }) => ({ id, billId, amount, sharedFrom }));
@@ -308,6 +322,26 @@ describe("pending-discounts: the store's writer of bill_discounts", () => {
     ]);
   });
 
+  it("puts each of several line discounts on its own line in one statement, leaving the rest", async () => {
+    const order = await bill();
+    const [from, first, second] = [await burger(order), await burger(order), await burger(order)];
+    const one = await give({ lineId: from });
+    const two = await give({ lineId: from, position: 2 });
+    const stays = await give({ lineId: from, position: 3 });
+    const moves = [
+      { id: one, lineId: first },
+      { id: two, lineId: second },
+    ];
+    expect(await statementsOf((tx) => placeLineDiscounts(tx, moves))).toBe(1);
+    expect(await statementsOf((tx) => placeLineDiscounts(tx, []))).toBe(0);
+    const rows = await inTx((tx) => readPendingDiscounts(tx, [order]));
+    expect(rows.map(({ id, lineId }) => ({ id, lineId }))).toEqual([
+      { id: one, lineId: first },
+      { id: two, lineId: second },
+      { id: stays, lineId: from },
+    ]);
+  });
+
   it("moves part of an amount into a new share, and the share back into it", async () => {
     const source = await bill();
     const target = await bill();
@@ -366,7 +400,7 @@ describe("pending-discounts: the store's writer of bill_discounts", () => {
       { id: second, amount: 100 },
       { id: third, amount: 1 },
     ];
-    await inTx((tx) => setDiscountTotal(tx, rows, 201));
+    expect(await statementsOf((tx) => setDiscountTotal(tx, rows, 201))).toBe(2);
     expect(await held([order])).toEqual([
       { id: first, billId: order, amount: 151, sharedFrom: null },
       { id: second, billId: order, amount: 50, sharedFrom: null },

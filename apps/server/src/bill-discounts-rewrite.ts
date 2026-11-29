@@ -1,6 +1,6 @@
 import {
   deletePendingDiscounts,
-  placeLineDiscount,
+  placeLineDiscounts,
   readPendingDiscounts,
   setDiscountTotal,
 } from "@waitron/adjustments";
@@ -77,18 +77,17 @@ export interface DishPrice {
   per: bigint;
 }
 
-/** What one of each of `dishIds` costs with its extras, read in one query; none when there are
- * none. */
-export async function readDishPrices(
-  tx: Transaction,
-  dishIds: readonly string[],
-): Promise<Map<string, DishPrice>> {
-  const prices = new Map<string, DishPrice>();
-  if (dishIds.length === 0) return prices;
-  const lines = await tx
+/** Each of `dishIds` and its extras, in one query; none when there are none. */
+async function readDishLines(tx: Transaction, dishIds: readonly string[]) {
+  if (dishIds.length === 0) return [];
+  return tx
     .select({
       id: workingOrderLines.id,
       parentLineId: workingOrderLines.parentLineId,
+      productId: workingOrderLines.productId,
+      extraListId: workingOrderLines.extraListId,
+      name: workingOrderLines.name,
+      variantName: workingOrderLines.variantName,
       quantity: workingOrderLines.quantity,
       priceQuantity: workingOrderLines.priceQuantity,
       unitPriceGross: workingOrderLines.unitPriceGross,
@@ -100,6 +99,20 @@ export async function readDishPrices(
         inArray(workingOrderLines.parentLineId, [...dishIds]),
       ),
     );
+}
+
+/** What one of each of `dishIds` costs with its extras, read in one query; none when there are
+ * none. */
+export async function readDishPrices(
+  tx: Transaction,
+  dishIds: readonly string[],
+): Promise<Map<string, DishPrice>> {
+  return dishPrices(await readDishLines(tx, dishIds));
+}
+
+/** What one of each dish among `lines`, which hold its extras too, costs with its extras. */
+function dishPrices(lines: Awaited<ReturnType<typeof readDishLines>>): Map<string, DishPrice> {
+  const prices = new Map<string, DishPrice>();
   const dishes = new Map(lines.map((line) => [line.id, line]));
   for (const line of lines) {
     if (line.parentLineId !== null) continue;
@@ -210,36 +223,14 @@ export async function carryChangedDishDiscounts(
   if (held.length === 0) return;
   const ownAmount = (row: (typeof held)[number]) =>
     row.parentLineId === null && row.action === "discount_amount" && row.origin !== "bill_share";
-  const freshIds = [...toOf.values()];
-  const fresh =
-    freshIds.length === 0
-      ? []
-      : await tx
-          .select({
-            id: workingOrderLines.id,
-            parentLineId: workingOrderLines.parentLineId,
-            productId: workingOrderLines.productId,
-            extraListId: workingOrderLines.extraListId,
-            name: workingOrderLines.name,
-            variantName: workingOrderLines.variantName,
-          })
-          .from(workingOrderLines)
-          .where(
-            or(
-              inArray(workingOrderLines.id, freshIds),
-              inArray(workingOrderLines.parentLineId, freshIds),
-            ),
-          );
-  const freshDish = new Map(fresh.map((line) => [line.id, line]));
-  const freshExtra = extrasByKey(fresh, (extra) => extra.parentLineId!);
-  const amounts = held.filter(ownAmount);
-  const prices = await readDishPrices(
-    tx,
-    amounts.flatMap(({ lineId }) => {
-      const toId = toOf.get(lineId);
-      return toId === undefined ? [lineId] : [lineId, toId];
-    }),
-  );
+  // One read for the fresh lines and the dishes holding an amount of their own: a stored dish's
+  // rows never answer a lookup by a fresh line's id.
+  const lines = await readDishLines(tx, [
+    ...new Set([...toOf.values(), ...held.filter(ownAmount).map(({ lineId }) => lineId)]),
+  ]);
+  const freshDish = new Map(lines.map((line) => [line.id, line]));
+  const freshExtra = extrasByKey(lines, (extra) => extra.parentLineId!);
+  const prices = dishPrices(lines);
   const moves: HeldDiscountMove[] = [];
   /** Each asked discount's `given_together`, with the dishes it changes before and after. */
   const asked = new Map<
@@ -366,18 +357,19 @@ export async function parkRewrittenExtraDiscounts(
     .select({ id: billDiscounts.id, lineId: billDiscounts.lineId })
     .from(billDiscounts)
     .where(inArray(billDiscounts.lineId, [...parkOn.keys()]));
-  const moves: HeldDiscountMove[] = [];
-  for (const { id, lineId } of held) {
-    const { dishId, toId } = parkOn.get(lineId!)!;
-    await placeLineDiscount(tx, id, dishId);
-    moves.push({ id, toId });
-  }
-  return moves;
+  await placeLineDiscounts(
+    tx,
+    held.map(({ id, lineId }) => ({ id, lineId: parkOn.get(lineId!)!.dishId })),
+  );
+  return held.map(({ id, lineId }) => ({ id, toId: parkOn.get(lineId!)!.toId }));
 }
 
 export async function moveHeldDiscounts(
   tx: Transaction,
   moves: readonly HeldDiscountMove[],
 ): Promise<void> {
-  for (const { id, toId } of moves) await placeLineDiscount(tx, id, toId);
+  await placeLineDiscounts(
+    tx,
+    moves.map(({ id, toId }) => ({ id, lineId: toId })),
+  );
 }

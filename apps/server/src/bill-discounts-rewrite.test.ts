@@ -1503,9 +1503,9 @@ async function statementsOfSave(billId: string): Promise<string[]> {
   });
 }
 
-/** `readDishPrices`'s statement. */
+/** The statement that reads dishes' prices, `readDishPrices`'s among them. */
 const PRICES_READ =
-  'select "id", "parent_line_id", "quantity", "price_quantity", "unit_price_gross" from "working_order_lines"';
+  'select "id", "parent_line_id", "product_id", "extra_list_id", "name", "variant_name", "quantity", "price_quantity", "unit_price_gross" from "working_order_lines"';
 
 it("sends no held-discount read but the basket's own when a save changes extras and a variant on a bill holding no discount", async () => {
   const burgers = [
