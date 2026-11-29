@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, expect, it } from "vitest";
-import { billDiscounts, billPayments, sales, workingOrderLines } from "@waitron/db";
+import { adjustments, billDiscounts, billPayments, sales, workingOrderLines } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   createExtraList,
@@ -12,6 +12,7 @@ import {
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { ExtraSelection } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
+import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
 import { readBillDiscounts } from "./bill-discounts-read.js";
 import {
@@ -198,6 +199,48 @@ it("moves a Burger's held 10% to the Half burger it is changed to, taking 10% of
     takes: 80,
     discounts: [{ id: tenPercent, takes: 80, holds: "yes" }],
   });
+});
+
+const sides = (): ExtraSelection[] => [
+  { listId: burger.sides, picks: [{ productId: venue.olivesId, quantity: 1 }] },
+];
+
+it("moves a Burger's held 10% to the Half burger it is changed to with its 2.00 side still on, taking 1.00 at the invoice", async () => {
+  const { billId, dishId } = await burgerBill();
+  await saveAs(billId, dishId, burger.whole, { extras: sides() });
+  const tenPercent = await inTx(venue, (tx) => holdDiscount(tx, giver, { lineId: dishId }));
+
+  await saveAs(billId, dishId, burger.half, { extras: sides() });
+
+  const rows = await rowsOf(venue, billId);
+  const half = rows.find(({ parentLineId }) => parentLineId === null)!;
+  expect(
+    rows.map(({ name, parentLineId, lineTotal }) => ({
+      name,
+      onHalf: parentLineId === half.id,
+      lineTotal,
+    })),
+  ).toEqual([
+    { name: "Smash burger", onHalf: false, lineTotal: "8.00" },
+    { name: "Olives", onHalf: true, lineTotal: "2.00" },
+  ]);
+  expect((await heldOn(billId)).map(({ id, lineId, on }) => ({ id, lineId, on }))).toEqual([
+    { id: tenPercent, lineId: half.id, on: "Half burger" },
+  ]);
+  await inTx(venue, (tx) => crystalliseBillDiscounts(tx, venue.cfg, billId, { asked: true }));
+  expect(
+    await inTx(venue, (tx) =>
+      tx
+        .select({
+          lineId: adjustments.lineId,
+          action: adjustments.action,
+          reduction: adjustments.reduction,
+        })
+        .from(adjustments)
+        .where(eq(adjustments.workingOrderId, billId)),
+    ),
+  ).toEqual([{ lineId: half.id, action: "discount_percent", reduction: 100 }]);
+  expect(await heldOn(billId)).toEqual([]);
 });
 
 it("moves a Burger's held Free to the Half burger it is changed to", async () => {
