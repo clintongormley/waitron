@@ -3,23 +3,33 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { invoiceSeries, saleLines, sales, type Transaction } from "@waitron/db";
 import type { VatBreakdownLine } from "@waitron/fiscal";
 import {
+  AppError,
   basisPointsToDecimal,
   centsToDecimal,
   compareDecimal,
   decimal,
   decimalToBasisPoints,
   decimalToCents,
+  shareByWeight,
   subtractDecimal,
   sumDecimals,
   thousandthsToDecimal,
   type Decimal,
   type SaleId,
 } from "@waitron/shared";
-import { remainingLines } from "./correction-allocation.js";
-import { readCorrectionAmountHistory } from "./correction-history.js";
-import { correctionTargetFor, earlierCorrectionsOf } from "./correction-target.js";
+import {
+  remainingLines,
+  type CorrectionAmountHistory,
+  type CorrectionAmountLine,
+} from "./correction-allocation.js";
+import { readCorrectionHistorySources } from "./correction-history.js";
+import { correctionTargetFor } from "./correction-target.js";
 import { formatInvoiceNumber, type RecordSaleLine } from "./record-sale.js";
 import "./errors.js";
+
+type InvoiceLine = typeof saleLines.$inferSelect;
+
+const ZERO = decimal("0.00");
 
 export interface ReceiptStanding {
   /** The receipt as AEAT holds it: the receipt, or its replacement. */
@@ -33,36 +43,40 @@ export interface ReceiptStanding {
   total: Decimal;
   /** At each rate, what the same sales' stored splits sum to; a rate netting to nothing drops. */
   vatBreakdown: VatBreakdownLine[];
-  /** The lines with what is left of each, at their own line numbers; a line with nothing left
-   * drops, and no check ties them to `vatBreakdown`, which may have been supplied. */
+  /** The lines with what is left of each, at their own line numbers; on a receipt that takes no
+   * advance off, they sum to `vatBreakdown` at each rate. A line refunds took to nothing drops; a line filed at 0.00 stays, unless it is a
+   * divided set menu's row with none of its price left on its dishes. */
   lines: RecordSaleLine[];
 }
 
 /**
  * What the receipt `receiptId` stands at once every corrective of it is counted: what a full
- * invoice issued in its place repeats, and its credit negates. Refused as
- * `readCorrectionAmountHistory` refuses its history.
+ * invoice issued in its place repeats, and its credit negates. For a receipt already reissued,
+ * `correctionTargetFor` answers its full invoice, so a caller refuses that receipt first. Refused
+ * as `readCorrectionAmountHistory` refuses its history, and with `sale.correction_history_unusable`
+ * when a stored split carries a surcharge, a line's base left cannot lie within what is left of it,
+ * or a divided set menu's part would be left above nothing.
  */
 export async function readReceiptStanding(
   tx: Transaction,
   receiptId: SaleId,
 ): Promise<ReceiptStanding> {
   const standsAs = await correctionTargetFor(tx, receiptId);
-  const history = await readCorrectionAmountHistory(tx, standsAs);
+  const { history, invoiceLines, figures, partsTaken } = await readCorrectionHistorySources(
+    tx,
+    standsAs,
+  );
   const remaining = remainingLines(history);
-  const { corrections, lines: correctiveLines } = await earlierCorrectionsOf(tx, standsAs);
 
   const receipt = alias(sales, "receipt");
   const filedDate = sql<string>`date(${receipt.issuedAt}, printf('%+d minutes', ${receipt.issuedOffsetMinutes}))`;
-  // readCorrectionAmountHistory has already refused an unknown sale.
+  // readCorrectionHistorySources has already refused an unknown sale.
   const [sale] = await tx
     .select({
       code: invoiceSeries.code,
       invoiceNumber: sales.invoiceNumber,
       issuedAt: sales.issuedAt,
       issuedOffsetMinutes: sales.issuedOffsetMinutes,
-      total: sales.total,
-      vatBreakdown: sales.vatBreakdown,
       operationDay: sql<string>`coalesce(
         case when ${sales.replacesOriginal} = 1 then ${sales.supplyDay} end,
         ${receipt.supplyDay},
@@ -79,66 +93,57 @@ export async function readReceiptStanding(
     )
     .where(eq(sales.id, standsAs));
 
-  const rows = await tx.select().from(saleLines).where(eq(saleLines.saleId, standsAs));
-  const rowById = new Map(rows.map((row) => [row.id, row]));
-  const partsTaken = new Map<string, number>();
-  for (const line of correctiveLines) {
-    if (line.setMenuPart === null) continue;
-    const id = line.correctsLineId!;
-    partsTaken.set(id, (partsTaken.get(id) ?? 0) - line.setMenuPart);
-  }
+  const rowById = new Map(invoiceLines.map((row) => [row.id, row]));
+  const partLeft = setMenuPartsLeft(invoiceLines, partsTaken);
+  const kept = remaining.filter((line) => {
+    const row = rowById.get(line.id)!;
+    if (row.lineGross! > 0) return compareDecimal(line.gross, ZERO) > 0;
+    return row.setMenuRole !== "set_menu" || row.setMenuPart === null || partLeft.get(row.id)! < 0;
+  });
+  const baseLeft = basesLeft(history, kept);
 
-  const lines = remaining
-    .filter((line) => compareDecimal(line.gross, decimal("0.00")) > 0)
-    .map((line): RecordSaleLine => {
-      const row = rowById.get(line.id)!;
-      const baseTaken = sumDecimals(
-        history.consumed
-          .filter((allocation) => allocation.saleLineId === line.id)
-          .map((allocation) => allocation.base),
-      );
-      const parent = row.parentLineId === null ? undefined : rowById.get(row.parentLineId);
-      return {
-        lineNo: row.lineNo,
-        name: row.name,
-        descriptions: row.descriptions,
-        unitName: row.unitName,
-        unitPrecision: row.unitPrecision,
-        quantity: thousandthsToDecimal(row.quantity),
-        priceQuantity: thousandthsToDecimal(row.priceQuantity),
-        unitPrice: centsToDecimal(row.unitPrice),
-        vatRate: basisPointsToDecimal(row.vatRate),
-        lineTotal: subtractDecimal(line.base, baseTaken),
-        lineGross: line.gross,
-        optionSnapshots: row.optionSnapshots,
-        variantName: row.variantName,
-        variantDescriptions: row.variantDescriptions,
-        variantKitchenName: row.variantKitchenName,
-        category: row.category,
-        kitchenName: row.kitchenName,
-        productId: row.productId,
-        parentProductId: row.parentProductId,
-        menuId: row.menuId,
-        menuVersionId: row.menuVersionId,
-        listGross: centsToDecimal(row.listGross ?? row.lineGross!),
-        listUnitPriceGross:
-          row.listUnitPriceGross === null ? null : centsToDecimal(row.listUnitPriceGross),
-        classification: row.classification,
-        parentLineNo: parent?.lineNo ?? null,
-        correctsLineId: null,
-        advanceRole: row.advanceRole,
-        deductsSaleId: row.deductsSaleId,
-        setMenuRole: row.setMenuRole,
-        setMenuPart:
-          row.setMenuPart === null
-            ? null
-            : centsToDecimal(row.setMenuPart - (partsTaken.get(row.id) ?? 0)),
-      } satisfies Required<RecordSaleLine>;
-    });
+  const lines = kept.map((line): RecordSaleLine => {
+    const row = rowById.get(line.id)!;
+    const parent = row.parentLineId === null ? undefined : rowById.get(row.parentLineId);
+    const part = partLeft.get(row.id);
+    return {
+      lineNo: row.lineNo,
+      name: row.name,
+      descriptions: row.descriptions,
+      unitName: row.unitName,
+      unitPrecision: row.unitPrecision,
+      quantity: thousandthsToDecimal(row.quantity),
+      priceQuantity: thousandthsToDecimal(row.priceQuantity),
+      unitPrice: centsToDecimal(row.unitPrice),
+      vatRate: basisPointsToDecimal(row.vatRate),
+      lineTotal: baseLeft.get(line.id)!,
+      lineGross: line.gross,
+      optionSnapshots: row.optionSnapshots,
+      variantName: row.variantName,
+      variantDescriptions: row.variantDescriptions,
+      variantKitchenName: row.variantKitchenName,
+      category: row.category,
+      kitchenName: row.kitchenName,
+      productId: row.productId,
+      parentProductId: row.parentProductId,
+      menuId: row.menuId,
+      menuVersionId: row.menuVersionId,
+      listGross: centsToDecimal(row.listGross ?? row.lineGross!),
+      listUnitPriceGross:
+        row.listUnitPriceGross === null ? null : centsToDecimal(row.listUnitPriceGross),
+      classification: row.classification,
+      parentLineNo: parent?.lineNo ?? null,
+      correctsLineId: null,
+      advanceRole: row.advanceRole,
+      deductsSaleId: row.deductsSaleId,
+      setMenuRole: row.setMenuRole,
+      setMenuPart: part === undefined ? null : centsToDecimal(part),
+    } satisfies Required<RecordSaleLine>;
+  });
 
-  const figures = [sale!, ...corrections];
   const split = new Map<number, { rate: string; base: number; tax: number }>();
   for (const group of figures.flatMap((entry) => entry.vatBreakdown)) {
+    if ("surchargeRate" in group || "surcharge" in group) unusable();
     const rate = decimalToBasisPoints(decimal(group.rate));
     const sum = split.get(rate) ?? { rate: group.rate, base: 0, tax: 0 };
     split.set(rate, {
@@ -164,4 +169,68 @@ export async function readReceiptStanding(
       })),
     lines,
   };
+}
+
+/**
+ * Each kept line's base, by line id. At a rate nothing was taken from, each line keeps its own;
+ * at any other, what the split has left at that rate is shared over the kept lines by what is left
+ * of them, as the allocator shares a correction's base, so the bases sum to the split.
+ */
+function basesLeft(
+  history: CorrectionAmountHistory,
+  kept: readonly CorrectionAmountLine[],
+): Map<string, Decimal> {
+  const bases = new Map<string, Decimal>();
+  for (const group of history.vatBreakdown) {
+    const atRate = (rate: Decimal) => compareDecimal(rate, group.rate) === 0;
+    const lines = kept.filter((line) => atRate(line.rate));
+    const taken = history.consumed.filter((allocation) => atRate(allocation.rate));
+    if (taken.length === 0) {
+      for (const line of lines) bases.set(line.id, line.base);
+      continue;
+    }
+    const left = subtractDecimal(group.base, sumDecimals(taken.map((piece) => piece.base)));
+    const weights = lines.map((line) => line.gross);
+    // Within 0..the gross left at the rate, every share lies within 0..its own line's gross.
+    if (compareDecimal(left, ZERO) < 0 || compareDecimal(left, sumDecimals(weights)) > 0) {
+      unusable();
+    }
+    const shares = shareByWeight(left, weights);
+    for (const [index, line] of lines.entries()) bases.set(line.id, shares[index]!);
+  }
+  return bases;
+}
+
+/**
+ * Each divided set menu row's part left, in cents by line id. A dish keeps its part less what
+ * corrections took of it; as dish rows name no set menu, what was taken is shared over the set
+ * menus' own rows by their price, as reporting shares it, so the parts net as they did.
+ */
+function setMenuPartsLeft(
+  rows: readonly InvoiceLine[],
+  partsTaken: ReadonlyMap<string, number>,
+): Map<string, number> {
+  const left = new Map<string, number>();
+  for (const row of rows) {
+    if (row.setMenuPart !== null) left.set(row.id, row.setMenuPart - (partsTaken.get(row.id) ?? 0));
+  }
+  const menus = rows.filter(
+    (row) => row.setMenuRole === "set_menu" && row.setMenuPart !== null && row.setMenuPart < 0,
+  );
+  if (menus.length === 0) return left;
+  const taken = [...partsTaken.values()].reduce((sum, cents) => sum + cents, 0);
+  const shares = shareByWeight(
+    centsToDecimal(taken),
+    menus.map((row) => centsToDecimal(-row.setMenuPart!)),
+  );
+  for (const [index, row] of menus.entries()) {
+    const part = row.setMenuPart! + decimalToCents(shares[index]!);
+    if (part > 0) unusable();
+    left.set(row.id, part);
+  }
+  return left;
+}
+
+function unusable(): never {
+  throw new AppError("sale.correction_history_unusable", {});
 }

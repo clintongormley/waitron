@@ -240,6 +240,15 @@ export async function readCorrectionAmountHistory(
   return (await readHistory(tx, saleId)).history;
 }
 
+/**
+ * {@link readCorrectionAmountHistory}'s history, refused as it is, with what it was read from: the
+ * invoice's stored lines, its and its earlier corrections' stored figures, and, by invoice line,
+ * the cents those corrections took off a divided set menu's part.
+ */
+export async function readCorrectionHistorySources(tx: Transaction, saleId: SaleId) {
+  return readHistory(tx, saleId);
+}
+
 type StoredFigures = Pick<typeof sales.$inferSelect, "id" | "total" | "vatBreakdown">;
 
 /** The invoice's and its earlier corrections' stored figures and lines (`earlierCorrectionsOf`);
@@ -313,6 +322,7 @@ async function readHistory(
   invoiceLines: InvoiceLine[];
   earlierLines: Pick<InvoiceLine, "correctsLineId" | "lineGross">[];
   partsTaken: Map<string, number>;
+  figures: StoredFigures[];
 }> {
   const { sale, corrections, earlierLines } = stored ?? (await readStored(tx, saleId));
 
@@ -385,7 +395,13 @@ async function readHistory(
     const id = line.correctsLineId!;
     partsTaken.set(id, (partsTaken.get(id) ?? 0) - line.setMenuPart);
   }
-  return { history, invoiceLines: lines, earlierLines, partsTaken };
+  return {
+    history,
+    invoiceLines: lines,
+    earlierLines,
+    partsTaken,
+    figures: [sale, ...corrections],
+  };
 }
 
 /**

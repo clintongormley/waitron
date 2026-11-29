@@ -2,6 +2,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { beforeEach, expect, it } from "vitest";
 import {
   addDecimal,
+  compareDecimal,
   decimal,
   deviceOrigin,
   negateDecimal,
@@ -29,7 +30,7 @@ import { recordReplacement } from "./record-replacement.js";
 import { recordSale } from "./record-sale.js";
 import type { RecordSaleLine } from "./record-sale.js";
 import { readReceiptStanding } from "./receipt-standing.js";
-import { seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
+import { seedBareSale, seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
@@ -352,55 +353,114 @@ it("sums exactly after a partial refund of a receipt whose free item holds a sha
   ]);
 });
 
-it("sums exactly after a partial refund of a divided set menu, each dish keeping what is left of its part", async () => {
-  const dish = { setMenuRole: "dish" as const, parentLineNo: 1 };
-  const { saleId } = await sell(
-    [
-      {
-        lineNo: 1,
-        name: "Takeaway menu",
-        descriptions: { "es-ES": "Takeaway menu" },
-        quantity: "1",
-        unitPrice: "0.00",
-        vatRate: "10.00",
-        lineTotal: "0.00",
-        lineGross: "0.00",
-        setMenuRole: "set_menu",
-        setMenuPart: decimal("-14.00"),
-      },
-      {
-        ...dish,
-        lineNo: 2,
-        name: "Soup",
-        descriptions: { "es-ES": "Soup" },
-        quantity: "1",
-        unitPrice: "3.25",
-        vatRate: "10.00",
-        lineTotal: "3.25",
-        lineGross: "3.58",
-        setMenuPart: decimal("3.58"),
-      },
-      {
-        ...dish,
-        lineNo: 3,
-        name: "Burger",
-        descriptions: { "es-ES": "Burger" },
-        quantity: "1",
-        unitPrice: "8.61",
-        vatRate: "21.00",
-        lineTotal: "8.61",
-        lineGross: "10.42",
-        setMenuPart: decimal("10.42"),
-      },
-    ],
-    "14.00",
+// A divided set menu's own row files 0.00 and carries minus its price as its part; its dishes
+// are top-level rows, as the till files them, each carrying its share of that price.
+function dividedSetMenu(): RecordSaleLine[] {
+  return [
     {
-      vatBreakdown: [
-        { rate: decimal("10.00"), base: decimal("3.25"), tax: decimal("0.33") },
-        { rate: decimal("21.00"), base: decimal("8.61"), tax: decimal("1.81") },
-      ],
+      lineNo: 1,
+      name: "Takeaway menu",
+      descriptions: { "es-ES": "Takeaway menu" },
+      quantity: "1",
+      unitPrice: "0.00",
+      vatRate: "21.00",
+      lineTotal: "0.00",
+      lineGross: "0.00",
+      setMenuRole: "set_menu",
+      setMenuPart: decimal("-14.00"),
     },
-  );
+    {
+      lineNo: 2,
+      name: "Soup",
+      descriptions: { "es-ES": "Soup" },
+      quantity: "1",
+      unitPrice: "3.25",
+      vatRate: "10.00",
+      lineTotal: "3.25",
+      lineGross: "3.58",
+      setMenuRole: "dish",
+      setMenuPart: decimal("3.58"),
+    },
+    {
+      lineNo: 3,
+      name: "Burger",
+      descriptions: { "es-ES": "Burger" },
+      quantity: "1",
+      unitPrice: "8.61",
+      vatRate: "21.00",
+      lineTotal: "8.61",
+      lineGross: "10.42",
+      setMenuRole: "dish",
+      setMenuPart: decimal("10.42"),
+    },
+  ];
+}
+
+const dividedSetMenuSplit = {
+  vatBreakdown: [
+    { rate: decimal("10.00"), base: decimal("3.25"), tax: decimal("0.33") },
+    { rate: decimal("21.00"), base: decimal("8.61"), tax: decimal("1.81") },
+  ],
+};
+
+/** Files `found` as a sale of its own and gives it back whole, as a refund of that sale would. */
+async function sellAndGiveBackWhole(found: Awaited<ReturnType<typeof standing>>) {
+  const { saleId } = await sell(found.lines, found.total, { vatBreakdown: found.vatBreakdown });
+  const preview = await giveBack(saleId, found.total);
+  expect(preview.gross).toBe(found.total);
+  expect((await standing(saleId)).lines).toEqual([]);
+}
+
+it("reads an untouched divided set menu as the receipt's own lines, its 0.00 row kept", async () => {
+  const { saleId } = await sell(dividedSetMenu(), "14.00", dividedSetMenuSplit);
+
+  const found = await standing(saleId);
+
+  const sold = (lineNo: number, fields: Record<string, unknown>) =>
+    expect.objectContaining({ lineNo, parentLineNo: null, correctsLineId: null, ...fields });
+  expect(found.lines).toEqual([
+    sold(1, {
+      name: "Takeaway menu",
+      quantity: "1.000",
+      unitPrice: "0.00",
+      vatRate: "21.00",
+      lineTotal: "0.00",
+      lineGross: "0.00",
+      listGross: "0.00",
+      setMenuRole: "set_menu",
+      setMenuPart: "-14.00",
+    }),
+    sold(2, {
+      name: "Soup",
+      quantity: "1.000",
+      unitPrice: "3.25",
+      vatRate: "10.00",
+      lineTotal: "3.25",
+      lineGross: "3.58",
+      listGross: "3.58",
+      setMenuRole: "dish",
+      setMenuPart: "3.58",
+    }),
+    sold(3, {
+      name: "Burger",
+      quantity: "1.000",
+      unitPrice: "8.61",
+      vatRate: "21.00",
+      lineTotal: "8.61",
+      lineGross: "10.42",
+      listGross: "10.42",
+      setMenuRole: "dish",
+      setMenuPart: "10.42",
+    }),
+  ]);
+  expect(found.vatBreakdown).toEqual([
+    { rate: "10.00", base: "3.25", tax: "0.33" },
+    { rate: "21.00", base: "8.61", tax: "1.81" },
+  ]);
+});
+
+it("sums exactly after a partial refund of a divided set menu, its parts still netting to nothing", async () => {
+  const { saleId } = await sell(dividedSetMenu(), "14.00", dividedSetMenuSplit);
   await giveBack(saleId, "7.00");
 
   const found = await standing(saleId);
@@ -408,11 +468,182 @@ it("sums exactly after a partial refund of a divided set menu, each dish keeping
   expect(found.total).toBe("7.00");
   expect(sumDecimals(found.lines.map((line) => decimal(line.lineGross!)))).toBe("7.00");
   expectLinesMatchBreakdown(found.lines, found.vatBreakdown);
-  expect(found.lines.map((line) => line.lineNo)).toEqual([2, 3]);
-  for (const line of found.lines) {
-    expect(line).toMatchObject({ setMenuRole: "dish", parentLineNo: 1 });
-    expect(line.setMenuPart).toBe(line.lineGross);
+  expect(found.lines.map((line) => line.lineNo)).toEqual([1, 2, 3]);
+  const [menu, ...dishes] = found.lines;
+  for (const dish of dishes) expect(dish.setMenuPart).toBe(dish.lineGross);
+  // The set menu's row is minus what its dishes still carry of its price, as on the receipt.
+  expect(menu!.setMenuPart).toBe(
+    negateDecimal(sumDecimals(dishes.map((dish) => decimal(dish.setMenuPart!)))),
+  );
+  expect(menu!.setMenuPart).toBe("-7.00");
+  await sellAndGiveBackWhole(found);
+});
+
+it("drops a divided set menu's row once every dish's share of its price has been given back", async () => {
+  const { saleId } = await sell(dividedSetMenu(), "14.00", dividedSetMenuSplit);
+  await giveBack(saleId, "14.00");
+
+  const found = await standing(saleId);
+
+  expect(found.total).toBe("0.00");
+  expect(found.lines).toEqual([]);
+});
+
+it("keeps the parts netting to nothing across two divided set menus after one's dishes are given back", async () => {
+  const half = (
+    line: RecordSaleLine,
+    lineNo: number,
+    gross: string,
+    base: string,
+    part: string,
+  ) => ({
+    ...line,
+    lineNo,
+    unitPrice: base,
+    lineTotal: base,
+    lineGross: gross,
+    setMenuPart: decimal(part),
+  });
+  const [menu, soup, burger] = dividedSetMenu();
+  const { saleId, ids } = await sell(
+    [
+      menu!,
+      soup!,
+      burger!,
+      half(menu!, 4, "0.00", "0.00", "-7.00"),
+      half(soup!, 5, "1.79", "1.63", "1.79"),
+      half(burger!, 6, "5.21", "4.31", "5.21"),
+    ],
+    "21.00",
+    {
+      vatBreakdown: [
+        { rate: decimal("10.00"), base: decimal("4.88"), tax: decimal("0.49") },
+        { rate: decimal("21.00"), base: decimal("12.92"), tax: decimal("2.71") },
+      ],
+    },
+  );
+  await giveBack(saleId, "7.00", [ids[4]!, ids[5]!]);
+
+  const found = await standing(saleId);
+
+  expect(found.lines.map((line) => line.lineNo)).toEqual([1, 2, 3, 4]);
+  expect(sumDecimals(found.lines.map((line) => decimal(line.setMenuPart!)))).toBe("0.00");
+  for (const line of found.lines.filter((entry) => entry.setMenuRole === "set_menu")) {
+    expect(compareDecimal(decimal(line.setMenuPart!), decimal("0.00"))).toBeLessThan(0);
   }
+  expectLinesMatchBreakdown(found.lines, found.vatBreakdown);
+});
+
+it("refuses a divided set menu whose dishes carried more of its price than it had", async () => {
+  const [menu, ...dishes] = dividedSetMenu();
+  const { saleId } = await sell(
+    [{ ...menu!, setMenuPart: decimal("-10.00") }, ...dishes],
+    "14.00",
+    dividedSetMenuSplit,
+  );
+  await giveBack(saleId, "14.00");
+
+  const error = await captureError(() => standing(saleId));
+  expect(error).toMatchObject({ code: "sale.correction_history_unusable" });
+});
+
+it("keeps a line filed at 0.00 that nothing was given back from", async () => {
+  const bread: RecordSaleLine = {
+    lineNo: 3,
+    name: "Bread",
+    descriptions: { "es-ES": "Bread" },
+    quantity: "1",
+    unitPrice: "0.00",
+    vatRate: "10.00",
+    lineTotal: "0.00",
+    lineGross: "0.00",
+    listGross: "1.00",
+  };
+  const { saleId, ids } = await sell([...beerAndChips(), bread]);
+  await giveBack(saleId, "3.00", [ids[0]!]);
+
+  const found = await standing(saleId);
+
+  expect(found.lines.map((line) => [line.lineNo, line.lineGross, line.listGross])).toEqual([
+    [2, "6.00", "6.00"],
+    [3, "0.00", "1.00"],
+  ]);
+});
+
+// Shares of the rate's base by gross each round on their own, so after one line is given back
+// whole the allocator charged it 2.98 of base where the line holds 2.97.
+it("keeps the lines' bases on the split after refunds whose rounding moved a cent between lines", async () => {
+  const line = (lineNo: number, gross: string, base: string): RecordSaleLine => ({
+    lineNo,
+    name: `Item ${lineNo}`,
+    descriptions: { "es-ES": `Item ${lineNo}` },
+    quantity: "1",
+    unitPrice: base,
+    vatRate: "10.00",
+    lineTotal: base,
+    lineGross: gross,
+  });
+  const { saleId, ids } = await sell(
+    [line(1, "3.27", "2.97"), line(2, "2.39", "2.17"), line(3, "0.81", "0.74")],
+    "6.47",
+    { vatBreakdown: [{ rate: decimal("10.00"), base: decimal("5.88"), tax: decimal("0.59") }] },
+  );
+  await giveBack(saleId, "0.73", [ids[2]!]);
+  await giveBack(saleId, "3.27", [ids[0]!]);
+
+  const found = await standing(saleId);
+
+  expect(found.total).toBe("2.47");
+  expect(found.vatBreakdown).toEqual([{ rate: "10.00", base: "2.24", tax: "0.23" }]);
+  expect(found.lines.map((entry) => entry.lineNo)).toEqual([2, 3]);
+  expectLinesMatchBreakdown(found.lines, found.vatBreakdown);
+  for (const entry of found.lines) {
+    expect(compareDecimal(decimal(entry.lineTotal), decimal("0.00"))).toBeGreaterThanOrEqual(0);
+    expect(compareDecimal(decimal(entry.lineTotal), decimal(entry.lineGross!))).toBeLessThanOrEqual(
+      0,
+    );
+  }
+  await sellAndGiveBackWhole(found);
+});
+
+// Sharing 0.32 over 0.02, 0.05 and 0.28 by gross would answer 0.02, 0.04 and 0.26.
+it("keeps each line's own base at a rate nothing was given back from", async () => {
+  const line = (lineNo: number, rate: string, gross: string, base: string): RecordSaleLine => ({
+    lineNo,
+    name: `Item ${lineNo}`,
+    descriptions: { "es-ES": `Item ${lineNo}` },
+    quantity: "1",
+    unitPrice: base,
+    vatRate: rate,
+    lineTotal: base,
+    lineGross: gross,
+  });
+  const { saleId, ids } = await sell(
+    [
+      line(1, "10.00", "0.02", "0.02"),
+      line(2, "10.00", "0.05", "0.05"),
+      line(3, "10.00", "0.28", "0.25"),
+      line(4, "21.00", "3.00", "2.48"),
+    ],
+    "3.35",
+    {
+      vatBreakdown: [
+        { rate: decimal("10.00"), base: decimal("0.32"), tax: decimal("0.03") },
+        { rate: decimal("21.00"), base: decimal("2.48"), tax: decimal("0.52") },
+      ],
+    },
+  );
+  await giveBack(saleId, "1.50", [ids[3]!]);
+
+  const found = await standing(saleId);
+
+  expect(found.lines.map((entry) => [entry.lineNo, entry.lineTotal, entry.lineGross])).toEqual([
+    [1, "0.02", "0.02"],
+    [2, "0.05", "0.05"],
+    [3, "0.25", "0.28"],
+    [4, "1.24", "1.50"],
+  ]);
+  expectLinesMatchBreakdown(found.lines, found.vatBreakdown);
 });
 
 it("stands as the receipt's replacement: its number, issue and day, with what was given back since", async () => {
@@ -479,5 +710,33 @@ it("refuses a corrective invoice, whose history cannot be read as a receipt's", 
     .where(eq(sales.correctsSaleId, saleId));
 
   const error = await captureError(() => standing(brandSaleId(corrective!.id)));
+  expect(error).toMatchObject({ code: "sale.correction_history_unusable" });
+});
+
+it("refuses a stored split carrying an equivalence surcharge, which it would not carry forward", async () => {
+  const saleId = await seedBareSale(
+    suite.db,
+    { deviceId, nodeId, seriesId },
+    {
+      total: "3.00",
+      invoiceNumber: 50,
+      vatBreakdown: [
+        { rate: "10.00", base: "2.73", tax: "0.27", surchargeRate: "1.40", surcharge: "0.04" },
+      ] as unknown as { rate: string; base: string; tax: string }[],
+    },
+  );
+  await suite.db.insert(saleLines).values({
+    saleId,
+    lineNo: 1,
+    name: "Beer",
+    descriptions: { "es-ES": "Beer" },
+    quantity: 1000,
+    unitPrice: 273,
+    vatRate: 1000,
+    lineTotal: 273,
+    lineGross: 300,
+  });
+
+  const error = await captureError(() => standing(saleId));
   expect(error).toMatchObject({ code: "sale.correction_history_unusable" });
 });
