@@ -25,8 +25,9 @@ const TIMING_MARKS = {
 
 export function stationTimingSummary(draft: Record<TimingField, string>, done: string) {
   const shown = (value: string) => value.trim() || "—";
+  const late = draft.warmAfterMinutes.trim();
   return format("prep.summary.screen", {
-    late: shown(draft.warmAfterMinutes),
+    late: late === "" ? "—" : `${late} min`,
     overdue: shown(draft.overdueAfterMinutes),
     forgotten: shown(draft.forgottenAfterMinutes),
     ready: shown(draft.readyWarningAfterMinutes),

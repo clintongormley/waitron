@@ -337,7 +337,7 @@ const en = {
   "prep.mark.overdue": "The whole border of the station card turns red.",
   "prep.mark.forgotten": "The red border of the station card pulses.",
   "prep.mark.ready_warning":
-    "On the wide floor view, the Ready bar turns amber after food has been ready for this long.",
+    "On a wide handheld floor, the Ready bar turns amber after food has been ready this long.",
   "prep.summary.moved_print": "Slip when dishes move table",
   "prep.summary.moved_skip": "No slip when dishes move table",
   "prep.summary.combined": "Identical dishes on one line",
@@ -346,7 +346,7 @@ const en = {
   "prep.summary.held_skip": "No advance printing",
   "prep.summary.changes": "Changes: {choice}",
   "prep.summary.screen":
-    "Late {late} min · Overdue {overdue} · Forgotten {forgotten} · Ready warning {ready} · {done}",
+    "Late {late} · Overdue {overdue} · Forgotten {forgotten} · Ready warning {ready} · {done}",
   "prep.moved_slips_print": "Print",
   "prep.moved_slips_dont_print": "Don't print",
   "prep.ticket_grouping": "Identical dishes on a station ticket",
@@ -1298,7 +1298,7 @@ const es: Record<keyof typeof en, string> = {
   "prep.mark.overdue": "Todo el borde de la tarjeta de la estación se pone rojo.",
   "prep.mark.forgotten": "El borde rojo de la tarjeta de la estación palpita.",
   "prep.mark.ready_warning":
-    "En la vista ancha de la sala, la barra Listo se pone ámbar cuando un plato lleva listo este tiempo.",
+    "En una tableta o un móvil con la sala en pantalla ancha, la barra Listo se pone ámbar tras esta espera.",
   "prep.summary.moved_print": "Aviso al cambiar de mesa",
   "prep.summary.moved_skip": "Sin aviso al cambiar de mesa",
   "prep.summary.combined": "Platos iguales en una línea",
@@ -1307,7 +1307,7 @@ const es: Record<keyof typeof en, string> = {
   "prep.summary.held_skip": "Sin impresión anticipada",
   "prep.summary.changes": "Cambios: {choice}",
   "prep.summary.screen":
-    "Demora {late} min · Con retraso {overdue} · Olvidado {forgotten} · Listo sin recoger {ready} · {done}",
+    "Demora {late} · Con retraso {overdue} · Olvidado {forgotten} · Listo sin recoger {ready} · {done}",
   "prep.moved_slips_print": "Imprimir",
   "prep.moved_slips_dont_print": "No imprimir",
   "prep.ticket_grouping": "Platos iguales en una comanda de estación",

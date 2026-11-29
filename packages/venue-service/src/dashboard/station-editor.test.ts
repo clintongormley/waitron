@@ -538,11 +538,11 @@ it("holds the timings in order against the station's own minutes", async () => {
   expect(timingField(warm, "overdueAfterMinutes").error).toBe("Make it longer than Late (012).");
 
   const forgotten = await mount();
-  await setTiming(forgotten, "overdueAfterMinutes", "16");
+  await setTiming(forgotten, "overdueAfterMinutes", "016");
   await save(forgotten);
   expect(timingField(forgotten, "overdueAfterMinutes").error).toBe("");
   expect(timingField(forgotten, "forgottenAfterMinutes").error).toBe(
-    "Make it longer than Overdue (16).",
+    "Make it longer than Overdue (016).",
   );
 });
 
@@ -569,12 +569,15 @@ it.each([
 it("keeps the folded Station screen summary readable while a minute is blank", async () => {
   const el = await mount();
   await openFold(el, "station-screen");
+  await setTiming(el, "warmAfterMinutes", "");
   await setTiming(el, "readyWarningAfterMinutes", "");
   const section = fold(el, "station-screen");
   await userEvent.click(section.shadowRoot!.querySelector("button")!);
   await section.whenSettled();
   expect(section.open).toBe(false);
-  expect(section.summary).toContain("Ready warning —");
+  expect(section.shadowRoot!.querySelector('[part="summary"]')?.textContent).toBe(
+    "Late — · Overdue 12 · Forgotten 15 · Ready warning — · One item at a time",
+  );
 });
 
 it("puts a connection failure at the bottom only, marking no timing", async () => {
@@ -588,6 +591,10 @@ it("puts a connection failure at the bottom only, marking no timing", async () =
 
 it("reads the timings in Spanish", async () => {
   const el = await mount(GRILL, { locale: "es" });
+  const labels = VENUE_SERVICE_STRINGS.es;
+  expect([labels["prep.health.waiting"], labels["prep.health.overdue"]]).not.toContain(
+    labels["prep.health.warm"],
+  );
   expect(LATE_FLAGS.map((name) => timingField(el, name).label)).toEqual([
     VENUE_SERVICE_STRINGS.es["prep.warm"],
     VENUE_SERVICE_STRINGS.es["prep.overdue"],
