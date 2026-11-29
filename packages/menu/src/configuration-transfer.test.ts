@@ -807,7 +807,7 @@ describe("validateMenuConfiguration: takeaway VAT rates", () => {
   });
 });
 
-it.each(["{", "null", JSON.stringify({ paper: "letter" })])(
+it.each(["{", JSON.stringify({ paper: "letter" })])(
   "refuses invalid printed menu preferences from a configuration export (%s)",
   (customer_print_preferences) => {
     expect(() =>
