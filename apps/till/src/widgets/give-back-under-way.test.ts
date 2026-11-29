@@ -2171,6 +2171,19 @@ describe("the end screen says how the corrective full invoice went", () => {
     ]);
   });
 
+  it.each(["queued", "sending"] as const)(
+    "says it is waiting at the office printer, not printing, while the box reports the %s A4 job held",
+    async (status) => {
+      const el = await finished(
+        sentCorrective({ medium: "a4", status, printerHold: "paper_out", printerName: "Office" }),
+      );
+      expect(lines(el)).toEqual([
+        finishedWords(),
+        "A corrective invoice for Acme SL (−€4.50) is waiting at the office printer.",
+      ]);
+    },
+  );
+
   it("after Finish, says it has been printed once its print completed", async () => {
     const el = await finished(sentCorrective({ medium: "a4", status: "sent" }));
     expect(lines(el)).toEqual([
@@ -2215,6 +2228,10 @@ describe("the end screen says how the corrective full invoice went", () => {
         .replace(/\s+/g, " ");
     const printing = await finished(sentCorrective({ medium: "a4" }));
     expect(lines(printing)).toContain(said("give_back.corrective_done_printing"));
+    cleanupWidgets();
+    localStorage.clear();
+    const held = await finished(sentCorrective({ medium: "a4", printerHold: "paper_out" }));
+    expect(lines(held)).toContain(said("give_back.corrective_done_held"));
     cleanupWidgets();
     localStorage.clear();
     const emailed = await cashed(

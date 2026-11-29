@@ -259,6 +259,8 @@ export const en = {
     "A corrective invoice for {customer} (−{amount}) is printing.",
   "give_back.corrective_done_printed":
     "A corrective invoice for {customer} (−{amount}) has been printed.",
+  "give_back.corrective_done_held":
+    "A corrective invoice for {customer} (−{amount}) is waiting at the office printer.",
   "give_back.corrective_done_emailing":
     "A corrective invoice for {customer} (−{amount}) is being emailed to {email}.",
   "give_back.corrective_done_emailed":
@@ -3006,6 +3008,8 @@ export const es: Record<StringKey, string> = {
     "Se está imprimiendo una factura rectificativa para {customer} (−{amount}).",
   "give_back.corrective_done_printed":
     "Se ha impreso una factura rectificativa para {customer} (−{amount}).",
+  "give_back.corrective_done_held":
+    "Una factura rectificativa para {customer} (−{amount}) está esperando en la impresora de oficina.",
   "give_back.corrective_done_emailing":
     "Se está enviando por correo a {email} una factura rectificativa para {customer} (−{amount}).",
   "give_back.corrective_done_emailed":

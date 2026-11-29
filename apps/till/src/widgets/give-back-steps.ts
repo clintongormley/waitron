@@ -212,7 +212,9 @@ function correctiveWent(corrective: SentCorrective | undefined): string | null {
     delivery.medium !== "email"
       ? done
         ? "give_back.corrective_done_printed"
-        : "give_back.corrective_done_printing"
+        : delivery.printerHold !== null
+          ? "give_back.corrective_done_held"
+          : "give_back.corrective_done_printing"
       : done
         ? "give_back.corrective_done_emailed"
         : "give_back.corrective_done_emailing";
