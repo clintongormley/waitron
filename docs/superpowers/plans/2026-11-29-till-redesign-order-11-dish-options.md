@@ -52,19 +52,29 @@ the back area draws an icon-only 44 square ghost button with `close`, named by t
 sends the same single `wt-back`. (2) `close` moves into `packages/ui/src/components/wt-icon.ts:119`
 from the till's registration (`apps/till/src/till-app.ts:743`, path `widgets/station-queue.ts:60`).
 A new `pencil` (Material Symbols “edit”) is added beside it, because §14 keeps the `menu-*` icons off
-these screens. (3) `wt-choice-tile` gains a `detail` slot under its label, inside the button. It
-carries an extra's allergen marks (question 6). (4) The outlined `wt-input` gains a reflected
-`dashed` attribute: a dashed `--wt-color-border` while it is empty and not focused, and solid
-otherwise.
+these screens. The dashboard registers its own `close` (`apps/dashboard/src/icons.ts:42`, through
+`apps/dashboard/src/main.ts:29`), and a later registration replaces an earlier one
+(`packages/ui-core/src/components/wt-icon.ts:12–16`), so the dashboard keeps its own drawing, as it
+does for `search` and `undo` (`docs/developers/design-system.md:2604–2606`, which 11-0 extends). (3)
+`wt-choice-tile` gains a `detail` slot under its label, inside the button. It carries an extra's
+allergen marks, which the picker shows today because the owner asked for them
+(`modifier-picker.ts:1213–1220`). (4) The outlined `wt-input`
+(`packages/ui-core/src/components/wt-input.ts`; `@waitron/ui`'s copy is a re-export) gains a
+reflected `dashed` attribute: a dashed `--wt-color-border` while it is empty and not focused, and
+solid otherwise. That puts the change under `ui-core`'s mutation floor of 90 (where it bites:
+`docs/developers/ci-and-gates.md`).
 
 **11a. Adding a dish**
 
 1. **One panel, in new files.** New `apps/till/src/widgets/dish-options-panel.ts` exports a template
    and styles, as `widgets/line-extras-editor.ts` does. This keeps the fields in the picker's own
    shadow root, where its tests find them. New `widgets/dish-choice-groups.ts` draws one group's
-   heading and tiles. New `state/choice-rule.ts` words a list's rule: an options list or the
-   variants give “Choose one”. An extras list gives “Optional” (minimum 0, no maximum), “Choose up
-   to {n}”, “Choose {n}”, “Choose at least {n}” or “Choose {min} to {max}”.
+   heading and tiles. Today each group is a `fieldset` named by its `legend` (`:1179`, `:1280`),
+   and a tile is one pressed button (`wt-choice-tile.ts:106–111`), so each group is a
+   `role="group"` element whose name is its heading and rule (“Doneness, Choose one”). New
+   `state/choice-rule.ts` words a list's rule: an options list or the variants give “Choose one”.
+   An extras list gives “Optional” (minimum 0, no maximum), “Choose up to {n}”, “Choose {n}”,
+   “Choose at least {n}” or “Choose {min} to {max}”.
 2. **The picker draws it while adding.** When `till-modifier-picker`
    (`widgets/modifier-picker.ts:99`) has no `initialSelections` and is neither `inline` nor
    `lineDetails`, it draws the panel instead of `wt-modal` (`:1103–1137`). It keeps the same
@@ -76,28 +86,42 @@ otherwise.
    **Kept, with the reason:** the allergen filter's “Remove these extras?” question (`:1035–1062`).
    It keeps Add shut until it is answered (`:633`), so the diet filter is never silently overridden.
    Also kept are “no compatible size” (`:1001–1004`) and “no available choices” (`:1303`), which
-   refuse a dish that cannot be sold, and the line under an unmet group, “Choose at least {n}.”
-   (`:1184`), which the forms rule asks for (question 8).
+   refuse a dish that cannot be sold. **Also dropped:** the line under an unmet group, “Choose at
+   least {n}.” (`:1184`, `strings.ts:842`). It repeats the heading's rule, it is like the
+   hint above the foot in the turned-down `e` 1, and §5 and `f` 1's caption say only that Add
+   greys out. The forms rule does not settle it: whether it covers a choice picker is open (`docs/backlog/till.md:344`). The
+   group's description points at its heading's rule instead, so a screen reader still hears it.
 4. **Choosing.** Defaults are seeded as today: an options list's default, and pre-picked extras
    (`:484–517`). In a “Choose one” group a tap picks a tile, and tapping the picked tile keeps it, as
    a radio does. In an extras list whose maximum is 1, tapping another tile moves the pick to it
    (question 3). In larger lists a tap toggles, and the unpicked tiles disable at the maximum, as
    the tick boxes do today (`:1231`). An extra that may be taken more than once (`maxQuantity` other
    than 1; the default is 1, `packages/db/src/schema/menu/extras.ts:43`) is a full-width row in the
-   tile's look with `wt-stepper` at its end (question 5). The handlers re-check each rule. A click
+   tile's look with `wt-stepper` at its end (question 4). The handlers re-check each rule. A click
    on a disabled host still reaches its handler, as the comment at `:745–750` says of `wt-button`.
    `#satisfied` (`:627–649`) and the `#step` limit (`:751–766`) stay the one place that decides.
 5. **Quantity and Add.** The stepper sets the existing `editedQuantity`, from 1 to `PORTIONS_AT_ONCE`
-   (`packages/shared/src/quantity.ts:2`), because the server refuses more in one write
-   (`apps/server/src/order-portions.ts:22–25`). `#detail` (`:798`) then carries `quantity`. Add reads
+   (`packages/shared/src/quantity.ts:2`), the server's limit for one write
+   (`apps/server/src/order-portions.ts:22–25`). **Change:** `#editsQuantity` (`:1140–1141`), today
+   true only for `lineDetails`, also becomes true while adding a whole-portion dish, so `#detail`
+   (`:798`) fills the `quantity` the confirm event already has (`:66–67`). The cap is per Add. At a
+   table, Add merges into a matching unsent row (`draft-sync.ts:81`), so 99 on top of such a row
+   makes a row the server refuses at Send with today's message (`tab.portions_too_many`,
+   `i18n/codes.ts:76–78`). That is what 7a's + already allows (`widgets/draft-row-open.ts:149`, no
+   maximum), so PR 11 keeps that behaviour rather than reading the merge target. Add reads
    “Add · {amount}”, where the amount is `lineGross` (`state/order-line.ts:28`) of the chosen dish
    or size, its picks and the quantity. That is the same sum today's Total shows. A zero amount
-   reads “Add” alone. Add is disabled exactly when `#satisfied` is false. `menu-browser.ts:517`
-   passes `detail.quantity ?? "1"` to `addProduct`, and the store's own refusals still apply
+   reads “Add” alone. Add is disabled exactly when `#satisfied` is false. **Change:**
+   `menu-browser.ts:517`, which passes `"1"` today, passes `detail.quantity ?? "1"` to
+   `addProduct`, and the store's own refusals still apply
    (`state/working-order.ts:527–545`, merging through `draft-sync.ts:81`). There is **no
    stepper** on a weighed dish: its amount was weighed first (`widgets/product-pick.ts:27–28`) and
    is passed in as `quantity` (`widgets/tender-pay.ts:1003–1014`). There is no stepper on a
    set-menu dish either: it stays at 1 (`menu-browser.ts:509`), as Last added has none (PR 10b).
+   While `#pickerSetMenu` is set (`menu-browser.ts:500–505`), the browser sets a new `setMenuDish`
+   property on the picker. That hides the stepper and makes the subtitle the folder's price.
+   **Sizes** keep their full price as the tile's hint, never “+€…”, as the picker shows them today
+   (`:1028`) and `docs/developers/products.md:756` says (“its name and full price only”).
 6. **Note.** “Note for the kitchen” is the trimmed note today's field sends (`:1089–1095`, at most
    200 characters, `line-extras-editor.ts:24–40`). The new placeholder drops today's “e.g. no
    onion, allergy — nut” (`strings.ts:1294`), because allergies belong in the table's Allergies
@@ -117,12 +141,17 @@ otherwise.
    `till-counter-screen.ts:410`). The panel has the row's answers, **Save · {amount}**, the note
    focused from Note (`focusNote`), and the stepper for a whole-portion dish. Below the note, as
    today, sit the course choice, the flag and routing tools (`detail-<n>`, screen `:4711`), the
-   station move, a weighed dish's amount field with its minimum (`modifier-picker.ts:940–966`), the
-   stale-pick refusals (`modifier-picker.ts:1071–1075`) and kept extras. A sent row's read-only
-   details show the panel with × only.
+   station move, a weighed dish's amount field (`modifier-picker.ts:940–966`; the basket sets no
+   minimum), the stale-pick refusals (`modifier-picker.ts:1071–1075`) and kept extras. A sent row's
+   read-only details show the panel with × only. The basket's **Modifiers** button
+   (`basket.ts:1016–1024`) is drawn only when the basket has no `lineDetails`, which is only the table
+   screen's empty basket (`till-table-order-screen.ts:4429`; the filled one, `:4640`, and Counter's,
+   `till-counter-screen.ts:427`, set it). It is deleted with `modifier.edit`.
 9. The `inline` fields in a sent dish's change dialog (`till-table-order-screen.ts:3983–4014`) take
-   the same tiles. The radio, tick-box and old stepper renderers and `wt-modal` leave the picker,
-   which shrinks by about 150 lines. `modifier.selected_total` and `label.total`'s use there go.
+   the same tiles. Its quantity field stays as it is. A whole-portion dish keeps its minimum, its
+   message (`table.change_dish_lower`) and **Void** below it. A weighed dish's amount stays
+   read-only with no minimum (`:3988–3990`). The radio, tick-box and old stepper renderers and
+   `wt-modal` leave the picker, which shrinks by about 150 lines. `modifier.selected_total` and `label.total`'s use there go.
 
 ## Money and safety
 
@@ -142,25 +171,30 @@ menus keep their grouping: the panel adds the dish with `setMenu` as today (`men
   and icon-only, sends one `wt-back`, and paints its tokens. `wt-choice-tile.test.ts` checks that
   `detail` sits under the label inside the button's name. `wt-input.test.ts` checks that `dashed`
   paints a dashed border at rest and a solid one when focused or filled. `wt-icon.test.ts` checks
-  that `close` and `pencil` draw. Each has an axe case in its `*.a11y.test.ts`, in both themes.
+  that `close` and `pencil` draw. Each has an axe case in its `*.a11y.test.ts`, in both themes,
+  and `packages/ui-core/src/components/wt-input.forced-colors.test.ts` checks that the dashed edge
+  still shows in forced colours.
 - **11a**: new `state/choice-rule.test.ts` covers every minimum and maximum pair in English and
   Spanish. New `widgets/modifier-picker.panel.test.ts`, at 390 px:
-  - a default makes Add usable at once, reading “Add · €21.50”;
+  - Sirloin with Medium as its default: Add is usable at once, reading “Add · €21.50”, and tapping
+    it adds one Medium Sirloin, so the dish takes two taps;
   - a maximum-1 list moves its pick;
   - unpicked tiles disable at the maximum, and a forced click changes nothing;
-  - an emptied required list greys Add and shows its line;
+  - an emptied required list greys Add, and no line appears under the group;
+  - each group is named by its heading and rule;
+  - a size tile's hint is its full price;
   - 3 on the stepper sends `quantity: "3"` and Add shows three dishes with their extras;
   - 99 is the stepper's top;
   - a free extra shows no hint;
   - a counted row stops at its own maximum;
-  - × with changes asks first.
+  - × with changes asks first, and × with nothing changed closes without asking.
 
   New `dish-options.look.test.ts` checks the tiles' 56 height, two across and gap, the heading's
   sizes, the dashed note at 52 and the foot's stepper and filling Add.
   `dish-options.a11y.test.ts` runs axe on the default, unmet, at-maximum and allergen-question
-  states in both themes. Hosts get one case each:
+  states in both themes, and checks each group's accessible name. Hosts get one case each:
   - `menu-browser.test.ts`: two Sirloins with Medium make one line of 2;
-  - a set-menu dish has no stepper;
+  - a set-menu dish (`setMenuDish`) has no stepper and shows the folder's price;
   - `tender-pay.test.ts`: a weighed dish with options has no stepper and its weight as quantity;
   - `till-table-order-screen.menu-sheet.test.ts` (10b): after Add, focus is on the sheet and the dish
     is in Last added;
@@ -170,7 +204,10 @@ menus keep their grouping: the panel adds the dish with `setMenu` as today (`men
   note is typed.
 - **11b**: `basket.line-details.test.ts` and `till-table-order-screen.open-row.test.ts` check that
   Options opens the panel with the row's answers and Save, and that Note focuses the note. A
-  weighed row keeps its amount field and minimum. A sent row is read-only, with × only.
+  weighed row keeps its amount field. A sent row is read-only, with × only.
+  `till-table-order-screen.sent-change.test.ts` checks the sent dish's change window with tiles.
+  A whole-portion dish below its minimum shows the minimum message and **Void**. A
+  weighed dish's amount is read-only, with no minimum. The basket's Modifiers button is gone.
 
 **Changed test checks**, each listed in its PR with `file:line`, the old check and the new one. The
 tiles keep today's inputs' ids (`label-<list>-<label>`, `pick-<list>-<product>`), and Add and ×
@@ -186,22 +223,26 @@ id look-ups across 12 files move to the helper, and the line-details `wt-modal` 
 New strings in `apps/till/src/i18n/strings.ts`, English and Spanish: `modifier.rule_one` (“Choose
 one” / «Elige uno»), `_optional` («Opcional»), `_up_to` («Elige hasta {n}»), `_exactly` («Elige
 {n}»), `_at_least` («Elige al menos {n}»), `_between` («Elige de {min} a {max}»),
-`modifier.add_amount` (“Add · {amount}” / «Añadir · {amount}»), `modifier.save_amount`,
-`line.note.kitchen` (“Note for the kitchen” / «Nota para la cocina») and `modifier.close` (“Close” /
-«Cerrar»; the till has no shared `action.close`). Guides: `modifiers.md` `{#till}` (English
+`modifier.add_amount` (“Add · {amount}” / «Añadir · {amount}»), `modifier.save_amount` and
+`line.note.kitchen` (“Note for the kitchen” / «Nota para la cocina»). The × reuses
+`table.submitted_close` (“Close” / «Cerrar», `strings.ts:1820`, `:4500`). `modifier.minimum_picks`
+goes in 11a, and `modifier.edit` goes in 11b. Guides: `modifiers.md` `{#till}` (English
 `:128–139`, Spanish from `:139`) rewritten in 11a (full screen, tiles, prices, Add with the
 amount, − and +) and in 11b (editing a row). `table-service.md`'s paragraph on Options (English
 `:570–573`, Spanish `:608–611`) is updated in 11b.
 `design-system.md`: 11-0 the three shared additions near `:965–988`; 11a a “Dish options (till)”
-entry. `:3245`'s Add/Save rule already covers Add and Save. The backlog's forms-rule entry
+entry. `:3245`'s Add/Save rule already covers Add and Save. `products.md`'s till paragraph
+(`:750–760`, sizes with “name and full price only”) is checked and updated to say tiles. The backlog's forms-rule entry
 (`docs/backlog/till.md:342–352`) is updated with what the panel does.
 
 ## Size, review, pictures
 
-Changed lines, production / tests / test support: **11-0** 50–80 / 120–170 / 0, about 1.5 hours;
+Changed lines, production / tests / test support: **11-0** 50–80 / 120–170 / 0, about 1.5 hours.
+Its tests are about twice its production lines because every shared piece it changes needs its own
+token-painting and both-theme axe checks (forced colours too for the field);
 **11a** 230–310 (plus about 40 moved) / 300–400 / 20–40, about 3 hours; **11b** 120–180 net (about
-150 removed) / 180–250 / 30–60, about 3 hours. Review: `finish-branch`'s Codex run-it seat on
-each PR, given these risks:
+150 removed) / 180–250 / 30–60, about 3 hours. Review: `finish-branch`'s Codex run-it seat, as
+on every branch, given these risks:
 
 - 11a: the leave check on × and Escape;
 - the amount on Add against the row it makes;
@@ -218,7 +259,6 @@ dish and the allergen question. They are never committed. **Differences to list:
   `f` 1 draws 500, then 600 when chosen, and 13;
 - the foot has no shadow;
 - the counted rows and the allergen marks are not drawn in `f` 1;
-- the line under an unmet group;
 - Counter and the wide till show it full width until PR 12.
 
 ## Collisions (whoever lands second rebases)
@@ -229,6 +269,7 @@ dish and the allergen question. They are never committed. **Differences to list:
 - **#4623** (lane E, A1515-4): `wt-icon.ts` (11-0), `basket.ts` (11b) and `strings.ts`.
 - **#4639** (A1650 1b): `working-order.ts` and `draft-sync.ts`. 11a sends quantities above 1 into
   `addMerging`, so its first-order placement cases run after either rebase.
+- **#4640** (A1655, customer menu photo framing): `design-system.md`.
 - **Lane N 8c** (`feat/n-till-order-8c-unfold-portions`, `99ae0ba080`, not pushed) and #4622,
   #4628, #4620, #4625, #4601: `strings.ts`, guides and `design-system.md` text only.
 - **Lane O** later adds a form without the tick and a 64 px height to `wt-choice-tile`
@@ -238,19 +279,14 @@ dish and the allergen question. They are never committed. **Differences to list:
 ## Questions for the watcher (defaults in brackets)
 
 1. **The cut.** [11-0, 11a, 11b, in order, each landing on its own.]
-2. **Wide placement until PR 12.** §8 opens every action in the order's column. [Full screen at
-   every width in PR 11. PR 12 docks it in the order column through #4634's `panelInset`, as 15
-   waited for 15b.]
+2. **Placement on wide screens in the meantime.** The split's row 12 gives PR 12 the order column.
+   [Until PR 12 lands, the panel fills the screen at every width, as Pay did before 15b.]
 3. **A list allowing one extra.** [Tapping another tile moves the pick. Lists allowing more disable
    unpicked tiles at the maximum, as today.]
-4. **Tapping the chosen tile of a “Choose one” group.** [It stays chosen, as today's radio does.]
-5. **An extra allowed more than once.** [A full-width row in the tile's look with a stepper. A tile
-   only toggles.]
-6. **An extra's allergen marks** (today under its name, `modifier-picker.ts:1213–1220`, whose comment
-   says the owner asked for them). [Kept, in the tile's new `detail` slot.]
-7. **The note's look.** [The dashed outlined field from 11-0, single line, solid once used.]
-8. **Telling why Add is grey.** [Today's line under the unmet group only. Whether a choice picker
-   also needs the forms rule's bottom message stays the open question in `docs/backlog/till.md:342`.]
-9. **The size group's heading.** [“Variant · Choose one”, today's word (`modifier.variant`).]
-10. **Who builds 11-0.** [Lane C, as extensions of the shared pieces, never copies, as 10-0 was.]
-11. **Review seat.** [Codex's run-it seat through `finish-branch`, with the risks above.]
+4. **An extra allowed more than once.** [A full-width row in the tile's look with a stepper,
+   because a tile only toggles.]
+5. **The note's look.** [The dashed outlined field from 11-0, single line, solid once used.]
+6. **Telling why Add is grey.** [Only the heading's rule, which each group's description points at.
+   §5 and `f` 1 say only that Add greys out.]
+7. **The size group's heading.** [“Variant · Choose one”, today's word (`modifier.variant`).]
+8. **Who builds 11-0.** [Lane C, as extensions of the shared pieces, never copies, as 10-0 was.]
