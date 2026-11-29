@@ -171,7 +171,7 @@ it("waits for the Bill rows before showing a newer total", async () => {
   await expect.element(listing.getByText("Burger", { exact: true })).toBeVisible();
 });
 
-it("shows an unplaced dish's own price and its extra in the row and order total", async () => {
+it("shows an unplaced dish's own price and its extra in the row and on Pay", async () => {
   const draft = new WorkingOrderStore();
   const offer = daily.offers[1]!;
   draft.appendLines([
@@ -192,7 +192,9 @@ it("shows an unplaced dish's own price and its extra in the row and order total"
       extras: [{ listId: "extras", productId: "sauce", name: "Sauce", quantity: 1, price: "2.00" }],
     },
   ]);
+  // A handheld, where a zero bill's Pay is in the foot rather than the till's zero tender.
   const { el } = await mount({
+    handheld: true,
     party: switcherParty,
     bills: [partyBill("wo-4", 1, "0.00")],
     draftStore: draft,
@@ -203,7 +205,9 @@ it("shows an unplaced dish's own price and its extra in the row and order total"
     const row = draftRow(el, 0)!;
     expect(row.querySelector(".row-price")?.textContent?.trim()).toBe("€20.00");
     expect(row.querySelector(".set-menu-tag")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-order-total]")?.textContent?.trim()).toBe("€20.00");
+    expect(el.shadowRoot!.querySelector("[data-pay-sheet] .foot-amount")?.textContent?.trim()).toBe(
+      "€20.00",
+    );
   });
 });
 

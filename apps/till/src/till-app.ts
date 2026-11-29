@@ -25109,6 +25109,9 @@ export class TillApp extends LitElement {
                               `${event.detail}px`,
                             );
                           }}
+                          @order-dock-resized=${(event: CustomEvent<number>) => {
+                            this.style.setProperty("--wt-order-dock-height", `${event.detail}px`);
+                          }}
                           .counterZones=${this.deviceZoneSelection?.zones.filter((zone) => this.#deviceNavigation()?.counterZoneIds.includes(zone.id)) ?? []}
                           .selectedCounterZoneId=${this.counterServiceZoneId}
                           .showCounter=${this.formFactor !== "till" || (this.#deviceNavigation()?.counterZoneIds.length ?? 0) > 0}

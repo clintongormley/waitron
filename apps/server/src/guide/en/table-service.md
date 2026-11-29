@@ -602,16 +602,16 @@ WiFi. Tap **Try again** when it appears.
 
 ## Take an order on a phone {#phone-order}
 
-On a phone, or any table screen narrower than 720 px, tap **Menu** at the top of **Order** to bring
-the menu up over the order. A table opens on **Menu** until something has been sent on the bill on
-screen, then on **Order**.
+On a phone, or any table screen narrower than 720 px, tap **Menu** at the bottom of **Order** to
+bring the menu up over the order. A table opens on **Menu** until something has been sent on the
+bill on screen, then on **Order**.
 
 On **Menu**, a number on a dish says how many of it are in your **New order**. The **Order** button
 at the bottom says how many new dishes you have and how much they add to the bill, such as **Order 5
 new · +€36.50**: tap it to see the order and send it from there.
 
-On a handheld, **Order** keeps **Total**, **Still to pay at this table** and **Pay** at the bottom,
-with **Send all** above them while you have dishes to send. On the first order, Mains on its own
+On **Order**, the bottom of the screen keeps **Menu**, **Pay** with the bill's amount, and **Send**
+with the number of dishes it will send, such as **Send 5**. On the first order, Mains on its own
 fires straight away. With Drinks, Mains set to Hold waits. Move Mains into **Fire now** if you want
 it prepared with the drinks. After you send everything, a handheld
 stays on the table until you tap **Floor**. On a screen 720 px wide or more, such as a tablet's, the
@@ -747,17 +747,18 @@ have not been saved.**, with **Discard changes** and **Update the order**. A bil
 till stays on your screen, marked **Paid**. Keep the bill open to see dishes another till sends
 to it.
 
-Below the order, the foot shows this bill's **Total**, then **Still to pay at this table** for all
-the table's bills, and **Pay**. The bill's **Full invoice** choice and receipt language sit beside
-it when offered. A partly paid bill whose invoice is not yet issued also shows what has been
+Below the order, the foot keeps **Pay** and **Send**. **Pay** shows what this bill still owes,
+including dishes not yet sent. When more than one of the table's bills owes money, **Still to pay at
+this table** above the foot shows what the whole table owes. The bill's **Full invoice** choice and
+receipt language sit above the foot when offered. A partly paid bill whose invoice is not yet issued also shows what has been
 received and what remains. The foot has no **Park**: a table's bill already waits at its table. On a
 handheld, when a bill is paid with a simplified invoice and others are not, **Back to the table**
 opens the first unpaid bill.
 
 Waitron takes no payment for a bill with dishes not yet sent. While the bill on screen has dishes in
 your **New order**, or another person's unsent dishes for it are shown with their **Take over
-draft** button, the buttons that start a payment look quiet. They still respond: a tap starts no
-payment and says why, such as **Bill 1. Send or remove the unsent dishes before paying.** Send or
+draft** button, a tap on **Pay** or any other button that starts a payment starts no payment and
+says why, such as **Bill 1. Send or remove the unsent dishes before paying.** Send or
 remove your own dishes. For someone else's, tap **Take over draft** first, then send or remove them.
 Unsent dishes on another bill at the table do not hold this one back. If a payment of this bill was
 sent and its result is unconfirmed, **Pay** still reopens

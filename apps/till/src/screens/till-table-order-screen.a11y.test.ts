@@ -1192,9 +1192,9 @@ describe("saved extra layout on the table screen", () => {
               expect(warning.getBoundingClientRect().right).toBeLessThanOrEqual(price.left);
               expect(toDraftLineInput(draft.lines[0]!)).toEqual(before);
               expect(draft.total).toBe("8.00");
-              expect(el.shadowRoot!.querySelector("[data-order-total]")!.textContent).toContain(
-                formatMoney("8.00", currentLocale()),
-              );
+              expect(
+                el.shadowRoot!.querySelector("[data-pay-sheet] .foot-amount")!.textContent,
+              ).toContain(formatMoney("8.00", currentLocale()));
               await expectNoA11yViolations(host);
             } finally {
               cleanupWidgets();

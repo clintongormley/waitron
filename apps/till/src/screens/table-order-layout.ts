@@ -47,6 +47,55 @@ export const orderLayoutStyles = css`
     background: var(--wt-color-bg);
   }
 
+  .side-by-side .draft-pane {
+    align-self: stretch;
+  }
+
+  .layout > .ordering {
+    align-self: stretch;
+  }
+
+  /* A child of the screen, not of the order pane: a sticky box cannot rise above the top of its
+     parent, and on a short or sideways phone the pane starts too low for the bar and the foot to
+     fit under it. The auto margin keeps it at the window's foot under a short order, where a sticky
+     box would sit straight under the content. */
+  .order-dock {
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin-block-start: auto;
+    background: var(--wt-color-bg);
+  }
+
+  /* The dialogs after the order draw nothing while closed, so they take no gap under the dock. */
+  .screen > .layout ~ :not(.order-dock) {
+    margin-block-start: calc(-1 * var(--wt-space-4));
+  }
+
+  .screen:has(.order-dock:not([hidden])) {
+    padding-block-end: 0;
+  }
+
+  /* Under the order column, carrying its divider on down: as wide as the pane, whose border and
+     padding come before its 2 of the 5 shares of what the gap and they leave. */
+  .order-dock.beside {
+    align-self: flex-end;
+    width: calc(
+      var(--wt-space-1) + var(--wt-space-4) + (100% - 2 * var(--wt-space-4) - var(--wt-space-1)) *
+        2 / 5
+    );
+    border-inline-start: var(--wt-space-1) solid var(--wt-color-border);
+    background: var(--wt-color-surface);
+  }
+
+  .order-dock.beside .draft-bar {
+    padding-inline: var(--wt-space-4);
+    background: var(--wt-color-surface);
+  }
+
+  .order-dock[hidden],
   .browsing[hidden],
   .draft-pane[hidden] {
     display: none;

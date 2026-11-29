@@ -236,10 +236,17 @@ export async function openDraftLine(
   return picker;
 }
 
+/** The narrow screen's way to `view`: the foot's Menu on Order, the menu sheet's Order foot on Menu. */
+function viewButton(el: TillTableOrderScreen, view: "menu" | "order"): HTMLElement | null {
+  return el.shadowRoot!.querySelector<HTMLElement>(
+    view === "menu" ? '[data-order-foot-bar] [data-foot="menu"]' : "[data-menu-foot]",
+  );
+}
+
 /**
- * Taps the narrow screen's Menu or Order switch button and waits for the screen to draw it. The
- * switch is drawn on Order only, so Order is reached from the menu sheet through its Order foot.
- * `ifShown` skips the tap where neither is on screen, as side by side. `scripted` clicks in
+ * Taps the narrow screen's way to Menu or Order and waits for the screen to draw it: the foot's
+ * Menu on Order, the menu sheet's Order foot on Menu. Asking for the view already shown taps
+ * nothing. `ifShown` skips the tap where no way there is on screen, as side by side. `scripted` clicks in
  * script, which, unlike a real tap, does not scroll the button into view first.
  */
 export async function showView(
@@ -247,9 +254,11 @@ export async function showView(
   view: "menu" | "order",
   { ifShown = false, scripted = false }: { ifShown?: boolean; scripted?: boolean } = {},
 ): Promise<void> {
-  const button =
-    el.shadowRoot!.querySelector<HTMLElement>(`[data-view="${view}"]`) ??
-    (view === "order" ? el.shadowRoot!.querySelector<HTMLElement>("[data-menu-foot]") : null);
+  const button = shownView(el) === view ? null : viewButton(el, view);
+  if (button === null && shownView(el) === view) {
+    await el.updateComplete;
+    return;
+  }
   if (ifShown && !button?.checkVisibility()) {
     await el.updateComplete;
     return;
@@ -259,13 +268,13 @@ export async function showView(
   await el.updateComplete;
 }
 
-/** Menu while the menu sheet shows, Order while the switch's Order is pressed, else undefined. */
+/** Which view the narrow screen shows: Menu while the menu sheet shows, Order while the foot offers
+ * Menu; undefined where neither is drawn, as side by side. */
 export function shownView(el: TillTableOrderScreen): "menu" | "order" | undefined {
-  if (el.shadowRoot!.querySelector("[data-menu-sheet]")?.checkVisibility()) return "menu";
-  const pressed = el.shadowRoot!.querySelector<HTMLElement>(
-    '[data-view-switch] [data-view][aria-pressed="true"]',
-  );
-  return (pressed?.dataset.view as "menu" | "order" | undefined) ?? undefined;
+  const root = el.shadowRoot!;
+  if (root.querySelector("[data-menu-sheet]")?.checkVisibility()) return "menu";
+  const menu = root.querySelector<HTMLElement>('[data-order-foot-bar] [data-foot="menu"]');
+  return menu?.checkVisibility() === true ? "order" : undefined;
 }
 
 /** The shown menu sheet's scroller, or null where no sheet is shown. */

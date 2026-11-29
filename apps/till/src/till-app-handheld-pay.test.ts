@@ -94,7 +94,7 @@ import {
   openPartyMenu,
   openTableMenu,
 } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
-import { resized } from "./screens/till-table-order-screen.test-helpers.js";
+import { resized, shownView } from "./screens/till-table-order-screen.test-helpers.js";
 
 let api: TillApi;
 
@@ -4903,6 +4903,16 @@ describe("the document choice on a handheld", () => {
       const el = await refusedAfterUnserved(
         { code },
         {
+          // A second bill still owes, so Still to pay shows.
+          getPartyBills: vi.fn().mockResolvedValue([
+            billOf(),
+            billOf({
+              workingOrderId: "wo-5",
+              billNumber: 2,
+              total: "30.00",
+              outstanding: "30.00",
+            }),
+          ]),
           getTablesState: vi.fn(async () => [
             heldTable({
               outstanding: vi.mocked(api.finishTable).mock.calls.length < 2 ? "170.00" : "50.00",
@@ -5897,7 +5907,7 @@ describe("the document choice on a handheld", () => {
       ]);
     });
 
-    it("Done on a table of one bill keeps that bill and refreshes the table balance", async () => {
+    it("Done on a table of one bill keeps that bill, with no table still-to-pay", async () => {
       const { el } = await payBillOne([billOne]);
       await firstDrawn(el);
 
@@ -5910,7 +5920,8 @@ describe("the document choice on a handheld", () => {
       await flush(el);
 
       expect(tableOrder(el).orderId).toBe("wo-4");
-      expect(text(inOrder(tableOrder(el), "[data-party-outstanding]"))).toBe(money("0.00"));
+      // One bill: no table still-to-pay ("Back shows the next bill's Still to pay…" checks the refresh).
+      expect(inOrder(tableOrder(el), "[data-party-outstanding]")).toBeNull();
     });
 
     it("with a draft save refused at Done, the table keeps its bill and says why", async () => {
@@ -7569,9 +7580,7 @@ describe("till-app: Finish table refused from the ⋮ on a handheld opened from 
       const order = await openTable(el);
       await resized(order);
       expect(order.shadowRoot!.querySelector("[data-draft-pane]")!.checkVisibility()).toBe(true);
-      expect(
-        order.shadowRoot!.querySelector("[data-view=order]")!.getAttribute("aria-pressed"),
-      ).toBe("true");
+      expect(shownView(order)).toBe("order");
 
       await openPartyMenu(order);
       await userEvent.click(inOrder(order, "[data-party-menu] [data-finish-table]")!);

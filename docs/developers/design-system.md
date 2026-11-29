@@ -1332,7 +1332,7 @@ the page's padding (`--wt-page-padding`, `apps/till/index.html`) so they sit abo
 floor the shell measures the toolbar for its sheets and the app's toasts
 (`apps/till/src/widgets/floor-bar.ts`).
 
-On the Order screen the New order's button bar (Move to… and Remove, then Fire and Send all; `.draft-bar`,
+On the Order screen the New order's button bar (Move to… and Remove, then Fire; `.draft-bar`,
 `apps/till/src/screens/till-table-order-screen.ts`) is `position: sticky` with `bottom: 0`, beside
 the menu and on the narrow screen's Order view alike, with a line along its top and the order pane's own
 colour behind it. While the bar's own place is below the foot of the till's scroll area, it stays
@@ -1345,8 +1345,7 @@ the bar's height into `--draft-bar-size`, kept on the order pane (`[data-draft-p
 While a round is being sent the outer wrapper stays `inert`, and the fade is drawn on each of its
 parts and on the bar's buttons, since a `display: contents` element paints nothing. The screen's
 `:host` is `isolation: isolate`, as the Floor's is, so the bar's `z-index: 1` never draws it over
-an overlay the shell lays over the screen. Nothing lifts the Served toast clear of the bar, so the
-toast can cover its buttons. Guards: in
+an overlay the shell lays over the screen. Guards: in
 `apps/till/src/screens/till-table-order-screen.action-bar.test.ts`, the "keeps Send all on screen"
 cases, "shuts and fades the menu and the order, the bar included, while a round is being sent",
 "is drawn under an overlay" and "a newly added line is not hidden behind the action bar"; weaker
@@ -1356,25 +1355,28 @@ computed opacity, not what is painted, on the menu, the order's lines, Move to�
 all group only, and the "newly added line" cases cover a line added after the bar is drawn, not a line revealed as
 the screen first draws.
 
-On a handheld below the width, whose pay section is one Pay or none, the foot, `[data-order-foot]`,
-holds the bill's Total, Still to pay at this table and Pay, with the rest of the pay section (its
-heading and choices) in the flow above it. The whole tender is not fixed there, since it would cover
-the order. The foot and, while the New order has a dish, the draft bar are drawn together in one
-box, `[data-order-dock]`, which is `position: sticky` with `bottom: 0` and hidden on Menu. It is a
-child of the screen, not of the order pane: a sticky box cannot rise above its parent's top, and on
-a 390 × 600 phone the pane starts too low for the bar and the foot to fit under it. So it comes
-after the action panel too. The screen measures its height into `--order-dock-size` on the screen,
-and the basket's lines and the action panel keep it clear (`scroll-margin-block-end`). The action
-panel's `wt-form-actions` row is held that far above the bottom rather than at it, since the box
-would otherwise cover it. When Order
-is shown, or a table opens on it, and the box would cover the pane's first row, the scroll area is
-moved to put the switch at its top. Out of the order's wrappers, the bar is made `inert` itself
-while a round is being sent. On a handheld below the width the draft bar is not drawn while the New
-order is empty. A till below the width, and a handheld drawing the whole tender, keep the foot in
-the flow. Guards: the "fixed foot on a handheld" cases in
-`till-table-order-screen.action-bar.test.ts`, weaker than the paragraph: they use that file's
-stand-in for the shell's scroll area, not the real `till-shell`, and none checks the action panel's
-margin.
+**The order foot (till redesign 9a).** At every width, on tills and handhelds alike, the order ends in
+one box, `[data-order-dock]`: the draft bar while the New order has a dish (on a till, or side by
+side, even when it is empty), then the sentence a quiet Pay shows, then the foot
+(`<till-order-foot>`, `apps/till/src/widgets/order-foot.ts`, a `wt-foot-button-bar layout="row"`):
+**Menu** (outlined, an up chevron before the word; narrow only), **Pay** with the bill's amount
+(the amount tabular at medium weight; outlined while quiet; absent where the bill is not paid on
+the sheet), and **Send** with the count of dishes it sends, filling the rest, outlined, disabled
+and reading "Send" with nothing to send. The box is `position: sticky` with `bottom: 0` and
+`margin-block-start: auto`, so it sits at the window's foot under a short order too
+(`apps/till/src/screens/table-order-layout.ts`). Narrow, it is a child of the screen, not of the
+order pane, since a sticky box cannot rise above its parent's top, and it is hidden on Menu. Side by
+side (`.beside`), it sits under the order column. The rest of the pay section (bill choices, the
+part-payment amounts, Still to pay at this table while a second bill owes) stays in the flow above
+it. The screen measures the box into `--order-dock-size`, which the basket's lines and the action
+panel keep clear (`scroll-margin-block-end`), and also reports it to the app as
+`order-dock-resized` (0 when the box goes or the screen leaves). The app writes that into its own
+`--wt-order-dock-height`, kept apart from the floor's `--wt-floor-controls-height`, and the bottom
+messages (`.submitted-toast`: Served, Undo and the rest) sit `--wt-space-2` above the larger of the
+two (`apps/till/src/widgets/floor-bar.ts`). Guards: `till-table-order-screen.order-foot.test.ts`
+and `apps/till/src/till-app-order-dock-messages.test.ts`, weaker than the paragraph: the screen
+cases use a stand-in for the shell's scroll area, and the messages case is checked at 390 × 844
+and 1024 × 768 only.
 
 **Table screen below the width: the rising menu, its Order foot and tile numbers (A797 slice 10).**
 Below `DRAFT_SIDE_BY_SIDE_MIN_WIDTH` (720 px of the screen's own width) the table screen is not

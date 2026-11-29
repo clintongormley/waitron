@@ -4387,12 +4387,12 @@ describe("A803 bill gone: a bills read no longer holds the bill on screen", () =
     });
 
     describe("LOOK fix review: the re-read beside this till's own work", () => {
-      /** The presented bill's foot total, how many items the ⋮ offers for the bill, and the
+      /** The presented bill's amount on Pay, how many items the ⋮ offers for the bill, and the
        * switcher's bill rows. */
       const onScreen = (el: TillApp) => {
         const screen = tableOrder(el)!.shadowRoot!;
         return {
-          total: screen.querySelector("[data-order-total]")?.textContent?.trim(),
+          total: screen.querySelector("[data-pay-sheet] .foot-amount")?.textContent?.trim(),
           billItems: screen.querySelectorAll("[data-table-menu-bill] > button").length,
           rows: screen.querySelectorAll("[data-bill-switcher] [data-switch-bill]").length,
         };
@@ -9650,14 +9650,7 @@ describe("till-app: Current orders", () => {
             emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
             await flush(el);
             const order = tableOrder(el)!;
-            await expect
-              .poll(
-                () =>
-                  order
-                    .shadowRoot!.querySelector<HTMLElement>("[data-view=order]")
-                    ?.checkVisibility() ?? false,
-              )
-              .toBe(width === 390);
+            await expect.poll(() => shownView(order) === "order").toBe(width === 390);
             const panel = await visiblePanel(order);
             await openSentDetails(panel, "line-1");
             await flush(el);

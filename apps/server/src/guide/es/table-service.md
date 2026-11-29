@@ -637,7 +637,7 @@ esté en el WiFi del local. Pulsa **Reintentar** cuando aparezca.
 
 ## Tomar un pedido en un móvil {#phone-order}
 
-En un móvil, o en cualquier pantalla de mesa de menos de 720 px de ancho, toca **Carta**, arriba
+En un móvil, o en cualquier pantalla de mesa de menos de 720 px de ancho, toca **Carta**, abajo
 en **Pedido**, para abrir la carta sobre el pedido. Una mesa se abre en **Carta** hasta que se ha
 enviado algo de la cuenta en pantalla, y desde entonces en **Pedido**.
 
@@ -645,8 +645,8 @@ En **Carta**, un número sobre un plato indica cuántos hay de él en tu **Nuevo
 **Pedido**, abajo, indica cuántos platos nuevos tienes y cuánto suben la cuenta, como **Pedido 5
 nuevos · +36,50 €**: tócalo para ver el pedido y enviarlo desde allí.
 
-En un terminal de camarero, **Pedido** mantiene abajo el **Total**, **Pendiente de pago en la
-mesa** y **Cobrar**, con **Enviar todo** encima mientras tengas platos por enviar. En el primer pedido,
+En **Pedido**, la parte de abajo de la pantalla mantiene **Carta**, **Cobrar** con el importe de la
+cuenta y **Enviar** con el número de platos que enviará, como **Enviar 5**. En el primer pedido,
 los Platos principales solos se marchan enseguida. Si pides también Bebidas, los principales
 configurados para esperar quedan en espera. Muévelos a **Marchar ya** para que se preparen con las
 bebidas. Después de enviarlo todo, el terminal de camarero se queda en la mesa hasta que tocas **Sala**. En una
@@ -791,17 +791,18 @@ aparecen bajo **Tus cambios no se han guardado.**, con **Descartar cambios** y *
 pedido**. Una cuenta cobrada en otra caja sigue en tu pantalla, marcada como **Pagada**. Deja la
 cuenta abierta para ver los platos que envía otra caja.
 
-Debajo del pedido, el pie muestra el **Total** de esta cuenta, después **Pendiente de pago en la
-mesa** para todas las cuentas, y **Cobrar**. La elección de **Factura completa** y el idioma del
-ticket aparecen a su lado cuando se ofrecen. Una cuenta cobrada en parte cuya factura aún no se ha
+Debajo del pedido, el pie mantiene **Cobrar** y **Enviar**. **Cobrar** muestra lo que aún debe esta
+cuenta, incluidos los platos sin enviar. Cuando más de una cuenta de la mesa debe dinero,
+**Pendiente de pago en la mesa**, encima del pie, muestra lo que debe toda la mesa. La elección de
+**Factura completa** y el idioma del ticket aparecen encima del pie cuando se ofrecen. Una cuenta cobrada en parte cuya factura aún no se ha
 emitido también muestra cuánto se ha recibido y cuánto queda. El pie no tiene **Aparcar**: la
 cuenta ya espera en su mesa. En un terminal de camarero, si se cobra una cuenta con factura simplificada y quedan otras,
 **Volver a la mesa** abre la primera cuenta pendiente.
 
 Waitron no cobra una cuenta con platos sin enviar. Mientras la cuenta en pantalla tiene platos en tu
 **Nuevo pedido**, o se muestran platos sin enviar de otra persona para ella con su botón
-**Tomar el pedido**, los botones que empiezan un cobro se ven apagados. Aun así responden: un toque
-no empieza ningún cobro y explica por qué, por ejemplo **Cuenta 1. Envía o quita los platos sin
+**Tomar el pedido**, un toque en **Cobrar** o en cualquier otro botón que empieza un cobro no
+empieza ningún cobro y explica por qué, por ejemplo **Cuenta 1. Envía o quita los platos sin
 enviar antes de cobrar.** Envía o quita tus propios platos. Para los de otra persona, toca primero
 **Tomar el pedido** y después envíalos o quítalos. Los platos sin enviar de otra cuenta de la mesa
 no frenan esta. Si se envió un cobro de esta cuenta y su resultado no se ha confirmado, **Cobrar**

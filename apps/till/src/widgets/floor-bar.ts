@@ -31,6 +31,7 @@ type Marks = ReadonlyMap<string, ZoneJob>;
 export const floorToastStyles = css`
   :host {
     --wt-floor-controls-height: 0px;
+    --wt-order-dock-height: 0px;
   }
   till-shell:has(> till-floor-screen[data-floor-job-list]) {
     --wt-floor-job-list-margin: calc(-1 * var(--wt-page-padding, 0px));
@@ -40,7 +41,8 @@ export const floorToastStyles = css`
     inset-inline: var(--wt-space-3);
     bottom: max(
       calc(var(--wt-tap-min) + 2 * var(--wt-space-3) + env(safe-area-inset-bottom)),
-      calc(var(--wt-floor-controls-height) + var(--wt-page-padding, 0px) + var(--wt-space-2))
+      calc(var(--wt-floor-controls-height) + var(--wt-page-padding, 0px) + var(--wt-space-2)),
+      calc(var(--wt-order-dock-height) + var(--wt-space-2))
     );
     z-index: 10;
   }

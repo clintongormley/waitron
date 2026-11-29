@@ -77,8 +77,11 @@ describe("Order's help badge on Fire and Send all", () => {
     expect(el.shadowRoot!.querySelectorAll(".draft-actions wt-help-tooltip")).toHaveLength(1);
     expectOverCorner(tip, group(el));
     expect(group(el).getBoundingClientRect().toJSON()).toEqual(off);
-    const sendAll = el.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!;
-    expect(off.right).toBeCloseTo(sendAll.getBoundingClientRect().right, 0);
+    const fire = el.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="fire-selected"]')!;
+    expect(off.right).toBeCloseTo(fire.getBoundingClientRect().right, 0);
+    expect(group(el).contains(el.shadowRoot!.querySelector('[data-draft-action="send-all"]'))).toBe(
+      false,
+    );
   });
 
   it.each([

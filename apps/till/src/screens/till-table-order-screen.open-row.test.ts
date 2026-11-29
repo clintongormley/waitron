@@ -117,7 +117,7 @@ it("opening another row closes the first", async () => {
 it("+ and − change the dish's count, its row's price and the order total at once, leaving the draft unsaved", async () => {
   const { el, draft } = await open();
   const total = () =>
-    el.shadowRoot!.querySelector("[data-order-total]")!.textContent!.replace(/\s/g, "");
+    el.shadowRoot!.querySelector("[data-pay-sheet] .foot-amount")!.textContent!.replace(/\s/g, "");
   const price = () => row(el, 0).querySelector(".row-price")!.textContent!.trim();
   expect(price()).toBe("€6.00");
   expect(total()).toBe("€9.00");
@@ -559,7 +559,8 @@ describe("opening a row near the window's foot", () => {
 
   it("where the box is taller than the list shows, its foot wins over its line", async () => {
     setLocale("es");
-    const { el, host } = await inWindow(844, 240);
+    // Tall enough to leave the order's foot a strip of list above it; the box is still taller.
+    const { el, host } = await inWindow(844, 340);
     await lastShowing(el, host, 8);
     await tapRow(el, 8);
     await scrollSettled(host);
@@ -602,7 +603,7 @@ describe("opening a row near the window's foot", () => {
       await settled(el);
       await resized(el);
       const docked = el.shadowRoot!.querySelector(".draft-bar")!.closest("[data-order-dock]");
-      expect(docked !== null).toBe(toWidth < toHeight);
+      expect(docked).not.toBeNull();
       host.scrollTop = 0;
       await scrollSettled(host);
       await lastShowing(el, host, 8);

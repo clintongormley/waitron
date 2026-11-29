@@ -695,7 +695,7 @@ describe("till-table-order-screen", () => {
     const { el } = await mount({ lines: [pendingLine, servedLine] });
     await openPartyMenu(el);
     // 2 × 1.50 + 1 × 1.50 = 4.50, summed at money scale from the locked unit prices.
-    expect(el.shadowRoot!.querySelector("[data-order-total]")!.textContent).toContain(
+    expect(el.shadowRoot!.querySelector("[data-pay-sheet] .foot-amount")!.textContent).toContain(
       formatMoney("4.50", currentLocale()),
     );
   });
@@ -737,8 +737,7 @@ describe("till-table-order-screen", () => {
     const { el } = await mount({ lines: [pendingLine], canSettle: false });
     await openPartyMenu(el);
     expect(el.shadowRoot!.querySelector("section.pay")).toBeNull();
-    // The total row stays visible — the waiter can see the tab total, just can't take payment.
-    expect(el.shadowRoot!.querySelector("[data-order-total]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-pay-sheet]")).toBeNull();
   });
 
   it("shows the pay section by default (canSettle unset ⇒ the counter/fixed till still pays)", async () => {
@@ -760,7 +759,7 @@ describe("till-table-order-screen", () => {
 
   it.each([
     { bill: "no lines", lines: [], variant: "secondary" },
-    { bill: "a line", lines: [pendingLine], variant: "primary" },
+    { bill: "a line", lines: [pendingLine], variant: "secondary" },
   ])("draws Pay $variant on a bill with $bill", async ({ lines, variant }) => {
     const { el } = await mount({ lines });
     expect(el.shadowRoot!.querySelector("[data-pay-sheet]")!.getAttribute("variant")).toBe(variant);
@@ -833,7 +832,7 @@ describe("till-table-order-screen", () => {
     expect(el.shadowRoot!.querySelector(".served")).toBeNull();
     const panel = await sentPanelFor(el);
     expect(panel.shadowRoot!.querySelector("[data-sent-panel]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-order-total]")!.textContent).toContain(
+    expect(el.shadowRoot!.querySelector("[data-pay-sheet] .foot-amount")!.textContent).toContain(
       formatMoney("0.00", currentLocale()),
     );
   });
@@ -1279,7 +1278,7 @@ describe("till-table-order-screen", () => {
         const { el } = await mount({ courses: serviceCourses, products: menu });
         await ring(el, [beer, "2"], [steak, "1"]);
         expect(actionKinds(el)).toEqual(["fire-selected", "send-all"]);
-        expect(draftAction(el, "send-all")!.textContent).toContain(t("table.draft_send_all"));
+        expect(draftAction(el, "send-all")!.textContent!.trim()).toBe("Send 3");
         expect(draftAction(el, "send-all")!.hasAttribute("disabled")).toBe(false);
         expect(draftAction(el, "fire-selected")!.textContent).toContain(t("table.group_fire"));
         expect(draftAction(el, "fire-selected")!.hasAttribute("disabled")).toBe(true);
@@ -1299,7 +1298,7 @@ describe("till-table-order-screen", () => {
         expect(pressed("Croquetas")).toBe("false");
         expect(pressed("Steak")).toBe("true");
         expect(actionKinds(el)).toEqual(["fire-selected", "send-all"]);
-        expect(draftAction(el, "send-all")!.textContent).toContain(t("table.draft_send_all"));
+        expect(draftAction(el, "send-all")!.textContent!.trim()).toBe("Send 4");
         expect(draftAction(el, "fire-selected")!.textContent).toContain(t("table.group_fire"));
         expect(draftAction(el, "fire-selected")!.hasAttribute("disabled")).toBe(false);
         await toggle(el, "Beer");
@@ -1925,11 +1924,11 @@ describe("till-table-order-screen", () => {
         );
     });
 
-    it("sits above the bill total and hides empty sent rows", async () => {
+    it("sits above Pay and its amount and hides empty sent rows", async () => {
       const { el, panel } = await mountSentGroups();
       const list = el.shadowRoot!.querySelector("[data-sent-orders]")!;
-      const total = el.shadowRoot!.querySelector("[data-order-total]");
-      expect(total, "the Sent/New order panel shows the bill total").not.toBeNull();
+      const total = el.shadowRoot!.querySelector("[data-pay-sheet] .foot-amount");
+      expect(total, "the order shows Pay with the bill's amount").not.toBeNull();
       expect(list.compareDocumentPosition(total!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(panel.shadowRoot!.querySelector("[data-sent-panel]")).not.toBeNull();
       el.groups = [];
@@ -5871,7 +5870,9 @@ describe("closed department ordering", () => {
       switchers[0]!.shadowRoot!.querySelector("dd")!.textContent!.replace(/\s+/g, " ").trim(),
     ).toBe("Closed no period on");
     expect(draft.lines.map((line) => [line.product.id, line.quantity])).toEqual([["cafe", "2"]]);
-    expect(el.shadowRoot!.querySelector("[data-view=order]")).not.toBeNull();
+    expect(
+      el.shadowRoot!.querySelector('[data-view=order], [data-order-foot-bar] [data-foot="menu"]'),
+    ).not.toBeNull();
     expect(el.lines.map((line) => line.id)).toEqual(["line-1"]);
   });
 });

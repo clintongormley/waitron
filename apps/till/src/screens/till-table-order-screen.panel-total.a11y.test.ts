@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
-import { setLocale, t } from "../i18n/t.js";
+import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
@@ -84,16 +84,14 @@ describe.each(["en", "es"] as const)("bill panel total in %s", (locale) => {
         if (width < 1280) await showView(el, "order");
         const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
         await panel.updateComplete;
-        const total = el.shadowRoot!.querySelector<HTMLElement>("[data-order-total]")!;
+        const total = el.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet] .foot-amount")!;
         expect(total.textContent!.trim()).toBe(locale === "en" ? "€16.50" : "16,50 €");
         expect(total.checkVisibility()).toBe(true);
         expect(total.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
         expect(total.getBoundingClientRect().right).toBeLessThanOrEqual(width);
-        const summary = el.shadowRoot!.querySelector<HTMLElement>("[data-order-summary]")!;
-        expect(summary.textContent).toContain(t("label.total"));
         const newOrder = el.shadowRoot!.querySelector("[data-round-controls]")!;
         expect(
-          newOrder.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING,
+          newOrder.compareDocumentPosition(total) & Node.DOCUMENT_POSITION_FOLLOWING,
         ).toBeTruthy();
         const companion = panel.shadowRoot!.querySelector("[data-companion=other]")!;
         expect(

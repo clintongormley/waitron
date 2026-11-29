@@ -110,7 +110,7 @@ function drawnFaded(part: Element): boolean {
 }
 
 describe("till-table-order-screen: the unsent order's action bar stays in the window", () => {
-  it("keeps Send all on screen without scrolling at 1024 × 768, with a long order beside the menu", async () => {
+  it("keeps the foot's Send on screen without scrolling at 1024 × 768, with a long order beside the menu", async () => {
     const { el, host } = await orderedInWindow(1024, 768);
     await linesRendered(el);
     // The last tap's smooth reveal of the newest line scrolls the window; it ends before the
@@ -124,7 +124,7 @@ describe("till-table-order-screen: the unsent order's action bar stays in the wi
     expectInside(el.shadowRoot!.querySelector('[data-draft-action="send-all"]')!, host);
   });
 
-  it("keeps Send all on screen without scrolling on the phone's Order view, with a long order", async () => {
+  it("keeps the foot's Send on screen without scrolling on the phone's Order view, with a long order", async () => {
     const { el, host } = await orderedInWindow(390, 700);
     await showView(el, "order", { scripted: true });
     await linesRendered(el);
@@ -134,7 +134,7 @@ describe("till-table-order-screen: the unsent order's action bar stays in the wi
     expectInside(el.shadowRoot!.querySelector('[data-draft-action="send-all"]')!, host);
   });
 
-  it("keeps Send all on screen at 1024 × 768 with twenty sent dishes listed above a short order", async () => {
+  it("keeps the foot's Send on screen at 1024 × 768 with twenty sent dishes listed above a short order", async () => {
     const { el, host } = await orderedInWindow(
       1024,
       768,
@@ -149,7 +149,7 @@ describe("till-table-order-screen: the unsent order's action bar stays in the wi
     expectInside(el.shadowRoot!.querySelector('[data-draft-action="send-all"]')!, host);
   });
 
-  it("keeps Send all on screen on the phone's Order view with twenty sent dishes listed above a short order", async () => {
+  it("keeps the foot's Send on screen on the phone's Order view with twenty sent dishes listed above a short order", async () => {
     const { el, host } = await orderedInWindow(
       390,
       700,
@@ -250,6 +250,8 @@ describe("till-table-order-screen: the unsent order's action bar under the shell
       const sendAll = screen.shadowRoot!.querySelector<HTMLElement>(
         '[data-draft-action="send-all"]',
       )!;
+      // The screenshot scrolls the region into view; scrolled first, the point read is still Send's.
+      area.parentElement!.scrollIntoView({ block: "start" });
       const box = sendAll.getBoundingClientRect();
       // Inside the button's padding, clear of its words.
       const point = { x: box.left + 4, y: box.top + box.height / 2 };
@@ -375,26 +377,26 @@ const shortPhoneBill: Partial<TillTableOrderScreen> = {
   billBalance: footerBalance,
 };
 
-/** As Order opens: the switch and the first sent heading show above the bar. Then, at the top,
- * the middle and the end of the scroll: Move to…, Fire and Send all lie wholly in the window,
- * above the foot. */
+/** As Order opens: the order's top and the first sent heading show above the bar. Then, at the
+ * top, the middle and the end of the scroll: Move to… and Fire lie wholly in the window, above the
+ * foot, and Send lies wholly in the window in it. */
 async function expectBarWholeAboveFoot(el: TillTableOrderScreen, host: HTMLElement) {
   const root = el.shadowRoot!;
   const area = host.getBoundingClientRect();
   const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
   const expectBarAboveFoot = (at: string) => {
-    const foot = box("[data-order-foot]");
+    const foot = box("[data-order-foot-bar]");
     expect(foot.bottom, at).toBeLessThanOrEqual(area.bottom + 1);
-    for (const part of [
-      "[data-draft-move]",
-      '[data-draft-action="fire-selected"]',
-      '[data-draft-action="send-all"]',
-    ]) {
+    for (const part of ["[data-draft-move]", '[data-draft-action="fire-selected"]']) {
       const button = box(part);
       expect(button.height, `${part} ${at}`).toBeGreaterThan(0);
       expect(button.top, `${part} ${at}`).toBeGreaterThanOrEqual(area.top);
       expect(button.bottom, `${part} ${at}`).toBeLessThanOrEqual(foot.top + 1);
     }
+    const send = box('[data-draft-action="send-all"]');
+    expect(send.height, `Send ${at}`).toBeGreaterThan(0);
+    expect(send.top, `Send ${at}`).toBeGreaterThanOrEqual(foot.top - 1);
+    expect(send.bottom, `Send ${at}`).toBeLessThanOrEqual(area.bottom + 1);
   };
 
   expectBarAboveFoot("on opening");
@@ -404,14 +406,12 @@ async function expectBarWholeAboveFoot(el: TillTableOrderScreen, host: HTMLEleme
     .querySelector<TillSentOrders>("till-sent-orders")!
     .shadowRoot!.querySelector("[data-sent-section] wt-course-heading")!
     .getBoundingClientRect();
-  for (const [above, shown] of [
-    ["[data-view-switch]", box("[data-view-switch]")],
-    ["first sent heading", firstHeading],
-  ] as const) {
-    expect(shown.height, above).toBeGreaterThan(0);
-    expect(shown.top, above).toBeGreaterThanOrEqual(area.top);
-    expect(shown.bottom, above).toBeLessThanOrEqual(box(".draft-bar").top + 1);
-  }
+  const orderTop = box("[data-draft-pane]").top;
+  expect(orderTop, "the order's top").toBeGreaterThanOrEqual(area.top - 1);
+  expect(orderTop, "the order's top").toBeLessThanOrEqual(area.top + 1);
+  expect(firstHeading.height, "first sent heading").toBeGreaterThan(0);
+  expect(firstHeading.top, "first sent heading").toBeGreaterThanOrEqual(area.top);
+  expect(firstHeading.bottom, "first sent heading").toBeLessThanOrEqual(box(".draft-bar").top + 1);
 
   expect(host.scrollHeight).toBeGreaterThan(host.clientHeight);
   const end = host.scrollHeight - host.clientHeight;
@@ -422,18 +422,19 @@ async function expectBarWholeAboveFoot(el: TillTableOrderScreen, host: HTMLEleme
   }
 }
 
-describe("till-table-order-screen: the fixed foot on a handheld", () => {
-  it("a handheld's Order foot: only Total, Still to pay and Pay stay in the window over a long Order", async () => {
+describe("till-table-order-screen: the order foot over a long bill", () => {
+  it("on a handheld, the foot sits in the window at the bottom of the dock with Pay, and the rest of the pay section stays outside it, above", async () => {
     const { el, host } = await longBill({ handheld: true });
     const root = el.shadowRoot!;
-    const foot = root.querySelector<HTMLElement>("[data-order-foot]")!;
+    const foot = root.querySelector<HTMLElement>("[data-order-foot-bar]")!;
     const box = foot.getBoundingClientRect();
     const area = host.getBoundingClientRect();
+    const dock = root.querySelector("[data-order-dock]")!.getBoundingClientRect();
 
     expect(box.top).toBeGreaterThanOrEqual(area.top);
-    expect(Math.abs(box.bottom - area.bottom)).toBeLessThanOrEqual(1);
-    for (const kept of ["[data-order-total]", "[data-party-outstanding]", "[data-pay-sheet]"])
-      expect(foot.querySelector(kept)).not.toBeNull();
+    expect(Math.abs(dock.bottom - area.bottom)).toBeLessThanOrEqual(1);
+    expect(dock.top).toBeLessThanOrEqual(box.top);
+    expect(foot.querySelector("[data-pay-sheet]")).not.toBeNull();
     for (const before of [
       "[data-choose-bill-invoice]",
       "[data-choose-bill-language]",
@@ -449,27 +450,28 @@ describe("till-table-order-screen: the fixed foot on a handheld", () => {
     }
   });
 
-  it("a handheld's Order foot: Send all rides just above the foot", async () => {
+  it("on a handheld, the draft bar rides just above the foot", async () => {
     const { el } = await longBill({ handheld: true });
-    const foot = el.shadowRoot!.querySelector("[data-order-foot]")!.getBoundingClientRect();
+    const foot = el.shadowRoot!.querySelector("[data-order-foot-bar]")!.getBoundingClientRect();
     const bar = el.shadowRoot!.querySelector(".draft-bar")!.getBoundingClientRect();
 
     expect(bar.height).toBeGreaterThan(0);
     expect(Math.abs(bar.bottom - foot.top)).toBeLessThanOrEqual(1);
   });
 
-  it("a handheld's Order foot: the quiet sentence shows inside the foot", async () => {
+  it("on a handheld, the quiet sentence shows just above the foot, in the dock", async () => {
     const { el, host } = await longBill({ handheld: true });
     const root = el.shadowRoot!;
     await userEvent.click(root.querySelector<HTMLElement>("[data-pay-sheet]")!);
     const alert = await vi.waitFor(() => root.querySelector("[data-pay-unsent]")!);
     await resized(el);
 
-    expect(root.querySelector("[data-order-foot]")!.contains(alert)).toBe(true);
+    expect(root.querySelector("[data-order-dock]")!.contains(alert)).toBe(true);
+    expect(alert.nextElementSibling!.matches("[data-order-foot-bar]")).toBe(true);
     expectInside(alert, host);
   });
 
-  it("a handheld's Order foot: a till below 720 px, and a handheld drawing the whole tender, keep today's foot", async () => {
+  it("a till below 720 px draws Pay in the foot, and a handheld drawing the whole tender draws no Pay and keeps the tender in the bill's actions", async () => {
     // Not part-paid, so the till draws the tender rather than Pay the rest.
     const bills = [footerBill];
     for (const over of [
@@ -491,24 +493,29 @@ describe("till-table-order-screen: the fixed foot on a handheld", () => {
         root.querySelector(
           over.handheld
             ? "[data-bill-actions] till-tender-pay"
-            : "[data-bill-actions] [data-pay-sheet]",
+            : "[data-order-foot-bar] [data-pay-sheet]",
         ),
         JSON.stringify(over),
       ).not.toBeNull();
-      expect(root.querySelector("[data-order-foot]"), JSON.stringify(over)).toBeNull();
+      expect(root.querySelectorAll("[data-pay-sheet]"), JSON.stringify(over)).toHaveLength(
+        over.handheld ? 0 : 1,
+      );
       cleanupWidgets();
     }
   });
 
-  it("Send all goes when the New order is empty, and a till keeps it", async () => {
+  it("with the New order emptied, a handheld keeps only the foot's Send, disabled, and no draft bar; a till keeps its two draft actions, both disabled", async () => {
     const { el } = await longBill({ handheld: true });
     const root = el.shadowRoot!;
     expect(root.querySelector("[data-draft-action]")).not.toBeNull();
     el.draftStore!.clear();
     await resized(el);
 
-    expect(root.querySelector("[data-draft-action]")).toBeNull();
-    expect(root.querySelector("[data-order-foot]")).not.toBeNull();
+    const left = [...root.querySelectorAll("[data-draft-action]")];
+    expect(left.map((action) => action.getAttribute("data-draft-action"))).toEqual(["send-all"]);
+    expect(left[0]!.hasAttribute("disabled")).toBe(true);
+    expect(root.querySelector(".draft-bar")).toBeNull();
+    expect(root.querySelector("[data-order-foot-bar]")).not.toBeNull();
     cleanupWidgets();
 
     const till = (await longBill({ handheld: false })).el;
@@ -519,7 +526,7 @@ describe("till-table-order-screen: the fixed foot on a handheld", () => {
     for (const action of actions) expect(action.hasAttribute("disabled")).toBe(true);
   });
 
-  it("on a short phone, Move to…, Fire and Send all stay whole above the foot, on opening Order and wherever it is scrolled", async () => {
+  it("on a short phone, Move to… and Fire stay whole above the foot and the foot's Send whole in it, on opening Order and wherever it is scrolled", async () => {
     const { el, host } = await orderedInWindow(
       390,
       shortPhoneArea,
@@ -582,7 +589,7 @@ describe("till-table-order-screen: the fixed foot on a handheld", () => {
     await linesRendered(el);
     host.scrollTop = 0;
     await resized(el);
-    expect(el.shadowRoot!.querySelector("[data-order-foot]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-order-foot-bar]")).not.toBeNull();
 
     await tap(el, dishes.at(-1)!.name);
     await linesRendered(el);

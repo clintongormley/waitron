@@ -104,14 +104,9 @@ describe("the bill actions below Sent and New order", () => {
       expect(footer).not.toBeNull();
       expect(footer!.checkVisibility()).toBe(true);
       expect(q(el, "[data-drawer]")).toBeNull();
-      const summary = q(el, "[data-order-summary]")!;
       const pay = q(el, "[data-pay-sheet]")!;
-      expect(summary).not.toBeNull();
-      expect(pay).not.toBeNull();
-      expect(summary.textContent).toContain("€10.00");
-      expect(
-        summary.compareDocumentPosition(footer!) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
+      expect(pay.closest("[data-order-dock]")).not.toBeNull();
+      expect(pay.textContent).toContain("€10.00");
       expect(pay.checkVisibility()).toBe(true);
       expect(footer!.querySelector("[data-discount-bill]")).toBeNull();
       await openTableMenu(el);
@@ -128,7 +123,7 @@ describe("the bill actions below Sent and New order", () => {
     const { el } = await mountFooter({ draftStore: draft });
     await resized(el);
     expect(q(el, "[data-bill-actions]")).not.toBeNull();
-    expect(q(el, "[data-order-total]")!.textContent!.trim()).toBe("€16.00");
+    expect(q(el, "[data-pay-sheet] .foot-amount")!.textContent!.trim()).toBe("€16.00");
     const events = capture(el, "adjust");
     await openTableMenu(el);
     await userEvent.click(q(el, "[data-table-menu] [data-discount-bill]")!);
@@ -147,14 +142,14 @@ describe("the bill actions below Sent and New order", () => {
     expect(events[0]!.bubbles && events[0]!.composed).toBe(true);
   });
 
-  it("offers no payment when this device cannot settle, while retaining Discount and the total", async () => {
+  it("offers no payment when this device cannot settle, while retaining Discount", async () => {
     const { el } = await mountFooter({ canSettle: false });
     await resized(el);
     expect(q(el, "[data-bill-actions]")).not.toBeNull();
     expect(q(el, "till-tender-pay, .pay, [data-open-bill-pay]")).toBeNull();
     await openTableMenu(el);
     expect(q(el, "[data-table-menu] [data-discount-bill]")!.checkVisibility()).toBe(true);
-    expect(q(el, "[data-order-total]")!.textContent!.trim()).toBe("€10.00");
+    expect(q(el, "[data-pay-sheet]")).toBeNull();
   });
 
   it.each(["settled", "abandoned"] as const)(
@@ -326,16 +321,15 @@ describe("A803 no tab panel", () => {
     expect(q(el, ".drawer-handle, .badge, [data-drawer]")).toBeNull();
   });
 
-  it("shows this bill's total, then what is still to pay at the whole table", async () => {
+  it("shows this bill's amount on Pay, and what is still to pay at the whole table above the bill actions", async () => {
     const { el } = await mountFooter(twoBills);
     await resized(el);
-    const total = q(el, "[data-order-total]")!;
+    const total = q(el, "[data-pay-sheet] .foot-amount")!;
     const still = q(el, "[data-party-outstanding]")!;
     expect(total.textContent!.trim()).toBe("€10.00");
     expect(still.checkVisibility()).toBe(true);
     expect(still.textContent!.trim()).toBe("€38.50");
     expect(q(el, "[data-party-outstanding-row]")!.textContent).toContain(t("table.still_to_pay"));
-    expect(total.compareDocumentPosition(still) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(
       still.compareDocumentPosition(q(el, "[data-bill-actions]")!) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -345,26 +339,26 @@ describe("A803 no tab panel", () => {
   // The till reads no lines for a bill that is not open (`tab.not_open`), so the bills read is
   // all it has of this bill's total.
   it.each([
-    ["presented", { status: "placed", outstanding: "7.80" }],
-    ["paid", { status: "settled", outstanding: "0.00" }],
+    ["presented", { status: "placed", outstanding: "7.80" }, "€7.80"],
+    ["paid", { status: "settled", outstanding: "0.00" }, null],
   ] as const)(
-    "shows a %s bill's own total, read with no lines, beside what the table still owes",
-    async (_, state) => {
+    "shows a %s bill's own amount on Pay, read with no lines, and no table still-to-pay for one bill",
+    async (_, state, pay) => {
       const { el } = await mountFooter({
         party: { ...footerParty, outstanding: "7.80" },
         bills: [{ ...footerBill, ...state, total: "7.80" }],
         lines: [],
       });
       await resized(el);
-      expect(q(el, "[data-order-total]")!.textContent!.trim()).toBe("€7.80");
-      expect(q(el, "[data-party-outstanding]")!.textContent!.trim()).toBe("€7.80");
+      expect(q(el, "[data-pay-sheet] .foot-amount")?.textContent?.trim() ?? null).toBe(pay);
+      expect(q(el, "[data-party-outstanding]")).toBeNull();
     },
   );
 
   it("shows no table still-to-pay for an order that belongs to no party", async () => {
     const { el } = await mountFooter({ party: null, bills: [] });
     await resized(el);
-    expect(q(el, "[data-order-total]")).not.toBeNull();
+    expect(q(el, "[data-pay-sheet] .foot-amount")).not.toBeNull();
     expect(q(el, "[data-party-outstanding]")).toBeNull();
   });
 
@@ -396,6 +390,9 @@ describe("A803 no tab panel", () => {
           return box.top >= 0 && box.bottom <= innerHeight;
         })
         .toBe(true);
+      expect(refusal.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        q(el, "[data-order-dock]")!.getBoundingClientRect().top,
+      );
       expect(
         refusal.compareDocumentPosition(q(el, "[data-order-summary]")!) &
           Node.DOCUMENT_POSITION_FOLLOWING,
@@ -472,15 +469,15 @@ describe("A803 pay scope", () => {
     return draft;
   };
 
-  /** What the foot draws, in screen order, outside the ⋮; the pay card's own buttons by class. */
+  /** What the pay section and the foot's Pay draw, in screen order, outside the ⋮; the pay card's own buttons by class. */
   async function footParts(el: TillTableOrderScreen): Promise<string[]> {
     const tender = el.shadowRoot!.querySelector<TillTenderPay>("till-tender-pay");
     await tender?.updateComplete;
     const nodes = el.shadowRoot!.querySelectorAll<HTMLElement>(
-      "[data-order-total], [data-party-outstanding-row], [data-bill-payments] > .amount, [data-bill-actions] till-tender-pay, [data-bill-actions] wt-button",
+      "[data-party-outstanding-row], [data-bill-payments] > .amount, [data-bill-actions] till-tender-pay, [data-bill-actions] wt-button, [data-order-foot-bar] [data-pay-sheet]",
     );
     return [...nodes].flatMap((node) => {
-      if (node.matches("[data-order-total]")) return ["total"];
+      if (node.matches("[data-order-foot-bar] *")) return ["foot pay"];
       if (node.matches("[data-party-outstanding-row]")) return ["table still to pay"];
       if (node.matches(".amount")) return ["bill still to pay"];
       if (node.localName === "till-tender-pay")
@@ -495,14 +492,13 @@ describe("A803 pay scope", () => {
     });
   }
 
-  it("draws, for an open owing bill, the totals, then Pay and this bill's Full invoice", async () => {
+  it("draws, for an open owing bill, what the table still owes, this bill's Full invoice, then Pay in the foot", async () => {
     const { el } = await mountFooter(twoBills);
     await resized(el);
     expect(await footParts(el)).toEqual([
-      "total",
       "table still to pay",
-      "data-pay-sheet",
       "data-choose-bill-invoice",
+      "foot pay",
     ]);
     expect(q(el, "[data-discount-bill]:not([data-table-menu] *)")).toBeNull();
   });
@@ -511,34 +507,31 @@ describe("A803 pay scope", () => {
     const { el } = await mountFooter({ ...twoBills, receiptLanguages: ["es-ES", "en-GB"] });
     await resized(el);
     expect(await footParts(el)).toEqual([
-      "total",
       "table still to pay",
-      "data-pay-sheet",
       "data-choose-bill-invoice",
       "data-choose-bill-language",
+      "foot pay",
     ]);
   });
 
-  it("draws, for a part-paid bill, the totals, what it still owes, Pay and its choices", async () => {
+  it("draws, for a part-paid bill, what the table and the bill still owe, its choices, then Pay", async () => {
     const { el } = await mountFooter(partPaid);
     await resized(el);
     expect(await footParts(el)).toEqual([
-      "total",
       "table still to pay",
       "bill still to pay",
-      "data-pay-sheet",
       "data-choose-bill-invoice",
+      "foot pay",
     ]);
   });
 
-  it("draws, on a handheld, the totals, one Pay and the bill's choices", async () => {
+  it("draws, on a handheld, what the table still owes, the bill's choices and one Pay", async () => {
     const { el } = await mountFooter({ ...twoBills, handheld: true });
     await resized(el);
     expect(await footParts(el)).toEqual([
-      "total",
       "table still to pay",
-      "data-pay-sheet",
       "data-choose-bill-invoice",
+      "foot pay",
     ]);
   });
 
@@ -631,7 +624,7 @@ describe("A803 pay scope", () => {
         expect(box.top).toBeGreaterThanOrEqual(0);
         expect(Math.floor(box.bottom)).toBeLessThanOrEqual(innerHeight);
         expect(alert.textContent!.trim()).toBe(text);
-        expect(alert.closest(".pay")).not.toBeNull();
+        expect(alert.closest("[data-order-dock]")).not.toBeNull();
         const tender = el.shadowRoot!.querySelector<TillTenderPay>("till-tender-pay");
         await tender?.updateComplete;
         if (tender) expect(tender.shadowRoot!.querySelector(".pay-card")).not.toBeNull();
@@ -684,21 +677,21 @@ describe("A803 pay scope", () => {
       expect(q(el, '[data-take-over="d-ana"]')!.checkVisibility()).toBe(true);
     });
 
-    it("is not quiet when the unsent dishes are on Bill 2 only", async () => {
+    it("starts a payment from Pay when the unsent dishes are on Bill 2 only", async () => {
       const { el } = await mountFooter({
         ...twoBills,
         party: { ...twoBills.party, unsentDrafts: [unsentDraft("wo-5")] },
       });
       await resized(el);
       const pay = q(el, "[data-pay-sheet]")!;
-      expect(pay.getAttribute("variant")).toBe("primary");
+      expect(pay.getAttribute("variant")).toBe("secondary");
       const payments = capture(el, "bill-pay");
       await userEvent.click(pay);
       expect(payments).toHaveLength(1);
       expect(q(el, "[data-pay-unsent]")).toBeNull();
     });
 
-    it("is not quiet for a handheld's unanswered whole payment of a presented bill, which it recovers", async () => {
+    it("lets a handheld's Pay reopen its unanswered whole payment of a presented bill, with no send-first sentence", async () => {
       const { el } = await mountFooter({
         ...twoBills,
         handheld: true,
@@ -714,7 +707,7 @@ describe("A803 pay scope", () => {
       await resized(el);
       const presented = capture(el, "pay-presented");
       const pay = q(el, "[data-pay-sheet]")!;
-      expect(pay.getAttribute("variant")).toBe("primary");
+      expect(pay.getAttribute("variant")).toBe("secondary");
       await userEvent.click(pay);
       expect(presented.map((event) => event.detail)).toEqual([{ workingOrderId: "wo-4" }]);
       expect(q(el, "[data-pay-unsent]")).toBeNull();
@@ -729,7 +722,7 @@ describe("A803 pay scope", () => {
       await resized(el);
       const payments = capture(el, "bill-pay");
       await userEvent.click(q(el, "[data-pay-sheet]")!);
-      expect(q(el, "[data-pay-sheet]")!.getAttribute("variant")).toBe("primary");
+      expect(q(el, "[data-pay-sheet]")!.getAttribute("variant")).toBe("secondary");
       expect(q(el, "[data-pay-unsent]")).toBeNull();
       expect(payments.map((event) => event.detail.way)).toEqual(["whole"]);
     });
@@ -743,7 +736,7 @@ describe("A803 pay scope", () => {
       await resized(el);
       const payments = capture(el, "bill-pay");
       const rest = q(el, "[data-pay-sheet]")!;
-      expect(rest.getAttribute("variant")).toBe("primary");
+      expect(rest.getAttribute("variant")).toBe("secondary");
       await userEvent.click(rest);
       await el.updateComplete;
       expect(payments.map((event) => [event.detail.way, event.detail.amount])).toEqual([
@@ -769,7 +762,7 @@ describe("A803 pay scope", () => {
         await showFoot(el);
         const sent = capture(el, event);
         const pay = q(el, "[data-pay-sheet]")!;
-        expect(pay.getAttribute("variant")).toBe("primary");
+        expect(pay.getAttribute("variant")).toBe("secondary");
         await userEvent.click(pay);
         await el.updateComplete;
         expect(sent).toHaveLength(1);
@@ -802,7 +795,7 @@ describe("A803 pay scope", () => {
 
     async function expectPayable(el: TillTableOrderScreen): Promise<void> {
       const pay = q(el, "[data-pay-sheet]")!;
-      expect(pay.getAttribute("variant")).toBe("primary");
+      expect(pay.getAttribute("variant")).toBe("secondary");
       const payments = capture(el, "bill-pay");
       await userEvent.click(pay);
       await el.updateComplete;
@@ -810,7 +803,7 @@ describe("A803 pay scope", () => {
       expect(q(el, "[data-pay-unsent]")).toBeNull();
     }
 
-    it("is not quiet for an unsent-draft entry of this bill when no draft of it with dishes is on the screen", async () => {
+    it("starts a payment from Pay for an unsent-draft entry of this bill when no draft of it with dishes is on the screen", async () => {
       const { el } = await mountFooter({
         ...twoBills,
         party: { ...twoBills.party, unsentDrafts: [unsentDraft("wo-4")] },
@@ -820,7 +813,7 @@ describe("A803 pay scope", () => {
       await expectPayable(el);
     });
 
-    it("stops being quiet, and clears the sentence, when the other person's draft is read again without dishes", async () => {
+    it("clears the sentence, and Pay starts a payment, when the other person's draft is read again without dishes", async () => {
       const { el } = await mountFooter({ ...twoBills, otherDrafts: [othersDraft()] });
       await resized(el);
       await userEvent.click((await payButtons(el))()[0]!);
@@ -832,7 +825,7 @@ describe("A803 pay scope", () => {
       await expectPayable(el);
     });
 
-    it("is not quiet while the bill's draft could not be read, as no unsent dish is on the screen to act on", async () => {
+    it("starts a payment from Pay while the bill's draft could not be read, as no unsent dish is on the screen to act on", async () => {
       const { el } = await mountFooter({
         ...twoBills,
         draftStore: null,
@@ -879,7 +872,7 @@ describe("A803 pay scope", () => {
       draft.clear();
       await el.updateComplete;
       expect(q(el, "[data-pay-unsent]")).toBeNull();
-      expect(q(el, "[data-pay-sheet]")!.getAttribute("variant")).toBe("primary");
+      expect(q(el, "[data-pay-sheet]")!.getAttribute("variant")).toBe("secondary");
     });
   });
 });

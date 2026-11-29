@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   floorPartyBills,
+  partyBillOf,
   cleanupWidgets,
   draftServer,
   mountWidget,
@@ -12,6 +13,7 @@ import {
   resetPage,
   type DraftServer,
 } from "./widgets/test-helpers.js";
+import { shownView } from "./screens/till-table-order-screen.test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { setLocale } from "./i18n/t.js";
 import { DRAFT_SAVE_DELAY_MS } from "./state/draft-sync.js";
@@ -419,10 +421,11 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     height: number,
     sendAll: string,
     beforeSend: () => void = () => {},
+    overrides: Record<string, unknown> = {},
   ) {
     await pageAt(width, height);
     server = draftServer(() => ({ tabId: "wo-9", revision: 4, groups: [] }));
-    const { el } = await mountApp({}, formFactor);
+    const { el } = await mountApp(overrides, formFactor);
     Object.assign(api, answeredPartyAllergy(el));
     await openTable(el, "t9");
     await tap(el, "Beer");
@@ -447,11 +450,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
       expect(api.submitDraft).toHaveBeenCalledTimes(1);
       expect(activeScreen(el)).toBe("order");
       expect(tableOrder(el)?.checkVisibility()).toBe(true);
-      expect(
-        tableOrder(el)!
-          .shadowRoot!.querySelector("[data-view=order]")!
-          .getAttribute("aria-pressed"),
-      ).toBe("true");
+      expect(shownView(tableOrder(el)!)).toBe("order");
       expect(barButton(el, "t9").getAttribute("aria-selected")).toBe("true");
       expect(bar(el)).toEqual(["Floor", "[T9]"]);
     } finally {
@@ -461,10 +460,26 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
 
   it("after sending everything, a phone's Still to pay at this table shows the floor's new figure", async () => {
     try {
-      const el = await sendAllFromT9(phone, 390, 844, '[data-draft-action="send-all"]', () => {
-        const sent = { ...table9.party!, revision: 12, outstanding: "84.20" };
-        api.getTablesState!.mockResolvedValue([table4, table("t9", "T9", sent)]);
-      });
+      // Two other bills owe money, so Still to pay shows.
+      const owing = (partyId: string, id: string, at: number) =>
+        partyBillOf(partyId, id, at, { outstanding: "5.00" });
+      const el = await sendAllFromT9(
+        phone,
+        390,
+        844,
+        '[data-draft-action="send-all"]',
+        () => {
+          const sent = { ...table9.party!, revision: 12, outstanding: "84.20" };
+          api.getTablesState!.mockResolvedValue([table4, table("t9", "T9", sent)]);
+        },
+        {
+          getPartyBills: vi.fn(async (partyId: string) => [
+            partyBillOf(partyId, "wo-9", 1),
+            owing(partyId, "wo-10", 2),
+            owing(partyId, "wo-11", 3),
+          ]),
+        },
+      );
       const outstanding = () =>
         tableOrder(el)!.shadowRoot!.querySelector("[data-party-outstanding]")!.textContent!.trim();
       await vi.waitFor(() => expect(outstanding()).toBe("€84.20"));

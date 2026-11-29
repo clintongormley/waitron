@@ -12,10 +12,8 @@ import {
   type TableSetMenuBill,
 } from "../state/table-set-menu-bill.js";
 import {
-  setMenuSend,
   tableSetMenuRows,
   tableSetMenuSwitch,
-  tableOrderViewSwitch,
   tableSetMenuViewStyles,
 } from "./table-set-menu-views.js";
 import {
@@ -189,6 +187,12 @@ import {
   tabLineGross,
 } from "../state/adjust-target.js";
 import { openBillTotal } from "../state/bill-total.js";
+import {
+  footPayAmount,
+  stillToPayShows,
+  tableStillToPay,
+  unsentLines,
+} from "../state/foot-amounts.js";
 import { lineTotal, priceWasStyles } from "../widgets/price-was.js";
 import { orderLayoutStyles } from "./table-order-layout.js";
 import "../widgets/party-name-dialog.js";
@@ -224,7 +228,6 @@ import type { Place } from "../state/draft-place.js";
 import {
   draftLayout,
   fireGroups,
-  panelTotal,
   sendAllGroups,
   type LayoutGroup,
   type SubmitGroup,
@@ -292,7 +295,8 @@ import {
   billControlStyles,
   billSwitcher,
 } from "./table-bill-controls.js";
-import { barHolder, barSize, dockSize } from "./table-order-footer-size.js";
+import { dockSize } from "./table-order-footer-size.js";
+import { orderFootStyles, renderOrderFoot } from "../widgets/order-foot.js";
 import { tablePartyMenu, tablePartyMenuStyles, type TablePartyAction } from "./table-party-menu.js";
 import {
   beingPaidNotice,
@@ -713,6 +717,7 @@ export class TillTableOrderScreen extends LitElement {
 
   static override styles = [
     orderLayoutStyles,
+    orderFootStyles,
     priceWasStyles,
     billControlStyles,
     tableSetMenuViewStyles,
@@ -790,7 +795,9 @@ export class TillTableOrderScreen extends LitElement {
       /* Isolated so nothing raised inside the screen, the draft bar included, paints over an overlay
          the shell lays over it. */
       :host {
-        display: block;
+        display: flex;
+        flex-direction: column;
+        min-height: 100%;
         isolation: isolate;
       }
 
@@ -806,7 +813,7 @@ export class TillTableOrderScreen extends LitElement {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-4);
-        min-height: 100%;
+        flex: 1 0 auto;
         padding: var(--wt-space-4);
       }
 
@@ -882,6 +889,7 @@ export class TillTableOrderScreen extends LitElement {
 
       .layout {
         display: flex;
+        flex: 1 0 auto;
         flex-wrap: wrap;
         align-items: flex-start;
         gap: var(--wt-space-4);
@@ -990,6 +998,7 @@ export class TillTableOrderScreen extends LitElement {
         padding: var(--wt-space-2) var(--wt-space-3);
         border: 1px solid var(--wt-color-danger);
         border-radius: var(--wt-radius-md);
+        scroll-margin-block-end: calc(var(--order-dock-size, 0px) + var(--wt-space-2));
       }
 
       .bill-printed {
@@ -1114,13 +1123,6 @@ export class TillTableOrderScreen extends LitElement {
         background: var(--wt-color-bg);
       }
 
-      /* Out to the divider, like the sent part above it, so the column keeps one left edge. */
-      .side-by-side .draft-bar {
-        margin-inline-start: calc(-1 * var(--wt-space-4));
-        padding-inline-start: var(--wt-space-4);
-        background: var(--wt-color-surface);
-      }
-
       .draft-actions,
       .draft-edits,
       .destination {
@@ -1217,15 +1219,6 @@ export class TillTableOrderScreen extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
 
-      .view-switch {
-        display: flex;
-        gap: var(--wt-space-2);
-      }
-
-      .view-switch .option {
-        flex: 1 1 0;
-      }
-
       /* A draft being sent takes no edit until the answer comes back; the status line says why.
          The order's wrapper draws no box, so its parts are faded one by one, and the bar's contents
          rather than the bar so the lines it covers do not show through it. */
@@ -1241,22 +1234,6 @@ export class TillTableOrderScreen extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
 
-      /* A child of the screen, not of the order pane: a sticky box cannot rise above the top of
-         its parent, and on a short phone the pane starts too low for the bar and the foot to fit
-         under it. */
-      .order-dock {
-        display: flex;
-        flex-direction: column;
-        position: sticky;
-        bottom: 0;
-        z-index: 1;
-        background: var(--wt-color-bg);
-      }
-
-      .order-dock[hidden] {
-        display: none;
-      }
-
       .order-dock .draft-bar {
         position: static;
       }
@@ -1265,41 +1242,22 @@ export class TillTableOrderScreen extends LitElement {
         opacity: var(--wt-opacity-disabled);
       }
 
-      .order-foot {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-2);
-        padding-block: var(--wt-space-2);
-        border-block-start: 1px solid var(--wt-color-border);
-      }
-
-      .order-foot > .total-row {
-        border-top: none;
-        padding-top: 0;
-      }
-
       /* A line revealed at the scroll area's foot stops above the stuck bar rather than under it.
          The bar's height depends on how its buttons lay out, so the screen measures it. */
       .round-bar till-basket::part(entry) {
-        scroll-margin-block-end: calc(var(--draft-bar-size, 0px) + var(--order-dock-size, 0px));
+        scroll-margin-block-end: var(--order-dock-size, 0px);
       }
       /* An opened row's box keeps a space clear above the bar. */
       .round-bar till-basket::part(opened-entry) {
-        scroll-margin-block-end: calc(
-          var(--draft-bar-size, 0px) + var(--order-dock-size, 0px) + var(--wt-space-2)
-        );
+        scroll-margin-block-end: calc(var(--order-dock-size, 0px) + var(--wt-space-2));
       }
 
       till-sent-orders::part(opened-row) {
-        scroll-margin-block-end: calc(
-          var(--draft-bar-size, 0px) + var(--order-dock-size, 0px) + var(--wt-space-2)
-        );
+        scroll-margin-block-end: calc(var(--order-dock-size, 0px) + var(--wt-space-2));
       }
       /* Less than the box's, so on a sideways phone the box's line sits lower under the top bar. */
       till-sent-orders::part(opened-serve) {
-        scroll-margin-block-end: calc(
-          var(--draft-bar-size, 0px) + var(--order-dock-size, 0px) + var(--wt-space-1)
-        );
+        scroll-margin-block-end: calc(var(--order-dock-size, 0px) + var(--wt-space-1));
       }
     `,
     segmentedOptionStyles,
@@ -1493,16 +1451,14 @@ export class TillTableOrderScreen extends LitElement {
   /** Below that width, which of browsing and the order is shown. */
   @state() private view: "menu" | "order" = "menu";
   #resizing?: ResizeObserver;
-  #barSizing?: ResizeObserver;
-  #sizedBar?: HTMLElement;
-  #sizedBarHolder?: HTMLElement;
-  #sizedBarShown = false;
   #dockSizing?: ResizeObserver;
   #sizedDock?: HTMLElement;
   #sizedDockHolder?: HTMLElement;
   #sizedDockShown = false;
   /** While Order shows, how far the menu's top sat above the top of what scrolled it. */
   #browsingAbove?: number;
+  /** Where the dock's last height went, told 0 once the screen has left it. */
+  #dockHeard?: ParentNode;
   #orderBeforeWide = false;
 
   @property({ attribute: false }) selectedFilters: MenuFilters = EMPTY_MENU_FILTERS;
@@ -1964,6 +1920,7 @@ export class TillTableOrderScreen extends LitElement {
     super.connectedCallback();
     this.#stopCoveredReturns = returnCoveredFocusToSheet(this.renderRoot as ShadowRoot);
     this.addEventListener("weighing-change", this.#onWeighing);
+    this.#dockHeard = this.parentNode ?? undefined;
     this.addEventListener("pointerdown", this.#pressDraft, true);
     this.addEventListener("click", this.#draftClick, true);
     this.addEventListener("keydown", this.#draftKey, true);
@@ -2030,12 +1987,12 @@ export class TillTableOrderScreen extends LitElement {
     this.#watchedDraft = undefined;
     this.#resizing?.disconnect();
     this.#resizing = undefined;
-    this.#barSizing?.disconnect();
-    this.#barSizing = undefined;
-    this.#sizedBar = undefined;
     this.#dockSizing?.disconnect();
     this.#dockSizing = undefined;
     this.#sizedDock = undefined;
+    this.#dockHeard?.dispatchEvent(
+      new CustomEvent("order-dock-resized", { detail: 0, bubbles: true, composed: true }),
+    );
   }
 
   #measure(width: number): void {
@@ -2064,14 +2021,12 @@ export class TillTableOrderScreen extends LitElement {
   /** Brings an open row back above the bar after the screen's width changes. The bar and its dock
    * were measured when drawn, before the bar's buttons were; their watchers report a layout later. */
   async #revealOpenRowAgain(): Promise<void> {
-    const bar = this.#sizedBar;
+    const dock = this.#sizedDock;
     await Promise.all(
-      [...(bar?.querySelectorAll("*") ?? [])].flatMap((node) =>
+      [...(dock?.querySelectorAll("*") ?? [])].flatMap((node) =>
         node instanceof LitElement ? [node.updateComplete] : [],
       ),
     );
-    if (bar?.isConnected) barSize(bar, bar.getBoundingClientRect().height);
-    const dock = this.#sizedDock;
     if (dock?.isConnected) dockSize(dock, dock.getBoundingClientRect().height);
     await this.#openRow.reveal();
     await this.renderRoot.querySelector("till-sent-orders")?.revealOpen();
@@ -2627,7 +2582,6 @@ export class TillTableOrderScreen extends LitElement {
     this.#placeStepFocus();
     focusSheetOverCovered(this.renderRoot as ShadowRoot);
     this.#watchAutomaticRouting();
-    this.#sizeDraftBar();
     this.#sizeOrderDock();
     if (this.#clearTopDue) {
       this.#clearTopDue = false;
@@ -2739,32 +2693,10 @@ export class TillTableOrderScreen extends LitElement {
   #drawnStep: ActionStep = "closed";
   #stepFocus?: "step" | "menu";
 
-  /** Copies the draft bar's height to `--draft-bar-size` on the bar's `barHolder`, from which the
-   * basket's lines and the sent rows inherit it. Measured at once when the bar is drawn or shown, because
-   * the basket reveals a line in the next frame, before a ResizeObserver would report; the observer
-   * follows later changes. */
-  #sizeDraftBar(): void {
-    const bar = this.renderRoot.querySelector<HTMLElement>(".draft-bar") ?? undefined;
-    const shown = this.wide || this.view === "order";
-    if (bar === this.#sizedBar && shown === this.#sizedBarShown) return;
-    this.#sizedBarShown = shown;
-    this.#barSizing ??= new ResizeObserver((entries) => {
-      const entry = entries.at(-1)!;
-      barSize(entry.target as HTMLElement, entry.borderBoxSize[0]!.blockSize);
-    });
-    if (bar !== this.#sizedBar) {
-      if (this.#sizedBar !== undefined) this.#barSizing.unobserve(this.#sizedBar);
-      this.#sizedBarHolder?.style.removeProperty("--draft-bar-size");
-      this.#sizedBar = bar;
-      this.#sizedBarHolder = bar === undefined ? undefined : barHolder(bar);
-      if (bar !== undefined) this.#barSizing.observe(bar);
-    }
-    if (bar !== undefined) barSize(bar, bar.getBoundingClientRect().height);
-  }
-
-  /** Copies the dock's height to `--order-dock-size` on the screen, so the order's lines and the
-   * action panel are scrolled clear of it; measured at once when drawn or shown, as
-   * `#sizeDraftBar` does. */
+  /** Copies the dock's height to `--order-dock-size` on the dock's parent, so the order's lines and
+   * the action panel are scrolled clear of it. Measured at once when the dock is drawn or shown,
+   * because the basket reveals a line in the next frame, before a ResizeObserver would report; the
+   * observer follows later changes. */
   #sizeOrderDock(): void {
     const dock = this.renderRoot.querySelector<HTMLElement>("[data-order-dock]") ?? undefined;
     const shown = this.wide || this.view === "order";
@@ -2780,6 +2712,7 @@ export class TillTableOrderScreen extends LitElement {
       this.#sizedDock = dock;
       this.#sizedDockHolder = dock?.parentElement ?? undefined;
       if (dock !== undefined) this.#dockSizing.observe(dock);
+      else this.#dispatch("order-dock-resized", 0);
     }
     if (dock !== undefined) dockSize(dock, dock.getBoundingClientRect().height);
   }
@@ -3211,16 +3144,6 @@ export class TillTableOrderScreen extends LitElement {
     const separate = !this.wide;
     const onOrder = separate && this.view === "order";
     return html`<div class=${separate ? "ordering" : "ordering side-by-side"}>
-      ${
-        onOrder
-          ? tableOrderViewSwitch(
-              newOrderItems(draft.lines),
-              onOrder,
-              () => void this.#showMenu(),
-              () => void this.#showOrder(),
-            )
-          : nothing
-      }
       ${tableMenuSheet({
         wide: !separate,
         hidden: onOrder,
@@ -3254,110 +3177,39 @@ export class TillTableOrderScreen extends LitElement {
     </div>`;
   }
 
-  /** On a handheld below 720 px whose pay section is one Pay, or absent: Total, Still to pay and
-   * Pay are fixed at the order pane's foot. The whole tender, fixed there, would cover the order. */
-  #footFixed(): boolean {
-    if (!this.handheld || this.wide) return false;
-    return !this.#payOffered() || this.#paysOnSheet(this.#shownBill);
-  }
-
   #orderSummary(draft: WorkingOrderStore | null): TemplateResult {
-    const notices = this.#billMoneyNotices();
-    if (!this.#footFixed())
-      return html`${this.#finishRefusal()} ${this.#mealEndOutcome()} ${notices}
-        ${
-          this.#showingSetMenuBill
-            ? html`${this.#partyOutstanding()} ${this.#setMenuSend(draft)}`
-            : this.#totals(draft)
-        }
-        <div data-bill-actions>${this.#payOffered() ? this.#paySection() : nothing}</div>`;
-    const pays = this.#payOffered();
-    return html`${this.#finishRefusal()} ${this.#mealEndOutcome()} ${notices}
-      <div data-bill-actions>${pays ? this.#payHeadSection(this.#shownBill) : nothing}</div>`;
+    const docked = draft !== null || this.#footPays();
+    return html`${this.#finishRefusal()} ${this.#mealEndOutcome()} ${this.#billMoneyNotices()}
+      ${this.#showingSetMenuBill ? nothing : discountFoot(this.#discounts())}
+      ${this.#stillToPay(draft)}
+      <div data-bill-actions>${this.#payOffered() ? this.#paySection(docked) : nothing}</div>`;
   }
 
-  /** Where the foot is fixed: the draft bar, while the New order has a dish, over Total, Still to
-   * pay and Pay, held together at the window's foot while Order shows. */
+  /** At the order's foot, held at the window's foot while the order shows: the draft bar, the
+   * sentence a quiet Pay shows, and the foot. */
   #orderDock(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
-    if (!this.#footFixed()) return nothing;
-    const pays = this.#payOffered();
+    const pays = this.#footPays();
+    if (draft === null && !pays) return nothing;
+    const bar =
+      draft !== null && (draft.lineCount > 0 || !this.handheld || this.wide)
+        ? this.#draftBar(draft)
+        : nothing;
     return html`<div
-      class="order-dock"
+      class=${this.wide && draft !== null ? "order-dock beside" : "order-dock"}
       data-order-dock
-      ?hidden=${draft !== null && this.view !== "order"}
-      ?inert=${draft !== null && this.view !== "order"}
+      ?hidden=${!this.wide && draft !== null && this.view !== "order"}
+      ?inert=${!this.wide && draft !== null && this.view !== "order"}
     >
-      ${draft === null || draft.lineCount === 0 ? nothing : this.#draftBar(draft)}
-      <div class="order-foot" data-order-foot>
-        ${this.#totals(draft)}
-        ${
-          pays
-            ? html`<div class="pay foot-pay">${this.#payUnsent()} ${this.#paySheetButton()}</div>`
-            : nothing
-        }
-      </div>
+      ${bar} ${this.#payUnsent()} ${this.#foot(draft, pays)}
     </div>`;
   }
 
-  #setMenuSend(draft: WorkingOrderStore | null) {
-    return draft === null
-      ? nothing
-      : setMenuSend(newOrderItems(draft.lines), this.#sendAllDisabled(draft), () =>
-          this.#submitArrangement(draft, false),
-        );
-  }
-
-  /** The pay section's parts kept in the flow above a handheld's fixed foot. */
-  #payHeadSection(shown: PartyBill | undefined): TemplateResult {
-    const partlyPaid =
-      this.paymentConfirmation === undefined && shown !== undefined && paidInPart(shown)
-        ? shown
-        : undefined;
-    const choices = this.paymentConfirmation === undefined ? this.#billChoices(shown) : nothing;
-    if (partlyPaid === undefined)
-      return html`<section class="pay">
-        <h2>${t("table.pay_title")}</h2>
-        ${choices}
-      </section>`;
-    const received = this.#balanceShown()?.received;
-    return html`<section class="pay" data-bill-payments>
-      <h2>${t("table.pay_title")}</h2>
-      <p class="amount">
-        ${t("table.bill_to_pay").replace("{amount}", () => this.#money(partlyPaid.outstanding))}
-      </p>
-      ${
-        received === undefined
-          ? nothing
-          : html`<p data-bill-received>${t("bill_pay.received")}: ${this.#money(received)}</p>`
-      }
-      ${choices}
-    </section>`;
+  #footPays(): boolean {
+    return this.#payOffered() && this.#paysOnSheet(this.#shownBill);
   }
 
   #billDraftLines(draft: WorkingOrderStore | null): readonly OrderLine[] {
-    return this.otherDrafts.length === 0
-      ? (draft?.lines ?? [])
-      : this.otherDrafts.flatMap((other) => other.lines);
-  }
-
-  #totals(draft: WorkingOrderStore | null): TemplateResult {
-    const total =
-      this.#setMenuDisplay?.total ?? panelTotal(this.#savedTotal(), this.#billDraftLines(draft));
-    return html`${discountFoot(this.#discounts())}
-      <div class="total-row" data-order-summary>
-        <span class="label">${t("label.total")}</span>
-        <span class="amount" data-order-total>${this.#money(total)}</span>
-      </div>
-      ${this.#partyOutstanding()}`;
-  }
-
-  #partyOutstanding(): TemplateResult | typeof nothing {
-    return this.party === null
-      ? nothing
-      : html`<div class="total-row" data-party-outstanding-row>
-          <span class="label">${t("table.still_to_pay")}</span>
-          <span class="amount" data-party-outstanding>${this.#money(this.party.outstanding)}</span>
-        </div>`;
+    return unsentLines(draft?.lines ?? null, this.otherDrafts);
   }
 
   readonly #discountsView = billDiscountsViews();
@@ -3365,9 +3217,59 @@ export class TillTableOrderScreen extends LitElement {
     return this.#discountsView(this.#shownBill?.discounts, this.lines, this.discountRemoving);
   }
 
-  #savedTotal(): string {
+  #foot(store: WorkingOrderStore | null, pays: boolean): TemplateResult {
     const shown = this.#shownBill;
-    return shown === undefined || shown.status === "open" ? this.#payStore!.total : shown.total;
+    return renderOrderFoot({
+      menu: store !== null && !this.wide,
+      payAmount: pays ? this.#payAmount(store) : null,
+      payDisabled: this.busy,
+      sendCount:
+        store === null
+          ? null
+          : newOrderItems(store.lines.filter((line) => this.#draftSendable(line))),
+      sendDisabled: store !== null && this.#sendAllDisabled(store),
+      onMenu: () => void this.#showMenu(),
+      onPay: () => {
+        if (this.#payQuietTap("sheet")) return;
+        // A printed bill takes part payments; the presented sheet takes the whole amount only.
+        if (shown?.status === "placed" && shown.invoiceNumber === undefined)
+          this.#dispatch("pay-presented", { workingOrderId: shown.workingOrderId });
+        else this.#payPart("whole");
+      },
+      onSend: () => {
+        if (store !== null) this.#submitArrangement(store, false);
+      },
+    });
+  }
+
+  #payAmount(draft: WorkingOrderStore | null): string {
+    return footPayAmount(
+      this.#shownBill,
+      this.#payStore!.total,
+      this.#billDraftLines(draft),
+      this.#setMenuDisplay?.total,
+    );
+  }
+
+  #stillToPay(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
+    if (
+      this.party === null ||
+      !stillToPayShows(this.bills, this.orderId ?? undefined, this.#payAmount(draft))
+    )
+      return nothing;
+    const owed = tableStillToPay(
+      this.party,
+      this.#shownBill,
+      this.#payStore!.total,
+      this.#billDraftLines(draft),
+      this.#setMenuDisplay?.total,
+    );
+    return html`<div class="total-row" data-order-summary data-party-outstanding-row>
+      <span class="label">${t("table.still_to_pay")}</span>
+      <span class="amount" data-party-outstanding
+        >${this.#money(owed)}</span
+      >
+    </div>`;
   }
 
   #sentOrders(): TemplateResult {
@@ -4378,11 +4280,14 @@ export class TillTableOrderScreen extends LitElement {
     await this.updateComplete;
     clearOrderTopOfDock(this, this.renderRoot);
     revealLastNewRow(this, this.renderRoot);
-    // The control that opened Order can be hidden with Menu; focus would then fall to the page.
+    this.#keepFocus(focused, "#draft-title");
+  }
+
+  /** The control that changed the view can be hidden with the view it left; focus would then fall
+   * to the page. */
+  #keepFocus(focused: Element | null, selector: string): void {
     if (focused !== null && !focused.checkVisibility())
-      this.renderRoot
-        .querySelector<HTMLElement>("[data-view=order]")
-        ?.focus({ preventScroll: true });
+      this.renderRoot.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
   }
 
   #clearTopDue = false;
@@ -4390,7 +4295,9 @@ export class TillTableOrderScreen extends LitElement {
   /** The sent rows draw after the screen does, and only then have their height. */
   async #clearOrderTopOnceDrawn(): Promise<void> {
     await this.renderRoot.querySelector<LitElement>("till-sent-orders")?.updateComplete;
-    if (this.view === "order") clearOrderTopOfDock(this, this.renderRoot);
+    // A bill this device cannot order on has no Order view to open, only Pay at its foot.
+    if (this.view === "order" && this.#draftStore !== null)
+      clearOrderTopOfDock(this, this.renderRoot);
   }
 
   async #showMenu(): Promise<void> {
@@ -4445,11 +4352,6 @@ export class TillTableOrderScreen extends LitElement {
                 ></till-basket>`
               : this.#draftSections(draft),
           )}
-          ${
-            this.#footFixed() || (this.handheld && !this.wide && draft.lineCount === 0)
-              ? nothing
-              : this.#draftBar(draft)
-          }
           ${this.#draftMoveDialog(draft)}
           <wt-button
             data-discard-draft
@@ -4912,28 +4814,23 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #draftBar(store: WorkingOrderStore): TemplateResult {
-    const fireDisabled =
+    const fireOff =
       this.#draftActionsBusy(store) ||
       !store.lines.some((line) => this.#selected.has(line) && this.#draftSendable(line));
-    const button = (selectedOnly: boolean, key: StringKey, name: string) => {
-      const disabled = selectedOnly ? fireDisabled : this.#sendAllDisabled(store);
-      return html`<wt-button
-        class="draft-action"
-        data-draft-action=${name}
-        variant=${disabled ? "secondary" : "primary"}
-        size="lg"
-        ?disabled=${disabled}
-        @click=${() => this.#submitArrangement(store, selectedOnly)}
-        >${t(key)}</wt-button
-      >`;
-    };
     return html`<div class="draft-bar" ?inert=${store.sending}>
       <div class="draft-edits">
         ${this.#draftMoveButton(store)}${this.#draftRemoveButton(store)}
       </div>
       <div class="draft-actions help-anchor" role="group" aria-label=${t("table.draft_actions")}>
-        ${button(true, "table.group_fire", "fire-selected")}
-        ${button(false, "table.draft_send_all", "send-all")}
+        <wt-button
+          class="draft-action"
+          data-draft-action="fire-selected"
+          variant=${fireOff ? "secondary" : "primary"}
+          size="lg"
+          ?disabled=${fireOff}
+          @click=${() => this.#submitArrangement(store, true)}
+          >${t("table.group_fire")}</wt-button
+        >
         ${helpBadge("help.order.send", t("table.draft_actions"), {
           guide: "kitchen-service.after-period",
         })}
@@ -5177,7 +5074,6 @@ export class TillTableOrderScreen extends LitElement {
     return true;
   }
 
-  /** The sentence ends the pay section, below the window when the control tapped is at its edge. */
   async #revealPayUnsent(): Promise<void> {
     await this.updateComplete;
     this.renderRoot
@@ -5193,7 +5089,9 @@ export class TillTableOrderScreen extends LitElement {
     </p>`;
   }
 
-  #paySection(): TemplateResult {
+  /** What the pay section holds besides the foot's Pay; the quiet-Pay sentence is drawn in the
+   * dock when there is one. */
+  #paySection(docked: boolean): TemplateResult {
     const shown = this.#shownBill;
     const partlyPaid =
       this.paymentConfirmation === undefined &&
@@ -5203,6 +5101,7 @@ export class TillTableOrderScreen extends LitElement {
         ? shown
         : undefined;
     const sheet = this.#paysOnSheet(shown);
+    const unsent = docked ? nothing : this.#payUnsent();
     if (partlyPaid === undefined && !sheet)
       return html`<section
         class="pay"
@@ -5227,14 +5126,12 @@ export class TillTableOrderScreen extends LitElement {
           .confirmation=${this.paymentConfirmation}
         ></till-tender-pay>
         ${this.paymentConfirmation === undefined ? html`${this.#billChoices(shown)}` : nothing}
-        ${this.#payUnsent()}
+        ${unsent}
       </section>`;
     if (partlyPaid === undefined)
       return html`<section class="pay">
         <h2>${t("table.pay_title")}</h2>
-        ${this.#paySheetButton()}
-        ${this.paymentConfirmation === undefined ? this.#billChoices(shown) : nothing}
-        ${this.#payUnsent()}
+        ${this.paymentConfirmation === undefined ? this.#billChoices(shown) : nothing} ${unsent}
       </section>`;
     const received = this.#balanceShown()?.received;
     return html`<section class="pay" data-bill-payments>
@@ -5249,21 +5146,20 @@ export class TillTableOrderScreen extends LitElement {
       }
       ${
         sheet
-          ? html`${this.#paySheetButton()} ${this.#billChoices(shown)}`
+          ? nothing
           : html`<wt-button
-                variant=${this.#payQuiet("bill-pay") ? "secondary" : "primary"}
-                data-pay-rest
-                .disabled=${this.busy}
-                @click=${() => {
-                  if (!this.#payQuietTap("bill-pay"))
-                    this.#payPart("contribution", partlyPaid.outstanding);
-                }}
-              >
-                ${t("bill.pay_with_bill_payments")}
-              </wt-button>
-              ${this.#billChoices(shown)}`
+              variant=${this.#payQuiet("bill-pay") ? "secondary" : "primary"}
+              data-pay-rest
+              .disabled=${this.busy}
+              @click=${() => {
+                if (!this.#payQuietTap("bill-pay"))
+                  this.#payPart("contribution", partlyPaid.outstanding);
+              }}
+            >
+              ${t("bill.pay_with_bill_payments")}
+            </wt-button>`
       }
-      ${this.#payUnsent()}
+      ${this.#billChoices(shown)} ${unsent}
     </section>`;
   }
 
@@ -5283,21 +5179,6 @@ export class TillTableOrderScreen extends LitElement {
       return false;
     if (this.paymentConfirmation !== undefined) return this.handheld && shown?.status === "placed";
     return shown === undefined || shown.status === "open" || shown.status === "placed";
-  }
-
-  #paySheetButton(): TemplateResult {
-    return html`<wt-button
-      variant=${
-        this.#payQuiet("sheet") ||
-        (!this.busy && this.#payStore!.lineCount === 0 && !this.#recovers("sheet"))
-          ? "secondary"
-          : "primary"
-      }
-      data-pay-sheet
-      .disabled=${this.busy}
-      @click=${() => this.openPay()}
-      >${t("action.pay")}</wt-button
-    >`;
   }
 
   openPay(): void {

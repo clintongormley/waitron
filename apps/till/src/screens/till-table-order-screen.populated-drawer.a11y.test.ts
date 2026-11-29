@@ -89,7 +89,7 @@ describe.each(["en", "es"] as const)("table menu with sent dishes in %s", (local
         const menu = q("[data-party-menu]");
         expect(menu.checkVisibility()).toBe(true);
         expect(q(".pending, .pending-line, .served-line, [data-cancel-line]")).toBeNull();
-        expect(q("[data-order-total]").textContent).toContain(
+        expect(q("[data-pay-sheet] .foot-amount").textContent).toContain(
           formatMoney("10.00", currentLocale()),
         );
         const sent = q("till-sent-orders") as TillSentOrders;

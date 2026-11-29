@@ -42,6 +42,7 @@ import {
   openDraftLine,
   resized,
   showView,
+  shownView,
 } from "./screens/till-table-order-screen.test-helpers.js";
 import type { TillFloorScreen } from "./screens/till-floor-screen.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
@@ -9310,7 +9311,7 @@ describe("native app phone order view with mixed dish families", () => {
             await expect.poll(() => tableOrder(el)?.draftStore?.lines.length).toBe(3);
             const order = tableOrder(el)!;
             const q = (selector: string) => order.shadowRoot!.querySelector<HTMLElement>(selector)!;
-            await expect.poll(() => q("[data-view=order]").checkVisibility()).toBe(true);
+            await expect.poll(() => shownView(order)).toBe("order");
             const originalRows = [...draft(el).lines];
             const before = structuredClone(draft(el).lines);
             expect(innerWidth).toBe(width);

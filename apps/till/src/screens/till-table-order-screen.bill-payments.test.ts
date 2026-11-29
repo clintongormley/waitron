@@ -239,9 +239,9 @@ describe("till-table-order-screen: the ways to pay part of a bill", () => {
     const asked = capture<BillPayDetail>(el, "bill-pay");
 
     const rest = el.shadowRoot!.querySelector<HTMLElement>(
-      "[data-bill-payments] [data-pay-sheet]",
+      "[data-order-foot-bar] [data-pay-sheet]",
     )!;
-    expect(text(rest)).toBe(t("action.pay"));
+    expect(text(rest)).toBe(`${t("action.pay")} ${money("39.00")}`);
     await press(el, "[data-pay-sheet]");
 
     expect(asked).toEqual([{ way: "whole", lines: offeredLines }]);
@@ -272,7 +272,7 @@ describe("till-table-order-screen: Pay on a handheld (A796 default 2)", () => {
 
     const sheets = el.shadowRoot!.querySelectorAll<HTMLElement>("[data-pay-sheet]");
     expect(sheets).toHaveLength(1);
-    expect(text(sheets[0]!)).toBe(t("action.pay"));
+    expect(text(sheets[0]!)).toBe(`${t("action.pay")} ${money("45.00")}`);
     expect(el.shadowRoot!.querySelector("till-tender-pay")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-open-bill-pay]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-pay-rest]")).toBeNull();

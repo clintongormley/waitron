@@ -903,7 +903,12 @@ describe("A803 move dishes app:", () => {
 
   it("bill.received_exceeds_total shows its sentence and reads the party's bills and the bill's balance again, not its lines", async () => {
     const { el, order } = await open({
-      getPartyBills: vi.fn().mockResolvedValue(partPaid()),
+      // Both bills still owe, so Still to pay shows.
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue(
+          partPaid().map((each) => ({ ...each, total: "0.50", outstanding: "0.50" })),
+        ),
       moveDishes: vi.fn().mockRejectedValue({ code: "bill.received_exceeds_total", status: 409 }),
     });
     const bills = api.getPartyBills.mock.calls.length;

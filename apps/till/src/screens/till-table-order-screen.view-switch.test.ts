@@ -67,7 +67,8 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     expect(shownView(el)).toBe("order");
     expect(shown(draftPane(el))).toBe(true);
     expect(shown(browsing(el))).toBe(false);
-    expect(el.shadowRoot!.activeElement).toBe(orderButton(el));
+    expect(viewSwitch(el)).toBeNull();
+    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("#draft-title"));
 
     // Where focus goes on Menu, the sheet, is checked in the menu-sheet file.
     await showView(el, "menu");
@@ -101,6 +102,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     await resized(el);
     await showView(el, "order", { ifShown: true });
 
+    await showView(el, "menu", { ifShown: true });
     expect(orderButton(el)!.textContent!.trim()).toBe(`${t("table.view_order")} · 6`);
   });
 
@@ -305,7 +307,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
   });
 
   it.each([["the menu sheet's Order foot", "[data-menu-foot]"]])(
-    "showing Order by %s shows its top, with the switch in view, not the dish just added",
+    "showing Order by %s shows its top, with the order's top in view, not the dish just added",
     async (_, opener) => {
       const sent = Array.from({ length: 20 }, (_, n) => ({
         ...storedDish,
@@ -329,9 +331,10 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
 
       expect(host.scrollHeight).toBeGreaterThan(host.clientHeight);
       const area = host.getBoundingClientRect();
-      const toggle = viewSwitch(el)!.getBoundingClientRect();
-      expect(toggle.top).toBeGreaterThanOrEqual(area.top);
-      expect(toggle.bottom).toBeLessThanOrEqual(area.bottom);
+      expect(viewSwitch(el)).toBeNull();
+      const top = draftPane(el)!.getBoundingClientRect();
+      expect(top.top).toBeGreaterThanOrEqual(area.top - 1);
+      expect(top.top).toBeLessThanOrEqual(area.top + 1);
     },
   );
 

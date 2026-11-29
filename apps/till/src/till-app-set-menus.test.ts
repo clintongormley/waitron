@@ -915,7 +915,7 @@ it("pays a set-menu bill by items without its covered dishes", async () => {
   ]);
 });
 
-it("the panel total after a comped set menu equals the server's balance", async () => {
+it("Pay's amount after a comped set menu equals the server's balance", async () => {
   const twoDaily = { ...bill, setMenus: bill.setMenus.slice(0, 2) };
   const lines = [
     tabRow({
@@ -955,7 +955,9 @@ it("the panel total after a comped set menu equals the server's balance", async 
 
   // The draft Sirloin takes Daily 2's open main at +5.00; the bill's balance is 19.00.
   await vi.waitFor(() =>
-    expect(screen.shadowRoot!.querySelector("[data-order-total]")!.textContent).toContain("24.00"),
+    expect(
+      screen.shadowRoot!.querySelector("[data-pay-sheet] .foot-amount")!.textContent,
+    ).toContain("24.00"),
   );
 });
 

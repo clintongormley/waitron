@@ -1,0 +1,419 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
+import { decimal, formatMoney } from "@waitron/shared";
+import { footPayAmount, tableStillToPay } from "../state/foot-amounts.js";
+import { cleanupWidgets } from "../widgets/test-helpers.js";
+import type { TillBasket } from "../widgets/basket.js";
+import { setLocale, t } from "../i18n/t.js";
+import { DraftStore } from "../state/draft-sync.js";
+import type { OrderLine } from "../state/working-order.js";
+import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+import {
+  beer,
+  burger,
+  draftRow,
+  draftRows,
+  flan,
+  menuOf,
+  mount,
+  resized,
+  scrollSettled,
+  showView,
+  shownView,
+  tap,
+} from "./till-table-order-screen.test-helpers.js";
+import {
+  footerBill,
+  footerParty,
+  mountFooter,
+} from "./till-table-order-screen.panel-footer.test-helpers.js";
+
+beforeEach(() => setLocale("en"));
+afterEach(cleanupWidgets);
+
+const dishes = Array.from({ length: 20 }, (_, n) => ({
+  ...beer,
+  id: `dish-${n}`,
+  menuItemId: `offer-dish-${n}`,
+  name: `Dish ${n}`,
+}));
+
+const foot = (el: TillTableOrderScreen, kind: "menu" | "pay" | "send") =>
+  el.shadowRoot!.querySelector<HTMLElement>(`[data-order-foot-bar] [data-foot="${kind}"]`);
+const words = (element: Element) => element.textContent!.replace(/\s+/g, " ").trim();
+
+async function drawn(el: TillTableOrderScreen): Promise<void> {
+  for (const basket of el.shadowRoot!.querySelectorAll<TillBasket>("till-basket"))
+    await basket.updateComplete;
+  await resized(el);
+}
+
+/** Mounts the screen in a scroll area shaped like the till shell's body, with `lines` unsent. */
+async function inWindow(
+  width: number,
+  height: number,
+  lines: Partial<OrderLine>[],
+  over: Partial<TillTableOrderScreen> = {},
+) {
+  const draftStore = new DraftStore();
+  draftStore.loadFrom(draftStore.id, lines as OrderLine[]);
+  const { el, host } = await mount({
+    products: dishes,
+    menus: menuOf(dishes),
+    draftStore,
+    ...over,
+  });
+  host.style.width = `${width}px`;
+  host.style.height = `${height}px`;
+  host.style.overflowY = "auto";
+  await resized(el);
+  await showView(el, "order", { ifShown: true });
+  await drawn(el);
+  return { el, host };
+}
+
+function areaBottom(host: HTMLElement): number {
+  return host.getBoundingClientRect().top + host.clientTop + host.clientHeight;
+}
+
+function dockOf(el: TillTableOrderScreen): HTMLElement {
+  return el.shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!;
+}
+
+async function submitted(el: TillTableOrderScreen, button: HTMLElement) {
+  let captured: CustomEvent | undefined;
+  el.addEventListener("submit-draft", (event) => (captured = event as CustomEvent), { once: true });
+  await userEvent.click(button);
+  await el.updateComplete;
+  return captured;
+}
+
+describe("the order foot's Send", () => {
+  it("sends what the New order bar's Send all sends, a held group held", async () => {
+    const lines = [
+      { product: beer, quantity: "2", place: { kind: "fire" as const } },
+      { product: flan, quantity: "1", place: { kind: "new" as const, slot: 1 } },
+    ];
+    const { el } = await inWindow(390, 844, lines);
+    const send = foot(el, "send")!;
+    expect(words(send)).toBe("Send 3");
+    const fromFoot = (await submitted(el, send))!;
+    expect(fromFoot.detail.groups).toEqual([
+      { release: "fire", lineIndexes: [0] },
+      { release: "hold", lineIndexes: [1] },
+    ]);
+
+    await showView(el, "menu");
+    const fromMenu = (await submitted(
+      el,
+      el.shadowRoot!.querySelector<HTMLElement>("[data-menu-send-all]")!,
+    ))!;
+    expect(fromFoot.detail.lines).toEqual(fromMenu.detail.lines);
+    expect(fromFoot.detail.groups).toEqual(fromMenu.detail.groups);
+    expect(fromFoot.detail.sent).toEqual(fromMenu.detail.sent);
+  });
+
+  it("counts only the dishes it will send", async () => {
+    const { el } = await inWindow(1280, 800, [
+      { product: beer, quantity: "2" },
+      { product: flan, quantity: "3", unavailableOnServer: true },
+      { product: burger, quantity: "1", blocked: "unavailable" },
+    ]);
+    const send = foot(el, "send")!;
+    expect(words(send)).toBe("Send 2");
+    const sent = (await submitted(el, send))!;
+    expect(sent.detail.sent.map((line: OrderLine) => line.product.id)).toEqual(["beer"]);
+  });
+
+  it("counts nothing and sends nothing when no dish can be sent, and the bar keeps its own buttons", async () => {
+    const { el } = await inWindow(1280, 800, [
+      { product: flan, quantity: "1", unavailableOnServer: true },
+    ]);
+    const send = foot(el, "send")!;
+    // The count is 0; the widget's own tests prove 0 draws a quiet, disabled Send.
+    expect(words(send)).toBe("Send");
+    expect(await submitted(el, send)).toBeUndefined();
+    const bar = el.shadowRoot!.querySelector(".draft-bar")!;
+    expect(bar.querySelector('[data-draft-action="send-all"]')).toBeNull();
+    expect(bar.querySelector('[data-draft-action="fire-selected"]')).not.toBeNull();
+    expect(bar.querySelector("[data-draft-move]")).not.toBeNull();
+    expect(bar.querySelector("[data-draft-remove]")).not.toBeNull();
+    const docked = [...el.shadowRoot!.querySelectorAll("[data-order-dock] wt-button")];
+    expect(docked.map(words)).not.toContain(t("table.draft_send_all"));
+  });
+
+  it("is not drawn on a bill this device cannot order on, where the foot has Pay only", async () => {
+    const { el } = await mountFooter({ draftStore: null });
+    expect(foot(el, "send")).toBeNull();
+    expect(el.shadowRoot!.querySelector('[data-draft-action="send-all"]')).toBeNull();
+    const drawn = [
+      ...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-order-foot-bar] [data-foot]"),
+    ];
+    expect(drawn.map((button) => button.dataset.foot)).toEqual(["pay"]);
+  });
+});
+
+describe("the order foot's Pay", () => {
+  const fresh = {
+    product: beer,
+    quantity: "2",
+    extras: [{ listId: "extras", productId: "sauce", name: "Sauce", quantity: 1, price: "0.25" }],
+  };
+  const unsent = () => {
+    const draft = new DraftStore();
+    draft.appendLines([fresh]);
+    return draft;
+  };
+  const amount = (el: TillTableOrderScreen) =>
+    foot(el, "pay")!.querySelector(".foot-amount")!.textContent!.trim();
+  const shown = (owes: string) => formatMoney(decimal(owes), "en");
+  const capture = (el: TillTableOrderScreen, name: string) => {
+    const seen: unknown[] = [];
+    el.addEventListener(name, (event) => seen.push((event as CustomEvent).detail));
+    return seen;
+  };
+
+  it("counts the unsent dishes, and with them says to send first above the foot and opens nothing", async () => {
+    const draftStore = unsent();
+    const { el } = await mountFooter({ draftStore });
+    expect(amount(el)).toBe(shown(footPayAmount(footerBill, decimal("10.00"), draftStore.lines)));
+    const started = ["bill-pay", "pay-presented", "pay-tab"].map((name) => capture(el, name));
+    await userEvent.click(foot(el, "pay")!);
+    await el.updateComplete;
+    const alert = el.shadowRoot!.querySelector<HTMLElement>("[data-pay-unsent]")!;
+    expect(alert.closest("[data-order-dock]")).not.toBeNull();
+    expect(alert.nextElementSibling?.matches("[data-order-foot-bar]")).toBe(true);
+    expect(started.flat()).toEqual([]);
+  });
+
+  it("opens the sheet on an open bill, and asks for the presented sheet on a presented one", async () => {
+    const { el } = await mountFooter();
+    const asked = capture(el, "bill-pay");
+    const presented = capture(el, "pay-presented");
+    await userEvent.click(foot(el, "pay")!);
+    expect(asked).toMatchObject([{ way: "whole" }]);
+    expect(presented).toEqual([]);
+
+    el.bills = [{ ...footerBill, status: "placed" }];
+    await el.updateComplete;
+    await userEvent.click(foot(el, "pay")!);
+    expect(presented).toEqual([{ workingOrderId: "wo-4" }]);
+    expect(asked).toHaveLength(1);
+  });
+
+  it("leaves a part-paid bill off the sheet its Pay with bill payments in the flow, and no Pay in the foot", async () => {
+    // Off the sheet: a till's bill whose box total, read at the lines' revision, is zero.
+    const { el } = await mountFooter({
+      revision: 7,
+      bills: [{ ...footerBill, total: "0.00", outstanding: "3.00", hasPayments: true }],
+    });
+    const rest = el.shadowRoot!.querySelector("[data-pay-rest]")!;
+    expect(rest.closest("[data-order-dock]")).toBeNull();
+    expect(rest.closest("[data-bill-actions]")).not.toBeNull();
+    expect(foot(el, "pay")).toBeNull();
+  });
+
+  const still = (el: TillTableOrderScreen) =>
+    el.shadowRoot!.querySelector("[data-party-outstanding]")?.textContent?.trim() ?? null;
+
+  it("shows no Total, and Still to pay only while a second bill owes money", async () => {
+    const draftStore = unsent();
+    const { el } = await mountFooter({ draftStore });
+    expect(el.shadowRoot!.querySelector("[data-order-total]")).toBeNull();
+    expect(still(el)).toBeNull();
+
+    const second = {
+      ...footerBill,
+      workingOrderId: "wo-5",
+      billNumber: 2,
+      total: "5.00",
+      outstanding: "5.00",
+    };
+    el.party = { ...footerParty, outstanding: "15.00", billCount: 2 };
+    el.bills = [footerBill, second];
+    await el.updateComplete;
+    expect(still(el)).toBe(shown(tableStillToPay(el.party, draftStore.lines)));
+  });
+
+  it("counts a colleague's draft on Pay and Still to pay, this device's locked copy left out", async () => {
+    const draftStore = new DraftStore();
+    draftStore.lockEdits();
+    const second = {
+      ...footerBill,
+      workingOrderId: "wo-5",
+      billNumber: 2,
+      total: "5.00",
+      outstanding: "5.00",
+    };
+    const { el } = await mountFooter({
+      draftStore,
+      party: { ...footerParty, outstanding: "15.00", billCount: 2 },
+      bills: [footerBill, second],
+      otherDrafts: [
+        { id: "other", revision: 2, ownerName: "Ana", takenFromYou: false, lines: [fresh] },
+      ],
+    });
+    expect(amount(el)).toBe("€16.50");
+    expect(still(el)).toBe("€21.50");
+    el.otherDrafts = [];
+    await el.updateComplete;
+    expect(amount(el)).toBe("€10.00");
+    expect(still(el)).toBe("€15.00");
+  });
+
+  it("leaves the local recovery copy out of Pay and Still to pay", async () => {
+    const second = {
+      ...footerBill,
+      workingOrderId: "wo-5",
+      billNumber: 2,
+      total: "5.00",
+      outstanding: "5.00",
+    };
+    const { el } = await mountFooter({
+      party: { ...footerParty, outstanding: "15.00", billCount: 2 },
+      bills: [footerBill, second],
+      retainedDraft: {
+        personId: "me",
+        partyId: "v1",
+        billId: "wo-4",
+        base: { billId: "wo-4", editorVersion: 2, draftId: "draft", draftRevision: 3 },
+        localGeneration: 4,
+        lines: [fresh],
+      },
+    });
+    expect(el.shadowRoot!.querySelectorAll("[data-candidate-line]")).toHaveLength(1);
+    expect(amount(el)).toBe("€10.00");
+    expect(still(el)).toBe("€15.00");
+  });
+});
+
+describe("the order foot's Menu", () => {
+  it("opens the menu on a narrow screen, where the switch is drawn only on Menu", async () => {
+    const { el } = await inWindow(390, 844, [{ product: beer, quantity: "1" }]);
+    expect(el.shadowRoot!.querySelector("[data-view-switch]")).toBeNull();
+    expect(words(foot(el, "menu")!)).toBe(t("table.view_menu"));
+    await userEvent.click(foot(el, "menu")!);
+    await el.updateComplete;
+    expect(shownView(el)).toBe("menu");
+    expect(el.shadowRoot!.querySelector("[data-browsing]")!.checkVisibility()).toBe(true);
+    expect(dockOf(el).checkVisibility()).toBe(false);
+    expect(el.shadowRoot!.querySelector("[data-view=order]")!.checkVisibility()).toBe(true);
+  });
+
+  it("is absent side by side", async () => {
+    const { el } = await inWindow(1280, 800, [{ product: beer, quantity: "1" }]);
+    expect(foot(el, "send")).not.toBeNull();
+    expect(foot(el, "menu")).toBeNull();
+  });
+
+  it.each([
+    [844, 390],
+    [1280, 800],
+  ])("side by side at %i × %i, the dock lies under the order column", async (width, height) => {
+    const { el } = await inWindow(width, height, [{ product: beer, quantity: "1" }]);
+    const pane = el.shadowRoot!.querySelector("[data-draft-pane]")!.getBoundingClientRect();
+    const dock = dockOf(el).getBoundingClientRect();
+    expect(Math.abs(dock.left - pane.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(dock.right - pane.right)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("the dock stays at the window's bottom", () => {
+  const one = [{ product: beer, quantity: "1" }];
+  const long = dishes.map((product) => ({ product, quantity: "1", noMerge: true as const }));
+
+  async function expectDockAtBottom(el: TillTableOrderScreen, host: HTMLElement): Promise<void> {
+    for (const top of [0, host.scrollHeight - host.clientHeight]) {
+      host.scrollTop = top;
+      await resized(el);
+      expect(
+        Math.abs(dockOf(el).getBoundingClientRect().bottom - areaBottom(host)),
+        `scrolled to ${top}`,
+      ).toBeLessThanOrEqual(1);
+    }
+  }
+
+  // A sideways phone's 390 px is shorter than the screen's head and the dock together, so even one
+  // dish scrolls there.
+  it.each([
+    [390, 844, true],
+    [844, 390, false],
+    [800, 1280, true],
+    [1280, 800, true],
+  ])("at %i × %i, with one dish and with a long order", async (width, height, fits) => {
+    // One dish, nothing to pay and a one-dish menu.
+    const short = await inWindow(width, height, one, {
+      products: [beer],
+      menus: menuOf([beer]),
+      canSettle: false,
+    });
+    expect(short.host.scrollHeight <= short.host.clientHeight + 1).toBe(fits);
+    await expectDockAtBottom(short.el, short.host);
+    cleanupWidgets();
+
+    const { el, host } = await inWindow(width, height, long);
+    expect(host.scrollHeight).toBeGreaterThan(host.clientHeight);
+    await expectDockAtBottom(el, host);
+  });
+
+  /** Taps row `index` in script, which, unlike a real tap, does not first scroll it into view, so
+   * the screen's own reveal does the scrolling. */
+  const openedBox = async (el: TillTableOrderScreen, host: HTMLElement, index: number) => {
+    draftRow(el, index)!.click();
+    await el.updateComplete;
+    await drawn(el);
+    await scrollSettled(host);
+    return [...el.shadowRoot!.querySelectorAll<TillBasket>("till-basket")]
+      .map((basket) => basket.shadowRoot!.querySelector('[part~="opened-entry"]'))
+      .find((entry) => entry !== null)!
+      .getBoundingClientRect();
+  };
+
+  it.each([
+    [390, 844],
+    [1280, 800],
+  ])(
+    "at %i × %i an opened row scrolls clear of the dock, by the dock alone",
+    async (width, height) => {
+      const { el, host } = await inWindow(width, height, long);
+      host.scrollTop = 0;
+      await resized(el);
+      const dockTop = () => dockOf(el).getBoundingClientRect().top;
+      // The first row the dock covers, with rows below it, so the scroll is not stopped by the end.
+      const under = draftRows(el.shadowRoot!).findIndex(
+        (row) => row.getBoundingClientRect().bottom > dockTop(),
+      );
+      expect(under).toBeGreaterThan(0);
+      expect(under).toBeLessThan(long.length - 3);
+      const box = await openedBox(el, host, under);
+      expect(host.scrollTop).toBeGreaterThan(0);
+      expect(box.bottom).toBeLessThanOrEqual(dockTop());
+      // The opened row keeps --wt-space-2 clear above the dock; counting the bar twice leaves more.
+      expect(dockTop() - box.bottom).toBeLessThanOrEqual(12);
+
+      const last = await openedBox(el, host, long.length - 1);
+      expect(last.top).toBeGreaterThanOrEqual(host.getBoundingClientRect().top);
+      expect(last.bottom).toBeLessThanOrEqual(dockTop());
+    },
+  );
+});
+
+describe("Order opens with its order clear of the dock", () => {
+  it("on a short phone, scrolls the order's top to the window's top when its first row would be under the dock", async () => {
+    const { el, host } = await mount({ products: dishes, menus: menuOf(dishes) });
+    host.style.width = "390px";
+    host.style.height = "420px";
+    host.style.overflowY = "auto";
+    await resized(el);
+    await tap(el, dishes[0]!.name);
+    await drawn(el);
+    await showView(el, "order");
+    await drawn(el);
+    const pane = el.shadowRoot!.querySelector("[data-draft-pane]")!;
+    const first = pane.firstElementChild!.getBoundingClientRect();
+    const area = host.getBoundingClientRect();
+    expect(host.scrollTop).toBeGreaterThan(0);
+    expect(Math.abs(pane.getBoundingClientRect().top - area.top)).toBeLessThanOrEqual(1);
+    expect(first.bottom).toBeLessThanOrEqual(dockOf(el).getBoundingClientRect().top);
+  });
+});

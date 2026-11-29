@@ -154,6 +154,7 @@ const FRAME_DRAWINGS: Record<string, string> = {
   // `.mpick svg` and `.mdrop .mr .ck svg`.
   "dropdown-chevron": `<path stroke-width="2.2" d="M6 9l6 6 6-6"/>`,
   "choice-check": `<path stroke-width="2.6" d="M5 12.5l4.5 4.5L19 7.5"/>`,
+  "chevron-up": `<path stroke-width="2.2" d="M6 15l6-6 6 6"/>`,
 };
 
 async function inkAt48(svg: string): Promise<Uint8ClampedArray> {

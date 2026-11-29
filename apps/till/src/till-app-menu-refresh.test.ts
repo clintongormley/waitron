@@ -1,4 +1,5 @@
 import { idleLiveReadFor } from "./widgets/test-helpers.js";
+import { showView } from "./screens/till-table-order-screen.test-helpers.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
 import { deviceZonesFixture, deviceZonesFor } from "../test/device-zones.js";
@@ -1823,7 +1824,7 @@ describe("a round at phone width", () => {
       await flush(el);
       roundGrid(el).shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
       await flush(el);
-      tableScreen(el).shadowRoot!.querySelector<HTMLElement>("[data-view=order]")!.click();
+      await showView(tableScreen(el), "order", { scripted: true });
       await flush(el);
       const screen = tableScreen(el).shadowRoot!;
       const lines = roundStore(el).lineCount;
@@ -2909,9 +2910,7 @@ it.each([
   if (kind === "counter") await toCounter(el);
   else {
     await toTable(el);
-    await userEvent.click(
-      tableScreen(el).shadowRoot!.querySelector<HTMLElement>("[data-view=menu]")!,
-    );
+    await showView(tableScreen(el), "menu");
     await flush(el);
   }
   if (soldOut) {

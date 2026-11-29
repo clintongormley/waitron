@@ -148,4 +148,7 @@ registerIcons({
     "M3.48 6.52L7.48 10.52A0.73 0.73 0 0 0 8.52 10.52L12.52 6.52A0.73 0.73 0 0 0 11.48 5.48L8 8.96L4.52 5.48A0.73 0.73 0 0 0 3.48 6.52Z",
   "chevron-left": "M10.5 2.5L5 8l5.5 5.5 1.1-1.1L7.2 8l4.4-4.4Z",
   "chevron-right": "M5.5 2.7 10.8 8l-5.3 5.3-1.1-1.1L8.6 8 4.4 3.8z",
+  // The order foot's Menu chevron, a filled copy of its frame stroke like the icons above.
+  "chevron-up":
+    "M4.52 10.52L8 7.04L11.48 10.52A0.73 0.73 0 0 0 12.52 9.48L8.52 5.48A0.73 0.73 0 0 0 7.48 5.48L3.48 9.48A0.73 0.73 0 0 0 4.52 10.52Z",
 });

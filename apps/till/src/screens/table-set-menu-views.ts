@@ -1,4 +1,4 @@
-import { css, html, nothing, type TemplateResult } from "lit";
+import { css, html, nothing } from "lit";
 import { t } from "../i18n/t.js";
 import type { TableSetMenuBill } from "../state/table-set-menu-bill.js";
 import "../widgets/set-menu-bill-view.js";
@@ -72,53 +72,4 @@ export function tableSetMenuRows(
     .compMenu=${compMenu}
     .busy=${busy}
   ></till-set-menu-bill-view>`;
-}
-
-export function setMenuSend(count: number, disabled: boolean, send: () => void) {
-  return count === 0
-    ? nothing
-    : html`<wt-button
-        variant=${disabled ? "secondary" : "primary"}
-        size="lg"
-        data-draft-action="send-all"
-        ?disabled=${disabled}
-        @click=${send}
-        >${t("action.send")} ${count}</wt-button
-      >`;
-}
-
-/** The count's " · " is hidden from screen readers, so Order's name reads "Order 3". */
-export function tableOrderViewSwitch(
-  items: number,
-  onOrder: boolean,
-  showMenu: () => void,
-  showOrder: () => void,
-): TemplateResult {
-  return html`<div
-    class="view-switch"
-    data-view-switch
-    role="group"
-    aria-label=${t("table.view_switch")}
-  >
-    <button
-      type="button"
-      class="option"
-      data-view="menu"
-      aria-pressed=${String(!onOrder)}
-      @click=${showMenu}
-    >
-      ${t("table.view_menu")}
-    </button>
-    <button
-      type="button"
-      class="option"
-      data-view="order"
-      aria-pressed=${String(onOrder)}
-      @click=${showOrder}
-    >
-      ${t("table.view_order")}${
-        items > 0 ? html`<span aria-hidden="true"> ·</span> ${items}` : nothing
-      }
-    </button>
-  </div>`;
 }

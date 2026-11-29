@@ -39,14 +39,16 @@ describe.each(["en", "es"] as const)("table menu with no pending dishes in %s", 
         const menu = q("[data-party-menu]");
         expect(menu.checkVisibility()).toBe(true);
         expect(q(".pending")).toBeNull();
-        expect(q("[data-order-total]").textContent).toContain(formatMoney("0.00", currentLocale()));
+        expect(q("[data-pay-sheet] .foot-amount").textContent).toContain(
+          formatMoney("0.00", currentLocale()),
+        );
         await expectNoA11yViolations(host);
 
         el.lines = [storedServed];
         el.currentOrdersUnread = true;
         await el.updateComplete;
         expect(menu.querySelector(".pending")).toBeNull();
-        const total = q("[data-order-total]");
+        const total = q("[data-pay-sheet] .foot-amount");
         expect(total.textContent).toContain(formatMoney("2.00", currentLocale()));
         expect(total.checkVisibility()).toBe(true);
         expect(total.getBoundingClientRect().right).toBeLessThanOrEqual(width);
