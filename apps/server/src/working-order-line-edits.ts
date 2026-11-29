@@ -751,6 +751,7 @@ export async function applyLineEdits(
       ),
     ),
     answers: plan.changedDishDiscounts,
+    operatorId,
   });
   if (plan.removed.length > 0) {
     const removedIds = plan.removed.map((parent) => parent.id);

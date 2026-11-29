@@ -1,7 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, expect, it } from "vitest";
-import { adjustments, billDiscounts, billPayments, sales, workingOrderLines } from "@waitron/db";
+import {
+  adjustments,
+  billDiscounts,
+  billPayments,
+  personRoles,
+  sales,
+  workingOrderLines,
+} from "@waitron/db";
+import { readPersonAuthority } from "@waitron/identity";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   createExtraList,
@@ -24,6 +32,7 @@ import {
 } from "./testing/adjustment-venue.js";
 import { discountRowsHeldOn, holdDiscount } from "./testing/bill-discounts.js";
 import { send } from "./testing/bill-venue.js";
+import { confineTo } from "./testing/session-holding.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { readOrderRevision } from "./working-order-context.js";
@@ -1344,4 +1353,101 @@ it("moves 10% off each of two Burger portions changed to three Half burgers onto
   expect(new Set(on).size).toBe(2);
   expect(on.every((lineId) => halves.some(({ id }) => id === lineId))).toBe(true);
   expect(await takesOn(billId)).toBe(160);
+});
+
+/** Runs `run` while the venue's staff member holds every permission they hold now but
+ * `adjustment.apply`, giving them their roles back after. */
+async function withoutApply<T>(run: () => Promise<T>): Promise<T> {
+  const held = await venue.db
+    .select()
+    .from(personRoles)
+    .where(eq(personRoles.personId, venue.staffId));
+  const { permissions } = await readPersonAuthority(venue.db, venue.staffId);
+  await confineTo(
+    venue.db,
+    venue.staffId,
+    [...permissions].filter((permission) => permission !== "adjustment.apply"),
+  );
+  try {
+    return await run();
+  } finally {
+    await inTx(venue, async (tx) => {
+      await tx.delete(personRoles).where(eq(personRoles.personId, venue.staffId));
+      await tx.insert(personRoles).values(held);
+    });
+  }
+}
+
+const notPermitted = {
+  code: "authorization.not_permitted",
+  params: { permission: "adjustment.apply" },
+};
+
+it("refuses a save's Remove or Edit of a changed Burger's 2.00 off from someone who may not give discounts, changing nothing, and takes their Keep", async () => {
+  await withoutApply(async () => {
+    const { billId, dishId, twoOff } = await twoOffBurger();
+    const heldBefore = await heldOn(billId);
+    for (const answer of [{ choice: "remove" }, { choice: "edit", amount: "1.50" }] as const) {
+      await expect(
+        saveAs(billId, dishId, burger.half, {
+          changedDishDiscounts: [{ discountId: twoOff, ...answer }],
+        }),
+      ).rejects.toMatchObject(notPermitted);
+      expect((await dishLineOf(billId)).id).toBe(dishId);
+      expect(await heldOn(billId)).toEqual(heldBefore);
+    }
+
+    await saveAs(billId, dishId, burger.half, {
+      changedDishDiscounts: [{ discountId: twoOff, choice: "keep" }],
+    });
+    expect(await heldOn(billId)).toMatchObject([{ id: twoOff, amount: 200, on: "Half burger" }]);
+  });
+});
+
+it("refuses the single-dish edit route's Remove of a Burger's 2.00 off from someone who may not give discounts, and takes their Keep", async () => {
+  await withoutApply(async () => {
+    const { billId, twoOff } = await twoOffBurger();
+
+    expect(
+      await putOlivesOnLine(billId, {
+        changedDishDiscounts: [{ discountId: twoOff, choice: "remove" }],
+      }),
+    ).toMatchObject({ status: 403, json: notPermitted });
+    expect((await rowsOf(venue, billId)).map(({ name }) => name)).toEqual(["Smash burger"]);
+
+    expect(
+      await putOlivesOnLine(billId, {
+        changedDishDiscounts: [{ discountId: twoOff, choice: "keep" }],
+      }),
+    ).toMatchObject({ status: 200 });
+    expect(await heldOn(billId)).toMatchObject([{ id: twoOff, amount: 200 }]);
+  });
+});
+
+it("refuses a counter payment's Edit of a changed Burger's 2.00 off from someone who may not give discounts, before any payment is written, and takes their Keep", async () => {
+  await withoutApply(async () => {
+    const { billId, twoOff, body } = await payCounterAsHalf();
+    const paying = (answer: Record<string, string>) => ({
+      ...body,
+      submissionId: randomUUID(),
+      basket: { ...body.basket, changedDishDiscounts: [{ discountId: twoOff, ...answer }] },
+    });
+
+    expect(await postPayment(billId, paying({ choice: "edit", amount: "1.50" }))).toMatchObject({
+      status: 403,
+      json: notPermitted,
+    });
+    expect(
+      await inTx(venue, (tx) =>
+        tx.select().from(billPayments).where(eq(billPayments.workingOrderId, billId)),
+      ),
+    ).toEqual([]);
+    expect(await heldOn(billId)).toMatchObject([{ id: twoOff, amount: 200, on: "Large burger" }]);
+
+    const paid = await postPayment(billId, paying({ choice: "keep" }));
+    expect(paid, JSON.stringify(paid.json)).toMatchObject({
+      status: 200,
+      json: { outcome: "received" },
+    });
+  });
 });

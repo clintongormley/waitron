@@ -6,6 +6,7 @@ import {
   setPendingDiscountAmount,
 } from "@waitron/adjustments";
 import { billDiscounts, workingOrderLines, type Transaction } from "@waitron/db";
+import { holds, readPersonAuthority } from "@waitron/identity";
 import {
   AppError,
   centsToDecimal,
@@ -167,11 +168,12 @@ function extrasByKey(rows: readonly ExtraRow[], dishOf: (extra: ExtraRow) => str
  * A comp, a percentage or a share of a whole-bill discount follows the dish, as does an amount
  * whose dish keeps its price. An amount whose dish's price changes is asked about as the whole
  * discount given with it (its rows sharing `given_together`, but for those on lines the save
- * deletes, which go with them), under the id of its first row: keep
- * leaves it as it was, remove deletes every row of it, and edit shares a new total, no more than it
- * was, over its rows by what each held; with no answer the save is refused
- * `adjustment.amount_on_changed_dish`. An extra's discount follows to the fresh line's extra of the
- * same list and product, or goes with the old extra. An answer naming any other discount is ignored.
+ * deletes, which go with them), under the id of its first row: keep leaves it as it was, remove
+ * deletes every row of it, and edit shares a new total, no more than it was, over its rows by what
+ * each held; with no answer the save is refused `adjustment.amount_on_changed_dish`, and a remove
+ * or an edit by someone who may not give discounts `authorization.not_permitted`. An extra's
+ * discount follows to the fresh line's extra of the same list and product, or goes with the old
+ * extra. An answer naming any other discount is ignored.
  */
 export async function carryChangedDishDiscounts(
   tx: Transaction,
@@ -182,9 +184,11 @@ export async function carryChangedDishDiscounts(
     /** The lines the save deletes outright, extras included: not swapped dishes. */
     goneLineIds: ReadonlySet<string>;
     answers?: readonly ChangedDishDiscountAnswer[];
+    /** Who saves: a Remove or an Edit needs them to hold `adjustment.apply` (spec §10). */
+    operatorId: string | undefined;
   },
 ): Promise<void> {
-  const { swaps, extrasBefore, goneLineIds, answers = [] } = edit;
+  const { swaps, extrasBefore, goneLineIds, answers = [], operatorId } = edit;
   const toOf = new Map(swaps.map(({ fromId, toId }) => [fromId, toId]));
   const swapped = [...toOf.keys()];
   const extrasChanged = [...extrasBefore.keys()].filter((id) => !toOf.has(id));
@@ -294,6 +298,7 @@ export async function carryChangedDishDiscounts(
       rowsOf.set(row.givenTogether, rows);
     }
     const unanswered = [];
+    let lowers = false;
     const removed: string[] = [];
     const amountsSet: { id: string; amount: number }[] = [];
     for (const [givenTogether, { from, to, moves: groupMoves }] of asked) {
@@ -303,10 +308,12 @@ export async function carryChangedDishDiscounts(
       if (answer === undefined) {
         unanswered.push({ discountId: rows[0]!.id, amount: centsToDecimal(total), from, to });
       } else if (answer.choice === "remove") {
+        lowers = true;
         removed.push(...rows.map(({ id }) => id));
       } else {
         moves.push(...groupMoves);
         if (answer.choice === "keep") continue;
+        lowers = true;
         const cents = decimalToCents(decimal(answer.amount));
         if (cents > total) throw invalid("changedDishDiscounts");
         const shares = byQuantity(
@@ -326,6 +333,12 @@ export async function carryChangedDishDiscounts(
         discounts: unanswered,
       });
     }
+    if (
+      lowers &&
+      (operatorId === undefined ||
+        !holds(await readPersonAuthority(tx, operatorId), "adjustment.apply"))
+    )
+      throw new AppError("authorization.not_permitted", { permission: "adjustment.apply" });
     for (const { id, amount } of amountsSet) await setPendingDiscountAmount(tx, id, amount);
     await deletePendingDiscounts(tx, removed);
   }
