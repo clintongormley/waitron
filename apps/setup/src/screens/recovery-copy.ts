@@ -16,6 +16,7 @@ import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { SetupRecoveryAllocation } from "./recovery-allocation.js";
 import { t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
+import { sameDriveFile } from "../widgets/drive-backups.js";
 
 /**
  * The environment a refused Review names for its copy, when the form asked for the other one. The
@@ -75,7 +76,12 @@ export class SetupRecoveryCopy extends LitElement {
   @property() refusedField?: string;
   @property({ attribute: false }) api: SetupApi = new SetupApi();
   @property({ attribute: false }) boxAddress?: string;
-  @property({ attribute: false }) artifact?: File;
+  /** A new object naming the same file is no change, so it keeps the review and the staged copy. */
+  @property({
+    attribute: false,
+    hasChanged: (value?: DriveFileChoice, old?: DriveFileChoice) => !sameDriveFile(value, old),
+  })
+  file?: DriveFileChoice;
   @property({ attribute: false }) masterKey = "";
   @property() environment: "production" | "preproduction" = "production";
   @property({ attribute: false }) bucket?: RecoveryBucket;
@@ -94,6 +100,7 @@ export class SetupRecoveryCopy extends LitElement {
     | "file"
     | "capacity"
     | "interrupted"
+    | "unreadable"
     | "manifest"
     | "unsupported"
     | "version"
@@ -181,12 +188,7 @@ export class SetupRecoveryCopy extends LitElement {
         eventId,
         api: this.api,
         id: this.api
-          .stageRecovery(
-            this.artifact as unknown as DriveFileChoice,
-            this.masterKey,
-            this.environment,
-            eventId,
-          )
+          .stageRecovery(this.file!, this.masterKey, this.environment, eventId)
           .then(({ stagedId }) => stagedId),
       };
       staged.id.catch(() => {
@@ -217,7 +219,7 @@ export class SetupRecoveryCopy extends LitElement {
       (
         [
           "api",
-          "artifact",
+          "file",
           "masterKey",
           "environment",
           "bucket",
@@ -258,8 +260,8 @@ export class SetupRecoveryCopy extends LitElement {
         ? "masterKey"
         : this.error === "environment"
           ? "environment"
-          : this.error === "file"
-            ? "artifact"
+          : this.error === "file" || this.error === "unreadable"
+            ? "file"
             : cause?.params?.field;
     this.dispatchEvent(
       new CustomEvent("preview-refusal", {
@@ -305,7 +307,7 @@ export class SetupRecoveryCopy extends LitElement {
           ].every((value) => value.trim() !== "")
       : this.cloudPointId !== undefined
         ? this.cloudPointId !== ""
-        : this.artifact !== undefined && this.masterKey !== "";
+        : this.file !== undefined && this.masterKey !== "";
   }
 
   /** As the Review backup button does. */
@@ -315,7 +317,7 @@ export class SetupRecoveryCopy extends LitElement {
 
   async #review(): Promise<void> {
     if (!this.#canReview || this.busy || this.reviewDisabled) return;
-    const artifact = this.artifact;
+    const file = this.file;
     const bucket = this.bucket;
     const cloudPointId = this.cloudPointId;
     const selectionId = this.selectionId;
@@ -332,7 +334,7 @@ export class SetupRecoveryCopy extends LitElement {
       this.cloudPointId === cloudPointId &&
       this.selectionId === selectionId &&
       this.oldBoxGone === oldBoxGone &&
-      this.artifact === artifact &&
+      sameDriveFile(this.file, file) &&
       this.masterKey === masterKey &&
       this.environment === environment;
     this.busy = true;
@@ -347,11 +349,7 @@ export class SetupRecoveryCopy extends LitElement {
           ? await api.previewBucketRestore({ bucket, masterKey, environment }, oldBoxGone)
           : cloudPointId !== undefined
             ? await api.previewCloudRestore(cloudPointId)
-            : await api.previewRestore(
-                artifact as unknown as DriveFileChoice,
-                masterKey,
-                environment,
-              );
+            : await api.previewRestore(file!, masterKey, environment);
       if (current() && preview.fiscalSelection !== undefined && !preview.nodeRecoveryKeyName) {
         this.error = "noMasterKey";
         this.#notifyRefusal();
@@ -372,23 +370,26 @@ export class SetupRecoveryCopy extends LitElement {
               : "manifest"
             : error?.code === "restore.upload_interrupted"
               ? "interrupted"
-              : error?.code === "restore.archive_resource_limit"
-                ? "capacity"
-                : this.#fileSource && refusedKeyName(error) !== undefined
-                  ? "namedKey"
-                  : error?.code === "promotion.break_glass_invalid" || field === "masterKey"
-                    ? "key"
-                    : error?.code === "restore.environment_mismatch" || field === "environment"
-                      ? "environment"
-                      : error?.code === "backup.artifact_invalid" ||
-                          error?.code === "backup.archive_invalid" ||
-                          error?.code === "recovery.passphrase_invalid" ||
-                          field === "artifact"
-                        ? "file"
-                        : error?.code === "provisioning.database_ahead" ||
-                            error?.code === "restore.schema_too_new"
-                          ? "version"
-                          : "failed";
+              : error?.code === "restore.drive_file_unreadable"
+                ? "unreadable"
+                : error?.code === "restore.archive_resource_limit"
+                  ? "capacity"
+                  : this.#fileSource && refusedKeyName(error) !== undefined
+                    ? "namedKey"
+                    : error?.code === "promotion.break_glass_invalid" || field === "masterKey"
+                      ? "key"
+                      : error?.code === "restore.environment_mismatch" || field === "environment"
+                        ? "environment"
+                        : error?.code === "backup.artifact_invalid" ||
+                            error?.code === "backup.archive_invalid" ||
+                            error?.code === "recovery.passphrase_invalid" ||
+                            field === "artifact" ||
+                            field === "file"
+                          ? "file"
+                          : error?.code === "provisioning.database_ahead" ||
+                              error?.code === "restore.schema_too_new"
+                            ? "version"
+                            : "failed";
         this.#notifyRefusal(error);
       }
     } finally {
@@ -404,7 +405,7 @@ export class SetupRecoveryCopy extends LitElement {
     selection: Partial<
       Pick<
         SetupRecoveryCopy,
-        | "artifact"
+        | "file"
         | "masterKey"
         | "environment"
         | "bucket"
@@ -420,8 +421,10 @@ export class SetupRecoveryCopy extends LitElement {
     if (
       !allocation ||
       !this.#previewCurrent?.() ||
-      Object.entries(selection).some(
-        ([key, value]) => this[key as keyof typeof selection] !== value,
+      Object.entries(selection).some(([key, value]) =>
+        key === "file"
+          ? !sameDriveFile(this.file, value as DriveFileChoice | undefined)
+          : this[key as keyof typeof selection] !== value,
       )
     ) {
       this.#notifyReviewNeeded(true);
@@ -442,6 +445,7 @@ export class SetupRecoveryCopy extends LitElement {
       noMasterKey: "restore.preview_no_master_key",
       capacity: "shell.restore.archive_resource_limit",
       interrupted: "shell.restore.upload_interrupted",
+      unreadable: "shell.restore.drive_file_unreadable",
       version:
         this.bucket !== undefined
           ? "shell.bucket.other_version"

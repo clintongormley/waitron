@@ -1,10 +1,18 @@
 import { LitElement } from "lit";
-import type { WtFileInput } from "@waitron/ui";
-import { afterEach, expect, it, vi } from "vitest";
-import { SetupApi } from "../api/client.js";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { SetupApi, type DriveFileChoice } from "../api/client.js";
 import { setLocale, t } from "../i18n/t.js";
-import { chooseFiles } from "@waitron/ui/src/test-helpers.js";
-import { cleanupWidgets, mountWidget, typeMasterKey } from "../widgets/test-helpers.js";
+import type { SetupDriveBackups } from "../widgets/drive-backups.js";
+import {
+  DRIVE_BACKUP,
+  OLDER_DRIVE_BACKUP,
+  chooseDriveFile,
+  cleanupWidgets,
+  driveChoice,
+  mountWidget,
+  stubRestoreDrives,
+  typeMasterKey,
+} from "../widgets/test-helpers.js";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import { SetupRestoreScreen } from "./restore-screen.js";
 
@@ -17,6 +25,9 @@ const saved = {
   taxpayer: { legalName: "Saved venue", taxId: "89890001K" },
   venueName: "Saved venue",
 };
+beforeEach(() => {
+  stubRestoreDrives();
+});
 afterEach(() => {
   cleanupWidgets();
   setLocale("en-GB");
@@ -26,10 +37,10 @@ const child = (screen: SetupRestoreScreen) =>
   screen.shadowRoot!.querySelector<LitElement>("setup-recovery-copy");
 async function fill(
   screen: SetupRestoreScreen,
-  file = new File(["encrypted-copy"], "selected.backup"),
+  file: DriveFileChoice = driveChoice(DRIVE_BACKUP),
   key = KEY,
 ) {
-  chooseFiles(screen.shadowRoot!.querySelector("[data-test=artifact]")!, file);
+  chooseDriveFile(screen, file);
   await typeMasterKey(screen, key);
   await screen.updateComplete;
   await child(screen)?.updateComplete;
@@ -155,8 +166,8 @@ it.each(["file", "key", "environment"])(
       await fill(
         el,
         changed === "key"
-          ? el.shadowRoot!.querySelector<WtFileInput>("[data-test=artifact]")!.files[0]!
-          : new File(["other-copy"], "other.backup"),
+          ? el.shadowRoot!.querySelector<SetupDriveBackups>("[data-test=file]")!.file!
+          : driveChoice(OLDER_DRIVE_BACKUP),
         changed === "key" ? "different-key" : "archive-secret",
       );
     await child(el)!.updateComplete;
@@ -295,8 +306,8 @@ it.each([
     el.shadowRoot!.querySelector<HTMLElement & { error: string }>(`[data-test=${name}]`)!;
   const [refused, other, line] =
     code === "recovery.passphrase_invalid"
-      ? ["artifact", "master-key", "Check the backup file."]
-      : ["master-key", "artifact", "Check the master key."];
+      ? ["file", "master-key", "Check the backup file."]
+      : ["master-key", "file", "Check the master key."];
   await vi.waitFor(() => expect(field(refused).error).toBe(line));
   expect(field(other).error).toBe("");
 });
@@ -325,8 +336,6 @@ it("explains an interrupted review upload and keeps the selected file for retry"
   review(el);
   await expect
     .poll(() => child(el)!.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent)
-    .toContain(
-      "The backup upload did not finish. Connect this device by cable or to the venue’s network, then try again.",
-    );
+    .toContain(t("shell.restore.upload_interrupted"));
   expect(child(el)!.shadowRoot!.querySelector("[data-test=selected-copy]")).toBeNull();
 });

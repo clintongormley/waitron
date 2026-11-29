@@ -1,10 +1,20 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { LitElement } from "lit";
 import { SetupApi } from "./api/client.js";
 import { SetupApp } from "./setup-app.js";
-import { REVIEWED_BUCKET, cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import {
+  DRIVE_BACKUP,
+  REVIEWED_BUCKET,
+  cleanupWidgets,
+  driveChoice,
+  mountWidget,
+  stubRestoreDrives,
+} from "./widgets/test-helpers.js";
 import { setLocale } from "./i18n/t.js";
 
+beforeEach(() => {
+  stubRestoreDrives();
+});
 afterEach(() => {
   cleanupWidgets();
   setLocale("en-GB");
@@ -59,7 +69,7 @@ it.each(["archive", "bucket"])(
           request:
             kind === "archive"
               ? {
-                  artifact: new File(["encrypted"], "copy.backup"),
+                  file: driveChoice(DRIVE_BACKUP),
                   // One field: the master key that opens the file also authorises.
                   masterKey: credentials.nodeRecoverySecret,
                   environment: "production",
@@ -137,7 +147,7 @@ it.each(["archive", "cloud"])(
           kind === "archive"
             ? {
                 request: {
-                  artifact: new File(["encrypted"], "copy.backup"),
+                  file: driveChoice(DRIVE_BACKUP),
                   masterKey: "archive-key",
                   environment: "production",
                   oldBoxGone: true,
@@ -151,14 +161,12 @@ it.each(["archive", "cloud"])(
     const request = calls.find((request) => request.method === "POST")!;
     expect(request.url).not.toContain("node-key-secret");
     if (kind === "archive") {
-      expect(request.headers.get("content-type")).toContain("multipart/form-data");
-      const body = await request.formData();
-      expect(body.get("nodeRecoverySecret")).toBe("node-key-secret");
-      expect(JSON.parse(body.get("recoveryOperation") as string)).toEqual(
-        credentials.recoveryOperation,
-      );
-      expect(body.get("masterKey")).toBe("archive-key");
-      expect(body.has("recoveryKey")).toBe(false);
+      expect(request.headers.get("content-type")).toContain("application/json");
+      const body = (await request.json()) as Record<string, unknown>;
+      expect(body.nodeRecoverySecret).toBe("node-key-secret");
+      expect(body.recoveryOperation).toEqual(credentials.recoveryOperation);
+      expect(body.masterKey).toBe("archive-key");
+      expect("recoveryKey" in body).toBe(false);
     } else expect(await request.json()).toMatchObject(credentials);
   },
 );
@@ -225,7 +233,7 @@ it.each(["archive", "bucket", "cloud"])(
                   request:
                     kind === "archive"
                       ? {
-                          artifact: new File(["encrypted"], "copy.backup"),
+                          file: driveChoice(DRIVE_BACKUP),
                           masterKey: "archive password",
                           environment: "production",
                           ...common,
@@ -242,10 +250,7 @@ it.each(["archive", "bucket", "cloud"])(
     );
     await vi.waitFor(() => expect(posts).toHaveLength(1));
     const request = posts[0]!;
-    const body =
-      kind === "archive"
-        ? JSON.parse(String((await request.formData()).get("recoveryContext")))
-        : ((await request.json()) as { recoveryContext: unknown }).recoveryContext;
+    const body = ((await request.json()) as { recoveryContext: unknown }).recoveryContext;
     expect(body).toEqual(hourContext);
   },
 );
@@ -285,7 +290,7 @@ it.each(["archive", "bucket"])(
             environment: "production",
             ...(kind === "archive"
               ? {
-                  artifact: new File(["encrypted"], "copy.backup"),
+                  file: driveChoice(DRIVE_BACKUP),
                   masterKey: "archive password",
                 }
               : { ...REVIEWED_BUCKET, venueConfirmed: null }),
@@ -370,7 +375,7 @@ it.each([
                   request:
                     kind === "archive"
                       ? {
-                          artifact: new File(["encrypted"], "copy.backup"),
+                          file: driveChoice(DRIVE_BACKUP),
                           masterKey: "archive password",
                           environment: "production",
                           ...common,
@@ -447,7 +452,7 @@ it.each(["archive", "bucket", "cloud"])(
                   request:
                     kind === "archive"
                       ? {
-                          artifact: new File(["encrypted"], "copy.backup"),
+                          file: driveChoice(DRIVE_BACKUP),
                           masterKey: "archive password",
                           environment: "production",
                           ...common,

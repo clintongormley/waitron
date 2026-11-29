@@ -1,7 +1,13 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { SetupApi } from "../api/client.js";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
+import {
+  DRIVE_BACKUP,
+  cleanupWidgets,
+  driveChoice,
+  expectNoA11yViolations,
+  mountWidget,
+} from "../widgets/test-helpers.js";
 import { SetupRecoveryCopy } from "./recovery-copy.js";
 import { setLocale } from "../i18n/t.js";
 
@@ -28,7 +34,7 @@ it.each(["light", "dark"] as const)(
         "setup-recovery-copy",
         {
           api: new SetupApi("", async () => new Response(JSON.stringify(saved))),
-          artifact: new File(["synthetic encrypted backup"], "olivo.backup"),
+          file: driveChoice(DRIVE_BACKUP),
           masterKey: "synthetic-archive-password",
         },
         theme,

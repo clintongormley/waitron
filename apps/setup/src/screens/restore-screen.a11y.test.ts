@@ -1,17 +1,23 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { chooseFiles } from "@waitron/ui/src/test-helpers.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SetupApi } from "../api/client.js";
 import {
+  DRIVE_BACKUP,
+  OLDER_DRIVE_BACKUP,
   REVIEWED_CREDENTIALS,
   REVIEWED_PREVIEW,
+  chooseDriveFile,
   cleanupWidgets,
   expectNoA11yViolations,
   mountWidget,
+  stubRestoreDrives,
   typeMasterKey,
 } from "../widgets/test-helpers.js";
 import "./restore-screen.js";
 import type { SetupRestoreScreen } from "./restore-screen.js";
 
+beforeEach(() => {
+  stubRestoreDrives();
+});
 afterEach(cleanupWidgets);
 
 /** The form's one message, which `wt-form-actions` draws in its own shadow root. */
@@ -55,6 +61,16 @@ describe.each(["light", "dark"] as const)("setup-restore-screen a11y (%s theme)"
     await expectNoA11yViolations(host);
   });
 
+  it("has no violations with the drive's files listed and the newest chosen", async () => {
+    stubRestoreDrives(DRIVE_BACKUP, OLDER_DRIVE_BACKUP);
+    const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {}, theme);
+    const list = el.shadowRoot!.querySelector("[data-test=file]")!;
+    await vi.waitFor(() =>
+      expect(list.shadowRoot!.querySelectorAll("input[type=radio]")).toHaveLength(2),
+    );
+    await expectNoA11yViolations(host);
+  });
+
   it("has no violations while asking about a live old server", async () => {
     const { host } = await mountWidget<SetupRestoreScreen>(
       "setup-restore-screen",
@@ -86,18 +102,13 @@ describe.each(["light", "dark"] as const)("setup-restore-screen a11y (%s theme)"
   });
 
   it("has no violations with the note that Review switched the environment", async () => {
-    const api = preproductionCopy((init) =>
-      new Headers(init.headers).get("x-waitron-restore-environment")!,
-    );
+    const api = preproductionCopy((init) => JSON.parse(String(init.body)).environment as string);
     const { el, host } = await mountWidget<SetupRestoreScreen>(
       "setup-restore-screen",
       { api },
       theme,
     );
-    chooseFiles(
-      el.shadowRoot!.querySelector("[data-test=artifact]")!,
-      new File(["encrypted"], "waitron.backup"),
-    );
+    chooseDriveFile(el, DRIVE_BACKUP);
     await typeMasterKey(el, REVIEWED_CREDENTIALS.nodeRecoverySecret);
     await el.updateComplete;
     const copy = el.shadowRoot!.querySelector("setup-recovery-copy")! as HTMLElement & {

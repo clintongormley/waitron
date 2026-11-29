@@ -1,7 +1,14 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { SetupApi, type RecoveryPreparationRequest } from "../api/client.js";
 import { setLocale, t } from "../i18n/t.js";
-import { REVIEWED_BUCKET, cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import {
+  DRIVE_BACKUP,
+  OLDER_DRIVE_BACKUP,
+  REVIEWED_BUCKET,
+  cleanupWidgets,
+  driveChoice,
+  mountWidget,
+} from "../widgets/test-helpers.js";
 import { SetupRecoveryCopy } from "./recovery-copy.js";
 import type { SetupRecoveryAllocation } from "./recovery-allocation.js";
 
@@ -62,7 +69,7 @@ async function mounted(
     );
   });
   const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
-  el.artifact = new File(["encrypted-copy"], "copy.backup");
+  el.file = driveChoice(DRIVE_BACKUP);
   el.masterKey = "archive-key";
   el.environment = "preproduction";
   await el.updateComplete;
@@ -84,12 +91,12 @@ it("uploads the backup once and sends every clock and selection request as small
   await prepare()({ ...request(), proposal: { action: "select", comparisonId: "c" } });
   const staged = at(calls, "/setup-api/recovery/stage");
   expect(staged).toHaveLength(1);
-  const form = staged[0]!.init.body as FormData;
-  expect(JSON.parse(form.get("request") as string)).toEqual({
+  const body = JSON.parse(staged[0]!.init.body as string);
+  expect(body.request).toEqual({
     eventId: "event-1",
     source: { kind: "archive", masterKey: "archive-key", environment: "preproduction" },
   });
-  expect(await (form.get("artifact") as Blob).text()).toBe("encrypted-copy");
+  expect(body.file).toEqual(driveChoice(DRIVE_BACKUP));
   const preparations = at(calls, "/setup-api/recovery/preparation");
   expect(preparations).toHaveLength(3);
   for (const { init } of preparations) {
@@ -105,7 +112,7 @@ it("uploads the backup once and sends every clock and selection request as small
 it("discards the staged copy when the chosen file changes, and stages the new one", async () => {
   const { el, calls, prepare } = await mounted();
   await prepare()(request());
-  el.artifact = new File(["another-copy"], "other.backup");
+  el.file = driveChoice(OLDER_DRIVE_BACKUP);
   await el.updateComplete;
   await vi.waitFor(() => expect(at(calls, "/setup-api/recovery/stage/discard")).toHaveLength(1));
   expect(
@@ -120,6 +127,50 @@ it("discards the staged copy when the chosen file changes, and stages the new on
   expect(
     JSON.parse(at(calls, "/setup-api/recovery/preparation")[1]!.init.body as string).source,
   ).toEqual({ kind: "staged", stagedId: stagedIds[1] });
+});
+
+it("keeps the review and the staged copy when the same file is named again as a new object", async () => {
+  const { el, calls, prepare } = await mounted();
+  await prepare()(request());
+  el.file = driveChoice(DRIVE_BACKUP);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("setup-recovery-allocation")).not.toBeNull();
+  await prepare()({ ...request(), proposal: { action: "select", comparisonId: "c" } });
+  expect(at(calls, "/setup-api/recovery/stage")).toHaveLength(1);
+  expect(at(calls, "/setup-api/recovery/stage/discard")).toHaveLength(0);
+});
+
+it("changing only the drive of the chosen file discards the review", async () => {
+  const { el } = await mounted();
+  el.file = { ...driveChoice(DRIVE_BACKUP), drive: "sdc1" };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("setup-recovery-allocation")).toBeNull();
+});
+
+it.each([
+  [{ code: "setup.request_invalid", params: { field: "file" } }, "restore.preview_file_error"],
+  [{ code: "restore.drive_file_unreadable" }, "shell.restore.drive_file_unreadable"],
+] as const)("names the file for a refused drive file %o at Review", async (refusal, words) => {
+  const api = new SetupApi("", async () => Response.json({ error: refusal }, { status: 409 }));
+  const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
+  const fields: unknown[] = [];
+  el.addEventListener("preview-refusal", (event) =>
+    fields.push((event as CustomEvent<{ field?: string }>).detail.field),
+  );
+  el.file = driveChoice(DRIVE_BACKUP);
+  el.masterKey = "key";
+  await el.updateComplete;
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+  await expect
+    .poll(
+      () =>
+        (
+          el.shadowRoot!.querySelector("wt-form-actions") as
+            (HTMLElement & { error: string }) | null
+        )?.error,
+    )
+    .toBe(t(words));
+  expect(fields.at(-1)).toBe("file");
 });
 
 it("stages again after a refused upload", async () => {
@@ -152,9 +203,7 @@ it("uploads again under the same restore event when the box no longer holds the 
   await prepare()(request());
   const staged = at(calls, "/setup-api/recovery/stage");
   expect(staged).toHaveLength(2);
-  expect(JSON.parse((staged[1]!.init.body as FormData).get("request") as string).eventId).toBe(
-    "event-1",
-  );
+  expect(JSON.parse(staged[1]!.init.body as string).request.eventId).toBe("event-1");
   expect(sentIds(calls)).toEqual([stagedIds[0], stagedIds[0], stagedIds[1], stagedIds[1]]);
   expect(at(calls, "/setup-api/recovery/stage/discard")).toHaveLength(0);
 });
@@ -262,7 +311,7 @@ it("carries on with the new file when the box refuses to remove the old copy", a
       refusedStaged("setup.restore_failed", {}, 500),
     );
     await prepare()(request());
-    el.artifact = new File(["another-copy"], "other.backup");
+    el.file = driveChoice(OLDER_DRIVE_BACKUP);
     await el.updateComplete;
     await vi.waitFor(() => expect(discarded(calls)).toEqual([stagedIds[0]]));
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
@@ -354,12 +403,12 @@ it("explains an interrupted staging upload and clears the message after retry", 
   await expect(prepare()(request())).rejects.toMatchObject({ code: "restore.upload_interrupted" });
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent).toContain(
-    "The backup upload did not finish.",
+    t("shell.restore.upload_interrupted"),
   );
   await prepare()(request());
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent).not.toContain(
-    "The backup upload did not finish.",
+    t("shell.restore.upload_interrupted"),
   );
 });
 
@@ -373,7 +422,7 @@ it.each(["invalid", "unsupported"])(
       ),
     );
     const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
-    el.artifact = new File(["backup"], "copy.backup");
+    el.file = driveChoice(DRIVE_BACKUP);
     el.masterKey = "key";
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
@@ -400,7 +449,7 @@ it.each([
     "en-GB",
     "restore.schema_too_new",
     (el: SetupRecoveryCopy) => {
-      el.artifact = new File(["backup"], "copy.backup");
+      el.file = driveChoice(DRIVE_BACKUP);
       el.masterKey = "key";
     },
     "This backup file was made by a different version of Waitron. This box's version cannot restore it. Install that version on this box and try again, or choose another file.",
@@ -410,7 +459,7 @@ it.each([
     "en-GB",
     "provisioning.database_ahead",
     (el: SetupRecoveryCopy) => {
-      el.artifact = new File(["backup"], "copy.backup");
+      el.file = driveChoice(DRIVE_BACKUP);
       el.masterKey = "key";
     },
     "This backup file was made by a different version of Waitron. This box's version cannot restore it. Install that version on this box and try again, or choose another file.",

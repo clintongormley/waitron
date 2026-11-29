@@ -17,26 +17,26 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-master-key-input.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
-import "@waitron/ui/src/components/wt-file-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { actionsStyles, errorStyles, fieldStyles, statusStyles } from "../form-styles.js";
 import { type KeptRestoreRequest, dispatchRestoreRequested, dispatchSetupGoto } from "../events.js";
-import { currentLocale, format, t } from "../i18n/t.js";
+import { format, t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
-import { fileInputCopy } from "../file-input-copy.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { oldBoxQuestion } from "./old-box-question.js";
-import { SetupApi, type ApiError } from "../api/client.js";
+import { SetupApi, type ApiError, type DriveFileChoice } from "../api/client.js";
+import { type DriveFileChange, sameDriveFile } from "../widgets/drive-backups.js";
+import "../widgets/drive-backups.js";
 import type { RecoveryEntryField } from "./recovery-allocation.js";
 import { SetupRecoveryCopy, copyEnvironmentFrom } from "./recovery-copy.js";
 
 interface RestoreForm {
-  artifact?: File;
+  file?: DriveFileChoice;
   masterKey: string;
   environment: "production" | "preproduction";
 }
 
-export type RestoreField = "artifact" | "masterKey" | "environment" | RecoveryEntryField;
+export type RestoreField = "file" | "masterKey" | "environment" | RecoveryEntryField;
 
 @customElement("setup-restore-screen")
 export class SetupRestoreScreen extends LitElement {
@@ -70,7 +70,7 @@ export class SetupRestoreScreen extends LitElement {
   @property({ type: Boolean }) liveUnknown = false;
   /** The request the shell last sent, returned with a refusal so the owner's entries are kept. */
   @property({ attribute: false }) request?: KeptRestoreRequest;
-  @state() private artifact?: File;
+  @state() private file?: DriveFileChoice;
   @state() private masterKey = "";
   @state() private environment: "production" | "preproduction" = "production";
   @state() private acknowledged = false;
@@ -92,7 +92,7 @@ export class SetupRestoreScreen extends LitElement {
 
   #form(): RestoreForm {
     return {
-      artifact: this.artifact,
+      file: this.file,
       masterKey: this.masterKey,
       environment: this.environment,
     };
@@ -116,9 +116,11 @@ export class SetupRestoreScreen extends LitElement {
       current: () => this.#form(),
       snapshot: (form) => ({ ...form }),
       equal: (a, b) =>
-        a.artifact === b.artifact && a.masterKey === b.masterKey && a.environment === b.environment,
+        sameDriveFile(a.file, b.file) &&
+        a.masterKey === b.masterKey &&
+        a.environment === b.environment,
       restore: (form) => {
-        this.artifact = form.artifact;
+        this.file = form.file;
         this.masterKey = form.masterKey;
         this.environment = form.environment;
         this.followedEnvironment = undefined;
@@ -141,7 +143,7 @@ export class SetupRestoreScreen extends LitElement {
     if (changed.has("refusal")) this.feedback.newRefusal("refusal");
     if (changed.has("invalidField")) this.feedback.newRefusal("field");
     if (changed.has("request") && this.request !== undefined) {
-      this.artifact = this.request.artifact;
+      this.file = this.request.file;
       this.masterKey = this.request.masterKey;
       this.environment = this.request.environment;
       // A request is only sent once the owner has ticked this.
@@ -176,10 +178,26 @@ export class SetupRestoreScreen extends LitElement {
 
   #edited(field: RestoreField): void {
     this.#followedCopy = false;
-    if (field === "artifact" || field === "environment") this.followedEnvironment = undefined;
+    if (field === "file" || field === "environment") this.followedEnvironment = undefined;
     this.#scope?.changed();
     if (field === this.invalidField) this.feedback.dismiss("field");
     this.previewRefusal = undefined;
+  }
+
+  /**
+   * The list's own first choice becomes part of the page's starting point, so leaving at once asks
+   * nothing; it never replaces a file already chosen or kept from a refused request.
+   */
+  #chooseFile({ file, automatic }: DriveFileChange): void {
+    if (automatic) {
+      if (this.file !== undefined) return;
+      this.file = file;
+      this.#baseline = { ...this.#baseline!, file };
+      this.#scope?.commit(this.#baseline);
+      return;
+    }
+    this.file = file;
+    this.#edited("file");
   }
 
   async #followCopyEnvironment(environment: "production" | "preproduction"): Promise<void> {
@@ -195,7 +213,7 @@ export class SetupRestoreScreen extends LitElement {
 
   /** The message under `field`: the client's own when it is missing, else a refusal about it. */
   #fieldError(
-    field: "artifact" | "masterKey" | "environment",
+    field: "file" | "masterKey" | "environment",
     missing: string | undefined,
     refused: RestoreField | undefined,
   ): string | undefined {
@@ -205,7 +223,7 @@ export class SetupRestoreScreen extends LitElement {
       if (field === "masterKey" && this.previewKeyName !== undefined)
         return masterKeyFieldWords().wrongKey(this.previewKeyName);
       const messages = {
-        artifact: "restore.preview_file_error",
+        file: "restore.preview_file_error",
         masterKey: "restore.check.master_key",
         environment: "restore.preview_environment_error",
       } as const;
@@ -215,12 +233,12 @@ export class SetupRestoreScreen extends LitElement {
   }
 
   /** The owner chose another file than the one the shell's old-server refusal was about. */
-  get #artifactReplaced(): boolean {
-    return this.request !== undefined && this.artifact !== this.request.artifact;
+  get #fileReplaced(): boolean {
+    return this.request !== undefined && !sameDriveFile(this.file, this.request.file);
   }
 
   get #askingOldBox(): boolean {
-    return !this.#artifactReplaced && (this.liveSince !== undefined || this.liveUnknown);
+    return !this.#fileReplaced && (this.liveSince !== undefined || this.liveUnknown);
   }
 
   get #oldBoxUnanswered(): boolean {
@@ -229,7 +247,7 @@ export class SetupRestoreScreen extends LitElement {
 
   get #incomplete(): boolean {
     return (
-      this.artifact === undefined ||
+      this.file === undefined ||
       this.masterKey === "" ||
       !this.acknowledged ||
       this.recoveryInvalid ||
@@ -240,22 +258,22 @@ export class SetupRestoreScreen extends LitElement {
   #restore(): void {
     this.feedback.press("refusal");
     this.previewRefusal = undefined;
-    const artifact = this.artifact;
-    if (artifact === undefined || this.#incomplete) {
+    const file = this.file;
+    if (file === undefined || this.#incomplete) {
       void this.feedback.focus(this.shadowRoot!);
       return;
     }
     const credentials = this.shadowRoot!.querySelector<SetupRecoveryCopy>(
       "setup-recovery-copy",
     )?.readCredentials({
-      artifact: this.artifact,
+      file,
       masterKey: this.masterKey,
       environment: this.environment,
     });
     if (!credentials) return;
     dispatchRestoreRequested(this, {
       ...credentials,
-      artifact,
+      file,
       masterKey: this.masterKey,
       environment: this.environment,
       oldBoxGone: this.#askingOldBox && this.oldBoxGone,
@@ -266,9 +284,9 @@ export class SetupRestoreScreen extends LitElement {
     const fieldsInvalid = this.feedback.attempted && this.#incomplete;
     const shownRefusal = this.#shownRefusal;
     const refused = this.#refusalUnder(shownRefusal);
-    const artifactError = this.#fieldError(
-      "artifact",
-      this.feedback.attempted && this.artifact === undefined
+    const fileError = this.#fieldError(
+      "file",
+      this.feedback.attempted && this.file === undefined
         ? t("restore.backup_file_missing")
         : undefined,
       refused,
@@ -302,27 +320,22 @@ export class SetupRestoreScreen extends LitElement {
       </p>
       <p>${t("restore.intro")}</p>
       <p>${t("restore.replace_warning")}</p>
-      <wt-file-input
+      <setup-drive-backups
         class="field"
-        name="backup"
-        label=${t("restore.backup_file")}
         required
-        data-test="artifact"
-        .files=${this.artifact ? [this.artifact] : []}
-        .copy=${fileInputCopy()}
-        .locale=${currentLocale()}
-        .error=${artifactError ?? ""}
-        ?invalid=${artifactError !== undefined}
-        @wt-change=${(event: CustomEvent<{ files: File[] }>) => {
+        data-test="file"
+        .list=${() => this.api.listRestoreDrives()}
+        .file=${this.file}
+        .error=${fileError ?? ""}
+        @drive-file-change=${(event: CustomEvent<DriveFileChange>) => {
           event.stopPropagation();
-          this.artifact = event.detail.files[0];
-          this.#edited("artifact");
+          this.#chooseFile(event.detail);
         }}
       >
         <wt-help-tooltip slot="help" aria-label=${t("restore.backup_file_help_label")}
           >${t("restore.backup_file_help")}</wt-help-tooltip
         >
-      </wt-file-input>
+      </setup-drive-backups>
       <wt-master-key-input
         class="field"
         data-test="master-key"
@@ -392,7 +405,7 @@ export class SetupRestoreScreen extends LitElement {
         }}
         .api=${this.api}
         .boxAddress=${this.boxAddress}
-        .artifact=${this.artifact}
+        .file=${this.file}
         .masterKey=${this.masterKey}
         .environment=${this.environment}
         @preview-refusal=${(event: CustomEvent<{ cause?: ApiError; field?: RestoreField }>) => {

@@ -44,8 +44,12 @@ function sizeText(bytes: number): string {
   }).format(gigabytes ? bytes / 1e9 : bytes / 1e6);
 }
 
-const sameFile = (a: DriveFileChoice | undefined, b: DriveFileChoice) =>
-  a !== undefined && a.drive === b.drive && a.path === b.path;
+/** Two choices name the same file when their drive and path match; none matches only none. */
+export const sameDriveFile = (
+  a: DriveFileChoice | undefined,
+  b: DriveFileChoice | undefined,
+): boolean =>
+  a === undefined || b === undefined ? a === b : a.drive === b.drive && a.path === b.path;
 
 /**
  * The backup files on the USB drives the box reads, newest first as the box sends them, to choose
@@ -175,7 +179,10 @@ export class SetupDriveBackups extends LitElement {
         const newest = answer.files[0];
         if (this.file === undefined && newest !== undefined)
           this.#choose({ drive: newest.drive, path: newest.path }, true);
-      } else if (this.file !== undefined && !answer.files.some((f) => sameFile(this.file, f))) {
+      } else if (
+        this.file !== undefined &&
+        !answer.files.some((f) => sameDriveFile(this.file, f))
+      ) {
         this.#choose(undefined, false);
         this.dropped = true;
       }
@@ -217,7 +224,7 @@ export class SetupDriveBackups extends LitElement {
           name="drive-file"
           aria-label=${`${name}, ${when}, ${size}`}
           ?required=${this.required}
-          .checked=${live(sameFile(this.file, file))}
+          .checked=${live(sameDriveFile(this.file, file))}
           @change=${() => this.#choose({ drive: file.drive, path: file.path }, false)}
         />
         <span class="name">${shortName(name)}</span>

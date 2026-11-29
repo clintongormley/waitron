@@ -6,7 +6,6 @@ import type { WtMasterKeyInput } from "@waitron/ui";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import "./cert-screen.js";
-import "./restore-screen.js";
 import "./restore-bucket-screen.js";
 import "./live-source-screen.js";
 
@@ -15,7 +14,7 @@ afterEach(() => {
   cleanupWidgets();
 });
 
-it.each(["setup-cert-screen", "setup-restore-screen", "setup-live-source-screen"])(
+it.each(["setup-cert-screen", "setup-live-source-screen"])(
   "%s's file picker speaks the chooser's language, not the browser's",
   async (tag) => {
     setLocale("en-GB");
@@ -32,7 +31,7 @@ it.each(["setup-cert-screen", "setup-restore-screen", "setup-live-source-screen"
   },
 );
 
-it.each(["setup-cert-screen", "setup-restore-screen", "setup-live-source-screen"])(
+it.each(["setup-cert-screen", "setup-live-source-screen"])(
   "%s's file picker writes the chosen file's size in the chooser's language",
   async (tag) => {
     setLocale("es-ES");
