@@ -208,7 +208,6 @@
           "parseSubmittedGroups",
           "requireDraftPartyParam",
           "requireDraftParam",
-          "requireStepParam",
           "requireShownDueAt",
           "requireDraftId",
           "parseDraftGroups",

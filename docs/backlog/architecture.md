@@ -122,12 +122,9 @@ listed in `scripts/english-only-still-to-clean.ts` line by line).
   its es-ES locale and the printer name "Epson", and the order-places suite keeps the Spanish names
   its shared party venue (`apps/server/src/testing/party-venue.ts`) creates.
   The service-period suite (`apps/server/src/till-api.service-periods.test.ts`) gives English
-  names to what it creates and names no menu after a period, and the service-step suite
-  (`apps/server/src/service-step-signals.test.ts`) English table names; the service-period suite
-  keeps the Spanish names its shared signed-in till (`apps/server/src/testing/signed-in-till.ts`)
-  creates, and the Spanish
-  ticket words that till's es-ES venue prints, and the service-step suite the Spanish dishes its
-  shared party venue creates.
+  names to what it creates and names no menu after a period. It keeps the Spanish names its
+  shared signed-in till (`apps/server/src/testing/signed-in-till.ts`) creates and the Spanish
+  ticket words that till's es-ES venue prints.
   The tables suite (`apps/server/src/tables.test.ts`) gives English location, zone, menu,
   category, product and station names to what it creates, naming its kitchen station itself
   instead of taking the shared seed's default "Cocina"; it keeps its es-ES locale and the
@@ -516,12 +513,9 @@ also qualifies the historical operation-description references in this section.
   its es-ES locale and the printer name "Epson", and the order-places suite keeps the Spanish names
   its shared party venue (`apps/server/src/testing/party-venue.ts`) creates.
   The service-period suite (`apps/server/src/till-api.service-periods.test.ts`) gives English
-  names to what it creates and names no menu after a period, and the service-step suite
-  (`apps/server/src/service-step-signals.test.ts`) English table names; the service-period suite
-  keeps the Spanish names its shared signed-in till (`apps/server/src/testing/signed-in-till.ts`)
-  creates, and the Spanish
-  ticket words that till's es-ES venue prints, and the service-step suite the Spanish dishes its
-  shared party venue creates.
+  names to what it creates and names no menu after a period. It keeps the Spanish names its
+  shared signed-in till (`apps/server/src/testing/signed-in-till.ts`) creates and the Spanish
+  ticket words that till's es-ES venue prints.
   The tables suite (`apps/server/src/tables.test.ts`) gives English location, zone, menu,
   category, product and station names to what it creates, naming its kitchen station itself
   instead of taking the shared seed's default "Cocina"; it keeps its es-ES locale and the

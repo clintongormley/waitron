@@ -9,6 +9,29 @@ import { floorRow } from "./testing/party-venue.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
+it("names the invalid warning deadline when Snooze cannot read it", async () => {
+  const v = await provisionBillVenue(suite.db);
+  const { partyId, tableId } = await seatedWith(v);
+  const route = `/api/tables/${tableId}/warnings/no_order_yet/snooze`;
+
+  for (const deadline of [
+    {},
+    { dueAt: null },
+    { dueAt: 5 },
+    { dueAt: "soon" },
+    { dueAt: "2026-10-22" },
+  ]) {
+    expect(await send(v.app, v.cookie, "POST", route, { partyId, ...deadline })).toEqual({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "dueAt" } },
+    });
+  }
+  expect(await send(v.app, v.cookie, "POST", route, [])).toEqual({
+    status: 400,
+    json: { code: "management.request_invalid", params: { field: "body" } },
+  });
+});
+
 it.each([
   { kind: "no_order_yet", minute: 5 },
   { kind: "quiet_table", minute: 20 },
