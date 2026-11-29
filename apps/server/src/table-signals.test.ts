@@ -1578,6 +1578,36 @@ describe("Take the order", () => {
     }
   });
 
+  it("clears the warning while a moved bill brings an order to the seated party", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const table = await v.table("Mesa 1");
+    const into = await seat(v, table);
+    const from = await seat(v, await v.table("Mesa 3"));
+    await order(v, from.tabId, "Burger");
+    const dueAt = new Date(Date.parse(await openedAtOf(v, into.partyId)) + 5 * 60_000);
+    const warning = { kind: "no_order_yet", dueAt: dueAt.toISOString() };
+    const now = vi.spyOn(Date, "now").mockReturnValue(dueAt.getTime());
+    try {
+      expect((await floorRow(v, table)).signals).toContainEqual(warning);
+      const moveIn = {
+        ...(await commandFor(v, from.partyId)),
+        partyId: from.partyId,
+        otherPartyId: into.partyId,
+        expectedOtherPartyRevision: await revisionOf(v, into.partyId),
+      };
+      await inTx(v, (tx) => moveBill(tx, v.cfg, from.tabId, { tableId: table }, moveIn));
+      expect((await floorRow(v, table)).signals).not.toContainEqual(warning);
+
+      const moveOut = { ...(await commandFor(v, into.partyId)), partyId: into.partyId };
+      await inTx(v, (tx) =>
+        moveBill(tx, v.cfg, from.tabId, { counter: { zoneId: v.counter.zoneId } }, moveOut),
+      );
+      expect((await floorRow(v, table)).signals).toContainEqual(warning);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it("counts the placed order of a party merged into the seated party", async () => {
     const v = await setupPartyVenue(suite.db);
     const first = await v.table("Mesa 1");
