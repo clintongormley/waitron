@@ -865,33 +865,53 @@ describe("payments and Check the table", () => {
     expect(await quietAt(tableId, due + 60 * 60_000)).toBeUndefined();
   });
 
-  it("stops Quiet when a zero bill closes after another bill was paid", async () => {
-    const { tabId, partyId, tableId } = await seatedCake();
-    const next = await request("POST", `/api/parties/${partyId}/bills`, {
-      expectedPartyRevision: await partyRevisionOf(tabId),
-    });
-    expect(next.status, JSON.stringify(next.json)).toBe(200);
-    const zeroBillId = next.json.billId as string;
-    await inTx((tx) =>
-      placeGroups(tx, venue.cfg, partyId, {
-        billId: zeroBillId,
-        operatorId: venue.staffId,
-        groups: [{ release: "fire", lines: [{ menuItemId: offer("Bread"), quantity: "1" }] }],
-      }),
-    );
+  it.each(["payment", "print"])(
+    "stops Quiet when a zero bill closes by %s after another bill was paid",
+    async (method) => {
+      const { tabId, partyId, tableId } = await seatedCake();
+      const next = await request("POST", `/api/parties/${partyId}/bills`, {
+        expectedPartyRevision: await partyRevisionOf(tabId),
+      });
+      expect(next.status, JSON.stringify(next.json)).toBe(200);
+      const zeroBillId = next.json.billId as string;
+      await inTx((tx) =>
+        placeGroups(tx, venue.cfg, partyId, {
+          billId: zeroBillId,
+          operatorId: venue.staffId,
+          groups: [{ release: "fire", lines: [{ menuItemId: offer("Bread"), quantity: "1" }] }],
+        }),
+      );
 
-    expect(await contribute(tabId, "18.00")).toMatchObject({
-      status: 200,
-      json: { balance: { status: "settled" } },
-    });
-    const afterQuietDelay = Date.now() + 60 * 60_000;
-    expect(await quietAt(tableId, afterQuietDelay)).toMatchObject({ kind: "quiet_table" });
-    expect(await contribute(zeroBillId, "0.00")).toMatchObject({
-      status: 200,
-      json: { balance: { status: "settled", total: "0.00" } },
-    });
-    expect(await quietAt(tableId, afterQuietDelay)).toBeUndefined();
-  });
+      expect(await contribute(tabId, "18.00")).toMatchObject({
+        status: 200,
+        json: { balance: { status: "settled" } },
+      });
+      const afterQuietDelay = Date.now() + 60 * 60_000;
+      expect(await quietAt(tableId, afterQuietDelay)).toMatchObject({ kind: "quiet_table" });
+      if (method === "print") {
+        const printed = await request(
+          "POST",
+          `/api/parties/${partyId}/end-meal`,
+          {
+            billId: zeroBillId,
+            expectedPartyRevision: await partyRevisionOf(zeroBillId),
+            expectedEdits: [await inTx((tx) => readBillEditState(tx, zeroBillId))],
+            printAnyway: true,
+            submissionId: randomUUID(),
+          },
+          venue.seededHandheldCookie,
+        );
+        expect(printed.status, JSON.stringify(printed.json)).toBe(200);
+        expect(await statusOf(zeroBillId)).toBe("settled");
+      } else {
+        expect(await contribute(zeroBillId, "0.00")).toMatchObject({
+          status: 200,
+          json: { balance: { status: "settled", total: "0.00" } },
+        });
+      }
+      expect(await quietAt(tableId, afterQuietDelay)).toBeUndefined();
+    },
+  );
 
   it("keeps Quiet stopped when staff open, print and reopen a later bill for the same party", async () => {
     const { tabId, partyId, tableId } = await seatedCake();
