@@ -337,7 +337,7 @@ const en = {
   "prep.mark.overdue": "The whole border of the station card turns red.",
   "prep.mark.forgotten": "The red border of the station card pulses.",
   "prep.mark.ready_warning":
-    "On tablets and wide phones, the Ready bar turns amber when ready food has waited this long.",
+    "On tablets and wide phones, the till's Ready bar turns amber when ready food has waited this long.",
   "prep.summary.moved_print": "Slip when dishes move table",
   "prep.summary.moved_skip": "No slip when dishes move table",
   "prep.summary.combined": "identical dishes on one line",
@@ -1294,12 +1294,12 @@ const es: Record<keyof typeof en, string> = {
   "prep.shows_rest_of_order_hint": "En las comandas y la pantalla de estación de esta estación",
   "prep.moved_slips": "Aviso al cambiar platos enviados de mesa",
   "prep.late_flags": "Avisos de demora (minutos)",
-  "prep.timing_from": "Cuenta desde que el plato llega a esta estación.",
+  "prep.timing_from": "Se cuenta desde que el plato llega a esta estación.",
   "prep.mark.late": "El borde superior de la tarjeta de la estación se pone ámbar.",
   "prep.mark.overdue": "Todo el borde de la tarjeta de la estación se pone rojo.",
   "prep.mark.forgotten": "El borde rojo de la tarjeta de la estación palpita.",
   "prep.mark.ready_warning":
-    "En tabletas y móviles anchos, la barra Listo se pone ámbar cuando un plato listo lleva este tiempo esperando.",
+    "En tabletas y móviles anchos, la barra Listo de la caja se pone ámbar cuando un plato listo lleva este tiempo esperando.",
   "prep.summary.moved_print": "Aviso al cambiar de mesa",
   "prep.summary.moved_skip": "Sin aviso al cambiar de mesa",
   "prep.summary.combined": "platos iguales en una línea",

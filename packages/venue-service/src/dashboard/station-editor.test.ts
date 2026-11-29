@@ -1234,6 +1234,34 @@ it.each([390, 1280])(
   },
 );
 
+it("keeps the open disclosure button tall enough to tap", async () => {
+  const el = await mount();
+  await openFold(el, "station-screen");
+  const button = fold(el, "station-screen").shadowRoot!.querySelector("button")!;
+  expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+});
+
+it("shows two lines of the timing summary on a phone", async () => {
+  const previous = [window.innerWidth, window.innerHeight];
+  try {
+    await page.viewport(390, 1100);
+    const el = await mount({ ...GRILL, showsRestOfOrder: true }, { locale: "es" });
+    const section = fold(el, "station-screen");
+    const destination = fold(el, "when-closed");
+    await Promise.all([section.updateComplete, destination.updateComplete]);
+    const summary = section.shadowRoot!.querySelector<HTMLElement>("[part=summary]")!;
+    const singleLine = destination.shadowRoot!.querySelector<HTMLElement>("[part=summary]")!;
+    const lineHeight = singleLine.getBoundingClientRect().height;
+    expect(lineHeight).toBeGreaterThan(0);
+    expect(summary.getBoundingClientRect().height).toBeCloseTo(2 * lineHeight, 0);
+    await openFold(el, "station-screen");
+    const openSummary = section.querySelector<HTMLElement>("[data-test=expanded-summary]")!;
+    expect(openSummary.getBoundingClientRect().height).toBeCloseTo(2 * lineHeight, 0);
+  } finally {
+    await page.viewport(previous[0]!, previous[1]!);
+  }
+});
+
 it.each([
   [390, true],
   [1280, true],
