@@ -404,7 +404,7 @@ it.each([
               return saving;
             });
             finishCheck();
-            await holdSaved.promise;
+            await vi.waitFor(() => holdSaved.promise, { timeout: 10_000 });
             await vi.waitFor(async () =>
               expect((await (await health()).json()).shutdown.phase).toBe("ready"),
             );
