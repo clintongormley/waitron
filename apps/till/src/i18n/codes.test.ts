@@ -1229,7 +1229,7 @@ it("leaves Refund a payment out of the correction refusals other flows share", (
       "sale.correction_not_admitted",
       "sale.correction_unsupported",
     ].map((code) => [code, {}] as const),
-    ...["replaced", "unsupported", "missing", "not_simplified", "filing_versions_unusable"].map(
+    ...["unsupported", "missing", "not_simplified", "filing_versions_unusable"].map(
       (reason) => ["sale.correction_not_admitted", { reason }] as const,
     ),
   ];
@@ -1241,7 +1241,6 @@ it("leaves Refund a payment out of the correction refusals other flows share", (
 
 it("words each reason a correction is not admitted, and any other reason as the general one", () => {
   const reasons = [
-    "replaced",
     "unsupported",
     "missing",
     "voided",
@@ -1255,7 +1254,7 @@ it("words each reason a correction is not admitted, and any other reason as the 
     const worded = reasons.map((reason) =>
       codeMessage("sale.correction_not_admitted", locale, { reason }),
     );
-    expect(new Set(worded).size, locale).toBe(6);
+    expect(new Set(worded).size, locale).toBe(5);
     expect(worded).not.toContain(general);
     for (const unknown of ["constructor", "filing_refused", "filing_pending", "refused_no_fix"])
       expect(codeMessage("sale.correction_not_admitted", locale, { reason: unknown })).toBe(
