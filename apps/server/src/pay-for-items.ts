@@ -14,6 +14,8 @@ import {
   centsToDecimal,
   decimal,
   decimalToThousandths,
+  hasCode,
+  isAppError,
   thousandthsToDecimal,
 } from "@waitron/shared";
 import {
@@ -76,6 +78,7 @@ import {
 } from "./working-order-transfer.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { type TillSaleDeps } from "./working-order-context.js";
+import type { BillRead } from "./working-order-counter.js";
 import "./errors.js";
 
 /** A dish chosen to pay for: the whole line, or `quantity` of it. */
@@ -213,8 +216,8 @@ async function namingDiscountsAsBefore<T>(
 ): Promise<T> {
   const { bill, worked } = await readHeldBillDiscounts(tx, billId);
   return renamingByOrigin(tx, run, (error, standsFor) => {
-    if (!(error instanceof AppError) || error.code !== "adjustment.no_longer_applies") return error;
-    const { discounts } = (error as AppError<"adjustment.no_longer_applies">).params;
+    if (!isAppError(error) || !hasCode(error, "adjustment.no_longer_applies")) return error;
+    const { discounts } = error.params;
     return new AppError("adjustment.no_longer_applies", {
       workingOrderId: tillBillId,
       discounts: discounts.map((entry) => {
@@ -390,7 +393,8 @@ interface ItemsSource {
  * what the till read: the items then move from the reopened bill, each pick naming its line's copy,
  * under the party's revision and the edit state as the reopen left them. Any other bill is answered
  * as sent. Runs in the caller's transaction, as the reopen files a credit note: the item payment's
- * issuance transaction, or the preview's, which is undone whole.
+ * issuance transaction, or the preview's, which is undone whole. `read` is the bill as the caller
+ * has read it in this transaction, when it has.
  */
 async function reopenIfPrinted(
   tx: Transaction,
@@ -399,11 +403,15 @@ async function reopenIfPrinted(
   sent: ItemsSource,
   operator: { personId: string; sessionId: string },
   device: DeviceBinding | null,
+  read?: BillRead,
 ): Promise<ItemsSource & { sentOrder: boolean }> {
-  const [bill] = await tx
-    .select({ status: workingOrders.status, partyId: workingOrders.partyId })
-    .from(workingOrders)
-    .where(eq(workingOrders.id, sent.fromBillId));
+  const [bill] =
+    read === undefined
+      ? await tx
+          .select({ status: workingOrders.status, partyId: workingOrders.partyId })
+          .from(workingOrders)
+          .where(eq(workingOrders.id, sent.fromBillId))
+      : [read];
   if (bill?.status !== "placed") return { ...sent, sentOrder: false };
   if (await sentCounterOrderWithoutReceipt(tx, sent.fromBillId, bill))
     return { ...sent, sentOrder: true };
@@ -430,6 +438,42 @@ async function reopenIfPrinted(
     party: { partyId: party.id, expectedPartyRevision: party.revision },
     expectedEdits: [await readBillEditState(tx, billId)],
     sentOrder: false,
+  };
+}
+
+/**
+ * `sent`'s bill, reopened first when printed ({@link reopenIfPrinted}), and the move of its chosen
+ * items to a new bill ({@link moveItemsToNewBill}) for the caller to run: the item payment and its
+ * preview, so the two move alike.
+ */
+async function itemsMove(
+  tx: Transaction,
+  deps: BillPaymentDeps,
+  cfg: DeviceRequestConfig,
+  sent: ItemsSource,
+  operator: { personId: string; sessionId: string },
+  device: DeviceBinding | null,
+  holdSourceInvoice: boolean,
+  read?: BillRead,
+): Promise<{ sourceId: string; move: () => Promise<{ billId: string }> }> {
+  const source = await reopenIfPrinted(tx, deps, cfg, sent, operator, device, read);
+  return {
+    sourceId: source.fromBillId,
+    move: () =>
+      moveItemsToNewBill(
+        tx,
+        cfg,
+        source.fromBillId,
+        source.picks,
+        {
+          operatorId: operator.personId,
+          ...source.party,
+          expectedEdits: source.expectedEdits,
+          admission: deps.admission,
+        },
+        { deps, cfg },
+        { holdSourceInvoice, sentOrder: source.sentOrder },
+      ),
   };
 }
 
@@ -475,7 +519,7 @@ export async function payForItems(
   const billFor = async (tx: Transaction, holdSourceInvoice: boolean) => {
     const earlier = await earlierItemsBill(tx, fromBillId, req.submissionId);
     if (earlier !== undefined) return { ...earlier, request: payment(null) };
-    const source = await reopenIfPrinted(
+    const { sourceId, move } = await itemsMove(
       tx,
       deps,
       cfg,
@@ -492,26 +536,10 @@ export async function payForItems(
       },
       operator,
       device,
+      holdSourceInvoice,
     );
-    const { billId } = await moveItemsToNewBill(
-      tx,
-      cfg,
-      source.fromBillId,
-      source.picks,
-      {
-        operatorId: operator.personId,
-        ...source.party,
-        expectedEdits: source.expectedEdits,
-        admission: deps.admission,
-      },
-      { deps, cfg },
-      { holdSourceInvoice, sentOrder: source.sentOrder },
-    );
-    return {
-      billId,
-      sourceId: source.fromBillId,
-      request: payment(await readBillEditState(tx, billId)),
-    };
+    const { billId } = await move();
+    return { billId, sourceId, request: payment(await readBillEditState(tx, billId)) };
   };
   const pending = diskFullBeforePayment(deps);
   const preRead = pending !== false && (await pending);
@@ -605,9 +633,7 @@ export interface ItemsPreview {
 
 /** Ends a preview's transaction so the database undoes all of it. Only {@link previewPayForItems}
  * throws or catches one, so nothing a preview writes can be committed. */
-class PreviewUndone {
-  constructor(readonly answer: ItemsPreview) {}
-}
+class PreviewUndone {}
 
 /**
  * What paying for the chosen items would take: the payment's own steps, run on the bill as it is
@@ -630,17 +656,16 @@ export async function previewPayForItems(
   const pending = diskFullBeforePayment(deps);
   const preRead = pending !== false && (await pending);
   const diskFull = () => preRead || (deps.disk?.noted() ?? false);
+  let answer: ItemsPreview | undefined;
   try {
     await withTransaction(deps.db, async (tx) => {
-      throw new PreviewUndone(
-        await previewIn(tx, deps, cfg, fromBillId, ask, operator, device, diskFull),
-      );
+      answer = await previewIn(tx, deps, cfg, fromBillId, ask, operator, device, diskFull);
+      throw new PreviewUndone();
     });
   } catch (error) {
-    if (error instanceof PreviewUndone) return error.answer;
-    throw error;
+    if (!(error instanceof PreviewUndone)) throw error;
   }
-  throw new Error("pay for items' preview: its transaction ended without its answer");
+  return answer!;
 }
 
 async function previewIn(
@@ -654,12 +679,12 @@ async function previewIn(
   diskFull: () => boolean,
 ): Promise<ItemsPreview> {
   const [bill] = await tx
-    .select({ partyId: workingOrders.partyId })
+    .select({ status: workingOrders.status, partyId: workingOrders.partyId })
     .from(workingOrders)
     .where(eq(workingOrders.id, fromBillId));
   if (bill === undefined) throw new AppError("tab.not_open", { tabId: fromBillId });
   // The bill as it is now: one changed since the till read it is the payment's to refuse.
-  const source = await reopenIfPrinted(
+  const { sourceId, move } = await itemsMove(
     tx,
     deps,
     cfg,
@@ -674,66 +699,51 @@ async function previewIn(
     },
     operator,
     device,
+    ask.entry === "reader",
+    bill,
   );
-  const { meal, preview } = await namingDiscountsAsBefore(
-    tx,
-    source.fromBillId,
-    fromBillId,
-    async () => {
-      const { billId } = await moveItemsToNewBill(
-        tx,
-        cfg,
-        source.fromBillId,
-        source.picks,
-        {
-          operatorId: operator.personId,
-          ...source.party,
-          expectedEdits: source.expectedEdits,
-          admission: deps.admission,
-        },
-        { deps, cfg },
-        { holdSourceInvoice: ask.entry === "reader", sentOrder: source.sentOrder },
-      );
-      const reading = deps.clock.now();
-      await checkTradingFor(tx, deps, cfg, reading);
-      const { payable, held, advances, figures } = await checkBillPayable(tx, billId, operator, {
-        expectedEdit: await readBillEditState(tx, billId),
-      });
-      const { doc } = await readPaymentsSettings(tx);
-      const total = figures.meal;
-      await checkIssuable(
-        tx,
-        deps,
-        cfg,
-        billId,
-        { payable, total, reading },
-        {
-          diskFull,
-          log: deps.log,
-        },
-      );
-      const funds = fundsOf(fromBillId, total, held);
-      const allocated = previewAllocation(
-        funds,
-        {
-          kind: "share",
-          shareOf: 1,
-          payment:
-            ask.method === "cash"
-              ? {
-                  method: "cash",
-                  tendered: decimal(ask.tendered!),
-                  addedTip: decimal(ask.addedTip ?? "0.00"),
-                }
-              : { method: "card", addedTip: decimal(ask.addedTip ?? "0.00") },
-        },
-        { tipsEnabled: doc.tipsEnabled },
-      );
-      if (coversBill(payable, funds, allocated.applied))
-        await checkCoveringPayment(tx, billId, advances, figures);
-      return { meal: total, preview: allocated };
-    },
-  );
+  const { meal, preview } = await namingDiscountsAsBefore(tx, sourceId, fromBillId, async () => {
+    const { billId } = await move();
+    const reading = deps.clock.now();
+    await checkTradingFor(tx, deps, cfg, reading);
+    const { payable, held, advances, figures } = await checkBillPayable(tx, billId, operator, {
+      expectedEdit: await readBillEditState(tx, billId),
+    });
+    const { doc } = await readPaymentsSettings(tx);
+    const total = figures.meal;
+    await checkIssuable(
+      tx,
+      deps,
+      cfg,
+      billId,
+      { payable, total, reading },
+      {
+        diskFull,
+        log: deps.log,
+      },
+    );
+    const funds = fundsOf(fromBillId, total, held);
+    const addedTip = decimal(ask.addedTip ?? "0.00");
+    const allocated = previewAllocation(
+      funds,
+      {
+        kind: "share",
+        shareOf: 1,
+        payment:
+          ask.method === "cash"
+            ? {
+                method: "cash",
+                tendered: decimal(ask.tendered!),
+                addedTip,
+              }
+            : { method: "card", addedTip },
+      },
+      { tipsEnabled: doc.tipsEnabled },
+    );
+    if (coversBill(payable, funds, allocated.applied))
+      await checkCoveringPayment(tx, billId, advances, figures);
+    return { meal: total, preview: allocated };
+  });
   return {
     total: money(meal),
     applied: money(preview.applied),

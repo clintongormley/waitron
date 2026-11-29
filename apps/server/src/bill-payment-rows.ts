@@ -448,7 +448,7 @@ export async function readBillFigures(
 }
 /** The {@link BillFigures} of bill `id` before its invoice, `meal` its priced total and
  * `advances` the bill's. */
-export function unissuedFigures(id: string, advances: BillAdvances, meal: Decimal): BillFigures {
+function unissuedFigures(id: string, advances: BillAdvances, meal: Decimal): BillFigures {
   const taken = sumDecimals((advances.credits.get(id) ?? []).map((credit) => credit.gross));
   return { issued: undefined, meal, due: subtractDecimal(meal, taken), advances };
 }

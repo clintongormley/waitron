@@ -446,10 +446,11 @@ export async function regroupDropAfter(
 }
 
 /**
- * A bill read for {@link totalAfterAdjusting}: its rows once `ending` had ended, the set-menu copies it is grouped over, and, when it has a set menu to
- * group, what freezes its rows by name, which is a fact of each row alone.
+ * A bill read for {@link totalAfterAdjusting}: its rows once `ending` had ended, the set-menu
+ * copies it is grouped over, and, when it has a set menu to group, what freezes its rows by name,
+ * which is a fact of each row alone.
  */
-export interface BillMoveReading {
+interface BillMoveReading {
   lines: GroupingLine[];
   copies: GroupingCopy[];
   frozen: FrozenLineSources | null;
@@ -479,7 +480,7 @@ async function readBillGrouping(
 }
 
 /** `billId`'s {@link BillMoveReading} once `ending` had ended. */
-export async function readBillForMove(
+async function readBillForMove(
   tx: Transaction,
   billId: string,
   ending?: Ending,

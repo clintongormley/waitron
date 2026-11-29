@@ -27,42 +27,26 @@ export function noteDiscountOrigin(tx: Transaction, id: string, from: string): v
   origins.get(tx)?.set(id, from);
 }
 
-/** Runs `run` with every discount row made on `tx` noted as the row it was made from, inside any
- * such run already going; answers, whether `run` answers or throws, the row each id stands for,
- * through every copy or share of one. */
-async function withOrigins<T>(
-  tx: Transaction,
-  run: () => Promise<T>,
-): Promise<
-  | { result: T; standsFor: (id: string) => string }
-  | { error: unknown; standsFor: (id: string) => string }
-> {
-  const outer = origins.get(tx);
-  const made = outer ?? new Map<string, string>();
-  if (outer === undefined) origins.set(tx, made);
-  const standsFor = (id: string): string => {
-    const from = made.get(id);
-    return from === undefined ? id : standsFor(from);
-  };
-  try {
-    return { result: await run(), standsFor };
-  } catch (error) {
-    return { error, standsFor };
-  } finally {
-    if (outer === undefined) origins.delete(tx);
-  }
-}
-
 /** Runs `run` on `tx`; what it throws goes through `named` first, told the row each discount row
- * made while it ran stands for, on whichever bill it was made. */
+ * made while it ran stands for, through every copy or share of one, on whichever bill it was made. */
 export async function renamingByOrigin<T>(
   tx: Transaction,
   run: () => Promise<T>,
   named: (error: unknown, standsFor: (id: string) => string) => unknown,
 ): Promise<T> {
-  const traced = await withOrigins(tx, run);
-  if ("error" in traced) throw named(traced.error, traced.standsFor);
-  return traced.result;
+  const made = new Map<string, string>();
+  origins.set(tx, made);
+  const standsFor = (id: string): string => {
+    const from = made.get(id);
+    return from === undefined ? id : standsFor(from);
+  };
+  try {
+    return await run();
+  } catch (error) {
+    throw named(error, standsFor);
+  } finally {
+    origins.delete(tx);
+  }
 }
 
 /**

@@ -18,7 +18,7 @@ import {
 } from "@waitron/shared";
 import { inArray, eq, and } from "drizzle-orm";
 import type { AdvanceCredit } from "./advance-deduction.js";
-import { issueAdvance, advanceWithOpenCorrection, type BillAdvances } from "./bill-advances.js";
+import { issueAdvance, advanceWithOpenCorrection } from "./bill-advances.js";
 import { ZERO, money } from "./bill-allocation.js";
 import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import {
@@ -209,14 +209,12 @@ interface ReadyBill {
 /**
  * Whether {@link issueOrSettleWhenFullyPaid} would go on to issue or settle `workingOrderId`, and
  * what it read of it: `outcome` when it would do neither. Refuses `advance.correction_open` as
- * issuing refuses it. Unless `options.figures` are given, `figuresOf` answers the bill's figures,
- * from its advances, once its payments could pay it off.
+ * issuing refuses it.
  */
 async function readyToIssue(
   tx: Transaction,
   workingOrderId: string,
-  options: Pick<IssueOptions, "moneyMoved" | "closeZero" | "figures">,
-  figuresOf: (advances: BillAdvances) => Promise<BillFigures>,
+  options: Pick<IssueOptions, "moneyMoved" | "closeZero" | "figures" | "pricedMeal">,
 ): Promise<{ ready: ReadyBill } | { outcome: IssueOutcome }> {
   const notYet = { outcome: { invoice: null, figures: options.figures } };
   const [order] = await tx
@@ -252,7 +250,8 @@ async function readyToIssue(
   const held = moneyOf(rows, refunds, advances.payments).filter(
     ({ row }) => !advancePayments.has(row.id),
   );
-  const figures = options.figures ?? (await figuresOf(advances));
+  const figures =
+    options.figures ?? (await readBillFigures(tx, workingOrderId, advances, options.pricedMeal));
   const { issued, due } = figures;
   const zero = compareDecimal(due, ZERO) === 0;
   const advancesPaidAll = zero && issued === undefined && crediting;
@@ -287,9 +286,7 @@ async function issueOrSettleWhenFullyPaid(
   options: IssueOptions,
 ): Promise<IssueOutcome> {
   await requireEconomicWrite(tx, cfg, deps.admission);
-  const found = await readyToIssue(tx, workingOrderId, options, (advances) =>
-    readBillFigures(tx, workingOrderId, advances, options.pricedMeal),
-  );
+  const found = await readyToIssue(tx, workingOrderId, options);
   if (!("ready" in found)) return found.outcome;
   const { order, received, advancePayments, credits, ownReceived, held, figures } = found.ready;
   const { issued } = figures;
