@@ -3883,8 +3883,11 @@ The framing window keeps its original baseline across a temporary disconnect, so
 does not accept a private draft or remove its navigation protection.
 
 In Small and Large, the public menu and its dashboard preview use the saved square crop in
-the list and the saved 4:3 crop on the dish page. Choosing None hides dish photos. The menu
-logo uses the display image in every size.
+the list and the saved 4:3 crop on the dish page. On a computer, Small list photos sit beside the
+dish text. Large list photos sit above it, with dish names aligned across the row and prices
+aligned to the photo edge. Descriptions can use the full column. On the dish page, **Menu** sits
+above a Small photo and over a Large photo. Choosing None hides dish photos. The menu logo uses
+the display image in every size.
 
 #### Protect an edited dialog before closing it
 

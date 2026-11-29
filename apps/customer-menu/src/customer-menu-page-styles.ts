@@ -240,11 +240,11 @@ export const customerMenuPageStyles = [
       background: var(--wt-color-field-fill);
     }
     .dish img {
-      inline-size: min(84px, 24cqi);
+      inline-size: min(94px, 25cqi);
       aspect-ratio: 1;
     }
     :host([photos="small"]) .dish img {
-      inline-size: min(60px, 18cqi);
+      inline-size: min(84px, 22cqi);
     }
     .detail-lead:has(img) {
       --detail-photo-height: 320px;
@@ -274,6 +274,10 @@ export const customerMenuPageStyles = [
     }
     :host([photos="small"]) .detail-lead img {
       border-radius: var(--wt-radius-md);
+    }
+    :host([photos="small"]) .detail-lead:has(img) .back {
+      position: static;
+      margin-block-end: var(--wt-space-3);
     }
     .detail .menu-title {
       font-size: calc(1.4 * var(--wt-font-size-xl));
@@ -339,6 +343,11 @@ export const customerMenuPageStyles = [
     .choice-price {
       text-align: end;
     }
+    .allergen-notice {
+      border-block-start: 1px solid var(--wt-color-border);
+      margin-block-start: var(--wt-space-4);
+      padding-block-start: var(--wt-space-3);
+    }
     footer {
       border-block-start: 1px solid var(--wt-color-border);
       margin-block-start: var(--wt-space-5);
@@ -357,6 +366,7 @@ export const customerMenuPageStyles = [
       }
       article {
         --menu-padding: var(--wt-space-6);
+        --desktop-list-photo-max: 240px;
       }
       .detail-lead:has(img) {
         margin-block-start: 0;
@@ -398,11 +408,32 @@ export const customerMenuPageStyles = [
         flex-basis: 100%;
         order: 1;
       }
-      .dish img {
-        grid-row: 1;
+      :host([photos="small"]) .dish:has(> img) {
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+      :host([photos="small"]) .dish img {
+        inline-size: 60px;
+      }
+      :host([photos="large"]) .members:has(> .dish > img) > .dish {
+        grid-row: span 2;
+        grid-template-rows: auto auto;
+        grid-template-rows: subgrid;
+      }
+      :host([photos="large"]) .members:has(> .dish > img) > .dish > div {
+        grid-row: 2;
       }
       :host([photos="large"]) .dish img {
-        inline-size: min(100%, 240px);
+        grid-row: 1;
+        inline-size: min(100%, var(--desktop-list-photo-max));
+      }
+      :host([photos="large"]) .members:has(> .dish > img) > .dish .dish-heading {
+        column-gap: var(--wt-space-1);
+      }
+      :host([photos="large"]) .members:has(> .dish > img) > .dish .dish-name {
+        flex-basis: min(50%, calc(var(--desktop-list-photo-max) / 2));
+      }
+      :host([photos="large"]) .members:has(> .dish > img) > .dish .price {
+        margin-inline-end: max(0px, 100% - var(--desktop-list-photo-max));
       }
     }
   `,

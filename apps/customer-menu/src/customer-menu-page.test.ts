@@ -288,8 +288,8 @@ describe("Customer menu page", () => {
   });
 
   it.each([
-    { width: 390, size: "small", listWidth: 60, detailWidth: (160 * 4) / 3 },
-    { width: 390, size: "large", listWidth: 84, detailWidth: 390 },
+    { width: 390, size: "small", listWidth: 84, detailWidth: (160 * 4) / 3 },
+    { width: 390, size: "large", listWidth: 94, detailWidth: 390 },
     { width: 1440, size: "small", listWidth: 60, detailWidth: (160 * 4) / 3 },
     { width: 1440, size: "large", listWidth: 240, detailWidth: (320 * 4) / 3 },
   ] as const)(
@@ -303,15 +303,24 @@ describe("Customer menu page", () => {
           ? "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='1200'%20height='900'/%3E"
           : "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='480'%20height='480'/%3E";
       await customer.updateComplete;
-      const list = customer.shadowRoot!.querySelector(".dish img")!.getBoundingClientRect();
+      const dishes = customer.shadowRoot!.querySelectorAll(".dish");
+      const [pepper, bread] = dishes;
+      const list = pepper!.querySelector("img")!.getBoundingClientRect();
+      const heading = pepper!.querySelector(".dish-heading")!.getBoundingClientRect();
       expect.soft(list.width).toBeCloseTo(listWidth, 0);
       expect.soft(list.height).toBeCloseTo(list.width, 0);
-      if (size === "large" && width === 1440) {
-        const dish = customer.shadowRoot!.querySelector(".dish")!;
-        const heading = dish.querySelector(".dish-heading")!;
+      if (width === 1440 && size === "large") {
+        expect.soft(heading.width).toBeCloseTo(pepper!.getBoundingClientRect().width, 0);
         expect
-          .soft(heading.getBoundingClientRect().width)
-          .toBeCloseTo(dish.getBoundingClientRect().width, 0);
+          .soft(heading.top)
+          .toBeCloseTo(bread!.querySelector(".dish-heading")!.getBoundingClientRect().top, 0);
+        expect.soft(heading.top).toBeGreaterThan(list.bottom);
+        const price = pepper!.querySelector(".price")!.getBoundingClientRect();
+        expect.soft(price.right).toBeCloseTo(list.right, 0);
+        expect.soft(price.top).toBeLessThan(heading.top + 8);
+      } else {
+        expect.soft(list.left).toBeGreaterThan(heading.right);
+        expect.soft(list.top).toBeCloseTo(heading.top, 0);
       }
       await page.getByRole("button", { name: "Roast pepper", exact: true }).click();
       const photo = customer.shadowRoot!.querySelector<HTMLImageElement>(".detail-lead img")!;
@@ -323,10 +332,16 @@ describe("Customer menu page", () => {
       expect.soft(detail.height).toBeCloseTo((detail.width * 3) / 4, 0);
       expect.soft(pill.left).toBeGreaterThanOrEqual(detail.left);
       expect.soft(pill.right).toBeLessThanOrEqual(detail.right);
-      if (size === "small" && width === 390) {
-        const title = page.getByRole("heading", { name: "Roast pepper" }).element();
-        expect.soft(detail.left).toBeCloseTo(title.getBoundingClientRect().left, 0);
+      if (size === "small") {
+        expect.soft(pill.bottom).toBeLessThan(detail.top);
+        if (width === 390) {
+          const title = page.getByRole("heading", { name: "Roast pepper" }).element();
+          expect.soft(detail.left).toBeCloseTo(title.getBoundingClientRect().left, 0);
+        }
         expect.soft(parseFloat(getComputedStyle(photo).borderTopLeftRadius)).toBeGreaterThan(0);
+      } else {
+        expect.soft(pill.top).toBeGreaterThan(detail.top);
+        expect.soft(pill.bottom).toBeLessThan(detail.bottom);
       }
       await back.click();
       await expect
@@ -355,6 +370,18 @@ describe("Customer menu page", () => {
     } finally {
       await session.send("Fetch.disable");
     }
+  });
+
+  it("shows the declared-allergen notice below a divider on a dish without a photo", async () => {
+    const { customer } = await openMenu(published().menu);
+    await page.getByRole("button", { name: "House bread", exact: true }).click();
+    const notice = customer.shadowRoot!.querySelector(".detail p:last-child")!;
+    expect
+      .soft(notice.textContent?.trim())
+      .toBe(
+        "Icons show declared allergens. No icon does not mean allergen-free. Tell staff about allergies.",
+      );
+    expect(parseFloat(getComputedStyle(notice).borderBlockStartWidth)).toBeGreaterThan(0);
   });
 
   it("keeps the wide standalone dish photo at its original size inside the menu column", async () => {

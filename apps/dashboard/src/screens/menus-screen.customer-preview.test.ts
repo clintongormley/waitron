@@ -237,7 +237,7 @@ describe("the customer menu Online preview", () => {
     await expect
       .element(
         page.getByText(
-          "Icons show declared allergens. No icon does not mean allergen-free. Ask staff about allergens.",
+          "Icons show declared allergens. No icon does not mean allergen-free. Tell staff about allergies.",
           { exact: true },
         ),
       )
@@ -268,6 +268,7 @@ describe("the customer menu Online preview", () => {
     const bread = page.getByText("House bread", { exact: true }).element();
     expect(bread.getBoundingClientRect().left).toBeGreaterThan(pepper.getBoundingClientRect().left);
     const dish = pepper.closest(".dish")!;
+    const photo = dish.querySelector("img")!;
     const priceLabel = dish.querySelector(".price")!;
     expect(getComputedStyle(priceLabel).fontSize).toBe(getComputedStyle(pepper).fontSize);
     const price = document.createRange();
@@ -276,7 +277,8 @@ describe("the customer menu Online preview", () => {
     const nameBox = pepper.getBoundingClientRect();
     expect(dishPriceBox.top).toBeLessThan(nameBox.bottom);
     expect(dishPriceBox.left).toBeGreaterThan(nameBox.right);
-    expect(dishPriceBox.right).toBeCloseTo(dish.getBoundingClientRect().right, 0);
+    expect.soft(bread.getBoundingClientRect().top).toBeCloseTo(nameBox.top, 0);
+    expect.soft(dishPriceBox.right).toBeCloseTo(photo.getBoundingClientRect().right, 0);
     await page.getByRole("radio", { name: "Phone" }).click();
     await vi.waitFor(() => {
       expect(bread.getBoundingClientRect().left).toBe(pepper.getBoundingClientRect().left);

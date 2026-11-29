@@ -280,7 +280,9 @@ function detailContent(
     })}
     ${detailDeclarations(tag, words.text.allergens!, [...allergens, ...extraAllergens], words.language)}
     ${detailDeclarations(tag, words.text.diet!, diets, words.language)}
-    <p class="description" lang=${words.language}>${words.text.askAboutAllergens}</p>
+    <p class="description allergen-notice" lang=${words.language}>
+      ${words.text.askAboutAllergens}
+    </p>
   `;
 }
 
@@ -638,7 +640,6 @@ export class CustomerMenuPage extends LitElement {
         detail
           ? html`<div class="detail" data-detail>
               <div class="detail-lead">
-                ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
                 <wt-button
                   class="back"
                   variant=${detailImage ? "secondary" : "ghost"}
@@ -648,6 +649,7 @@ export class CustomerMenuPage extends LitElement {
                   @click=${() => void this.#closeDetail(detail)}
                   >${words.text.menu}</wt-button
                 >
+                ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
               ${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered)}
