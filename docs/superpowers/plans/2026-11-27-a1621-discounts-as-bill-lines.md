@@ -1205,7 +1205,8 @@ preview, Pay for items, the counter's Pay, Print the bill, unpaid departure, the
 move, a cancel, a comp, a sent dish's change, saving a table bill's unsent dishes, a table's Send
 and saving a retrieved counter order. A table split, a draft discard, moving a whole bill and Keep
 as tip can also be refused with the code (each reaches `issueIfFullyPaid`) but show the code's own
-words (`i18n/codes.ts`, new here), not the sheet: the split needs its panel brought back as Move
+words (`i18n/codes.ts`, new here), not the sheet (the Counter's Keep as tip shows its general "Could
+not complete the sale, try again", since `counterError` does not list the code): the split needs its panel brought back as Move
 dishes is, a discard's refusal reaches the till through `asRefusal` (`state/draft-sync.ts`),
 which drops the discounts list, and moving a whole bill and Keep as tip are not yet hooked; 7a hooks
 all four. This departs from the frames' choice 3 ("Every request refused because a discount no
