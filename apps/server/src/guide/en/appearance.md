@@ -26,8 +26,8 @@ choices it is made of:
 - **Colours set by hand**: any of the theme's colours that were given a value of their own rather
   than worked out from the brand colour. The editor's **Advanced** section sets them,
   as "Set colours and text by hand" below describes.
-- **Text set by hand**: the text settings given a value of their own, such as **Small text**, or
-  **Small text**. "Set text by hand" below describes them.
+- **Text set by hand**: the text settings given a value of their own, such as **Small text**.
+  "Set text by hand" below describes them.
 
 Each set-by-hand row appears when you have given at least one setting a value of its own.
 **Shows on** lists the dashboard, tills, handhelds and station screens, and where the logo
@@ -343,8 +343,7 @@ for each affected colour or text size.
 
 - **Back** returns you to the editor with nothing saved.
 - **Save anyway** saves the theme as you chose it.
-- **Fix and save** applies the shades and sizes it names, then saves. It appears when the fixes
-  clear every warning.
+- **Fix and save** applies the fixes, then saves. It appears when the fixes clear every warning.
 
 Where Save asks for a name, **Save anyway** and **Fix and save** open the name dialog rather than
 saving at once. While its switch is on, the name dialog lists the colours and text sizes that are

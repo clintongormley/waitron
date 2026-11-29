@@ -373,8 +373,8 @@ cada color o tamaño de texto afectado.
 
 - **Volver** te devuelve al editor sin guardar nada.
 - **Guardar de todos modos** guarda el tema tal como lo elegiste.
-- **Corregir y guardar** aplica los tonos y tamaños que indica el diálogo y después guarda.
-  Aparece cuando las correcciones resuelven todos los avisos.
+- **Corregir y guardar** aplica las correcciones y después guarda. Aparece cuando las correcciones
+  resuelven todos los avisos.
 
 Cuando Guardar pide un nombre, **Guardar de todos modos** y **Corregir y guardar** abren el diálogo
 del nombre en lugar de guardar al momento. Mientras su interruptor está activado, el diálogo del
