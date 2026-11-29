@@ -193,11 +193,10 @@ days in the frames are made up; the built screen reads the real ones. `q1-holida
 ### 4.7 Team › Rota, and Staffing needs (`s2` S2b)
 
 **29 November 2026, 21:03, watcher ruling.** Use the new Team › Rota address. The old Calendar
-addresses described below expire with this move, under the before-go-live compatibility rule.
+addresses expire with this move, under the before-go-live compatibility rule.
 
 - **Rota lives only under Team** (its sidebar entry stays where it is); it is no longer a Calendar
-  view. The highlight stays on Team › Rota. Its old Calendar addresses
-  (`/opening-hours/view/rota…`) go to it, keeping week and area.
+  view. The highlight stays on Team › Rota.
 - Header: "Rota", a segmented **Week | Month**, then a secondary button **"Staffing needs"**.
   Toolbar: ‹ "23 – 29 Nov 2026" ›, **Today**, and "Show" (Everyone or an area).
 - **Week** is today's Rota week. **Month** is today's Staffing month (per day, each area's slots

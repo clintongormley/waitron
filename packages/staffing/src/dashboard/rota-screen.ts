@@ -47,13 +47,7 @@ export class RotaScreen extends LitElement {
 
   @property({ attribute: false }) api!: StaffingApi;
   @property({ attribute: false }) hours!: OpeningHoursApi;
-  @property({
-    attribute: false,
-    hasChanged: (next: readonly string[], previous?: readonly string[]) =>
-      next.length !== previous?.length ||
-      next.some((permission, index) => permission !== previous[index]),
-  })
-  permissions: readonly string[] = [];
+  @property({ attribute: false }) permissions: readonly string[] = [];
   @state() private today?: string;
   @state() private currentSeason?: string;
   private stopHours?: () => void;
@@ -74,7 +68,10 @@ export class RotaScreen extends LitElement {
   }
 
   override willUpdate(changed: Map<string, unknown>): void {
-    if (!changed.has("hours") && !changed.has("permissions")) return;
+    const previous = changed.get("permissions") as readonly string[] | undefined;
+    const readAccessChanged =
+      changed.has("permissions") && (previous?.includes("venue.view") ?? false) !== this.canMonth;
+    if (!changed.has("hours") && !readAccessChanged) return;
     this.stopHours?.();
     this.stopHours = undefined;
     this.today = undefined;
