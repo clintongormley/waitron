@@ -100,7 +100,7 @@ export class TillOrderKitchenNote extends LitElement {
         -webkit-line-clamp: 2;
         overflow: hidden;
         overflow-wrap: anywhere;
-        font-size: var(--wt-font-size-md);
+        font-size: calc((var(--wt-font-size-md) + var(--wt-menu-row-label-size)) / 2);
         line-height: 1.3;
       }
       .table-fields {
@@ -108,20 +108,19 @@ export class TillOrderKitchenNote extends LitElement {
         width: var(--wt-form-max-width);
         max-width: calc(100% - 2 * var(--wt-space-4));
       }
-      .table-fields wt-textarea {
-        --wt-field-max-width: 100%;
-      }
       .table-fields wt-textarea::part(field) {
         border: var(--wt-field-line-width) solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
         background: var(--wt-color-surface);
       }
-      .table-fields wt-textarea:focus-within::part(field) {
-        border-color: var(--wt-color-primary);
+      .table-fields wt-textarea:not([invalid]):focus-within::part(field) {
+        border: var(--wt-field-line-width-active) solid var(--wt-color-primary);
+        box-shadow: none;
       }
       .table-fields wt-textarea::part(control) {
         min-height: calc(var(--wt-tap-min) * 3 + var(--wt-space-4));
         padding: var(--wt-space-3);
+        resize: none;
       }
       .note-field-label {
         margin: 0 0 var(--wt-space-2);
@@ -375,6 +374,7 @@ export class TillOrderKitchenNote extends LitElement {
       .value=${this.draft}
       .maxlength=${2000}
       .error=${fieldError}
+      .invalid=${table && fieldError !== ""}
       ?disabled=${saving}
       @wt-change=${(event: CustomEvent<{ value: string }>) => {
         event.stopPropagation();
@@ -402,6 +402,7 @@ export class TillOrderKitchenNote extends LitElement {
       ${trackDialog()}
       .fullScreen=${table}
       .panelInset=${this.panelInset}
+      style=${this.panelInset > 0 ? "--wt-dialog-scrim: transparent" : nothing}
       aria-label=${title}
       .heading=${table ? "" : title}
       .open=${true}

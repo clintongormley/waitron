@@ -203,7 +203,7 @@ export const tablePartyMenuStyles = css`
     min-inline-size: 0;
     max-inline-size: 50%;
     color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-md);
+    font-size: calc((var(--wt-font-size-md) + var(--wt-menu-row-label-size)) / 2);
   }
   .kitchen-note-value span {
     overflow: hidden;
