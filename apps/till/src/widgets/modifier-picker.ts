@@ -30,6 +30,7 @@ import {
   productName,
   productTilePrice,
   productUnit,
+  rowUnitPrice,
   soldByTheUnit,
   unitName,
 } from "./product-name.js";
@@ -838,9 +839,10 @@ export class TillModifierPicker extends LitElement {
     const [plain, withAmount] = adding
       ? (["action.add", "modifier.add_amount"] as const)
       : (["modifier.save", "modifier.save_amount"] as const);
+    const price = adding ? productTilePrice(this.product) : rowUnitPrice(this.product);
     return renderDishOptionsPanel({
       open: this.active,
-      heading: productName(this.product),
+      heading: adding ? productName(this.product) : lineProductName(this.product),
       subtitle: this.setMenuDish
         ? setMenuDishSubtitle(this.product)
         : this.setMenuRowPrice !== undefined
@@ -848,8 +850,8 @@ export class TillModifierPicker extends LitElement {
             ? ""
             : coursePriceText(this.setMenuRowPrice)
           : soldByTheUnit(this.product)
-            ? productTilePrice(this.product)
-            : `${quantityLabel({ ...this.#previewLine(), quantity: this.quantity })} · ${productTilePrice(this.product)}`,
+            ? price
+            : `${quantityLabel({ ...this.#previewLine(), quantity: this.quantity })} · ${price}`,
       beforeClose: this.#leave ? this.#beforeClose : undefined,
       onBack: (event) => this.#cancel(event, "navigation"),
       onClosed: (event) => this.#closed(event),

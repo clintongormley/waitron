@@ -544,6 +544,10 @@ const sizes: NonNullable<TillProduct["variants"]> = [
 const cupOfSoup = productAsVariant({ ...dish, menuItemId: "mi-soup", variants: sizes }, sizes[0]!);
 const sizeTile = (picker: TillModifierPicker, id: string) =>
   picker.shadowRoot!.querySelector<HTMLElement>(`#variant-${id}`)!;
+const topLine = (picker: TillModifierPicker) => {
+  const bar = picker.shadowRoot!.querySelector("wt-top-bar")!;
+  return [bar.heading, bar.subtitle];
+};
 
 it("reopens an unsent line on its variant and saves a changed one into the line", async () => {
   const locale = currentLocale();
@@ -557,6 +561,7 @@ it("reopens an unsent line on its variant and saves a changed one into the line"
   const picker = pickerOf(el)!;
   await picker.updateComplete;
   expect(choiceSelected(sizeTile(picker, "v-cup"))).toBe(true);
+  expect(topLine(picker)).toEqual(["Staff soup (Cup)", formatMoney("5.00", currentLocale())]);
   await userEvent.click(sizeTile(picker, "v-bowl"));
   await picker.updateComplete;
   await userEvent.click(picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!);
@@ -600,6 +605,7 @@ it("opens a sent line's panel read-only, offering no other variant, and refuses 
   const picker = pickerOf(el)!;
   await picker.updateComplete;
   expect(picker.readOnly).toBe(true);
+  expect(topLine(picker)).toEqual(["Staff soup (Cup)", formatMoney("5.00", currentLocale())]);
   expect(picker.shadowRoot!.querySelectorAll('[id^="variant-"]')).toHaveLength(0);
   expect(picker.shadowRoot!.querySelector(".confirm")).toBeNull();
   const save = new CustomEvent<ModifierConfirmDetail>("wt-modifier-confirm", {

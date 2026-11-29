@@ -2995,7 +2995,8 @@ describe("till-table-order-screen", () => {
       const variant = parent.variants?.find((candidate) => candidate.id === line.productId);
       const product = {
         ...parent,
-        ...(variant === undefined ? {} : { variantId: variant.id, variantName: variant.name }),
+        // The line's staff name already names its variant, as `lateExtrasDish` builds it.
+        ...(variant === undefined ? {} : { variantId: variant.id }),
         name: line.name!,
         unitPrice: line.unitPriceGross,
         variants: [],

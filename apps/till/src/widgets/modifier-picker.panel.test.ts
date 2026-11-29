@@ -405,6 +405,40 @@ describe("the dish options panel while adding", () => {
     expect(picker.shadowRoot!.textContent).not.toContain("*");
   });
 
+  it("heads a sized dish being added with its own name and its sizes' price range", async () => {
+    const { dialog } = await mount({
+      ...sirloin,
+      variants: [
+        {
+          id: "250",
+          name: "250 g",
+          customerName: null,
+          kitchenName: null,
+          unitPrice: "20.00",
+          available: true,
+          category: null,
+          allergens: null,
+        },
+        {
+          id: "400",
+          name: "400 g",
+          customerName: null,
+          kitchenName: null,
+          unitPrice: "28.00",
+          available: true,
+          category: null,
+          allergens: null,
+        },
+      ],
+    });
+    const bar = dialog.querySelector("wt-top-bar")!;
+    const locale = currentLocale();
+    expect([bar.heading, bar.subtitle]).toEqual([
+      "Sirloin",
+      `${formatMoney("20.00", locale)}–${formatMoney("28.00", locale)}`,
+    ]);
+  });
+
   it("shows a size's full price as its hint, a paid extra as +price, and a free extra with none", async () => {
     const { picker } = await mount({
       ...sirloin,

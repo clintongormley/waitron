@@ -78,6 +78,11 @@ export function productTilePrice(product: TillProduct, locale: string = currentL
   return tilePrice(product.unitPrice, product.variants ?? [], suffix, locale);
 }
 
+/** An order row's own price: its chosen size's, never the range across the dish's sizes. */
+export function rowUnitPrice(product: TillProduct, locale: string = currentLocale()): string {
+  return productTilePrice({ ...product, variants: [] }, locale);
+}
+
 export function soldByTheUnit(product: Pick<TillProduct, "unit" | "pricingUnit">): boolean {
   const unit = productUnit(product);
   return unit.hardwareUnit === null && unit.precision === 0 && unit.measure !== true;
