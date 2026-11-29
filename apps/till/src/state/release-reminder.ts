@@ -7,12 +7,14 @@ export function fireWarningWords(
   fallback: StringKey = "floor.fire_due",
 ): string {
   const course = reminder?.courseName;
-  return course === undefined
-    ? t(fallback)
-    : t("floor.fire_named").replace(
-        "{course}",
-        () => course.charAt(0).toLocaleLowerCase(currentLocale()) + course.slice(1),
-      );
+  if (course === undefined) return t(fallback);
+  const locale = currentLocale();
+  const second = course.charAt(1);
+  const phraseName =
+    second !== second.toLocaleLowerCase(locale)
+      ? course
+      : course.charAt(0).toLocaleLowerCase(locale) + course.slice(1);
+  return t("floor.fire_named").replace("{course}", () => phraseName);
 }
 
 export function fireWarningAge(dueAt: number, now: number): string {
