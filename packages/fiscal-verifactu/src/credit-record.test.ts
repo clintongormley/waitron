@@ -1,7 +1,13 @@
 import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { formatInvoiceNumber } from "@waitron/core";
-import { captureError, sales, withTransaction } from "@waitron/db";
+import {
+  allocateInvoiceNumber,
+  captureError,
+  sales,
+  withTransaction,
+  type Transaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { CreditAdmission, FiscalBackend, SaleForFiscalRecord } from "@waitron/fiscal";
 import {
@@ -95,10 +101,14 @@ async function openNewInstallation(): Promise<void> {
   });
 }
 
-/** The credit's own sale row, crediting `credited`, and the record input for it: −9.00 at 10%. */
-async function creditOf(credited: SaleId, issuedAt: Date): Promise<SaleForFiscalRecord> {
-  const number = ++creditNumber;
-  const [row] = await suite.db
+/** Inserts the credit's own sale row, crediting `credited`, and returns its record input: −9.00 at 10%. */
+async function insertCredit(
+  tx: Transaction,
+  credited: SaleId,
+  issuedAt: Date,
+  number: number,
+): Promise<SaleForFiscalRecord> {
+  const [row] = await tx
     .insert(sales)
     .values({
       source: "device",
@@ -133,6 +143,11 @@ async function creditOf(credited: SaleId, issuedAt: Date): Promise<SaleForFiscal
   };
 }
 
+/** A committed credit sale row, for the cases that file it. */
+function creditOf(credited: SaleId, issuedAt: Date): Promise<SaleForFiscalRecord> {
+  return withTransaction(suite.db, (tx) => insertCredit(tx, credited, issuedAt, ++creditNumber));
+}
+
 const LATER_DAY = new Date("2026-07-22T08:00:00Z");
 const SAME_DAY = new Date("2026-07-20T20:00:00Z");
 
@@ -145,14 +160,21 @@ function admission(saleId: SaleId): Promise<CreditAdmission> {
   );
 }
 
-function recordCredit(sale: SaleForFiscalRecord, creditedSaleId: SaleId, operationDate?: string) {
+function recordCreditIn(
+  tx: Transaction,
+  sale: SaleForFiscalRecord,
+  creditedSaleId: SaleId,
+  operationDate?: string,
+) {
   const contract: FiscalBackend = backend;
-  return withTransaction(suite.db, (tx) =>
-    contract.recordCredit!(tx, sale, {
-      creditedSaleId,
-      ...(operationDate === undefined ? {} : { operationDate }),
-    }),
-  );
+  return contract.recordCredit!(tx, sale, {
+    creditedSaleId,
+    ...(operationDate === undefined ? {} : { operationDate }),
+  });
+}
+
+function recordCredit(sale: SaleForFiscalRecord, creditedSaleId: SaleId, operationDate?: string) {
+  return withTransaction(suite.db, (tx) => recordCreditIn(tx, sale, creditedSaleId, operationDate));
 }
 
 async function storedRecords(saleId: SaleId) {
@@ -167,11 +189,37 @@ const written = () =>
   suite.db.all(sql`select (select count(*) from verifactu_records) as records,
     (select count(*) from verifactu_submissions) as submissions`)[0];
 
-/** How many records carry the credit's invoice number. */
-const numbered = (credit: SaleForFiscalRecord) =>
-  suite.db.all<{ n: number }>(sql`select count(*) as n from verifactu_records
-    where num_serie_factura = ${formatInvoiceNumber(credit.seriesCode, credit.invoiceNumber)}`)[0]!
-    .n;
+const nextNumber = () =>
+  withTransaction(suite.db, (tx) => allocateInvoiceNumber(tx, node.seriesId));
+
+/**
+ * Attempts a credit as a caller would: the credit's sale row, numbered from the series, and
+ * `recordCredit` in one transaction. Checks the refusal left no record, no submission, no sale
+ * row and the number still free, and returns the error.
+ */
+async function refusedCredit(
+  credited: SaleId,
+  options: { operationDate?: string; change?: Partial<SaleForFiscalRecord> } = {},
+): Promise<unknown> {
+  const number = await nextNumber();
+  const before = written();
+  let creditSaleId: SaleId | undefined;
+
+  const error = await captureError(() =>
+    withTransaction(suite.db, async (tx) => {
+      const credit = await insertCredit(tx, credited, LATER_DAY, number);
+      creditSaleId = credit.saleId;
+      return recordCreditIn(tx, { ...credit, ...options.change }, credited, options.operationDate);
+    }),
+  );
+
+  expect(creditSaleId).toBeDefined();
+  expect(written()).toEqual(before);
+  expect(await storedRecords(creditSaleId!)).toEqual([]);
+  expect(suite.db.all(sql`select id from sales where id = ${creditSaleId!}`)).toEqual([]);
+  expect(await nextNumber()).toBe(number);
+  return error;
+}
 
 const eligible = (number: number) => ({
   eligible: true,
@@ -282,15 +330,10 @@ describe("refusals write no record and use no invoice number", () => {
   async function expectRefused(saleId: SaleId, reason: string) {
     expect(await admission(saleId)).toStrictEqual({ eligible: false, reason });
 
-    const credit = await creditOf(saleId, LATER_DAY);
-    const before = written();
-    const error = await captureError(() => recordCredit(credit, saleId, "2026-07-20"));
+    const error = await refusedCredit(saleId, { operationDate: "2026-07-20" });
 
     expect(error).toBeInstanceOf(AppError);
     expect(error).toMatchObject({ code: "fiscal.credit_not_admitted", params: { saleId, reason } });
-    expect(written()).toEqual(before);
-    expect(await storedRecords(credit.saleId)).toEqual([]);
-    expect(numbered(credit)).toBe(0);
   }
 
   it("a voided receipt", async () => {
@@ -336,58 +379,41 @@ describe("recordCredit's own preconditions", () => {
     "refuses a malformed operation date %j as the record invalid, writing no record and no number",
     async (operationDate) => {
       const { saleId } = await file();
-      const credit = await creditOf(saleId, LATER_DAY);
-      const before = written();
 
-      const error = await captureError(() => recordCredit(credit, saleId, operationDate));
+      const error = await refusedCredit(saleId, { operationDate });
 
       expect(error).toBeInstanceOf(AppError);
       expect(error).toMatchObject({
         code: "fiscal.record_invalid",
         params: { fields: ["FechaOperacion"], codes: ["FECHA_FORMAT"] },
       });
-      expect(written()).toEqual(before);
-      expect(await storedRecords(credit.saleId)).toEqual([]);
-      expect(numbered(credit)).toBe(0);
     },
   );
 
   it("throws a plain error for a credit naming a customer, writing nothing", async () => {
     const { saleId } = await file();
-    const credit = await creditOf(saleId, LATER_DAY);
-    const before = written();
 
-    const error = await captureError(() =>
-      recordCredit(
-        {
-          ...credit,
-          counterparty: { legalName: "Customer SL", taxId: "B12345674", countryCode: "ES" },
-        },
-        saleId,
-      ),
-    );
+    const error = await refusedCredit(saleId, {
+      change: {
+        counterparty: { legalName: "Customer SL", taxId: "B12345674", countryCode: "ES" },
+      },
+    });
 
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toBeInstanceOf(AppError);
     expect((error as Error).message).toMatch(/^recordCredit: /);
-    expect(written()).toEqual(before);
   });
 
   it.each(["9.00", "0.00"])(
     "throws a plain error for a total of %s, writing nothing",
     async (total) => {
       const { saleId } = await file();
-      const credit = await creditOf(saleId, LATER_DAY);
-      const before = written();
 
-      const error = await captureError(() =>
-        recordCredit({ ...credit, total: decimal(total) }, saleId),
-      );
+      const error = await refusedCredit(saleId, { change: { total: decimal(total) } });
 
       expect(error).toBeInstanceOf(Error);
       expect(error).not.toBeInstanceOf(AppError);
       expect((error as Error).message).toMatch(/^recordCredit: /);
-      expect(written()).toEqual(before);
     },
   );
 });
