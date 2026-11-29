@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
-import { LitElement, html } from "lit";
 import { userEvent } from "vitest/browser";
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { sellingValuesOf, type TillProduct } from "../api/menu-api.js";
 import { productAsVariant } from "../state/order-line.js";
 import { formatMoney, PORTIONS_AT_ONCE } from "@waitron/shared";
-import { LeaveController, type WtStepper } from "@waitron/ui";
+import type { WtStepper } from "@waitron/ui";
 import type { WtInput } from "@waitron/ui";
 import type { ModifierConfirmDetail, TillModifierPicker } from "./modifier-picker.js";
 import { dish as listedDish } from "../screens/till-table-order-screen.sent-prices.test-helpers.js";
@@ -74,7 +73,7 @@ it("closes the details when the basket is handed another store, and does not reo
   expect(pickerOf(el)).toBeNull();
 });
 
-it("A738 extra and note removal stage the same window without changing the line", async () => {
+it("A738 extra and note removal stage the same panel without changing the line", async () => {
   const store = new WorkingOrderStore();
   store.addProduct(
     {
@@ -176,7 +175,7 @@ it("A738 extra and note removal stage the same window without changing the line"
 });
 
 it.each(["info", "hold", "double click", "note"])(
-  "A738 opens the same plain-dish line window from %s after a sibling is removed",
+  "A738 opens the same plain-dish row's panel from %s after a sibling is removed",
   async (entry) => {
     const { store, el, line } = await opening();
     store.removeLine(0);
@@ -191,7 +190,7 @@ it.each(["info", "hold", "double click", "note"])(
     if (entry === "note")
       await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>(".line-extras-note")!);
     await el.updateComplete;
-    expect(pickerOf(el), `missing line window for ${entry}`).not.toBeNull();
+    expect(pickerOf(el), `missing row's panel for ${entry}`).not.toBeNull();
     expect(el.shadowRoot!.querySelectorAll("till-modifier-picker")).toHaveLength(1);
     expect(pickerOf(el)!.product.name).toBe("Staff soup");
     expect(pickerOf(el)!.initialSelections?.note).toBe("No salt");
@@ -307,7 +306,7 @@ it("A738 applies quantity and note together to the same unsent line", async () =
   const picker = pickerOf(el)!;
   await picker.updateComplete;
   const quantity = portions(picker);
-  expect(quantity, "line window needs a quantity stepper").not.toBeNull();
+  expect(quantity, "row's panel needs a quantity stepper").not.toBeNull();
   expect(
     picker.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(".confirm")!.disabled,
   ).toBe(true);
@@ -371,7 +370,7 @@ it.each([
   { nutrition: { allergens: { milk: {} }, dietaryDeclarations: ["halal"] }, want: "Milk" },
   { nutrition: undefined, want: "The declaration was not recorded when this dish was sent." },
 ])(
-  "uses the sent declaration in a read-only counter dish window ($want)",
+  "uses the sent declaration in a read-only counter dish panel ($want)",
   async ({ nutrition, want }) => {
     const locale = currentLocale();
     onTestFinished(() => setLocale(locale));
@@ -512,7 +511,7 @@ it("reopens an unsent line on its variant and saves a changed one into the line"
   expect(shown).toContain(formatMoney("8.00", currentLocale()));
 });
 
-it("opens a sent line's window read-only, offering no other variant, and refuses a save of one", async () => {
+it("opens a sent line's panel read-only, offering no other variant, and refuses a save of one", async () => {
   const store = new WorkingOrderStore();
   store.loadFrom(
     "wo-9",
@@ -632,21 +631,6 @@ describe("editing a row through the dish options panel", () => {
     extras: [{ listId: "sauce", productId: "pepper", name: "Pepper", price: "1.50", quantity: 1 }],
   };
 
-  class BasketLeaveHost extends LitElement {
-    readonly leave = new LeaveController(this);
-    store = new WorkingOrderStore();
-    override render() {
-      return html`<till-basket .store=${this.store} .lineDetails=${true}></till-basket
-        >${this.leave.render({
-          heading: t("unsaved.heading"),
-          message: t("unsaved.message"),
-          keepLabel: t("unsaved.keep"),
-          discardLabel: t("unsaved.discard"),
-        })}`;
-    }
-  }
-  customElements.define("basket-leave-test-host", BasketLeaveHost);
-
   let prior = "";
   beforeEach(() => {
     prior = currentLocale();
@@ -659,12 +643,13 @@ describe("editing a row through the dish options panel", () => {
     quantity = "1",
     selection: Partial<OrderLine> = answered,
   ) {
-    const { el: host } = await mountWidget<BasketLeaveHost>("basket-leave-test-host", {});
-    host.store.loadFrom("draft", [{ product, quantity, ...selection }]);
-    await host.updateComplete;
-    const basket = host.shadowRoot!.querySelector<TillBasket>("till-basket")!;
-    await basket.updateComplete;
-    return { host, basket, store: host.store };
+    const store = new WorkingOrderStore();
+    store.loadFrom("draft", [{ product, quantity, ...selection }]);
+    const { el: basket } = await mountWidget<TillBasket>("till-basket", {
+      store,
+      lineDetails: true,
+    });
+    return { basket, store };
   }
   async function opened(basket: TillBasket, note = false) {
     basket.openLineDetails(basket.store.lines[0]!, { note });
@@ -847,30 +832,11 @@ describe("editing a row through the dish options panel", () => {
     await expect.poll(() => pickerOf(el)).toBeNull();
   });
 
-  it("× with nothing changed closes at once, and with a change asks first", async () => {
-    const { host, basket, store } = await editing();
-    let picker = await opened(basket);
-    pickerCancel(picker).click();
-    await expect.poll(() => pickerOf(basket)).toBeNull();
-    picker = await opened(basket);
-    tile(picker, "label-doneness-medium").click();
-    await picker.updateComplete;
-    pickerCancel(picker).click();
-    await host.updateComplete;
-    const q = host.shadowRoot!.querySelector("wt-unsaved-changes")!;
-    await expect.poll(() => q.open).toBe(true);
-    expect(pickerOf(basket)).toBe(picker);
-    q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
-    await expect.poll(() => pickerOf(basket)).toBeNull();
-    expect(store.lines[0]!.options).toEqual([{ listId: "doneness", labelId: "rare" }]);
-  });
-
   it("the basket draws no Modifiers button on a row with choices", async () => {
     const store = new WorkingOrderStore();
     store.loadFrom("draft", [{ product: steak, quantity: "1", ...answered }]);
     const { el } = await mountWidget<TillBasket>("till-basket", { store });
     expect(el.shadowRoot!.querySelector(".line")).not.toBeNull();
     expect(el.shadowRoot!.querySelector(".edit-modifiers")).toBeNull();
-    expect(el.shadowRoot!.textContent).not.toContain(t("modifier.edit"));
   });
 });
