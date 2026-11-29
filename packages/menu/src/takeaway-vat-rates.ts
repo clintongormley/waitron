@@ -328,12 +328,38 @@ export async function dineInVatRateAt(
   rates: AreaVatRates,
   at: Date,
 ): Promise<string> {
-  const dated = rates.dineIn.some((entry) => entry.from !== null);
-  return rateOn(rates.dineIn, dated ? await venueDateAt(tx, at) : "1970-01-01");
+  return dineInVatRateOn(rates, () => venueDateAt(tx, at));
 }
 
-async function venueDateAt(tx: Transaction, instant: Date): Promise<string> {
-  const zone = classifySavedTimeZone((await readVenue(tx)).timeZone);
+/** {@link dineInVatRateAt} for a caller that works the venue's date out itself: `today` is called
+ * only when the list has a dated entry. */
+export async function dineInVatRateOn(
+  rates: AreaVatRates,
+  today: () => Promise<string>,
+): Promise<string> {
+  const dated = rates.dineIn.some((entry) => entry.from !== null);
+  return rateOn(rates.dineIn, dated ? await today() : "1970-01-01");
+}
+
+/** The venue's local calendar date at `instant`, in its saved time zone, read as issue reads it
+ * (`readIssueZone`, `@waitron/fiscal`); refused as `venue.time_zone_invalid` while that zone is
+ * broken. */
+export async function venueDateAt(tx: Transaction, instant: Date): Promise<string> {
+  const zone = await savedVenueZone(tx);
   if (zone.kind !== "valid") throw new AppError("venue.time_zone_invalid", { reason: zone.kind });
-  return localCalendarDate(instant, timeZoneOffsetMinutes(zone.timeZone, instant));
+  return dateIn(zone.timeZone, instant);
+}
+
+/** {@link venueDateAt}, or null while the saved zone is broken, for display. */
+export async function venueDateOrNullAt(tx: Transaction, instant: Date): Promise<string | null> {
+  const zone = await savedVenueZone(tx);
+  return zone.kind === "valid" ? dateIn(zone.timeZone, instant) : null;
+}
+
+async function savedVenueZone(tx: Transaction) {
+  return classifySavedTimeZone((await readVenue(tx)).timeZone);
+}
+
+function dateIn(zone: string, instant: Date): string {
+  return localCalendarDate(instant, timeZoneOffsetMinutes(zone, instant));
 }

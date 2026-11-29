@@ -6,11 +6,14 @@ export * from "./units.js";
 export { customItemProduct } from "./custom-item-products.js";
 export {
   dineInVatRateAt,
+  dineInVatRateOn,
   followParentTakeawayVatRate,
   readTakeawayVatSchedules,
   readVenueVatRates,
   setTakeawayVatRate,
   setTakeawayVatRateFrom,
+  venueDateAt,
+  venueDateOrNullAt,
 } from "./takeaway-vat-rates.js";
 // Listed rather than `export *`: `createProductSkippingNameCheck`,
 // `updateProductSkippingNameCheck` and `writeProductVariantsSkippingNameCheck` skip the
