@@ -597,3 +597,81 @@ test("paints its groups, status and refusals from tokens", async () => {
     "rgb(4, 5, 6)",
   );
 });
+
+test("places media beside a wrapping target name without leaving a gap when empty", async () => {
+  const impact = { ...readyImpact(), target: { id: "photo", name: LONG_NAME } };
+  const el = await openDialog({ impact });
+  const photoCopy = { ...copy, targetDetail: "Not used anywhere" };
+  el.copy = photoCopy;
+  el.style.setProperty("--wt-space-3", "19px");
+  await settle(el);
+  const name = el.shadowRoot!.querySelector("[data-target]")!;
+  const leadingEdge = name.getBoundingClientRect().left;
+  const thumbnail = document.createElement("img");
+  thumbnail.slot = "media";
+  thumbnail.alt = "";
+  thumbnail.width = thumbnail.height = 72;
+  el.append(thumbnail);
+  await settle(el);
+
+  const media = el.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="media"]');
+  expect(media?.assignedElements()).toEqual([thumbnail]);
+  const detail = el.shadowRoot!.querySelector("[data-target-detail]")!;
+  expect(detail.textContent).toBe("Not used anywhere");
+  expect(thumbnail.getBoundingClientRect().left).toBe(leadingEdge);
+  expect(name.getBoundingClientRect().left - thumbnail.getBoundingClientRect().right).toBe(19);
+  expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+  expect(detail.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    name.getBoundingClientRect().bottom,
+  );
+  thumbnail.remove();
+  await settle(el);
+  expect(name.getBoundingClientRect().left).toBe(leadingEdge);
+});
+
+test.each([false, true])(
+  "moves focus to Close after finding a use (submitting: %s)",
+  async (submitting) => {
+    const el = await openDialog();
+    const link = document.createElement("a");
+    link.slot = "blocked-detail";
+    link.href = "/products";
+    link.textContent = "Open products";
+    el.append(link);
+    expect(link.getClientRects()).toHaveLength(0);
+    inner(el, "confirm").focus();
+    expect(deepActiveElement()).toBe(inner(el, "confirm"));
+    if (submitting) {
+      el.submitting = true;
+      await settle(el);
+      expect(inner(el, "confirm").disabled).toBe(true);
+    }
+
+    const inUseCopy = { ...copy, heading: "Photo in use", cancel: "Close", secondary: "Other" };
+    Object.assign(el, {
+      closeOnly: true,
+      copy: inUseCopy,
+      impact: refusedImpact(),
+      submitting: false,
+    });
+    await settle(el);
+    expect(button(el, "confirm")).toBeNull();
+    expect(button(el, "secondary")).toBeNull();
+    expect(modalOf(el).heading).toBe("Photo in use");
+    expect(link.getClientRects()).toHaveLength(1);
+    expect(el.shadowRoot!.querySelector("[data-group], [data-irreversible]")).toBeNull();
+    expect(button(el, "cancel").slot).toBe("");
+    expect(button(el, "cancel").textContent?.trim()).toBe("Close");
+    await vi.waitFor(() => expect(deepActiveElement()).toBe(inner(el, "cancel")));
+
+    el.readError = "Could not load the impact.";
+    await settle(el);
+    expect(button(el, "retry")).toBeNull();
+    const closed = new Promise((resolve) =>
+      el.addEventListener("wt-close", resolve, { once: true }),
+    );
+    await userEvent.click(inner(el, "cancel"));
+    await closed;
+    expect(el.open).toBe(false);
+  },
+);
