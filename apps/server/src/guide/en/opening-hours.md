@@ -4,7 +4,7 @@
 
 Open **Calendar** under **Venue setup**.
 
-Choose **Today** in Year to return to the current month. Look below each month's dates for its holidays and special days.
+Use **Year**, **Month** or **Week** to change the level of detail. Choose **Today** to return to the current date. The **Now** line shows which periods are running and when they end. In Month and Week, the mark on the bars shows the current time. Look below each month's dates in Year for holidays and special days.
 
 Month shows each department's periods in their own colours. Open a date for the department and zone hours. Grey times follow the department's hours.
 
@@ -59,7 +59,7 @@ Review public holidays after changing the venue’s city. Choosing another holid
 
 ## Edit seasons {#seasons}
 
-In **Calendar**, open the **Year** in **Opening hours**. Choose a season and select **Set hours** to edit its standard week. Select **Edit name, colour and dates** to change when it starts. Check the preview to see which days will follow different hours before you save.
+In **Calendar**, choose a season and select **Set hours** to edit its standard week. Select **Edit name, colour and dates** to change when it starts. Check the preview to see which days will follow different hours before you save.
 
 Choose **+ Add season** to start a season with a copy of the hours already in use on its start date. To remove a season, choose **Delete** from its menu and check which hours will be lost before you confirm.
 

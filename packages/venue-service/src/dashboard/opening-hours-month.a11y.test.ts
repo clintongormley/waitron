@@ -142,14 +142,14 @@ describe.each(["light", "dark"] as const)("Opening hours month accessibility (%s
     );
   });
 
-  test.each(["en", "es"] as const)("the year linked to the Year view (%s)", async (locale) => {
+  test.each(["en", "es"] as const)("the toolbar with Today (%s)", async (locale) => {
     setLocale(locale);
     await mountThemed("<div></div>", theme);
     const el = document.createElement("opening-hours-month");
-    Object.assign(el, { model: monthModel(), departments: DEPARTMENTS, linkYear: true });
+    Object.assign(el, { model: monthModel(), departments: DEPARTMENTS });
     host.append(el);
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('[data-test="month-year"]')).not.toBeNull();
+    expect(el.shadowRoot!.querySelector('[data-test="month-today"]')).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 

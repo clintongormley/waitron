@@ -251,11 +251,6 @@ describe("Opening hours year", () => {
     expect(cell(five, "2027-12-20").dataset.tint).toBe("purple");
     expect(cell(five, "2027-12-25").dataset.tint).toBe("purple");
     expect(cell(five, "2027-12-01").dataset.tint).toBe("blue");
-    expect(
-      root(five)
-        .querySelector("season-chips")!
-        .shadowRoot!.querySelector<HTMLElement>('[data-season="x"]')!.dataset.tint,
-    ).toBe("purple");
   });
 
   it("paints each tinted day with its season's colour", async () => {
@@ -340,9 +335,6 @@ describe("Opening hours year", () => {
       month(key).querySelector("thead")!.getBoundingClientRect().top;
     expect(weekdayTop("03")).toBe(weekdayTop("02"));
     expect(text(month("03").querySelector("[data-test=current-month]"))).toBe("This month");
-    const today = root(el).querySelector(".today-line strong")!;
-    expect(text(today)).toBe("Today is Wednesday 10 March");
-    expect(getComputedStyle(today).fontSize).toBe("20px");
     const holidayKey = root(el).querySelector(".key .sample.holiday")!;
     expect(getComputedStyle(holidayKey, "::after").width).toBe("9px");
     expect(getComputedStyle(holidayKey).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
@@ -408,7 +400,7 @@ describe("Opening hours year", () => {
       years.push((event as CustomEvent<{ year: number }>).detail.year),
     );
     expect(text(root(el).querySelector('[data-test="year"]'))).toBe("2028");
-    expect(root(el).querySelector("slot")).toBeNull();
+    expect(root(el).querySelector<HTMLSlotElement>("slot")?.assignedNodes()).toEqual([]);
     expect(
       root(el).querySelector('table, season-chips, .note, [data-test="month-name"]'),
     ).toBeNull();
@@ -511,18 +503,6 @@ describe("Opening hours year", () => {
     expect(opened).toEqual([{ date: "2027-03-01" }]);
   });
 
-  it("hands the seasons and read-only to the chips", async () => {
-    for (const readOnly of [false, true]) {
-      const el = await mount(yearModel(), { readOnly });
-      const chips = root(el).querySelector("season-chips")!;
-      expect(chips.seasons).toEqual(seasons);
-      expect(chips.readOnly).toBe(readOnly);
-      for (const writing of ["api", "clockRevision", "specialDays", "draftParent"])
-        expect(writing in chips).toBe(false);
-      expect(Boolean(chips.shadowRoot!.querySelector("[data-test=add-season]"))).toBe(!readOnly);
-    }
-  });
-
   it("sends calendar-day-open for a date, a viewer's too", async () => {
     for (const readOnly of [false, true]) {
       const el = await mount(yearModel(), { readOnly });
@@ -558,26 +538,6 @@ describe("Opening hours year", () => {
       "Wednesday, 8 December 2027, Christmas market, Immaculate Conception",
     );
     expect(text(dayButton(el, "2027-12-08"))).toBe("8");
-  });
-
-  it("gives a viewer read-only chips, and a date still sends calendar-day-open", async () => {
-    const el = await mount(yearModel(), { readOnly: true });
-    const opened = opens(el);
-    expect(root(el).querySelector("season-chips")!.readOnly).toBe(true);
-    dayButton(el, "2027-05-12").click();
-    await el.updateComplete;
-    expect(opened.map(({ date }) => date)).toEqual(["2027-05-12"]);
-  });
-
-  it("keeps season chips without trailing Seasons or Periods links for managers and viewers", async () => {
-    for (const readOnly of [false, true]) {
-      const el = await mount(yearModel(), { readOnly });
-      const chips = root(el).querySelector("season-chips")!;
-      expect(chips.seasons).toEqual(seasons);
-      expect(
-        root(el).querySelector('[data-test="open-seasons"], [data-test="open-periods"]'),
-      ).toBeNull();
-    }
   });
 
   it("keeps one Tab stop in the year and moves it with the arrow keys", async () => {
@@ -761,7 +721,8 @@ describe("Opening hours year", () => {
     const el = await mount(model);
     const line = root(el).querySelector('[data-test="holidays-unavailable"]')!;
     expect(text(line)).toBe("Public holidays for 2027 are not available yet");
-    expect(line.previousElementSibling?.localName).toBe("season-chips");
+    expect(line.previousElementSibling?.localName).toBe("slot");
+    expect(line.previousElementSibling?.getAttribute("name")).toBe("calendar-header");
     expect(root(el).querySelector('[data-test="coverage"]')).toBeNull();
   });
 

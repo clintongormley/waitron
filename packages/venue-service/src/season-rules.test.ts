@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SEASONS, parseSeasonStart, seasonLastDay, seasonOn } from "./season-rules.js";
+import {
+  DEFAULT_SEASONS,
+  lastDayIn,
+  parseSeasonStart,
+  seasonLastDay,
+  seasonOn,
+} from "./season-rules.js";
 
 const four = DEFAULT_SEASONS.map((s, i) => ({ ...s, id: String(i) }));
 
@@ -48,4 +54,14 @@ describe("parseSeasonStart", () => {
     "refuses %s",
     (value) => expect(parseSeasonStart(value)).toBeNull(),
   );
+});
+
+it.each([
+  ["2028", "02-29"],
+  ["2027", "02-28"],
+])("uses the displayed year %s for the winter chip", (year, last) => {
+  expect(lastDayIn(year, four, "12-01")).toBe(last);
+  expect(lastDayIn(year, four, "03-01")).toBe("05-31");
+  expect(lastDayIn(year, four, "06-01")).toBe("08-31");
+  expect(lastDayIn(year, four, "09-01")).toBe("11-30");
 });

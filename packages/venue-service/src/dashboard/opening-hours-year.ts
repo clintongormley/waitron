@@ -6,20 +6,17 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import { compareHolidayFacts, holidayDateName, holidayDisplayName } from "../holiday-naming.js";
 import type { LocalDate } from "../hours-types.js";
-import { seasonOn } from "../season-rules.js";
 import { addDays } from "../hours-rules.js";
 import type { OpeningHoursYear, OpeningHoursYearDay } from "../opening-hours-calendar.js";
 import { MONTHS, monthGrid } from "./calendar-grid.js";
 import { areaAddress, nationalCoverage } from "./holiday-coverage-text.js";
 import {
-  dateAroundDay,
   format,
   formatLongDate,
   formatMonthName,
   formatShortDate,
   formatWeekday,
 } from "./hours-view.js";
-import "./season-chips.js";
 import { seasonTints, seasonTintStyles } from "./season-tint.js";
 import { DayPicker } from "./day-picking.js";
 import { calendarSelection, calendarSelectionStyles } from "./calendar-selection.js";
@@ -59,27 +56,14 @@ export class OpeningHoursYearView extends LitElement {
         gap: var(--wt-space-2);
         margin-block-end: var(--wt-space-2);
       }
-      .today-line {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-1);
-        align-items: baseline;
-      }
-      .today-line span,
       .key,
       .mark-detail {
         color: var(--wt-color-text-muted);
       }
-      .head h2,
-      .today-line strong {
-        font-size: calc((var(--wt-font-size-lg) + var(--wt-font-size-xl)) / 2);
-      }
       .head h2 {
         margin: 0;
         font-variant-numeric: tabular-nums;
-      }
-      season-chips {
-        margin-block-end: var(--wt-space-2);
+        font-size: calc((var(--wt-font-size-lg) + var(--wt-font-size-xl)) / 2);
       }
       .note {
         margin: 0 0 var(--wt-space-2);
@@ -352,6 +336,7 @@ export class OpeningHoursYearView extends LitElement {
   @state() private areaBusy = false;
 
   @property({ type: Boolean }) scrollOnEntry = false;
+  @property() scrollMonth = "";
   @property() today: LocalDate = "";
   #firstRead = true;
   #scrollToday = false;
@@ -370,10 +355,21 @@ export class OpeningHoursYearView extends LitElement {
     const shouldScroll = this.#scrollToday || (this.#firstRead && this.scrollOnEntry);
     if (this.#scrollToday && this.#today && !this.#today.startsWith(`${yearKey(this.model.year)}-`))
       return;
+    const goToToday = this.#scrollToday;
     this.#firstRead = false;
     this.#scrollToday = false;
-    if (shouldScroll)
-      this.renderRoot.querySelector("[data-current-month]")?.scrollIntoView({ block: "nearest" });
+    if (shouldScroll) {
+      const month = this.#today?.slice(0, 7);
+      const target =
+        !goToToday &&
+        this.scrollMonth &&
+        this.scrollMonth.startsWith(`${yearKey(this.model.year)}-`)
+          ? this.scrollMonth
+          : month;
+      this.renderRoot
+        .querySelector(`[data-month="${target}"]`)
+        ?.scrollIntoView({ block: "nearest" });
+    }
   }
 
   #connection = {};
@@ -656,10 +652,6 @@ export class OpeningHoursYearView extends LitElement {
     </ul>`;
   }
 
-  focusSeason(seasonId: string) {
-    this.shadowRoot?.querySelector("season-chips")?.focusSeason(seasonId);
-  }
-
   override render() {
     const model = this.model;
     const shown = model?.year ?? this.year;
@@ -682,27 +674,26 @@ export class OpeningHoursYearView extends LitElement {
         @click=${() => this.#emit("year-today", undefined)}
         >${t("hours.today")}</wt-button
       >
-      ${model && this.#today ? this.#todayLine(model, this.#today) : nothing}
     </div>`;
-    return html`${head}${
-      model ? this.#body(model) : this.readFailed ? this.#monthList(shown) : nothing
-    }${
-      model && !this.readOnly
-        ? calendarSelection({
-            dates: this.#dayPicker.dates,
-            clear: () => {
-              const date = this.#dayPicker.focusDate ?? this.#dayPicker.dates[0]!;
-              this.#dayPicker.clear();
-              this.#dayButton(date)?.focus();
-            },
-            open: () =>
-              this.#emit<CalendarDaysOpen>("calendar-days-open", {
-                date: this.#dayPicker.dates[0]!,
-                dates: this.#dayPicker.dates,
-              }),
-          })
-        : nothing
-    }`;
+    return html`${head}<slot name="calendar-header"></slot>${
+        model ? this.#body(model) : this.readFailed ? this.#monthList(shown) : nothing
+      }${
+        model && !this.readOnly
+          ? calendarSelection({
+              dates: this.#dayPicker.dates,
+              clear: () => {
+                const date = this.#dayPicker.focusDate ?? this.#dayPicker.dates[0]!;
+                this.#dayPicker.clear();
+                this.#dayButton(date)?.focus();
+              },
+              open: () =>
+                this.#emit<CalendarDaysOpen>("calendar-days-open", {
+                  date: this.#dayPicker.dates[0]!,
+                  dates: this.#dayPicker.dates,
+                }),
+            })
+          : nothing
+      }`;
   }
 
   #monthName(key: string, id?: string) {
@@ -726,16 +717,6 @@ export class OpeningHoursYearView extends LitElement {
     </ul>`;
   }
 
-  #todayLine(model: OpeningHoursYear, today: LocalDate) {
-    const date = dateAroundDay(today, { weekday: "long", day: "numeric", month: "long" });
-    const season = seasonOn(model.seasons, today);
-    const label = `${date.before}${Number(today.slice(8))}${date.after}`.replace(",", "");
-    return html`<div class="today-line">
-      <strong>${format("year.today_is", { date: label })}</strong>
-      ${season ? html`<span>· ${season.name}</span>` : nothing}
-    </div>`;
-  }
-
   #body(model: OpeningHoursYear) {
     const days = new Map(model.days.map((day) => [day.date, day]));
     const tints = seasonTints(model.seasons);
@@ -752,12 +733,7 @@ export class OpeningHoursYearView extends LitElement {
       [this.#dayPicker.focusDate, this.#today].find(
         (date): date is LocalDate => date != null && date.startsWith(prefix),
       ) ?? `${prefix}01-01`;
-    return html`<season-chips
-        .seasons=${model.seasons}
-        .readOnly=${this.readOnly}
-        .currentSeason=${this.#today ? (seasonOn(model.seasons, this.#today)?.id ?? "") : ""}
-      ></season-chips>
-      ${
+    return html` ${
         model.publicHolidaysAvailable
           ? nothing
           : html`<p class="note warning" data-test="holidays-unavailable">

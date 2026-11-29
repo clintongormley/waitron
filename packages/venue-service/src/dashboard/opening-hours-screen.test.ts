@@ -182,14 +182,10 @@ const drawnView = (el: Screen) =>
             ?.shadowRoot?.querySelector("[data-test=week]")
         ? "week"
         : undefined;
-/** No Year / Month switch, in the screen or in either view. */
-const noViewSwitch = (el: Screen) =>
-  [
-    el.shadowRoot!,
-    el.shadowRoot!.querySelector("opening-hours-year, opening-hours-month")?.shadowRoot,
-  ].every(
-    (root) => !root?.querySelector("[data-test=view-switch], input[name=calendarSpan], slot"),
-  );
+const spanOption = (el: Screen, span: string) =>
+  el.shadowRoot!.querySelector<HTMLInputElement>(`[name=calendarSpan][value=${span}]`)!;
+const chooseSpan = (el: Screen, span: string) =>
+  userEvent.click(spanOption(el, span).parentElement!);
 it("falls back to an active department for an unknown link", async () => {
   history.replaceState(null, "", "/opening-hours/view/unknown/department/missing");
   const el = await mount();
@@ -964,10 +960,35 @@ describe("Year view", () => {
     ).toBe("2026-11");
   });
 
+  it("switches to Today's Month after Today replaced a picked date in the same Year", async () => {
+    const { el, view } = await yearMount("/opening-hours/view/year/date/2026-12-10/year/2026");
+    await expect.poll(() => view()?.model?.year).toBe(2026);
+    await userEvent.click(
+      view()!.shadowRoot!.querySelector<HTMLElement>("[data-test=year-today]")!,
+    );
+    await chooseSpan(el, "month");
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("opening-hours-month")?.month)
+      .toBe("2026-10");
+  });
+
+  it("keeps a future Year in view when switching to Month", async () => {
+    const { el, view } = await yearMount("/opening-hours/view/year/year/2028");
+    await expect.poll(() => view()?.model?.year).toBe(2028);
+    const option = el.shadowRoot!.querySelector<HTMLElement>(
+      "[data-test=view-switch] label:has(input[value=month])",
+    );
+    expect(option).not.toBeNull();
+    await userEvent.click(option!);
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("opening-hours-month")?.month)
+      .toBe("2028-01");
+  });
+
   it("opens on the venue's current year when the address names no view and no week parameter", async () => {
     const { el, view, years } = await yearMount("/opening-hours");
     expect(drawnView(el)).toBe("year");
-    expect(noViewSwitch(el)).toBe(true);
+    expect(spanOption(el, "year").checked).toBe(true);
     await expect.poll(() => view()?.model?.year).toBe(2026);
     expect(years).toEqual(["2026"]);
     expect(el.shadowRoot!.querySelector("[name=departmentId]")).toBeNull();
@@ -1056,11 +1077,11 @@ describe("Year view", () => {
     expect(Math.abs(placed.top - button.getBoundingClientRect().bottom)).toBeLessThanOrEqual(1);
     expect(box.rows.length).toBeGreaterThan(0);
     expect(box.message).toBe("");
-    expect(months).toEqual(["2026-12"]);
+    expect(months).toEqual(["2026-10", "2026-12"]);
     await userEvent.click(yearDate(year, "2026-12-11"));
     await expect.poll(() => dayBox(el)?.heading).toBe(formatDate("2026-12-11"));
     await expect.poll(() => dayBox(el)?.line).toBe("Winter standard hours");
-    expect(months).toEqual(["2026-12"]);
+    expect(months).toEqual(["2026-10", "2026-12"]);
   });
 
   it("a holiday's box names it and Make pre-fills it", async () => {
@@ -1146,7 +1167,7 @@ describe("Year view", () => {
     const { monthModel } = await import("../testing/opening-hours-month-fixture.js");
     const el = await mount((async (path: string) => {
       if (path.includes("/opening-hours/month?")) {
-        if (failures-- > 0) throw { code: "connection.failed" };
+        if (path.endsWith("month=2026-12") && failures-- > 0) throw { code: "connection.failed" };
         return monthModel({ month: "2026-12" });
       }
       const asked = /\/opening-hours\/year\?year=(\d+)$/.exec(path);
@@ -1169,7 +1190,7 @@ describe("Year view", () => {
     const { monthModel } = await import("../testing/opening-hours-month-fixture.js");
     const el = await mount((async (path: string) => {
       if (path.includes("/opening-hours/month?")) {
-        if (failures-- > 0) throw { code: "connection.failed" };
+        if (path.endsWith("month=2026-12") && failures-- > 0) throw { code: "connection.failed" };
         return monthModel({ month: "2026-12" });
       }
       const asked = /\/opening-hours\/year\?year=(\d+)$/.exec(path);
@@ -1177,7 +1198,7 @@ describe("Year view", () => {
       return path.endsWith("/special-days") ? [] : model();
     }) as DashboardRequest);
     const view = () => el.shadowRoot!.querySelector("opening-hours-year");
-    yearDate(await shownYear(view), "2026-12-10").click();
+    await userEvent.click(yearDate(await shownYear(view), "2026-12-10"));
     await expect.poll(() => dayBox(el)?.line).toBe("Winter standard hours");
     expect(dayBox(el)!.error).toBe("");
     failures = 1;
@@ -1222,8 +1243,9 @@ describe("Year view", () => {
   });
 
   it("a read that answers after the box moved to another month does not fill the new box", async () => {
-    const { el, view, held } = await heldMount("/opening-hours/view/year/year/2026", (path) =>
-      path.includes("/opening-hours/month?"),
+    const { el, view, held } = await heldMount(
+      "/opening-hours/view/year/year/2026",
+      (path) => path.includes("/opening-hours/month?") && !path.endsWith("month=2026-10"),
     );
     const year = await shownYear(view);
     yearDate(year, "2026-12-10").click();
@@ -1265,12 +1287,12 @@ describe("Year view", () => {
       (path) => path.endsWith("/opening-hours/month?month=2026-10"),
       true,
     );
-    yearDate(await shownYear(view), "2026-10-13").click();
+    await userEvent.click(yearDate(await shownYear(view), "2026-10-13"));
     await expect.poll(() => boxOpen(el)).toBe(true);
     expect(dayBox(el)!.message).toBe(t("day.loading"));
     expect(boxButtons(el)).toEqual(["All year standard hours", "Open this week"]);
-    await expect.poll(() => held.length).toBe(1);
-    held[0]!.release(await redated("2026-10"));
+    await expect.poll(() => held.length).toBe(2);
+    for (const read of held) read.release(await redated("2026-10"));
     await expect.poll(() => dayBox(el)?.line).not.toBe("");
     expect(boxButtons(el)).toEqual(["Winter standard hours", "Open this week"]);
     expect(boxButton(el, "special-edit")).toBeNull();
@@ -1392,7 +1414,9 @@ describe("Year view", () => {
     const { el, view } = await yearMount("/opening-hours/view/year/year/2027");
     await expect.poll(() => view()?.model?.year).toBe(2027);
     view()!.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=month-name]")[2]!.click();
-    await expect.poll(() => location.pathname).toBe("/opening-hours/view/month/month/2027-03");
+    await expect
+      .poll(() => location.pathname)
+      .toBe("/opening-hours/view/month/date/2027-03-01/month/2027-03");
     await expect
       .poll(() => el.shadowRoot!.querySelector("opening-hours-month")?.month)
       .toBe("2027-03");
@@ -1442,7 +1466,9 @@ describe("Year view", () => {
     expect(box.width).toBeGreaterThan(0);
     expect(box.height).toBeGreaterThan(0);
     names[4]!.click();
-    await expect.poll(() => location.pathname).toBe("/opening-hours/view/month/month/2026-05");
+    await expect
+      .poll(() => location.pathname)
+      .toBe("/opening-hours/view/month/date/2026-05-01/month/2026-05");
     await expect
       .poll(() => el.shadowRoot!.querySelector("opening-hours-month")?.month)
       .toBe("2026-05");
@@ -1471,6 +1497,7 @@ describe("Month view", () => {
     const months: string[] = [];
     const writes: unknown[][] = [];
     let failures = 0;
+    let failureMonth = "";
     let yearHold: Promise<void> | undefined;
     const el = await mount(
       (async (path: string, method: string, body: unknown) => {
@@ -1481,7 +1508,7 @@ describe("Month view", () => {
         const asked = /\/opening-hours\/month\?month=([\d-]+)$/.exec(path);
         if (asked) {
           months.push(asked[1]!);
-          if (failures-- > 0) throw { code: "connection.failed" };
+          if (asked[1] === failureMonth && failures-- > 0) throw { code: "connection.failed" };
           return monthModel({ month: asked[1]! });
         }
         if (path.endsWith("/special-days"))
@@ -1503,7 +1530,10 @@ describe("Month view", () => {
       data,
       months,
       writes,
-      failNext: (count: number) => (failures = count),
+      failNext: (count: number, month = view()?.month) => {
+        failureMonth = month ?? "";
+        failures = count;
+      },
       /** Holds every year read asked for from now until the returned release is called. */
       holdYears: () => {
         let open!: () => void;
@@ -1537,16 +1567,16 @@ describe("Month view", () => {
     return box;
   }
 
-  it("draws the month the address names from that month's read, with no view switch", async () => {
+  it("draws the month the address names from that month's read", async () => {
     const { el, view, data, months } = await monthMount("/opening-hours/view/month/month/2026-12");
     const month = await shown(view);
-    expect(months).toEqual(["2026-12"]);
+    expect(months).toEqual(["2026-10", "2026-12"]);
     expect(month.month).toBe("2026-12");
     expect(month.departments).toEqual(data.departments);
     expect(month.departmentId).toBe("");
     expect(month.readOnly).toBe(false);
     expect(drawnView(el)).toBe("month");
-    expect(noViewSwitch(el)).toBe(true);
+    expect(spanOption(el, "month").checked).toBe(true);
     expect(el.shadowRoot!.querySelector("opening-hours-month")).toBe(month);
     expect(el.shadowRoot!.querySelector("opening-hours-year")).toBeNull();
     expect(el.shadowRoot!.querySelector("[name=departmentId]")).toBeNull();
@@ -1563,7 +1593,9 @@ describe("Month view", () => {
   });
 
   it("steps months through the address, goes back to the year, and writes the chosen department", async () => {
-    const { view, months } = await monthMount("/opening-hours/view/month/month/2026-12?keep=yes");
+    const { el, view, months } = await monthMount(
+      "/opening-hours/view/month/month/2026-12?keep=yes",
+    );
     await shown(view);
     view()!.shadowRoot!.querySelector<HTMLElement>("[data-test=next-month]")!.click();
     await expect.poll(() => location.pathname).toBe("/opening-hours/view/month/month/2027-01");
@@ -1588,18 +1620,18 @@ describe("Month view", () => {
       );
     await expect.poll(() => location.pathname).toBe("/opening-hours/view/month/month/2026-12");
     await expect.poll(() => view()?.departmentId).toBe("");
-    await userEvent.click(
-      view()!.shadowRoot!.querySelector<HTMLElement>("[data-test=month-year]")!,
-    );
-    await expect.poll(() => location.pathname).toBe("/opening-hours/view/year/year/2026");
+    await chooseSpan(el, "year");
+    await expect
+      .poll(() => location.pathname)
+      .toBe("/opening-hours/view/year/date/2026-12-01/year/2026");
     await expect.poll(view).toBeNull();
-    expect(months).toEqual(["2026-12", "2027-01", "2026-12"]);
+    expect(months).toEqual(["2026-10", "2026-12", "2027-01", "2026-12"]);
   });
 
   it("says when the month cannot be read, and clears it once a reread succeeds", async () => {
     vi.setSystemTime(new Date("2026-10-12T12:00:00Z"));
     const { el, view, failNext } = await monthMount("/opening-hours/view/year");
-    failNext(1);
+    failNext(1, "2026-12");
     history.replaceState(null, "", "/opening-hours/view/month/month/2026-12");
     window.dispatchEvent(new PopStateEvent("popstate"));
     const alert = () => el.shadowRoot!.querySelector("[data-test=month-read-error]")?.textContent;
@@ -1709,9 +1741,7 @@ describe("Month view", () => {
   it("a Year date's box lists every department after one was picked in the Month", async () => {
     const { el, view } = await monthMount("/opening-hours/view/month/department/bar/month/2026-12");
     await shown(view);
-    await userEvent.click(
-      view()!.shadowRoot!.querySelector<HTMLElement>("[data-test=month-year]")!,
-    );
+    await chooseSpan(el, "year");
     const yearView = () => el.shadowRoot!.querySelector("opening-hours-year");
     await expect.poll(() => yearView()?.model?.year).toBe(2026);
     await yearView()!.updateComplete;
@@ -1980,220 +2010,75 @@ describe("Month view", () => {
 
   describe("moving between the Year and the Month", () => {
     const year = (el: Screen) => el.shadowRoot!.querySelector("opening-hours-year");
-    const yearLink = (month: HTMLElementTagNameMap["opening-hours-month"]) =>
-      month.shadowRoot!.querySelector<HTMLElement>("[data-test=month-year]");
     const monthName = (el: Screen, month: string) =>
       year(el)?.shadowRoot!.querySelector<HTMLElement>(
         `[data-month="${month}"] [data-test=month-name]`,
       ) ?? null;
-    /** The focused element, followed down through the open shadow roots. */
-    const focused = () => {
-      let active = document.activeElement;
-      while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-      return active;
-    };
-    const lost = () => !document.activeElement || document.activeElement === document.body;
 
-    it("draws no view switch in the Year or the Month, and the Month's year is a link", async () => {
-      await useViewport(1280, 800);
-      const { el, view } = await monthMount("/opening-hours/view/year");
-      await expect.poll(() => year(el)?.model).toBeDefined();
-      await year(el)!.updateComplete;
-      const none = (root: ParentNode) =>
-        root.querySelector("[data-test=view-switch], input[name=calendarSpan], slot");
-      expect(none(el.shadowRoot!)).toBeNull();
-      expect(none(year(el)!.shadowRoot!)).toBeNull();
-      monthName(el, "2026-12")!.click();
-      const month = await shown(view);
-      expect(none(el.shadowRoot!)).toBeNull();
-      expect(none(month.shadowRoot!)).toBeNull();
-      expect(month.linkYear).toBe(true);
-      expect(yearLink(month)!.localName).toBe("button");
-      expect(yearLink(month)!.textContent!.trim()).toBe("2026");
-    });
-
-    it("the year link opens the Year of that year, keeping the department and the rest of the address", async () => {
+    it("opens the Year of the shown Month, keeping the department and query", async () => {
       const { el, view } = await monthMount(
         "/opening-hours/view/month/department/bar/month/2027-03?keep=yes",
       );
       const month = await shown(view, "2027-03");
-      await userEvent.click(yearLink(month)!);
-      await expect
-        .poll(() => location.pathname)
-        .toBe("/opening-hours/view/year/department/bar/year/2027");
-      expect(location.search).toBe("?keep=yes");
+      expect(month.shadowRoot!.querySelector("h2 button")).toBeNull();
+      await chooseSpan(el, "year");
       await expect.poll(() => year(el)?.model?.year).toBe(2027);
+      expect(location.pathname).toBe(
+        "/opening-hours/view/year/department/bar/date/2027-03-01/year/2027",
+      );
+      expect(location.search).toBe("?keep=yes");
       expect(view()).toBeNull();
     });
 
-    it("a month name pressed with the keyboard leaves focus on the Month's year link", async () => {
+    it("a month name pressed with the keyboard leaves focus on the Month option", async () => {
       const { el, view } = await monthMount("/opening-hours/view/year/year/2026");
       await expect.poll(() => year(el)?.model).toBeDefined();
       await year(el)!.updateComplete;
       monthName(el, "2026-03")!.focus();
-      expect(focused()).toBe(monthName(el, "2026-03"));
       await userEvent.keyboard("{Enter}");
-      await expect.poll(() => location.pathname).toBe("/opening-hours/view/month/month/2026-03");
-      const month = await shown(view, "2026-03");
-      await expect.poll(focused).toBe(yearLink(month));
-      expect(document.activeElement).toBe(el);
+      await shown(view, "2026-03");
+      await expect.poll(() => el.shadowRoot!.activeElement).toBe(spanOption(el, "month"));
     });
 
-    it("the year link pressed with the keyboard leaves focus on the shown month's name once the Year has drawn it", async () => {
+    it("scrolls the Year to the Month it opened from once the read arrives", async () => {
       const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
       onTestFinished(() => scroll.mockRestore());
       const { el, view, holdYears } = await monthMount("/opening-hours/view/month/month/2026-03");
-      const month = await shown(view, "2026-03");
+      await shown(view, "2026-03");
       const release = holdYears();
-      yearLink(month)!.focus();
-      await userEvent.keyboard("{Enter}");
-      await expect.poll(() => location.pathname).toBe("/opening-hours/view/year/year/2026");
+      spanOption(el, "month").focus();
+      await userEvent.keyboard("{ArrowLeft}");
       await expect.poll(() => year(el)).not.toBeNull();
-      await year(el)!.updateComplete;
       expect(year(el)!.model).toBeUndefined();
-      expect(lost()).toBe(true);
-      release();
-      await expect.poll(() => monthName(el, "2026-03")).not.toBeNull();
-      await expect.poll(focused).toBe(monthName(el, "2026-03"));
-      expect(scroll).not.toHaveBeenCalled();
-    });
-
-    it("forgets the month to focus when focus moves elsewhere or the view changes before the Year draws", async () => {
-      const { el, view, holdYears } = await monthMount("/opening-hours/view/month/month/2026-03");
-      let release = holdYears();
-      yearLink(await shown(view, "2026-03"))!.focus();
-      await userEvent.keyboard("{Enter}");
-      await expect.poll(() => year(el)).not.toBeNull();
-      const heading = el.shadowRoot!.querySelector("h1")!;
-      heading.tabIndex = -1;
-      heading.focus();
       release();
       await expect.poll(() => year(el)?.model?.year).toBe(2026);
-      await year(el)!.updateComplete;
-      await el.updateComplete;
-      expect(focused()).toBe(heading);
-
-      history.pushState(null, "", "/opening-hours/view/month/month/2026-05");
-      window.dispatchEvent(new PopStateEvent("popstate"));
-      release = holdYears();
-      yearLink(await shown(view, "2026-05"))!.focus();
-      await userEvent.keyboard("{Enter}");
-      await expect.poll(() => year(el)).not.toBeNull();
-      history.pushState(null, "", "/opening-hours/view/month/month/2026-07");
-      window.dispatchEvent(new PopStateEvent("popstate"));
-      await shown(view, "2026-07");
-      history.pushState(null, "", "/opening-hours/view/year/year/2026");
-      window.dispatchEvent(new PopStateEvent("popstate"));
-      release();
-      await expect.poll(() => year(el)?.model?.year).toBe(2026);
-      await year(el)!.updateComplete;
-      await el.updateComplete;
-      expect(lost()).toBe(true);
+      await expect
+        .poll(() => (scroll.mock.contexts.at(-1) as HTMLElement)?.dataset.month)
+        .toBe("2026-03");
+      expect(el.shadowRoot!.activeElement).toBe(spanOption(el, "year"));
     });
 
-    /** Presses the Month's year link from the keyboard while the Year's read is held, and returns
-     *  once the Year is drawn without its month names, with focus on nothing. */
-    async function pressYearLinkHeld() {
-      const mounted = await monthMount("/opening-hours/view/month/month/2026-03");
-      const release = mounted.holdYears();
-      yearLink(await shown(mounted.view, "2026-03"))!.focus();
-      await userEvent.keyboard("{Enter}");
-      await expect.poll(() => location.pathname).toBe("/opening-hours/view/year/year/2026");
-      await expect.poll(() => year(mounted.el)).not.toBeNull();
-      await mounted.el.updateComplete;
-      await year(mounted.el)!.updateComplete;
-      expect(monthName(mounted.el, "2026-03")).toBeNull();
-      expect(lost()).toBe(true);
-      return { el: mounted.el, release };
-    }
-    async function drawnWithoutFocus(el: Screen, release: () => void) {
-      release();
-      await expect.poll(() => monthName(el, "2026-03")).not.toBeNull();
-      await year(el)!.updateComplete;
-      await el.updateComplete;
-      expect(lost(), `Focused: ${focused()?.outerHTML}`).toBe(true);
-    }
-
-    it("forgets the month to focus when the address moves to another one in the same Year before it draws", async () => {
-      const { el, release } = await pressYearLinkHeld();
-      history.pushState(null, "", "/opening-hours/view/year/year/2026?keep=yes");
-      window.dispatchEvent(new PopStateEvent("popstate"));
-      await el.updateComplete;
-      await drawnWithoutFocus(el, release);
-    });
-
-    it("forgets the month to focus when the address leaves the Year and returns before it draws", async () => {
-      const { el, release } = await pressYearLinkHeld();
-      history.pushState(null, "", "/opening-hours/view/month/month/2026-05");
-      window.dispatchEvent(new PopStateEvent("popstate"));
-      history.pushState(null, "", "/opening-hours/view/year/year/2026");
-      window.dispatchEvent(new PopStateEvent("popstate"));
-      await drawnWithoutFocus(el, release);
-    });
-
-    it("forgets the month to focus once focus has moved elsewhere, even when it falls back to the page", async () => {
-      const { el, release } = await pressYearLinkHeld();
-      const heading = el.shadowRoot!.querySelector("h1")!;
-      heading.tabIndex = -1;
-      heading.focus();
-      expect(focused()).toBe(heading);
-      heading.blur();
-      expect(lost()).toBe(true);
-      await drawnWithoutFocus(el, release);
-    });
-
-    it("forgets the month to focus when the year link's navigation is refused", async () => {
-      const { el, view, holdYears } = await monthMount("/opening-hours/view/month/month/2026-03");
-      const month = await shown(view, "2026-03");
-      const guard = new NavigationGuard(window, {
-        isDirty: () => true,
-        request: async () => "kept",
-      });
+    it("keeps the previous selection when the guard refuses a view switch", async () => {
+      const { el, view } = await monthMount("/opening-hours/view/month/month/2026-03");
+      await shown(view, "2026-03");
+      const request = vi.fn(async () => "kept" as const);
+      const guard = new NavigationGuard(window, { isDirty: () => true, request });
       onTestFinished(() => guard.dispose());
-      const release = holdYears();
-      yearLink(month)!.focus();
-      await userEvent.keyboard("{Enter}");
-      await el.updateComplete;
+      spanOption(el, "month").focus();
+      await userEvent.keyboard("{ArrowLeft}");
+      await expect.poll(() => request.mock.calls.length).toBe(1);
+      await expect.poll(() => spanOption(el, "month").checked).toBe(true);
       expect(location.pathname).toBe("/opening-hours/view/month/month/2026-03");
-      expect(focused()).toBe(yearLink(month));
-      guard.dispose();
-      history.pushState(null, "", "/opening-hours/view/year/year/2026");
-      window.dispatchEvent(new PopStateEvent("popstate"));
-      await expect.poll(() => year(el)).not.toBeNull();
-      await drawnWithoutFocus(el, release);
     });
 
-    it("the year link pressed without focus leaves focus alone once the Year draws", async () => {
-      const { el, view, holdYears } = await monthMount("/opening-hours/view/month/month/2026-03");
-      const month = await shown(view, "2026-03");
-      const release = holdYears();
-      yearLink(month)!.click();
-      await expect.poll(() => location.pathname).toBe("/opening-hours/view/year/year/2026");
-      await expect.poll(() => year(el)).not.toBeNull();
-      await drawnWithoutFocus(el, release);
-    });
-
-    it("leaves focus alone when Back or Forward changes the view", async () => {
-      const { el, view } = await monthMount("/opening-hours/view/year/year/2026");
-      await expect.poll(() => year(el)?.model).toBeDefined();
-      await year(el)!.updateComplete;
-      monthName(el, "2026-10")!.focus();
-      await userEvent.keyboard("{Enter}");
-      const month = await shown(view, "2026-10");
-      await expect.poll(focused).toBe(yearLink(month));
-
-      history.pushState(null, "", "/opening-hours/view/year/year/2026");
-      window.dispatchEvent(new PopStateEvent("popstate"));
-      await expect.poll(() => year(el)?.model).toBeDefined();
-      await year(el)!.updateComplete;
-      await el.updateComplete;
-      expect(lost()).toBe(true);
-
-      history.pushState(null, "", "/opening-hours/view/month/month/2026-10");
-      window.dispatchEvent(new PopStateEvent("popstate"));
-      await shown(view, "2026-10");
-      await el.updateComplete;
-      expect(lost()).toBe(true);
+    it("Today opens the venue's civil month before its business day changes", async () => {
+      const { view } = await monthMount("/opening-hours/view/month/month/2026-12");
+      const month = await shown(view, "2026-12");
+      vi.setSystemTime(new Date("2026-10-31T23:30:00Z"));
+      const today = month.shadowRoot!.querySelector<HTMLElement>("[data-test=month-today]");
+      expect(today).not.toBeNull();
+      await userEvent.click(today!);
+      await shown(view, "2026-11");
     });
 
     it("fits a phone's width", async () => {
@@ -2202,8 +2087,8 @@ describe("Month view", () => {
       const { view } = await monthMount("/opening-hours/view/month/month/2026-12");
       const month = await shown(view);
       const head = month.shadowRoot!.querySelector(".head")!;
-      const parts = [...head.children, yearLink(month)!];
-      expect(parts.length).toBeGreaterThanOrEqual(5);
+      const parts = [...head.children];
+      expect(parts.length).toBeGreaterThanOrEqual(4);
       for (const part of parts)
         expect(part.getBoundingClientRect().right, part.outerHTML.slice(0, 60)).toBeLessThanOrEqual(
           390,

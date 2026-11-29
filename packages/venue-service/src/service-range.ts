@@ -1,0 +1,53 @@
+import type { ServiceDayContext } from "./service-day-context.js";
+
+export interface ServiceRange {
+  periodId: string;
+  startsAt: string;
+  endsAt: string;
+}
+
+export function clockMinutes(time: string): number {
+  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+}
+
+export function minuteOfServiceDay(time: string, cutover: string): number {
+  return (clockMinutes(time) - clockMinutes(cutover) + 1440) % 1440;
+}
+
+export function rangeSpan(
+  range: Pick<ServiceRange, "startsAt" | "endsAt">,
+  cutover: string,
+): { start: number; end: number } {
+  return {
+    start: minuteOfServiceDay(range.startsAt, cutover),
+    // The changeover is the exclusive end, allowing one range to fill the whole day.
+    end: minuteOfServiceDay(range.endsAt, cutover) || 1440,
+  };
+}
+
+export function rangeSpanInDay(
+  range: Pick<ServiceRange, "startsAt" | "endsAt">,
+  context: Pick<ServiceDayContext, "dayCutover" | "endMinute">,
+): { start: number; end: number } {
+  const span = rangeSpan(range, context.dayCutover);
+  // A chronological moment is still inside this day's boundary during a repeated/skipped hour.
+  if (range.endsAt.slice(0, 5) === context.dayCutover && context.endMinute === 1440)
+    span.end = Infinity;
+  else span.end = Math.min(span.end, context.endMinute);
+  return span;
+}
+
+export function rangeInForce(
+  ranges: readonly ServiceRange[],
+  minute: number,
+  cutover: string,
+  context?: Pick<ServiceDayContext, "dayCutover" | "endMinute">,
+): ServiceRange | null {
+  return (
+    ranges.find((range) => {
+      const { start, end } =
+        context === undefined ? rangeSpan(range, cutover) : rangeSpanInDay(range, context);
+      return start <= minute && minute < end;
+    }) ?? null
+  );
+}

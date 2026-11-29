@@ -16,7 +16,7 @@ import type { CalendarTone, HolidayFact, LocalDate } from "./hours-types.js";
 import { calendarDays, type SpecialDayClosing } from "./hours.js";
 import { readActiveDepartments } from "./menu-timetable.js";
 import { holidayAreaSummary } from "./named-days.js";
-import { seasonOn, type Season } from "./season-rules.js";
+import { lastDayIn, seasonOn, type Season } from "./season-rules.js";
 import { readSeasons } from "./seasons.js";
 import type { ClosedRange, ServiceRange } from "./service-day.js";
 import { serviceDayWallContext, type BusinessDayScheduleStatus } from "./service-day-context.js";
@@ -47,12 +47,6 @@ export interface OpeningHoursYear extends BusinessDayScheduleStatus {
   publicHolidaysAvailable: boolean;
   holidayCoverage: readonly HolidayCoverage[];
   area: SpecialDaysModel["area"];
-}
-
-/** The MM-DD before the next season's start in `year`, so 02-29 in a leap year; `seasons` sorted by start. */
-function lastDayIn(year: string, seasons: readonly Season[], startsOn: string): string {
-  const next = seasons.find((season) => season.startsOn > startsOn) ?? seasons[0]!;
-  return addDays(`${year}-${next.startsOn}`, -1).slice(5);
 }
 
 export async function readOpeningHoursYear(

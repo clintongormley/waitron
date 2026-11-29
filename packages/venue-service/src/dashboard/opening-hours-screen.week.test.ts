@@ -221,12 +221,10 @@ const boxButtons = (el: Screen) =>
   [...(dayBox(el)?.querySelectorAll<HTMLElement>("wt-button, a[data-test=edit-week]") ?? [])].map(
     (button) => (button.textContent ?? "").trim(),
   );
-const monthLink = (el: Screen, month: string) =>
-  week(el)!.shadowRoot!.querySelector<HTMLElement>(
-    `[data-test=week-month][data-month="${month}"]`,
-  )!;
-const yearLink = (el: Screen, year: number) =>
-  week(el)!.shadowRoot!.querySelector<HTMLElement>(`[data-test=week-year][data-year="${year}"]`)!;
+const spanOption = (el: Screen, span: string) =>
+  el.shadowRoot!.querySelector<HTMLInputElement>(`[name=calendarSpan][value=${span}]`)!;
+const chooseSpan = (el: Screen, span: string) =>
+  userEvent.click(spanOption(el, span).parentElement!);
 const dayName = (el: Screen, date: string) =>
   week(el)!.shadowRoot!.querySelector<HTMLElement>(`[data-test=day-name][data-date="${date}"]`)!;
 const monthView = (el: Screen) => el.shadowRoot!.querySelector("opening-hours-month");
@@ -467,103 +465,99 @@ describe("the Calendar switch from the Week", () => {
   });
 });
 
+it("names the overnight period and puts the time on the business-day row", async () => {
+  vi.setSystemTime(new Date("2026-12-02T00:30:00Z"));
+  const { el } = await mount("/opening-hours/view/week/week/2026-12-02");
+  const line = () => el.shadowRoot!.querySelector("[data-test=calendar-now]");
+  await expect
+    .poll(() => (line()?.textContent ?? "").replace(/\s+/g, " ").trim())
+    .toContain("Now, Wed 01:30");
+  expect(line()!.textContent).toContain("All day");
+  const root = week(el)!.shadowRoot!;
+  expect(root.querySelector('[data-date="2026-12-02"] [data-test=today]')?.textContent).toBe(
+    "Today",
+  );
+  expect(
+    root.querySelector('[data-date="2026-12-01"] [data-row=bar] [data-test=now-mark]'),
+  ).not.toBeNull();
+});
+
+it("shows the marked season from the live model on Week and opens its editor", async () => {
+  const { el } = await mount("/opening-hours/view/week/week/2026-12-02");
+  const chips = () => el.shadowRoot!.querySelector("season-chips");
+  await expect.poll(chips).not.toBeNull();
+  const winter = chips()!.shadowRoot!.querySelector("[data-season=winter]")!;
+  expect(winter.getAttribute("aria-current")).toBe("true");
+  await userEvent.click(
+    winter.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!,
+  );
+  await userEvent.click(winter.querySelector<HTMLElement>("[data-test=season-edit]")!);
+  await expect.poll(() => el.shadowRoot!.querySelector("seasons-window")).not.toBeNull();
+  expect(week(el)?.date).toBe("2026-12-02");
+});
+
 describe("from the Week to the Month, the Year and the day box", () => {
   const twoYears = "/opening-hours/view/week/department/rest/week/2027-01-02";
 
-  it("a month link opens that Month, keeping the department", async () => {
-    const { el } = await mount(twoYears);
-    const pushed = pushedPaths();
-    monthLink(el, "2027-01").click();
-    await expect.poll(() => monthView(el)?.model?.month).toBe("2027-01");
-    expect(pushed()).toEqual(["/opening-hours/view/month/department/rest/month/2027-01"]);
-    expect(week(el)).toBeNull();
-  });
-
-  it("a year link opens that Year", async () => {
-    const { el } = await mount(twoYears);
-    const pushed = pushedPaths();
-    yearLink(el, 2026).click();
-    await expect.poll(() => yearView(el)?.model?.year).toBe(2026);
-    expect(pushed()).toEqual(["/opening-hours/view/year/department/rest/year/2026"]);
-    expect(week(el)).toBeNull();
-  });
-
   it.each([
-    [2026, "2026-12"],
-    [2027, "2027-01"],
+    [false, "2026-12", "2026-12-28"],
+    [true, "2027-01", "2027-01-02"],
   ])(
-    "the year link %s pressed with the keyboard leaves focus on the week's month name %s once the Year has drawn it",
-    async (year, month) => {
+    "switches a New Year week to its shown month (phone: %s) and back",
+    async (phone, month, date) => {
+      if (phone) await toPhone();
       const { el } = await mount(twoYears);
-      yearLink(el, year).focus();
-      expect(focused()).toBe(yearLink(el, year));
-      await userEvent.keyboard("{Enter}");
-      await expect
-        .poll(() => location.pathname)
-        .toBe(`/opening-hours/view/year/department/rest/year/${year}`);
-      const name = () =>
-        yearView(el)?.shadowRoot?.querySelector<HTMLElement>(
-          `[data-month="${month}"] [data-test=month-name]`,
-        );
-      await expect.poll(name).toBeTruthy();
-      await expect.poll(focused).toBe(name());
+      if (phone) await expect.poll(() => week(el)?.narrow).toBe(true);
+      await chooseSpan(el, "month");
+      await expect.poll(() => monthView(el)?.month).toBe(month);
+      expect(location.pathname).toBe(
+        `/opening-hours/view/month/department/rest/date/${date}/month/${month}`,
+      );
+      history.back();
+      await expect.poll(() => week(el)?.date).toBe("2027-01-02");
+      history.forward();
+      await expect.poll(() => monthView(el)?.month).toBe(month);
     },
   );
 
-  it("a month link pressed with the keyboard leaves focus on the Month's year link", async () => {
+  it("switches a New Year week to the year of its picked day", async () => {
     const { el } = await mount(twoYears);
-    monthLink(el, "2026-12").focus();
-    await userEvent.keyboard("{Enter}");
-    await expect.poll(() => monthView(el)?.model?.month).toBe("2026-12");
-    await monthView(el)!.updateComplete;
-    await expect
-      .poll(focused)
-      .toBe(monthView(el)!.shadowRoot!.querySelector("[data-test=month-year]"));
+    await userEvent.click(dayName(el, "2027-01-01"));
+    await expect.poll(() => boxOpen(el)).toBe(true);
+    await chooseSpan(el, "year");
+    await expect.poll(() => yearView(el)?.model?.year).toBe(2027);
+    expect(location.pathname).toBe(
+      "/opening-hours/view/year/department/rest/date/2027-01-01/year/2027",
+    );
   });
 
-  // A pointer press light-dismisses the box before the click lands; Enter does not.
-  it.each([
-    ["the Jan link onto the Month", "pointer", (el: Screen) => monthLink(el, "2027-01"), "month"],
-    ["the 2026 link onto the Year", "pointer", (el: Screen) => yearLink(el, 2026), "year"],
-    ["the Jan link onto the Month", "keyboard", (el: Screen) => monthLink(el, "2027-01"), "month"],
-    ["the 2026 link onto the Year", "keyboard", (el: Screen) => yearLink(el, 2026), "year"],
-  ] as const)(
-    "a title link pressed with the day box open closes it for good: %s, by %s",
-    async (_name, press, link, view) => {
+  it("Today goes to the venue's civil day even before cutover", async () => {
+    vi.setSystemTime(new Date("2026-12-02T00:30:00Z"));
+    const { el } = await mount(twoYears);
+    const today = week(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=week-today]");
+    expect(today).not.toBeNull();
+    await userEvent.click(today!);
+    await expect.poll(() => week(el)?.date).toBe("2026-12-02");
+  });
+
+  it.each(["pointer", "keyboard"])(
+    "switching to Month with the day box open closes it for good by %s",
+    async (press) => {
       const { el } = await mount(twoYears);
-      await week(el)!.updateComplete;
       await userEvent.click(dayName(el, "2026-12-30"));
       await expect.poll(() => boxOpen(el)).toBe(true);
       const close = closed(dayBox(el)!, "calendar-day-box-close");
-      if (press === "pointer") await userEvent.click(link(el));
+      if (press === "pointer") await chooseSpan(el, "month");
       else {
-        link(el).focus();
+        spanOption(el, "week").focus();
         expect(boxOpen(el)).toBe(true);
-        await userEvent.keyboard("{Enter}");
+        await userEvent.keyboard("{ArrowLeft}");
       }
       await close;
-      if (view === "month") {
-        await expect.poll(() => monthView(el)?.model?.month).toBe("2027-01");
-        await monthView(el)!.updateComplete;
-      } else {
-        await expect.poll(() => yearView(el)?.model?.year).toBe(2026);
-        await yearView(el)!.updateComplete;
-      }
-      await el.updateComplete;
+      await expect.poll(() => monthView(el)?.month).toBe("2026-12");
+      await monthView(el)!.updateComplete;
       expect(dayBox(el)).toBeNull();
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-      await el.updateComplete;
-      expect(dayBox(el)).toBeNull();
-      if (press === "keyboard") {
-        const expected = () =>
-          view === "month"
-            ? monthView(el)!.shadowRoot!.querySelector("[data-test=month-year]")
-            : yearView(el)!.shadowRoot!.querySelector(
-                '[data-month="2026-12"] [data-test=month-name]',
-              );
-        await expect.poll(expected).toBeTruthy();
-        await expect.poll(focused).toBe(expected());
-      }
+      if (press === "keyboard") expect(focused()).toBe(spanOption(el, "month"));
     },
   );
 
@@ -721,7 +715,7 @@ describe("Open this week from the day box", () => {
     await expect.poll(() => week(el)?.date).toBe("2026-12-10");
     await week(el)!.updateComplete;
     expect(week(el)!.model).toBeUndefined();
-    const link = monthLink(el, "2026-12");
+    const link = spanOption(el, "month");
     link.focus();
     expect(focused()).toBe(link);
     release();
@@ -864,7 +858,7 @@ describe("a prep station in the Calendar", () => {
         .shadowRoot!.querySelector("wt-combobox")!
         .options.filter(({ value }) => value.startsWith("station:")),
     ).toEqual(expected);
-    monthLink(el, "2026-12").click();
+    await chooseSpan(el, "month");
     await expect.poll(() => monthView(el)?.station?.state).toBe("ready");
     await monthView(el)!.updateComplete;
     expect(
@@ -900,9 +894,11 @@ describe("a prep station in the Calendar", () => {
     const { el, paths } = await mount(grillWeek);
     await expect.poll(() => week(el)!.station?.state).toBe("ready");
     const pushed = pushedPaths();
-    monthLink(el, "2026-12").click();
+    await chooseSpan(el, "month");
     await expect.poll(() => monthView(el)?.station?.state).toBe("ready");
-    expect(pushed()).toEqual(["/opening-hours/view/month/station/s1/month/2026-12"]);
+    expect(pushed()).toEqual([
+      "/opening-hours/view/month/station/s1/date/2026-12-07/month/2026-12",
+    ]);
     await monthView(el)!.updateComplete;
     expect(monthView(el)!.shadowRoot!.querySelector("wt-combobox")!.value).toBe("station:s1");
     expect(timesReads(paths)).toEqual([
@@ -1220,7 +1216,7 @@ it("Show all draws departments before stations, preserves department actions and
   ).toEqual(["Default", "Grill"]);
   dayBox(el)!.hide();
   await expect.poll(() => boxOpen(el)).toBe(false);
-  monthLink(el, "2026-12").click();
+  await chooseSpan(el, "month");
   await expect.poll(() => monthView(el)?.model).toBeDefined();
   expect(location.pathname).toContain("/show/all");
   expect(monthView(el)!.station).toMatchObject({ state: "ready", mixed: true });
@@ -1391,14 +1387,10 @@ it("names a failed Year station batch in the day box", async () => {
     readOnly: true,
     timesFail: REFUSED,
   });
-  const anchor = document.createElement("button");
-  el.append(anchor);
-  yearView(el)!.dispatchEvent(
-    new CustomEvent("calendar-day-open", {
-      bubbles: true,
-      composed: true,
-      detail: { date: "2026-12-09", returnTo: () => anchor },
-    }),
+  const year = yearView(el)!;
+  await year.updateComplete;
+  await userEvent.click(
+    year.shadowRoot!.querySelector<HTMLElement>('td[data-date="2026-12-09"] button')!,
   );
   await expect
     .poll(() => dayBox(el)?.shadowRoot?.querySelector('[role="alert"]')?.textContent)
@@ -1466,11 +1458,11 @@ it.each([
 ])("Year drops a station filter from %s", async (address) => {
   const { el } = await mount(address);
   const pushed = pushedPaths();
-  await userEvent.click(yearLink(el, 2026));
+  await chooseSpan(el, "year");
   await expect.poll(() => yearView(el)?.model).toBeDefined();
-  expect(location.pathname).toBe("/opening-hours/view/year/year/2026");
+  expect(location.pathname).toBe("/opening-hours/view/year/date/2026-12-09/year/2026");
   expect(location.search).toBe("");
-  expect(pushed().at(-1)).toBe("/opening-hours/view/year/year/2026");
+  expect(pushed().at(-1)).toBe("/opening-hours/view/year/date/2026-12-09/year/2026");
   history.back();
   await expect.poll(() => week(el)?.model).toBeDefined();
   history.forward();
@@ -1484,5 +1476,5 @@ it.each([
   );
   await expect.poll(() => monthView(el)?.model).toBeDefined();
   expect(monthView(el)!.station).toBeUndefined();
-  expect(location.pathname).toBe("/opening-hours/view/month/month/2026-12");
+  expect(location.pathname).toBe("/opening-hours/view/month/date/2026-12-01/month/2026-12");
 });

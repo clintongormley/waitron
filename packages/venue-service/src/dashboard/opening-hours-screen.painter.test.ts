@@ -306,17 +306,24 @@ describe("the season painter's address", () => {
 
 describe("links into the painter", () => {
   async function chips(el: Screen) {
-    const year = await expect
-      .poll(() =>
-        el
-          .shadowRoot!.querySelector("opening-hours-year")
-          ?.shadowRoot?.querySelector("season-chips")
-          ?.shadowRoot?.querySelector("[data-season=spring]"),
-      )
-      .toBeTruthy()
-      .then(() => el.shadowRoot!.querySelector("opening-hours-year")!);
-    return year.shadowRoot!.querySelector("season-chips")!;
+    const row = () => el.shadowRoot!.querySelector("season-chips");
+    await expect.poll(() => row()?.shadowRoot?.querySelector("[data-season=spring]")).toBeTruthy();
+    return row()!;
   }
+
+  it("Close after reload returns to the exact Month that opened the season", async () => {
+    const origin = "/opening-hours/view/month/department/d1/date/2026-12-14/month/2026-12";
+    const el = await mount(origin);
+    const row = await chips(el);
+    row.shadowRoot!.querySelector<HTMLElement>("[data-test=season-week]")!.click();
+    await shownPainter(el);
+    const savedAddress = location.pathname + location.search;
+    el.remove();
+    const reloaded = await mount(savedAddress);
+    await cancel(await shownPainter(reloaded));
+    await expect.poll(() => location.pathname).toBe(origin);
+    expect(drawnView(reloaded)).toBe("month");
+  });
 
   it("edits a season over the year and sends the changed row without moving the address", async () => {
     const writes: unknown[] = [];
@@ -362,57 +369,60 @@ describe("links into the painter", () => {
     expect(menu!.shadowRoot!.activeElement).toBe(trigger);
   });
 
-  it("does not let a delete run before the Calendar has read its impact", async () => {
-    const writes: unknown[] = [];
-    const el = await mount("/opening-hours/view/year/year/2027", undefined, writes);
-    const refreshed = vi.spyOn(el.api, "rereadWatches");
-    const seasonChips = await chips(el);
-    const menu = seasonChips.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-      "[data-season=spring] wt-row-actions",
-    )!;
-    type Impact = Awaited<ReturnType<OpeningHoursApi["readSeasonDeleteImpact"]>>;
-    let resolveImpact!: (value: Impact) => void;
-    const impact = new Promise<Impact>((resolve) => {
-      resolveImpact = resolve;
-    });
-    vi.spyOn(el.api, "readSeasonDeleteImpact").mockReturnValue(impact);
-    await menu.updateComplete;
-    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-    await userEvent.click(menu.querySelector<HTMLElement>("[data-test=season-delete]")!);
-    const panel = el.shadowRoot!.querySelector("season-delete-dialog");
-    expect(panel, "Calendar deletion confirmation").not.toBeNull();
-    const confirm = panel!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-      "[data-test=confirm-delete]",
-    )!;
-    expect(confirm.disabled).toBe(true);
-    confirm.click();
-    expect(writes).toEqual([]);
-    resolveImpact({
-      departments: [
-        { id: "d1", name: "Restaurant and bar" },
-        { id: "d2", name: "Deli" },
-      ],
-    });
-    await expect.poll(() => confirm.disabled).toBe(false);
-    expect(panel!.shadowRoot!.textContent).toContain("for Restaurant and bar, and for Deli");
-    await userEvent.click(confirm);
-    await expect.poll(() => el.shadowRoot!.querySelector("season-delete-dialog")).toBeNull();
-    expect(refreshed).toHaveBeenCalledOnce();
-    expect(writes).toEqual([
-      [
-        "/management-api/venue-service/seasons",
-        "PUT",
-        {
-          save: [],
-          delete: ["spring"],
-          expectedClockRevision: 4,
-        },
-      ],
-    ]);
-    expect(seasonChips.shadowRoot!.activeElement).toBe(
-      seasonChips.shadowRoot!.querySelector("[data-test=add-season]"),
-    );
-  });
+  it.each(["/opening-hours/view/year/year/2027", "/opening-hours/view/month/month/2026-12"])(
+    "waits for delete impact while viewing %s",
+    async (address) => {
+      const writes: unknown[] = [];
+      const el = await mount(address, undefined, writes);
+      const refreshed = vi.spyOn(el.api, "rereadWatches");
+      const seasonChips = await chips(el);
+      const menu = seasonChips.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+        "[data-season=spring] wt-row-actions",
+      )!;
+      type Impact = Awaited<ReturnType<OpeningHoursApi["readSeasonDeleteImpact"]>>;
+      let resolveImpact!: (value: Impact) => void;
+      const impact = new Promise<Impact>((resolve) => {
+        resolveImpact = resolve;
+      });
+      vi.spyOn(el.api, "readSeasonDeleteImpact").mockReturnValue(impact);
+      await menu.updateComplete;
+      await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+      await userEvent.click(menu.querySelector<HTMLElement>("[data-test=season-delete]")!);
+      const panel = el.shadowRoot!.querySelector("season-delete-dialog");
+      expect(panel, "Calendar deletion confirmation").not.toBeNull();
+      const confirm = panel!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-test=confirm-delete]",
+      )!;
+      expect(confirm.disabled).toBe(true);
+      confirm.click();
+      expect(writes).toEqual([]);
+      resolveImpact({
+        departments: [
+          { id: "d1", name: "Restaurant and bar" },
+          { id: "d2", name: "Deli" },
+        ],
+      });
+      await expect.poll(() => confirm.disabled).toBe(false);
+      expect(panel!.shadowRoot!.textContent).toContain("for Restaurant and bar, and for Deli");
+      await userEvent.click(confirm);
+      await expect.poll(() => el.shadowRoot!.querySelector("season-delete-dialog")).toBeNull();
+      expect(refreshed).toHaveBeenCalledOnce();
+      expect(writes).toEqual([
+        [
+          "/management-api/venue-service/seasons",
+          "PUT",
+          {
+            save: [],
+            delete: ["spring"],
+            expectedClockRevision: 4,
+          },
+        ],
+      ]);
+      expect(seasonChips.shadowRoot!.activeElement).toBe(
+        seasonChips.shadowRoot!.querySelector("[data-test=add-season]"),
+      );
+    },
+  );
 
   it("Set hours opens that season's week over the Year, and closing returns to that year", async () => {
     const el = await mount("/opening-hours/view/year/year/2027");
@@ -571,14 +581,12 @@ describe("Save closes the season painter", () => {
     const chip = await expect
       .poll(() =>
         el
-          .shadowRoot!.querySelector("opening-hours-year")
-          ?.shadowRoot?.querySelector("season-chips")
+          .shadowRoot!.querySelector("season-chips")
           ?.shadowRoot?.querySelector<HTMLElement>("[data-season=spring] [data-test=season-week]"),
       )
       .toBeTruthy()
       .then(() =>
         el
-          .shadowRoot!.querySelector("opening-hours-year")!
           .shadowRoot!.querySelector("season-chips")!
           .shadowRoot!.querySelector<HTMLElement>("[data-season=spring] [data-test=season-week]")!,
       );
@@ -1012,16 +1020,11 @@ describe("a viewer's painter", () => {
     const seasonChips = await expect
       .poll(() =>
         el
-          .shadowRoot!.querySelector("opening-hours-year")
-          ?.shadowRoot?.querySelector("season-chips")
+          .shadowRoot!.querySelector("season-chips")
           ?.shadowRoot?.querySelector("[data-season=spring]"),
       )
       .toBeTruthy()
-      .then(() =>
-        el
-          .shadowRoot!.querySelector("opening-hours-year")!
-          .shadowRoot!.querySelector("season-chips")!,
-      );
+      .then(() => el.shadowRoot!.querySelector("season-chips")!);
     expect(seasonChips.shadowRoot!.querySelector("[data-test=season-edit]")).toBeNull();
     seasonChips
       .shadowRoot!.querySelector<HTMLElement>("[data-season=spring] [data-test=season-week]")!

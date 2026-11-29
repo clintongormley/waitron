@@ -1,4 +1,5 @@
 import type { CalendarColour } from "@waitron/shared";
+import { addDays } from "./hours-rules.js";
 
 export interface Season {
   id: string;
@@ -75,4 +76,10 @@ export function seasonLastDay(seasons: readonly { startsOn: string }[], startsOn
   const mm = String(before.getUTCMonth() + 1).padStart(2, "0");
   const dd = String(before.getUTCDate()).padStart(2, "0");
   return `${mm}-${dd}`;
+}
+
+/** The MM-DD before the next season's start in `year`, so 02-29 in a leap year; `seasons` sorted by start. */
+export function lastDayIn(year: string, seasons: readonly Season[], startsOn: string): string {
+  const next = seasons.find((season) => season.startsOn > startsOn) ?? seasons[0]!;
+  return addDays(`${year}-${next.startsOn}`, -1).slice(5);
 }

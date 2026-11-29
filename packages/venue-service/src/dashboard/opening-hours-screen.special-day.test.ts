@@ -1061,7 +1061,7 @@ describe("links into the special-day painter", () => {
       .toBe("/opening-hours/view/special-day/date/2026-11-04");
     const painter = await shownPainter(el);
     expect(nameOf(painter)).toBe("Town feast");
-    expect(months).toEqual(["2026-11"]);
+    expect(months).toEqual(["2026-12", "2026-11"]);
   });
 
   it("the Month's special date opens the painter on its special day, and its public holiday a new day pre-filled", async () => {
