@@ -1268,3 +1268,80 @@ it("moves a 2.00 off given together over two Burger portions without asking when
     { id: onSecond, amount: 50, lineId: wide.id },
   ]);
 });
+
+const tenPercentOff = { action: "discount_percent", percentBp: 1000, amount: null } as const;
+
+it("moves 10% off 200 g of a weighed cheese changed to 300 g of another at the same price onto 200 g of it, the added 100 g on a line of its own holding nothing", async () => {
+  const { billId, held, saveAsSecond } = await weighedCheese("0.200", "24.00", tenPercentOff);
+
+  await saveAsSecond("0.300");
+
+  const rows = await rowsOf(venue, billId);
+  expect(rows.map(({ quantity, lineTotal }) => ({ quantity, lineTotal }))).toEqual([
+    { quantity: "0.200", lineTotal: "4.80" },
+    { quantity: "0.100", lineTotal: "2.40" },
+  ]);
+  expect(await heldOn(billId)).toMatchObject([{ id: held, lineId: rows[0]!.id }]);
+  expect(await takesOn(billId)).toBe(48);
+});
+
+it("moves 10% off a Burger changed to two Half burgers onto one of them, the other holding nothing", async () => {
+  const { billId, dishId } = await burgerBill();
+  const tenPercent = await inTx(venue, (tx) => holdDiscount(tx, giver, { lineId: dishId }));
+
+  await saveAs(billId, dishId, burger.half, { quantity: "2" });
+
+  const halves = await rowsOf(venue, billId);
+  expect(halves.map(({ quantity, lineTotal }) => ({ quantity, lineTotal }))).toEqual([
+    { quantity: "1.000", lineTotal: "8.00" },
+    { quantity: "1.000", lineTotal: "8.00" },
+  ]);
+  expect((await heldOn(billId)).map(({ id, lineId }) => ({ id, lineId }))).toEqual([
+    { id: tenPercent, lineId: halves[0]!.id },
+  ]);
+  expect(await takesOn(billId)).toBe(80);
+});
+
+it("leaves a weighed cheese's 10% and 1.00 off on it when a save changes it to less of another cheese at the same price, the 10% taking off the smaller line", async () => {
+  const percent = await weighedCheese("0.200", "24.00", tenPercentOff);
+  await percent.saveAsSecond("0.150");
+  const percentLine = await dishLineOf(percent.billId);
+  expect(percentLine.quantity).toBe("0.150");
+  expect(await heldOn(percent.billId)).toMatchObject([
+    { id: percent.held, lineId: percentLine.id },
+  ]);
+  expect(await takesOn(percent.billId)).toBe(36);
+
+  const amount = await weighedCheese("0.200", "24.00", oneOff);
+  await amount.saveAsSecond("0.150");
+  const amountLine = await dishLineOf(amount.billId);
+  expect(await heldOn(amount.billId)).toMatchObject([
+    { id: amount.held, lineId: amountLine.id, amount: 100 },
+  ]);
+  expect(await takesOn(amount.billId)).toBe(100);
+});
+
+it("moves 10% off each of two Burger portions changed to three Half burgers onto two of them, the third holding nothing", async () => {
+  const { billId } = await billWith(
+    { ...venue, item: (name) => (name === "Burger" ? burger.offer : venue.item(name)) },
+    [{ name: "Burger", variantId: burger.whole, quantity: "2" }],
+    { release: "hold" },
+  );
+  const [first, second] = await rowsOf(venue, billId);
+  const givenTogether = randomUUID();
+  const held = [];
+  for (const { id } of [first!, second!])
+    held.push(await inTx(venue, (tx) => holdDiscount(tx, giver, { lineId: id, givenTogether })));
+
+  await saveBasket(billId, [
+    { workingOrderLineId: first!.id, variantId: burger.half },
+    { workingOrderLineId: second!.id, variantId: burger.half, quantity: "2" },
+  ]);
+
+  const halves = await rowsOf(venue, billId);
+  expect(halves.map(({ lineTotal }) => lineTotal)).toEqual(["8.00", "8.00", "8.00"]);
+  const on = (await heldOn(billId)).map(({ lineId }) => lineId);
+  expect(new Set(on).size).toBe(2);
+  expect(on.every((lineId) => halves.some(({ id }) => id === lineId))).toBe(true);
+  expect(await takesOn(billId)).toBe(160);
+});

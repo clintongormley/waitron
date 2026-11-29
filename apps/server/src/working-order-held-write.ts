@@ -2,7 +2,14 @@ import "./errors.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { type Database, withTransaction, workingOrders, type Transaction } from "@waitron/db";
 import type { ClosedZoneConfirmation } from "@waitron/module";
-import { AppError, addDecimal, normalisePartyName } from "@waitron/shared";
+import {
+  AppError,
+  addDecimal,
+  compareDecimal,
+  decimal,
+  normalisePartyName,
+  subtractDecimal,
+} from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import { type OrderEditAuthority, requireOrderBillEditor } from "./bill-editing.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
@@ -153,6 +160,17 @@ export async function saveHeldOrderIn(
       if (parent.menuItemId === line.menuItemId && !swapped.has(parent.id)) {
         swapped.add(parent.id);
         swaps.push({ fromId: parent.id, freshIndex: fresh.length });
+        // As a raise in place would, units added to an adjusted dish go on a line of their own.
+        if (parent.adjusted && compareDecimal(decimal(line.quantity), parent.quantity) > 0) {
+          const { workingOrderLineId, ...added } = line;
+          void workingOrderLineId;
+          fresh.push({ ...line, quantity: parent.quantity });
+          fresh.push({
+            ...added,
+            quantity: subtractDecimal(decimal(line.quantity), parent.quantity),
+          });
+          continue;
+        }
       }
       fresh.push(line);
       continue;
