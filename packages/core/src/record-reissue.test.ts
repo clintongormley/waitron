@@ -33,6 +33,7 @@ import { previewCorrectionAmounts } from "./correction-history.js";
 import { recordCorrection } from "./record-correction.js";
 import { recordReplacement } from "./record-replacement.js";
 import { previewReissue, recordReissue } from "./record-reissue.js";
+import { readReceiptStanding } from "./receipt-standing.js";
 import type { ReissueRefusal, RecordReissueInput } from "./record-reissue.js";
 import { recordSale } from "./record-sale.js";
 import { settleSale } from "./settle-sale.js";
@@ -217,8 +218,14 @@ function inputFor(receiptSaleId: SaleId): RecordReissueInput {
   };
 }
 
-function swap(receiptSaleId: SaleId, using: FakeFiscalBackend = backend) {
-  return withTransaction(suite.db, (tx) => recordReissue(tx, using, inputFor(receiptSaleId)));
+function swap(
+  receiptSaleId: SaleId,
+  using: FakeFiscalBackend = backend,
+  clock: TrustedClock = swapClock,
+) {
+  return withTransaction(suite.db, (tx) =>
+    recordReissue(tx, using, { ...inputFor(receiptSaleId), clock }),
+  );
 }
 
 /** A spied filing's calls, with the third argument the fake's own signature leaves out. */
@@ -258,11 +265,17 @@ async function expectRefused(
   using: FakeFiscalBackend = backend,
 ) {
   const before = await written();
+  // A refusal after the writes rolls them back too, so the counts alone cannot tell; spies are
+  // not rolled back, and writing a sale starts with the integrity check.
+  const writes = (["checkIntegrity", "recordSale", "recordCredit"] as const)
+    .filter((method) => typeof using[method] === "function")
+    .map((method) => vi.spyOn(using, method));
   await expect(swap(saleId, using)).rejects.toMatchObject({
     code: "sale.reissue_not_admitted",
     params: { saleId, reason },
   });
   expect(await written()).toEqual(before);
+  for (const write of writes) expect(write).not.toHaveBeenCalled();
 }
 
 it("credits what §4's receipt stands at on the receipt series, then issues the full invoice for it", async () => {
@@ -461,12 +474,61 @@ it("credits a divided set menu's parts negated, on a receipt that kept no receip
   }
 });
 
+it("keeps a 0.00 VAT group a free line still stands at, on the credit and the full invoice", async () => {
+  const receipt = await sell({
+    lines: [
+      ...beerAndChips(),
+      {
+        lineNo: 3,
+        name: "Bread",
+        descriptions: { "es-ES": "Bread" },
+        quantity: "1",
+        unitPrice: "0.00",
+        vatRate: "21.00",
+        lineTotal: "0.00",
+        lineGross: "0.00",
+      },
+    ],
+  });
+  const [beer] = await lineIdsOf(receipt);
+  await giveBack(receipt, "3.00", [beer!]);
+
+  const { creditSaleId, invoiceSaleId } = await swap(receipt);
+
+  expect((await saleRow(creditSaleId)).vatBreakdown).toEqual([
+    { rate: "10.00", base: "-5.45", tax: "-0.55" },
+    { rate: "21.00", base: "0.00", tax: "0.00" },
+  ]);
+  expect((await saleRow(invoiceSaleId)).vatBreakdown).toEqual([
+    { rate: "10.00", base: "5.45", tax: "0.55" },
+    { rate: "21.00", base: "0.00", tax: "0.00" },
+  ]);
+  expect(await suite.db.select().from(saleReissues)).toEqual([
+    expect.objectContaining({ originalSaleId: receipt, creditSaleId, invoiceSaleId }),
+  ]);
+});
+
+it("files no sale day on either document when the swap is on the receipt's own day", async () => {
+  const receipt = await sell();
+  const credits = vi.spyOn(backend, "recordCredit");
+
+  const { creditSaleId, invoiceSaleId } = await swap(
+    receipt,
+    backend,
+    clockAt("2026-09-30T18:00:00Z"),
+  );
+
+  expect((await saleRow(creditSaleId)).supplyDay).toBeNull();
+  expect((await saleRow(invoiceSaleId)).supplyDay).toBeNull();
+  expect(filings(credits)[0]![2]).toEqual({ creditedSaleId: receipt });
+});
+
 it("previews the standing it would credit and writes nothing", async () => {
   const receipt = await sell();
   const before = await written();
 
   const { standing } = await withTransaction(suite.db, (tx) =>
-    previewReissue(tx, backend, receipt, nodeId),
+    previewReissue(tx, backend, receipt),
   );
 
   expect(standing).toMatchObject({ standsAs: receipt, total: "9.00" });
@@ -754,11 +816,11 @@ it("refuses a receipt closed as a deferred payment", async () => {
 
 it("refuses with the regime's reason when it will not admit the credit", async () => {
   const receipt = await sell();
-  backend.setCreditAdmission({ eligible: false, reason: "original_refused" });
-  await expectRefused(receipt, "original_refused");
+  backend.setCreditAdmission({ eligible: false, reason: "filing_versions_unusable" });
+  await expectRefused(receipt, "filing_versions_unusable");
 });
 
-it("asks the regime about the receipt's replacement, on the issuing box", async () => {
+it("asks the regime about the receipt's replacement", async () => {
   const receipt = await sell();
   const { saleId: replacement } = await withTransaction(suite.db, (tx) =>
     recordReplacement(tx, backend, {
@@ -773,7 +835,7 @@ it("asks the regime about the receipt's replacement, on the issuing box", async 
   );
   const asked = vi.spyOn(backend, "creditAdmissionFor");
   await swap(receipt);
-  expect(asked).toHaveBeenCalledWith(expect.anything(), replacement, nodeId);
+  expect(asked).toHaveBeenCalledWith(expect.anything(), replacement);
 });
 
 it("refuses as unsupported on a regime that files no credits", async () => {
@@ -784,6 +846,29 @@ it("refuses as unsupported on a regime that files no credits", async () => {
   const noCredit = new FakeFiscalBackend(suite.db);
   Object.defineProperty(noCredit, "recordCredit", { value: undefined });
   await expectRefused(receipt, "unsupported", noCredit);
+});
+
+it("refuses a receipt that stands at 0.00 while a 0.00 line still stands on it", async () => {
+  const receipt = await sell({
+    lines: [
+      ...beerAndChips(),
+      {
+        lineNo: 3,
+        name: "Bread",
+        descriptions: { "es-ES": "Bread" },
+        quantity: "1",
+        unitPrice: "0.00",
+        vatRate: "21.00",
+        lineTotal: "0.00",
+        lineGross: "0.00",
+      },
+    ],
+  });
+  await giveBack(receipt, "9.00");
+  const standing = await withTransaction(suite.db, (tx) => readReceiptStanding(tx, receipt));
+  expect(standing.total).toBe("0.00");
+  expect(standing.lines.map((line) => [line.name, line.lineGross])).toEqual([["Bread", "0.00"]]);
+  await expectRefused(receipt, "nothing_left");
 });
 
 it("refuses a receipt given back whole, on its total", async () => {

@@ -71,9 +71,8 @@ export async function previewReissue(
   tx: Transaction,
   backend: FiscalBackend,
   receiptSaleId: SaleId,
-  issuingNodeId: NodeId,
 ): Promise<{ standing: ReceiptStanding }> {
-  const { standing } = await admitReissue(tx, backend, receiptSaleId, issuingNodeId);
+  const { standing } = await admitReissue(tx, backend, receiptSaleId);
   return { standing };
 }
 
@@ -81,19 +80,13 @@ export async function previewReissue(
  * Makes a receipt a full invoice: a credit on the receipt series cancelling what the receipt
  * stands at, a full invoice naming the customer for the same lines, and the `sale_reissues` row
  * linking them to the receipt. Neither document moves money: the receipt keeps its payments.
- * Every refusal comes before a number is taken.
  */
 export async function recordReissue(
   tx: Transaction,
   backend: FiscalBackend,
   input: RecordReissueInput,
 ): Promise<{ creditSaleId: SaleId; invoiceSaleId: SaleId }> {
-  const { receiptId, facts, standing } = await admitReissue(
-    tx,
-    backend,
-    input.receiptSaleId,
-    input.nodeId,
-  );
+  const { receiptId, facts, standing } = await admitReissue(tx, backend, input.receiptSaleId);
   const common = {
     origin: input.origin,
     operationDescription: input.operationDescription,
@@ -197,7 +190,6 @@ async function admitReissue(
   tx: Transaction,
   backend: FiscalBackend,
   receiptSaleId: SaleId,
-  issuingNodeId: NodeId,
 ): Promise<AdmittedReceipt> {
   const refuse = (reason: ReissueRefusal) => refusal(receiptSaleId, reason);
   const asked = await readSale(tx, receiptSaleId);
@@ -278,7 +270,7 @@ async function admitReissue(
   if (backend.creditAdmissionFor === undefined || backend.recordCredit === undefined) {
     throw refuse("unsupported");
   }
-  const admission = await backend.creditAdmissionFor(tx, standsAs, issuingNodeId);
+  const admission = await backend.creditAdmissionFor(tx, standsAs);
   if (!admission.eligible) throw refuse(admission.reason);
 
   const standing = await readReceiptStanding(tx, receiptId);
