@@ -102,7 +102,7 @@ export function mountTransactionReceiptApi(
     const sale = await orderlessSale(tx, session, id);
     if (!deliversAsFullInvoice(sale))
       throw new AppError("invoice_delivery.full_invoice_required", {});
-    if (!emailsFromFindABill(sale)) throw new AppError("invoice_delivery.email_unavailable", {});
+    if (!emailsFromFindABill(sale)) throw new AppError("invoice_delivery.corrective_only", {});
     return id;
   }
 

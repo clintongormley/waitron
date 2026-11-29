@@ -740,12 +740,22 @@ it("says invoice email is unavailable and names no paper choice, which the email
   );
 });
 
+it("says Find a bill emails only corrective invoices and to print this one, in both languages", () => {
+  expect(codeMessage("invoice_delivery.corrective_only", "en")).toBe(
+    "Find a bill emails only corrective invoices. Print this invoice instead.",
+  );
+  expect(codeMessage("invoice_delivery.corrective_only", "es")).toBe(
+    "Buscar cuenta solo envía por correo facturas rectificativas. Imprime esta factura.",
+  );
+});
+
 it.each([
   "invoice_delivery.active",
   "invoice_delivery.receipt_invalid",
   "invoice_delivery.printer_invalid",
   "invoice_delivery.not_found",
   "invoice_delivery.full_invoice_required",
+  "invoice_delivery.corrective_only",
   "invoice_delivery.receipt_unavailable",
   "invoice_delivery.email_unavailable",
 ])("ends %s with a full stop in English and Spanish", (code) => {

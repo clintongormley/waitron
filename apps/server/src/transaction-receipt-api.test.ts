@@ -383,7 +383,7 @@ it("refuses to email, or email again, an orderless full invoice that is not a co
     );
   const before = await rows();
   const path = `/api/transactions/${sale.id}/deliveries`;
-  const refused = { status: 409, json: { code: "invoice_delivery.email_unavailable" } };
+  const refused = { status: 409, json: { code: "invoice_delivery.corrective_only", params: {} } };
   expect(
     await send(app, venue.cookie, "POST", path, {
       medium: "email",
