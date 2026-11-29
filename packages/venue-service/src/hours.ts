@@ -28,6 +28,7 @@ export async function calendarDays(
   days: CalendarDay[];
   seasonIdOn: ReadonlyMap<LocalDate, string | null>;
   closingOn: ReadonlyMap<LocalDate, SpecialDayClosing[]>;
+  activeDepartmentCount: number;
 }> {
   stored ??= await readVenueClock(tx);
   // A business day's cutover never reads the zone (`cutoverAt`, @waitron/shared
@@ -79,7 +80,7 @@ export async function calendarDays(
       closed,
     };
   });
-  return { days, seasonIdOn: plan.seasonIdOn, closingOn };
+  return { days, seasonIdOn: plan.seasonIdOn, closingOn, activeDepartmentCount: active.length };
 }
 
 /**

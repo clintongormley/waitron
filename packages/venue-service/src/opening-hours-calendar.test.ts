@@ -316,6 +316,7 @@ describe("the Opening hours year read", () => {
     const year = await read(2026);
     expect(dayOf(year, "2026-12-24")?.specialDay).toMatchObject({
       closing: [{ department: "Dining", endsAt: "02:00" }],
+      partialDepartmentClosing: true,
     });
   });
 });

@@ -609,7 +609,8 @@ export class OpeningHoursScreen extends LitElement {
     event.stopPropagation();
     const today = this.civilToday();
     const current = Number((today || browserToday()).slice(0, 4));
-    this.shadowRoot?.querySelector("opening-hours-year")?.scrollToToday(today);
+    this.requestUpdate();
+    this.shadowRoot?.querySelector("opening-hours-year")?.scrollToToday();
     if (this.shownYear() !== current) void this.openYear(String(current));
   }
   private watchYear() {
@@ -1641,6 +1642,7 @@ export class OpeningHoursScreen extends LitElement {
                 <opening-hours-year
                   .model=${this.yearModel}
                   .year=${this.shownYear()}
+                  .today=${this.civilToday()}
                   .readFailed=${this.yearReadError !== ""}
                   .areaApi=${this.areaWrites}
                   .scrollOnEntry=${!this.focusHandOff}

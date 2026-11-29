@@ -25,7 +25,12 @@ import { readServiceZones } from "./zone-closed-times.js";
 export interface OpeningHoursYearDay {
   date: LocalDate;
   seasonId: string | null;
-  specialDay: { id: string; name: string; closing?: readonly SpecialDayClosing[] } | null;
+  specialDay: {
+    id: string;
+    name: string;
+    closing?: readonly SpecialDayClosing[];
+    partialDepartmentClosing?: boolean;
+  } | null;
   holidays: readonly HolidayFact[];
   tone: CalendarTone;
   /** The Closed tick, or every active department closed all day. */
@@ -61,7 +66,7 @@ export async function readOpeningHoursYear(
   const status = await readBusinessDayScheduleStatus(tx, clock, at);
   const { read: holidays, area } = await readHolidayYear(tx, year);
   const seasons = await readSeasons(tx);
-  const { days, seasonIdOn, closingOn } = await calendarDays(
+  const { days, seasonIdOn, closingOn, activeDepartmentCount } = await calendarDays(
     tx,
     dates,
     holidays.facts,
@@ -78,17 +83,24 @@ export async function readOpeningHoursYear(
       ...season,
       lastDay: lastDayIn(yearText, seasons, season.startsOn),
     })),
-    days: days.map(({ date, specialDay, holidays: facts, tone, closed }) => ({
-      date,
-      seasonId: seasonIdOn.get(date) ?? null,
-      specialDay:
-        specialDay && closingOn.has(date)
-          ? { ...specialDay, closing: closingOn.get(date) }
-          : specialDay,
-      holidays: facts,
-      tone,
-      closed,
-    })),
+    days: days.map(({ date, specialDay, holidays: facts, tone, closed }) => {
+      const closing = closingOn.get(date);
+      return {
+        date,
+        seasonId: seasonIdOn.get(date) ?? null,
+        specialDay:
+          specialDay && closing
+            ? {
+                ...specialDay,
+                closing,
+                partialDepartmentClosing: closing.length < activeDepartmentCount,
+              }
+            : specialDay,
+        holidays: facts,
+        tone,
+        closed,
+      };
+    }),
     publicHolidaysAvailable: !holidays.coverage.some(
       (coverage) => coverage.year === year && coverage.nationalRegional === "missing_year",
     ),

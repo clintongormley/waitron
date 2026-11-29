@@ -352,17 +352,16 @@ export class OpeningHoursYearView extends LitElement {
   @state() private areaBusy = false;
 
   @property({ type: Boolean }) scrollOnEntry = false;
+  @property() today: LocalDate = "";
   #firstRead = true;
   #scrollToday = false;
-  #todayOnPress: LocalDate = "";
 
   get #today(): LocalDate | null {
-    return this.#todayOnPress || this.model?.today || null;
+    return this.today || this.model?.today || null;
   }
 
-  scrollToToday(date: LocalDate): void {
+  scrollToToday(): void {
     this.#scrollToday = true;
-    this.#todayOnPress = date;
     this.requestUpdate();
   }
 
@@ -401,7 +400,6 @@ export class OpeningHoursYearView extends LitElement {
   protected override willUpdate(changes: PropertyValues<this>): void {
     if (!changes.has("model")) return;
     const before = changes.get("model") as OpeningHoursYear | undefined;
-    if (before?.today !== this.model?.today) this.#todayOnPress = "";
     if (before?.year !== this.model?.year) {
       this.#dayPicker.clear();
       this.#dayPicker.forgetFocus();
@@ -529,7 +527,7 @@ export class OpeningHoursYearView extends LitElement {
       const closed = day.closed ? t("hours.closed") : "";
       const special = day.specialDay;
       if (!special) return [...holidays].map((name) => line("holiday", date, name, closed));
-      const detail = closed || this.#closing(special.closing);
+      const detail = closed || this.#closing(special);
       if (!holidays.size) return [line("special", date, special.name, detail)];
       const linked = holidays.has(special.name) ? special.name : holidays.values().next().value;
       return [...holidays].map((name) =>
@@ -548,12 +546,20 @@ export class OpeningHoursYearView extends LitElement {
     </ul>`;
   }
 
-  #closing(closing: NonNullable<OpeningHoursYearDay["specialDay"]>["closing"]): string {
+  #closing({
+    closing,
+    partialDepartmentClosing,
+  }: NonNullable<OpeningHoursYearDay["specialDay"]>): string {
     if (!closing?.length) return "";
     const label = (endsAt: string | null) =>
       endsAt === null ? t("hours.closed") : format("year.closes", { time: endsAt });
     const first = closing[0]!.endsAt;
-    if (first !== null && closing.every(({ endsAt }) => endsAt === first)) return label(first);
+    if (
+      !partialDepartmentClosing &&
+      first !== null &&
+      closing.every(({ endsAt }) => endsAt === first)
+    )
+      return label(first);
     return closing.map(({ department, endsAt }) => `${department} · ${label(endsAt)}`).join(", ");
   }
 
