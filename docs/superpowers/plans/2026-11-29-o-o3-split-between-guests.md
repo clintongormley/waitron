@@ -309,7 +309,16 @@ the tick; Back to Table 4 and the slip note; corners 8 px for 10; the kept warni
 
 One PR, three implementer tasks (question 6). About five hours.
 
-## Questions for the watcher
+## The watcher's clear (29 November, 23:31)
+
+The plan is cleared with every recommendation below taken, including: a share card left pending on
+a till ends the split and shows today's form (9a); the 30 px sentence as
+`calc(var(--wt-font-size-xl) + var(--wt-space-2))` (4); money owed with no guest left: a phone
+keeps today's window, a till ends the split and shows today's form (7); focus on Paid goes to the
+back control (11). Tests: keep each case to a behaviour a person would see, with no duplicates
+across layers. Lane P reads the pictures, then the owner, before landing.
+
+## Questions the watcher answered
 
 1. **Title "Paid" or "Split equally"?** `ba` 4 draws "Split equally"; §7.11 says every Paid screen
    reads "Paid". Recommended: "Paid" (§14.1: the text wins), listed as a difference.
