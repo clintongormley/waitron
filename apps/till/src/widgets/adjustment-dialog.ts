@@ -637,15 +637,16 @@ export class TillAdjustmentDialog extends LitElement {
       ${
         panel
           ? html`<wt-full-screen-panel .bodyLabel=${title}>
-              <wt-top-bar
-                slot="header"
-                wrap-heading
-                .heading=${title}
-                .subtitle=${this.#scopeTitle(target)}
-                .backLabel=${editing ? this.panelBackLabel || t("action.back") : t("action.back")}
-                .backDisabled=${this.busy}
-                @wt-back=${() => this.#back()}
-              ></wt-top-bar>
+              <section slot="header">
+                <wt-top-bar
+                  wrap-heading
+                  .heading=${title}
+                  .subtitle=${this.#scopeTitle(target)}
+                  .backLabel=${editing ? this.panelBackLabel || t("action.back") : t("action.back")}
+                  .backDisabled=${this.busy}
+                  @wt-back=${() => this.#back()}
+                ></wt-top-bar>
+              </section>
               ${body}${step.actions}
             </wt-full-screen-panel>`
           : body

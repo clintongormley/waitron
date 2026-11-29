@@ -523,8 +523,8 @@ describe("till-app: giving away a dish", () => {
     expect(banner(el)!.textContent).toBe(t("adjust.reasons_error"));
   });
 
-  it("discounts the whole bill", async () => {
-    const { el } = await mountApp({
+  it("reviews and applies a whole-bill discount from the panel", async () => {
+    const { el, host } = await mountApp({
       previewAdjustment: vi.fn().mockResolvedValue(preview({ reduction: "3.00" })),
     });
     const order = await openTable4(el);
@@ -533,6 +533,7 @@ describe("till-app: giving away a dish", () => {
       el,
       order.shadowRoot!.querySelector<HTMLElement>("[data-table-menu] [data-discount-bill]")!,
     );
+    await expectNoA11yViolations(host);
     const reason = inDialog(el, 'wt-choice-tile[data-reason="r-complaint"]');
     expect(reason?.getBoundingClientRect().height ?? 0).toBeGreaterThanOrEqual(56);
     await userEvent.click(reason);
@@ -546,7 +547,7 @@ describe("till-app: giving away a dish", () => {
       .toHaveAccessibleName("Review comp");
     await press(el, review);
 
-    expect(api.previewAdjustment).toHaveBeenCalledWith("wo-4", {
+    const discount = {
       expectedEdit: billEdit,
       expectedRevision: 6,
       lineId: null,
@@ -554,7 +555,8 @@ describe("till-app: giving away a dish", () => {
       action: "discount_percent",
       percentBp: 1000,
       note: null,
-    });
+    };
+    expect(api.previewAdjustment).toHaveBeenCalledWith("wo-4", discount);
     expect(api.applyAdjustment).not.toHaveBeenCalled();
     const confirm = inDialog(el, "[data-adjust-confirm]").shadowRoot!.querySelector("button")!;
     await expect.element(confirm).toHaveAccessibleName("Comp €3.00");
@@ -564,6 +566,14 @@ describe("till-app: giving away a dish", () => {
     await expect
       .poll(() => dialog(el)?.shadowRoot?.querySelector('wt-input[name="percent"]'))
       .not.toBeNull();
+
+    await press(el, inDialog(el, "[data-adjust-continue]"));
+    const apply = inDialog(el, "[data-adjust-confirm]").shadowRoot!.querySelector("button")!;
+    await userEvent.click(apply);
+    await expect.poll(() => dialog(el)).toBeNull();
+    expect(applied()).toEqual([
+      { orderId: "wo-4", command: { ...discount, submissionId: expect.any(String) } },
+    ]);
   });
 
   it("can choose Free from the whole-bill Comp switch with the keyboard", async () => {
