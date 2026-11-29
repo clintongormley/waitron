@@ -32,7 +32,7 @@ import {
   type DiscountNotice,
   type PendingDiscountView,
 } from "@waitron/shared";
-import { sql, eq, and, isNull, type SQL, exists, or, ne } from "drizzle-orm";
+import { eq, and, isNull, type SQL, exists, or, ne } from "drizzle-orm";
 import { type OrderEditAuthority, readBillEditState } from "./bill-editing.js";
 import { outstandingOf } from "./bill-payment-money.js";
 import { readPaymentsByBill } from "./bill-payment-rows.js";
@@ -54,7 +54,7 @@ import { soldProduct } from "./stored-order-lines.js";
 import { readBillSignals } from "./table-signals.js";
 import type { WorkingOrderDeps } from "./working-order-context.js";
 import { optional } from "./working-order-station-queue.js";
-import { type PendingOff, readPendingOff } from "./bill-discounts-off-sql.js";
+import { heldTotalCents, readPendingOff } from "./bill-discounts-off-sql.js";
 
 /** One row of the held-orders list the counter shows to retrieve a parked order. */
 export interface HeldOrderSummary {
@@ -184,11 +184,6 @@ export interface HeldOrder {
     };
   }[];
 }
-// Cast to text for `rawCentsToDecimal`; see its doc comment. Grouped by `workingOrders.id`, with
-// the bill's lines left-joined.
-const heldTotalCents = (off: PendingOff) =>
-  sql<string>`cast(coalesce(sum(${workingOrderLines.lineTotal}), 0) - ${off.of(workingOrders.id)} as text)`;
-
 /** List the venue's open bills, a party's bill and lineless ones included. */
 export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderSummary[]> {
   return deps.db.withWriteLock(async () => {

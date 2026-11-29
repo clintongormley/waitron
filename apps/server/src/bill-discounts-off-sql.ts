@@ -1,5 +1,5 @@
 import { sql, type SQL, type SQLWrapper } from "drizzle-orm";
-import type { Transaction } from "@waitron/db";
+import { type Transaction, workingOrderLines, workingOrders } from "@waitron/db";
 import type { PendingDiscountView } from "@waitron/shared";
 import { gatherHeldBills, workOutHeldBill } from "./bill-discounts-read.js";
 import { discountViewsOf } from "./bill-discounts-list.js";
@@ -16,6 +16,11 @@ export interface PendingOff {
   /** `billId`'s pending discounts, in the order they are worked out; none for a bill holding none or not read. */
   discountsOf(billId: string): PendingDiscountView[];
 }
+
+// Cast to text for `rawCentsToDecimal`; see its doc comment. Grouped by `workingOrders.id`, with
+// the bill's lines left-joined.
+export const heldTotalCents = (off: PendingOff) =>
+  sql<string>`cast(coalesce(sum(${workingOrderLines.lineTotal}), 0) - ${off.of(workingOrders.id)} as text)`;
 
 /** Which bills to read: those named, or those of the parties named. */
 type PendingScope = { bills: readonly string[] } | { parties: readonly string[] };
