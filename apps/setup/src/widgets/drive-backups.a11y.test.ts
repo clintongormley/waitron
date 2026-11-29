@@ -3,28 +3,29 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DriveBackupList } from "../api/client.js";
 import type { SetupDriveBackups } from "./drive-backups.js";
 import "./drive-backups.js";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget, type Theme } from "./test-helpers.js";
+import {
+  DRIVE_BACKUP,
+  OLDER_DRIVE_BACKUP,
+  cleanupWidgets,
+  expectNoA11yViolations,
+  fakeDriveList,
+  mountWidget,
+  type Theme,
+} from "./test-helpers.js";
 
 afterEach(cleanupWidgets);
 
-const FILES: DriveBackupList["files"] = [
+// Long names, for the phone-width check.
+const FILES = [
   {
-    drive: "sdb1",
+    ...DRIVE_BACKUP,
     path: "waitron-20261122T030000Z-3f2c9b1e-0d1f-4a5b-9c8d-1234567890ab-5e6f7a8b-0000-4000-8000-a1b2c3d47d41.backup.enc",
-    size: 3_400_000_000,
-    takenAt: "2026-11-22T03:00:00.000Z",
   },
   {
-    drive: "sdb1",
+    ...OLDER_DRIVE_BACKUP,
     path: "waitron-20261001T030000Z-3f2c9b1e-0d1f-4a5b-9c8d-1234567890ab-11112222-3333-4444-8555-666677778888.backup.enc",
-    size: 512_300_000,
-    takenAt: "2026-10-01T03:00:00.000Z",
   },
 ];
-const answer = (files: DriveBackupList["files"]) => async (): Promise<DriveBackupList> => ({
-  drives: [{ drive: "sdb1", fileSystem: "exfat", readable: true }],
-  files,
-});
 
 async function mountSettled(props: Partial<SetupDriveBackups>, theme: Theme) {
   await page.viewport(375, 812);
@@ -50,14 +51,21 @@ describe.each(["light", "dark"] as const)("the drive backup list at phone width 
 
   it("has no axe violations with files listed and one chosen", async () => {
     const { host } = await mountSettled(
-      { list: answer(FILES), file: { drive: "sdb1", path: FILES[0]!.path }, required: true },
+      {
+        list: fakeDriveList(...FILES),
+        file: { drive: "sdb1", path: FILES[0]!.path },
+        required: true,
+      },
       theme,
     );
     await expectNoA11yViolations(host);
   });
 
   it("has no axe violations with nothing found", async () => {
-    const { host } = await mountSettled({ list: answer([]), required: true, spare: true }, theme);
+    const { host } = await mountSettled(
+      { list: fakeDriveList(), required: true, spare: true },
+      theme,
+    );
     await expectNoA11yViolations(host);
   });
 
@@ -76,7 +84,11 @@ describe.each(["light", "dark"] as const)("the drive backup list at phone width 
 
   it("has no axe violations marked missing", async () => {
     const { el, host } = await mountSettled(
-      { list: answer(FILES), file: { drive: "sdb1", path: "gone.backup.enc" }, required: true },
+      {
+        list: fakeDriveList(...FILES),
+        file: { drive: "sdb1", path: "gone.backup.enc" },
+        required: true,
+      },
       theme,
     );
     el.file = undefined;

@@ -6,26 +6,21 @@ import { restoreEs } from "../i18n/strings/restore.js";
 import { localTime, setLocale } from "../i18n/t.js";
 import type { DriveFileChange, SetupDriveBackups } from "./drive-backups.js";
 import "./drive-backups.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  DRIVE_BACKUP,
+  OLDER_DRIVE_BACKUP,
+  cleanupWidgets,
+  driveListAnswer,
+  mountWidget,
+} from "./test-helpers.js";
 
 afterEach(cleanupWidgets);
 afterEach(() => setLocale("en-GB"));
 
 const NEWEST_NAME =
   "waitron-20261122T030000Z-3f2c9b1e-0d1f-4a5b-9c8d-1234567890ab-5e6f7a8b-0000-4000-8000-a1b2c3d47d41.backup.enc";
-const NEWEST: DriveBackupFile = {
-  drive: "sdb1",
-  path: `backups/${NEWEST_NAME}`,
-  size: 3_400_000_000,
-  takenAt: "2026-11-22T03:00:00.000Z",
-};
-const OLDER: DriveBackupFile = {
-  drive: "sdb1",
-  path: "waitron-20261001T030000Z-small.backup.enc",
-  size: 512_300_000,
-  takenAt: "2026-10-01T03:00:00.000Z",
-};
-const DRIVES: DriveBackupList["drives"] = [{ drive: "sdb1", fileSystem: "exfat", readable: true }];
+const NEWEST: DriveBackupFile = { ...DRIVE_BACKUP, path: `backups/${NEWEST_NAME}` };
+const OLDER = OLDER_DRIVE_BACKUP;
 
 type Updating = HTMLElement & { updateComplete: Promise<unknown> };
 
@@ -35,7 +30,7 @@ function lists(...answers: (DriveBackupFile[] | { code: string })[]) {
   return vi.fn(async (): Promise<DriveBackupList> => {
     const answer = answers[Math.min(call++, answers.length - 1)]!;
     if (!Array.isArray(answer)) throw answer;
-    return { drives: DRIVES, files: answer.map((file) => ({ ...file })) };
+    return driveListAnswer(answer);
   });
 }
 
@@ -85,7 +80,7 @@ describe("setup-drive-backups", () => {
     const { el } = await mount({ list: lists([NEWEST, OLDER]), file: OLDER });
     expect(rows(el).map((row) => row.textContent!.replace(/\s+/g, " ").trim())).toEqual([
       `waitron-20261122T030000Z-3f2c9b1e-…7d41.backup.enc ${localTime(NEWEST.takenAt)} 3.4 GB`,
-      `waitron-20261001T030000Z-small.backup.enc ${localTime(OLDER.takenAt)} 512 MB`,
+      `waitron-20261001T030000Z-older.backup.enc ${localTime(OLDER.takenAt)} 512 MB`,
     ]);
     // The shortened name is drawn; the full name is what a screen reader hears.
     expect(radios(el)[0]!.getAttribute("aria-label")).toBe(
@@ -139,7 +134,7 @@ describe("setup-drive-backups", () => {
       "[data-test=look-again]",
     )!;
     expect(button.disabled).toBe(true);
-    answer({ drives: DRIVES, files: [NEWEST] });
+    answer(driveListAnswer([NEWEST]));
     await settle(el);
     expect(button.disabled).toBe(false);
     expect(list).toHaveBeenCalledTimes(1);
@@ -277,9 +272,9 @@ describe("setup-drive-backups", () => {
     let answer!: (list: DriveBackupList) => void;
     const list = vi
       .fn<() => Promise<DriveBackupList>>()
-      .mockResolvedValueOnce({ drives: DRIVES, files: [NEWEST, OLDER] })
+      .mockResolvedValueOnce(driveListAnswer([NEWEST, OLDER]))
       .mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
-      .mockResolvedValue({ drives: DRIVES, files: [OLDER] });
+      .mockResolvedValue(driveListAnswer([OLDER]));
     const { el, changes } = await mount({ list });
     changes.length = 0;
     root(el).querySelector<HTMLElement>("[data-test=look-again]")!.click();
@@ -287,7 +282,7 @@ describe("setup-drive-backups", () => {
     expect(text(el, "looking")).toBe("Looking for backup files…");
     el.disabled = true;
     await el.updateComplete;
-    answer({ drives: DRIVES, files: [OLDER] });
+    answer(driveListAnswer([OLDER]));
     await new Promise((resolve) => setTimeout(resolve));
     await el.updateComplete;
     expect(changes).toEqual([]);
@@ -306,7 +301,7 @@ describe("setup-drive-backups", () => {
     const list = vi
       .fn<() => Promise<DriveBackupList>>()
       .mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
-      .mockResolvedValue({ drives: DRIVES, files: [NEWEST, OLDER] });
+      .mockResolvedValue(driveListAnswer([NEWEST, OLDER]));
     const changes: DriveFileChange[] = [];
     const { el } = await mountWidget<SetupDriveBackups>("setup-drive-backups", { list });
     el.addEventListener("drive-file-change", (event) =>
@@ -314,7 +309,7 @@ describe("setup-drive-backups", () => {
     );
     el.disabled = true;
     await el.updateComplete;
-    answer({ drives: DRIVES, files: [OLDER] });
+    answer(driveListAnswer([OLDER]));
     await new Promise((resolve) => setTimeout(resolve));
     await el.updateComplete;
     expect(changes).toEqual([]);
@@ -352,7 +347,7 @@ describe("setup-drive-backups", () => {
       changes.push((event as CustomEvent<DriveFileChange>).detail),
     );
     el.remove();
-    answer({ drives: DRIVES, files: [NEWEST] });
+    answer(driveListAnswer([NEWEST]));
     await new Promise((resolve) => setTimeout(resolve));
     expect(changes).toEqual([]);
   });
