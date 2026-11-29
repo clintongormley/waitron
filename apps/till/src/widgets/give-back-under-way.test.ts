@@ -211,6 +211,15 @@ describe("what is back and what is left", () => {
     );
   });
 
+  it("shows a different correction the window hands it after it opened", async () => {
+    const { el } = await mount();
+    el.correction = { ...OPEN, moneyBack: "5.05", left: "1.00" };
+    await el.updateComplete;
+    expect(text(root(el).querySelector("[data-left]"))).toBe(
+      t("give_back.uw_left").replace("{amount}", "€1.00"),
+    );
+  });
+
   it("reads the correction and payments again on Check again, showing what is back now", async () => {
     const { el, api } = await mount();
     const reads = api.getRefundableTenders.mock.calls.length;
