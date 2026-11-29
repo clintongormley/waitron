@@ -1,9 +1,16 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
-import type { ComboboxOption, WtCombobox } from "@waitron/ui";
+import type { ComboboxOption, WtCombobox, WtDialog } from "@waitron/ui";
 import { LeaveController } from "@waitron/ui";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  choiceSelected,
+  cleanupWidgets,
+  extraCount,
+  extraStepButton,
+  mountWidget,
+  pickerCancel,
+} from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { LineSelection } from "../state/working-order.js";
@@ -180,10 +187,10 @@ async function mount(props: Partial<ModifierLeaveApp> = {}) {
   return { app, form, host };
 }
 function modal(form: TillModifierPicker) {
-  return form.shadowRoot!.querySelector("wt-modal")!;
+  return form.shadowRoot!.querySelector<WtDialog>("wt-modal, wt-dialog")!;
 }
 function cancel(form: TillModifierPicker) {
-  form.shadowRoot!.querySelector<HTMLElement>(".cancel")!.click();
+  pickerCancel(form).click();
 }
 function submit(form: TillModifierPicker) {
   form.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
@@ -195,15 +202,18 @@ async function input(form: TillModifierPicker, selector: string) {
   return control;
 }
 async function step(form: TillModifierPicker, direction: "inc" | "dec") {
-  form
-    .shadowRoot!.querySelector<HTMLElement>(`[data-test="pick-extras-cheese-${direction}"]`)!
-    .click();
+  extraStepButton(form, "pick-extras-cheese", direction === "inc" ? 1 : -1).click();
   await form.updateComplete;
 }
 async function note(form: TillModifierPicker, value: string) {
-  const field = form.shadowRoot!.querySelector("wt-textarea")!;
+  const field = form.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>(
+    '[data-test="line-note"]',
+  )!;
   await field.updateComplete;
-  await userEvent.fill(page.elementLocator(field.shadowRoot!.querySelector("textarea")!), value);
+  await userEvent.fill(
+    page.elementLocator(field.shadowRoot!.querySelector("textarea, input")!),
+    value,
+  );
   await form.updateComplete;
 }
 async function question(app: ModifierLeaveApp) {
@@ -237,7 +247,10 @@ it("A738 a refused confirmation restores dirty protection after releasing it for
   expect(protection).toEqual([false]);
   expect(unload()).toBe(true);
   await form.updateComplete;
-  expect(form.shadowRoot!.querySelector("wt-textarea")!.value).toBe("Edited note");
+  expect(
+    form.shadowRoot!.querySelector<HTMLElement & { value: string }>('[data-test="line-note"]')!
+      .value,
+  ).toBe("Edited note");
   expect(
     form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(".confirm")!.disabled,
   ).toBe(false);
@@ -247,7 +260,7 @@ it("A738 a refused confirmation restores dirty protection after releasing it for
 });
 const edits = {
   variant: async (form: TillModifierPicker) => {
-    await input(form, 'input[value="large"]');
+    await input(form, "#variant-large");
   },
   pick: async (form: TillModifierPicker) => {
     await input(form, "#pick-extras-bacon");
@@ -300,12 +313,12 @@ it.each(["Escape", "navigation"])(
     expect(noteField.activeElement, "the note field keeps focus after reconnect").toBe(editing);
     const values = () => ({
       quantity: form.shadowRoot!.querySelector("wt-input")!.value,
-      note: form.shadowRoot!.querySelector("wt-textarea")!.value,
-      cheese: form
-        .shadowRoot!.querySelector('[data-test="pick-extras-cheese-count"]')!
-        .textContent?.trim(),
+      note: form.shadowRoot!.querySelector<HTMLElement & { value: string }>(
+        '[data-test="line-note"]',
+      )!.value,
+      cheese: extraCount(form, "pick-extras-cheese"),
     });
-    expect(values()).toEqual({ quantity: "3", note: "No onion", cheese: "2" });
+    expect(values()).toEqual({ quantity: "3", note: "No onion", cheese: 2 });
     expect(unload()).toBe(true);
     const leave = () => {
       if (action === "navigation") {
@@ -323,13 +336,13 @@ it.each(["Escape", "navigation"])(
     expect(q.open).toBe(true);
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
     await expect.poll(() => q.open).toBe(false);
-    expect(values()).toEqual({ quantity: "3", note: "No onion", cheese: "2" });
+    expect(values()).toEqual({ quantity: "3", note: "No onion", cheese: 2 });
     expect(app.closes).toBe(0);
     await leave();
     await expect.poll(() => q.open).toBe(true);
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
     await expect.poll(() => app.closes).toBe(1);
-    expect(values()).toEqual({ quantity: "2", note: "No salt", cheese: "1" });
+    expect(values()).toEqual({ quantity: "2", note: "No salt", cheese: 1 });
     expect(app.submitted).toEqual([]);
     expect(unload()).toBe(false);
   },
@@ -380,22 +393,19 @@ for (const [name, edit] of Object.entries(edits)) {
       expect(unload()).toBe(true);
       if (name === "variant")
         expect(
-          form.shadowRoot!.querySelector<HTMLInputElement>('input[value="large"]')!.checked,
+          choiceSelected(form.shadowRoot!.querySelector('#variant-large, input[value="large"]')!),
         ).toBe(true);
       if (name === "pick")
-        expect(
-          form.shadowRoot!.querySelector<HTMLInputElement>("#pick-extras-bacon")!.checked,
-        ).toBe(true);
-      if (name === "quantity")
-        expect(
-          form.shadowRoot!.querySelector('[data-test="pick-extras-cheese-count"]')!.textContent,
-        ).toBe("2");
+        expect(choiceSelected(form.shadowRoot!.querySelector("#pick-extras-bacon")!)).toBe(true);
+      if (name === "quantity") expect(extraCount(form, "pick-extras-cheese")).toBe(2);
       if (name === "answer")
-        expect(
-          form.shadowRoot!.querySelector<HTMLInputElement>("#label-cooked-rare")!.checked,
-        ).toBe(true);
+        expect(choiceSelected(form.shadowRoot!.querySelector("#label-cooked-rare")!)).toBe(true);
       if (name === "note")
-        expect(form.shadowRoot!.querySelector("wt-textarea")!.value).toBe("No salt");
+        expect(
+          form.shadowRoot!.querySelector<HTMLElement & { value: string }>(
+            '[data-test="line-note"]',
+          )!.value,
+        ).toBe("No salt");
       await userEvent.keyboard("{Escape}");
       await question(app);
       q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
@@ -403,18 +413,15 @@ for (const [name, edit] of Object.entries(edits)) {
       await form.updateComplete;
       expect(modal(form).open).toBe(false);
       expect(
-        form.shadowRoot!.querySelector<HTMLInputElement>('input[value="small"]')!.checked,
+        choiceSelected(form.shadowRoot!.querySelector('#variant-small, input[value="small"]')!),
       ).toBe(true);
-      expect(form.shadowRoot!.querySelector<HTMLInputElement>("#pick-extras-bacon")!.checked).toBe(
-        false,
-      );
+      expect(choiceSelected(form.shadowRoot!.querySelector("#pick-extras-bacon")!)).toBe(false);
+      expect(extraCount(form, "pick-extras-cheese")).toBe(1);
+      expect(choiceSelected(form.shadowRoot!.querySelector("#label-cooked-medium")!)).toBe(true);
       expect(
-        form.shadowRoot!.querySelector('[data-test="pick-extras-cheese-count"]')!.textContent,
-      ).toBe("1");
-      expect(
-        form.shadowRoot!.querySelector<HTMLInputElement>("#label-cooked-medium")!.checked,
-      ).toBe(true);
-      expect(form.shadowRoot!.querySelector("wt-textarea")!.value).toBe("");
+        form.shadowRoot!.querySelector<HTMLElement & { value: string }>('[data-test="line-note"]')!
+          .value,
+      ).toBe("");
       expect(app.submitted).toEqual([]);
       expect(unload()).toBe(false);
       await userEvent.keyboard("{Escape}");
@@ -426,7 +433,7 @@ it("seeded defaults and reverted normalized selections cancel directly", async (
   const { app, form } = await mount();
   expect(unload()).toBe(false);
   await edits.variant(form);
-  await input(form, 'input[value="small"]');
+  await input(form, '#variant-small, input[value="small"]');
   await edits.pick(form);
   await input(form, "#pick-extras-bacon");
   await step(form, "inc");
@@ -462,7 +469,10 @@ it("Confirm commits normalized local selections without asking or accepting an o
   oldDiscard.click();
   await app.updateComplete;
   expect(app.closes).toBe(0);
-  expect(form.shadowRoot!.querySelector("wt-textarea")!.value).toBe("  No salt  ");
+  expect(
+    form.shadowRoot!.querySelector<HTMLElement & { value: string }>('[data-test="line-note"]')!
+      .value,
+  ).toBe("  No salt  ");
   await note(form, "New note");
   expect(unload()).toBe(true);
   await note(form, "No salt");
@@ -501,9 +511,7 @@ it("disconnect invalidates the warning while reconnect retains the original sele
   oldDiscard.click();
   await app.updateComplete;
   expect(app.closes).toBe(0);
-  expect(form.shadowRoot!.querySelector<HTMLInputElement>("#pick-extras-bacon")!.checked).toBe(
-    true,
-  );
+  expect(choiceSelected(form.shadowRoot!.querySelector("#pick-extras-bacon")!)).toBe(true);
   await userEvent.keyboard("{Escape}");
   expect((await question(app)).open).toBe(true);
 });
@@ -512,16 +520,13 @@ it("departed controls cannot edit, submit or cancel a replacement picker", async
   const events: string[] = [];
   form.addEventListener("wt-modifier-confirm", () => events.push("submit"));
   form.addEventListener("wt-modifier-cancel", () => events.push("cancel"));
-  const answer = form.shadowRoot!.querySelector<HTMLInputElement>("#label-cooked-rare")!;
-  const pick = form.shadowRoot!.querySelector<HTMLInputElement>("#pick-extras-bacon")!;
-  const variant = form.shadowRoot!.querySelector<HTMLInputElement>('input[value="large"]')!;
+  const answer = form.shadowRoot!.querySelector<HTMLElement>("#label-cooked-rare")!;
+  const pick = form.shadowRoot!.querySelector<HTMLElement>("#pick-extras-bacon")!;
+  const variant = form.shadowRoot!.querySelector<HTMLElement>("#variant-large")!;
   form.remove();
-  for (const field of [answer, pick, variant]) {
-    field.checked = true;
-    field.dispatchEvent(new Event("change"));
-  }
+  for (const field of [answer, pick, variant]) field.click();
   await step(form, "inc");
-  const noteField = form.shadowRoot!.querySelector("wt-textarea")!;
+  const noteField = form.shadowRoot!.querySelector('[data-test="line-note"]')!;
   noteField.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Departed" } }));
   submit(form);
   cancel(form);
@@ -555,7 +560,10 @@ it("background offer reorder and label changes retain an edited note and its pen
   await app.updateComplete;
   await form.updateComplete;
   expect(q.open).toBe(true);
-  expect(form.shadowRoot!.querySelector("wt-textarea")!.value).toBe("Keep note");
+  expect(
+    form.shadowRoot!.querySelector<HTMLElement & { value: string }>('[data-test="line-note"]')!
+      .value,
+  ).toBe("Keep note");
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
   await expect.poll(() => q.open).toBe(false);
   await note(form, "");
@@ -830,7 +838,10 @@ it("inline, a changed draft asks before leaving, keeps it on Keep and restores i
   expect(q.open).toBe(true);
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
   expect(await kept).toBe(false);
-  expect(form.shadowRoot!.querySelector("wt-textarea")!.value).toBe("No onion");
+  expect(
+    form.shadowRoot!.querySelector<HTMLElement & { value: string }>('[data-test="line-note"]')!
+      .value,
+  ).toBe("No onion");
   const navigated = app.leave.coordinator.request({
     scopes: "all",
     reason: "navigation",
@@ -842,10 +853,11 @@ it("inline, a changed draft asks before leaving, keeps it on Keep and restores i
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
   expect(await navigated).toBe("proceeded");
   await form.updateComplete;
-  expect(form.shadowRoot!.querySelector("wt-textarea")!.value).toBe("No salt");
-  expect(form.shadowRoot!.querySelector<HTMLInputElement>("#label-cooked-medium")!.checked).toBe(
-    true,
-  );
+  expect(
+    form.shadowRoot!.querySelector<HTMLElement & { value: string }>('[data-test="line-note"]')!
+      .value,
+  ).toBe("No salt");
+  expect(choiceSelected(form.shadowRoot!.querySelector("#label-cooked-medium")!)).toBe(true);
   expect(unload()).toBe(false);
   expect(app.submitted).toEqual([]);
 });

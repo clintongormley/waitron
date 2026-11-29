@@ -30,4 +30,15 @@ describe.each(["light", "dark"] as const)("wt-choice-tile (%s)", (theme) => {
     );
     await expectNoA11yViolations(host);
   });
+  test("medium-weight labels", async () => {
+    await mountThemed(
+      `<div>
+        <wt-choice-tile label-weight="medium" label="Bearnaise" hint="+€1.50" selected><span slot="detail">Eggs</span></wt-choice-tile>
+        <wt-choice-tile label-weight="medium" label="Rare"></wt-choice-tile>
+        <wt-choice-tile label-weight="medium" label="Chips" disabled></wt-choice-tile>
+      </div>`,
+      theme,
+    );
+    await expectNoA11yViolations(host);
+  });
 });

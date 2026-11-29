@@ -608,7 +608,7 @@ each dish and extra.
 When you add a dish with an allergen exclusion active, you can choose only compatible sizes and
 extras whose declarations have been reviewed. Optional toppings do not hide the dish. If a
 preselected extra conflicts or is unreviewed, check the named extras and choose **Remove extras
-and continue**, or **Cancel**. Choose replacements when the extras group requires them. The same
+and continue**, or **Don't add** and the dish's name to close without adding it. Choose replacements when the extras group requires them. The same
 filter applies when adding a weighed dish or adding from its information window; it does not
 change dishes already in your order. Option answers, such as doneness, carry no allergen
 declarations and remain unfiltered: check them yourself.

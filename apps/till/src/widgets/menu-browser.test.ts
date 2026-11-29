@@ -17,6 +17,7 @@ import {
   blurAll,
   clearOf,
   cleanupWidgets,
+  extraStepButton,
   loadPhoneFont,
   measured,
   mountWidget,
@@ -536,12 +537,26 @@ describe("set-menu folders", () => {
       expect(store.lines[0]!.product.allergens).toEqual({ milk: {} });
     });
 
+    it("adds a folder dish one at a time, under the folder's price", async () => {
+      const { el, store, tapDish } = await mountCorrectedFolder(declared({}, true), true);
+      await tapDish();
+      const picker = root(el).querySelector("till-modifier-picker")!;
+      await picker.updateComplete;
+      expect(picker.setMenuDish).toBe(true);
+      expect(picker.shadowRoot!.querySelector(".dish-options-foot wt-stepper")).toBeNull();
+      expect(picker.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe(
+        `+${formatMoney("5.00", currentLocale())}`,
+      );
+      await userEvent.click(picker.shadowRoot!.querySelector(".confirm")!);
+      expect(store.lines).toMatchObject([{ quantity: "1", setMenuId: daily.menuId }]);
+    });
+
     it("adds a folder dish with its choices from a corrected offer", async () => {
       const { el, store, tapDish } = await mountCorrectedFolder(declared({}, true), true);
       await tapDish();
       const picker = root(el).querySelector("till-modifier-picker")!;
       await picker.updateComplete;
-      picker.shadowRoot!.querySelector<HTMLInputElement>('input[name="product-variant"]')!.click();
+      picker.shadowRoot!.querySelector<HTMLElement>('wt-choice-tile[id^="variant-"]')!.click();
       el.hasMenuPicker = true;
       el.menu = undefined;
       await el.updateComplete;
@@ -552,10 +567,10 @@ describe("set-menu folders", () => {
       expect(picker.product.variants![0]!.allergens).toEqual({ milk: {} });
       const fields = picker.shadowRoot!;
       await userEvent.click(fields.querySelector("#label-list-cooked-label-rare")!);
-      await userEvent.click(fields.querySelector('[data-test="pick-list-extras-p-bacon-inc"]')!);
+      await userEvent.click(extraStepButton(picker, "pick-list-extras-p-bacon"));
       const note = fields
         .querySelector('[data-test="line-note"]')!
-        .shadowRoot!.querySelector("textarea")!;
+        .shadowRoot!.querySelector("textarea, input")!;
       await userEvent.fill(note, "No salt");
       await userEvent.click(fields.querySelector(".confirm")!);
       expect(store.lines).toMatchObject([
@@ -1897,6 +1912,49 @@ describe("till-menu-browser", () => {
       expect(root(el).querySelector("till-modifier-picker")).toBeNull();
     });
 
+    it("adds two Sirloins with their default as one line of 2", async () => {
+      const sirloin = product("sirloin", "Sirloin", {
+        unitPrice: "20.00",
+        offeredModifiers: [
+          {
+            kind: "options",
+            id: "doneness",
+            name: "Doneness",
+            customerName: {},
+            kitchenName: "Doneness KDS",
+            defaultLabelId: "medium",
+            labels: [
+              { id: "rare", name: "Rare", customerName: {}, kitchenName: "Rare", available: true },
+              {
+                id: "medium",
+                name: "Medium",
+                customerName: {},
+                kitchenName: "Medium",
+                available: true,
+              },
+            ],
+          },
+        ],
+      });
+      const { el, store } = await mount({
+        menu: lunch({ structure: { members: [member("sirloin")] } }),
+        products: [sirloin],
+      });
+      await tap(el, entry(el, "structure", "Sirloin"));
+      const picker = root(el).querySelector("till-modifier-picker")!;
+      await picker.updateComplete;
+      await userEvent.click(
+        picker
+          .shadowRoot!.querySelector(".dish-options-foot wt-stepper")!
+          .shadowRoot!.querySelector<HTMLElement>('button[data-step="1"]')!,
+      );
+      await userEvent.click(picker.shadowRoot!.querySelector(".confirm")!);
+      expect(store.lines).toMatchObject([
+        { quantity: "2", options: [{ listId: "doneness", labelId: "medium" }] },
+      ]);
+      expect(root(el).querySelector("till-modifier-picker")).toBeNull();
+    });
+
     it("cancelling the modifier picker adds nothing", async () => {
       const { el, store } = await mount();
       await search(el, "vino");
@@ -2532,7 +2590,12 @@ describe("till-menu-browser", () => {
       await tap(el, entry(el, "results", "Tostada"));
       const picker = root(el).querySelector("till-modifier-picker")!;
       await picker.updateComplete;
-      expect(picker.shadowRoot!.textContent).toContain("Cola");
+      const tiles = [
+        ...picker.shadowRoot!.querySelectorAll<HTMLElement & { label: string }>("wt-choice-tile"),
+      ];
+      expect(
+        [picker.shadowRoot!.textContent, ...tiles.map((tile) => tile.label)].join(" "),
+      ).toContain("Cola");
     });
   });
 

@@ -388,6 +388,29 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     );
   });
 
+  it("after a dish's options are added, focus is back on the sheet and the dish is in Last added", async () => {
+    const { el } = await inShell();
+    await userEvent.click(
+      [...browser(el).shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile")].find(
+        (tile) => tile.querySelector(".name")?.textContent === "Burger",
+      )!,
+    );
+    await el.updateComplete;
+    const picker = browser(el).shadowRoot!.querySelector("till-modifier-picker")!;
+    await picker.updateComplete;
+    await userEvent.click(picker.shadowRoot!.querySelector("#label-list-cooked-label-medium")!);
+    await userEvent.click(picker.shadowRoot!.querySelector(".confirm")!);
+    await el.updateComplete;
+    await expect
+      .poll(() => browser(el).shadowRoot!.querySelector("till-modifier-picker"))
+      .toBe(null);
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(sheet(el));
+    const last = sheet(el)!.querySelector("till-last-added")!;
+    await expect
+      .poll(() => last.shadowRoot!.querySelector(".last-added-name")?.textContent?.trim())
+      .toBe("Burger");
+  });
+
   it("keeps its foot above the on-screen keyboard", async () => {
     const { el, drill, host } = await inShell();
     await tap(el, "Beer");
@@ -508,7 +531,18 @@ describe("till-table-order-screen: the menu sheet's Order foot", () => {
     expect(foot(el)).toBeNull();
   });
 
-  it("counts the new dishes, a measured line as one, and sums them with a set-menu dish at its placed price", async () => {
+  it("counts the new dishes, a measured line as one, and sums them at once where no set menu can reprice them", async () => {
+    const draft = new DraftStore();
+    draft.appendLines([
+      { product: beer, quantity: "2" },
+      { product: flan, quantity: "1" },
+      { product: ham, quantity: "0.375" },
+    ]);
+    const { el } = await phone({ products, menus: menuOf(products), draftStore: draft });
+    expect(footText(el)).toBe("Order 4 new · +€16.50");
+  });
+
+  it("shows only the count while set menus could reprice the New order and the box has not priced it", async () => {
     const offer = daily.offers[1]!;
     const draft = new DraftStore();
     draft.appendLines([
@@ -534,14 +568,25 @@ describe("till-table-order-screen: the menu sheet's Order foot", () => {
       draftStore: draft,
       setMenuCopies: [{ copy: daily, versionId: "lunch" }],
     });
-    await vi.waitFor(() => expect(footText(el)).toBe("Order 5 new · €36.50"));
+    await vi.waitFor(() => expect(footText(el)).toBe("Order 5 new"));
+    expect(foot(el)!.textContent).not.toContain("€");
   });
 
   it("says 1 new for one dish", async () => {
     const { el } = await phone();
     store(el).addProduct({ ...pork, pricingUnit: "weight" }, "0.25");
     await el.updateComplete;
-    expect(footText(el)).toBe("Order 1 new · €0.75");
+    expect(footText(el)).toBe("Order 1 new · +€0.75");
+  });
+
+  it("shows only the count when the New order does not raise the total", async () => {
+    const { el } = await phone();
+    store(el).addProduct({ ...pork, unitPrice: "0.00" }, "1");
+    await el.updateComplete;
+    expect(footText(el)).toBe("Order 1 new");
+    store(el).addProduct({ ...croquettes, unitPrice: "0.00" }, "1");
+    await el.updateComplete;
+    expect(footText(el)).toBe("Order 2 new");
   });
 
   const ends: [string, Partial<TillTableOrderScreen>, (el: TillTableOrderScreen) => void][] = [
@@ -708,7 +753,7 @@ describe("till-table-order-screen: the menu sheet's Order foot", () => {
     expect(t("table.view_order")).toBe(es["table.view_order"]);
     expect(footText(el)).toMatch(
       new RegExp(
-        `^${t("table.view_order")} ${t("table.menu_foot_new").replace("{n}", "3").replace("{amount}", "9,00\\s€")}$`,
+        `^${t("table.view_order")} ${t("table.menu_foot_new").replace("{n}", "3").replace("+", "\\+").replace("{amount}", "9,00\\s€")}$`,
       ),
     );
     await tap(el, "Croquettes");
@@ -716,9 +761,12 @@ describe("till-table-order-screen: the menu sheet's Order foot", () => {
     store(el).removeLine(0);
     await el.updateComplete;
     expect(footText(el)).toBe(`${t("table.view_order")}`);
-    expect(es["table.menu_foot_new"]).toBe("{n} nuevos · {amount}");
-    expect(es["table.menu_foot_new_one"]).toBe("1 nuevo · {amount}");
-    expect(en["table.menu_foot_new_one"]).toBe("1 new · {amount}");
+    expect(es["table.menu_foot_new"]).toBe("{n} nuevos · +{amount}");
+    expect(es["table.menu_foot_new_one"]).toBe("1 nuevo · +{amount}");
+    expect(en["table.menu_foot_new_one"]).toBe("1 new · +{amount}");
+    expect(es["table.menu_foot_count"]).toBe("{n} nuevos");
+    expect(es["table.menu_foot_count_one"]).toBe("1 nuevo");
+    expect(en["table.menu_foot_count_one"]).toBe("1 new");
   });
 });
 

@@ -46,6 +46,7 @@ export interface TableSetMenuBill {
   menus: BillMenu[];
   other: BillDish[];
   total: string;
+  savedTotal: string;
   exact: boolean;
   sent: ReadonlyMap<string, CoursePrice>;
   draft: ReadonlyMap<OrderLine, CoursePrice>;
@@ -277,30 +278,20 @@ export function tableSetMenuBill(
     menus,
     other: [...other.values()],
     total,
+    savedTotal: bill.total,
     exact: quote?.exact ?? grouping?.exact ?? true,
     sent: sentPrices,
     draft: draftPrices,
   };
 }
 
-/** What a New order's lines come to: each at the price its row shows, plus the charge of each new
- * set menu that holds at least one of these lines and no other dish, since no row carries it. */
-export function newOrderAmount(
+/** How much the bill's total rises with the New order: the total shown with it less the saved
+ * total. Below zero when the order completes a set menu cheaper than the dishes' own prices. */
+export function newOrderRise(
   lines: readonly OrderLine[],
   bill: TableSetMenuBill | undefined,
 ): Decimal {
-  const ordered = new Set<OrderLine | undefined>(lines);
-  const own = new Set<string>();
-  const shared = new Set<string>();
-  const menus = bill?.menus ?? [];
-  const dishes = menus.flatMap(({ places }) => places.flatMap(({ dishes }) => dishes));
-  for (const { line, place } of [...dishes, ...(bill?.other ?? [])]) {
-    if (place !== null) (ordered.has(line) ? own : shared).add(place.key);
-  }
-  return sumDecimals([
-    ...lines.map((line) => bill?.draft.get(line)?.amount ?? draftLinePrice(line)),
-    ...menus
-      .filter(({ key, saved }) => !saved && own.has(key) && !shared.has(key))
-      .map(({ amount }) => amount),
-  ]);
+  return bill === undefined
+    ? sumDecimals(lines.map((line) => draftLinePrice(line)))
+    : subtractDecimal(decimal(bill.total), decimal(bill.savedTotal));
 }

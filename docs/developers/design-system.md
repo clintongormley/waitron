@@ -997,7 +997,10 @@ Use `wt-choice-tile` for an individual option that can be picked. Supply `label`
 `selected`. Put a second line, such as an extra's allergen marks, in the `detail` slot: it sits
 under the label in small muted text, inside the button and its name. `variant="pill"` draws a fully rounded tile with no check, filled in the text colour while selected; on a selected pill the detail line and the hint take the pill's own text colour. `check-position="start"` keeps a leading check column for ways to pay. The default check
 is at the end. Tiles expose their own pressed state and native click, so a group can allow one
-choice or several without changing the tile.
+choice or several without changing the tile. `label-weight="medium"` draws the label in the medium
+weight until the tile is picked, then bold, and gives the label the room its bold name needs either
+way, so picking never moves it onto another line; the default is bold at every state. A picked
+tile's thicker border never makes it taller or shifts what it holds.
 
 `wt-segmented-control` shows a short single-choice list as joined buttons. Give it `name`,
 `label`, `options` (`{ value, label }`), and `value`. Use `hide-label` in a labelled table column;
@@ -1381,10 +1384,10 @@ itself. Only Order draws the Menu / Order switch (`[data-view-switch]`, a group
 named "Menu or order" of two `aria-pressed` buttons); Order's button carries the New order's item
 count after a " · " hidden from screen readers. The sheet's foot holds Last added above an Order
 button (`[data-menu-foot]`) that reads "Order" alone while the New order is empty and otherwise adds
-`table.menu_foot_new`, such as **Order 5 new · €36.50**: the item count, and what the New order
-comes to (`newOrderAmount`: each row at the price it shows, plus the charge of each new set menu
-that holds at least one New order row and no other dish, since no row carries it). The
-foot only shows Order; nothing is sent from the sheet. While the weighing keypad is up, the sheet
+`table.menu_foot_new`, such as **Order 4 new · +€16.50**: the item count, and how much the bill's
+total rises with the New order (`newOrderRise`). It shows the count alone
+(`table.menu_foot_count`) when the total does not rise, and, at a table whose menus include set
+menus, until the box has priced the New order (`#risePriced`). The foot only shows Order; nothing is sent from the sheet. While the weighing keypad is up, the sheet
 hides its foot. A table opens
 on Order when the bill on screen has sent lines and on Menu otherwise; a bill switch shows Menu;
 narrowing back from side by side shows Order if Order was showing before the widening, and Menu otherwise. Apart from the scroll that showing Order makes (above), the basket scrolls to a dish only when it is added while Order shows
@@ -1414,6 +1417,51 @@ contributes its quantity, and a measured line contributes one item. Guards: `til
 `state/new-order-count.test.ts`; weaker than the paragraph:
 the screen cases mount the screen without `till-app`; `till-app-open-table.test.ts`'s handheld
 case opens a real table.
+
+**Dish options (till).** Adding a dish with choices opens `till-modifier-picker` as a full-screen
+panel drawn by `renderDishOptionsPanel` (`apps/till/src/widgets/dish-options-panel.ts`), its groups
+by `apps/till/src/widgets/dish-choice-groups.ts`. Editing an unsent row still opens the line window.
+The panel is a `wt-dialog full-screen` holding a `wt-full-screen-panel`. Its `wt-top-bar` sets
+`close-label` (“Close”), so the × sits at the start, with the dish's name as the heading and its
+menu price as the subtitle; a set menu's dish shows the folder's price instead (“Included” or
+“+€5.00”). The groups follow one under another. Each is a `role="group"` named “Doneness, Choose
+one”, headed by its name (`lg`, bold) at the start and its rule (`sm`, muted) at the end, from
+`choiceRule` (`apps/till/src/state/choice-rule.ts`): Choose one for an options list, the sizes or an
+extras list needing exactly one; Optional, Choose up to one, Choose up to n, Choose n, Choose at
+least n or Choose min to max for any other extras list. Its choices are `wt-choice-tile`s, 56 tall, two across with an 8
+px gap inside 12 px side padding. A size's hint is its full price, a paid extra's “+€1.50”, a free
+extra's nothing, in the `sm` size. Every tile's label is `label-weight="medium"`: medium at rest,
+bold once chosen. An extra's label is its name alone; the amount one pick adds and then its allergen
+marks go in the tile's `detail` slot, the amount drawn only when it is not a single whole piece
+(“2 ea”, “200 g”; “1 ea” is hidden but still read out). Every tile takes its row's height. A tile's name wraps only at its spaces: the panel
+gives the `label` part `overflow-wrap: break-word` and `contain: inline-size`, so a word is cut only
+when it is wider than the whole line, at the line's end, and never pushes the price out. Picking a
+tile moves nothing in it: a tile without a price keeps its `check` part's room at its end whether
+chosen or not (hidden on a tile without its `chosen` class), and a priced tile (class `priced`)
+draws its check in its top end corner, out of the flow, so its hint, kept on one line, ends at the
+tile's end padding either way. An extra allowed more
+than once is a full-width row with a `wt-stepper` instead of a tile, its name and small line drawn
+the same way. Under the groups, the note is a `wt-input` `variant="outlined" dashed` with a `pencil`
+icon, 52 tall, 16 below the last tiles, its placeholder “Note for the kitchen”. A weighed dish's
+subtitle names its weight first (“0.350 kg · €16.50/kg”). An allergen filter that took out a dish's
+preselected extras asks in a warning-bordered box, with “Remove extras and continue” and “Don't add
+Hake”, which closes without adding, both 52 tall. The foot is a `wt-foot-button-bar
+layout="row"`, 78 tall: 4 above its buttons, 22 below, 12 at the sides, its `footer` part's top
+line replaced by a soft shadow above (4 up, 12 blur, `--wt-color-menu-sheet-edge-shadow`): a
+`wt-stepper` 44 tall, centred, from 1 to `PORTIONS_AT_ONCE` (not on a weighed dish or a set menu's
+dish), then Add, 52 tall, filling the rest, reading “Add · €23.50”
+(plain “Add” at zero) and secondary and disabled until every group's rule is met. There is no line
+under an unmet group. The × and Escape ask before dropping changes. Where it differs from frame `f`
+1, on purpose: the hint is `sm` (12) where `f` 1 draws 13; the foot's shadow is lighter (the menu
+sheet's edge colour, black at about 3%, where `f` 1 draws 6%); the counted rows, an amount other than
+one piece and the allergen marks are not drawn in `f` 1, nor a chosen priced tile's corner check; Counter and the wide till show the panel full width until
+PR 12, as it sets no `--wt-dialog-inset-inline-start`. A list at its maximum disables its unpicked
+tiles, which the shared tile dims, except a list allowing one extra, whose tiles never disable
+because a tap moves the pick. Guards, under `apps/till/src/`: `widgets/dish-options.look.test.ts`
+(sizes, wrapping only at spaces and the price at the tile's end, at 390 × 844 in English and
+Spanish), `widgets/dish-options.a11y.test.ts` (axe, both themes, four states),
+`widgets/dish-choice-groups.test.ts`, `widgets/modifier-picker.panel.test.ts` and
+`state/choice-rule.test.ts`.
 
 **Table screen: table actions, bill switcher and bill actions.** Tap the table name in the
 order header to open its bottom sheet at every width. The status pin opens table details.

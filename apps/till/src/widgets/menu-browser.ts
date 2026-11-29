@@ -527,7 +527,7 @@ export class TillMenuBrowser extends LitElement {
     this.#pickerSetMenu = undefined;
     this.pickerProduct = undefined;
     if (setMenu !== undefined) this.#pickSetMenu(setMenu, detail);
-    else this.store.addProduct(detail.product, "1", detail);
+    else this.store.addProduct(detail.product, detail.quantity ?? "1", detail);
   }
 
   #sectionName(section: SectionNode): string {
@@ -969,6 +969,7 @@ export class TillMenuBrowser extends LitElement {
           ? html`<till-modifier-picker
               .product=${this.pickerProduct}
               .filters=${this.filters}
+              .setMenuDish=${this.#pickerSetMenu !== undefined}
               @wt-modifier-confirm=${(event: CustomEvent<ModifierConfirmDetail>) =>
                 this.#onModifierConfirm(event.detail)}
               @wt-modifier-cancel=${() => {

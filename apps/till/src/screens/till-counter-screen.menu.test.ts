@@ -2,11 +2,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { UNDECLARED_DIET } from "@waitron/shared";
 import { WorkingOrderStore } from "../state/working-order.js";
-import { cleanupWidgets, mountWidget, servedMenus } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, pickerCancel, servedMenus } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./till-counter-screen.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
 import type { TillMenuBrowser } from "../widgets/menu-browser.js";
+import type { OfferedModifier } from "../api/client.js";
 import { sellingValuesOf, type TillProduct, type TillZoneMenu } from "../api/menu-api.js";
 afterEach(cleanupWidgets);
 
@@ -373,7 +374,7 @@ it("adds a chosen variant at the entered litre amount while payment is held", as
     await panel.updateComplete;
     const picker = () => root.querySelector("till-modifier-picker")!;
     await picker().updateComplete;
-    picker().shadowRoot!.querySelector<HTMLElement>(".cancel")!.click();
+    pickerCancel(picker()).click();
     await panel.updateComplete;
     expect(el.store.lines).toEqual([]);
 
@@ -477,4 +478,48 @@ it("keeps Add disabled if a filter chosen during weighing excludes every size", 
   );
   picker.confirm();
   expect(el.store.lines).toHaveLength(0);
+});
+
+it("opens a dish with choices on the full-screen options panel, which adds it", async () => {
+  const doneness: OfferedModifier = {
+    kind: "options",
+    id: "doneness",
+    name: "Doneness",
+    customerName: { en: "Doneness on the menu" },
+    kitchenName: "Doneness KDS",
+    defaultLabelId: "medium",
+    labels: [
+      {
+        id: "rare",
+        name: "Rare",
+        customerName: { en: "Rare on the menu" },
+        kitchenName: "Rare KDS",
+        available: true,
+      },
+      {
+        id: "medium",
+        name: "Medium",
+        customerName: { en: "Medium on the menu" },
+        kitchenName: "Medium KDS",
+        available: true,
+      },
+    ],
+  };
+  const withChoices = { ...steak, offeredModifiers: [doneness] };
+  const { el, browser } = await mountBrowser({ products: [salad, withChoices, wine, beer] });
+  [...browser().shadowRoot!.querySelectorAll<HTMLElement>("wt-button[data-kind]")]
+    .find((tile) => tile.querySelector(".name")?.textContent?.trim() === "Steak")!
+    .click();
+  await browser().updateComplete;
+  const picker = browser().shadowRoot!.querySelector("till-modifier-picker")!;
+  await picker.updateComplete;
+  const dialog = picker.shadowRoot!.querySelector("wt-dialog")!;
+  expect(dialog.fullScreen).toBe(true);
+  expect(dialog.querySelector("wt-top-bar")!.heading).toBe("Steak");
+  expect(picker.shadowRoot!.querySelector(".dish-options-foot wt-stepper")).not.toBeNull();
+  picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
+  await el.updateComplete;
+  expect(el.store.lines).toMatchObject([
+    { quantity: "1", options: [{ listId: "doneness", labelId: "medium" }] },
+  ]);
 });

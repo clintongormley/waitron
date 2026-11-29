@@ -77,3 +77,25 @@ it("the line-note field being typed in stays in view when the keyboard shrinks t
   expect(hit).toBe(textarea);
   expect(field.shadowRoot!.activeElement).toBe(textarea);
 });
+
+it("the options panel's foot stays above the keyboard while the kitchen note is typed", async () => {
+  await page.viewport(390, 844);
+  const { el, host } = await mountWidget<TillModifierPicker>("till-modifier-picker", { product });
+  const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+  await dialog.updateComplete;
+  const field = el.shadowRoot!.querySelector<HTMLElement>('wt-input[data-test="line-note"]')!;
+  const input = field.shadowRoot!.querySelector("input")!;
+  input.focus();
+
+  const viewport = new FakeViewport();
+  stop = watchKeyboardInsets({ visualViewport: viewport, innerHeight: 844 }, host);
+  viewport.height = 500;
+  viewport.dispatchEvent(new Event("resize"));
+
+  const foot = el.shadowRoot!.querySelector<HTMLElement>(".dish-options-foot")!;
+  await expect.poll(() => foot.getBoundingClientRect().bottom).toBeLessThanOrEqual(500.5);
+  expect(foot.getBoundingClientRect().height).toBeGreaterThan(0);
+  const add = foot.querySelector<HTMLElement>(".confirm")!.getBoundingClientRect();
+  expect(add.bottom).toBeLessThanOrEqual(500.5);
+  expect(field.shadowRoot!.activeElement).toBe(input);
+});

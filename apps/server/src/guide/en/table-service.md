@@ -605,8 +605,8 @@ the menu up over the order. A table opens on **Menu** until something has been s
 screen, then on **Order**.
 
 On **Menu**, a number on a dish says how many of it are in your **New order**. The **Order** button
-at the bottom says how many new dishes you have and what they come to, such as **Order 5 new ·
-€36.50**: tap it to see the order and send it from there.
+at the bottom says how many new dishes you have and how much they add to the bill, such as **Order 5
+new · +€36.50**: tap it to see the order and send it from there.
 
 On a handheld, **Order** keeps **Total**, **Still to pay at this table** and **Pay** at the bottom,
 with **Send all** above them while you have dishes to send. On the first order, Mains on its own

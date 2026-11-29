@@ -4,7 +4,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { formatMoney, DEFAULT_HOME_ORDER } from "@waitron/shared";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { productAsVariant } from "../state/order-line.js";
-import { cleanupWidgets, measured, mountWidget } from "./test-helpers.js";
+import {
+  choiceSelected,
+  cleanupWidgets,
+  extraCount,
+  measured,
+  mountWidget,
+  pickerCancel,
+  quantityButton,
+} from "./test-helpers.js";
 import "./menu-browser.js";
 import type { TillMenuBrowser } from "./menu-browser.js";
 import {
@@ -19,6 +27,7 @@ import {
   currentContentLanguages,
   setContentLanguages,
   type WtCombobox,
+  type WtInput,
   type WtTextarea,
 } from "@waitron/ui";
 
@@ -214,44 +223,84 @@ function addButton(picker: TillModifierPicker): HTMLElement & { disabled: boolea
   return picker.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(".confirm")!;
 }
 
-/** An extras item's checkbox, or null when the item is drawn as a stepper instead. */
-function pickBox(
+type Choice = HTMLElement & { disabled: boolean };
+
+/** An extras item's tile (or the line window's checkbox), or null when it is drawn as a counted
+ * row with a stepper instead. */
+function pickBox(picker: TillModifierPicker, listId: string, productId: string): Choice | null {
+  const choice = picker.shadowRoot!.querySelector<Choice>(`#pick-${listId}-${productId}`);
+  return choice?.matches("wt-choice-tile, input") ? choice : null;
+}
+
+/** A label's tile (or the line window's radio) inside an options list. */
+function labelRadio(picker: TillModifierPicker, listId: string, labelId: string): Choice {
+  return picker.shadowRoot!.querySelector<Choice>(`#label-${listId}-${labelId}`)!;
+}
+
+function stepButton(
   picker: TillModifierPicker,
   listId: string,
   productId: string,
-): HTMLInputElement | null {
-  return picker.shadowRoot!.querySelector<HTMLInputElement>(`#pick-${listId}-${productId}`);
-}
-
-/** A label's radio inside an options list. */
-function labelRadio(picker: TillModifierPicker, listId: string, labelId: string): HTMLInputElement {
-  return picker.shadowRoot!.querySelector<HTMLInputElement>(`#label-${listId}-${labelId}`)!;
-}
-
-function incButton(
-  picker: TillModifierPicker,
-  listId: string,
-  productId: string,
-): (HTMLElement & { disabled: boolean }) | null {
-  return picker.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-    `[data-test="pick-${listId}-${productId}-inc"]`,
+  step: -1 | 1,
+): Choice | null {
+  const row = `pick-${listId}-${productId}`;
+  const stepper = picker.shadowRoot!.querySelector(`#${row} wt-stepper`);
+  if (stepper) return quantityButton(stepper, step);
+  return picker.shadowRoot!.querySelector<Choice>(
+    `[data-test="${row}-${step === 1 ? "inc" : "dec"}"]`,
   );
 }
 
-function decButton(
-  picker: TillModifierPicker,
-  listId: string,
-  productId: string,
-): (HTMLElement & { disabled: boolean }) | null {
-  return picker.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-    `[data-test="pick-${listId}-${productId}-dec"]`,
-  );
-}
+const incButton = (picker: TillModifierPicker, listId: string, productId: string) =>
+  stepButton(picker, listId, productId, 1);
+const decButton = (picker: TillModifierPicker, listId: string, productId: string) =>
+  stepButton(picker, listId, productId, -1);
 
 function stepCount(picker: TillModifierPicker, listId: string, productId: string): string {
-  return picker
-    .shadowRoot!.querySelector<HTMLElement>(`[data-test="pick-${listId}-${productId}-count"]`)!
-    .textContent!.trim();
+  return String(extraCount(picker, `pick-${listId}-${productId}`));
+}
+
+/** Asks for one more past a disabled +: the stepper's own refusal is bypassed, so what holds the
+ * count is the picker's handler. */
+function forceStep(picker: TillModifierPicker, listId: string, productId: string): void {
+  const stepper = picker.shadowRoot!.querySelector<HTMLElement & { value: number }>(
+    `#pick-${listId}-${productId} wt-stepper`,
+  )!;
+  stepper.dispatchEvent(
+    new CustomEvent("wt-change", {
+      detail: { value: stepper.value + 1 },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+}
+
+/** The words the picker shows, with each tile's label and hint, which a tile draws in its own
+ * shadow root. */
+function shownText(picker: TillModifierPicker): string {
+  const tiles = [
+    ...picker.shadowRoot!.querySelectorAll<HTMLElement & { label: string; hint: string }>(
+      "wt-choice-tile",
+    ),
+  ];
+  return [
+    picker.shadowRoot!.textContent,
+    ...tiles.map((tile) => `${tile.label} ${tile.hint}`),
+  ].join(" ");
+}
+
+/** The amount one pick of the first counted extra supplies, on the small line under its name. */
+const portionShown = (picker: TillModifierPicker) =>
+  picker.shadowRoot!.querySelector(".counted-choice-label .choice-portion")!.textContent!.trim();
+
+/** The line window, where the radio, tick-box and column renderers stay until 11b. */
+async function lineWindow(product: TillProduct) {
+  const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+    product,
+    initialSelections: {},
+    lineDetails: true,
+  });
+  return el;
 }
 
 /** Open the picker over a product via the grid, returning the mounted picker. */
@@ -290,11 +339,12 @@ describe("till-modifier-picker", () => {
       "Burger",
       new WorkingOrderStore(),
     );
-    expect(picker.shadowRoot!.querySelector(".option-name")!.textContent!.trim()).toBe(
-      "Ham · 0.050 staff-kg",
+    expect(picker.shadowRoot!.querySelector(".counted-choice-name")!.textContent!.trim()).toBe(
+      "Ham",
     );
-    expect(picker.shadowRoot!.querySelector(".option-delta")!.textContent!.trim()).toBe(
-      formatMoney("5.00", currentLocale()),
+    expect(portionShown(picker)).toBe("0.050 staff-kg");
+    expect(picker.shadowRoot!.querySelector(".counted-choice-hint")!.textContent!.trim()).toBe(
+      `+${formatMoney("5.00", currentLocale())}`,
     );
   });
 
@@ -324,17 +374,18 @@ describe("till-modifier-picker", () => {
       new WorkingOrderStore(),
     );
 
-    expect(picker.shadowRoot!.querySelector(".option-name")!.textContent!.trim()).toBe(
-      "Ham · 0.050 kg",
+    expect(picker.shadowRoot!.querySelector(".counted-choice-name")!.textContent!.trim()).toBe(
+      "Ham",
     );
-    expect(picker.shadowRoot!.querySelector(".option-delta")!.textContent!.trim()).toBe(
-      formatMoney("5.00", currentLocale()),
+    expect(portionShown(picker)).toBe("0.050 kg");
+    expect(picker.shadowRoot!.querySelector(".counted-choice-hint")!.textContent!.trim()).toBe(
+      `+${formatMoney("5.00", currentLocale())}`,
     );
   });
 
   for (const [locale, expected] of [
-    ["es-ES", "Ensalada · 1,00 rac"],
-    ["en-GB", "Ensalada · 1.00 srv"],
+    ["es-ES", "1,00 rac"],
+    ["en-GB", "1.00 srv"],
   ] as const)
     it(`writes a portion with the ${locale} decimal mark`, async () => {
       const prior = currentLocale();
@@ -366,9 +417,10 @@ describe("till-modifier-picker", () => {
           "Burger",
           new WorkingOrderStore(),
         );
-        expect(picker.shadowRoot!.querySelector(".option-name")!.textContent!.trim()).toBe(
-          expected,
+        expect(picker.shadowRoot!.querySelector(".counted-choice-name")!.textContent!.trim()).toBe(
+          "Ensalada",
         );
+        expect(portionShown(picker)).toBe(expected);
       } finally {
         cleanupWidgets();
         setContentLanguages(priorLanguages);
@@ -406,34 +458,34 @@ describe("till-modifier-picker", () => {
     // a generated widget id, which docs/developers/conventions-ui.md refuses. Open in `docs/backlog.md`.
     // Burger draws one extras checkbox (its second item is a stepper, which has no input) and one
     // radio per options label.
-    const { picker } = await openPicker(burger, "Burger", new WorkingOrderStore());
+    const picker = await lineWindow(burger);
     const names = [...picker.shadowRoot!.querySelectorAll("input")].map((input) => input.name);
     expect(names).toEqual(["extras-list-extras", "options-list-cooked", "options-list-cooked"]);
   });
 
   it("draws the dish's lists in the order they are offered, by their STAFF names", async () => {
     const { picker } = await openPicker(burger, "Burger", new WorkingOrderStore());
-    const legends = [...picker.shadowRoot!.querySelectorAll("legend")].map((l) =>
+    const headings = [...picker.shadowRoot!.querySelectorAll(".choice-heading-name")].map((l) =>
       l.textContent!.trim(),
     );
-    expect(legends).toEqual(["Extras", "Cooking *"]);
+    expect(headings).toEqual(["Extras", "Cooking"]);
     expect(picker.shadowRoot!.querySelector(".minimum-picks")).toBeNull();
     // The staff wording, never the diner's or the cook's.
-    expect(picker.shadowRoot!.textContent).toContain("Bacon");
-    expect(picker.shadowRoot!.textContent).not.toContain("Bacon carta");
-    expect(picker.shadowRoot!.textContent).not.toContain("Bacon KDS");
-    expect(picker.shadowRoot!.textContent).not.toContain("Cooking carta");
+    expect(shownText(picker)).toContain("Bacon");
+    expect(shownText(picker)).not.toContain("Bacon carta");
+    expect(shownText(picker)).not.toContain("Bacon KDS");
+    expect(shownText(picker)).not.toContain("Cooking carta");
   });
 
   it("prices each offered item at the price the offer resolved", async () => {
     const { picker } = await openPicker(burger, "Burger", new WorkingOrderStore());
-    expect(picker.shadowRoot!.textContent).toContain(formatMoney("1.50", currentLocale()));
-    expect(picker.shadowRoot!.textContent).toContain(formatMoney("1.00", currentLocale()));
+    expect(shownText(picker)).toContain(formatMoney("1.50", currentLocale()));
+    expect(shownText(picker)).toContain(formatMoney("1.00", currentLocale()));
   });
 
   it("gives a once-only item a checkbox and a repeatable item a stepper", async () => {
     const { picker } = await openPicker(burger, "Burger", new WorkingOrderStore());
-    expect(pickBox(picker, "list-extras", "p-bacon")!.type).toBe("checkbox");
+    expect(pickBox(picker, "list-extras", "p-bacon")!.localName).toBe("wt-choice-tile");
     expect(incButton(picker, "list-extras", "p-bacon")).toBeNull();
     expect(pickBox(picker, "list-extras", "p-cheese")).toBeNull();
     expect(incButton(picker, "list-extras", "p-cheese")).not.toBeNull();
@@ -443,7 +495,9 @@ describe("till-modifier-picker", () => {
 
   it("blocks Add until a list with minPicks 1 has a pick, and marks it required", async () => {
     const { picker } = await openPicker(sandwich, "Bocadillo", new WorkingOrderStore());
-    expect(picker.shadowRoot!.querySelector("legend")!.textContent!.trim()).toBe("Bread *");
+    expect(picker.shadowRoot!.querySelector('[role="group"]')!.getAttribute("aria-label")).toBe(
+      "Bread, Choose one",
+    );
     expect(addButton(picker).disabled).toBe(true);
     pickBox(picker, "list-bread", "p-white")!.click();
     await picker.updateComplete;
@@ -451,10 +505,10 @@ describe("till-modifier-picker", () => {
   });
 
   it.each([
-    ["en-GB", 1, "Choose at least 1."],
-    ["es-ES", 2, "Elige al menos 2."],
+    ["en-GB", 1, "Bread, Choose 1 to 2"],
+    ["es-ES", 2, "Bread, Elige 2"],
   ] as const)(
-    "explains the unmet minimum in %s until %i picks",
+    "names the minimum in the group's rule in %s, with no line under it, until %i picks",
     async (locale, minimum, message) => {
       const prior = currentLocale();
       setLocale(locale);
@@ -464,21 +518,22 @@ describe("till-modifier-picker", () => {
           "Bocadillo",
           new WorkingOrderStore(),
         );
-        const group = picker.shadowRoot!.querySelector("fieldset")!;
+        const group = picker.shadowRoot!.querySelector('[role="group"]')!;
         const hint = () => picker.shadowRoot!.querySelector(".minimum-picks");
-        expect(hint()?.textContent?.trim()).toBe(message);
-        expect(group.getAttribute("aria-describedby")).toBe(hint()!.id);
+        expect(hint()).toBeNull();
+        expect(group.getAttribute("aria-label")).toBe(message);
         expect(addButton(picker).disabled).toBe(true);
         pickBox(picker, "list-bread", "p-white")!.click();
         await picker.updateComplete;
         if (minimum === 2) {
-          expect(hint()?.textContent?.trim()).toBe(message);
+          expect(hint()).toBeNull();
+          expect(group.getAttribute("aria-label")).toBe(message);
           expect(addButton(picker).disabled).toBe(true);
           pickBox(picker, "list-bread", "p-rye")!.click();
           await picker.updateComplete;
         }
         expect(hint()).toBeNull();
-        expect(group.hasAttribute("aria-describedby")).toBe(false);
+        expect(group.getAttribute("aria-label")).toBe(message);
         expect(addButton(picker).disabled).toBe(false);
       } finally {
         setLocale(prior);
@@ -490,7 +545,7 @@ describe("till-modifier-picker", () => {
     "aligns mixed extras names and prices in shared columns at %i",
     async (width) => {
       await page.viewport(width, 768);
-      const { picker } = await openPicker(burger, "Burger", new WorkingOrderStore());
+      const picker = await lineWindow(burger);
       await measured();
       const rows = [
         ...picker.shadowRoot!.querySelectorAll<HTMLElement>("fieldset:first-of-type .option"),
@@ -519,7 +574,7 @@ describe("till-modifier-picker", () => {
     expect(pickBox(picker, "list-extras", "p-bacon")!.disabled).toBe(true);
     // A click on a disabled `wt-button` still reaches the handler (the host takes it), so the cap
     // has to hold in the step itself, not only in Add's guard.
-    incButton(picker, "list-extras", "p-cheese")!.click();
+    forceStep(picker, "list-extras", "p-cheese");
     await picker.updateComplete;
     expect(stepCount(picker, "list-extras", "p-cheese")).toBe("2");
   });
@@ -565,19 +620,19 @@ describe("till-modifier-picker", () => {
       ],
     };
     const { picker } = await openPicker(preselected, "Burger", new WorkingOrderStore());
-    expect(pickBox(picker, "list-extras", "p-bacon")!.checked).toBe(true);
+    expect(choiceSelected(pickBox(picker, "list-extras", "p-bacon")!)).toBe(true);
     expect(stepCount(picker, "list-extras", "p-cheese")).toBe("1");
   });
 
   it("preselects an options list's default label and requires exactly one", async () => {
     const { picker } = await openPicker(burger, "Burger", new WorkingOrderStore());
-    expect(labelRadio(picker, "list-cooked", "label-medium").checked).toBe(true);
-    expect(labelRadio(picker, "list-cooked", "label-rare").checked).toBe(false);
+    expect(choiceSelected(labelRadio(picker, "list-cooked", "label-medium")!)).toBe(true);
+    expect(choiceSelected(labelRadio(picker, "list-cooked", "label-rare")!)).toBe(false);
     expect(addButton(picker).disabled).toBe(false);
     labelRadio(picker, "list-cooked", "label-rare").click();
     await picker.updateComplete;
-    expect(labelRadio(picker, "list-cooked", "label-rare").checked).toBe(true);
-    expect(labelRadio(picker, "list-cooked", "label-medium").checked).toBe(false);
+    expect(choiceSelected(labelRadio(picker, "list-cooked", "label-rare")!)).toBe(true);
+    expect(choiceSelected(labelRadio(picker, "list-cooked", "label-medium")!)).toBe(false);
   });
 
   it("blocks Add while an options list with no default is unanswered", async () => {
@@ -728,7 +783,7 @@ describe("till-modifier-picker", () => {
   it("closes without ringing when cancelled", async () => {
     const store = new WorkingOrderStore();
     const { el, picker } = await openPicker(burger, "Burger", store);
-    picker.shadowRoot!.querySelector<HTMLElement>(".cancel")!.click();
+    pickerCancel(picker).click();
     await el.updateComplete;
     expect(pickerOf(el)).toBeNull();
     expect(store.lines).toHaveLength(0);
@@ -752,9 +807,9 @@ describe("till-modifier-picker", () => {
         },
       });
       expect(stepCount(el, "list-extras", "p-cheese")).toBe("2");
-      expect(pickBox(el, "list-extras", "p-bacon")!.checked).toBe(false);
-      expect(labelRadio(el, "list-cooked", "label-rare").checked).toBe(true);
-      expect(labelRadio(el, "list-cooked", "label-medium").checked).toBe(false);
+      expect(choiceSelected(pickBox(el, "list-extras", "p-bacon")!)).toBe(false);
+      expect(choiceSelected(labelRadio(el, "list-cooked", "label-rare")!)).toBe(true);
+      expect(choiceSelected(labelRadio(el, "list-cooked", "label-medium")!)).toBe(false);
     });
 
     it("does not re-apply a default over a draft that deliberately picked nothing", async () => {
@@ -768,7 +823,7 @@ describe("till-modifier-picker", () => {
         product: preselected,
         initialSelections: { extras: [] },
       });
-      expect(pickBox(el, "list-extras", "p-bacon")!.checked).toBe(false);
+      expect(choiceSelected(pickBox(el, "list-extras", "p-bacon")!)).toBe(false);
     });
 
     it("seeds once: a re-set product does not reset what the operator has already picked", async () => {
@@ -808,7 +863,7 @@ describe("till-modifier-picker", () => {
       };
       await el.updateComplete;
       expect(addButton(el).disabled).toBe(true);
-      expect(labelRadio(el, "list-cooked", "label-other").checked).toBe(false);
+      expect(choiceSelected(labelRadio(el, "list-cooked", "label-other")!)).toBe(false);
     });
 
     it("blocks Add when a seeded pick is no longer offered, rather than dropping it silently", async () => {
@@ -863,8 +918,12 @@ describe("till-modifier-picker", () => {
     };
 
     const radios = (picker: TillModifierPicker) => [
-      ...picker.shadowRoot!.querySelectorAll<HTMLInputElement>('input[name="product-variant"]'),
+      ...picker.shadowRoot!.querySelectorAll<Choice>(
+        'input[name="product-variant"], wt-choice-tile[id^="variant-"]',
+      ),
     ];
+    const tiles = (picker: TillModifierPicker) =>
+      radios(picker) as (Choice & { label: string; hint: string })[];
 
     it("reopens on a line's variant no longer available, and saves only once another is chosen", async () => {
       const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
@@ -874,12 +933,12 @@ describe("till-modifier-picker", () => {
         initialSelections: {},
       });
       const [gone, glass] = radios(el);
-      expect([gone!.checked, gone!.disabled]).toEqual([true, true]);
+      expect([choiceSelected(gone!), gone!.disabled]).toEqual([true, true]);
       el.shadowRoot!.querySelector('[name="quantity"]')!.dispatchEvent(
         new CustomEvent("wt-change", { detail: { value: "2" } }),
       );
       await el.updateComplete;
-      expect(gone!.checked).toBe(true);
+      expect(choiceSelected(gone!)).toBe(true);
       expect(addButton(el).disabled).toBe(true);
       glass!.click();
       await el.updateComplete;
@@ -918,12 +977,15 @@ describe("till-modifier-picker", () => {
 
     it("lists the variants only, never the parent, by their STAFF names", async () => {
       const { picker } = await openPicker(wineProduct, "Vino", new WorkingOrderStore());
-      expect(radios(picker).map((radio) => radio.value)).toEqual([
-        "Wine 100",
-        "125 ml",
-        "Wine 150",
+      expect(radios(picker).map((radio) => radio.id)).toEqual([
+        "variant-Wine 100",
+        "variant-125 ml",
+        "variant-Wine 150",
       ]);
-      const text = picker.shadowRoot!.querySelector("fieldset")!.textContent!;
+      const text = [
+        picker.shadowRoot!.querySelector('[role="group"]')!.textContent!,
+        ...tiles(picker).map((tile) => tile.label),
+      ].join(" ");
       expect(text).toContain("125 ml staff");
       expect(text).not.toContain("125 ml carta");
       expect(text).not.toContain("Vino");
@@ -932,7 +994,7 @@ describe("till-modifier-picker", () => {
     it("preselects the first available variant in variant order, so Add is enabled at once", async () => {
       const store = new WorkingOrderStore();
       const { el, picker } = await openPicker(wineProduct, "Vino", store);
-      expect(radios(picker).map((radio) => radio.checked)).toEqual([false, true, false]);
+      expect(radios(picker).map((radio) => choiceSelected(radio))).toEqual([false, true, false]);
       expect(addButton(picker).disabled).toBe(false);
       addButton(picker).click();
       await el.updateComplete;
@@ -953,9 +1015,9 @@ describe("till-modifier-picker", () => {
 
     it("shows each variant as its name and full price only, whether dearer, cheaper or equal to its parent", async () => {
       const { picker } = await openPicker(wineProduct, "Vino", new WorkingOrderStore());
-      const rows = [
-        ...picker.shadowRoot!.querySelectorAll<HTMLElement>("fieldset label.option"),
-      ].map((option) => option.textContent!.replace(/\s+/g, " ").trim());
+      const rows = tiles(picker).map((tile) =>
+        `${tile.label} ${tile.hint} ${tile.textContent}`.replace(/\s+/g, " ").trim(),
+      );
       expect(rows).toEqual([
         `Wine 100 staff ${formatMoney("3.50", currentLocale())}`,
         `125 ml staff ${formatMoney("5.50", currentLocale())}`,
@@ -1002,8 +1064,8 @@ describe("till-modifier-picker", () => {
 
     it("sets the per-list counter apart from the item names beside it", async () => {
       const { picker } = await openPicker(burger, "Burger", new WorkingOrderStore());
-      const counter = styleOf(picker, ".selected-total");
-      const name = styleOf(picker, ".option-name");
+      const counter = styleOf(picker, ".choice-heading-rule");
+      const name = styleOf(picker, ".choice-heading-name");
       expect(counter.color).not.toBe(name.color);
       expect(parseFloat(counter.fontSize)).toBeLessThan(parseFloat(name.fontSize));
       // A paragraph with no rule of its own keeps the user agent's 1em margins, which is also the
@@ -1019,15 +1081,11 @@ describe("till-modifier-picker", () => {
         unitPrice: "4.00",
         available,
       });
-      const { picker: winePicker } = await openPicker(
-        {
-          ...coffee,
-          name: "Vino",
-          variants: [wineVariant("Sold out", false), wineVariant("Open", true)],
-        },
-        "Vino",
-        new WorkingOrderStore(),
-      );
+      const winePicker = await lineWindow({
+        ...coffee,
+        name: "Vino",
+        variants: [wineVariant("Sold out", false), wineVariant("Open", true)],
+      });
       const [soldOut, open] = [
         ...winePicker.shadowRoot!.querySelectorAll<HTMLElement>("fieldset .option-name"),
       ].map((name) => getComputedStyle(name).color);
@@ -1035,12 +1093,12 @@ describe("till-modifier-picker", () => {
     });
 
     it("leaves the name of an extra shut off at its list's maximum unmuted", async () => {
-      const { picker } = await openPicker(sandwich, "Bocadillo", new WorkingOrderStore());
+      const picker = await lineWindow(sandwich);
       pickBox(picker, "list-bread", "p-white")!.click();
       await picker.updateComplete;
       const rye = pickBox(picker, "list-bread", "p-rye")!;
       expect(rye.disabled).toBe(true);
-      const nameColour = (input: HTMLInputElement) =>
+      const nameColour = (input: Element) =>
         getComputedStyle(input.closest(".option")!.querySelector(".option-name")!).color;
       expect(nameColour(rye)).toBe(nameColour(pickBox(picker, "list-bread", "p-white")!));
     });
@@ -1050,12 +1108,19 @@ describe("till-modifier-picker", () => {
         ...burger,
         offeredModifiers: [extrasList, { ...cookedList, defaultLabelId: null, labels: [] }],
       };
-      const { picker } = await openPicker(empty, "Burger", new WorkingOrderStore());
+      const picker = await lineWindow(empty);
       expect(addButton(picker).disabled).toBe(true);
       const alert = styleOf(picker, '[role="alert"]');
       const name = styleOf(picker, ".option-name");
       expect(alert.color).not.toBe(name.color);
       expect(Number(alert.fontWeight)).toBeGreaterThan(Number(name.fontWeight));
+      cleanupWidgets();
+      const { picker: panel } = await openPicker(empty, "Burger", new WorkingOrderStore());
+      expect(addButton(panel).disabled).toBe(true);
+      const refusal = styleOf(panel, '[role="alert"]');
+      const rule = styleOf(panel, ".choice-heading-rule");
+      expect(refusal.color).not.toBe(rule.color);
+      expect(Number(refusal.fontWeight)).toBeGreaterThan(Number(rule.fontWeight));
     });
 
     it("marks a pick the dish no longer offers as a refusal, not as prose", async () => {
@@ -1124,27 +1189,28 @@ describe("till-modifier-picker", () => {
     it.each([
       [390, 844],
       [1024, 768],
-    ])("keeps Cancel and Add on screen at %ix%i", async (width, height) => {
+    ])("keeps the close and Add on screen at %ix%i", async (width, height) => {
       await page.viewport(width, height);
       const { picker } = await openPicker(loadedBurger, "Burger", new WorkingOrderStore());
       expect(window.innerWidth).toBe(width);
       expect(window.innerHeight).toBe(height);
       const confirm = addButton(picker).getBoundingClientRect();
-      const cancel = picker
-        .shadowRoot!.querySelector<HTMLElement>(".cancel")!
-        .getBoundingClientRect();
+      const cancel = pickerCancel(picker).getBoundingClientRect();
       expect(confirm.bottom).toBeLessThanOrEqual(height);
       expect(cancel.bottom).toBeLessThanOrEqual(height);
+      expect(cancel.top).toBeGreaterThanOrEqual(0);
       expect(confirm.top).toBeGreaterThanOrEqual(0);
     });
   });
 
   describe("per-line note", () => {
     /** The note's own textarea; null only when there is no note field at all. */
-    function noteBox(picker: TillModifierPicker): HTMLTextAreaElement | null {
+    function noteBox(picker: TillModifierPicker): HTMLTextAreaElement | HTMLInputElement | null {
       const field = picker.shadowRoot!.querySelector('[data-test="line-note"]');
       if (field === null) return null;
-      const box = field.shadowRoot?.querySelector("textarea");
+      const box = field.shadowRoot?.querySelector<HTMLTextAreaElement | HTMLInputElement>(
+        "textarea, input",
+      );
       if (!box) throw new Error("the note field is on screen but has not drawn its textarea");
       return box;
     }
@@ -1155,15 +1221,13 @@ describe("till-modifier-picker", () => {
       expect(noteBox(picker)!.maxLength).toBe(200);
     });
 
-    it("takes the note in the shared multi-line field, capped at the server's 200 characters", async () => {
+    it("takes the note in the dashed kitchen-note field, capped at the server's 200 characters", async () => {
       const { picker } = await openPicker(burger, "Burger", new WorkingOrderStore());
-      const field = picker.shadowRoot!.querySelector<WtTextarea>(
-        'wt-textarea[data-test="line-note"]',
-      );
+      const field = picker.shadowRoot!.querySelector<WtInput>('wt-input[data-test="line-note"]');
       expect(field).not.toBeNull();
       expect(field!.name).toBe("note");
-      expect(field!.label).toBe(t("line.note.label"));
-      expect(field!.placeholder).toBe(t("line.note.placeholder"));
+      expect(field!.label).toBe(t("line.note.kitchen"));
+      expect(field!.placeholder).toBe(t("line.note.kitchen"));
       expect(field!.maxlength).toBe(200);
     });
 
@@ -1285,6 +1349,7 @@ describe("till-modifier-picker", () => {
       });
       const root = el.shadowRoot!;
       expect(root.querySelector("wt-modal")).toBeNull();
+      expect(root.querySelector("wt-dialog")).toBeNull();
       expect(root.querySelector(".confirm")).toBeNull();
       expect(root.querySelector(".cancel")).toBeNull();
       expect(root.querySelector('[name="product-variant"]')).toBeNull();
@@ -1546,16 +1611,14 @@ describe("an extra's declared allergens, before it is picked", () => {
     ].map((chip) => chip.textContent!.trim());
   }
 
-  it("shows a tick-box extra's allergen inside its label, and in the checkbox's name", async () => {
+  it("shows a tile extra's allergen inside its label, and in the tile's name", async () => {
     const product = burgerDeclaring({ addAllergens: { milk: {} } });
     const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", { product });
     const box = pickBox(el, "list-extras", "p-bacon")!;
-    expect(box.checked).toBe(false);
+    expect(choiceSelected(box)).toBe(false);
     expect(chips(el, "p-bacon")).toEqual(["Milk"]);
-    expect(
-      box.closest("label")!.querySelector('[data-test="pick-list-extras-p-bacon-allergens"]'),
-    ).not.toBeNull();
-    await expect.element(page.getByRole("checkbox", { name: /Bacon.*Milk/ })).toBeInTheDocument();
+    expect(box.querySelector('[data-test="pick-list-extras-p-bacon-allergens"]')).not.toBeNull();
+    await expect.element(page.getByRole("button", { name: /Bacon.*Milk/ })).toBeInTheDocument();
   });
 
   it("shows every allergen a stepper extra declares, sorted", async () => {
@@ -1569,9 +1632,9 @@ describe("an extra's declared allergens, before it is picked", () => {
   it("adds nothing to the row of an extra whose allergens nobody entered", async () => {
     const product = burgerDeclaring({ addAllergens: null });
     const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", { product });
-    const row = pickBox(el, "list-extras", "p-bacon")!.closest("label")!;
-    expect(row.textContent!.replace(/\s+/g, " ").trim()).toBe(
-      `Bacon · 1 ea ${formatMoney("1.50", currentLocale())}`,
+    const row = pickBox(el, "list-extras", "p-bacon")! as Choice & { label: string; hint: string };
+    expect(`${row.label} ${row.hint} ${row.textContent}`.replace(/\s+/g, " ").trim()).toBe(
+      `Bacon +${formatMoney("1.50", currentLocale())} 1 ea`,
     );
   });
 
@@ -1600,7 +1663,7 @@ describe("an extra's declared allergens, before it is picked", () => {
         );
         expect(chips(el, "p-bacon")).toEqual(["Dióxido de azufre y sulfitos"]);
         expect(chips(el, "p-cheese")).toEqual(["Dióxido de azufre y sulfitos"]);
-        const modal = el.shadowRoot!.querySelector("wt-modal")!;
+        const modal = el.shadowRoot!.querySelector("wt-dialog")!;
         await modal.updateComplete;
         const dialog = modal.shadowRoot!.querySelector("dialog")!;
         expect(dialog.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);

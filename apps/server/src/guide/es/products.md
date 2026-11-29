@@ -660,7 +660,7 @@ aparecen debajo de cada plato y extra.
 Al añadir un plato con un filtro de alérgenos activo, solo puedes elegir tamaños y extras
 compatibles cuya declaración esté revisada. Los extras opcionales no ocultan el plato. Si un
 extra preseleccionado es incompatible o está sin revisar, comprueba los extras indicados y elige
-**Quitar extras y continuar**, o **Cancelar**. Elige sustitutos cuando el grupo de extras los
+**Quitar extras y continuar**, o **No añadir** y el nombre del plato para cerrar sin añadirlo. Elige sustitutos cuando el grupo de extras los
 requiera. El filtro también se aplica al añadir un plato al peso o desde su ventana de información;
 no cambia los platos que ya tienes en el pedido. Las respuestas de opciones, como el punto de
 cocción, no tienen declaraciones de alérgenos y no se filtran: compruébalas tú.

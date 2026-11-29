@@ -1,0 +1,396 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { cheese, offeredExtra, sauce, sirloin } from "../../test/dish-options.js";
+import type { TillProduct } from "../api/menu-api.js";
+import { setLocale } from "../i18n/t.js";
+import type { TillModifierPicker } from "./modifier-picker.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  mountWidget,
+  pageAt,
+  PHONE_FONT,
+  placeGlyphsFractionally,
+  resetPage,
+  textRects,
+} from "./test-helpers.js";
+import "./modifier-picker.js";
+
+beforeEach(async () => {
+  setLocale("en");
+  await pageAt(390, 844);
+});
+afterEach(async () => {
+  cleanupWidgets();
+  await resetPage();
+});
+
+async function mount(product: TillProduct = sirloin) {
+  const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", { product });
+  await el.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+  return el;
+}
+
+const box = (element: Element) => element.getBoundingClientRect();
+const button = (tile: Element) => tile.shadowRoot!.querySelector("button")!;
+const part = (tile: Element, name: string) =>
+  tile.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`)!;
+
+/** The distinct lines a stretch of `node`'s text is drawn on: a word cut in two spans two. */
+function linesOf(node: Text, start: number, end: number): number {
+  const range = document.createRange();
+  range.setStart(node, start);
+  range.setEnd(node, end);
+  return new Set(
+    [...range.getClientRects()]
+      .filter((rect) => rect.width > 0)
+      .map((rect) => Math.round(rect.top)),
+  ).size;
+}
+
+/** The panel at the phone's width in the phone's font, glyphs placed as macOS places them, so a
+ * fit measured here holds on CI's Linux runner and on a phone. */
+async function mountOnPhone(product: TillProduct = sirloin) {
+  const face = await loadPhoneFont();
+  const el = await mount(product);
+  el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+  placeGlyphsFractionally(el.shadowRoot!);
+  for (const tile of el.shadowRoot!.querySelectorAll("wt-choice-tile"))
+    placeGlyphsFractionally(tile.shadowRoot!);
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  expect(getComputedStyle(el).fontFamily).toBe(PHONE_FONT);
+  return { el, face };
+}
+
+/** Measured at the frame's 390 px (f 1), against the frame's numbers. */
+it("draws two 56-tall tiles across with an 8 px gap, inside 12 px side padding", async () => {
+  const el = await mount();
+  const tiles = el.shadowRoot!.querySelector(
+    '[role="group"][aria-label^="Doneness"] .choice-tiles',
+  )!;
+  const [rare, medium] = [...tiles.querySelectorAll("wt-choice-tile")].map((tile) =>
+    box(button(tile)),
+  );
+  expect(rare!.height).toBeCloseTo(56, 0);
+  expect(medium!.height).toBeCloseTo(56, 0);
+  expect(medium!.top).toBeCloseTo(rare!.top, 0);
+  expect(medium!.left - rare!.right).toBeCloseTo(8, 0);
+  expect(rare!.left - box(tiles).left).toBeCloseTo(12, 0);
+  expect(box(tiles).right - medium!.right).toBeCloseTo(12, 0);
+});
+
+it("heads a group with its name at 18 px in the bold weight and its rule at 12 px muted at the end", async () => {
+  const el = await mount();
+  const heading = el.shadowRoot!.querySelector(".choice-heading")!;
+  const name = heading.querySelector(".choice-heading-name")!;
+  const rule = heading.querySelector(".choice-heading-rule")!;
+  expect(getComputedStyle(name).fontSize).toBe("18px");
+  expect(getComputedStyle(name).fontWeight).toBe(
+    getComputedStyle(el).getPropertyValue("--wt-font-weight-bold").trim(),
+  );
+  expect(getComputedStyle(rule).fontSize).toBe("12px");
+  expect(getComputedStyle(rule).color).not.toBe(getComputedStyle(name).color);
+  expect(box(heading).right - box(rule).right).toBeCloseTo(16, 0);
+});
+
+it("draws the kitchen note as a dashed field 52 tall", async () => {
+  const el = await mount();
+  const note = el.shadowRoot!.querySelector<HTMLElement>('wt-input[data-test="line-note"]')!;
+  const framed = [...note.shadowRoot!.querySelectorAll<HTMLElement>("*")].find(
+    (part) => getComputedStyle(part).borderTopStyle === "dashed",
+  );
+  expect(framed).toBeDefined();
+  expect(box(framed!).height).toBeCloseTo(52, 0);
+  expect(box(framed!).width).toBeCloseTo(390 - 2 * 12, 0);
+});
+
+it("puts the portion stepper at the foot's start and lets Add fill the rest", async () => {
+  const el = await mount();
+  const foot = el.shadowRoot!.querySelector(".dish-options-foot")!;
+  const stepper = box(foot.querySelector("wt-stepper")!);
+  const add = box(foot.querySelector(".confirm")!);
+  const bar = box(foot.shadowRoot!.querySelector('[part="footer"]') ?? foot);
+  expect(stepper.width).toBeGreaterThan(0);
+  expect(stepper.top).toBeLessThan(add.bottom);
+  expect(stepper.bottom).toBeGreaterThan(add.top);
+  expect(add.left).toBeGreaterThan(stepper.right);
+  const gap = add.left - stepper.right;
+  expect(gap).toBeLessThanOrEqual(16);
+  expect(stepper.left - bar.left).toBeCloseTo(bar.right - add.right, 0);
+  expect(add.width).toBeGreaterThan(390 / 2);
+});
+
+describe.each(["en", "es-ES"])("the tiles at 390 px in %s", (locale) => {
+  beforeEach(() => setLocale(locale));
+
+  it("wraps a tile's name only at its spaces, never inside a word", async () => {
+    const { el, face } = await mountOnPhone();
+    try {
+      const tiles = [...el.shadowRoot!.querySelectorAll("wt-choice-tile")];
+      expect(tiles.length).toBeGreaterThan(0);
+      for (const tile of tiles) {
+        const text = textIn(part(tile, "label"));
+        for (const word of text.data.matchAll(/\S+/g))
+          expect(linesOf(text, word.index, word.index + word[0].length), word[0]).toBe(1);
+      }
+    } finally {
+      document.fonts.delete(face);
+    }
+  });
+
+  it("ends an unchosen tile's price at the tile's end padding, drawing a check only on a chosen one", async () => {
+    const { el, face } = await mountOnPhone();
+    try {
+      const priced = [
+        ...el.shadowRoot!.querySelectorAll<HTMLElement & { selected: boolean }>("wt-choice-tile"),
+      ].filter((tile) => !tile.selected && tile.shadowRoot!.querySelector('[part="hint"]'));
+      expect(priced.length).toBeGreaterThan(0);
+      for (const tile of priced) {
+        const drawn = getComputedStyle(button(tile));
+        const inset = parseFloat(drawn.paddingInlineEnd) + parseFloat(drawn.borderInlineEndWidth);
+        expect(box(button(tile)).right - box(part(tile, "hint")).right, tile.id).toBeCloseTo(
+          inset,
+          0,
+        );
+        expect(textLines(part(tile, "hint")), tile.id).toBe(1);
+        expect(getComputedStyle(part(tile, "hint")).whiteSpace, tile.id).toBe("nowrap");
+      }
+      const chosen = [
+        ...el.shadowRoot!.querySelectorAll<HTMLElement & { selected: boolean }>("wt-choice-tile"),
+      ].filter((tile) => tile.selected);
+      expect(chosen.length).toBeGreaterThan(0);
+      for (const tile of chosen) {
+        expect(box(part(tile, "check")).width, tile.id).toBeGreaterThan(0);
+        expect(part(tile, "check").querySelector("wt-icon"), tile.id).not.toBeNull();
+      }
+    } finally {
+      document.fonts.delete(face);
+    }
+  });
+
+  it("cuts a word wider than the whole line at the line's end, keeping the price inside the tile", async () => {
+    const long = "Worcestershirepeppercornsauce";
+    const { el, face } = await mountOnPhone({
+      ...sirloin,
+      offeredModifiers: [{ ...sauce, items: [offeredExtra("long", long, "1.50")] }],
+    });
+    try {
+      const tile = el.shadowRoot!.querySelector("#pick-sauce-long")!;
+      const label = part(tile, "label");
+      const tileBox = box(button(tile));
+      expect(textLines(label)).toBeGreaterThan(1);
+      for (const line of textRects(label)) {
+        expect(line.left).toBeGreaterThanOrEqual(tileBox.left);
+        expect(line.right).toBeLessThanOrEqual(box(part(tile, "hint")).left);
+      }
+      expect(box(part(tile, "hint")).right).toBeLessThanOrEqual(tileBox.right);
+      expect(textLines(part(tile, "hint"))).toBe(1);
+    } finally {
+      document.fonts.delete(face);
+    }
+  });
+
+  it("keeps a counted row's allergen mark on one line, inside the row's padding", async () => {
+    const bread = offeredExtra("bread", "Bread", "1.00", {
+      maxQuantity: 3,
+      addAllergens: { gluten: {} },
+    });
+    const { el, face } = await mountOnPhone({
+      ...sirloin,
+      offeredModifiers: [{ ...cheese, items: [bread] }],
+    });
+    try {
+      const row = el.shadowRoot!.querySelector<HTMLElement>(".counted-choice")!;
+      const chip = row.querySelector<HTMLElement>(".allergen-chip")!;
+      expect(textLines(chip)).toBe(1);
+      const drawn = getComputedStyle(chip);
+      const lineBox =
+        textRects(textIn(chip))[0]!.height +
+        parseFloat(drawn.paddingBlockStart) +
+        parseFloat(drawn.paddingBlockEnd) +
+        parseFloat(drawn.borderBlockStartWidth) +
+        parseFloat(drawn.borderBlockEndWidth);
+      expect(box(chip).height).toBeCloseTo(lineBox, 0);
+      const frame = getComputedStyle(row);
+      const rowBox = box(row);
+      const inset = (side: "Left" | "Right" | "Top" | "Bottom") =>
+        parseFloat(frame.getPropertyValue(`padding-${side.toLowerCase()}`)) +
+        parseFloat(frame.getPropertyValue(`border-${side.toLowerCase()}-width`));
+      expect(box(chip).left).toBeGreaterThanOrEqual(rowBox.left + inset("Left"));
+      expect(box(chip).right).toBeLessThanOrEqual(rowBox.right - inset("Right"));
+      expect(box(chip).top).toBeGreaterThanOrEqual(rowBox.top + inset("Top"));
+      expect(box(chip).bottom).toBeLessThanOrEqual(rowBox.bottom - inset("Bottom"));
+    } finally {
+      document.fonts.delete(face);
+    }
+  });
+
+  it("keeps every two-across tile whose name fits on one line at 56 tall", async () => {
+    const { el, face } = await mountOnPhone();
+    try {
+      const tiles = [...el.shadowRoot!.querySelectorAll("wt-choice-tile")];
+      for (const tile of tiles) {
+        expect(textLines(part(tile, "label")), tile.id).toBe(1);
+        expect(box(button(tile)).height, tile.id).toBeCloseTo(56, 0);
+      }
+    } finally {
+      document.fonts.delete(face);
+    }
+  });
+});
+
+/** The lines the whole of `element`'s text is drawn on. */
+function textLines(element: HTMLElement): number {
+  const text = textIn(element);
+  return linesOf(text, 0, text.data.length);
+}
+
+/** The text node an element draws, past the markers Lit leaves around it. */
+function textIn(element: HTMLElement): Text {
+  const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode() as Text | null;
+  expect(text?.data.trim()).toBeTruthy();
+  return text!;
+}
+
+/** Round 3's design review of 11a's pictures, measured against f 1 at 390 px. */
+describe("the design review's measurements", () => {
+  const token = (el: Element, name: string) => getComputedStyle(el).getPropertyValue(name).trim();
+  const settle = async (el: TillModifierPicker) => {
+    await el.updateComplete;
+    await Promise.all(
+      [
+        ...el.shadowRoot!.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>(
+          "wt-choice-tile",
+        ),
+      ].map((tile) => tile.updateComplete),
+    );
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  };
+  const rect = (element: Element) => {
+    const { left, top, width, height } = box(element);
+    return { left, top, width, height };
+  };
+
+  it("gives every tile in a row the row's height", async () => {
+    const blue = offeredExtra("blue", "Blue cheese and walnut", "2.00", {
+      addAllergens: { milk: {}, nuts: {} },
+    });
+    const el = await mount({
+      ...sirloin,
+      offeredModifiers: [{ ...sauce, items: [offeredExtra("pepper", "Pepper", "2.00"), blue] }],
+    });
+    const pepper = button(el.shadowRoot!.querySelector("#pick-sauce-pepper")!);
+    const tall = button(el.shadowRoot!.querySelector("#pick-sauce-blue")!);
+    expect(box(tall).height).toBeGreaterThan(56);
+    expect(box(pepper).height).toBeCloseTo(box(tall).height, 0);
+  });
+
+  it.each([
+    ["a priced tile with an allergen mark", "#pick-sauce-bearnaise"],
+    ["a priced tile", "#pick-sauce-pepper"],
+    ["a free tile", "#pick-side-chips"],
+    ["an answer", "#label-doneness-rare"],
+  ])(
+    "picking %s keeps its size and its name, price and allergen mark where they were",
+    async (_, id) => {
+      const el = await mount();
+      const tile = el.shadowRoot!.querySelector(id)!;
+      const chip = () => tile.querySelector(".allergen-chip");
+      const hint = () => tile.shadowRoot!.querySelector('[part="hint"]');
+      const before = {
+        tile: rect(button(tile)),
+        label: rect(part(tile, "label")),
+        hint: hint() && rect(hint()!),
+        chip: chip() && rect(chip()!),
+      };
+      button(tile).click();
+      await settle(el);
+      expect((tile as HTMLElement & { selected: boolean }).selected).toBe(true);
+      expect(part(tile, "check").querySelector("wt-icon")).not.toBeNull();
+      expect({
+        tile: rect(button(tile)),
+        label: rect(part(tile, "label")),
+        hint: hint() && rect(hint()!),
+        chip: chip() && rect(chip()!),
+      }).toEqual(before);
+      const check = box(part(tile, "check").querySelector("wt-icon")!);
+      for (const other of [part(tile, "label"), hint(), chip()].filter((x) => x !== null)) {
+        const drawn = box(other);
+        const apart =
+          check.right <= drawn.left ||
+          check.left >= drawn.right ||
+          check.bottom <= drawn.top ||
+          check.top >= drawn.bottom;
+        expect(apart, other.className || other.getAttribute("part")!).toBe(true);
+      }
+    },
+  );
+
+  it("sets a picked priced tile's check in from its top end corner, clear of the price", async () => {
+    const el = await mount();
+    const tile = el.shadowRoot!.querySelector("#pick-sauce-pepper")!;
+    button(tile).click();
+    await settle(el);
+    const inset = Number.parseFloat(token(el, "--wt-space-1"));
+    expect(inset).toBeGreaterThan(0);
+    const frame = box(button(tile));
+    const check = box(part(tile, "check"));
+    expect(check.top - frame.top).toBeGreaterThanOrEqual(inset);
+    expect(frame.right - check.right).toBeGreaterThanOrEqual(inset);
+    const price = box(part(tile, "hint"));
+    const apart =
+      check.right <= price.left ||
+      check.left >= price.right ||
+      check.bottom <= price.top ||
+      check.top >= price.bottom;
+    expect(apart).toBe(true);
+  });
+
+  it("draws a tile's name in the medium weight, bold once picked, and its price small", async () => {
+    const el = await mount();
+    const rare = el.shadowRoot!.querySelector("#label-doneness-rare")!;
+    const medium = el.shadowRoot!.querySelector("#label-doneness-medium")!;
+    expect(getComputedStyle(part(rare, "label")).fontWeight).toBe(
+      token(el, "--wt-font-weight-medium"),
+    );
+    expect(getComputedStyle(part(medium, "label")).fontWeight).toBe(
+      token(el, "--wt-font-weight-bold"),
+    );
+    const pepper = el.shadowRoot!.querySelector("#pick-sauce-pepper")!;
+    expect(getComputedStyle(part(pepper, "hint")).fontSize).toBe("12px");
+  });
+
+  it("draws a counted row's name and price as a tile's", async () => {
+    const el = await mount();
+    const row = el.shadowRoot!.querySelector(".counted-choice")!;
+    expect(row.classList.contains("chosen")).toBe(false);
+    expect(getComputedStyle(row.querySelector(".counted-choice-name")!).fontWeight).toBe(
+      token(el, "--wt-font-weight-medium"),
+    );
+    expect(getComputedStyle(row.querySelector(".counted-choice-hint")!).fontSize).toBe("12px");
+  });
+
+  it("leaves 16 px between the last tiles and the note", async () => {
+    const el = await mount({ ...sirloin, offeredModifiers: [sauce] });
+    const tiles = el.shadowRoot!.querySelectorAll("wt-choice-tile");
+    const last = box(tiles[tiles.length - 1]!);
+    const note = box(el.shadowRoot!.querySelector('wt-input[data-test="line-note"]')!);
+    expect(note.top - last.bottom).toBeCloseTo(16, 0);
+  });
+
+  it("draws the foot as f 1 does: 78 tall, 12 px sides, a 44 stepper centred beside a 52 Add, a soft shadow above", async () => {
+    const el = await mount();
+    const foot = el.shadowRoot!.querySelector(".dish-options-foot")!;
+    const bar = foot.shadowRoot!.querySelector('[part="footer"]')!;
+    const stepper = box(foot.querySelector("wt-stepper")!.shadowRoot!.querySelector(".stepper")!);
+    const add = box(foot.querySelector(".confirm")!);
+    expect(box(bar).height).toBeCloseTo(78, 0);
+    expect(stepper.left - box(bar).left).toBeCloseTo(12, 0);
+    expect(box(bar).right - add.right).toBeCloseTo(12, 0);
+    expect(add.height).toBeCloseTo(52, 0);
+    expect(stepper.height).toBeCloseTo(44, 0);
+    expect(stepper.top + stepper.height / 2).toBeCloseTo(add.top + add.height / 2, 0);
+    expect(add.top - box(bar).top).toBeCloseTo(4, 0);
+    expect(box(bar).bottom - add.bottom).toBeCloseTo(22, 0);
+    expect(getComputedStyle(bar).boxShadow).toMatch(/ 0px -4px 12px 0px$/);
+  });
+});

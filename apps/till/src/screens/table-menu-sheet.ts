@@ -112,16 +112,24 @@ export function menuSheetNotices(notices: unknown): TemplateResult | typeof noth
   return notices === nothing ? nothing : html`<div class="menu-sheet-notices">${notices}</div>`;
 }
 
-/** The sheet's way back to Order: "Order", then how many new dishes and what they come to. */
-export function menuSheetFoot(items: number, amount: string, open: () => void): TemplateResult {
+/** The sheet's way back to Order: "Order", then how many new dishes and any rise in the bill. */
+export function menuSheetFoot(
+  items: number,
+  amount: string | null,
+  open: () => void,
+): TemplateResult {
   const fresh =
     items === 0
       ? nothing
       : html`<span class="menu-foot-new" data-menu-foot-new
-          >${countText(items, "table.menu_foot_new", "table.menu_foot_new_one").replace(
-            "{amount}",
-            () => amount,
-          )}</span
+          >${
+            amount === null
+              ? countText(items, "table.menu_foot_count", "table.menu_foot_count_one")
+              : countText(items, "table.menu_foot_new", "table.menu_foot_new_one").replace(
+                  "{amount}",
+                  () => amount,
+                )
+          }</span
         >`;
   return html`<wt-foot-button-bar>
     <wt-button class="menu-foot" data-menu-foot icon="chevron-down" align="start" @click=${open}
