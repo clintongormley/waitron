@@ -150,6 +150,23 @@ BEGIN
            + (SELECT coalesce(sum(tip_amount), 0) FROM tenders WHERE sale_id = new.sale_id);
 END;
 --> statement-breakpoint
+-- The receipt is always an original: a replacement's reissue is recorded against the receipt it
+-- replaces.
+CREATE TRIGGER sale_reissues_check_pair
+BEFORE INSERT ON sale_reissues
+FOR EACH ROW
+BEGIN
+  SELECT raise(abort, 'a reissue names a receipt, its credit and a full invoice')
+  WHERE NOT exists (
+      SELECT 1 FROM sales WHERE id = new.credit_sale_id AND credits_sale_id = new.original_sale_id)
+    OR NOT exists (
+      SELECT 1 FROM sales WHERE id = new.invoice_sale_id AND counterparty_tax_id IS NOT NULL
+        AND corrects_sale_id IS NULL AND credits_sale_id IS NULL)
+    OR NOT exists (
+      SELECT 1 FROM sales WHERE id = new.original_sale_id AND corrects_sale_id IS NULL
+        AND counterparty_tax_id IS NULL);
+END;
+--> statement-breakpoint
 CREATE TRIGGER working_order_lines_require_open_parent_delete
 BEFORE DELETE ON working_order_lines
 FOR EACH ROW

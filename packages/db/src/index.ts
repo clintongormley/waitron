@@ -190,6 +190,7 @@ export { customThemes } from "./schema/custom-themes.js";
 export {
   fiscalState,
   saleLines,
+  saleReissues,
   sales,
   saleSettlements,
   tenderMethod,

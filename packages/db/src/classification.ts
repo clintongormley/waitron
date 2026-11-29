@@ -37,6 +37,7 @@ export const CORE_OWN_CLASSIFICATION: readonly ClassifiedTable[] = [
   appendOnly("tenders", "ledger", LEDGER),
   appendOnly("sale_settlements", "ledger", LEDGER),
   appendOnly("sale_voids", "ledger", LEDGER),
+  appendOnly("sale_reissues", "ledger", LEDGER),
   appendOnly(
     "deferred_closures",
     "ledger",

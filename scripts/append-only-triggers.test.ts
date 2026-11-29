@@ -57,6 +57,7 @@ const EXPECTED = [
   "returned_invoice_records",
   "sale_line_dishes",
   "sale_lines",
+  "sale_reissues",
   "sale_settlements",
   "sale_voids",
   "sales",

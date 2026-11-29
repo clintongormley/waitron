@@ -480,6 +480,7 @@ const ADDED_TABLES = [
   "declaraciones_responsables",
   "bill_set_menu_copies",
   "bill_advances",
+  "sale_reissues",
 ];
 const REMOVED_TABLES_WITH_ROWS = ["location_catalogues", "locations", "service_steps"];
 const REMOVED_TABLES = [
@@ -1499,6 +1500,19 @@ for (const locale of ["en", "es"] as const) {
           ...table.foreignKeys.map((key) => ({ ...key, id: key.id + added.length })),
         ];
       }
+      salesTable.columns.splice(
+        salesTable.columns.findIndex((column) => column.name === "replaces_original") + 1,
+        0,
+        { name: "credits_sale_id", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+      );
+      for (const row of Object.values(salesTable.rows)) row.credits_sale_id = null;
+      const correctsKey = salesTable.foreignKeys.find((key) => key.from === "corrects_sale_id")!;
+      salesTable.foreignKeys = [
+        ...salesTable.foreignKeys.map((key) =>
+          key.id >= correctsKey.id ? { ...key, id: key.id + 1 } : key,
+        ),
+        { ...correctsKey, from: "credits_sale_id" },
+      ].sort((a, b) => a.id - b.id);
       records.foreignKeys.push({
         id: 4,
         seq: 0,
