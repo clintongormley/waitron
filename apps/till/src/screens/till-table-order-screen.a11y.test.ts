@@ -1079,7 +1079,7 @@ describe.each(["light", "dark"] as const)(
       await expectNoA11yViolations(host);
     });
 
-    it("the switch has no violations, Menu and Order each pressed", async () => {
+    it("has no violations with Menu shown and with Order shown", async () => {
       const { el, host } = await phoneDraft();
       await settled(el);
       if (shownView(el) !== "menu") throw new Error("the scan must see Menu pressed");

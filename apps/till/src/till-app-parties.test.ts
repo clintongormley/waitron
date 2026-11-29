@@ -4265,7 +4265,7 @@ describe("A803 bill gone: a bills read no longer holds the bill on screen", () =
       expect(banner(el)!.textContent).toContain(t("table.error"));
     });
 
-    it("Send all before the save went out: the refused save moves the screen to Bill 1 and keeps the dish for review, with nothing sent", async () => {
+    it("Send before the save went out: the refused save moves the screen to Bill 1 and keeps the dish for review, with nothing sent", async () => {
       const { el, merge } = await onBillTwoMergedLater();
       merge();
       const before = vi.mocked(api.saveDraft).mock.calls.length;
@@ -4656,7 +4656,7 @@ describe("A803 bill gone: a bills read no longer holds the bill on screen", () =
         }
       });
 
-      it("m2: Send all whose save is still out when the 15-second re-read finds the bill merged away says nothing beside the moved screen", async () => {
+      it("m2: Send whose save is still out when the 15-second re-read finds the bill merged away says nothing beside the moved screen", async () => {
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         try {
           let holding = false;

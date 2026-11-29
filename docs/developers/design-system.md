@@ -1350,7 +1350,8 @@ line revealed as the screen first draws.
 
 **The order foot (till redesign 9a).** At every width, on tills and handhelds alike, the order ends in
 one box, `[data-order-dock]`: the draft bar while the New order has a dish (on a till, or side by
-side, even when it is empty), then the sentence a quiet Pay shows, then the foot
+side, even when it is empty; never on the set-menu Bill view; beside the menu the bar is one row,
+`.order-dock.beside .draft-bar`, so a sideways phone keeps room above it), then the sentence a quiet Pay shows, then the foot
 (`renderOrderFoot`, `apps/till/src/widgets/order-foot.ts`, drawn in the screen's own shadow root as a
 `wt-foot-button-bar layout="row"`):
 **Menu** (outlined, an up chevron before the word; narrow only), **Pay** with the bill's amount
@@ -1371,7 +1372,8 @@ messages (`.submitted-toast`: Served, Undo and the rest) sit `--wt-space-2` abov
 two (`apps/till/src/widgets/floor-bar.ts`). Guards: `till-table-order-screen.order-foot.test.ts`
 and `apps/till/src/till-app-order-dock-messages.test.ts`, weaker than the paragraph: the screen
 cases use a stand-in for the shell's scroll area, and the messages case is checked at 390 × 844
-and 1024 × 768 only.
+and 1024 × 768 only; its "on a handheld turned sideways" cases check the bar's one row and the room
+above the dock at 844 × 390, in English and Spanish.
 
 **Table screen below the width: the rising menu, its Order foot and tile numbers (A797 slice 10).**
 Below `DRAFT_SIDE_BY_SIDE_MIN_WIDTH` (720 px of the screen's own width) the table screen is not
@@ -1595,9 +1597,9 @@ The bill picker and its actions sit together before the Eat here / Take away con
   its total, "Paid €5.00 more than this bill comes to" with Refund €5.00 and, where the venue takes
   tips, the person takes payments and the bill comes to more than nothing, Keep €5.00 as tip;
   "Still to pay at this table", what the table's bills still owe, only with a party and while a
-  second bill owes; then the pay section. Both desktop and handheld show one Pay for an open owing bill not paid over its total, followed by the bill's
-  Full invoice choice (with a saved customer's name and identifier below it) and its receipt
-  language when several are offered. A part-paid bill also shows what it has received and still
+  second bill owes; then the pay section. The bill's Full invoice choice (with a saved customer's name and identifier
+  below it) and its receipt language when several are offered sit in the flow; Pay itself is in the
+  order's foot (see "The order foot" above). A part-paid bill also shows what it has received and still
   owes. The [shared bill payment window](#shared-bill-payment-window) owns the amount choices.
   Retained whole-payment confirmations and zero-total completion keep their existing controls. Comp the bill is never
   in the foot.
@@ -2766,7 +2768,7 @@ Variant- and state-like properties (`variant`, `size`, `align`, `name`, `raised`
 
 The `inherit` arrow is built in. Importing `@waitron/ui` also registers the shared icons in
 `packages/ui/src/components/wt-icon.ts`: `MENU_ICONS`, `check`, `home`, `chevron-left`,
-`chevron-right`, `search`, `card`, `cash`, `undo`, `close`, `pencil`, `choice-check`, `dropdown-chevron`, `padlock`, `menu-section` and `menu-filter`. Register other icons in the consuming app using
+`chevron-up`, `chevron-right`, `search`, `card`, `cash`, `undo`, `close`, `pencil`, `choice-check`, `dropdown-chevron`, `padlock`, `menu-section` and `menu-filter`. Register other icons in the consuming app using
 `registerIcons`; a name an app registers again replaces the shared drawing there, as the
 dashboard's `search`, `undo`, `close` and `pencil` do.
 
@@ -3670,7 +3672,8 @@ and the staffing grid's block editor in the A761 entry):
   **Exception: quiet Pay with unsent dishes** (A803 slice 3, owner amendment 5). While the bill on
   a table screen has unsent dishes on the screen (a line in the screen's own New order, or another
   person's draft of that bill drawn with dishes in its Take over panel; another bill's do not
-  count), Pay is drawn `secondary` and is never `disabled`, because the tap
+  count), the pay section's **Pay with bill payments** is drawn `secondary` (the foot's Pay is always
+  `secondary`), and neither is `disabled`, because the tap
   explains: it starts nothing and shows the bill's label and `bill_pay.unsent` ("Bill 1. Send or
   remove the unsent dishes before paying.") in a `role="alert"` line just above the foot (at the end of the pay section where the screen
   draws no foot), brought into view. Showing another bill, or the bill having no unsent dish left, clears the line.
@@ -6966,9 +6969,9 @@ full `--wt-tap-min` width, its square drawn `--wt-space-1` right of that width's
 the edge; on a row whose period ended, the amber `--wt-space-1` stripe is drawn inside that edge and the line keeps every opened row's inset. Its line keeps a closed row's height. On a row of more than
 one, the split control keeps its full `--wt-tap-min` width and, with the price, the closed rows'
 column, reaching over the box's side margin and border while its arrow stays inside; on a row of one, the price ends `--wt-space-2` in from the box's edge, as frame `g` 3
-draws it. Opening a row whose box would end under the draft bar scrolls the list until the box's
-lower edge sits `--wt-space-2` above the bar; a box taller than the list shows keeps its lower edge, with
-Note, in view. A change of the screen's width while a row is open brings its box back the same way, once the bar has been measured again. Under its line, `--wt-space-2` in from the box's sides in `sm` text, sit the dish's
+draws it. Opening a row whose box would end under the order's dock scrolls the list until the box's
+lower edge sits `--wt-space-2` above the dock; a box taller than the list shows keeps its lower edge, with
+Note, in view. A change of the screen's width while a row is open brings its box back the same way, once the dock has been measured again. Under its line, `--wt-space-2` in from the box's sides in `sm` text, sit the dish's
 description in `--wt-color-text-muted` when it has one, then its allergens and diet labels under
 bold headings, drawn by `dishFacts` (`apps/till/src/widgets/dish-facts.ts`), the same fragment the
 dish information window uses, except that the row's allergen heading names the dish (“Allergens in Flan”) where the window's reads “Contains”; the window's availability switches and Add to order are not in the
@@ -7036,12 +7039,12 @@ because a dish left is held or not released, or because it is wholly served or c
 charged, shows More alone on the dish's own line, after the price and level with the name's first
 line. Where the box is narrower than 330 px, as on a phone held
 sideways or an upright till, the Serve buttons start under the quantity instead, so "Servir 12" keeps to one line.
-Opening a row with Serve buttons whose box would end under the draft bar scrolls the list until
-the box's lower edge sits `--wt-space-1` above the bar; a box too tall for that brings its last
+Opening a row with Serve buttons whose box would end under the order's dock scrolls the list until
+the box's lower edge sits `--wt-space-1` above the dock; a box too tall for that brings its last
 Serve button's lower edge there instead, but never so far that the top of the dish's text (its name
 and second line) goes above the top of the area the list scrolls in: where the two do not both
-fit, that text stops at the area's top and the Serve buttons may sit under the bar. A row with no
-Serve buttons brings its box's lower edge `--wt-space-2` above the bar instead, as an opened new
+fit, that text stops at the area's top and the Serve buttons may sit under the dock. A row with no
+Serve buttons brings its box's lower edge `--wt-space-2` above the dock instead, as an opened new
 row's does; a box too tall for that scrolls no further than the top of More at the area's top, so its line
 stays in view. A change of the screen's width while it is open brings it back the same
 way.

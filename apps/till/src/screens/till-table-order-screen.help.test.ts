@@ -69,8 +69,8 @@ function expectOverCorner(tip: WtHelpTooltip, box: HTMLElement): void {
   expect(at.top + at.height / 2).toBeCloseTo(corner.top, 0);
 }
 
-describe("Order's help badge on Fire and Send all", () => {
-  it("with help on, Fire and Send all have one badge that takes no room", async () => {
+describe("Order's help badge on Fire", () => {
+  it("with help on, Fire has one badge that takes no room", async () => {
     const { el } = await mountWithLines();
     const off = group(el).getBoundingClientRect().toJSON();
     const tip = await helpOn(el);
@@ -87,7 +87,7 @@ describe("Order's help badge on Fire and Send all", () => {
   it.each([
     ["en", helpEn],
     ["es", helpEs],
-  ] as const)("its box says what Fire and Send all send (%s)", async (lang, text) => {
+  ] as const)("its box says what Fire and the foot's Send send (%s)", async (lang, text) => {
     setLocale(lang);
     const { el } = await mountWithLines();
     const tip = await helpOn(el);
@@ -114,7 +114,7 @@ describe("Order's help badge on Fire and Send all", () => {
     },
   );
 
-  it("Send all still sends with help on", async () => {
+  it("the foot's Send still sends with help on", async () => {
     const { el } = await mountWithLines();
     await helpOn(el);
     const submitted = new Promise<SubmitDraftDetail>((resolve) =>
@@ -153,14 +153,11 @@ describe("Order's help badge on Fire and Send all", () => {
 });
 
 describe.each(["light", "dark"] as const)("Order's help badge a11y (%s theme)", (theme) => {
-  it.each([390, 1280])(
-    "Fire and Send all with help on at %i px have no violations",
-    async (width) => {
-      await page.viewport(width, 900);
-      const { el, host } = await mountWithLines({}, theme);
-      const tip = await helpOn(el);
-      expect(tip.getBoundingClientRect().width).toBeGreaterThan(0);
-      await expectNoA11yViolations(host);
-    },
-  );
+  it.each([390, 1280])("Fire with help on at %i px has no violations", async (width) => {
+    await page.viewport(width, 900);
+    const { el, host } = await mountWithLines({}, theme);
+    const tip = await helpOn(el);
+    expect(tip.getBoundingClientRect().width).toBeGreaterThan(0);
+    await expectNoA11yViolations(host);
+  });
 });

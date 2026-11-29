@@ -1108,7 +1108,7 @@ describe("till-table-order-screen", () => {
     expect(captured!.detail.lines).toEqual([{ menuItemId: "menu-item-cafe", quantity: "1" }]);
   });
 
-  it("offers no hold switch: Send all sends the line held, and Fire all now sends it released now", async () => {
+  it("offers no hold switch: Send sends the line held, and Fire all now sends it released now", async () => {
     const { el } = await mount({ courses });
     grid(el).shadowRoot!.querySelector<HTMLElement>("wt-button.tile")!.click();
     await el.updateComplete;
@@ -1137,7 +1137,7 @@ describe("till-table-order-screen", () => {
       await el.updateComplete;
     }
 
-    it("Send all holds one group per course, in the venue's order", async () => {
+    it("Send holds one group per course, in the venue's order", async () => {
       const { el } = await mount({ courses, products: [coffee, breadProduct] });
       await ringTwoCourses(el);
       const sent = await submitDraft(el, "send-all");
@@ -1327,7 +1327,7 @@ describe("till-table-order-screen", () => {
         expect(selected.detail.groups).toEqual([{ release: "fire", lineIndexes: [0, 1] }]);
       });
 
-      it("keeps Send all and Fire inside a phone-width screen", async () => {
+      it("keeps Send and Fire inside a phone-width screen", async () => {
         const { el, host } = await mount({ courses: serviceCourses, products: menu });
         host.style.width = "390px";
         await ring(el, [beer, "1"], [steak, "1"]);
@@ -1570,7 +1570,7 @@ describe("till-table-order-screen", () => {
         ).toEqual([]);
       });
 
-      it("gives draft rows, Move to, Fire and Send all, destinations and Back 44 px tap targets", async () => {
+      it("gives draft rows, Move to, Fire and Send, destinations and Back 44 px tap targets", async () => {
         const { el } = await mount({ courses: serviceCourses, products: menu, groups: held });
         await ring(el, [croquettes, "1"], [steak, "1"]);
         await showView(el, "order", { scripted: true });
@@ -2242,7 +2242,7 @@ describe("till-table-order-screen", () => {
       expect(panel.shadowRoot!.querySelector("[data-group-fire]")).toBeNull();
     });
 
-    it("offers no Fire course section and no tab-level Send all", async () => {
+    it("offers no Fire course section and no tab-level Send", async () => {
       const { el } = await mountSentGroups({ courses });
       expect(el.shadowRoot!.querySelector("[data-fire-section]")).toBeNull();
       expect(el.shadowRoot!.querySelector("[data-fire-course]")).toBeNull();

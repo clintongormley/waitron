@@ -6315,7 +6315,7 @@ describe("till-app: a draft line that cannot be sold now", () => {
       .sentGroups(api.submitDraft.mock.calls[call]![2])
       .flatMap((group) => group.lines.map((line) => line.menuItemId));
 
-  it("shows the server refusal on the line and direct Send all leaves it out, sending the rest", async () => {
+  it("shows the server refusal on the line and the foot's Send leaves it out, sending the rest", async () => {
     server.unavailable.add("offer-flan");
     const { el } = await mountApp();
     await openTable(el);

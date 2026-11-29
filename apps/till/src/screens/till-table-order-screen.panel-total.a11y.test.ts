@@ -24,7 +24,7 @@ afterEach(async () => {
   await page.viewport(1280, 900);
 });
 
-describe.each(["en", "es"] as const)("bill panel total in %s", (locale) => {
+describe.each(["en", "es"] as const)("Pay's amount in %s", (locale) => {
   describe.each(["light", "dark"] as const)("%s theme", (theme) => {
     it.each([360, 390, 1280])(
       "keeps Sent, New order and the bill amount readable at %i",

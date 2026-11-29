@@ -792,7 +792,7 @@ export class TillTableOrderScreen extends LitElement {
     tableMenuSheetStyles,
     tableTargetStyles,
     css`
-      /* Isolated so nothing raised inside the screen, the draft bar included, paints over an overlay
+      /* Isolated so nothing raised inside the screen, the dock included, paints over an overlay
          the shell lays over it. */
       :host {
         display: flex;
@@ -2008,8 +2008,8 @@ export class TillTableOrderScreen extends LitElement {
     });
   }
 
-  /** Brings an open row back above the bar after the screen's width changes. The bar and its dock
-   * were measured when drawn, before the bar's buttons were; their watchers report a layout later. */
+  /** Brings an open row back above the dock after the screen's width changes. The dock was measured
+   * when drawn, before its buttons were; its watcher reports a layout later. */
   async #revealOpenRowAgain(): Promise<void> {
     const dock = this.#sizedDock;
     await Promise.all(

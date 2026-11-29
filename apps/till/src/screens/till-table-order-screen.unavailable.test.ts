@@ -211,7 +211,7 @@ describe("till-table-order-screen: a draft line that cannot be sold now", () => 
 });
 
 describe("till-table-order-screen: sending a draft with a flagged line", () => {
-  it("leaves the flagged line out of direct Send all, retaining its named row warning", async () => {
+  it("leaves the flagged line out of the foot's Send, retaining its named row warning", async () => {
     const { el } = await holding([
       { product: beer, quantity: "2", unavailableOnServer: true },
       { product: flan, quantity: "1" },
