@@ -99,9 +99,9 @@ already opens its layout in one click.
 **A department with nothing to lay out (f1, f2: Deli).** The `h2` with no Add set button, then one box
 with a 1px dashed `--wt-color-field-line` border, `--wt-radius-lg`, 14×16 padding, muted text:
 "Deli has no table-service zones, so there is nothing to lay out." followed by a link in
-`--wt-color-primary-text`, "Change how its orders start", to the Departments and zones page. (The
-mock-up runs the link into the sentence; the link stands after the sentence instead, so the sentence
-is never stitched from fragments.)
+`--wt-color-primary-text`, "Change how its orders start", to the Departments and zones page for managers.
+Viewers see the sentence alone. The approved frame runs the link into the sentence.
+The dashboard places the link after the sentence.
 
 **Phone, below about 600 pixels (f3).** The grid becomes one card per set, each a surface box with a
 1px border and `--wt-radius-lg`, 12 pixels apart:
@@ -131,8 +131,9 @@ server creates empty, shows only Name.
 **Loading (f6, left).** Under the lead line, `wt-placeholder` shapes standing in for one department:
 a heading bar and a grid of three zone rows by two set columns, in the grid's own box.
 
-**Read failure (f6, right).** A `wt-notice` in its error tone, as that primitive draws it, under the lead line: "Floor plans could not be loaded. Waitron keeps trying by itself."
-with a small secondary "Try now" button at its end that rereads at once.
+**Read failure (f6, right).** A persistent `wt-notice` with `role="alert"`, in a red box with a
+warning icon under the lead line. It says "Floor plans could not be loaded." and has a small
+secondary "Try now" button that rereads at once.
 
 ## 4. What changes
 
@@ -142,11 +143,12 @@ with a small secondary "Try now" button at its end that rereads at once.
 `hide-tree-spacer` and `--tree-arrow-width` overrides, `viewKey` and "Customise columns"). Each
 department section is the page's own table markup, with a proper `<table>` (column headers `th scope="col"`,
 zone names `th scope="row"`) so a screen reader hears "Dining room, Summer terrace, 6 on the plan, 2
-spare". Each cell link's accessible name names department, zone and set ("Restaurant and bar,
+spare". Each manager's cell link names department, zone and set ("Restaurant and bar,
 Dining room, Summer terrace: 6 on the plan, 2 spare"), and each set's menu is labelled
 "{set}, {department}: Actions", so two "Standard" sets are told apart. Below the phone width the same
 data renders as the cards in §3; one render, chosen by a container query on the page, not two
-copies kept in step by hand.
+copies kept in step by hand. Viewers see plain counts and period chips. The lead’s Periods link
+opens the list for both viewers and managers.
 
 The departments-and-zones spec (`2026-11-29-departments-and-zones-design.md` §4a) has Floor plans drop
 its `--tree-arrow-width` and `tree-cell` overrides. Whichever lands second takes care of that: if
@@ -155,8 +157,8 @@ this lands first, the shared-table change has nothing left to remove here.
 ### 4b. The periods row
 
 The chips list every period of the department that uses the set, as today's `usedBy` does: those whose
-own set is this one, and, for the default set, those with none of their own. Every chip links to the
-period's page (the same address a Periods row opens). No chip shows which of the two it is (§2.4).
+own set is this one, and, for the default set, those with none of their own. For managers, every chip links to
+the period's page (the same address a Periods row opens). All chips use the same styling (§2.4).
 
 ### 4c. Make default asks first
 
@@ -201,8 +203,10 @@ English, then Spanish. Existing keys are reworded in place; new ones are added b
 | --- | --- | --- |
 | Lead line | A floor plan set is one way of arranging a department's tables, such as a summer layout with the terrace open. Each period uses its department's default set unless you choose another for it on Periods. | Un conjunto de planos es una forma de colocar las mesas de un departamento, como una distribución de verano con la terraza abierta. Cada periodo usa el conjunto predeterminado de su departamento, salvo que elijas otro para él en Periodos. |
 | Help bubble | Each cell is one zone in one set: open it to place that zone's tables. Every set shares the same tables; a table a set does not place is spare. | Cada celda es una zona en un conjunto: ábrela para colocar las mesas de esa zona. Todos los conjuntos comparten las mismas mesas; una mesa que un conjunto no coloca queda de reserva. |
+| Help button label | About floor plan sets | Sobre los conjuntos de planos de sala |
 | Add set | Add set | Añadir conjunto |
 | Zone header | Zone | Zona |
+| Zone with tables, none placed | None on the plan | Ninguna en el plano |
 | Periods row | Periods | Periodos |
 | Nothing to lay out | {department} has no table-service zones, so there is nothing to lay out. | {department} no tiene zonas con servicio en mesa, así que no hay nada que colocar. |
 | Its link | Change how its orders start | Cambiar cómo empiezan sus pedidos |
@@ -217,14 +221,13 @@ English, then Spanish. Existing keys are reworded in place; new ones are added b
 | Its hint | Every set shares the same tables. You move them around in the new set afterwards. | Todos los conjuntos comparten las mismas mesas. Después las mueves en el conjunto nuevo. |
 | Name placeholder | For example, Summer terrace | Por ejemplo, Terraza de verano |
 | Rename heading | Rename {set} in {department} | Renombrar {set} en {department} |
-| Read failure | Floor plans could not be loaded. Waitron keeps trying by itself. | No se pudieron cargar los planos de sala. Waitron sigue intentándolo. |
+| Read failure | Floor plans could not be loaded. | No se pudieron cargar los planos de sala. |
 | Try now | Try now | Reintentar ahora |
 
-`floor_plans.column.set_zone`, `floor_plans.column.used_by`, `floor_plans.column.tables`,
-`floor_plans.no_sets` (replaced by the grid's empty state below) and `floor_plans.add_heading` go
-once nothing reads them. A department with table-service zones and no set yet shows, in place of its
-grid, a muted box like the nothing-to-lay-out one: "No sets yet. Add one to place this department's
-tables." / "Todavía no hay conjuntos. Añade uno para colocar las mesas de este departamento."
+`floor_plans.column.set_zone`, `floor_plans.column.used_by`, `floor_plans.column.tables` and
+`floor_plans.add_heading` go once nothing reads them. A department with table-service zones and no set yet
+shows a muted box in place of the grid. Managers see "No sets yet. Add one to place this
+department's tables." / "Todavía no hay conjuntos. Añade uno para colocar las mesas de este departamento."
 
 Lists of periods use the dashboard's existing list joiner ("Bar and Lunch", "Bar y Lunch").
 
@@ -257,8 +260,9 @@ landing.
    row, with the counts and the spare text; a cell link goes to `layoutPath(set, zone)` with its
    `back`; the chips link to their periods; a department with no table-service zone shows the box and
    is not offered by Add set, while one with zones but no tables keeps its grid; placeholders while
-   loading; the notice and Try now on a failed read, cleared on recovery; read-only shows no Add set
-   and no menus but keeps the links; the phone cards at 390 with no sideways scroll (measured
+   loading; the notice stays during Try now, which rereads, and recovery clears just the read error; the
+   watch tests retry after a failed read while connected; viewers see plain values and have the link
+   to the Periods list; the phone cards at 390 with no sideways scroll (measured
    `scrollWidth`). Axe tests in both themes for loaded, loading, failed and nothing-to-lay-out.
 2. **Make default, Add set and the menus (§4c, §4e, §4f, their strings).** Tests: Make default with
    followers opens the dialog naming them and the others, and saves only on confirm; with none it saves

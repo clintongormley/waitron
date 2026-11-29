@@ -1,6 +1,7 @@
 import { currentLocale } from "@waitron/dashboard-kit";
 
 export const GUIDE_LINKS = {
+  "floor-plans": { page: "table-service", section: "floor-plan-sets" },
   "opening-hours": { page: "opening-hours", section: "select-days" },
 } as const;
 

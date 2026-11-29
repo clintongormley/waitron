@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "vitest";
+import { page } from "vitest/browser";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { cleanup } from "@waitron/ui/src/test-helpers.js";
 import { mountThemed, expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
@@ -13,30 +14,43 @@ afterEach(() => {
 });
 
 async function mount(state: string, theme: "light" | "dark") {
+  await page.viewport(state === "phone" ? 390 : 1200, 900);
   const wrapper = await mountThemed("<div></div>", theme);
   const screen = document.createElement("dashboard-floor-plans-screen") as FloorPlansScreen;
   screen.api = new VenueServiceApi((async () => {
+    if (state === "loading") return new Promise<never>(() => {});
     if (state === "load-failed") throw new Error("offline");
-    return state === "empty" ? { departments: [] } : casaMarina();
+    if (state === "empty") return { departments: [] };
+    const model = casaMarina();
+    if (state === "no-table-service") model.departments[2]!.zones = [];
+    return model;
   }) as DashboardRequest);
   screen.readOnly = state === "viewer";
   wrapper.append(screen);
-  const done = {
-    "load-failed": "[data-test=read-error]",
-    empty: "[data-test=no-departments]",
-  }[state];
-  if (done) await expect.poll(() => screen.shadowRoot!.querySelector(done)).not.toBeNull();
-  else {
-    await expect.poll(() => screen.shadowRoot!.querySelector("wt-data-table")).not.toBeNull();
-    const table = screen.shadowRoot!.querySelector("wt-data-table")!;
-    await expect.poll(() => table.shadowRoot!.querySelector("[part~=zone-link]")).not.toBeNull();
-  }
+  const done =
+    {
+      "load-failed": "[data-test=read-error]",
+      empty: "[data-test=no-departments]",
+      loading: "wt-placeholder",
+      phone: "h3",
+      "no-table-service": 'a[href="/venue-operations/department/deli"]',
+    }[state] ?? "table";
+  await expect.poll(() => screen.shadowRoot!.querySelector(done)).not.toBeNull();
   await screen.updateComplete;
   return wrapper;
 }
 
 describe.each(["light", "dark"] as const)("Floor plans (%s)", (theme) => {
-  test.each(["list", "viewer", "empty", "load-failed", "spanish"])("%s", async (state) => {
+  test.each([
+    "list",
+    "viewer",
+    "empty",
+    "load-failed",
+    "loading",
+    "phone",
+    "no-table-service",
+    "spanish",
+  ])("%s", async (state) => {
     if (state === "spanish") setLocale("es");
     const host = await mount(state, theme);
     await expectNoA11yViolations(host);

@@ -151,6 +151,27 @@ it("a held-back read after a failure does not count as the recovery", async () =
   expect(recovered).toHaveBeenCalledTimes(1);
 });
 
+it("rereads a connected floor plan watch after a failed read", async () => {
+  const live = new LiveData();
+  live.setConnected(true);
+  const watches = new ModelWatches(live);
+  const { reads, load } = heldLoad<string>();
+  const apply = vi.fn();
+  const failed = vi.fn();
+  const recovered = vi.fn();
+  detaches.push(
+    watches.watch("venue-service:floor-plan-sets", ["rows"], load, apply, failed, recovered),
+  );
+  await expect.poll(() => reads.length).toBe(1);
+  reads[0]!.reject(new Error("down"));
+  await expect.poll(() => failed.mock.calls.length).toBe(1);
+  watches.reread(["rows"]);
+  await expect.poll(() => reads.length).toBe(2);
+  reads[1]!.resolve("fresh");
+  await expect.poll(() => apply.mock.calls).toEqual([["fresh"]]);
+  expect(recovered).toHaveBeenCalledTimes(1);
+});
+
 it("with live data, a watch attached after a write is held back from a read that started before it", async () => {
   const watches = new ModelWatches(new LiveData());
   const { reads, load } = heldLoad<string>();

@@ -1093,6 +1093,17 @@ Cuando unes mesas para sentar a clientes, **Unir con…** deja fuera cualquier m
 Si un pedido sin enviar impide unir mesas desde el mapa, elige **Tomar el pedido** en cada cuenta
 indicada. Cierra el aviso y vuelve a arrastrar la mesa o a elegir **Unir con…**.
 
+## Conjuntos de planos de sala {#floor-plan-sets}
+
+Abre **Planos de sala** en el panel para distribuir las mismas mesas según el servicio. Por
+ejemplo, puedes dejar la terraza libre en el conjunto Estándar y abrirla en el conjunto Terraza de
+verano. Elige una zona dentro de un conjunto para colocar sus mesas. Las que dejes fuera del plano
+quedan de reserva.
+
+Elige **Añadir conjunto** junto al departamento y abre cada zona que quieras organizar. Cada
+periodo usa el conjunto predeterminado de su departamento, salvo que elijas otro en **Periodos**.
+Selecciona el nombre de un periodo en un conjunto para abrirlo.
+
 ## Restablecer una zona al plano de hoy {#zone-reset}
 
 Cuando empieza el siguiente servicio, el mapa coloca las mesas libres según el plano de ese
