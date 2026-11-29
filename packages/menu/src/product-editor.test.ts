@@ -521,7 +521,7 @@ describe("a product's and a variant's takeaway VAT rate", () => {
         save(variantId, { ...opened, takeawayVatRate: null, takeawayVatRateWas: "21.00" }, nextDay),
       ).rejects.toMatchObject({
         code: "product.takeaway_vat_history",
-        params: { productId: variantId, reason: "sold_at_own_rate", productRate: "10.00" },
+        params: { productId: variantId, reason: "own_rate_before_today", productRate: "10.00" },
       });
       expect(await ownRows(variantId)).toEqual([
         { startsOn: null, rate: 1000 },

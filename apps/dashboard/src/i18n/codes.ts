@@ -2145,9 +2145,9 @@ const TAKEAWAY_VAT_WORDS: Readonly<Record<string, { en: string; es: string }>> =
     en: "Its takeaway VAT changed to its product's rate while you were editing. Save again to use your choice from today.",
     es: "Su IVA para llevar pasó a ser el de su producto mientras lo editabas. Guarda de nuevo para aplicar tu elección desde hoy.",
   },
-  sold_at_own_rate: {
-    en: "This variant has sold at its own rate before today, so it keeps a rate of its own. Choose {rate} to match its product from today; it will not follow the product's later changes.",
-    es: "Esta variante se ha vendido antes de hoy con su propio IVA, así que conserva un IVA propio. Elige {rate} para igualarlo al de su producto desde hoy; no seguirá los cambios posteriores del producto.",
+  own_rate_before_today: {
+    en: "This variant had a takeaway VAT rate of its own before today, so it keeps one. Choose {rate} to match its product from today; it will not follow the product's later changes.",
+    es: "Esta variante tenía un IVA para llevar propio antes de hoy, así que lo conserva. Elige {rate} para igualarlo al de su producto desde hoy; no seguirá los cambios posteriores del producto.",
   },
   scheduled_changes: {
     en: "This variant has takeaway VAT changes scheduled, so it keeps a rate of its own.",
@@ -2206,8 +2206,8 @@ export function codeMessage(
     if (params.rate === null) return takeawayVatWords("changed_to_product", locale);
   }
   if (code === "product.takeaway_vat_history") {
-    if (params?.reason === "sold_at_own_rate" && typeof params.productRate === "string")
-      return takeawayVatWords("sold_at_own_rate", locale, params.productRate);
+    if (params?.reason === "own_rate_before_today" && typeof params.productRate === "string")
+      return takeawayVatWords("own_rate_before_today", locale, params.productRate);
     if (params?.reason === "scheduled_changes")
       return takeawayVatWords("scheduled_changes", locale);
   }

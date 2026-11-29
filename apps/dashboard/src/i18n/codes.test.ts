@@ -1524,8 +1524,8 @@ it("words each takeaway VAT refusal's rate and reason in Spanish", () => {
   expect(codeMessage("product.takeaway_vat_changed", "es", { rate: null })).toBe(
     "Su IVA para llevar pasó a ser el de su producto mientras lo editabas. Guarda de nuevo para aplicar tu elección desde hoy.",
   );
-  expect(codeMessage("product.takeaway_vat_history", "es", history("sold_at_own_rate"))).toBe(
-    "Esta variante se ha vendido antes de hoy con su propio IVA, así que conserva un IVA propio. Elige 10 % para igualarlo al de su producto desde hoy; no seguirá los cambios posteriores del producto.",
+  expect(codeMessage("product.takeaway_vat_history", "es", history("own_rate_before_today"))).toBe(
+    "Esta variante tenía un IVA para llevar propio antes de hoy, así que lo conserva. Elige 10 % para igualarlo al de su producto desde hoy; no seguirá los cambios posteriores del producto.",
   );
   expect(codeMessage("product.takeaway_vat_history", "es", history("scheduled_changes"))).toBe(
     "Esta variante tiene cambios de IVA para llevar programados, así que conserva un IVA propio.",

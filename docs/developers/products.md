@@ -205,7 +205,7 @@ days stay, and a rate equal to the one in force the day before removes that day'
 writing one. A meal whose day is the save's day takes the new rate, open orders included. A
 variant with no rows of its own first copies its product's rows that start before that day; going
 back to its product's rate (`followParentTakeawayVatRate`) deletes its rows, and is refused
-`product.takeaway_vat_history` when its own rate differed on an earlier day (`sold_at_own_rate`) or
+`product.takeaway_vat_history` when its own rate differed on an earlier day (`own_rate_before_today`) or
 it has a row after that day (`scheduled_changes`). The save sends back the rate the editor read
 (`takeawayVatRateWas`, read on updates only): a field still at that rate, or at today's, writes
 nothing; a change made when that rate is missing or no longer today's is refused

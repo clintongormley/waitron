@@ -218,8 +218,8 @@ describe("a variant that cannot go back to its product's rate", () => {
   it.each([
     [
       "en-GB",
-      "sold_at_own_rate",
-      "This variant has sold at its own rate before today, so it keeps a rate of its own. Choose 10% to match its product from today; it will not follow the product's later changes.",
+      "own_rate_before_today",
+      "This variant had a takeaway VAT rate of its own before today, so it keeps one. Choose 10% to match its product from today; it will not follow the product's later changes.",
     ],
     [
       "en-GB",
@@ -228,8 +228,8 @@ describe("a variant that cannot go back to its product's rate", () => {
     ],
     [
       "es-ES",
-      "sold_at_own_rate",
-      codeMessage("product.takeaway_vat_history", "es-ES", history("sold_at_own_rate").params),
+      "own_rate_before_today",
+      codeMessage("product.takeaway_vat_history", "es-ES", history("own_rate_before_today").params),
     ],
     [
       "es-ES",

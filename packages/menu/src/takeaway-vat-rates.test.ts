@@ -344,7 +344,7 @@ describe("followParentTakeawayVatRate", () => {
     expect(await rowsOf(variant)).toEqual([]);
   });
 
-  it("refuses once the variant has sold at its own rate on an earlier day, rows unchanged", async () => {
+  it("refuses once the variant's own rate differed from its parent's on an earlier day, rows unchanged", async () => {
     const { variant } = await variantAtOwnRate();
     const left = await app(async (tx) => {
       await expect(followParentTakeawayVatRate(tx, variant, WEDNESDAY)).rejects.toMatchObject({
@@ -352,7 +352,7 @@ describe("followParentTakeawayVatRate", () => {
         params: {
           productId: variant,
           field: "takeawayVatRate",
-          reason: "sold_at_own_rate",
+          reason: "own_rate_before_today",
           productRate: "4.00",
         },
       });
@@ -376,7 +376,7 @@ describe("followParentTakeawayVatRate", () => {
       app((tx) => followParentTakeawayVatRate(tx, variant, WEDNESDAY)),
     ).rejects.toMatchObject({
       code: "product.takeaway_vat_history",
-      params: { reason: "sold_at_own_rate", productRate: "10.00" },
+      params: { reason: "own_rate_before_today", productRate: "10.00" },
     });
   });
 

@@ -7342,7 +7342,7 @@ describe("the product editor's save of a takeaway rate", () => {
     });
   });
 
-  it("answers 409 product.takeaway_vat_history for a variant that sold at its own rate", async () => {
+  it("answers 409 product.takeaway_vat_history for a variant whose own rate differed on an earlier day", async () => {
     const variantId = (await createProduct()).variants[0]!.id;
     const opened = await readEditor(variantId);
     expect(
@@ -7363,7 +7363,7 @@ describe("the product editor's save of a takeaway rate", () => {
         params: {
           productId: variantId,
           field: "takeawayVatRate",
-          reason: "sold_at_own_rate",
+          reason: "own_rate_before_today",
           productRate: "21.00",
         },
       },

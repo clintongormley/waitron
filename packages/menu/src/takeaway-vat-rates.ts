@@ -167,7 +167,7 @@ export async function setTakeawayVatRateFrom(
 /**
  * The variant follows its parent's rate again: its rows go. Refused as
  * `product.takeaway_vat_history` when that would change the rate of a day before `day`
- * (`sold_at_own_rate`) or drop a row starting after it (`scheduled_changes`). Refused as
+ * (`own_rate_before_today`) or drop a row starting after it (`scheduled_changes`). Refused as
  * `product.invalid` when `day` is not on the calendar (`takeawayVatFrom`) or the parent has no rate
  * to follow (`takeawayVatRate`).
  */
@@ -187,7 +187,7 @@ export async function followParentTakeawayVatRate(
     parent.map((row) => ({ from: row.startsOn, rate: basisPointsToDecimal(row.rate) })),
     day,
   );
-  const refuse = (reason: "sold_at_own_rate" | "scheduled_changes") =>
+  const refuse = (reason: "own_rate_before_today" | "scheduled_changes") =>
     new AppError("product.takeaway_vat_history", {
       productId: variantId,
       field: "takeawayVatRate",
@@ -200,7 +200,7 @@ export async function followParentTakeawayVatRate(
   const differs =
     own[0]!.rate !== parent[0]!.rate ||
     earlierStarts.some((start) => rateAt(own, start) !== rateAt(parent, start));
-  if (differs) throw refuse("sold_at_own_rate");
+  if (differs) throw refuse("own_rate_before_today");
   if (own.some((row) => row.startsOn !== null && row.startsOn > day)) {
     throw refuse("scheduled_changes");
   }

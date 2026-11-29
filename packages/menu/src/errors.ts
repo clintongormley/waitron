@@ -183,12 +183,12 @@ declare module "@waitron/shared" {
     "product.not_found": { productId: string; field?: string };
     "product.deleted": { productId: string; field?: string };
     /** A variant cannot follow its product's takeaway rate again: that would change the rate of
-     * a day before today (`sold_at_own_rate`) or drop a change it has scheduled after today
+     * a day before today (`own_rate_before_today`) or drop a change it has scheduled after today
      * (`scheduled_changes`). `productRate` is its product's rate today. */
     "product.takeaway_vat_history": {
       productId: string;
       field: "takeawayVatRate";
-      reason: "sold_at_own_rate" | "scheduled_changes";
+      reason: "own_rate_before_today" | "scheduled_changes";
       productRate: string;
     };
     /** An editor save changed the takeaway rate, but the rate it read is missing or is no longer
