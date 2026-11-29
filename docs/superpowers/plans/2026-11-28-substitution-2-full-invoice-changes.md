@@ -36,7 +36,19 @@ unlanded branches name the branch and its head.
 `457a965`, `cases=part-a`, exit 0).** A1 (an F1 credited to zero, R4 "I"), A2 (the same as an R1 "I"),
 A3 (one dish credited, R1 "I", then the rest, R4 "I") and A4 (an R1 "S" one dish lower, then an R4 "I"
 to zero naming that restatement): every record `Correcto`, and each found once, `Correcto`, on lookup.
-Part B has not run: it waits for a second test customer (the owner's secret).
+
+**PR 0's answers, part B (AEAT's test service, 2026-11-29 20:10–20:32 UTC, run
+[46304877213](https://github.com/waitron-io/verifactu/actions/runs/46304877213) on verifactu `main`
+`81fa433`, all cases, exit 1).** Part A's cases ran again and were all `Correcto`. B2 (an R4 "S" with
+`Destinatarios` identical to the F1's), B4's R1 "S", and B5 (A1's pair, then an F1 to customer B
+with `FechaOperacion` the day before) were `Correcto`, each found once on lookup. **B1's R4 "S", B3's R1 "S" and
+B4's R4 "S" were refused, `Incorrecto` with `CodigoErrorRegistro` 1239:** "Error en el bloque
+Destinatario.. El NIF no está identificado en el censo de la AEAT.. NIF:[identity].
+NOMBRE_RAZON:Renamed Customer SL." Lookup found none of the three. Those three are the records that sent customer A's tax number
+under the made-up name "Renamed Customer SL"; the same tax number under its registered name was
+`Correcto` in the same run (each case's F1, B2, B4's R1 "S"). So AEAT checks a recipient's name
+against its tax number, and these cases do not show whether an R4 or R1 "S" that corrects a name
+to the registered one is accepted. PR 4 and PR 7, which B1, B3 and B4 gate, wait for the watcher.
 
 **Words.** A *receipt* is a simplified invoice (AEAT's F2). A *full invoice* names the customer (F1).
 A *corrective* is a new invoice correcting an earlier one: R1 for art. 80 causes (money back,
