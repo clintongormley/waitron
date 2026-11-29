@@ -3552,7 +3552,7 @@ test("the search box and filter dropdown paint from the theme tokens", async () 
   host.style.setProperty("--wt-color-surface", "rgb(7, 8, 9)");
   host.style.setProperty("--wt-color-text", "rgb(10, 11, 12)");
   host.style.setProperty("--wt-color-field-fill", "rgb(13, 14, 15)");
-  host.style.setProperty("--wt-color-field-line", "rgb(16, 17, 18)");
+  host.style.setProperty("--wt-color-field-underline", "rgb(16, 17, 18)");
   host.style.setProperty("--wt-color-field-value", "rgb(19, 20, 21)");
   const search = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
   const filter = el.shadowRoot!.querySelector<WtCombobox>('wt-combobox[data-filter="status"]')!;
