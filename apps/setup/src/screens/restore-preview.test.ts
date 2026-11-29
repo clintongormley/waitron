@@ -313,7 +313,7 @@ it.each([
 });
 
 it.each(["en-GB", "es-ES"])(
-  "explains capacity when reviewing an uploaded backup (%s)",
+  "explains capacity when reviewing a backup file (%s)",
   async (locale) => {
     setLocale(locale);
     const { el } = await mount(async () =>
@@ -330,7 +330,7 @@ it.each(["en-GB", "es-ES"])(
     expect(child(el)!.shadowRoot!.querySelector("[data-test=selected-copy]")).toBeNull();
   },
 );
-it("explains an interrupted review upload and keeps the selected file for retry", async () => {
+it("explains an interrupted review and keeps the selected file for retry", async () => {
   const { el } = await mount(async () => new Response("Request Timeout", { status: 408 }));
   await fill(el);
   review(el);

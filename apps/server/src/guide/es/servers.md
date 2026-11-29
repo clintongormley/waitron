@@ -145,8 +145,9 @@ Mantén la página abierta mientras se reinicia y revisa **Copia de seguridad se
 última venta o pedido antes de elegir **Seguir**. Elige una copia hecha después de que este
 servidor de reserva se uniera a su principal actual.
 
-Si la página indica que falta espacio temporal, libera espacio en el disco del servidor de
-reserva antes de volver a elegir la copia de seguridad.
+Si la página indica que el servidor no puede copiar o abrir la copia dentro de sus límites de
+tamaño y espacio libre, libera espacio en el disco del servidor de reserva antes de volver a
+elegir la copia de seguridad.
 
 En **Listo para cambiar**, marca las tres declaraciones y explica por qué haces el cambio. Elige **Cambiar a este servidor**. La página **Cambiando a este servidor** comprueba entonces la hora de este
 servidor e inicia el local por sí sola; mantén la página abierta mientras se reinicia el servidor.

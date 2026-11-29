@@ -131,8 +131,8 @@ that master key or choose its recovery pack, then select **Use this backup** aga
 check **Selected backup** and its latest sale or order before you choose **Proceed**. Choose a
 backup made after this spare joined its current main box.
 
-If the page reports too little temporary space, free disk space on the spare before choosing
-the backup again.
+If the page says the box cannot copy or open the backup within its size and free-space limits,
+free disk space on the spare before choosing the backup again.
 
 On **Ready to switch**, tick all three statements and say why you are switching. Choose **Switch to this box**. **Switching to this box** then checks this box's time and starts the
 venue by itself; keep the page open while this box restarts. Only if this box cannot check its time

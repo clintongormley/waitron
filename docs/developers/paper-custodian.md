@@ -29,6 +29,10 @@
 > `nodeRecoverySecret` only when the copy needs a different master key; the `restore` command
 > takes it in `WAITRON_MASTER_KEY` or `--master-key-file`.
 
+> **2026-11-29, A1323 PR 4e-1:** setup's Restore from backup and the emergency switch send
+> `file: {drive, path}`, naming a backup file on a USB drive plugged into the box, in a JSON body
+> in place of the `artifact` upload; the box still takes the multipart form until PR 4e-2.
+
 > **2026-11-24, A1323 PR 2c:** the node recovery pack (Backups → Create pack) and the custodian's
 > `sign-register` command, whose output only that pack read, were removed.
 

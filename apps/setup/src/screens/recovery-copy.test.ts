@@ -84,7 +84,7 @@ async function mounted(
 const at = (calls: { path: string; init: RequestInit }[], path: string) =>
   calls.filter((call) => call.path === path);
 
-it("uploads the backup once and sends every clock and selection request as small JSON", async () => {
+it("stages the backup once and sends every clock and selection request as small JSON", async () => {
   const { calls, prepare } = await mounted();
   await prepare()(request());
   await prepare()({ ...request(), proposal: { action: "compare-clocks", browser: {} } });
@@ -173,7 +173,7 @@ it.each([
   expect(fields.at(-1)).toBe("file");
 });
 
-it("stages again after a refused upload", async () => {
+it("stages again after a refused staging request", async () => {
   const { calls, prepare } = await mounted((attempt) =>
     attempt === 0
       ? new Response(JSON.stringify({ error: { code: "setup.restore_failed" } }), { status: 500 })
@@ -192,7 +192,7 @@ const sentIds = (calls: { path: string; init: RequestInit }[]) =>
     ({ init }) => JSON.parse(init.body as string).source.stagedId as string,
   );
 
-it("uploads again under the same restore event when the box no longer holds the staged copy", async () => {
+it("stages again under the same restore event when the box no longer holds the staged copy", async () => {
   const lost = new Set<string>();
   const { calls, prepare } = await mounted(undefined, (stagedId) =>
     lost.has(stagedId) ? refusedStaged("restore.staged_copy_missing") : undefined,
@@ -208,7 +208,7 @@ it("uploads again under the same restore event when the box no longer holds the 
   expect(at(calls, "/setup-api/recovery/stage/discard")).toHaveLength(0);
 });
 
-it("stops, without uploading again, once another restore page's upload replaced its copy", async () => {
+it("stops, without staging again, once another restore page's staged copy replaced its copy", async () => {
   const replaced = new Set<string>();
   const { calls, prepare } = await mounted(undefined, (stagedId) =>
     replaced.has(stagedId)
@@ -222,7 +222,7 @@ it("stops, without uploading again, once another restore page's upload replaced 
   expect(at(calls, "/setup-api/recovery/stage")).toHaveLength(1);
 });
 
-it("asks once more at most when the copy it uploaded again is missing too", async () => {
+it("asks once more at most when the copy it staged again is missing too", async () => {
   const { calls, prepare } = await mounted(undefined, () =>
     refusedStaged("restore.staged_copy_missing"),
   );
@@ -256,7 +256,7 @@ it("sends nothing once the chosen copy has changed before a clock request", asyn
   expect(at(calls, "/setup-api/recovery/preparation")).toHaveLength(0);
 });
 
-it("sends no clock request for a copy whose upload finished after the choice changed, and removes it from the box", async () => {
+it("sends no clock request for a copy whose staging finished after the choice changed, and removes it from the box", async () => {
   const upload = deferred<Response>();
   const { el, calls, prepare } = await mounted(() => upload.promise);
   const pending = prepare()(request());
@@ -281,7 +281,7 @@ it("drops a clock answer that arrives after the choice changed, and removes the 
   await vi.waitFor(() => expect(discarded(calls)).toEqual([stagedIds[0]]));
 });
 
-it("asks the box to remove nothing when an upload abandoned by a changed choice is refused", async () => {
+it("asks the box to remove nothing when a staging request abandoned by a changed choice is refused", async () => {
   const upload = deferred<Response>();
   const unhandled: unknown[] = [];
   const record = (event: PromiseRejectionEvent) => unhandled.push(event.reason);
@@ -341,7 +341,7 @@ it("still removes a newer event's copy when an older event's copy is reported mi
   await vi.waitFor(() => expect(discarded(calls)).toEqual([stagedIds[0], stagedIds[1]]));
 });
 
-it("keeps a newer event's copy when an older event's upload is refused after it", async () => {
+it("keeps a newer event's copy when an older event's staging request is refused after it", async () => {
   const upload = deferred<Response>();
   const { calls, prepare } = await mounted((call) => (call === 0 ? upload.promise : undefined));
   const older = prepare()(request("event-1"));
@@ -422,7 +422,7 @@ it.each([
   },
 );
 
-it("explains an interrupted staging upload and clears the message after retry", async () => {
+it("explains an interrupted staging request and clears the message after retry", async () => {
   const { el, prepare } = await mounted((attempt) =>
     attempt === 0 ? new Response("Request Timeout", { status: 408 }) : undefined,
   );

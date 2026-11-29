@@ -73,7 +73,7 @@ check, that copy replaces the first, and the older page stops working until the 
 (`apps/server/src/hour-recovery-staged.test.ts`, "lets the newest restore event's checked upload
 replace the copy"). If the box restarts while the page is open, or the copy goes unused for an
 hour, the page's next clock step sends the file again by itself under the same restore
-(`apps/setup/src/screens/recovery-copy.test.ts`, "uploads again under the same restore event when
+(`apps/setup/src/screens/recovery-copy.test.ts`, "stages again under the same restore event when
 the box no longer holds the staged copy").
 
 Confirm that the former seller is stopped and no parallel recovery is underway. Selecting a

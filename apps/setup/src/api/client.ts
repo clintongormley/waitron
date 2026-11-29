@@ -764,11 +764,11 @@ export class SetupApi {
     return response.json() as Promise<unknown>;
   }
 
-  /** Checks the backup once on the box, so the clock requests that follow carry only its id. */
   listRestoreDrives(): Promise<DriveBackupList> {
     return this.#request("/setup-api/recovery/drives", "POST", {});
   }
 
+  /** Checks the backup once on the box, so the clock requests that follow carry only its id. */
   async stageRecovery(
     file: DriveFileChoice,
     masterKey: string,
