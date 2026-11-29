@@ -94,3 +94,29 @@ export async function checkCustomItemApproval(
     },
   };
 }
+
+/**
+ * The confirmation for a payment whose submission is already recorded: its retry is answered before
+ * any write, so the approver's permission is not asked again, but a wrong PIN still counts towards
+ * the limit, as a late dish's does. Asked anyway, it refuses.
+ */
+export async function recordedCustomItemApproval(
+  db: Database,
+  session: { sessionId: string; personId: string; deviceId: string },
+  pinThrottle: PinThrottle,
+  parsed: ParsedCustomItemApproval | undefined,
+): Promise<CustomItemConfirmation> {
+  const toCheck = await overrideToCheck(
+    db,
+    { sessionId: session.sessionId, permission: PERMISSION },
+    parsed?.override,
+  );
+  if (toCheck !== undefined) {
+    const attempts = overridePinAttempts(pinThrottle, session.deviceId);
+    await withPinCheckAhead(db, toCheck, attempts, async (checked) => {
+      if (checked?.matches === false)
+        attempts.throttle.recordFailure(attempts.slot, toCheck.personId);
+    });
+  }
+  return { confirm: () => Promise.reject(notPermitted()) };
+}

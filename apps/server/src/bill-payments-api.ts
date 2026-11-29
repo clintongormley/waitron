@@ -10,7 +10,12 @@ import { readRawJsonBody, requireString, requireUuidParam } from "@waitron/serve
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
 import { requireDining } from "./order-dining.js";
 import { invalid, MONEY, ZERO } from "./bill-allocation.js";
-import { closeZeroBill, previewBillPayment, takeBillPayment } from "./bill-payments.js";
+import {
+  closeZeroBill,
+  findSubmission,
+  previewBillPayment,
+  takeBillPayment,
+} from "./bill-payments.js";
 import { takeReaderBillPayment, type ReaderBillPaymentDeps } from "./bill-reader-payment.js";
 import { getBillBalance } from "./bill-balance.js";
 import type {
@@ -50,7 +55,11 @@ import { requestCfg } from "./request-config.js";
 import { assertRequestDevice, isUuid, requireSession } from "./till-session.js";
 import "./errors.js";
 import { parseLateSend, withLateSendCheck } from "./late-send.js";
-import { checkCustomItemApproval, parseCustomItemApproval } from "./custom-item-approval.js";
+import {
+  checkCustomItemApproval,
+  parseCustomItemApproval,
+  recordedCustomItemApproval,
+} from "./custom-item-approval.js";
 import type { CustomItemConfirmation } from "./custom-item.js";
 import { gateZones } from "./zone-access.js";
 import { fullDiskShaped } from "./boot-failure.js";
@@ -461,13 +470,12 @@ export function mountBillPaymentsApi(
         );
       }
       let customItemConfirmation: CustomItemConfirmation | undefined;
-      if (basket !== undefined)
-        customItemConfirmation = await checkCustomItemApproval(
-          deps.db,
-          session,
-          pinThrottle,
-          approval,
-        );
+      if (basket !== undefined) {
+        const recorded = (await findSubmission(deps.db, id, request.submissionId)).payment;
+        customItemConfirmation = await (
+          recorded === undefined ? checkCustomItemApproval : recordedCustomItemApproval
+        )(deps.db, session, pinThrottle, approval);
+      }
       if (request.entry !== "reader") {
         return c.json(
           await withLateSendCheck(deps.db, session, pinThrottle, lateSend, (late) =>

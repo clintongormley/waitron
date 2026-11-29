@@ -22,7 +22,11 @@ import {
   setDepartmentSalePolicyField,
   updateDepartment,
 } from "@waitron/venue-service";
-import { checkCustomItemApproval, parseCustomItemApproval } from "./custom-item-approval.js";
+import {
+  checkCustomItemApproval,
+  parseCustomItemApproval,
+  recordedCustomItemApproval,
+} from "./custom-item-approval.js";
 import { readBillEditState } from "./bill-editing.js";
 import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
@@ -309,6 +313,63 @@ describe("a supervisor's PIN for a custom item", () => {
     expect(await activities(v)).toHaveLength(1);
   });
 
+  it("a recorded payment's retry answers its result after the approver lost the permission", async () => {
+    const v = await staffCounter();
+    const id = randomUUID();
+    const submissionId = randomUUID();
+    const basket = { lines: [custom()], customItemApproval: approval(v.supervisor) };
+    const first = await payWalkUp(v, id, submissionId, basket);
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    await inTx(v.venue, (tx) => setBuiltInRoleForTest(tx, v.supervisor, "staff"));
+
+    const again = await payWalkUp(v, id, submissionId, basket);
+    expect([again.status, again.json]).toEqual([200, first.json]);
+    expect(await activities(v)).toHaveLength(1);
+
+    const before = orderCount(v);
+    const fresh = await payWalkUp(v, randomUUID(), randomUUID(), basket);
+    expect([fresh.status, fresh.json]).toEqual([403, notPermitted]);
+    expect(orderCount(v)).toBe(before);
+  });
+
+  it("a recorded payment's retry with a wrong PIN answers its result and counts the PIN", async () => {
+    holdThrottleClock();
+    const v = await staffCounter();
+    const id = randomUUID();
+    const submissionId = randomUUID();
+    const first = await payWalkUp(v, id, submissionId, {
+      lines: [custom()],
+      customItemApproval: approval(v.supervisor),
+    });
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    for (let i = 0; i < 4; i++) {
+      const again = await payWalkUp(v, id, submissionId, {
+        lines: [custom()],
+        customItemApproval: approval(v.supervisor, "9999"),
+      });
+      expect([again.status, again.json]).toEqual([200, first.json]);
+    }
+    expect(await activities(v)).toHaveLength(1);
+    const asked = await approve(v, v.supervisor);
+    expect([asked.status, asked.json.code]).toEqual([429, "pin.throttled"]);
+  });
+
+  it("a recorded payment's confirmation refuses if a write asks it", async () => {
+    const v = await staffCounter();
+    const session = v.venue.db.all<{ id: string; device_id: string }>(
+      sql`select id, device_id from till_sessions where person_id = ${v.venue.operatorId} and ended_at is null limit 1`,
+    )[0]!;
+    const confirmation = await recordedCustomItemApproval(
+      suite.db,
+      { sessionId: session.id, personId: v.venue.operatorId, deviceId: session.device_id },
+      createPinThrottle(),
+      parseCustomItemApproval(approval(v.supervisor)),
+    );
+    await expect(withTransaction(suite.db, (tx) => confirmation.confirm(tx))).rejects.toMatchObject(
+      notPermitted,
+    );
+  });
+
   it("the Counter's pay takes the approval inside its basket", async () => {
     const v = await staffCounter();
     const refused = await payWalkUp(v, randomUUID(), randomUUID(), { lines: [custom()] });
@@ -393,10 +454,22 @@ describe("a supervisor's PIN for a custom item", () => {
 
   it("refuses a malformed approval", async () => {
     const v = await staffCounter();
-    for (const customItemApproval of [null, "1234", [], {}, { override: "1234" }]) {
+    const before = orderCount(v);
+    for (const [customItemApproval, field] of [
+      [null, "customItemApproval"],
+      ["1234", "customItemApproval"],
+      [[], "customItemApproval"],
+      [{}, "customItemApproval"],
+      [{ override: "1234" }, "override"],
+    ] as const) {
       const { answer } = await park(v, [custom()], { customItemApproval });
-      expect(answer.status, JSON.stringify(customItemApproval)).toBe(400);
+      expect([answer.status, answer.json], JSON.stringify(customItemApproval)).toEqual([
+        400,
+        { code: "management.request_invalid", params: { field } },
+      ]);
     }
+    expect(orderCount(v)).toBe(before);
+    expect(await activities(v)).toEqual([]);
     const { answer } = await park(v, [custom()], {
       customItemApproval: { override: { personId: "x", pin: PIN } },
     });

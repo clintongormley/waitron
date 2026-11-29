@@ -16,7 +16,7 @@ import {
   withTransaction,
   workingOrders,
 } from "@waitron/db";
-import type { Transaction } from "@waitron/db";
+import type { Database, Transaction } from "@waitron/db";
 import {
   AppError,
   centsToDecimal,
@@ -232,7 +232,7 @@ export async function resultOf(
 /** What already uses `submissionId` on the bill or a bill reopened from it (design §5.1): one of
  * their payments, or a refund of one of them. */
 export async function findSubmission(
-  tx: Transaction,
+  tx: Database | Transaction,
   workingOrderId: string,
   submissionId: string,
 ): Promise<{ payment: PaymentRow | undefined; refund: RefundRow | undefined }> {
