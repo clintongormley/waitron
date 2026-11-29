@@ -296,6 +296,56 @@ it("disables Save when the manager restores the original print selection", async
   await expect.element(saveButton()).toBeDisabled();
 });
 
+it("saves the layout and keeps the side panel tick across layout changes", async () => {
+  const id = "00000000-0000-4000-8000-000000000001";
+  const { app, saveCombined } = await open(
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    true,
+    undefined,
+    [{ kind: "section", printSectionId: id, name: "Drinks", members: [] }],
+  );
+  await page.getByRole("radio", { name: "Print", exact: true }).click();
+  const layout = page.getByRole("group", { name: "Layout", exact: true });
+  const one = layout.getByRole("button", { name: "One column", exact: true });
+  const side = layout.getByRole("button", { name: "Side panel", exact: true });
+  const card = layout.getByRole("button", { name: "Card", exact: true });
+  const panel = page.getByRole("checkbox", { name: "Side panel: Drinks", exact: true });
+  await expect.element(one).toHaveAttribute("aria-pressed", "true");
+  const diagrams = [...layout.element().querySelectorAll(".layout-diagram")];
+  expect(diagrams).toHaveLength(4);
+  for (const diagram of diagrams)
+    expect(diagram.getBoundingClientRect().height).toBeGreaterThan(20);
+  await side.click();
+  await expect.element(saveButton()).toBeEnabled();
+  await panel.click();
+  await card.click();
+  await expect.element(panel).not.toBeInTheDocument();
+  await side.click();
+  await expect.element(panel).toBeChecked();
+  const include = page.getByRole("checkbox", { name: "Drinks", exact: true });
+  await include.click();
+  await expect.element(panel).toBeDisabled();
+  await include.click();
+  await saveButton().click();
+  await expect.element(saveButton()).toBeDisabled();
+  expect(saveCombined).toHaveBeenCalledExactlyOnceWith("menu", {
+    styleId: null,
+    online: { enabled: false, address: "lunch", photos: "large" },
+    print: expect.objectContaining({
+      layout: "side-panel",
+      sections: [id],
+      sidePanelSections: [id],
+    }),
+  });
+  await panel.click();
+  await expect.element(saveButton()).toBeEnabled();
+  await discardTabChanges(app);
+  await expect.element(panel).toBeChecked();
+});
+
 it("keeps the Print and Online drafts through a switch and saves them together", async () => {
   const { app, saveCombined } = await open();
   const group = page.getByRole("radiogroup", { name: "Customer menu view" });

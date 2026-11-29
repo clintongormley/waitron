@@ -227,6 +227,7 @@ export const CORE_CONFIGURATION_TRANSFER = {
             ["sections", "*"],
             ["excludedSections", "*"],
             ["pageBreakSections", "*"],
+            ["sidePanelSections", "*"],
           ],
         },
       ],

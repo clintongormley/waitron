@@ -464,8 +464,12 @@ used the old address.
 
 ## Print a published menu {#customer-menu-print}
 
-Open **Customer menu**, then **Print**. Choose the paper, orientation, photos, allergen display
-and page colour. Under **Sections**, drag the rows into print order or focus a handle and press
+Open **Customer menu**, then **Print**. Choose **One column**, **Two columns**, **Side panel**
+or **Card** under **Layout**. For a drinks list beside the dishes, choose **Side panel** and tick
+**Side panel** on the drinks row under **Sections**. Choose **Card** for a short menu or a set menu.
+
+Choose the paper, orientation, photos, allergen display and page colour.
+Under **Sections**, drag the rows into print order or focus a handle and press
 Up or Down. Untick the sections you want to leave out. Tick **New page** on an included section
 where you want a page break. Use **Outside sections** to move or leave out loose dishes and set menus.
 Choose **Save** to keep those settings with the menu.

@@ -616,6 +616,7 @@ export {
 export {
   checkedCustomerMenuPrint,
   CUSTOMER_MENU_PRINT_CHOICES,
+  CUSTOMER_MENU_PRINT_LAYOUTS,
   DEFAULT_CUSTOMER_MENU_PRINT,
   type CustomerMenuPrintPreferences,
   printSectionsFor,

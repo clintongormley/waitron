@@ -36,8 +36,10 @@ import { toDataURL } from "qrcode";
 import type { DashboardApi } from "../api/client.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
+import { menuPrintStyles } from "./menu-print-editor.js";
 
 export const menuOnlineStyles = css`
+  ${menuPrintStyles}
   .customer-menu-toolbar {
     display: flex;
     align-items: center;
@@ -345,7 +347,8 @@ function printSectionChoicesChanged(
     a.sections.length !== b.sections.length ||
     a.sections.some((id, index) => id !== b.sections[index]) ||
     differentFlags(a.excludedSections, b.excludedSections) ||
-    differentFlags(a.pageBreakSections, b.pageBreakSections)
+    differentFlags(a.pageBreakSections, b.pageBreakSections) ||
+    differentFlags(a.sidePanelSections, b.sidePanelSections)
   );
 }
 
@@ -415,6 +418,7 @@ export class MenuOnlineSave implements ReactiveController {
         draft.address !== saved.address ||
         draft.photos !== saved.photos ||
         draft.styleId !== saved.styleId ||
+        draft.print.layout !== saved.print.layout ||
         draft.print.paper !== saved.print.paper ||
         draft.print.orientation !== saved.print.orientation ||
         draft.print.photos !== saved.print.photos ||
@@ -515,17 +519,23 @@ export class MenuOnlineSave implements ReactiveController {
       const menuId = this.#menuId ?? undefined;
       const savedRows = printSectionsFor(this.printSections, saved, menuId);
       const rows = printSectionsFor(this.printSections, print, menuId);
+      const panel = new Set(print.sidePanelSections);
+      const savedPanel = new Set(saved.sidePanelSections);
       if (
         rows.every(({ id, included, newPage }, i) => {
           const original = savedRows[i]!;
           return (
-            id === original.id && included === original.included && newPage === original.newPage
+            id === original.id &&
+            included === original.included &&
+            newPage === original.newPage &&
+            panel.has(id) === savedPanel.has(id)
           );
         })
       ) {
         print.sections = saved.sections;
         print.excludedSections = saved.excludedSections;
         print.pageBreakSections = saved.pageBreakSections;
+        print.sidePanelSections = saved.sidePanelSections;
       }
     }
     this.#edit({ print });

@@ -9,14 +9,22 @@ export const CUSTOMER_MENU_PRINT_CHOICES = {
   pageColor: ["style", "white"],
 } as const;
 
+export const CUSTOMER_MENU_PRINT_LAYOUTS = [
+  "one-column",
+  "two-columns",
+  "side-panel",
+  "card",
+] as const;
+
 type PrintChoices = typeof CUSTOMER_MENU_PRINT_CHOICES;
 export type CustomerMenuPrintPreferences = {
   [K in keyof PrintChoices]: PrintChoices[K][number];
 } & {
-  layout: "one-column";
+  layout: (typeof CUSTOMER_MENU_PRINT_LAYOUTS)[number];
   sections: string[];
   excludedSections?: string[];
   pageBreakSections?: string[];
+  sidePanelSections?: string[];
 };
 
 export interface PrintSection {
@@ -80,6 +88,7 @@ export function checkedCustomerMenuPrint(value: unknown): CustomerMenuPrintPrefe
     sections,
     excludedSections,
     pageBreakSections,
+    sidePanelSections,
   } = value as Record<string, unknown>;
   const options = CUSTOMER_MENU_PRINT_CHOICES;
   if (
@@ -88,13 +97,16 @@ export function checkedCustomerMenuPrint(value: unknown): CustomerMenuPrintPrefe
     !isChoice(photos, options.photos) ||
     !isChoice(allergens, options.allergens) ||
     !isChoice(pageColor, options.pageColor) ||
-    layout !== "one-column" ||
+    !isChoice(layout, CUSTOMER_MENU_PRINT_LAYOUTS) ||
     !isSectionList(sections) ||
     (excludedSections !== undefined &&
       (!isSectionList(excludedSections) ||
         excludedSections.some((id) => !sections.includes(id)))) ||
     (pageBreakSections !== undefined &&
-      (!isSectionList(pageBreakSections) || pageBreakSections.some((id) => !sections.includes(id))))
+      (!isSectionList(pageBreakSections) ||
+        pageBreakSections.some((id) => !sections.includes(id)))) ||
+    (sidePanelSections !== undefined &&
+      (!isSectionList(sidePanelSections) || sidePanelSections.some((id) => !sections.includes(id))))
   )
     return null;
   return {
@@ -107,5 +119,6 @@ export function checkedCustomerMenuPrint(value: unknown): CustomerMenuPrintPrefe
     sections,
     ...(excludedSections !== undefined && { excludedSections }),
     ...(pageBreakSections !== undefined && { pageBreakSections }),
+    ...(sidePanelSections !== undefined && { sidePanelSections }),
   };
 }
