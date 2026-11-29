@@ -71,6 +71,7 @@ import {
   deleteSection,
 } from "./sections.js";
 import { setIncludeFolder } from "./include-folder.js";
+import { setTakeawayVatRate } from "./takeaway-vat-rates.js";
 import { readMenuStructure, type MenuStructureNode } from "./menu-structure.js";
 import { setMenuVariants, setProductVariants } from "./variants.js";
 import { writeProductModifiers } from "./product-modifiers.js";
@@ -680,10 +681,7 @@ describe("menuDocumentHash", () => {
       "the extra's ordering",
       (tx, f) => updateProduct(tx, f.extraLemon, { ordering: "not_sold_separately" }),
     ],
-    [
-      "the dish's takeaway VAT rate",
-      (tx, f) => updateProduct(tx, f.lemonade, { takeawayVatRate: "0.00" }),
-    ],
+    ["the dish's takeaway VAT rate", (tx, f) => setTakeawayVatRate(tx, f.lemonade, "0.00")],
   ];
 
   it.each(unchanged)("does not move when %s changes", async (_, change) => {
@@ -1931,9 +1929,9 @@ describe("diffMenuDocuments", () => {
     const f = await menusFixture(fx.db);
     const live = await build(f.dinner);
     await app(async (tx) => {
-      await updateProduct(tx, f.lemonade, { takeawayVatRate: "0.00" });
-      await updateProduct(tx, f.large, { takeawayVatRate: "21.00" });
-      await updateProduct(tx, f.extraLemon, { takeawayVatRate: "21.00" });
+      await setTakeawayVatRate(tx, f.lemonade, "0.00");
+      await setTakeawayVatRate(tx, f.large, "21.00");
+      await setTakeawayVatRate(tx, f.extraLemon, "21.00");
     });
     expect(changeBodies(diffMenuDocuments(live, await build(f.dinner)))).toEqual([]);
   });
