@@ -8,7 +8,8 @@ import {
   menusHolding,
   readMenuSettings,
   readVenueVatRates,
-  dineInVatRateAt,
+  dineInVatRateOn,
+  venueDateAt,
   saveMenuDefaultColor,
   type MenuDefaults,
   readMenuHome,
@@ -77,13 +78,18 @@ async function readMenuSettingsAnswer(
     takeawayVatToday: string | null;
   }
 > {
+  const reading = clock.now();
   const rates = await readVenueVatRates(tx);
+  const today = await takeawayVatToday(tx, { now: () => reading });
   return {
     ...(await readMenuSettings(tx, rates)),
     takeawayVat: await VENUE_SERVICE.venueChargesTakeawayVat(tx),
     vatRates: [...rates.pickable],
-    dineInVatRate: await dineInVatRateAt(tx, rates, clock.now().instant),
-    takeawayVatToday: await takeawayVatToday(tx, clock),
+    // A broken saved zone answers no day; asking again refuses it, naming the fault.
+    dineInVatRate: await dineInVatRateOn(rates, async () =>
+      today === null ? venueDateAt(tx, reading.instant) : today,
+    ),
+    takeawayVatToday: today,
   };
 }
 
