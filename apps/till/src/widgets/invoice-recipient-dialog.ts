@@ -9,6 +9,7 @@ import "./invoice-details-fields.js";
 import {
   invoiceDetailsFieldsStyles,
   refusesAField,
+  type InvoicePrinterOption,
   type InvoiceRecipient,
   type InvoiceSend,
   type RememberedAddress,
@@ -73,7 +74,6 @@ export class TillInvoiceRecipientDialog extends LitElement {
   #choiceShown = false;
   /** The fields have taken their opening choice; later ones are what a withdrawn choice falls to. */
   #fieldsOpened = false;
-  #printers: { value: string; label: string }[] = [];
   #opening = {};
   readonly #saveButton = () => this.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]");
 
@@ -98,9 +98,6 @@ export class TillInvoiceRecipientDialog extends LitElement {
     return undefined;
   }
 
-  /** The medium standing for the saved delivery in the draft's baseline. A saved A4 for a printer
-   * the read says is no longer the invoice printer is `saved`, which nothing shown equals, so opening
-   * on its replacement counts as a change. */
   #savedMedium(): DeliveryMedium {
     const saved = this.savedDelivery;
     if (saved === undefined || saved.medium === "receipt") return "receipt";
@@ -121,16 +118,12 @@ export class TillInvoiceRecipientDialog extends LitElement {
     return this.#printer() !== null || this.#emailAvailable() || savedOther || this.#choiceShown;
   }
 
-  #printerOptions(): { value: string; label: string }[] {
+  #printerOptions(): InvoicePrinterOption[] {
     const printer = this.#printer();
-    const label =
-      printer === null
-        ? undefined
-        : t("invoice.delivery_a4_on").replace("{printer}", () => printer.name);
-    // A new list tells the fields the offer changed, so the same offer keeps its list.
-    if (label !== this.#printers[0]?.label)
-      this.#printers = label === undefined ? [] : [{ value: "a4", label }];
-    return this.#printers;
+    if (printer === null) return [];
+    return [
+      { value: "a4", label: t("invoice.delivery_a4_on").replace("{printer}", () => printer.name) },
+    ];
   }
 
   #unconfirmedLabel(): string {
@@ -200,7 +193,7 @@ export class TillInvoiceRecipientDialog extends LitElement {
   override async firstUpdated(): Promise<void> {
     await this.renderRoot.querySelector<WtDialog>("wt-dialog")!.updateComplete;
     await this.#fields()!.updateComplete;
-    this.renderRoot.querySelector<HTMLElement>("wt-input[name=taxId]")!.focus();
+    this.#fields()!.focusTaxId();
   }
 
   #save(): void {
@@ -211,7 +204,7 @@ export class TillInvoiceRecipientDialog extends LitElement {
     this.requestUpdate();
     if (details === undefined) return;
     const delivery = this.#delivery(details.send);
-    this.confirmedAddress = fields.typedAddress;
+    this.confirmedAddress = details.typedAddress;
     this.dispatchEvent(
       new CustomEvent<InvoiceRecipientDetail>("invoice-recipient-confirm", {
         detail: {

@@ -5,6 +5,7 @@ import { focusFirstInvalid, submitOnEnter, draftScopeFor } from "@waitron/ui";
 import type {
   AddressChosenDetail,
   AddressLookupProvider,
+  ComboboxOption,
   WtAddressLookup,
   DraftScope,
   LeaveCoordinator,
@@ -47,10 +48,7 @@ export type InvoiceSend =
   { by: "print"; printer: string } | { by: "email"; address: string } | { by: "saved" };
 
 /** A printer's `value` must not be `receipt`, `email` or `saved`, which the list's own choices use. */
-export interface InvoicePrinterOption {
-  value: string;
-  label: string;
-}
+export type InvoicePrinterOption = Pick<ComboboxOption, "value" | "label">;
 
 /** Address fields as typed, with the address line they sent. */
 export interface RememberedAddress {
@@ -61,6 +59,8 @@ export interface RememberedAddress {
 export interface InvoiceDetails {
   recipient: InvoiceRecipient;
   send: InvoiceSend | undefined;
+  /** For the opener to pass back as `rememberedAddress`. */
+  typedAddress: RememberedAddress;
 }
 
 interface RecipientDraft {
@@ -107,6 +107,20 @@ function provinceName(area: AdministrativeArea): string {
   return [area.name, ...(area.aliases ?? [])].find((name) => !name.includes(",")) ?? area.name;
 }
 
+function samePrinters(a: InvoicePrinterOption[], b: InvoicePrinterOption[] = []): boolean {
+  return (
+    a.length === b.length &&
+    a.every((option, index) => option.value === b[index]!.value && option.label === b[index]!.label)
+  );
+}
+
+function sameSend(a: InvoiceSend | undefined, b: InvoiceSend | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  if (a.by === "print") return b.by === "print" && a.printer === b.printer;
+  if (a.by === "email") return b.by === "email" && a.address === b.address;
+  return a.by === b.by;
+}
+
 function mediumOf(send: InvoiceSend | undefined): string {
   if (send === undefined) return "receipt";
   if (send.by === "print") return send.printer;
@@ -141,7 +155,12 @@ export const invoiceDetailsFieldsStyles = css`
 export class TillInvoiceDetailsFields extends LitElement {
   @property({ attribute: false }) refusal = "";
   @property({ attribute: false }) refusalField = "";
-  @property({ attribute: false }) printers: InvoicePrinterOption[] = [];
+  @property({
+    attribute: false,
+    hasChanged: (value: InvoicePrinterOption[], old?: InvoicePrinterOption[]) =>
+      !samePrinters(value, old),
+  })
+  printers: InvoicePrinterOption[] = [];
   @property({ attribute: false }) emailOffered = false;
   /** Shown under the send choice, such as why Email is not offered. */
   @property({ attribute: false }) emailNote = "";
@@ -150,7 +169,11 @@ export class TillInvoiceDetailsFields extends LitElement {
   /** Shows the send choice, even when receipt paper is all it offers. */
   @property({ attribute: false }) offerSend = false;
   /** Chosen on opening, and again whenever the chosen option is withdrawn. */
-  @property({ attribute: false }) send?: InvoiceSend;
+  @property({
+    attribute: false,
+    hasChanged: (value?: InvoiceSend, old?: InvoiceSend) => !sameSend(value, old),
+  })
+  send?: InvoiceSend;
   /** The Email field's starting text when {@link send} is not an email. */
   @property({ attribute: false }) emailAddress = "";
   /** The saved choice is no longer offered, so opening on {@link send} already counts as a change. */
@@ -166,9 +189,6 @@ export class TillInvoiceDetailsFields extends LitElement {
   ) => Promise<CloudAddressReply>;
   /** The button Enter in a single-line field presses. */
   @property({ attribute: false }) submitButton: () => HTMLElement | null = () => null;
-  /** What the latest successful {@link check} sent, for the opener to pass back as
-   * `rememberedAddress`. */
-  typedAddress?: RememberedAddress;
   @state() private cloudProvider?: AddressLookupProvider;
   @state() private addressAttribution?: { text: string };
   #availabilityRequest?: AbortController;
@@ -247,14 +267,16 @@ export class TillInvoiceDetailsFields extends LitElement {
   }
 
   #send(): InvoiceSend | undefined {
-    if (this.medium === "receipt") return undefined;
+    if (!this.offerSend || this.medium === "receipt") return undefined;
     if (this.medium === "email") return { by: "email", address: this.email };
     if (this.medium === "saved") return { by: "saved" };
     return { by: "print", printer: this.medium };
   }
 
   #notify(): void {
-    this.dispatchEvent(new CustomEvent("invoice-details-change", { bubbles: true }));
+    this.dispatchEvent(
+      new CustomEvent("invoice-details-change", { bubbles: true, composed: true }),
+    );
   }
 
   #changed(): void {
@@ -279,7 +301,6 @@ export class TillInvoiceDetailsFields extends LitElement {
     this.#cancelAddressSearch();
     const address = composeRecipientAddress(this.#value());
     const { streetAddress, postalCode, locality, province } = this;
-    this.typedAddress = { address, fields: { streetAddress, postalCode, locality, province } };
     return {
       recipient: {
         ...identifier.value,
@@ -288,6 +309,7 @@ export class TillInvoiceDetailsFields extends LitElement {
         countryCode: this.countryCode,
       },
       send: this.#send(),
+      typedAddress: { address, fields: { streetAddress, postalCode, locality, province } },
     };
   }
 
@@ -312,6 +334,7 @@ export class TillInvoiceDetailsFields extends LitElement {
       if (submitted) {
         this.#baseline = { ...submitted };
         scope?.commit(submitted);
+        this.#notify();
         if (scope?.isDirty()) return false;
       }
       this.addressAttribution = undefined;
@@ -322,6 +345,14 @@ export class TillInvoiceDetailsFields extends LitElement {
   /** Stops the fields for good, as their window closes. */
   close(): void {
     this.#active = false;
+    this.#release();
+  }
+
+  focusTaxId(): void {
+    this.querySelector<HTMLElement>("wt-input[name=taxId]")?.focus();
+  }
+
+  #release(): void {
     this.#stopAddressLookup();
     this.#scope?.dispose();
     this.#scope = undefined;
@@ -431,10 +462,8 @@ export class TillInvoiceDetailsFields extends LitElement {
 
   override disconnectedCallback(): void {
     this.#opening = {};
-    this.#stopAddressLookup();
+    this.#release();
     this.addressAttribution = undefined;
-    this.#scope?.dispose();
-    this.#scope = undefined;
     this.#leave = undefined;
     super.disconnectedCallback();
   }
@@ -489,7 +518,10 @@ export class TillInvoiceDetailsFields extends LitElement {
           : address.province
             ? t("invoice.province_required")
             : "",
-      email: this.medium !== "email" || isValidEmail(this.email) ? "" : t("invoice.email_invalid"),
+      email:
+        !this.offerSend || this.medium !== "email" || isValidEmail(this.email)
+          ? ""
+          : t("invoice.email_invalid"),
     };
   }
 
@@ -559,7 +591,11 @@ export class TillInvoiceDetailsFields extends LitElement {
   #edited(field: string): void {
     if (field === this.refusalField) {
       this.dispatchEvent(
-        new CustomEvent("invoice-details-edit", { detail: { field }, bubbles: true }),
+        new CustomEvent("invoice-details-edit", {
+          detail: { field },
+          bubbles: true,
+          composed: true,
+        }),
       );
     }
   }

@@ -74,16 +74,28 @@ it.each([
       countryCode: "ES",
     },
     send,
-  });
-  expect(el.typedAddress).toEqual({
-    address: "2 Main Street, 28013 Madrid, Madrid",
-    fields: {
-      streetAddress: "2 Main Street",
-      postalCode: "28013",
-      locality: "Madrid",
-      province: "Madrid",
+    typedAddress: {
+      address: "2 Main Street, 28013 Madrid, Madrid",
+      fields: {
+        streetAddress: "2 Main Street",
+        postalCode: "28013",
+        locality: "Madrid",
+        province: "Madrid",
+      },
     },
   });
+});
+
+it("neither checks nor returns an email once the send choice is no longer shown", async () => {
+  const el = await mount();
+  await fill(el);
+  await edit(el, "delivery", "email");
+  el.offerSend = false;
+  await el.updateComplete;
+  expect(el.querySelector("[name=email]")).toBeNull();
+  const details = el.check();
+  expect(details?.send).toBeUndefined();
+  expect(el.failed).toBe(false);
 });
 
 it("sends nothing when checked", async () => {
@@ -98,6 +110,52 @@ it("returns an unconfirmed saved choice as saved until another is chosen", async
   const el = await mount({ unconfirmedLabel: "Saved choice: email", send: { by: "saved" } });
   await fill(el);
   expect(el.check()?.send).toEqual({ by: "saved" });
+  await edit(el, "delivery", "office");
+  expect(el.check()?.send).toEqual({ by: "print", printer: "office" });
+});
+
+it("keeps the chosen send and stays quiet when given an equal but new printer list", async () => {
+  const el = await mount({ send: { by: "print", printer: "office" } });
+  await edit(el, "delivery", "email");
+  await edit(el, "email", "ana@example.com");
+  const changes = vi.fn();
+  el.addEventListener("invoice-details-change", changes);
+  el.printers = [{ value: "office", label: "A4 on Office HP" }];
+  await el.updateComplete;
+  expect(changes).not.toHaveBeenCalled();
+  await fill(el);
+  changes.mockClear();
+  expect(el.check()?.send).toEqual({ by: "email", address: "ana@example.com" });
+});
+
+it("stays quiet when given a new empty printer list with nothing offered", async () => {
+  const el = await mount({ printers: [], emailOffered: false, offerSend: false });
+  const changes = vi.fn();
+  el.addEventListener("invoice-details-change", changes);
+  el.printers = [];
+  await el.updateComplete;
+  expect(changes).not.toHaveBeenCalled();
+});
+
+it("does not draw again for an equal but new send", async () => {
+  const el = await mount({ send: { by: "print", printer: "office" } });
+  el.send = { by: "print", printer: "office" };
+  expect(el.isUpdatePending).toBe(false);
+});
+
+it("sends its events across shadow roots", async () => {
+  const el = await mount({ refusal: "Refused", refusalField: "legalName" });
+  const composed: Record<string, boolean> = {};
+  for (const name of ["invoice-details-change", "invoice-details-edit"])
+    el.addEventListener(name, (event) => (composed[name] = event.composed));
+  await edit(el, "legalName", "Customer");
+  expect(composed).toEqual({ "invoice-details-change": true, "invoice-details-edit": true });
+});
+
+it("focuses the tax number on request", async () => {
+  const el = await mount();
+  el.focusTaxId();
+  expect(el.querySelector(":focus-within")?.getAttribute("name")).toBe("taxId");
 });
 
 it("tells the opener when the refused field is edited, and only that field", async () => {
@@ -117,6 +175,10 @@ it("counts a change until commit() takes the checked values as the starting poin
   await fill(el);
   expect(el.changed).toBe(true);
   el.check();
-  expect(el.commit()()).toBe(true);
+  const complete = el.commit();
+  const changes = vi.fn(() => el.changed);
+  el.addEventListener("invoice-details-change", changes);
+  expect(complete()).toBe(true);
   expect(el.changed).toBe(false);
+  expect(changes).toHaveReturnedWith(false);
 });
