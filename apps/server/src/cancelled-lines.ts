@@ -229,9 +229,8 @@ const filedLines = (tx: Transaction, saleId: string) =>
     )
     .orderBy(asc(saleLines.lineNo));
 
-/** The lines Correct invoice works on for `saleId` (a replacement's, once one took its place) and
- * the line each of `saleId`'s own filed rows became: a replacement copies them at the same line
- * numbers. */
+/** The lines Correct invoice works on for `saleId` (those of the invoice `correctionTargetFor`
+ * answers) and the line each of `saleId`'s own filed rows became, matched by line number. */
 export async function correctionTargetLines(tx: Transaction, saleId: SaleId) {
   const target = await correctionTargetFor(tx, saleId);
   const lines = await filedLines(tx, target);

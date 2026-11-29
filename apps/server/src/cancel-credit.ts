@@ -83,7 +83,6 @@ export async function creditWholeInvoice(
   authz: RecordCorrectionInput["authz"],
 ): Promise<SaleId> {
   await requireEconomicWrite(tx, cfg, deps.admission);
-  // A replaced invoice is credited through its replacement, whose lines repeat the invoice's.
   const target = await correctionTargetFor(tx, invoice.id);
   const clock = await prepareIssueClock(tx, cfg, deps.clock);
   const seriesId = brandSeriesId(await readLiveSeriesIdTx(tx, cfg.nodeId, "corrective"));
