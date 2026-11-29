@@ -9,6 +9,7 @@ import { createPrinter } from "@waitron/printing";
 import { departments, setDepartmentSalePolicyField, setRoutingCell } from "@waitron/venue-service";
 import { readBillEditState } from "./bill-editing.js";
 import { createStation } from "./kitchen.js";
+import { createLogger } from "./logger.js";
 import { deleteStation } from "./station-delete.js";
 import { attachPrinterToStation } from "./station-printers.js";
 import {
@@ -191,6 +192,41 @@ describe("a custom item in the kitchen", () => {
       { line_id: kept!.id, station_id: v.defaultId },
       { line_id: tarta!.id, station_id: v.defaultId },
     ]);
+  });
+
+  it("a custom line sent with no station to make it is named in the refusal, masked in the log", async () => {
+    const v = await counterVenue();
+    const id = await park(v, [custom(v.barId, "Cake for María Pérez")]);
+    await inTx(v.venue, async (tx) => {
+      await deleteStation(tx, v.barId);
+      await tx.update(kitchenStations).set({ isDefault: false });
+    });
+    const logged: string[] = [];
+    const app = v.venue.appWith({
+      log: createLogger(
+        (line) => logged.push(line),
+        () => new Date(),
+        () => "debug",
+      ),
+    });
+    const { id: tableId } = await inTx(v.venue, (tx) =>
+      createTable(tx, { label: `Table ${randomUUID().slice(0, 8)}`, zoneId: v.venue.zoneId }),
+    );
+    const refused = await send(app, v.venue.cookie, "POST", `/api/bills/${id}/move`, {
+      to: { tableId },
+      partyId: null,
+      otherPartyId: null,
+      expectedEdits: [await inTx(v.venue, (tx) => readBillEditState(tx, id))],
+      submissionId: randomUUID(),
+      allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+    });
+    expect([refused.status, refused.json]).toEqual([
+      409,
+      { code: "station.no_default", params: { dishes: "Cake for María Pérez" } },
+    ]);
+    const line = logged.find((text) => text.includes('"event":"station.no_default"'));
+    expect(line).toBeDefined();
+    expect(line).not.toMatch(/María|Pérez/);
   });
 
   it("a Nowhere line on an order moved to a table is stamped sent, and its bill can be paid", async () => {

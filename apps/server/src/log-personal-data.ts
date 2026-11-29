@@ -47,6 +47,8 @@ const PERSONAL_LOG_RULES: ReadonlyMap<string, (value: string) => string> = new M
   ["closedZoneName", maskName],
   ["closedMenuPeriodName", maskName],
   ["layoutName", maskName],
+  // A custom item's typed name can name a guest.
+  ["dishes", maskName],
 ]);
 
 export const PERSONAL_LOG_KEYS: ReadonlySet<string> = new Set(PERSONAL_LOG_RULES.keys());
