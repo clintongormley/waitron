@@ -161,7 +161,7 @@ it("replacing a dialog cancels its leave question and ignores retained old butto
   expect(unload()).toBe(false);
 });
 
-it.each(["add-to-department"] as const)(
+it.each(["add-to-department", "move-to-department"] as const)(
   "%s keeps its destination through the leave question and reconnect",
   async (kind) => {
     const el = await mount({ kind, row: { id: "z1", name: "Patio" } });

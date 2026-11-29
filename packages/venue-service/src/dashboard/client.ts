@@ -340,7 +340,10 @@ export class VenueServiceApi {
     );
   }
 
-  configureZone(zoneId: string, input: { departmentId: string }): Promise<void> {
+  configureZone(
+    zoneId: string,
+    input: { departmentId: string; beforeZoneId?: string | null },
+  ): Promise<void> {
     return this.request(`/management-api/venue-service/zones/${zoneId}`, "PUT", input);
   }
 

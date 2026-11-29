@@ -156,7 +156,7 @@ describe("department list", () => {
     const request = vi.fn().mockRejectedValue({ code: "zone.profile_in_use" });
     el.api = new VenueServiceApi(request);
     find(el, "[data-test=zone-grip-z1]")!.focus();
-    await userEvent.keyboard("{Enter}{ArrowDown}{Enter}");
+    await userEvent.keyboard("{Enter}{ArrowDown}{ArrowDown}{Enter}");
 
     await expect
       .poll(() => find(el, "[role=alert]")?.textContent)
@@ -165,6 +165,7 @@ describe("department list", () => {
       );
     expect(request).toHaveBeenCalledWith("/management-api/venue-service/zones/z1", "PUT", {
       departmentId: "d2",
+      beforeZoneId: null,
     });
   });
 
@@ -450,6 +451,7 @@ describe("department list", () => {
     ["open-department-name-d2", "open-department", { departmentId: "d2" }],
     ["add-zone-d1", "add-zone", { departmentId: "d1" }],
     ["edit-zone-z1", "edit-zone", { zoneId: "z1" }],
+    ["move-to-department-z1", "move-to-department", { zoneId: "z1" }],
     ["delete-zone-z1", "delete-zone", { zoneId: "z1" }],
     ["delete-department-d1", "delete-department", { departmentId: "d1" }],
     ["delete-department-d2", "delete-department", { departmentId: "d2" }],
@@ -570,6 +572,11 @@ it("retains alphabetical department sorting without changing the supplied displa
   sort.click();
   await table(el).updateComplete;
   expect(names()).toEqual(["Deli", "Restaurant and bar"]);
+  expect(
+    [...table(el).shadowRoot!.querySelectorAll<HTMLElement>('tr[data-row-key^="zone:"]')].map(
+      (row) => row.dataset.rowKey,
+    ),
+  ).toEqual(["zone:z1", "zone:z2"]);
   expect(el.model.departments.map((row) => row.name)).toEqual(["Restaurant and bar", "Deli"]);
 });
 

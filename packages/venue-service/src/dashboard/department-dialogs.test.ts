@@ -178,19 +178,26 @@ it("a move cannot save a destination removed by a live read", async () => {
   expect(save(el).disabled).toBe(true);
   expect(el.dialog?.kind).toBe("add-to-department");
 });
-it("move lists only other active departments and preserves the override", async () => {
-  const { el, request } = await mount(
-    ({ kind: "add-to-department", row: view.floorZones[0]! } as const)!,
-  );
-  const box = field(el, "departmentId") as unknown as HTMLElementTagNameMap["wt-combobox"];
-  expect(box.options).toEqual([{ value: "d2", label: "Deli" }]);
-  await chooseOption(box, "d2");
-  save(el).click();
-  await expect.poll(() => el.dialog).toBeUndefined();
-  expect(request).toHaveBeenCalledWith("/management-api/venue-service/zones/z1", "PUT", {
-    departmentId: "d2",
-  });
-});
+it.each(["add-to-department", "move-to-department"] as const)(
+  "%s lists other active departments and saves the correct placement",
+  async (kind) => {
+    const { el, request } = await mount({ kind, row: view.floorZones[0]! });
+    if (kind === "move-to-department") {
+      const modal = el.shadowRoot!.querySelector("wt-modal")!;
+      const dialog = modal.shadowRoot!.querySelector("dialog")!;
+      expect(dialog.getBoundingClientRect().height).toBeLessThan(320);
+    }
+    const box = field(el, "departmentId") as unknown as HTMLElementTagNameMap["wt-combobox"];
+    expect(box.options).toEqual([{ value: "d2", label: "Deli" }]);
+    await chooseOption(box, "d2");
+    save(el).click();
+    await expect.poll(() => el.dialog).toBeUndefined();
+    expect(request).toHaveBeenCalledWith("/management-api/venue-service/zones/z1", "PUT", {
+      departmentId: "d2",
+      ...(kind === "move-to-department" ? { beforeZoneId: null } : {}),
+    });
+  },
+);
 it.each(dialogs)("$kind stays open on a real Escape during its request", async (dialog) => {
   let finish!: () => void;
   const { el } = await mount(

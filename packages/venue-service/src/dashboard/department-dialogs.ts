@@ -31,7 +31,7 @@ export type DepartmentDialog =
   | { kind: "add-department" }
   | { kind: "delete-department"; row: Department }
   | { kind: "add-zone"; departmentId: string }
-  | { kind: "add-to-department" | "delete-zone"; row: FloorZone };
+  | { kind: "add-to-department" | "move-to-department" | "delete-zone"; row: FloorZone };
 type Draft = { name: string; departmentId: string };
 const copy = (value: Draft): Draft => ({ ...value });
 const equal = (a: Draft, b: Draft) =>
@@ -142,7 +142,7 @@ export class DepartmentDialogs extends LitElement {
     return this.dialog?.kind.startsWith("delete") ?? false;
   }
   private get moving() {
-    return this.dialog?.kind === "add-to-department";
+    return this.dialog?.kind === "add-to-department" || this.dialog?.kind === "move-to-department";
   }
   private get choices() {
     const dialog = this.dialog;
@@ -370,8 +370,10 @@ export class DepartmentDialogs extends LitElement {
           break;
         }
         case "add-to-department":
+        case "move-to-department":
           await this.api.configureZone(dialog.row.id, {
             departmentId: submitted.departmentId,
+            ...(dialog.kind === "move-to-department" ? { beforeZoneId: null } : {}),
           });
           detail = { zoneId: dialog.row.id };
           break;
@@ -411,6 +413,8 @@ export class DepartmentDialogs extends LitElement {
         return t("venue.add_zone");
       case "add-to-department":
         return t("venue.add_to_department");
+      case "move-to-department":
+        return t("venue.move_to_department");
       case "delete-department":
       case "delete-zone":
         return serviceDeleteCopy(dialog.kind === "delete-department" ? "department" : "zone")
@@ -458,8 +462,8 @@ export class DepartmentDialogs extends LitElement {
       dialog,
       html`<wt-modal
         open
-        size=${"standard"}
-        height="medium"
+        size=${dialog.kind === "move-to-department" ? "compact" : "standard"}
+        height=${dialog.kind === "move-to-department" ? nothing : "medium"}
         heading=${this.heading(dialog)}
         .dismissible=${!this.busy && !this.refreshing}
         .beforeClose=${this.beforeClose}

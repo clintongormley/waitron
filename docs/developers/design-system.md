@@ -7576,7 +7576,10 @@ where you can fix them. The columns are Name, Service and Counter payment. A das
 uses its department's setting. A value set on a zone appears even when it matches the department's.
 A table-service row leaves Counter payment blank, except that a table-service department with a
 counter-service zone shows its own value there. Each row opens its Edit dialog, and its menu stays
-pinned at the end.
+pinned at the end. You can drag a zone by its grip and follow the drop line to place it. Move past
+the last zone to place it in the next department. With the grip focused, press Space to pick up the
+zone, use the arrow keys to move it, and press Enter to drop it or Escape to cancel. Choose
+**Move to department…** in the zone's menu to put it last in another department.
 
 Beside the plan, or in its bottom sheet on a phone, you see Add tables and Add joined table
 above the selected table's form and the tables list. Beside the plan the form reserves its space

@@ -93,6 +93,18 @@ it("Add zone takes the row's department rather than the address", async () => {
     departmentId: "d2",
   });
 });
+it("Move to department opens the picker for the chosen zone", async () => {
+  const model = structuredClone(zonesModel);
+  const row = { id: "z1", name: "Terrace", active: true };
+  model.floorZones = [row];
+  const shell = await mount(undefined, undefined, model);
+  emit(shell, "move-to-department", { zoneId: row.id });
+  await shell.updateComplete;
+  expect(shell.shadowRoot!.querySelector("department-dialogs")!.dialog).toEqual({
+    kind: "move-to-department",
+    row,
+  });
+});
 it("a deleted editor identity closes while its list remains visible", async () => {
   const shell = await mount("/venue-operations/department/d1/view/zones/zone/z1");
   shell.model = { ...shell.model, zones: shell.model.zones.filter((row) => row.id !== "z1") };
@@ -139,7 +151,7 @@ it("a keyboard move refreshes the assignment and returns focus to the moved zone
   await table.updateComplete;
   table.shadowRoot!.querySelector<HTMLElement>('[data-test="zone-grip-z1"]')!.focus();
   await userEvent.keyboard(" ");
-  await userEvent.keyboard("{ArrowDown}");
+  await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => shell.getAttribute("aria-busy")).toBe("true");
   finish();

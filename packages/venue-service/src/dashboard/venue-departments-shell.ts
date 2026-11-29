@@ -549,6 +549,7 @@ export class VenueDepartmentsShell extends LitElement {
         @delete-department=${this.#openDialog}
         @add-zone=${this.#openDialog}
         @add-to-department=${this.#openDialog}
+        @move-to-department=${this.#openDialog}
         @delete-zone=${this.#openDialog}
         @saved=${this.#saved}
         @zone-moved=${this.#moved}
