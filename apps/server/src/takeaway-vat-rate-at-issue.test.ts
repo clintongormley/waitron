@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
+import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import {
   kitchenCourses,
@@ -14,6 +15,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { startManagementSession } from "@waitron/identity";
 import {
   addMember,
   addSetMenuDishes,
@@ -26,12 +28,15 @@ import {
 } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments } from "@waitron/payments";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import type { Dining } from "@waitron/shared";
 import { departments, setDepartmentSalePolicyField } from "@waitron/venue-service";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
-import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
+import { closeOfDayConfig, closeOfDayJob, issueBillAtClose } from "./close-of-day.js";
+import { mountMenuApi } from "./menu-api.js";
 import {
   cashPayment,
+  fiscalRecordCount,
   inTx,
   provisionBillVenue,
   seatedWith,
@@ -343,6 +348,222 @@ describe("a takeaway meal ended on the eve of a dated rate, ticketed on a later 
     const { supplyDay, rates } = await filedFor(venue, tabId);
     expect(supplyDay).toBe("2026-03-17");
     expect(rates).toEqual([400]);
+  });
+});
+
+describe("a takeaway rate changed in the product editor after a meal, before its ticket", () => {
+  // The timeline above: Europe/Madrid, UTC+1 in March, its business day turning over at 05:00.
+  // Monday 22:00's tab is rated as of Tuesday, the day its business day ended.
+  const MON_2200 = "2026-03-16T21:00:00.000Z";
+  const TUE_0510 = "2026-03-17T04:10:00.000Z";
+  const TUE_1100 = "2026-03-17T10:00:00.000Z";
+  const WED_0900 = "2026-03-18T08:00:00.000Z";
+  const WED_1100 = "2026-03-18T10:00:00.000Z";
+  const WED_1200 = "2026-03-18T11:00:00.000Z";
+  const THU_0500 = "2026-03-19T04:00:00.000Z";
+  const THU_1200 = "2026-03-19T11:00:00.000Z";
+
+  async function managerCookie(venue: BillVenue): Promise<string> {
+    const session = await inTx(venue, (tx) =>
+      startManagementSession(tx, { method: "password", personId: venue.adminId }),
+    );
+    return `${MANAGEMENT_COOKIE}=${session.token}`;
+  }
+
+  /** Saves `productId`'s editor with its takeaway rate set to `rate`, through the menu API on a
+   * clock reading `iso`. */
+  async function editRate(
+    venue: BillVenue,
+    productId: string,
+    rate: string,
+    iso: string,
+    clockUnconfirmed = false,
+  ) {
+    const app = new Hono();
+    mountMenuApi(
+      app,
+      { db: venue.db, clock: clockAtIso(iso), clockUnconfirmed: () => clockUnconfirmed },
+      () => {},
+    );
+    const cookie = await managerCookie(venue);
+    const path = `/management-api/products/${productId}/editor`;
+    const opened = await send(app, cookie, "GET", path);
+    expect(opened.status).toBe(200);
+    return send(app, cookie, "PUT", path, { ...opened.json, takeawayVatRate: rate });
+  }
+
+  async function rowsOf(venue: BillVenue, productId: string) {
+    return (
+      await venue.db
+        .select({ startsOn: productTakeawayVatRates.startsOn, rate: productTakeawayVatRates.rate })
+        .from(productTakeawayVatRates)
+        .where(eq(productTakeawayVatRates.productId, productId))
+        .orderBy(sql`${productTakeawayVatRates.startsOn} nulls first`)
+    ).map((row) => [row.startsOn, row.rate]);
+  }
+
+  /** A venue whose croquettes take 4% away, with a takeaway tab of croquettes opened Monday 22:00. */
+  async function mondayTab() {
+    const venue = await provisionBillVenue(suite.db);
+    const croquettes = await productNamed(venue, "Croquettes");
+    await replaceRows(venue, croquettes, [{ startsOn: null, rate: 400 }]);
+    const tabId = await takeawayTab(venue, "Croquettes");
+    openedAt(venue, tabId, MON_2200);
+    return { venue, croquettes, tabId };
+  }
+
+  function openedAt(venue: BillVenue, tabId: string, iso: string): void {
+    venue.db.run(
+      sql`update working_orders set opened_at = ${iso}, trusted_opened_at = ${iso} where id = ${tabId}`,
+    );
+  }
+
+  async function closeThursday(venue: BillVenue, tabId: string) {
+    return withTransaction(venue.db, async (tx) =>
+      issueBillAtClose(
+        tx,
+        {
+          admission: testTradingAdmission(),
+          db: venue.db,
+          backend: venue.backend,
+          clock: clockAtIso(THU_1200),
+        },
+        closeOfDayConfig(venue.cfg),
+        tabId,
+        { dayStartedAt: new Date(THU_0500), venueClock: await readVenueClock(tx) },
+      ),
+    );
+  }
+
+  it("a Monday tab whose rate is changed on Wednesday files Monday's rate", async () => {
+    const { venue, croquettes, tabId } = await mondayTab();
+    expect((await editRate(venue, croquettes, "21.00", WED_1100)).status).toBe(200);
+    expect(await rowsOf(venue, croquettes)).toEqual([
+      [null, 400],
+      ["2026-03-18", 2100],
+    ]);
+
+    expect((await closeThursday(venue, tabId)).kind).toBe("issued");
+
+    const { supplyDay, rates } = await filedFor(venue, tabId);
+    expect(supplyDay).toBe("2026-03-17");
+    expect(rates).toEqual([400]);
+  });
+
+  it("a Monday tab whose rate is changed on Tuesday files the new rate, its meal's day being Tuesday", async () => {
+    const { venue, croquettes, tabId } = await mondayTab();
+    expect((await editRate(venue, croquettes, "21.00", TUE_1100)).status).toBe(200);
+
+    expect((await closeThursday(venue, tabId)).kind).toBe("issued");
+
+    const { supplyDay, rates } = await filedFor(venue, tabId);
+    expect(supplyDay).toBe("2026-03-17");
+    expect(rates).toEqual([2100]);
+  });
+
+  it("a takeaway rung up Wednesday 09:00 and paid at 12:00, after an 11:00 change, files the new rate", async () => {
+    const venue = await provisionBillVenue(suite.db);
+    const croquettes = await productNamed(venue, "Croquettes");
+    await replaceRows(venue, croquettes, [{ startsOn: null, rate: 400 }]);
+    const tabId = await takeawayTab(venue, "Croquettes");
+    openedAt(venue, tabId, WED_0900);
+    expect((await editRate(venue, croquettes, "21.00", WED_1100)).status).toBe(200);
+
+    const sold = await cashPayment(
+      { db: venue.db, app: venue.appAt(clockAtIso(WED_1200)) },
+      venue.cookie,
+      tabId,
+      "10.00",
+    );
+    expect(sold.status).toBe(200);
+
+    const { supplyDay, record, rates } = await filedFor(venue, tabId);
+    expect(supplyDay).toBeNull();
+    expect(record.issueDate).toBe("2026-03-18");
+    expect(rates).toEqual([2100]);
+  });
+
+  it("a variant given its own rate on Wednesday files its product's rate on a Monday tab", async () => {
+    const venue = await provisionBillVenue(suite.db);
+    const croquettes = await productNamed(venue, "Croquettes");
+    await replaceRows(venue, croquettes, [{ startsOn: null, rate: 400 }]);
+    const half = await inTx(venue, async (tx) => {
+      const [made] = await setProductVariants(
+        tx,
+        croquettes,
+        [
+          {
+            name: "Half",
+            customerName: null,
+            kitchenName: null,
+            image: null,
+            unitPrice: "6.00",
+            available: true,
+          },
+        ],
+        "es-ES",
+      );
+      await offerProducts(tx, { zone: { zoneId: venue.zoneId }, orderStart: "table" });
+      return made!.id;
+    });
+    const { tabId } = await seatedWith(venue);
+    await setDining(venue, tabId, "takeaway");
+    await inTx(venue, (tx) =>
+      addTabRound(tx, venue.cfg, tabId, [
+        { menuItemId: venue.offerFor("Croquettes"), variantId: half, quantity: "1" },
+      ]),
+    );
+    openedAt(venue, tabId, MON_2200);
+    expect((await editRate(venue, half, "21.00", WED_1100)).status).toBe(200);
+    expect(await rowsOf(venue, half)).toEqual([
+      [null, 400],
+      ["2026-03-18", 2100],
+    ]);
+
+    expect((await closeThursday(venue, tabId)).kind).toBe("issued");
+
+    const { supplyDay, rates } = await filedFor(venue, tabId);
+    expect(supplyDay).toBe("2026-03-17");
+    expect(rates).toEqual([400]);
+  });
+
+  it("while the start waits for its time, the close holds Monday's tab and a change is refused; after, the tab files Monday's rate", async () => {
+    const { venue, croquettes, tabId } = await mondayTab();
+    let waiting = true;
+    const close = closeOfDayJob({
+      admission: testTradingAdmission(),
+      db: venue.db,
+      backend: venue.backend,
+      clock: clockAtIso(TUE_0510),
+      cfg: venue.cfg,
+      log: () => {},
+      selling: { mode: () => "primary", role: () => "primary", fenced: () => false },
+      clockUnconfirmed: () => waiting,
+      clockHoldsBegun: () => 1,
+      clockReleasedAt: () => null,
+    });
+    const look = () =>
+      close.pass({ now: new Date(TUE_0510), signal: new AbortController().signal });
+
+    await look();
+    expect(fiscalRecordCount(venue, tabId)).toBe(0);
+    const refused = await editRate(venue, croquettes, "21.00", TUE_0510, waiting);
+    expect(refused.status).toBe(409);
+    expect(refused.json).toMatchObject({ code: "clock.unconfirmed" });
+    expect(await rowsOf(venue, croquettes)).toEqual([[null, 400]]);
+
+    waiting = false;
+    await look();
+    const { supplyDay, record, rates } = await filedFor(venue, tabId);
+    expect(supplyDay).toBeNull();
+    expect(record.issueDate).toBe("2026-03-17");
+    expect(rates).toEqual([400]);
+
+    expect((await editRate(venue, croquettes, "21.00", TUE_0510, waiting)).status).toBe(200);
+    expect(await rowsOf(venue, croquettes)).toEqual([
+      [null, 400],
+      ["2026-03-17", 2100],
+    ]);
   });
 });
 
