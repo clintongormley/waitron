@@ -322,7 +322,8 @@ export class SetupDriveBackups extends LitElement {
         variant="secondary"
         size="sm"
         data-test="look-again"
-        ?disabled=${this.looking || this.disabled}
+        ?disabled=${this.disabled}
+        ?loading=${this.looking}
         @click=${() => {
           if (!this.looking && !this.disabled) void this.#look(false);
         }}

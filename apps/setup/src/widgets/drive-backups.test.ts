@@ -130,12 +130,17 @@ describe("setup-drive-backups", () => {
     const { el } = await mountWidget<SetupDriveBackups>("setup-drive-backups", { list });
     expect(text(el, "looking")).toBe("Looking for backup files…");
     expect(root(el).querySelector("[data-test=looking]")!.getAttribute("role")).toBe("status");
-    const button = root(el).querySelector<HTMLElement & { disabled: boolean }>(
+    const button = root(el).querySelector<HTMLElement & { disabled: boolean; loading: boolean }>(
       "[data-test=look-again]",
     )!;
-    expect(button.disabled).toBe(true);
+    // Loading rather than disabled, so a person who pressed it keeps their focus on it.
+    expect(button.loading).toBe(true);
+    expect(button.disabled).toBe(false);
+    button.click();
+    await el.updateComplete;
     answer(driveListAnswer([NEWEST]));
     await settle(el);
+    expect(button.loading).toBe(false);
     expect(button.disabled).toBe(false);
     expect(list).toHaveBeenCalledTimes(1);
   });
@@ -242,6 +247,42 @@ describe("setup-drive-backups", () => {
     await lookAgain(el);
     expect(changes).toEqual([]);
     expect(radios(el).map((radio) => radio.checked)).toEqual([false, false]);
+  });
+
+  it("Look again pressed with the keyboard keeps focus while the list is read, and a second press asks nothing more", async () => {
+    let answer!: (list: DriveBackupList) => void;
+    const list = vi
+      .fn<() => Promise<DriveBackupList>>()
+      .mockResolvedValueOnce(driveListAnswer([NEWEST]))
+      .mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    const { el } = await mount({ list });
+    const button = root(el).querySelector<Updating>("[data-test=look-again]")!;
+    const inner = button.shadowRoot!.querySelector("button")!;
+    const focusIsOnLookAgain = () => {
+      expect(document.activeElement).toBe(el);
+      expect(root(el).activeElement).toBe(button);
+      expect(button.shadowRoot!.activeElement).toBe(inner);
+    };
+    button.focus();
+    focusIsOnLookAgain();
+
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    await button.updateComplete;
+    expect(text(el, "looking")).toBe("Looking for backup files…");
+    focusIsOnLookAgain();
+    expect(inner.getAttribute("aria-busy")).toBe("true");
+
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(list).toHaveBeenCalledTimes(2);
+
+    answer(driveListAnswer([NEWEST, OLDER]));
+    await settle(el);
+    await button.updateComplete;
+    expect(rows(el)).toHaveLength(2);
+    focusIsOnLookAgain();
+    expect(list).toHaveBeenCalledTimes(2);
   });
 
   it("while disabled, neither its rows nor Look again change anything", async () => {
