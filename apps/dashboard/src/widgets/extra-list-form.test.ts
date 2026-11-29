@@ -335,6 +335,9 @@ it("marks a typed zero as an override and returns to the inherited price when cl
   await price.updateComplete;
   expect(price.overriding).toBe(false);
   expect(price.inherited?.value).toBe("0.80");
+  await type(el, "item-1-price", " ");
+  await price.updateComplete;
+  expect(price.overriding).toBe(false);
 });
 
 it.each([390, 310])(

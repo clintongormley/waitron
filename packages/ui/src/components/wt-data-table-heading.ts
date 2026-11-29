@@ -14,9 +14,12 @@ export const tableHeadingStyles = css`
     background: var(--wt-color-surface);
   }
 
+  thead tr:has(.sort) > th {
+    vertical-align: middle;
+  }
+
   thead th:has(.sort) {
     padding-block: 0;
-    vertical-align: middle;
   }
 
   thead th::after {

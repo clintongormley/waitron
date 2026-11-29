@@ -956,7 +956,7 @@ export class ExtraListForm extends LitElement {
       <td role="cell">
         <span class="card-label" aria-hidden="true">${t("extras.price")}</span>
         <wt-price-input
-          ?overriding=${item.price !== ""}
+          ?overriding=${item.price.trim() !== ""}
           name=${`item-${index}-price`}
           label=${t("extras.price")}
           hide-label

@@ -227,7 +227,7 @@ export class OptionListForm extends LitElement {
       const { coordinator, scope } = draftScopeFor<OptionListDraft>(this, {
         id: this,
         parent: this.draftParent,
-        current: () => ({ ...this.#comparisonValue(), newOption: this.newOption }),
+        current: () => ({ ...this.#comparisonValue(), newOption: this.#pendingOptionName }),
         snapshot: (value) => structuredClone(value),
         equal: sameValue,
         restore: (value) => this.#restoreDraft(value),
@@ -423,8 +423,12 @@ export class OptionListForm extends LitElement {
     this.#closeEditor();
   }
 
+  get #pendingOptionName(): string {
+    return this.newOption.trim();
+  }
+
   #addOption(): void {
-    const name = this.newOption.trim();
+    const name = this.#pendingOptionName;
     if (this.busy || name === "") return;
     this.#editLabels(() => {
       this.labels = [
@@ -497,7 +501,7 @@ export class OptionListForm extends LitElement {
 
   #submit(event: Event): void {
     event.stopPropagation();
-    if (this.busy || this.newOption !== "") return;
+    if (this.busy || this.#pendingOptionName !== "") return;
     if (saveActionState(this.#scope).unchanged) return;
     this.#feedback.press(...Object.keys(this.serverErrors));
     if (Object.keys(this.#validate()).length) {
@@ -710,7 +714,8 @@ export class OptionListForm extends LitElement {
   }
 
   #labelsSection(errors: Record<string, string>, byLabel: Map<string, Record<string, string>>) {
-    const guidance = this.newOption !== "" ? t("options.new_option_pending") : "";
+    const pendingName = this.#pendingOptionName;
+    const guidance = pendingName !== "" ? t("options.new_option_pending") : "";
     return html`${this.#reorder.liveRegion()}
       <div class="table-wrap" tabindex="0" role="region" aria-label=${t("options.list_options")}>
         <table>
@@ -762,7 +767,7 @@ export class OptionListForm extends LitElement {
         <wt-button
           variant="secondary"
           data-test="add-option"
-          .disabled=${this.busy || this.newOption.trim() === ""}
+          .disabled=${this.busy || pendingName === ""}
           @click=${(event: Event) => {
             event.stopPropagation();
             this.#addOption();
@@ -811,7 +816,7 @@ export class OptionListForm extends LitElement {
       fieldKeys,
       t("form.fix_fields"),
     );
-    const invalid = Object.keys(validation).length > 0 || this.newOption !== "";
+    const invalid = Object.keys(validation).length > 0 || this.#pendingOptionName !== "";
     const saveAction = saveActionState(this.#scope);
     return html`<wt-modal
         size="standard"

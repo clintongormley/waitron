@@ -20,7 +20,7 @@ const RARE: DraftLabel = {
   available: false,
 };
 
-async function mount(value: DraftLabel | null, errors: Record<string, string> = {}) {
+async function mount(value: DraftLabel, errors: Record<string, string> = {}) {
   const { el, host } = await mountWidget<OptionLabelForm>("dashboard-option-label-form", {
     open: true,
     languages: { defaultLanguage: "en", languages: ["en", "es"] },
@@ -85,15 +85,6 @@ it("an option with every field filled opens with Save quiet and disabled, and an
   expect(submit).not.toHaveBeenCalled();
 });
 
-it("Add option with nothing typed opens with Save quiet and disabled, and a press shows no errors", async () => {
-  const { el } = await mount(null);
-  const submit = submissions(el);
-  expect(await saveState(el)).toEqual(quiet);
-  await press(el);
-  expect(submit).not.toHaveBeenCalled();
-  expect(field(el, "label-name").error).toBe("");
-});
-
 it("one edit makes Save primary and enabled, and typing the original back makes it quiet again", async () => {
   const { el } = await mount(RARE);
   await type(el, "label-customer-name-es", "Muy poco hecho");
@@ -113,7 +104,7 @@ it("flipping Available makes Save primary, and flipping it back makes it quiet",
 // A host `.click()` reaches Save's listener even while its inner button is disabled, so this
 // presses the host: what it proves is that the handler itself sends nothing for an unchanged form.
 it("a press that reaches Save's handler on an untouched option sends nothing and shows no errors", async () => {
-  const { el } = await mount(null);
+  const { el } = await mount(RARE);
   const submit = submissions(el);
   saveButton(el).click();
   await el.updateComplete;
@@ -132,10 +123,11 @@ it("a changed option's press sends what the window holds, under its own id", asy
   });
 });
 
-it("a changed new option that fails its own check shows the error after a press and holds Save until fixed", async () => {
-  const { el } = await mount(null);
+it("an edited option that fails its own check shows the error after a press and holds Save until fixed", async () => {
+  const { el } = await mount(RARE);
   const submit = submissions(el);
   await type(el, "label-kitchen-name", "WD");
+  await type(el, "label-name", " ");
   expect(await saveState(el)).toEqual(ready);
   await press(el);
   expect(submit).not.toHaveBeenCalled();

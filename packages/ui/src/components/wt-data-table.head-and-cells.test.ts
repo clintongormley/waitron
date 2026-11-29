@@ -250,6 +250,19 @@ test.each([false, true])(
   },
 );
 
+test("sort and plain heading labels line up in the same table", async () => {
+  const el = await table({
+    columns: [
+      { ...nameColumn, sortValue: (row) => row.name },
+      { ...statusColumn, filter: undefined },
+    ],
+  });
+  const root = el.shadowRoot!;
+  const sorted = box(root.querySelector('[part="column-heading-name"]')!);
+  const plain = box(root.querySelector('[part="column-heading-status"]')!);
+  expect(sorted.top).toBeCloseTo(plain.top, 0);
+});
+
 test("the keyboard focus ring clears the sort label and arrow", async () => {
   const el = await table({
     columns: [

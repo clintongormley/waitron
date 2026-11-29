@@ -207,7 +207,12 @@ it("adds trimmed available options from Enter and Add and keeps focus in New opt
   const add = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
     '[data-test="add-option"]',
   )!;
+  await input.fill("   ");
   expect(add.disabled).toBe(true);
+  expect(saveOf(el).disabled).toBe(false);
+  await expect.element(input).toHaveAccessibleDescription("Type a name and press Enter");
+  await userEvent.keyboard("{Enter}");
+  expect(submitted).toEqual([]);
   await input.fill(" Rare ");
   expect(saveOf(el).disabled).toBe(true);
   expect(input.element().getAttribute("aria-invalid")).toBe("false");
@@ -262,6 +267,8 @@ it("treats an unadded name as a draft and restores it when the operator discards
   try {
     const { el, host } = await mount({ value: cooked });
     const submitted = record(host);
+    await type(el, "new-option", "   ");
+    expect(coordinator.isDirty()).toBe(false);
     await type(el, "new-option", "Blue");
     await click(el, "save");
     expect(submitted).toEqual([]);
