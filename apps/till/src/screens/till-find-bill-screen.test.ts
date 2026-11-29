@@ -2300,3 +2300,48 @@ it("keeps the unpaid bills and counter orders shown when the screen is moved whi
   expect(el.shadowRoot!.querySelectorAll("[data-bill]")).toHaveLength(2);
   expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
 });
+
+it("in Spanish, the Staff and Kind chips read a short word until something is chosen, while their sheets' clearing rows keep the long words", async () => {
+  const { el } = await mount();
+  setLocale("es-ES");
+  await ready(el);
+  await el.updateComplete;
+  const chipText = (name: string) => words(sheetOf(el, name)!.querySelector('[slot="trigger"]'));
+  expect(chipText("staff")).toBe("Personal");
+  expect(chipText("kind")).toBe("Tipo");
+  expect(sheetOf(el, "staff")!.getAttribute("label")).toBe("Personal, elegir la persona");
+  expect(sheetOf(el, "kind")!.getAttribute("label")).toBe("Tipo, elegir el tipo");
+  for (const [name, first] of [
+    ["staff", "Cualquier persona"],
+    ["kind", "Cualquier tipo"],
+  ] as const) {
+    const sheet = await openSheet(el, name);
+    expect(rowLabel(sheet.querySelector("[data-choice]")!)).toBe(first);
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(isOpen(sheet)).toBe(false));
+  }
+  await pick(el, "kind", "sale");
+  await vi.waitFor(() => expect(chipText("kind")).toBe("Venta"));
+  expect(sheetOf(el, "kind")!.getAttribute("label")).toBe("Venta, elegir el tipo");
+  await pick(el, "staff", "staff-2");
+  await vi.waitFor(() => expect(chipText("staff")).toBe("Former worker"));
+});
+
+it("keeps the Days, Staff and Kind chips on one row at 390 px in Spanish", async () => {
+  const face = await loadPhoneFont();
+  try {
+    await pageAt(390, 844);
+    const { el, host } = await mount();
+    host.style.setProperty("--wt-font-family", PHONE_FONT);
+    setLocale("es-ES");
+    await ready(el);
+    await el.updateComplete;
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    const chips = ["days", "staff", "kind"].map((name) => sheetOf(el, name)!);
+    expect(getComputedStyle(chips[0]!).fontFamily).toBe(PHONE_FONT);
+    expect(new Set(chips.map((chip) => Math.round(chip.getBoundingClientRect().top))).size).toBe(1);
+  } finally {
+    document.fonts.delete(face);
+    await resetPage();
+  }
+});

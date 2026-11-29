@@ -99,6 +99,7 @@ export function findBillChip<Key extends string>(options: {
   chosen: Key;
   choices: readonly { key: Key; label: string }[];
   choose: (key: Key) => void;
+  chipText?: string;
 }) {
   const shown = options.choices.find((choice) => choice.key === options.chosen);
   return html`<wt-row-actions
@@ -110,7 +111,7 @@ export function findBillChip<Key extends string>(options: {
     sheet-heading=${options.heading}
   >
     <span slot="trigger"
-      >${shown?.label}<wt-icon name="chevron-down" aria-hidden="true"></wt-icon
+      >${options.chipText ?? shown?.label}<wt-icon name="chevron-down" aria-hidden="true"></wt-icon
     ></span>
     <div role="menu" aria-label=${options.heading}>
       ${options.choices.map(

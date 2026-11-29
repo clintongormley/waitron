@@ -560,20 +560,24 @@ export class TillFindBillScreen extends LitElement {
     ];
     const kindLabel = (kind: string) => label(kind === "any" ? "any_kind" : kind);
     const chosenStaff = staff.find((choice) => choice.key === (this.staffId ?? "any"));
+    const staffText = this.staffId === undefined ? label("any_staff_chip") : chosenStaff?.label;
+    const kindText = this.kind === "any" ? label("any_kind_chip") : kindLabel(this.kind);
     return html`${findBillChip({
       name: "staff",
-      label: fill(label("staff_chip"), { staff: chosenStaff?.label ?? "" }),
+      label: fill(label("staff_chip"), { staff: staffText ?? "" }),
       heading: label("staff"),
       chosen: this.staffId ?? "any",
       choices: staff,
       choose: (id) => this.#setStaff(id),
+      chipText: staffText,
     })}${findBillChip({
       name: "kind",
-      label: fill(label("kind_chip"), { kind: kindLabel(this.kind) }),
+      label: fill(label("kind_chip"), { kind: kindText }),
       heading: label("kind"),
       chosen: this.kind,
       choices: kinds.map((kind) => ({ key: kind, label: kindLabel(kind) })),
       choose: (kind) => this.#setKind(kind),
+      chipText: kindText,
     })}`;
   }
   #dateChanged(): void {
