@@ -83,7 +83,7 @@ it("is a full-screen panel whose top bar names the screen before, the heading an
   expect(root(el).querySelector("wt-dialog")!.fullScreen).toBe(true);
   const bar = root(el).querySelector<HTMLElementTagNameMap["wt-top-bar"]>("wt-top-bar")!;
   expect(bar.backLabel).toBe("Table 4");
-  expect(bar.textContent!.trim()).toBe(t("invoice.full"));
+  expect(bar.heading).toBe(t("invoice.full"));
   expect(bar.subtitle).toBe("Bill 1");
 });
 

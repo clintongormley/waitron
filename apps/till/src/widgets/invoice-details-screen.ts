@@ -275,17 +275,17 @@ export class TillInvoiceDetailsScreen extends LitElement {
   }
 
   /** Use full invoice's look and whether it is disabled. */
-  #saveAction() {
+  #saveAction(failed: boolean) {
     const fields = this.#fields();
     const action = saveActionState(fields === null ? undefined : { isDirty: () => fields.changed });
-    return { variant: action.variant, disabled: action.unchanged || fields?.failed === true };
+    return { variant: action.variant, disabled: action.unchanged || failed };
   }
 
   /** The one message shown above the buttons; a refusal stands here when its field is not drawn. */
-  #bottomMessage(): string {
+  #bottomMessage(failed: boolean): string {
     const fieldRefused = this.#fields()?.showsRefusal(this.refusal, this.refusalField) === true;
     const messages: string[] = [];
-    if (this.#fields()?.failed === true || fieldRefused) messages.push(t("form.fix_fields"));
+    if (failed || fieldRefused) messages.push(t("form.fix_fields"));
     if (this.refusal !== "" && !fieldRefused) messages.push(this.refusal);
     return messages.join(" ");
   }
@@ -315,7 +315,8 @@ export class TillInvoiceDetailsScreen extends LitElement {
   }
 
   override render() {
-    const saveAction = this.#saveAction();
+    const failed = this.#fields()?.failed === true;
+    const saveAction = this.#saveAction(failed);
     const heading = t("invoice.full");
     return html`<wt-dialog
       ${trackDialog()}
@@ -328,15 +329,16 @@ export class TillInvoiceDetailsScreen extends LitElement {
       @wt-close=${(event: Event) => this.#closed(event)}
     >
       <wt-full-screen-panel .bodyLabel=${heading}>
-        <section slot="header">
-          <wt-top-bar .backLabel=${this.backLabel || t("action.back")} .subtitle=${this.billName}
-            ><span slot="title">${heading}</span></wt-top-bar
-          >
-        </section>
+        <wt-top-bar
+          slot="header"
+          .heading=${heading}
+          .backLabel=${this.backLabel || t("action.back")}
+          .subtitle=${this.billName}
+        ></wt-top-bar>
         <div class="invoice-body">${this.#fieldsTemplate()}</div>
         <section slot="footer">
           <wt-foot-button-bar>
-            ${formMessage(this.#bottomMessage())}
+            ${formMessage(this.#bottomMessage(failed))}
             <wt-button
               data-invoice-save
               variant=${saveAction.variant}
