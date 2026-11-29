@@ -283,9 +283,11 @@ export const sentOpenStyles = css`
     align-self: baseline;
   }
   /* A group's box with nothing to serve says its state on the line under the dish's text, More
-     centred on that line's end, its square taking no height. Taps reach More only on that line, the
-     arrow anywhere in its own box, and the row's button everywhere else from its start to the box's
-     end. */
+     centred on that line's end, its square taking no height. More's tap area is 24 px tall (WCAG
+     2.2's 2.5.8 minimum), ending at that line's bottom and reaching up over the arrow's lowest
+     pixels, below --wt-tap-min by the watcher's decision (design-system.md, opened held or served
+     row); the arrow keeps the rest of its box, and the row's button everywhere else from its start
+     to the box's end. */
   .sent-row[data-open]:has(> .sent-open[data-state-only]) {
     position: relative;
   }
@@ -319,9 +321,11 @@ export const sentOpenStyles = css`
   .sent-open[data-state-only] > [data-sent-more]::part(trigger)::after {
     content: "";
     position: absolute;
-    inset-block: 0;
+    inset-block-end: 0;
     inset-inline-end: 0;
     width: var(--wt-tap-min);
+    height: var(--wt-space-5);
+    z-index: 1;
     pointer-events: auto;
   }
   .sent-open > [data-sent-serve] {
