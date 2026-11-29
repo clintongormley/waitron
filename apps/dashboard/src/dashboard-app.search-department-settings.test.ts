@@ -26,10 +26,29 @@ afterEach(async () => {
   await page.viewport(...originalViewport);
 });
 const clearing = "venue-service:department:needsClearing";
+const barTables = {
+  id: "bar-tables",
+  name: "Bar tables",
+  departmentId: "bar",
+  departmentName: "Bar",
+  serviceMode: "table_tab",
+  active: true,
+} as const;
+const restaurantTables = {
+  ...barTables,
+  id: "restaurant-tables",
+  name: "Restaurant tables",
+  departmentId: "restaurant",
+  departmentName: "Restaurant",
+};
 it.each(["en-GB", "es-ES"])(
   "finds Needs clearing in %s and opens Tables; Back restores the page",
   async (locale) => {
-    const { app } = await mountReceiptApp({ locale, path: "/venue-operations" });
+    const { app } = await mountReceiptApp({
+      locale,
+      path: "/venue-operations",
+      zones: [barTables],
+    });
     await searchSettings(app, locale === "es-ES" ? "recoger" : "clearing");
     const pushed = vi.spyOn(history, "pushState");
     await userEvent.click(searchResult(app, clearing)!);
@@ -47,6 +66,20 @@ it.each(["en-GB", "es-ES"])(
     await expect.poll(() => departmentDialog(app)).toBeNull();
   },
 );
+it("finds Tables settings for the table department when the first department has only a counter", async () => {
+  const { app } = await mountReceiptApp({
+    path: "/venue-operations",
+    departments: [
+      { id: "restaurant", name: "Restaurant" },
+      { id: "bar", name: "Bar" },
+    ],
+    zones: [{ ...restaurantTables, serviceMode: "prepay" }, barTables],
+  });
+  await searchSettings(app, "clearing");
+  await userEvent.click(searchResult(app, clearing)!);
+  await expect.poll(() => location.pathname).toBe("/venue-operations/department/bar/view/tables");
+});
+
 it("retains the real same-department draft and protects a different department with Keep/Discard", async () => {
   await page.viewport(390, 800);
   const { app } = await mountReceiptApp({
@@ -55,6 +88,7 @@ it("retains the real same-department draft and protects a different department w
       { id: "bar", name: "Bar" },
       { id: "restaurant", name: "Restaurant" },
     ],
+    zones: [barTables, restaurantTables],
   });
   await expect
     .poll(() => departmentForm(app)?.shadowRoot?.querySelector("wt-input[name=name]"))
@@ -119,6 +153,7 @@ it("Back closes the real chooser when leaving its containing page", async () => 
       { id: "bar", name: "Bar" },
       { id: "restaurant", name: "Restaurant" },
     ],
+    zones: [barTables, restaurantTables],
   });
   await navigationGuardFor(window)!.write("/venue-operations");
   await expect.poll(() => location.pathname).toBe("/venue-operations");

@@ -17,6 +17,9 @@ function context(
 ) {
   const model = structuredClone(zonesModel);
   model.departments[0]!.id = "room / west";
+  for (const zone of model.zones) {
+    if (zone.departmentId === "d1") zone.departmentId = "room / west";
+  }
   if (options.count !== undefined)
     model.departments = model.departments.filter((x) => x.active).slice(0, options.count);
   const request = vi.fn(async (path: string) => {

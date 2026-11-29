@@ -16,9 +16,11 @@ export const departmentSettingSearchDestinations: readonly DashboardSettingSearc
     locationKey: `venue.department_tab.${field.tab}`,
     async resolve(ctx) {
       const model = await new VenueServiceApi(ctx.request, ctx.liveData).background.load();
-      const departments = model.departments.filter((row) => row.active);
+      const departments = model.departments.filter(
+        (row) => row.active && offeredDepartmentTabs(model, row.id).includes(field.tab),
+      );
       const first = departments[0];
-      if (!first || !offeredDepartmentTabs(model).includes(field.tab)) return [];
+      if (!first) return [];
       if (field.requiresDescription) {
         if (!offersReceiptEditor(ctx.renderPanel?.("department-receipt", first))) return [];
         const receipt = await ctx.request<{ operationDescriptionRequired: boolean }>(

@@ -209,6 +209,51 @@ it("offers Tables after Service and keeps its clearing change in the shared Save
   expect(writes[0]!.body).toMatchObject({ name: "Evening restaurant", needsClearing: true });
 });
 
+it("omits Tables when the selected department has no active table zone", async () => {
+  const view = structuredClone(model);
+  view.zones.push({
+    id: "closed-tables",
+    name: "Closed tables",
+    departmentId: "d2",
+    departmentName: "Deli",
+    serviceMode: "table_tab",
+    active: false,
+  });
+  const { el } = await mount(view);
+  await selectDepartmentTab(el, "tables");
+  el.departmentId = "d2";
+  await el.updateComplete;
+  const tabs = el.shadowRoot!.querySelector("wt-tabs")!;
+  await tabs.updateComplete;
+  expect(tabs.items.map((item) => item.key)).toEqual(["details", "service", "transfers"]);
+  expect(tabs.value).toBe("details");
+});
+
+it("saves the Details draft without hidden warning edits after the last table zone is removed", async () => {
+  const { el, writes } = await mount();
+  await change(el, "name", "Evening restaurant");
+  await selectDepartmentTab(el, "tables");
+  await chooseOption(field(el, "noOrderWarnMinutes"), "off");
+  await chooseOption(field(el, "quietWarnMinutes"), "off");
+  await toggleNeedsClearing(el, true);
+  expect(field(el, "noOrderWarnMinutes").value).toBe("off");
+  expect(field(el, "quietWarnMinutes").value).toBe("off");
+  expect(needsClearing(el).checked).toBe(true);
+  el.model = {
+    ...el.model!,
+    zones: el.model!.zones.filter(
+      (zone) => zone.departmentId !== el.departmentId || zone.serviceMode !== "table_tab",
+    ),
+  };
+  await expect.poll(() => el.tab).toBe("details");
+  expect(save(el).disabled).toBe(false);
+  save(el).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0]!.body).toMatchObject({ name: "Evening restaurant" });
+  for (const field of ["noOrderWarnMinutes", "quietWarnMinutes", "needsClearing"])
+    expect(writes[0]!.body).not.toHaveProperty(field);
+});
+
 it("saves only the changed warning timing and reads Off back on Tables", async () => {
   const view = structuredClone(model);
   view.warningMinutesByDepartment = { d1: { noOrderWarnMinutes: 5, quietWarnMinutes: 30 } };

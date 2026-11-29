@@ -37,12 +37,22 @@ import type {
 import { t } from "./strings.js";
 import { counterZoneRefusal } from "./refusal.js";
 export type DepartmentTab = "details" | "service" | "tables" | "receipt" | "transfers";
-export function offeredDepartmentTabs(model?: VenueServiceView, receipts = false): DepartmentTab[] {
+export function offeredDepartmentTabs(
+  model: VenueServiceView | undefined,
+  departmentId: string,
+  receipts = false,
+): DepartmentTab[] {
+  const tables = model?.zones.some(
+    (zone) =>
+      zone.departmentId === departmentId &&
+      zone.active !== false &&
+      zone.serviceMode === "table_tab",
+  );
   const transfers = (model?.departments.filter((d) => d.active).length ?? 0) >= 2;
   return [
     "details",
     "service",
-    "tables",
+    ...(tables ? (["tables"] as const) : []),
     ...(receipts ? (["receipt"] as const) : []),
     ...(transfers ? (["transfers"] as const) : []),
   ];
@@ -220,6 +230,19 @@ export class DepartmentSettings extends LitElement {
         font-size: var(--wt-font-size-sm);
         text-transform: uppercase;
       }
+      [slot="tables"] h3 + .hint {
+        margin-block-start: calc(-1 * var(--wt-space-2));
+      }
+      .clearing-section {
+        row-gap: 0;
+      }
+      .clearing-setting > wt-switch::part(label) {
+        margin-inline-start: calc(-1 * var(--wt-space-2));
+      }
+      .clearing-setting > .hint {
+        margin-block-start: calc(-1 * var(--wt-space-3));
+        margin-inline-start: calc(var(--wt-tap-min) + var(--wt-space-1));
+      }
       .warning-setting {
         display: grid;
         grid-template-columns: minmax(0, 1fr) max(128px, 29%);
@@ -306,10 +329,14 @@ export class DepartmentSettings extends LitElement {
     return this.model?.departments.find((d) => d.id === this.departmentId);
   }
   private get showsTransfers() {
-    return offeredDepartmentTabs(this.model).includes("transfers");
+    return this.offeredTabs.includes("transfers");
   }
   get offeredTabs(): DepartmentTab[] {
-    return offeredDepartmentTabs(this.model, offersReceiptEditor(this.receiptEditor));
+    return offeredDepartmentTabs(
+      this.model,
+      this.departmentId,
+      offersReceiptEditor(this.receiptEditor),
+    );
   }
   private get receiptPanel() {
     return this.shadowRoot?.querySelector<HTMLElement>("[slot=receipt]") ?? null;
@@ -406,7 +433,8 @@ export class DepartmentSettings extends LitElement {
     });
   }
   protected override willUpdate() {
-    if (!this.offeredTabs.includes(this.tab)) this.tab = "details";
+    const offered = this.offeredTabs;
+    if (!offered.includes(this.tab)) this.tab = "details";
     const row = this.department;
     if (!row || !row.active) {
       this.scope?.dispose();
@@ -507,6 +535,7 @@ export class DepartmentSettings extends LitElement {
     if (this.scope && !this.busy) {
       const draft = copy(this.draft!),
         baseline = copy(this.baseline!);
+      const tablesHidden = !offered.includes("tables");
       for (const field of [
         "name",
         "tradingName",
@@ -527,7 +556,7 @@ export class DepartmentSettings extends LitElement {
             : field === "name" || field === "tradingName"
               ? draft[field].trim() === baseline[field].trim()
               : draft[field] === baseline[field];
-        if (untouched) {
+        if (untouched || (tablesHidden && fieldTab[field] === "tables")) {
           Object.assign(draft, { [field]: source[field] });
           Object.assign(baseline, { [field]: source[field] });
         }
@@ -1067,9 +1096,9 @@ export class DepartmentSettings extends LitElement {
             ${this.warningTiming("noOrderWarnMinutes", disabled)}
             ${this.warningTiming("quietWarnMinutes", disabled)}
           </section>
-          <section aria-label=${t("venue.after_party_leaves")}>
+          <section class="clearing-section" aria-label=${t("venue.after_party_leaves")}>
             <h3>${t("venue.after_party_leaves")}</h3>
-            <div>
+            <div class="clearing-setting">
               <wt-switch
                 name="needsClearing"
                 label=${t("venue.needs_clearing")}

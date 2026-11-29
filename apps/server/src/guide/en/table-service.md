@@ -512,8 +512,8 @@ Look for **Take the order** on the floor when a seated table is still waiting fo
 Open the table to take the order, or tap **Snooze 5 min** on its card or in its details if the guests
 need more time. Send the order to clear the warning, including when you hold dishes for later.
 
-To change when this warning appears, set **No order yet** on the department's **Tables** tab in the
-dashboard. Choose **Off** to turn the warning off there, then select **Save**.
+In the dashboard, open **Tables** for a department that takes orders at tables. Set a delay under
+**No order yet** or choose **Off** to turn off the warning. Select **Save**.
 
 ## Check the table {#quiet-table}
 
