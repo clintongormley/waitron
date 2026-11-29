@@ -117,9 +117,9 @@ export const shellEn = {
     "There is no half-finished join to reset on this box. Reload to start setup again.",
 
   "shell.restore.upload_interrupted":
-    "The connection to the box dropped before it finished. Keep this page open, then press Restore backup again.",
+    "The connection to the box dropped before it finished. Keep this page open, then try again.",
   "shell.restore.archive_resource_limit":
-    "This box does not have enough free space to copy the backup.",
+    "The box cannot copy or open this backup within its size and free-space limits, or could not measure its free space. Free disk space on this box or choose a smaller backup, then try again.",
   "shell.restore.drive_file_unreadable":
     "The backup file could not be read. Check that the USB stick or drive is still plugged into this box, then press Look again.",
   "shell.restore.staging_failed":
@@ -338,9 +338,9 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "No hay ninguna unión a medias que restablecer en este servidor. Recarga para volver a empezar la configuración.",
 
   "shell.restore.upload_interrupted":
-    "Se ha perdido la conexión con el servidor antes de terminar. Mantén esta página abierta y pulsa Restaurar la copia de nuevo.",
+    "Se ha perdido la conexión con el servidor antes de terminar. Mantén esta página abierta y vuelve a intentarlo.",
   "shell.restore.archive_resource_limit":
-    "Este servidor no tiene espacio libre suficiente para copiar la copia de seguridad.",
+    "El servidor no puede copiar o abrir este archivo de copia dentro de sus límites de tamaño y espacio libre, o no ha podido medir el espacio libre. Libera espacio en el disco de este servidor o elige una copia más pequeña y vuelve a intentarlo.",
   "shell.restore.drive_file_unreadable":
     "No se ha podido leer el archivo de copia. Comprueba que la memoria USB o el disco sigue conectado a este servidor y pulsa Buscar de nuevo.",
   "shell.restore.staging_failed":
