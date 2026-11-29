@@ -876,6 +876,73 @@ describe("the way staff chose is kept on the correction, and a corrective filed 
   );
 });
 
+describe("Find a bill retries a failed print of a corrective that went the way the window showed, staff choosing none", () => {
+  it.each([
+    {
+      where: "on the till that pressed, whose invoice printer is the A4 one",
+      filed: async () => {
+        await useOwnA4();
+        const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+        const answer = await give(saleId, await pressBody(saleId));
+        expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+        return { r1: await filedR1(answer), viewer: adminCookie };
+      },
+    },
+    {
+      where: "on the till that pressed, which has no invoice printer",
+      filed: async () => {
+        const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+        const answer = await give(saleId, await pressBody(saleId));
+        expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+        return { r1: await filedR1(answer), viewer: adminCookie };
+      },
+    },
+    {
+      where: "on another till that filed it with File now",
+      filed: async () => {
+        const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
+        await leftOpen(saleId, null);
+        const r1 = await filedOnSecondTill(saleId);
+        return { r1, viewer: await inTx(venue, (tx) => fixture.adminTillCookie(tx, venue, true)) };
+      },
+    },
+  ])("sends it again on the same receipt printer $where", async ({ filed }) => {
+    const pressed = receiptPrinterId();
+    const { r1, viewer } = await filed();
+    const [job] = await venue.db
+      .select({ id: printJobs.id })
+      .from(printJobs)
+      .where(eq(printJobs.saleId, r1));
+    await venue.db
+      .update(printJobs)
+      .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
+      .where(eq(printJobs.id, job!.id));
+    await venue.db
+      .update(invoiceDeliveries)
+      .set({
+        status: "failed",
+        failureCode: "transport_failed",
+        reportedAt: new Date().toISOString(),
+      })
+      .where(eq(invoiceDeliveries.printJobId, job!.id));
+    const findABill = (method: string, path: string, body?: unknown) =>
+      send(mailApp, viewer, method, `/api/transactions/${r1}${path}`, body);
+
+    const status = (await findABill("GET", "/receipt-print")).json;
+    expect(status).toMatchObject({ status: "failed", jobId: job!.id, canRetry: true });
+    expect(status).not.toHaveProperty("printerWithdrawn");
+    expect((await findABill("GET", "/deliveries")).json).toMatchObject({
+      actions: { retryOriginal: { medium: "receipt" } },
+    });
+    const retried = await findABill("POST", "/receipt-print/retry", {});
+    expect(retried.status, JSON.stringify(retried.json)).toBe(200);
+    expect(await jobsOf(r1)).toEqual([
+      { printerId: pressed, kind: "document" },
+      { printerId: pressed, kind: "document" },
+    ]);
+  });
+});
+
 describe("a give-back refuses a corrective way that is no longer there, before anything is filed or money moves", () => {
   it("refuses a printer switched off since the preview, under its field", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });

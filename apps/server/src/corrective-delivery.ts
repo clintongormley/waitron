@@ -428,7 +428,8 @@ export async function sendFiledCorrective(
         personId,
         requestKey,
         printers: receiptPrinterLookup(tx, cfg, way.printer),
-        printerChosen: true,
+        // A kept default is the pressing device's receipt role, not a printer a person chose.
+        printerChosen: chosen.byDefault !== true,
       },
     );
   });

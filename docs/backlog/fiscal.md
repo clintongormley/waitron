@@ -328,11 +328,11 @@ Future structured B2B integration has its own entry above. F3 conversion is deci
 (2026-11-28, [design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md), D6): a full invoice for a past ticket credits the ticket with a negative
 F2 and issues an F1, in the design's lane A plan. F1's correction path is CORRECT-FULL-INVOICE ([plan](../superpowers/plans/2026-11-25-correct-full-invoice.md)): PR 1, PR 2a, PR 2b
 (a cancelled dish's money goes on the corrective) and PR 3 (a line given back in part prints with no quantity and no
-unit price) are built, and with PR 4a the corrective goes out once, when it is filed, from the
-filing till: by email to the address the invoice went to, when the box can send invoice email then;
-on that till's own A4 invoice printer when the invoice went on A4 and the printer is switched on;
-otherwise on that till's receipt printer when its profile may print receipts, and otherwise not at
-all. Since PR 4a-choice, staff can choose another printer or email address on the give-back form,
+unit price) are built. The corrective goes out once, when it is filed, and the give-back form's
+way is worked out on the till that pressed Give back: by email to the address the invoice went to,
+when the box can send invoice email at the press; on that till's own A4 invoice printer when the
+invoice went on A4 and the printer is switched on; otherwise on that till's receipt printer when its
+profile may print receipts, and otherwise not at all. Since PR 4a-choice, staff can choose another printer or email address on the give-back form,
 and since PR 4b the way is stored on the correction at the press: the one staff chose, or, when they
 keep the form's way, that way, so a later filing uses it whichever till files the corrective and
 whenever (a late card answer, the background check, a refund finished from Find a bill's Refunds

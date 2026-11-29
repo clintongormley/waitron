@@ -36,6 +36,7 @@ accountant issues it by hand outside Waitron's numbering and record chain, which
 | D6 | **Staff's choice is stored with the give-back:** one column, `invoice_corrections.delivery` (the JSON type `working_orders.invoice_delivery` uses, `orders.ts:47-50`), written when the give-back opens and never changed after. Whatever files it, a late card answer or Finish on another till included, sends it as staff chose; null means nobody chose, and it goes the way the original went (2026-11-29, owner: superseded; a press that keeps the form's way stores that way, null means no way was there and nothing is sent; PR 4b's as-built note). Core's starting migration is rebuilt and every box reset (PR 4b) |
 | D7 | Whatever files it sends it, under the person who opened it. On paper it prints where the person filing it is (Finish on another till prints there); with nobody asking, at the device that opened it, and with no receipt printer there, nothing prints and it stays in Find a bill |
 | D8 | Preset, and what null sends when it files: the original's delivered attempt, else its newest. Email and A4 are offered only where this device can use them now; otherwise the receipt printer |
+|    | _2026-11-29: superseded by the owner's rule in the PR 4b as-built note_ |
 | D9 | "is being emailed to …" until the mail server has taken it, then "has been emailed to …" (the watcher's wording of the owner's answer 3) |
 | D10 | Dropped (section 6) |
 | D11 | The tax-office list keeps R4 for replacements, reworded, and gains R1; Find a bill gains **Corrective invoice** beside **Corrective receipt** |
@@ -305,7 +306,7 @@ by `checkedInvoiceChoiceDelivery` with the original as source, after the ids are
 is written; refused where the press files no full-invoice corrective. `openInvoiceCorrection` stores it and puts
 it in its fingerprint when present; `fileCorrectionIn` reads it from the row, so `/cash`, `/file`, a later leg
 and the sweep take no choice of their own. **Absent means null means the preset, worked out when it files, never
-copied at the press.** A resend must match the row: absent only a null column, a choice only an equal one (the
+copied at the press.** _2026-11-29: superseded by the owner's rule in the PR 4b as-built note_. A resend must match the row: absent only a null column, a choice only an equal one (the
 person aside), else `submission.id_reused`, beside the amount and lines check (`give-back.ts:185-191`); it never
 changes the stored choice. The read gains `invoice` where a corrective can be filed (customer name, preset,
 options as `/api/invoice-delivery-options` works them out, the address only where
