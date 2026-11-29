@@ -16,7 +16,6 @@ import {
 import {
   AppError,
   centsToDecimal,
-  deviceOrigin,
   isUuid,
   isValidEmail,
   saleId as brandSaleId,
@@ -164,7 +163,22 @@ type DefaultWay =
 /** The way staff chose on the give-back form, checked by {@link checkCorrectiveDelivery}; with
  * `byDefault`, the way the form showed when they kept it, or the way the box worked out at the
  * press when the till named none. */
-export type CorrectiveDelivery = InvoiceCorrectionDelivery;
+export type CorrectiveDelivery =
+  | { medium: "print"; printerId: string; byDefault?: true }
+  | { medium: "email"; recipient: string; byDefault?: true };
+
+/** `delivery` as the correction opened by a press on `cfg`'s device stores it: a kept printer that
+ * is that device's own receipt printer now is marked so. */
+export async function storedCorrectiveDelivery(
+  tx: Transaction,
+  cfg: DeviceRequestConfig,
+  delivery: CorrectiveDelivery | null,
+): Promise<InvoiceCorrectionDelivery | null> {
+  if (delivery?.medium !== "print" || delivery.byDefault !== true || cfg.origin.deviceId === null)
+    return delivery;
+  const own = await resolveReceiptPrinter(tx, cfg.origin);
+  return own?.id === delivery.printerId ? { ...delivery, ownReceiptPrinter: true } : delivery;
+}
 
 /** The printer `printerId` as `cfg`'s device is offered it for full invoices now, if it is. */
 async function offeredInvoicePrinter(tx: Transaction, cfg: DeviceRequestConfig, printerId: string) {
@@ -405,14 +419,14 @@ export function parseCorrectiveDelivery(value: unknown): CorrectiveDelivery {
   return { medium: "email", recipient: given.recipient.trim(), ...byDefault };
 }
 
-const sameWay = (a: CorrectiveDelivery, b: CorrectiveDelivery) =>
+const sameWay = (a: InvoiceCorrectionDelivery, b: CorrectiveDelivery) =>
   a.medium === "print"
     ? b.medium === "print" && b.printerId === a.printerId
     : b.medium === "email" && b.recipient === a.recipient;
 
 /** Whether a press that sent `given` (absent: the till named no way) stored `stored`. */
 export function sameCorrectiveDelivery(
-  stored: CorrectiveDelivery | null,
+  stored: InvoiceCorrectionDelivery | null,
   given: CorrectiveDelivery | undefined,
 ): boolean {
   if (given === undefined) return stored === null || stored.byDefault === true;
@@ -490,9 +504,9 @@ export async function sendFiledCorrective(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "backend" | "invoiceEmailAvailable">,
   cfg: DeviceRequestConfig,
-  correction: { id: string; requestedBy: string; deviceId: string | null },
+  correction: { id: string; requestedBy: string },
   correctiveSaleId: string,
-  chosen?: CorrectiveDelivery,
+  chosen?: InvoiceCorrectionDelivery,
 ): Promise<void> {
   const requestKey = correctiveRequestKey(correction.id);
   const personId = correction.requestedBy;
@@ -554,14 +568,10 @@ export async function sendFiledCorrective(
           resolution: printer.resolution!,
           opensDrawer: false,
         }),
-        // Find a bill resends a kept default on the pressing device's own receipt printer, the
-        // one receipt printer its form shows, wherever it went, as for any receipt; any other
-        // printer only while the device resending it is offered it.
-        printerChosen:
-          chosen.byDefault !== true ||
-          correction.deviceId === null ||
-          (await resolveReceiptPrinter(tx, deviceOrigin(correction.deviceId)))?.id !==
-            chosen.printerId,
+        // Find a bill resends a print on the pressing device's own receipt printer, as marked at
+        // the press, wherever it went, as for any receipt; any other printer only while the
+        // device resending it is offered it.
+        printerChosen: chosen.ownReceiptPrinter !== true,
       },
     );
     return "sent" as const;

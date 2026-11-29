@@ -583,8 +583,9 @@ describe("a second give-back on the same invoice shows the way an earlier correc
   );
 });
 
-/** Gives the second till a receipt printer of its own until the test ends; its id. */
-async function secondTillOwnReceiptPrinter() {
+/** Gives the second till (`till`: the first) a receipt printer of its own until the test ends;
+ * its id. */
+async function secondTillOwnReceiptPrinter(till = venue.device2Id) {
   const shared = receiptPrinterId();
   const own = await inTx(venue, (tx) =>
     createPrinter(tx, {
@@ -593,26 +594,29 @@ async function secondTillOwnReceiptPrinter() {
       pollId: `poll-${randomUUID()}`,
     }),
   );
-  await venue.db
-    .update(devices)
-    .set({ receiptPrinterId: own.id })
-    .where(eq(devices.id, venue.device2Id));
+  await venue.db.update(devices).set({ receiptPrinterId: own.id }).where(eq(devices.id, till));
   onTestFinished(async () => {
-    await venue.db
-      .update(devices)
-      .set({ receiptPrinterId: shared })
-      .where(eq(devices.id, venue.device2Id));
+    await venue.db.update(devices).set({ receiptPrinterId: shared }).where(eq(devices.id, till));
     await venue.db.update(printers).set({ active: false }).where(eq(printers.id, own.id));
   });
   return own.id;
 }
+
+/** Whether the delivery row of the print job `jobId` marks its printer as one staff chose. */
+const chosenMark = async (jobId: string) =>
+  (
+    await venue.db
+      .select({ printerChosen: invoiceDeliveries.printerChosen })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.printJobId, jobId))
+  )[0]!.printerChosen;
 
 describe("a previous way on a receipt printer suggests that printer while this till is offered it, else this till's own", () => {
   it.each([
     {
       shown: "the receipt printer the first corrective went on, though it has its own, while it is offered it",
       offered: true,
-      expected: (own: string, shared: string) => ({
+      expected: (_own: string, shared: string) => ({
         medium: "receipt",
         printerId: shared,
         printerName: printerName(shared),
@@ -656,11 +660,26 @@ describe("a previous way on a receipt printer suggests that printer while this t
     expect(corrective.default).toEqual(expected(own, shared));
   });
 
-  it("lets Find a bill retry a kept receipt print on another till's receipt printer only while this till is offered it", async () => {
+  it.each([
+    { kept: "named as kept by the press", earlier: false, claim: {} },
+    {
+      kept: "named as kept by a press claiming it is this till's own",
+      earlier: false,
+      claim: { ownReceiptPrinter: true },
+    },
+    { kept: "shown by the window because an earlier corrective went there", earlier: true, claim: {} },
+  ])("lets Find a bill retry a kept receipt print on another till's receipt printer, $kept, only while this till offers it", async ({ earlier, claim }) => {
     await secondTillOwnReceiptPrinter();
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     const secondTill = await inTx(venue, (tx) => fixture.adminTillCookie(tx, venue, true));
     const shared = receiptPrinterId();
+    if (earlier) {
+      const first = await give(
+        saleId,
+        await pressBody(saleId, { correctiveDelivery: { medium: "print", printerId: shared } }),
+      );
+      expect(first.status, JSON.stringify(first.json)).toBe(200);
+    }
     const body = await fixture.giveBackBody(
       venue,
       secondTill,
@@ -674,10 +693,12 @@ describe("a previous way on a receipt printer suggests that printer while this t
       secondTill,
       "POST",
       `/api/transactions/${saleId}/give-back`,
-      {
-        ...body,
-        correctiveDelivery: { medium: "print", printerId: shared, byDefault: true },
-      },
+      earlier
+        ? body
+        : {
+            ...body,
+            correctiveDelivery: { medium: "print", printerId: shared, byDefault: true, ...claim },
+          },
     );
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const r1 = await filedR1(answer);
@@ -686,6 +707,10 @@ describe("a previous way on a receipt printer suggests that printer while this t
       .from(printJobs)
       .where(eq(printJobs.saleId, r1));
     expect(job!.printerId).toBe(shared);
+    expect(await storedChoiceOf(saleId)).not.toContainEqual(
+      expect.objectContaining({ ownReceiptPrinter: true }),
+    );
+    expect(await chosenMark(job!.id)).toBe(true);
     await venue.db
       .update(printJobs)
       .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
@@ -1176,7 +1201,12 @@ describe("the way staff chose is kept on the correction, and a corrective filed 
     const body = await pressBody(saleId);
     const answer = await give(saleId, body);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    const shown = { medium: "print", printerId: receiptPrinterId(), byDefault: true };
+    const shown = {
+      medium: "print",
+      printerId: receiptPrinterId(),
+      byDefault: true,
+      ownReceiptPrinter: true,
+    };
     expect(await storedChoiceOf(saleId)).toEqual([shown]);
     const r1 = await filedR1(answer);
     const before = await deliveriesOf(r1);
@@ -1211,7 +1241,7 @@ describe("the way staff chose is kept on the correction, and a corrective filed 
     await leftOpen(saleId, null);
     const pressed = receiptPrinterId();
     expect(await storedChoiceOf(saleId)).toEqual([
-      { medium: "print", printerId: pressed, byDefault: true },
+      { medium: "print", printerId: pressed, byDefault: true, ownReceiptPrinter: true },
     ]);
     const own = await inTx(venue, (tx) =>
       createPrinter(tx, {
@@ -1245,7 +1275,7 @@ describe("the way staff chose is kept on the correction, and a corrective filed 
     const resend = await give(saleId, await leftOpen(saleId, null));
     expect(resend.status, JSON.stringify(resend.json)).toBe(200);
     expect(await storedChoiceOf(saleId)).toEqual([
-      { medium: "print", printerId: receiptPrinterId(), byDefault: true },
+      { medium: "print", printerId: receiptPrinterId(), byDefault: true, ownReceiptPrinter: true },
     ]);
     const part = (resend.json as { parts: { corrective?: Record<string, unknown> }[] }).parts[0]!;
     expect(part.corrective?.printedOnReceiptNotA4).toBe(true);
@@ -1303,7 +1333,12 @@ describe("the way staff chose is kept on the correction, and a corrective filed 
       expect(refused.status, JSON.stringify(refused.json)).toBe(409);
       expect(refused.json).toEqual(reusedCorrection(body));
       expect(await storedChoiceOf(saleId)).toEqual([
-        firstChoice ?? { medium: "print", printerId: receiptPrinterId(), byDefault: true },
+        firstChoice ?? {
+          medium: "print",
+          printerId: receiptPrinterId(),
+          byDefault: true,
+          ownReceiptPrinter: true,
+        },
       ]);
       expect(await deliveriesOf(r1)).toEqual(before);
     },
@@ -1340,6 +1375,17 @@ describe("Find a bill retries a failed print of a corrective that went the way t
         return { r1, viewer: await inTx(venue, (tx) => fixture.adminTillCookie(tx, venue, true)) };
       },
     },
+    {
+      where:
+        "on another till that filed it with File now after the pressing till's receipt printer changed",
+      filed: async () => {
+        const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
+        await leftOpen(saleId, null);
+        await secondTillOwnReceiptPrinter(venue.deviceId);
+        const r1 = await filedOnSecondTill(saleId);
+        return { r1, viewer: await inTx(venue, (tx) => fixture.adminTillCookie(tx, venue, true)) };
+      },
+    },
   ])("sends it again on the same receipt printer $where", async ({ filed }) => {
     const pressed = receiptPrinterId();
     const { r1, viewer } = await filed();
@@ -1347,6 +1393,7 @@ describe("Find a bill retries a failed print of a corrective that went the way t
       .select({ id: printJobs.id })
       .from(printJobs)
       .where(eq(printJobs.saleId, r1));
+    expect(await chosenMark(job!.id)).toBe(false);
     await venue.db
       .update(printJobs)
       .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
@@ -1603,7 +1650,7 @@ describe("a press keeping a way stores and sends it while this till is offered t
     };
     const answer = await give(saleId, await pressBody(saleId, { correctiveDelivery: kept }));
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(await storedChoiceOf(saleId)).toEqual([kept]);
+    expect(await storedChoiceOf(saleId)).toEqual([{ ...kept, ownReceiptPrinter: true }]);
     const r1 = await filedR1(answer);
     expect(await jobsOf(r1)).toEqual([{ printerId: receiptPrinterId(), kind: "document" }]);
   });
@@ -1679,7 +1726,7 @@ describe("a press keeping a way stores and sends it while this till is offered t
     };
     const answer = await give(saleId, await pressBody(saleId, { correctiveDelivery: kept }));
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(await storedChoiceOf(saleId)).toEqual([kept]);
+    expect(await storedChoiceOf(saleId)).toEqual([{ ...kept, ownReceiptPrinter: true }]);
     expect(await jobsOf(await filedR1(answer))).toEqual([
       { printerId: receiptPrinterId(), kind: "document" },
     ]);
@@ -2319,7 +2366,7 @@ describe("a resend that files the correction its first press left open files it 
     const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
     const full = await leftOpen(saleId, null);
     expect(await storedChoiceOf(saleId)).toEqual([
-      { medium: "print", printerId: receiptPrinterId(), byDefault: true },
+      { medium: "print", printerId: receiptPrinterId(), byDefault: true, ownReceiptPrinter: true },
     ]);
     const resend = await give(saleId, full);
     expect(resend.status, JSON.stringify(resend.json)).toBe(200);

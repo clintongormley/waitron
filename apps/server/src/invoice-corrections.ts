@@ -56,6 +56,7 @@ import { linkCorrectionToCancels } from "./cancelled-lines.js";
 import {
   readShownCorrectiveDelivery,
   sendFiledCorrective,
+  storedCorrectiveDelivery,
   type CorrectiveDelivery,
 } from "./corrective-delivery.js";
 import { optionalDocument } from "./optional-document.js";
@@ -362,11 +363,14 @@ export async function openInvoiceCorrection(
       fingerprint: print,
       gross: decimalToCents(preview.gross),
       lineIds: ask.lineIds ?? null,
-      delivery:
+      delivery: await storedCorrectiveDelivery(
+        tx,
+        cfg,
         ask.delivery ??
-        (preview.fullInvoice === true
-          ? await readShownCorrectiveDelivery(tx, deps, cfg, saleId)
-          : null),
+          (preview.fullInvoice === true
+            ? await readShownCorrectiveDelivery(tx, deps, cfg, saleId)
+            : null),
+      ),
       reason: (ask.note === null ? reason.name : `${reason.name}: ${ask.note}`).slice(0, 500),
       requestedBy: actor.personId,
       authorizedBy: actor.authorization.authorizedBy,
