@@ -47,6 +47,7 @@ async function fireNowVenue() {
     const existing = await tx
       .select({
         id: kitchenCourses.id,
+        name: kitchenCourses.name,
         starterKey: kitchenCourses.starterKey,
         displayOrder: kitchenCourses.displayOrder,
       })
@@ -65,7 +66,14 @@ async function fireNowVenue() {
     expect(fireNow.get(bread.id)).toContain(v.tables.zoneId);
     expect(fireNow.has(mains.id)).toBe(false);
     await setProductCourse(tx, v.productId("Burger"), mains.id);
-    return { v, department, mains: mains.id, drinks: drinks.id, bread: bread.id };
+    return {
+      v,
+      department,
+      mains: mains.id,
+      mainsName: mains.name,
+      drinks: drinks.id,
+      bread: bread.id,
+    };
   });
 }
 
@@ -187,7 +195,7 @@ async function serveAll(v: PartyVenue, billId: string, names: string[]): Promise
 
 describe("a dish whose course is Fire now", () => {
   it("leaves the held course's reminder running from the drink's serving, as without a course", async () => {
-    const { v, mains, drinks } = await fireNowVenue();
+    const { v, mains, mainsName, drinks } = await fireNowVenue();
     const firedThenHeld = [{ kind: "fire" }, { kind: "new", slot: 1 }];
     const reminderOf = async (partyId: string) =>
       (await inTx(v, (tx) => readReleaseReminders(tx, [partyId]))).get(partyId);
@@ -199,6 +207,7 @@ describe("a dish whose course is Fire now", () => {
     expect((await lineOf(v, withCourse.tabId, "Burger")).courseId).toBe(mains);
     expect(await reminderOf(withCourse.partyId)).toEqual({
       groupId: withCourse.groupIds[1],
+      courseName: mainsName,
       dueAt: null,
     });
     await serveAll(v, withCourse.tabId, ["Red wine bottle"]);
@@ -216,9 +225,14 @@ describe("a dish whose course is Fire now", () => {
     const dueAt = new Date(SERVED + REMINDER_MINUTES * MINUTE).toISOString();
     expect(await reminderOf(withCourse.partyId)).toEqual({
       groupId: withCourse.groupIds[1],
+      courseName: mainsName,
       dueAt,
     });
-    expect(await reminderOf(without.partyId)).toEqual({ groupId: without.groupIds[1], dueAt });
+    expect(await reminderOf(without.partyId)).toEqual({
+      groupId: without.groupIds[1],
+      courseName: mainsName,
+      dueAt,
+    });
   });
 
   it("adds no starter service step", async () => {

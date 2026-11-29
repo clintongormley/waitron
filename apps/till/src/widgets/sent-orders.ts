@@ -25,7 +25,13 @@ import {
 } from "../state/sent-sections.js";
 import { sentMenuDishes } from "../state/set-menus.js";
 import { setMenuTag, setMenuTagStyles } from "./set-menu-presentation.js";
-import { reminderDueAt } from "../state/release-reminder.js";
+import {
+  delayUntil,
+  fireWarningAge,
+  fireWarningWords,
+  nextFireWarningChange,
+  reminderDueAt,
+} from "../state/release-reminder.js";
 import { groupName } from "./group-name.js";
 import { nutritionIcons, nutritionIconStyles } from "./nutrition-icons.js";
 import { nutritionDietLabels } from "../diet-labels.js";
@@ -147,13 +153,17 @@ export class TillSentOrders extends LitElement {
           calc(-1 * var(--wt-course-heading-padding-bottom));
       }
       .reminder {
-        display: flex;
-        align-items: center;
+        display: grid;
         gap: var(--wt-space-2);
-        flex-wrap: wrap;
-        padding: var(--wt-space-2);
-        background: var(--wt-color-surface-sunken);
+        padding: var(--wt-space-3);
+        background: var(--wt-color-surface-raised);
         overflow-wrap: anywhere;
+      }
+      .reminder-actions:not([hidden]) {
+        display: flex;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: var(--wt-space-2);
       }
     `,
   ];
@@ -318,9 +328,11 @@ export class TillSentOrders extends LitElement {
       this.#model()?.sections.some((section) => section.rows.some((row) => row.state === "ready"))
     )
       this.#ageTimer = setTimeout(() => this.requestUpdate(), 20_000);
-    const delay = reminderDueAt(this.#current()?.reminder) - Date.now();
-    if (Number.isFinite(delay) && delay > 0)
-      this.#reminderTimer = setTimeout(() => this.requestUpdate(), Math.min(delay, 2_147_483_647));
+    const dueAt = reminderDueAt(this.#current()?.reminder);
+    if (Number.isFinite(dueAt)) {
+      const next = nextFireWarningChange(dueAt, Date.now());
+      this.#reminderTimer = setTimeout(() => this.requestUpdate(), delayUntil(next));
+    }
   }
   #current(): CurrentOrders | null {
     return this.snapshot?.scope === this.scope && this.snapshot.billId === this.billId
@@ -805,45 +817,51 @@ export class TillSentOrders extends LitElement {
     const section = model.sections.find(
       (section) => isHeld(section) && section.group?.id === reminder?.groupId,
     );
-    if (!section || reminderDueAt(reminder) === Number.POSITIVE_INFINITY) return nothing;
-    const due = reminderDueAt(reminder) <= this.#displayNow();
+    const dueAt = reminderDueAt(reminder);
+    if (!section || dueAt === Number.POSITIVE_INFINITY) return nothing;
+    const now = this.#displayNow();
+    const due = dueAt <= now;
     const group = section.group!;
-    const names = this.#courseNames(section);
+    const names = due ? "" : this.#courseNames(section);
+    const label = groupName(group);
+    const warning = due
+      ? `${fireWarningWords(reminder, "table.reminder_due")} · ${fireWarningAge(dueAt, now)}`
+      : t("table.reminder_at").replace("{time}", clockTime(dueAt));
     return html`<div class="reminder" data-group-reminder=${due ? "due" : "waiting"}>
-      <span
-        >${[groupName(group), ...(names === "" ? [] : [names])].join(" · ")} ·
-        ${due ? `${t("table.reminder_due")} · ${clockTime(reminderDueAt(reminder))}` : t("table.reminder_at").replace("{time}", clockTime(reminderDueAt(reminder)))}</span
-      >
-      ${
-        group.remindAt === null
-          ? nothing
-          : html`<wt-button
-              variant="secondary"
-              data-reminder-unsnooze
-              aria-label=${`${t("table.reminder_clear_snooze")} · ${groupName(group)}`}
-              ?disabled=${this.busy}
-              @click=${() => this.#groupCommand("unsnooze-group", group.id)}
-              >${t("table.reminder_clear_snooze")}</wt-button
-            >`
-      }
-      ${
-        !due
-          ? nothing
-          : html`<wt-button
+      <span>${[label, ...(names === "" ? [] : [names]), warning].join(" · ")}</span>
+      <div class="reminder-actions" ?hidden=${!due && group.remindAt === null}>
+        ${
+          group.remindAt === null
+            ? nothing
+            : html`<wt-button
                 variant="secondary"
-                data-reminder-snooze
+                data-reminder-unsnooze
+                aria-label=${`${t("table.reminder_clear_snooze")} · ${label}`}
                 ?disabled=${this.busy}
-                @click=${() => this.#groupCommand("snooze-group", group.id)}
-                >${t("table.reminder_snooze").replace("{n}", "5")}</wt-button
-              >
-              <wt-button
-                variant=${this.busy ? "secondary" : "primary"}
-                data-reminder-fire
-                ?disabled=${this.busy}
-                @click=${() => this.#groupCommand("fire-group", group.id)}
-                >${t("table.group_fire")} · ${groupName(group)}</wt-button
+                @click=${() => this.#groupCommand("unsnooze-group", group.id)}
+                >${t("table.reminder_clear_snooze")}</wt-button
               >`
-      }
+        }
+        ${
+          !due
+            ? nothing
+            : html`<wt-button
+                  variant="secondary"
+                  data-reminder-snooze
+                  ?disabled=${this.busy}
+                  @click=${() => this.#groupCommand("snooze-group", group.id)}
+                  >${t("table.reminder_snooze").replace("{n}", "5")}</wt-button
+                >
+                <wt-button
+                  variant=${this.busy ? "secondary" : "primary"}
+                  data-reminder-fire
+                  aria-label=${`${t("table.group_fire")} · ${label}`}
+                  ?disabled=${this.busy}
+                  @click=${() => this.#groupCommand("fire-group", group.id)}
+                  >${t("table.group_fire")}</wt-button
+                >`
+        }
+      </div>
     </div>`;
   }
   protected override render(): TemplateResult | typeof nothing {

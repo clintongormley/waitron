@@ -1610,12 +1610,19 @@ describe("A803 waiting copy: what the copy does afterwards", () => {
         expect(current.read.get(b)).toEqual(current.copy);
         return { source: current.source, copy: current.copy };
       };
-      expect((await reminders()).source).toEqual({ groupId: g, dueAt: null });
+      expect((await reminders()).source).toEqual({
+        groupId: g,
+        courseName: "Desserts",
+        dueAt: null,
+      });
 
       await moveWholeBill(bill2, a.partyId, { tableId: await tableOf(b) });
 
       const copyId = (await lineOf(bill2, "Tarta")).groupId!;
-      expect(await reminders()).toEqual({ source: null, copy: { groupId: copyId, dueAt: null } });
+      expect(await reminders()).toEqual({
+        source: null,
+        copy: { groupId: copyId, courseName: "Desserts", dueAt: null },
+      });
 
       const servedAt = new Date().toISOString();
       const [bFired] = await groupsOf(b);
@@ -1630,6 +1637,7 @@ describe("A803 waiting copy: what the copy does afterwards", () => {
         source: null,
         copy: {
           groupId: copyId,
+          courseName: "Desserts",
           dueAt: new Date(Date.parse(servedAt) + 10 * 60_000).toISOString(),
         },
       });

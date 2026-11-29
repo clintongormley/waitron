@@ -566,6 +566,12 @@ Un paso ya hecho vuelve cuando ocurre otra vez el momento en que empieza, como c
 platos del mismo orden del plato. Un paso que se repite cada pocos minutos desde el último pedido vuelve con cada
 repetición: **Hecho** quita la que se ve, y otro pedido vuelve a empezar la cuenta.
 
+## Marchar un grupo en espera {#held-course-warning}
+
+Toca **Servir todo** en el encabezado de un grupo enviado cuando hayas servido todos sus platos.
+Busca **Marchar platos principales** u otro orden de platos en espera en Sala. Abre el pedido
+de la mesa y toca **Marchar** para enviarlo a cocina o **Posponer 5 min** para volver más tarde.
+
 ## Cada plato es su propia línea {#portions}
 
 Cuando tomas un pedido de 2 × Hamburguesa con queso, en una mesa o en el mostrador, la cuenta tiene

@@ -533,6 +533,12 @@ A cleared step comes back when the moment it starts from happens again, such as 
 being served. A step that repeats every few minutes after the last order comes back with each
 repeat: **Done** clears the one on show, and another order starts the count again.
 
+## Fire a held course {#held-course-warning}
+
+Use **Serve all** on a sent group's heading once you have served all its dishes. Look for
+**Fire the mains** or another held course on the floor. Open the table's order and tap **Fire**
+to send the group or **Snooze 5 min** to come back to it.
+
 ## Each dish is its own line {#portions}
 
 When you take an order of 2 × Burger with cheese, at a table or at the counter, the bill holds two

@@ -1826,10 +1826,13 @@ describe("POST /api/parties/:id/groups/:gid/snooze and GET /api/parties/:id/curr
       { submissionId: randomUUID(), expectedPartyRevision: revision + 1 },
     );
     expect(served.status).toBe(200);
+    const { servedAt } = await servedOf(party.fired.lineIds[0]!);
+    const naturalDueAt = new Date(Date.parse(servedAt!) + 10 * 60_000).toISOString();
+    expect(naturalDueAt > remindAt).toBe(true);
     const due = await call("GET", `/api/parties/${party.partyId}/current-orders`);
     expect(due.json).toMatchObject({
       revision: revision + 2,
-      reminder: { groupId: party.cake.id, dueAt: remindAt },
+      reminder: { groupId: party.cake.id, dueAt: naturalDueAt },
     });
   });
 

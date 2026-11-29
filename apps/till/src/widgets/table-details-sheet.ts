@@ -8,7 +8,7 @@ import { countText, currentLocale, named, t } from "../i18n/t.js";
 import { readyText } from "../state/floor-look.js";
 import { seatsFor } from "../state/floor-map.js";
 import { type SheetAction, sheetActions } from "../state/floor-today.js";
-import { reminderDueAt } from "../state/release-reminder.js";
+import { fireWarningWords, reminderDueAt } from "../state/release-reminder.js";
 import { currentStep } from "../state/service-steps.js";
 import { byPrecedence } from "../state/table-precedence.js";
 import { signalOf } from "../state/table-signals.js";
@@ -214,7 +214,9 @@ export class TillTableDetailsSheet extends LitElement {
     for (const draft of party?.unsentDrafts ?? [])
       lines.push(html`<li data-unsent>${unsentText(draft)}</li>`);
     if (reminderDueAt(party?.reminder) <= (this.now ?? Date.now()))
-      lines.push(html`<li class="fire-due" data-fire-due>${t("floor.fire_due")}</li>`);
+      lines.push(
+        html`<li class="fire-due" data-fire-due>${fireWarningWords(party?.reminder)}</li>`,
+      );
     if (table.nextReservation !== null)
       lines.push(html`<li data-reserved>${t("floor.reserved")} ${table.nextReservation.time}</li>`);
     if (table.pendingDeliveries > 0)

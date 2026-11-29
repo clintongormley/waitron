@@ -83,7 +83,7 @@ const ready = (...byStation: [string, string, number][]): TableSignal => ({
 
 const table2 = table({
   readyToServe: 1,
-  party: party({ reminder: { groupId: "g2", dueAt: past } }),
+  party: party({ reminder: { groupId: "g2", dueAt: past, courseName: "Mains" } }),
   signals: [
     ready(["bar", "Bar", 3]),
     { kind: "release_due", groupId: "g2", dueAt: past },
@@ -127,11 +127,13 @@ beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 
 describe("till-floor-screen: the signals at a table", () => {
-  it("shows ready drinks, time to fire and the bill request side by side on the card", async () => {
+  it("shows ready drinks, the course to fire and the bill request side by side on the card", async () => {
     const el = await mountFloor([table2]);
     const badges = card(el, "t2").querySelector(".badges")!;
     expect(chips(badges)).toEqual(["Bar: 3 ready", "Bill requested"]);
-    expect(badges.querySelector("[data-fire-due]")!.textContent!.trim()).toBe("Time to fire");
+    expect(badges.querySelector("[data-fire-due]")!.textContent!.trim()).toBe(
+      "Fire the mains · 1 min",
+    );
   });
 
   it("shows the same chips on an unplaced table's token in the map's tray", async () => {

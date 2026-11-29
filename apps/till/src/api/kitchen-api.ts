@@ -56,6 +56,7 @@ export interface OrderGroup {
 /** When to remind staff to fire the next held group with active dishes. */
 export interface ReleaseReminder {
   groupId: string;
+  courseName?: string;
   dueAt: string | null;
 }
 /** Only what the kitchen recorded for a dish: a station that records nothing leaves `queued`. */
