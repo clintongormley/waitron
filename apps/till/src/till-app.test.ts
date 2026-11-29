@@ -1,3 +1,4 @@
+import { invoiceScreen } from "../test/invoice-screen.js";
 import { deferred } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import {
@@ -3948,7 +3949,7 @@ describe("till-app", () => {
     tenderPay(el).shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!.click();
     await flush(el);
 
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).not.toBeNull();
+    expect(invoiceScreen(el)).not.toBeNull();
     expect(currentApi.recordSale).not.toHaveBeenCalled();
     expect(currentApi.pay).not.toHaveBeenCalled();
   });
@@ -3962,22 +3963,18 @@ describe("till-app", () => {
     emit(c, "confirm-payment", { method: "cash", amount: "3001.50" });
     await flush(el);
 
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).not.toBeNull();
+    expect(invoiceScreen(el)).not.toBeNull();
     expect(currentApi.recordSale).not.toHaveBeenCalled();
 
-    emit(
-      el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
-      "invoice-recipient-confirm",
-      {
-        invoiceType: "F1",
-        recipient: {
-          taxId: "12345678Z",
-          legalName: "Ana García",
-          address: "1 Main Street, 28013 Madrid, Madrid",
-          countryCode: "ES",
-        },
+    emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
+      invoiceType: "F1",
+      recipient: {
+        taxId: "12345678Z",
+        legalName: "Ana García",
+        address: "1 Main Street, 28013 Madrid, Madrid",
+        countryCode: "ES",
       },
-    );
+    });
     await flush(el);
     emit(c, "confirm-payment", { method: "cash", amount: "3001.50" });
     await flush(el);
@@ -4014,7 +4011,7 @@ describe("till-app", () => {
     emit(c, "collect-card", {});
     await flush(el);
 
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).not.toBeNull();
+    expect(invoiceScreen(el)).not.toBeNull();
     expect(currentApi.pay).not.toHaveBeenCalled();
   });
 
@@ -4088,19 +4085,15 @@ describe("till-app", () => {
       await flush(el);
       emit(c, "choose-invoice");
       await flush(el);
-      emit(
-        el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
-        "invoice-recipient-confirm",
-        {
-          invoiceType: "F1",
-          recipient: {
-            taxId: "12345678Z",
-            legalName: "Ana García",
-            address: "1 Main Street, 28013 Madrid, Madrid",
-            countryCode: "ES",
-          },
+      emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
+        invoiceType: "F1",
+        recipient: {
+          taxId: "12345678Z",
+          legalName: "Ana García",
+          address: "1 Main Street, 28013 Madrid, Madrid",
+          countryCode: "ES",
         },
-      );
+      });
       await flush(el);
       const originalApi = el.api;
       emit(c, "place-order");
@@ -4137,7 +4130,7 @@ describe("till-app", () => {
     emit(c, "place-order");
     await flush(el);
 
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+    expect(invoiceScreen(el)).toBeNull();
     expect(currentApi.placeOrder).toHaveBeenCalledWith("large-bill", null);
     expect(tenderPay(el).stage).toBe("collect");
     expect(ticket(el)).toBeNull();
@@ -4167,14 +4160,10 @@ describe("till-app", () => {
 
     emit(c, "choose-invoice");
     await flush(el);
-    emit(
-      el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
-      "invoice-recipient-confirm",
-      {
-        invoiceType: "F1",
-        recipient,
-      },
-    );
+    emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
+      invoiceType: "F1",
+      recipient,
+    });
     await flush(el);
     emit(c, "place-order");
     await flush(el);
@@ -4263,19 +4252,15 @@ describe("till-app", () => {
 
     emit(c, "collect-card", {});
     await flush(el);
-    emit(
-      el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
-      "invoice-recipient-confirm",
-      {
-        invoiceType: "F1",
-        recipient: {
-          taxId: "12345678Z",
-          legalName: "Ana García",
-          address: "1 Main Street, 28013 Madrid, Madrid",
-          countryCode: "ES",
-        },
+    emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
+      invoiceType: "F1",
+      recipient: {
+        taxId: "12345678Z",
+        legalName: "Ana García",
+        address: "1 Main Street, 28013 Madrid, Madrid",
+        countryCode: "ES",
       },
-    );
+    });
     await flush(el);
     emit(c, "collect-card", {});
     await flush(el);
@@ -4310,7 +4295,7 @@ describe("till-app", () => {
 
     emit(c, "choose-invoice");
     await flush(el);
-    const dialog = el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+    const dialog = invoiceScreen(el)!;
     expect(getInvoiceDeliveryOptions).toHaveBeenCalledOnce();
     expect(dialog.deliveryOptions).toEqual({ invoicePrinter: officePrinter });
     expect(dialog.savedDelivery).toBeUndefined();
@@ -4356,19 +4341,15 @@ describe("till-app", () => {
     };
     emit(c, "choose-invoice");
     await flush(el);
-    emit(
-      el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
-      "invoice-recipient-confirm",
-      {
-        invoiceType: "F1",
-        recipient,
-        delivery: { medium: "a4", pagePrinterId: "pp-office" },
-      },
-    );
+    emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
+      invoiceType: "F1",
+      recipient,
+      delivery: { medium: "a4", pagePrinterId: "pp-office" },
+    });
     await flush(el);
     emit(c, "choose-invoice");
     await flush(el);
-    const form = el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+    const form = invoiceScreen(el)!;
     expect(form.savedDelivery).toEqual({ medium: "a4", pagePrinterId: "pp-office" });
     for (const [name, value] of [
       ["taxId", "12345678Z"],
@@ -4436,12 +4417,12 @@ describe("till-app", () => {
       vi.useRealTimers();
     }
     await flush(el);
-    const dialog = el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+    const dialog = invoiceScreen(el)!;
     expect(dialog.deliveryOptions).toBeNull();
     expect(pay().disabled).toBe(false);
     answer({ invoicePrinter: { id: "pp-office", name: "Office HP" } });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBe(dialog);
+    expect(invoiceScreen(el)).toBe(dialog);
     expect(dialog.deliveryOptions).toBeNull();
     expect(currentApi.pay).not.toHaveBeenCalled();
   });
@@ -4468,7 +4449,7 @@ describe("till-app", () => {
     expect(button().disabled).toBe(true);
     answer({ invoicePrinter: null });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).not.toBeNull();
+    expect(invoiceScreen(el)).not.toBeNull();
     expect(button().disabled).toBe(false);
   });
 
@@ -4492,11 +4473,11 @@ describe("till-app", () => {
     expect(answers).toHaveLength(2);
     answers[1]!({ invoicePrinter: officePrinter });
     await flush(el);
-    const dialog = el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+    const dialog = invoiceScreen(el)!;
     expect(dialog.deliveryOptions).toEqual({ invoicePrinter: officePrinter });
     answers[0]!({ invoicePrinter: null });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBe(dialog);
+    expect(invoiceScreen(el)).toBe(dialog);
     expect(dialog.deliveryOptions).toEqual({ invoicePrinter: officePrinter });
   });
 
@@ -4514,12 +4495,12 @@ describe("till-app", () => {
     await flush(el);
     emit(c, "choose-invoice");
     await flush(el);
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+    expect(invoiceScreen(el)).toBeNull();
     emit(c, "logout");
     await flush(el);
     answer({ invoicePrinter: null });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+    expect(invoiceScreen(el)).toBeNull();
   });
 
   it("sends the chosen Spanish recipient with the first walk-up cash sale", async () => {
@@ -4531,7 +4512,7 @@ describe("till-app", () => {
 
     tenderPay(el).shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!.click();
     await flush(el);
-    const dialog = el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+    const dialog = invoiceScreen(el)!;
     for (const [name, value] of [
       ["taxId", "12345678Z"],
       ["legalName", "Ana García"],
@@ -4550,7 +4531,7 @@ describe("till-app", () => {
     dialog.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
     await flush(el);
 
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+    expect(invoiceScreen(el)).toBeNull();
     emit(c, "confirm-payment", { method: "cash", amount: "5" });
     await flush(el);
 
@@ -4597,14 +4578,10 @@ describe("till-app", () => {
 
     emit(c, "choose-invoice");
     await flush(el);
-    emit(
-      el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
-      "invoice-recipient-confirm",
-      {
-        invoiceType: "F1",
-        recipient,
-      },
-    );
+    emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
+      invoiceType: "F1",
+      recipient,
+    });
     await flush(el);
 
     emit(c, "collect-card", {});
@@ -4640,19 +4617,15 @@ describe("till-app", () => {
     await flush(el);
     emit(c, "choose-invoice");
     await flush(el);
-    emit(
-      el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
-      "invoice-recipient-confirm",
-      {
-        invoiceType: "F1",
-        recipient: {
-          taxId: "12345678Z",
-          legalName: "Ana García",
-          address: "1 Main Street, 28013 Madrid, Madrid",
-          countryCode: "ES",
-        },
+    emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
+      invoiceType: "F1",
+      recipient: {
+        taxId: "12345678Z",
+        legalName: "Ana García",
+        address: "1 Main Street, 28013 Madrid, Madrid",
+        countryCode: "ES",
       },
-    );
+    });
     await flush(el);
 
     c.store.clear();
@@ -21444,19 +21417,15 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
         await flush(el);
         emit(c, "choose-invoice");
         await flush(el);
-        emit(
-          el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
-          "invoice-recipient-confirm",
-          {
-            invoiceType: "F1",
-            recipient: {
-              taxId: "12345678Z",
-              legalName: "Ana García",
-              address: "1 Main Street, 28013 Madrid, Madrid",
-              countryCode: "ES",
-            },
+        emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
+          invoiceType: "F1",
+          recipient: {
+            taxId: "12345678Z",
+            legalName: "Ana García",
+            address: "1 Main Street, 28013 Madrid, Madrid",
+            countryCode: "ES",
           },
-        );
+        });
         await flush(el);
         emit(c, "place-order");
         await flush(el);
@@ -21475,7 +21444,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
       emit(c, "collect-card", {});
       await flush(el);
 
-      expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+      expect(invoiceScreen(el)).toBeNull();
       expect(pay).toHaveBeenCalledExactlyOnceWith({
         id: "wo-sent",
         lines: [],

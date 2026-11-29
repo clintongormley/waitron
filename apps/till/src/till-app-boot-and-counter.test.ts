@@ -1,3 +1,4 @@
+import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
 import { openOrderAddress } from "../test/order-address.js";
 import { idleLiveReadFor } from "./widgets/test-helpers.js";
 import { deviceZonesFixture, deviceZonesFor } from "../test/device-zones.js";
@@ -2362,7 +2363,7 @@ describe("till-app simplified-invoice limit", () => {
     emit(c, "choose-invoice");
     await flush(el);
     await flush(el);
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+    expect(invoiceScreen(el)).toBeNull();
     expect(api.getInvoiceDeliveryOptions).not.toHaveBeenCalled();
 
     c.store.addProduct(c.products[0]!, "1");
@@ -2381,7 +2382,7 @@ describe("till-app simplified-invoice limit", () => {
     emit(c, "confirm-payment", { method: "cash", amount: "3001.50" });
     await flush(el);
     await flush(el);
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+    expect(invoiceScreen(el)).toBeNull();
     expect(api.recordSale).toHaveBeenCalledTimes(1);
   });
 
@@ -2414,19 +2415,15 @@ describe("till-app simplified-invoice limit", () => {
     c.store.addProduct(c.products[0]!, "2");
     emit(c, "choose-invoice");
     await flush(el);
-    emit(
-      el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
-      "invoice-recipient-confirm",
-      {
-        invoiceType: "F1",
-        recipient: {
-          taxId: "12345678Z",
-          legalName: "Ana García",
-          address: "1 Main Street, 28013 Madrid, Madrid",
-          countryCode: "ES",
-        },
+    emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
+      invoiceType: "F1",
+      recipient: {
+        taxId: "12345678Z",
+        legalName: "Ana García",
+        address: "1 Main Street, 28013 Madrid, Madrid",
+        countryCode: "ES",
       },
-    );
+    });
     await flush(el);
 
     c.store.addProduct(c.products[0]!, "1");
@@ -2454,7 +2451,7 @@ describe("till-app simplified-invoice limit", () => {
     emit(c, "confirm-payment", { method: "cash", amount: "4.50" });
     await flush(el);
     await flush(el);
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).not.toBeNull();
+    expect(invoiceScreen(el)).not.toBeNull();
     expect(api.recordSale).not.toHaveBeenCalled();
   });
 
@@ -2472,7 +2469,7 @@ describe("till-app simplified-invoice limit", () => {
     emit(c, "confirm-payment", { method: "cash", amount: "3001.50" });
     await flush(el);
     await flush(el);
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+    expect(invoiceScreen(el)).toBeNull();
     expect(api.recordSale).toHaveBeenCalledTimes(1);
   });
 
@@ -2746,11 +2743,7 @@ describe("till-app counter: the guests the receipt prints", () => {
         countryCode: "ES" as const,
       },
     };
-    emit(
-      el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
-      "invoice-recipient-confirm",
-      invoice,
-    );
+    emit(invoiceScreen(el)!, "invoice-recipient-confirm", invoice);
     await flush(el);
     expect(guests(el)).toBeNull();
 
@@ -2782,7 +2775,7 @@ describe("till-app counter: the guests the receipt prints", () => {
         countryCode: "FR",
       },
     };
-    const form = (el: TillApp) => el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+    const form = (el: TillApp) => invoiceScreen(el)!;
     const control = (el: TillApp, name: string) =>
       form(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(`[name=${name}]`)!;
     async function type(el: TillApp, name: string, value: string) {
@@ -2847,9 +2840,9 @@ describe("till-app counter: the guests the receipt prints", () => {
       expect(vi.mocked(api.recordSale).mock.calls[0]![2]).toBe(c.store.id);
     });
 
-    it("pays with the original recipient after the reopened window is cancelled", async () => {
+    it("pays with the original recipient after leaving the reopened screen by Back", async () => {
       const { el } = await chosenAndReopened();
-      form(el).shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
+      invoiceBack(form(el)).click();
       await vi.waitFor(() => expect(form(el)).toBeNull());
 
       await payCash(el, {});

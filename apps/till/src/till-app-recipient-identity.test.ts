@@ -1,3 +1,10 @@
+import {
+  invoiceBack,
+  invoiceDeliveryShown,
+  invoiceMessage,
+  invoiceScreen,
+  type InvoiceScreen,
+} from "../test/invoice-screen.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { deviceZonesFixture } from "../test/device-zones.js";
@@ -12,6 +19,7 @@ import {
   openTable,
   resetBillPayDrafts,
   billOf,
+  discardUnsavedLeave,
 } from "../test/bill-pay-app.js";
 import { cleanupWidgets, mountWidget, servedMenus } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
@@ -184,7 +192,7 @@ const recipient = {
 async function choice(el: TillApp, identity = recipient) {
   emit(counter(el), "choose-invoice");
   await flush(el);
-  const form = el.shadowRoot!.querySelector("till-invoice-recipient-dialog");
+  const form = invoiceScreen(el);
   expect(form).not.toBeNull();
   emit(form!, "invoice-recipient-confirm", {
     invoiceType: "F1",
@@ -243,7 +251,7 @@ it.each(["identifierType", "identifierCountryCode"])(
       )!
       .click();
     await flush(el);
-    const form = el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+    const form = invoiceScreen(el)!;
     emit(form.shadowRoot!.querySelector("[name=identifierType]")!, "wt-change", {
       value: "passport",
     });
@@ -254,13 +262,13 @@ it.each(["identifierType", "identifierCountryCode"])(
       `[name=${field}]`,
     )!;
     expect(control.error).toBe(codeMessage("invoice.recipient_invalid"));
-    expect(form.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(t("form.fix_fields"));
+    expect(invoiceMessage(form)).toBe(t("form.fix_fields"));
     emit(control, "wt-change", {
       value: field === "identifierType" ? "residence-country-id" : "GB",
     });
     await flush(el);
     expect(control.error).toBe("");
-    expect(form.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
+    expect(invoiceMessage(form)).toBe("");
   },
 );
 it("reopens a retrieved full-invoice order on its saved customer and A4 delivery, and keeps them", async () => {
@@ -282,7 +290,7 @@ it("reopens a retrieved full-invoice order on its saved customer and A4 delivery
   });
   emit(counter(el), "choose-invoice");
   await flush(el);
-  const form = el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+  const form = invoiceScreen(el)!;
   await form.updateComplete;
   const value = (name: string) =>
     form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(`[name=${name}]`)!.value;
@@ -291,7 +299,7 @@ it("reopens a retrieved full-invoice order on its saved customer and A4 delivery
     "Guest",
     "ES",
   ]);
-  expect(value("delivery")).toBe("a4");
+  expect(invoiceDeliveryShown(form)).toBe("a4");
 
   const legalName =
     form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=legalName]")!;
@@ -303,7 +311,7 @@ it("reopens a retrieved full-invoice order on its saved customer and A4 delivery
   const save = form.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!;
   save.click();
   await flush(el);
-  expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+  expect(invoiceScreen(el)).toBeNull();
   emit(counter(el), "place-order");
   await flush(el);
 
@@ -360,7 +368,7 @@ it.each([
       }),
       placeOrder: vi.fn().mockResolvedValue({ id: "wo-9", status: "placed" }),
     });
-    const form = () => el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+    const form = () => invoiceScreen(el)!;
     emit(counter(el), "choose-invoice");
     await flush(el);
     emit(form(), "invoice-recipient-confirm", {
@@ -397,11 +405,12 @@ it.each([
     await form().updateComplete;
     const field = (name: string) =>
       form().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(`[name=${name}]`)?.value;
-    expect([field("taxId"), field("legalName"), field("delivery"), field("email")]).toEqual([
-      "P123",
-      "Guest",
-      ...shown,
-    ]);
+    expect([
+      field("taxId"),
+      field("legalName"),
+      invoiceDeliveryShown(form()),
+      field("email"),
+    ]).toEqual(["P123", "Guest", ...shown]);
 
     const legalName =
       form().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=legalName]")!;
@@ -435,15 +444,11 @@ it("saves a confirmed full invoice when Hold first saves a new Counter order", a
   const id = counter(el).store.id;
   emit(counter(el), "choose-invoice");
   await flush(el);
-  emit(
-    el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
-    "invoice-recipient-confirm",
-    {
-      invoiceType: "F1",
-      recipient: confirmedRecipient,
-      delivery: { medium: "receipt" },
-    },
-  );
+  emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
+    invoiceType: "F1",
+    recipient: confirmedRecipient,
+    delivery: { medium: "receipt" },
+  });
   await flush(el);
 
   emit(counter(el), "park-order", {});
@@ -563,7 +568,7 @@ it("offers no way back to a simplified invoice in the Counter's own invoice wind
   emit(counter(el), "choose-invoice");
   await flush(el);
 
-  const form = el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+  const form = invoiceScreen(el)!;
   expect(form).not.toBeNull();
   expect(form.shadowRoot!.querySelector("[data-invoice-simplified]")).toBeNull();
 });
@@ -583,7 +588,7 @@ it("opens a full-invoice bill's invoice window with its saved recipient filled i
     .shadowRoot!.querySelector<HTMLElement>("[data-choose-bill-invoice]:not([data-table-menu] *)")!
     .click();
   await flush(el);
-  const form = el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+  const form = invoiceScreen(el)!;
   await form.updateComplete;
   const value = (name: string) =>
     form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(`[name=${name}]`)!.value;
@@ -622,11 +627,11 @@ async function openBillInvoice(el: TillApp, order: Element) {
     .shadowRoot!.querySelector<HTMLElement>("[data-choose-bill-invoice]:not([data-table-menu] *)")!
     .click();
   await flush(el);
-  const form = el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+  const form = invoiceScreen(el)!;
   await form.updateComplete;
   return form;
 }
-function fieldsOf(form: HTMLElementTagNameMap["till-invoice-recipient-dialog"]) {
+function fieldsOf(form: InvoiceScreen) {
   return Object.fromEntries(
     ["taxId", "legalName", "address", "postalCode", "locality", "province", "countryCode"].map(
       (name) => [
@@ -636,11 +641,7 @@ function fieldsOf(form: HTMLElementTagNameMap["till-invoice-recipient-dialog"]) 
     ),
   );
 }
-async function type(
-  form: HTMLElementTagNameMap["till-invoice-recipient-dialog"],
-  name: string,
-  value: string,
-) {
+async function type(form: InvoiceScreen, name: string, value: string) {
   const input = form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
     `[name=${name}]`,
   )!;
@@ -677,7 +678,7 @@ it("reopens a bill's invoice window with the address fields as they were typed o
     invoiceType: "F1",
     recipient: typedFrench,
   });
-  expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+  expect(invoiceScreen(el)).toBeNull();
 
   form = await openBillInvoice(el, order);
   expect(fieldsOf(form)).toEqual({
@@ -690,7 +691,7 @@ it("reopens a bill's invoice window with the address fields as they were typed o
     countryCode: "FR",
   });
 });
-it("shows a bill's saved recipient again after an edit is cancelled, sending nothing", async () => {
+it("shows a bill's saved recipient again after an edit is discarded by Back, sending nothing", async () => {
   const setOrderInvoiceChoice = vi.fn().mockResolvedValue({ revision: 1 });
   const api = stubApi({
     getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }),
@@ -716,10 +717,9 @@ it("shows a bill's saved recipient again after an edit is cancelled, sending not
   let form = await openBillInvoice(el, order);
   expect(fieldsOf(form)).toEqual(saved);
   await type(form, "legalName", "Someone Else");
-  form.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull(),
-  );
+  invoiceBack(form).click();
+  await discardUnsavedLeave(el);
+  await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
 
   form = await openBillInvoice(el, order);
   expect(fieldsOf(form)).toEqual(saved);

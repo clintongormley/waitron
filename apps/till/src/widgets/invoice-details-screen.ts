@@ -1,5 +1,6 @@
 import { css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import { styleMap } from "lit/directives/style-map.js";
 import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -32,6 +33,8 @@ export class TillInvoiceDetailsScreen extends InvoiceDetailsHost {
   @property({ attribute: false }) backLabel = "";
   /** Shown under the heading. */
   @property({ attribute: false }) billName = "";
+  /** How far from the left the screen starts: the order's column on the wide till. */
+  @property({ attribute: false }) panelInset = 0;
 
   protected readonly printerLabel = "invoice.printer_a4";
 
@@ -41,6 +44,7 @@ export class TillInvoiceDetailsScreen extends InvoiceDetailsHost {
     return html`<wt-dialog
       ${trackDialog()}
       full-screen
+      style=${styleMap({ "--wt-dialog-inset-inline-start": `${this.panelInset}px` })}
       .open=${this.active}
       .ariaLabel=${heading}
       .beforeClose=${this.fields()?.beforeLeave}

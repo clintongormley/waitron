@@ -1,3 +1,4 @@
+import { INVOICE_SCREEN } from "../../test/invoice-screen.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { TillSettlementDocumentDialog } from "./settlement-document-dialog.js";
@@ -62,7 +63,7 @@ it("explains F2 replacement is unavailable and prints its receipt only on the na
   el.shadowRoot!.querySelector<HTMLElement>("[data-settlement-choice=invoice]")!.click();
   await el.updateComplete;
   expect(el.shadowRoot!.textContent).toContain("Full invoice replacement is not available yet");
-  expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog, wt-input")).toBeNull();
+  expect(el.shadowRoot!.querySelector(`${INVOICE_SCREEN}, wt-input`)).toBeNull();
   expect(printed).not.toHaveBeenCalled();
   const print = el.shadowRoot!.querySelector<HTMLElement>("[data-test=print-receipt]");
   expect(print?.textContent).toContain("Print on Bar");
@@ -107,7 +108,7 @@ it("keeps the recorded F1 recipient and offers Email as a separate explicit acti
   el.shadowRoot!.querySelector<HTMLElement>("[data-settlement-choice=invoice]")!.click();
   await el.updateComplete;
   expect(el.shadowRoot!.textContent).toContain("Harbour Ltd");
-  expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+  expect(el.shadowRoot!.querySelector(INVOICE_SCREEN)).toBeNull();
   expect(email).not.toHaveBeenCalled();
   expect(print).not.toHaveBeenCalled();
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=email-invoice]")!.click();

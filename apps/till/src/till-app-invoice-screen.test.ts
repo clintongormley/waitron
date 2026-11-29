@@ -1,0 +1,146 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import {
+  billOf,
+  flush,
+  openTable,
+  resetBillPayDrafts,
+  showBillFooter,
+  stubApi,
+  till,
+} from "../test/bill-pay-app.js";
+import {
+  OFFICE,
+  SPANISH_CUSTOMER,
+  fill,
+  openCounterSaleInvoice,
+  useFullInvoice,
+} from "../test/invoice-choice-requests-app.js";
+import { invoiceScreen } from "../test/invoice-screen.js";
+import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { setLocale, t } from "./i18n/t.js";
+import type { TillApp } from "./till-app.js";
+import { billLabel } from "./state/bill-state.js";
+import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
+import { openTableMenu } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
+import "./till-app.js";
+
+beforeEach(() => {
+  setLocale("en");
+  resetBillPayDrafts();
+});
+const before = { width: window.innerWidth, height: window.innerHeight };
+afterEach(async () => {
+  cleanupWidgets();
+  await page.viewport(before.width, before.height);
+});
+
+async function openTableWith(overrides: Record<string, unknown> = {}) {
+  const api = stubApi({
+    getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }),
+    getPartyBills: vi.fn().mockResolvedValue([billOf({ revision: 7 })]),
+    ...overrides,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const order = await openTable(el);
+  await showBillFooter(order);
+  return { el, order };
+}
+
+async function openFrom(el: TillApp, order: TillTableOrderScreen, from: "menu" | "button") {
+  if (from === "menu") {
+    await openTableMenu(order);
+    await userEvent.click(
+      order.shadowRoot!.querySelector<HTMLElement>("[data-table-menu] [data-choose-bill-invoice]")!,
+    );
+  } else
+    await userEvent.click(
+      order.shadowRoot!.querySelector<HTMLElement>(
+        "[data-choose-bill-invoice]:not([data-table-menu] *)",
+      )!,
+    );
+  await vi.waitFor(() => expect(invoiceScreen(el)).not.toBeNull());
+  await flush(el);
+  return invoiceScreen(el)!;
+}
+
+describe("the till opens the full invoice as a full screen", () => {
+  it.each(["menu", "button"] as const)(
+    "from the bill's %s, Back names the table and the bill is under the heading",
+    async (from) => {
+      const { el, order } = await openTableWith();
+      const screen = await openFrom(el, order, from);
+
+      expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+      expect(screen.backLabel).toBe(order.tableHeading);
+      expect(screen.backLabel).not.toBe("");
+      expect(screen.billName).toBe(billLabel(billOf({ revision: 7 })));
+    },
+  );
+
+  it("from the Counter, Back says Counter", async () => {
+    const { form } = await openCounterSaleInvoice();
+
+    expect(form.localName).toBe("till-invoice-details-screen");
+    expect(form.backLabel).toBe(t("tab.counter"));
+  });
+
+  it("shows a changed printer under Printer and offers the box's new one", async () => {
+    const getInvoiceDeliveryOptions = vi
+      .fn()
+      .mockResolvedValueOnce({
+        invoicePrinter: OFFICE,
+        emailAvailable: false,
+        emailNeedsReceiptContact: false,
+      })
+      .mockResolvedValue({
+        invoicePrinter: { id: "pp-bar", name: "Bar" },
+        emailAvailable: false,
+        emailNeedsReceiptContact: false,
+      });
+    const { el, order } = await openTableWith({
+      getInvoiceDeliveryOptions,
+      setOrderInvoiceChoice: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "invoice_delivery.printer_invalid" }),
+    });
+    const screen = await openFrom(el, order, "button");
+    await fill(screen, SPANISH_CUSTOMER);
+    await useFullInvoice(el, screen);
+    await vi.waitFor(() => expect(getInvoiceDeliveryOptions).toHaveBeenCalledTimes(2));
+    await flush(el);
+
+    const printer = screen.shadowRoot!.querySelector<HTMLElement & { error: string }>(
+      "[name=printer]",
+    )!;
+    expect(printer.error).toBe(t("invoice.delivery_printer_changed"));
+    expect(
+      (printer as unknown as { options: { label: string }[] }).options.map((o) => o.label),
+    ).toContain(t("invoice.printer_a4").replace("{printer}", "Bar"));
+  });
+});
+
+describe("the full invoice on the wide till", () => {
+  async function dialogLeft(screen: Element): Promise<number> {
+    const dialog = screen.shadowRoot!.querySelector("wt-dialog")!;
+    await (dialog as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+    return dialog.shadowRoot!.querySelector("dialog")!.getBoundingClientRect().left;
+  }
+
+  it("from the bill's menu, sits in the order's column", async () => {
+    await page.viewport(1280, 800);
+    const { el, order } = await openTableWith();
+    const screen = await openFrom(el, order, "menu");
+
+    const pane = order.shadowRoot!.querySelector("[data-draft-pane]")!.getBoundingClientRect();
+    expect(pane.left).toBeGreaterThan(0);
+    expect(await dialogLeft(screen)).toBeCloseTo(pane.left, 0);
+  });
+
+  it("from the Counter, covers the whole window", async () => {
+    await page.viewport(1280, 800);
+    const { form } = await openCounterSaleInvoice();
+
+    expect(await dialogLeft(form)).toBe(0);
+  });
+});

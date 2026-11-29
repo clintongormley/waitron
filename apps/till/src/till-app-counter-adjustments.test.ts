@@ -1,3 +1,4 @@
+import { invoiceDeliveryShown, invoiceScreen } from "../test/invoice-screen.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -1456,7 +1457,7 @@ describe("till-app: comping a stored counter order", () => {
     emit(counter(el), "choose-invoice");
     await flush(el);
 
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).not.toBeNull();
+    expect(invoiceScreen(el)).not.toBeNull();
     expect(getInvoiceDeliveryOptions).toHaveBeenCalledWith(counter(el).store.id, expect.anything());
   });
 
@@ -1475,7 +1476,7 @@ describe("till-app: comping a stored counter order", () => {
         .mockResolvedValueOnce(options)
         .mockResolvedValue({ ...options, invoicePrinter: { id: "pp-office", name: "Office HP" } }),
     });
-    const form = () => el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+    const form = () => invoiceScreen(el)!;
     emit(counter(el), "choose-invoice");
     await flush(el);
     emit(form(), "invoice-recipient-confirm", {
@@ -1490,11 +1491,7 @@ describe("till-app: comping a stored counter order", () => {
     await flush(el);
     emit(counter(el), "choose-invoice");
     await flush(el);
-    expect(
-      form().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-        "wt-combobox[name=delivery]",
-      )!.value,
-    ).toBe("receipt");
+    expect(invoiceDeliveryShown(form())).toBe("receipt");
   });
 
   it("opens a retrieved counter full invoice on the receipt printer", async () => {
@@ -1514,12 +1511,8 @@ describe("till-app: comping a stored counter order", () => {
       .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-full-invoice]")!;
     expect(choose.disabled).toBe(false);
     await press(el, choose);
-    const form = el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
-    expect(
-      form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-        "wt-combobox[name=delivery]",
-      )!.value,
-    ).toBe("receipt");
+    const form = invoiceScreen(el)!;
+    expect(invoiceDeliveryShown(form)).toBe("receipt");
   });
 
   it("replays a lost placing reply without saving the confirmed recipient again", async () => {
@@ -1545,20 +1538,16 @@ describe("till-app: comping a stored counter order", () => {
     });
     emit(counter(el), "choose-invoice");
     await flush(el);
-    emit(
-      el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
-      "invoice-recipient-confirm",
-      {
-        invoiceType: "F1",
-        recipient: {
-          taxId: "12345678Z",
-          legalName: "Example Guest",
-          address: "1 Main Street",
-          countryCode: "ES",
-        },
-        delivery: { medium: "receipt" },
+    emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
+      invoiceType: "F1",
+      recipient: {
+        taxId: "12345678Z",
+        legalName: "Example Guest",
+        address: "1 Main Street",
+        countryCode: "ES",
       },
-    );
+      delivery: { medium: "receipt" },
+    });
     await flush(el);
     emit(counter(el), "place-order");
     await flush(el);
@@ -1817,23 +1806,19 @@ describe("till-app: comping a stored counter order", () => {
       async function confirm(changed = false) {
         emit(counter(el), "choose-invoice");
         await flush(el);
-        emit(
-          el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
-          "invoice-recipient-confirm",
-          {
-            delivery:
-              changed && change === "new delivery"
-                ? { medium: "email", recipient: "guest@example.test" }
-                : { medium: "receipt" },
-            recipient: {
-              countryCode: "ES",
-              address: "1 Main Street",
-              legalName: changed && change === "new recipient" ? "Another Guest" : "Example Guest",
-              taxId: "12345678Z",
-            },
-            invoiceType: "F1",
+        emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
+          delivery:
+            changed && change === "new delivery"
+              ? { medium: "email", recipient: "guest@example.test" }
+              : { medium: "receipt" },
+          recipient: {
+            countryCode: "ES",
+            address: "1 Main Street",
+            legalName: changed && change === "new recipient" ? "Another Guest" : "Example Guest",
+            taxId: "12345678Z",
           },
-        );
+          invoiceType: "F1",
+        });
         await flush(el);
       }
       await confirm();

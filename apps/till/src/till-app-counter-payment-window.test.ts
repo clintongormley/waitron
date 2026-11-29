@@ -1,3 +1,4 @@
+import { invoiceScreen } from "../test/invoice-screen.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import { deviceZonesFixture } from "../test/device-zones.js";
@@ -186,7 +187,7 @@ it("asks for the full-invoice recipient before saving or quoting a Counter order
   const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
   tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
   await flush(el);
-  expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).not.toBeNull();
+  expect(invoiceScreen(el)).not.toBeNull();
   expect(dialog(el)).toBeNull();
   expect(api.parkOrder).not.toHaveBeenCalled();
   expect(api.previewBillPayment).not.toHaveBeenCalled();
@@ -795,20 +796,16 @@ it("a parked Counter order with an invoice choice reads its dishes once across t
   await flush(el, 6);
   emit(counter, "choose-invoice");
   await flush(el);
-  emit(
-    el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
-    "invoice-recipient-confirm",
-    {
-      delivery: { medium: "receipt" },
-      recipient: {
-        countryCode: "ES",
-        address: "1 Main Street",
-        legalName: "Example Guest",
-        taxId: "12345678Z",
-      },
-      invoiceType: "F1",
+  emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
+    delivery: { medium: "receipt" },
+    recipient: {
+      countryCode: "ES",
+      address: "1 Main Street",
+      legalName: "Example Guest",
+      taxId: "12345678Z",
     },
-  );
+    invoiceType: "F1",
+  });
   await flush(el);
   for (let press = 0; press < 2; press++) {
     const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
