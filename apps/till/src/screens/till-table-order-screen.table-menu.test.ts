@@ -665,14 +665,14 @@ describe("Table and bill actions", () => {
     expect(item(el, "[data-choose-bill-invoice]")).toBeNull();
   });
 
-  it("keeps Join and Move available before a party is seated", async () => {
+  it("offers a kitchen note alongside Move and Join before a party is seated", async () => {
     const el = await mountScreen({ party: null, bills: [], orderId: "wo-9" });
     expect(menu(el)).toBeNull();
     expect(
       [...partyMenu(el).querySelectorAll("[data-action]")].map((row) =>
         row.getAttribute("data-action"),
       ),
-    ).toEqual(["move", "join"]);
+    ).toEqual(["kitchen-note", "move", "join"]);
   });
 
   it("names the bill menu in Spanish", async () => {

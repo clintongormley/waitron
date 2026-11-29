@@ -33,7 +33,8 @@ export function carryBrowsingScroll(
  * the scroll area rather than at the screen's top. */
 export function clearOrderTopOfDock(screen: Element, root: ParentNode): void {
   const dock = root.querySelector("[data-order-dock]");
-  const first = root.querySelector("[data-draft-pane]")?.firstElementChild;
+  const pane = root.querySelector("[data-draft-pane]");
+  const first = Array.from(pane?.children ?? []).find((row) => row.getClientRects().length > 0);
   const firstBox = first?.matches(".set-menu-courses") ? first.firstElementChild : first;
   const toggle = root.querySelector("[data-view-switch]");
   if (dock === null || firstBox == null || toggle === null) return;

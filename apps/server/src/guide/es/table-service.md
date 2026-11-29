@@ -764,6 +764,12 @@ de la mesa en la parte superior para volver a la misma cuenta. Usa **Atrás** en
 de **Mover a otra mesa**, **Unir mesas** o **Separar la mesa** para volver al paso anterior. Si
 cambiaste algún campo, puedes seguir editando o descartar los cambios.
 
+Para dar a la cocina una indicación para toda la mesa, toca el nombre de la mesa y elige
+**Nota para la cocina**. Escribe la nota y pulsa **Guardar**. Aparece en las comandas y en las
+pantallas de cocina. Cuando sientas al grupo, la nota se aplica a todas las cuentas de la mesa.
+Toca la nota guardada encima de los platos para editarla. Para quitarla, pulsa **Borrar** y después
+**Guardar**. Registra las alergias en **Alergias**.
+
 Pulsa **⋮** junto al selector para abrir el panel de acciones de la cuenta que tienes en pantalla.
 Comprueba el nombre y el saldo de la cuenta en la parte superior. Si necesitas introducir los datos
 de la factura, elige **Factura completa** antes de **Imprimir la cuenta**. **Juntar cuentas**

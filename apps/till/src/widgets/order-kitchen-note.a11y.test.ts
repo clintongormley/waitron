@@ -15,7 +15,7 @@ it.each(["light", "dark"] as const)(
     setLocale("es");
     const { el, host } = await mountWidget<TillOrderKitchenNote>(
       "till-order-kitchen-note",
-      { scopeKey: "party:a", note: "Todo junto" },
+      { scopeKey: "party:a", tableLabel: "Mesa 4", note: "Todo junto" },
       theme,
     );
     await expectNoA11yViolations(host);

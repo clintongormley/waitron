@@ -1,11 +1,21 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, draftScopeFor, focusFirstInvalid, saveActionState } from "@waitron/ui";
+import {
+  baseStyles,
+  draftScopeFor,
+  focusFirstInvalid,
+  formMessage,
+  formMessageStyles,
+  saveActionState,
+} from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-textarea.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-foot-button-bar.js";
+import "@waitron/ui/src/components/wt-full-screen-panel.js";
+import "@waitron/ui/src/components/wt-top-bar.js";
 import { t } from "../i18n/t.js";
 import { trackDialog } from "./track-dialog.js";
 
@@ -24,6 +34,7 @@ const normalise = (value: string | null): string | null =>
 export class TillOrderKitchenNote extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     css`
       :host {
         display: block;
@@ -43,6 +54,96 @@ export class TillOrderKitchenNote extends LitElement {
         text-align: start;
         overflow-wrap: anywhere;
       }
+      :host([data-empty-table-note]) {
+        display: contents;
+      }
+      .table-note {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: start;
+        gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+        width: 100%;
+        min-height: var(--wt-tap-min);
+        padding: var(--wt-space-2) var(--wt-space-3);
+        border: 0;
+        border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
+        background: var(--wt-color-surface);
+        color: var(--wt-color-text);
+        font: inherit;
+        text-align: start;
+      }
+      .table-note:not(:disabled) {
+        cursor: pointer;
+      }
+      .table-note:not(:disabled):is(:hover, :active) {
+        background: var(--wt-color-field-fill);
+      }
+      .table-note svg,
+      .table-note wt-icon,
+      .note-label {
+        color: var(--wt-color-text-muted);
+      }
+      .table-note svg {
+        width: var(--wt-space-5);
+      }
+      .table-note wt-icon {
+        align-self: center;
+      }
+      .note-label {
+        display: block;
+        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      .note-value {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        font-size: calc((var(--wt-font-size-md) + var(--wt-menu-row-label-size)) / 2);
+        line-height: 1.3;
+      }
+      .table-fields {
+        margin: var(--wt-space-4);
+        width: var(--wt-form-max-width);
+        max-width: calc(100% - 2 * var(--wt-space-4));
+      }
+      .table-fields wt-textarea::part(field) {
+        border: var(--wt-field-line-width) solid var(--wt-color-border);
+        border-radius: var(--wt-radius-md);
+        background: var(--wt-color-surface);
+      }
+      .table-fields wt-textarea:not([invalid]):focus-within::part(field) {
+        border: var(--wt-field-line-width-active) solid var(--wt-color-primary);
+        box-shadow: none;
+      }
+      .table-fields wt-textarea::part(control) {
+        min-height: calc(var(--wt-tap-min) * 3 + var(--wt-space-4));
+        padding: var(--wt-space-3);
+        resize: none;
+      }
+      .note-field-label {
+        margin: 0 0 var(--wt-space-2);
+        font-size: var(--wt-font-size-md);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      .note-guidance {
+        margin: var(--wt-space-2) 0 0;
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+      }
+      .table-foot [data-save] {
+        margin-inline-start: auto;
+      }
+      .table-foot [data-save]::part(button) {
+        min-width: calc(var(--wt-tap-min) * 3 + var(--wt-space-2));
+      }
+      .table-foot [data-clear] {
+        --wt-action-text: var(--wt-color-danger);
+      }
+      .table-foot .form-message {
+        padding-inline: var(--wt-space-4);
+      }
       .fields {
         display: grid;
         gap: var(--wt-space-3);
@@ -51,6 +152,10 @@ export class TillOrderKitchenNote extends LitElement {
       }
     `,
   ];
+  @property() tableLabel = "";
+  @property({ attribute: false }) panelInset = 0;
+  @property({ attribute: false }) readPanelInset?: () => number;
+  @property({ attribute: false }) focusTableMenu?: () => void;
   @property() scopeKey = "";
   @property() note: string | null = null;
   @property({ type: Number }) revision = 0;
@@ -68,6 +173,7 @@ export class TillOrderKitchenNote extends LitElement {
   #scope?: DraftScope<string | null>;
   #leave?: LeaveCoordinator;
   #focusHeading = false;
+  #openedFromMenu = false;
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
     !this.busy &&
     this.pending === null &&
@@ -95,9 +201,14 @@ export class TillOrderKitchenNote extends LitElement {
   }
 
   override updated(): void {
-    if (!this.#focusHeading) return;
-    this.#focusHeading = false;
-    this.shadowRoot!.querySelector<HTMLElement>("[data-edit]")?.focus();
+    this.toggleAttribute("data-empty-table-note", this.tableLabel !== "" && this.note === null);
+    this.toggleAttribute("data-order-panel", this.tableLabel !== "" && this.editing);
+    if (this.#focusHeading) {
+      this.#focusHeading = false;
+      const heading = this.renderRoot.querySelector<HTMLElement>("[data-edit]");
+      if (this.#openedFromMenu || heading === null) this.focusTableMenu?.();
+      else heading.focus();
+    }
   }
 
   override disconnectedCallback(): void {
@@ -105,6 +216,10 @@ export class TillOrderKitchenNote extends LitElement {
     this.#scope = undefined;
     this.#leave = undefined;
     super.disconnectedCallback();
+  }
+
+  get editorOpen(): boolean {
+    return this.editing;
   }
 
   closeEditor(): void {
@@ -124,8 +239,10 @@ export class TillOrderKitchenNote extends LitElement {
     scope.commit(this.#baseline);
   }
 
-  openEditor(): void {
+  openEditor(source?: "menu"): void {
     if (this.busy || this.editing) return;
+    this.#openedFromMenu = source === "menu";
+    this.panelInset = this.readPanelInset?.() ?? this.panelInset;
     this.#opening = { scopeKey: this.scopeKey, visit: this.visit };
     this.#baseline = normalise(this.note);
     this.draft = this.note ?? "";
@@ -193,82 +310,157 @@ export class TillOrderKitchenNote extends LitElement {
     );
   }
 
-  override render() {
-    const action = saveActionState(this.#scope);
-    const fieldError =
-      this.attempted && this.#tooLong() ? t("kitchen_note.too_long") : this.fieldRefusal;
-    return html`${
-      this.hideHeading
-        ? nothing
-        : html`<div class="heading">
-            <wt-button
-              data-edit
-              variant="secondary"
-              ?disabled=${this.busy}
-              @click=${() => this.openEditor()}
-            >
-              ${this.note === null ? t("kitchen_note.add") : `${t("kitchen_note.heading")}: ${this.note}`}
-            </wt-button>
-          </div>`
+  #heading() {
+    if (this.hideHeading) return nothing;
+    if (this.tableLabel) {
+      if (this.note === null) return nothing;
+      return html`<button
+        class="table-note"
+        type="button"
+        data-edit
+        ?disabled=${this.busy}
+        @click=${() => this.openEditor()}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path
+            d="M20 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2zM8 8h8M8 12h5"
+          ></path>
+        </svg>
+        <span>
+          <span class="note-label">${t("kitchen_note.table_title")}</span>
+          <span class="note-value">${this.note}</span>
+        </span>
+        <wt-icon name="chevron-right" size="lg"></wt-icon>
+      </button>`;
     }
-    ${
-      this.editing
-        ? html`<wt-dialog
-            ${trackDialog()}
-            .open=${true}
-            .heading=${t("kitchen_note.title")}
-            .beforeClose=${this.#beforeClose}
-            @wt-close=${(event: Event) => {
-              event.stopPropagation();
-              if (event.target === event.currentTarget) this.#close();
-            }}
-          >
-            <div class="fields">
-              <wt-textarea
-                name="kitchenNote"
-                autocomplete="off"
-                .label=${t("kitchen_note.title")}
-                .placeholder=${t("kitchen_note.placeholder")}
-                .value=${this.draft}
-                .maxlength=${2000}
-                .error=${fieldError}
-                ?disabled=${this.busy || this.pending !== null}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                  event.stopPropagation();
-                  this.#change(event.detail.value);
-                }}
-              ></wt-textarea>
-              <wt-form-actions
-                .error=${[fieldError ? t("form.fix_fields") : "", this.refusal].filter(Boolean).join(" ")}
-              >
+    return html`<div class="heading">
+      <wt-button
+        data-edit
+        variant="secondary"
+        ?disabled=${this.busy}
+        @click=${() => this.openEditor()}
+      >
+        ${this.note === null ? t("kitchen_note.add") : `${t("kitchen_note.heading")}: ${this.note}`}
+      </wt-button>
+    </div>`;
+  }
+
+  #editor() {
+    const table = this.tableLabel !== "";
+    const title = t(table ? "kitchen_note.table_title" : "kitchen_note.title");
+    const allBills = this.scopeKey.startsWith("party:");
+    const guidance = table
+      ? [t("kitchen_note.table_hint"), allBills ? t("kitchen_note.table_allergies") : ""]
+          .filter(Boolean)
+          .join(" ")
+      : "";
+    const saving = this.busy || this.pending !== null;
+    const action = saveActionState(this.#scope);
+    const invalid = this.attempted && this.#tooLong();
+    const fieldError = invalid ? t("kitchen_note.too_long") : this.fieldRefusal;
+    const error = [fieldError ? t("form.fix_fields") : "", this.refusal].filter(Boolean).join(" ");
+    const field = html`<wt-textarea
+      name="kitchenNote"
+      autocomplete="off"
+      .label=${title}
+      .hideLabel=${table}
+      .placeholder=${t("kitchen_note.placeholder")}
+      .hint=${guidance}
+      .rows=${table ? 6 : 3}
+      .value=${this.draft}
+      .maxlength=${2000}
+      .error=${fieldError}
+      .invalid=${table && fieldError !== ""}
+      ?disabled=${saving}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+        event.stopPropagation();
+        this.#change(event.detail.value);
+      }}
+    ></wt-textarea>`;
+    const clear = html`<wt-button
+      slot=${table ? "" : "secondary"}
+      data-clear
+      variant=${table ? "secondary" : "danger"}
+      ?disabled=${saving || normalise(this.draft) === null}
+      @click=${() => this.#change("")}
+      >${t("kitchen_note.clear")}</wt-button
+    >`;
+    const save = html`<wt-button
+      data-save
+      variant=${action.variant}
+      ?disabled=${saving || action.unchanged || invalid}
+      @click=${() => void this.#save()}
+      >${t("kitchen_note.save")}</wt-button
+    >`;
+    const close = (reason: "cancel" | "navigation") =>
+      void this.renderRoot.querySelector<WtDialog>("wt-dialog")!.requestClose(reason);
+    return html`<wt-dialog
+      ${trackDialog()}
+      .fullScreen=${table}
+      .panelInset=${this.panelInset}
+      style=${this.panelInset > 0 ? "--wt-dialog-scrim: transparent" : nothing}
+      aria-label=${title}
+      .heading=${table ? "" : title}
+      .open=${true}
+      .beforeClose=${this.#beforeClose}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        if (event.target === event.currentTarget) this.#close();
+      }}
+    >
+      ${
+        table
+          ? html`<wt-full-screen-panel .bodyLabel=${title}>
+              <wt-top-bar
+                slot="header"
+                .heading=${title}
+                .subtitle=${
+                  allBills
+                    ? t("kitchen_note.table_scope").replace("{table}", () => this.tableLabel)
+                    : this.tableLabel
+                }
+                .backLabel=${this.tableLabel}
+                .backDisabled=${saving}
+                @wt-back=${() => close("navigation")}
+              ></wt-top-bar>
+              <div class="table-fields">
+                <p class="note-field-label" data-note-label aria-hidden="true">${title}</p>
+                ${field}
+                <p class="note-guidance" data-note-guidance aria-hidden="true">${guidance}</p>
+              </div>
+              <div class="table-foot" slot="footer">
+                ${formMessage(error)}
+                <wt-foot-button-bar layout="row">${clear} ${save}</wt-foot-button-bar>
+              </div>
+            </wt-full-screen-panel>`
+          : html`<div class="fields">
+              ${field}
+              <wt-form-actions .error=${error}>
                 <wt-button
                   slot="cancel"
                   data-cancel
                   variant="secondary"
-                  ?disabled=${this.busy || this.pending !== null}
-                  @click=${() => void this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.requestClose("cancel")}
+                  ?disabled=${saving}
+                  @click=${() => close("cancel")}
                   >${t("kitchen_note.cancel")}</wt-button
                 >
-                <wt-button
-                  slot="secondary"
-                  data-clear
-                  variant="danger"
-                  ?disabled=${this.busy || this.pending !== null || normalise(this.draft) === null}
-                  @click=${() => this.#change("")}
-                  >${t("kitchen_note.clear")}</wt-button
-                >
-                <wt-button
-                  data-save
-                  variant=${action.variant}
-                  ?disabled=${this.busy || this.pending !== null || action.unchanged || (this.attempted && this.#tooLong())}
-                  @click=${() => void this.#save()}
-                  >${t("kitchen_note.save")}</wt-button
-                >
+                ${clear} ${save}
               </wt-form-actions>
-            </div>
-          </wt-dialog>`
-        : nothing
-    }`;
+            </div>`
+      }
+    </wt-dialog>`;
+  }
+
+  override render() {
+    return html`${this.#heading()} ${this.editing ? this.#editor() : nothing}`;
   }
 }
 

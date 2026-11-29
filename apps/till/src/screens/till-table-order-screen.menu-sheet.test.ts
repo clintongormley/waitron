@@ -329,7 +329,7 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
       expect(covers(kept, hitAt(kept))).toBe(true);
     }
     const root = el.shadowRoot!;
-    for (const part of ["[data-back]", ".head-actions", "till-order-kitchen-note"]) {
+    for (const part of ["[data-back]", ".head-actions", "[data-party-menu]"]) {
       const found = root.querySelector<HTMLElement>(part)!;
       expect(found.closest("[inert]"), part).not.toBeNull();
       expect(covers(sheet(el)!, hitAt(found)), part).toBe(true);

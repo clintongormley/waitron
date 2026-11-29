@@ -14,6 +14,7 @@ class KitchenNoteLeaveApp extends LitElement {
   override render() {
     return html`<till-order-kitchen-note
         scopeKey="party:a"
+        tableLabel="Table 4"
         .note=${this.note}
         @save-kitchen-note=${(event: CustomEvent<SaveKitchenNoteDetail>) => {
           this.saved.push(event.detail);
@@ -53,11 +54,15 @@ async function question(app: KitchenNoteLeaveApp) {
   return dialog;
 }
 
-it.each(["escape"])(
+it.each(["escape", "Back"])(
   "protects an edited kitchen note on %s and Keep editing preserves text",
-  async () => {
+  async (action) => {
     const { app, note } = await mount();
-    await userEvent.keyboard("{Escape}");
+    if (action === "escape") await userEvent.keyboard("{Escape}");
+    else
+      await userEvent.click(
+        note.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("wt-button")!,
+      );
     const warning = await question(app);
     expect(note.shadowRoot!.querySelector("wt-dialog")?.open).toBe(true);
     const keep = warning.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!;
