@@ -3,7 +3,12 @@ import { eq } from "drizzle-orm";
 import { beforeAll, expect, it } from "vitest";
 import { billDiscounts, billPayments, sales, workingOrderLines } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { createProduct, setProductVariants, writeProductModifiers } from "@waitron/menu";
+import {
+  createExtraList,
+  createProduct,
+  setProductVariants,
+  writeProductModifiers,
+} from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { ExtraSelection } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
@@ -17,6 +22,7 @@ import {
   type AdjustmentVenue,
 } from "./testing/adjustment-venue.js";
 import { discountRowsHeldOn, holdDiscount } from "./testing/bill-discounts.js";
+import { send } from "./testing/bill-venue.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { readOrderRevision } from "./working-order-context.js";
@@ -26,11 +32,13 @@ import type { UpdateHeldOrderRequest } from "./working-order-edit-state.js";
 import "./errors.js";
 
 let venue: AdjustmentVenue;
-/** A Burger sold as a Large burger at 12.00 or a Half burger at 8.00, with the Pizza's Olives. */
+/** A Burger sold as a Large burger at 12.00 or a Half burger at 8.00, with the Pizza's Olives, and
+ * with Sides holding Olives at 2.00, a stand-in for Chips. */
 let burger: {
   offer: string;
   whole: string;
   half: string;
+  sides: string;
   counterZone: string;
   counterOffer: string;
 };
@@ -64,13 +72,30 @@ useVenueDb({
         })),
         venue.cfg.locale,
       );
-      await writeProductModifiers(tx, parent.id, [{ kind: "extras", id: venue.pizzaExtras }]);
+      const sides = await createExtraList(
+        tx,
+        {
+          name: "Sides",
+          customerName: null,
+          kitchenName: null,
+          minPicks: 0,
+          maxPicks: 1,
+          active: true,
+          items: [{ productId: venue.olivesId, maxQuantity: 1, preselected: false, price: "2.00" }],
+        },
+        venue.cfg.locale,
+      );
+      await writeProductModifiers(tx, parent.id, [
+        { kind: "extras", id: venue.pizzaExtras },
+        { kind: "extras", id: sides.id },
+      ]);
       const offers = await offerProducts(tx, { zone: "tables" });
       const counter = await offerProducts(tx, { zone: "counter" });
       return {
         offer: offers.offerFor(parent.id),
         whole: whole!.id,
         half: half!.id,
+        sides: sides.id,
         counterZone: counter.zoneId,
         counterOffer: counter.offerFor(parent.id),
       };
@@ -501,7 +526,7 @@ it("rewrites the Olives of a Burger holding nothing as before when their count c
 
 /** PUTs `billId`'s basket as one Half burger, naming the stored `lineId`, through the till's route. */
 async function putHalf(billId: string, lineId: string, more: Record<string, unknown>) {
-  const body = {
+  return send(venue.app, venue.cookie.staff, "PUT", `/api/working-orders/${billId}`, {
     ...(await inTx(venue, async (tx) => ({
       expectedEdit: await readBillEditState(tx, billId),
       revision: await readOrderRevision(tx, billId),
@@ -516,13 +541,7 @@ async function putHalf(billId: string, lineId: string, more: Record<string, unkn
     ],
     dining: "eat_in",
     ...more,
-  };
-  const response = await venue.app.request(`/api/working-orders/${billId}`, {
-    method: "PUT",
-    headers: { cookie: venue.cookie.staff, "content-type": "application/json" },
-    body: JSON.stringify(body),
   });
-  return { status: response.status, body: (await response.json()) as unknown };
 }
 
 it("takes the till's answer to keep a changed Burger's 2.00 off through the held-order save route", async () => {
@@ -541,12 +560,10 @@ it("refuses a held-order save route request whose answers are not a list, changi
 
   expect(await putHalf(billId, dishId, { changedDishDiscounts: { [twoOff]: true } })).toEqual({
     status: 400,
-    body: {
-      error: expect.objectContaining({
-        code: "management.request_invalid",
-        params: { field: "changedDishDiscounts" },
-      }),
-    },
+    json: expect.objectContaining({
+      code: "management.request_invalid",
+      params: { field: "changedDishDiscounts" },
+    }),
   });
 
   expect((await dishLineOf(billId)).id).toBe(dishId);
@@ -597,14 +614,8 @@ async function payCounterAsHalf() {
   return { billId, twoOff, body };
 }
 
-async function postPayment(billId: string, body: unknown) {
-  const response = await venue.app.request(`/api/working-orders/${billId}/payments`, {
-    method: "POST",
-    headers: { cookie: venue.cookie.staff, "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  return { status: response.status, body: (await response.json()) as unknown };
-}
+const postPayment = (billId: string, body: unknown) =>
+  send(venue.app, venue.cookie.staff, "POST", `/api/working-orders/${billId}/payments`, body);
 
 it("pays a counter basket changing a Burger with 2.00 off to a Half burger when it says keep, the 2.00 off the Half burger", async () => {
   const { billId, twoOff, body } = await payCounterAsHalf();
@@ -615,9 +626,9 @@ it("pays a counter basket changing a Burger with 2.00 off to a Half burger when 
 
   const paid = await postPayment(billId, body);
 
-  expect(paid, JSON.stringify(paid.body)).toMatchObject({
+  expect(paid, JSON.stringify(paid.json)).toMatchObject({
     status: 200,
-    body: { outcome: "received" },
+    json: { outcome: "received" },
   });
   expect((await rowsOf(venue, billId)).map(({ name, lineTotal }) => ({ name, lineTotal }))).toEqual(
     [{ name: "Smash burger", lineTotal: "6.00" }],
@@ -636,11 +647,9 @@ it("refuses a counter basket changing a Burger with 2.00 off to a Half burger wi
 
   expect(refused).toMatchObject({
     status: 400,
-    body: {
-      error: {
-        code: "adjustment.amount_on_changed_dish",
-        params: { workingOrderId: billId, discounts: [{ discountId: twoOff, amount: "2.00" }] },
-      },
+    json: {
+      code: "adjustment.amount_on_changed_dish",
+      params: { workingOrderId: billId, discounts: [{ discountId: twoOff, amount: "2.00" }] },
     },
   });
   expect(
