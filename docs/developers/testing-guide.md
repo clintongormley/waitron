@@ -1872,7 +1872,8 @@ removed from `withSettledSlip` (`apps/server/src/payment-slip-print.ts`), the pa
 stayed unrecorded with `storage.disk_full` and the till's answered `507
 sale.charged_not_recorded` with reason `disk_full` (2026-11-20, macOS HFS+ image). Its two Pay for items cases fill the disk to 0 bytes after emptying the change log: a large
 bill's preview answers its figure and notes nothing; on a printed bill of 301 lines the preview
-answers its figure or `storage.disk_full` and notes nothing, and the payment is refused
+answers its figure, noting nothing, or `storage.disk_full` (noted by the store when SQLite refuses with
+errcode 13, as on CI's tmpfs), and the payment is refused
 `storage.disk_full` and noted. It calls `openSmallDisk("payment-slip",
 32)`, and CI mounts an eighth 32 MiB tmpfs at `$RUNNER_TEMP/full-disk/payment-slip` in the same
 step.

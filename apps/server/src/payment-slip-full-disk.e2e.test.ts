@@ -231,7 +231,7 @@ it("on a full disk, a large bill's Pay for items preview answers its figure and 
   expect(stop.noted()).toBe(false);
 });
 
-it("on a full disk, a printed bill's Pay for items preview answers its figure or a full disk, noting nothing, and its payment is refused as a full disk and noted", async (ctx) => {
+it("on a full disk, a printed bill's Pay for items preview answers its figure noting nothing, or a full disk, and its payment is refused as a full disk and noted", async (ctx) => {
   const small = needDisk(ctx);
   const party = await printed(
     venue,
@@ -243,7 +243,9 @@ it("on a full disk, a printed bill's Pay for items preview answers its figure or
 
   const preview = await itemsRoute(app, party.tabId, "item-payments/preview", body);
   expect([FIGURE, FULL]).toContainEqual({ status: preview.status, json: preview.json });
-  expect(stop.noted()).toBe(false);
+  // A write SQLite refuses with errcode 13 (CI's tmpfs) notes the stop through the store, as any
+  // write does; one refused with errcode 14 (macOS) is classified by the route, which notes nothing.
+  if (preview.status === 200) expect(stop.noted()).toBe(false);
 
   const paid = await itemsRoute(app, party.tabId, "item-payments", body);
   expect({ status: paid.status, json: paid.json }).toEqual(FULL);
