@@ -17,7 +17,6 @@ import {
   type TicketDeliveryTarget,
 } from "./screens/ticket-delivery.js";
 import { liveRefresh, queuedLiveRefresh } from "./state/live-gate.js";
-import { recoveryRefusalOf } from "./widgets/recovery-refusal.js";
 import { errorText } from "./widgets/counter-error-message.js";
 import type {
   AllergyCommand,
@@ -46,10 +45,8 @@ import {
   isPartyOutOfDate,
   lineWriteError,
   lostNothing,
-  overLimitOf,
   profileZoneRefusal,
   refusedBillIn,
-  settleRefusalOf,
   tableWarningError,
   tableWriteError,
   takeOverRefusalError,
@@ -157,15 +154,7 @@ import {
   type Dining,
   type PendingDiscountView,
 } from "@waitron/shared";
-import {
-  clockReadingOf,
-  countText,
-  currentLocale,
-  differentPeopleText,
-  fill,
-  setLocale,
-  t,
-} from "./i18n/t.js";
+import { countText, currentLocale, differentPeopleText, fill, setLocale, t } from "./i18n/t.js";
 import { codeMessage, freeItemAtFinishMessage } from "./i18n/codes.js";
 import {
   SENT_DISH_SAVE_REFUSALS,
@@ -201,12 +190,19 @@ import {
   paidOn,
   type ListedDiscount,
 } from "./state/cancel-below-paid.js";
+import { confirmsTicket, isPermanentSaleRefusal } from "./state/meal-end-refusals.js";
 import {
-  MEAL_END_REFUSALS,
-  confirmsTicket,
-  isPermanentSaleRefusal,
-  refusedBeforeLookup,
-} from "./state/meal-end-refusals.js";
+  drawerError,
+  isReaderRefusal,
+  mealEndError,
+  profileRefusalOf,
+  reprintErrorKey,
+  saleRefusalOf,
+  seatingError,
+  settlingErrorOf,
+  unknownAfterRefusalBeforeRoute,
+  wholeTabErrorOf,
+} from "./state/sale-refusals.js";
 import { TillApi, isNetworkFailure, type SessionPerson } from "./api/client.js";
 import type { KitchenNoteSnapshot } from "./api/order-types.js";
 import { MAIN_SILENT_MS, NO_BOX_ANSWERING, type ServerRouter } from "./api/server-router.js";
@@ -410,7 +406,6 @@ import {
   refundOffered,
   refundSubmissionFor,
   refusalOf,
-  refusedBeforeRoute,
   submissionFor,
   unansweredAfter,
   type DialogRefusal,
@@ -662,7 +657,6 @@ import {
   type OwnSetMenuOffers,
   type SetMenuOfferLookup,
 } from "./state/set-menus.js";
-import { seatingRefusalOf } from "./state/seating-refusal.js";
 import { movedToTableNotice } from "./screens/bill-money-notice.js";
 import type { ShellAffordance } from "./widgets/till-shell.js";
 import type { BasketRefusal, OrderLine } from "./state/working-order.js";
@@ -854,72 +848,8 @@ const dishesKey = (view: PartyAllergyRead) => JSON.stringify(view.dishes);
  * when its read failed. Undefined when the operator session it was opened in has ended. */
 type OpenedDraft = { sync: DraftSync | undefined; read: boolean } | undefined;
 
-/**
- * A refused Print the bill as said, the party and not-served refusals aside. Nobody approves Print
- * the bill, so a refused permission is the signed-in person's own.
- *
- * `meal_end.refused`, `meal_end.cannot_file` and a takeover's words say nothing was printed, which
- * the server's own refusal can say: its transaction rolled back or never began. `server.internal` is
- * not such a refusal: the client also names any failed response without Waitron's error body that
- * way. Nor is anything while the bill is `uncertain`: an earlier send got no answer and can still
- * issue its ticket after this one is refused, so words saying none was issued give way to the warning.
- */
-function mealEndError(error: unknown, uncertain: boolean): CounterError {
-  const refusal = (error ?? {}) as {
-    code?: unknown;
-    reason?: unknown;
-    clockAt?: unknown;
-    offsetMinutes?: unknown;
-    ownerName?: unknown;
-  };
-  const code = typeof refusal.code === "string" ? refusal.code : undefined;
-  if (uncertain && refusedBeforeLookup(error)) return "meal_end.unconfirmed";
-  if (code === "draft.taken_over")
-    return uncertain
-      ? "meal_end.unconfirmed"
-      : { printTakenOver: typeof refusal.ownerName === "string" ? refusal.ownerName : "" };
-  if (code === "authorization.not_permitted") return "take_payment.not_permitted";
-  if (code === "device_profile.not_admitted") return "meal_end.not_admitted";
-  if (code === "session.not_open") return { code: "session.required" };
-  if (code === "venue.time_zone_not_ready")
-    return typeof refusal.reason === "string" ? { code, reason: refusal.reason } : { code };
-  if (code === "clock.unusable") {
-    const reading = clockReadingOf(refusal);
-    return reading === undefined ? { code } : { clockUnusable: reading };
-  }
-  if (isPermanentSaleRefusal(error)) {
-    if (uncertain) return "meal_end.unconfirmed";
-    return code === "sale.number_reused" ? "meal_end.refused" : "meal_end.cannot_file";
-  }
-  const overLimit = overLimitOf(error);
-  if (overLimit !== undefined) return overLimit;
-  const said =
-    code !== undefined && MEAL_END_REFUSALS.has(code) ? { code } : tableWriteError(error);
-  if (said !== "table.error") return said;
-  return code === undefined || code === "server.internal" || uncertain
-    ? "meal_end.unconfirmed"
-    : "meal_end.refused";
-}
-
 function selectedBills(selection: SplitSelection): string[] {
   return [...selection.wholeBillIds, ...selection.loose.map((source) => source.billId)];
-}
-
-/** After an earlier send of the same sale or refund that got no answer, a refusal given before any
- * route ran leaves its outcome unknown. */
-function unknownAfterRefusalBeforeRoute(error: unknown, earlierUnanswered: boolean): boolean {
-  return earlierUnanswered && refusedBeforeRoute(error);
-}
-
-function wholeTabErrorOf(
-  error: unknown,
-  tender: { manualCard: boolean },
-  earlierUnanswered = false,
-): CounterError {
-  if (unknownAfterRefusalBeforeRoute(error, earlierUnanswered)) return "sale.unconfirmed";
-  const saleRefusal = saleRefusalOf(error, tender);
-  if (saleRefusal !== undefined) return saleRefusal;
-  return isPaymentsReceived(error) ? "bill.pay_with_bill_payments" : settlingErrorOf(error);
 }
 
 const PRESENTED_CARD_REFUSALS = {
@@ -956,15 +886,6 @@ function guestField(count: number | null): string {
 function heldOrderLoadRefusal(error: unknown): CounterError {
   if (isOrderGone(error)) return "held.stale";
   return profileZoneRefusal(error) ?? "held.open_failed";
-}
-
-/** A refused seating of a Counter order, which can issue its invoice and so be refused as one. */
-function seatingError(error: unknown): CounterError {
-  if (isPermanentSaleRefusal(error)) return "place.refused";
-  const said = seatingRefusalOf(error) ?? overLimitOf(error);
-  if (said !== undefined) return said;
-  const code = (error as { code?: string } | undefined)?.code;
-  return code !== undefined && MEAL_END_REFUSALS.has(code) ? { code } : tableWriteError(error);
 }
 
 interface AskedBill {
@@ -1250,12 +1171,6 @@ const CANCEL_MAY_HAVE_LANDED = new Set(["network", "working_order.not_placed"]);
 /** Refusals about the reason chosen, after which the reasons are read again. */
 const REASON_REFUSALS = new Set(["adjustment.action_not_allowed", "adjustment_reason.not_found"]);
 
-/** A drawer refusal the operator can act on keeps its own sentence; anything else is a retry. */
-function drawerError(code: string | undefined): StringKey | { code: string } {
-  if (code === "storage.disk_full" || code === NO_BOX_ANSWERING) return { code };
-  return code === "drawer.not_attached" ? code : "drawer.error";
-}
-
 interface ServedCommand {
   api: TillApi;
   partyId: string;
@@ -1305,114 +1220,6 @@ function submittedText(tally: { fired: number; held: number; joined: number }): 
     ...count(tally.held, "table.submitted_held", "table.submitted_held_one"),
     ...(tally.joined === 0 ? [] : [t("table.submitted_joined")]),
   ].join(" ");
-}
-
-/** `manualCard`: the tender is a card already charged on a terminal the box does not talk to. */
-function saleRefusalOf(
-  error: unknown,
-  tender: { manualCard: boolean },
-):
-  | Extract<
-      StringKey,
-      | "tender.tip_not_recorded"
-      | "sale.disk_full"
-      | "sale.disk_full_manual_card"
-      | "sale.chain_handed_over_manual_card"
-      | "sale.charged_disk_full"
-      | "sale.charged_clock_unusable"
-      | "sale.charged_clock_unconfirmed"
-      | "sale.clock_unconfirmed"
-    >
-  | { code: string; recoveryUrl?: string; manualCard?: true }
-  | { clockUnusable: { clockAt: string; offsetMinutes: number } }
-  | undefined {
-  const recovery = recoveryRefusalOf(error);
-  if (recovery !== undefined)
-    return { ...recovery, ...(tender.manualCard ? { manualCard: true as const } : {}) };
-  const refusal = error as
-    | {
-        code?: string;
-        reason?: unknown;
-        clockAt?: unknown;
-        offsetMinutes?: unknown;
-      }
-    | undefined;
-  switch (refusal?.code) {
-    case "bill.tip_not_allowed":
-      return tender.manualCard ? "tender.tip_not_recorded" : undefined;
-    case "sale.full_invoice_unavailable":
-    case "fiscal.fingerprint_mismatch":
-      return { code: refusal.code };
-    case "handover.stepping_down":
-    case "fiscal.chain_handed_over":
-      return tender.manualCard ? "sale.chain_handed_over_manual_card" : { code: refusal.code };
-    // No terminal refund advice, unlike a handover: the till sent nothing, so trying again once a box
-    // answers records a card already charged on the terminal.
-    case NO_BOX_ANSWERING:
-      return { code: NO_BOX_ANSWERING };
-    case "storage.disk_full":
-      return tender.manualCard ? "sale.disk_full_manual_card" : "sale.disk_full";
-    case "sale.charged_not_recorded":
-      return refusal.reason === "disk_full"
-        ? "sale.charged_disk_full"
-        : refusal.reason === "clock_unusable"
-          ? "sale.charged_clock_unusable"
-          : refusal.reason === "clock_unconfirmed"
-            ? "sale.charged_clock_unconfirmed"
-            : { code: "sale.charged_not_recorded" };
-    case "clock.unusable": {
-      const reading = clockReadingOf(refusal);
-      return reading === undefined ? { code: "clock.unusable" } : { clockUnusable: reading };
-    }
-    case "clock.unconfirmed":
-      return "sale.clock_unconfirmed";
-    default:
-      return undefined;
-  }
-}
-
-function profileRefusalOf(
-  error: unknown,
-): { code: "device.cash_not_allowed" | "device.forbidden_action" } | undefined {
-  const code = (error as { code?: unknown } | undefined)?.code;
-  return code === "device.cash_not_allowed" || code === "device.forbidden_action"
-    ? { code }
-    : undefined;
-}
-
-function reprintErrorKey(error: unknown): CounterError {
-  const code = (error as { code?: string } | undefined)?.code;
-  return code === "storage.disk_full" || code === "receipt.no_printer" ? { code } : "reprint.error";
-}
-
-/** What a refused payment says once `saleRefusalOf` and any check of the site's own have passed it by. */
-function settlingErrorOf(
-  error: unknown,
-):
-  | Extract<
-      StringKey,
-      | "sale.refused"
-      | "sale.unconfirmed"
-      | "take_payment.not_permitted"
-      | "sale.payment_in_flight"
-      | "sale.error"
-    >
-  | NonNullable<ReturnType<typeof settleRefusalOf>> {
-  return isPermanentSaleRefusal(error)
-    ? "sale.refused"
-    : isNetworkFailure(error)
-      ? "sale.unconfirmed"
-      : isTakePaymentRefusal(error)
-        ? "take_payment.not_permitted"
-        : isPaymentInFlight(error)
-          ? "sale.payment_in_flight"
-          : (settleRefusalOf(error) ?? "sale.error");
-}
-
-/** Bill payments use `pay` for a reader capability refusal. */
-function isReaderRefusal(error: unknown): boolean {
-  const refused = error as { code?: string; action?: unknown } | undefined;
-  return refused?.code === "device.forbidden_action" && refused.action === "pay";
 }
 
 /**
