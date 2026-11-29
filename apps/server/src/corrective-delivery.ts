@@ -110,6 +110,11 @@ export type CorrectiveWay =
   | { medium: "a4"; printerId: string; printerName: string }
   | { medium: "receipt"; printerId: string; printerName: string };
 
+/** As {@link CorrectiveWay}, but a receipt printer is named only where the give-back form shows the
+ * way ({@link readCorrectiveChoice}), so a press reads no name. */
+type DefaultWay =
+  Exclude<CorrectiveWay, { medium: "receipt" }> | { medium: "receipt"; printerId: string };
+
 /** The way staff chose on the give-back form, checked by {@link checkCorrectiveDelivery}, or the
  * way the form showed when they kept it (`byDefault`). */
 export type CorrectiveDelivery = InvoiceCorrectionDelivery;
@@ -127,7 +132,7 @@ async function defaultCorrectiveWay(
   cfg: DeviceRequestConfig,
   way: OriginalWay | null,
   emailable: () => Promise<boolean>,
-): Promise<CorrectiveWay | null> {
+): Promise<DefaultWay | null> {
   if (way?.medium === "email" && way.recipient !== null && (await emailable()))
     return { medium: "email", recipient: way.recipient };
   if (way?.medium === "a4") {
@@ -138,11 +143,7 @@ async function defaultCorrectiveWay(
   if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId))) return null;
   const receipt = await resolveReceiptPrinter(tx, cfg.origin);
   if (receipt === undefined) return null;
-  const [named] = await tx
-    .select({ name: printers.name })
-    .from(printers)
-    .where(and(isReceiptPrinter(), eq(printers.id, receipt.id)));
-  return { medium: "receipt", printerId: receipt.id, printerName: named!.name };
+  return { medium: "receipt", printerId: receipt.id };
 }
 
 /** What the give-back form offers for the corrective full invoice of `originalSaleId`. */
@@ -226,7 +227,7 @@ async function readDefaultWay(
   cfg: DeviceRequestConfig,
   originalSaleId: string,
   emailable: () => Promise<boolean>,
-): Promise<{ way: CorrectiveWay | null; customerName: string | null }> {
+): Promise<{ way: DefaultWay | null; customerName: string | null }> {
   const target = await readWayOf(
     tx,
     await correctionTargetFor(tx, brandSaleId(originalSaleId)),
@@ -276,10 +277,21 @@ export async function readCorrectiveChoice(
     async () => (await emailNow()).emailAvailable,
   );
   const first = way !== null && way.medium !== "email" ? way.printerId : null;
+  const [receipt] =
+    way?.medium === "receipt"
+      ? await tx
+          .select({ name: printers.name })
+          .from(printers)
+          .where(and(isReceiptPrinter(), eq(printers.id, way.printerId)))
+      : [];
   return {
     customerName,
     default:
-      way?.medium === "email" && !offers.mayPrint ? { medium: "email", recipient: null } : way,
+      way?.medium === "email" && !offers.mayPrint
+        ? { medium: "email", recipient: null }
+        : way?.medium === "receipt"
+          ? { ...way, printerName: receipt!.name }
+          : way,
     printers: [
       ...offers.printers.filter((printer) => printer.id === first),
       ...offers.printers.filter((printer) => printer.id !== first),
