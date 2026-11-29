@@ -3,6 +3,7 @@ import { compareDecimal, decimal, formatMoney, sumDecimals } from "@waitron/shar
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, giveBackReasonMessage } from "../i18n/codes.js";
+import { officePrinterHoldText } from "../i18n/staff-notices.js";
 import type { OverrideConfirmDetail } from "./supervisor-override-dialog.js";
 import type {
   GiveBackAsk,
@@ -198,30 +199,36 @@ const cardBack = (amount: string, card: string) =>
         .replace("{amount}", () => amount)
         .replace("{card}", () => card);
 
-/** Where the box's answer says a filed corrective full invoice went; null when it names no way to
- * tell: nothing sent, a send that failed or ended unknown, or an address this device is not shown. */
-function correctiveWent(corrective: SentCorrective | undefined): string | null {
+/** Where the box's answer says a filed corrective full invoice went, followed for a held office
+ * print by Find a bill's words for that hold when the answer names the printer; empty when it names
+ * no way to tell: nothing sent, a send that failed or ended unknown, or an address this device is
+ * not shown. */
+function correctiveWent(corrective: SentCorrective | undefined): string[] {
   const delivery = corrective?.delivery ?? null;
   const customer = corrective?.customerName ?? null;
-  if (delivery === null || customer === null) return null;
-  if (delivery.status === "failed" || delivery.status === "unknown") return null;
+  if (delivery === null || customer === null) return [];
+  if (delivery.status === "failed" || delivery.status === "unknown") return [];
   const email = delivery.invoiceRecipientEmail;
-  if (delivery.medium === "email" && email === undefined) return null;
+  if (delivery.medium === "email" && email === undefined) return [];
   const done = delivery.status === "sent";
+  const held = !done && delivery.medium !== "email" ? delivery.printerHold : null;
   const key: StringKey =
     delivery.medium !== "email"
       ? done
         ? "give_back.corrective_done_printed"
-        : delivery.printerHold !== null
+        : held !== null
           ? "give_back.corrective_done_held"
           : "give_back.corrective_done_printing"
       : done
         ? "give_back.corrective_done_emailed"
         : "give_back.corrective_done_emailing";
-  return t(key)
+  const line = t(key)
     .replace("{customer}", () => customer)
     .replace("{amount}", () => money(corrective!.amount))
     .replace("{email}", () => email ?? "");
+  return held === null || delivery.printerName === undefined
+    ? [line]
+    : [line, officePrinterHoldText(delivery.printerName, held)];
 }
 
 const goingOut = (delivery: SentCorrective["delivery"] | undefined) =>
@@ -244,7 +251,7 @@ function correctiveLines(
   correctives: readonly (SentCorrective | undefined)[],
   printLater: StringKey | null,
 ): string[] {
-  const went = correctives.map(correctiveWent).filter((line) => line !== null);
+  const went = correctives.flatMap(correctiveWent);
   const receipt = correctives.map(onReceiptNotA4).find((key) => key !== null);
   return [
     ...(printLater === null || correctives.some((corrective) => goingOut(corrective?.delivery))

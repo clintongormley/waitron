@@ -2181,7 +2181,7 @@ describe("the end screen says how the corrective full invoice went", () => {
   });
 
   it.each(["queued", "sending"] as const)(
-    "says it is waiting at the office printer, not printing, while the box reports the %s A4 job held",
+    "says it is waiting at the office printer, and what to do, as Find a bill does, while the box reports the %s A4 job out of paper",
     async (status) => {
       const el = await finished(
         sentCorrective({ medium: "a4", status, printerHold: "paper_out", printerName: "Office" }),
@@ -2189,9 +2189,36 @@ describe("the end screen says how the corrective full invoice went", () => {
       expect(lines(el)).toEqual([
         finishedWords(),
         "A corrective invoice for Acme SL (−€4.50) is waiting at the office printer.",
+        "Office is out of paper. Add paper and it will print.",
       ]);
     },
   );
+
+  it("names the reason the office printer holds the job, as Find a bill does", async () => {
+    const el = await finished(
+      sentCorrective({
+        medium: "a4",
+        status: "sending",
+        printerHold: "paper_jam",
+        printerName: "Office",
+      }),
+    );
+    expect(lines(el)).toEqual([
+      finishedWords(),
+      "A corrective invoice for Acme SL (−€4.50) is waiting at the office printer.",
+      "Waiting at Office (paper jam). Check the printer. It will print when ready.",
+    ]);
+  });
+
+  it("adds no hold line when the answer names no office printer", async () => {
+    const el = await finished(
+      sentCorrective({ medium: "a4", status: "sending", printerHold: "paper_out" }),
+    );
+    expect(lines(el)).toEqual([
+      finishedWords(),
+      "A corrective invoice for Acme SL (−€4.50) is waiting at the office printer.",
+    ]);
+  });
 
   it("after Finish, says it has been printed once its print completed", async () => {
     const el = await finished(sentCorrective({ medium: "a4", status: "sent" }));
@@ -2239,8 +2266,15 @@ describe("the end screen says how the corrective full invoice went", () => {
     expect(lines(printing)).toContain(said("give_back.corrective_done_printing"));
     cleanupWidgets();
     localStorage.clear();
-    const held = await finished(sentCorrective({ medium: "a4", printerHold: "paper_out" }));
-    expect(lines(held)).toContain(said("give_back.corrective_done_held"));
+    const held = await finished(
+      sentCorrective({ medium: "a4", printerHold: "paper_out", printerName: "Office" }),
+    );
+    expect(lines(held)).toEqual(
+      expect.arrayContaining([
+        said("give_back.corrective_done_held"),
+        es["invoice.office_paper_out"].replace("{printer}", "Office"),
+      ]),
+    );
     cleanupWidgets();
     localStorage.clear();
     const emailed = await cashed(
