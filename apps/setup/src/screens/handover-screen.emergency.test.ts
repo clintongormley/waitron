@@ -800,8 +800,13 @@ it("Use a backup file instead lists the spare's drives after sign-in", async () 
     expect.stringContaining(OLDER_DRIVE_BACKUP.path.split("/").at(-1)!),
   ]);
   expect(driveList(el).spare).toBe(true);
+  expect(driveList(el).required).toBe(true);
+  expect(driveList(el).shadowRoot!.querySelector("[data-test=label] [data-required]")).not.toBe(
+    null,
+  );
+  expect(radios.every((radio) => radio.required)).toBe(true);
   expect(driveList(el).shadowRoot!.querySelector("[data-test=label]")!.textContent!.trim()).toBe(
-    "Backup file",
+    "Backup file*",
   );
   expect(el.shadowRoot!.textContent).toContain(
     "Plug the USB stick or drive with the backup into this spare, then choose the file.",

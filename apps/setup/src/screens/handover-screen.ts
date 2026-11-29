@@ -1811,6 +1811,7 @@ export class SetupHandoverScreen extends LitElement {
     return html`<p>${t("handover.emergency.backup_intro")}</p>
       <setup-drive-backups
         spare
+        required
         ?disabled=${this.busy}
         .list=${this.#listDrives}
         .file=${this.backup}
