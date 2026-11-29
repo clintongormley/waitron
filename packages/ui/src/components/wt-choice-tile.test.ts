@@ -117,3 +117,39 @@ test("a detail line sits under the label, inside the button and its name, in mut
   expect(getComputedStyle(detail).color).toBe("rgb(90, 91, 92)");
   expect(getComputedStyle(detail).fontWeight).toBe("400");
 });
+
+test("a narrow tile with no detail keeps every letter of its label inside the label, clear of the hint", async () => {
+  const tile = await mount(
+    '<wt-choice-tile style="inline-size: 155px" label="Split equally" hint="Between guests"></wt-choice-tile>',
+  );
+  const label = tile.shadowRoot!.querySelector("[part=label]")!;
+  const box = label.getBoundingClientRect();
+  const hint = tile.shadowRoot!.querySelector("[part=hint]")!.getBoundingClientRect();
+  const letters = document.createRange();
+  letters.selectNodeContents(label);
+  const rects = [...letters.getClientRects()];
+  expect(box.width).toBeGreaterThan(0);
+  expect(rects.length).toBeGreaterThan(0);
+  for (const rect of rects) {
+    expect(rect.left).toBeGreaterThanOrEqual(box.left);
+    expect(rect.right).toBeLessThanOrEqual(box.right);
+    expect(rect.right).toBeLessThanOrEqual(hint.left);
+  }
+});
+
+test("a selected pill paints its detail and hint in its own inverted text colour, not the muted one", async () => {
+  const tile = await mount(
+    '<wt-choice-tile variant="pill" label="Bacon" hint="+€1.50" selected><span slot="detail">Gluten · Milk</span></wt-choice-tile>',
+  );
+  host.style.setProperty("--wt-color-surface", "rgb(245, 244, 243)");
+  host.style.setProperty("--wt-color-text-muted", "rgb(90, 91, 92)");
+  const detail = tile.querySelector("[slot=detail]")!;
+  const hint = tile.shadowRoot!.querySelector("[part=hint]")!;
+  expect(getComputedStyle(detail).color).toBe("rgb(245, 244, 243)");
+  expect(getComputedStyle(hint).color).toBe("rgb(245, 244, 243)");
+
+  tile.removeAttribute("selected");
+  await (tile as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+  expect(getComputedStyle(detail).color).toBe("rgb(90, 91, 92)");
+  expect(getComputedStyle(hint).color).toBe("rgb(90, 91, 92)");
+});

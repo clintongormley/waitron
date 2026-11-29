@@ -68,7 +68,6 @@ export class WtChoiceTile extends LitElement {
         display: flex;
         flex: 1;
         flex-direction: column;
-        min-inline-size: 0;
       }
 
       [part="label"] {
@@ -81,12 +80,17 @@ export class WtChoiceTile extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-normal);
+        overflow-wrap: anywhere;
       }
 
       [part="hint"] {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-md);
         text-align: end;
+      }
+
+      :host([variant="pill"]) button[aria-pressed="true"] :is([part="detail"], [part="hint"]) {
+        color: inherit;
       }
 
       [part="check"] {
@@ -124,7 +128,8 @@ export class WtChoiceTile extends LitElement {
     >
       ${checkPosition === "start" ? check : nothing}
       <span class="text"
-        ><span part="label">${this.label}</span><slot name="detail" part="detail"></slot
+        ><span part="label">${this.label}</span
+        ><span part="detail"><slot name="detail"></slot></span
       ></span>
       ${this.hint === "" ? nothing : html`<span part="hint">${this.hint}</span>`}
       ${checkPosition === "end" ? check : nothing}
