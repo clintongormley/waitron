@@ -76,6 +76,10 @@ const FAILURE_NOTICES: ReadonlySet<string> = new Set([
   "person.suspended",
 ]);
 
+// Renew before identity's five-minute challenge expires while the browser waits for a choice.
+const PASSKEY_CHALLENGE_LIFETIME_MS = 5 * 60_000;
+const PASSKEY_RENEWAL_MS = PASSKEY_CHALLENGE_LIFETIME_MS - 60_000;
+
 type AccountActionPurpose = "invitation" | "password_reset";
 
 function actionPurposeFromUrl(): AccountActionPurpose | null {
@@ -316,6 +320,12 @@ export class LoginScreen extends LitElement {
   private readonly resetDeadlines = new Map<string, number>();
   private resetTimer?: ReturnType<typeof setInterval>;
   private passkeyAttempt = 0;
+  #conditionalRenewal?: {
+    deadline: number;
+    quiet: boolean;
+    retried: boolean;
+    timer?: ReturnType<typeof setTimeout>;
+  };
   @state() private refusal: { code: string; params?: ReturnType<typeof passkeyParams> } | null =
     null;
   private get errorKey(): string | null {
@@ -380,6 +390,8 @@ export class LoginScreen extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     window.addEventListener("waitron-session-invalid", this.#onSessionInvalid);
+    document.addEventListener("visibilitychange", this.#onPasskeyWake);
+    window.addEventListener("focus", this.#onPasskeyWake);
     if (this.noticeCode === "node.reset") return;
     if (this.token !== null && this.actionPurpose !== null) void this.#inspectAccountAction();
     else if (this.rememberedLogin !== null && this.step === "password")
@@ -404,6 +416,8 @@ export class LoginScreen extends LitElement {
 
   override disconnectedCallback(): void {
     window.removeEventListener("waitron-session-invalid", this.#onSessionInvalid);
+    document.removeEventListener("visibilitychange", this.#onPasskeyWake);
+    window.removeEventListener("focus", this.#onPasskeyWake);
     this.#generation++;
     this.#connection++;
     super.disconnectedCallback();
@@ -452,6 +466,7 @@ export class LoginScreen extends LitElement {
   }
 
   #cancelPasskeyCeremony(): void {
+    this.#clearConditionalRenewal();
     this.passkeyAttempt += 1;
     this.busy = false;
     WebAuthnAbortService.cancelCeremony();
@@ -991,7 +1006,52 @@ export class LoginScreen extends LitElement {
     return this.isConnected && attempt === this.passkeyAttempt ? out : null;
   }
 
-  async #conditionalPasskeyLogin(): Promise<void> {
+  #canUseConditionalPasskey(): boolean {
+    return (
+      this.isConnected &&
+      this.step === "email" &&
+      this.token === null &&
+      !this.checkingSession &&
+      this.noticeCode !== "node.reset"
+    );
+  }
+
+  #clearConditionalRenewal(): void {
+    clearTimeout(this.#conditionalRenewal?.timer);
+    this.#conditionalRenewal = undefined;
+  }
+
+  #waitToRenewConditionalPasskey(
+    deadline: number,
+    { quiet = true, retried = false, timerDelay = Math.max(0, deadline - Date.now()) } = {},
+  ): void {
+    this.#conditionalRenewal = {
+      deadline,
+      quiet,
+      retried,
+      timer:
+        document.visibilityState === "visible"
+          ? setTimeout(() => this.#renewConditionalPasskey(true), timerDelay)
+          : undefined,
+    };
+  }
+
+  readonly #onPasskeyWake = (): void => this.#renewConditionalPasskey();
+
+  #renewConditionalPasskey(timerElapsed = false): void {
+    const renewal = this.#conditionalRenewal;
+    if (
+      renewal === undefined ||
+      document.visibilityState !== "visible" ||
+      (!timerElapsed && Date.now() < renewal.deadline) ||
+      !this.#canUseConditionalPasskey()
+    )
+      return;
+    this.#cancelPasskeyCeremony();
+    void this.#conditionalPasskeyLogin(renewal);
+  }
+
+  async #conditionalPasskeyLogin({ quiet = false, retried = false } = {}): Promise<void> {
     // Anything that cancels the passkey ceremony while this one is still starting (Google pressed
     // meanwhile, a reset) stops it too.
     const before = this.passkeyAttempt;
@@ -1001,20 +1061,38 @@ export class LoginScreen extends LitElement {
       return;
     }
     await this.updateComplete;
-    if (!this.isConnected || this.step !== "email" || this.token !== null) return;
-    if (before !== this.passkeyAttempt) return;
+    if (!this.#canUseConditionalPasskey() || before !== this.passkeyAttempt) return;
     const attempt = ++this.passkeyAttempt;
+    const requestedAt = Date.now();
+    if (document.visibilityState !== "visible") {
+      this.#waitToRenewConditionalPasskey(requestedAt, { retried, quiet });
+      return;
+    }
+    let challengeAgeAtChoice: number | undefined;
     try {
-      // Nobody asked for this attempt, so a successful options answer whose body is not JSON
-      // (parsing it throws a `SyntaxError`), or is empty or `null`, ends it quietly; a refusal, an
-      // unreachable server or a body that fails while being read still shows.
-      const challenge = await this.api.passkeyAuthOptions().catch((error: unknown) => {
-        if (error instanceof SyntaxError) return null;
-        throw error;
-      });
-      if (!this.isConnected || attempt !== this.passkeyAttempt || this.step !== "email") return;
-      if (challenge == null) return;
+      const challenge = await this.api
+        .passkeyAuthOptions({ activity: "none" })
+        .catch((error: unknown) => {
+          if (quiet || error instanceof SyntaxError) return null;
+          throw error;
+        });
+      if (!this.#canUseConditionalPasskey() || attempt !== this.passkeyAttempt) return;
+      if (challenge == null) {
+        if (quiet) {
+          this.#waitToRenewConditionalPasskey(Date.now(), {
+            retried,
+            timerDelay: PASSKEY_RENEWAL_MS,
+          });
+        }
+        return;
+      }
+      const receivedAt = Date.now();
+      if (document.visibilityState !== "visible") {
+        this.#waitToRenewConditionalPasskey(receivedAt, { retried, quiet });
+        return;
+      }
       const { challengeHandle, options } = challenge;
+      this.#waitToRenewConditionalPasskey(requestedAt + PASSKEY_RENEWAL_MS);
       // Any rejection from the passkey prompt also ends it quietly.
       const response = await startAuthentication({
         optionsJSON: options as unknown as PublicKeyCredentialRequestOptionsJSON,
@@ -1023,7 +1101,10 @@ export class LoginScreen extends LitElement {
         // document-level query cannot see. The component renders that input before this call.
         verifyBrowserAutofillInput: false,
       }).catch(() => null);
-      if (response === null || !this.isConnected || attempt !== this.passkeyAttempt) return;
+      if (attempt !== this.passkeyAttempt) return;
+      this.#clearConditionalRenewal();
+      if (response === null || !this.#canUseConditionalPasskey()) return;
+      challengeAgeAtChoice = Date.now() - receivedAt;
       this.errorKey = null;
       const out = await this.#verifyPasskey(challengeHandle, options, response, attempt);
       if (out === null) return;
@@ -1036,9 +1117,20 @@ export class LoginScreen extends LitElement {
         }),
       );
     } catch (error) {
-      if (!this.isConnected || attempt !== this.passkeyAttempt) return;
-      // Before a passkey is picked nobody asked for this attempt, so an earlier message stays.
-      this.errorKey ??= codeOf(error, "passkey.verification_failed");
+      if (!this.#canUseConditionalPasskey() || attempt !== this.passkeyAttempt) return;
+      const code = codeOf(error, "");
+      if (
+        challengeAgeAtChoice !== undefined &&
+        (code === "passkey.challenge_expired" ||
+          (code === "passkey.verification_failed" &&
+            challengeAgeAtChoice >= PASSKEY_CHALLENGE_LIFETIME_MS))
+      ) {
+        this.errorKey = "passkey.challenge_expired";
+        if (!retried) void this.#conditionalPasskeyLogin({ quiet: true, retried: true });
+      } else {
+        // Before a passkey is picked nobody asked for this attempt, so an earlier message stays.
+        this.errorKey ??= code || "passkey.verification_failed";
+      }
     }
   }
 
@@ -1413,6 +1505,8 @@ export class LoginScreen extends LitElement {
                     @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>(`[data-test=${submitTarget}]`))}
                     class="field"
                     name="email"
+                    @focusin=${this.#onPasskeyWake}
+                    @pointerdown=${this.#onPasskeyWake}
                     autocomplete="username webauthn"
                     required
                     label=${t("login.email")}

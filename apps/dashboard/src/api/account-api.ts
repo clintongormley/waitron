@@ -217,8 +217,13 @@ export class AccountApi extends VenueApi {
   passkeySignals(): Promise<PasskeySignals> {
     return this.#request<PasskeySignals>("/management-api/passkey/signals", "GET");
   }
-  passkeyAuthOptions(): Promise<PasskeyChallenge> {
-    return this.#request<PasskeyChallenge>("/management-api/passkey/auth/options", "POST");
+  passkeyAuthOptions(options?: Pick<RequestOptions, "activity">): Promise<PasskeyChallenge> {
+    return this.#request<PasskeyChallenge>(
+      "/management-api/passkey/auth/options",
+      "POST",
+      undefined,
+      options,
+    );
   }
   passkeyAuthVerify(body: PasskeyVerification): Promise<{ personId: string }> {
     return this.#request<{ personId: string }>("/management-api/passkey/auth/verify", "POST", body);
