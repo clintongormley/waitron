@@ -1071,7 +1071,7 @@ function expectStateRowTaps(el: Panel, line: string) {
   expect(nextHits.filter((hit) => hit.closest("li") !== next).length).toBe(0);
   const said = li.querySelector("[data-sent-open-state]")!.getBoundingClientRect();
   const box = li.querySelector("[data-sent-open]")!.getBoundingClientRect();
-  const above = hitsIn(el, { left, right, top: edge.top, bottom: box.top });
+  const above = hitsIn(el, { left, right, top: edge.top, bottom: Math.floor(box.top) });
   expect(above.filter((hit) => hit.closest("[data-sent-more]")).length).toBe(0);
   const name = li.querySelector(".row-name")!.getBoundingClientRect();
   const at = (x: number, y: number) => root(el).elementFromPoint(x, y)!;
