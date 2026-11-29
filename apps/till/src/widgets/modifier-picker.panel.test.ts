@@ -25,7 +25,7 @@ function item(productId: string, name: string, price: string, maxQuantity: numbe
   return {
     presentation: {
       name,
-      customerName: { es: `${name} carta` },
+      customerName: { es: `${name} on the menu` },
       kitchenName: `${name} KDS`,
       variantName: null,
       variantCustomerName: null,
@@ -43,7 +43,7 @@ function item(productId: string, name: string, price: string, maxQuantity: numbe
     },
     productId,
     name,
-    customerName: { es: `${name} carta` },
+    customerName: { es: `${name} on the menu` },
     kitchenName: `${name} KDS`,
     price,
     maxQuantity,
@@ -57,7 +57,7 @@ const doneness: OfferedModifier = {
   kind: "options",
   id: "doneness",
   name: "Doneness",
-  customerName: { es: "Punto" },
+  customerName: { es: "Doneness on the menu" },
   kitchenName: "Doneness KDS",
   defaultLabelId: "medium",
   labels: [
@@ -96,7 +96,7 @@ const sirloin: TillProduct = {
   id: "sirloin",
   menuItemId: "offer-sirloin",
   name: "Sirloin",
-  customerName: { es: "Solomillo carta" },
+  customerName: { es: "Sirloin on the menu" },
   unitPrice: "20.00",
   pricingUnit: "each",
   category: null,
