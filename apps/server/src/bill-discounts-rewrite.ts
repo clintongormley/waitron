@@ -1,8 +1,8 @@
+import { placeLineDiscount } from "@waitron/adjustments";
 import { billDiscounts, workingOrderLines, type Transaction } from "@waitron/db";
-import { AppError, centsToDecimal } from "@waitron/shared";
-import { eq, inArray, or } from "drizzle-orm";
-import { invalid } from "./menu-request-fields.js";
-import { isUuid } from "./till-session.js";
+import { AppError, centsToDecimal, isUuid } from "@waitron/shared";
+import { inArray, or } from "drizzle-orm";
+import { invalid } from "./bill-allocation.js";
 import "./errors.js";
 
 /** A save's answer for a held amount off a dish it changes to another variant. */
@@ -14,15 +14,15 @@ export interface ChangedDishDiscountAnswer {
 /** `changedDishDiscounts` from a body, or undefined when it is absent. */
 export function parseChangedDishDiscounts(value: unknown): ChangedDishDiscountAnswer[] | undefined {
   if (value === undefined) return undefined;
-  if (!Array.isArray(value)) invalid("changedDishDiscounts");
+  if (!Array.isArray(value)) throw invalid("changedDishDiscounts");
   const answers = new Map<string, boolean>();
   for (const entry of value as unknown[]) {
-    if (typeof entry !== "object" || entry === null) invalid("changedDishDiscounts");
+    if (typeof entry !== "object" || entry === null) throw invalid("changedDishDiscounts");
     const { discountId, keep } = entry as { discountId?: unknown; keep?: unknown };
     if (typeof discountId !== "string" || !isUuid(discountId) || typeof keep !== "boolean")
-      invalid("changedDishDiscounts");
+      throw invalid("changedDishDiscounts");
     const id = discountId.toLowerCase();
-    if (answers.has(id) && answers.get(id) !== keep) invalid("changedDishDiscounts");
+    if (answers.has(id) && answers.get(id) !== keep) throw invalid("changedDishDiscounts");
     answers.set(id, keep);
   }
   return [...answers].map(([discountId, keep]) => ({ discountId, keep }));
@@ -177,7 +177,5 @@ export async function moveHeldDiscounts(
   tx: Transaction,
   moves: readonly HeldDiscountMove[],
 ): Promise<void> {
-  for (const { id, toId } of moves) {
-    await tx.update(billDiscounts).set({ lineId: toId }).where(eq(billDiscounts.id, id));
-  }
+  for (const { id, toId } of moves) await placeLineDiscount(tx, id, toId);
 }
