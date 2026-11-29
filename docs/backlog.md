@@ -543,10 +543,9 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   to the hours, and opens the new period's week after Add. Three slices for lane D.
   [Design](superpowers/specs/2026-11-29-seasons-and-periods-design.md)
 
-- **A1667. Departments and zones: notes under their row, no empty indent, drag to reorder (owner,
-  29 November 2026).** Notes sit under the name they concern with a link to the fix; a tree that
-  never collapses draws no gap (Periods and Floor plans too); clearer headings; the handle reorders
-  zones and moves them past a department's end into the next. Two slices for lane D.
+- **A1667. Reorder zones in Departments and zones (owner, 29 November 2026).** The handle reorders
+  zones and moves them past a department's end into the next. The keyboard does the same, and the
+  zone's row menu offers Move to department. Slice 2 for lane D.
   [Design](superpowers/specs/2026-11-29-departments-and-zones-design.md)
 
 - **A1512. Send the venue's opening hours to Google (owner, 2026-11-11; was SP19).** Wanted. The

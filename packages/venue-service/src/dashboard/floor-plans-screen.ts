@@ -62,9 +62,7 @@ const swatchColours = unsafeCSS(
 );
 
 /** Every active department's floor plan sets, and under each set its department's zones, as an
- *  always-open tree, so a screen reader hears each row's level; the tree's indent and arrow space
- *  are taken out so department and set rows sit flush left, as the mock-up draws them. Cell markup
- *  lives in the table's shadow root, so it is styled through parts. */
+ *  always-open tree, so a screen reader hears each row's level. */
 @customElement("dashboard-floor-plans-screen")
 export class FloorPlansScreen extends LitElement {
   static override styles = [
@@ -85,12 +83,6 @@ export class FloorPlansScreen extends LitElement {
       }
       h1 {
         margin: 0;
-      }
-      wt-data-table {
-        --tree-arrow-width: 0px;
-      }
-      wt-data-table::part(tree-cell) {
-        padding-inline-start: 0;
       }
       wt-data-table::part(department-cell) {
         background: var(--wt-color-bg);
@@ -118,7 +110,6 @@ export class FloorPlansScreen extends LitElement {
         color: var(--wt-color-text-muted);
       }
       wt-data-table::part(zone-link) {
-        margin-inline-start: var(--wt-space-4);
         color: var(--wt-color-primary-text);
       }
       wt-data-table::part(zone-link):focus-visible {
@@ -531,6 +522,7 @@ export class FloorPlansScreen extends LitElement {
                     : row.kind === "zone"
                       ? `set:${row.set.id}`
                       : null}
+                hide-tree-spacer
                 .rowCollapsible=${() => false}
                 .rowCellParts=${(row: Row) => (row.kind === "department" ? "department-cell" : "")}
               ></wt-data-table>`

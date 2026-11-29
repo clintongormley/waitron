@@ -36,11 +36,10 @@ the Move to department dialog belong to slice 2. This slice uses the existing re
   Counter payment. Apply the existing payment applicability check before showing inherited dashes,
   following the written design's blank cells. Give Add department its `menu-add` icon.
 - [ ] Remove the inactive-row branch, its style and string, and the unused `venue.readiness` title.
-  Add the specified full stops in `strings.ts`. Retarget the four `hours-view.test.ts` interpolation
-  assertions to `painter.refused_on` before dropping the two unused prep messages. Update the row
-  description in `docs/developers/design-system.md` and the A1667 backlog entry for slice 2. In the
-  EN and ES `table-service.md` guides, tell managers with an unpublished pickup menu to use the zone's
-  Publish a menu link. Run the changed files, existing drag and accessibility tests, and guide checks.
+  Add the specified full stops in `strings.ts`. Update the row description in
+  `docs/developers/design-system.md` and the A1667 backlog entry for slice 2. Run the changed files
+  and existing drag and accessibility tests. Both table-service guides omit these headings and notes.
+  Leave the prep-station reorder strings and tests for slice 2 to rename and reuse.
 
 ## Finish
 
@@ -48,3 +47,5 @@ Budget about 155 product lines added and 90 removed, plus 120 test lines added a
 Inspect all three screens in EN and ES, in both themes at 1440 and 390 px. Check horizontal scrolling
 on the phone. Show Floor plans' new nesting and the blank inapplicable payment cell in the captures.
 Keep captures in Lane D receipts and send the PR through Lane P and the owner's screenshot review.
+Point out that Terraza's payment cell stays blank where the mock-up shows a dash, as the design
+keeps an inapplicable payment cell empty.

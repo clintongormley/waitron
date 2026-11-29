@@ -792,6 +792,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
   /** In tree mode, a branch this returns false for is always open: it draws no toggle, is never seeded
    * closed, and `setExpanded` cannot close it. */
   @property({ attribute: false }) rowCollapsible: (row: Row) => boolean = () => true;
+  /** For always-open trees with no arrow column to reserve. The nesting indent still applies. */
+  @property({ type: Boolean, attribute: "hide-tree-spacer" }) hideTreeSpacer = false;
   /** In tree mode, a row this returns true for is drawn as part of its parent's row: at its parent's
    * indent rather than a level deeper, on the `--wt-color-bg` band, so a run of them reads as one
    * group under that row. Its `aria-level` still puts it a level down. */
@@ -3405,7 +3407,9 @@ export class WtDataTable<Row = unknown> extends LitElement {
                               >
                                 ${
                                   !branch
-                                    ? html`<span class="tree-spacer" part="tree-indent"></span>`
+                                    ? this.hideTreeSpacer
+                                      ? nothing
+                                      : html`<span class="tree-spacer" part="tree-indent"></span>`
                                     : toggles
                                       ? html`<span
                                           class="tree-arrow"

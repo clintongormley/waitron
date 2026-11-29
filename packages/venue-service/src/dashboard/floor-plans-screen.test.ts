@@ -120,7 +120,7 @@ it("says a layout places no table when the zone has tables but none counts as sp
   expect(cell(table, "zone:standard:inside", "tables").querySelector("[part~=empty]")).toBeNull();
 });
 
-it("draws department and set rows flush left, and indents only the zone links", async () => {
+it("indents sets below departments and zones below sets by equal steps", async () => {
   const { table } = await mountScreen();
   const contentLeft = (td: HTMLElement) =>
     td.getBoundingClientRect().left + parseFloat(getComputedStyle(td).paddingInlineStart);
@@ -128,9 +128,10 @@ it("draws department and set rows flush left, and indents only the zone links", 
   const set = cell(table, "set:standard", "name");
   const zone = cell(table, "zone:standard:inside", "name");
   const setName = set.querySelector("[part~=set-name]")!.getBoundingClientRect().left;
-  expect(setName).toBeCloseTo(contentLeft(set), 0);
-  expect(contentLeft(department)).toBeCloseTo(contentLeft(set), 0);
-  expect(zone.querySelector("a")!.getBoundingClientRect().left).toBeGreaterThan(setName);
+  const zoneName = zone.querySelector("a")!.getBoundingClientRect().left;
+  const depth = setName - contentLeft(department);
+  expect(depth).toBeGreaterThan(0);
+  expect(zoneName - setName).toBeCloseTo(depth, 0);
 });
 
 it("links each zone row to its set's layout in the editor, and back to this page", async () => {

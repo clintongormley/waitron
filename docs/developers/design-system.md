@@ -2061,7 +2061,8 @@ or its own slots (W85e, owner 2026-10-05). A CSS condition cannot
 read a token, so the table watches the box of a tree or a table with `denseRows`. A frame after
 its width changes, the table sets `narrow` at 440 px or less and removes it above that width.
 A screen may style its cells on
-`wt-data-table[narrow]`, as the Products tree does for its category name box.
+`wt-data-table[narrow]`, as the Products tree does for its category name box. An always-open
+tree can set `hide-tree-spacer` to omit the arrow gap while keeping the nesting indent.
 
 A tree using `flatTreeSearch` can set `filterCandidates(rows, hasFilters)` to narrow the rows offered to
 search and to expanded results. When a column filter is active, its cells receive
@@ -7474,12 +7475,13 @@ separate. A later order-linked receipt uses the server's print status to offer i
 
 ### Departments and zones
 
-You open one list, titled Departments and zones, with each department followed by its indented
-zones. The columns show name, how orders start and counter service. Each row opens its Edit dialog.
-A zone's inherited values are blank. A value set on a zone appears even when it matches the
-department's. A table-service row leaves counter service blank, except that a table-service department with a
-counter-service zone shows its own value there, so those zones' shared value appears once
-(owner, 2026-11-14). The row menus stay pinned at the end.
+You open one list, titled Departments and zones, with each department on a shaded row followed
+by its indented zones. Setup notes appear below the name they concern. Their links open the place
+where you can fix them. The columns are Name, Service and Counter payment. A dash shows where a zone
+uses its department's setting. A value set on a zone appears even when it matches the department's.
+A table-service row leaves Counter payment blank, except that a table-service department with a
+counter-service zone shows its own value there. Each row opens its Edit dialog, and its menu stays
+pinned at the end.
 
 Beside the plan, or in its bottom sheet on a phone, you see Add tables and Add joined table
 above the selected table's form and the tables list. Beside the plan the form reserves its space

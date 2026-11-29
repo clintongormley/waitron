@@ -1,6 +1,12 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { rowActionTail, baseStyles, leftToBrowser, type DataTableColumn } from "@waitron/ui";
+import {
+  rowActionTail,
+  baseStyles,
+  encodePathSegment,
+  leftToBrowser,
+  type DataTableColumn,
+} from "@waitron/ui";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -9,6 +15,7 @@ import "@waitron/ui/src/components/wt-icon.js";
 import {
   type Department,
   type ServiceZone,
+  type VenueReadinessIssue,
   type VenueServiceApi,
   type VenueServiceView,
 } from "./client.js";
@@ -16,11 +23,31 @@ import { DepartmentsZonesDrag } from "./departments-zones-drag.js";
 import { format, formatDate } from "./hours-view.js";
 import { t } from "./strings.js";
 import { counterZoneRefusal } from "./refusal.js";
-import { periodsPath } from "./opening-hours-paths.js";
+import { periodsPath, specialDayPainterPath } from "./opening-hours-paths.js";
 
 export type DepartmentZoneRow =
   ({ kind: "department" } & Department) | ({ kind: "zone" } & ServiceZone);
 type PolicyField = "orderStart" | "paidWhen";
+
+function setupIssue(content: unknown) {
+  return html`<span part="setup-issue"><span>${content}</span></span>`;
+}
+
+function sharedDateIssue(issue: Extract<VenueReadinessIssue, { code: "special_day.date_shared" }>) {
+  const parts = {
+    "{otherLink}": html`<a href=${specialDayPainterPath({ specialDayId: issue.otherSpecialDayId })}
+      >${issue.otherSpecialDayName}</a
+    >`,
+    "{nameLink}": html`<a href=${specialDayPainterPath({ specialDayId: issue.specialDayId })}
+      >${issue.specialDayName}</a
+    >`,
+    "{name}": issue.specialDayName,
+    "{date}": formatDate(issue.date, false),
+  };
+  return t("venue.readiness.date_shared")
+    .split(/(\{\w+\})/)
+    .map((part) => (Object.hasOwn(parts, part) ? parts[part as keyof typeof parts] : part));
+}
 
 @customElement("departments-list")
 export class DepartmentsList extends LitElement {
@@ -70,15 +97,32 @@ export class DepartmentsList extends LitElement {
         box-shadow: var(--wt-shadow-2);
         border-radius: var(--wt-radius-md);
       }
+      wt-data-table::part(department-cell) {
+        background: var(--wt-color-bg);
+      }
+      wt-data-table::part(department-name) {
+        font-weight: var(--wt-font-weight-bold);
+      }
+      wt-data-table::part(row-name) {
+        display: flex;
+        align-items: flex-start;
+        max-inline-size: 100%;
+      }
+      wt-data-table::part(name-notes) {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        min-inline-size: 0;
+      }
       wt-data-table::part(name-link) {
         display: inline-block;
         max-inline-size: var(--wt-cell-name-max-width);
         overflow-wrap: anywhere;
-        vertical-align: middle;
       }
       wt-data-table::part(zone-grip) {
+        --wt-action-native-icon-color: var(--wt-color-text-muted);
+        flex: none;
         cursor: grab;
-        color: var(--wt-color-text-muted);
         background: none;
         border: 0;
         min-width: var(--wt-tap-min);
@@ -90,18 +134,30 @@ export class DepartmentsList extends LitElement {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
-      wt-data-table::part(disabled-note) {
+      wt-data-table::part(inherited) {
         color: var(--wt-color-text-muted);
-        margin-inline-start: var(--wt-space-2);
       }
       wt-data-table::part(setup-issue) {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: var(--wt-space-2);
+        max-inline-size: calc(2 * var(--wt-cell-name-max-width));
+        margin-block-start: var(--wt-space-1);
+        color: var(--wt-color-text);
+        font-size: var(--wt-font-size-md);
         white-space: normal;
-        max-inline-size: var(--wt-cell-name-max-width);
         overflow-wrap: anywhere;
-        margin-block: var(--wt-space-1);
       }
-      wt-data-table::part(disabled-setup) {
-        color: var(--wt-color-text-muted);
+      wt-data-table[narrow]::part(setup-issue) {
+        max-inline-size: calc(1.5 * var(--wt-cell-name-max-width));
+      }
+      wt-data-table::part(setup-issue)::before {
+        content: "";
+        inline-size: var(--wt-space-2);
+        block-size: var(--wt-space-2);
+        margin-block-start: calc((1lh - var(--wt-space-2)) / 2);
+        border-radius: var(--wt-radius-full);
+        background: var(--wt-color-warning);
       }
       .unassigned wt-button {
         margin-inline: var(--wt-space-2);
@@ -159,49 +215,49 @@ export class DepartmentsList extends LitElement {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
 
-  #setup(row: Department) {
-    if (!row.active)
-      return html`<span part="disabled-setup">${t("venue.department_disabled")}</span>`;
-    return this.model!.readiness.map((issue) => {
+  #setup(row: DepartmentZoneRow, issue: VenueReadinessIssue) {
+    if (row.kind === "department") {
       if (
         issue.code === "department.operation_description_required" &&
         issue.departmentId === row.id
       )
-        return html`<div part="setup-issue">
-          ${
-            this.receiptAvailable?.(row) === false
-              ? t("venue.readiness.department_description")
-              : html`<wt-button
-                  part="link"
-                  variant="ghost"
-                  size="sm"
-                  data-test=${`description-setup-${row.id}`}
-                  @click=${(event: Event) => {
-                    event.stopPropagation();
-                    this.#emit("edit-description", { departmentId: row.id });
-                  }}
-                  >${t("venue.readiness.department_description")}</wt-button
-                >`
-          }
-        </div>`;
+        return setupIssue(
+          this.receiptAvailable?.(row) === false
+            ? t("venue.readiness.department_description")
+            : html`<wt-button
+                variant="ghost"
+                size="sm"
+                data-test=${`description-setup-${row.id}`}
+                @click=${(event: Event) => {
+                  event.stopPropagation();
+                  this.#emit("edit-description", { departmentId: row.id });
+                }}
+                >${t("venue.readiness.department_description")}</wt-button
+              >`,
+        );
       if (issue.code === "department.no_periods" && issue.departmentId === row.id)
-        return html`<div part="setup-issue">
-          ${issue.departmentName} ${t("venue.readiness.department_no_periods")}
-          <a part="link" href=${periodsPath}>${t("venue.set_up_periods")}</a>
-        </div>`;
-      if (
-        (issue.code === "zone.menu_unpublished" || issue.code === "zone.menu_empty") &&
-        this.model!.zones.some((zone) => zone.id === issue.zoneId && zone.departmentId === row.id)
-      )
-        return html`<div part="setup-issue">
-          ${
-            issue.code === "zone.menu_unpublished"
-              ? `${issue.zoneName} ${t("venue.readiness.zone_menu_unpublished")}`
-              : `${issue.zoneName}: ${issue.menuName} ${t("venue.readiness.menu_empty")} ${issue.zoneName}.`
-          }
-        </div>`;
-      return nothing;
-    });
+        return setupIssue(
+          html`${t("venue.readiness.department_no_periods")}
+            <a part="link" href=${periodsPath}>${t("venue.set_up_periods")}</a>`,
+        );
+    } else {
+      if (issue.code === "zone.menu_unpublished" && issue.zoneId === row.id)
+        return setupIssue(
+          html`${t("venue.readiness.zone_menu_unpublished")}
+            <a part="link" href="/menus">${t("venue.readiness.publish_menu")}</a>`,
+        );
+      if (issue.code === "zone.menu_empty" && issue.zoneId === row.id)
+        return setupIssue(
+          html`${format("venue.readiness.menu_empty", { menu: issue.menuName })}
+            <a
+              part="link"
+              href=${`/menus/menu/${encodePathSegment(issue.menuId)}/view/structure`}
+              aria-label=${format("venue.readiness.add_menu_products", { menu: issue.menuName })}
+              >${t("venue.readiness.add_products")}</a
+            >`,
+        );
+    }
+    return nothing;
   }
 
   #open(row: DepartmentZoneRow) {
@@ -224,7 +280,6 @@ export class DepartmentsList extends LitElement {
     return own ?? department?.[field] ?? defaults[field];
   }
   #policy(row: DepartmentZoneRow, field: PolicyField, rows: readonly DepartmentZoneRow[]) {
-    if (row.kind === "zone" && this.#zoneOverride(row.id, field) == null) return nothing;
     if (field === "paidWhen" && this.#value(row, "orderStart") === "table") {
       const counterZone =
         row.kind === "department" &&
@@ -236,6 +291,8 @@ export class DepartmentsList extends LitElement {
         );
       if (!counterZone) return nothing;
     }
+    if (row.kind === "zone" && this.#zoneOverride(row.id, field) == null)
+      return html`<span part="inherited">—</span>`;
     const labels = {
       table: "venue.table_service",
       counter: "venue.counter_service",
@@ -326,7 +383,8 @@ export class DepartmentsList extends LitElement {
         label: t("venue.list_name"),
         sortValue: (row) => row.name,
         cell: (row) =>
-          html`${
+          html`<span part="row-name"
+            >${
               row.kind === "zone"
                 ? html`<button
                     part="zone-grip"
@@ -344,27 +402,34 @@ export class DepartmentsList extends LitElement {
                     <wt-icon name="grip"></wt-icon>
                   </button>`
                 : nothing
-            }<a
-              part="link name-link"
-              data-own-click
-              data-test=${`open-${row.kind}-name-${row.id}`}
-              href=${row.kind === "department" ? `/venue-operations/department/${encodeURIComponent(row.id)}` : `/venue-operations/department/${encodeURIComponent(row.departmentId)}/view/zones/zone/${encodeURIComponent(row.id)}`}
-              @click=${(event: MouseEvent) => {
-                if (leftToBrowser(event)) return;
-                event.preventDefault();
-                this.#open(row);
-              }}
-              >${row.name}</a
-            >${row.kind === "department" ? this.#setup(row) : nothing}`,
+            }<span part="name-notes"
+              ><a
+                part=${row.kind === "department" ? "link name-link department-name" : "link name-link"}
+                data-own-click
+                data-test=${`open-${row.kind}-name-${row.id}`}
+                href=${row.kind === "department" ? `/venue-operations/department/${encodeURIComponent(row.id)}` : `/venue-operations/department/${encodeURIComponent(row.departmentId)}/view/zones/zone/${encodeURIComponent(row.id)}`}
+                @click=${(event: MouseEvent) => {
+                  if (leftToBrowser(event)) return;
+                  event.preventDefault();
+                  this.#open(row);
+                }}
+                >${row.name}</a
+              >${model.readiness.map((issue) => this.#setup(row, issue))}</span
+            ></span
+          >`,
       },
       {
         key: "orderStart",
-        label: t("venue.order_start"),
+        label: t("venue.list_service"),
         cell: (row) => this.#policy(row, "orderStart", rows),
       },
       {
         key: "paidWhen",
-        label: t("venue.counter_paid_when"),
+        label: t("venue.list_counter_payment"),
+        help: {
+          label: t("venue.list_counter_payment_help_label"),
+          text: t("venue.list_counter_payment_help"),
+        },
         cell: (row) => this.#policy(row, "paidWhen", rows),
       },
       {
@@ -378,20 +443,17 @@ export class DepartmentsList extends LitElement {
     return html`
       <div class="toolbar">
         <h2>${t("nav.departments_zones")}</h2>
-        <wt-button data-test="add-department" @click=${() => this.#emit("add-department")}
-          >+ ${t("venue.add_department")}</wt-button
+        <wt-button
+          icon="menu-add"
+          data-test="add-department"
+          @click=${() => this.#emit("add-department")}
+          >${t("venue.add_department")}</wt-button
         >
       </div>
       ${model.readiness.some((issue) => issue.code === "venue.default_station_missing") ? html`<p class="issue" data-test="default-station-missing">${t("venue.readiness.default_station_missing")} <a href="/prep-stations">${t("nav.prep_stations")}</a></p>` : nothing}
       ${model.readiness.map((issue) =>
         issue.code === "special_day.date_shared"
-          ? html`<p class="issue" data-test="date-shared">
-              ${format("venue.readiness.date_shared", {
-                other: issue.otherSpecialDayName,
-                name: issue.specialDayName,
-                date: formatDate(issue.date, false),
-              })}
-            </p>`
+          ? html`<p class="issue" data-test="date-shared">${sharedDateIssue(issue)}</p>`
           : nothing,
       )}
       ${model.departments.length > 0 && model.readiness.some((issue) => issue.code === "venue.department_missing") ? html`<p class="issue" data-test="no-enabled-department">${t("venue.no_enabled_department")}</p>` : nothing}
@@ -403,7 +465,9 @@ export class DepartmentsList extends LitElement {
         .columns=${columns}
         .rowKey=${(row: DepartmentZoneRow) => `${row.kind}:${row.id}`}
         .rowParent=${(row: DepartmentZoneRow) => (row.kind === "zone" ? `department:${row.departmentId}` : null)}
+        hide-tree-spacer
         .rowCollapsible=${() => false}
+        .rowCellParts=${(row: DepartmentZoneRow) => (row.kind === "department" ? "department-cell" : "")}
         .rowClick=${(row: DepartmentZoneRow) => this.#open(row)}
         .rowClickLabel=${(row: DepartmentZoneRow) => `${t("venue.edit")}: ${row.name}`}
         .emptyMessage=${t("venue.no_departments")}
