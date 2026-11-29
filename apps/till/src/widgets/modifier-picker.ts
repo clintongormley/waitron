@@ -924,7 +924,7 @@ export class TillModifierPicker extends LitElement {
     const quantityField = measured ? literal`wt-price-input` : literal`wt-input`;
     return html`${staticHtml`<${quantityField}
                         name="quantity"
-                        label=${measured ? lineProductName(this.product) : t("table.split_quantity")}
+                        label=${!measured ? t("table.split_quantity") : this.inline ? lineProductName(this.product) : t("line.amount")}
                         unit=${measured ? unitName(this.product) : nothing}
                         ?fixed-unit=${measured}
                         ?align-amount-end=${measured}
@@ -954,7 +954,7 @@ export class TillModifierPicker extends LitElement {
       : html`<wt-combobox
           ?preserve-order=${true /* Preserve configured course position. */}
           name="course"
-          label=${`${t("table.course_label")} · ${productName(this.product)}`}
+          label=${t("table.course_label")}
           placeholder=${this.#courseName(this.courseId)}
           inherited-suffix=${t("inherit.suffix")}
           search="auto"

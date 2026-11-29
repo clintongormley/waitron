@@ -911,7 +911,7 @@ describe("till-table-order-screen", () => {
     expect(optionValues).toEqual(["", "entrantes", "postres"]);
   });
 
-  it("picks a draft line's course from the row's panel, named for the line", async () => {
+  it("picks a draft line's course from the row's panel, labelled Course", async () => {
     const { el } = await mount({ courses });
     grid(el).shadowRoot!.querySelector<HTMLElement>("wt-button.tile")!.click();
     await el.updateComplete;
@@ -919,7 +919,7 @@ describe("till-table-order-screen", () => {
     expect(picker).not.toBeNull();
     expect(picker!.name).toBe("course");
     expect(picker!.hideLabel).toBe(false);
-    expect(picker!.label).toBe(`${t("table.course_label")} · Café`);
+    expect(picker!.label).toBe(t("table.course_label"));
     expect(picker!.getAttribute("search")).toBe("auto");
     expect(picker!.searchPlaceholder).toBe(t("form.combobox_search"));
     expect(picker!.noResultsLabel).toBe(t("form.combobox_no_results"));
@@ -2475,7 +2475,7 @@ describe("till-table-order-screen", () => {
     expect(picker).not.toBeNull();
     expect(picker.name).toBe("course");
     expect(picker.hideLabel).toBe(false);
-    expect(picker.label).toBe(`${t("table.course_label")} · Café`);
+    expect(picker.label).toBe(t("table.course_label"));
     expect(picker.getAttribute("search")).toBe("auto");
     expect(picker.searchPlaceholder).toBe(t("form.combobox_search"));
     expect(picker.noResultsLabel).toBe(t("form.combobox_no_results"));

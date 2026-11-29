@@ -789,6 +789,8 @@ describe("editing a row through the dish options panel", () => {
       'wt-price-input[name="quantity"]',
     )!;
     expect(amount).not.toBeNull();
+    expect(amount.getAttribute("label")).toBe(t("line.amount"));
+    expect(amount.getAttribute("unit")).toBe("kg");
     const note = picker.shadowRoot!.querySelector('[data-test="line-note"]')!;
     expect(note.compareDocumentPosition(amount) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     amount.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "0.300" } }));

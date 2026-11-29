@@ -1867,6 +1867,7 @@ export const en = {
     "The bills' invoice details have changed. Check them and move the dishes again.",
   "table.split_quantity": "Quantity",
   "line.quantity_invalid": "Enter a positive quantity that fits this dish’s unit.",
+  "line.amount": "Amount",
   "table.split_quantity_whole_error": "Choose a whole quantity from 1 up to the amount ordered",
   "table.move_dish_gone": "A dish you picked is no longer on this bill, so nothing moved.",
   "table.move_bill_gone": "That bill is no longer open, so nothing moved.",
@@ -4666,6 +4667,7 @@ export const es: Record<StringKey, string> = {
     "Los datos de factura de las cuentas han cambiado. Revísalos y vuelve a mover los platos.",
   "table.split_quantity": "Cantidad",
   "line.quantity_invalid": "Introduce una cantidad positiva válida para la unidad de este plato.",
+  "line.amount": "Cantidad",
   "table.split_quantity_whole_error": "Elige una cantidad entera entre 1 y la cantidad pedida",
   "table.move_dish_gone":
     "Un plato que has elegido ya no está en esta cuenta, así que no se ha movido nada.",
