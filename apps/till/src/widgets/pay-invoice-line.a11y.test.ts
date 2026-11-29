@@ -4,7 +4,7 @@ import type { PayInvoice, TillPayInvoiceLine } from "./pay-invoice-line.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 
 const office: PayInvoice = {
-  name: "Garcia López SL",
+  name: "Example Trading SL",
   delivery: { by: "print", printer: "Office" },
   receiptAllowed: true,
 };

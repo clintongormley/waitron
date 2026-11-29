@@ -19,7 +19,7 @@ const balance: BillBalance = {
 };
 
 const office: PayInvoice = {
-  name: "Garcia López SL",
+  name: "Example Trading SL",
   delivery: { by: "print", printer: "Office" },
   receiptAllowed: true,
 };

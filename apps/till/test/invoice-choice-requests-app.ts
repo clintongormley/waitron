@@ -11,6 +11,7 @@ import {
   invoiceOf,
   line,
   lock,
+  openDialog,
   openTable,
   stubApi,
   till,
@@ -145,6 +146,18 @@ export async function openRetrievedCounterInvoice(
   expectedEdit: unknown,
   overrides: Record<string, unknown> = {},
 ): Promise<Opened> {
+  const { el, api } = await retrievedCounterOrder(expectedEdit, overrides);
+  emit(counter(el), "choose-invoice");
+  await flush(el);
+  return { el, api, form: await opened(el) };
+}
+
+/** A parked Counter order, wo-1 at revision 3 holding one Lunch, retrieved into the basket for
+ * paying after it is sent. */
+export async function retrievedCounterOrder(
+  expectedEdit: unknown,
+  overrides: Record<string, unknown> = {},
+): Promise<{ el: TillApp; api: TillApi }> {
   const id = "wo-1";
   const { el, api } = await mount(
     {
@@ -183,9 +196,7 @@ export async function openRetrievedCounterInvoice(
   await flush(el);
   emit(counter(el), "retrieve-order", { id });
   await flush(el, 6);
-  emit(counter(el), "choose-invoice");
-  await flush(el);
-  return { el, api, form: await opened(el) };
+  return { el, api };
 }
 
 export async function openCounterPay(el: TillApp): Promise<void> {
@@ -195,4 +206,47 @@ export async function openCounterPay(el: TillApp): Promise<void> {
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).not.toBeNull(),
   );
+}
+
+/** Pay's invoice choice: Full invoice instead, or the saved full invoice's line. */
+export const payInvoiceLine = (el: TillApp) =>
+  el
+    .shadowRoot!.querySelector("till-bill-pay-dialog")
+    ?.shadowRoot!.querySelector<HTMLElementTagNameMap["till-pay-invoice-line"]>(
+      "till-pay-invoice-line",
+    ) ?? null;
+
+/** Presses Pay's Full invoice instead, or Change once one is saved, and waits for the screen. */
+export async function openPayInvoice(el: TillApp): Promise<Form> {
+  await vi.waitFor(() => expect(payInvoiceLine(el)?.hidden).toBe(false));
+  const line = payInvoiceLine(el)!;
+  await line.updateComplete;
+  line
+    .shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-instead], [data-change-invoice]")!
+    .click();
+  await flush(el);
+  return opened(el);
+}
+
+/** Presses Receipt instead under Pay's saved full invoice. */
+export async function payReceiptInstead(el: TillApp): Promise<void> {
+  await vi.waitFor(() => expect(payInvoiceLine(el)?.hidden).toBe(false));
+  const line = payInvoiceLine(el)!;
+  await line.updateComplete;
+  line.shadowRoot!.querySelector<HTMLElement>("[data-receipt-instead]")!.click();
+  await flush(el);
+}
+
+/** A seated table's one bill, its Pay opened. */
+export async function openTablePay(overrides: Record<string, unknown> = {}): Promise<{
+  el: TillApp;
+  api: TillApi;
+}> {
+  const { el, api } = await mount(overrides);
+  await openTable(el);
+  await openDialog(el, "rest");
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).not.toBeNull(),
+  );
+  return { el, api };
 }

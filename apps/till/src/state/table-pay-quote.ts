@@ -60,6 +60,8 @@ export function tablePayContext(
   revisions: BillRevisions,
   unsent: boolean,
   counterVisit?: readonly [session: number, visit: number, revision: number],
+  /** A table bill's invoice type: a change of it from Pay reads the amount again. */
+  invoiceType?: "F1" | "F2",
 ): string {
   return JSON.stringify([
     id,
@@ -70,6 +72,7 @@ export function tablePayContext(
     revisions,
     unsent,
     counterVisit,
+    invoiceType,
   ]);
 }
 

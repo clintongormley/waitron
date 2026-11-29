@@ -7,7 +7,7 @@ import type { PayInvoice, TillPayInvoiceLine } from "./pay-invoice-line.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 
 const office: PayInvoice = {
-  name: "Garcia López SL",
+  name: "Example Trading SL",
   delivery: { by: "print", printer: "Office" },
   receiptAllowed: true,
 };
@@ -60,14 +60,14 @@ describe("with a full invoice set up", () => {
     const { link, change, receipt, text } = await mount(office);
 
     expect(link).toBeNull();
-    expect(text()?.trim()).toBe("Full invoice · Garcia López SL Printed on Office");
+    expect(text()?.trim()).toBe("Full invoice · Example Trading SL Printed on Office");
     expect(change!.textContent!.trim()).toBe("Change");
     expect(receipt!.textContent!.trim()).toBe("Receipt instead");
   });
 
   it("reads Printed on A4 for a printer it cannot name", async () => {
     const { text } = await mount({ ...office, delivery: { by: "print", printer: null } });
-    expect(text()?.trim()).toBe("Full invoice · Garcia López SL Printed on A4");
+    expect(text()?.trim()).toBe("Full invoice · Example Trading SL Printed on A4");
   });
 
   it("says where an emailed invoice goes", async () => {
@@ -75,12 +75,12 @@ describe("with a full invoice set up", () => {
       ...office,
       delivery: { by: "email", address: "ana@example.com" },
     });
-    expect(text()?.trim()).toBe("Full invoice · Garcia López SL Emailed to ana@example.com");
+    expect(text()?.trim()).toBe("Full invoice · Example Trading SL Emailed to ana@example.com");
   });
 
   it("draws no second line with no delivery", async () => {
     const { el, text } = await mount({ ...office, delivery: null });
-    expect(text()?.trim()).toBe("Full invoice · Garcia López SL");
+    expect(text()?.trim()).toBe("Full invoice · Example Trading SL");
     expect(el.shadowRoot!.querySelector("[data-pay-invoice-delivery]")).toBeNull();
   });
 
@@ -112,7 +112,7 @@ describe("with a full invoice set up", () => {
     setLocale("es");
     const { text, change, receipt } = await mount(office);
     expect(text()?.trim()).toBe(
-      `${es["invoice.full"]} · Garcia López SL ${es["invoice.pay_printed_on"].replace("{printer}", "Office")}`,
+      `${es["invoice.full"]} · Example Trading SL ${es["invoice.pay_printed_on"].replace("{printer}", "Office")}`,
     );
     expect(change!.textContent!.trim()).toBe(es["invoice.pay_change"]);
     expect(receipt!.textContent!.trim()).toBe(es["invoice.choose_receipt"]);

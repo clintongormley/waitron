@@ -292,7 +292,12 @@ import {
 } from "./state/deferred-close.js";
 import "./widgets/presented-pay-dialog.js";
 import type { PresentedPayDetail, TillPresentedPayDialog } from "./widgets/presented-pay-dialog.js";
-import type { InvoiceRecipientDetail } from "./widgets/invoice-details-screen.js";
+import type {
+  InvoiceRecipientDetail,
+  TillInvoiceDetailsScreen,
+} from "./widgets/invoice-details-screen.js";
+import type { PayInvoice } from "./widgets/pay-invoice-line.js";
+import * as payInvoice from "./state/pay-invoice-choice.js";
 import type { RememberedAddress } from "./widgets/invoice-details-fields.js";
 import { invoiceRefusalOf, renderInvoiceDetails } from "./screens/invoice-details-view.js";
 import "./widgets/make-now.js";
@@ -3903,6 +3908,8 @@ export class TillApp extends LitElement {
   #invoiceRecipientAsk = {};
   /** The Counter's Pay panel whose Full invoice opened the screen, absent when Pay asked. */
   #counterInvoiceOpener?: { tender: HTMLElement; session: number };
+  /** The Pay window whose invoice choice opened the screen. */
+  #payInvoiceFrom?: number;
   /** Null after a failed or timed-out read. */
   @state() private invoiceRecipientOptions: InvoiceDeliveryOptions | null = null;
   @state() private invoiceRecipientSaved?: InvoiceDeliveryChoice;
@@ -11494,6 +11501,13 @@ export class TillApp extends LitElement {
         .tipsEnabled=${this.tipsEnabled}
         .deferredOffered=${this.#deferredOfferFor(open)}
         .ownReceiptOffered=${this.#ownReceiptOffered(open)}
+        .fullInvoices=${this.#payInvoiceChoice(open).offered}
+        .invoice=${this.#payInvoiceChoice(open).invoice}
+        @choose-invoice=${(event: Event) => {
+          event.stopPropagation();
+          this.#onPayChooseInvoice(open);
+        }}
+        @receipt-instead=${() => void this.#onPayReceiptInstead(open)}
         .itemsBarred=${this.#itemsBarredFor(open)}
         .sentWithoutReceipt=${open.surface === "counter" && open.printed !== true}
         .counter=${open.surface === "counter"}
@@ -11607,6 +11621,107 @@ export class TillApp extends LitElement {
       (this.#counterStoredInvoice?.orderId === billId &&
         this.#counterStoredInvoice.invoiceType === "F1")
     );
+  }
+
+  /** Offered where the bill's menu or the Counter's button offers Full invoice. */
+  #payInvoiceChoice(open: BillPaying): { offered: boolean; invoice: PayInvoice | null } {
+    return payInvoice.payInvoiceChoice(open, {
+      fullInvoices: this.fullInvoices,
+      bills: this.partyBills,
+      partyOpen: this.orderParty?.id !== undefined,
+      counterOrderId: this.#store.id,
+      chosen: this.invoiceChoice,
+      stored: this.#counterStoredInvoice,
+      equipment: this.deviceEquipment,
+      limit: this.#simplifiedInvoiceLimit,
+    });
+  }
+
+  #onPayChooseInvoice(open: BillPaying): void {
+    if (!this.#payInvoiceChoice(open).offered) return;
+    const bill = this.partyBills.find((row) => row.workingOrderId === open.billId);
+    if (open.surface === "counter") this.#askInvoiceRecipientForOrder();
+    else if (bill !== undefined)
+      this.#onChooseBillInvoice(
+        new CustomEvent("choose-bill-invoice", {
+          detail: { workingOrderId: bill.workingOrderId, revision: bill.revision },
+        }),
+      );
+    this.#payInvoiceFrom = open.id;
+  }
+
+  #fromPay(): boolean {
+    return this.#payInvoiceFrom !== undefined && this.#payInvoiceFrom === this.billPaying?.id;
+  }
+
+  #focusPay(): void {
+    const session = this.#operatorSession;
+    void payInvoice.focusPayInvoice(this, () => session === this.#operatorSession);
+  }
+
+  /** Counter Pay saves at once: a bill payment carries no invoice choice. */
+  async #saveCounterPayInvoice(detail: InvoiceRecipientDetail, form: TillInvoiceDetailsScreen) {
+    const id = this.#store.id;
+    const session = this.#operatorSession;
+    if (this.invoiceRecipientOrderId !== id || this.invoiceRecipientSaving) return;
+    const before = this.invoiceChoice;
+    const complete = form.writeCompletion();
+    this.invoiceChoice = { orderId: id, invoice: detail };
+    this.invoiceRecipientSaving = true;
+    try {
+      const revision = await this.#saveInvoiceChoice(id, this.#counterExpectedEdit(id));
+      if (this.#hasLeftCounterOrder(id, session)) return;
+      this.#store.markChoiceSaved(revision!);
+      this.#rememberAddress(id, form.confirmedAddress);
+      this.#store.allowFullInvoiceFor(id);
+      this.invoiceRecipientRefusal = this.invoiceRecipientRefusalField = "";
+      if (!complete()) return;
+      this.invoiceRecipientOpen = false;
+      this.invoiceRecipientOrderId = undefined;
+      this.#focusPay();
+    } catch (error) {
+      if (this.invoiceChoice?.invoice === detail) this.invoiceChoice = before;
+      if (this.#hasLeftCounterOrder(id, session)) return;
+      const { code, message, field } = invoiceRefusalOf(error);
+      this.invoiceRecipientRefusal = message;
+      this.invoiceRecipientRefusalField = field;
+      if (code !== "invoice_delivery.printer_invalid") return;
+      const options = await this.#readInvoiceDeliveryOptions(id);
+      if (options !== null && !this.#hasLeftCounterOrder(id, session))
+        this.invoiceRecipientOptions = options;
+    } finally {
+      this.invoiceRecipientSaving = false;
+    }
+  }
+
+  async #onPayReceiptInstead(open: BillPaying): Promise<void> {
+    if (open.busy || this.#payInvoiceChoice(open).invoice?.receiptAllowed !== true) return;
+    const { billId, surface } = open;
+    const bill = this.partyBills.find((row) => row.workingOrderId === billId);
+    const edit =
+      surface === "table" ? this.#billChoiceEdit(billId) : this.#counterExpectedEdit(billId);
+    if (surface === "table" && edit === null) return;
+    const session = this.#operatorSession;
+    this.billPaying = { ...open, busy: true, refusal: null };
+    let refusal: PayRefusal | null = null;
+    try {
+      const revision = surface === "table" ? bill!.revision : this.#store.revision;
+      const saved = await payInvoice.saveReceiptInstead(this.api, billId, revision, edit);
+      if (session !== this.#operatorSession) return;
+      if (surface === "table") await this.#loadPartyBills();
+      else if (!this.#hasLeftCounterOrder(billId, open.visit)) {
+        this.#store.markChoiceSaved(saved.revision);
+        this.invoiceChoice = undefined;
+        const stored = this.#counterStoredInvoice;
+        if (stored?.orderId === billId)
+          this.#counterStoredInvoice = payInvoice.storedAsReceipt(stored);
+      }
+    } catch (error) {
+      refusal = refusalOf(error);
+    }
+    const now = this.#billPayingNow(open.id);
+    if (now !== null) this.billPaying = { ...now, busy: false, refusal };
+    this.#focusPay();
   }
 
   #deferredOfferFor(open: BillPaying): DeferredOffer {
@@ -20959,6 +21074,7 @@ export class TillApp extends LitElement {
         )
           this.errorKey = "table.reread_failed";
       }
+      if (close && this.#fromPay()) this.#focusPay();
     } catch (error) {
       if (current()) {
         const { code, message, field } = invoiceRefusalOf(error);
@@ -20979,10 +21095,15 @@ export class TillApp extends LitElement {
     const bill = this.invoiceRecipientBill;
     const orderId = this.invoiceRecipientOrderId;
     const order = this.renderRoot.querySelector("till-table-order-screen");
+    const pay = this.#fromPay();
     return renderInvoiceDetails({
-      backLabel: bill === undefined ? t("tab.counter") : (order?.tableHeading ?? ""),
+      backLabel: pay
+        ? t("bill_pay.title")
+        : bill === undefined
+          ? t("tab.counter")
+          : (order?.tableHeading ?? ""),
       billName: bill?.name ?? this.#counterBillName() ?? this.#store.label ?? "",
-      panelInset: bill === undefined ? 0 : (order?.orderPaneInset ?? 0),
+      panelInset: bill === undefined || pay ? 0 : (order?.orderPaneInset ?? 0),
       deliveryOptions: this.invoiceRecipientOptions,
       savedDelivery: this.invoiceRecipientSaved,
       staged:
@@ -21012,6 +21133,7 @@ export class TillApp extends LitElement {
           void this.#saveBillInvoiceChoice(detail, form.writeCompletion(), form.confirmedAddress);
           return;
         }
+        if (this.#fromPay()) return void this.#saveCounterPayInvoice(detail, form);
         const id = this.#store.id;
         if (this.invoiceRecipientOrderId === id) {
           this.invoiceChoice = { orderId: id, invoice: detail };
@@ -21038,6 +21160,7 @@ export class TillApp extends LitElement {
   /** The control that opened the screen is disabled while its delivery read runs, so the browser
    * has nothing to hand focus back to; it goes to that control, else to the ⋮. */
   #returnInvoiceFocus(bill: NonNullable<TillApp["invoiceRecipientBill"]>): void {
+    if (this.#fromPay()) return this.#focusPay();
     const { opener, screen, session } = bill;
     if (screen === undefined) return;
     void this.updateComplete.then(() => {
@@ -21052,6 +21175,7 @@ export class TillApp extends LitElement {
   /** Full invoice is disabled while the delivery read runs, so the browser has nothing to hand
    * focus back to. */
   #returnCounterInvoiceFocus(): void {
+    if (this.#fromPay()) return this.#focusPay();
     const opener = this.#counterInvoiceOpener;
     this.#counterInvoiceOpener = undefined;
     if (opener === undefined) return;
@@ -22262,7 +22386,14 @@ export class TillApp extends LitElement {
   #billPayQuoteContext(open: BillPaying): string {
     const edit = this.#billPayEdit(open);
     if (open.surface === "table")
-      return tablePayContext(open, edit, this.#billRevisions(), this.#unsentOnScreen(open.billId));
+      return tablePayContext(
+        open,
+        edit,
+        this.#billRevisions(),
+        this.#unsentOnScreen(open.billId),
+        undefined,
+        this.partyBills.find((bill) => bill.workingOrderId === open.billId)?.invoiceType,
+      );
     if (!open.counterPayPanel || this.#hasLeftCounterOrder(open.billId, open.visit)) return "";
     return tablePayContext(open, edit, {}, false, [
       open.visit,
