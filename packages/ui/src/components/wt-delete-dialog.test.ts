@@ -589,13 +589,14 @@ test("paints its groups, status and refusals from tokens", async () => {
   const el = await openDialog({ impact: refusedImpact(), loading: true });
   el.style.setProperty("--wt-space-3", "13px");
   el.style.setProperty("--wt-color-text-muted", "rgb(1, 2, 3)");
-  el.style.setProperty("--wt-color-danger", "rgb(4, 5, 6)");
+  el.style.setProperty("--wt-letter-spacing-caps", "2px");
   const root = el.shadowRoot!;
   expect(getComputedStyle(root.querySelector('[data-group="ends"]')!).marginBottom).toBe("13px");
   expect(getComputedStyle(root.querySelector('[role="status"]')!).color).toBe("rgb(1, 2, 3)");
-  expect(getComputedStyle(root.querySelector('[data-group="refusals"] h3')!).color).toBe(
-    "rgb(4, 5, 6)",
-  );
+  const refusal = getComputedStyle(root.querySelector('[data-group="refusals"] h3')!);
+  expect(refusal.color).toBe("rgb(1, 2, 3)");
+  expect(refusal.textTransform).toBe("uppercase");
+  expect(refusal.letterSpacing).toBe("2px");
 });
 
 test("places media beside a wrapping target name without leaving a gap when empty", async () => {

@@ -412,8 +412,6 @@ function unsavedOnUnload(): boolean {
 }
 const menu = (el: DashboardApp) => el.shadowRoot!.querySelector("dashboard-products-screen");
 const units = (el: DashboardApp) => el.shadowRoot!.querySelector("dashboard-units-screen");
-const navUnits = (el: DashboardApp) =>
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-units]");
 const venueSettings = (el: DashboardApp) =>
   el.shadowRoot!.querySelector("dashboard-venue-settings-screen");
 const roster = (el: DashboardApp) => el.shadowRoot!.querySelector("dashboard-roster-screen");
@@ -2242,10 +2240,12 @@ describe("dashboard-app", () => {
     expect(logoutBtn(el)).toBeNull();
   });
 
-  it("opens a product's editor on the menu screen from the units in-use modal", async () => {
+  it("opens a product from Units and reopens that unit's Products when Back returns", async () => {
+    history.replaceState(null, "", "/units");
     const api = stubApi({
       listStaff: vi.fn().mockResolvedValue([]),
-      listUnits: vi.fn().mockResolvedValue([
+      listUnitProducts: vi.fn().mockResolvedValue([{ id: "p1", name: "Coffee", active: true }]),
+      listUnitsWithProductCounts: vi.fn().mockResolvedValue([
         {
           id: "u1",
           staffName: "Staff unit",
@@ -2253,26 +2253,35 @@ describe("dashboard-app", () => {
           name: { es: "kg" },
           abbreviation: { es: "kg" },
           precision: 0,
+          productCount: 0,
         },
       ]),
     });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
     await flush(el);
-    navUnits(el)!.click();
-    await flush(el);
     expect(units(el)).toBeTruthy();
-
-    units(el)!.dispatchEvent(
-      new CustomEvent("wt-edit-product", {
-        detail: { productId: "p1" },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    const table = units(el)!.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    table.shadowRoot!.querySelector<HTMLElement>("[data-test=products-u1]")!.click();
+    const products = () =>
+      units(el)?.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+        "[data-test=in-use-dialog]",
+      );
+    await vi.waitFor(() => expect(products()?.open).toBe(true));
+    const productTable = products()!.querySelector("wt-data-table")!;
+    await productTable.updateComplete;
+    productTable.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-product-p1]")!.click();
     await flush(el);
     expect(menu(el)).toBeTruthy();
     expect(units(el)).toBeNull();
     expect(location.pathname).toContain("/products/product/p1");
+
+    history.back();
+    await vi.waitFor(() => expect(products()?.open).toBe(true));
+    expect(location.pathname).toBe("/units/view/u1");
+    expect(api.listUnitProducts).toHaveBeenNthCalledWith(2, "u1");
+    products()!.querySelector<HTMLElement>("[data-test=cancel-in-use]")!.click();
+    await vi.waitFor(() => expect(location.pathname).toBe("/units"));
   });
 
   // The jump is an ordinary screen change, so it clears the previous screen's `view` segment the
@@ -2282,7 +2291,7 @@ describe("dashboard-app", () => {
     history.replaceState(null, "", "/units/view/detail");
     const api = stubApi({
       listStaff: vi.fn().mockResolvedValue([]),
-      listUnits: vi.fn().mockResolvedValue([
+      listUnitsWithProductCounts: vi.fn().mockResolvedValue([
         {
           id: "u1",
           staffName: "Staff unit",
@@ -2290,6 +2299,7 @@ describe("dashboard-app", () => {
           name: { es: "kg" },
           abbreviation: { es: "kg" },
           precision: 0,
+          productCount: 0,
         },
       ]),
     });

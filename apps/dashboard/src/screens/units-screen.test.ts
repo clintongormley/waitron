@@ -2,7 +2,7 @@ import { LiveData, tableNoMatches } from "@waitron/dashboard-kit";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DashboardApi } from "../api/client.js";
-import type { ProductUsingUnit, Unit } from "../api/catalog-api.js";
+import type { ProductUsingUnit, Unit, UnitWithProductCount } from "../api/catalog-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { WtCombobox } from "@waitron/ui";
@@ -28,35 +28,46 @@ afterEach(() => localStorage.removeItem("waitron.units.table:columns"));
 // restore the file's default (es-ES) afterwards so later tests are unaffected.
 afterEach(() => setLocale("es-ES"));
 
-const units: Unit[] = [
+const units: UnitWithProductCount[] = [
   {
-    staffName: "Staff unit",
-    staffAbbreviation: "su",
+    staffName: "Portion",
+    staffAbbreviation: "srv",
     id: "u1",
     name: { es: "unidad", en: "each" },
     abbreviation: { es: "ud", en: "ea" },
     precision: 0,
+    productCount: 15,
   },
   {
-    staffName: "Staff unit",
-    staffAbbreviation: "su",
+    staffName: "Kilogram",
+    staffAbbreviation: "kg",
     id: "u2",
     name: { es: "kilogramo", en: "kilogram" },
     abbreviation: { es: "kg", en: "kg" },
     precision: 3,
+    productCount: 0,
   },
 ];
 
 function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
+  const getUnitDeleteImpact =
+    overrides.getUnitDeleteImpact ??
+    vi.fn(async (id: string) => ({
+      target: { id, name: units.find((unit) => unit.id === id)?.staffName ?? id },
+      refusals: [],
+      ends: [],
+      removes: [],
+    }));
   return {
     liveData: new LiveData(),
     background: {
-      listUnits: vi.fn().mockResolvedValue(units),
+      getUnitDeleteImpact,
+      listUnitsWithProductCounts: vi.fn().mockResolvedValue(units),
       getContentLanguages: vi
         .fn()
         .mockResolvedValue({ defaultLanguage: "es", languages: ["es", "en"] }),
     },
-    listUnits: vi.fn().mockResolvedValue(units),
+    listUnitsWithProductCounts: vi.fn().mockResolvedValue(units),
     getContentLanguages: vi
       .fn()
       .mockResolvedValue({ defaultLanguage: "es", languages: ["es", "en"] }),
@@ -68,6 +79,8 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
       abbreviation: { es: "cj" },
       precision: 0,
     }),
+    listUnitProducts: vi.fn().mockResolvedValue([]),
+    getUnitDeleteImpact,
     getUnitAttachedExtrasCount: vi.fn().mockResolvedValue({ dishCount: 0 }),
     updateUnit: vi.fn().mockResolvedValue(units[0]),
     deleteUnit: vi.fn().mockResolvedValue(undefined),
@@ -83,14 +96,13 @@ const inUseProducts: ProductUsingUnit[] = [
 
 function inUseApi(products = inUseProducts): DashboardApi {
   return stubApi({
-    deleteUnit: vi.fn().mockRejectedValue({ code: "unit.in_use", params: { products } }),
+    listUnitProducts: vi.fn().mockResolvedValue(products),
   });
 }
 
 async function openInUseModal(el: UnitsScreen): Promise<HTMLElement & { open: boolean }> {
-  // No confirmation step: clicking Delete attempts the delete, which the stub refuses as in-use.
   el.shadowRoot!.querySelector("wt-data-table")!
-    .shadowRoot!.querySelector<HTMLElement>("[data-test=delete-u1]")!
+    .shadowRoot!.querySelector<HTMLElement>("[data-test=products-u1]")!
     .click();
   await flush(el);
   return el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>(
@@ -116,7 +128,13 @@ async function mount(api = stubApi()): Promise<UnitsScreen> {
 }
 
 async function mountWith(list: Unit[]): Promise<UnitsScreen> {
-  return mount(stubApi({ listUnits: vi.fn().mockResolvedValue(list) }));
+  return mount(
+    stubApi({
+      listUnitsWithProductCounts: vi
+        .fn()
+        .mockResolvedValue(list.map((unit) => ({ productCount: 0, ...unit }))),
+    }),
+  );
 }
 
 /** The search box is in wt-data-table's shadow root. */
@@ -182,16 +200,21 @@ describe("units-screen", () => {
     expect(dialog.querySelector("[data-test=selected-count]")!.textContent).toBe("0 selected");
   });
 
-  it("lists localized units and searches them by name and abbreviation", async () => {
+  it("shows the staff name and searches all names and abbreviations", async () => {
     setLocale("es-ES");
     const el = await mount();
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     expect(table.shadowRoot!.querySelector('[data-row-key="u1"]')).toBeTruthy();
-    expect(table.shadowRoot!.textContent).toContain("kilogramo");
-    await typeTableSearch(el, "kilo");
+    expect(table.shadowRoot!.textContent).toContain("Kilogram");
+    expect(table.shadowRoot!.textContent).toContain("Portion");
+    await typeTableSearch(el, "kilogramo");
     expect(listedKeys(el)).toEqual(["u2"]);
     // The abbreviation is searchable too: "ud" is only unidad's abbreviation.
     await typeTableSearch(el, "ud");
+    expect(listedKeys(el)).toEqual(["u1"]);
+    await typeTableSearch(el, "ea");
+    expect(listedKeys(el)).toEqual(["u1"]);
+    await typeTableSearch(el, "srv");
     expect(listedKeys(el)).toEqual(["u1"]);
   });
 
@@ -234,8 +257,10 @@ describe("units-screen", () => {
       abbreviation: { es: "cj" },
       precision: 0,
     };
-    const api = stubApi({ listUnits: vi.fn().mockResolvedValue([]) });
-    (api.background.listUnits as ReturnType<typeof vi.fn>).mockResolvedValue([made]);
+    const api = stubApi({ listUnitsWithProductCounts: vi.fn().mockResolvedValue([]) });
+    (api.background.listUnitsWithProductCounts as ReturnType<typeof vi.fn>).mockResolvedValue([
+      { ...made, productCount: 0 },
+    ]);
     const el = await mount(api);
     el.shadowRoot!.querySelector("wt-data-table")!
       .querySelector<HTMLElement>(":scope > [slot=empty-action]")!
@@ -299,7 +324,7 @@ describe("units-screen", () => {
     expect(table.shadowRoot!.textContent).toContain("kg");
   });
 
-  it("renders precision as the locale decimal marker plus zeroes", async () => {
+  it("renders decimal places with a localized staff abbreviation example", async () => {
     const litre: Unit = {
       staffName: "Staff unit",
       staffAbbreviation: "su",
@@ -309,16 +334,21 @@ describe("units-screen", () => {
       precision: 3,
     };
     setLocale("es-ES");
-    expect(precisionCellText(await mountWith([litre]), "u")).toBe(",000");
+    expect(precisionCellText(await mountWith([litre]), "u")).toMatch(/^3\s*\(1,250 su\)$/);
     cleanupWidgets();
     setLocale("en-GB");
-    expect(precisionCellText(await mountWith([{ ...litre }]), "u")).toBe(".000");
+    expect(precisionCellText(await mountWith([{ ...litre }]), "u")).toMatch(/^3\s*\(1\.250 su\)$/);
     cleanupWidgets();
-    expect(precisionCellText(await mountWith([{ ...litre, precision: 0 }]), "u")).toBe("0");
+    expect(precisionCellText(await mountWith([{ ...litre, precision: 0 }]), "u")).toMatch(
+      /^0\s*\(250 su\)$/,
+    );
   });
 
-  it("narrows the list with the precision filter, labelled with the marker", async () => {
-    setLocale("es-ES");
+  it.each([
+    ["en-GB", "Any"],
+    ["es-ES", "Cualquiera"],
+  ])("filters the list by the displayed number of decimal places in %s", async (locale, any) => {
+    setLocale(locale);
     const el = await mount();
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
@@ -326,8 +356,12 @@ describe("units-screen", () => {
       'wt-combobox[data-filter="precision"]',
     )!;
     const optionLabels = filter.options.map((o) => o.label);
-    expect(optionLabels).toEqual([t("units.filter_precision_all"), "0", ",000"]);
-    expect([filter.searchPlaceholder, filter.noResultsLabel]).toEqual(["Buscar", "Sin resultados"]);
+    expect(optionLabels).toEqual([any, "0", "3"]);
+    if (locale === "es-ES")
+      expect([filter.searchPlaceholder, filter.noResultsLabel]).toEqual([
+        "Buscar",
+        "Sin resultados",
+      ]);
     await chooseOptions(filter, ["3"]);
     await el.updateComplete;
     await table.updateComplete;
@@ -353,7 +387,7 @@ describe("units-screen", () => {
     await chooseOptions(filter, ["0", "3"]);
     await table.updateComplete;
     expect(listedKeys(el)).toEqual(["u2", "u1"]);
-    expect(filter.shadowRoot!.querySelector(".value")!.textContent!.trim()).toBe("2 precisiones");
+    expect(filter.shadowRoot!.querySelector(".value")!.textContent!.trim()).toBe("2 seleccionados");
   });
 
   it("names the Filters panel and its always visible precision choice in Spanish", async () => {
@@ -362,9 +396,9 @@ describe("units-screen", () => {
     const root = el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
     expect(root.querySelector(".filters-trigger")!.getAttribute("aria-label")).toBe("Filtros");
     expect(root.querySelector(".filters-clear-all")!.textContent).toContain("Borrar todo");
-    expect(root.querySelector(".filter-section h3")!.textContent).toBe("Precisión");
+    expect(root.querySelector(".filter-section h3")!.textContent).toBe("Decimales");
     expect(root.querySelector("wt-combobox.table-filter")!.getAttribute("placeholder")).toBe(
-      "Cualquier precisión",
+      "Cualquiera",
     );
     expect(root.querySelector(".filter-clear")).toBeNull();
   });
@@ -420,6 +454,7 @@ describe("units-screen", () => {
       ["abbreviation", true],
       ["precision", true],
       ["measure", true],
+      ["products", true],
     ]);
     const headerTexts = () =>
       [...root.querySelectorAll("thead th")].map((th) => th.textContent!.trim());
@@ -434,16 +469,19 @@ describe("units-screen", () => {
     });
   });
 
-  it("start-aligns the shared row-action buttons and draws Delete as dangerous", async () => {
+  it("anchors the row menu inside its trailing edge, start-aligns the buttons and draws Delete as dangerous", async () => {
     const el = await mount();
     const menu = el
       .shadowRoot!.querySelector("wt-data-table")!
       .shadowRoot!.querySelector("wt-row-actions")!;
+    expect(menu.getAttribute("align")).toBe("end");
     const buttons = [...menu.querySelectorAll("wt-button")];
     expect(buttons.length).toBeGreaterThan(0);
     for (const button of buttons) {
       await button.updateComplete;
-      expect(button.variant).toBe(button.icon === "menu-delete" ? "danger" : "secondary");
+      expect(button.variant).toBe(
+        button.getAttribute("data-test")?.startsWith("delete-") ? "danger" : "secondary",
+      );
       expect(getComputedStyle(button.shadowRoot!.querySelector("button")!).justifyContent).toBe(
         "start",
       );
@@ -559,7 +597,7 @@ describe("units-screen", () => {
 
   it("keeps the editor closed when refresh fails after a successful write", async () => {
     const background = {
-      listUnits: vi.fn().mockRejectedValue({ code: "server.internal" }),
+      listUnitsWithProductCounts: vi.fn().mockRejectedValue({ code: "server.internal" }),
       getContentLanguages: vi
         .fn()
         .mockResolvedValue({ defaultLanguage: "es", languages: ["es", "en"] }),
@@ -596,10 +634,10 @@ describe("units-screen", () => {
 
     api.liveData.invalidate([{ type: "units", id: "u1" }]);
     await flush(el);
-    expect(api.background.listUnits).toHaveBeenCalled();
+    expect(api.background.listUnitsWithProductCounts).toHaveBeenCalled();
   });
 
-  it("opens a modal listing the products with their status when a delete is refused", async () => {
+  it("opens a modal listing the products with their status", async () => {
     const el = await mount(inUseApi());
     const dialog = await openInUseModal(el);
     expect(dialog.open).toBe(true);
@@ -746,45 +784,20 @@ describe("units-screen", () => {
       .shadowRoot!.querySelector<HTMLElement>("[data-test=edit-product-p1]")!
       .click();
     const event = await edited;
-    expect(event.detail).toEqual({ productId: "p1" });
+    expect(event.detail).toEqual({ productId: "p1", unitId: "u1" });
   });
 
-  it("deletes the unit from the modal once nothing uses it", async () => {
-    const deleteUnit = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "unit.in_use", params: { products: inUseProducts } })
-      .mockResolvedValueOnce(undefined);
-    const el = await mount(stubApi({ deleteUnit }));
-    const dialog = await openInUseModal(el);
-    dialog.querySelector<HTMLElement>("[data-test=delete-unit]")!.click();
-    await flush(el);
-    expect(deleteUnit).toHaveBeenCalledTimes(2);
-    expect(dialog.open).toBe(false);
-    const rows = el.shadowRoot!.querySelector("wt-data-table")!.rows as readonly Unit[];
-    expect(rows.some((unit) => unit.id === "u1")).toBe(false);
-  });
-
-  it("refreshes the modal list when a retried delete is still refused", async () => {
-    const deleteUnit = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "unit.in_use", params: { products: inUseProducts } })
-      .mockRejectedValueOnce({ code: "unit.in_use", params: { products: [inUseProducts[1]] } });
-    const el = await mount(stubApi({ deleteUnit }));
-    const dialog = await openInUseModal(el);
-    dialog.querySelector<HTMLElement>("[data-test=delete-unit]")!.click();
-    await flush(el);
-    expect(dialog.open).toBe(true);
-    const productTable = dialog.querySelector("wt-data-table")!;
-    expect((productTable.rows as ProductUsingUnit[]).map((product) => product.id)).toEqual(["p2"]);
-  });
-
-  it("shows an empty state after the last product is reassigned, then deletes from the modal", async () => {
-    const deleteUnit = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "unit.in_use", params: { products: [inUseProducts[0]] } })
-      .mockResolvedValueOnce(undefined);
+  it("shows an empty state and refreshes counts after the last product is reassigned", async () => {
     const reassignProductsUnit = vi.fn().mockResolvedValue([]);
-    const el = await mount(stubApi({ deleteUnit, reassignProductsUnit }));
+    const api = stubApi({
+      listUnitProducts: vi.fn().mockResolvedValue([inUseProducts[0]]),
+      reassignProductsUnit,
+    });
+    const el = await mount(api);
+    vi.mocked(api.background.listUnitsWithProductCounts).mockResolvedValue([
+      { ...units[0]!, productCount: 0 },
+      { ...units[1]!, productCount: 1 },
+    ]);
     const dialog = await openInUseModal(el);
     await enableProductSelection(el, dialog);
     dialog
@@ -799,35 +812,23 @@ describe("units-screen", () => {
     expect(reassignProductsUnit).toHaveBeenCalledWith("u1", ["p1"], "u2");
     expect(dialog.querySelector("wt-data-table")).toBeNull();
 
-    dialog.querySelector<HTMLElement>("[data-test=delete-unit]")!.click();
-    await flush(el);
-    expect(deleteUnit).toHaveBeenLastCalledWith("u1");
-    expect(dialog.open).toBe(false);
-  });
-
-  it("deletes a unit immediately, with no confirmation step, when nothing uses it", async () => {
-    const deleteUnit = vi.fn().mockResolvedValue(undefined);
-    const el = await mount(stubApi({ deleteUnit }));
-    el.shadowRoot!.querySelector("wt-data-table")!
-      .shadowRoot!.querySelector<HTMLElement>("[data-test=delete-u1]")!
-      .click();
-    await flush(el);
-    expect(deleteUnit).toHaveBeenCalledWith("u1");
-    expect(
-      el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>("[data-test=in-use-dialog]")!
-        .open,
-    ).toBe(false);
-    const rows = el.shadowRoot!.querySelector("wt-data-table")!.rows as readonly Unit[];
-    expect(rows.some((unit) => unit.id === "u1")).toBe(false);
+    const table = unitsTable(el);
+    await vi.waitFor(() =>
+      expect(table.shadowRoot!.querySelector("[data-test=products-u1]")?.textContent).toContain(
+        "(0)",
+      ),
+    );
+    expect(table.shadowRoot!.querySelector("[data-test=products-u2]")?.textContent).toContain(
+      "(1)",
+    );
+    expect(api.deleteUnit).not.toHaveBeenCalled();
   });
 
   it("reassigns the checked products to another unit and refreshes the list", async () => {
     const reassignProductsUnit = vi.fn().mockResolvedValue([inUseProducts[1]]);
     const el = await mount(
       stubApi({
-        deleteUnit: vi
-          .fn()
-          .mockRejectedValue({ code: "unit.in_use", params: { products: inUseProducts } }),
+        listUnitProducts: vi.fn().mockResolvedValue(inUseProducts),
         reassignProductsUnit,
       }),
     );
@@ -849,9 +850,7 @@ describe("units-screen", () => {
   it("shows the refusal's own message when a bulk reassignment fails", async () => {
     const el = await mount(
       stubApi({
-        deleteUnit: vi
-          .fn()
-          .mockRejectedValue({ code: "unit.in_use", params: { products: inUseProducts } }),
+        listUnitProducts: vi.fn().mockResolvedValue(inUseProducts),
         reassignProductsUnit: vi.fn().mockRejectedValue({ code: "unit.not_found" }),
       }),
     );
@@ -894,33 +893,237 @@ describe("units-screen", () => {
     expect(menu.shadowRoot!.activeElement).toBe(trigger);
   });
 
-  it("opens the delete-unit screen when a unit row is clicked", async () => {
-    setLocale("es-ES");
+  it("opens Edit for the staff unit when a unit row is clicked", async () => {
+    setLocale("en-GB");
     const listUnitProducts = vi.fn().mockResolvedValue([{ id: "p1", name: "Soup", active: true }]);
     const el = await mount(stubApi({ listUnitProducts }));
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
     // The whole-row activator lives in the first cell of the units table's shadow root.
     const rowAction = table.shadowRoot!.querySelector<HTMLButtonElement>(".row-activate")!;
-    expect(rowAction.getAttribute("aria-label")).toBe(`${t("units.delete_unit")}: kilogramo`);
+    expect(rowAction.getAttribute("aria-label")).toBe("Edit Kilogram");
     rowAction.click();
     await flush(el);
-    expect(listUnitProducts).toHaveBeenCalledTimes(1);
-    const dialog = el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>(
-      "[data-test=in-use-dialog]",
-    )!;
-    expect(dialog.open).toBe(true);
-    expect(dialog.getAttribute("heading")).toBe(t("units.delete_unit"));
-    expect(dialog.querySelector("wt-data-table")!.shadowRoot!.textContent).toContain("Soup");
+    expect(listUnitProducts).not.toHaveBeenCalled();
+    const form = el.shadowRoot!.querySelector("dashboard-unit-form")!;
+    expect(form.open).toBe(true);
+    expect(form.value?.id).toBe("u2");
   });
 
-  it("paints the in-use explanation with the danger colour", async () => {
-    const el = await mount(inUseApi());
-    el.style.setProperty("--wt-color-danger", "rgb(13, 14, 15)");
-    const dialog = await openInUseModal(el);
-    const warning = dialog.querySelector<HTMLElement>("[data-test=in-use-warning]")!;
-    expect(warning.textContent).toContain(t("units.in_use_body"));
-    expect(getComputedStyle(warning).color).toBe("rgb(13, 14, 15)");
+  it("opens Products for a unit from its counted row-menu action", async () => {
+    setLocale("en-GB");
+    const listUnitProducts = vi.fn().mockResolvedValue(inUseProducts);
+    const el = await mount(stubApi({ listUnitProducts }));
+    const row = unitsTable(el).shadowRoot!.querySelector('[data-row-key="u1"]')!;
+    expect(row.querySelector('td[data-align="end"]')?.textContent?.trim()).toBe("15");
+    const action = row.querySelector<HTMLElement>("[data-test=products-u1]")!;
+    expect(action.textContent?.trim()).toBe("Products (15)");
+    action.click();
+    await vi.waitFor(() => expect(inUseDialog(el).open).toBe(true));
+    expect(listUnitProducts).toHaveBeenCalledExactlyOnceWith("u1");
+    expect(inUseDialog(el).getAttribute("heading")).toBe("Products sold in Portion");
+    expect(inUseDialog(el).querySelector("wt-data-table")?.getAttribute("aria-label")).toBe(
+      "Products sold in this unit",
+    );
+    expect(inUseDialog(el).querySelector("[data-test=cancel-in-use]")!.textContent?.trim()).toBe(
+      "Close",
+    );
+    expect(inUseDialog(el).querySelector("[data-test=delete-unit]")).toBeNull();
+  });
+
+  it("keeps Add unit in front when the Units list loads after returning from a product", async () => {
+    const list = deferred<UnitWithProductCount[]>();
+    const api = inUseApi();
+    vi.mocked(api.listUnitsWithProductCounts).mockReturnValue(list.promise);
+    vi.mocked(api.background.listUnitsWithProductCounts).mockReturnValue(list.promise);
+    const { el } = await mountWidget<UnitsScreen>("dashboard-units-screen", {
+      api,
+      resumeProductsUnitId: "u1",
+    });
+    expect(unitsTable(el).loading).toBe(true);
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>(".header-actions wt-button")!);
+    const form = el.shadowRoot!.querySelector("dashboard-unit-form")!;
+    expect(form.open).toBe(true);
+
+    list.resolve(units);
+    await flush(el);
+    expect(listedKeys(el)).toEqual(["u2", "u1"]);
+    expect(form.open).toBe(true);
+    expect(inUseDialog(el).open).toBe(false);
+    expect(api.listUnitProducts).not.toHaveBeenCalled();
+  });
+
+  it("lets Add unit cancel before an old Products read returns", async () => {
+    const products = deferred<ProductUsingUnit[]>();
+    const listUnitProducts = vi.fn().mockReturnValue(products.promise);
+    const { el } = await mountWidget<UnitsScreen>("dashboard-units-screen", {
+      api: stubApi({ listUnitProducts }),
+      resumeProductsUnitId: "u1",
+    });
+    await vi.waitFor(() => expect(listUnitProducts).toHaveBeenCalledExactlyOnceWith("u1"));
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>(".header-actions wt-button")!);
+    const form = el.shadowRoot!.querySelector("dashboard-unit-form")!;
+    expect(form.open).toBe(true);
+    const cancel = form
+      .shadowRoot!.querySelector("[data-test=cancel]")!
+      .shadowRoot!.querySelector("button")!;
+    expect(cancel.disabled).toBe(false);
+    await userEvent.click(cancel);
+    await vi.waitFor(() => expect(form.open).toBe(false));
+
+    products.resolve(inUseProducts);
+    await flush(el);
+    expect(inUseDialog(el).open).toBe(false);
+  });
+
+  it.each([
+    [1440, "en-GB"],
+    [1440, "es-ES"],
+    [390, "es-ES"],
+  ] as const)(
+    "aligns the Products controls across the table at %ipx (%s)",
+    async (width, locale) => {
+      const before = [window.innerWidth, window.innerHeight] as const;
+      try {
+        await page.viewport(width, 844);
+        setLocale(locale);
+        const el = await mount(inUseApi());
+        const modal = await openInUseModal(el);
+        const control = (id: string, selector: string) =>
+          modal.querySelector(`[data-test=${id}]`)!.shadowRoot!.querySelector(selector)!;
+        const searchBox = control("in-use-search", '[part="field"]').getBoundingClientRect();
+        const select = control("select-products", "button").getBoundingClientRect();
+        const picker = control("reassign-unit", '[part="field"]').getBoundingClientRect();
+        const move = control("change-unit", "button").getBoundingClientRect();
+        const table = modal.querySelector("wt-data-table")!.getBoundingClientRect();
+
+        expect(Math.abs(searchBox.height - select.height)).toBeLessThan(2);
+        expect(Math.abs(searchBox.top - select.top)).toBeLessThan(2);
+        expect(Math.abs(picker.height - select.height)).toBeLessThan(2);
+        expect(Math.abs(picker.top - move.top)).toBeLessThan(2);
+        expect(Math.abs(move.right - table.right)).toBeLessThan(2);
+        if (width === 390) {
+          expect(picker.top).toBeGreaterThan(searchBox.bottom);
+          expect(Math.abs(searchBox.right - table.right)).toBeLessThan(2);
+        } else {
+          expect(Math.abs(picker.top - searchBox.top)).toBeLessThan(2);
+          expect(searchBox.width).toBeGreaterThan(picker.width);
+          expect(picker.left - searchBox.right).toBeCloseTo(move.left - picker.right, 0);
+        }
+        const search = control("in-use-search", "input");
+        expect(getComputedStyle(search, "::placeholder").fontSize).toBe("16px");
+        const close = control("cancel-in-use", "button").getBoundingClientRect();
+        expect(Math.abs(close.right - table.right)).toBeLessThan(2);
+      } finally {
+        await page.viewport(...before);
+      }
+    },
+  );
+
+  it("gives the Units delete copy room to read at desktop width", async () => {
+    const before = [window.innerWidth, window.innerHeight] as const;
+    try {
+      await page.viewport(1440, 844);
+      const el = await mount();
+      unitsTable(el).shadowRoot!.querySelector<HTMLElement>("[data-test=delete-u2]")!.click();
+      await flush(el);
+      const modal = el
+        .shadowRoot!.querySelector("wt-delete-dialog")!
+        .shadowRoot!.querySelector("wt-modal")!;
+      expect(
+        modal.shadowRoot!.querySelector("dialog")!.getBoundingClientRect().width,
+      ).toBeGreaterThan(600);
+    } finally {
+      await page.viewport(...before);
+    }
+  });
+
+  it("asks before deleting and removes the row only after confirmation", async () => {
+    const deleteUnit = vi.fn().mockResolvedValue(undefined);
+    const el = await mount(
+      stubApi({
+        deleteUnit,
+        getUnitDeleteImpact: vi.fn().mockResolvedValue({
+          target: { id: "u2", name: "Kilogram" },
+          refusals: [],
+          ends: [],
+          removes: [],
+        }),
+      }),
+    );
+    unitsTable(el).shadowRoot!.querySelector<HTMLElement>("[data-test=delete-u2]")!.click();
+    await flush(el);
+    expect(deleteUnit).not.toHaveBeenCalled();
+    const dialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+    dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-confirm]")!.click();
+    await vi.waitFor(() => expect(listedKeys(el)).toEqual(["u1"]));
+    expect(deleteUnit).toHaveBeenCalledExactlyOnceWith("u2");
+  });
+
+  it("shows Products from a refused preview without sending a delete", async () => {
+    setLocale("en-GB");
+    const listUnitProducts = vi.fn().mockResolvedValue(inUseProducts);
+    const api = stubApi({
+      listUnitProducts,
+      getUnitDeleteImpact: vi.fn().mockResolvedValue({
+        target: { id: "u1", name: "Portion" },
+        refusals: [{ code: "unit.in_use", params: { count: 15 }, targets: [] }],
+        ends: [],
+        removes: [],
+      }),
+    });
+    const el = await mount(api);
+    const menu = unitsTable(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+      '[data-row-key="u1"] wt-row-actions',
+    )!;
+    menu.querySelector<HTMLElement>("[data-test=delete-u1]")!.click();
+    await flush(el);
+    expect(api.deleteUnit).not.toHaveBeenCalled();
+    const dialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+    expect(dialog.shadowRoot!.textContent).toContain("15 products are sold in this unit.");
+    expect(
+      dialog.shadowRoot!.querySelector("[data-test=delete-confirm]")?.hasAttribute("disabled"),
+    ).toBe(true);
+    dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-secondary]")!.click();
+    await vi.waitFor(() => expect(inUseDialog(el).open).toBe(true));
+    expect(listUnitProducts).toHaveBeenCalledExactlyOnceWith("u1");
+    const close = inUseDialog(el).querySelector<HTMLElementTagNameMap["wt-button"]>(
+      "[data-test=cancel-in-use]",
+    )!;
+    await vi.waitFor(() => expect(close.matches(":focus-within")).toBe(true));
+    close.click();
+    await vi.waitFor(() => expect(menu.matches(":focus-within")).toBe(true));
+  });
+
+  it("keeps a late in-use refusal while the list refresh fails and recovers", async () => {
+    const api = stubApi({
+      deleteUnit: vi
+        .fn()
+        .mockRejectedValue({ code: "unit.in_use", params: { products: inUseProducts } }),
+      getUnitDeleteImpact: vi.fn().mockResolvedValue({
+        target: { id: "u2", name: "Kilogram" },
+        refusals: [],
+        ends: [],
+        removes: [],
+      }),
+    });
+    const el = await mount(api);
+    unitsTable(el).shadowRoot!.querySelector<HTMLElement>("[data-test=delete-u2]")!.click();
+    await flush(el);
+    const dialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+    dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-confirm]")!.click();
+    await vi.waitFor(() => expect(dialog.actionError).toBe(codeMessage("unit.in_use")));
+    const listRead = vi.mocked(api.background.listUnitsWithProductCounts);
+    listRead.mockRejectedValue({ code: "connection.failed" });
+    api.liveData.invalidate([{ type: "products" }]);
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).not.toBeNull());
+    expect(dialog.actionError).toBe(codeMessage("unit.in_use"));
+    listRead.mockResolvedValue(units);
+    api.liveData.invalidate([{ type: "products" }]);
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull());
+    expect(dialog.actionError).toBe(codeMessage("unit.in_use"));
+    expect(dialog.open).toBe(true);
+    expect(listedKeys(el)).toContain("u2");
   });
 
   it("orders reassign targets with Each first and named units alphabetically", async () => {
@@ -947,15 +1150,13 @@ describe("units-screen", () => {
     ];
     const el = await mount(
       stubApi({
-        listUnits: vi.fn().mockResolvedValue(list),
+        listUnitsWithProductCounts: vi.fn().mockResolvedValue(list),
         listUnitProducts: vi.fn().mockResolvedValue(inUseProducts),
       }),
     );
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
-    table
-      .shadowRoot!.querySelector<HTMLButtonElement>('tr[data-row-key="u1"] .row-activate')!
-      .click();
+    table.shadowRoot!.querySelector<HTMLButtonElement>("[data-test=products-u1]")!.click();
     await flush(el);
 
     const select = el.shadowRoot!.querySelector("[data-test=reassign-unit]") as HTMLElement & {
@@ -974,9 +1175,7 @@ describe("units-screen", () => {
     const reassignProductsUnit = vi.fn().mockResolvedValue([]);
     const el = await mount(
       stubApi({
-        deleteUnit: vi
-          .fn()
-          .mockRejectedValue({ code: "unit.in_use", params: { products: inUseProducts } }),
+        listUnitProducts: vi.fn().mockResolvedValue(inUseProducts),
         reassignProductsUnit,
       }),
     );
@@ -1013,7 +1212,7 @@ describe("units-screen", () => {
     const el = await mount(stubApi({ listUnitProducts, reassignProductsUnit }));
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
-    table.shadowRoot!.querySelector<HTMLButtonElement>(".row-activate")!.click();
+    table.shadowRoot!.querySelector<HTMLElement>("[data-test=products-u1]")!.click();
     await flush(el);
     const dialog = el.shadowRoot!.querySelector<HTMLElement>("[data-test=in-use-dialog]")!;
     await enableProductSelection(el, dialog);
@@ -1070,7 +1269,9 @@ describe("units-screen", () => {
   }
 
   it("says the units could not be loaded when the first load fails without a code", async () => {
-    const el = await mount(stubApi({ listUnits: vi.fn().mockRejectedValue(new Error("offline")) }));
+    const el = await mount(
+      stubApi({ listUnitsWithProductCounts: vi.fn().mockRejectedValue(new Error("offline")) }),
+    );
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
         t("units.load_error"),
@@ -1081,7 +1282,9 @@ describe("units-screen", () => {
   it("shows a failed live refresh's own message and keeps the listed units", async () => {
     const api = stubApi();
     const el = await mount(api);
-    vi.mocked(api.background.listUnits).mockRejectedValue({ code: "server.internal" });
+    vi.mocked(api.background.listUnitsWithProductCounts).mockRejectedValue({
+      code: "server.internal",
+    });
     api.liveData.invalidate([{ type: "units", id: "u1" }]);
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
@@ -1094,71 +1297,27 @@ describe("units-screen", () => {
   it("clears a failed refresh's message once the server answers again", async () => {
     const api = stubApi();
     const el = await mount(api);
-    vi.mocked(api.background.listUnits).mockRejectedValue({ code: "connection.failed" });
+    vi.mocked(api.background.listUnitsWithProductCounts).mockRejectedValue({
+      code: "connection.failed",
+    });
     api.liveData.refresh();
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
         codeMessage("connection.failed"),
       ),
     );
-    vi.mocked(api.background.listUnits).mockResolvedValue(units);
+    vi.mocked(api.background.listUnitsWithProductCounts).mockResolvedValue(units);
     api.liveData.refresh();
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull());
     expect(listedKeys(el).sort()).toEqual(["u1", "u2"]);
   });
 
-  it("keeps a later refusal's message when an earlier failed refresh recovers", async () => {
-    const api = stubApi({ deleteUnit: vi.fn().mockRejectedValue({ code: "server.internal" }) });
-    const el = await mount(api);
-    vi.mocked(api.background.listUnits).mockRejectedValue({ code: "connection.failed" });
-    api.liveData.refresh();
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).not.toBeNull());
-    el.shadowRoot!.querySelector("wt-data-table")!
-      .shadowRoot!.querySelector<HTMLElement>("[data-test=delete-u1]")!
-      .click();
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
-        codeMessage("server.internal"),
-      ),
-    );
-    vi.mocked(api.background.listUnits).mockResolvedValue(units);
-    api.liveData.refresh();
-    await vi.waitFor(() => expect(api.background.listUnits).toHaveBeenCalledTimes(2));
-    await flush(el);
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
-      codeMessage("server.internal"),
-    );
-  });
-
-  it("keeps a failed delete's connection message through a later failed refresh and the recovery", async () => {
-    const api = stubApi({ deleteUnit: vi.fn().mockRejectedValue({ code: "connection.failed" }) });
-    const el = await mount(api);
-    vi.mocked(api.background.listUnits).mockRejectedValue({ code: "connection.failed" });
-    api.liveData.refresh();
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).not.toBeNull());
-    el.shadowRoot!.querySelector("wt-data-table")!
-      .shadowRoot!.querySelector<HTMLElement>("[data-test=delete-u1]")!
-      .click();
-    await vi.waitFor(() => expect(api.deleteUnit).toHaveBeenCalledOnce());
-    await flush(el);
-    api.liveData.refresh();
-    await vi.waitFor(() => expect(api.background.listUnits).toHaveBeenCalledTimes(2));
-    await flush(el);
-    vi.mocked(api.background.listUnits).mockResolvedValue(units);
-    api.liveData.refresh();
-    await vi.waitFor(() => expect(api.background.listUnits).toHaveBeenCalledTimes(3));
-    await flush(el);
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
-      codeMessage("connection.failed"),
-    );
-  });
-
   it("edits a unit from its row action and replaces only that row with the saved unit", async () => {
     setLocale("es-ES");
     const saved: Unit = { ...units[0]!, name: { es: "pieza", en: "piece" } };
-    const refresh = deferred<Unit[]>();
+    const refresh = deferred<UnitWithProductCount[]>();
     const api = stubApi({ updateUnit: vi.fn().mockResolvedValue(saved) });
-    vi.mocked(api.background.listUnits).mockReturnValue(refresh.promise);
+    vi.mocked(api.background.listUnitsWithProductCounts).mockReturnValue(refresh.promise);
     const el = await mount(api);
     const table = unitsTable(el);
     await table.updateComplete;
@@ -1265,8 +1424,8 @@ describe("units-screen", () => {
     form.shadowRoot!.querySelector<HTMLElement>("[data-test=submit]")!.click();
     await vi.waitFor(() => expect(form.open).toBe(false));
     expect(api.updateUnit).toHaveBeenCalledWith("u1", {
-      staffName: "Staff unit",
-      staffAbbreviation: "su",
+      staffName: units[0]!.staffName,
+      staffAbbreviation: units[0]!.staffAbbreviation,
       name: units[0]!.name,
       abbreviation: units[0]!.abbreviation,
       precision: units[0]!.precision,
@@ -1274,29 +1433,34 @@ describe("units-screen", () => {
     });
   });
 
-  it("opens the in-use dialog with its empty state when a refusal lists no products", async () => {
-    const el = await mount(
-      stubApi({ deleteUnit: vi.fn().mockRejectedValue({ code: "unit.in_use" }) }),
-    );
+  it("opens Products with its empty state when no products use the unit", async () => {
+    const el = await mount(stubApi({ listUnitProducts: vi.fn().mockResolvedValue([]) }));
     const dialog = await openInUseModal(el);
     expect(dialog.open).toBe(true);
     expect(dialog.textContent).toContain(t("units.in_use_empty"));
     expect(dialog.querySelector("wt-data-table")).toBeNull();
   });
 
-  it("closes the in-use dialog and shows the refusal when a retried delete fails otherwise", async () => {
-    const deleteUnit = vi
+  it("retries a failed preview without sending a delete", async () => {
+    const getUnitDeleteImpact = vi
       .fn()
-      .mockRejectedValueOnce({ code: "unit.in_use", params: { products: inUseProducts } })
-      .mockRejectedValueOnce({ code: "unit.not_found" });
-    const el = await mount(stubApi({ deleteUnit }));
-    const dialog = await openInUseModal(el);
-    dialog.querySelector<HTMLElement>("[data-test=delete-unit]")!.click();
-    await vi.waitFor(() => expect(dialog.open).toBe(false));
-    expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent!.trim()).toBe(
-      codeMessage("unit.not_found"),
-    );
-    expect(listedKeys(el).sort()).toEqual(["u1", "u2"]);
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockResolvedValueOnce({
+        target: { id: "u1", name: "Portion" },
+        refusals: [],
+        ends: [],
+        removes: [],
+      });
+    const api = stubApi({ getUnitDeleteImpact });
+    const el = await mount(api);
+    unitsTable(el).shadowRoot!.querySelector<HTMLElement>("[data-test=delete-u1]")!.click();
+    await flush(el);
+    const dialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+    expect(dialog.readError).toBe(codeMessage("connection.failed"));
+    dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-retry]")!.click();
+    await vi.waitFor(() => expect(dialog.impact?.target.id).toBe("u1"));
+    expect(getUnitDeleteImpact).toHaveBeenCalledTimes(2);
+    expect(api.deleteUnit).not.toHaveBeenCalled();
   });
 
   it("sends one delete when Delete is pressed again before the first settles", async () => {
@@ -1305,7 +1469,11 @@ describe("units-screen", () => {
     const el = await mount(stubApi({ deleteUnit }));
     const table = unitsTable(el);
     await table.updateComplete;
-    const remove = table.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-u1]")!;
+    table.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-u1]")!.click();
+    await flush(el);
+    const remove = el
+      .shadowRoot!.querySelector("wt-delete-dialog")!
+      .shadowRoot!.querySelector<HTMLElement>("[data-test=delete-confirm]")!;
     remove.click();
     remove.click();
     removal.resolve();
@@ -1313,35 +1481,26 @@ describe("units-screen", () => {
     expect(deleteUnit).toHaveBeenCalledOnce();
   });
 
-  it("deletes nothing from the in-use dialog's Delete while no unit is open in it", async () => {
-    const deleteUnit = vi.fn().mockResolvedValue(undefined);
-    const el = await mount(stubApi({ deleteUnit }));
-    expect(inUseDialog(el).open).toBe(false);
-    inUseDialog(el).querySelector<HTMLElement>("[data-test=delete-unit]")!.click();
-    await el.updateComplete;
-    expect(deleteUnit).not.toHaveBeenCalled();
-  });
-
-  it("fetches a clicked unit's products once when its row is clicked twice", async () => {
+  it("fetches a unit's products once when Products is clicked twice", async () => {
     const products = deferred<ProductUsingUnit[]>();
     const listUnitProducts = vi.fn().mockReturnValue(products.promise);
     const el = await mount(stubApi({ listUnitProducts }));
     const table = unitsTable(el);
     await table.updateComplete;
-    const row = table.shadowRoot!.querySelector<HTMLButtonElement>(".row-activate")!;
-    row.click();
-    row.click();
+    const action = table.shadowRoot!.querySelector<HTMLElement>("[data-test=products-u1]")!;
+    action.click();
+    action.click();
     products.resolve(inUseProducts);
     await vi.waitFor(() => expect(inUseDialog(el).open).toBe(true));
     expect(listUnitProducts).toHaveBeenCalledOnce();
   });
 
-  it("shows why a clicked unit's products could not be listed, without opening the dialog", async () => {
+  it("shows why a unit's products could not be listed, without opening the dialog", async () => {
     const listUnitProducts = vi.fn().mockRejectedValue({ code: "unit.not_found" });
     const el = await mount(stubApi({ listUnitProducts }));
     const table = unitsTable(el);
     await table.updateComplete;
-    table.shadowRoot!.querySelector<HTMLButtonElement>(".row-activate")!.click();
+    table.shadowRoot!.querySelector<HTMLElement>("[data-test=products-u1]")!.click();
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
         codeMessage("unit.not_found"),
@@ -1355,9 +1514,7 @@ describe("units-screen", () => {
     const reassignProductsUnit = vi.fn().mockReturnValue(moved.promise);
     const el = await mount(
       stubApi({
-        deleteUnit: vi
-          .fn()
-          .mockRejectedValue({ code: "unit.in_use", params: { products: inUseProducts } }),
+        listUnitProducts: vi.fn().mockResolvedValue(inUseProducts),
         reassignProductsUnit,
       }),
     );
@@ -1409,7 +1566,7 @@ describe("units-screen", () => {
     const el = await mountWith([
       {
         staffName: "Staff unit",
-        staffAbbreviation: "su",
+        staffAbbreviation: "zz",
         id: "a",
         name: { es: "alfa" },
         abbreviation: { es: "zz" },
@@ -1417,7 +1574,7 @@ describe("units-screen", () => {
       },
       {
         staffName: "Staff unit",
-        staffAbbreviation: "su",
+        staffAbbreviation: "aa",
         id: "b",
         name: { es: "beta" },
         abbreviation: { es: "aa" },
@@ -1465,20 +1622,6 @@ describe("units-screen", () => {
     expect(keysOf(table)).toEqual(["z"]);
     await typeTableSearch(el, "zz");
     expect(keysOf(table)).toEqual(["a"]);
-  });
-
-  it("writes precision with a full stop when the locale reports no decimal separator", async () => {
-    const parts = vi
-      .spyOn(Intl.NumberFormat.prototype, "formatToParts")
-      .mockReturnValue([{ type: "integer", value: "1" }]);
-    try {
-      setLocale("de-CH");
-      const el = await mount();
-      await unitsTable(el).updateComplete;
-      expect(precisionCellText(el, "u2")).toBe(".000");
-    } finally {
-      parts.mockRestore();
-    }
   });
 });
 
@@ -1529,10 +1672,8 @@ describe("at phone width", () => {
       await atPhoneWidth(locale, async () => {
         const el = await mount(
           stubApi({
-            listUnits: vi.fn().mockResolvedValue(longUnits),
-            deleteUnit: vi
-              .fn()
-              .mockRejectedValue({ code: "unit.in_use", params: { products: longProducts } }),
+            listUnitsWithProductCounts: vi.fn().mockResolvedValue(longUnits),
+            listUnitProducts: vi.fn().mockResolvedValue(longProducts),
           }),
         );
         const dialog = await openInUseModal(el);
@@ -1584,7 +1725,7 @@ it("keeps unit column inputs on a redraw and refreshes precision choices and lan
   await el.updateComplete;
   await table.updateComplete;
   expect(table.columns).toBe(columns);
-  vi.mocked(el.api.background.listUnits).mockResolvedValue([
+  vi.mocked(el.api.background.listUnitsWithProductCounts).mockResolvedValue([
     ...units,
     { ...units[0]!, id: "u3", precision: 2 },
   ]);
@@ -1674,8 +1815,8 @@ it.each(
 );
 
 it.each([
-  ["en-GB", "Measure", "Yes", "No"],
-  ["es-ES", "Medida", "Sí", "No"],
+  ["en-GB", "Weight or volume", "Yes", "No"],
+  ["es-ES", "Peso o volumen", "Sí", "No"],
 ])("shows and sorts measures in Units (%s)", async (locale, heading, yes, no) => {
   setLocale(locale);
   const el = await mountWith([{ ...units[0]!, measure: true }, units[1]!]);

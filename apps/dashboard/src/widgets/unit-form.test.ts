@@ -1,5 +1,4 @@
-import { userEvent } from "vitest/browser";
-import { setHelpMode } from "@waitron/ui";
+import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, closeReportsDelivered, mountWidget } from "./test-helpers.js";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
@@ -8,7 +7,8 @@ import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { unitRefusalErrors, type UnitForm } from "./unit-form.js";
 
 afterEach(cleanupWidgets);
-afterEach(() => setHelpMode(false));
+const initialLocale = currentLocale();
+afterEach(() => setLocale(initialLocale));
 
 function change(el: UnitForm, testId: string, value: string): void {
   const field = el.shadowRoot!.querySelector(`[data-test=${testId}]`)!;
@@ -35,7 +35,6 @@ const saveOf = (el: UnitForm): HTMLElementTagNameMap["wt-button"] =>
 type PrecisionBox = HTMLElement & {
   value: string;
   label: string;
-  hint: string;
   error: string;
   search: string;
   required: boolean;
@@ -55,6 +54,40 @@ async function shownPrecision(el: UnitForm): Promise<string | undefined> {
 }
 
 describe("unit-form", () => {
+  it("gives the first group room below the title and uses the small group-label size", async () => {
+    const before = [window.innerWidth, window.innerHeight] as const;
+    try {
+      await page.viewport(1440, 844);
+      const { el } = await mountWidget<UnitForm>("dashboard-unit-form", { open: true });
+      const title = el.shadowRoot!.querySelector("wt-modal")!.shadowRoot!.querySelector("h2")!;
+      const label = el.shadowRoot!.querySelector("legend")!;
+      expect
+        .soft(label.getBoundingClientRect().top - title.getBoundingClientRect().bottom)
+        .toBeGreaterThanOrEqual(20);
+      expect(getComputedStyle(label).fontSize).toBe("12px");
+    } finally {
+      await page.viewport(...before);
+    }
+  });
+
+  it("aligns the staff and receipt abbreviations in the desktop editor", async () => {
+    const before = [window.innerWidth, window.innerHeight] as const;
+    try {
+      await page.viewport(1440, 844);
+      const { el } = await mountWidget<UnitForm>("dashboard-unit-form", {
+        open: true,
+        locales: ["es", "en"],
+      });
+      const edge = (field: string, side: "left" | "right") =>
+        el.shadowRoot!.querySelector(`[data-test=${field}]`)!.getBoundingClientRect()[side];
+      expect(edge("abbreviation-es", "left")).toBeCloseTo(edge("staffAbbreviation", "left"), 0);
+      expect(edge("abbreviation-en", "left")).toBeCloseTo(edge("staffAbbreviation", "left"), 0);
+      expect(edge("name-en", "right")).toBeCloseTo(edge("staffName", "right"), 0);
+    } finally {
+      await page.viewport(...before);
+    }
+  });
+
   it("warns with the affected extras list and menu on a precision edit while Save stays available", async () => {
     const getUnitExtraUsage = vi.fn().mockResolvedValue([
       {
@@ -91,7 +124,7 @@ describe("unit-form", () => {
     expect(el.shadowRoot!.querySelector("[data-test=precision-usage-warning]")).toBeNull();
   });
 
-  it("picks the precision from a required shared dropdown, its help text as the hint", async () => {
+  it("picks decimal places from a required shared dropdown with examples", async () => {
     const { el } = await mountWidget<UnitForm>("dashboard-unit-form", {
       open: true,
       locales: ["en"],
@@ -109,20 +142,19 @@ describe("unit-form", () => {
     expect(box.label).toBe(t("units.precision"));
     expect(box.required).toBe(true);
     expect(box.search).toBe("auto");
-    expect(box.hint).toBe(t("units.precision_help"));
     expect(box.options).toEqual([
-      { value: "0", label: "0" },
-      { value: "1", label: "1" },
-      { value: "2", label: "2" },
-      { value: "3", label: "3" },
+      { value: "0", label: "0 — 250 su" },
+      { value: "1", label: "1 — 2.5 su" },
+      { value: "2", label: "2 — 1.25 su" },
+      { value: "3", label: "3 — 1.250 su" },
     ]);
     expect(box.value).toBe("3");
-    expect(await shownPrecision(el)).toBe("3");
+    expect(await shownPrecision(el)).toBe("3 — 1.250 su");
     expect(box.error).toBe("");
 
     await chooseOption(box, "1");
     await el.updateComplete;
-    expect(await shownPrecision(el)).toBe("1");
+    expect(await shownPrecision(el)).toBe("1 — 2.5 su");
     const submitted = new Promise<CustomEvent>((resolve) =>
       el.addEventListener("wt-submit", (event) => resolve(event as CustomEvent), { once: true }),
     );
@@ -130,32 +162,45 @@ describe("unit-form", () => {
     expect((await submitted).detail.value.precision).toBe(1);
   });
 
-  it("shows the decimal-places help on demand from a help button beside the precision, a value always being chosen", async () => {
+  it("shows an example with the typed abbreviation and the dashboard's decimal mark", async () => {
+    setLocale("es-ES");
     const { el } = await mountWidget<UnitForm>("dashboard-unit-form", {
       open: true,
       locales: ["en"],
       value: null,
     });
     const box = precisionBox(el);
-    expect(await shownPrecision(el)).toBe("0");
-    const tip = box.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
-      "wt-help-tooltip",
-    )!;
-    expect(tip).not.toBeNull();
-    expect(tip.getAttribute("slot")).toBe("help");
-    expect(tip.getAttribute("aria-label")).toBe(t("units.precision_help_label"));
-    await tip.updateComplete;
-    expect(tip.checkVisibility()).toBe(false);
-    setHelpMode(true);
-    await tip.updateComplete;
-    const button = tip.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
-    expect(button.getBoundingClientRect().width).toBeGreaterThan(0);
-    await userEvent.click(button);
-    const popup = tip.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-    expect(popup.matches(":popover-open")).toBe(true);
-    expect(tip.textContent?.trim()).toBe(t("units.precision_help"));
-    // Still the trigger's description for a screen reader.
-    expect(box.hint).toBe(t("units.precision_help"));
+    expect(await shownPrecision(el)).toBe("0 — 250");
+    change(el, "staffAbbreviation", "kg");
+    await el.updateComplete;
+    expect(box.options[3]?.label).toBe("3 — 1,250 kg");
+    expect(box.querySelector("wt-help-tooltip")).toBeNull();
+  });
+
+  it("focuses the native Name input when Add unit opens", async () => {
+    const { el } = await mountWidget<UnitForm>("dashboard-unit-form", { open: true });
+    const field = el.shadowRoot!.querySelector<HTMLElement>("[data-test=staffName]")!;
+    await vi.waitFor(() =>
+      expect(field.shadowRoot!.activeElement).toBe(field.shadowRoot!.querySelector("input")),
+    );
+  });
+
+  it("groups staff, guest and selling fields in order and shows each language's name", async () => {
+    const { el } = await mountWidget<UnitForm>("dashboard-unit-form", {
+      open: true,
+      locales: ["es", "en"],
+    });
+    const groups = [...el.shadowRoot!.querySelectorAll("fieldset")];
+    expect(groups.map((group) => group.querySelector("legend")?.textContent?.trim())).toEqual([
+      "For staff",
+      "On receipts and the guest menu",
+      "Selling",
+    ]);
+    expect(groups[0]?.querySelector("[data-test=staffName]")).toBeTruthy();
+    expect(groups[1]?.querySelector("[data-test=name-es]")).toBeTruthy();
+    expect(groups[1]?.textContent).toContain("Español");
+    expect(groups[1]?.textContent).toContain("English");
+    expect(groups[2]?.querySelector("[data-test=measure]")).toBeTruthy();
   });
 
   it("offers precision as exactly 0, 1, 2 or 3", async () => {
@@ -184,7 +229,7 @@ describe("unit-form", () => {
     });
 
     expect(precisionBox(el).value).toBe("3");
-    expect(await shownPrecision(el)).toBe("3");
+    expect(await shownPrecision(el)).toBe("3 — 1.250 su");
   });
 
   it("returns a canonical input without mutating the supplied unit", async () => {
@@ -441,6 +486,24 @@ describe("unit-form", () => {
     expect(saveOf(el).hasAttribute("disabled")).toBe(false);
     for (const testId of ["name-es", "name-en", "abbreviation-es", "abbreviation-en"])
       expect(errorOf(el, testId)).toBe("");
+  });
+
+  it("puts the duplicate staff name under Name and lets the manager correct it", async () => {
+    const { el } = await mountWidget<UnitForm>("dashboard-unit-form", { open: true });
+    change(el, "staffName", "Box");
+    change(el, "staffAbbreviation", "bx");
+    await el.updateComplete;
+    el.fieldErrors = unitRefusalErrors({
+      code: "unit.name_taken",
+      params: { field: "staffName", name: "Box" },
+    });
+    await el.updateComplete;
+    expect(errorOf(el, "staffName")).toBe("Another unit is already called Box.");
+    expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+    expect(saveOf(el).disabled).toBe(false);
+    change(el, "staffName", "Carton");
+    await el.updateComplete;
+    expect(errorOf(el, "staffName")).toBe("");
   });
 
   it("emits the shared cancel event and disables actions while busy", async () => {
@@ -972,14 +1035,34 @@ describe("unit-form measure switch", () => {
       open: true,
       locales: ["es"],
     });
-    expect(measureSwitch(spanish)!.label).toBe("Mide una cantidad (ml, g…) — sin extras");
+    expect(measureSwitch(spanish)!.label).toBe("Se vende por peso o volumen");
     cleanupWidgets();
     setLocale("en-GB");
     const { el: english } = await mountWidget<UnitForm>("dashboard-unit-form", {
       open: true,
       locales: ["en"],
     });
-    expect(measureSwitch(english)!.label).toBe("Measures a quantity (ml, g…) — no extras");
+    expect(measureSwitch(english)!.label).toBe("Sold by weight or volume");
+    expect(english.shadowRoot!.textContent).toContain(
+      "The till asks for the amount, such as 250 g, and the product takes no extras.",
+    );
+    change(english, "staffAbbreviation", "ml");
+    await english.updateComplete;
+    expect(english.shadowRoot!.textContent).toContain(
+      "The till asks for the amount, such as 250 ml, and the product takes no extras.",
+    );
+  });
+
+  it("places the selling hint directly under the switch label", async () => {
+    const { el } = await mountWidget<UnitForm>("dashboard-unit-form", {
+      open: true,
+      locales: ["en"],
+    });
+    const toggle = measureSwitch(el)!;
+    const label = toggle.shadowRoot!.querySelector("label")!.getBoundingClientRect();
+    const hint = toggle.nextElementSibling!.getBoundingClientRect();
+    expect(hint.top - label.bottom).toBeGreaterThanOrEqual(0);
+    expect(hint.top - label.bottom).toBeLessThan(8);
   });
 
   it("sends measure: true after the switch is turned on and Save pressed", async () => {

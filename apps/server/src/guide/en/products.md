@@ -72,20 +72,26 @@ the **Pricing unit** window, which lists **Each** first and then your units, sor
 dashboard language. **Add unit** there creates a new unit without leaving the product.
 
 Once you choose a unit, the price is for one of that unit, and the field's label says so, such as
-**Price per kg**. Choose **Measures a quantity (ml, g…) — no extras** for a unit you sell by
+**Price per kg**. Choose **Sold by weight or volume** for a unit you sell by
 amount. The till asks for the amount when you tap the product. It also asks for amounts in weight
-units or units whose **Precision** allows decimal places. Type the amount into the product's
+units or units whose **Decimal places** allow a fraction. Type the amount into the product's
 field or use the till keypad. If the unit has no decimal places, type digits without separators.
 The receipt prints the amount and the unit's abbreviation, such as 250 ml. A product entered by amount does not take extras.
-
-Waitron provides millilitres, litres, grams, kilograms and milligrams with the measure switch on.
-A unit you create starts with it off. Publish the menus that sell the unit's products to send
-your changes to the till.
 
 When you rename a unit used by an extra, the menu preview shows its old and new names even
 when the abbreviation stays the same. If the displayed unit label and decimal places are
 unchanged, the preview reports that the unit details changed. Publish the menu to use the new
 unit facts on future orders.
+
+## Units {#units}
+
+Open **Units** to manage what you sell by weight, volume or portion. Click a row to edit its unit.
+Use **Decimal places** to choose how finely you sell it. Waitron provides millilitres, litres,
+grams, kilograms and milligrams with **Sold by weight or volume** switched on. Publish the menus
+that sell the unit's products to send your changes to the till.
+
+To delete a unit you still use, open **Products** from its row menu. Select the products and move
+them to another unit, or to **Each (no unit)**. Close the list and choose **Delete** again.
 
 ## Give a product up to three names {#names}
 

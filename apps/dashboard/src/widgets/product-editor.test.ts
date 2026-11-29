@@ -25,7 +25,6 @@ import type { ExtraList, OptionList } from "../api/client.js";
 import type { CategorySummary } from "../api/catalog-api.js";
 import type { InheritedValues } from "@waitron/shared";
 import { formatMoney } from "@waitron/shared";
-import { es } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { allergenName, vatRateText } from "../i18n/domain.js";
 
@@ -81,7 +80,7 @@ it.each([
   { locale: "en-GB", labels: ["Each", "Apple (a)", "Litre (su)", "Zucchini (z)"] },
   {
     locale: "es-ES",
-    labels: [es["editor.unit_each"], "Aubergine (z)", "Litre (su)", "Zed apple (a)"],
+    labels: ["Sin unidad", "Aubergine (z)", "Litre (su)", "Zed apple (a)"],
   },
 ])(
   "sorts pricing units in the dashboard language $locale in a Catalan venue",
@@ -3879,7 +3878,7 @@ it("defaults a new product to Each (no unit)", async () => {
   await openUnits(el);
   const select = combobox(el, "unit")!;
   expect(select.value).toBe(EACH_CHOICE);
-  expect(await shownIn(el, "unit")).toBe(t("editor.unit_each"));
+  expect(await shownIn(el, "unit")).toBe(t("editor.unit_chooser_each"));
   expect(el.shadowRoot!.querySelector('[data-test="add-unit"]')).toBeTruthy();
 });
 
@@ -3922,10 +3921,10 @@ it("draws Each as a chosen unit on a product, not as the grey prompt for nothing
   });
   await openUnits(el);
   const box = sharedField(el, "wt-combobox", "unit");
-  const each = box.options.find((option) => option.label === t("editor.unit_each"))!;
+  const each = box.options.find((option) => option.label === t("editor.unit_chooser_each"))!;
   expect(each.value).not.toBe("");
   expect(box.value).toBe(each.value);
-  expect(await shownIn(el, "unit")).toBe(t("editor.unit_each"));
+  expect(await shownIn(el, "unit")).toBe(t("editor.unit_chooser_each"));
   expect(box.shadowRoot!.querySelector(".trigger .value")!.classList).not.toContain("placeholder");
   await chooseOption(box, kg.id);
   await el.updateComplete;
@@ -5591,9 +5590,9 @@ it("picks the unit from a shared dropdown behind the price field, Each being its
   expect(box).not.toBeNull();
   expect(box.label).toBe(t("product.unit"));
   expect(box.search).toBe("auto");
-  expect(box.placeholder).toBe(t("editor.unit_each"));
+  expect(box.placeholder).toBe(t("editor.unit_chooser_each"));
   expect(box.options).toEqual([
-    { value: EACH_CHOICE, fixed: true, label: t("editor.unit_each") },
+    { value: EACH_CHOICE, fixed: true, label: t("editor.unit_chooser_each") },
     { value: unit.id, label: "Each (ea)" },
     { value: litre.id, label: "Litre (l)" },
   ]);

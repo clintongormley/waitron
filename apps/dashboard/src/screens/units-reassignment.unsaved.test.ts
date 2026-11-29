@@ -1,3 +1,4 @@
+import { LiveData } from "@waitron/dashboard-kit";
 import { LitElement, html } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -31,7 +32,8 @@ const products: ProductUsingUnit[] = [
 async function fixture(overrides: Partial<DashboardApi> = {}) {
   setLocale("en-GB");
   const api = {
-    listUnits: async () => [
+    liveData: new LiveData(),
+    listUnitsWithProductCounts: async () => [
       {
         id: "u1",
         staffName: "Staff unit",
@@ -39,6 +41,7 @@ async function fixture(overrides: Partial<DashboardApi> = {}) {
         name: { en: "Gram" },
         abbreviation: { en: "g" },
         precision: 3,
+        productCount: 1,
       },
       {
         id: "u2",
@@ -47,6 +50,7 @@ async function fixture(overrides: Partial<DashboardApi> = {}) {
         name: { en: "Kilogram" },
         abbreviation: { en: "kg" },
         precision: 3,
+        productCount: 1,
       },
     ],
     getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
@@ -65,7 +69,7 @@ async function fixture(overrides: Partial<DashboardApi> = {}) {
   );
   const list = screen.shadowRoot!.querySelector("wt-data-table")!;
   await list.updateComplete;
-  list.shadowRoot!.querySelector<HTMLElement>('[data-row-key="u1"] .row-activate')!.click();
+  list.shadowRoot!.querySelector<HTMLElement>("[data-test=products-u1]")!.click();
   const modal = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
     "[data-test=in-use-dialog]",
   )!;
@@ -144,13 +148,17 @@ for (const route of ["escape"] as const) {
       )
       .toBe("BUTTON");
     await cancel(f, "escape");
+    const closed = new Promise<void>((resolve) => {
+      f.screen.addEventListener("wt-unit-products-closed", () => resolve(), { once: true });
+    });
     await choose(f, "discard");
+    await closed;
     await expect.poll(() => f.modal.open).toBe(false);
     expect(f.api.reassignProductsUnit).not.toHaveBeenCalled();
     expect(f.api.deleteUnit).not.toHaveBeenCalled();
     expect(unloadProtected()).toBe(false);
     const list = f.screen.shadowRoot!.querySelector("wt-data-table")!;
-    list.shadowRoot!.querySelector<HTMLElement>('[data-row-key="u1"] .row-activate')!.click();
+    list.shadowRoot!.querySelector<HTMLElement>("[data-test=products-u1]")!.click();
     await expect.poll(() => f.modal.open).toBe(true);
     expect(f.modal.querySelector("wt-data-table")!.selected).toEqual([]);
     expect(f.modal.querySelector("wt-combobox")!.value).toBe("");

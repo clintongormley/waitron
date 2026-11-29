@@ -511,14 +511,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **The picker collapses on `focusout` alone** (`#finishEditing`). If the editor is reported
   snapping shut mid-selection, make the collapse depend on `relatedTarget`.
 
-- **A1647. The Units screen opens a unit and asks before deleting (owner, 28 November 2026).** A
-  row click opens Edit, not a "Delete unit" window; Delete asks through `wt-delete-dialog`, with
-  Show products while products use the unit. The list shows the staff name and a products count;
-  "Precision" becomes Decimal places with examples; the edit form is grouped; a repeated staff name
-  is refused. The shared table and dialog changes and the Units API are in place. The screen,
-  form and guide are open.
-  [Design](superpowers/specs/2026-11-28-units-screen-design.md)
-
 - **A1649. Extras and Options become two pages, and their editors get clearer (owner, 28 November
   2026).** The Modifiers screen splits into **Extras** and **Options** sidebar pages, each with a
   sentence saying what it is for and a link to the other; "Modifiers" leaves all visible text (the

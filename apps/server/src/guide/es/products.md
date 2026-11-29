@@ -72,27 +72,33 @@ muestra el cambio de color antes de guardar. Cierra el panel con Escape para vol
 
 Un producto se vende de uno en uno salvo que elijas una unidad. Elige una cuando lo vendas por peso o
 por volumen, por ejemplo en gramos o litros. El campo del precio muestra **Unidad** hasta que lo
-hagas: selecciónalo para abrir la ventana **Unidad de precio**, que muestra primero **Unidad** y
+hagas: selecciónalo para abrir la ventana **Unidad de precio**, que muestra primero **Sin unidad** y
 después tus unidades, ordenadas en el idioma de tu panel. **Añadir unidad** crea ahí una unidad nueva
 sin salir del producto.
 
 Cuando eliges una unidad, el precio es por una de esa unidad, y la etiqueta del campo lo indica, por
-ejemplo **Precio por kg**. Elige **Mide una cantidad (ml, g…) — sin extras** para una unidad
+ejemplo **Precio por kg**. Elige **Se vende por peso o volumen** para una unidad
 que vendes por medida. La caja pide la cantidad cuando tocas el producto. También la pide para
-las unidades de peso y las que admiten decimales en **Precisión**. Escribe la cantidad en el
+las unidades de peso y las que admiten fracciones en **Decimales**. Escribe la cantidad en el
 campo del producto o usa el teclado de la caja. Si la unidad no admite decimales, escribe las
 cifras sin separadores. El ticket imprime la cantidad y la abreviatura de la unidad, por ejemplo
 250 ml. Un producto que se vende por medida no admite
 extras.
 
-Waitron trae mililitros, litros, gramos, kilogramos y miligramos con el ajuste de medida activado.
-Las unidades que añades lo tienen desactivado al crearlas. Publica las cartas que venden los
-productos de esa unidad para enviar tus cambios a la caja.
-
 Cuando cambias el nombre de una unidad que usa un extra, la vista previa de la carta muestra
 el nombre anterior y el nuevo aunque la abreviatura siga igual. Si la etiqueta de la unidad y
 los decimales que se muestran no cambian, indica que han cambiado los detalles de la unidad.
 Publica la carta para usar los nuevos datos de la unidad en los próximos pedidos.
+
+## Unidades {#units}
+
+Abre **Unidades** para gestionar las que usas al vender por peso, volumen o porciones. Pulsa una
+fila para editar su unidad. Ajusta **Decimales** según la precisión con la que vendes. Waitron
+incluye mililitros, litros, gramos, kilogramos y miligramos con **Se vende por peso o volumen**
+activado. Publica las cartas que venden los productos de la unidad para enviar tus cambios a la caja.
+
+Para eliminar una unidad que sigues usando, abre **Productos** en el menú de su fila. Selecciona
+los productos y muévelos a otra unidad o a **Sin unidad**. Cierra la lista y vuelve a elegir **Eliminar**.
 
 ## Da a un producto hasta tres nombres {#names}
 
