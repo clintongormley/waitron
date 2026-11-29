@@ -5,17 +5,20 @@ export const venueEn = {
   "email.show_password": "Show password",
   "email.hide_password": "Hide password",
   "email.heading": "Set up email",
-  "email.cloud_checking": "Checking Cloud staff email…",
+  "email.cloud_checking":
+    "Checking Cloud staff email… If you continue now, setup uses your mail server.",
   "email.cloud_expired":
-    "Your Cloud sign-in is no longer available here. Sign in to Waitron Cloud again to restart from the venue details, or set up your mail server below.",
+    "Your Cloud sign-in is no longer available here. Sign in to Waitron Cloud again or set up your mail server below. The Cloud sign-in step takes you back to the venue details.",
   "email.cloud_failed":
     "The box could not check Cloud staff email. Try again or set up your mail server below.",
+  "email.cloud_imported":
+    "Cloud staff email is unavailable when you import a configuration. Set up your mail server below.",
   "email.cloud_not_configured":
     "Cloud sign-in is unavailable on this box. Set up your mail server below.",
   "email.cloud_signed_out":
-    "Sign in to Waitron Cloud to use it for staff email and restart from the venue details, or set up your mail server below.",
+    "Sign in to Waitron Cloud to use it for staff email, or set up your mail server below. The Cloud sign-in step takes you back to the venue details.",
   "email.cloud_unavailable":
-    "Cloud staff email is unavailable for this setup. Set up your mail server below. After setup, check Cloud staff email in System → Email.",
+    "Cloud staff email is unavailable for this setup. Set up your mail server below.",
   "email.cloud_retry": "Try again",
   "email.cloud_sign_in": "Sign in to Waitron Cloud",
   "email.cloud_staff_email": "Send staff email through Waitron Cloud",
@@ -292,17 +295,20 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "email.show_password": "Mostrar contraseña",
   "email.hide_password": "Ocultar contraseña",
   "email.heading": "Configura el correo electrónico",
-  "email.cloud_checking": "Comprobando el correo del personal en Cloud…",
+  "email.cloud_checking":
+    "Comprobando el correo del personal en Cloud… Si continúas ahora, la configuración usará tu servidor de correo.",
   "email.cloud_expired":
-    "Tu sesión de Cloud ya no está disponible aquí. Vuelve a iniciar sesión en Waitron Cloud para retomar la configuración desde los datos del local o configura tu servidor de correo abajo.",
+    "Tu sesión de Cloud ya no está disponible aquí. Vuelve a iniciar sesión en Waitron Cloud o configura tu servidor de correo abajo. El paso de inicio de sesión te devuelve a los datos del local.",
   "email.cloud_failed":
     "El servidor no ha podido comprobar el correo del personal en Cloud. Vuelve a intentarlo o configura tu servidor de correo abajo.",
+  "email.cloud_imported":
+    "El correo del personal en Cloud no está disponible al importar una configuración. Configura tu servidor de correo abajo.",
   "email.cloud_not_configured":
     "No se puede iniciar sesión en Cloud en este servidor. Configura tu servidor de correo abajo.",
   "email.cloud_signed_out":
-    "Inicia sesión en Waitron Cloud para usar el correo del personal y retomar la configuración desde los datos del local, o configura tu servidor de correo abajo.",
+    "Inicia sesión en Waitron Cloud para usar el correo del personal o configura tu servidor de correo abajo. El paso de inicio de sesión te devuelve a los datos del local.",
   "email.cloud_unavailable":
-    "El correo del personal en Cloud no está disponible durante esta configuración. Configura tu servidor de correo abajo. Después, comprueba el correo del personal en Cloud en Sistema → Correo.",
+    "El correo del personal en Cloud no está disponible durante esta configuración. Configura tu servidor de correo abajo.",
   "email.cloud_retry": "Volver a intentar",
   "email.cloud_sign_in": "Iniciar sesión en Waitron Cloud",
   "email.cloud_staff_email": "Enviar el correo del personal a través de Waitron Cloud",

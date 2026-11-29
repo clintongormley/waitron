@@ -634,7 +634,6 @@ export class SetupDoneScreen extends LitElement {
           ? html`<p class="status" data-test="cloud-staff-email-unavailable" role="status">
               ${t("done.cloud_staff_email_unavailable")}
               <a href="/email">${t("done.cloud_staff_email_link")}</a>
-              ${t("done.cloud_staff_email_actions")}
             </p>`
           : nothing
       }

@@ -858,8 +858,12 @@ export class SetupApp extends LitElement {
   #loadCloudStaffEmail(): void {
     this.#staffEmailLoad = undefined;
     if (this.screen !== "email") return;
-    if (this.draft.mode !== "prepare" || this.developmentMode || this.draft.configurationImport) {
+    if (this.draft.mode !== "prepare" || this.developmentMode) {
       this.cloudStaffEmailCheck = undefined;
+      return;
+    }
+    if (this.draft.configurationImport) {
+      this.cloudStaffEmailCheck = "imported";
       return;
     }
     if (!this.#cloudSignInAvailable) {

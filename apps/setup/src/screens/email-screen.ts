@@ -35,6 +35,7 @@ const cloudStaffEmailMessage = {
   checking: "email.cloud_checking",
   expired: "email.cloud_expired",
   failed: "email.cloud_failed",
+  imported: "email.cloud_imported",
   "not-configured": "email.cloud_not_configured",
   "signed-out": "email.cloud_signed_out",
   unavailable: "email.cloud_unavailable",
@@ -317,7 +318,12 @@ export class SetupEmailScreen extends LitElement {
           recipient: this.adminEmail,
         })}
       </p>
-      <div aria-live="polite" data-test="cloud-staff-email-status">
+      <div
+        id="cloud-email-status"
+        aria-live="polite"
+        tabindex="-1"
+        data-test="cloud-staff-email-status"
+      >
         ${cloudCheck && cloudCheck !== "available" ? html`<p class="cloud-detail">${t(cloudStaffEmailMessage[cloudCheck])}</p>` : nothing}
       </div>
       ${
@@ -326,7 +332,10 @@ export class SetupEmailScreen extends LitElement {
               class="cloud-detail"
               variant="secondary"
               data-test="retry-cloud-staff-email"
-              @click=${() => this.retryCloudStaffEmail?.()}
+              @click=${() => {
+                this.shadowRoot?.getElementById("cloud-email-status")?.focus();
+                this.retryCloudStaffEmail?.();
+              }}
               >${t("email.cloud_retry")}</wt-button
             >`
           : cloudCheck === "expired" || cloudCheck === "signed-out"
