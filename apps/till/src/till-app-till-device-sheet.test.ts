@@ -606,6 +606,53 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
     expect(setDeviceEquipment).not.toHaveBeenCalled();
   });
 
+  it("an opening read answering after a cash part was taken while it was out picks up no reader", async () => {
+    const oneFreeReader: DeviceEquipment = {
+      roles: [
+        roleOf("receipt", BAR_PRINTER, [BAR_PRINTER]),
+        roleOf("card_terminal", null, [SECOND_READER]),
+      ],
+    };
+    const getDeviceEquipment = vi.fn().mockResolvedValue(equipmentOf(null));
+    const setDeviceEquipment = vi.fn().mockResolvedValue(equipmentOf(SECOND_READER));
+    const getBillBalance = vi.fn().mockResolvedValue(balanceOf());
+    const takeBillPayment = vi.fn(async () => {
+      const paid = { received: "40.00", outstanding: "80.00" };
+      getBillBalance.mockResolvedValue(balanceOf(paid));
+      return takenOf({ applied: "40.00", tendered: "40.00", change: "0.00" }, paid);
+    });
+    const { el } = await mountTill(
+      onTill({
+        getDeviceEquipment,
+        setDeviceEquipment,
+        getBillBalance,
+        takeBillPayment,
+        previewBillPayment: vi.fn().mockResolvedValue(cash("40.00", "0.00")),
+      }),
+    );
+    const order = await openTable(el);
+    let answer!: (equipment: DeviceEquipment) => void;
+    getDeviceEquipment.mockImplementationOnce(
+      () => new Promise<DeviceEquipment>((resolve) => (answer = resolve)),
+    );
+    order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+    await flush(el);
+    await vi.waitFor(() => expect(typeof answer).toBe("function"));
+    await choosePayWay(el, "contribution");
+    await type(el, "amount", "40");
+    await type(el, "tendered", "40");
+    await press(el, "[data-pay-continue]");
+    await press(el, "[data-pay-confirm]");
+    expect(sent().map((request) => request.method)).toEqual(["cash"]);
+    await vi.waitFor(() => expect(dialog(el)?.balance?.received).toBe("40.00"));
+    expect(dialog(el)!.busy).toBe(false);
+
+    answer(oneFreeReader);
+    await flush(el);
+
+    expect(setDeviceEquipment).not.toHaveBeenCalled();
+  });
+
   it("holds the cash Continue while an equipment change is out, and enables it after", async () => {
     let answer!: () => void;
     const setDeviceEquipment = vi.fn(

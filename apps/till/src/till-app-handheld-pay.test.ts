@@ -1245,6 +1245,45 @@ describe("a presented bill on a handheld", () => {
     expect(vi.mocked(api.getPartyBills).mock.calls.length).toBeGreaterThan(reads);
   });
 
+  it("an opening read answering after a cash send was refused while it was out picks up no reader", async () => {
+    const getDeviceEquipment = vi.fn().mockResolvedValue({
+      roles: [
+        roleOf("receipt", BAR_PRINTER, [BAR_PRINTER]),
+        roleOf("card_terminal", null, [SECOND_READER, THIRD_READER]),
+      ],
+    });
+    const setDeviceEquipment = vi.fn().mockResolvedValue(equipmentWith(SECOND_READER));
+    const { el } = await mountApp(
+      onPhone({
+        getPartyBills: vi.fn().mockResolvedValue([placedBill]),
+        collectOrder: vi.fn().mockRejectedValue({ code: "bill.payments_received" }),
+        getDeviceEquipment,
+        setDeviceEquipment,
+      }),
+    );
+    const order = await openPhoneTable(el);
+    let answer!: (equipment: DeviceEquipment) => void;
+    getDeviceEquipment.mockImplementationOnce(
+      () => new Promise<DeviceEquipment>((resolve) => (answer = resolve)),
+    );
+    await pressPaySheet(el, order);
+    await vi.waitFor(() => expect(typeof answer).toBe("function"));
+    await payFromSheet(el, { method: "cash", tendered: "150.00", guestCount: 4 });
+    expect(vi.mocked(api.collectOrder)).toHaveBeenCalledOnce();
+    expect(presented(el)!.open).toBe(true);
+    expect(presented(el)!.busy).toBe(false);
+
+    answer({
+      roles: [
+        roleOf("receipt", BAR_PRINTER, [BAR_PRINTER]),
+        roleOf("card_terminal", null, [SECOND_READER]),
+      ],
+    });
+    await flush(el);
+
+    expect(setDeviceEquipment).not.toHaveBeenCalled();
+  });
+
   it("a cash send with no answer closes the sheet, leaving the bill's one Pay", async () => {
     const { el, order } = await openPresented({
       collectOrder: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),

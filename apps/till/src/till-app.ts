@@ -3443,6 +3443,9 @@ export class TillApp extends LitElement {
   /** What this page saw happen to the reader it last had; kept until it has a ready one again. */
   #readerLoss: ReaderLoss | null = null;
   #paySheetOpenings = 0;
+  /** Payments this page has sent from a pay sheet, so an opening read can tell one started while it
+   * was out. */
+  #paymentsStarted = 0;
   /** The open sheet may pick up a reader by itself; its row stays closed until that is settled. */
   @state() private payAutoPicking = false;
   /** A refusal is shown only in the dialog opening it was picked in. */
@@ -10685,10 +10688,12 @@ export class TillApp extends LitElement {
 
   /** The sheet's opening read; once it answers, a device that has had no reader picks up the one
    * free reader it is offered, through the same request as a list pick (design default 18), while
-   * `idle` says the Pay that opened is still open with nothing being sent or locked. */
+   * `idle` says the Pay that opened is still open with nothing being sent or locked, and no payment
+   * was started while the read was out. */
   async #readForSheet(idle: () => boolean): Promise<void> {
     const opening = ++this.#paySheetOpenings;
     const picks = this.#payEquipmentPicks.card_terminal;
+    const payments = this.#paymentsStarted;
     this.payAutoPicking = this.#autoPickCandidate() !== null;
     const answered = await this.#readEquipmentBounded();
     if (opening !== this.#paySheetOpenings) return;
@@ -10696,6 +10701,7 @@ export class TillApp extends LitElement {
     const id =
       answered &&
       idle() &&
+      payments === this.#paymentsStarted &&
       this.#equipmentWaiting === 0 &&
       picks === this.#payEquipmentPicks.card_terminal
         ? this.#autoPickCandidate()
@@ -21424,6 +21430,7 @@ export class TillApp extends LitElement {
     if (this.#presentedHeld(open)) return;
     const detail = (event as CustomEvent<PresentedPayDetail>).detail;
     this.presentedPaying = { ...open, refusal: null };
+    this.#paymentsStarted++;
     if (detail.method === "card") {
       await this.#payPresentedOnReader(open.id, bill, detail.readerId, detail.guestCount);
       return;
@@ -22467,6 +22474,7 @@ export class TillApp extends LitElement {
             }),
           };
     if (previous?.unconfirmed !== true && this.#refusedUnsent(open)) return;
+    this.#paymentsStarted++;
     const turn = (this.#paymentSends.get(key) ?? 0) + 1;
     this.#paymentSends.set(key, turn);
     this.billPaying = { ...open, refusal: null, taken: null, refunded: null, busy: true };
