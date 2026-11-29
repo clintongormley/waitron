@@ -11,10 +11,12 @@ import {
 import { NUTRITION_ICONS } from "@waitron/ui-core/nutrition-icons";
 import { contrastRatio, type WaitronDefaults } from "@waitron/ui-core/theme";
 import { html, nothing, render } from "lit";
+import { html as staticHtml, literal } from "lit/static-html.js";
 import { allergenLabels, courseLabel, dishPrice, unitRate } from "./customer-menu-dish.js";
 import { prepareMenuAppearance } from "./customer-menu-appearance.js";
 
 const paperSize = { a3: [297, 420], a4: [210, 297], a5: [148, 210] } as const;
+const headingsByDepth = [literal`h2`, literal`h3`, literal`h4`, literal`h5`] as const;
 const fontUrl = new URL("./assets/menu-noto-sans.woff2", import.meta.url).href;
 const printStyles = `
   @font-face { font-family: "Waitron Menu Noto Sans"; src: url("${fontUrl}") format("woff2"); font-weight: 100 900; }
@@ -33,12 +35,12 @@ const printStyles = `
   }
   header { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4mm; margin-block-end: 6mm; text-align: center; }
   header img { inline-size: 24mm; block-size: 11mm; object-fit: contain; }
-  header, h1, h2, h3, .supplement, .set-total {
+  header, h1, h2, h3, h4, h5, .supplement, .set-total {
     font-family: var(--wt-menu-heading-font);
     color: var(--wt-menu-heading-color, var(--wt-color-primary-text));
     font-weight: var(--wt-menu-heading-weight, var(--wt-font-weight-bold));
   }
-  h1, h2, h3 { margin: 0; }
+  h1, h2, h3, h4, h5 { margin: 0; }
   h1 { font-size: calc(35pt * var(--paper-type)); line-height: 1.1; }
   h2 { font-size: calc(20pt * var(--paper-type)); margin-block-end: 4mm; line-height: 1.15; }
   h3 { font-size: calc(14pt * var(--paper-type)); margin-block-end: 3mm; }
@@ -46,10 +48,11 @@ const printStyles = `
   h2.continued, .running, footer h2 { font-size: calc(10pt * var(--paper-type)); }
   .running { color: var(--wt-color-text-muted); margin-block-end: 3mm; }
   h2.continued { margin-block-end: 3mm; }
-  .column { flex: 1; min-block-size: 0; inline-size: min(100%, 165mm); margin-inline: auto; text-align: center; }
+  .column { flex: 1; min-block-size: 0; text-align: center; }
   .block { break-inside: avoid; display: flow-root; position: relative; }
   .block + .block[data-opening="dish"] { padding-block-start: 4mm; }
-  .block + .block[data-opening="section"] { padding-block-start: 10mm; }
+  .block + .block[data-opening="section"],
+  .block[data-set-end] + .block[data-opening="dish"] { padding-block-start: 10mm; }
   .block + .block[data-opening="group"] { padding-block-start: 14mm; }
   [data-lines] .block + .block[data-opening="group"]::before {
     content: ""; position: absolute; inset-block-start: 7mm; inset-inline: 0; margin-inline: auto;
@@ -65,10 +68,10 @@ const printStyles = `
   [data-photos="large"] .photo { inline-size: calc(2 * var(--photo-small)); }
   .choice, .variant-prices { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 2mm; }
   .variant-prices { margin-block-start: 1mm; }
-  .set-title { font-size: calc(23pt * var(--paper-type)); }
-  .set-course { margin-block: 3mm 1mm; }
+  .set-title { font-size: calc(20pt * var(--paper-type)); margin-block-end: 4mm; line-height: 1.15; }
+  .set-course { font-size: calc(14pt * var(--paper-type)); margin-block: 3mm 1mm; }
   .set-choice { line-height: 1.6; }
-  .set-total { font-size: calc(22pt * var(--paper-type)); margin-block-start: 4mm; }
+  .set-total { font-size: calc(20pt * var(--paper-type)); margin-block-start: 4mm; }
   .declarations { font-size: calc(9pt * var(--paper-type)); }
   .declarations > span, .legend-row { display: inline-flex; gap: 1mm; align-items: center; }
   .declarations > span { margin-inline-start: 1.5mm; }
@@ -115,7 +118,12 @@ function* dishBlocks(members: GuestMember[]) {
     const headings = path
       .slice(first)
       .map(({ name }, index) => ({ name, nested: first + index > 0 }));
-    yield { dish, headings, section: headings.length ? undefined : path.at(-1)?.name };
+    yield {
+      dish,
+      headings,
+      depth: path.length,
+      section: headings.length ? undefined : path.at(-1)?.name,
+    };
     previous = path;
   }
 }
@@ -151,7 +159,15 @@ function declarations(
 }
 
 function dishContent(
-  { dish, headings }: { dish: Dish; headings: { name: string; nested: boolean }[] },
+  {
+    dish,
+    headings,
+    depth,
+  }: {
+    dish: Dish;
+    headings: { name: string; nested: boolean }[];
+    depth: number;
+  },
   options: PrintMenuOptions,
   words: Words,
   key: Set<string>,
@@ -165,8 +181,11 @@ function dishContent(
   const amount = (choice: GuestChoice) =>
     formatMoney(choice.price, language) + unitRate(choice.unit);
   if (dish.kind === "set_menu") {
+    const level = Math.min(depth, 2);
+    const titleTag = headingsByDepth[level]!;
+    const courseTag = headingsByDepth[level + 1]!;
     const courses = dish.lines.flatMap((line) => {
-      const course = html`<h3 class="set-course">${courseLabel(line, language)}</h3>`;
+      const course = staticHtml`<${courseTag} class="set-course">${courseLabel(line, language)}</${courseTag}>`;
       if (line.choices.length === 0) return [course];
       return line.choices.map(
         (choice, index) => html`
@@ -179,8 +198,7 @@ function dishContent(
       );
     });
     const price = html`<div class="price set-total">${formatMoney(dish.price, language)}</div>`;
-    const heading = html`${title}
-      <h2 class="set-title">${dish.name}</h2>`;
+    const heading = staticHtml`${title}<${titleTag} class="set-title">${dish.name}</${titleTag}>`;
     if (courses.length <= 1) return [html`${heading} ${courses[0] ?? nothing} ${price}`];
     return courses.map((course, index) => {
       if (index === 0) return html`${heading} ${course}`;
@@ -219,16 +237,16 @@ function dishContent(
               ? html`<div class="variant-prices">
                   ${choices.map(
                     ({ choice, allergens, dietary }, index) =>
-                      html`${index ? html`<span aria-hidden="true">·</span>` : nothing}
-                        <span>
-                          ${choice.name} <span class="price">${amount(choice)}</span>
-                          ${labels({
-                            allergens: allergens.filter(
-                              ({ label }) => !common.allergens.some((item) => item.label === label),
-                            ),
-                            dietary: dietary.filter((diet) => !common.dietary.includes(diet)),
-                          })}
-                        </span>`,
+                      html`<span>
+                        ${index ? html`<span aria-hidden="true">·&nbsp;</span>` : nothing}${choice.name}
+                        <span class="price">${amount(choice)}</span>
+                        ${labels({
+                          allergens: allergens.filter(
+                            ({ label }) => !common.allergens.some((item) => item.label === label),
+                          ),
+                          dietary: dietary.filter((diet) => !common.dietary.includes(diet)),
+                        })}
+                      </span>`,
                   )}
                 </div>`
               : nothing
@@ -307,9 +325,13 @@ export async function renderPrintMenu(
   const key = new Set<string>();
   const continuation = new Map<HTMLElement, string>();
   const blocks: HTMLElement[] = [...dishBlocks(menu.members)].flatMap((item) =>
-    dishContent(item, options, words, key).map((content, index) => {
+    dishContent(item, options, words, key).map((content, index, parts) => {
       const block = doc.createElement("div");
       block.className = "block";
+      block.toggleAttribute(
+        "data-set-end",
+        item.dish.kind === "set_menu" && index === parts.length - 1,
+      );
       if (index === 0) {
         block.dataset.opening =
           item.dish.kind === "set_menu" || item.headings.some(({ nested }) => !nested)

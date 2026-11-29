@@ -181,6 +181,53 @@ it("keeps a set menu printable when its choices span several sheets", async () =
   expect(doc.body.textContent).not.toContain("€0.00");
 });
 
+it.each([false, true])(
+  "separates a set menu from nearby dishes with Lines %s",
+  async (dishLines) => {
+    const doc = printDocument();
+    const section = {
+      kind: "section" as const,
+      name: "Lunch",
+      members: [
+        { ...pepper, name: "First dish", image: null },
+        {
+          kind: "set_menu" as const,
+          name: "Set lunch",
+          price: "18.00",
+          lines: [],
+        },
+        { ...pepper, name: "Second dish", image: null },
+      ],
+    };
+    expect(
+      await renderPrintMenu(doc, {
+        menu: { name: "Menu", language: "en", languages: ["en"], members: [section] },
+        defaults: WAITRON_DEFAULTS,
+        appearance: { dishLines },
+        preferences: DEFAULT_CUSTOMER_MENU_PRINT,
+        defaultLanguage: "en",
+      }),
+    ).toBe(1);
+
+    const cardTitle = [...doc.querySelectorAll("h2, h3, h4")].find(
+      ({ textContent }) => textContent === "Set lunch",
+    )!;
+    const heading = doc.querySelector("h2")!;
+    const card = cardTitle.closest(".block")!;
+    const [firstDish, secondDish] = doc.querySelectorAll(".dish");
+    const border = (block: Element) =>
+      doc.defaultView!.getComputedStyle(block, "::before").borderBlockStartStyle;
+    expect(border(card)).toBe(dishLines ? "solid" : "none");
+    expect(border(firstDish!.closest(".block")!)).toBe("none");
+    const total = card.querySelector(".price")!.getBoundingClientRect();
+    expect(secondDish!.getBoundingClientRect().top - total.bottom).toBeGreaterThan(36);
+    const fontSize = (element: Element) =>
+      parseFloat(doc.defaultView!.getComputedStyle(element).fontSize);
+    expect(cardTitle.tagName).toBe("H3");
+    expect(fontSize(cardTitle)).toBe(fontSize(heading));
+  },
+);
+
 it("waits for real pictures and prints an allergen key on white paper", async () => {
   const doc = printDocument();
   const logoImage = `${"a".repeat(64)}.webp`;
