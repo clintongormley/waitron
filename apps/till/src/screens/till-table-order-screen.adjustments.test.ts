@@ -438,12 +438,29 @@ describe("till-table-order-screen: comping the whole bill", () => {
           lineId: null,
           name: t("table.bill_of").replace("{party}", "Ana").replace("{n}", "1"),
           quantity: null,
-          total: "70.99",
+          total: "74.50",
           unitTotal: null,
         },
       },
     ]);
   });
+
+  it.each([
+    [3, "18.00"],
+    [2, "70.99"],
+  ])(
+    "gives the box's total for the bill read at the lines' revision (lines at %i)",
+    async (revision, total) => {
+      const el = await mountScreen({
+        revision,
+        bills: [{ ...openBill, revision: 3, total: "18.00", outstanding: "18.00" }],
+      });
+      const asked = capture(el);
+      await openTableMenu(el);
+      el.shadowRoot!.querySelector<HTMLElement>("[data-table-menu] [data-discount-bill]")!.click();
+      expect(asked.map(({ target }) => target.total)).toEqual([total]);
+    },
+  );
 
   it("offers no Comp the bill on an empty bill", async () => {
     const el = await mountScreen({ lines: [] });

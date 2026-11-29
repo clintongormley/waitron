@@ -167,6 +167,7 @@ import {
   listedGross,
   tabLineGross,
 } from "../state/adjust-target.js";
+import { openBillTotal } from "../state/bill-total.js";
 import { lineTotal, priceWasStyles } from "../widgets/price-was.js";
 import { orderLayoutStyles } from "./table-order-layout.js";
 import "../widgets/party-name-dialog.js";
@@ -570,8 +571,8 @@ export interface ChangeLineDetail {
 }
 
 /**
- * The tab's LOCKED total and line count, fed to the embedded `tender-pay`. A tab never re-prices: the
- * add-time `unit_price_gross` is authoritative, which is why the tab lines are not loaded into a normal
+ * The tab's total ({@link openBillTotal}) and line count, fed to the embedded `tender-pay`. A tab
+ * never re-prices at the menu's prices now, which is why the tab lines are not loaded into a normal
  * store.
  */
 class TabPayStore extends WorkingOrderStore {
@@ -2461,15 +2462,22 @@ export class TillTableOrderScreen extends LitElement {
       this.takeOverPending = null;
     }
     // The gross map is filled BEFORE the total is summed from it below.
-    if (changed.has("lines") || this.#payStore === undefined) {
+    if (changed.has("lines") || this.#payStore === undefined)
       this.#lineGrossByLineNo = new Map(
         this.lines.map((line) => [line.lineNo, tabLineGross(line)]),
       );
+    if (
+      (["lines", "bills", "revision", "orderId"] as const).some((key) => changed.has(key)) ||
+      this.#payStore === undefined
+    )
       this.#payStore = new TabPayStore(
-        billGross(this.lines, (line) => this.#lineGross(line)),
+        openBillTotal(
+          billGross(this.lines, (line) => this.#lineGross(line)),
+          this.bills.find((bill) => bill.workingOrderId === this.orderId),
+          this.revision,
+        ),
         this.lines.length,
       );
-    }
     this.#tidyMovePicks();
     // A tab switch must not carry a half-open action flow across: its targets belong to the OLD tab.
     if (changed.has("orderId") && changed.get("orderId") !== undefined) {

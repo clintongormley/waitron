@@ -1,14 +1,16 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { decimal, formatMoney } from "@waitron/shared";
 import { DraftStore } from "../state/draft-sync.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
+import type { TillTenderPay } from "../widgets/tender-pay.js";
 import { beer, mount, resized } from "./till-table-order-screen.test-helpers.js";
 import {
   storedDish,
   storedExtra,
   storedServed,
 } from "./till-table-order-screen.sent-fallback.test-helpers.js";
+import { footerBill, mountFooter } from "./till-table-order-screen.panel-footer.test-helpers.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(() => {
@@ -90,4 +92,39 @@ it("keeps the separate local recovery candidate out of the displayed bill amount
   expect(total).not.toBeNull();
   expect(total!.textContent!.trim()).toBe("€10.00");
   expect(el.shadowRoot!.querySelectorAll("[data-candidate-line]")).toHaveLength(1);
+});
+
+describe("an open bill's total is the box's figure", () => {
+  it("shows the bill's total when it was read at the lines' revision", async () => {
+    const { el } = await mountFooter({ revision: 7, bills: [{ ...footerBill, total: "8.00" }] });
+    const total = el.shadowRoot!.querySelector("[data-order-total]");
+    expect(total!.textContent!.trim()).toBe("€8.00");
+  });
+
+  it("shows the lines' sum while the bill was read at another revision", async () => {
+    const { el } = await mountFooter({ revision: 6, bills: [{ ...footerBill, total: "8.00" }] });
+    const total = el.shadowRoot!.querySelector("[data-order-total]");
+    expect(total!.textContent!.trim()).toBe("€10.00");
+  });
+
+  it("follows a bills read that lands after the lines read", async () => {
+    const { el } = await mountFooter({ revision: 7, bills: [] });
+    const total = el.shadowRoot!.querySelector("[data-order-total]");
+    expect(total!.textContent!.trim()).toBe("€10.00");
+    el.bills = [{ ...footerBill, total: "8.00" }];
+    await el.updateComplete;
+    expect(total!.textContent!.trim()).toBe("€8.00");
+  });
+
+  it("charges the box's figure in the embedded tender", async () => {
+    const { el } = await mountFooter({
+      revision: 7,
+      bills: [{ ...footerBill, total: "0.00", outstanding: "0.00" }],
+    });
+    const tender = el.shadowRoot!.querySelector<TillTenderPay>("till-tender-pay")!;
+    expect(tender.store.total).toBe("0.00");
+    el.revision = 8;
+    await el.updateComplete;
+    expect(tender.store.total).toBe("10.00");
+  });
 });
