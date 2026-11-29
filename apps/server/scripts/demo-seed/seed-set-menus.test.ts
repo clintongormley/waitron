@@ -88,7 +88,6 @@ it.each(["en", "es"] as const)("publishes the two lunch set menus in %s", async 
         [1, ["Starters"]],
         [1, secondLine],
         [1, ["Desserts", "Coffee"]],
-        [1, ["Bread"]],
         [1, ["Drinks"]],
       ]);
     }
@@ -101,8 +100,13 @@ it.each(["en", "es"] as const)("publishes the two lunch set menus in %s", async 
     };
     const dish = (copy: typeof daily, image: string) =>
       copy.offers.find(({ name }) => name === nameOf(image))!;
-    expect(daily.offers).toHaveLength(14);
-    expect(special.offers).toHaveLength(19);
+    expect(daily.offers).toHaveLength(13);
+    expect(special.offers).toHaveLength(18);
+    const bread = nameOf("pan-de-la-casa");
+    expect(lunch.offers.find(({ name }) => name === bread)).toMatchObject({ unitPrice: "2.20" });
+    for (const menu of [daily, special]) {
+      expect(menu.offers.some(({ name }) => name === bread)).toBe(false);
+    }
     expect(dish(daily, "solomillo").unitPrice).toBe("5.00");
     expect(dish(special, "solomillo").unitPrice).toBe("0.00");
     expect(dish(daily, "cafe-solo").variants).toHaveLength(1);

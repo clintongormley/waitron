@@ -296,6 +296,7 @@ describe("permanent course deletion", () => {
         inTx(v, (tx) => updateCourse(tx, id, { active, name: "Changed" } as never)),
       ).rejects.toMatchObject({ code: "management.request_invalid", params: { field: "active" } });
       expect(await inTx(v, (tx) => listCourses(tx))).toEqual([
+        initialCourses[0],
         {
           id,
           name: "Live",
@@ -308,7 +309,7 @@ describe("permanent course deletion", () => {
           fireNowZoneIds: initialCourses.find(({ heldUntilFired }) => !heldUntilFired)!
             .fireNowZoneIds,
         },
-        ...initialCourses,
+        ...initialCourses.slice(1),
       ]);
     },
   );

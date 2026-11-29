@@ -255,13 +255,8 @@ describe("removing a course", () => {
     expect(await inTx(v, (tx) => coursesInUse(tx, [used, free]))).toEqual(new Set([used]));
     expect(await inTx(v, (tx) => coursesInUse(tx, []))).toEqual(new Set());
     await inTx(v, (tx) => deleteCourse(tx, used));
-    const expectedCourseIds = [
-      initialCourses[0]!.id,
-      initialCourses[1]!.id,
-      initialCourses[2]!.id,
-      free,
-      initialCourses[3]!.id,
-    ];
+    const initialIds = initialCourses.map(({ id }) => id);
+    const expectedCourseIds = [...initialIds.slice(0, 3), free, ...initialIds.slice(3)];
     expect((await inTx(v, (tx) => listCourses(tx))).map((c) => c.id)).toEqual(expectedCourseIds);
     expect(
       (

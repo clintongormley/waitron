@@ -840,8 +840,6 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   November 2026).** Service steps, their Done taps and the department meal timeline go. The till
   warns only on silence: no order N minutes after seating, a held course not sent N minutes after
   earlier courses are served, and a quiet table (stops once paid). Each warning can be snoozed.
-  Managers set Fire now or Hold and the warning minutes once per course on Courses. The Spain
-  preset and demo still need the six courses in the design and the matching guide lists (1a-2).
   A held course will wait only behind earlier courses in the same first order, including Drinks
   (1b). The Tables tab keeps two warning timings and Needs clearing. Changes TILL-REDESIGN-1's job
   table (§9.2).

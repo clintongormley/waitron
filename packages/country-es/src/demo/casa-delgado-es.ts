@@ -79,31 +79,12 @@ export const CASA_DELGADO_ES = {
   ],
   contentLanguages: CASA_DELGADO_LANGUAGES,
   courses: [
+    { key: "drinks", starter: "Drinks" },
     { key: "sharing", starter: "Sharing plates" },
     { key: "starters", starter: "Starters" },
     { key: "mains", starter: "Mains" },
     { key: "desserts", starter: "Desserts" },
-    {
-      key: "coffee",
-      name: { en: "Coffee", es: "Café", ca: "Cafè", "ca-ES-valencia": "Café", gl: "Café" },
-      fireNow: false,
-    },
-    {
-      key: "drinks",
-      name: {
-        en: "Drinks",
-        es: "Bebidas",
-        ca: "Begudes",
-        "ca-ES-valencia": "Begudes",
-        gl: "Bebidas",
-      },
-      fireNow: true,
-    },
-    {
-      key: "bread",
-      name: { en: "Bread", es: "Pan", ca: "Pa", "ca-ES-valencia": "Pa", gl: "Pan" },
-      fireNow: true,
-    },
+    { key: "coffee", starter: "Coffee" },
   ],
   menus: {
     restaurant: CASA_DELGADO,

@@ -282,6 +282,10 @@ describe("country starter courses in service", () => {
     const productCourses = await db
       .select({ id: products.id, courseId: products.courseId })
       .from(products);
+    const beerCourseId = productCourses.find(
+      (product) => product.id === v.productId.beer,
+    )?.courseId;
+    expect(courses.find(({ id }) => id === beerCourseId)?.name).toBe("Drinks");
     const context = {
       courses,
       zoneId: v.zoneId,

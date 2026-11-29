@@ -6,12 +6,12 @@ export type StaffText = Readonly<Record<"en" | "es", string>>;
 
 export type DemoText<L extends string> = Readonly<Record<"en" | "es", string> & Record<L, string>>;
 
-export type DemoCourseKey =
-  "sharing" | "starters" | "mains" | "desserts" | "coffee" | "drinks" | "bread";
+export type DemoCourseKey = "sharing" | "starters" | "mains" | "desserts" | "coffee" | "drinks";
 
-export type CountryDemoCourse<L extends string = string> =
-  | { readonly key: DemoCourseKey; readonly starter: string }
-  | { readonly key: DemoCourseKey; readonly name: DemoText<L>; readonly fireNow: boolean };
+export interface CountryDemoCourse {
+  readonly key: DemoCourseKey;
+  readonly starter: string;
+}
 
 interface CountryDemoProductFields<L extends string = string> {
   customerName: DemoText<L>;
@@ -131,7 +131,7 @@ interface CountryDemoDataFields<L extends string = string> {
   }[];
 
   readonly contentLanguages: readonly L[];
-  readonly courses: readonly CountryDemoCourse<L>[];
+  readonly courses: readonly CountryDemoCourse[];
   readonly menus: {
     readonly restaurant: CountryDemoMenu<L>;
     readonly deli: CountryDemoMenu<L>;

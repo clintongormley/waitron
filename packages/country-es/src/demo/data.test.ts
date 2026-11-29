@@ -343,28 +343,27 @@ describe("Casa Delgado courses", () => {
   ];
 
   it.each(sets)("defines every course used in $id in firing order", (set) => {
-    expect(set.courses?.map((course) => course.key)).toEqual([
+    expect(set.courses.map(({ key }) => key)).toEqual([
+      "drinks",
       "sharing",
       "starters",
       "mains",
       "desserts",
       "coffee",
-      "drinks",
-      "bread",
     ]);
-    expect(set.courses?.slice(0, 4).map((course) => "starter" in course && course.starter)).toEqual(
+    expect(set.courses.map(({ starter }) => starter)).toEqual(
       SPAIN.starterCourses?.map(({ name }) => name),
     );
-    expect(set.courses?.slice(4).map((course) => "fireNow" in course && course.fireNow)).toEqual([
-      false,
-      true,
-      true,
-    ]);
-    const available = new Set(set.courses?.map(({ key }) => key));
+    const available = new Set(set.courses.map(({ key }) => key));
     for (const menu of [set.menus.restaurant, set.menus.lunch]) {
       for (const category of menu.categories) {
         for (const product of category.products) {
-          expect(available.has((product.course ?? category.course)!), product.image).toBe(true);
+          const course = product.course ?? category.course;
+          if (product.image === "pan-de-la-casa.png") {
+            expect(course).toBeUndefined();
+          } else {
+            expect(available.has(course!), product.image).toBe(true);
+          }
         }
       }
     }
@@ -397,7 +396,6 @@ describe("Casa Delgado courses", () => {
         "zumo-naranja",
         "coca-cola-zero-lata",
       ],
-      bread: ["pan-de-la-casa"],
     };
     const { restaurant, lunch, deli } = sets[0]!.menus;
     const assignments = [restaurant, lunch].flatMap((menu) =>
@@ -406,11 +404,12 @@ describe("Casa Delgado courses", () => {
       ),
     );
     expect(Object.fromEntries(assignments)).toEqual(
-      Object.fromEntries(
-        Object.entries(expected).flatMap(([course, images]) =>
+      Object.fromEntries([
+        ...Object.entries(expected).flatMap(([course, images]) =>
           images.map((image) => [image + ".png", course]),
         ),
-      ),
+        ["pan-de-la-casa.png", undefined],
+      ]),
     );
     for (const category of deli.categories) {
       for (const product of category.products) {
