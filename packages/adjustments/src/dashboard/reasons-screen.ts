@@ -78,7 +78,6 @@ interface Draft {
 }
 
 const COMP_FIELDS_CLEARED = {
-  actions: [],
   maxPercent: "",
   maxAmount: "",
 } satisfies Partial<Draft>;
@@ -1296,8 +1295,10 @@ export class AdjustmentReasonsScreen extends LitElement {
           event.stopPropagation();
           if (this.editor !== editor || !this.isConnected) return;
           const kind = event.detail.value as ReasonKind;
+          const discount = kind === "comp";
+          const actions = discount && !editor.reason ? [...OFFERS] : [];
           this.#edit(
-            { kind, ...COMP_FIELDS_CLEARED, approval: kind === "comp" ? "always" : "limits" },
+            { ...COMP_FIELDS_CLEARED, kind, actions, approval: discount ? "always" : "limits" },
             editor,
           );
         }}
@@ -1362,7 +1363,7 @@ export class AdjustmentReasonsScreen extends LitElement {
   #modal() {
     const editor = this.editor;
     if (editor === undefined) return nothing;
-    const kind = editor.reason?.kind ?? editor.kind!;
+    const kind = this.draft!.kind;
     const heading = t(`adjustments.${editor.reason ? "edit" : "add"}.${kind}`);
     const checked = this.#reasonFeedback.attempted ? this.#check() : {};
     const errors = { ...this.#reasonFeedback.remaining(this.refusedFields), ...checked };

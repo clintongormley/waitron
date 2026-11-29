@@ -394,6 +394,13 @@ describe("the reasons list", () => {
     await press(el, "add-void");
     expect(modal(el)!.getAttribute("heading")).toBe("Add cancel reason");
     expect(field(el, "kind").value).toBe("void");
+    await choose(el, "kind", "comp");
+    expect.soft(modal(el)!.getAttribute("heading")).toBe("Add discount reason");
+    expect(
+      ["comp", "discount_percent", "discount_amount"].map(
+        (action) => actionBox(el, action).checked,
+      ),
+    ).toEqual([true, true, true]);
   });
 
   it("opens Edit from the row menu", async () => {
@@ -1372,8 +1379,8 @@ describe("the editor", () => {
     const expected = {
       name: "Enter a name.",
       actions: "Choose at least one action.",
-      maxPercent: "Enter a percentage from 0 to 100, with at most two decimals.",
-      maxAmount: "Enter an amount of 0 or more with at most two decimals, such as 30.00.",
+      maxPercent: "Enter a percentage above 0 and up to 100, with at most two decimals.",
+      maxAmount: "Enter an amount above 0 with at most two decimals, such as 30.00.",
     };
     expect(await bottom(el)).toBe(FIX_FIELDS);
     for (const [key, message] of Object.entries(expected)) {
@@ -1384,8 +1391,8 @@ describe("the editor", () => {
   });
 
   it.each([
-    ["maxPercent", "abc", "Enter a percentage from 0 to 100, with at most two decimals."],
-    ["maxAmount", "abc", "Enter an amount of 0 or more with at most two decimals, such as 30.00."],
+    ["maxPercent", "abc", "Enter a percentage above 0 and up to 100, with at most two decimals."],
+    ["maxAmount", "abc", "Enter an amount above 0 with at most two decimals, such as 30.00."],
   ])("refuses %s %j before sending anything", async (name, value, message) => {
     const api = fakeApi();
     const el = await mount(api);
@@ -1498,7 +1505,7 @@ describe("the editor", () => {
     await press(el, "edit-c");
     await type(el, "name", "Edited complaint");
     await press(el, "save-editor");
-    const message = "Enter a percentage from 0 to 100, with at most two decimals.";
+    const message = "Enter a percentage above 0 and up to 100, with at most two decimals.";
     expect(besideField(el, "maxPercent")).toBe(message);
     expect(await bottom(el)).toBe(FIX_FIELDS);
     expect(modal(el)).not.toBeNull();
@@ -1745,7 +1752,7 @@ describe("the editor's messages", () => {
     await chooseApproval(el, "limits");
     await type(el, "maxPercent", "150");
     expect(besideField(el, "maxPercent")).toBe(
-      "Enter a percentage from 0 to 100, with at most two decimals.",
+      "Enter a percentage above 0 and up to 100, with at most two decimals.",
     );
     expect(await bottom(el)).toBe(FIX_FIELDS);
     expect(button(el, "save-editor").disabled).toBe(true);
@@ -1771,7 +1778,7 @@ describe("the editor's messages", () => {
     expect(el.shadowRoot!.activeElement).toBe(field(el, "maxPercent"));
     await type(el, "name", "Complaints");
     expect(besideField(el, "maxPercent")).toBe(
-      "Enter a percentage from 0 to 100, with at most two decimals.",
+      "Enter a percentage above 0 and up to 100, with at most two decimals.",
     );
     expect(button(el, "save-editor").disabled).toBe(false);
     await type(el, "maxPercent", "20");
@@ -1780,7 +1787,7 @@ describe("the editor's messages", () => {
     expect(button(el, "save-editor").disabled).toBe(false);
     await press(el, "save-editor");
     expect(besideField(el, "maxPercent")).toBe(
-      "Enter a percentage from 0 to 100, with at most two decimals.",
+      "Enter a percentage above 0 and up to 100, with at most two decimals.",
     );
     expect(await bottom(el)).toBe(FIX_FIELDS);
   });
@@ -2580,17 +2587,12 @@ describe("permission-based limits", () => {
         await choose(el, "kind", "comp");
       }
       await type(el, "name", "Celebration");
-      if (roundTrip) await toggleAction(el, "comp");
-      else {
-        await toggleAction(el, "discount_percent");
-        await toggleAction(el, "discount_amount");
-      }
       await press(el, "save-editor");
       expect(api.createReason).toHaveBeenCalledWith({
         name: "Celebration",
         names: {},
         kind: "comp",
-        actions: ["comp"],
+        actions: ["comp", "discount_percent", "discount_amount"],
         maxPercentBp: null,
         maxAmount: "0",
         noteRequired: false,

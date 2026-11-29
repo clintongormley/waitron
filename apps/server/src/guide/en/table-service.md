@@ -23,7 +23,8 @@ If you change the extras of a dish you comped or discounted, or its variant in a
 comp or discount comes off that dish.
 
 In **Cancellations and discounts** under **Venue setup**, choose **Always** under **When it needs approval**
-to require approval for every use of a discount reason. New discount reasons start on **Always**.
+so anyone who cannot approve discounts needs an approver’s PIN each time they use that reason.
+New discount reasons start on **Always**.
 To allow discounts without approval up to a limit, choose **Only past these limits**.
 **Complaint**, **On the house** and **Discount** always need approval. **Staff meal** allows up to
 50% off an item before approval is needed.
