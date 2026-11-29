@@ -29,8 +29,6 @@ type Field = keyof EmailSettingsDraft;
 const fields = ["server", "port", "encryption", "user", "password", "from"] as const;
 type Values = Record<Field, string>;
 type EmailDraft = Values & { staffEmail: boolean };
-export type CloudStaffEmailCheck =
-  CloudStaffEmailStatus | "checking" | "failed" | "not-configured" | "signed-out";
 const cloudStaffEmailMessage = {
   checking: "email.cloud_checking",
   expired: "email.cloud_expired",
@@ -40,6 +38,7 @@ const cloudStaffEmailMessage = {
   "signed-out": "email.cloud_signed_out",
   unavailable: "email.cloud_unavailable",
 } as const;
+export type CloudStaffEmailCheck = CloudStaffEmailStatus | keyof typeof cloudStaffEmailMessage;
 
 @customElement("setup-email-screen")
 export class SetupEmailScreen extends LitElement {

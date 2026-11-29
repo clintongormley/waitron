@@ -18,7 +18,7 @@ export const venueEn = {
   "email.cloud_signed_out":
     "Sign in to Waitron Cloud to use it for staff email, or set up your mail server below. The Cloud sign-in step takes you back to the venue details.",
   "email.cloud_unavailable":
-    "Cloud staff email is unavailable for this setup. Set up your mail server below.",
+    "Cloud staff email is unavailable for this setup. Set up your mail server below. If you connect this box to Cloud after setup, check staff email in System → Email.",
   "email.cloud_retry": "Try again",
   "email.cloud_sign_in": "Sign in to Waitron Cloud",
   "email.cloud_staff_email": "Send staff email through Waitron Cloud",
@@ -308,7 +308,7 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "email.cloud_signed_out":
     "Inicia sesión en Waitron Cloud para usar el correo del personal o configura tu servidor de correo abajo. El paso de inicio de sesión te devuelve a los datos del local.",
   "email.cloud_unavailable":
-    "El correo del personal en Cloud no está disponible durante esta configuración. Configura tu servidor de correo abajo.",
+    "El correo del personal en Cloud no está disponible durante esta configuración. Configura tu servidor de correo abajo. Si conectas este servidor a Cloud después de configurarlo, comprueba el correo del personal en Sistema → Correo.",
   "email.cloud_retry": "Volver a intentar",
   "email.cloud_sign_in": "Iniciar sesión en Waitron Cloud",
   "email.cloud_staff_email": "Enviar el correo del personal a través de Waitron Cloud",

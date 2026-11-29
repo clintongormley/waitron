@@ -36,7 +36,7 @@ export const finishEn = {
   "done.heading": "Setup complete",
   "done.cloud_staff_email_unavailable":
     "Waitron Cloud staff email could not be confirmed. Once the box is ready, choose Set up mail server. To try Cloud again, choose Enable Cloud staff email, then Check Cloud staff email.",
-  "done.cloud_staff_email_link": "System → Email",
+  "done.cloud_staff_email_link": "Open System → Email",
   "done.heading_rebuilt": "Rebuilt from your bucket",
   "done.heading_restored": "Restored from your backup",
   "done.restarting": "The box is restarting to finish setup. Once it is back, open it here:",
@@ -147,8 +147,8 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
 
   "done.heading": "Configuración completada",
   "done.cloud_staff_email_unavailable":
-    "No se ha podido confirmar el correo del personal de Waitron Cloud. Cuando el servidor esté listo, elige Configurar servidor de correo o Activar el correo del personal en Cloud. En ese caso, vuelve y elige Comprobar el correo del personal en Cloud.",
-  "done.cloud_staff_email_link": "Sistema → Correo",
+    "No se ha podido confirmar el correo del personal de Waitron Cloud. Cuando el servidor esté listo, elige Configurar servidor de correo. Para volver a probar Cloud, elige Activar el correo del personal en Cloud y luego Comprobar el correo del personal en Cloud.",
+  "done.cloud_staff_email_link": "Abrir Sistema → Correo",
   "done.heading_rebuilt": "Reconstruido desde tu bucket",
   "done.heading_restored": "Restaurado desde tu copia de seguridad",
   "done.restarting":
