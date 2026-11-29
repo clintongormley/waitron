@@ -45,7 +45,7 @@ describe.each(["en", "es"] as const)("Split quantity %s", (locale) => {
       expect(box.left).toBeGreaterThanOrEqual(0);
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
       expect(control.getAttribute("aria-label")).toBe(
-        `${(locale === "en" ? en : es)["table.row_unfold"]} · Beer`,
+        `${(locale === "en" ? en : es)["table.split_group_line"]} · Beer`,
       );
       await expectNoA11yViolations(host);
       await page.screenshot({

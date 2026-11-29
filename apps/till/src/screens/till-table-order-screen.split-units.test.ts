@@ -37,7 +37,7 @@ it("splits from a trailing chevron instead of a separate tool under the row", as
   expect(control.getAttribute("slot")).toBe("end-0");
   expect(control.textContent!.trim()).toBe("");
   expect(control.querySelector('wt-icon[name="chevron-down"]')).not.toBeNull();
-  expect(control.getAttribute("aria-label")).toBe("One row per dish · Beer");
+  expect(control.getAttribute("aria-label")).toBe("Split quantity · Beer");
   await userEvent.click(control);
   await el.updateComplete;
   expect(draft.lines.map((line) => [line.product.name, line.quantity, line.noMerge])).toEqual([

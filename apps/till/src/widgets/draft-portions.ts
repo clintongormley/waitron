@@ -61,7 +61,7 @@ export function draftSplitArrow(
     slot=${`end-${index}`}
     class="draft-row-split"
     data-split-draft-line=${index}
-    aria-label=${`${t("table.row_unfold")} · ${lineProductName(line.product)}`}
+    aria-label=${`${t("table.split_group_line")} · ${lineProductName(line.product)}`}
     ?disabled=${!current()}
     @click=${() => {
       if (current()) onSplit();
