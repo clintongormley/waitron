@@ -303,3 +303,44 @@ it("shows a retained course without offering that retired course for a new choic
   expect(field.options.map((option) => option.value)).toEqual(["", "mains", "dessert"]);
   expect(field.shadowRoot!.querySelector("button .value")!.textContent).toBe("Recorded course");
 });
+
+/** The space between each pair of drawn sections under the note, top to bottom. */
+function sectionGaps(picker: TillModifierPicker, sections: Element[]): number[] {
+  const note = picker.shadowRoot!.querySelector('[data-test="line-note"]')!;
+  const boxes = [note, ...sections].map((each) => each.getBoundingClientRect());
+  return boxes.slice(1).map((box, index) => box.top - boxes[index]!.bottom);
+}
+
+/** `--wt-space-3` in pixels, as the picker resolves it. */
+function spaceThree(picker: TillModifierPicker): number {
+  const probe = document.createElement("div");
+  probe.style.blockSize = "var(--wt-space-3)";
+  picker.shadowRoot!.append(probe);
+  const size = probe.getBoundingClientRect().height;
+  probe.remove();
+  return size;
+}
+
+it.each([false, true])(
+  "separates the sections under a row's note by one gap at 390, with tools %s",
+  async (withTools) => {
+    const { el } = await holding();
+    if (withTools) {
+      store(el).lines[0]!.unavailableOnServer = true;
+      store(el).emit("changed");
+    }
+    const picker = await open(el);
+    await page.viewport(390, 844);
+    await resized(el);
+    const root = picker.shadowRoot!;
+    const courseField = root.querySelector('[name="course"]')!;
+    const nutrition = root.querySelector("[data-line-nutrition]")!;
+    const tools = withTools ? el.shadowRoot!.querySelector("[data-draft-line-details]")! : null;
+    if (tools !== null)
+      expect(tools.querySelector("[data-flag-remove]")!.checkVisibility()).toBe(true);
+    const gap = spaceThree(picker);
+    expect(gap).toBeGreaterThan(0);
+    const gaps = sectionGaps(picker, [courseField, ...(tools === null ? [] : [tools]), nutrition]);
+    for (const each of gaps) expect(each).toBeCloseTo(gap, 0);
+  },
+);

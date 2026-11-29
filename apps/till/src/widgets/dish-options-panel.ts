@@ -93,9 +93,27 @@ export const dishOptionsPanelStyles = [
       margin-inline: var(--wt-space-3);
     }
 
-    /* The note's own side margins, so the row's tools line up with it. */
+    /* The note's side margins, so the row's tools line up with it, and its bottom margin as the
+       one gap between the sections under it. */
     .dish-options-details {
+      display: flex;
+      flex-direction: column;
+      gap: var(--wt-space-3);
       padding: 0 var(--wt-space-3) var(--wt-space-4);
+    }
+
+    .dish-options-body > .dish-options-details > *,
+    .dish-options-details > [data-line-nutrition] > :first-child {
+      margin-block-start: 0;
+    }
+
+    .dish-options-body > .dish-options-details > *,
+    .dish-options-details > [data-line-nutrition] > :last-child {
+      margin-block-end: 0;
+    }
+
+    .dish-options-body > .dish-options-details > .min-quantity-action {
+      margin-block-start: calc(-1 * var(--wt-space-2));
     }
 
     .dish-options-error {

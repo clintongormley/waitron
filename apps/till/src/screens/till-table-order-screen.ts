@@ -1159,8 +1159,7 @@ export class TillTableOrderScreen extends LitElement {
         display: flex;
         flex-direction: column;
         align-items: stretch;
-        gap: var(--wt-space-2);
-        padding-bottom: var(--wt-space-2);
+        gap: var(--wt-space-3);
         min-width: 0;
         max-width: 100%;
       }
@@ -4719,7 +4718,7 @@ export class TillTableOrderScreen extends LitElement {
     const tools = [
       ...(isFlagged ? [this.#flagChoice(store, line, index)] : []),
       this.#draftRoutingWarning(store, line, index, true),
-    ];
+    ].filter((tool) => tool !== nothing);
     const mark = this.#draftAllergyMark(line);
     const guest = this.#draftAllergyGuest(line);
     const marked = mark === nothing ? nothing : html`<span slot=${`mark-${index}`}>${mark}</span>`;

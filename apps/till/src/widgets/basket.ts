@@ -105,6 +105,12 @@ export class TillBasket extends LitElement {
         min-height: var(--wt-tap-min);
       }
 
+      .line-tools:not([hidden]) {
+        display: flex;
+        flex-direction: column;
+        gap: var(--wt-space-3);
+      }
+
       .entry {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
@@ -483,6 +489,9 @@ export class TillBasket extends LitElement {
    * {@link #modifierSelection} in step with it. */
   @state() private modifierLine: OrderLine | null = null;
 
+  /** Whether the host has put tools in the open row's `detail-N` slot. */
+  @state() private lineToolsSlotted = false;
+
   /**
    * Built once when the picker opens, not per render: Lit's default `hasChanged` is an identity check,
    * so a fresh literal in `render()` would re-render the dialog on every basket render.
@@ -545,6 +554,24 @@ export class TillBasket extends LitElement {
       : null;
   }
 
+  /** The row's tools under its course, left out of the panel's layout when there are none. */
+  #lineTools(line: OrderLine) {
+    const station = this.#lineStationAction(line);
+    return html`<div
+      slot="line-details"
+      class="line-tools"
+      ?hidden=${!this.lineToolsSlotted && station === nothing}
+    >
+      <slot
+        name=${`detail-${this.store.lines.indexOf(line)}`}
+        @slotchange=${(event: Event) => {
+          this.lineToolsSlotted = (event.target as HTMLSlotElement).assignedElements().length > 0;
+        }}
+      ></slot>
+      ${station}
+    </div>`;
+  }
+
   #lineStationAction(line: OrderLine) {
     const move = this.#lineStationMove(line);
     if (move === null) return nothing;
@@ -582,6 +609,7 @@ export class TillBasket extends LitElement {
 
   #closeModifierPicker(): void {
     this.modifierLine = null;
+    this.lineToolsSlotted = false;
     this.#modifierSelection = null;
     this.#modifierProduct = undefined;
     this.#modifierCourse = undefined;
@@ -1108,11 +1136,7 @@ export class TillBasket extends LitElement {
                 event.stopPropagation();
                 this.#closeModifierPicker();
               }}
-              ><div slot="line-details">
-                <slot name=${`detail-${this.store.lines.indexOf(this.modifierLine)}`}></slot>
-                ${this.#lineStationAction(this.modifierLine)}
-              </div>
-              ></till-modifier-picker
+              >${this.#lineTools(this.modifierLine)} ></till-modifier-picker
             >`
           : nothing
       }
