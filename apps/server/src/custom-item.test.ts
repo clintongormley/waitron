@@ -871,3 +871,247 @@ describe("a custom item saved onto an order or rung up at the Counter's payment"
     expect(ticketStations(v, walkUp)).toEqual([{ station_id: fallback }]);
   });
 });
+
+/** A Counter order parked with Tarta and one custom line made at the Pastry station. */
+async function parkedWithCustom(v: CounterVenue) {
+  const { id, answer } = await park(v, [
+    { menuItemId: v.tarta, quantity: "1" },
+    custom({}, { makeAt: v.stationId, note: "Chill it" }),
+  ]);
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  const [tarta, stored] = await linesOf(v, id);
+  return { id, tarta: tarta!, stored: stored! };
+}
+
+async function revisionOf(v: CounterVenue, orderId: string): Promise<number> {
+  const [order] = await v.venue.db
+    .select({ revision: workingOrders.revision })
+    .from(workingOrders)
+    .where(eq(workingOrders.id, orderId));
+  return order!.revision;
+}
+
+const keepTarta = (tarta: { id: string }, v: CounterVenue) => ({
+  workingOrderLineId: tarta.id,
+  menuItemId: v.tarta,
+  quantity: "1",
+});
+
+const resent = (stored: { id: string }, line: Record<string, unknown> = {}) => ({
+  workingOrderLineId: stored.id,
+  custom: true,
+  quantity: "1",
+  ...line,
+});
+
+describe("a stored custom line reopened and saved again", () => {
+  it("a parked order with a custom line reopens", async () => {
+    const v = await counterVenue();
+    const { id, stored } = await parkedWithCustom(v);
+    const read = await send(v.venue.app, v.venue.cookie, "GET", `/api/working-orders/${id}`);
+    expect(read.status, JSON.stringify(read.json)).toBe(200);
+    const lines = read.json.lines as Record<string, unknown>[];
+    expect(lines[0]).toMatchObject({ menuItemId: v.tarta });
+    expect(lines[1]).toEqual({
+      workingOrderLineId: stored.id,
+      custom: true,
+      productId: await customProduct(v, "unchosen"),
+      name: bottle,
+      unitPriceGross: "24.50",
+      quantity: "1.000",
+      makeAt: v.stationId,
+      note: "Chill it",
+    });
+
+    // Taken away on its rate's product, the answer still carries no rate.
+    const away = await park(v, [custom({ takeawayRateBp: 2100 })], "takeaway");
+    expect(away.answer.status, JSON.stringify(away.answer.json)).toBe(200);
+    const [awayLine] = await linesOf(v, away.id);
+    const awayRead = await send(
+      v.venue.app,
+      v.venue.cookie,
+      "GET",
+      `/api/working-orders/${away.id}`,
+    );
+    expect(awayRead.status, JSON.stringify(awayRead.json)).toBe(200);
+    expect(awayRead.json.lines).toEqual([
+      {
+        workingOrderLineId: awayLine!.id,
+        custom: true,
+        productId: await customProduct(v, "2100"),
+        name: bottle,
+        unitPriceGross: "24.50",
+        quantity: "1.000",
+        makeAt: null,
+      },
+    ]);
+  });
+
+  it("one sent unpaid reopens through /placed", async () => {
+    const v = await counterVenue();
+    const { id, stored } = await parkedWithCustom(v);
+    const placed = await send(
+      v.venue.app,
+      v.venue.cookie,
+      "POST",
+      `/api/working-orders/${id}/place`,
+      { expectedEdit: await inTx(v.venue, (tx) => readBillEditState(tx, id)) },
+    );
+    expect(placed.status, JSON.stringify(placed.json)).toBe(200);
+    const read = await send(v.venue.app, v.venue.cookie, "GET", `/api/working-orders/${id}/placed`);
+    expect(read.status, JSON.stringify(read.json)).toBe(200);
+    expect((read.json.lines as unknown[])[1]).toEqual({
+      workingOrderLineId: stored.id,
+      custom: true,
+      productId: await customProduct(v, "unchosen"),
+      name: bottle,
+      unitPriceGross: "24.50",
+      quantity: "1.000",
+      makeAt: v.stationId,
+      note: "Chill it",
+    });
+  });
+
+  it("re-sent with the new-line shape beside its id, or with a changed name or price, refuses", async () => {
+    const v = await counterVenue();
+    const { id, tarta, stored } = await parkedWithCustom(v);
+    const before = await linesOf(v, id);
+    const revision = await revisionOf(v, id);
+    for (const line of [
+      custom({ name: "Cheaper", unitPriceGross: "1.00" }, { workingOrderLineId: stored.id }),
+      resent(stored, { unitPriceGross: "1.00" }),
+      resent(stored, { name: "Cheaper" }),
+      resent(stored, { takeawayRateBp: 2100 }),
+      resent(stored, { menuItemId: v.tarta }),
+    ]) {
+      const saved = await save(v, id, [keepTarta(tarta, v), line]);
+      expect(saved.status, JSON.stringify(saved.json)).toBe(400);
+      expect(saved.json).toMatchObject({
+        code: "management.request_invalid",
+        params: { field: "lines" },
+      });
+    }
+    expect(await linesOf(v, id)).toEqual(before);
+    expect(await revisionOf(v, id)).toBe(revision);
+  });
+
+  it("without its id it is new and needs the permission", async () => {
+    const v = await counterVenue();
+    const { id, tarta, stored } = await parkedWithCustom(v);
+    const before = await linesOf(v, id);
+
+    // The stored shape without its id names nothing to keep, and carries no price to add.
+    const unnamed = await save(v, id, [
+      keepTarta(tarta, v),
+      { custom: true, quantity: "1", makeAt: v.stationId, note: "Chill it" },
+    ]);
+    expect(unnamed.status, JSON.stringify(unnamed.json)).toBe(400);
+    expect(unnamed.json).toMatchObject({ params: { field: "lines" } });
+
+    await inTx(v.venue, (tx) => setBuiltInRoleForTest(tx, v.venue.operatorId, "staff"));
+    const asNew = custom({}, { makeAt: v.stationId, note: "Chill it" });
+    const refused = await save(v, id, [keepTarta(tarta, v), asNew]);
+    expect(refused.status, JSON.stringify(refused.json)).toBe(403);
+    expect(refused.json).toMatchObject({
+      code: "authorization.not_permitted",
+      params: { permission: "order.custom_item" },
+    });
+    expect(await linesOf(v, id)).toEqual(before);
+
+    await inTx(v.venue, (tx) => setBuiltInRoleForTest(tx, v.venue.operatorId, "supervisor"));
+    const added = await save(v, id, [keepTarta(tarta, v), asNew]);
+    expect(added.status, JSON.stringify(added.json)).toBe(200);
+    const rows = await linesOf(v, id);
+    expect(rows).toHaveLength(2);
+    expect(rows[1]!.id).not.toBe(stored.id);
+    expect(await activities(v)).toHaveLength(2);
+  });
+
+  it("custom: true naming a menu dish's id, or a menu line naming a custom line's id, refuses", async () => {
+    const v = await counterVenue();
+    const { id, tarta, stored } = await parkedWithCustom(v);
+    const before = await linesOf(v, id);
+    for (const lines of [
+      [resent(tarta), resent(stored, { makeAt: v.stationId, note: "Chill it" })],
+      [keepTarta(tarta, v), { workingOrderLineId: stored.id, menuItemId: v.tarta, quantity: "1" }],
+      [keepTarta(tarta, v), resent({ id: randomUUID() })],
+      [keepTarta(tarta, v), resent(stored), resent(stored)],
+    ]) {
+      const saved = await save(v, id, lines);
+      expect(saved.status, JSON.stringify(saved.json)).toBe(400);
+      expect(saved.json).toMatchObject({
+        code: "management.request_invalid",
+        params: { field: "lines" },
+      });
+    }
+    expect(await linesOf(v, id)).toEqual(before);
+  });
+
+  it("a note and a station change save", async () => {
+    const v = await counterVenue();
+    const { id, tarta, stored } = await parkedWithCustom(v);
+    const saved = await save(v, id, [
+      keepTarta(tarta, v),
+      resent(stored, { makeAt: null, note: "No ice" }),
+    ]);
+    expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+    const [, line, ...rest] = await linesOf(v, id);
+    expect(rest).toEqual([]);
+    expect(line).toEqual({ ...stored, note: "No ice", makeAtStationId: null });
+    expect(await activities(v)).toHaveLength(1);
+  });
+
+  it("leaving it out removes it", async () => {
+    const v = await counterVenue();
+    const { id, tarta } = await parkedWithCustom(v);
+    const saved = await save(v, id, [keepTarta(tarta, v)]);
+    expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+    expect((await linesOf(v, id)).map((row) => row.id)).toEqual([tarta.id]);
+  });
+
+  it("an unchanged save writes nothing", async () => {
+    const v = await counterVenue();
+    const { id, tarta, stored } = await parkedWithCustom(v);
+    const before = await linesOf(v, id);
+    const revision = await revisionOf(v, id);
+    const saved = await save(v, id, [
+      keepTarta(tarta, v),
+      resent(stored, { makeAt: v.stationId, note: "Chill it" }),
+    ]);
+    expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+    expect(saved.json).toEqual({ revision });
+    expect(await revisionOf(v, id)).toBe(revision);
+    expect(await linesOf(v, id)).toEqual(before);
+  });
+
+  it("paying a reopened order files the stored price", async () => {
+    const v = await counterVenue();
+    const { id, tarta, stored } = await parkedWithCustom(v);
+    const paid = await send(
+      v.venue.app,
+      v.venue.cookie,
+      "POST",
+      `/api/working-orders/${id}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "share",
+        shareOf: 1,
+        method: "cash",
+        tendered: "100.00",
+        dining: "eat_in",
+        expectedEdit: await inTx(v.venue, (tx) => readBillEditState(tx, id)),
+        basket: {
+          zoneId: v.counter.zoneId,
+          revision: await revisionOf(v, id),
+          lines: [keepTarta(tarta, v), resent(stored, { makeAt: v.stationId, note: "Chill it" })],
+        },
+      },
+    );
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(filedLines(v, id).map((line) => [line.name, line.line_gross])).toEqual([
+      ["Tarta", tarta.unitPriceGross],
+      [bottle, 2450],
+    ]);
+    expect(await activities(v)).toHaveLength(1);
+  });
+});

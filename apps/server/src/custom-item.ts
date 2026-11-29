@@ -84,6 +84,30 @@ export function isCustomLine<L extends object>(line: L | CustomOrderLine): line 
   return Object.hasOwn(line, "custom");
 }
 
+/** A stored custom line sent back on a save: only what the till may change on it. */
+export interface StoredCustomOrderLine {
+  workingOrderLineId: string;
+  custom: true;
+  quantity: string;
+  makeAt?: string | null;
+  note?: string;
+}
+
+const STORED_CUSTOM_KEYS = new Set(["workingOrderLineId", "custom", "quantity", "makeAt", "note"]);
+
+export function isStoredCustomLine(line: object): line is StoredCustomOrderLine {
+  return (line as { custom?: unknown }).custom === true;
+}
+
+/** Refuses `{ field: "lines" }` a stored custom line carrying anything the till may not change. */
+export function assertStoredCustomShape(line: StoredCustomOrderLine): void {
+  if (
+    Object.keys(line).some((key) => !STORED_CUSTOM_KEYS.has(key)) ||
+    Object.getOwnPropertySymbols(line).length > 0
+  )
+    throw invalid("lines");
+}
+
 interface ScreenedLine {
   name: string;
   cents: number;

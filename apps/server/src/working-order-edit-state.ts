@@ -25,7 +25,11 @@ import {
 } from "@waitron/shared";
 import { eq, and, inArray, sql } from "drizzle-orm";
 import type { OrderEditAuthority } from "./bill-editing.js";
-import type { CustomItemConfirmation, CustomOrderLine } from "./custom-item.js";
+import type {
+  CustomItemConfirmation,
+  CustomOrderLine,
+  StoredCustomOrderLine,
+} from "./custom-item.js";
 import { initiatedAt } from "./kitchen-phase.js";
 import { firedQuantity } from "./kitchen-ticket-state.js";
 import type { LateSendConfirmation } from "./late-send.js";
@@ -55,7 +59,7 @@ export type HeldOrderMenuLine = {
  */
 export interface UpdateHeldOrderRequest {
   expectedEdit: OrderEditAuthority["expectedEdit"];
-  lines: (HeldOrderMenuLine | CustomOrderLine)[];
+  lines: (HeldOrderMenuLine | CustomOrderLine | StoredCustomOrderLine)[];
   label?: string;
   revision: number;
   /** Who saves: credited with the lines the save adds, and named by a group it starts or removes. */
@@ -106,6 +110,8 @@ export interface EditableLine {
   quantity: Decimal;
   priceQuantity: Decimal;
   unitPriceGross: Decimal;
+  /** The price before a comp or discount; null on a line neither has stamped. */
+  listUnitPriceGross: Decimal | null;
   unitPrecision: number | null;
   note: string | null;
   optionSnapshots: OptionSnapshot[];
@@ -140,6 +146,8 @@ export interface EditableLine {
 /** A stored dish line, its extras children and the offer it was sold through. */
 export interface EditableParent extends EditableLine {
   menuItemId: string | undefined;
+  /** Sold on a hidden custom-item product: its name, price and rate are never taken again. */
+  custom: boolean;
   offerDepartmentId?: string;
   children: EditableLine[];
 }
@@ -304,6 +312,7 @@ export async function readEditableOrder(tx: Transaction, orderId: string): Promi
       setMenuId: workingOrderLines.setMenuId,
       menuVersionId: workingOrderLines.menuVersionId,
       parentProductId: products.parentId,
+      customItemKey: products.customItemKey,
       quantity: workingOrderLines.quantity,
       cancelledQuantity: lineServiceCancellations.quantity,
       priceQuantity: workingOrderLines.priceQuantity,
@@ -356,6 +365,8 @@ export async function readEditableOrder(tx: Transaction, orderId: string): Promi
     cancelledQuantity: row.cancelledQuantity ?? 0,
     priceQuantity: thousandthsToDecimal(row.priceQuantity),
     unitPriceGross: centsToDecimal(row.unitPriceGross),
+    listUnitPriceGross:
+      row.listUnitPriceGross === null ? null : centsToDecimal(row.listUnitPriceGross),
     unitPrecision: row.unitPrecision,
     note: row.note,
     optionSnapshots: row.optionSnapshots,
@@ -392,10 +403,12 @@ export async function readEditableOrder(tx: Transaction, orderId: string): Promi
       line,
     ]),
   );
+  const custom = new Set(rows.flatMap((row) => (row.customItemKey === null ? [] : [row.id])));
   const parents = lines
     .filter((line) => line.parentLineId === null && line.setMenuRole !== "set_menu")
     .map((line) => ({
       ...line,
+      custom: custom.has(line.id),
       menuItemId: contextByLine.get(line.id)?.menuItemId,
       offerDepartmentId: contextByLine.get(line.id)?.departmentId,
       children: lines.filter((child) => child.parentLineId === line.id),

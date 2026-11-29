@@ -11,7 +11,7 @@ import type { ExtraSelection, OptionSelection } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
-import { type CustomOrderLine } from "./custom-item.js";
+import { type CustomOrderLine, type StoredCustomOrderLine } from "./custom-item.js";
 import {
   checkCustomItemApproval,
   checkCustomItemPin,
@@ -185,6 +185,7 @@ export function mountTillWorkingOrderRoutes(
             } & LineExtras &
               SetMenuWireFields)
           | CustomOrderLine
+          | StoredCustomOrderLine
         )[];
         label?: string;
         revision?: unknown;

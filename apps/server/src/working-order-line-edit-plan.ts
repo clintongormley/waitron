@@ -212,9 +212,9 @@ export async function prepareLineEdits(
   const variantOf = (line: EditableParent) =>
     line.parentProductId === null ? {} : { variantId: line.productId! };
 
-  const needsModifiers = plan.edits.some(
-    ({ intent }) => intent.options !== null || intent.extras !== null,
-  );
+  const asksModifiers = ({ intent }: (typeof plan.edits)[number]) =>
+    intent.options !== null || intent.extras !== null;
+  const needsModifiers = plan.edits.some(asksModifiers);
   const contentConfig = needsModifiers ? await readContentLanguages(tx, cfg.locale) : undefined;
   const defaultLanguage = contentConfig?.defaultLanguage ?? "";
   // With a refusal held, only edits to existing lines can change the answer.
@@ -225,7 +225,7 @@ export async function prepareLineEdits(
   const snapshot = needsModifiers
     ? await readBasketOffers(tx, orderId, zoneId, freshForSnapshot, [
         ...freshForSnapshot.map((line) => line.menuItemId),
-        ...plan.edits.map(({ parent }) => parent.menuItemId),
+        ...plan.edits.filter(asksModifiers).map(({ parent }) => parent.menuItemId),
       ])
     : undefined;
   const offerById = new Map(snapshot?.offers.map((offer) => [offer.id, offer]));
@@ -255,11 +255,13 @@ export async function prepareLineEdits(
   // A stored line whose dish the live version no longer offers has no published lists left: its
   // options answer, which carries no price, is checked against the dish's own lists instead.
   const withdrawnDishes = needsModifiers
-    ? plan.edits.flatMap(({ parent }) =>
-        parent.setMenuId !== null || offerOf(parent) !== undefined
-          ? []
-          : [parent.parentProductId ?? parent.productId!],
-      )
+    ? plan.edits
+        .filter(asksModifiers)
+        .flatMap(({ parent }) =>
+          parent.setMenuId !== null || offerOf(parent) !== undefined
+            ? []
+            : [parent.parentProductId ?? parent.productId!],
+        )
     : [];
   const ownOptions = await productOptionLists(tx, withdrawnDishes);
   const modifiersByOffer = new Map<ZoneMenuOffer, OfferModifiers>();
@@ -316,7 +318,8 @@ export async function prepareLineEdits(
     plan.edits.map(({ parent }) => parent.id),
   );
 
-  const planEdit = async ({ parent, intent }: (typeof plan.edits)[number]) => {
+  const planEdit = async (planned: (typeof plan.edits)[number]) => {
+    const { parent, intent } = planned;
     assertQuantityPrecision(
       intent.quantity,
       parent.setMenuId === null ? (parent.unitPrecision ?? MAX_UNIT_PRECISION) : 0,
@@ -333,7 +336,7 @@ export async function prepareLineEdits(
         ((parent.sentAt !== null || parent.ticket !== null) && rise > 0))
     )
       await requireMakeAtStation(tx, intent.makeAt);
-    const modifiers = needsModifiers ? modifiersOf(parent) : NO_MODIFIERS;
+    const modifiers = asksModifiers(planned) ? modifiersOf(parent) : NO_MODIFIERS;
     let optionSnapshots = parent.optionSnapshots;
     if (intent.options !== null) {
       const wholeOrder = plan.keepRecordedAnswers === true;
