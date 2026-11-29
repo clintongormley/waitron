@@ -724,6 +724,9 @@ dará, y deja escribirlos cuando eliges nombres personalizados; **Añadir mesa u
 Si **Guardar** avisa de una reserva, consulta la mesa asignada en **Reservas**. Si la reserva es
 para una de las mesas de una mesa unida, separa las mesas antes de que empiece.
 
+Si **Reservas** indica que una mesa no está en el plano a la hora de la reserva, elige otra mesa o
+cambia la fecha o la hora. También puedes elegir **Sin mesa** y asignarla más tarde.
+
 ## Cambiar de cuenta {#bill-switcher}
 
 Es habitual que los clientes paguen por separado: dos parejas en una misma mesa, o alguien que paga

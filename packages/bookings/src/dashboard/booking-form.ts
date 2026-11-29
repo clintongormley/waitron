@@ -6,6 +6,7 @@ import {
   draftScopeFor,
   saveActionState,
   focusFirstInvalid,
+  FormFeedback,
 } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import { keyed } from "lit/directives/keyed.js";
@@ -23,6 +24,8 @@ export function tablesInNumberOrder(tables: readonly DashboardTable[]): Dashboar
   const compare = createLabelComparator(currentLocale());
   return [...tables].sort((a, b) => compare(a.label, b.label));
 }
+
+export type TableRefusal = string | { layoutName: string };
 
 export interface UpdateBookingDetail {
   id: string;
@@ -79,8 +82,7 @@ export class BookingForm extends LitElement {
   @property() defaultDate = "";
 
   @property({ type: Boolean }) busy = false;
-  /** The code of a save's refusal that names the table, shown under Table until the table changes. */
-  @property({ attribute: false }) tableRefusal: string | null = null;
+  @property({ attribute: false }) tableRefusal: TableRefusal | null = null;
   @property() error = "";
 
   @state() private date = "";
@@ -90,7 +92,7 @@ export class BookingForm extends LitElement {
   @state() private contactPhone = "";
   @state() private notes = "";
   @state() private tableId = "";
-  @state() private attempted = false;
+  readonly #feedback = new FormFeedback(this);
 
   #identity: string | null | undefined;
   #opening = {};
@@ -184,7 +186,9 @@ export class BookingForm extends LitElement {
         notes: b?.notes ?? "",
         tableId: b?.tableId ?? "",
       });
-      this.attempted = false;
+      this.#feedback.reset();
+    } else if (changed.has("tableRefusal")) {
+      this.#feedback.newRefusal("tableId");
     }
     if (!this.open) this.#disposeDraft();
     else if (this.isConnected && !this.#scope) {
@@ -202,6 +206,18 @@ export class BookingForm extends LitElement {
     }
   }
 
+  override updated(changed: PropertyValues): void {
+    if (
+      this.open &&
+      changed.has("tableRefusal") &&
+      this.tableRefusal !== null &&
+      typeof this.tableRefusal === "object"
+    ) {
+      const table = this.shadowRoot!.querySelector("wt-combobox")!;
+      void this.#feedback.focus(table.shadowRoot!);
+    }
+  }
+
   #onFieldChange(
     event: CustomEvent<{ value: string }>,
     field: "date" | "time" | "partySize" | "contactName" | "contactPhone" | "notes",
@@ -209,6 +225,14 @@ export class BookingForm extends LitElement {
   ): void {
     event.stopPropagation();
     if (!this.isConnected || !this.open || opening !== this.#opening) return;
+    if (
+      (field === "date" || field === "time") &&
+      event.detail.value !== this[field] &&
+      this.tableRefusal !== null &&
+      typeof this.tableRefusal === "object"
+    ) {
+      this.#feedback.dismiss("tableId");
+    }
     this[field] = event.detail.value;
     this.#scope?.changed();
   }
@@ -217,8 +241,18 @@ export class BookingForm extends LitElement {
     event.stopPropagation();
     if (!this.isConnected || !this.open || opening !== this.#opening) return;
     this.tableId = event.detail.value;
-    this.tableRefusal = null;
+    this.#feedback.dismiss("tableId");
     this.#scope?.changed();
+  }
+
+  #tableError(): string | undefined {
+    const refusal = this.tableRefusal;
+    if (refusal === null || !this.#feedback.shows("tableId")) return undefined;
+    if (typeof refusal === "string") return codeMessage(refusal);
+    const label = this.tables.find(({ id }) => id === this.tableId)?.label;
+    const message = t(label ? "booking.table_off_layout" : "booking.table_off_layout_unlabelled");
+    const names = { table: label ?? "", layout: refusal.layoutName };
+    return message.replace(/\{(table|layout)\}/g, (_, key: keyof typeof names) => names[key]);
   }
 
   #ownErrors(): Partial<Record<keyof BookingDraft, string>> {
@@ -236,7 +270,7 @@ export class BookingForm extends LitElement {
     event.stopPropagation();
     if (this.busy || !this.isConnected || !this.open || opening !== this.#opening) return;
     if (saveActionState(this.#scope).unchanged) return;
-    this.attempted = true;
+    this.#feedback.press();
     if (Object.keys(this.#ownErrors()).length > 0) {
       void this.updateComplete.then(() => {
         if (this.isConnected && this.open && opening === this.#opening)
@@ -286,9 +320,11 @@ export class BookingForm extends LitElement {
   override render() {
     const opening = this.#opening;
     const save = saveActionState(this.#scope);
-    const errors = this.attempted ? this.#ownErrors() : {};
+    const errors = this.#feedback.attempted ? this.#ownErrors() : {};
     const invalid = Object.keys(errors).length > 0;
-    const marked = invalid || this.tableRefusal !== null;
+    const tableError = this.#tableError();
+    const fields = new Set(Object.keys(errors));
+    if (tableError !== undefined) fields.add("tableId");
     return html`${keyed(
       opening,
       html`
@@ -376,13 +412,17 @@ export class BookingForm extends LitElement {
               ...this.tables.map((table) => ({ value: table.id, label: table.label })),
             ]}
             .value=${this.tableId}
-            .error=${this.tableRefusal === null ? "" : codeMessage(this.tableRefusal)}
+            .error=${tableError ?? ""}
             @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onTableChange(e, opening)}
           ></wt-combobox>
 
           <wt-form-actions
             slot="footer"
-            .error=${[this.error, marked ? t("booking.fix_fields") : ""].filter(Boolean).join(" ")}
+            .error=${this.#feedback.message(
+              { request: this.error, ...errors, tableId: tableError },
+              fields,
+              t("booking.fix_fields"),
+            )}
           >
             <wt-button
               variant=${save.variant}

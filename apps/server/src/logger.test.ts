@@ -111,6 +111,7 @@ describe("createLogger personal data", () => {
     ["taxId", "12345678Z", "1***Z"],
     ["idEmisorFactura", "12345678Z", "1***Z"],
     ["todayName", "Spencer", "S***r"],
+    ["layoutName", "Alex Morgan", "A***x M***n"],
   ])("masks %s %j as %j", (key, value, masked) => {
     const line = writeLine({ [key]: value });
     expect(JSON.parse(line)).toEqual({ [key]: masked, at, level: "warn", event: "x" });
@@ -247,6 +248,7 @@ describe("stringifyMasked", () => {
     merchantName: "M***a S***r",
     closedZoneName: "M***a S***r",
     closedMenuPeriodName: "M***a S***r",
+    layoutName: "M***a S***r",
   };
 
   it.each([...PERSONAL_LOG_KEYS])("masks the listed key %s", (key) => {

@@ -61,19 +61,37 @@ function requireValidBooking(fields: { partySize?: number; contactName?: string 
   }
 }
 
+async function requireTableOnLayout(
+  tx: Transaction,
+  check: CoreServices["bookingTableOffLayout"] | undefined,
+  slot: { tableId: string; date: string; time: string },
+): Promise<void> {
+  const layoutName = await check?.(tx, slot);
+  if (layoutName !== undefined) {
+    throw new AppError("booking.table_off_layout", { field: "tableId", layoutName });
+  }
+}
+
 export async function createBooking(
   tx: Transaction,
   input: CreateBookingInput,
+  checkLayout?: CoreServices["bookingTableOffLayout"],
 ): Promise<{ id: string }> {
   requireValidBooking(input);
+  const time = storedTime(input.bookingTime);
   if (input.tableId !== undefined) {
     await requireActiveTable(tx, input.tableId);
+    await requireTableOnLayout(tx, checkLayout, {
+      tableId: input.tableId,
+      date: input.bookingDate,
+      time,
+    });
   }
   const [row] = await tx
     .insert(bookings)
     .values({
       bookingDate: input.bookingDate,
-      bookingTime: storedTime(input.bookingTime),
+      bookingTime: time,
       partySize: input.partySize,
       contactName: input.contactName,
       contactPhone: input.contactPhone ?? null,
@@ -113,12 +131,19 @@ export async function updateBooking(
   tx: Transaction,
   id: string,
   patch: UpdateBookingPatch,
+  checkLayout?: CoreServices["bookingTableOffLayout"],
 ): Promise<void> {
   requireValidBooking(patch);
+  const time = patch.bookingTime === undefined ? undefined : storedTime(patch.bookingTime);
   let tableLabel: null | undefined;
-  if (patch.tableId !== undefined || patch.bookingDate !== undefined) {
+  if (patch.tableId !== undefined || patch.bookingDate !== undefined || time !== undefined) {
     const [stored] = await tx
-      .select({ bookingDate: bookings.bookingDate, tableId: bookings.tableId })
+      .select({
+        bookingDate: bookings.bookingDate,
+        bookingTime: bookings.bookingTime,
+        tableId: bookings.tableId,
+        status: bookings.status,
+      })
       .from(bookings)
       .where(eq(bookings.id, id));
     const tableId = patch.tableId === undefined ? (stored?.tableId ?? null) : patch.tableId;
@@ -127,6 +152,18 @@ export async function updateBooking(
       patch.bookingDate !== undefined && patch.bookingDate !== stored?.bookingDate;
     if (tableId !== null && (tableChanges || dateChanges)) {
       await requireActiveTable(tx, tableId);
+    }
+    const timeChanges = time !== undefined && time !== stored?.bookingTime;
+    if (
+      stored?.status === "booked" &&
+      tableId !== null &&
+      (tableChanges || dateChanges || timeChanges)
+    ) {
+      await requireTableOnLayout(tx, checkLayout, {
+        tableId,
+        date: patch.bookingDate ?? stored.bookingDate,
+        time: time ?? stored.bookingTime,
+      });
     }
     if (tableChanges) {
       tableLabel = null;
@@ -137,7 +174,7 @@ export async function updateBooking(
     .set({
       // Drizzle skips an `undefined` value, leaving that column untouched.
       bookingDate: patch.bookingDate,
-      bookingTime: patch.bookingTime === undefined ? undefined : storedTime(patch.bookingTime),
+      bookingTime: time,
       partySize: patch.partySize,
       contactName: patch.contactName,
       contactPhone: patch.contactPhone,

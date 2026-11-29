@@ -538,14 +538,6 @@ measured the same plan for the pass board's own card read (`scopedItems`,
 read. This needs a migration.
 
 
-## A857. A booking can take a table the evening's layout puts away (2026-10-18).
-
-Bookings refuse a table that is not on the floor now, in a switched-on zone (`requireActiveTable` in
-`packages/bookings/src/bookings.ts`, `tableInService` in `packages/db/src/table-in-service.ts`).
-Nothing compares the table with the layout due at the booking's time. Spec §11: the editor could
-warn, or the booking screen refuse. Left open by A504; part of the owner's redesign of the table
-screens.
-
 ## A1101. Use short table names on printed kitchen tickets
 
 Use the same table names as the kitchen boards on printed tickets and move slips. See the separate
@@ -724,8 +716,6 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
   [Detail](till.md#on-a-390-px-phone-the-floor-map-cuts-table-names-short-at-every-text-size)
 - **A550. Till booking warnings when changing the layout or seating guests.**
   [Detail](till.md#a550-till-booking-warnings-when-changing-the-layout-or-seating-guests)
-- **A857. A booking can take a table the evening's layout puts away.**
-  [Detail](till.md#a857-a-booking-can-take-a-table-the-evenings-layout-puts-away-2026-10-18)
 - **A672. A turned floor plan table narrower than its unturned box stops short of the plan's left or
   top edge.** Kept as built.
   [Detail](till.md#a-turned-floor-plan-table-narrower-than-its-unturned-box-stops-short-of-the-plans-left-or-top-edge)

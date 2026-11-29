@@ -72,6 +72,10 @@ export interface CoreServices {
     tx: Transaction,
     req: { tableId: string; guestCount: number | null; operatorId: string },
   ): Promise<{ tabId: string; partyId: string }>;
+  bookingTableOffLayout(
+    tx: Transaction,
+    slot: { tableId: string; date: string; time: string },
+  ): Promise<string | undefined>;
   floorDeletion: FloorDeletion;
   floorPlanSets: FloorPlanSets;
 }

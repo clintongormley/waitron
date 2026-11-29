@@ -49,6 +49,7 @@ export function fakeCore(cfg: FakeCoreConfig): CoreServices {
         throw new Error("unused floor deletion");
       },
     },
+    bookingTableOffLayout: async () => undefined,
     async seatTable(tx: Transaction, req) {
       const [table] = await tx
         .select({ inService: tableInService(diningTables.id) })

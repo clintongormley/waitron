@@ -14,6 +14,7 @@ import { bookings, BOOKINGS_ROUTES, BOOKINGS_PERMISSIONS } from "@waitron/bookin
 import {
   menus,
   diningTables,
+  floorPlanPlacements,
   floorPlanSets,
   floorPlanTables,
   floorResetTables,
@@ -71,6 +72,7 @@ import { seedFinishedDrawer } from "./testing/drawer-history-fixture.js";
 import { jobOrigin } from "@waitron/shared";
 
 const NOW = new Date("2026-10-11T12:00:00Z");
+const BOOKABLE_PLACEMENT = { x: 0, y: 0, width: 8, height: 8, shape: "rect", rotation: 0 } as const;
 let venue: PartyVenue;
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -920,7 +922,7 @@ it.each(["zone", "department"] as const)(
       label: master.masters[1]!.label,
       seats: 4,
       fixed: false,
-      placement: null,
+      placement: BOOKABLE_PLACEMENT,
       partKeys: [],
     };
     const save = (revision: number) =>
@@ -1241,16 +1243,24 @@ it("rechecks an upcoming booking added after the master editor opened, but allow
   const removals = enabledTableRemovals(ALL_MODULES);
   const masterId = await run(async (tx) => {
     const [table] = await tx.select().from(diningTables).where(eq(diningTables.id, f.tableId));
-    await tx.insert(floorPlans).values({
-      zoneId: f.zoneId,
-      setId: (await defaultLayout(tx, f.zoneId)).setId,
-      revision: 1,
-      savedAt: NOW.toISOString(),
-    });
+    const [plan] = await tx
+      .insert(floorPlans)
+      .values({
+        zoneId: f.zoneId,
+        setId: (await defaultLayout(tx, f.zoneId)).setId,
+        revision: 1,
+        savedAt: NOW.toISOString(),
+      })
+      .returning({ id: floorPlans.id });
     const [master] = await tx
       .insert(floorPlanTables)
       .values({ zoneId: f.zoneId, label: table!.label, seats: 4 })
       .returning();
+    await tx.insert(floorPlanPlacements).values({
+      planId: plan!.id,
+      planTableId: master!.id,
+      ...BOOKABLE_PLACEMENT,
+    });
     await tx
       .update(diningTables)
       .set({ planTableId: master!.id })

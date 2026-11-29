@@ -159,7 +159,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
         const input = screenCreate(body);
         // `createdBy` is the authorized person, never a value from the request body.
         const created = await gated(sessionId, (tx, { authorizedBy }) =>
-          createBooking(tx, { ...input, createdBy: authorizedBy }),
+          createBooking(tx, { ...input, createdBy: authorizedBy }, core.bookingTableOffLayout),
         );
         return c.json(created, 201);
       }),
@@ -172,7 +172,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
         const id = requireUuidParam(c.req.param("id"), "BookingId");
         const body = await readJsonBody<Record<string, unknown>>(c);
         const patch = screenPatch(body);
-        await gated(sessionId, (tx) => updateBooking(tx, id, patch));
+        await gated(sessionId, (tx) => updateBooking(tx, id, patch, core.bookingTableOffLayout));
         return c.body(null, 204);
       }),
     );
