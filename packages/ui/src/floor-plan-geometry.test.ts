@@ -17,6 +17,7 @@ import {
   resizeFromCorner,
   cornerSides,
   rotatedRect,
+  sameRect,
   showsCue,
   showsName,
   snapToSquare,
@@ -649,5 +650,38 @@ describe("floor plan geometry", () => {
       expect(at(45)).toEqual(["ns-resize", "ew-resize", "ns-resize", "ew-resize"]);
       expect(at(90)).toEqual(["nesw-resize", "nwse-resize", "nesw-resize", "nwse-resize"]);
     });
+  });
+});
+
+describe("floor plan geometry: the edges of the range", () => {
+  it("places a table on the last row that still holds it whole, and nowhere past it", () => {
+    // 999 is the last square; an 8-square table needs y ≤ 991 and a square's gap below the table.
+    expect(firstFreeSpot([table(0, 0, 999, 990)])).toEqual({ x: 0, y: 991 });
+    expect(firstFreeSpot([table(0, 0, 999, 991)])).toBeNull();
+  });
+
+  it("numbers on from the highest name, whatever order the names come in", () => {
+    expect(automaticNames("T", ["T 5", "T 2"], 1)).toEqual(["T 6"]);
+  });
+});
+
+describe("sameRect", () => {
+  const rect = { x: 1, y: 2, width: 3, height: 4 };
+
+  it("matches two rectangles with the same place and size", () => {
+    expect(sameRect(rect, { ...rect })).toBe(true);
+    expect(sameRect(null, null)).toBe(true);
+  });
+
+  it("never matches a rectangle with none", () => {
+    expect(sameRect(rect, null)).toBe(false);
+    expect(sameRect(null, rect)).toBe(false);
+  });
+
+  it("tells apart rectangles that differ in any one of place or size", () => {
+    expect(sameRect(rect, { ...rect, x: 9 })).toBe(false);
+    expect(sameRect(rect, { ...rect, y: 9 })).toBe(false);
+    expect(sameRect(rect, { ...rect, width: 9 })).toBe(false);
+    expect(sameRect(rect, { ...rect, height: 9 })).toBe(false);
   });
 });

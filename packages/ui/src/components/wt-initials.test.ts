@@ -22,3 +22,14 @@ test("the large badge measures 72 pixels and capitalizes the name in its locale"
   expect(badge?.textContent).toBe("\u0130G");
   expect(badge!.getBoundingClientRect().width).toBe(72);
 });
+
+test("takes the second initial from after a run of spaces", async () => {
+  const el = await mount('<wt-initials name="Javier   Torres"></wt-initials>');
+  expect(el.shadowRoot?.querySelector("span")?.textContent).toBe("JT");
+});
+
+test("draws no badge, and is the medium size, until it is given a name", async () => {
+  const el = await mount("<wt-initials></wt-initials>");
+  expect(el.shadowRoot?.querySelector("span")).toBeNull();
+  expect(el.getAttribute("size")).toBe("md");
+});

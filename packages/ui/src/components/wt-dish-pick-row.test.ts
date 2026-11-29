@@ -71,3 +71,53 @@ test("the empty checkbox uses the field edge and a row with a note has breathing
   expect(getComputedStyle(label).paddingBlockStart).toBe("10px");
   expect(getComputedStyle(label).paddingBlockEnd).toBe("10px");
 });
+
+test("a row given nothing shows no words, no quantity and no portion strip", async () => {
+  const row = await mount("<wt-dish-pick-row></wt-dish-pick-row>");
+  expect(row.shadowRoot!.textContent!.trim()).toBe("");
+  expect(row.shadowRoot!.querySelector("input")!.getAttribute("name")).toBe("");
+  expect(row.shadowRoot!.querySelector<HTMLElement>("#dish-quantity")!.hidden).toBe(true);
+  expect(row.shadowRoot!.querySelector('[part="portion"]')).toBeNull();
+});
+
+test("a row shows its quantity only when it has one", async () => {
+  const row = (await mount(rowHtml)) as HTMLElementTagNameMap["wt-dish-pick-row"];
+  const quantity = row.shadowRoot!.querySelector<HTMLElement>("#dish-quantity")!;
+  expect(quantity.hidden).toBe(false);
+  expect(quantity.textContent).toBe("3");
+  row.quantity = "";
+  await row.updateComplete;
+  expect(quantity.hidden).toBe(true);
+});
+
+test("a portion strip with no amount shows only its label", async () => {
+  const row = await mount('<wt-dish-pick-row portion-label="Half"></wt-dish-pick-row>');
+  const portion = row.shadowRoot!.querySelector('[part="portion"]')!;
+  expect(portion.textContent!.trim()).toBe("Half");
+  expect(portion.querySelector(".portion-amount")!.textContent).toBe("");
+});
+
+test("a partly selected row chosen in full stays whole when it is next drawn", async () => {
+  const row = (await mount(rowHtml)) as HTMLElementTagNameMap["wt-dish-pick-row"];
+  row.checked = true;
+  row.indeterminate = true;
+  await row.updateComplete;
+  const input = row.shadowRoot!.querySelector("input")!;
+  await userEvent.click(input);
+  expect(row.indeterminate).toBe(false);
+  row.amount = "€13.00";
+  await row.updateComplete;
+  expect(input.indeterminate).toBe(false);
+  expect(input.checked).toBe(true);
+});
+
+test("a display-only row shows the dish with nothing to choose", async () => {
+  const row = await mount(
+    '<wt-dish-pick-row display-only label="Croquetas" quantity="3" amount="€12.00"></wt-dish-pick-row>',
+  );
+  expect(row.shadowRoot!.querySelector("input")).toBeNull();
+  expect(row.shadowRoot!.querySelector("label")).toBeNull();
+  const shown = row.shadowRoot!.querySelector(".row")!;
+  expect(shown.querySelector("#dish-label")!.textContent).toBe("Croquetas");
+  expect(shown.querySelector("#dish-amount")!.textContent).toBe("€12.00");
+});
