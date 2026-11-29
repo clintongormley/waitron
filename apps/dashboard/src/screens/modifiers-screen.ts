@@ -587,7 +587,7 @@ export class ModifiersScreen extends LitElement {
       .copy=${copy}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
-        this.#closeModal("delete");
+        if (!this.busy) this.#closeModal("delete");
       }}
       @wt-delete-confirm=${() => void this.#actOnList("delete")}
       @wt-delete-secondary=${() => void this.#actOnList("disable")}

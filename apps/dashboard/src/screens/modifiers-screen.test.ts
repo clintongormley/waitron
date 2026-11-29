@@ -1860,25 +1860,47 @@ it.each(["light", "dark"])(
   },
 );
 
-it("keeps Delete red while the delete it sent is in progress", async () => {
-  let finish!: () => void;
-  const client = api({
-    deleteExtraList: vi.fn().mockReturnValue(new Promise<void>((done) => (finish = done))),
-  });
-  const el = await mount(client);
-  await clickInTable(el, "extra-lists", "delete-extra-e1");
-  const dialog = deleteDialog(el);
-  const confirm = confirmDelete(el);
-  await vi.waitFor(() => expect(confirm.disabled).toBe(false));
-  confirm.click();
-  await vi.waitFor(() => expect(client.deleteExtraList).toHaveBeenCalled());
-  await el.updateComplete;
-  await confirm.updateComplete;
-  expect(confirm.disabled).toBe(true);
-  expect(confirm.variant).toBe("danger");
-  finish();
-  await vi.waitFor(() => expect(dialog.open).toBe(false));
-});
+it.each([
+  ["Delete", "extras", "extra-lists", "delete-extra-e1", "confirm"],
+  ["Disable", "extras", "extra-lists", "delete-extra-e1", "secondary"],
+  ["Disable", "options", "option-lists", "delete-option-o1", "secondary"],
+] as const)(
+  "holds the dialog open while %s on %s is pending",
+  async (action, kind, tableId, control, buttonId) => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => (finish = resolve));
+    onTestFinished(finish);
+    const send = vi.fn(() => pending);
+    const client = api(
+      action === "Delete" ? { deleteExtraList: send } : { disableModifierList: send },
+    );
+    const el = await mount(client, kind);
+    await clickInTable(el, tableId, control);
+    const dialog = deleteDialog(el);
+    await vi.waitFor(() => expect(deleteButton(el, buttonId)?.disabled).toBe(false));
+    const button = deleteButton(el, buttonId)!;
+    button.click();
+    button.click();
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    await dialog.updateComplete;
+    await button.updateComplete;
+    expect(button.shadowRoot!.querySelector("button")!.getAttribute("aria-busy")).toBe("true");
+    expect(confirmDelete(el).disabled).toBe(true);
+    expect(confirmDelete(el).variant).toBe("danger");
+    expect(deleteButton(el, "cancel")!.disabled).toBe(true);
+
+    await userEvent.keyboard("{Escape}");
+    await closeReportsDelivered();
+    expect(dialog.open).toBe(true);
+    dialog.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(dialog.open).toBe(true);
+
+    finish();
+    await vi.waitFor(() => expect(dialog.open).toBe(false));
+    expect(send).toHaveBeenCalledTimes(1);
+  },
+);
 
 // ---------------------------------------------------------------------------
 // Searching the tables
