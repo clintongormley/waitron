@@ -535,6 +535,13 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 ### Service periods, opening hours and departments
 
+- **A1669. Seasons move onto the Calendar; Periods show their hours (owner, 29 November 2026).**
+  Remove the Seasons page: each Calendar season chip opens Set hours / Edit / Delete, with
+  "+ Add season" after the chips and a box saying what a date change moves. Periods gets an hours
+  column, taller "Open in" chips, a "Set hours" link, phone cards, a delete that asks what happens
+  to the hours, and opens the new period's week after Add. Three slices for lane D.
+  [Design](superpowers/specs/2026-11-29-seasons-and-periods-design.md)
+
 - **A1667. Departments and zones: notes under their row, no empty indent, drag to reorder (owner,
   29 November 2026).** Notes sit under the name they concern with a link to the fix; a tree that
   never collapses draws no gap (Periods and Floor plans too); clearer headings; the handle reorders
