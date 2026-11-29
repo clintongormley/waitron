@@ -82,3 +82,11 @@ it("ignores a cell that is not inside a row", async () => {
   expect(cell.parentElement).toBeNull();
   expect(() => revealFocusedTableControl(control, [control, cell], root)).not.toThrow();
 });
+
+it("leaves alone a cell drawn in another table's shadow root", async () => {
+  const root = await table();
+  const other = (await mountInShadowRoot("<span></span>")).getRootNode() as ShadowRoot;
+  const control = root.querySelector<HTMLElement>(".far")!;
+  revealFocusedTableControl(control, [control, control.closest("td")!], other);
+  expect(root.querySelector(".scroll")!.scrollLeft).toBe(0);
+});
