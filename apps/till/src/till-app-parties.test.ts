@@ -24,6 +24,7 @@ import {
   expectNoA11yViolations,
   mountWidget,
   panelBackButton,
+  pickerCancel,
   type DraftServer,
 } from "./widgets/test-helpers.js";
 import { SUBMIT_RETRY_PAUSE_MS, TillApp } from "./till-app.js";
@@ -8381,7 +8382,7 @@ describe("till-app: submitting the draft", () => {
     const courseOf = async (order: TillTableOrderScreen, index: number) => {
       const form = await openDraftLine(order, index);
       const value = form.shadowRoot!.querySelector<WtCombobox>('[name="course"]')!.value;
-      form.shadowRoot!.querySelector<HTMLElement>(".cancel")!.click();
+      pickerCancel(form).click();
       await order.updateComplete;
       return value;
     };

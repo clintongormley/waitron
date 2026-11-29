@@ -8501,15 +8501,14 @@ describe("till-app", () => {
     await userEvent.click(basket.shadowRoot!.querySelector<HTMLElement>('[data-line-detail="0"]')!);
     const picker = basket.shadowRoot!.querySelector("till-modifier-picker")!;
     await picker.updateComplete;
-    const displayedTotal = picker.shadowRoot!.querySelector(".running")!;
-    const breakdown = displayedTotal.previousElementSibling;
+    const breakdown = picker.shadowRoot!.querySelector(".retained-extras");
     expect.soft(breakdown?.textContent?.replace(/\s+/g, " ").trim()).toBe("Leche extra 3,00 €");
     expect.soft(breakdown?.querySelector("button, input")).toBeNull();
     expect
-      .soft(picker.shadowRoot!.querySelector(".running-amount")!.textContent)
-      .toBe(formatMoney("6.00", currentLocale()));
+      .soft(picker.shadowRoot!.querySelector(".confirm")!.textContent!.trim())
+      .toBe(fill(t("modifier.save_amount"), { amount: formatMoney("6.00", currentLocale()) }));
     await userEvent.click(
-      picker.shadowRoot!.querySelector<HTMLInputElement>('input[name="options-list-punto"]')!,
+      picker.shadowRoot!.querySelector<HTMLElement>("#label-list-punto-label-rare")!,
     );
     await userEvent.click(picker.shadowRoot!.querySelector<HTMLButtonElement>(".confirm")!);
     await flush(el);
@@ -8846,7 +8845,7 @@ describe("till-app", () => {
       const picker = basket.shadowRoot!.querySelector("till-modifier-picker")!;
       await picker.updateComplete;
       await userEvent.click(
-        picker.shadowRoot!.querySelector<HTMLInputElement>(`input[name="options-${list.id}"]`)!,
+        picker.shadowRoot!.querySelector<HTMLElement>(`[id^="label-${list.id}-"]`)!,
       );
       await userEvent.click(picker.shadowRoot!.querySelector<HTMLButtonElement>(".confirm")!);
       await flush(el);
@@ -29303,9 +29302,9 @@ describe("a held counter line whose variant has sold out since it was held", () 
     await flush(el);
     const picker = basket.shadowRoot!.querySelector("till-modifier-picker")!;
     await picker.updateComplete;
-    expect(picker.shadowRoot!.querySelectorAll('input[name="product-variant"]')).toHaveLength(0);
+    expect(picker.shadowRoot!.querySelectorAll('[id^="variant-"]')).toHaveLength(0);
     picker
-      .shadowRoot!.querySelector("wt-textarea")!
+      .shadowRoot!.querySelector('[data-test="line-note"]')!
       .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "No milk" } }));
     await picker.updateComplete;
     const save = picker.shadowRoot!.querySelector<HTMLButtonElement>(".confirm")!;
