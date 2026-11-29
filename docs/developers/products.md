@@ -217,7 +217,8 @@ it needs the day**: when it would write a rate, and also when a product with a d
 rate other than the one the editor read, even if that equals today's (an out-of-date draft); once
 the time is confirmed that save goes through and writes no rate. A save that sends back the rate
 it read, or leaves unchanged a product whose rows hold one rate or a variant with none, is not
-refused.
+refused. A new product's first rate is written with no start day, so creating a product is not
+refused while the time waits.
 
 **Taken away, a set menu's price is divided between its dishes when their rates differ** (owner,
 2026-11-24; plan [2026-11-24-vat-rates-b.md](../superpowers/plans/2026-11-24-vat-rates-b.md)).

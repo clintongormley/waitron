@@ -7274,11 +7274,11 @@ describe("the product editor's save of a takeaway rate", () => {
         sql`select starts_on, rate from product_takeaway_vat_rates where product_id = ${id} order by starts_on`,
       )
     ).rows.map((row) => [row.starts_on, row.rate]);
-  const createProduct = async () => {
+  const createProduct = async (app = onDay) => {
     const unitId = (
       await suite.db.execute<{ id: string }>(sql`select id from units where seed_key = 'each'`)
     ).rows[0]!.id;
-    const created = await send(onDay, "POST", "/management-api/products/editor", {
+    const created = await send(app, "POST", "/management-api/products/editor", {
       body: {
         name: `Takeaway dated ${crypto.randomUUID()}`,
         customerName: null,
@@ -7430,5 +7430,28 @@ describe("the product editor's save of a takeaway rate", () => {
       body: { ...product, name: `Renamed ${crypto.randomUUID()}` },
     });
     expect(renamed.status).toBe(200);
+  });
+
+  it("creates a product while the time waits, its first rate written with no start day", async () => {
+    const product = await createProduct(waiting);
+    expect(await rowsOf(product.id as string)).toEqual([[null, 2100]]);
+  });
+
+  it("saves a rename of a product with a dated rate while the time waits, when it sends back the rate it read", async () => {
+    const product = await createProduct();
+    const id = product.id as string;
+    await suite.db
+      .insert(productTakeawayVatRates)
+      .values({ productId: id, startsOn: "2026-03-10", rate: 1000 });
+    const opened = await readEditor(id);
+    expect(opened.takeawayVatRateWas).toBe("10.00");
+    const renamed = await send(waiting, "PUT", editorPath(id), {
+      body: { ...opened, name: `Renamed ${crypto.randomUUID()}` },
+    });
+    expect(renamed.status).toBe(200);
+    expect(await rowsOf(id)).toEqual([
+      [null, 2100],
+      ["2026-03-10", 1000],
+    ]);
   });
 });
