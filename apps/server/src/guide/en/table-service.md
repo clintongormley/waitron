@@ -251,9 +251,10 @@ For an older full invoice with no bill, or a corrective invoice, open it in **Fi
 **Invoice**. A corrective invoice can also go by email from there: choose **Send by email**, or
 **Send the email again** after a failed one.
 Use **Receipt** for a compact copy once an original has completed. A corrective invoice that has not
-reached its customer can also go to the receipt printer: choose **Receipt**, then
-**Print on {printer}**. If printing fails, check the destination named by **Retry original** or
-choose the named receipt printer instead.
+reached its customer can also go to the receipt printer. While it waits for the office printer,
+press **Print on … instead**, which names the receipt printer. If its office print or email failed,
+choose **Receipt**, then **Print on …**. If printing fails, check the destination named by
+**Retry original** or choose the named receipt printer instead.
 
 If the till says the office printer is out of paper, add paper and wait for the invoice. The notice
 can stay on the sign-in screen if the till locks. If the invoice may have printed, check the printer
