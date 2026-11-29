@@ -21,9 +21,13 @@ export const menuPrintStyles = css`
     font-size: var(--wt-font-size-md);
   }
   .print-layout-options {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(var(--wt-tap-min), 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: var(--wt-space-2) var(--wt-space-1);
+  }
+  .print-layout-options wt-choice-tile {
+    flex: 1 0 var(--wt-tap-min);
+    max-inline-size: 100%;
   }
   .print-layout-options wt-choice-tile::part(button) {
     align-items: start;
@@ -34,6 +38,7 @@ export const menuPrintStyles = css`
   }
   .print-layout-options wt-choice-tile::part(label) {
     order: 1;
+    overflow-wrap: break-word;
   }
   .print-layout-options wt-choice-tile::part(check) {
     display: none;
