@@ -46,6 +46,10 @@ export function placeFor(
   )
     return { place: { kind: "fire" } };
 
+  return placeAmongGroups(courseId, ctx);
+}
+
+function placeAmongGroups(courseId: string | null, ctx: PlaceContext): ReturnType<typeof placeFor> {
   const slots = new Map<number, Extract<Place, { kind: "new" }>>();
   for (const { place } of ctx.placed) {
     if (place.kind === "new" && !slots.has(place.slot)) slots.set(place.slot, place);
@@ -62,7 +66,8 @@ export function placeFor(
   for (const place of firingOrder) {
     const hasCourse =
       place.kind === "join"
-        ? held.find((group) => group.id === place.groupId)!.courseIds.has(courseId) ||
+        ? (courseId !== null &&
+            held.find((group) => group.id === place.groupId)!.courseIds.has(courseId)) ||
           ctx.placed.some(
             (line) =>
               line.courseId === courseId &&
@@ -79,6 +84,7 @@ export function placeFor(
   }
 
   if (!ctx.firstOrder) {
+    const course = ctx.courses.find((candidate) => candidate.id === courseId);
     const laterThanHeld =
       course !== undefined &&
       held.length > 0 &&
@@ -120,7 +126,7 @@ function earliestRank(courses: readonly TillCourse[], ids: Iterable<string | nul
 }
 
 export function placeFirstOrder(
-  ctx: Omit<PlaceContext, "firstOrder" | "placed">,
+  ctx: Omit<PlaceContext, "firstOrder" | "placed" | "held">,
   before: ReadonlyMap<OrderLine, string | null>,
   lines: readonly OrderLine[],
   carried: readonly OrderLine[] = [],
@@ -142,17 +148,29 @@ export function placeFirstOrder(
     const place = line.place ?? { kind: "fire" as const };
     const oldId = before.get(line);
     const oldFire = fires(oldId ?? null, oldRank);
-    // A saved group that differs from the old default records a manual choice.
-    const recheck = carriedLines.has(line)
-      ? place.kind !== "fire" || fires(courseId, carriedRank)
-      : oldId === undefined ||
-        (place.kind === (oldFire ? "fire" : "new") &&
-          (oldFire !== fires(courseId, newRank) || oldId !== courseId));
-    return { line, courseId, place: recheck ? { kind: "fire" as const } : place, recheck };
+    const carried = carriedLines.has(line);
+    const sourceFires = carried && fires(courseId, carriedRank);
+    // A carried held dish needs a slot in the destination, even if the waiter chose Hold by hand.
+    const manualHold = sourceFires && place.kind === "new";
+    // Another dish's edit only moves lines still at their previous default.
+    const recheck = carried
+      ? place.kind !== "fire" || sourceFires
+      : oldId !== courseId ||
+        (place.kind === (oldFire ? "fire" : "new") && oldFire !== fires(courseId, newRank));
+    return {
+      line,
+      courseId,
+      place: recheck ? { kind: "fire" as const } : place,
+      recheck,
+      manualHold,
+    };
   });
+  const placementContext = { ...ctx, held: [], firstOrder: true, placed };
   for (const row of placed) {
     if (!row.recheck) continue;
-    const { place, shift } = placeFor(row.courseId, { ...ctx, firstOrder: true, placed });
+    const { place, shift } = row.manualHold
+      ? placeAmongGroups(row.courseId, placementContext)
+      : placeFor(row.courseId, placementContext);
     if (shift !== undefined) {
       for (const other of placed)
         if (other.place.kind === "new" && other.place.slot >= shift.from)

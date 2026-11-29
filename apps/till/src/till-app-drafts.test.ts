@@ -4212,6 +4212,7 @@ describe("till-app: a later addition is decided from the table's own groups", ()
     await tap(el, "Flan");
     await tap(el, "Beer");
     draft(el).setLinePlaces([1], { kind: "new", slot: 4 });
+    draft(el).setLinePlaces([0], { kind: "fire" });
     draft(el).setLineCourse(0, "desserts");
     expect(draft(el).lines.map((line) => line.place)).toEqual([
       { kind: "new", slot: 4 },
@@ -7803,8 +7804,8 @@ describe("A773 known bill draft switch restrictions", () => {
 describe("A773 retained bill candidates in the app", () => {
   const candidate = (el: TillApp) =>
     tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>("[data-draft-candidate]");
-  async function loseSave(el: TillApp): Promise<void> {
-    await tap(el, "Beer");
+  async function loseSave(el: TillApp, dish = "Beer"): Promise<void> {
+    await tap(el, dish);
     api.saveDraft.mockRejectedValueOnce(new TypeError("lost save reply"));
     emit(tableOrder(el)!, "take-payment", { workingOrderId: "wo-check" });
     await flush(el, 6);
@@ -8036,13 +8037,32 @@ describe("A773 retained bill candidates in the app", () => {
     }
   });
 
-  it("holds a carried Mains that joins another bill's first order with Drinks", async () => {
+  it.each([
+    {
+      story: "holds a carried Mains that joins another bill's first order with Drinks",
+      destinationDish: "Beer",
+      manual: false,
+      placements: [
+        ["Beer", { kind: "fire" }],
+        ["Steak", { kind: "new", slot: 1 }],
+      ],
+    },
+    {
+      story: "keeps a carried manual Hold when Mains becomes the first course",
+      destinationDish: "Flan",
+      manual: true,
+      placements: [
+        ["Flan", { kind: "new", slot: 2 }],
+        ["Steak", { kind: "new", slot: 1 }],
+      ],
+    },
+  ])("$story", async ({ destinationDish, manual, placements }) => {
     const destination = partyBillOf("v1", "wo-4", 1);
     const source = partyBillOf("v1", "wo-check", 2);
     const getPartyBills = vi.fn().mockResolvedValue([destination, source]);
     const { el } = await mountApp({ getPartyBills });
     await openTable(el);
-    await loseSave(el);
+    await loseSave(el, destinationDish);
     expect(retainedCandidate(el)?.billId).toBe("wo-4");
 
     emit(tableOrder(el)!, "logout");
@@ -8054,18 +8074,19 @@ describe("A773 retained bill candidates in the app", () => {
     await reopen(el, "p1", "Ana");
     expect(tableOrder(el)!.orderId).toBe("wo-check");
     await tap(el, "Steak");
+    const sourcePlace = manual ? ({ kind: "new", slot: 1 } as const) : ({ kind: "fire" } as const);
+    if (manual) draft(el).setLinePlaces([0], sourcePlace);
     api.saveDraft.mockRejectedValueOnce(new TypeError("lost save reply"));
     emit(tableOrder(el)!, "take-payment", { workingOrderId: "wo-4" });
     await flush(el, 6);
-    expect(retainedCandidate(el)?.lines.map((line) => line.place)).toEqual([{ kind: "fire" }]);
+    expect(retainedCandidate(el)?.lines.map((line) => line.place)).toEqual([sourcePlace]);
 
     getPartyBills.mockResolvedValue([destination]);
     window.dispatchEvent(new Event("focus"));
     await vi.waitFor(() => expect(tableOrder(el)!.orderId).toBe("wo-4"));
-    expect(retainedCandidate(el)?.lines.map((line) => [line.product.name, line.place])).toEqual([
-      ["Beer", { kind: "fire" }],
-      ["Steak", { kind: "new", slot: 1 }],
-    ]);
+    expect(retainedCandidate(el)?.lines.map((line) => [line.product.name, line.place])).toEqual(
+      placements,
+    );
   });
 
   it("finds the bill's candidate after relocation without applying its old party or expectation", async () => {
