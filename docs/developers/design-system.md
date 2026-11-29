@@ -1417,14 +1417,13 @@ panel. Guards: `widgets/menu-switcher.test.ts`, `widgets/menu-switcher.a11y.test
 rather than the outlined `wt-input`'s page colour. Last added's label and name sit together in a
 44 px tap area, the name at `--wt-font-size-lg` bold, and the foot's bar pads 10 12 22 so Order
 spans it. Side by side, a table draws no Last added and no bar under the menu; the Counter keeps
-its Last added. Showing Order scrolls the New order's last row clear of the bar stuck at the foot (a handheld's
-dock, otherwise the draft bar), as far as the switch can rise to the top. Side by side, the service
+its Last added. Showing Order scrolls the New order's last row clear of the dock stuck at the foot, as far as the
+order's top can rise to the top. Side by side, the service
 lines keep `--wt-space-2` above the menu box. A weighed dish's
 row sits just above its keypad, so the keypad's top falls between rows. On a phone too short for
 that row and the whole keypad, the keypad is shortened to keep the row whole, and scrolls within
-itself. Only Order draws the Menu / Order switch (`[data-view-switch]`, a group
-named "Menu or order" of two `aria-pressed` buttons); Order's button carries the New order's item
-count after a " · " hidden from screen readers. The sheet's foot holds Last added above an Order
+itself. No Menu / Order switch is drawn: Order's foot holds **Menu**, which raises the sheet, and
+the sheet's foot leads back to Order. The sheet's foot holds Last added above an Order
 button (`[data-menu-foot]`) that reads "Order" alone while the New order is empty and otherwise adds
 `table.menu_foot_new`, such as **Order 4 new · +€16.50**: the item count, and how much the bill's
 total rises with the New order (`newOrderRise`). It shows the count alone
@@ -1434,7 +1433,7 @@ hides its foot. A table opens
 on Order when the bill on screen has sent lines and on Menu otherwise; a bill switch shows Menu;
 narrowing back from side by side shows Order if Order was showing before the widening, and Menu otherwise. Apart from the scroll that showing Order makes (above), the basket scrolls to a dish only when it is added while Order shows
 (`revealAdded`), and one added on Menu counts as seen. When showing Order hides the control that
-showed it, such as the sheet's Order foot, focus moves to the switch's Order button; showing Menu
+showed it, such as the sheet's Order foot, focus moves to the order's heading; showing Menu
 focuses the sheet. The menu's tiles take `inOrder`, a map
 from product id to items, every variant and choice of a product counted together, and draw the
 number with the words for screen readers. The screen passes the map at every width, side by side
@@ -1451,8 +1450,8 @@ text keeps more room. Where that leaves the first line empty or puts a line unde
 `both`, whichever first keeps the name on its first line and clear of the number. The name can
 wrap differently once the first one is added, and the tile keeps its height: 76 px below a 720 px
 viewport and 84 px from it, at the default text size.
-Every count comes from `apps/till/src/state/new-order-count.ts`: `newOrderItems` (the switch and
-the sheet's Order foot) and `newOrderByProduct` (the tiles). A counted line
+Every count comes from `apps/till/src/state/new-order-count.ts`: `newOrderItems` (the sheet's
+Order foot) and `newOrderByProduct` (the tiles). A counted line
 contributes its quantity, and a measured line contributes one item. Guards: `till-table-order-screen.view-switch.test.ts`,
 `till-table-order-screen.menu-sheet.test.ts`, the "a tile's number in the New order" cases in
 `widgets/menu-browser.test.ts`, `apps/till/src/widgets/menu-tiles.test.ts` and
