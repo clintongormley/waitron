@@ -204,6 +204,7 @@ interface ReadyBill {
   received: PaymentRow[];
   advancePayments: Set<string>;
   credits: AdvanceCredit[];
+  crediting: boolean;
   ownReceived: PaymentRow[];
   held: PaymentMoney[];
   figures: BillFigures;
@@ -273,7 +274,7 @@ async function readyToIssue(
     throw new AppError("advance.correction_open", { workingOrderId, ...correcting });
   }
   return {
-    ready: { order, received, advancePayments, credits, ownReceived, held, figures },
+    ready: { order, received, advancePayments, credits, crediting, ownReceived, held, figures },
   };
 }
 
@@ -310,7 +311,8 @@ async function issueOrSettleWhenFullyPaid(
     readBillFigures(tx, workingOrderId, advances, options.pricedMeal),
   );
   if (!("ready" in found)) return found.outcome;
-  const { order, received, advancePayments, credits, ownReceived, held, figures } = found.ready;
+  const { order, received, advancePayments, credits, crediting, ownReceived, held, figures } =
+    found.ready;
   const { issued } = figures;
   const zero = compareDecimal(figures.due, ZERO) === 0;
   const holding = held.filter(receivedHoldsMoney);

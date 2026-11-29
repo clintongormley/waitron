@@ -3078,8 +3078,16 @@ for (const locale of ["en", "es"] as const) {
         warningParties.columns.findIndex((column) => column.name === "bill_requested_at") + 1,
         0,
         { name: "no_order_snoozed_until", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+        { name: "quiet_activity_at", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+        { name: "quiet_settled_at", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+        { name: "quiet_snoozed_until", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
       );
-      for (const party of Object.values(warningParties.rows)) party.no_order_snoozed_until = null;
+      for (const party of Object.values(warningParties.rows)) {
+        party.no_order_snoozed_until = null;
+        party.quiet_activity_at = null;
+        party.quiet_settled_at = null;
+        party.quiet_snoozed_until = null;
+      }
 
       const staffMenuFold = {
         from: "menu_period_staff_menus",

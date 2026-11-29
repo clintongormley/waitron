@@ -168,6 +168,7 @@ export const warningCardStyles = css`
     .step-card [data-warning-kind="quiet_table"] .step-name {
       flex-direction: column;
       align-items: flex-start;
+      font-weight: var(--wt-font-weight-bold);
     }
 
     .step-card [data-warning-kind="quiet_table"] .step-separator {
