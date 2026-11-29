@@ -58,8 +58,8 @@ export function chosenDelivery(
 }
 
 /** `request` with the way for its corrective full invoice: staff's choice, or the way the form
- * shows marked `byDefault` when they kept it, so the box refuses it if that is no longer its
- * default. Nothing when the form shows no way, or hides its address. */
+ * shows marked `byDefault` when they kept it. Nothing when the form shows no way, or hides its
+ * address. */
 export function withCorrective<T extends object>(
   request: T,
   choice: CorrectiveChoice | undefined,

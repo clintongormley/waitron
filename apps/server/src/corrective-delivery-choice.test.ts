@@ -737,6 +737,26 @@ async function tillsMayNotPrint() {
   return giveBack;
 }
 
+/** Takes the first till's receipt printer off its profile's invoice list until the test ends. */
+async function receiptOffTheList() {
+  const [device] = await venue.db
+    .select({ profileId: devices.deviceProfileId })
+    .from(devices)
+    .where(eq(devices.id, venue.deviceId));
+  await inTx(venue, (tx) =>
+    setPrinterListsForTest(tx, device!.profileId, {
+      invoice: { ids: [officeId], defaultId: null },
+    }),
+  );
+  onTestFinished(async () => {
+    await inTx(venue, (tx) =>
+      setPrinterListsForTest(tx, device!.profileId, {
+        invoice: { ids: [officeId, receiptPrinterId()], defaultId: null },
+      }),
+    );
+  });
+}
+
 /** Takes Office off the till profile's invoice list until the test ends. */
 async function officeOffTheList() {
   const [device] = await venue.db
@@ -1163,7 +1183,7 @@ describe("a give-back refuses a corrective way that is no longer there, before a
   });
 });
 
-describe("a press keeping the way the window showed is refused when that way is no longer the one it would show, before anything is written", () => {
+describe("a press keeping the way the window showed is refused when this till is no longer offered it, before anything is written", () => {
   const ORIGINAL = "accounts@harbour.example";
 
   it("refuses the shown email once this box can no longer send it, though the press names it", async () => {
@@ -1205,26 +1225,14 @@ describe("a press keeping the way the window showed is refused when that way is 
     expect(await writtenOn(saleId)).toEqual(NOTHING);
   });
 
-  it("refuses an offered printer marked as kept when the window would show another", async () => {
-    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    const answer = await give(saleId, {
-      ...(await pressBody(saleId)),
-      correctiveDelivery: { medium: "print", printerId: officeId, byDefault: true },
-    });
-    expect(answer.status, JSON.stringify(answer.json)).toBe(409);
-    expect(answer.json).toEqual({
-      code: "invoice_delivery.printer_invalid",
-      params: { field: "correctiveDelivery.printerId" },
-    });
-    expect(await writtenOn(saleId)).toEqual(NOTHING);
-  });
-
-  it("refuses an address marked as kept when the window would show another", async () => {
+  it("refuses the shown email on a till that may not print receipts, as it refuses a chosen email there", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     await delivered(saleId, { medium: "email", recipient: ORIGINAL });
+    const body = await pressBody(saleId);
+    await tillsMayNotPrint();
     const answer = await give(saleId, {
-      ...(await pressBody(saleId)),
-      correctiveDelivery: { medium: "email", recipient: "ana@example.com", byDefault: true },
+      ...body,
+      correctiveDelivery: { medium: "email", recipient: ORIGINAL, byDefault: true },
     });
     expect(answer.status, JSON.stringify(answer.json)).toBe(409);
     expect(answer.json).toEqual({
@@ -1250,7 +1258,7 @@ describe("a press keeping the way the window showed is refused when that way is 
   });
 });
 
-describe("a press keeping the way the window showed, while it is still that way, stores and sends it", () => {
+describe("a press keeping the way the window showed, while this till is still offered it, stores and sends it", () => {
   const ORIGINAL = "accounts@harbour.example";
 
   it("emails it to the shown address, stores it as kept, and answers the same press sent again", async () => {
@@ -1315,6 +1323,72 @@ describe("a press keeping the way the window showed, while it is still that way,
       expect(await mailUntilEnded(await onlyDeliveryOf(r1), "sent")).toBe("sent");
     },
   );
+
+  it("prints it on an offered printer marked as kept though the window would now show another", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const kept = { medium: "print" as const, printerId: officeId, byDefault: true as const };
+    const answer = await give(saleId, await pressBody(saleId, { correctiveDelivery: kept }));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await storedChoiceOf(saleId)).toEqual([kept]);
+    expect(await deliveriesOf(await filedR1(answer))).toEqual([
+      { medium: "a4", recipient: null, printerId: officeId },
+    ]);
+  });
+
+  it("emails it to an address marked as kept though the window would now show another", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: ORIGINAL });
+    const kept = {
+      medium: "email" as const,
+      recipient: "ana@example.com",
+      byDefault: true as const,
+    };
+    const answer = await give(saleId, await pressBody(saleId, { correctiveDelivery: kept }));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await storedChoiceOf(saleId)).toEqual([kept]);
+    expect(await deliveriesOf(await filedR1(answer))).toEqual([
+      { medium: "email", recipient: "ana@example.com", printerId: null },
+    ]);
+  });
+
+  it("prints it on the shown receipt printer when the window could not read email and the press can", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: ORIGINAL });
+    const brokenMail = venue.appWith({
+      invoiceEmailAvailable: () => Promise.reject(new Error("email settings unreadable")),
+    });
+    const shown = await preview(saleId, ask("goodwill", "10.00"), brokenMail);
+    expect((shown.json.corrective as { default: unknown }).default).toMatchObject({
+      medium: "receipt",
+      printerId: receiptPrinterId(),
+    });
+    const kept = {
+      medium: "print" as const,
+      printerId: receiptPrinterId(),
+      byDefault: true as const,
+    };
+    const answer = await give(saleId, await pressBody(saleId, { correctiveDelivery: kept }));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await storedChoiceOf(saleId)).toEqual([kept]);
+    expect(await jobsOf(await filedR1(answer))).toEqual([
+      { printerId: receiptPrinterId(), kind: "document" },
+    ]);
+  });
+
+  it("prints it on the shown receipt printer though this till's invoice list leaves it out", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await receiptOffTheList();
+    const kept = {
+      medium: "print" as const,
+      printerId: receiptPrinterId(),
+      byDefault: true as const,
+    };
+    const answer = await give(saleId, await pressBody(saleId, { correctiveDelivery: kept }));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await jobsOf(await filedR1(answer))).toEqual([
+      { printerId: receiptPrinterId(), kind: "document" },
+    ]);
+  });
 
   it("refuses a resend keeping the shown way when the press chose that way, as a reused submission", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });

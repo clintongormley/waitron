@@ -347,8 +347,9 @@ function refuseWay(given: CorrectiveDelivery): never {
 }
 
 /** Refuses `chosen` unless `device` is offered it now for a corrective whose email contact
- * `contactSaleId` gives; one marked `byDefault`, unless it is the way the give-back form on `cfg`'s
- * device would show now for the corrective of `contactSaleId`. */
+ * `contactSaleId` gives. A printer marked `byDefault` is also taken when it is the one the
+ * give-back form on `cfg`'s device would show now: a device's receipt printer need not be on its
+ * profile's invoice list. */
 export async function checkCorrectiveDelivery(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
@@ -357,20 +358,20 @@ export async function checkCorrectiveDelivery(
   contactSaleId: string,
   chosen: CorrectiveDelivery,
 ): Promise<void> {
-  if (chosen.byDefault === true) {
-    const shown = await readShownCorrectiveDelivery(tx, deps, cfg, contactSaleId);
-    if (shown === null || !sameWay(shown, chosen)) refuseWay(chosen);
-    return;
-  }
   const offers = await readCorrectiveOffers(tx, device, () =>
     readEmailNow(tx, deps, contactSaleId),
   );
   if (
     chosen.medium === "email"
-      ? !offers.emailAvailable
-      : !offers.printers.some((printer) => printer.id === chosen.printerId)
+      ? offers.emailAvailable
+      : offers.printers.some((printer) => printer.id === chosen.printerId)
   )
-    refuseWay(chosen);
+    return;
+  if (chosen.byDefault === true && chosen.medium === "print") {
+    const shown = await readShownCorrectiveDelivery(tx, deps, cfg, contactSaleId);
+    if (shown !== null && sameWay(shown, chosen)) return;
+  }
+  refuseWay(chosen);
 }
 
 /** The receipt path's printer lookup, answering `printer` for the receipt printer. */

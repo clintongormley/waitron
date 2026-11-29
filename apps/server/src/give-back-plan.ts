@@ -303,8 +303,7 @@ export async function planWithRights(
   if (correction !== undefined) parts.push(correction);
 
   const filesFullCorrective = correction !== undefined && facts.fullInvoice;
-  // Checked before anything is written: a way no longer offered, or a kept way that is no longer
-  // the form's, refuses the press.
+  // Checked before anything is written: a way this device is no longer offered refuses the press.
   if (request.correctiveDelivery !== undefined) {
     if (!filesFullCorrective || device === null) throw invalid("correctiveDelivery");
     await checkCorrectiveDelivery(tx, deps, cfg, device, saleId, request.correctiveDelivery);
