@@ -1436,10 +1436,16 @@ case opens a real table.
 panel drawn by `renderDishOptionsPanel` (`apps/till/src/widgets/dish-options-panel.ts`), its groups
 by `apps/till/src/widgets/dish-choice-groups.ts`. Opening a row from the basket (Options, Note,
 holding it, Last added) draws the same panel with the row's answers picked: the note field is always
-shown, and under it the row's amount field (a weighed dish, or a count that is not whole), course,
-flag, routing and station tools and declarations, one `--wt-space-3` gap apart; the foot's stepper never tops out below the row's
-own count, and its button reads “Save · €21.50” (plain “Save” at zero or while the amount cannot be
-read), disabled until something changes. A row that can no longer change (sent, or read-only) shows
+shown, and under it the row's amount field (labelled “Amount”, its unit inside the field, for a
+weighed dish or a count that is not whole), course (labelled “Course”), flag, routing and station
+tools and declarations, one `--wt-space-3` gap apart. A flagged row's Remove and Keep sit under one
+line: ⚠, the badge the order row shows, then, for a sold-out dish, “Bravas sold out after it was
+added.”, and “Remove takes it off this order; Keep leaves it on until it can be sent.”; Remove's text
+is `--wt-color-danger`. The foot's stepper never tops out below the row's
+own count, and its button reads “Save · €21.50” (plain “Save” at zero, while the amount cannot be
+read, or on a row the box prices inside a set menu), disabled until something changes. On that
+set-menu row the subtitle is what the row adds to the bill, as the order row shows it (“+€5.00”), or
+nothing when it adds nothing. A row that can no longer change (sent, or read-only) shows
 what it holds under × alone (its quantity named, a weighed amount with its unit), with no note
 field and no foot. A sent dish's change window holds the picker `inline`: the same groups, flush
 with its count field, one tile to a row because the window is too narrow for two, with no top bar
