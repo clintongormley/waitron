@@ -369,10 +369,11 @@ built: the till cannot know it is true (the watcher, 2026-11-29 17:31); today's 
 `InvoiceCorrectionView.corrective` field. Task 19: an R1 in Find a bill takes the full invoice's delivery
 block and print choices (`deliversAsFullInvoice` in `screens/ticket-delivery.ts`), email included, in
 place of PR 4a's Reprint, and its block says "Corrective invoice"; the guides, the dashboard's
-corrective alerts and the backlog say so. When no original has completed, nothing is printing or
-sending it, and no **Retry original** can reach a printer, its **Receipt** choice prints that
-original on the receipt printer through the reprint route PR 4a's Reprint used, so a till with no
-office printer and no email still has a way to give it to the customer._
+corrective alerts and the backlog say so. When no original has completed and nothing is printing or
+sending it, its **Receipt** choice prints that original on the receipt printer through the reprint
+route PR 4a's Reprint used; after a failed receipt print, only once **Retry original** can no longer
+reach that printer because it was taken off the till's list or deleted. So a till with no office
+printer and no email still has a way to give it to the customer._
 
 ## True size
 
