@@ -848,6 +848,7 @@ export const en = {
     "No size matches the active allergen filter. Cancel to change the filter.",
   "modifier.remove_extras_question": "These extras do not match the allergen filter. Remove them?",
   "modifier.remove_extras_continue": "Remove extras and continue",
+  "modifier.remove_extras_dont_add": "Don't add {dish}",
   "modifier.selection_changed":
     "A selected extra is no longer available. Cancel and reopen the product to choose again.",
   "modifier.selected_total": "Selected",
@@ -857,6 +858,7 @@ export const en = {
   "modifier.rule_one": "Choose one",
   "modifier.rule_optional": "Optional",
   "modifier.rule_up_to": "Choose up to {n}",
+  "modifier.rule_up_to_one": "Choose up to one",
   "modifier.rule_exactly": "Choose {n}",
   "modifier.rule_at_least": "Choose at least {n}",
   "modifier.rule_between": "Choose {min} to {max}",
@@ -3597,6 +3599,7 @@ export const es: Record<StringKey, string> = {
   "modifier.remove_extras_question":
     "Estos extras no cumplen el filtro de alérgenos. ¿Quieres quitarlos?",
   "modifier.remove_extras_continue": "Quitar extras y continuar",
+  "modifier.remove_extras_dont_add": "No añadir {dish}",
   "modifier.selection_changed":
     "Un extra seleccionado ya no está disponible. Cancela y vuelve a abrir el producto para elegir de nuevo.",
   "modifier.selected_total": "Seleccionados",
@@ -3605,6 +3608,7 @@ export const es: Record<StringKey, string> = {
   "modifier.rule_one": "Elige uno",
   "modifier.rule_optional": "Opcional",
   "modifier.rule_up_to": "Elige hasta {n}",
+  "modifier.rule_up_to_one": "Elige hasta uno",
   "modifier.rule_exactly": "Elige {n}",
   "modifier.rule_at_least": "Elige al menos {n}",
   "modifier.rule_between": "Elige de {min} a {max}",

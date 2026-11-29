@@ -24,7 +24,13 @@ import type {
 import type { OptionSelection, OptionSnapshot } from "@waitron/shared";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { extraGross, lineGross, offeredListsOf, productAsVariant } from "../state/order-line.js";
+import {
+  extraGross,
+  lineGross,
+  offeredListsOf,
+  productAsVariant,
+  quantityLabel,
+} from "../state/order-line.js";
 import { optionSnapshotOf } from "../state/held-options.js";
 import { sameExtraSelections } from "../state/held-extras.js";
 import {
@@ -119,6 +125,27 @@ export class TillModifierPicker extends LitElement {
       }
       wt-combobox[name="course"] {
         --wt-field-height: max(var(--wt-tap-min), var(--wt-line-course-field-height));
+      }
+      /* The same warning box the pay screen draws round a refusal's reason. */
+      .allergen-removal {
+        --wt-removal-action-height: calc(var(--wt-tap-min) + var(--wt-space-2));
+        margin-block: var(--wt-space-3);
+        padding: var(--wt-space-3);
+        border: var(--wt-field-line-width) solid var(--wt-color-warning);
+        border-radius: var(--wt-radius-md);
+        background: var(--wt-color-surface);
+      }
+      .allergen-removal p {
+        margin: 0 0 var(--wt-space-2);
+      }
+      .allergen-removal-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--wt-space-2);
+      }
+      .allergen-removal-actions wt-button {
+        --wt-tap-min: var(--wt-removal-action-height);
+        --wt-action-font-size: var(--wt-font-size-lg);
       }
       h3 {
         margin: var(--wt-space-3) 0 var(--wt-space-2);
@@ -936,7 +963,9 @@ export class TillModifierPicker extends LitElement {
       heading: productName(this.product),
       subtitle: this.setMenuDish
         ? setMenuDishSubtitle(this.product)
-        : productTilePrice(this.product),
+        : soldByTheUnit(this.product)
+          ? productTilePrice(this.product)
+          : `${quantityLabel(this.#previewLine())} · ${productTilePrice(this.product)}`,
       beforeClose: this.#leave ? this.#beforeClose : undefined,
       onBack: (event) => this.#cancel(event, "navigation"),
       onClosed: (event) => this.#closed(event),
@@ -1234,22 +1263,25 @@ export class TillModifierPicker extends LitElement {
       <ul>
         ${this.removedDefaults.map((name) => html`<li>${name}</li>`)}
       </ul>
-      <wt-button
-        class="remove-extras"
-        variant="primary"
-        @click=${(event: Event) => {
-          event.stopPropagation();
-          for (const pick of this.#filteredPicks()) this.#setCount(pick.listId, pick.productId, 0);
-          this.removedDefaults = [];
-        }}
-        >${t("modifier.remove_extras_continue")}</wt-button
-      >
-      <wt-button
-        class="cancel-removal"
-        variant="secondary"
-        @click=${(event: Event) => this.#cancel(event)}
-        >${t("action.cancel")}</wt-button
-      >
+      <div class="allergen-removal-actions">
+        <wt-button
+          class="remove-extras"
+          variant="primary"
+          @click=${(event: Event) => {
+            event.stopPropagation();
+            for (const pick of this.#filteredPicks())
+              this.#setCount(pick.listId, pick.productId, 0);
+            this.removedDefaults = [];
+          }}
+          >${t("modifier.remove_extras_continue")}</wt-button
+        >
+        <wt-button
+          class="cancel-removal"
+          variant="secondary"
+          @click=${(event: Event) => this.#cancel(event)}
+          >${fill(t("modifier.remove_extras_dont_add"), { dish: productName(this.product) })}</wt-button
+        >
+      </div>
     </div>`;
   }
 

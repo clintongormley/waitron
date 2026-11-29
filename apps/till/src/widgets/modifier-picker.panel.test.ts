@@ -178,6 +178,28 @@ describe("the dish options panel while adding", () => {
     );
   });
 
+  it.each([
+    ["en-GB", "0.350 kg · €16.50/kg"],
+    ["es-ES", "0,350 kg · 16,50\u00a0€/kg"],
+  ])(
+    "subtitles a weighed dish in %s with its weight, then its price a kilo",
+    async (locale, shown) => {
+      setLocale(locale);
+      const { el: picker } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+        product: {
+          ...sirloin,
+          id: "hake",
+          name: "Hake",
+          pricingUnit: "weight",
+          unitPrice: "16.50",
+        },
+        quantity: "0.350",
+      });
+      await picker.updateComplete;
+      expect(picker.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe(shown);
+    },
+  );
+
   it("opens Sirloin with Medium chosen and Add usable, so one tap adds one Medium Sirloin", async () => {
     const store = new WorkingOrderStore();
     const menu: TillZoneMenu = {
@@ -351,7 +373,7 @@ describe("the dish options panel while adding", () => {
     expect(names).toEqual([
       `${t("modifier.variant")}, ${t("modifier.rule_one")}`,
       `Doneness, ${t("modifier.rule_one")}`,
-      `Sauce, ${fill(t("modifier.rule_up_to"), { n: "1" })}`,
+      `Sauce, ${t("modifier.rule_up_to_one")}`,
       `Side, ${fill(t("modifier.rule_up_to"), { n: "2" })}`,
     ]);
     expect(picker.shadowRoot!.querySelector("fieldset")).toBeNull();

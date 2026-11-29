@@ -116,7 +116,7 @@ it("names each group by its heading and rule", async () => {
   const panel = page.elementLocator(el);
   for (const name of [
     `Doneness, ${t("modifier.rule_one")}`,
-    `Sauce, ${t("modifier.rule_up_to").replace("{n}", "1")}`,
+    `Sauce, ${t("modifier.rule_up_to_one")}`,
     `Side, ${t("modifier.rule_up_to").replace("{n}", "2")}`,
     `Cheese, ${t("modifier.rule_optional")}`,
   ])

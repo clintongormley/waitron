@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget, expectNoA11yViolations } from "./test-helpers.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { EMPTY_MENU_FILTERS } from "../menu-filter.js";
 import type { OfferedExtraItem } from "../api/client.js";
 import type { TillProduct } from "../api/menu-api.js";
@@ -118,6 +118,49 @@ it("cancels the default-removal question without adding a dish", async () => {
   );
   await cancelled;
   expect(confirm).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["en-GB", "Don't add Salad"],
+  ["es-ES", undefined],
+])(
+  "the question's way out says, in %s, that it closes without adding the dish",
+  async (locale, label) => {
+    setLocale(locale);
+    const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+      product: dish(),
+      filters: noNuts,
+    });
+    const out = el.shadowRoot!.querySelector<HTMLElement>(".allergen-removal .cancel-removal")!;
+    expect(out.textContent!.trim()).toBe(
+      label ?? fill(t("modifier.remove_extras_dont_add"), { dish: "Salad" }),
+    );
+    expect(out.textContent).not.toBe(t("action.cancel"));
+    const confirm = vi.fn();
+    const cancelled = new Promise((resolve) =>
+      el.addEventListener("wt-modifier-cancel", resolve, { once: true }),
+    );
+    el.addEventListener("wt-modifier-confirm", confirm);
+    await userEvent.click(out);
+    await cancelled;
+    expect(confirm).not.toHaveBeenCalled();
+  },
+);
+
+it("draws the question in a warning box, its two buttons 52 tall as the foot's Add", async () => {
+  const { el, host } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+    product: dish(),
+    filters: noNuts,
+  });
+  host.style.setProperty("--wt-color-warning", "rgb(138, 83, 1)");
+  const removal = el.shadowRoot!.querySelector<HTMLElement>(".allergen-removal")!;
+  const drawn = getComputedStyle(removal);
+  expect(drawn.borderTopStyle).toBe("solid");
+  expect(drawn.borderTopColor).toBe("rgb(138, 83, 1)");
+  for (const choice of removal.querySelectorAll("wt-button")) {
+    const face = choice.shadowRoot!.querySelector("button")!;
+    expect(face.getBoundingClientRect().height, choice.className).toBeCloseTo(52, 0);
+  }
 });
 
 it("omits incompatible optional and unknown choices without asking when none were defaults", async () => {

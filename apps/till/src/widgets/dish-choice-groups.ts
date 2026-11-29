@@ -1,8 +1,8 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-stepper.js";
-import { currentContentLanguages, formatDecimalInput } from "@waitron/ui";
-import { decimal, formatMoney, toScale } from "@waitron/shared";
+import { currentContentLanguages, formatDecimalInput, visuallyHiddenStyles } from "@waitron/ui";
+import { compareDecimal, decimal, formatMoney, toScale } from "@waitron/shared";
 import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { choiceRule, type ChoiceRuleSource } from "../state/choice-rule.js";
@@ -52,13 +52,26 @@ export const dishChoiceGroupStyles = css`
   }
 
   .choice-tiles wt-choice-tile::part(hint) {
+    font-size: var(--wt-font-size-sm);
     white-space: nowrap;
   }
 
-  /* As the frame draws it, only a chosen tile carries a check, so an unchosen tile's price sits at
-     its end. */
+  /* A tile takes its row's height, and picking it moves nothing: a tile without a price keeps its
+     check's room at its end whether chosen or not, as the frame draws it; a priced tile's check sits
+     in its top end corner, so the price still ends at the tile's end. */
+  .choice-tiles wt-choice-tile::part(button) {
+    position: relative;
+    block-size: 100%;
+  }
+
   .choice-tiles wt-choice-tile:not(.chosen)::part(check) {
-    display: none;
+    visibility: hidden;
+  }
+
+  .choice-tiles wt-choice-tile.priced::part(check) {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
   }
 
   .choice-detail {
@@ -66,6 +79,10 @@ export const dishChoiceGroupStyles = css`
     flex-wrap: wrap;
     align-items: center;
     gap: var(--wt-space-1) var(--wt-space-2);
+  }
+
+  .choice-detail .single-piece {
+    ${visuallyHiddenStyles}
   }
 
   .choice-detail .allergen-chip {
@@ -101,6 +118,10 @@ export const dishChoiceGroupStyles = css`
     background: var(--wt-color-surface-lifted);
   }
 
+  .counted-choice.chosen .counted-choice-name {
+    font-weight: var(--wt-font-weight-bold);
+  }
+
   .counted-choice-label {
     display: flex;
     flex: 1;
@@ -109,7 +130,7 @@ export const dishChoiceGroupStyles = css`
   }
 
   .counted-choice-name {
-    font-weight: var(--wt-font-weight-bold);
+    font-weight: var(--wt-font-weight-medium);
     overflow-wrap: break-word;
     contain: inline-size;
   }
@@ -124,10 +145,14 @@ export const dishChoiceGroupStyles = css`
   }
 
   .counted-choice-hint {
-    font-size: var(--wt-font-size-md);
+    font-size: var(--wt-font-size-sm);
     white-space: nowrap;
   }
 `;
+
+function tileClass(chosen: boolean, priced: boolean): string {
+  return [chosen ? "chosen" : "", priced ? "priced" : ""].filter(Boolean).join(" ");
+}
 
 function renderGroup(name: string, source: ChoiceRuleSource, choices: unknown): TemplateResult {
   const rule = choiceRule(source);
@@ -162,7 +187,8 @@ export function renderVariantChoices(props: {
           id="variant-${variant.id}"
           .label=${variant.name}
           .hint=${formatMoney(variant.unitPrice, currentLocale())}
-          class=${props.selectedId === variant.id ? "chosen" : ""}
+          class=${tileClass(props.selectedId === variant.id, true)}
+          label-weight="medium"
           .selected=${props.selectedId === variant.id}
           .disabled=${!variant.available}
           @click=${() => props.onPick(variant.id)}
@@ -188,7 +214,8 @@ export function renderOptionChoices(props: {
           (label) =>
             html`<wt-choice-tile
               id="label-${list.id}-${label.id}"
-              class=${props.selectedId === label.id ? "chosen" : ""}
+              class=${tileClass(props.selectedId === label.id, false)}
+              label-weight="medium"
               .label=${label.name}
               .selected=${props.selectedId === label.id}
               @click=${() => props.onPick(label.id)}
@@ -204,6 +231,19 @@ function extraPortion(item: OfferedExtraItem): string {
   const amount = formatDecimalInput(toScale(decimal(item.portion), places), currentLocale());
   const unit = unitPresentation(item.unit, currentLocale(), currentContentLanguages()).abbreviation;
   return `${amount}${unit ? ` ${unit}` : ""}`;
+}
+
+/** One of something counted whole tells the waiter nothing, so it is not drawn; it is still read out. */
+function singlePiece(item: OfferedExtraItem): boolean {
+  const { portion, unit } = item;
+  return (
+    portion !== undefined &&
+    unit !== undefined &&
+    compareDecimal(decimal(portion), decimal("1")) === 0 &&
+    unit.precision === 0 &&
+    unit.measure !== true &&
+    unit.hardwareUnit === null
+  );
 }
 
 /** The staff name with the amount one pick supplies, as the order line will show it. */
@@ -228,8 +268,9 @@ function extraDetail(list: OfferedExtrasList, item: OfferedExtraItem) {
     `${test}-diet`,
   );
   if (portion === "" && marks === nothing) return nothing;
+  const portionClass = singlePiece(item) ? "choice-portion single-piece" : "choice-portion";
   return html`<span slot="detail" class="choice-detail"
-    >${portion === "" ? nothing : html`<span class="choice-portion">${portion}</span>`}${marks}</span
+    >${portion === "" ? nothing : html`<span class=${portionClass}>${portion}</span>`}${marks}</span
   >`;
 }
 
@@ -254,11 +295,13 @@ export function renderExtraChoices(props: {
       const id = `pick-${list.id}-${item.productId}`;
       if (item.maxQuantity === 1) {
         const picked = count >= 1;
+        const hint = extraHint(item);
         return html`<wt-choice-tile
           id=${id}
-          class=${picked ? "chosen" : ""}
+          class=${tileClass(picked, hint !== "")}
+          label-weight="medium"
           .label=${item.name}
-          .hint=${extraHint(item)}
+          .hint=${hint}
           .selected=${picked}
           .disabled=${!picked && props.atListMax && list.maxPicks !== 1}
           @click=${() => props.onToggle(item.productId, !picked)}

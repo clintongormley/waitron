@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, type TemplateResult } from "lit";
+import { page } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import type { WtChoiceTile, WtStepper } from "@waitron/ui";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { allergenName } from "../i18n/allergen-names.js";
 import type { OfferedExtraItem, OfferedExtrasList, OfferedOptionsList } from "../api/client.js";
 import {
+  dishChoiceGroupStyles,
   renderExtraChoices,
   renderOptionChoices,
   renderVariantChoices,
@@ -200,6 +202,53 @@ describe("an extras group", () => {
     const plain = tile(host, "pick-sides-chips").querySelector('[slot="detail"]')!;
     expect(plain.textContent!.trim()).toBe("1 ea");
     expect(plain.querySelector('[data-test="pick-sides-chips-allergens"]')).toBeNull();
+  });
+
+  it("draws an extra's amount only when it is not a single piece, keeping it in the tile's name", async () => {
+    const grams = {
+      id: "g",
+      staffName: "Grams",
+      staffAbbreviation: "g",
+      name: { en: "Grams" },
+      abbreviation: { en: "g" },
+      precision: 0,
+      hardwareUnit: null,
+      measure: true,
+    } as OfferedExtraItem["unit"];
+    const outer = document.createElement("div");
+    document.body.append(outer);
+    hosts.push(outer);
+    const root = outer.attachShadow({ mode: "open" });
+    root.adoptedStyleSheets = [dishChoiceGroupStyles.styleSheet!];
+    const host = document.createElement("div");
+    root.append(host);
+    render(
+      renderExtraChoices(
+        extrasProps(
+          sides([
+            item("chips", "0.00"),
+            item("prawns", "3.00", { portion: "2" }),
+            item("ham", "4.00", { portion: "200", unit: grams }),
+            item("bread", "0.80", { maxQuantity: 3 }),
+          ]),
+        ),
+      ),
+      host,
+    );
+    await Promise.all(
+      [...host.querySelectorAll<WtChoiceTile>("wt-choice-tile")].map((el) => el.updateComplete),
+    );
+    const portion = (id: string) => host.querySelector<HTMLElement>(`#${id} .choice-portion`)!;
+    const shown = (element: HTMLElement) => element.getBoundingClientRect().width > 1;
+    expect(portion("pick-sides-chips").textContent!.trim()).toBe("1 ea");
+    expect(shown(portion("pick-sides-chips"))).toBe(false);
+    expect(shown(portion("pick-sides-bread"))).toBe(false);
+    expect(portion("pick-sides-prawns").textContent!.trim()).toBe("2 ea");
+    expect(shown(portion("pick-sides-prawns"))).toBe(true);
+    expect(portion("pick-sides-ham").textContent!.trim()).toBe("200 g");
+    expect(shown(portion("pick-sides-ham"))).toBe(true);
+    const chips = tile(host, "pick-sides-chips").shadowRoot!.querySelector("button")!;
+    expect(page.getByRole("button", { name: "Chips 1 ea" }).query()).toBe(chips);
   });
 
   it("draws no small line for an extra naming neither an amount nor allergens", async () => {

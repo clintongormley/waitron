@@ -250,3 +250,127 @@ function textIn(element: HTMLElement): Text {
   expect(text?.data.trim()).toBeTruthy();
   return text!;
 }
+
+/** Round 3's design review of 11a's pictures, measured against f 1 at 390 px. */
+describe("the design review's measurements", () => {
+  const token = (el: Element, name: string) => getComputedStyle(el).getPropertyValue(name).trim();
+  const settle = async (el: TillModifierPicker) => {
+    await el.updateComplete;
+    await Promise.all(
+      [
+        ...el.shadowRoot!.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>(
+          "wt-choice-tile",
+        ),
+      ].map((tile) => tile.updateComplete),
+    );
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  };
+  const rect = (element: Element) => {
+    const { left, top, width, height } = box(element);
+    return { left, top, width, height };
+  };
+
+  it("gives every tile in a row the row's height", async () => {
+    const blue = offeredExtra("blue", "Blue cheese and walnut", "2.00", {
+      addAllergens: { milk: {}, nuts: {} },
+    });
+    const el = await mount({
+      ...sirloin,
+      offeredModifiers: [{ ...sauce, items: [offeredExtra("pepper", "Pepper", "2.00"), blue] }],
+    });
+    const pepper = button(el.shadowRoot!.querySelector("#pick-sauce-pepper")!);
+    const tall = button(el.shadowRoot!.querySelector("#pick-sauce-blue")!);
+    expect(box(tall).height).toBeGreaterThan(56);
+    expect(box(pepper).height).toBeCloseTo(box(tall).height, 0);
+  });
+
+  it.each([
+    ["a priced tile with an allergen mark", "#pick-sauce-bearnaise"],
+    ["a priced tile", "#pick-sauce-pepper"],
+    ["a free tile", "#pick-side-chips"],
+    ["an answer", "#label-doneness-rare"],
+  ])(
+    "picking %s keeps its size and its name, price and allergen mark where they were",
+    async (_, id) => {
+      const el = await mount();
+      const tile = el.shadowRoot!.querySelector(id)!;
+      const chip = () => tile.querySelector(".allergen-chip");
+      const hint = () => tile.shadowRoot!.querySelector('[part="hint"]');
+      const before = {
+        tile: rect(button(tile)),
+        label: rect(part(tile, "label")),
+        hint: hint() && rect(hint()!),
+        chip: chip() && rect(chip()!),
+      };
+      button(tile).click();
+      await settle(el);
+      expect((tile as HTMLElement & { selected: boolean }).selected).toBe(true);
+      expect(part(tile, "check").querySelector("wt-icon")).not.toBeNull();
+      expect({
+        tile: rect(button(tile)),
+        label: rect(part(tile, "label")),
+        hint: hint() && rect(hint()!),
+        chip: chip() && rect(chip()!),
+      }).toEqual(before);
+      const check = box(part(tile, "check").querySelector("wt-icon")!);
+      for (const other of [part(tile, "label"), hint(), chip()].filter((x) => x !== null)) {
+        const drawn = box(other);
+        const apart =
+          check.right <= drawn.left ||
+          check.left >= drawn.right ||
+          check.bottom <= drawn.top ||
+          check.top >= drawn.bottom;
+        expect(apart, other.className || other.getAttribute("part")!).toBe(true);
+      }
+    },
+  );
+
+  it("draws a tile's name in the medium weight, bold once picked, and its price small", async () => {
+    const el = await mount();
+    const rare = el.shadowRoot!.querySelector("#label-doneness-rare")!;
+    const medium = el.shadowRoot!.querySelector("#label-doneness-medium")!;
+    expect(getComputedStyle(part(rare, "label")).fontWeight).toBe(
+      token(el, "--wt-font-weight-medium"),
+    );
+    expect(getComputedStyle(part(medium, "label")).fontWeight).toBe(
+      token(el, "--wt-font-weight-bold"),
+    );
+    const pepper = el.shadowRoot!.querySelector("#pick-sauce-pepper")!;
+    expect(getComputedStyle(part(pepper, "hint")).fontSize).toBe("12px");
+  });
+
+  it("draws a counted row's name and price as a tile's", async () => {
+    const el = await mount();
+    const row = el.shadowRoot!.querySelector(".counted-choice")!;
+    expect(row.classList.contains("chosen")).toBe(false);
+    expect(getComputedStyle(row.querySelector(".counted-choice-name")!).fontWeight).toBe(
+      token(el, "--wt-font-weight-medium"),
+    );
+    expect(getComputedStyle(row.querySelector(".counted-choice-hint")!).fontSize).toBe("12px");
+  });
+
+  it("leaves 16 px between the last tiles and the note", async () => {
+    const el = await mount({ ...sirloin, offeredModifiers: [sauce] });
+    const tiles = el.shadowRoot!.querySelectorAll("wt-choice-tile");
+    const last = box(tiles[tiles.length - 1]!);
+    const note = box(el.shadowRoot!.querySelector('wt-input[data-test="line-note"]')!);
+    expect(note.top - last.bottom).toBeCloseTo(16, 0);
+  });
+
+  it("draws the foot as f 1 does: 78 tall, 12 px sides, a 44 stepper centred beside a 52 Add, a soft shadow above", async () => {
+    const el = await mount();
+    const foot = el.shadowRoot!.querySelector(".dish-options-foot")!;
+    const bar = foot.shadowRoot!.querySelector('[part="footer"]')!;
+    const stepper = box(foot.querySelector("wt-stepper")!.shadowRoot!.querySelector(".stepper")!);
+    const add = box(foot.querySelector(".confirm")!);
+    expect(box(bar).height).toBeCloseTo(78, 0);
+    expect(stepper.left - box(bar).left).toBeCloseTo(12, 0);
+    expect(box(bar).right - add.right).toBeCloseTo(12, 0);
+    expect(add.height).toBeCloseTo(52, 0);
+    expect(stepper.height).toBeCloseTo(44, 0);
+    expect(stepper.top + stepper.height / 2).toBeCloseTo(add.top + add.height / 2, 0);
+    expect(add.top - box(bar).top).toBeCloseTo(4, 0);
+    expect(box(bar).bottom - add.bottom).toBeCloseTo(22, 0);
+    expect(getComputedStyle(bar).boxShadow).toMatch(/ 0px -4px 12px 0px$/);
+  });
+});

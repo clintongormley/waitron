@@ -22,7 +22,8 @@ describe("choiceRule", () => {
   it.each([
     [0, null, "en-GB", "Optional"],
     [0, null, "es-ES", "Opcional"],
-    [0, 1, "en-GB", "Choose up to 1"],
+    [0, 1, "en-GB", "Choose up to one"],
+    [0, 1, "es-ES", "Elige hasta uno"],
     [0, 2, "en-GB", "Choose up to 2"],
     [0, 2, "es-ES", "Elige hasta 2"],
     [1, 1, "en-GB", "Choose one"],

@@ -47,21 +47,38 @@ export const dishOptionsPanelStyles = [
     /* An outlined field is --wt-tap-min tall; the frame's note is 52. */
     .dish-options-note {
       display: block;
-      margin: var(--wt-space-3);
+      margin: var(--wt-space-4) var(--wt-space-3) var(--wt-space-3);
       --wt-tap-min: var(--wt-dish-note-height);
     }
 
+    /* Frame f 1's foot: 4 above the buttons, 22 below, 12 at the sides, and a soft shadow above
+       instead of a line, from the shadow colour the menu sheet's edge already uses. */
+    .dish-options-foot {
+      --wt-foot-padding-inline: var(--wt-space-3);
+      --wt-foot-padding-bottom: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
+    }
+
     .dish-options-foot::part(footer) {
+      padding-block-start: var(--wt-space-1);
       border-block-start: 0;
+      box-shadow: 0 calc(-1 * var(--wt-space-1)) var(--wt-space-3)
+        var(--wt-color-menu-sheet-edge-shadow);
+    }
+
+    .dish-options-foot .dish-options-quantity {
+      align-self: center;
     }
 
     .dish-options-foot .confirm {
       flex: 1;
     }
 
-    .dish-options-body > .refusal,
-    .dish-options-body > .allergen-removal {
+    .dish-options-body > .refusal {
       margin-inline: var(--wt-space-4);
+    }
+
+    .dish-options-body > .allergen-removal {
+      margin-inline: var(--wt-space-3);
     }
   `,
 ];
