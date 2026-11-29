@@ -18,6 +18,7 @@ import {
   parties,
   isReceiptPrinter,
   printers,
+  products,
   removeIdFromJson,
   stationPrinterPairs,
   ticketItems,
@@ -66,9 +67,14 @@ async function stationDeleteRules(tx: Transaction, id: string) {
     );
   const places = await readOrderPlaces(tx, [...new Set(preparation.map((row) => row.id))]);
   const unsent = await tx
-    .select({ id: workingOrderLines.id, orderId: workingOrders.id })
+    .select({
+      id: workingOrderLines.id,
+      orderId: workingOrders.id,
+      customItemKey: products.customItemKey,
+    })
     .from(workingOrderLines)
     .innerJoin(workingOrders, eq(workingOrders.id, workingOrderLines.workingOrderId))
+    .leftJoin(products, eq(products.id, workingOrderLines.productId))
     .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
     .where(
       and(
@@ -169,17 +175,20 @@ export async function deleteStation(
       count: Number(refusal.params.count),
     });
   await clearStationDeleteSettings(tx, id);
-  if (unsent.length) {
+  // A custom line keeps its station: cleared, it would mean Nowhere. `fireLines` routes it as
+  // any dish while the station is inactive.
+  const cleared = unsent.filter((row) => row.customItemKey === null);
+  if (cleared.length) {
     await tx
       .update(workingOrderLines)
       .set({ makeAtStationId: null })
       .where(
         inArray(
           workingOrderLines.id,
-          unsent.map((row) => row.id),
+          cleared.map((row) => row.id),
         ),
       );
-    await bumpRevisionKeepingPayment(tx, [...new Set(unsent.map((row) => row.orderId))]);
+    await bumpRevisionKeepingPayment(tx, [...new Set(cleared.map((row) => row.orderId))]);
   }
   if (drafts.length) {
     await tx

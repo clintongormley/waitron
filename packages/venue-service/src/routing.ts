@@ -272,13 +272,34 @@ export function chooseMaker(
   zoneId: string | null,
   moment: RoutingMoment | null,
 ): MakerChoice {
-  const { target, decidedBy } = selectRoutingCell(
+  return chooseFromRow(
     rules,
     { kind: "product", productId: product.routedProductId },
-    zoneId,
     product.categoryId,
-    { periods: moment?.periods },
+    zoneId,
+    moment,
   );
+}
+
+/** As {@link chooseMaker} answers a product with no category and no routing row of its own. */
+export function chooseUncategorisedMaker(
+  rules: RoutingRules,
+  zoneId: string | null,
+  moment: RoutingMoment | null,
+): MakerChoice {
+  return chooseFromRow(rules, { kind: "no_category" }, null, zoneId, moment);
+}
+
+function chooseFromRow(
+  rules: RoutingRules,
+  row: RoutingRow,
+  categoryId: string | null,
+  zoneId: string | null,
+  moment: RoutingMoment | null,
+): MakerChoice {
+  const { target, decidedBy } = selectRoutingCell(rules, row, zoneId, categoryId, {
+    periods: moment?.periods,
+  });
   if (target === null || decidedBy === null || decidedBy.kind === "default") {
     return { route: target, decidedBy, fallbacks: [], noReplacement: false };
   }

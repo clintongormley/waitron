@@ -121,13 +121,19 @@ export async function makersByLine(
     lateStationId: string | null;
     menuId: string | null;
     offerDepartmentId: string | null;
+    /** A custom line's `customItemKey` with a `null` `makeAtStationId` is sent Nowhere. */
+    customItemKey?: string | null;
+    makeAtStationId?: string | null;
   }[],
 ): Promise<ReadonlyMap<string, MakerOutcome>> {
   const outcomes = new Map<string, MakerOutcome>();
+  for (const { id, customItemKey, makeAtStationId } of lines)
+    if (customItemKey != null && makeAtStationId === null)
+      outcomes.set(id, { kind: "made", route: { kind: "no_preparation" } });
   if (lines.some(({ lateStationId }) => lateStationId !== null)) {
     const stations = await resolver.stations();
     for (const { id, lateStationId } of lines) {
-      if (lateStationId === null) continue;
+      if (lateStationId === null || outcomes.has(id)) continue;
       const station = stations.get(lateStationId);
       if (station === undefined) continue;
       const stationId = station.open ? lateStationId : station.sendsTo;
@@ -447,9 +453,11 @@ export async function fireLines(
       makeAtStationId: workingOrderLines.makeAtStationId,
       latePeriodId: workingOrderLines.latePeriodId,
       stationActive: kitchenStations.active,
+      customItemKey: products.customItemKey,
     })
     .from(workingOrderLines)
     .leftJoin(kitchenStations, eq(kitchenStations.id, workingOrderLines.makeAtStationId))
+    .leftJoin(products, eq(products.id, workingOrderLines.productId))
     .where(
       inArray(
         workingOrderLines.id,
@@ -793,7 +801,9 @@ export async function stampSent(
 /**
  * The dish lines of an order that have no ticket item and are not yet stamped sent, whose route is
  * `no_preparation`, and that sit in one of `courseIds` (`null` standing for no course) or are named
- * in `lineIds` — or every such line, with `"all"`: the no-preparation lines a send releases.
+ * in `lineIds` — or every such line, with `"all"`: the no-preparation lines a send releases. A line
+ * whose chosen station is active is left out, whatever its route says: that station makes it, as
+ * in `fireLines`.
  */
 export async function heldNoRouteLines(
   tx: Transaction,
@@ -822,9 +832,14 @@ export async function heldNoRouteLines(
       quantity: workingOrderLines.quantity,
       ...lastOrderLineColumns,
       latePeriodId: workingOrderLines.latePeriodId,
+      makeAtStationId: workingOrderLines.makeAtStationId,
+      stationActive: kitchenStations.active,
+      customItemKey: products.customItemKey,
     })
     .from(workingOrderLines)
     .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
+    .leftJoin(products, eq(products.id, workingOrderLines.productId))
+    .leftJoin(kitchenStations, eq(kitchenStations.id, workingOrderLines.makeAtStationId))
     .where(
       and(
         eq(workingOrderLines.workingOrderId, orderId),
@@ -841,10 +856,11 @@ export async function heldNoRouteLines(
     tx,
     candidates.map((line) => line.id),
   );
-  const routes = await makersByLine(await routing(), zoneId, candidates);
+  const unchosen = candidates.filter((line) => line.stationActive !== true);
+  const routes = await makersByLine(await routing(), zoneId, unchosen);
   return {
     zoneId,
-    lines: candidates
+    lines: unchosen
       .filter((line) => {
         if (line.quantity <= (cancellations.get(line.id) ?? 0)) return false;
         const outcome = routes.get(line.id);

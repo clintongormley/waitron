@@ -249,6 +249,7 @@ describe("stringifyMasked", () => {
     closedZoneName: "M***a S***r",
     closedMenuPeriodName: "M***a S***r",
     layoutName: "M***a S***r",
+    dishes: "M***a S***r",
   };
 
   it.each([...PERSONAL_LOG_KEYS])("masks the listed key %s", (key) => {

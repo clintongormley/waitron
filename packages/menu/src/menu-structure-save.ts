@@ -31,6 +31,7 @@ import {
 import { refColumns, refKey } from "./section-members.js";
 import { onStructureChanged } from "./section-structure.js";
 import { keepMissingTile, sectionPatchValues } from "./sections.js";
+import { manageableProduct } from "./variant-fallback.js";
 import { parentsWithActiveVariants, validatePrice } from "./variants.js";
 import "./errors.js";
 
@@ -82,7 +83,7 @@ async function heldProducts(tx: Transaction, input: MenuStructureSaveInput) {
     for (const row of await tx
       .select({ id: products.id, parentId: products.parentId, active: products.active })
       .from(products)
-      .where(inArray(products.id, batch)))
+      .where(and(inArray(products.id, batch), manageableProduct)))
       held.set(row.id, row);
   return held;
 }

@@ -225,6 +225,7 @@ const ROUTES: readonly Row[] = [
   ["GET", `/api/device/stations/${id}/today`, "prepare-orders", forbidden("prepare-orders")],
   preparing("PUT", `/api/device/stations/${id}/today`),
   ordering("POST", "/api/working-orders"),
+  ordering("POST", "/api/custom-item-approval"),
   ordering("PUT", `/api/working-orders/${id}`),
   ordering("DELETE", `/api/working-orders/${id}`),
   ordering("PUT", `/api/working-orders/${id}/invoice-choice`),

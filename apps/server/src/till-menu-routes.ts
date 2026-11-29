@@ -1,11 +1,33 @@
-import { withTransaction, workingOrders, workingOrderLines, ticketItems, newId } from "@waitron/db";
+import {
+  withTransaction,
+  workingOrders,
+  workingOrderLines,
+  ticketItems,
+  newId,
+  products,
+} from "@waitron/db";
 import { requireUuidParam, readJsonBody } from "@waitron/server-kit";
-import { AppError } from "@waitron/shared";
+import { AppError, type Dining } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
 import type { CounterPaymentBasket } from "./bill-payment-types.js";
-import { findDeadEnds, availableStations } from "./dead-ends.js";
+import {
+  assertCustomQuantity,
+  assertStoredCustomShape,
+  isCustomLine,
+  isNewCustomShape,
+  isStoredCustomLine,
+  screenCustomLine,
+  type CustomOrderLine,
+  type StoredCustomOrderLine,
+} from "./custom-item.js";
+import {
+  customDeadEndLine,
+  findDeadEnds,
+  availableStations,
+  type DeadEndLine,
+} from "./dead-ends.js";
 import { currentZoneDevice } from "./device-zones.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { requestCfg } from "./request-config.js";
@@ -134,7 +156,10 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
       const cfg = requestCfg(deps.cfg, session);
       const body = await readJsonBody<{
         step: "pay" | "place" | "edit";
-        lines: (CounterPaymentBasket["lines"][number] & { workingOrderLineId?: string })[];
+        lines: (
+          | (CounterPaymentBasket["lines"][number] & { workingOrderLineId?: string })
+          | StoredCustomOrderLine
+        )[];
         zoneId?: string;
         workingOrderId?: string;
         dining?: unknown;
@@ -155,6 +180,8 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
             body.workingOrderId !== undefined && { orderId: body.workingOrderId },
           ),
         );
+        // As a save refuses them, whether or not the kitchen is asked about the line.
+        for (const line of lines) if (isStoredCustomLine(line)) assertStoredCustomShape(line);
         const at = new Date();
         const order =
           body.workingOrderId === undefined
@@ -165,6 +192,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
                     id: workingOrders.id,
                     partyId: workingOrders.partyId,
                     status: workingOrders.status,
+                    dining: workingOrders.dining,
                   })
                   .from(workingOrders)
                   .where(eq(workingOrders.id, body.workingOrderId))
@@ -193,29 +221,57 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
               ? unsentCount > 0
               : lines.length > 0;
         const alreadySent = new Set<string>();
+        const storedCustom = new Map<
+          string,
+          { name: string; productId: string; makeAt: string | null }
+        >();
         if (order !== undefined) {
           const rows = await tx
             .select({
               id: workingOrderLines.id,
+              name: workingOrderLines.name,
+              productId: workingOrderLines.productId,
+              makeAt: workingOrderLines.makeAtStationId,
+              customItemKey: products.customItemKey,
               sentAt: workingOrderLines.sentAt,
               ticketId: ticketItems.id,
             })
             .from(workingOrderLines)
             .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
+            .leftJoin(products, eq(products.id, workingOrderLines.productId))
             .where(eq(workingOrderLines.workingOrderId, order.id));
-          for (const row of rows)
+          for (const row of rows) {
+            if (row.customItemKey !== null && row.productId !== null)
+              storedCustom.set(row.id, {
+                name: row.name,
+                productId: row.productId,
+                makeAt: row.makeAt,
+              });
             if (row.sentAt !== null || row.ticketId !== null) alreadySent.add(row.id);
+          }
         }
         const active = lines.flatMap((line, index) =>
           line.workingOrderLineId !== undefined && alreadySent.has(line.workingOrderLineId)
             ? []
             : [{ line, key: String(index) }],
         );
+        // Custom lines name no menu dish: they are asked about apart from the priced ones. A line
+        // with a `custom` key of neither shape is refused, as pricing would refuse it.
+        const isCustom = (
+          line: (typeof lines)[number],
+        ): line is Extract<typeof line, CustomOrderLine | StoredCustomOrderLine> => {
+          if (isNewCustomShape(line) || isStoredCustomLine(line)) return true;
+          if (isCustomLine(line)) throw invalid("lines");
+          return false;
+        };
+        const menuActive = active.flatMap(({ line, key }) =>
+          isCustom(line) ? [] : [{ line, key }],
+        );
         // A held order is priced as it is stored; a new one as the till will write it.
         const unwrittenBill = async () =>
           order === undefined &&
           zoneId !== undefined &&
-          active.some(({ line }) => line[SET_MENU_DRAFT_LINE] !== undefined)
+          menuActive.some(({ line }) => line[SET_MENU_DRAFT_LINE] !== undefined)
             ? {
                 partyId: null,
                 dining: await VENUE_SERVICE.resolveOrderDining(tx, zoneId, requestedDining),
@@ -223,12 +279,12 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
               }
             : undefined;
         const priced =
-          sends && active.length > 0
+          sends && menuActive.length > 0
             ? await priceOrderLines(
                 tx,
                 cfg,
                 body.workingOrderId ?? newId(),
-                active.map(({ line }) => line),
+                menuActive.map(({ line }) => line),
                 zoneId ?? undefined,
                 undefined,
                 "ignore",
@@ -238,21 +294,59 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
               )
             : null;
         const parents = priced?.lineRows.filter((line) => line.parentLineId === null) ?? [];
+        let dining: Dining | undefined;
+        // A new order holding lines always has a zone.
+        const customDining = async () =>
+          (dining ??=
+            order?.dining ??
+            (await VENUE_SERVICE.resolveOrderDining(tx, zoneId!, requestedDining)));
+        const asked: DeadEndLine[] = [];
+        if (sends) {
+          let menuIndex = 0;
+          for (const { line, key } of active) {
+            const makeAt = line.makeAt ?? null;
+            if (!isCustom(line)) {
+              asked.push({
+                key,
+                productId: parents[menuIndex++]!.productId!,
+                quantity: line.quantity,
+                makeAt,
+              });
+              continue;
+            }
+            if (isStoredCustomLine(line)) {
+              assertCustomQuantity(line.quantity);
+              // As a save refuses a custom line's id the order does not hold.
+              const stored = storedCustom.get(line.workingOrderLineId);
+              if (stored === undefined) throw invalid("lines");
+              asked.push(
+                ...customDeadEndLine({
+                  key,
+                  name: stored.name,
+                  productId: stored.productId,
+                  quantity: line.quantity,
+                  makeAt: line.makeAt === undefined ? stored.makeAt : line.makeAt,
+                }),
+              );
+              continue;
+            }
+            const screened = screenCustomLine(
+              line as unknown as Record<string | symbol, unknown>,
+              await customDining(),
+            );
+            asked.push(
+              ...customDeadEndLine({
+                key,
+                name: screened.name,
+                quantity: line.quantity,
+                makeAt: screened.makeAt,
+              }),
+            );
+          }
+        }
         return {
           sends,
-          deadEnds: sends
-            ? await findDeadEnds(
-                tx,
-                zoneId ?? null,
-                active.map(({ line, key }, index) => ({
-                  key,
-                  productId: parents[index]!.productId!,
-                  quantity: line.quantity,
-                  makeAt: line.makeAt ?? null,
-                })),
-                at,
-              )
-            : [],
+          deadEnds: sends ? await findDeadEnds(tx, zoneId ?? null, asked, at) : [],
           stations: await availableStations(tx, at),
         };
       });

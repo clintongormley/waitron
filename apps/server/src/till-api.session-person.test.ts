@@ -104,6 +104,7 @@ const BODIES: Readonly<Record<string, () => unknown>> = {
   "POST /api/address-lookup": () => ({ kind: "available" }),
   // A fresh person each time, so no two sign-in attempts share a PIN throttle entry.
   "POST /api/session": () => ({ personId: randomUUID(), pin: "1234" }),
+  "POST /api/custom-item-approval": () => ({ personId: randomUUID(), pin: "1234" }),
 };
 
 const NAMED_REFUSED = [

@@ -1445,8 +1445,9 @@ export async function lineContextColumns(
       throw new Error(`the offers name no live version of menu ${menuId}`);
     return versionId;
   };
+  const contextual = lines.filter((line) => line.custom !== true);
   return new Map(
-    lines.map((line) => {
+    contextual.map((line) => {
       const offer = offerOf(line);
       if (offer === undefined) {
         throw new AppError("service_zone.offer_not_allowed", {

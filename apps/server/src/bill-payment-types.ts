@@ -7,7 +7,8 @@ import type { BillEditExpected } from "./order-drafts.js";
 import type { OutsideCardDetails } from "./outside-card.js";
 import type { TillSaleResult } from "./till-sale.js";
 import type { TillSaleDeps } from "./working-order-context.js";
-import type { UpdateHeldOrderRequest } from "./working-order-edit-state.js";
+import type { CustomItemConfirmation, CustomOrderLine } from "./custom-item.js";
+import type { HeldOrderMenuLine, UpdateHeldOrderRequest } from "./working-order-edit-state.js";
 
 export type BillPaymentDeps = TillSaleDeps & {
   attendance?: AttendanceRecorder;
@@ -34,7 +35,7 @@ export interface BillPaymentAsk {
 }
 
 export interface CounterPaymentBasket {
-  lines: UpdateHeldOrderRequest["lines"];
+  lines: (HeldOrderMenuLine | CustomOrderLine)[];
   revision?: number;
   label?: string;
   zoneId?: string;
@@ -44,7 +45,11 @@ export interface CounterPaymentBasket {
   recipient?: unknown;
   changedDishDiscounts?: UpdateHeldOrderRequest["changedDishDiscounts"];
 }
-export type CounterPayment = CounterPaymentBasket & { lateSend?: LateSendConfirmation };
+export type CounterPayment = CounterPaymentBasket & {
+  lateSend?: LateSendConfirmation;
+  /** Absent, the operator must hold `order.custom_item` to add a custom line. */
+  customItemConfirmation?: CustomItemConfirmation;
+};
 /** A payment request as taken: the ask, the allocation the operator saw, and its retry key. */
 export interface BillPaymentRequest extends BillPaymentAsk, OutsideCardDetails {
   submissionId: string;

@@ -14,7 +14,14 @@ import { eq } from "drizzle-orm";
 import { type OrderEditAuthority, requireOrderBillEditor } from "./bill-editing.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
+import { invalid } from "./bill-allocation.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
+import {
+  type CustomOrderLine,
+  assertStoredCustomShape,
+  isCustomLine,
+  isStoredCustomLine,
+} from "./custom-item.js";
 import type { LateSendConfirmation } from "./late-send.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { requireOrderDining } from "./order-dining.js";
@@ -41,7 +48,7 @@ import {
 import type { ChangedDishDiscountAnswer } from "./bill-discounts-rewrite.js";
 import type { VariantSwap } from "./dish-discount-ending.js";
 import { applyLineEdits } from "./working-order-line-edits.js";
-import { screenNote } from "./working-order-pricing.js";
+import { screenNote } from "./screen-note.js";
 import { countEdit, rowPortions, rowRise } from "./working-order-removal.js";
 
 export async function setWorkingOrderLabel(
@@ -134,12 +141,38 @@ export async function saveHeldOrderIn(
   const byId = new Map(order.parents.map((parent) => [parent.id, parent]));
   const claimed = new Set<string>();
   const edits: { parent: EditableParent; intent: LineIntent }[] = [];
-  const fresh: RequestedLine[] = [];
+  const fresh: (RequestedLine | CustomOrderLine)[] = [];
   const swaps: VariantSwap[] = [];
   const swapped = new Set<string>();
   for (const line of req.lines) {
+    if (isStoredCustomLine(line)) {
+      // Matched by id alone, and only to a stored custom line: its name, price and rate stay.
+      assertStoredCustomShape(line);
+      const parent = byId.get(line.workingOrderLineId);
+      if (parent === undefined || !parent.custom || claimed.has(parent.id)) throw invalid("lines");
+      claimed.add(parent.id);
+      edits.push({
+        parent,
+        intent: {
+          quantity: line.quantity,
+          note: screenNote(line.note),
+          options: null,
+          extras: null,
+          makeAt: line.makeAt,
+        },
+      });
+      continue;
+    }
+    if (isCustomLine(line)) {
+      // This shape is always a new line: naming a stored line beside it would re-price that line
+      // from the request.
+      if (Object.hasOwn(line, "workingOrderLineId")) throw invalid("lines");
+      fresh.push(line);
+      continue;
+    }
     const parent =
       line.workingOrderLineId === undefined ? undefined : byId.get(line.workingOrderLineId);
+    if (parent?.custom === true) throw invalid("lines");
     if (parent === undefined || claimed.has(parent.id) || parent.productId === null) {
       fresh.push(line);
       continue;
@@ -199,6 +232,7 @@ export async function saveHeldOrderIn(
       changedDishDiscounts: req.changedDishDiscounts,
       refuseSentDrop: true,
       keepRecordedAnswers: true,
+      customItemConfirmation: req.customItemConfirmation,
     },
     req.operatorId,
     attendance,

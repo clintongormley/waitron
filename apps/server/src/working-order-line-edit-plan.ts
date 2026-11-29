@@ -13,6 +13,14 @@ import {
   subtractDecimal,
 } from "@waitron/shared";
 import { readStationChanges, refuseChangesAfterSending } from "./changes-after-sending.js";
+import {
+  type CustomItemConfirmation,
+  type CustomItems,
+  type CustomOrderLine,
+  isCustomLine,
+  STORED_CUSTOM,
+  type StoredCustomRise,
+} from "./custom-item.js";
 import { requireMakeAtStation } from "./dead-ends.js";
 import type { VariantSwap } from "./dish-discount-ending.js";
 import { isStarted } from "./kitchen-ticket-state.js";
@@ -60,7 +68,9 @@ import { addedPortions } from "./working-order-removal.js";
 export interface LineEditPlan {
   edits: { parent: EditableParent; intent: LineIntent }[];
   removed: EditableParent[];
-  fresh: RequestedLine[];
+  fresh: (RequestedLine | CustomOrderLine)[];
+  /** Lets `fresh` hold a new custom line; without it one is refused. */
+  customItemConfirmation?: CustomItemConfirmation;
   /** Removed lines each replaced by a fresh line of the same menu item at another variant. */
   swaps?: VariantSwap[];
   /** How to settle each held amount off a dish whose price the save changes. */
@@ -103,6 +113,7 @@ export async function prepareLineEdits(
   routing: RoutingOnce,
   lateSend?: LateSendConfirmation,
   zoneConfirmation?: ClosedZoneConfirmation,
+  customItems?: CustomItems,
 ) {
   const stationChanges = await readStationChanges(
     tx,
@@ -203,17 +214,26 @@ export async function prepareLineEdits(
   const variantOf = (line: EditableParent) =>
     line.parentProductId === null ? {} : { variantId: line.productId! };
 
-  const needsModifiers = plan.edits.some(
-    ({ intent }) => intent.options !== null || intent.extras !== null,
-  );
+  const asksModifiers = ({ intent }: (typeof plan.edits)[number]) =>
+    intent.options !== null || intent.extras !== null;
+  // A custom line has no lists to answer.
+  for (const { parent, intent } of plan.edits)
+    if (parent.custom && (intent.options !== null || intent.extras !== null))
+      throw new AppError("management.request_invalid", {
+        field: intent.options !== null ? "options" : "extras",
+      });
+  const needsModifiers = plan.edits.some(asksModifiers);
   const contentConfig = needsModifiers ? await readContentLanguages(tx, cfg.locale) : undefined;
   const defaultLanguage = contentConfig?.defaultLanguage ?? "";
   // With a refusal held, only edits to existing lines can change the answer.
-  const freshForSnapshot = firedRefusal === undefined ? plan.fresh : [];
+  const freshForSnapshot =
+    firedRefusal === undefined
+      ? plan.fresh.filter((line): line is RequestedLine => !isCustomLine(line))
+      : [];
   const snapshot = needsModifiers
     ? await readBasketOffers(tx, orderId, zoneId, freshForSnapshot, [
         ...freshForSnapshot.map((line) => line.menuItemId),
-        ...plan.edits.map(({ parent }) => parent.menuItemId),
+        ...plan.edits.filter(asksModifiers).map(({ parent }) => parent.menuItemId),
       ])
     : undefined;
   const offerById = new Map(snapshot?.offers.map((offer) => [offer.id, offer]));
@@ -243,11 +263,13 @@ export async function prepareLineEdits(
   // A stored line whose dish the live version no longer offers has no published lists left: its
   // options answer, which carries no price, is checked against the dish's own lists instead.
   const withdrawnDishes = needsModifiers
-    ? plan.edits.flatMap(({ parent }) =>
-        parent.setMenuId !== null || offerOf(parent) !== undefined
-          ? []
-          : [parent.parentProductId ?? parent.productId!],
-      )
+    ? plan.edits
+        .filter(asksModifiers)
+        .flatMap(({ parent }) =>
+          parent.setMenuId !== null || offerOf(parent) !== undefined
+            ? []
+            : [parent.parentProductId ?? parent.productId!],
+        )
     : [];
   const ownOptions = await productOptionLists(tx, withdrawnDishes);
   const modifiersByOffer = new Map<ZoneMenuOffer, OfferModifiers>();
@@ -274,7 +296,7 @@ export async function prepareLineEdits(
   // Every line priced now, in one offer read: a new dish line, which the kitchen gets as `kitchen`
   // says, the carrier of extras added to a stored line, whose dish row is not kept, or a raised
   // line's check, whose rows are discarded.
-  const pricing: RequestedLine[] = [...plan.fresh];
+  const pricing: (RequestedLine | CustomOrderLine | StoredCustomRise)[] = [...plan.fresh];
   const pricedAs: (
     | {
         kind: "line";
@@ -295,7 +317,7 @@ export async function prepareLineEdits(
     kitchen: order.newWork,
     expand: true,
   }));
-  const raised: RequestedLine[] = [];
+  const raised: (RequestedLine | StoredCustomRise)[] = [];
   const extrasChangedIds: string[] = [];
   const resent: string[] = [];
   let chargesUnchanged = plan.removed.length === 0 && plan.fresh.length === 0;
@@ -304,7 +326,8 @@ export async function prepareLineEdits(
     plan.edits.map(({ parent }) => parent.id),
   );
 
-  const planEdit = async ({ parent, intent }: (typeof plan.edits)[number]) => {
+  const planEdit = async (planned: (typeof plan.edits)[number]) => {
+    const { parent, intent } = planned;
     assertQuantityPrecision(
       intent.quantity,
       parent.setMenuId === null ? (parent.unitPrecision ?? MAX_UNIT_PRECISION) : 0,
@@ -320,8 +343,9 @@ export async function prepareLineEdits(
         intent.makeAt !== parent.makeAtStationId) ||
         ((parent.sentAt !== null || parent.ticket !== null) && rise > 0))
     )
-      await requireMakeAtStation(tx, intent.makeAt);
-    const modifiers = needsModifiers ? modifiersOf(parent) : NO_MODIFIERS;
+      // A custom line keeps any station that exists, active or not.
+      await requireMakeAtStation(tx, intent.makeAt, parent.custom ? "existing" : "active");
+    const modifiers = asksModifiers(planned) ? modifiersOf(parent) : NO_MODIFIERS;
     let optionSnapshots = parent.optionSnapshots;
     if (intent.options !== null) {
       const wholeOrder = plan.keepRecordedAnswers === true;
@@ -419,11 +443,23 @@ export async function prepareLineEdits(
       [FROZEN_OPTIONS]: optionSnapshots,
       extras: picks,
     });
+    // Never priced again from the till or the menu: units beside a comp or discount are charged at
+    // the price before it.
+    const customRise = (quantity: string): StoredCustomRise => ({
+      [STORED_CUSTOM]: {
+        productId: parent.productId!,
+        name: parent.name,
+        unitPriceGross: parent.listUnitPriceGross ?? parent.unitPriceGross,
+      },
+      quantity,
+      makeAt: inheritMakeAt ? parent.makeAtStationId : (intent.makeAt ?? null),
+      note: intent.note,
+    });
     if (action === "raise" || (action === "change" && rise > 0) || addedApart) {
-      pricing.push({
-        ...asOffered(subtractDecimal(requested, parent.quantity)),
-        courseId: parent.courseId,
-      });
+      const added = subtractDecimal(requested, parent.quantity);
+      pricing.push(
+        parent.custom ? customRise(added) : { ...asOffered(added), courseId: parent.courseId },
+      );
       pricedAs.push(
         addedApart
           ? {
@@ -443,7 +479,8 @@ export async function prepareLineEdits(
             },
       );
     }
-    if (action === "free" && rise > 0 && !addedApart) raised.push(asOffered(requested));
+    if (action === "free" && rise > 0 && !addedApart)
+      raised.push(parent.custom ? customRise(requested) : asOffered(requested));
     if (action === "change") {
       resent.push(parent.productId!, ...extras.kept.map(({ child }) => child.productId!));
     }
@@ -499,7 +536,8 @@ export async function prepareLineEdits(
   await assertProductsSellable(tx, resent);
 
   // Raising a line the kitchen does not have sells more of it at its stored price, so the dish and
-  // its extras must still be offered and sellable: priced with the rest, and the price discarded.
+  // its extras must still be offered and sellable, and the zone must take new service: priced with
+  // the rest, and the price discarded.
   // Append these checks so they do not shift the added-extras groups that `addedAt` points to.
   for (const line of raised) {
     pricing.push(line);
@@ -512,8 +550,11 @@ export async function prepareLineEdits(
   }
 
   // Priced before anything is written, so a refused line leaves the order as it was.
-  for (const line of plan.fresh)
-    if (line.makeAt != null) await requireMakeAtStation(tx, line.makeAt);
+  // A custom line keeps any station that exists, active or not; pricing checks it.
+  await requireMakeAtStation(
+    tx,
+    plan.fresh.flatMap((line) => (isCustomLine(line) || line.makeAt == null ? [] : [line.makeAt])),
+  );
   const priced = await priceOrderLines(
     tx,
     cfg,
@@ -527,6 +568,7 @@ export async function prepareLineEdits(
     undefined,
     routing,
     zoneConfirmation,
+    customItems,
   );
   return { changes, priced, pricedAs, extrasChangedIds, chargesUnchanged };
 }

@@ -1,6 +1,6 @@
 import type { ClosedZoneConfirmation } from "@waitron/module";
 import "./errors.js";
-import { workingOrderLines, newId, products, type Transaction, kitchenStations } from "@waitron/db";
+import { workingOrderLines, newId, type Transaction, kitchenStations } from "@waitron/db";
 import {
   type ResolvedExtraList,
   readProductModifiers,
@@ -19,17 +19,16 @@ import {
   loadClassification,
   classifyLine,
   defaultLanguageDescriptions,
+  type LoadedClassification,
 } from "@waitron/menu";
 import type { ExtrasUnit } from "@waitron/menu/src/unit-extras.js";
 import { prepareUnitSnapshot } from "@waitron/menu/src/unit-presentation.js";
 import type { ZoneMenuOffer, ZoneOffers, LineContextInput } from "@waitron/module";
-import { requireNullableString } from "@waitron/server-kit";
 import {
   type OptionList,
   type ContentLanguages,
   newCustomerPresentation,
   AppError,
-  hasCode,
   isUuid,
   type ExtraSelection,
   type OptionSelection,
@@ -43,7 +42,10 @@ import {
 } from "@waitron/shared";
 import { setMenuALaCartePrices } from "@waitron/orders-sales/a-la-carte-price.js";
 import { lastOrderDishes, offeredKey, type LastOrdersDecision } from "@waitron/venue-service";
-import { and, inArray, eq, sql } from "drizzle-orm";
+import { and, inArray, eq } from "drizzle-orm";
+import { closedZoneRefusal } from "./closed-zone-refusal.js";
+import { countsAsCourses } from "./counts-as-courses.js";
+import { screenNote } from "./screen-note.js";
 import { requireCourse, requireLiveCourse } from "./kitchen.js";
 import type { LateSendConfirmation } from "./late-send.js";
 import {
@@ -76,6 +78,14 @@ import {
   lateDishesQuestion,
 } from "./working-order-late-send.js";
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
+import {
+  type CustomBasketReads,
+  type CustomItems,
+  type CustomLinesAdded,
+  type CustomOrderLine,
+  type StoredCustomRise,
+  priceCustomBasket,
+} from "./custom-item.js";
 
 export type WorkingOrderLineInsert = typeof workingOrderLines.$inferInsert;
 /**
@@ -263,6 +273,24 @@ export const FROZEN_OPTIONS = Symbol("frozenOptions");
 export const FROZEN_EXTRAS = Symbol("frozenExtras");
 export const STORED_SET_MENU_OFFER = Symbol("storedSetMenuOffer");
 type StoredSetMenuOffer = NonNullable<ReturnType<SetMenuOfferLookup["offerFor"]>>;
+// `courseId` absent or null = the offer's default course; a string is an override.
+// An ACTIVE options list must be answered even when `options` is absent.
+type RequestedLine = {
+  menuItemId: string;
+  quantity: string;
+  courseId?: string | null;
+  extras?: ExtraSelection[];
+  options?: OptionSelection[];
+  [SET_MENU_DRAFT_LINE]?: SetMenuDraftLine;
+  [STORED_SET_MENU_OFFER]?: StoredSetMenuOffer;
+  [FROZEN_OPTIONS]?: OptionSnapshot[];
+  [FROZEN_EXTRAS]?: ExtraChild[];
+  [ADDED_EXTRAS_ONLY]?: true;
+  [ON_SENT_DISH]?: { stationId: string | null };
+  [STORED_DEPARTMENT]?: string;
+  [STORED_RISE]?: true;
+} & LineExtras &
+  RetainedCourseLine;
 /**
  * Return insertable snapshots and their gross lines together. The gross lines total but carry no
  * rates, so they cannot be rated: an order is filed from its stored lines, rated at issue.
@@ -271,24 +299,7 @@ export async function priceOrderLines(
   tx: Transaction,
   cfg: TradingContext,
   workingOrderId: string,
-  // `courseId` absent or null = the offer's default course; a string is an override.
-  // An ACTIVE options list must be answered even when `options` is absent.
-  requestedLines: ({
-    menuItemId: string;
-    quantity: string;
-    courseId?: string | null;
-    extras?: ExtraSelection[];
-    options?: OptionSelection[];
-    [SET_MENU_DRAFT_LINE]?: SetMenuDraftLine;
-    [STORED_SET_MENU_OFFER]?: StoredSetMenuOffer;
-    [FROZEN_OPTIONS]?: OptionSnapshot[];
-    [FROZEN_EXTRAS]?: ExtraChild[];
-    [ADDED_EXTRAS_ONLY]?: true;
-    [ON_SENT_DISH]?: { stationId: string | null };
-    [STORED_DEPARTMENT]?: string;
-    [STORED_RISE]?: true;
-  } & LineExtras &
-    RetainedCourseLine)[],
+  basket: (RequestedLine | CustomOrderLine | StoredCustomRise)[],
   zoneId?: string,
   /** The zone's offers, when the caller has already read them with {@link readBasketOffers}. */
   snapshot?: ZoneOffers,
@@ -298,6 +309,9 @@ export async function priceOrderLines(
   unwrittenBill?: Parameters<typeof refuseUnlessSetMenuBill>[2],
   routing = routingOnce(tx, new Date()),
   zoneConfirmation?: ClosedZoneConfirmation,
+  customItems?: CustomItems,
+  /** Given only by {@link priceCustomBasket} for the menu lines of a basket it prices. */
+  customBasket?: CustomBasketReads,
 ): Promise<{
   lineRows: WorkingOrderLineInsert[];
   /** Aligned with `lineRows`: a dish sold in whole portions, which may be split one per dish. */
@@ -310,9 +324,33 @@ export async function priceOrderLines(
   offers: ZoneOffers;
   /** For `linkSetMenusFor`, once the rows are written. */
   setMenuLinks: SetMenuLinks;
+  custom?: CustomLinesAdded;
+  /** What classified the lines and `customBasket`'s products; absent for a basket of no line. */
+  classification?: LoadedClassification;
 }> {
   // Pricing and linking share one clock reading, so the menus that sold a dish are the ones it links.
   const { at } = routing;
+  const zone = { workingOrderId, zoneId, at, periodCheck, zoneConfirmation };
+  const withCustom = await priceCustomBasket(tx, basket, customItems, zone, (menu, reads) =>
+    priceOrderLines(
+      tx,
+      cfg,
+      workingOrderId,
+      menu,
+      zoneId,
+      snapshot,
+      invalidMakeAt,
+      periodCheck,
+      lateSend,
+      unwrittenBill,
+      routing,
+      zoneConfirmation,
+      undefined,
+      reads,
+    ),
+  );
+  if (withCustom !== undefined) return withCustom;
+  const requestedLines = basket as RequestedLine[];
   if (requestedLines.length === 0) {
     return {
       setMenuLinks: { zoneId, selling: at, dishes: [] },
@@ -378,26 +416,14 @@ export async function priceOrderLines(
   const marks = new Map<number, NonNullable<LineContextInput["late"]>>();
   const checked = (line: (typeof requestedLines)[number]) =>
     line[ADDED_EXTRAS_ONLY] !== true || line[ON_SENT_DISH] !== undefined;
-  if (periodCheck !== "none" && requestedLines.some(checked)) {
-    const context = await VENUE_SERVICE.resolveZoneContext(tx, zoneId!);
-    // Extras added to a stored dish are not new service, so a closed zone does not refuse them;
-    // after a sent dish's period they are late like a new dish of it.
-    if (
-      periodCheck === "added" &&
-      requestedLines.some((line) => line[ADDED_EXTRAS_ONLY] !== true)
-    ) {
-      try {
-        await VENUE_SERVICE.assertZoneTakesNewOrders(tx, context.zoneId, at, zoneConfirmation);
-      } catch (error) {
-        if (
-          zoneConfirmation === undefined ||
-          !(error instanceof AppError) ||
-          !hasCode(error, "service_zone.closed")
-        )
-          throw error;
-        closedZone = error;
-      }
-    }
+  // Extras added to a stored dish are not new service, so a closed zone does not refuse them;
+  // after a sent dish's period they are late like a new dish of it. A custom line is new service.
+  const newService =
+    periodCheck === "added" &&
+    (customBasket !== undefined || requestedLines.some((line) => line[ADDED_EXTRAS_ONLY] !== true));
+  if ((periodCheck !== "none" && requestedLines.some(checked)) || newService) {
+    const context = customBasket?.context ?? (await VENUE_SERVICE.resolveZoneContext(tx, zoneId!));
+    if (newService) closedZone = await closedZoneRefusal(tx, context.zoneId, at, zoneConfirmation);
     service = await routing.departmentService(context.departmentId);
     for (const menu of service.endedMenus) periodOf.set(menu.menuId, menu);
     const items: { productId: string; variantId: string | null }[] = [];
@@ -635,7 +661,7 @@ export async function priceOrderLines(
     for (const { index, periodId, periodName, stationId } of confirmations)
       marks.set(index, { periodId, periodName, stationId, confirmedBy });
   }
-  const invoiceLocales = await readInvoiceLocales(tx);
+  const invoiceLocales = customBasket?.invoiceLocales ?? (await readInvoiceLocales(tx));
   const savedLanguages = await readSavedContentLanguages(tx);
   const contentConfig = contentLanguagesOr(savedLanguages, cfg.locale);
 
@@ -844,7 +870,7 @@ export async function priceOrderLines(
 
   const gross = grossBasketWithOptions(items);
   const classification = await loadClassification(tx, [
-    ...new Set(lineMeta.map((meta) => meta.productId)),
+    ...new Set([...lineMeta.map((meta) => meta.productId), ...(customBasket?.productIds ?? [])]),
   ]);
   const classifications = lineMeta.map((meta) => classifyLine(classification, meta.productId));
 
@@ -930,50 +956,14 @@ export async function priceOrderLines(
     ...(meta.late !== undefined ? { late: meta.late } : {}),
   }));
   const portionable = lineMeta.map((meta) => meta.kind === "parent" && meta.portionable);
-  return { lineRows, portionable, gross, identities, lineContexts, offers, setMenuLinks };
-}
-/**
- * Each line's product course, a variant's own else its dish's: never the line's `courseId`, which is
- * the waiter's choice, nor a set-menu copy's course.
- */
-async function countsAsCourses(
-  tx: Transaction,
-  lines: readonly { offer: { productId: string }; variantId?: string | null }[],
-): Promise<(string | null)[]> {
-  const ids = [
-    ...new Set(
-      lines.flatMap(({ offer, variantId }) =>
-        variantId == null ? [offer.productId] : [offer.productId, variantId],
-      ),
-    ),
-  ];
-  const rows =
-    ids.length === 0
-      ? []
-      : await tx
-          .select({ id: products.id, courseId: products.courseId })
-          .from(products)
-          .where(inArray(products.id, sql`(select value from json_each(${JSON.stringify(ids)}))`));
-  const course = new Map(rows.map(({ id, courseId }) => [id, courseId]));
-  return lines.map(
-    ({ offer, variantId }) =>
-      (variantId == null ? null : course.get(variantId)) ?? course.get(offer.productId) ?? null,
-  );
-}
-
-/**
- * A line's free-text kitchen note, trimmed, or `null` for none. The body is JSON, so a non-string is
- * screened out before it can reach `.trim()` as a TypeError.
- */
-export function screenNote(value: unknown): string | null {
-  const NOTE_LIMIT = 200;
-  const screened = value === undefined ? null : requireNullableString(value, "note");
-  const trimmed = screened?.trim() ?? "";
-  if (trimmed.length > NOTE_LIMIT) {
-    throw new AppError("working_order.note_too_long", {
-      length: trimmed.length,
-      limit: NOTE_LIMIT,
-    });
-  }
-  return trimmed.length === 0 ? null : trimmed;
+  return {
+    lineRows,
+    portionable,
+    gross,
+    identities,
+    lineContexts,
+    offers,
+    setMenuLinks,
+    classification,
+  };
 }

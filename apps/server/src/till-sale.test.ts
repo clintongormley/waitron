@@ -96,6 +96,7 @@ import {
   paySavedBillInCash,
 } from "./testing/bill-payment-fixture.js";
 import type { CounterPaymentBasket } from "./bill-payment-types.js";
+import type { HeldOrderMenuLine } from "./working-order-edit-state.js";
 
 // Exercise the sale path and the chained fiscal write end to end: provision a venue, seed a
 // menu, sell, and read the filed record back.
@@ -2369,7 +2370,7 @@ describe("ordering extras and options — parent + child lines", () => {
     });
 
   /** A party tab on a fresh table holding one round of `line`. */
-  const tabWith = (v: ModifierVenue, line: CounterPaymentBasket["lines"][number]) =>
+  const tabWith = (v: ModifierVenue, line: HeldOrderMenuLine) =>
     withTransaction(suite.db, async (tx) => {
       const tableId = randomUUID();
       await tx.insert(diningTables).values({

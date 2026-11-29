@@ -57,7 +57,7 @@ a supervisor's PIN once per request. Reports show these lines under their own "C
 | --- | --- | --- | --- |
 | **1. Data and reports** | 1, 2, 3 | **core rebuild** | **Landed** 24 November as #4217. First line: "Reset test venues: a custom item column on products (A1564)". The body says the dashboard's permission list gains "Add custom items", which nothing uses until PR 3, and has a line starting "Sale-path read changed:" (`loadClassification` reads one more `products` column). |
 | **1b. A moved bill keeps its way** | 7c | none | Its own small PR, from `main`, landing before PR 2 (mine, after read 3: it changes filing for every bill, not only custom items). First lines say **a bill moved or handed over to another department now keeps its way** (owner, 2026-11-24), so an unsent bill moved into a department set the other way files at its own way's VAT rate, not the new department's, and an unsent eaten-in bill whose guests move to a table of a takeaway-only department can then take a set menu and be paid (before, it became takeaway and payment was refused `set_menu.payment_not_ready`; ran). A bill already holding a set menu kept its way on that move before too: a set-menu line is written as sent (`set-menu-count.ts:86`; ran). |
-| **2. Server** | 4a, 4b, 5, 6a, 6b, 7a, 7b | none | One PR: until 6a, a stored custom line makes its parked order unreadable. The body has a line starting "Sale-path read changed:" (the save's line read and `fireLines`' read of a pay-first sale gain the product's key: 6a, 7a). |
+| **2. Server** | 4a, 4b, 5, 6a, 6b, 7a, 7b, and 7d (Task 2's "as built in PR 2") | none | One PR: until 6a, a stored custom line makes its parked order unreadable. The body has a line starting "Sale-path read changed:" (the save's line read and `fireLines`' read of a pay-first sale gain the product's key: 6a, 7a). |
 | **3. Till** | 8, 9a, 9b, 9c, 9d, 10a, 10c | none | A1563 has landed (#3986), so this PR waits on nothing but PR 2. No sale-path read changes. Task 10b was removed (owner, 2026-11-24). |
 
 Stacked in that order; PR 1b and PR 2 start from `main`, PR 2 after 1b lands. All are FULL review (PR 1 a
@@ -292,6 +292,10 @@ product in it (ran), so this lands with Task 1.
   As built (2026-11-24): `custom_item_key` is also in the table's `omit`, so an import refuses a row that
   carries one. `projectProductItems` still reads every top-level product; its caller asks it only about
   rows `activeProducts` found.
+  As built in PR 2 (2026-11-29, the watcher's 2026-11-24 10:54 request, "Task 7d"): the dashboard's
+  routes that change, place or delete a product by id also refuse a hidden one, answering as for an
+  unknown id (`manageableProduct`, `packages/menu/src/variant-fallback.ts`; tests
+  `apps/server/src/custom-item-hidden-routes.test.ts` and `packages/menu/src/custom-item-manageable.test.ts`).
 
 ### Task 3: Reports show a "Custom items" row
 
@@ -401,7 +405,9 @@ names no order").
 - **At a send, a wrong or throttled custom-item PIN is answered `authorization.not_permitted`
   `{ permission: "order.custom_item" }`**, and still counts towards the limit. `pin.invalid` and `pin.throttled`
   name nobody, and the till's `lateSendApprovalAsked` (`till-app.ts:1783`) takes either for the late-dish PIN
-  whenever one is in the send. Only the approval route answers the precise reason.
+  whenever one is in the send. Only the approval route answers the precise reason. As built in PR 2
+  (2026-11-29): a payment retried under a submission id already recorded gets its recorded answer, as a
+  late dish's does; a wrong PIN in it still counts towards the limit.
 
 - [ ] **Failing tests:** "staff with a supervisor's PIN adds it" (activity `authorizedBy`); "a wrong or
   throttled PIN at a send is answered `authorization.not_permitted`, stores nothing, and counts towards the
@@ -454,7 +460,9 @@ dead-ends routes `till-api.ts` 1740 (`/sale`) and 3999 (`/order`).
   till sends the whole basket, `till-app.ts:8355`), `/order` likewise; "a custom line at a deleted station is
   asked about like any dish", on both, when the default station is closed or off. A NEW one is asked through
   `customItemProduct(tx, null)`: `productFacts` (`routing-store.ts:900`) refuses an unknown product id, and
-  every hidden product routes alike. (`/api/dead-ends/draft` cannot hold one.)
+  every hidden product routes alike. (`/api/dead-ends/draft` cannot hold one.) As built in PR 2
+  (2026-11-29): a NEW one is asked through the routing service's `uncategorisedMaker`, so the check
+  creates no hidden product.
 - [ ] Run; FAIL; implement; run the file, `working-order.test.ts`, `dead-ends.test.ts`,
   `adjustments-api.test.ts`; PASS. Commit `Custom item: quantity changes and adjustments`.
 
@@ -482,7 +490,8 @@ Spec item 4. After Task 7c a switch by staff is the only way an existing order b
 /api/working-orders/:id/dining` 2070; `custom-item.ts` `chooseCustomItemRates`; `unchosenCustomLines`
 (Task 1 left it to this task, its only user); `packages/venue-service/src/errors.ts` and
 `apps/server/src/errors.ts` (both, as `order.service_context_missing` is), STATUS (`till-api.ts:517`),
-`apps/till/src/i18n/codes.ts`.
+`apps/till/src/i18n/codes.ts`. As built in PR 2 (2026-11-29): only `apps/server/src/errors.ts`
+declares it, since only the server raises it.
 
 **Produces:**
 - `order.custom_item_rate_required` `{ workingOrderId: string; lineIds: string[] }`, 409, thrown only by

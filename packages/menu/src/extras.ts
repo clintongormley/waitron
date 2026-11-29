@@ -1,4 +1,4 @@
-import { eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import {
   extraListItems,
   extraLists,
@@ -30,7 +30,12 @@ import {
   validateOptionalTranslations,
 } from "./optional-translations.js";
 import { parentsWithActiveVariants } from "./variants.js";
-import { parentJoin, parentProducts, unitOwnerJoin } from "./variant-fallback.js";
+import {
+  manageableProduct,
+  parentJoin,
+  parentProducts,
+  unitOwnerJoin,
+} from "./variant-fallback.js";
 import { assertQuantityPrecision, EACH_UNIT_ID } from "./unit-validation.js";
 import { isEachUnit } from "./units.js";
 import { priceForExtraPortion } from "./extra-contract.js";
@@ -179,7 +184,7 @@ async function assertProductsExist(tx: Transaction, input: ExtraListInput): Prom
     .select({ id: products.id, active: products.active, parentActive: parentProducts.active })
     .from(products)
     .leftJoin(parentProducts, parentJoin)
-    .where(inArray(products.id, named));
+    .where(and(inArray(products.id, named), manageableProduct));
   const held = new Map(rows.map((row) => [row.id, row.active && row.parentActive !== false]));
   const at = input.items.findIndex((item) => !held.has(item.productId));
   if (at !== -1) throw new AppError("extras.invalid", { field: `items.${at}.productId` });

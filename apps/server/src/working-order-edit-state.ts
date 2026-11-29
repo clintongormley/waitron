@@ -25,6 +25,12 @@ import {
 } from "@waitron/shared";
 import { eq, and, inArray, sql } from "drizzle-orm";
 import type { OrderEditAuthority } from "./bill-editing.js";
+import type {
+  CustomItemConfirmation,
+  CustomOrderLine,
+  StoredCustomOrderLine,
+  StoredCustomRise,
+} from "./custom-item.js";
 import { initiatedAt } from "./kitchen-phase.js";
 import { firedQuantity } from "./kitchen-ticket-state.js";
 import type { LateSendConfirmation } from "./late-send.js";
@@ -38,6 +44,15 @@ import type { LineExtras, priceOrderLines } from "./working-order-pricing.js";
 import type { TicketState } from "./kitchen-ticket-state.js";
 import type { ChangedDishDiscountAnswer } from "./bill-discounts-rewrite.js";
 
+/** A menu line of a saved basket; `workingOrderLineId` names the stored line it edits. */
+export type HeldOrderMenuLine = {
+  workingOrderLineId?: string;
+  menuItemId: string;
+  quantity: string;
+  extras?: ExtraSelection[];
+  options?: OptionSelection[];
+  [SET_MENU_DRAFT_LINE]?: SetMenuDraftLine;
+} & LineExtras;
 /**
  * The complete edited basket and an optional label. A line naming a stored line by
  * `workingOrderLineId`, with the same offer and variant, is an edit of it; any other line is new. A
@@ -45,14 +60,7 @@ import type { ChangedDishDiscountAnswer } from "./bill-discounts-rewrite.js";
  */
 export interface UpdateHeldOrderRequest {
   expectedEdit: OrderEditAuthority["expectedEdit"];
-  lines: ({
-    workingOrderLineId?: string;
-    menuItemId: string;
-    quantity: string;
-    extras?: ExtraSelection[];
-    options?: OptionSelection[];
-    [SET_MENU_DRAFT_LINE]?: SetMenuDraftLine;
-  } & LineExtras)[];
+  lines: (HeldOrderMenuLine | CustomOrderLine | StoredCustomOrderLine)[];
   label?: string;
   revision: number;
   /** Who saves: credited with the lines the save adds, and named by a group it starts or removes. */
@@ -67,6 +75,8 @@ export interface UpdateHeldOrderRequest {
   changedDishDiscounts?: readonly ChangedDishDiscountAnswer[];
   /** The way the till showed; refused `working_order.out_of_date` when the order has the other. */
   dining?: Dining;
+  /** Lets the save add a new custom line; without it one is refused. */
+  customItemConfirmation?: CustomItemConfirmation;
 }
 /** What {@link updateHeldOrder} needs to issue the bill's invoice when the save leaves it fully paid. */
 export interface IssueOnSave {
@@ -93,6 +103,7 @@ export interface EditableLine {
   lineNo: number;
   parentLineId: string | null;
   productId: string | null;
+  name: string;
   setMenuRole: (typeof workingOrderLines.$inferSelect)["setMenuRole"];
   setMenuId: string | null;
   menuVersionId: string | null;
@@ -101,6 +112,8 @@ export interface EditableLine {
   quantity: Decimal;
   priceQuantity: Decimal;
   unitPriceGross: Decimal;
+  /** The price before a comp or discount; null on a line neither has stamped. */
+  listUnitPriceGross: Decimal | null;
   unitPrecision: number | null;
   note: string | null;
   optionSnapshots: OptionSnapshot[];
@@ -131,6 +144,8 @@ export interface EditableLine {
   } | null;
   /** Thousandths. */
   servedQuantity: number;
+  /** Sold on a hidden custom-item product: its name, price and rate are never taken again. */
+  custom: boolean;
 }
 /** A stored dish line, its extras children and the offer it was sold through. */
 export interface EditableParent extends EditableLine {
@@ -180,7 +195,10 @@ export interface LineIntent {
   options: { set: unknown } | null;
   extras: { set: unknown } | null;
 }
-export type RequestedLine = Parameters<typeof priceOrderLines>[3][number];
+export type RequestedLine = Exclude<
+  Parameters<typeof priceOrderLines>[3][number],
+  CustomOrderLine | StoredCustomRise
+>;
 /**
  * An OPEN order, else `working_order.not_open`, whose revision is `revision`, else
  * `working_order.out_of_date`.
@@ -295,10 +313,12 @@ export async function readEditableOrder(tx: Transaction, orderId: string): Promi
       lineNo: workingOrderLines.lineNo,
       parentLineId: workingOrderLines.parentLineId,
       productId: workingOrderLines.productId,
+      name: workingOrderLines.name,
       setMenuRole: workingOrderLines.setMenuRole,
       setMenuId: workingOrderLines.setMenuId,
       menuVersionId: workingOrderLines.menuVersionId,
       parentProductId: products.parentId,
+      customItemKey: products.customItemKey,
       quantity: workingOrderLines.quantity,
       cancelledQuantity: lineServiceCancellations.quantity,
       priceQuantity: workingOrderLines.priceQuantity,
@@ -343,6 +363,7 @@ export async function readEditableOrder(tx: Transaction, orderId: string): Promi
     lineNo: row.lineNo,
     parentLineId: row.parentLineId,
     productId: row.productId,
+    name: row.name,
     parentProductId: row.parentProductId,
     setMenuRole: row.setMenuRole,
     setMenuId: row.setMenuId,
@@ -351,6 +372,8 @@ export async function readEditableOrder(tx: Transaction, orderId: string): Promi
     cancelledQuantity: row.cancelledQuantity ?? 0,
     priceQuantity: thousandthsToDecimal(row.priceQuantity),
     unitPriceGross: centsToDecimal(row.unitPriceGross),
+    listUnitPriceGross:
+      row.listUnitPriceGross === null ? null : centsToDecimal(row.listUnitPriceGross),
     unitPrecision: row.unitPrecision,
     note: row.note,
     optionSnapshots: row.optionSnapshots,
@@ -380,6 +403,7 @@ export async function readEditableOrder(tx: Transaction, orderId: string): Promi
             firedQuantity: row.firedQuantity,
           },
     servedQuantity: row.servedQuantity,
+    custom: row.customItemKey !== null,
   }));
   const contextByLine = new Map(
     (await VENUE_SERVICE.listLineContexts(tx, orderId)).map((line) => [

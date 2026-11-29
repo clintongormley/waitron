@@ -130,6 +130,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | GET  /api/invoice-delivery-options                      | query order; query zone, for a bill not saved yet only | refuses GET /api/invoice-delivery-options (order), (zone); a bill not saved yet: "reads the device's invoice printer for a bill not saved yet"; a saved bill ignores the zone: "reads a saved bill's invoice options whatever zone the till sends with it" |
  * | POST /api/dead-ends/sale                                | body zone; body order  | refuses POST /api/dead-ends/sale (zone), (order)     |
  * | POST /api/working-orders                                | body zone; body order  | refuses POST /api/working-orders (zone), (order)     |
+ * | POST /api/custom-item-approval | none: it names no order | custom-item-approval.test.ts: "the approval route" |
  * | GET  /api/working-orders                                | list, by order zone    | "lists only the profile's zones, tables and orders"  |
  * | GET  /api/working-orders/:id                            | order                  | refuses GET /api/working-orders/:id                  |
  * | GET  /api/working-orders/:id/placed                     | order                  | refuses GET /api/working-orders/:id/placed           |

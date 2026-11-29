@@ -14,6 +14,9 @@ below. The hidden products are created on first use, not as starting data. "A ma
 place or delete them" is met by never listing their ids: the server does not refuse a request that
 names one.
 
+2026-11-29: A1564 PR 2 adds the refusal. A dashboard route that changes, places or deletes a product
+answers a hidden product's id as it answers an unknown one, and writes nothing.
+
 ## Why
 
 Now and then a customer at the counter wants something that is not on the menu — a bottle the

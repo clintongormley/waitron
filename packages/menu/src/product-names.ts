@@ -2,7 +2,7 @@ import { and, asc, eq, isNull, notInArray } from "drizzle-orm";
 import { products, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { firstNewClash, foldName } from "./name-uniqueness.js";
-import { notCustomItem, parentJoin, parentProducts } from "./variant-fallback.js";
+import { notCustomItem, parentJoin, parentProducts, productWithId } from "./variant-fallback.js";
 import "./errors.js";
 
 /** A stored product or variant, as the unique-name rule reads it. */
@@ -123,7 +123,6 @@ export async function assertFamilyNamesFree(
 export interface UpdatedName extends StoredName {
   parentId: string | null;
   parentActive: boolean | null;
-  customItemKey: string | null;
 }
 
 /** The row {@link assertUpdatedNamesFree} judges, or undefined when `id` names none. */
@@ -138,11 +137,10 @@ export async function readUpdatedName(
       active: products.active,
       parentId: products.parentId,
       parentActive: parentProducts.active,
-      customItemKey: products.customItemKey,
     })
     .from(products)
     .leftJoin(parentProducts, parentJoin)
-    .where(eq(products.id, id));
+    .where(productWithId(id, "any"));
   return row;
 }
 

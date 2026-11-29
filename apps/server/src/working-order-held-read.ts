@@ -122,68 +122,88 @@ export interface HeldOrder {
   /**
    * PARENT rows only, each dish's child lines nested as `extras`.
    */
-  lines: {
-    /** The dish's recorded answers with their list ids and frozen names. */
-    optionSnapshots?: OptionSnapshot[];
-    workingOrderLineId?: string;
-    menuItemId?: string;
-    menuVersionId?: string;
-    setMenuId?: string;
-    /** The dish: on a line sold as a variant, the variant's parent. */
-    productId: string | null;
-    /** The variant the line was sold as, absent when it names none. */
-    variantId?: string;
-    quantity: string;
-    makeAt: string | null;
-    /** One entry per CHILD line: the frozen values, and the list the pick was taken from. */
-    extras?: {
-      productId: string | null;
-      name: string;
-      descriptions: Record<string, string>;
-      kitchenName: string | null;
-      price: string;
-      quantity: number;
-      listId: string | null;
-      addAllergens: ProductAllergens | null;
-      suitableFor: DietaryLabel[];
-    }[];
-    note?: string;
-    product?: {
-      id: string;
-      productId: string;
-      menuItemId: string;
-      variantId?: string;
-      /** The staff name frozen at add time. */
-      name: string;
-      /** The line's frozen customer-facing text, locale -> text. */
-      customerName: Record<string, string>;
-      /** Kept apart from the product's names, so the retrieving surface picks the one it shows. */
-      variantName?: string;
-      variantCustomerName?: Record<string, string> | null;
-      variantKitchenName?: string | null;
-      unit: {
-        id: string;
-        staffName: string;
-        staffAbbreviation: string;
-        name: Readonly<Record<string, string>>;
-        abbreviation: Readonly<Record<string, string>>;
-        precision: number;
-        measure?: true;
-        hardwareUnit: "kg" | "g" | "mg" | null;
-      };
-      offeredModifiers?: OfferedOptionsList[];
-      unitPrice: string;
-      category: string | null;
-      allergens: Readonly<ProductAllergens> | null;
-      courseId: string | null;
-      menuId: string;
-      menuName: string;
-      dietaryDeclarations: DietaryLabel[];
-      diet: unknown;
-      dietOverride: unknown;
-    };
-  }[];
+  lines: (HeldCustomLine | HeldMenuLine)[];
 }
+/** A stored custom line: its frozen name and price, and no rate, which the till does not show. */
+export interface HeldCustomLine {
+  workingOrderLineId: string;
+  custom: true;
+  productId: string;
+  name: string;
+  unitPriceGross: string;
+  quantity: string;
+  makeAt: string | null;
+  note?: string;
+  menuItemId?: never;
+  menuVersionId?: never;
+  setMenuId?: never;
+  variantId?: never;
+  optionSnapshots?: never;
+  extras?: never;
+  product?: never;
+}
+/** A stored line sold through the menu, or a set menu's own line. */
+export type HeldMenuLine = {
+  /** The dish's recorded answers with their list ids and frozen names. */
+  optionSnapshots?: OptionSnapshot[];
+  workingOrderLineId?: string;
+  menuItemId?: string;
+  menuVersionId?: string;
+  setMenuId?: string;
+  /** The dish: on a line sold as a variant, the variant's parent. */
+  productId: string | null;
+  /** The variant the line was sold as, absent when it names none. */
+  variantId?: string;
+  quantity: string;
+  makeAt: string | null;
+  /** One entry per CHILD line: the frozen values, and the list the pick was taken from. */
+  extras?: {
+    productId: string | null;
+    name: string;
+    descriptions: Record<string, string>;
+    kitchenName: string | null;
+    price: string;
+    quantity: number;
+    listId: string | null;
+    addAllergens: ProductAllergens | null;
+    suitableFor: DietaryLabel[];
+  }[];
+  note?: string;
+  product?: {
+    id: string;
+    productId: string;
+    menuItemId: string;
+    variantId?: string;
+    /** The staff name frozen at add time. */
+    name: string;
+    /** The line's frozen customer-facing text, locale -> text. */
+    customerName: Record<string, string>;
+    /** Kept apart from the product's names, so the retrieving surface picks the one it shows. */
+    variantName?: string;
+    variantCustomerName?: Record<string, string> | null;
+    variantKitchenName?: string | null;
+    unit: {
+      id: string;
+      staffName: string;
+      staffAbbreviation: string;
+      name: Readonly<Record<string, string>>;
+      abbreviation: Readonly<Record<string, string>>;
+      precision: number;
+      measure?: true;
+      hardwareUnit: "kg" | "g" | "mg" | null;
+    };
+    offeredModifiers?: OfferedOptionsList[];
+    unitPrice: string;
+    category: string | null;
+    allergens: Readonly<ProductAllergens> | null;
+    courseId: string | null;
+    menuId: string;
+    menuName: string;
+    dietaryDeclarations: DietaryLabel[];
+    diet: unknown;
+    dietOverride: unknown;
+  };
+};
 /** List the venue's open bills, a party's bill and lineless ones included. */
 export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderSummary[]> {
   return deps.db.withWriteLock(async () => {
@@ -321,6 +341,7 @@ async function readBasketOrder(deps: WorkingOrderDeps, id: string, which: SQL): 
         extraListId: workingOrderLines.extraListId,
         note: workingOrderLines.note,
         productParentId: products.parentId,
+        customItemKey: products.customItemKey,
         setMenuId: workingOrderLines.setMenuId,
         variantName: workingOrderLines.variantName,
         variantKitchenName: workingOrderLines.variantKitchenName,
@@ -340,7 +361,7 @@ async function readBasketOrder(deps: WorkingOrderDeps, id: string, which: SQL): 
       .orderBy(workingOrderLines.lineNo);
     const declarations = await readPublishedDeclarations(
       tx,
-      storedLines.filter((line) => line.sentAt === null),
+      storedLines.filter((line) => line.sentAt === null && line.customItemKey === null),
     );
     const captured = await VENUE_SERVICE.readSentLineNutrition(
       tx,
@@ -358,10 +379,15 @@ async function readBasketOrder(deps: WorkingOrderDeps, id: string, which: SQL): 
       };
     });
 
-    const unsentDishes = lineRows.flatMap(({ productId, parentLineId, setMenuId, sentAt }) =>
-      productId !== null && parentLineId === null && setMenuId === null && sentAt === null
-        ? [{ productId, menuItemId: null }]
-        : [],
+    const unsentDishes = lineRows.flatMap(
+      ({ productId, parentLineId, setMenuId, sentAt, customItemKey }) =>
+        productId !== null &&
+        parentLineId === null &&
+        setMenuId === null &&
+        sentAt === null &&
+        customItemKey === null
+          ? [{ productId, menuItemId: null }]
+          : [],
     );
     const ownModifiers = unsentDishes.length
       ? await readOfferedModifiers(tx, unsentDishes)
@@ -390,6 +416,18 @@ async function readBasketOrder(deps: WorkingOrderDeps, id: string, which: SQL): 
     const lines = lineRows
       .filter((line) => line.parentLineId === null)
       .map((line) => {
+        if (line.customItemKey !== null) {
+          return {
+            workingOrderLineId: line.id,
+            custom: true as const,
+            productId: line.productId!,
+            name: line.name,
+            unitPriceGross: line.unitPriceGross,
+            quantity: line.quantity,
+            makeAt: line.makeAt,
+            ...(line.note === null ? {} : { note: line.note }),
+          };
+        }
         const context = contextByLine.get(line.id);
         if (context === undefined) {
           throw new AppError("order.service_context_missing", { workingOrderId: id });

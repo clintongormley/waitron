@@ -1,10 +1,16 @@
-import { inArray } from "drizzle-orm";
+import { and, inArray } from "drizzle-orm";
 import { products, type Transaction } from "@waitron/db";
 import { batches } from "./batches.js";
 import { productDeclarationValues, type DeclarationValues } from "./declaration-values.js";
-import { effectiveProductColumns, parentJoin, parentProducts } from "./variant-fallback.js";
+import {
+  effectiveProductColumns,
+  manageableProduct,
+  parentJoin,
+  parentProducts,
+} from "./variant-fallback.js";
 
-/** The products' values now, a variant's blank ones taken from its parent. */
+/** The products' values now, a variant's blank ones taken from its parent. A hidden product, never on
+ * a menu, has none. */
 export async function readProductDeclarationValues(
   tx: Transaction,
   productIds: readonly string[],
@@ -20,7 +26,7 @@ export async function readProductDeclarationValues(
       })
       .from(products)
       .leftJoin(parentProducts, parentJoin)
-      .where(inArray(products.id, batch));
+      .where(and(inArray(products.id, batch), manageableProduct));
     for (const row of rows) result.set(row.id, productDeclarationValues(row));
   }
   return result;

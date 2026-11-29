@@ -8,9 +8,10 @@ export interface SetMenuWireFields {
   setMenuId?: unknown;
 }
 
-export type SetMenuParsedLine<L> = Omit<L, keyof SetMenuWireFields> & {
-  [SET_MENU_DRAFT_LINE]?: SetMenuDraftLine;
-};
+// Distributes over a union, so a basket of menu and custom lines keeps both shapes.
+export type SetMenuParsedLine<L> = L extends unknown
+  ? Omit<L, keyof SetMenuWireFields> & { [SET_MENU_DRAFT_LINE]?: SetMenuDraftLine }
+  : never;
 
 /**
  * A set-menu basket line holds exactly one dish. Pricing reads its menu from
@@ -34,5 +35,5 @@ export function parseSetMenuWireLines<
       menuVersionId,
       [SET_MENU_DRAFT_LINE]: { setMenuId: menuId, position },
     };
-  });
+  }) as SetMenuParsedLine<L>[];
 }

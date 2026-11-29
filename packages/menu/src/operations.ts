@@ -100,6 +100,7 @@ import {
   notCustomItem,
   parentJoin,
   parentProducts,
+  productWithId,
   unitOwnerJoin,
 } from "./variant-fallback.js";
 export type {
@@ -411,7 +412,7 @@ export async function addProductToMenu(
   const [product] = await tx
     .select({ parentId: products.parentId })
     .from(products)
-    .where(eq(products.id, input.productId));
+    .where(productWithId(input.productId, "any"));
   if (product === undefined)
     throw new AppError("product.not_found", { productId: input.productId });
   // A variant follows its parent onto every menu and never has a menu row of its own.
@@ -1195,7 +1196,7 @@ async function patchProduct(
       ...(color === undefined ? {} : { color }),
       updatedAt: now(),
     })
-    .where(eq(products.id, id));
+    .where(productWithId(id, "any"));
   if (!deleting) {
     if (unitAction.kind === "set") await assignProductUnit(tx, id, unitAction.unit.id);
     else if (unitAction.kind === "clear") await clearProductUnit(tx, id);

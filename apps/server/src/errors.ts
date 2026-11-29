@@ -634,6 +634,8 @@ declare module "@waitron/shared" {
     "order.dining_locked": { reason: "sent" | "paid" };
     /** Dishes move only between two orders sold the same way (eaten here or taken away). */
     "order.dining_differs": { fromOrderId: string; toOrderId: string };
+    /** A switch to takeaway names, in `lineIds`, the custom lines still needing a takeaway rate. */
+    "order.custom_item_rate_required": { workingOrderId: string; lineIds: string[] };
     /**
      * A working order this caller tried to CANCEL or AMEND is not `placed` (still open, settled,
      * abandoned, or absent — one code for all).

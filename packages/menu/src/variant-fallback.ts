@@ -9,17 +9,23 @@ export const isTopLevelProduct = isNull(products.parentId);
 export const notCustomItem: SQL = isNull(products.customItemKey);
 
 /**
+ * Narrows a write's read of products named by id: a hidden product behind a custom item is never
+ * changed, placed or deleted by id, so its id answers as one that names no product.
+ */
+export const manageableProduct: SQL = notCustomItem;
+
+/**
  * Which rows a read or write of ONE product by id may find. `"top-level"` finds only a product with
  * no parent, so a variant's id answers exactly as an id that names no product; `"any"` finds a
- * variant too.
+ * variant too. Neither finds a {@link manageableProduct hidden product}.
  */
 export type ProductScope = "top-level" | "any";
 
 /** The `where` for product `productId` within `scope`. */
 export function productWithId(productId: string, scope: ProductScope): SQL {
   return scope === "any"
-    ? eq(products.id, productId)
-    : and(eq(products.id, productId), isTopLevelProduct)!;
+    ? and(eq(products.id, productId), manageableProduct)!
+    : and(eq(products.id, productId), isTopLevelProduct, manageableProduct)!;
 }
 
 /** The parent row of a variant, joined as `parent`. A LEFT join: a top-level product has none. */

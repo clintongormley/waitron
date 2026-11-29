@@ -1578,6 +1578,15 @@ it.each([
   expect(codeMessage(code, "es")).toBe(es);
 });
 
+it("asks for the takeaway VAT of each custom item when a switch to takeaway needs it (A1564)", () => {
+  expect(codeMessage("order.custom_item_rate_required", "en")).toBe(
+    "Choose the takeaway VAT for each custom item on this order, then switch again",
+  );
+  expect(codeMessage("order.custom_item_rate_required", "es")).toBe(
+    "Elige el IVA para llevar de cada artículo libre de este pedido y vuelve a cambiarlo",
+  );
+});
+
 it.each([
   [
     "eat_in",

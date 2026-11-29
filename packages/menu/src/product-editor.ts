@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { now, products, readSettings, VENUE_SETTINGS, type Transaction } from "@waitron/db";
 import { AppError, rateOn, validateDietaryDeclarations } from "@waitron/shared";
 import { readCategory } from "./categories.js";
@@ -14,7 +14,7 @@ import { priceOrNull } from "./offer-price.js";
 import { deleteProducts } from "./delete.js";
 import { assertFamilyNamesFree, readUpdatedName, type StoredName } from "./product-names.js";
 import { listProductVariants, writeProductVariantsSkippingNameCheck } from "./variants.js";
-import { notCustomItem } from "./variant-fallback.js";
+import { productWithId } from "./variant-fallback.js";
 import { parseProductEditorInput } from "./product-editor-input.js";
 import {
   checkPickableTakeawayVatRate,
@@ -54,10 +54,7 @@ const columns = {
 
 /** A hidden custom-item product reads as no product, as it does in the product list. */
 async function readStored(tx: Transaction, productId: string) {
-  const [row] = await tx
-    .select(columns)
-    .from(products)
-    .where(and(eq(products.id, productId), notCustomItem));
+  const [row] = await tx.select(columns).from(products).where(productWithId(productId, "any"));
   if (!row) throw new AppError("product.not_found", { productId });
   const stored = row;
   return {
@@ -172,8 +169,7 @@ export async function saveProductEditor(
   let stored: StoredName | null = null;
   if (productId !== null) {
     const product = await readUpdatedName(tx, productId);
-    if (!product || product.customItemKey !== null)
-      throw new AppError("product.not_found", { productId });
+    if (!product) throw new AppError("product.not_found", { productId });
     if (!product.active || product.parentActive === false)
       throw new AppError("product.deleted", { productId });
     storedParentId = product.parentId;
