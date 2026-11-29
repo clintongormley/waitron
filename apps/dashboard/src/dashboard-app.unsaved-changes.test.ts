@@ -1173,7 +1173,8 @@ it.each([
   },
 );
 
-it("restores the Image library view on Back and starts fresh from the sidebar", async () => {
+it.each(["sidebar", "alert"])("restores the library on Back and resets after %s", async (exit) => {
+  const orderId = "e518d75c-cecf-41c3-9919-48e1dc522d0d";
   const image = {
     id: "bread",
     filename: mediaTestReference("bread.png"),
@@ -1206,6 +1207,22 @@ it("restores the Image library view on Back and starts fresh from the sidebar", 
       getProductEditor: async () => {
         throw { code: "product.not_found" };
       },
+      getOrder: () => new Promise(() => undefined),
+      listAlerts: async () => ({
+        visible: true,
+        alerts: [
+          {
+            key: "invoice_delivery.undelivered:sale",
+            kind: "ongoing",
+            code: "invoice_delivery.uncertain",
+            params: { invoice: "FF-16", orderId },
+            severity: "error",
+            since: null,
+            area: "invoice_delivery",
+            screen: "orders",
+          },
+        ],
+      }),
     },
     async (url) => {
       if (url === "/management-api/images/bread") {
@@ -1271,8 +1288,18 @@ it("restores the Image library view on Back and starts fresh from the sidebar", 
   await expect.poll(() => queries.length).toBeGreaterThan(beforeSecondBack);
   expect(queries.at(-1)!.get("show")).toBeNull();
   expect(lastQuery()).toMatchObject({ search: "bread", offset: "0" });
-  app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-orders]")!.click();
-  await expect.poll(() => location.pathname).toBe("/orders");
+  if (exit === "alert") {
+    const goToOrder = () =>
+      app
+        .shadowRoot!.querySelector("dashboard-alerts-bell")
+        ?.shadowRoot?.querySelector<HTMLElement>("[data-test=alert-go-to]");
+    await expect.poll(goToOrder).toBeTruthy();
+    goToOrder()!.click();
+    await expect.poll(() => location.pathname).toBe(`/orders/order/${orderId}`);
+  } else {
+    app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-orders]")!.click();
+    await expect.poll(() => location.pathname).toBe("/orders");
+  }
   expect(location.search).toBe("");
   app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-images]")!.click();
   await expect.poll(lastQuery).toMatchObject({ search: "", sort: "relevance", offset: "0" });
