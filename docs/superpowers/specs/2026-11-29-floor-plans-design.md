@@ -206,6 +206,7 @@ English, then Spanish. Existing keys are reworded in place; new ones are added b
 | Help button label | About floor plan sets | Sobre los conjuntos de planos de sala |
 | Add set | Add set | Añadir conjunto |
 | Zone header | Zone | Zona |
+| Zone with tables, none placed | None on the plan | Ninguna en el plano |
 | Periods row | Periods | Periodos |
 | Nothing to lay out | {department} has no table-service zones, so there is nothing to lay out. | {department} no tiene zonas con servicio en mesa, así que no hay nada que colocar. |
 | Its link | Change how its orders start | Cambiar cómo empiezan sus pedidos |

@@ -185,7 +185,7 @@ export class FloorPlansScreen extends LitElement {
       .default {
         border: 1px solid var(--wt-color-field-line);
         border-radius: var(--wt-radius-sm);
-        padding: 0 calc(var(--wt-space-1) + var(--wt-space-1) / 2);
+        padding: calc(var(--wt-space-1) / 2) calc(var(--wt-space-1) * 1.5);
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
@@ -205,7 +205,6 @@ export class FloorPlansScreen extends LitElement {
         gap: var(--wt-space-1);
       }
       .chip {
-        box-sizing: border-box;
         display: inline-flex;
         align-items: center;
         max-inline-size: 100%;
@@ -226,7 +225,7 @@ export class FloorPlansScreen extends LitElement {
         flex: none;
         inline-size: var(--wt-space-3);
         block-size: var(--wt-space-3);
-        border-radius: var(--wt-radius-sm);
+        border-radius: calc(var(--wt-radius-sm) * 0.75);
       }
       .zone-row {
         display: flex;
@@ -240,11 +239,14 @@ export class FloorPlansScreen extends LitElement {
         text-decoration: none;
         overflow-wrap: anywhere;
       }
-      a.zone-row:hover {
+      a.zone-row:hover,
+      td:has(> a.zone-row:hover) {
         background: var(--wt-color-surface-lifted-subtle);
       }
       .zone-row wt-icon {
         flex: none;
+        inline-size: var(--wt-space-4);
+        block-size: var(--wt-space-4);
         color: var(--wt-color-text-muted);
       }
       a.zone-row:hover wt-icon {
@@ -262,9 +264,6 @@ export class FloorPlansScreen extends LitElement {
         content: "";
         position: absolute;
         inset: 0;
-      }
-      td:has(> a.zone-row:hover) {
-        background: var(--wt-color-surface-lifted-subtle);
       }
       td > a.zone-row:focus-visible {
         outline: none;
@@ -305,6 +304,7 @@ export class FloorPlansScreen extends LitElement {
       }
       .read-notice {
         display: block;
+        max-inline-size: 760px;
         margin-block-end: var(--wt-space-4);
         border: 1px solid var(--wt-color-danger-pulse-dim);
         border-radius: var(--wt-radius-lg);
@@ -319,6 +319,8 @@ export class FloorPlansScreen extends LitElement {
       .notice-content wt-icon {
         color: var(--wt-color-danger);
         flex: none;
+        inline-size: var(--wt-font-size-lg);
+        block-size: var(--wt-font-size-lg);
       }
       .notice-content wt-button {
         flex: none;
@@ -331,7 +333,7 @@ export class FloorPlansScreen extends LitElement {
       }
       .skeleton-grid {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: min(200px, 33.33%) repeat(2, minmax(0, 1fr));
       }
       .skeleton-cell {
         display: flex;
@@ -346,8 +348,11 @@ export class FloorPlansScreen extends LitElement {
         border-block-end: 1px solid var(--wt-color-border);
       }
       .skeleton-cell wt-placeholder {
-        inline-size: min(100%, 100px);
+        inline-size: min(100%, 120px);
         block-size: var(--wt-space-3);
+      }
+      .skeleton-cell:nth-child(odd) wt-placeholder {
+        inline-size: min(100%, 70px);
       }
       ${swatchColours}
     `,

@@ -96,7 +96,7 @@ it("compares each set in a column with zone and period row headers", async () =>
   expect(rows.map((row) => [...row.querySelectorAll("td")].map(text))).toEqual([
     ["Lunch", "Dinner", "Not used"],
     ["12 on the plan", "11 on the plan", "4 on the plan · 7 spare"],
-    ["10 on the plan · 6 spare", "8 on the plan · 8 spare", "No tables on the plan · 16 spare"],
+    ["10 on the plan · 6 spare", "8 on the plan · 8 spare", "None on the plan · 16 spare"],
   ]);
   expect(rows[0]!.querySelector("a[data-colour=blue], a [data-colour=blue]")).not.toBeNull();
   expect(rows[0]!.querySelector("a")?.getAttribute("href")).toBe("/periods/period/lunch");
@@ -125,7 +125,7 @@ it("says a layout places no table when the zone has tables but none counts as sp
   model.departments[1]!.zones[0]!.tableCount = 2;
   const { root } = await mountScreen({ model });
   const count = grid(root, "Bar").tBodies[0]!.rows[1]!.cells[1]!;
-  expect(text(count)).toBe("No tables on the plan");
+  expect(text(count)).toBe("None on the plan");
   expect(count.querySelector(".count")?.classList.contains("muted")).toBe(true);
   expect(
     grid(root)
@@ -295,7 +295,7 @@ it("speaks Spanish", async () => {
   expect(text(rows[0]!.cells[3]!)).toBe(VENUE_SERVICE_STRINGS.es["floor_plans.not_used"]);
   expect(text(rows[1]!.cells[1]!)).toBe("12 en el plano");
   expect(text(rows[2]!.cells[1]!)).toBe("10 en el plano · 6 de reserva");
-  expect(text(rows[2]!.cells[3]!)).toBe("Ninguna mesa en el plano · 16 de reserva");
+  expect(text(rows[2]!.cells[3]!)).toBe("Ninguna en el plano · 16 de reserva");
   expect(text(grid(root, "Bar").tBodies[0]!.rows[1]!.cells[1]!)).toBe(
     VENUE_SERVICE_STRINGS.es["floor_plans.no_tables"],
   );
