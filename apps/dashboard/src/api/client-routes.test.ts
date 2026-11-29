@@ -1,3 +1,4 @@
+import { DEFAULT_CUSTOMER_MENU_PRINT } from "@waitron/shared";
 import { createFreshSignInGate } from "./fresh-sign-in.js";
 import { cloudOwnerRecoveryRequest } from "../testing/cloud-owner-recovery-request.js";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
@@ -1411,10 +1412,9 @@ describe("DashboardApi routes", () => {
 
   it("reads and saves a menu's customer settings, preview and style on its encoded routes", async () => {
     const settings = {
-      enabled: true,
-      address: "lunch",
-      photos: "large" as const,
+      online: { enabled: true, address: "lunch", photos: "large" as const },
       styleId: "style",
+      print: DEFAULT_CUSTOMER_MENU_PRINT,
     };
     const preview = { state: "unpublished" as const };
     const style = {
@@ -1436,8 +1436,8 @@ describe("DashboardApi routes", () => {
       .mockResolvedValueOnce(jsonResponse(copy));
     const api = new DashboardApi("", fetchImpl);
 
-    await expect(api.getCustomerOnlineSettings("m/1")).resolves.toEqual(settings);
-    await expect(api.saveCustomerOnlineSettings("m/1", settings)).resolves.toEqual(settings);
+    await expect(api.getCustomerSettings("m/1")).resolves.toEqual(settings);
+    await expect(api.saveCustomerSettings("m/1", settings)).resolves.toEqual(settings);
     await expect(api.getCustomerPreview("m/1", "es")).resolves.toEqual(preview);
     await expect(api.getCustomerPreview("m/1", "")).resolves.toEqual(preview);
     await expect(api.getCustomerStyles("m/1")).resolves.toEqual([style]);
@@ -1447,8 +1447,8 @@ describe("DashboardApi routes", () => {
     ).resolves.toEqual(copy);
 
     expect(callsOf(fetchImpl)).toEqual([
-      ["/management-api/menus/m%2F1/customer-online-settings", "GET", undefined],
-      ["/management-api/menus/m%2F1/customer-online-settings", "PUT", settings],
+      ["/management-api/menus/m%2F1/customer-settings", "GET", undefined],
+      ["/management-api/menus/m%2F1/customer-settings", "PUT", settings],
       ["/management-api/menus/m%2F1/customer-preview?language=es", "GET", undefined],
       ["/management-api/menus/m%2F1/customer-preview", "GET", undefined],
       ["/management-api/menus/m%2F1/customer-style", "GET", undefined],

@@ -3,6 +3,7 @@ import {
   isCustomerMenuAddress,
   type CustomerMenuStyleAppearance,
   type CustomerMenuOnlineSettings,
+  type CustomerMenuPrintPreferences,
   type CustomerMenuStyle,
   type CustomerMenuPhotoSize,
   type MenuStatus,
@@ -29,13 +30,19 @@ import {
   type ReactiveController,
   type TemplateResult,
 } from "lit";
-import type { DirectiveResult } from "lit/directive.js";
 import { toDataURL } from "qrcode";
 import type { DashboardApi } from "../api/client.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 
 export const menuOnlineStyles = css`
+  .customer-menu-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wt-space-3);
+    flex-wrap: wrap;
+  }
   .online-editor {
     container: online-editor / inline-size;
   }
@@ -214,19 +221,21 @@ export const menuOnlineStyles = css`
     .online-workspace {
       gap: 0;
     }
-    .online-workspace[data-view="preview"] .online-settings {
+    .online-workspace:not([data-print])[data-view="preview"] .online-settings {
       padding-block-end: 0;
     }
-    .online-workspace[data-view="preview"] .online-card {
+    .online-workspace:not([data-print])[data-view="preview"] .online-card {
       display: contents;
     }
-    .online-workspace[data-view="settings"] dashboard-menu-online-preview,
-    .online-workspace[data-view="preview"]
+    .online-workspace:not([data-print])[data-view="settings"] dashboard-menu-online-preview,
+    .online-workspace:not([data-print])[data-view="preview"]
       .online-settings
       > :not(.online-card, .online-settings-status),
-    .online-workspace[data-view="preview"] .online-card > :not(.online-availability),
-    .online-workspace[data-view="preview"] .online-unpublished,
-    .online-workspace[data-view="preview"] + wt-form-actions {
+    .online-workspace:not([data-print])[data-view="preview"]
+      .online-card
+      > :not(.online-availability),
+    .online-workspace:not([data-print])[data-view="preview"] .online-unpublished,
+    .online-workspace:not([data-print])[data-view="preview"] + wt-form-actions {
       display: none;
     }
   }
@@ -262,13 +271,15 @@ export interface CustomerStyleChange {
   style: CustomerMenuStyle;
 }
 
+type CustomerMenuDraft = CustomerMenuOnlineSettings & { print: CustomerMenuPrintPreferences };
+
 type OnlineView = "settings" | "preview";
 type CopyTarget = "link" | "embed";
 
 export class MenuOnlineSave implements ReactiveController {
   #menuId: string | null = null;
   #generation = 0;
-  #saved: CustomerMenuOnlineSettings | null = null;
+  #saved: CustomerMenuDraft | null = null;
   #pickedStyle?: { id: string | null; appearance: CustomerMenuStyleAppearance };
   #scope?: DraftScope<boolean>;
   #refusal: unknown;
@@ -280,8 +291,9 @@ export class MenuOnlineSave implements ReactiveController {
   #copyTimer?: number;
   #feedback: FormFeedback;
   pendingWrite?: Promise<void>;
-  draft: CustomerMenuOnlineSettings | null = null;
+  draft: CustomerMenuDraft | null = null;
   view: OnlineView = "preview";
+  mode: "online" | "print" = "online";
 
   constructor(
     private readonly host: LitElement,
@@ -318,7 +330,12 @@ export class MenuOnlineSave implements ReactiveController {
       (draft.enabled !== saved.enabled ||
         draft.address !== saved.address ||
         draft.photos !== saved.photos ||
-        draft.styleId !== saved.styleId)
+        draft.styleId !== saved.styleId ||
+        draft.print.paper !== saved.print.paper ||
+        draft.print.orientation !== saved.print.orientation ||
+        draft.print.photos !== saved.print.photos ||
+        draft.print.allergens !== saved.print.allergens ||
+        draft.print.pageColor !== saved.print.pageColor)
     );
   }
 
@@ -357,6 +374,7 @@ export class MenuOnlineSave implements ReactiveController {
     this.#setPublicUrl(undefined);
     this.#loadFailed = false;
     this.view = "preview";
+    this.mode = "online";
     this.#restore();
     if (menuId !== null) void this.#load(menuId);
   }
@@ -367,9 +385,9 @@ export class MenuOnlineSave implements ReactiveController {
     this.host.requestUpdate();
     try {
       const api = this.api();
-      const value = await (api.background ?? api).getCustomerOnlineSettings(menuId);
+      const { styleId, online, print } = await (api.background ?? api).getCustomerSettings(menuId);
       if (generation !== this.#generation) return;
-      this.#saved = value;
+      this.#saved = { ...online, styleId, print };
       this.#restore();
     } catch {
       if (generation !== this.#generation) return;
@@ -403,7 +421,11 @@ export class MenuOnlineSave implements ReactiveController {
     this.#edit({ styleId });
   }
 
-  #edit(change: Partial<CustomerMenuOnlineSettings>): void {
+  editPrint(change: Partial<CustomerMenuPrintPreferences>): void {
+    if (this.draft) this.#edit({ print: { ...this.draft.print, ...change } });
+  }
+
+  #edit(change: Partial<CustomerMenuDraft>): void {
     if (!this.draft || this.pendingWrite) return;
     this.draft = { ...this.draft, ...change };
     if ("address" in change || "enabled" in change) this.#feedback.dismiss("address");
@@ -417,6 +439,7 @@ export class MenuOnlineSave implements ReactiveController {
     if (!menuId || !draft || saveActionState(this.#scope).unchanged || this.pendingWrite) return;
     this.#feedback.press("address", "_form");
     if (this.#addressInvalid) {
+      this.mode = "online";
       this.view = "settings";
       await this.#focusAddress();
       return;
@@ -431,7 +454,8 @@ export class MenuOnlineSave implements ReactiveController {
       return;
     }
     const generation = this.#generation;
-    const write = this.api().saveCustomerOnlineSettings(menuId, draft);
+    const { styleId, print, ...online } = draft;
+    const write = this.api().saveCustomerSettings(menuId, { styleId, online, print });
     this.pendingWrite = write.then(
       () => undefined,
       () => undefined,
@@ -440,15 +464,17 @@ export class MenuOnlineSave implements ReactiveController {
     try {
       const saved = await write;
       if (generation !== this.#generation) return;
-      this.#saved = saved;
+      this.#saved = { ...saved.online, styleId: saved.styleId, print: saved.print };
       this.#restore();
       this.#scope?.commit(false);
     } catch (error) {
       if (generation !== this.#generation) return;
       this.#refusal = error;
       this.#feedback.newRefusal();
-      if (fieldOf(error) === "address" || codeOf(error) === "customer_menu.not_published")
+      if (fieldOf(error) === "address" || codeOf(error) === "customer_menu.not_published") {
+        this.mode = "online";
         this.view = "settings";
+      }
     } finally {
       if (generation === this.#generation) {
         this.pendingWrite = undefined;
@@ -481,11 +507,29 @@ export class MenuOnlineSave implements ReactiveController {
       : "";
   }
 
+  modeControl() {
+    return html`<wt-segmented-control
+      name="customer-menu-mode"
+      label=${t("customer_menu.online_view")}
+      hide-label
+      .options=${[
+        { value: "online", label: t("customer_menu.online") },
+        { value: "print", label: t("customer_menu.print") },
+      ]}
+      .value=${this.mode}
+      @wt-change=${(event: CustomEvent<{ value: "online" | "print" }>) => {
+        event.stopPropagation();
+        this.mode = event.detail.value;
+        this.host.requestUpdate();
+      }}
+    ></wt-segmented-control>`;
+  }
+
   viewControl() {
     return html`<wt-segmented-control
       class="online-view"
       name="customer-menu-view"
-      label=${t("customer_menu.online_view")}
+      label=${t("customer_menu.online_panel")}
       hide-label
       .options=${[
         { value: "settings", label: t("customer_menu.settings") },
@@ -670,7 +714,6 @@ export class MenuOnlineSave implements ReactiveController {
     status: MenuStatus | null,
     previewHref: string,
     openPreview: (event: MouseEvent) => void,
-    style: DirectiveResult,
     cloud: CustomerMenuCloudStatus | null,
     statusFailed: boolean,
     retryStatus: () => void,
@@ -689,26 +732,24 @@ export class MenuOnlineSave implements ReactiveController {
     >`;
     const availability = this.#availability(cloud, statusFailed, retryStatus, unpublished, preview);
     return html`<div class="online-settings">
-      <div class="online-appearance">
-        ${style}
-        ${
-          draft
-            ? html`<hr class="online-divider" />
-                <wt-segmented-control
-                  name="customer-menu-photos"
-                  label=${t("customer_menu.photos")}
-                  .options=${CUSTOMER_MENU_PHOTO_SIZES.map((value) => ({
-                    value,
-                    label: t(`customer_menu.photos_${value}`),
-                  }))}
-                  .value=${draft.photos}
-                  .disabled=${saving}
-                  @wt-change=${(event: CustomEvent<{ value: CustomerMenuPhotoSize }>) =>
-                    this.#edit({ photos: event.detail.value })}
-                ></wt-segmented-control>`
-            : nothing
-        }
-      </div>
+      ${
+        draft
+          ? html`<div class="online-appearance">
+              <wt-segmented-control
+                name="customer-menu-photos"
+                label=${t("customer_menu.photos")}
+                .options=${CUSTOMER_MENU_PHOTO_SIZES.map((value) => ({
+                  value,
+                  label: t(`customer_menu.photos_${value}`),
+                }))}
+                .value=${draft.photos}
+                .disabled=${saving}
+                @wt-change=${(event: CustomEvent<{ value: CustomerMenuPhotoSize }>) =>
+                  this.#edit({ photos: event.detail.value })}
+              ></wt-segmented-control>
+            </div>`
+          : nothing
+      }
       ${
         draft
           ? html`<div class="online-card">

@@ -24,6 +24,7 @@ export function mountMenuCustomerPreviewRoute(
       c.header("cache-control", "no-store");
       const sessionId = requireManagementSession(c);
       const menuId = requireUuidParam(c.req.param("id"), "MenuId");
+      const mode = c.req.query("mode") === "print" ? "print" : "online";
       const requested = c.req.query("language");
       const answer = await gated(c, sessionId, async (tx): Promise<CustomerMenuPreview> => {
         await assertMenuWritable(tx, menuId);
@@ -35,7 +36,7 @@ export function mountMenuCustomerPreviewRoute(
         return {
           state: "published",
           ...(appearance && { appearance }),
-          menu: publicGuestMenu(live.document, languages, requested ?? [], EACH_UNIT_ID),
+          menu: publicGuestMenu(live.document, languages, requested ?? [], EACH_UNIT_ID, mode),
         };
       });
       return c.json(answer);

@@ -102,6 +102,7 @@ export function publicGuestMenu(
   config: ContentLanguages,
   requested: string | readonly string[],
   eachUnitId: string,
+  mode: "online" | "print" = "online",
 ): PublicGuestMenu {
   const language =
     matchLanguage(typeof requested === "string" ? [requested] : requested, [
@@ -224,10 +225,18 @@ export function publicGuestMenu(
         },
       ];
     });
+  const root = document.root.members;
+  const members =
+    mode === "print"
+      ? [
+          ...root.filter((member) => member.kind !== "section"),
+          ...root.filter((member) => member.kind === "section"),
+        ]
+      : root;
   return {
     name: text(document.menuNames, document.menuName),
     language,
     languages: [...config.languages],
-    members: walk(document.root.members),
+    members: walk(members),
   };
 }

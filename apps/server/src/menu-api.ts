@@ -56,7 +56,7 @@ import { mountMenuLanguageRoutes } from "./menu-languages-routes.js";
 import { mountMenuCollectionRoutes } from "./menu-collection-routes.js";
 import { readMenuStatus, mountMenuDetailRoutes } from "./menu-details-routes.js";
 import { mountMenuPublishingRoutes } from "./menu-publishing-routes.js";
-import { mountMenuCustomerOnlineSettingsRoutes } from "./menu-customer-online-settings-routes.js";
+import { mountMenuCustomerSettingsRoutes } from "./menu-customer-settings-routes.js";
 import { mountMenuCustomerPreviewRoute } from "./menu-customer-preview-route.js";
 import { mountMenuCustomerStyleRoutes } from "./menu-customer-style-routes.js";
 import { mountMenuItemPriceRoutes } from "./menu-item-prices-routes.js";
@@ -209,7 +209,7 @@ export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
   mountMenuLanguageRoutes(app, deps, gated, log);
 
   mountMenuCollectionRoutes(app, deps, gated, log);
-  mountMenuCustomerOnlineSettingsRoutes(app, gated, log);
+  mountMenuCustomerSettingsRoutes(app, gated, log);
   mountMenuCustomerStyleRoutes(app, gated, log);
   mountMenuCustomerPreviewRoute(app, gated, log, deps.venueLocale ?? FALLBACK_LOCALE);
 

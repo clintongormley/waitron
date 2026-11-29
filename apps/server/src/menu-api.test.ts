@@ -4940,8 +4940,20 @@ describe("publishing a menu", () => {
     ] as const) {
       expect(
         (
-          await send(app, "PUT", `/management-api/menus/${id}/customer-online-settings`, {
-            body: { address, enabled, photos: "none", styleId: null },
+          await send(app, "PUT", `/management-api/menus/${id}/customer-settings`, {
+            body: {
+              styleId: null,
+              online: { address, enabled, photos: "none" },
+              print: {
+                paper: "a4",
+                orientation: "portrait",
+                photos: "none",
+                allergens: "icons",
+                pageColor: "style",
+                layout: "one-column",
+                sections: [],
+              },
+            },
           })
         ).status,
       ).toBe(200);

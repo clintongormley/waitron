@@ -5,10 +5,12 @@ import { LitElement, html } from "lit";
 import { toDataURL } from "qrcode";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type {
-  CustomerMenuAppearance,
-  CustomerMenuOnlineSettings,
-  CustomerMenuStyle,
+import {
+  DEFAULT_CUSTOMER_MENU_PRINT,
+  type CustomerMenuAppearance,
+  type CustomerMenuOnlineSettings,
+  type CustomerMenuSettings,
+  type CustomerMenuStyle,
 } from "@waitron/shared";
 import type { DashboardApi } from "../api/client.js";
 import type { MenuReadPart } from "../api/menu-api.js";
@@ -86,6 +88,17 @@ async function open(
       affectedMenus: [],
     },
   ];
+  let print = DEFAULT_CUSTOMER_MENU_PRINT;
+  const combined = ({ styleId, ...online }: CustomerMenuOnlineSettings): CustomerMenuSettings => ({
+    styleId,
+    online,
+    print,
+  });
+  const saveCombined = vi.fn(async (id: string, value: CustomerMenuSettings) => {
+    stored = await save(id, { ...value.online, styleId: value.styleId });
+    print = value.print;
+    return combined(stored);
+  });
   const api = {
     listMenus: async () => [{ id: "menu", name: "Lunch menu", active: true }],
     listLibraryProducts: async () => [],
@@ -104,13 +117,10 @@ async function open(
     getMenuRead(id: string, parts: readonly MenuReadPart[]) {
       return menuReadFixture(this as unknown as DashboardApi, id, parts);
     },
-    getCustomerOnlineSettings: typeof saved === "function" ? saved : async () => stored,
+    getCustomerSettings: async () => combined(typeof saved === "function" ? await saved() : stored),
     getCustomerMenuCloudStatus: cloud,
     liveData,
-    saveCustomerOnlineSettings: async (id: string, value: CustomerMenuOnlineSettings) => {
-      stored = await save(id, value);
-      return stored;
-    },
+    saveCustomerSettings: saveCombined,
     getCustomerStyles: async () =>
       styles.map((style) =>
         style.isDefault
@@ -155,7 +165,7 @@ async function open(
     api,
     canOpenCloudServices,
   });
-  return { app, host, save, styles };
+  return { app, host, save, styles, saveCombined };
 }
 
 function openScreen(
@@ -179,6 +189,46 @@ function canvasColor(root: ShadowRoot) {
     ?.shadowRoot?.querySelector("article");
   return canvas && getComputedStyle(canvas).backgroundColor;
 }
+
+it("keeps the Print and Online drafts through a switch and saves them together", async () => {
+  const { app, saveCombined } = await open();
+  const group = page.getByRole("radiogroup", { name: "Customer menu view" });
+  await expect
+    .element(group.getByRole("radio", { name: "Print", exact: true }), { timeout: 2000 })
+    .toBeVisible();
+  await group.getByRole("radio", { name: "Print", exact: true }).click();
+  await page.getByRole("radio", { name: "A5", exact: true }).click();
+  await group.getByRole("radio", { name: "Online", exact: true }).click();
+  await online().click();
+  await group.getByRole("radio", { name: "Print", exact: true }).click();
+  await expect.element(page.getByRole("radio", { name: "A5", exact: true })).toBeChecked();
+  await saveButton().click();
+  await vi.waitFor(() =>
+    expect(saveCombined).toHaveBeenCalledExactlyOnceWith("menu", {
+      styleId: null,
+      online: { enabled: true, address: "lunch", photos: "large" },
+      print: { ...DEFAULT_CUSTOMER_MENU_PRINT, paper: "a5" },
+    }),
+  );
+  await expect.element(saveButton()).toBeDisabled();
+  const printButton = page.getByRole("button", { name: "Print or save as PDF" });
+  await expect.element(printButton).toBeEnabled();
+  const frame = app
+    .shadowRoot!.querySelector("dashboard-menus-screen")!
+    .shadowRoot!.querySelector("dashboard-menu-online-preview")!
+    .shadowRoot!.querySelector("iframe")!;
+  expect(frame.contentDocument!.querySelector("h1")!.textContent).toBe("Lunch for guests");
+  const print = vi.spyOn(frame.contentWindow!, "print").mockImplementation(() => {});
+  const parentPrint = vi.spyOn(window, "print").mockImplementation(() => {});
+  try {
+    await printButton.click();
+    expect(print).toHaveBeenCalledOnce();
+    expect(parentPrint).not.toHaveBeenCalled();
+  } finally {
+    print.mockRestore();
+    parentPrint.mockRestore();
+  }
+});
 
 it("previews the default style draft and updates the tab after Save style", async () => {
   const { app } = await open();

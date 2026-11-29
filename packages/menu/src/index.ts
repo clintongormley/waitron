@@ -163,6 +163,8 @@ export {
 export { saveMenuStructure } from "./menu-structure-save.js";
 export {
   readCustomerMenuOnlineSettings,
+  readCustomerMenuSettings,
+  saveCustomerMenuSettings,
   saveCustomerMenuOnlineSettings,
 } from "./customer-menu-online-settings.js";
 export {

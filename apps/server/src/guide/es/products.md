@@ -453,7 +453,7 @@ la vista previa. Tras publicar, comprueba la versión y la hora en el encabezado
 
 ## Comprueba la carta publicada para clientes {#customer-menu}
 
-Abre **Carta para clientes** para configurar **En línea**, la dirección y el tamaño de las fotos.
+Abre **Carta para clientes** y elige **En línea** para configurar **En línea**, la dirección y el tamaño de las fotos.
 Publica la carta desde su pestaña **Vista previa** antes de activarla. Elige **Ninguna**, **Pequeñas**
 o **Grandes** para ver cómo quedan las fotos y pulsa **Guardar**. En el móvil, alterna entre
 **Ajustes** y **Vista previa** dentro de **Carta para clientes**.
@@ -501,6 +501,15 @@ Si **En línea** muestra un enlace a **Servicios Cloud**, síguelo para revisar 
 
 Si desactivas una carta en línea o cambias su dirección, sustituye los enlaces y los códigos QR
 impresos que usaban la dirección anterior.
+
+## Imprime una carta publicada {#customer-menu-print}
+
+Abre **Carta para clientes** y elige **Impresión**. Elige el papel, la orientación, las fotos,
+los alérgenos y el color de la página. Los platos sueltos y los menús aparecen primero, seguidos
+por las secciones en el orden de la carta. Pulsa **Guardar** para conservar los ajustes.
+
+Elige el **Idioma** encima de la vista previa y comprueba el número de páginas. Pulsa
+**Imprimir o guardar como PDF** y elige la impresora o el destino del PDF en la ventana del navegador.
 
 ## Corrige la carta publicada en una emergencia {#patch-live-menu}
 

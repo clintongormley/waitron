@@ -806,3 +806,20 @@ describe("validateMenuConfiguration: takeaway VAT rates", () => {
     ).not.toThrow();
   });
 });
+
+it.each(["{", "null", JSON.stringify({ paper: "letter" })])(
+  "refuses invalid printed menu preferences from a configuration export (%s)",
+  (customer_print_preferences) => {
+    expect(() =>
+      validateMenuConfiguration({
+        menus: [{ id: "menu", customer_print_preferences }],
+        sections: menuShells(["menu"]),
+      }),
+    ).toThrowError(
+      expect.objectContaining({
+        code: "setup.request_invalid",
+        params: { field: "menus.customer_print_preferences" },
+      }),
+    );
+  },
+);

@@ -1,3 +1,4 @@
+import { DEFAULT_CUSTOMER_MENU_PRINT } from "@waitron/shared";
 import {
   menuAppearances,
   photoReference,
@@ -62,12 +63,16 @@ async function open(
   theme: Theme = "light",
   readStatus: () => MenuStatus = () => status,
   readOnlineSettings: () => Response | Promise<Response> = () =>
-    Response.json({ enabled: false, address: null, photos: "large", styleId: null }),
+    Response.json({
+      styleId: null,
+      online: { enabled: false, address: null, photos: "large" },
+      print: DEFAULT_CUSTOMER_MENU_PRINT,
+    }),
 ) {
   const fetcher = new DashboardApi("", async (input) => {
     const url = new URL(input, location.origin);
     if (url.pathname === path) return preview(url);
-    if (url.pathname === "/management-api/menus/lunch/customer-online-settings")
+    if (url.pathname === "/management-api/menus/lunch/customer-settings")
       return readOnlineSettings();
     const currentStatus = readStatus();
     const draft = {
@@ -185,12 +190,24 @@ describe("the customer menu Online preview", () => {
       await expect.element(page.getByText("Customers cannot open this page yet.")).toBeVisible();
       await new Promise(requestAnimationFrame);
       expect(title.query()).toBeNull();
-      settings.resolve(Response.json({ enabled: false, address: null, photos: "none" }));
+      settings.resolve(
+        Response.json({
+          styleId: null,
+          online: { enabled: false, address: null, photos: "none" },
+          print: DEFAULT_CUSTOMER_MENU_PRINT,
+        }),
+      );
       await expect.element(title).toBeVisible();
       expect(customerPage(el)?.shadowRoot?.querySelector(".dish img")).toBeNull();
     } finally {
       readPreview.mockRestore();
-      settings.resolve(Response.json({ enabled: false, address: null, photos: "none" }));
+      settings.resolve(
+        Response.json({
+          styleId: null,
+          online: { enabled: false, address: null, photos: "none" },
+          print: DEFAULT_CUSTOMER_MENU_PRINT,
+        }),
+      );
       await page.viewport(...viewport);
     }
   });
@@ -203,7 +220,11 @@ describe("the customer menu Online preview", () => {
         .fn()
         .mockReturnValueOnce(new Response(null, { status: 503 }))
         .mockImplementation(() =>
-          Response.json({ enabled: false, address: null, photos: "large", styleId: null }),
+          Response.json({
+            styleId: null,
+            online: { enabled: false, address: null, photos: "large" },
+            print: DEFAULT_CUSTOMER_MENU_PRINT,
+          }),
         );
       const { el } = await open(
         () => Response.json(published()),

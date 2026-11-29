@@ -6435,12 +6435,18 @@ Another tab drops that segment. Returning to Structure puts the remembered selec
 current address without a new history entry. Leaving a dirty Structure tab asks before discarding
 its draft.
 
-Customer menu shows the published Online preview. **Use style** stages the choice for the tab’s
+Customer menu shows **Online** and **Print** beside the style control. **Use style** stages the choice for the tab’s
 Save and updates the preview. **Save as new style…** assigns the new style immediately and keeps
 other edits on the tab. **Rename…**, **Make default** and **Delete…** sit beside the style picker.
 The default confirmation names menus that follow the venue default. Delete names the menus using
 the style when it refuses and protects the tab’s staged choice. On a wide editor, Computer fits the column beside
 Settings. In the narrow editor, Computer can scroll inside the preview to show its wider layout.
+In Print, the paper settings sit beside the preview on a wide screen and above it on a narrow
+screen. Language, page count and **Print or save as PDF** sit above the sheets. The preview frame
+prints its own pages with explicit breaks. Use the tab’s single Save for Online, Print and the
+selected style. The first Print layout shows one column in published menu order, after loose
+items.
+
 Phone uses the narrower canvas. The language picker changes the content and
 its price formatting. Search matches displayed dish and set-menu names. Top-level section links
 remain visible while scrolling and underline the current section. The preview and

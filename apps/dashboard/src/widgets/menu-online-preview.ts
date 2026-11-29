@@ -1,8 +1,12 @@
 import "@waitron/customer-menu";
+import { renderPrintMenu } from "@waitron/customer-menu/print";
 import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import {
   contentLanguageDisplayName,
+  MEDIA_FILENAME,
+  type CustomerMenuPrintPreferences,
+  type CustomerMenuStyleAppearance,
   type CustomerMenuPreview,
   type CustomerMenuPhotoSize,
   type MenuStatus,
@@ -15,8 +19,9 @@ import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { MenuApi } from "../api/menu-api.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
+import { mediaAddress } from "@waitron/ui/src/media-server.js";
 import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
 
 const previewPhoto = (image: string, use: "list" | "detail" | "logo") =>
@@ -68,6 +73,18 @@ export class MenuOnlinePreview extends LitElement {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
+      .paper-viewport {
+        position: relative;
+        overflow: clip;
+      }
+      iframe {
+        position: absolute;
+        inset: 0;
+        width: 1px;
+        height: 1px;
+        border: 0;
+        transform-origin: top left;
+      }
       .phone {
         max-inline-size: 390px;
         margin-inline: auto;
@@ -79,6 +96,8 @@ export class MenuOnlinePreview extends LitElement {
   @property({ attribute: false }) menuId = "";
   @property({ attribute: false }) status: MenuStatus | null = null;
   @property({ attribute: false }) defaultLanguage = "en";
+  @property({ attribute: false }) print?: CustomerMenuPrintPreferences;
+  @property({ attribute: false }) printAppearance?: CustomerMenuStyleAppearance;
   @property({ attribute: false }) photos: CustomerMenuPhotoSize = "large";
   @property({ attribute: false }) waitingForSettings = false;
   @property({ attribute: false }) previewHref = "";
@@ -93,14 +112,33 @@ export class MenuOnlinePreview extends LitElement {
   @state() private size: "phone" | "computer" = matchMedia("(max-width: 760px)").matches
     ? "phone"
     : "computer";
+  @state() private pageCount: number | null | undefined;
   #request = 0;
+  #printRequest = 0;
+  readonly #resize = new ResizeObserver(() => requestAnimationFrame(() => this.#fitPaper()));
 
   constructor() {
     super();
     new LocaleChangeController(this);
   }
 
-  protected override willUpdate(changed: PropertyValues<this>): void {
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.#resize.observe(this);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.#resize.disconnect();
+    this.#printRequest++;
+  }
+
+  protected override willUpdate(changed: PropertyValues<this> & Map<string, unknown>): void {
+    if (
+      this.print &&
+      (changed.has("print") || changed.has("printAppearance") || changed.has("answer"))
+    )
+      this.pageCount = undefined;
     if (changed.has("menuId") || changed.has("api")) {
       this.language = "";
       this.languages = [];
@@ -108,11 +146,54 @@ export class MenuOnlinePreview extends LitElement {
       return;
     }
     const previous = changed.get("status");
+    const modeChanged =
+      changed.has("print") && Boolean(changed.get("print")) !== Boolean(this.print);
     if (
+      modeChanged ||
       changed.get("savedStyleId") !== undefined ||
       (previous && this.status && editionOf(previous) !== editionOf(this.status))
     )
       void this.reload();
+  }
+
+  protected override updated(changed: PropertyValues<this> & Map<string, unknown>): void {
+    if (
+      this.print &&
+      (changed.has("print") || changed.has("printAppearance") || changed.has("answer"))
+    )
+      void this.#showPaper();
+  }
+
+  #fitPaper(): void {
+    const viewport = this.renderRoot.querySelector<HTMLElement>(".paper-viewport");
+    const frame = viewport?.querySelector("iframe");
+    const paper = frame?.contentDocument?.querySelector<HTMLElement>("main");
+    if (!viewport || !frame || !paper) return;
+    const width = paper.querySelector<HTMLElement>(".sheet")?.offsetWidth ?? 0;
+    if (width === 0) return;
+    const scale = Math.min(1, viewport.clientWidth / width);
+    frame.style.width = `${width}px`;
+    frame.style.height = `${paper.offsetHeight}px`;
+    frame.style.transform = `scale(${scale})`;
+    viewport.style.height = `${Math.ceil(paper.offsetHeight * scale)}px`;
+  }
+
+  async #showPaper(): Promise<void> {
+    const doc = this.renderRoot.querySelector("iframe")?.contentDocument;
+    const request = ++this.#printRequest;
+    if (doc?.readyState !== "complete" || this.answer?.state !== "published" || !this.print) return;
+    const pages = await renderPrintMenu(doc, {
+      menu: this.answer.menu,
+      preferences: this.print,
+      defaults: WAITRON_DEFAULTS,
+      appearance: this.printAppearance ?? this.answer.appearance,
+      defaultLanguage: this.defaultLanguage,
+      photoSource: (filename) =>
+        MEDIA_FILENAME.test(filename) ? mediaAddress(`/media/${filename}`) : undefined,
+    });
+    if (!this.isConnected || request !== this.#printRequest) return;
+    this.pageCount = pages;
+    if (pages !== null) this.#fitPaper();
   }
 
   async reload(): Promise<void> {
@@ -121,7 +202,11 @@ export class MenuOnlinePreview extends LitElement {
     this.failed = false;
     if (!this.api || !this.menuId) return;
     try {
-      const answer = await this.api.getCustomerPreview(this.menuId, this.language);
+      const answer = await this.api.getCustomerPreview(
+        this.menuId,
+        this.language,
+        this.print ? "print" : "online",
+      );
       if (!this.isConnected || request !== this.#request) return;
       this.answer = answer;
       if (answer.state === "published") {
@@ -135,20 +220,34 @@ export class MenuOnlinePreview extends LitElement {
 
   #toolbar() {
     return html`<div class="toolbar">
-      <wt-segmented-control
-        name="customer-preview-size"
-        label=${t("customer_menu.preview_size")}
-        hide-label
-        .options=${[
-          { value: "phone", label: t("customer_menu.phone") },
-          { value: "computer", label: t("customer_menu.computer") },
-        ]}
-        .value=${this.size}
-        @wt-change=${(event: CustomEvent<{ value: "phone" | "computer" }>) => {
-          event.stopPropagation();
-          this.size = event.detail.value;
-        }}
-      ></wt-segmented-control>
+      ${
+        this.print
+          ? html`<span role="status"
+              >${
+                typeof this.pageCount === "number"
+                  ? this.pageCount === 1
+                    ? t("customer_menu.print_page")
+                    : fill("customer_menu.print_pages", { count: String(this.pageCount) })
+                  : this.pageCount === undefined
+                    ? t("customer_menu.print_loading")
+                    : nothing
+              }</span
+            >`
+          : html`<wt-segmented-control
+              name="customer-preview-size"
+              label=${t("customer_menu.preview_size")}
+              hide-label
+              .options=${[
+                { value: "phone", label: t("customer_menu.phone") },
+                { value: "computer", label: t("customer_menu.computer") },
+              ]}
+              .value=${this.size}
+              @wt-change=${(event: CustomEvent<{ value: "phone" | "computer" }>) => {
+                event.stopPropagation();
+                this.size = event.detail.value;
+              }}
+            ></wt-segmented-control>`
+      }
       <wt-combobox
         name="customer-preview-language"
         label=${t("content_languages.language")}
@@ -168,6 +267,16 @@ export class MenuOnlinePreview extends LitElement {
           void this.reload();
         }}
       ></wt-combobox>
+      ${
+        this.print
+          ? html`<wt-button
+              variant="primary"
+              .disabled=${typeof this.pageCount !== "number"}
+              @click=${() => this.renderRoot.querySelector("iframe")?.contentWindow?.print()}
+              >${t("customer_menu.print_action")}</wt-button
+            >`
+          : nothing
+      }
     </div>`;
   }
 
@@ -185,6 +294,15 @@ export class MenuOnlinePreview extends LitElement {
           >${t("customer_menu.go_to_preview")}</a
         >
       </div>`;
+    if (this.print)
+      return html` ${this.pageCount === null ? html`<p role="alert">${t("customer_menu.print_too_large")}</p>` : nothing}
+        <div class="paper-viewport">
+          <iframe
+            srcdoc="<!doctype html><meta charset=utf-8>"
+            title=${t("customer_menu.print")}
+            @load=${() => void this.#showPaper()}
+          ></iframe>
+        </div>`;
     return html`<div
       class="canvas"
       role="region"
