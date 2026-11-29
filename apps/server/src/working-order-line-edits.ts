@@ -741,7 +741,17 @@ export async function applyLineEdits(
     ),
     swaps,
   );
-  await carryChangedDishDiscounts(tx, orderId, swaps, extrasBefore, plan.changedDishDiscounts);
+  const swapped = new Set(swaps.map(({ fromId }) => fromId));
+  await carryChangedDishDiscounts(tx, orderId, {
+    swaps,
+    extrasBefore,
+    goneLineIds: new Set(
+      plan.removed.flatMap((parent) =>
+        swapped.has(parent.id) ? [] : [parent.id, ...parent.children.map(({ id }) => id)],
+      ),
+    ),
+    answers: plan.changedDishDiscounts,
+  });
   if (plan.removed.length > 0) {
     const removedIds = plan.removed.map((parent) => parent.id);
     await endDiscountsCancelledWith(tx, orderId, removedIds);

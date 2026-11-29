@@ -1104,3 +1104,42 @@ it("asks through the single-dish edit route about a Burger's 2.00 off when it ga
     );
   }
 });
+
+it("asks about only the rows of a 2.00 off given together that a save keeps, when it changes one Burger portion and removes the other, and keeps or edits exactly what it quoted", async () => {
+  for (const firstRowGoes of [false, true]) {
+    for (const answer of [{ choice: "keep" }, { choice: "edit", amount: "0.25" }] as const) {
+      const { billId, first, second, onFirst, onSecond, discountId } = await twoPortionsTwoOff();
+      const rowOn = new Map([
+        [first, { id: onFirst, amount: 150 }],
+        [second, { id: onSecond, amount: 50 }],
+      ]);
+      const firstRowLine = discountId === onFirst ? first : second;
+      const kept = firstRowGoes ? (firstRowLine === first ? second : first) : firstRowLine;
+      const quoted = rowOn.get(kept)!;
+
+      await expect(saveAs(billId, kept, burger.half)).rejects.toMatchObject({
+        code: "adjustment.amount_on_changed_dish",
+        params: {
+          discounts: [{ discountId: quoted.id, amount: (quoted.amount / 100).toFixed(2) }],
+        },
+      });
+      if (firstRowGoes) {
+        await expect(
+          saveAs(billId, kept, burger.half, {
+            changedDishDiscounts: [{ discountId, ...answer }],
+          }),
+        ).rejects.toMatchObject({ code: "adjustment.amount_on_changed_dish" });
+      }
+
+      await saveAs(billId, kept, burger.half, {
+        changedDishDiscounts: [{ discountId: quoted.id, ...answer }],
+      });
+
+      const half = await dishLineOf(billId);
+      expect(await heldOn(billId)).toMatchObject([
+        { id: quoted.id, lineId: half.id, amount: answer.choice === "keep" ? quoted.amount : 25 },
+      ]);
+      expect(await takesOn(billId)).toBe(answer.choice === "keep" ? quoted.amount : 25);
+    }
+  }
+});

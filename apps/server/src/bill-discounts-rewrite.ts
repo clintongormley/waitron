@@ -150,7 +150,8 @@ function extrasByKey(rows: readonly ExtraRow[], dishOf: (extra: ExtraRow) => str
  * another price, or a change to the extras of a dish in `extrasBefore` (its price before the save).
  * A comp, a percentage or a share of a whole-bill discount follows the dish, as does an amount
  * whose dish keeps its price. An amount whose dish's price changes is asked about as the whole
- * discount given with it (its rows sharing `given_together`), under the id of its first row: keep
+ * discount given with it (its rows sharing `given_together`, but for those on lines the save
+ * deletes, which go with them), under the id of its first row: keep
  * leaves it as it was, remove deletes every row of it, and edit shares a new total, no more than it
  * was, over its rows by what each held; with no answer the save is refused
  * `adjustment.amount_on_changed_dish`. An extra's discount follows to the fresh line's extra of the
@@ -159,10 +160,15 @@ function extrasByKey(rows: readonly ExtraRow[], dishOf: (extra: ExtraRow) => str
 export async function carryChangedDishDiscounts(
   tx: Transaction,
   orderId: string,
-  swaps: readonly { fromId: string; toId: string }[],
-  extrasBefore: ReadonlyMap<string, DishPrice>,
-  answers: readonly ChangedDishDiscountAnswer[] = [],
+  edit: {
+    swaps: readonly { fromId: string; toId: string }[];
+    extrasBefore: ReadonlyMap<string, DishPrice>;
+    /** The lines the save deletes outright, extras included: not swapped dishes. */
+    goneLineIds: ReadonlySet<string>;
+    answers?: readonly ChangedDishDiscountAnswer[];
+  },
 ): Promise<void> {
+  const { swaps, extrasBefore, goneLineIds, answers = [] } = edit;
   const toOf = new Map(swaps.map(({ fromId, toId }) => [fromId, toId]));
   const swapped = [...toOf.keys()];
   const extrasChanged = [...extrasBefore.keys()].filter((id) => !toOf.has(id));
@@ -266,7 +272,7 @@ export async function carryChangedDishDiscounts(
     const answerOf = new Map(answers.map((answer) => [answer.discountId, answer]));
     const rowsOf = new Map<string, { id: string; amount: number }[]>();
     for (const row of await readPendingDiscounts(tx, [orderId])) {
-      if (!asked.has(row.givenTogether)) continue;
+      if (!asked.has(row.givenTogether) || goneLineIds.has(row.lineId!)) continue;
       const rows = rowsOf.get(row.givenTogether) ?? [];
       rows.push({ id: row.id, amount: row.amount! });
       rowsOf.set(row.givenTogether, rows);
