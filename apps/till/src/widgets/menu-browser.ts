@@ -248,19 +248,6 @@ export class TillMenuBrowser extends LitElement {
         z-index: 2;
         background: var(--wt-color-bg);
       }
-
-      /* In the phone's menu sheet, room above the keypad for a whole row of tiles (the phone's
-         --menu-tile-height) and the gap above it; on a phone too short for both, the keypad
-         scrolls within itself. */
-      @container menu-sheet-body (height > 0px) {
-        .weigh {
-          max-block-size: max(
-            var(--wt-tap-min),
-            calc(100cqb - var(--wt-tap-min) - var(--wt-space-6) - var(--wt-space-2))
-          );
-          overflow-y: auto;
-        }
-      }
     `,
   ];
 
@@ -969,6 +956,7 @@ export class TillMenuBrowser extends LitElement {
         this.weighs && !this.#waitingForMenu()
           ? html`<till-tender-pay
               class="weigh"
+              part="weigh"
               weighOnly
               .store=${this.store}
               .products=${this.unfilteredServedProducts ?? this.servedProducts}

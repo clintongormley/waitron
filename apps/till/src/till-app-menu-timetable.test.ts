@@ -1246,9 +1246,7 @@ describe("an open table's order", () => {
   const DINING_ROOM_OFFERS = offers("zone-comedor", [BREAKFAST, LUNCH], "desayunos", "table_tab");
   const shellGrid = (el: TillApp) => el;
   const tableScreen = (el: TillApp) =>
-    shellGrid(el).shadowRoot!.querySelector<HTMLElement & { selectedMenuId: string }>(
-      "till-table-order-screen",
-    )!;
+    shellGrid(el).shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!;
 
   async function openRememberedTable(current: () => ZoneOffers) {
     const { el } = await mountApp({
@@ -1636,7 +1634,7 @@ describe("an open table's order", () => {
         line.product.unitPrice,
       ]),
     ).toEqual([["Tostada", "1", "3.00"]]);
-    const opened = tableScreen(el) as unknown as TillTableOrderScreen;
+    const opened = tableScreen(el);
     expect(opened.service).toEqual(lunch.service);
     // A narrow table's menu sheet draws no open period; side by side draws it.
     expect(opened.shadowRoot!.querySelector("[data-menu-sheet]")).not.toBeNull();

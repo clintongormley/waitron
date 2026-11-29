@@ -57,9 +57,20 @@ export const tableMenuSheetStyles = css`
     padding-inline: var(--wt-space-3);
   }
 
-  /* The menu's weighing keypad reads its height. */
+  /* Its height is the keypad's 100cqb below. */
   .menu-sheet::part(body) {
-    container: menu-sheet-body / size;
+    container-type: size;
+  }
+
+  /* In the narrow menu sheet, room above the keypad for one tile row and the gap above it: the row
+     height menu-tile-styles.ts gives --menu-tile-height below 720 px, repeated here because the
+     keypad is outside .grid. On a sheet too short for both, the keypad scrolls within itself. */
+  .menu-sheet till-menu-browser::part(weigh) {
+    max-block-size: max(
+      var(--wt-tap-min),
+      calc(100cqb - var(--wt-tap-min) - var(--wt-space-6) - var(--wt-space-2))
+    );
+    overflow-y: auto;
   }
 
   .browsing-header .service-period {
