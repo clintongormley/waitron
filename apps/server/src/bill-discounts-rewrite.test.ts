@@ -286,6 +286,44 @@ it("removes a Burger's 2.00 off when the save changing it to a Half burger says 
   expect(await heldOn(billId)).toEqual([]);
 });
 
+it("moves a changed Burger's share of a whole-bill amount to the Half burger without asking, whatever the save answers", async () => {
+  for (const changedDishDiscounts of [
+    undefined,
+    (id: string) => [{ discountId: id, keep: false }],
+  ]) {
+    const { billId, dishId } = await burgerBill();
+    const share = await inTx(venue, (tx) =>
+      holdDiscount(tx, giver, {
+        lineId: dishId,
+        action: "discount_amount",
+        percentBp: null,
+        amount: 200,
+        origin: "bill_share",
+        sharedFromBillName: "Table 4",
+      }),
+    );
+
+    await saveAs(billId, dishId, burger.half, {
+      ...(changedDishDiscounts === undefined
+        ? {}
+        : { changedDishDiscounts: changedDishDiscounts(share) }),
+    });
+
+    const half = await dishLineOf(billId);
+    expect(half.id).not.toBe(dishId);
+    expect(await heldOn(billId)).toEqual([
+      {
+        id: share,
+        action: "discount_amount",
+        percentBp: null,
+        amount: 200,
+        lineId: half.id,
+        on: "Half burger",
+      },
+    ]);
+  }
+});
+
 it("moves a Free on a changed Burger's Olives to the Half burger's Olives", async () => {
   const { billId, dishId, olivesId } = await burgerBill(true);
   const free = await inTx(venue, (tx) =>

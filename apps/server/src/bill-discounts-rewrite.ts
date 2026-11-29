@@ -52,9 +52,10 @@ async function linesWithExtras(tx: Transaction, dishIds: readonly string[]) {
 
 /**
  * Moves the held discounts on each swapped dish (`fromId`) and its extras to the fresh line that
- * replaces it (`toId`), before the swapped dish is deleted and its rows with it (spec 6.4). A comp
- * or a percentage follows the dish; an amount follows only when `answers` says keep, goes when it
- * says remove, and with no answer refuses `adjustment.amount_on_changed_dish`. An extra's discount
+ * replaces it (`toId`), before the swapped dish is deleted and its rows with it (spec 6.4). A comp,
+ * a percentage or a share of a whole-bill discount follows the dish; the dish's own amount follows
+ * only when `answers` says keep, goes when it says remove, and with no answer refuses
+ * `adjustment.amount_on_changed_dish`. An extra's discount
  * follows to the fresh line's extra of the same list and product, or goes with the old extra.
  * An answer naming any other discount is ignored.
  */
@@ -75,6 +76,7 @@ export async function carrySwappedDishDiscounts(
       lineId: billDiscounts.lineId,
       action: billDiscounts.action,
       amount: billDiscounts.amount,
+      origin: billDiscounts.origin,
     })
     .from(billDiscounts)
     .where(
@@ -107,7 +109,7 @@ export async function carrySwappedDishDiscounts(
       continue;
     }
     const toId = toOf.get(line.id)!;
-    if (row.action !== "discount_amount") {
+    if (row.action !== "discount_amount" || row.origin === "bill_share") {
       moves.push({ id: row.id, toId });
       continue;
     }
