@@ -5,6 +5,7 @@ import { contentLanguageChoices } from "@waitron/shared";
 import {
   contentSuggestions,
   CORE_MIGRATIONS,
+  kitchenCourses,
   products,
   units,
   withTransaction,
@@ -16,6 +17,7 @@ import { createMenu, createProduct } from "./operations.js";
 import { requireMenuRoot } from "./menu-structure.js";
 import { resolveTranslationTargets } from "./content-translation-targets.js";
 import { writeContentLanguages } from "./content-languages.js";
+import { listTranslationGapCounts } from "./content-translation-report.js";
 import { listTranslationItems } from "./content-translation-pages.js";
 import type { TranslationQuery } from "./content-translation-types.js";
 
@@ -55,10 +57,18 @@ describe("multilingual item pages", () => {
         setPrice: "12.00",
       });
       const root = await requireMenuRoot(tx, set.id);
-      const refs = [{ kind: "menu", id: root }] as const;
+      const refs = [{ kind: "set_menu", id: root }] as const;
       const parent = { id: set.id, name: "Lunch special", kind: "set_menu" };
-      const list = await listTranslationItems(tx, query({ kind: "menu" }), context);
-      expect(list.rows.find(({ id }) => id === root)?.parent).toEqual(parent);
+      const list = await listTranslationItems(tx, query({ kind: "set_menu" }), context);
+      expect(list.rows.map(({ id, kind, parent }) => ({ id, kind, parent }))).toEqual([
+        { id: root, kind: "set_menu", parent },
+      ]);
+      const menus = await listTranslationItems(
+        tx,
+        query({ kind: "menu", missing: { mode: "all" } }),
+        context,
+      );
+      expect(menus.rows.map(({ id }) => id)).not.toContain(root);
       const direct = await listTranslationItems(
         tx,
         { languages: ["en"], targets: [...refs] },
@@ -67,6 +77,30 @@ describe("multilingual item pages", () => {
       expect(direct.rows[0]?.parent).toEqual(parent);
       const targets = await resolveTranslationTargets(tx, "en", [...refs], context);
       expect(targets.targets[0]?.target.parent).toEqual(parent);
+    });
+  });
+
+  it("counts and lists only live courses with missing customer names", async () => {
+    await withTransaction(suite.db, async (tx) => {
+      const config = { defaultLanguage: "es", languages: ["es", "en"] };
+      await writeContentLanguages(tx, config);
+      await tx.insert(kitchenCourses).values([
+        { id: "first", name: "STAFF First", customerNames: { es: "Primero" } },
+        { id: "old", name: "STAFF Old", active: false },
+      ]);
+
+      expect(await listTranslationGapCounts(tx, config)).toEqual([
+        { language: "es", count: 0 },
+        { language: "en", count: 1 },
+      ]);
+      const page = await listTranslationItems(
+        tx,
+        query({ kind: "course", missing: { mode: "language", language: "en" } }),
+        context,
+      );
+      expect(page.rows.map(({ kind, id, name }) => ({ kind, id, name }))).toEqual([
+        { kind: "course", id: "first", name: "STAFF First" },
+      ]);
     });
   });
 

@@ -62,14 +62,18 @@ export function translationEditorHref(
       return `/options/list/${encodePathSegment(row.parent?.id ?? "")}`;
     case "extra_list":
       return `/extras/list/${encodePathSegment(row.id)}`;
-    case "menu":
+    case "set_menu":
+      return setMenuAddress(row.parent?.id ?? "");
+    case "section":
       if (row.parent?.kind === "set_menu") return setMenuAddress(row.parent.id);
       return `/menus/menu/${parent}/view/structure`;
-    case "section":
+    case "menu":
     case "included_menu":
       return `/menus/menu/${parent}/view/structure`;
     case "unit":
       return "/units";
+    case "course":
+      return "/courses";
   }
 }
 

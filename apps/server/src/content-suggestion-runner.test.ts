@@ -1,13 +1,15 @@
+import { storedMenuParts } from "@waitron/menu/test/menu-parts.js";
 import { suggestionsJob } from "./content-suggestion-runner.js";
 import { runTestJob } from "./testing/run-job.js";
 import { randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
-import { CORE_MIGRATIONS, withTransaction, type Transaction } from "@waitron/db";
+import { CORE_MIGRATIONS, kitchenCourses, withTransaction, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import {
   contentSuggestionJobs,
   contentSuggestions,
+  createMenu,
   createProduct,
   readActiveSuggestionJob,
   readSuggestionRun,
@@ -649,6 +651,44 @@ it.each(partly)(
     }
   },
 );
+
+it("keeps product and set-menu suggestions when Cloud reports every course failed", async () => {
+  const f = await connected();
+  try {
+    const [product] = await venue(["STAFF Bread"]);
+    const root = await inTx(async (tx) => {
+      await tx.insert(kitchenCourses).values({
+        id: "first",
+        name: "STAFF First course",
+        customerNames: { es: "First course in Spanish" },
+      });
+      const menu = await createMenu(tx, {
+        name: "Lunch special",
+        kind: "set_menu",
+        setPrice: "12.00",
+        names: { es: "Set lunch in Spanish" },
+      });
+      const [row] = await storedMenuParts(tx, menu.id);
+      return row!.rootSectionId;
+    });
+    f.failRefs(["course:first"]);
+    await inTx((tx) => startSuggestionRun(tx, context));
+
+    await runToIdle(createContentSuggestionRunner(deps(f)));
+
+    expect(await runView()).toMatchObject({ state: "partly_done", done: 2, failed: 1, waiting: 2 });
+    const stored = await suite.db
+      .select({ kind: contentSuggestions.kind, itemId: contentSuggestions.itemId })
+      .from(contentSuggestions)
+      .orderBy(contentSuggestions.kind);
+    expect(stored).toEqual([
+      { kind: "product", itemId: product },
+      { kind: "set_menu", itemId: root },
+    ]);
+  } finally {
+    await f.close();
+  }
+});
 
 const failed: [string, (f: Fake) => void, string][] = [
   ["the provider was down", (f) => f.providerDown(true), "content.suggestion_service_unavailable"],

@@ -61,7 +61,9 @@ Give each unit a staff name and abbreviation, such as **Kilogram** and **kg**. I
 names and abbreviations are optional and independent. The missing-name count includes a unit
 when either field is blank in that language, counting it once when both are blank.
 
-Use **Show**, **Kind** and **Search names** to find the names you want. The editor shows your
+Use **Show**, **Kind** and **Search names** to find the names you want. Choose **Set menu** for
+the wording on a set menu or **Course** for a course name. To edit courses, you need permission to
+configure the venue. The editor shows your
 main-language names beside the language you chose. Turn on **Show every language** to work on
 several languages together, and use **Jump to language** to bring another one into view.
 

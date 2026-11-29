@@ -1,5 +1,6 @@
 import {
   extraLists,
+  kitchenCourses,
   optionLabels,
   optionLists,
   products,
@@ -62,7 +63,14 @@ export async function writeTranslationMaps(
         })
         .where(eq(units.id, item.id));
       break;
+    case "course":
+      await tx
+        .update(kitchenCourses)
+        .set({ customerNames: names! })
+        .where(eq(kitchenCourses.id, item.id));
+      break;
     case "menu":
+    case "set_menu":
     case "section":
       await tx.update(sections).set({ names: names! }).where(eq(sections.id, item.id));
       break;

@@ -67,6 +67,8 @@ Sus nombres y abreviaturas traducidos son opcionales e independientes. Una unida
 pendiente en un idioma cuando falta cualquiera de los dos campos, y cuenta una sola vez si faltan ambos.
 
 Usa **Mostrar**, **Tipo** y **Buscar nombres** para encontrar los nombres que quieres editar.
+Elige **Menú** para el nombre de un menú u **Orden de plato** para el nombre de un plato en el
+orden del servicio. Para editar el orden de platos, necesitas permiso para configurar el local.
 El editor muestra los nombres del idioma principal junto a los del idioma que elegiste. Activa
 **Mostrar todos los idiomas** si quieres trabajar en varios a la vez. Usa **Ir al idioma** para
 traer otro idioma a la vista.

@@ -8,7 +8,9 @@ export const TRANSLATION_GAP_KINDS = [
   "option_label",
   "extra_list",
   "menu",
+  "set_menu",
   "section",
   "included_menu",
   "unit",
+  "course",
 ] as const satisfies readonly TranslationGapKind[];

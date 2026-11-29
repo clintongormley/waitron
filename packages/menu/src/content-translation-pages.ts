@@ -158,7 +158,11 @@ function cursor(
     throw new AppError("content.translation_stale", { scope: "configuration" });
   return value.last;
 }
-function filtered(filter: Filter, settings: TranslationSettings): SQL {
+function filtered(
+  filter: Filter,
+  settings: TranslationSettings,
+  kinds: readonly TranslationRef["kind"][],
+): SQL {
   const missingIn =
     filter.missing.mode === "all"
       ? sql`1`
@@ -179,7 +183,7 @@ function filtered(filter: Filter, settings: TranslationSettings): SQL {
   const fixes = filter.waitingFixes
     ? sql`exists (select 1 from content_suggestions s where s.kind = candidates.kind and s.item_id = candidates.id and (s.fix_field is not null or s.placeholder = 1))`
     : sql`1`;
-  return sql`with candidates as (${namedRows(undefined, filter.kind ? [filter.kind] : KINDS)}), filtered as (
+  return sql`with candidates as (${namedRows(undefined, filter.kind ? kinds.filter((kind) => kind === filter.kind) : kinds)}), filtered as (
     select kind, id, name, owner, owner_name, owner_kind, ${POSITION} as position from candidates
     where ${LIVE_CANDIDATE} and (kind <> 'included_menu' or exists (select 1 from json_each(names)))
       and ${missingIn} and ${search} and ${fixes}
@@ -227,6 +231,7 @@ export async function listTranslationItems(
   tx: Transaction,
   query: TranslationQuery,
   context: TranslationContext,
+  kinds: readonly TranslationRef["kind"][] = KINDS,
 ): Promise<TranslationItemPage> {
   const settings = await readTranslationSettings(tx, context);
   const checked = checkedQuery(query, settings);
@@ -250,7 +255,7 @@ export async function listTranslationItems(
       !settings.config.languages.includes(checked.filter.missing.language))
   )
     invalid();
-  const source = filtered(checked.filter, settings);
+  const source = filtered(checked.filter, settings, kinds);
   const count = await tx.execute<{ total: number }>(
     sql`${source} select count(*) as total from filtered`,
   );

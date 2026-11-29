@@ -1,10 +1,20 @@
 import { storedMenuParts } from "@waitron/menu/test/menu-parts.js";
-import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
+import {
+  removeBuiltInPermissionForTest,
+  seedPersons,
+  setBuiltInRoleForTest,
+} from "@waitron/identity/test/person-rows.js";
 import { createStaffApp } from "./cloud-remote.js";
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
-import { CORE_MIGRATIONS, products, withTransaction, type Transaction } from "@waitron/db";
+import {
+  CORE_MIGRATIONS,
+  kitchenCourses,
+  products,
+  withTransaction,
+  type Transaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenueSettings, seedTaxpayer } from "@waitron/db/testing/seed.js";
 import {
@@ -263,6 +273,47 @@ async function fixture() {
     };
   });
 }
+
+it("hides course names from menu-only readers and refuses a mixed save after venue access is removed", async () => {
+  const { product } = await fixture();
+  await suite.db.insert(kitchenCourses).values({ id: "first", name: "STAFF First course" });
+  const draft = await batch([
+    { kind: "product", id: product },
+    { kind: "course", id: "first" },
+  ]);
+  const counts = async () => {
+    const response = await send(
+      "GET",
+      undefined,
+      managerCookie,
+      "/management-api/content-translation-gaps",
+    );
+    expect(response.status).toBe(200);
+    return response.json() as Promise<{ language: string; count: number }[]>;
+  };
+  const full = await counts();
+  const [before] = await suite.db.select().from(products).where(eq(products.id, product));
+  await app((tx) => removeBuiltInPermissionForTest(tx, "manager", "venue.configure"));
+
+  expect(await counts()).toEqual(
+    full.map(({ language, count }) => ({ language, count: count - 1 })),
+  );
+  const menuOnly = await page("?missing=all");
+  expect(menuOnly.rows.some(({ kind }) => kind === "course")).toBe(false);
+  await error(
+    await send("GET", undefined, managerCookie, path + "?language=en&target=course:first"),
+    403,
+    "authorization.not_permitted",
+  );
+  const cells = new URLSearchParams({ cell: JSON.stringify(["course", "first", "en", "name"]) });
+  await error(
+    await send("GET", undefined, managerCookie, path + "/cells?" + cells),
+    403,
+    "authorization.not_permitted",
+  );
+  await error(await send("PUT", draft), 403, "authorization.not_permitted");
+  expect(await suite.db.select().from(products).where(eq(products.id, product))).toEqual([before]);
+});
 
 describe("inline translation routes", () => {
   it("a manager saves nine own target ids and retries without changing other columns", async () => {

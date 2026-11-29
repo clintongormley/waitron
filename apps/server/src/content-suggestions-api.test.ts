@@ -1,8 +1,8 @@
-import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
 import { createStaffApp } from "./cloud-remote.js";
 import { Hono } from "hono";
 import { beforeEach, expect, it, vi } from "vitest";
-import { CORE_MIGRATIONS, withTransaction, type Transaction } from "@waitron/db";
+import { CORE_MIGRATIONS, kitchenCourses, withTransaction, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { startManagementSession } from "@waitron/identity";
@@ -138,6 +138,29 @@ async function runToIdle(runner: ReturnType<typeof createContentSuggestionRunner
 }
 
 const jobRows = () => suite.db.select().from(contentSuggestionJobs);
+
+it("only shows and discards suggestions for kinds the editor can change", async () => {
+  const product = await bread();
+  await suite.db.insert(kitchenCourses).values({ id: "first", name: "STAFF First course" });
+  await suite.db.insert(contentSuggestions).values([
+    { id: "bread", kind: "product", itemId: product, placeholder: true },
+    { id: "course", kind: "course", itemId: "first", placeholder: true },
+  ]);
+  const http = mount();
+  const full = await read(http);
+  expect(full.waitingFixes).toBe(2);
+  expect(full.suggestions.map(({ id }) => id)).toEqual(["bread", "course"]);
+
+  await inTx((tx) => removeBuiltInPermissionForTest(tx, "manager", "venue.configure"));
+  const menuOnly = await read(http);
+  expect(menuOnly.waitingFixes).toBe(1);
+  expect(menuOnly.suggestions.map(({ id }) => id)).toEqual(["bread"]);
+  await refused(await send(http, "DELETE", LIST + "/course"), 404, "content.suggestion_not_found");
+  expect(await send(http, "DELETE", LIST + "/bread")).toHaveProperty("status", 200);
+  expect(await suite.db.select({ id: contentSuggestions.id }).from(contentSuggestions)).toEqual([
+    { id: "course" },
+  ]);
+});
 
 it("starts a run for a manager and wakes the runner", async () => {
   await bread();

@@ -506,9 +506,9 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **The picker collapses on `focusout` alone** (`#finishEditing`). If the editor is reported
   snapping shut mid-selection, make the collapse depend on `relatedTarget`.
 
-- **A1654. Wider translation coverage (owner, 28 November 2026).** Add image names, courses,
-  set-menu wording and Voids and comps reasons to counts, editing and Translate all. Use the
-  modules' `contentTranslations` seat and the kinds Cloud already accepts.
+- **A1654. Wider translation coverage (owner, 28 November 2026).** Add image names and Voids and
+  comps reasons to counts, editing and Translate all. Use the modules' `contentTranslations`
+  seat and the kinds Cloud already accepts.
   [Design](superpowers/specs/2026-11-28-languages-and-translations-design.md#47-every-name-customers-see-decision-6)
 
 - **A1666. Venue settings in three tabs (owner, 29 November 2026).** Split the page into

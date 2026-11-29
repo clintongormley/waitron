@@ -61,11 +61,12 @@ export async function listTranslationGapReport(
 export async function listTranslationGapCounts(
   tx: Transaction,
   config: ContentLanguages,
+  kinds: readonly TranslationGapKind[] = KIND_ORDER,
 ): Promise<LanguageTranslationGapCount[]> {
   const result = await tx.execute<{
     language: string;
     count: number;
-  }>(sql`${translationGapsQuery(config)}
+  }>(sql`${translationGapsQuery(config, kinds)}
     select enabled.value as language, count(gaps.id) as count
     from json_each(${JSON.stringify(config.languages)}) as enabled
       left join gaps on gaps.language = enabled.value

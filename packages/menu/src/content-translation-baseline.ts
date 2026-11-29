@@ -65,7 +65,9 @@ const ownerKeys: Record<TranslationRef["kind"], string[]> = {
   option_label: ["kind", "listId"],
   extra_list: ["kind"],
   unit: ["kind"],
+  course: ["kind"],
   menu: ["kind", "menuId", "rootId"],
+  set_menu: ["kind", "menuId", "rootId"],
   section: ["kind", "menuId"],
   included_menu: ["kind", "menuId", "sectionId", "includedMenuId", "includedRootId"],
 };

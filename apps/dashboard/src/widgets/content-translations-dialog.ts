@@ -930,7 +930,7 @@ export class ContentTranslationsDialog extends LitElement {
                   t("content_gaps.kind"),
                   [
                     { value: "", label: t("content_gaps.kind_all") },
-                    ...TRANSLATION_GAP_KINDS.map((kind) => ({
+                    ...(reader.page?.kinds ?? TRANSLATION_GAP_KINDS).map((kind) => ({
                       value: kind,
                       label: t(`content_gaps.kind_${kind}`),
                     })),

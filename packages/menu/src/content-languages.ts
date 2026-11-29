@@ -89,12 +89,12 @@ export async function readContentTranslationCandidates(
   tx: Transaction,
 ): Promise<ContentTranslationCandidate[]> {
   const result = await tx.execute<ContentTranslationCandidate>(sql`
-    select case when kind in ('menu', 'section') then 'menu_section'
+    select case when kind in ('menu', 'set_menu', 'section') then 'menu_section'
       when kind = 'included_menu' then 'menu_include' else kind end as kind,
       id, case when kind = 'variant' then owner else null end as product_id,
       coalesce(case when kind = 'included_menu' then json_patch(inherited, names)
         else names end, '{}') as translations, abbreviations
-    from (${liveTranslationRows(TRANSLATION_GAP_KINDS)})
+    from (${liveTranslationRows(TRANSLATION_GAP_KINDS.filter((kind) => kind !== "course"))})
     where kind <> 'included_menu' or exists (select 1 from json_each(names))
   `);
   return result.rows;

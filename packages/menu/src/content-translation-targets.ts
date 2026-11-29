@@ -131,6 +131,7 @@ function ownersOf(row: NamedRow): TranslationOwners | null {
     case "option_label":
       return { kind: row.kind, listId: row.owner! };
     case "menu":
+    case "set_menu":
       return { kind: row.kind, menuId: row.owner!, rootId: row.id };
     case "section":
       return { kind: row.kind, menuId: row.owner! };
@@ -192,7 +193,7 @@ function resolved(
   const wrongRole =
     (row.kind === "product" && row.role !== "product") ||
     (row.kind === "variant" && row.role !== "variant") ||
-    (row.kind === "menu" && row.role !== "menu_root") ||
+    ((row.kind === "menu" || row.kind === "set_menu") && row.role !== "menu_root") ||
     (row.kind === "section" && row.role !== "section") ||
     (row.kind === "included_menu" &&
       (row.role !== "menu_root" || !["menu_root", "section"].includes(row.parent_role ?? "")));

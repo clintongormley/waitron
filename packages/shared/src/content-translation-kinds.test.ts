@@ -9,7 +9,9 @@ it("lists the translatable kinds in the order the dialog and the report show the
     "option_label",
     "extra_list",
     "menu",
+    "set_menu",
     "section",
     "included_menu",
     "unit",
+    "course",
   ]));

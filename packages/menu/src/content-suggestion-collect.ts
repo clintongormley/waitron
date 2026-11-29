@@ -143,7 +143,7 @@ function familyOf(target: TranslationTarget, roots: ReadonlyMap<string, string>)
     case "option_label":
       return suggestionRef({ kind: "option_list", id: owners.listId });
     case "section":
-      return suggestionRef({ kind: "menu", id: roots.get(owners.menuId)! });
+      return suggestionRef({ kind: target.parent?.kind ?? "menu", id: roots.get(owners.menuId)! });
     default:
       return suggestionRef(target);
   }
