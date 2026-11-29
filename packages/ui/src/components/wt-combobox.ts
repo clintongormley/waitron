@@ -170,6 +170,7 @@ export class WtCombobox extends LitElement {
       }
 
       .chevron {
+        color: var(--wt-color-text-muted);
         flex: none;
         width: var(--wt-font-size-lg);
         height: var(--wt-font-size-lg);

@@ -44,9 +44,9 @@ export class WtTextarea extends LitElement {
       }
 
       @supports (field-sizing: content) {
-        /* An inherited description can be long even when there is nothing to edit. */
-        :host([autogrow]) .field-control:not(:placeholder-shown) {
+        :host([autogrow]) .field-control {
           field-sizing: content;
+          resize: none;
           min-height: max(
             var(--wt-tap-min),
             var(--textarea-field-min, 0px),

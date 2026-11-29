@@ -68,11 +68,12 @@ test("an autogrowing textarea expands at a steady width and returns to its two-r
   const growingControl = parts(growing).textarea;
   const fixedControl = parts(fixed).textarea;
   const short = growingControl.getBoundingClientRect();
+  expect(getComputedStyle(growingControl).resize).toBe("none");
   expect(short.height).toBe(fixedControl.getBoundingClientRect().height);
 
   growing.inherited = { value: "First line\nSecond line\nThird line\nFourth line" };
   await growing.updateComplete;
-  expect(growingControl.getBoundingClientRect().height).toBe(short.height);
+  expect(growingControl.getBoundingClientRect().height).toBeGreaterThan(short.height);
 
   for (const control of [growingControl, fixedControl]) {
     control.value = "First line\nSecond line\nThird line\nFourth line";
@@ -89,7 +90,7 @@ test("an autogrowing textarea expands at a steady width and returns to its two-r
 
   growingControl.value = "";
   growingControl.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-  expect(growingControl.getBoundingClientRect().height).toBe(short.height);
+  expect(growingControl.getBoundingClientRect().height).toBeGreaterThan(short.height);
 });
 
 test("the field box is at least the field height tall and grows with its rows", async () => {

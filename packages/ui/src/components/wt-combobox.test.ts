@@ -1837,7 +1837,8 @@ test("opening sets data-open, and with a search box the field box drops its focu
   host.style.setProperty("--wt-color-field-underline", "rgb(7, 7, 7)");
   host.style.setProperty("--wt-color-text-muted", "rgb(8, 8, 8)");
   host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
-  const { field, label, trigger, popup } = fieldParts(el);
+  const { field, label, trigger, popup, chevron } = fieldParts(el);
+  expect(getComputedStyle(chevron).color).toBe("rgb(8, 8, 8)");
   expect(field.hasAttribute("data-open")).toBe(false);
   await userEvent.click(trigger);
   await vi.waitFor(() => expect(field.hasAttribute("data-open")).toBe(true));
