@@ -242,7 +242,7 @@ export function readerReasonOf(
     return { line: t("equipment.switched_off").replace("{item}", () => reader.name), hint: null };
   if (reader.kind === "ready" || loss === null) return null;
   return loss.kind === "taken"
-    ? { line: loss.text, hint: t("pay_equipment.choose_in_hand") }
+    ? { line: loss.text, hint: t("pay_equipment.choose_reader_in_use") }
     : { line: t("pay_equipment.reader_gone").replace("{item}", () => loss.name), hint: null };
 }
 

@@ -508,14 +508,14 @@ describe("till-pay-equipment", () => {
   it("draws a hint under the reason, inside its box, only when given one", async () => {
     const el = await mount({ readerReason: "Móvil 2 (Marc) se ha llevado Lector 2" });
     expect(q(el, "[data-pay-reader-hint]")).toBeNull();
-    el.readerHint = "Elige el lector que tienes en la mano.";
+    el.readerHint = "Elige el lector que vas a usar.";
     await el.updateComplete;
     const reason = q(el, "[data-pay-reader-reason]")!;
     expect(reason.querySelector("[data-pay-reader-line]")!.textContent!.trim()).toBe(
       "Móvil 2 (Marc) se ha llevado Lector 2",
     );
     expect(reason.querySelector("[data-pay-reader-hint]")!.textContent!.trim()).toBe(
-      "Elige el lector que tienes en la mano.",
+      "Elige el lector que vas a usar.",
     );
   });
 

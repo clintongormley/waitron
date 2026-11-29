@@ -255,15 +255,15 @@ describe("till-device-sheet", () => {
     const { el } = await mountSheet({
       equipment: equipment(null),
       readerReason: "Reader 2 was taken by Phone 2 (Marc)",
-      readerHint: t("pay_equipment.choose_in_hand"),
+      readerHint: t("pay_equipment.choose_reader_in_use"),
     });
     const placeholder = box(el, "cardReaderId").placeholder;
     expect(placeholder).toBe(t("device_sheet.reader_placeholder"));
     expect(el.shadowRoot!.querySelector("[data-pay-reader-hint]")!.textContent!.trim()).toBe(
-      t("pay_equipment.choose_in_hand"),
+      t("pay_equipment.choose_reader_in_use"),
     );
     expect(placeholder.replace(/\.$/, "")).not.toBe(
-      t("pay_equipment.choose_in_hand").replace(/\.$/, ""),
+      t("pay_equipment.choose_reader_in_use").replace(/\.$/, ""),
     );
   });
 

@@ -104,7 +104,7 @@ describe.each(["light", "dark"] as const)("till-device-sheet a11y (%s theme)", (
     const { host } = await opened(theme, {
       notice: { message: "That sticker is not on this device's list", tone: "error" },
       readerReason: "Phone 2 (Marc) took Reader 2",
-      readerHint: "Choose the reader in your hand.",
+      readerHint: "Choose the reader you are using.",
       errors: { card_terminal: "That reader is busy" },
       saving: { role: "receipt", id: "p1" },
     });

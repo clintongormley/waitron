@@ -6343,7 +6343,7 @@ describe("till-app: why the sheet's reader has gone (default 19)", () => {
       expect(devicesOpen(el)).toBe(true);
       expect(await reason(el)).toEqual({
         line: takenLine(),
-        hint: t("pay_equipment.choose_in_hand"),
+        hint: t("pay_equipment.choose_reader_in_use"),
       });
     },
   );
@@ -6432,7 +6432,7 @@ describe("till-app: why the sheet's reader has gone (default 19)", () => {
 
     expect(await reason(el)).toEqual({
       line: takenLine(),
-      hint: t("pay_equipment.choose_in_hand"),
+      hint: t("pay_equipment.choose_reader_in_use"),
     });
   });
 
@@ -6476,7 +6476,7 @@ describe("till-app: why the sheet's reader has gone (default 19)", () => {
       expect(devicesOpen(el)).toBe(true);
       expect(await reason(el)).toEqual({
         line: takenLine(),
-        hint: t("pay_equipment.choose_in_hand"),
+        hint: t("pay_equipment.choose_reader_in_use"),
       });
       const panel = dialog(el)!
         .shadowRoot!.querySelector("wt-dialog")!

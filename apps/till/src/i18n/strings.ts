@@ -1312,7 +1312,7 @@ export const en = {
   "pay_equipment.not_saved": "Could not be saved",
   "pay_equipment.take_back": "Close",
   "pay_equipment.reader_gone": "{item} is no longer available",
-  "pay_equipment.choose_in_hand": "Choose the reader in your hand.",
+  "pay_equipment.choose_reader_in_use": "Choose the reader you are using.",
   "pay_equipment.printer_switched_off":
     "{item} is switched off: unless you choose another, the ticket will print when it is switched back on",
   "pay_equipment.printer_none":
@@ -4077,7 +4077,7 @@ export const es: Record<StringKey, string> = {
   "pay_equipment.not_saved": "No se ha podido guardar",
   "pay_equipment.take_back": "Cerrar",
   "pay_equipment.reader_gone": "{item} ya no está disponible",
-  "pay_equipment.choose_in_hand": "Elige el lector que tienes en la mano.",
+  "pay_equipment.choose_reader_in_use": "Elige el lector que vas a usar.",
   "pay_equipment.printer_switched_off":
     "{item} está desactivada: si no eliges otra, el ticket se imprimirá cuando vuelva a activarse",
   "pay_equipment.printer_none":
