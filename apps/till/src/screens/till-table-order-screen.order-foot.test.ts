@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { decimal, formatMoney } from "@waitron/shared";
 import { footPayAmount } from "../state/foot-amounts.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, loadPhoneFont, PHONE_FONT } from "../widgets/test-helpers.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { setLocale, t } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
@@ -408,10 +408,38 @@ describe("Order opens with its order clear of the dock", () => {
     await showView(el, "order");
     await drawn(el);
     const pane = el.shadowRoot!.querySelector("[data-draft-pane]")!;
-    const first = pane.firstElementChild!.getBoundingClientRect();
+    const first = el.shadowRoot!.querySelector("#draft-title")!.getBoundingClientRect();
     const area = host.getBoundingClientRect();
     expect(host.scrollTop).toBeGreaterThan(0);
     expect(Math.abs(pane.getBoundingClientRect().top - area.top)).toBeLessThanOrEqual(1);
     expect(first.bottom).toBeLessThanOrEqual(dockOf(el).getBoundingClientRect().top);
+  });
+
+  it("keeps the screen's top when the order's first row is clear of the dock, though the bill's Charge is under it", async () => {
+    const face = await loadPhoneFont();
+    try {
+      const { el, host } = await mount({ products: dishes, menus: menuOf(dishes) });
+      host.style.setProperty("--wt-font-family", PHONE_FONT);
+      host.style.width = "390px";
+      host.style.height = "640px";
+      host.style.overflowY = "auto";
+      await resized(el);
+      await tap(el, dishes[0]!.name);
+      await drawn(el);
+      await showView(el, "order");
+      await drawn(el);
+      const root = el.shadowRoot!;
+      const dockTop = dockOf(el).getBoundingClientRect().top;
+      const heading = root.querySelector("#draft-title")!.getBoundingClientRect();
+      const dish = draftRows(root)[0]!.getBoundingClientRect();
+      const charge = root.querySelector("[data-bill-actions]")!.getBoundingClientRect();
+      expect(host.scrollTop).toBe(0);
+      expect(host.scrollHeight).toBeGreaterThan(host.clientHeight);
+      expect(heading.bottom).toBeLessThanOrEqual(dockTop);
+      expect(dish.bottom).toBeLessThanOrEqual(dockTop);
+      expect(charge.bottom).toBeGreaterThan(dockTop);
+    } finally {
+      document.fonts.delete(face);
+    }
   });
 });
