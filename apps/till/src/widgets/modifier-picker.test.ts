@@ -552,7 +552,7 @@ describe("till-modifier-picker", () => {
   );
 
   it.each([390, 1024])(
-    "draws the inline fields' tiles one to a row, as wide as their count field, at %i",
+    "draws the inline fields' tiles two to a row with an 8 px gap, each row as wide as their count field, at %i",
     async (width) => {
       await page.viewport(width, 768);
       const picker = await inlineFields(burger);
@@ -567,10 +567,25 @@ describe("till-modifier-picker", () => {
         "label-list-cooked-label-medium",
       ]);
       expect(pickBox(picker, "list-extras", "p-bacon")).toBe(choices[0]);
+      const rows = new Map<number, DOMRect[]>();
       for (const choice of choices) {
-        expect(Math.abs(choice.getBoundingClientRect().left - field.left)).toBeLessThanOrEqual(1);
-        expect(Math.abs(choice.getBoundingClientRect().right - field.right)).toBeLessThanOrEqual(1);
+        const box = choice.getBoundingClientRect();
+        rows.set(Math.round(box.top), [...(rows.get(Math.round(box.top)) ?? []), box]);
         expect(choice.scrollWidth).toBeLessThanOrEqual(choice.clientWidth);
+        if (choice.localName !== "wt-choice-tile")
+          expect(Math.abs(box.right - field.right)).toBeLessThanOrEqual(1);
+      }
+      expect(choices[3]!.getBoundingClientRect().top).toBeCloseTo(
+        choices[2]!.getBoundingClientRect().top,
+        0,
+      );
+      for (const row of rows.values()) {
+        expect(row.length).toBeLessThanOrEqual(2);
+        expect(Math.abs(row[0]!.left - field.left)).toBeLessThanOrEqual(1);
+        if (row.length === 2) {
+          expect(Math.abs(row[1]!.right - field.right)).toBeLessThanOrEqual(1);
+          expect(row[1]!.left - row[0]!.right).toBeCloseTo(8, 0);
+        }
       }
     },
   );

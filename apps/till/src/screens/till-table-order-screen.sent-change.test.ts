@@ -929,46 +929,63 @@ const sides: OfferedExtrasList = {
   ],
 };
 
-it("draws the window's tiles one to a row at phone width, so a name breaks only at its spaces, with a group's gap above the note", async () => {
-  const size = { width: window.innerWidth, height: window.innerHeight };
-  await page.viewport(390, 844);
-  try {
-    const el = await openRow({
-      lines: [burgerLine({ optionSnapshots: [rare], note: null })],
-      products: [flan, { ...burger, offeredModifiers: [wordyDoneness, sides] }],
-    });
-    el.style.width = "390px";
-    await resized(el);
-    const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
-    await picker.updateComplete;
-    const root = picker.shadowRoot!;
-    const fields = root.querySelector(".inline-fields")!.getBoundingClientRect();
-    const tiles = [...root.querySelectorAll<HTMLElement>(".choice-tiles wt-choice-tile")];
-    expect(tiles.map((each) => each.id)).toEqual([
-      "label-list-cooked-label-rare",
-      "label-list-cooked-label-medium",
-      "label-list-cooked-label-medium-rare",
-      "pick-list-sides-p-peppers",
-      "pick-list-sides-p-salad",
-    ]);
-    for (const each of tiles) {
-      const box = each.getBoundingClientRect();
-      expect(Math.abs(box.left - fields.left)).toBeLessThanOrEqual(1);
-      expect(Math.abs(box.right - fields.right)).toBeLessThanOrEqual(1);
-      const label = each.shadowRoot!.querySelector('[part="label"]')!;
-      expect(splitWords(label)).toEqual([]);
+it.each(["en", "es-ES"])(
+  "in %s, draws the window 12 px in from each side of a phone and its tiles two across with an 8 px gap, a name breaking only at its spaces, with a group's gap above the note",
+  async (locale) => {
+    setLocale(locale);
+    const size = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(390, 844);
+    try {
+      const el = await openRow({
+        lines: [burgerLine({ optionSnapshots: [rare], note: null })],
+        products: [flan, { ...burger, offeredModifiers: [wordyDoneness, sides] }],
+      });
+      el.style.width = "390px";
+      await resized(el);
+      const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
+      await picker.updateComplete;
+      const window = q<WtDialog>(el, "[data-sent-line-dialog]")!
+        .shadowRoot!.querySelector("dialog")!
+        .getBoundingClientRect();
+      expect(window.width).toBeCloseTo(366, 0);
+      expect(window.left).toBeCloseTo(12, 0);
+      const root = picker.shadowRoot!;
+      const fields = root.querySelector(".inline-fields")!.getBoundingClientRect();
+      const tiles = [...root.querySelectorAll<HTMLElement>(".choice-tiles wt-choice-tile")];
+      expect(tiles.map((each) => each.id)).toEqual([
+        "label-list-cooked-label-rare",
+        "label-list-cooked-label-medium",
+        "label-list-cooked-label-medium-rare",
+        "pick-list-sides-p-peppers",
+        "pick-list-sides-p-salad",
+      ]);
+      const boxes = tiles.map((each) => each.getBoundingClientRect());
+      for (const [start, end] of [
+        [boxes[0]!, boxes[1]!],
+        [boxes[3]!, boxes[4]!],
+      ] as const) {
+        expect(start.top).toBeCloseTo(end.top, 0);
+        expect(Math.abs(start.left - fields.left)).toBeLessThanOrEqual(1);
+        expect(Math.abs(end.right - fields.right)).toBeLessThanOrEqual(1);
+        expect(end.left - start.right).toBeCloseTo(8, 0);
+      }
+      for (const each of tiles) {
+        const label = each.shadowRoot!.querySelector('[part="label"]')!;
+        expect(splitWords(label)).toEqual([]);
+        expect(getComputedStyle(label).overflowWrap).toBe("break-word");
+      }
+      const addNote = root.querySelector(".add-note")!.getBoundingClientRect();
+      const lastTiles = [...root.querySelectorAll(".choice-tiles")].at(-1)!.getBoundingClientRect();
+      const groupGap = parseFloat(
+        getComputedStyle(root.querySelector(".choice-heading")!).paddingTop,
+      );
+      expect(groupGap).toBeGreaterThan(0);
+      expect(addNote.top - lastTiles.bottom).toBeCloseTo(groupGap, 0);
+    } finally {
+      await page.viewport(size.width, size.height);
     }
-    const addNote = root.querySelector(".add-note")!.getBoundingClientRect();
-    const lastTiles = [...root.querySelectorAll(".choice-tiles")].at(-1)!.getBoundingClientRect();
-    const groupGap = parseFloat(
-      getComputedStyle(root.querySelector(".choice-heading")!).paddingTop,
-    );
-    expect(groupGap).toBeGreaterThan(0);
-    expect(addNote.top - lastTiles.bottom).toBeCloseTo(groupGap, 0);
-  } finally {
-    await page.viewport(size.width, size.height);
-  }
-});
+  },
+);
 
 /** The open window's title count ("×2"), or null when it shows none. */
 function titleCount(el: TillTableOrderScreen): string | null {
