@@ -487,6 +487,26 @@ describe("a product's and a variant's takeaway VAT rate", () => {
       expect(await storedName(saved.id)).toBe("Coffee");
     });
 
+    it("refuses a stale draft that sends today's rate while the day cannot be read, and saves it without a row once it can", async () => {
+      const saved = await productAt10();
+      const opened = await read(saved.id);
+      await insertRow(saved.id, day, 2100);
+      const stale = { ...opened, name: "Coffee renamed", takeawayVatRate: "21.00" };
+      const refused = new Error("clock.unconfirmed");
+      await expect(
+        withTransaction(fx.db, (tx) =>
+          saveProductEditor(tx, saved.id, stale, "en", null, () => Promise.reject(refused)),
+        ),
+      ).rejects.toBe(refused);
+      expect(await storedName(saved.id)).toBe("Coffee");
+      await save(saved.id, stale, day);
+      expect(await ownRows(saved.id)).toEqual([
+        { startsOn: null, rate: 1000 },
+        { startsOn: day, rate: 2100 },
+      ]);
+      expect(await storedName(saved.id)).toBe("Coffee renamed");
+    });
+
     it("gives a variant starting its own rate its product's earlier rows, and refuses following again the next day", async () => {
       const saved = await productAt10();
       const variantId = saved.variants[0]!.id;
@@ -534,6 +554,16 @@ describe("a product's and a variant's takeaway VAT rate", () => {
         save(hidden, { ...input, customerName: null, variants: [], takeawayVatRate: "4.00" }, day),
       ).rejects.toMatchObject({ code: "product.not_found", params: { productId: hidden } });
       expect(await ownRows(hidden)).toEqual(before);
+    }
+  });
+
+  it("refuses to open a hidden custom-item product in the editor, as no product", async () => {
+    for (const rateBp of [1000, null]) {
+      const hidden = await withTransaction(fx.db, (tx) => customItemProduct(tx, rateBp));
+      await expect(read(hidden)).rejects.toMatchObject({
+        code: "product.not_found",
+        params: { productId: hidden },
+      });
     }
   });
 

@@ -23,6 +23,7 @@ import { hashPin, startManagementSession } from "@waitron/identity";
 import {
   addMember,
   createMenu,
+  customItemProduct,
   deleteMenu,
   menuReleases,
   menuVersions,
@@ -7367,6 +7368,24 @@ describe("the product editor's save of a takeaway rate", () => {
         },
       },
     });
+  });
+
+  it("answers 404 product.not_found to the editor read and the extra-usage read of a hidden custom-item product", async () => {
+    const hidden = await withTransaction(suite.db, async (tx) => [
+      await customItemProduct(tx, 1000),
+      await customItemProduct(tx, null),
+    ]);
+    for (const productId of hidden)
+      for (const path of [
+        editorPath(productId),
+        `/management-api/products/${productId}/extra-usage`,
+      ]) {
+        const response = await send(onDay, "GET", path);
+        expect(response.status).toBe(404);
+        expect(await response.json()).toEqual({
+          error: { code: "product.not_found", params: { productId } },
+        });
+      }
   });
 
   it("answers 409 clock.unconfirmed for a rate change while the time waits, and saves an edit that writes none", async () => {

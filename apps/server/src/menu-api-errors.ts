@@ -27,7 +27,6 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "product.invalid": 400,
   // The start waits for its time, and a takeaway-rate write is dated from the clock.
   "clock.unconfirmed": 409,
-  // The rate moved since the editor read it, or a variant has sold at its own rate.
   "product.takeaway_vat_changed": 409,
   "product.takeaway_vat_history": 409,
   "menu_section.not_found": 404,
