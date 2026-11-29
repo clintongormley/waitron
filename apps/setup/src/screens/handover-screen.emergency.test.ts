@@ -12,6 +12,7 @@ import {
   chooseDriveFile,
   cleanupWidgets,
   driveChoice,
+  driveListAnswer,
   mountWidget,
 } from "../widgets/test-helpers.js";
 import type { SetupDriveBackups } from "../widgets/drive-backups.js";
@@ -120,6 +121,8 @@ async function mount(
     driveFiles?: DriveBackupFile[];
     /** Every drive list read is refused with this code. */
     driveRefusal?: string;
+    /** Each drive list read waits for what this returns before it is answered. */
+    driveGate?: () => Promise<void>;
     theme?: "light" | "dark";
     /** The spare still holds its joining copy; takes answer these in turn, the last repeating. */
     held?: boolean;
@@ -258,17 +261,15 @@ async function mount(
       );
     const body = JSON.parse(init!.body as string) as Record<string, unknown>;
     if (path.endsWith("/emergency/drives")) {
-      expect(Object.keys(body)).toEqual(["signIn"]);
+      // A passkey sign-in already proved leans on its cookie and sends no sign-in at all.
+      expect(Object.keys(body).filter((key) => key !== "signIn")).toEqual([]);
       driveReads.push(body);
+      await options.driveGate?.();
       const refused = proof && switchSignIn(proof, path, body.signIn);
       if (refused) return refused;
       if (options.driveRefusal) return refusal(options.driveRefusal, 409);
-      const files = options.driveFiles ?? [DRIVE_BACKUP, OLDER_DRIVE_BACKUP];
       return new Response(
-        JSON.stringify({
-          drives: [{ drive: "sdb1", fileSystem: "exfat", readable: true }],
-          files,
-        }),
+        JSON.stringify(driveListAnswer(options.driveFiles ?? [DRIVE_BACKUP, OLDER_DRIVE_BACKUP])),
       );
     }
     posts.push({ path, body });
@@ -809,6 +810,87 @@ it("Use a backup file instead lists the spare's drives after sign-in", async () 
   // Look again reads again, with the sign-in.
   driveList(el).shadowRoot!.querySelector<HTMLElement>("[data-test=look-again]")!.click();
   await vi.waitFor(() => expect(driveReads).toEqual([{ signIn }, { signIn }]));
+  // A redraw hands the list the same read, so the list does not redraw with the page.
+  const read = driveList(el).list;
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(driveList(el).list).toBe(read);
+});
+
+it("a drive list refused after the page is left writes nothing on it", async () => {
+  let open!: () => void;
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  const { el, driveReads } = await mount({
+    later: failedAutomaticCopy,
+    driveRefusal: "password.throttled",
+    driveGate: () => gate,
+  });
+  await failAutomaticPreparation(el);
+  await useDifferentCopy(el);
+  await vi.waitFor(() => expect(driveReads).toHaveLength(1));
+  const shown = Reflect.get(el, "actionError") as string;
+  el.remove();
+  open();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(Reflect.get(el, "actionError")).toBe(shown);
+  expect(shown).not.toBe(t("handover.emergency.throttled"));
+});
+
+it("while Use this backup is answered the list is disabled, and the key is asked for the file sent", async () => {
+  let open!: () => void;
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  const { el, posts } = await mount({
+    later: failedAutomaticCopy,
+    olderBackup: true,
+    backupGate: () => gate,
+  });
+  await useBackupFile(el, DRIVE_BACKUP);
+  await vi.waitFor(() => expect(backupPosts(posts)).toHaveLength(1));
+  await driveList(el).updateComplete;
+  expect(driveList(el).disabled).toBe(true);
+  const radios = await driveRadios(el);
+  expect(radios.every((radio) => radio.disabled)).toBe(true);
+  expect(
+    driveList(el).shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
+      "[data-test=look-again]",
+    )!.disabled,
+  ).toBe(true);
+  radios[1]!.click();
+  await el.updateComplete;
+  open();
+  await vi.waitFor(() => expect(keyField(el)).not.toBeNull());
+  expect(driveList(el).file).toEqual(driveChoice(DRIVE_BACKUP));
+  await driveList(el).updateComplete;
+  expect(driveList(el).disabled).toBe(false);
+  expect((await driveRadios(el)).map((radio) => radio.checked)).toEqual([true, false]);
+  await typeBackupMasterKey(el, OLDER_MASTER_KEY);
+  q(el, "[data-test=emergency-backup]").click();
+  await vi.waitFor(() => expect(backupPosts(posts)).toHaveLength(2));
+  expect(backupPosts(posts)[1]).toEqual({
+    signIn,
+    masterKey: OLDER_MASTER_KEY,
+    file: driveChoice(DRIVE_BACKUP),
+  });
+});
+
+it("a passkey sign-in lists the drives and uses the backup with the one prompt it opened", async () => {
+  const get = stubPasskey();
+  const { el, posts, driveReads } = await mount({ proof: newProof(), later: failedAutomaticCopy });
+  await choosePasskey(el);
+  await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.copy_unchecked")));
+  expect(get).toHaveBeenCalledTimes(1);
+  await useDifferentCopy(el);
+  await driveRadios(el);
+  // The proof the sign-in's prompt set reads the drives, with no passkey answer sent again.
+  expect(driveReads).toEqual([{}]);
+  q(el, "[data-test=emergency-backup]").click();
+  await vi.waitFor(() =>
+    expect(q(el, "[data-test=emergency-copy]")?.textContent).toContain(
+      t("handover.emergency.selected_backup"),
+    ),
+  );
+  expect(backupPosts(posts)).toHaveLength(1);
+  expect(get).toHaveBeenCalledTimes(1);
 });
 
 it("a drive list refused by the box says why under the list and keeps the page", async () => {

@@ -40,6 +40,7 @@ import {
   type EmergencyHandoverPreview,
   type EmergencyHandoverDeclaration,
   type FollowedCopyTake,
+  type DriveBackupList,
   type DriveFileChoice,
 } from "../api/client.js";
 import { passwordVisibility, currentLocale, format, t } from "../i18n/t.js";
@@ -93,6 +94,10 @@ function focusFallen(): boolean {
   while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
   return active === null || active === document.body;
 }
+type Refusal = {
+  code?: string;
+  params?: { operationId?: string; sourceServersUrl?: string; reason?: string; min?: number };
+} | null;
 /** Refusals a fresh passkey answer can lift: no proof cookie, a lapsed one, or a used challenge. */
 const PROOF_REFUSALS = new Set(["password.invalid", "passkey.challenge_expired"]);
 class PasskeyNotUsed extends Error {}
@@ -264,6 +269,8 @@ export class SetupHandoverScreen extends LitElement {
   /** Proceed was pressed on the prepared copy, so the statements are asked. */
   @state() private proceeded = false;
   @state() private backupOpen = false;
+  /** A list read from an earlier opening of the backup choice is ignored. */
+  #backupOpenings = 0;
   @state() private backup?: DriveFileChoice;
   /** The master key the chosen backup needs, named by the spare when its own key does not open it. */
   @state() private backupKeyName?: string;
@@ -901,10 +908,12 @@ export class SetupHandoverScreen extends LitElement {
     else if (!(await focusFirstInvalid(root))) root.querySelector<HTMLElement>("h1")?.focus();
   }
   #emergencyError(cause: unknown): string {
-    const error = cause as {
-      code?: string;
-      params?: { operationId?: string; sourceServersUrl?: string; reason?: string; min?: number };
-    } | null;
+    const error = cause as Refusal;
+    this.#noteRefusal(error);
+    return this.#refusalWords(this.#refusalKey(error?.code, error, cause));
+  }
+  /** The link and the refused-copy mark a refusal leaves on the page. */
+  #noteRefusal(error: Refusal): void {
     const code = error?.code;
     const serversUrl =
       code === "handover.source_still_answering"
@@ -925,7 +934,8 @@ export class SetupHandoverScreen extends LitElement {
       "handover.copy_check_failed",
       "handover.copy_mismatch",
     ].includes(code ?? "");
-    const key = this.#refusalKey(code, error, cause);
+  }
+  #refusalWords(key: StringKey): string {
     if (SIGN_IN_REFUSAL_KEYS.has(key)) {
       this.#reopenSignIn();
       if (!this.copyPreview) this.preparing = false;
@@ -1290,15 +1300,11 @@ export class SetupHandoverScreen extends LitElement {
     this.#stopFollowing();
     this.busy = true;
     this.actionError = "";
+    const backup = this.backup;
+    const masterKey = this.backupKeyName === undefined ? undefined : this.masterKey;
     try {
-      const backup = this.backup;
       await this.#step(
-        (signIn) =>
-          this.api.selectEmergencyBackup(
-            backup,
-            signIn,
-            this.backupKeyName === undefined ? undefined : this.masterKey,
-          ),
+        (signIn) => this.api.selectEmergencyBackup(backup, signIn, masterKey),
         "prompt",
       );
       this.#forgetBackup();
@@ -1775,6 +1781,7 @@ export class SetupHandoverScreen extends LitElement {
                 variant="link"
                 data-test="use-backup-file"
                 @click=${async () => {
+                  this.#backupOpenings++;
                   this.backupOpen = true;
                   await this.updateComplete;
                   this.shadowRoot!.querySelector("setup-drive-backups")?.focus();
@@ -1791,10 +1798,10 @@ export class SetupHandoverScreen extends LitElement {
     return html`<p>${t("handover.emergency.backup_intro")}</p>
       <setup-drive-backups
         spare
-        .list=${() => this.#listDrives()}
+        ?disabled=${this.busy}
+        .list=${this.#listDrives}
         .file=${this.backup}
         @drive-file-change=${(event: CustomEvent<DriveFileChange>) => {
-          event.stopPropagation();
           this.#forgetBackup();
           this.backup = event.detail.file;
           this.actionError = "";
@@ -1802,17 +1809,26 @@ export class SetupHandoverScreen extends LitElement {
       ></setup-drive-backups>
       ${this.backupKeyName === undefined ? nothing : this.#masterKeyField(this.backupKeyName)}`;
   }
-  /** A refused sign-in goes back to the sign-in, as at any step; the list words the rest. */
-  async #listDrives() {
+  /**
+   * A refused sign-in goes back to the sign-in, as at any step; the list words the rest. A refusal
+   * that arrives once the list has closed, or the page was left, changes nothing here.
+   */
+  readonly #listDrives = async (): Promise<DriveBackupList> => {
+    const opened = this.#backupOpenings;
     try {
       return await this.#step((signIn) => this.api.listEmergencyDrives(signIn), "prompt");
     } catch (cause) {
-      const error = cause as { code?: string; params?: { reason?: string } } | null;
-      if (SIGN_IN_REFUSAL_KEYS.has(this.#refusalKey(error?.code, error, cause)))
-        this.actionError = this.#emergencyError(cause);
+      if (opened === this.#backupOpenings && this.backupOpen) {
+        const error = cause as Refusal;
+        const key = this.#refusalKey(error?.code, error, cause);
+        if (SIGN_IN_REFUSAL_KEYS.has(key)) {
+          this.#noteRefusal(error);
+          this.actionError = this.#refusalWords(key);
+        }
+      }
       throw cause;
     }
-  }
+  };
   #masterKeyField(keyName: string) {
     const words = masterKeyFieldWords();
     return html`<p data-test="backup-needs-master-key" role="alert">
