@@ -5054,7 +5054,11 @@ describe("restoring a backup file whose old server may still be running", () => 
       })
       .mockResolvedValueOnce({ restoreStaged: true, restarting: true });
     const el = await mountSetupApp(
-      stubApi({ restore, previewRestore: vi.fn(async () => structuredClone(REVIEWED_PREVIEW)) }),
+      stubApi({
+        restore,
+        previewRestore: vi.fn(async () => structuredClone(REVIEWED_PREVIEW)),
+        listRestoreDrives: fakeDriveList(DRIVE_BACKUP),
+      }),
     );
     goto(el, "restore");
     await flush(el);
@@ -5230,7 +5234,10 @@ describe("restoring a backup file whose old server may still be running", () => 
 
   it("a refused restore keeps the chosen drive file", async () => {
     const el = await mountSetupApp(
-      stubApi({ restore: vi.fn().mockRejectedValue({ code: "server.internal", status: 500 }) }),
+      stubApi({
+        restore: vi.fn().mockRejectedValue({ code: "server.internal", status: 500 }),
+        listRestoreDrives: fakeDriveList(DRIVE_BACKUP, OLDER_DRIVE_BACKUP),
+      }),
     );
     restoreRequest(el, { ...backup, file: driveChoice(OLDER_DRIVE_BACKUP) });
     await flush(el);

@@ -264,7 +264,7 @@ describe("setup archive restore unsaved changes", () => {
       );
   });
   it("a refused request remains protected against the original empty form", async () => {
-    const { el, form, api } = await mount();
+    const { el, form, api } = await mount(fakeDriveList(DRIVE_BACKUP, OLDER_DRIVE_BACKUP));
     vi.mocked(api.restore).mockRejectedValue({ code: "restore.environment_mismatch" });
     await fill(form);
     await reviewBackup(form);
