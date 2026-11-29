@@ -58,6 +58,10 @@ describe("the public surface", () => {
         "masterKeyName",
         "masterKeyNameOf",
         "sealingPublicKey",
+        "openPacket",
+        "packetMasterKeyId",
+        "sealingPublicKeyFrom",
+        "sealPacket",
       ].sort(),
     );
   });

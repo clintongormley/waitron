@@ -66,5 +66,13 @@ declare module "@waitron/shared" {
     "master_key.name_day_invalid": Record<string, never>;
     /** A backup key number that is not a whole number from 1 to 0xffffffff. */
     "master_key.derivation_input_invalid": { input: "backup_key_number" };
+    /** Stored bytes that are not an X25519 sealing public key. */
+    "master_key.invalid": { reason: "public_key" };
+    /** Too short to be a sealed packet, or not one of this version. */
+    "sealed_packet.malformed": Record<string, never>;
+    /** The packet was sealed to another master key; nothing was decrypted. Key ids are public. */
+    "sealed_packet.other_master_key": { packetKeyId: string; masterKeyId: string };
+    /** The packet names this master key but did not open: a changed byte or a forged packet. */
+    "sealed_packet.unopenable": Record<string, never>;
   }
 }
