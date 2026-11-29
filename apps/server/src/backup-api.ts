@@ -76,8 +76,7 @@ export interface BackupApiDeps {
   readRecoveryKey: () => Promise<string | undefined>;
   /** The box env as a reload reads it: status reads the held key and its rotation time from it. */
   readBoxEnv: () => Promise<Record<string, string | undefined>>;
-  /** Rewrites this node's sealed state row, which carries `backup.env` and is locked with the recovery
-   * key. */
+  /** Rewrites this node's sealed state row, which carries `backup.env`. */
   sealedState: Pick<SealedStateRefresher, "refresh">;
   readStream: () => StreamView;
   readCloudStatus?: () => Promise<CloudConnectionStatus>;

@@ -168,7 +168,7 @@ Screen: Dashboard alerts bell (incident history where applicable). Fix: [backup-
 
 Wording: `apps/dashboard/src/i18n/alert-messages.ts:117` and `apps/dashboard/src/i18n/alert-messages.ts:118`.
 
-State: Reading the recovery key, collecting files, sealing, or writing the row threw. Missing files and storage failures are possible without a product bug. Receipt: `apps/server/src/sealed-state.ts:108`; `apps/server/src/alert-sources.ts:230`.
+State: Reading the master key `backup.env` names, collecting files, sealing, or writing the row threw. Missing files and storage failures are possible without a product bug. Receipt: `apps/server/src/sealed-state.ts:198`; `apps/server/src/alert-sources.ts:230`.
 
 Route: Missing: expose a non-secret cause and an action to retry after fixing it. Do not claim the recovery copy is current until refresh succeeds.
 

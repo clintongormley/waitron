@@ -8,6 +8,7 @@ import {
   makeMasterKey,
   masterKeyId,
   masterKeyNameOf,
+  packetMasterKeyId,
   sealingPublicKey,
 } from "@waitron/credentials";
 import { masterKeys, readCurrentMasterKey, readRecoveryPacks, withTransaction } from "@waitron/db";
@@ -28,6 +29,13 @@ import { loadBoxEnv } from "./box-env.js";
 import { formatEnvFile, parseEnvFile } from "./env-file.js";
 import { loadRecoveryPackFonts } from "./invoice-font.js";
 import { ALL_MODULES } from "./modules.js";
+import {
+  createSealedStateRefresher,
+  readSealedStateRow,
+  sealingKeyNamedBy,
+  unsealNodeState,
+  type SealedStateRefresher,
+} from "./sealed-state.js";
 import { RECOVERY_FILES } from "./state-secrets.js";
 import { BACKUP_NODE_ID } from "./testing/backup-node.js";
 import { heldBackupKey } from "./testing/backup-key.js";
@@ -93,6 +101,7 @@ function fixture(
     streamStartFails?: boolean;
     now?: () => Date;
     turns?: Turns;
+    sealedState?: SealedStateRefresher;
   } = {},
 ) {
   const steps: string[] = [];
@@ -126,7 +135,7 @@ function fixture(
       sealedState: {
         refresh: async () => {
           steps.push("sealed");
-          return "sealed";
+          return options.sealedState === undefined ? "sealed" : options.sealedState.refresh();
         },
       },
       reloadBackups: async () => {
@@ -575,6 +584,45 @@ describe("a backup written after a new master key", () => {
         decryptBackupFile(path, join(out, `old-${n}`), heldBackupKey(OLD_MASTER, n).key),
       ).rejects.toMatchObject({ code: "recovery.passphrase_invalid" });
     }
+  }, 60_000);
+});
+
+describe("this box's sealed row after a new master key", () => {
+  it("a confirmed new master key reseals this box's row to it at once", async () => {
+    const stateDir = await stateFolder(3);
+    const refresher = createSealedStateRefresher({
+      db: suite.db,
+      node: suite.node,
+      nodeId: node.nodeId,
+      stateDir,
+      modules: ALL_MODULES,
+      resolvers: {},
+      environment: "preproduction",
+      readSealingKey: async () => sealingKeyNamedBy(suite.db, await loadBoxEnv({}, stateDir)),
+      now: () => new Date(MADE_AT),
+      log: () => {},
+      status: { failedSince: null, errorCode: null },
+    });
+    const row = async () =>
+      (await withTransaction(suite.db, (tx) => readSealedStateRow(tx, node.nodeId)))!;
+    expect(await refresher.refresh()).toBe("sealed");
+    expect(packetMasterKeyId(await row()).equals(masterKeyId(sealingPublicKey(OLD_MASTER)))).toBe(
+      true,
+    );
+
+    const f = fixture(stateDir, { sealedState: refresher });
+    const response = await f.make(true);
+    expect(response.status).toBe(200);
+    const newBytes = shownBytes(response);
+    await response.arrayBuffer();
+    expect((await f.confirm(response)).status).toBe(204);
+
+    const sealed = await row();
+    expect(packetMasterKeyId(sealed).equals(masterKeyId(sealingPublicKey(newBytes)))).toBe(true);
+    expect(unsealNodeState(sealed, newBytes).map((e) => e.name)).toContain("secrets/backup.env");
+    expect(() => unsealNodeState(sealed, OLD_MASTER)).toThrow(
+      expect.objectContaining({ code: "backup.artifact_invalid" }),
+    );
   }, 60_000);
 });
 

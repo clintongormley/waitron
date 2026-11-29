@@ -247,7 +247,7 @@ export const CORE_OWN_CLASSIFICATION: readonly ClassifiedTable[] = [
   classify(
     "node_sealed_state",
     "local",
-    "this node's own state files, locked with the recovery key; one row per node, keyed by its node id",
+    "this node's own state files, sealed to the master key; one row per node, keyed by its node id",
   ),
   classify(
     "recovery_packs",
