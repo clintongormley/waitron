@@ -13,6 +13,7 @@ import {
   labelList,
   money,
   newId,
+  nowIso,
   quantity,
   rate,
   table,
@@ -100,6 +101,8 @@ export const sales = table(
     // A corrective by replacement ("S"): it carries the invoice's full amounts in place of the
     // one it corrects, rather than a change to it.
     replacesOriginal: flag("replaces_original").notNull().default(false),
+    // Set on a credit: a negative sale that cancels a receipt so a full invoice can replace it.
+    creditsSaleId: id("credits_sale_id"),
     // The day the sale really happened, when earlier than the invoice's issue day: on an
     // ordinary sale or a replacement, never on a corrective by differences.
     supplyDay: day("supply_day"),
@@ -149,6 +152,17 @@ export const sales = table(
       "sales_replaces_original_ck",
       sql`${t.replacesOriginal} = 0 or ${t.correctsSaleId} is not null`,
     ),
+    foreignKey({
+      columns: [t.creditsSaleId],
+      foreignColumns: [t.id],
+      name: "sales_credits_fk",
+    }).onDelete("restrict"),
+    uniqueIndex("sales_one_credit_uq").on(t.creditsSaleId),
+    check(
+      "sales_credit_ck",
+      sql`${t.creditsSaleId} is null or (${t.correctsSaleId} is null and ${t.replacesOriginal} = 0
+        and ${t.counterpartyTaxId} is null and ${t.total} < 0)`,
+    ),
     check(
       "sales_supply_day_ck",
       sql`${t.supplyDay} is null or ${t.replacesOriginal} = 1 or ${t.correctsSaleId} is null`,
@@ -166,9 +180,12 @@ export const sales = table(
     }).onDelete("restrict"),
     // At most one sale per working order. NULLs are distinct in a UNIQUE, so walk-up sales coexist.
     unique("sales_working_order_id_key").on(t.workingOrderId),
-    // A corrective invoice by differences carries a NEGATIVE total, which this column must hold as
-    // filed; an ordinary sale (link NULL) may not be negative.
-    check("sales_total_ck", sql`${t.total} >= 0 or ${t.correctsSaleId} is not null`),
+    // A corrective invoice by differences, and a credit, carry a NEGATIVE total, which this column
+    // must hold as filed; an ordinary sale (both links NULL) may not be negative.
+    check(
+      "sales_total_ck",
+      sql`${t.total} >= 0 or ${t.correctsSaleId} is not null or ${t.creditsSaleId} is not null`,
+    ),
     check("sales_invoice_number_ck", sql`${t.invoiceNumber} >= 1`),
     check("sales_invoice_locales_ck", sql`json_array_length(${t.invoiceLocales}) between 1 and 2`),
     // Membership in that same list. A CHECK may not hold a `json_each` subquery, so the member is
@@ -395,33 +412,37 @@ export const saleSettlements = table(
 );
 
 /**
- * One row per (full invoice, substituted simplified ticket) pair: a full invoice issued in
- * substitution of one or more earlier simplified tickets. Deliberately NOT `corrects_sale_id`
- * reuse — a corrective invoice points at one sale, a substitution at one or more.
- *
- * `unique(substituted_sale_id)`: a ticket is substituted at most once, or the underlying operation
- * would appear on two full invoices.
+ * A receipt made a full invoice: the receipt, the credit that cancels it and the full invoice that
+ * replaces it, one row each. `sale_reissues_check_pair` (`triggers/core.sql`) refuses a row whose
+ * three sales are not that.
  */
-export const saleSubstitutions = table(
-  "sale_substitutions",
+export const saleReissues = table(
+  "sale_reissues",
   {
     id: id("id").primaryKey().$defaultFn(newId),
-    // The full invoice — the substitute.
-    substitutionSaleId: id("substitution_sale_id").notNull(),
-    substitutedSaleId: id("substituted_sale_id").notNull(),
+    originalSaleId: id("original_sale_id").notNull(),
+    creditSaleId: id("credit_sale_id").notNull(),
+    invoiceSaleId: id("invoice_sale_id").notNull(),
+    createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
   },
   (t) => [
     foreignKey({
-      columns: [t.substitutionSaleId],
+      columns: [t.originalSaleId],
       foreignColumns: [sales.id],
-      name: "sale_substitutions_substitution_fk",
+      name: "sale_reissues_original_fk",
     }).onDelete("restrict"),
     foreignKey({
-      columns: [t.substitutedSaleId],
+      columns: [t.creditSaleId],
       foreignColumns: [sales.id],
-      name: "sale_substitutions_substituted_fk",
+      name: "sale_reissues_credit_fk",
     }).onDelete("restrict"),
-    unique("sale_substitutions_substituted_key").on(t.substitutedSaleId),
-    index("sale_substitutions_substitution_idx").on(t.substitutionSaleId),
+    foreignKey({
+      columns: [t.invoiceSaleId],
+      foreignColumns: [sales.id],
+      name: "sale_reissues_invoice_fk",
+    }).onDelete("restrict"),
+    uniqueIndex("sale_reissues_original_key").on(t.originalSaleId),
+    uniqueIndex("sale_reissues_credit_key").on(t.creditSaleId),
+    uniqueIndex("sale_reissues_invoice_key").on(t.invoiceSaleId),
   ],
 );

@@ -65,7 +65,8 @@ import { createStepWatch, reportStallAfter } from "./step-watch.mjs";
  * requirements count through other sets. A lost trigger is judged by name alone: one recreated with
  * another body passes. A change-feed trigger counts as lost only when today's change-feed source
  * names a column the step drops, since the feed then leaves it out. The tables {@link ONE_ROW}
- * names, and a singleton (`CHECK (id = 1)`), hold one row. Steps a walk's resets list names cannot
+ * names, and a singleton (`CHECK (id = 1)`), hold one row. The tables {@link SEEDED} names get
+ * hand-built rows, and the sales they need, rather than the generic fill. Steps a walk's resets list names cannot
  * carry the rows, and the walk restarts from an empty database at each. Between steps rows are
  * counted, not compared, so a migration that rewrites a value passes; only the epoch's repeat
  * compares values. After the final step it also pins the nine product triggers and the append-only
@@ -927,6 +928,7 @@ describe("upgrading a venue one migration at a time", () => {
       const watch = createStepWatch();
       reached.candidates.clear();
       reached.oneRow.clear();
+      reached.seeded.clear();
       const wallStartedAt = performance.now();
       const cpuStartedAt = process.threadCpuUsage();
       let comparedKitchenRows = false;
@@ -961,7 +963,8 @@ describe("upgrading a venue one migration at a time", () => {
       expect({
         CANDIDATES: unreached(CANDIDATES, reached.candidates),
         ONE_ROW: unreached(ONE_ROW, reached.oneRow),
-      }).toEqual({ CANDIDATES: [], ONE_ROW: [] });
+        SEEDED: unreached(SEEDED, reached.seeded),
+      }).toEqual({ CANDIDATES: [], ONE_ROW: [], SEEDED: [] });
       const connection = openRaw(venueDir);
       try {
         const names = connection
@@ -1459,13 +1462,63 @@ const ONE_ROW: Record<string, string> = {
 };
 
 /**
- * The entries of {@link CANDIDATES} and {@link ONE_ROW} the walk reached; one it never reached
- * fails the guard. Reaching a CANDIDATES or ONE_ROW entry shows only that the walk
- * met its column or table, not that the entry is still needed.
+ * Tables whose rows are hand-built rather than searched for, each with its reason and the writer of
+ * one row; `n` numbers the row so its ids differ.
+ */
+const SEEDED: Record<
+  string,
+  { reason: string; seed: (connection: DatabaseSync, n: number) => void }
+> = {
+  sale_reissues: {
+    reason:
+      "a trigger wants a receipt, a credit of it and a full invoice, three sales the fill never shapes",
+    seed: (connection, n) => {
+      const [template] = readRows(connection, "select * from sales limit 1");
+      const sale = (role: string, changes: Row): string => {
+        const id = `reissue-${n}-${role}`;
+        const next = readRows(connection, "select max(invoice_number) + 1 as n from sales")[0].n;
+        const row: Row = {
+          ...template,
+          id,
+          invoice_number: next,
+          working_order_id: null,
+          corrects_sale_id: null,
+          replaces_original: 0n,
+          credits_sale_id: null,
+          counterparty_tax_id: null,
+          ...changes,
+        };
+        const columns = Object.keys(row);
+        connection
+          .prepare(
+            `insert into sales (${columns.map(ident).join(", ")}) ` +
+              `values (${columns.map(() => "?").join(", ")})`,
+          )
+          .run(...columns.map((column) => row[column]));
+        return id;
+      };
+      const receipt = sale("receipt", {});
+      const credit = sale("credit", { credits_sale_id: receipt, total: -1n });
+      const invoice = sale("invoice", { counterparty_tax_id: "B99999999" });
+      connection
+        .prepare(
+          "insert into sale_reissues (id, original_sale_id, credit_sale_id, invoice_sale_id, " +
+            "created_at) values (?, ?, ?, ?, ?)",
+        )
+        .run(`reissue-${n}`, receipt, credit, invoice, "2026-01-01T00:00:00.000Z");
+    },
+  },
+};
+
+/**
+ * The entries of {@link CANDIDATES}, {@link ONE_ROW} and {@link SEEDED} the walk reached; one it
+ * never reached fails the guard. Reaching an entry shows only that the walk met its column or
+ * table, not that the entry is still needed.
  */
 const reached = {
   candidates: new Set<string>(),
   oneRow: new Set<string>(),
+  seeded: new Set<string>(),
 };
 
 const SOLUTIONS_TRIED = 100;
@@ -1861,6 +1914,18 @@ function fill(connection: DatabaseSync, shape: Shape, label: string) {
   const rows = readRows(connection, `select * from ${ident(shape.name)} limit 2`);
   // Ahead of preparing the insert, which fails while a foreign key names a table this step lacks.
   if (rows.length >= want) return;
+  const seeded = SEEDED[shape.name];
+  if (seeded !== undefined) {
+    reached.seeded.add(shape.name);
+    try {
+      for (let n = rows.length + 1; n <= want; n += 1) seeded.seed(connection, n);
+    } catch (error) {
+      throw new Error(`Step ${label}: could not seed ${shape.name}: ${messagesOf(error)}`, {
+        cause: error,
+      });
+    }
+    return;
+  }
   let insert: StatementSync;
   try {
     insert = connection.prepare(

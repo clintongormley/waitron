@@ -27,6 +27,7 @@ import { recordIncident } from "./incidents.js";
 import type { IncidentSeverity } from "./incidents.js";
 import { assertSumsTo, atCents, deriveVatBreakdown } from "./record-sale.js";
 import {
+  refuseCreditCorrection,
   requireFullInvoiceCorrection,
   requireFullInvoiceNotWholeCredit,
   requireFullInvoiceOriginal,
@@ -63,8 +64,8 @@ export interface RecordCorrectionInput {
   /** Must name a `corrective` series, or with `fullInvoice` a `full_corrective` one
    * (`sale.series_wrong_purpose`); none is provisioned here. */
   seriesId: SeriesId;
-  /** The earlier sale being corrected; a replaced sale is corrected through its replacement
-   * (`correctionTargetFor`), whose lines `correctsLineId` then names. */
+  /** The earlier sale being corrected; the correction is filed against the invoice
+   * `correctionTargetFor` answers, whose lines `correctsLineId` then names. */
   correctsSaleId: SaleId;
   /**
    * The corrective invoice's own, already-signed total: negative for a reversal, which
@@ -146,6 +147,7 @@ export async function recordCorrection(
   backend: FiscalBackend,
   input: RecordCorrectionInput,
 ): Promise<{ saleId: SaleId; fiscal: FiscalRecordRef }> {
+  await refuseCreditCorrection(tx, input.correctsSaleId);
   requireFullInvoiceNotWholeCredit(
     input.fullInvoice === true,
     input.wholeInvoice === true,

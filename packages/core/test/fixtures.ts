@@ -77,6 +77,9 @@ export async function seedBareSale(
     invoiceNumber?: number;
     correctsSaleId?: SaleId;
     replacesOriginal?: boolean;
+    creditsSaleId?: SaleId;
+    /** A customer's tax id, making it a full invoice; the legal name and country are fixed. */
+    counterpartyTaxId?: string;
     vatBreakdown?: { rate: string; base: string; tax: string }[];
   } = {},
 ): Promise<SaleId> {
@@ -100,6 +103,12 @@ export async function seedBareSale(
       fiscalState: "recorded",
       correctsSaleId: overrides.correctsSaleId,
       replacesOriginal: overrides.replacesOriginal,
+      creditsSaleId: overrides.creditsSaleId,
+      ...(overrides.counterpartyTaxId !== undefined && {
+        counterpartyTaxId: overrides.counterpartyTaxId,
+        counterpartyLegalName: "Acme SL",
+        counterpartyCountryCode: "ES",
+      }),
     })
     .returning({ id: sales.id });
   return brandSaleId(row!.id);

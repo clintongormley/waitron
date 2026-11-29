@@ -1473,6 +1473,20 @@ CREATE TABLE `sale_lines` (
 CREATE INDEX `sale_lines_sale_idx` ON `sale_lines` (`sale_id`);--> statement-breakpoint
 CREATE INDEX `sale_lines_deducts_sale_idx` ON `sale_lines` (`deducts_sale_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `sale_lines_line_no_key` ON `sale_lines` (`sale_id`,`line_no`);--> statement-breakpoint
+CREATE TABLE `sale_reissues` (
+	`id` text PRIMARY KEY NOT NULL,
+	`original_sale_id` text NOT NULL,
+	`credit_sale_id` text NOT NULL,
+	`invoice_sale_id` text NOT NULL,
+	`created_at` text NOT NULL,
+	FOREIGN KEY (`original_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`credit_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`invoice_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `sale_reissues_original_key` ON `sale_reissues` (`original_sale_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `sale_reissues_credit_key` ON `sale_reissues` (`credit_sale_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `sale_reissues_invoice_key` ON `sale_reissues` (`invoice_sale_id`);--> statement-breakpoint
 CREATE TABLE `sale_settlements` (
 	`id` text PRIMARY KEY NOT NULL,
 	`sale_id` text NOT NULL,
@@ -1481,16 +1495,6 @@ CREATE TABLE `sale_settlements` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `sale_settlements_sale_key` ON `sale_settlements` (`sale_id`);--> statement-breakpoint
-CREATE TABLE `sale_substitutions` (
-	`id` text PRIMARY KEY NOT NULL,
-	`substitution_sale_id` text NOT NULL,
-	`substituted_sale_id` text NOT NULL,
-	FOREIGN KEY (`substitution_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
-	FOREIGN KEY (`substituted_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict
-);
---> statement-breakpoint
-CREATE INDEX `sale_substitutions_substitution_idx` ON `sale_substitutions` (`substitution_sale_id`);--> statement-breakpoint
-CREATE UNIQUE INDEX `sale_substitutions_substituted_key` ON `sale_substitutions` (`substituted_sale_id`);--> statement-breakpoint
 CREATE TABLE `sales` (
 	`id` text PRIMARY KEY NOT NULL,
 	`source` text NOT NULL,
@@ -1508,6 +1512,7 @@ CREATE TABLE `sales` (
 	`fiscal_state` text NOT NULL,
 	`corrects_sale_id` text,
 	`replaces_original` integer DEFAULT false NOT NULL,
+	`credits_sale_id` text,
 	`supply_day` text,
 	`counterparty_tax_id` text,
 	`counterparty_legal_name` text,
@@ -1526,14 +1531,17 @@ CREATE TABLE `sales` (
 	FOREIGN KEY (`device_id`) REFERENCES `devices`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`series_id`) REFERENCES `invoice_series`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`corrects_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`credits_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`node_id`) REFERENCES `nodes`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`working_order_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`authorized_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`operator_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`receipt_department_id`) REFERENCES `departments`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "sales_replaces_original_ck" CHECK("sales"."replaces_original" = 0 or "sales"."corrects_sale_id" is not null),
+	CONSTRAINT "sales_credit_ck" CHECK("sales"."credits_sale_id" is null or ("sales"."corrects_sale_id" is null and "sales"."replaces_original" = 0
+        and "sales"."counterparty_tax_id" is null and "sales"."total" < 0)),
 	CONSTRAINT "sales_supply_day_ck" CHECK("sales"."supply_day" is null or "sales"."replaces_original" = 1 or "sales"."corrects_sale_id" is null),
-	CONSTRAINT "sales_total_ck" CHECK("sales"."total" >= 0 or "sales"."corrects_sale_id" is not null),
+	CONSTRAINT "sales_total_ck" CHECK("sales"."total" >= 0 or "sales"."corrects_sale_id" is not null or "sales"."credits_sale_id" is not null),
 	CONSTRAINT "sales_invoice_number_ck" CHECK("sales"."invoice_number" >= 1),
 	CONSTRAINT "sales_invoice_locales_ck" CHECK(json_array_length("sales"."invoice_locales") between 1 and 2),
 	CONSTRAINT "sales_locale_member_ck" CHECK(instr("sales"."invoice_locales", '"' || "sales"."locale" || '"') > 0),
@@ -1552,6 +1560,7 @@ CREATE INDEX `sales_fiscal_state_idx` ON `sales` (`fiscal_state`);--> statement-
 CREATE INDEX `sales_supply_day_idx` ON `sales` (`supply_day`) WHERE "sales"."supply_day" is not null;--> statement-breakpoint
 CREATE INDEX `sales_corrects_idx` ON `sales` (`corrects_sale_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_one_replacement_uq` ON `sales` (`corrects_sale_id`) WHERE "sales"."replaces_original" = 1;--> statement-breakpoint
+CREATE UNIQUE INDEX `sales_one_credit_uq` ON `sales` (`credits_sale_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_series_invoice_number_key` ON `sales` (`series_id`,`invoice_number`);--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_working_order_id_key` ON `sales` (`working_order_id`);--> statement-breakpoint
 CREATE TABLE `tenders` (
@@ -3106,8 +3115,31 @@ BEGIN
            + (SELECT coalesce(sum(total), 0) FROM sales
               WHERE (corrects_sale_id = new.sale_id AND replaces_original = 0)
                  OR corrects_sale_id IN (SELECT id FROM sales
-                   WHERE corrects_sale_id = new.sale_id AND replaces_original = 1))
+                   WHERE corrects_sale_id = new.sale_id AND replaces_original = 1)
+                 OR (corrects_sale_id IN (SELECT invoice_sale_id FROM sale_reissues
+                       WHERE original_sale_id = new.sale_id)
+                     AND replaces_original = 0)
+                 OR corrects_sale_id IN (SELECT r.id FROM sale_reissues ri
+                   JOIN sales r ON r.corrects_sale_id = ri.invoice_sale_id AND r.replaces_original = 1
+                   WHERE ri.original_sale_id = new.sale_id))
            + (SELECT coalesce(sum(tip_amount), 0) FROM tenders WHERE sale_id = new.sale_id);
+END;
+--> statement-breakpoint
+-- The receipt is always an original: a replacement's reissue is recorded against the receipt it
+-- replaces.
+CREATE TRIGGER sale_reissues_check_pair
+BEFORE INSERT ON sale_reissues
+FOR EACH ROW
+BEGIN
+  SELECT raise(abort, 'a reissue names a receipt, its credit and a full invoice')
+  WHERE NOT exists (
+      SELECT 1 FROM sales WHERE id = new.credit_sale_id AND credits_sale_id = new.original_sale_id)
+    OR NOT exists (
+      SELECT 1 FROM sales WHERE id = new.invoice_sale_id AND counterparty_tax_id IS NOT NULL
+        AND corrects_sale_id IS NULL AND credits_sale_id IS NULL)
+    OR NOT exists (
+      SELECT 1 FROM sales WHERE id = new.original_sale_id AND corrects_sale_id IS NULL
+        AND counterparty_tax_id IS NULL AND credits_sale_id IS NULL);
 END;
 --> statement-breakpoint
 CREATE TRIGGER working_order_lines_require_open_parent_delete

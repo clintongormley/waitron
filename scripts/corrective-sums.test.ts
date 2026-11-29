@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 
 /**
  * Contract: a reader that sums, counts or tests for a sale's correctives goes through
- * `correctivesOf` (`packages/db/src/correctives-of.ts`), which leaves a replacement out and takes
- * in its refunds. A replacement repeats its original's full total, so a reader matching
- * `corrects_sale_id` directly counts a replaced sale twice.
+ * `correctivesOf` (`packages/db/src/correctives-of.ts`). A replacement repeats its original's full
+ * total, so a reader matching `corrects_sale_id` directly counts a replaced sale twice, and it
+ * misses a receipt's full-invoice refunds (`sale_reissues`).
  *
  * Weaker than its name: it reads TEXT, line by line, in non-test `.ts` files under `apps/*\/src`
  * and `packages/*\/src` (`testing/` folders left out). It flags an SQL equality on
@@ -32,6 +32,12 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     fragment: "corrects_sale_id = ${saleId}",
     lines: 2,
     reason: "the helper itself",
+  },
+  {
+    file: "packages/db/src/correctives-of.ts",
+    fragment: "on correctives_of_ir.corrects_sale_id = correctives_of_ri.invoice_sale_id",
+    lines: 1,
+    reason: "the helper itself: a full invoice's replacement",
   },
   {
     file: "apps/server/src/orders-list.ts",
@@ -107,7 +113,7 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
   },
   {
     file: "packages/core/src/correction-target.ts",
-    fragment: "eq(sales.correctsSaleId, saleId), eq(sales.replacesOriginal, true)",
+    fragment: "eq(sales.correctsSaleId, invoice), eq(sales.replacesOriginal, true)",
     lines: 1,
     reason: "finds the replacement itself, the invoice a later correction is filed against",
   },

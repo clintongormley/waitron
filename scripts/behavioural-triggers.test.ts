@@ -128,6 +128,7 @@ const EXPECTED_TRIGGERS = [
   "products_id_fixed_update",
   "products_variant_one_level_insert",
   "products_variant_parent_fixed_update",
+  "sale_reissues_check_pair",
   "sale_settlements_check_coverage",
   "tenders_reject_post_settlement",
   "settings_venue_invoice_locales_insert",

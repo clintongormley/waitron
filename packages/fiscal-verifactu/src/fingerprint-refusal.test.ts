@@ -100,7 +100,6 @@ function snapshot() {
     "tenders",
     "sale_settlements",
     "sale_voids",
-    "sale_substitutions",
     "verifactu_records",
     "verifactu_submissions",
   ]) {

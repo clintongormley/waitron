@@ -1,0 +1,253 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { beforeEach, describe, expect, it } from "vitest";
+import { refusalOn, triggerRaised } from "../constraint-target.js";
+import { CORE_MIGRATIONS } from "../migrations.js";
+import { UNIQUE_VIOLATION } from "../sql-state.js";
+import { captureError } from "../testing/errors.js";
+import { seedDevice, seedNode, seedVenue } from "../testing/seed.js";
+import { useVenueDb } from "../testing/venue-db.js";
+import { sales } from "./sales.js";
+import { invoiceSeries } from "./series.js";
+
+const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
+
+const AT = "2026-07-20T19:20:30+00:00";
+const PAIR_REFUSAL = "a reissue names a receipt, its credit and a full invoice";
+const CUSTOMER = {
+  counterpartyTaxId: "B99999999",
+  counterpartyLegalName: "Acme Corp SL",
+  counterpartyCountryCode: "ES",
+};
+
+let nodeId = "";
+let deviceId = "";
+let seriesId = "";
+let invoiceNumber = 0;
+
+beforeEach(async () => {
+  invoiceNumber = 0;
+  await seedVenue(suite.db, { name: "Fixture Venue A", invoiceLocales: ["es", "ca"] });
+  nodeId = await seedNode(suite.db);
+  ({ deviceId } = await seedDevice(suite.db));
+  const [series] = await suite.db
+    .insert(invoiceSeries)
+    .values({ nodeId, code: "FA", purpose: "standard" })
+    .returning({ id: invoiceSeries.id });
+  seriesId = series!.id;
+});
+
+async function insertSale(overrides: Record<string, unknown> = {}): Promise<string> {
+  invoiceNumber += 1;
+  const [row] = await suite.db
+    .insert(sales)
+    .values({
+      source: "device",
+      deviceId,
+      nodeId,
+      seriesId,
+      invoiceNumber,
+      issuedAt: AT,
+      issuedOffsetMinutes: 120,
+      total: 600,
+      vatBreakdown: [],
+      locale: "es",
+      invoiceLocales: ["es", "ca"],
+      fiscalBackend: "verifactu",
+      fiscalState: "recorded",
+      ...overrides,
+    })
+    .returning({ id: sales.id });
+  return row!.id;
+}
+
+/** A receipt, its credit and a full invoice for a customer: the three a reissue row names. */
+async function wellFormedTriple(): Promise<{ receipt: string; credit: string; invoice: string }> {
+  const receipt = await insertSale();
+  const credit = await insertSale({ total: -600, creditsSaleId: receipt });
+  const invoice = await insertSale(CUSTOMER);
+  return { receipt, credit, invoice };
+}
+
+function insertReissue(row: { receipt: string; credit: string; invoice: string }) {
+  // `id` is named because it is a `$defaultFn` generator, which a raw insert never reaches.
+  return suite.db.all<{ id: string }>(
+    sql`insert into sale_reissues (id, original_sale_id, credit_sale_id, invoice_sale_id, created_at)
+          values (${randomUUID()}, ${row.receipt}, ${row.credit}, ${row.invoice}, ${AT})
+          returning id`,
+  );
+}
+
+describe("sale_reissues — schema shape", () => {
+  it("carries the append-only guards and the pair check, and nothing else", () => {
+    const triggers = suite.db.all<{ name: string }>(
+      sql`select name from sqlite_master
+            where type = 'trigger' and tbl_name = 'sale_reissues' order by name`,
+    );
+    expect(triggers.map((t) => t.name)).toEqual([
+      "sale_reissues_append_only_delete",
+      "sale_reissues_append_only_update",
+      "sale_reissues_check_pair",
+    ]);
+  });
+
+  it("names its three unique indexes, one per column", () => {
+    const indexes = suite.db.all<{ name: string; column: string }>(
+      sql`select il.name as name, ii.name as "column"
+            from pragma_index_list('sale_reissues') il, pragma_index_info(il.name) ii
+            where il."unique" = 1 and il.origin = 'c' order by il.name`,
+    );
+    expect(indexes).toEqual([
+      { name: "sale_reissues_credit_key", column: "credit_sale_id" },
+      { name: "sale_reissues_invoice_key", column: "invoice_sale_id" },
+      { name: "sale_reissues_original_key", column: "original_sale_id" },
+    ]);
+  });
+
+  it("points all three ids at sales, restricting a delete", () => {
+    const keys = suite.db.all<{ from: string; table: string; on_delete: string }>(
+      sql`select "from", "table", on_delete from pragma_foreign_key_list('sale_reissues')
+            order by "from"`,
+    );
+    expect(keys).toEqual([
+      { from: "credit_sale_id", table: "sales", on_delete: "RESTRICT" },
+      { from: "invoice_sale_id", table: "sales", on_delete: "RESTRICT" },
+      { from: "original_sale_id", table: "sales", on_delete: "RESTRICT" },
+    ]);
+  });
+});
+
+describe("sale_reissues — the pair check", () => {
+  it("accepts a receipt, its credit and a full invoice for a customer", async () => {
+    const triple = await wellFormedTriple();
+    const [row] = insertReissue(triple);
+    const [stored] = suite.db.all<{
+      original_sale_id: string;
+      credit_sale_id: string;
+      invoice_sale_id: string;
+    }>(
+      sql`select original_sale_id, credit_sale_id, invoice_sale_id from sale_reissues
+            where id = ${row!.id}`,
+    );
+    expect(stored).toEqual({
+      original_sale_id: triple.receipt,
+      credit_sale_id: triple.credit,
+      invoice_sale_id: triple.invoice,
+    });
+  });
+
+  it("refuses a credit of another receipt", async () => {
+    const triple = await wellFormedTriple();
+    const otherReceipt = await insertSale();
+    const otherCredit = await insertSale({ total: -600, creditsSaleId: otherReceipt });
+    const error = await captureError(() => insertReissue({ ...triple, credit: otherCredit }));
+    expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
+  });
+
+  it("refuses a full invoice that names no customer", async () => {
+    const triple = await wellFormedTriple();
+    const noCustomer = await insertSale();
+    const error = await captureError(() => insertReissue({ ...triple, invoice: noCustomer }));
+    expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
+  });
+
+  it("refuses a full invoice that corrects a sale", async () => {
+    const triple = await wellFormedTriple();
+    const corrective = await insertSale({
+      ...CUSTOMER,
+      total: -100,
+      correctsSaleId: triple.invoice,
+    });
+    const error = await captureError(() => insertReissue({ ...triple, invoice: corrective }));
+    expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
+  });
+
+  it("refuses a receipt that names a customer", async () => {
+    const receipt = await insertSale(CUSTOMER);
+    const credit = await insertSale({ total: -600, creditsSaleId: receipt });
+    const invoice = await insertSale(CUSTOMER);
+    const error = await captureError(() => insertReissue({ receipt, credit, invoice }));
+    expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
+  });
+
+  it("refuses a receipt that corrects a sale", async () => {
+    const original = await insertSale();
+    const replacement = await insertSale({ correctsSaleId: original, replacesOriginal: true });
+    const credit = await insertSale({ total: -600, creditsSaleId: replacement });
+    const invoice = await insertSale(CUSTOMER);
+    const error = await captureError(() =>
+      insertReissue({ receipt: replacement, credit, invoice }),
+    );
+    expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
+  });
+
+  it("refuses another reissue's credit as the receipt", async () => {
+    const first = await wellFormedTriple();
+    insertReissue(first);
+    const creditOfCredit = await insertSale({ total: -600, creditsSaleId: first.credit });
+    const invoice = await insertSale(CUSTOMER);
+    const error = await captureError(() =>
+      insertReissue({ receipt: first.credit, credit: creditOfCredit, invoice }),
+    );
+    expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
+  });
+
+  it("refuses a credit that credits itself as both the receipt and its credit", async () => {
+    const selfCredit = randomUUID();
+    await insertSale({ id: selfCredit, total: -600, creditsSaleId: selfCredit });
+    const invoice = await insertSale(CUSTOMER);
+    const error = await captureError(() =>
+      insertReissue({ receipt: selfCredit, credit: selfCredit, invoice }),
+    );
+    expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
+  });
+
+  it("refuses a second row for one receipt", async () => {
+    const triple = await wellFormedTriple();
+    insertReissue(triple);
+    const secondInvoice = await insertSale(CUSTOMER);
+    // A receipt has one credit (`sales_one_credit_uq`) and the pair check needs that credit, so a
+    // second row for one receipt repeats its credit as well. Both keys refuse it; SQLite reports
+    // the credit's. That `sale_reissues_original_key` exists on its own is pinned above.
+    const error = await captureError(() => insertReissue({ ...triple, invoice: secondInvoice }));
+    expect(
+      refusalOn(error, UNIQUE_VIOLATION, {
+        table: "sale_reissues",
+        columns: ["credit_sale_id"],
+      }),
+    ).toBe(true);
+  });
+
+  it("refuses a second row naming one full invoice", async () => {
+    const triple = await wellFormedTriple();
+    insertReissue(triple);
+    const otherReceipt = await insertSale();
+    const otherCredit = await insertSale({ total: -600, creditsSaleId: otherReceipt });
+    const error = await captureError(() =>
+      insertReissue({ receipt: otherReceipt, credit: otherCredit, invoice: triple.invoice }),
+    );
+    expect(
+      refusalOn(error, UNIQUE_VIOLATION, {
+        table: "sale_reissues",
+        columns: ["invoice_sale_id"],
+      }),
+    ).toBe(true);
+  });
+});
+
+describe("sale_reissues — immutability", () => {
+  it("refuses an update and a delete", async () => {
+    const triple = await wellFormedTriple();
+    const [row] = insertReissue(triple);
+    const update = await captureError(() =>
+      suite.db.run(
+        sql`update sale_reissues set created_at = '2026-07-21T00:00:00+00:00' where id = ${row!.id}`,
+      ),
+    );
+    expect(triggerRaised(update, "sale_reissues is append-only")).toBe(true);
+    const remove = await captureError(() =>
+      suite.db.run(sql`delete from sale_reissues where id = ${row!.id}`),
+    );
+    expect(triggerRaised(remove, "sale_reissues is append-only")).toBe(true);
+  });
+});

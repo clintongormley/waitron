@@ -83,7 +83,6 @@ function snapshot() {
       "sales",
       "sale_lines",
       "sale_voids",
-      "sale_substitutions",
       "invoice_series",
       "verifactu_records",
       "verifactu_submissions",

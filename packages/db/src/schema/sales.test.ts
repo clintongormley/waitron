@@ -1,4 +1,4 @@
-import { checkFailed, triggerRaised } from "../constraint-target.js";
+import { checkFailed, refusalOn, triggerRaised } from "../constraint-target.js";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -956,6 +956,110 @@ describe("sales — a sale issued after its sale day", () => {
 
   it("stores a supply day on an ordinary sale", async () => {
     const [row] = await insert({ invoiceNumber: 2, supplyDay: "2026-02-28" });
+    const [stored] = suite.db.all<{ supply_day: string | null }>(
+      sql`select supply_day from sales where id = ${row!.id}`,
+    );
+    expect(stored!.supply_day).toBe("2026-02-28");
+  });
+});
+
+describe("sales — a credit of a receipt", () => {
+  const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
+  let receiptId = "";
+
+  beforeEach(async () => {
+    await seed(suite.db);
+    receiptId = await recordCompleteSale(suite.db);
+  });
+
+  function insert(overrides: Record<string, unknown>) {
+    return suite.db.insert(sales).values(saleValues(overrides)).returning({ id: sales.id });
+  }
+
+  it("accepts a negative credit that names the receipt it credits", async () => {
+    const [row] = await insert({ invoiceNumber: 2, total: -100, creditsSaleId: receiptId });
+    const [stored] = suite.db.all<{ credits_sale_id: string | null; total: number }>(
+      sql`select credits_sale_id, total from sales where id = ${row!.id}`,
+    );
+    expect(stored).toEqual({ credits_sale_id: receiptId, total: -100 });
+  });
+
+  it("still refuses a negative sale with neither link", async () => {
+    const error = await captureError(() => insert({ invoiceNumber: 2, total: -100 }));
+    expect(checkFailed(error, "sales_total_ck")).toBe(true);
+  });
+
+  it("refuses a credit that names a customer", async () => {
+    const error = await captureError(() =>
+      insert({
+        invoiceNumber: 2,
+        total: -100,
+        creditsSaleId: receiptId,
+        counterpartyTaxId: "B99999999",
+        counterpartyLegalName: "Acme Corp SL",
+        counterpartyCountryCode: "ES",
+      }),
+    );
+    expect(checkFailed(error, "sales_credit_ck")).toBe(true);
+  });
+
+  it("refuses a credit that also corrects a sale", async () => {
+    const error = await captureError(() =>
+      insert({
+        invoiceNumber: 2,
+        total: -100,
+        creditsSaleId: receiptId,
+        correctsSaleId: receiptId,
+      }),
+    );
+    expect(checkFailed(error, "sales_credit_ck")).toBe(true);
+  });
+
+  it("refuses a credit whose total is zero or more", async () => {
+    const zero = await captureError(() =>
+      insert({ invoiceNumber: 2, total: 0, creditsSaleId: receiptId }),
+    );
+    expect(checkFailed(zero, "sales_credit_ck")).toBe(true);
+    const positive = await captureError(() =>
+      insert({ invoiceNumber: 3, total: 100, creditsSaleId: receiptId }),
+    );
+    expect(checkFailed(positive, "sales_credit_ck")).toBe(true);
+  });
+
+  it("refuses a second credit of one receipt", async () => {
+    await insert({ invoiceNumber: 2, total: -100, creditsSaleId: receiptId });
+    const error = await captureError(() =>
+      insert({ invoiceNumber: 3, total: -100, creditsSaleId: receiptId }),
+    );
+    // SQLite names the column, not the index; the index's name and partiality are pinned below.
+    expect(
+      refusalOn(error, UNIQUE_VIOLATION, { table: "sales", columns: ["credits_sale_id"] }),
+    ).toBe(true);
+    const [index] = suite.db.all<{ name: string; unique: number; partial: number }>(
+      sql`select name, "unique", partial from pragma_index_list('sales')
+            where name = 'sales_one_credit_uq'`,
+    );
+    expect(index).toEqual({ name: "sales_one_credit_uq", unique: 1, partial: 0 });
+  });
+
+  it("refuses a credit of a sale that does not exist", async () => {
+    const error = await captureError(() =>
+      insert({
+        invoiceNumber: 2,
+        total: -100,
+        creditsSaleId: "99999999-9999-4999-8999-999999999999",
+      }),
+    );
+    expect(isRefusal(error, FOREIGN_KEY_VIOLATION)).toBe(true);
+  });
+
+  it("stores a supply day on a credit", async () => {
+    const [row] = await insert({
+      invoiceNumber: 2,
+      total: -100,
+      creditsSaleId: receiptId,
+      supplyDay: "2026-02-28",
+    });
     const [stored] = suite.db.all<{ supply_day: string | null }>(
       sql`select supply_day from sales where id = ${row!.id}`,
     );
