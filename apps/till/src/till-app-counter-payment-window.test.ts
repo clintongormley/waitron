@@ -827,6 +827,91 @@ it("a parked Counter order with an invoice choice reads its dishes once across t
   expect(api.getTabLines).toHaveBeenCalledOnce();
 });
 
+it("keeps charging the box's total once Pay saves only the invoice choice of a retrieved Counter order", async () => {
+  const id = "wo-1";
+  const coffee = { ...product, unitPrice: "1.50" };
+  const api = stubApi({
+    getTill: vi
+      .fn()
+      .mockResolvedValue({ ...till, orderFlow: "ticket_then_pay", fullInvoices: true }),
+    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ invoicePrinter: null }),
+    retrieveWorkingOrder: vi.fn(async () => ({
+      zoneId: null,
+      serviceMode: "ticket_then_pay",
+      id,
+      orderNumber: 7,
+      revision: 3,
+      // Two at 1.50 add up to 3.00; the box's figure is 2.70.
+      total: "2.70",
+      label: null,
+      expectedEdit: null,
+      kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 3 },
+      lines: [
+        {
+          workingOrderLineId: "dish-1",
+          menuItemId: "offer-meal",
+          quantity: "2.000",
+          product: coffee,
+        },
+      ],
+    })),
+    getTabLines: vi.fn().mockResolvedValue({
+      revision: 3,
+      lines: [
+        line({
+          id: "dish-1",
+          lineNo: 1,
+          name: "Lunch",
+          quantity: "2.000",
+          unitPriceGross: "1.50",
+          sentAt: null,
+          firedAt: null,
+        }),
+      ],
+    }),
+    setOrderInvoiceChoice: vi.fn().mockResolvedValue({ revision: 4 }),
+    getBillBalance: vi.fn(async () =>
+      balanceOf({ workingOrderId: id, total: "2.70", outstanding: "2.70" }),
+    ),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await flush(el);
+  emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
+  await flush(el);
+  const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+  emit(counter, "retrieve-order", { id });
+  await flush(el, 6);
+  expect(counter.store.total).toBe("2.70");
+  emit(counter, "choose-invoice");
+  await flush(el);
+  emit(
+    el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
+    "invoice-recipient-confirm",
+    {
+      delivery: { medium: "receipt" },
+      recipient: {
+        countryCode: "ES",
+        address: "1 Main Street",
+        legalName: "Example Guest",
+        taxId: "12345678Z",
+      },
+      invoiceType: "F1",
+    },
+  );
+  await flush(el);
+  const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
+  await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+  await flush(el);
+
+  expect(api.setOrderInvoiceChoice).toHaveBeenCalledOnce();
+  expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls[0]![1]).toMatchObject({ revision: 3 });
+  expect(counter.store.revision).toBe(4);
+  expect(api.retrieveWorkingOrder).toHaveBeenCalledOnce();
+  expect(counter.store.total).toBe("2.70");
+});
+
 it("a Counter order sent after another order was parked lists its own dishes in Items, not the parked one's", async () => {
   let id = "";
   let sent = false;

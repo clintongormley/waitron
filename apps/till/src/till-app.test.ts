@@ -4199,6 +4199,58 @@ describe("till-app", () => {
     });
   });
 
+  it("keeps charging the box's total once placing saves only the invoice choice of a retrieved order", async () => {
+    const setOrderInvoiceChoice = vi.fn().mockResolvedValue({ revision: 4 });
+    const { el } = await mountApp({
+      ...fullInvoicesOn(),
+      zonePolicy: { serviceMode: "ticket_then_pay" },
+      setOrderInvoiceChoice,
+      retrieveWorkingOrder: vi.fn(async (id: string) => ({
+        zoneId: null,
+        kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 3 },
+        id,
+        orderNumber: 5,
+        label: null,
+        revision: 3,
+        // Two cafés add up to 3.00; the box's figure is 2.70.
+        total: "2.70",
+        lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
+      })),
+    });
+    const c = await toCounter(el);
+    emit(c, "retrieve-order", { id: "wo-1" });
+    await flush(el);
+    expect(tenderPay(el).store.total).toBe("2.70");
+
+    emit(c, "choose-invoice");
+    await flush(el);
+    emit(
+      el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
+      "invoice-recipient-confirm",
+      {
+        invoiceType: "F1",
+        recipient: {
+          taxId: "12345678Z",
+          legalName: "Ana García",
+          address: "1 Main Street, 28013 Madrid, Madrid",
+          countryCode: "ES",
+        },
+      },
+    );
+    await flush(el);
+    emit(c, "place-order");
+    await flush(el);
+
+    expect(setOrderInvoiceChoice).toHaveBeenCalledWith(
+      "wo-1",
+      expect.objectContaining({ revision: 3 }),
+    );
+    expect(currentApi.placeOrder).toHaveBeenCalledWith("wo-1", null);
+    expect(tenderPay(el).stage).toBe("collect");
+    expect(c.store.revision).toBe(4);
+    expect(tenderPay(el).store.total).toBe("2.70");
+  });
+
   it("keeps a placed bill open when the reader would ignore an unsaved full-invoice choice", async () => {
     const pay = vi.fn().mockResolvedValue({ outcome: "captured", ticket: saleResult });
     const { el } = await mountApp({ ...fullInvoicesOn(), pay });
@@ -5266,6 +5318,59 @@ describe("till-app", () => {
       await choose(el, "es-ES");
 
       expect(c.store.revision).toBe(4);
+      expect(tenderPay(el).store.total).toBe("2.70");
+    });
+
+    it("keeps charging the box's total once placing saves only a language the box did not take before", async () => {
+      const setOrderReceiptLanguage = vi
+        .fn()
+        .mockRejectedValueOnce({ code: "server.internal" })
+        .mockResolvedValue({ revision: 5 });
+      const { el, c } = await counterWith(
+        {
+          zonePolicy: { serviceMode: "ticket_then_pay" },
+          setOrderReceiptLanguage,
+          retrieveWorkingOrder: vi.fn(async (id: string) => ({
+            zoneId: null,
+            kitchenNote: {
+              scope: { workingOrderId: id },
+              note: null,
+              revision: 0,
+              ownerRevision: 4,
+            },
+            id,
+            orderNumber: 5,
+            label: null,
+            revision: 4,
+            // Two cafés add up to 3.00; the box's figure is 2.70.
+            total: "2.70",
+            lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
+          })),
+        },
+        false,
+      );
+      c.store.addProduct(coffee, "1");
+      await flush(el);
+      await choose(el, "es-ES");
+      // Pay saves the order and then fails to save its language, so the order is saved without it.
+      tenderPay(el).shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
+      await flush(el);
+      expect(currentApi.parkOrder).toHaveBeenCalledOnce();
+      expect(setOrderReceiptLanguage).toHaveBeenCalledOnce();
+
+      // The changed dish is saved and read back at the box's figure, then the language is saved.
+      c.store.setLineQuantity(0, "2");
+      await flush(el);
+      emit(c, "place-order");
+      await flush(el);
+
+      expect(currentApi.updateWorkingOrder).toHaveBeenCalledOnce();
+      expect(setOrderReceiptLanguage).toHaveBeenLastCalledWith(
+        c.store.id,
+        expect.objectContaining({ revision: 4, language: "es-ES" }),
+      );
+      expect(currentApi.placeOrder).toHaveBeenCalledWith(c.store.id, null);
+      expect(c.store.revision).toBe(5);
       expect(tenderPay(el).store.total).toBe("2.70");
     });
 
