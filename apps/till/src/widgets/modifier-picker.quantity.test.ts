@@ -38,22 +38,26 @@ it("A738 a retained Save cannot confirm after the picker becomes read-only", asy
 });
 
 it.each([
-  ["en-GB", "0.350"],
-  ["es-ES", "0,350"],
-])(
-  "shows a sent weighed line's quantity with the %s till's decimal mark",
-  async (locale, shown) => {
+  ["en-GB", "each", "2", "Quantity: 2"],
+  ["es-ES", "each", "2", "Cantidad: 2"],
+  ["en-GB", "weight", "0.350", "Quantity: 0.350 kg"],
+  ["es-ES", "weight", "0.350", "Cantidad: 0,350 kg"],
+] as const)(
+  "names a sent row's quantity in %s, sold by %s, with a weighed amount's unit",
+  async (locale, pricingUnit, quantity, shown) => {
     const prior = currentLocale();
     setLocale(locale);
     try {
       const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
-        product,
-        quantity: "0.350",
+        product: { ...product, pricingUnit },
+        quantity,
         lineDetails: true,
         readOnly: true,
         initialSelections: {},
       });
-      const paragraphs = [...el.shadowRoot!.querySelectorAll("p")].map((p) => p.textContent);
+      const paragraphs = [...el.shadowRoot!.querySelectorAll(".dish-options-details p")].map((p) =>
+        p.textContent!.replace(/\s+/g, " ").trim(),
+      );
       expect(paragraphs).toContain(shown);
     } finally {
       setLocale(prior);

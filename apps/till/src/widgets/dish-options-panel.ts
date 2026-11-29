@@ -13,6 +13,8 @@ import type { TillProduct } from "../api/menu-api.js";
 import type { LineSelection } from "../state/working-order.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { setMenuPrice } from "./set-menu-presentation.js";
+import { quantityLabel } from "../state/order-line.js";
+import { soldByTheUnit } from "./product-name.js";
 import { dishChoiceGroupStyles } from "./dish-choice-groups.js";
 import { trackDialog } from "./track-dialog.js";
 
@@ -231,7 +233,10 @@ export function renderRecordedLine(
   quantity: string,
   selection: LineSelection | undefined,
 ) {
-  return html`<p>${formatDecimalInput(quantity, currentLocale())}</p>
+  const amount = soldByTheUnit(product)
+    ? formatDecimalInput(quantity, currentLocale())
+    : quantityLabel({ product, quantity });
+  return html`<p>${t("table.split_quantity")}: ${amount}</p>
     ${(selection?.extras ?? []).map((extra) => html`<p>${extra.name} ×${extra.quantity}</p>`)}
     ${
       selection?.optionSnapshots !== undefined

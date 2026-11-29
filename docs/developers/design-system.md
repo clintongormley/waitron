@@ -1437,11 +1437,13 @@ panel drawn by `renderDishOptionsPanel` (`apps/till/src/widgets/dish-options-pan
 by `apps/till/src/widgets/dish-choice-groups.ts`. Opening a row from the basket (Options, Note,
 holding it, Last added) draws the same panel with the row's answers picked: the note field is always
 shown, and under it the row's amount field (a weighed dish, or a count that is not whole), course,
-flag, routing and station tools and declarations; the foot's stepper never tops out below the row's
+flag, routing and station tools and declarations, one `--wt-space-3` gap apart; the foot's stepper never tops out below the row's
 own count, and its button reads “Save · €21.50” (plain “Save” at zero or while the amount cannot be
 read), disabled until something changes. A row that can no longer change (sent, or read-only) shows
-what it holds under × alone, with no note field and no foot. A sent dish's change window holds the
-picker `inline`: the same groups, flush with its count field, with no top bar or foot.
+what it holds under × alone (its quantity named, a weighed amount with its unit), with no note
+field and no foot. A sent dish's change window holds the picker `inline`: the same groups, flush
+with its count field, one tile to a row because the window is too narrow for two, with no top bar
+or foot.
 The panel is a `wt-dialog full-screen` holding a `wt-full-screen-panel`. Its `wt-top-bar` sets
 `close-label` (“Close”), so the × sits at the start, with the dish's name as the heading and its
 menu price as the subtitle; a set menu's dish shows the folder's price instead (“Included” or
