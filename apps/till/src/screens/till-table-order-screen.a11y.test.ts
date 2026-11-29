@@ -1082,12 +1082,12 @@ describe.each(["light", "dark"] as const)(
     it("has no violations with Menu shown and with Order shown", async () => {
       const { el, host } = await phoneDraft();
       await settled(el);
-      if (shownView(el) !== "menu") throw new Error("the scan must see Menu pressed");
+      if (shownView(el) !== "menu") throw new Error("the scan must see Menu shown");
       await expectNoA11yViolations(host);
 
       await showView(el, "order");
       await settled(el);
-      if (shownView(el) !== "order") throw new Error("the scan must see Order pressed");
+      if (shownView(el) !== "order") throw new Error("the scan must see Order shown");
       await expectNoA11yViolations(host);
     });
 

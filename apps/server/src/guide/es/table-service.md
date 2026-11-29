@@ -792,7 +792,8 @@ pedido**. Una cuenta cobrada en otra caja sigue en tu pantalla, marcada como **P
 cuenta abierta para ver los platos que envía otra caja.
 
 Debajo del pedido, el pie mantiene **Cobrar** y **Enviar**. **Cobrar** muestra lo que aún debe esta
-cuenta, incluidos los platos sin enviar. Cuando más de una cuenta de la mesa debe dinero,
+cuenta, incluidos los platos sin enviar. En un dispositivo que no cobra, **A pagar** muestra ese
+importe en lugar de **Cobrar**. Cuando más de una cuenta de la mesa debe dinero,
 **Pendiente de pago en la mesa**, encima del pie, muestra lo que debe toda la mesa. La elección de
 **Factura completa** y el idioma del ticket aparecen encima del pie cuando se ofrecen. Una cuenta cobrada en parte cuya factura aún no se ha
 emitido también muestra cuánto se ha recibido y cuánto queda. El pie no tiene **Aparcar**: la

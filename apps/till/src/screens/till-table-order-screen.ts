@@ -3248,7 +3248,7 @@ export class TillTableOrderScreen extends LitElement {
     if (this.canSettle || !this.#chargeable() || overpaidOf(this.#balanceShown()) !== null)
       return nothing;
     return html`<div class="total-row" data-order-summary>
-      <span class="label">${t("label.total")}</span>
+      <span class="label">${t("bill_pay.quiet_amount")}</span>
       <span class="amount" data-order-amount>${this.#money(this.#payAmount(draft))}</span>
     </div>`;
   }

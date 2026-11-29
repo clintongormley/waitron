@@ -1363,8 +1363,9 @@ and reading "Send" with nothing to send. The box is `position: sticky` with `bot
 order pane, since a sticky box cannot rise above its parent's top, and it is hidden on Menu. Side by
 side (`.beside`), it sits under the order column. The rest of the pay section (bill choices, the
 part-payment amounts, Still to pay at this table while a second bill owes) stays in the flow above
-it. A device that cannot take payment draws no Pay and shows the bill's amount, the figure Pay would
-show, read-only as a "Total" row (`[data-order-amount]`) in that section. The screen measures the box into `--order-dock-size`, which the basket's lines and the action
+it. A device that cannot take payment draws no Pay and no pay section; it shows Pay's amount
+read-only as a "To pay" row of its own (`[data-order-amount]`) just above Still to pay at this
+table. The screen measures the box into `--order-dock-size`, which the basket's lines and the action
 panel keep clear (`scroll-margin-block-end`), and also reports it to the app as
 `order-dock-resized` (0 when the box goes or the screen leaves). The app writes that into its own
 `--wt-order-dock-height`, kept apart from the floor's `--wt-floor-controls-height`, and the bottom
@@ -1596,6 +1597,7 @@ The bill picker and its actions sit together before the Eat here / Take away con
   while the bill's chosen items wait for their card on a bill of their own, and, for a bill paid over
   its total, "Paid €5.00 more than this bill comes to" with Refund €5.00 and, where the venue takes
   tips, the person takes payments and the bill comes to more than nothing, Keep €5.00 as tip;
+  on a device that cannot take payment, the To pay row with Pay's amount;
   "Still to pay at this table", what the table's bills still owe, only with a party and while a
   second bill owes; then the pay section. The bill's Full invoice choice (with a saved customer's name and identifier
   below it) and its receipt language when several are offered sit in the flow; Pay itself is in the
@@ -3672,8 +3674,9 @@ and the staffing grid's block editor in the A761 entry):
   **Exception: quiet Pay with unsent dishes** (A803 slice 3, owner amendment 5). While the bill on
   a table screen has unsent dishes on the screen (a line in the screen's own New order, or another
   person's draft of that bill drawn with dishes in its Take over panel; another bill's do not
-  count), the pay section's **Pay with bill payments** is drawn `secondary` (the foot's Pay is always
-  `secondary`), and neither is `disabled`, because the tap
+  count), the pay section's **Pay with bill payments** and the tender's Cash, Card and confirm buttons are
+  drawn `secondary` (the foot's Pay is always `secondary`), and none is `disabled` for it, because
+  the tap
   explains: it starts nothing and shows the bill's label and `bill_pay.unsent` ("Bill 1. Send or
   remove the unsent dishes before paying.") in a `role="alert"` line just above the foot (at the end of the pay section where the screen
   draws no foot), brought into view. Showing another bill, or the bill having no unsent dish left, clears the line.

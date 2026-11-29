@@ -143,7 +143,7 @@ describe("the bill actions below Sent and New order", () => {
     expect(events[0]!.bubbles && events[0]!.composed).toBe(true);
   });
 
-  it("offers no payment when this device cannot settle, while retaining Discount and the total", async () => {
+  it("offers no payment when this device cannot settle, while retaining Discount and the amount to pay", async () => {
     const { el } = await mountFooter({ canSettle: false });
     await resized(el);
     expect(q(el, "[data-bill-actions]")).not.toBeNull();
@@ -154,7 +154,26 @@ describe("the bill actions below Sent and New order", () => {
     const amount = q(el, "[data-order-amount]")!;
     expect(amount.textContent!.trim()).toBe("€10.00");
     expect(amount.checkVisibility()).toBe(true);
-    expect(amount.closest(".total-row")!.textContent).toContain(t("label.total"));
+    expect(amount.closest(".total-row")!.textContent).toContain(t("bill_pay.quiet_amount"));
+  });
+
+  it("shows what a part-paid bill still owes, not its total, when this device cannot settle", async () => {
+    const { el } = await mountFooter({
+      canSettle: false,
+      bills: [{ ...footerBill, total: "20.00", hasPayments: true, outstanding: "8.00" }],
+    });
+    await resized(el);
+    expect(q(el, "[data-pay-sheet]")).toBeNull();
+    expect(q(el, "[data-order-amount]")!.textContent!.trim()).toBe("€8.00");
+  });
+
+  it("adds the bill's unsent dishes to the amount to pay when this device cannot settle", async () => {
+    const draft = new DraftStore();
+    draft.appendLines([{ product: beer, quantity: "2" }]);
+    const { el } = await mountFooter({ canSettle: false, draftStore: draft });
+    await resized(el);
+    expect(q(el, "[data-pay-sheet]")).toBeNull();
+    expect(q(el, "[data-order-amount]")!.textContent!.trim()).toBe("€16.00");
   });
 
   it.each(["settled", "abandoned"] as const)(

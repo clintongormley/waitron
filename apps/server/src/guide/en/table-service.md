@@ -748,7 +748,8 @@ till stays on your screen, marked **Paid**. Keep the bill open to see dishes ano
 to it.
 
 Below the order, the foot keeps **Pay** and **Send**. **Pay** shows what this bill still owes,
-including dishes not yet sent. When more than one of the table's bills owes money, **Still to pay at
+including dishes not yet sent. On a device that does not take payments, **To pay** shows that
+amount instead of **Pay**. When more than one of the table's bills owes money, **Still to pay at
 this table** above the foot shows what the whole table owes. The bill's **Full invoice** choice and
 receipt language sit above the foot when offered. A partly paid bill whose invoice is not yet issued also shows what has been
 received and what remains. The foot has no **Park**: a table's bill already waits at its table. On a
