@@ -274,6 +274,7 @@ export function markRevoked(c: CloudInstallationState): void {
 export function installationClient<T extends CloudInstallationCredentials>(
   state: T,
   save: (state: T) => Promise<void>,
+  applyConfiguration?: (state: T, reply: unknown) => void,
 ) {
   const c = (state.lifecycle ??= { unavailable: false, revoked: false });
   async function exchange(
@@ -353,6 +354,7 @@ export function installationClient<T extends CloudInstallationCredentials>(
       c.unavailable = false;
       delete c.pending;
       if (c.revoked) delete c.lease;
+      if (p.action === "configuration") applyConfiguration?.(state, value);
       await save(state);
     } catch (error) {
       if (p.action !== "tunnel-provision") c.unavailable = true;

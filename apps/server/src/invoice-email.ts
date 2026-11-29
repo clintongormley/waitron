@@ -5,6 +5,7 @@ import { renderInvoicePdf } from "./invoice-pdf.js";
 import { printsAsFullInvoice } from "./invoice-typing.js";
 import { invoicePdfFileName } from "./orders-invoice-pdf.js";
 import type { InvoiceDeliveryOutcome } from "./invoice-delivery.js";
+import { cloudEmailLocale } from "./cloud-email.js";
 import type { MailMessage, MailSettlement } from "./mail-sender.js";
 import type { Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
@@ -54,9 +55,11 @@ function privacyNotice(document: ReceiptDocumentInput, privacy: InvoiceEmailPriv
 export async function composeInvoiceEmail({
   document,
   privacy,
+  cloud,
 }: {
   document: ReceiptDocumentInput;
   privacy?: InvoiceEmailPrivacy;
+  cloud?: { timeZone: string; expiresAt: string };
 }): Promise<MailMessage> {
   const pdf = await renderInvoicePdf(document);
   const { labels, letterhead, locale, total } = receiptFacts(document);
@@ -80,19 +83,30 @@ export async function composeInvoiceEmail({
   const marked = document.duplicate === true ? `${opening}\n${labels.duplicate}` : opening;
   const text = notice === undefined ? marked : `${marked}\n\n${notice}`;
   const divider = invoiceNumber.lastIndexOf("/");
+  const filename = invoicePdfFileName(
+    invoiceNumber.slice(0, divider),
+    Number(invoiceNumber.slice(divider + 1)),
+  );
   return {
     subject: caption,
     text,
-    attachments: [
-      {
-        filename: invoicePdfFileName(
-          invoiceNumber.slice(0, divider),
-          Number(invoiceNumber.slice(divider + 1)),
-        ),
-        contentType: "application/pdf",
-        content: pdf,
+    attachments: [{ filename, contentType: "application/pdf", content: pdf }],
+    ...(cloud && {
+      staffNotice: {
+        class: "invoice",
+        displayName: letterhead.tradingName ?? letterhead.legalName,
+        locale: cloudEmailLocale(locale),
+        ...cloud,
+        facts: {
+          invoiceNumber,
+          invoiceType: invoiceType ?? "F2",
+          total,
+          duplicate: document.duplicate === true,
+          ...(notice !== undefined && privacy !== undefined && { privacy }),
+        },
+        pdf: { filename, bytes: pdf },
       },
-    ],
+    }),
   };
 }
 

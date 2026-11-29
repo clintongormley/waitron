@@ -64,6 +64,19 @@ it.each(["send", "resolved", "moved"])(
       if (!claim || !("prepared" in claim)) throw new Error("Reminder was not claimed");
       expect(await owner.compose(claim.prepared, mail)).toEqual({
         subject: "Review hours for January 2026",
+        staffNotice: {
+          class: "monthly_hours_reminder",
+          displayName: "Madrid",
+          locale: "en-GB",
+          timeZone: "Europe/Madrid",
+          expiresAt: mail.notAfter,
+          facts: {
+            periodStart: "2026-01-01",
+            scheduledCloseAt: "2026-02-04T23:00:00.000Z",
+            count: 1,
+            hoursUrl: "https://box.test/hours",
+          },
+        },
         text: expect.stringMatching(
           /1 issue is open[\s\S]*5 February 2026 at 00:00[\s\S]*https:\/\/box\.test\/hours/,
         ),

@@ -15,7 +15,7 @@ import { codeOf } from "@waitron/server-kit";
 import { formatBytes, formatDuration } from "@waitron/shared";
 import type { BackupOutcomeHolder } from "./alert-sources.js";
 import type { LastOfferedUpgrade } from "./box-host-client.js";
-import { isCloudBoxAlert } from "./cloud-email.js";
+import { isCloudBoxAlert, isPaidCloudBoxAlert } from "./cloud-email.js";
 import type { DiskFullState } from "./disk-full-state.js";
 import { resolveEmailDeliveryIn, type EmailDelivery } from "./email-delivery.js";
 import { fillTemplate } from "./fill-template.js";
@@ -303,6 +303,7 @@ export function createBoxEmailDuty(deps: {
   lastOfferedUpgrade?: () => Promise<LastOfferedUpgrade | null>;
   context: () => Promise<BoxEmailContext>;
   cloudRelayEnabled?: () => Promise<boolean>;
+  paidCloudRelayEnabled?: () => Promise<boolean>;
   send: TextEmailSender;
   isPrimary: () => boolean;
   log: Logger;
@@ -493,9 +494,13 @@ export function createBoxEmailDuty(deps: {
         )
         .map(([, episode]) => episode);
       const ctx = due.length === 0 ? undefined : await deps.context();
+      const needsRelay = ctx?.delivery.mode === "unconfigured" && ctx.recipients.length > 0;
+      const paidRelay =
+        needsRelay &&
+        due.some(({ episode }) => isPaidCloudBoxAlert(episode.code)) &&
+        (await deps.paidCloudRelayEnabled?.());
       const cloudRelay =
-        ctx?.delivery.mode === "unconfigured" &&
-        ctx.recipients.length > 0 &&
+        needsRelay &&
         due.some(({ episode }) => isCloudBoxAlert(episode.code)) &&
         (await deps.cloudRelayEnabled?.().catch((error: unknown) => {
           if (codeOf(error) !== "cloud.state_invalid") throw error;
@@ -513,7 +518,8 @@ export function createBoxEmailDuty(deps: {
         if (ctx!.recipients.length === 0) sayOnce(episode, "box_email.no_recipients");
         else if (
           ctx!.delivery.mode === "unconfigured" &&
-          !(cloudRelay && isCloudBoxAlert(episode.code))
+          !(cloudRelay && isCloudBoxAlert(episode.code)) &&
+          !(paidRelay && isPaidCloudBoxAlert(episode.code))
         )
           sayOnce(episode, "box_email.not_configured");
         else

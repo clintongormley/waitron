@@ -88,6 +88,36 @@ it("queues a report once per day and recipient and rechecks each recipient at se
     [retained!.id, revoked!.id].sort(),
   );
   const { deps, sent } = mailPass(venue.cfg.nodeId);
+  const [owner] = deps.owners;
+  const report = (await queued()).find((mail) => mail.personId === retained!.id)!;
+  const claim = await owner!.claim(suite.db, report, now);
+  if (!claim || !("prepared" in claim)) throw new Error("The report was not claimed");
+  const notice = (await owner!.compose(claim.prepared, report)).staffNotice;
+  if (notice?.class !== "daily_report") throw new Error("Missing Cloud report template");
+  expect(notice.facts).toEqual({
+    businessDay,
+    salesUrl: "https://box.test/sales",
+    totals: {
+      received: "0.00",
+      deferredPayments: "0.00",
+      billsClosed: { count: 0, total: "0.00" },
+      gross: "1.50",
+      tips: "0.00",
+    },
+    counts: { sales: 1, corrections: 0, voids: 0 },
+    vat: {
+      baseTotal: "1.50",
+      taxTotal: "0.00",
+      byRate: [{ rate: "0.00", base: "1.50", tax: "0.00" }],
+    },
+    byOrigin: [],
+    outsidePayments: [],
+    drawerCloses: [],
+    drawerReminders: [],
+    openFloats: [],
+    departments: [],
+    topSellers: [{ name: "Coffee", quantity: "1.500", total: "1.50", variants: [] }],
+  });
   for (let pass = 0; pass < 2; pass++) await runMailPass(deps);
   expect(await runMailPass(deps)).toEqual({ processed: false });
   expect(sent).toEqual([

@@ -1,6 +1,7 @@
+import { decimal } from "@waitron/shared";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { requestSetupCloudEmailGrant, sendCloudEmail } from "./cloud-email.js";
@@ -101,12 +102,34 @@ it("keeps SMTP for a paired box that never relayed, then remembers enabled acros
   }
 });
 
+it("remembers paid consent from the paired grant across restart and clears it on downgrade", async () => {
+  const f = await installationFixture(undefined, { emailConfiguration: true });
+  try {
+    const authority = grant();
+    f.patch({ emailRelay: { version: 1, grant: { ...authority, paid: true } } });
+    await f.client.refresh();
+    const file = join(f.stateDir, "cloud/connection.json");
+    expect(JSON.parse(await readFile(file, "utf8")).paidEmailRelayEnabled).toBe(true);
+    const restarted = createCloudConnection(f.options);
+    expect(await restarted.paidEmailRelayEnabled()).toBe(true);
+    expect(await restarted.emailRelayEnabled()).toBe(true);
+    f.patch({ emailRelay: { version: 1, grant: authority } });
+    await restarted.emailRelay();
+    expect(await restarted.paidEmailRelayEnabled()).toBe(false);
+    expect(await restarted.emailRelayEnabled()).toBe(true);
+  } finally {
+    await f.close();
+  }
+});
+
 it("restores SMTP after a confirmed local pairing revoke", async () => {
   const f = await installationFixture(undefined, { emailConfiguration: true });
   try {
-    f.patch({ emailRelay: { version: 1, grant: grant() } });
+    f.patch({ emailRelay: { version: 1, grant: { ...grant(), paid: true } } });
     await f.client.emailRelay();
     await f.client.revoke(async () => {});
+    const saved = JSON.parse(await readFile(join(f.stateDir, "cloud/connection.json"), "utf8"));
+    expect(saved.paidEmailRelayEnabled).toBe(false);
     expect(await createCloudConnection(f.options).emailRelay()).toBeNull();
   } finally {
     await f.close();
@@ -165,10 +188,11 @@ it("reads fresh email authority over configuration and uses only explicit off fo
 it("keeps unpaired installations on SMTP and refuses a revoked paired relay", async () => {
   const f = await installationFixture(undefined, { emailConfiguration: true });
   try {
-    f.patch({ emailRelay: { version: 1, grant: grant() } });
+    f.patch({ emailRelay: { version: 1, grant: { ...grant(), paid: true } } });
     await f.client.emailRelay();
     f.revoke();
     await expect(f.client.emailRelay()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    expect(await f.client.paidEmailRelayEnabled()).toBe(false);
     const unpaired = createCloudConnection({ ...f.options, readVenueId: async () => null });
     expect(await unpaired.emailRelay()).toBeNull();
   } finally {
@@ -298,6 +322,165 @@ it("submits one signed structured message and waits for acceptance with a separa
       "email-submit",
       "email-status",
     ]);
+  } finally {
+    await f.close();
+  }
+});
+
+it("submits a signed 1 MiB invoice PDF and refuses a larger PDF before sending", async () => {
+  const id = randomUUID();
+  const authority = { ...grant(), paid: true };
+  const pdf = Buffer.alloc(1024 * 1024, 7);
+  const payload = {
+    class: "invoice" as const,
+    recipient: "customer@example.test",
+    displayName: "Corner Bistro",
+    locale: "en-GB",
+    timeZone: "Europe/Madrid",
+    expiresAt: new Date(Date.now() + 1800000).toISOString(),
+    facts: { invoiceNumber: "F/1", invoiceType: "F1", total: "12.00", duplicate: true },
+    pdf: { filename: "F-1.pdf", bytes: pdf },
+  };
+  const submit = vi.fn();
+  const f = await installationFixture(undefined, {
+    email: async (v, _saved, _req, res, sent) => {
+      submit(JSON.parse(String(v[7])), sent.attachment, Buffer.byteLength(JSON.stringify(sent)));
+      res.end(
+        JSON.stringify({
+          version: 1,
+          messageId: id,
+          state: "accepted",
+          statusRevision: 1,
+          expiresAt: payload.expiresAt,
+          reason: null,
+        }),
+      );
+    },
+  });
+  try {
+    expect(await f.client.sendEmail(authority, id, payload)).toEqual({ status: "sent" });
+    expect(submit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        version: 2,
+        class: "invoice",
+        facts: payload.facts,
+        attachment: {
+          filename: "F-1.pdf",
+          contentType: "application/pdf",
+          length: pdf.length,
+          sha256: createHash("sha256").update(pdf).digest("hex"),
+        },
+      }),
+      pdf.toString("base64"),
+      expect.any(Number),
+    );
+    expect(submit.mock.calls[0]![2]).toBeLessThanOrEqual(1536 * 1024);
+    const oversize = { ...payload, pdf: { ...payload.pdf, bytes: Buffer.alloc(pdf.length + 1) } };
+    expect(await f.client.sendEmail(authority, randomUUID(), oversize)).toMatchObject({
+      status: "rejected",
+    });
+    expect(await f.client.sendEmail(grant(), randomUUID(), payload)).toMatchObject({
+      status: "rejected",
+    });
+    expect(
+      await f.client.sendEmail({ ...authority, enabled: false }, randomUUID(), payload),
+    ).toMatchObject({ status: "rejected" });
+    expect(submit).toHaveBeenCalledOnce();
+  } finally {
+    await f.close();
+  }
+});
+
+it("sends every row of a daily report larger than the signed body limit", async () => {
+  const id = randomUUID();
+  const authority = { ...grant(), paid: true };
+  const zero = decimal("0.00");
+  const total = decimal("1200.00");
+  const payload = {
+    class: "daily_report" as const,
+    recipient: "manager@example.test",
+    displayName: "Corner Bistro",
+    locale: "en-GB",
+    timeZone: "Europe/Madrid",
+    expiresAt: new Date(Date.now() + 1800000).toISOString(),
+    facts: {
+      businessDay: "2026-11-29",
+      salesUrl: "https://box.test/sales",
+      totals: {
+        received: total,
+        deferredPayments: zero,
+        billsClosed: { count: 300, total: total },
+        tips: zero,
+        gross: total,
+      },
+      counts: { sales: 300, corrections: 0, voids: 0 },
+      byOrigin: [
+        {
+          deviceName: "Bar",
+          byMethod: [{ method: "cash" as const, amount: total, tip: zero }],
+        },
+      ],
+      vat: { baseTotal: total, taxTotal: zero, byRate: [] },
+      outsidePayments: Array.from({ length: 300 }, (_, i) => ({
+        orderNumber: i + 1,
+        amount: decimal("4.00"),
+        refunded: zero,
+      })),
+      drawerCloses: [{ name: "Bar", counted: total, difference: zero }],
+      drawerReminders: [{ name: "Terrace", needsTill: true }],
+      openFloats: ["Alex"],
+      departments: [],
+      topSellers: [{ name: "Coffee", quantity: decimal("300.000"), total: total, variants: [] }],
+    },
+  };
+  const { businessDay, salesUrl, totals, ...details } = payload.facts;
+  const report = JSON.stringify(details);
+  expect(Buffer.byteLength(report)).toBeGreaterThan(4096);
+  const submit = vi.fn();
+  const f = await installationFixture(undefined, {
+    email: async (v, _saved, _req, res, sent) => {
+      submit(JSON.parse(String(v[7])), sent.report);
+      res.end(
+        JSON.stringify({
+          version: 1,
+          messageId: id,
+          state: "accepted",
+          statusRevision: 1,
+          expiresAt: payload.expiresAt,
+          reason: null,
+        }),
+      );
+    },
+  });
+  try {
+    expect(await f.client.sendEmail(authority, id, payload)).toEqual({ status: "sent" });
+    expect(submit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        version: 2,
+        class: "daily_report",
+        report: {
+          length: Buffer.byteLength(report),
+          sha256: createHash("sha256").update(report).digest("hex"),
+        },
+      }),
+      report,
+    );
+    expect(submit.mock.calls[0]![0].facts).toEqual({ businessDay, salesUrl, totals });
+    const oversized = {
+      ...payload,
+      facts: {
+        ...payload.facts,
+        outsidePayments: Array.from({ length: 30_000 }, (_, i) => ({
+          orderNumber: i + 1,
+          amount: total,
+          refunded: zero,
+        })),
+      },
+    };
+    await expect(f.client.sendEmail(authority, randomUUID(), oversized)).resolves.toMatchObject({
+      status: "rejected",
+    });
+    expect(submit).toHaveBeenCalledOnce();
   } finally {
     await f.close();
   }

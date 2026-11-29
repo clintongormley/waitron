@@ -18,6 +18,7 @@ import { readDailySalesFigures } from "./daily-sales-figures.js";
 import { listDrawerCloses } from "./drawer-close-report.js";
 import { readDrawerCloseReminders } from "./drawer-close-reminders.js";
 import { DAILY_REPORT_EMAIL_WORDS } from "./i18n/daily-report-email.js";
+import { cloudEmailLocale } from "./cloud-email.js";
 import type { MailKindOwner } from "./mail-sender.js";
 
 export async function queueDailyReportMail(tx: Transaction, businessDay: string, now: Date) {
@@ -41,10 +42,52 @@ interface PreparedReport {
   language: "en" | "es";
   venue: string;
   businessDay: string;
+  timeZone: string;
   figures: Awaited<ReturnType<typeof readDailySalesFigures>>;
   drawerCloses: { name: string; counted: string; difference: string }[];
   reminders: Awaited<ReturnType<typeof readDrawerCloseReminders>>;
   openFloats: string[];
+}
+
+type ReportFigures = PreparedReport["figures"];
+type TenderFacts = Pick<
+  ReportFigures["cash"]["byOrigin"][number]["byMethod"][number],
+  "method" | "amount" | "tip"
+>;
+type SellerFacts = Pick<ReportFigures["topSellers"][number], "name" | "quantity" | "total">;
+
+const tenderFacts = ({ method, amount, tip }: TenderFacts): TenderFacts => ({
+  method,
+  amount,
+  tip,
+});
+const sellerFacts = ({ name, quantity, total }: SellerFacts): SellerFacts => ({
+  name,
+  quantity,
+  total,
+});
+export interface DailyReportFacts {
+  businessDay: string;
+  salesUrl: string;
+  totals: ReportFigures["closureSummary"] & { tips: string; gross: string };
+  counts: { sales: number; corrections: number; voids: number };
+  byOrigin: { deviceName: string | null; byMethod: TenderFacts[] }[];
+  outsidePayments: Pick<
+    ReportFigures["outsidePayments"][number],
+    "orderNumber" | "amount" | "refunded"
+  >[];
+  vat: Pick<ReportFigures["close"]["vat"], "baseTotal" | "taxTotal"> & {
+    byRate: Pick<ReportFigures["close"]["vat"]["byRate"][number], "rate" | "base" | "tax">[];
+  };
+  drawerCloses: PreparedReport["drawerCloses"];
+  drawerReminders: Pick<PreparedReport["reminders"][number], "name" | "needsTill">[];
+  openFloats: string[];
+  departments: {
+    departmentName: string | null;
+    byMethod: TenderFacts[];
+    billsClosed: { count: number; total: string };
+  }[];
+  topSellers: (SellerFacts & { variants: SellerFacts[] })[];
 }
 
 export function dailyReportMail(deps: {
@@ -101,6 +144,7 @@ export function dailyReportMail(deps: {
         recipient: recipient.email,
         prepared: {
           businessDay,
+          timeZone: clock.timeZone,
           figures,
           drawerCloses,
           reminders,
@@ -110,7 +154,10 @@ export function dailyReportMail(deps: {
         },
       };
     },
-    async compose({ language, venue, businessDay, figures, drawerCloses, reminders, openFloats }) {
+    async compose(
+      { language, venue, businessDay, timeZone, figures, drawerCloses, reminders, openFloats },
+      mail,
+    ) {
       const copy = DAILY_REPORT_EMAIL_WORDS[language];
       const {
         close: { vat, counts, departmentTakings },
@@ -131,6 +178,51 @@ export function dailyReportMail(deps: {
       const subject = `${copy.title} · ${businessDay}`;
       return {
         subject,
+        staffNotice: {
+          class: "daily_report",
+          displayName: venue,
+          locale: cloudEmailLocale(language),
+          timeZone,
+          expiresAt: mail.notAfter,
+          facts: {
+            businessDay,
+            salesUrl,
+            totals: {
+              received: closureSummary.received,
+              deferredPayments: closureSummary.deferredPayments,
+              billsClosed: closureSummary.billsClosed,
+              tips: cash.tipTotal,
+              gross: vat.grossTotal,
+            },
+            counts: { sales: counts.sales, corrections: counts.corrections, voids: counts.voids },
+            byOrigin: cash.byOrigin.map(({ deviceName, byMethod }) => ({
+              deviceName,
+              byMethod: byMethod.map(tenderFacts),
+            })),
+            outsidePayments: outsidePayments.map(({ orderNumber, amount, refunded }) => ({
+              orderNumber,
+              amount,
+              refunded,
+            })),
+            vat: {
+              byRate: vat.byRate.map(({ rate, base, tax }) => ({ rate, base, tax })),
+              baseTotal: vat.baseTotal,
+              taxTotal: vat.taxTotal,
+            },
+            drawerCloses,
+            drawerReminders: reminders.map(({ name, needsTill }) => ({ name, needsTill })),
+            openFloats,
+            departments: departmentTakings.map(({ departmentName, byMethod, billsClosed }) => ({
+              departmentName,
+              byMethod: byMethod.map(tenderFacts),
+              billsClosed: { count: billsClosed.count, total: billsClosed.total },
+            })),
+            topSellers: topSellers.map((row) => ({
+              ...sellerFacts(row),
+              variants: row.variants.map(sellerFacts),
+            })),
+          },
+        },
         text: [
           venue,
           subject,

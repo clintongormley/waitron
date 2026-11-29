@@ -286,9 +286,19 @@ The hosted test release and live Google qualification remain open.
 The owner decided on 2026-11-21 that a paid Cloud plan sends every email the box would send, from
 the venue's own domain or a Waitron address. On 2026-11-22 the owner chose five free notice types
 in addition to invitations, resets and email-change codes. [Cloud's note](https://github.com/waitron-io/waitron-cloud/blob/main/docs/backlog/venue-email.md)
-The bank-account change notice (A1566, `venue.bank_account_changed`) is not yet among the box
-alerts Cloud relays, so a box that sends email only through Cloud does not send it.
+A venue using the free Cloud relay without a saved mail server still has no email route for the bank-account change alert.
 The setup email test issue below remains separate open work.
+
+## Paid venue email qualification and delivery follow-up (A1679)
+
+Qualify the box's paid templates and invoice attachment through the matching Test Cloud release
+and inbox. Include consent and withdrawal, precedence for a saved mail server, temporary pauses,
+and the PDF's unchanged bytes. The box requires a paid grant from the paired test service.
+Production delivery also needs provider qualification and the processor terms.
+
+Slice 1b covers the replaced-box, unusable-clock and full-disk alerts. Follow it with
+**Couldn't deliver** from Cloud's bounce feed and **Try again** from the box.
+[Box plan](../superpowers/plans/2026-11-29-a1679-paid-venue-email-box.md)
 
 ## A box in first setup still sends a test email through a mail server whose login the caller holds (A987 review, 2026-10-22) — OPEN
 

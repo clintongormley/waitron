@@ -188,6 +188,30 @@ function textPart(message: string) {
     );
 }
 
+it("keeps the same rendered PDF and explicit privacy facts in the invoice relay template", async () => {
+  const document = { ...fixture, duplicate: true };
+  const privacy = { privacyEmail: "privacy@example.test", privacyNoticeUrl: null, taxRecord: true };
+  const expiresAt = "2026-11-29T23:00:00.000Z";
+  const message = await composeInvoiceEmail({
+    document,
+    privacy,
+    cloud: { timeZone: "Europe/Madrid", expiresAt },
+  });
+  expect(message.staffNotice).toMatchObject({
+    class: "invoice",
+    expiresAt,
+    facts: {
+      invoiceNumber: document.result.invoiceNumber,
+      invoiceType: "F1",
+      duplicate: true,
+      privacy,
+    },
+  });
+  if (message.staffNotice?.class !== "invoice") throw new Error("Missing invoice template");
+  expect(message.staffNotice.pdf.bytes).toBe(message.attachments?.[0]?.content);
+  expect(message.staffNotice.pdf.filename).toBe(message.attachments?.[0]?.filename);
+});
+
 describe("invoice SMTP transport", () => {
   it("omits the full-invoice privacy notice from a simplified receipt", async () => {
     const rig = await smtpRig("accepted");

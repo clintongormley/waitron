@@ -93,6 +93,36 @@ const clock = {
   afterOffsetMinutes: 60,
   source: "staff",
 };
+const paidCases = [
+  {
+    code: "start.unplanned_stop",
+    params: { lastRunningAt: "2026-11-09T11:55:00Z", lastRunningOffsetMinutes: 60 },
+    facts: { lastRunningAt: "2026-11-09T11:55:00Z", lastRunningOffsetMinutes: 60 },
+  },
+  {
+    code: "start.shutdown_paused",
+    params: { errorCode: "backup.unavailable" },
+    facts: { errorCode: "backup.unavailable" },
+  },
+  { code: "start.shutdown_upload_stalled", params: {}, facts: {} },
+  { code: "start.selling_unconfirmed", params: {}, facts: {} },
+  {
+    code: "venue.bank_account_changed",
+    params: {
+      changedAt: "2026-11-09T11:30:00.000Z",
+      changedAtOffset: 60,
+      previousAccount: null,
+      newAccount: "ES••••1234",
+    },
+    facts: {
+      changedAt: "2026-11-09T11:30:00.000Z",
+      changedAtOffset: 60,
+      previousAccount: null,
+      newAccount: "ES••••1234",
+      editorName: null,
+    },
+  },
+] as const;
 const cloudCases = [
   { code: "storage.space_low", params: {}, facts: {} },
   {
@@ -128,34 +158,46 @@ const cloudCases = [
   },
 ] as const;
 
-it.each(cloudCases)("sends only the Cloud facts for $code", async ({ code, params, facts }) => {
-  const incident = code === "clock.corrected" || code === "backup.archives_deleted";
-  await queue(code, { incident, params });
-  const grant = { id: "grant", revision: 1, enabled: true, expiresAt: "2026-11-11T00:00:00Z" };
-  const sendCloudEmail = vi.fn(async () => ({ status: "sent" as const }));
-  await runMailPass({
-    ...deps,
-    resolveDelivery: async () => ({ mode: "unconfigured" }),
-    resolveAccountRelay: async () => grant,
-    noticeRelayAllowed: async () => true,
-    sendCloudEmail,
-  });
-  expect(sendCloudEmail).toHaveBeenCalledExactlyOnceWith(
-    grant,
-    expect.any(String),
-    {
-      class: "box_alert",
-      recipient: "manager@example.test",
-      displayName: "Corner Bistro",
-      locale: "es-ES",
-      timeZone: "Europe/Madrid",
-      expiresAt: "2026-11-10T12:00:00.000Z",
-      facts: { code, ...facts },
-    },
-    deps.signal,
-  );
-  expect(await row()).toMatchObject({ status: "sent", attempts: 1 });
-});
+it.each([...cloudCases, ...paidCases])(
+  "sends only the Cloud facts for $code",
+  async ({ code, params, facts }) => {
+    const paid = paidCases.some((entry) => entry.code === code);
+    const incident =
+      code === "clock.corrected" || code === "backup.archives_deleted" || code.startsWith("start.");
+    await queue(code, { incident, params });
+    const grant = {
+      id: "grant",
+      revision: 1,
+      enabled: true,
+      paid,
+      expiresAt: "2026-11-11T00:00:00Z",
+    };
+    const sendCloudEmail = vi.fn(async () => ({ status: "sent" as const }));
+    await runMailPass({
+      ...deps,
+      resolveDelivery: async () => ({ mode: "unconfigured" }),
+      resolveAccountRelay: async () => grant,
+      noticeRelayAllowed: async () => true,
+      paidRelayAllowed: async () => paid,
+      sendCloudEmail,
+    });
+    expect(sendCloudEmail).toHaveBeenCalledExactlyOnceWith(
+      grant,
+      expect.any(String),
+      {
+        class: "box_alert",
+        recipient: "manager@example.test",
+        displayName: "Corner Bistro",
+        locale: "es-ES",
+        timeZone: "Europe/Madrid",
+        expiresAt: "2026-11-10T12:00:00.000Z",
+        facts: { code, ...facts },
+      },
+      deps.signal,
+    );
+    expect(await row()).toMatchObject({ status: "sent", attempts: 1 });
+  },
+);
 
 it("sends an open alert in the manager's own language without personal log fields", async () => {
   const params = { count: 2, date: "2026-10-27", lastDate: "2026-10-27", severalDays: false };

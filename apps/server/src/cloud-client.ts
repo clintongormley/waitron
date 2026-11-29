@@ -4,6 +4,7 @@ import {
   readHeldSetupAdmin,
   type CloudSignInState,
 } from "./cloud-sign-in.js";
+import { rememberPaidEmailConfiguration } from "./cloud-email.js";
 import type { BillingRefusal } from "./cloud-billing.js";
 import { createCloudClientServices } from "./cloud-client-services.js";
 import { createCloudClientSignIn } from "./cloud-client-sign-in.js";
@@ -278,6 +279,8 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         (venueId !== null && value.venueId !== "" && value.venueId !== venueId) ||
         value.environment !== options.environment ||
         (value.emailRelayEnabled !== undefined && typeof value.emailRelayEnabled !== "boolean") ||
+        (value.paidEmailRelayEnabled !== undefined &&
+          typeof value.paidEmailRelayEnabled !== "boolean") ||
         (value.remoteAccessEnabled !== undefined &&
           typeof value.remoteAccessEnabled !== "boolean") ||
         !uuid(value.requestId) ||
@@ -509,6 +512,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     startSignIn: signIn.startSignIn,
     returnSignIn: signIn.returnSignIn,
     emailRelayEnabled: services.emailRelayEnabled,
+    paidEmailRelayEnabled: services.paidEmailRelayEnabled,
     emailRelay: services.emailRelay,
     staffEmailStatus: services.staffEmailStatus,
     startStaffEmailApproval: services.startStaffEmailApproval,
@@ -791,7 +795,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
           }
           state = stored;
           if (!state?.view?.registration) return project(state);
-          const client = installationClient(state, save);
+          const client = installationClient(state, save, rememberPaidEmailConfiguration);
           await client.refresh(signal);
           if (
             options.tunnelDir &&
@@ -829,6 +833,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         if (state.lifecycle?.revoked) await authorizeStop();
         else await installationClient(state, save).revoke(authorizeStop, signal);
         state.emailRelayEnabled = false;
+        state.paidEmailRelayEnabled = false;
         await save(state);
         if (localFailure) throw localFailure;
         return project(state);

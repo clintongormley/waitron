@@ -706,6 +706,64 @@ describe("the running server's notice and email checks", () => {
     }
   });
 
+  it.each(["prepare", "repair", "dev", "demo"] as const)(
+    "uses the same paid routing check in %s mode and gives saved SMTP priority",
+    async (mode) => {
+      const venue = await setupVenue(suite.db);
+      const booted: Booted = {};
+      const f = await installationFixture(undefined, { emailConfiguration: true });
+      const origin = vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(f.options.origin);
+      const ring = loadKeyRing({
+        WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 5).toString("base64"),
+        WAITRON_CREDENTIALS_KEY_VERSION: "1",
+      });
+      try {
+        f.patch({
+          emailRelay: {
+            version: 1,
+            grant: {
+              id: randomUUID(),
+              revision: 1,
+              enabled: true,
+              paid: true,
+              expiresAt: new Date(Date.now() + 3600000).toISOString(),
+            },
+          },
+        });
+        await f.client.emailRelay();
+        await withTransaction(suite.db, (tx) => saveCloudVenueId(tx, f.venueId));
+        if (mode === "repair")
+          await suite.db.run(
+            sql`update settings set doc = json_set(doc, '$.timeZone', 'Invalid/Zone') where module = 'business_day'`,
+          );
+        holder.pauseMail = true;
+        await bootServer(
+          booted,
+          venue,
+          { intent: mode === "demo" ? "demo" : "prepare", development: mode === "dev" },
+          undefined,
+          {},
+          { origin: f.options.origin, stateDir: f.stateDir },
+        );
+        const mail = holder.mail!;
+        expect(await mail.paidRelayAllowed?.(mail.db)).toBe(
+          mode === "prepare" || mode === "repair",
+        );
+        await withTransaction(suite.db, (tx) =>
+          saveSmtpForTest(tx, ring, {
+            url: "smtp://smtp.example.test:2525",
+            from: "missing-address",
+          }),
+        );
+        expect(await mail.paidRelayAllowed?.(mail.db)).toBe(false);
+      } finally {
+        await shutDown(booted);
+        origin.mockRestore();
+        await f.close();
+      }
+    },
+  );
+
   it("sends a certificate reminder through the running box's opted-in Cloud relay", async () => {
     const venue = await setupVenue(suite.db);
     const { nodeId } = venue.cfg;
