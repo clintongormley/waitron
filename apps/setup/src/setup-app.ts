@@ -65,7 +65,7 @@ import { PREVIEW_NULLABLE_VENUE_FIELDS, type VenueNameState } from "./api/client
 import { setupCloudAddressProvider } from "./api/cloud-address-provider.js";
 import { dispatchSetupGoto } from "./events.js";
 import { serversPageOf } from "./servers-page.js";
-import { sameDriveFile } from "./widgets/drive-backups.js";
+import { sameDriveFile } from "./api/client.js";
 import type {
   BucketRestoreRequestDetail,
   CloudRestoreActionDetail,

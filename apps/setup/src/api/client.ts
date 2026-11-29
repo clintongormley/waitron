@@ -200,6 +200,12 @@ export interface DriveFileChoice {
   path: string;
 }
 
+export const sameDriveFile = (
+  a: DriveFileChoice | undefined,
+  b: DriveFileChoice | undefined,
+): boolean =>
+  a === undefined || b === undefined ? a === b : a.drive === b.drive && a.path === b.path;
+
 export interface DriveBackupFile extends DriveFileChoice {
   size: number;
   takenAt: string;

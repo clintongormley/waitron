@@ -24,8 +24,8 @@ import { format, t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { oldBoxQuestion } from "./old-box-question.js";
-import { SetupApi, type ApiError, type DriveFileChoice } from "../api/client.js";
-import { type DriveFileChange, sameDriveFile } from "../widgets/drive-backups.js";
+import { SetupApi, type ApiError, type DriveFileChoice, sameDriveFile } from "../api/client.js";
+import type { DriveFileChange } from "../widgets/drive-backups.js";
 import "../widgets/drive-backups.js";
 import type { RecoveryEntryField } from "./recovery-allocation.js";
 import { SetupRecoveryCopy, copyEnvironmentFrom } from "./recovery-copy.js";
@@ -85,6 +85,7 @@ export class SetupRestoreScreen extends LitElement {
   @state() private followedEnvironment?: "production" | "preproduction";
 
   private readonly feedback = new FormFeedback(this);
+  readonly #listDrives = () => this.api.listRestoreDrives();
   #baseline?: RestoreForm;
   #scope?: DraftScope<RestoreForm>;
   /** Set once Review has switched the environment to the copy's, so it never switches back and forth. */
@@ -324,13 +325,10 @@ export class SetupRestoreScreen extends LitElement {
         class="field"
         required
         data-test="file"
-        .list=${() => this.api.listRestoreDrives()}
+        .list=${this.#listDrives}
         .file=${this.file}
         .error=${fileError ?? ""}
-        @drive-file-change=${(event: CustomEvent<DriveFileChange>) => {
-          event.stopPropagation();
-          this.#chooseFile(event.detail);
-        }}
+        @drive-file-change=${(event: CustomEvent<DriveFileChange>) => this.#chooseFile(event.detail)}
       >
         <wt-help-tooltip slot="help" aria-label=${t("restore.backup_file_help_label")}
           >${t("restore.backup_file_help")}</wt-help-tooltip

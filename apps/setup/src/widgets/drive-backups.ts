@@ -3,7 +3,13 @@ import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { baseStyles, uniqueId } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
-import type { DriveBackupFile, DriveBackupList, DriveFileChoice } from "../api/client.js";
+import { formatBytes } from "@waitron/shared";
+import {
+  type DriveBackupFile,
+  type DriveBackupList,
+  type DriveFileChoice,
+  sameDriveFile,
+} from "../api/client.js";
 import { errorStyles } from "../form-styles.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -24,7 +30,6 @@ const REFUSAL_WORDS: Record<string, StringKey> = {
   "setup.owner_required": "shell.setup_not_accepted",
 };
 
-// A real name is two ids long (`backup-keys.ts`); its start dates it and its end tells copies apart.
 const NAME_START = 34;
 const NAME_END = 15;
 
@@ -34,22 +39,12 @@ function shortName(name: string): string {
     : `${name.slice(0, NAME_START)}…${name.slice(-NAME_END)}`;
 }
 
-function sizeText(bytes: number): string {
-  const gigabytes = bytes >= 1e9;
-  return new Intl.NumberFormat(currentLocale(), {
-    style: "unit",
-    unit: gigabytes ? "gigabyte" : "megabyte",
-    minimumFractionDigits: gigabytes ? 1 : 0,
-    maximumFractionDigits: gigabytes ? 1 : 0,
-  }).format(gigabytes ? bytes / 1e9 : bytes / 1e6);
-}
+const fileName = (file: DriveFileChoice): string => file.path.split("/").at(-1)!;
 
-/** Two choices name the same file when their drive and path match; none matches only none. */
-export const sameDriveFile = (
-  a: DriveFileChoice | undefined,
-  b: DriveFileChoice | undefined,
-): boolean =>
-  a === undefined || b === undefined ? a === b : a.drive === b.drive && a.path === b.path;
+function location(file: DriveFileChoice): string {
+  const folder = file.path.split("/").slice(0, -1).join("/");
+  return folder === "" ? file.drive : `${file.drive}/${folder}`;
+}
 
 /**
  * The backup files on the USB drives the box reads, newest first as the box sends them, to choose
@@ -121,6 +116,7 @@ export class SetupDriveBackups extends LitElement {
         font-family: var(--wt-font-family-mono);
         overflow-wrap: anywhere;
       }
+      .where,
       .when,
       .size {
         color: var(--wt-color-text-muted);
@@ -144,18 +140,17 @@ export class SetupDriveBackups extends LitElement {
   /** The emergency switch: nothing found asks for the drive in "this spare". */
   @property({ type: Boolean }) spare = false;
   @property({ type: Boolean }) required = false;
+  @property({ type: Boolean }) disabled = false;
   /** The page's sentence for this field: a missing choice, or a refusal that names it. */
   @property() error = "";
-  /** The page's own words for a refused read it knows, such as its sign-in's; others fall back. */
-  @property({ attribute: false }) refusalWords?: (error: unknown) => string | undefined;
 
   @state() private files?: DriveBackupFile[];
   @state() private looking = false;
   @state() private refusal?: unknown;
-  /** Look again found the chosen file gone. */
-  @state() private dropped = false;
 
   #read = 0;
+  /** Set when leaving cut a read short: whether it was the first. */
+  #cut?: boolean;
   readonly #errorId = uniqueId("drive-file-error");
 
   constructor() {
@@ -163,7 +158,23 @@ export class SetupDriveBackups extends LitElement {
     new LocaleChangeController(this);
   }
 
-  /** Focuses the chosen file's row, else the first row, else the list itself. */
+  override connectedCallback(): void {
+    super.connectedCallback();
+    const first = this.#cut;
+    this.#cut = undefined;
+    if (first !== undefined) void this.#look(first);
+  }
+
+  /** A reply that arrives after the list leaves the page is dropped. */
+  override disconnectedCallback(): void {
+    if (this.looking) {
+      this.#read++;
+      this.#cut = this.files === undefined;
+      this.looking = false;
+    }
+    super.disconnectedCallback();
+  }
+
   override focus(options?: FocusOptions): void {
     const root = this.renderRoot;
     (
@@ -194,7 +205,6 @@ export class SetupDriveBackups extends LitElement {
         !answer.files.some((f) => sameDriveFile(this.file, f))
       ) {
         this.#choose(undefined, false);
-        this.dropped = true;
       }
     } catch (error) {
       if (read !== this.#read) return;
@@ -205,39 +215,34 @@ export class SetupDriveBackups extends LitElement {
   }
 
   #choose(file: DriveFileChoice | undefined, automatic: boolean): void {
-    this.dropped = false;
     this.dispatchEvent(
-      new CustomEvent<DriveFileChange>("drive-file-change", {
-        detail: { file, automatic },
-        bubbles: true,
-        composed: true,
-      }),
+      new CustomEvent<DriveFileChange>("drive-file-change", { detail: { file, automatic } }),
     );
   }
 
   #refusalText(): string {
-    const page = this.refusalWords?.(this.refusal);
-    if (page !== undefined) return page;
     const code = (this.refusal as { code?: unknown } | null)?.code;
     const key = typeof code === "string" ? REFUSAL_WORDS[code] : undefined;
     return t(key ?? "restore.drive.list_failed");
   }
 
-  #row(file: DriveBackupFile): TemplateResult {
-    const name = file.path.split("/").at(-1)!;
+  #row(file: DriveBackupFile, where: string | undefined): TemplateResult {
+    const name = fileName(file);
     const when = localTime(file.takenAt) ?? file.takenAt;
-    const size = sizeText(file.size);
+    const size = formatBytes(file.size, currentLocale());
     return html`<li>
       <label data-test="drive-file" title=${name}>
         <input
           type="radio"
           name="drive-file"
-          aria-label=${`${name}, ${when}, ${size}`}
+          aria-label=${[name, where, when, size].filter((part) => part !== undefined).join(", ")}
           ?required=${this.required}
+          ?disabled=${this.disabled}
           .checked=${live(sameDriveFile(this.file, file))}
           @change=${() => this.#choose({ drive: file.drive, path: file.path }, false)}
         />
         <span class="name">${shortName(name)}</span>
+        ${where === undefined ? nothing : html`<span class="where" data-test="location">${where}</span>`}
         <time class="when" datetime=${file.takenAt}>${when}</time>
         <span class="size" data-test="size">${size}</span>
       </label>
@@ -245,12 +250,13 @@ export class SetupDriveBackups extends LitElement {
   }
 
   override render(): TemplateResult {
-    const error = this.error || (this.dropped ? t("restore.backup_file_missing") : "");
     const files = this.files ?? [];
+    const shown = files.map((file) => shortName(fileName(file)));
+    const repeated = new Set(shown.filter((name, index) => shown.indexOf(name) !== index));
     return html`<fieldset
       tabindex="-1"
-      aria-invalid=${error === "" ? "false" : "true"}
-      aria-describedby=${error === "" ? nothing : this.#errorId}
+      aria-invalid=${this.error === "" ? "false" : "true"}
+      aria-describedby=${this.error === "" ? nothing : this.#errorId}
     >
       <legend data-test="label">
         <span>${t("restore.backup_file")}</span>${
@@ -263,7 +269,9 @@ export class SetupDriveBackups extends LitElement {
         files.length === 0
           ? nothing
           : html`<ul>
-              ${files.map((file) => this.#row(file))}
+              ${files.map((file, index) =>
+                this.#row(file, repeated.has(shown[index]!) ? location(file) : undefined),
+              )}
             </ul>`
       }
       ${
@@ -279,14 +287,14 @@ export class SetupDriveBackups extends LitElement {
                 </p>`
               : nothing
       }
-      ${error === "" ? nothing : html`<p class="error" id=${this.#errorId} data-test="error">${error}</p>`}
+      ${this.error === "" ? nothing : html`<p class="error" id=${this.#errorId} data-test="error">${this.error}</p>`}
       <wt-button
         variant="secondary"
         size="sm"
         data-test="look-again"
-        ?disabled=${this.looking}
+        ?disabled=${this.looking || this.disabled}
         @click=${() => {
-          if (!this.looking) void this.#look(false);
+          if (!this.looking && !this.disabled) void this.#look(false);
         }}
         >${t("restore.drive.look_again")}</wt-button
       >

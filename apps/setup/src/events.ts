@@ -53,7 +53,6 @@ export function dispatchResetRequested(el: EventTarget): void {
 }
 
 export interface RestoreRequestDetail extends RecoveryRestoreCredentials {
-  /** The backup file chosen on a USB drive in the box. */
   file: DriveFileChoice;
   masterKey: string;
   environment: "production" | "preproduction";

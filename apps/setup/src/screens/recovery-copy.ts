@@ -16,7 +16,7 @@ import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { SetupRecoveryAllocation } from "./recovery-allocation.js";
 import { t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
-import { sameDriveFile } from "../widgets/drive-backups.js";
+import { sameDriveFile } from "../api/client.js";
 
 /**
  * The environment a refused Review names for its copy, when the form asked for the other one. The

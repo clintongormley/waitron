@@ -16,6 +16,7 @@ import {
   REVIEWED_CREDENTIALS,
   REVIEWED_PREVIEW,
   enterRecoveryDetails,
+  fakeDriveList,
   reviewBackup,
   stubRestoreDrives,
   typeMasterKey,
@@ -245,6 +246,35 @@ describe("SetupRestoreScreen", () => {
     await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(2));
   });
 
+  it("hands the list the same read on every redraw, so typing elsewhere does not redraw it", async () => {
+    stubRestoreDrives(DRIVE_BACKUP);
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    const read = filePicker(el).list;
+    await fill(el, { masterKey: true });
+    await el.updateComplete;
+    expect(filePicker(el).list).toBe(read);
+  });
+
+  it("a file Look again finds gone is asked for only once Restore is pressed", async () => {
+    const list = stubRestoreDrives(DRIVE_BACKUP);
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    const picker = filePicker(el);
+    await vi.waitFor(() => expect(picker.file).toEqual(BACKUP));
+    list.mockImplementation(fakeDriveList(OLDER_DRIVE_BACKUP));
+    picker.shadowRoot!.querySelector<HTMLElement>("[data-test=look-again]")!.click();
+    await vi.waitFor(() => expect(picker.file).toBeUndefined());
+    await el.updateComplete;
+    await picker.updateComplete;
+    const shown = () =>
+      picker.shadowRoot!.querySelector("[data-test=error]")?.textContent?.trim() ?? "";
+    expect(shown()).toBe("");
+    await fill(el, { masterKey: true, acknowledge: true });
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    await picker.updateComplete;
+    expect(shown()).toBe("Choose a backup file.");
+  });
+
   it("Restore sends the chosen drive file", async () => {
     stubRestoreDrives(DRIVE_BACKUP, OLDER_DRIVE_BACKUP);
     const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
@@ -312,8 +342,6 @@ describe("SetupRestoreScreen", () => {
     filePicker(el).dispatchEvent(
       new CustomEvent("drive-file-change", {
         detail: { file: BACKUP, automatic: true },
-        bubbles: true,
-        composed: true,
       }),
     );
     await el.updateComplete;

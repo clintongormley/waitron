@@ -116,12 +116,15 @@ export const OLDER_DRIVE_BACKUP: DriveBackupFile = {
 /** The `{drive, path}` a page keeps and sends for `file`, as a new object each call. */
 export const driveChoice = ({ drive, path }: DriveFileChoice): DriveFileChoice => ({ drive, path });
 
-/** A drive list call answering `files`, newest first, as the box does; none by default. */
+/** The box's answer listing `files` on the fake USB drive, newest first, as the box sends them. */
+export const driveListAnswer = (files: DriveBackupFile[]): DriveBackupList => ({
+  drives: [{ drive: "sdb1", fileSystem: "exfat", readable: true }],
+  files: files.map((file) => ({ ...file })),
+});
+
+/** A drive list call answering `files`; none by default. */
 export function fakeDriveList(...files: DriveBackupFile[]): Mock<() => Promise<DriveBackupList>> {
-  return vi.fn(async () => ({
-    drives: [{ drive: "sdb1", fileSystem: "exfat" as const, readable: true }],
-    files: files.map((file) => ({ ...file })),
-  }));
+  return vi.fn(async () => driveListAnswer(files));
 }
 
 const driveListSpies: MockInstance[] = [];
@@ -143,8 +146,6 @@ export function chooseDriveFile(screen: HTMLElement, file: DriveFileChoice | und
   screen.shadowRoot!.querySelector("setup-drive-backups")!.dispatchEvent(
     new CustomEvent("drive-file-change", {
       detail: { file: file && driveChoice(file), automatic: false },
-      bubbles: true,
-      composed: true,
     }),
   );
 }

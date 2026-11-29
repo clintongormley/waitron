@@ -41,14 +41,14 @@ function lists(...answers: (DriveBackupFile[] | { code: string })[]) {
 
 async function mount(props: Partial<SetupDriveBackups>) {
   const changes: DriveFileChange[] = [];
-  // On the document, because the first list's choice can be told before mounting returns.
+  // Captured on the document, because the first list's choice can be told before mounting returns.
   const seen = (event: Event) => {
     const detail = (event as CustomEvent<DriveFileChange>).detail;
     changes.push(detail);
     // A page keeps what it is told, as the restore and switch pages do.
     (event.target as SetupDriveBackups).file = detail.file;
   };
-  document.addEventListener("drive-file-change", seen);
+  document.addEventListener("drive-file-change", seen, { capture: true });
   listeners.push(seen);
   const { el } = await mountWidget<SetupDriveBackups>("setup-drive-backups", props);
   await settle(el);
@@ -57,7 +57,8 @@ async function mount(props: Partial<SetupDriveBackups>) {
 
 const listeners: EventListener[] = [];
 afterEach(() => {
-  for (const seen of listeners.splice(0)) document.removeEventListener("drive-file-change", seen);
+  for (const seen of listeners.splice(0))
+    document.removeEventListener("drive-file-change", seen, { capture: true });
 });
 
 async function settle(el: SetupDriveBackups) {
@@ -106,7 +107,7 @@ describe("setup-drive-backups", () => {
     });
     expect(
       rows(el).map((row) => row.querySelector("[data-test=size]")!.textContent!.trim()),
-    ).toEqual(["3,4 GB", "1000 MB", "1,0 GB"]);
+    ).toEqual(["3,4 GB", "1 GB", "1 GB"]);
   });
 
   it("with nothing found, shows the plug-in sentence and Look again", async () => {
@@ -144,9 +145,13 @@ describe("setup-drive-backups", () => {
     expect(list).toHaveBeenCalledTimes(1);
   });
 
-  it("Look again keeps a file still listed and clears one that is gone", async () => {
+  it("Look again keeps a file still listed and clears one that is gone, saying nothing", async () => {
     const list = lists([NEWEST, OLDER], [OLDER, NEWEST], [NEWEST]);
-    const { el, changes } = await mount({ list, file: { drive: OLDER.drive, path: OLDER.path } });
+    const { el, changes } = await mount({
+      list,
+      required: true,
+      file: { drive: OLDER.drive, path: OLDER.path },
+    });
     expect(changes).toEqual([]);
 
     await lookAgain(el);
@@ -158,8 +163,9 @@ describe("setup-drive-backups", () => {
     await lookAgain(el);
     expect(changes).toEqual([{ file: undefined, automatic: false }]);
     expect(radios(el).map((radio) => radio.checked)).toEqual([false]);
-    expect(text(el, "error")).toBe("Choose a backup file.");
-    expect(root(el).querySelector("fieldset")!.getAttribute("aria-invalid")).toBe("true");
+    // Nothing was pressed yet, so the list says nothing of the missing choice; the page does later.
+    expect(text(el, "error")).toBeUndefined();
+    expect(root(el).querySelector("fieldset")!.getAttribute("aria-invalid")).toBe("false");
 
     radios(el)[0]!.click();
     await el.updateComplete;
@@ -167,7 +173,6 @@ describe("setup-drive-backups", () => {
       file: { drive: NEWEST.drive, path: NEWEST.path },
       automatic: false,
     });
-    expect(text(el, "error")).toBeUndefined();
   });
 
   it.each([
@@ -203,17 +208,6 @@ describe("setup-drive-backups", () => {
     expect(changes).toEqual([]);
   });
 
-  it("a page's own words for a refusal it knows come first", async () => {
-    const { el } = await mount({
-      list: lists({ code: "handover.passkey_refused" }),
-      refusalWords: (error) =>
-        (error as { code?: string }).code === "handover.passkey_refused"
-          ? "Sign in again."
-          : undefined,
-    });
-    expect(text(el, "refusal")).toBe("Sign in again.");
-  });
-
   it("a refused Look again keeps the files already listed and the choice", async () => {
     const { el, changes } = await mount({
       list: lists([NEWEST, OLDER], { code: "box_host.busy" }),
@@ -240,6 +234,107 @@ describe("setup-drive-backups", () => {
     await lookAgain(el);
     expect(changes).toEqual([]);
     expect(radios(el).map((radio) => radio.checked)).toEqual([false, false]);
+  });
+
+  it("while disabled, neither its rows nor Look again change anything", async () => {
+    const list = lists([NEWEST, OLDER]);
+    const { el, changes } = await mount({ list });
+    changes.length = 0;
+    el.disabled = true;
+    await el.updateComplete;
+    expect(radios(el).every((radio) => radio.disabled)).toBe(true);
+    const button = root(el).querySelector<HTMLElement & { disabled: boolean }>(
+      "[data-test=look-again]",
+    )!;
+    expect(button.disabled).toBe(true);
+    radios(el)[1]!.click();
+    button.click();
+    await el.updateComplete;
+    expect(changes).toEqual([]);
+    expect(radios(el).map((radio) => radio.checked)).toEqual([true, false]);
+    expect(list).toHaveBeenCalledTimes(1);
+
+    el.disabled = false;
+    await el.updateComplete;
+    expect(radios(el).some((radio) => radio.disabled)).toBe(false);
+    expect(button.disabled).toBe(false);
+  });
+
+  it("tells only its own listeners of a choice: the event does not bubble", async () => {
+    const { el, changes } = await mount({ list: lists([NEWEST, OLDER]) });
+    const above = vi.fn();
+    el.parentElement!.addEventListener("drive-file-change", above);
+    radios(el)[1]!.click();
+    await el.updateComplete;
+    expect(changes.at(-1)).toEqual({
+      file: { drive: OLDER.drive, path: OLDER.path },
+      automatic: false,
+    });
+    expect(above).not.toHaveBeenCalled();
+  });
+
+  it("an answer that arrives after the list leaves the page changes nothing", async () => {
+    let answer!: (list: DriveBackupList) => void;
+    let refuse!: (error: unknown) => void;
+    const list = vi
+      .fn<() => Promise<DriveBackupList>>()
+      .mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+      .mockImplementationOnce(() => new Promise((_, reject) => (refuse = reject)));
+    const changes: DriveFileChange[] = [];
+    const { el, host } = await mountWidget<SetupDriveBackups>("setup-drive-backups", { list });
+    el.addEventListener("drive-file-change", (event) =>
+      changes.push((event as CustomEvent<DriveFileChange>).detail),
+    );
+    el.remove();
+    answer({ drives: DRIVES, files: [NEWEST] });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(changes).toEqual([]);
+
+    // Back on the page it reads the drives again, and a refusal after it leaves again says nothing.
+    host.appendChild(el);
+    await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+    el.remove();
+    refuse({ code: "box_host.busy" });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(text(el, "refusal")).toBeUndefined();
+    expect(changes).toEqual([]);
+  });
+
+  it("a read cut short by leaving is read again, as the first, on return", async () => {
+    let answer!: (list: DriveBackupList) => void;
+    const list = vi
+      .fn<() => Promise<DriveBackupList>>()
+      .mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+      .mockResolvedValue({ drives: DRIVES, files: [NEWEST, OLDER] });
+    const changes: DriveFileChange[] = [];
+    const { el, host } = await mountWidget<SetupDriveBackups>("setup-drive-backups", { list });
+    el.addEventListener("drive-file-change", (event) =>
+      changes.push((event as CustomEvent<DriveFileChange>).detail),
+    );
+    el.remove();
+    answer({ drives: DRIVES, files: [OLDER] });
+    host.appendChild(el);
+    await vi.waitFor(() => expect(rows(el)).toHaveLength(2));
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(changes).toEqual([
+      { file: { drive: NEWEST.drive, path: NEWEST.path }, automatic: true },
+    ]);
+  });
+
+  it("rows whose names match show where each file is, and say it", async () => {
+    const name = "waitron-20261128T132644Z-copy.backup.enc";
+    const first: DriveBackupFile = { ...OLDER, drive: "sda1", path: name };
+    const second: DriveBackupFile = { ...OLDER, drive: "sda2", path: `backups/old/${name}` };
+    const unique: DriveBackupFile = { ...NEWEST, drive: "sda2" };
+    const { el } = await mount({ list: lists([unique, first, second]), file: unique });
+    expect(
+      rows(el).map((row) => row.querySelector("[data-test=location]")?.textContent?.trim()),
+    ).toEqual([undefined, "sda1", "sda2/backups/old"]);
+    expect(radios(el).map((radio) => radio.getAttribute("aria-label"))).toEqual([
+      `${NEWEST_NAME}, ${localTime(NEWEST.takenAt)}, 3.4 GB`,
+      `${name}, sda1, ${localTime(OLDER.takenAt)}, 512 MB`,
+      `${name}, sda2/backups/old, ${localTime(OLDER.takenAt)}, 512 MB`,
+    ]);
   });
 
   it("follows the Forms contract: required, marked invalid with its message, and focusable", async () => {
