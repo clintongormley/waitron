@@ -11341,6 +11341,8 @@ export class TillApp extends LitElement {
   #renderAdjusting(): TemplateResult | typeof nothing {
     const open = this.adjusting;
     if (open === null) return nothing;
+    const panel = this.#wholeBillComp();
+    const order = panel ? this.renderRoot.querySelector("till-table-order-screen") : null;
     return html`<till-adjustment-dialog
         .kind=${open.kind}
         .target=${open.target}
@@ -11349,6 +11351,8 @@ export class TillApp extends LitElement {
         .choice=${open.choice}
         .refusal=${open.refusal}
         .busy=${open.busy}
+        .panelInset=${panel ? (order?.orderPaneInset ?? 0) : undefined}
+        .panelBackLabel=${order?.tableHeading ?? ""}
         @adjust-preview=${(event: Event) => void this.#onAdjustPreview(event)}
         @adjust-confirm=${() => void this.#onAdjustConfirm()}
         @adjust-edit=${() => this.#onAdjustEdit()}
@@ -11368,6 +11372,11 @@ export class TillApp extends LitElement {
               }}
             ></till-supervisor-override-dialog>`
       }`;
+  }
+
+  #wholeBillComp(): boolean {
+    const open = this.adjusting;
+    return open?.surface === "table" && open.kind === "discount" && open.target.lineId === null;
   }
 
   #renderCancelItem(): TemplateResult | typeof nothing {
@@ -24445,7 +24454,12 @@ export class TillApp extends LitElement {
         @open-table=${(event: Event) => void this.#onOpenTable(event)}
         @submit-draft=${(event: Event) => void this.#onSubmitDraft(event)}
         @order-pane-resized=${() => {
-          if (this.finishingTable || this.departing || this.allergyDialog?.mode === "edit")
+          if (
+            this.finishingTable ||
+            this.departing ||
+            this.allergyDialog?.mode === "edit" ||
+            this.#wholeBillComp()
+          )
             this.requestUpdate();
         }}
         @edit-party-allergy=${(event: Event) => {

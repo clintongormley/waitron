@@ -7,6 +7,10 @@ blocked so you can practise recovery. In the dashboard's **Payments**, a manager
 
 ## Give a comp or discount {#comps-and-discounts}
 
+To adjust the whole table bill, choose **Comp the bill** from **⋮** beside the bill switcher.
+Choose **Review comp** to see the amount before you apply it. Use the back arrow to change the
+amount or reason.
+
 Choose a reason in **Comp…** when you make an item free or take money off. With **Apply comps**, you can
 apply it up to the reason's limits and the bill's comp limit. If you need approval, choose someone
 with **Approve comps** and ask them to enter their PIN. They approve past those limits and can

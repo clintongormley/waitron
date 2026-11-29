@@ -12,6 +12,7 @@ import {
   draftServer,
   mountWidget,
   expectNoA11yViolations,
+  panelBackButton,
   type DraftServer,
 } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
@@ -452,6 +453,7 @@ describe("till-app: giving away a dish", () => {
     const order = await openTable4(el);
 
     await requestComp(el, order, 1);
+    expect(dialog(el)!.shadowRoot!.querySelector("wt-full-screen-panel")).toBeNull();
     expect(api.listAdjustmentReasons).toHaveBeenCalledOnce();
     const names = [
       ...dialog(el)!.shadowRoot!.querySelectorAll<HTMLInputElement>('input[name="reason"]'),
@@ -521,22 +523,31 @@ describe("till-app: giving away a dish", () => {
     expect(banner(el)!.textContent).toBe(t("adjust.reasons_error"));
   });
 
-  it("discounts the whole bill", async () => {
-    const { el } = await mountApp();
+  it("reviews and applies a whole-bill discount from the panel", async () => {
+    const { el, host } = await mountApp({
+      previewAdjustment: vi.fn().mockResolvedValue(preview({ reduction: "3.00" })),
+    });
     const order = await openTable4(el);
     await openTableMenu(order);
     await press(
       el,
       order.shadowRoot!.querySelector<HTMLElement>("[data-table-menu] [data-discount-bill]")!,
     );
-    await chooseReason(el, "Complaint");
+    await expectNoA11yViolations(host);
+    const reason = inDialog(el, 'wt-choice-tile[data-reason="r-complaint"]');
+    expect(reason?.getBoundingClientRect().height ?? 0).toBeGreaterThanOrEqual(56);
+    await userEvent.click(reason);
     const input = inDialog(el, 'wt-input[name="percent"]').shadowRoot!.querySelector("input")!;
     input.value = "10";
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     await flush(el);
-    await press(el, inDialog(el, "[data-adjust-continue]"));
+    const review = inDialog(el, "[data-adjust-continue]");
+    await expect
+      .element(review.shadowRoot!.querySelector("button")!)
+      .toHaveAccessibleName("Review comp");
+    await press(el, review);
 
-    expect(api.previewAdjustment).toHaveBeenCalledWith("wo-4", {
+    const discount = {
       expectedEdit: billEdit,
       expectedRevision: 6,
       lineId: null,
@@ -544,8 +555,136 @@ describe("till-app: giving away a dish", () => {
       action: "discount_percent",
       percentBp: 1000,
       note: null,
+    };
+    expect(api.previewAdjustment).toHaveBeenCalledWith("wo-4", discount);
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+    const confirm = inDialog(el, "[data-adjust-confirm]").shadowRoot!.querySelector("button")!;
+    await expect.element(confirm).toHaveAccessibleName("Comp €3.00");
+    const previewBack = panelBackButton(dialog(el)!.shadowRoot!.querySelector("wt-top-bar")!);
+    await expect.element(previewBack).toHaveAccessibleName("Back");
+    await userEvent.click(previewBack);
+    await expect
+      .poll(() => dialog(el)?.shadowRoot?.querySelector('wt-input[name="percent"]'))
+      .not.toBeNull();
+
+    await press(el, inDialog(el, "[data-adjust-continue]"));
+    const apply = inDialog(el, "[data-adjust-confirm]").shadowRoot!.querySelector("button")!;
+    await userEvent.click(apply);
+    await expect.poll(() => dialog(el)).toBeNull();
+    expect(applied()).toEqual([
+      { orderId: "wo-4", command: { ...discount, submissionId: expect.any(String) } },
+    ]);
+  });
+
+  it("can choose Free from the whole-bill Comp switch with the keyboard", async () => {
+    const { el } = await mountApp({
+      listAdjustmentReasons: vi
+        .fn()
+        .mockResolvedValue([
+          complaint,
+          { ...complaint, id: "r-regular", name: "Regular guest", actions: ["discount_percent"] },
+        ]),
+    });
+    const order = await openTable4(el);
+    await openTableMenu(order);
+    await userEvent.click(
+      order.shadowRoot!.querySelector<HTMLElement>("[data-table-menu] [data-discount-bill]")!,
+    );
+    await flush(el);
+    const switcher = inDialog(el, "wt-segmented-control[name=discountKind]");
+    const percent = switcher?.shadowRoot!.querySelector<HTMLButtonElement>(
+      'button[aria-checked="true"]',
+    );
+    expect(percent?.getBoundingClientRect().height ?? 0).toBeGreaterThanOrEqual(44);
+    await expect.element(percent!).toHaveAccessibleName("A percentage");
+    await userEvent.click(inDialog(el, 'wt-choice-tile[data-reason="r-regular"]'));
+    await flush(el);
+    percent!.focus();
+    await userEvent.keyboard("{ArrowLeft}");
+    await flush(el);
+    expect(dialog(el)!.shadowRoot!.querySelector("wt-input[name=percent]")).toBeNull();
+    expect(dialog(el)!.shadowRoot!.querySelector('[data-reason="r-regular"]')).toBeNull();
+    await userEvent.click(inDialog(el, 'wt-choice-tile[data-reason="r-complaint"]'));
+    await flush(el);
+    await press(el, inDialog(el, "[data-adjust-continue]"));
+    expect(api.previewAdjustment).toHaveBeenCalledWith("wo-4", {
+      expectedEdit: billEdit,
+      expectedRevision: 6,
+      lineId: null,
+      reasonId: "r-complaint",
+      action: "discount_percent",
+      percentBp: 10000,
+      note: null,
     });
   });
+
+  it.each([
+    { width: 1180, height: 820, locale: "en-GB", backLabel: "Table 4", bill: "Bill 1" },
+    { width: 820, height: 1180, locale: "es-ES", backLabel: "Mesa 4", bill: "Cuenta 1" },
+  ])(
+    "keeps whole-bill Comp in the order column with Back in $locale and fills a phone after resizing",
+    async ({ width, height, locale, backLabel, bill }) => {
+      const oldWidth = innerWidth;
+      const oldHeight = innerHeight;
+      await page.viewport(width, height);
+      try {
+        const { el } = await mountApp();
+        const order = await openTable4(el, locale);
+        await openTableMenu(order);
+        const menu = order.shadowRoot!.querySelector("[data-table-menu]")!;
+        await userEvent.click(menu.querySelector<HTMLElement>("[data-discount-bill]")!);
+        await flush(el);
+        const editor = dialog(el)!;
+        const native = editor
+          .shadowRoot!.querySelector("wt-dialog")!
+          .shadowRoot!.querySelector("dialog")!;
+        const bounds = () => {
+          const { left, top, right, bottom } = native.getBoundingClientRect();
+          return [left, top, right, bottom].map(Math.round);
+        };
+        const orderLeft = Math.round(
+          order.shadowRoot!.querySelector("[data-draft-pane]")!.getBoundingClientRect().left,
+        );
+        expect(orderLeft).toBeGreaterThan(0);
+        await expect.poll(bounds).toEqual([orderLeft, 0, width, height]);
+
+        const topBar = editor.shadowRoot!.querySelector("wt-top-bar")!;
+        expect(topBar.heading).toBe(t("table.discount_bill_dialog"));
+        expect(topBar.subtitle).toContain(`${backLabel} · ${bill}`);
+        const title = document.createRange();
+        title.selectNodeContents(topBar.shadowRoot!.querySelector(".title")!);
+        const backText = topBar.shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
+        const backLabelRange = document.createRange();
+        backLabelRange.selectNodeContents(backText);
+        const checkBackLabel = () => {
+          const linePositions = [...backLabelRange.getClientRects()].map(({ top }) => top);
+          expect(new Set(linePositions).size).toBe(1);
+          expect(backText.scrollWidth).toBeLessThanOrEqual(backText.clientWidth);
+          expect(
+            title.getBoundingClientRect().left - backText.getBoundingClientRect().right,
+          ).toBeGreaterThanOrEqual(12);
+        };
+        checkBackLabel();
+
+        await page.viewport(390, 844);
+        await expect.poll(bounds).toEqual([0, 0, 390, 844]);
+        checkBackLabel();
+        const back = panelBackButton(topBar);
+        await expect.element(back).toHaveAccessibleName(backLabel);
+        const closed = new Promise<void>((resolve) =>
+          editor.addEventListener("adjust-close", () => resolve(), { once: true }),
+        );
+        await userEvent.click(back);
+        await closed;
+        await el.updateComplete;
+        expect(dialog(el)).toBeNull();
+        expect(menu.shadowRoot!.activeElement).toBe(menu.shadowRoot!.querySelector("button"));
+        expect(api.previewAdjustment).not.toHaveBeenCalled();
+      } finally {
+        await page.viewport(oldWidth, oldHeight);
+      }
+    },
+  );
 });
 
 describe("till-app: an adjustment someone must approve", () => {
@@ -792,7 +931,7 @@ describe("till-app: a bill changed on another device", () => {
       el,
       order.shadowRoot!.querySelector<HTMLElement>("[data-table-menu] [data-discount-bill]")!,
     );
-    await chooseReason(el, "Complaint");
+    await userEvent.click(inDialog(el, 'wt-choice-tile[data-reason="r-complaint"]'));
     const input = inDialog(el, 'wt-input[name="percent"]').shadowRoot!.querySelector("input")!;
     input.value = "10";
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));

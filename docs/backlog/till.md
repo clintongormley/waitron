@@ -730,8 +730,6 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
   [Detail](till.md#a1333-a-table-with-no-dishes-left-can-still-show-another-order-left-open-by-a803-slice-4b)
 - **A470. Check screen-reader activation on the floor.**
   [Detail](till.md#a470--the-tills-floor-map-follow-ups)
-- **A1290. Bill actions that open low.** Full invoice still needs its entry in the bill menu, and whole-bill Comp needs the panel layout.
-  [Detail](#a1290-the-table-screens-action-panel-can-put-back-and-its-action-half-below-the-window-and--new-bill-touches-back).
 
 ## Bundle: Table screen panels that do not fit
 
@@ -2135,7 +2133,7 @@ _Modules, data and code health_. Slice 2, named bills that keep their number at 
 landed. Slice 3, one bill switcher with + New bill, one ⋮ menu and no
 main bill, has landed (#2360); it leaves open A1261. Slice
 4a, one dish picker behind the ⋮'s **Move dishes…** in place of Split by item and Transfer items,
-has landed (#2372); it leaves open A1290 and A1292–A1294. Slice 4b, waiting dishes that leave with their own copy of the course, has landed (#2454). Slice 4c, Split a table through the same picker with any whole bills and single
+has landed (#2372); it leaves open A1292–A1294. Slice 4b, waiting dishes that leave with their own copy of the course, has landed (#2454). Slice 4c, Split a table through the same picker with any whole bills and single
 dishes in one panel, has landed. Remaining: pre-bills through A446, not
 scheduled for the foreseeable future (owner, 2026-11-17). One payment pays one bill. Station modes, pass naming and grouped cross-bill
 firing no longer wait for A773-2; the seams a cross-bill ticket changes are in the A803 plan's
@@ -2152,19 +2150,3 @@ Owner question 2, #2360).** As built, the ⋮ offers Full invoice only for a bil
 not yet invoiced; for a paid bill it needs an invoice that replaces the paid ticket, which
 Refund (A802) does not issue. Once something does, offer it from the ⋮ for a paid bill. If the owner instead picks "show it
 quiet and explain on tap", that needs a new sentence in English and Spanish first.
-
-## A1290. The table screen's action panel can put Back and its action half below the window, and "+ New bill" touches Back
-
-The 14c Move dishes panel resolves the observations below. Full invoice from the bill menu and the whole-bill Comp panel remain open.
-
-**A1290. The table screen's action panel can put Back and its action half below the window, and
-"+ New bill" touches Back (seen in A803 slice 4a's LOOK).** At 1280×900 Move dishes… opens at the
-lower left, the order heading, bill switcher and ⋮ scroll out of view and the space to the right
-stays empty; Back measured y 858, 44 px high, in a 900 px window. On a short list "+ New bill" sits
-against Back with no gap. Both are the shared action panel's layout (`aside.action-panel` in
-`apps/till/src/screens/till-table-order-screen.ts`). Pictures `k2-panel-open`, `k5-move-active`
-(`~/waitron-campaign-c/a803-4-shots/`, not in the repository).
-Since the grey reason gained ": move fewer dishes" (owner, 2026-11-01) it wraps onto two lines,
-so Back and Move sit fully below the window at 1280×900 and are cut at the bottom at 390×844 in
-Spanish (re-taken pictures `slice4a-paid-floor-long-names-destination.png`,
-`slice4a-spanish-phone.png`).

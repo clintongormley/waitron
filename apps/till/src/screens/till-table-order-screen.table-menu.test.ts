@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget, panelBackButton } from "../widgets/test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { setLocale } from "../i18n/t.js";
 import "./till-table-order-screen.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
@@ -695,10 +695,7 @@ describe("Table and bill actions", () => {
         kind: "discount",
         target: {
           lineId: null,
-          name: t("table.bill_of_named")
-            .replace("{party}", "4")
-            .replace("{n}", "2")
-            .replace("{name}", "Clint"),
+          name: "Table 4 · Bill 2 · Clint",
           quantity: null,
           total: expect.anything(),
           unitTotal: null,
