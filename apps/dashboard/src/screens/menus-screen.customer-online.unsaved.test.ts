@@ -6,9 +6,11 @@ import { toDataURL } from "qrcode";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
+  checkedCustomerMenuPrint,
   DEFAULT_CUSTOMER_MENU_PRINT,
   type CustomerMenuAppearance,
   type CustomerMenuOnlineSettings,
+  type CustomerMenuPrintPreferences,
   type CustomerMenuSettings,
   type CustomerMenuStyle,
   type GuestMember,
@@ -73,6 +75,7 @@ async function open(
   tag = "online-settings-leave-app",
   printMembers?: GuestMember[],
   menuId = "menu",
+  savedPrint: CustomerMenuPrintPreferences = DEFAULT_CUSTOMER_MENU_PRINT,
 ) {
   let stored = typeof saved === "function" ? initial : saved;
   const styles: CustomerMenuStyle[] = [
@@ -91,7 +94,7 @@ async function open(
       affectedMenus: [],
     },
   ];
-  let print = DEFAULT_CUSTOMER_MENU_PRINT;
+  let print = savedPrint;
   const combined = ({ styleId, ...online }: CustomerMenuOnlineSettings): CustomerMenuSettings => ({
     styleId,
     online,
@@ -344,6 +347,34 @@ it("saves the layout and keeps the side panel tick across layout changes", async
   await expect.element(saveButton()).toBeEnabled();
   await discardTabChanges(app);
   await expect.element(panel).toBeChecked();
+});
+
+it("drops a deleted section's side panel tick when saving another section's page break", async () => {
+  const drinks = "00000000-0000-4000-8000-000000000001";
+  const deleted = "00000000-0000-4000-8000-000000000009";
+  const { saveCombined } = await open(
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    true,
+    undefined,
+    [{ kind: "section", printSectionId: drinks, name: "Drinks", members: [] }],
+    "menu",
+    {
+      ...DEFAULT_CUSTOMER_MENU_PRINT,
+      layout: "side-panel",
+      sections: [deleted, drinks],
+      sidePanelSections: [deleted, drinks],
+    },
+  );
+  await page.getByRole("radio", { name: "Print", exact: true }).click();
+  await page.getByRole("checkbox", { name: "New page: Drinks", exact: true }).click();
+  await saveButton().click();
+  await expect.element(saveButton()).toBeDisabled();
+  const saved = checkedCustomerMenuPrint(saveCombined.mock.calls[0]![1].print);
+  expect(saved?.sidePanelSections).toEqual([drinks]);
+  expect(saved?.pageBreakSections).toEqual([drinks]);
 });
 
 it("keeps the Print and Online drafts through a switch and saves them together", async () => {

@@ -72,7 +72,9 @@ const printStyles = `
     padding-inline: 0; background-image: var(--paper-background);
   }
   .sheet[data-panel] header, .sheet[data-panel] .column { padding-inline: 8mm; }
-  .sheet[data-panel] header { align-items: start; text-align: start; }
+  .sheet[data-panel] header { grid-area: 1 / 1; align-items: start; text-align: start; }
+  .sheet[data-panel] .column:not(.panel), .sheet[data-panel] > footer { grid-area: 2 / 1; }
+  .sheet[data-panel] > footer { align-self: end; margin-inline: 8mm; padding-block-start: 8mm; }
   .sheet[data-panel] .panel {
     grid-column: 2; grid-row: 1 / span 2; padding-inline: 5mm;
     --wt-color-text: var(--panel-ink);
@@ -567,6 +569,13 @@ export async function renderPrintMenu(
     const column = last[1].childElementCount ? last[1] : last[0];
     column.append(legend);
     if (!fits(column, legend)) {
+      if (sidePanel && column === last[1]) {
+        const main = last[0];
+        main.parentElement!.append(legend);
+        const end =
+          main.lastElementChild?.getBoundingClientRect().bottom ?? main.getBoundingClientRect().top;
+        if (legend.getBoundingClientRect().top >= end) return root.childElementCount;
+      }
       const next = twoColumns && column === last[0] ? last[1] : addSheet()[0];
       next.append(legend);
       if (!fits(next, legend)) return null;

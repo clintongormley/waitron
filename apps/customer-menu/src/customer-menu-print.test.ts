@@ -128,6 +128,7 @@ it.each(["one-column", "card"] as const)("paginates a set menu in %s", async (la
       language: "en",
       languages: ["en"],
       members: [
+        { ...pepper, name: "Bread", image: null, allergens: null, dietary: [] },
         {
           kind: "set_menu",
           name: "Two courses",
@@ -167,6 +168,7 @@ it.each(["one-column", "card"] as const)("paginates a set menu in %s", async (la
   expect(count).toBe(pages.length);
   expect(pages.length).toBeGreaterThan(1);
   expect(pages[0]!.textContent).toMatch(/Two courses\s+Starters\s+Soup/);
+  expect(pages[0]!.textContent).toContain("Bread");
   expect(pages[0]!.textContent).not.toContain("€18.00");
   const firstMain = pages.find((page) => page.textContent!.includes("Mains"));
   expect(firstMain?.textContent).toMatch(/Mains\s+Fish 1\s*\+€3\.00/);
@@ -525,7 +527,7 @@ it("prints two columns in reading order and starts a new sheet before a marked r
       members: [
         printSection("first", "Starters", ["Soup", "Toast"]),
         printSection("second", "Mains", ["Pasta", "Steak"]),
-        printSection("last", "Desserts", ["Cake"]),
+        printSection("last", "Desserts", ["Cake", "Pudding"]),
       ],
     },
     defaults: WAITRON_DEFAULTS,
@@ -549,11 +551,57 @@ it("prints two columns in reading order and starts a new sheet before a marked r
   ]);
   const [left, right] = firstColumns.map((column) => column.getBoundingClientRect());
   expect(right!.left).toBeGreaterThan(left!.right);
+  const last = sheets[1]!;
+  const key = last.querySelector("footer")!;
+  const pudding = [...last.querySelectorAll("strong")].find(
+    (dish) => dish.textContent === "Pudding",
+  )!;
+  expect(pudding.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   const printed = await commands.printMenuPdf(`<!doctype html>${doc.documentElement.outerHTML}`);
-  expect(printed.map((sheet) => sheet.match(/Soup|Toast|Pasta|Steak|Cake/g)?.sort())).toEqual([
+  expect(
+    printed.map((sheet) => sheet.match(/Soup|Toast|Pasta|Steak|Cake|Pudding/g)?.sort()),
+  ).toEqual([
     ["Pasta", "Soup", "Steak", "Toast"],
-    ["Cake"],
+    ["Cake", "Pudding"],
   ]);
+});
+
+it("uses the remaining space beside a long side panel for the allergen key", async () => {
+  const doc = printDocument();
+  const count = await renderPrintMenu(doc, {
+    menuId: "lunch",
+    menu: {
+      name: "Lunch",
+      language: "en",
+      languages: ["en"],
+      members: [
+        pepper,
+        printSection(
+          "drinks",
+          "Drinks",
+          Array.from({ length: 16 }, (_, i) => `Drink ${i + 1}`),
+        ),
+      ],
+    },
+    defaults: WAITRON_DEFAULTS,
+    preferences: {
+      ...DEFAULT_CUSTOMER_MENU_PRINT,
+      layout: "side-panel",
+      paper: "a5",
+      sidePanelSections: ["drinks"],
+    },
+    defaultLanguage: "en",
+  });
+  expect(count).toBe(2);
+  const panel = doc.querySelector(".sheet:last-child .panel")!;
+  const key = doc.querySelector("footer")!;
+  expect(panel.textContent).toContain("Drink 16");
+  expect(panel.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(key.getBoundingClientRect().right).toBeLessThan(panel.getBoundingClientRect().left);
+  const printed = await commands.printMenuPdf(`<!doctype html>${doc.documentElement.outerHTML}`);
+  expect(printed).toHaveLength(2);
+  expect(printed[1]).toContain("Drink 16");
+  expect(printed[1]).toContain("Allergen key");
 });
 
 it.each([
