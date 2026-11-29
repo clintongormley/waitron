@@ -78,6 +78,13 @@ function parts(el: HTMLElement) {
   };
 }
 
+test("exposes the native input as a CSS part", async () => {
+  const el = await mount('<wt-input type="number" name="minutes"></wt-input>');
+  const { input } = parts(el);
+  expect(input.part.contains("native")).toBe(true);
+  expect(input.type).toBe("number");
+});
+
 async function screenshotPixel(x: number, y: number): Promise<string> {
   const png = await page.screenshot({ save: false });
   const image = await createImageBitmap(

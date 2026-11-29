@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { setLocale } from "@waitron/dashboard-kit";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
-import type { PrepStationsApi } from "./routing-client.js";
+import type { PrepStation, PrepStationsApi } from "./routing-client.js";
 import type { PrepStationsScreen } from "./prep-stations-screen.js";
 import "./prep-stations-screen.js";
 // The screen opens on the tab its URL names, so each test starts from the page's own URL.
@@ -123,13 +123,21 @@ describe.each(["light", "dark"] as const)("prep stations accessibility (%s)", (t
                   id: "bar",
                   name: "Bar",
                   active: true,
+                  colour: "blue",
                   isDefault: true,
                   warmAfterMinutes: 5,
                   overdueAfterMinutes: 10,
                   forgottenAfterMinutes: 15,
                   readyWarningAfterMinutes: 3,
                   showsRestOfOrder: state === "station-rest-on",
-                },
+                  printMovedSlips: true,
+                  ticketGrouping: "combined",
+                  printHeldWork: false,
+                  waitsForPass: false,
+                  bumpMode: "line",
+                  changesAfterSending: "held-or-waiting",
+                  whenClosedSendsTo: null,
+                } satisfies PrepStation,
               ],
             },
       ),

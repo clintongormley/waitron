@@ -1,8 +1,7 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
-  baseStyles,
   draftScopeFor,
   FormFeedback,
   bottomMessage,
@@ -40,6 +39,7 @@ import {
 import { stationColourChoices, type StationColourUser } from "./station-colour-choices.js";
 import { format } from "./hours-view.js";
 import { CHANGES_LABELS, t } from "./strings.js";
+import { stationEditorStyles } from "./station-editor-styles.js";
 import {
   renderStationTimings,
   stationTimingStyles,
@@ -254,6 +254,10 @@ function refusalText(refusal: Refusal): string {
 
 const movedChoice = (value: boolean) => (value ? "print" : "dont-print");
 
+function expandedSummary(summary: string) {
+  return html`<p class="expanded-summary" data-test="expanded-summary">${summary}</p>`;
+}
+
 function movedOptions() {
   return [
     { value: "print", label: t("prep.moved_slips_print") },
@@ -297,65 +301,7 @@ function timingDraft(station: StationTiming) {
 
 @customElement("prep-station-editor")
 export class StationEditor extends LitElement {
-  static override styles = [
-    baseStyles,
-    stationTimingStyles,
-    css`
-      :host {
-        display: block;
-      }
-      .form,
-      section {
-        display: grid;
-        gap: var(--wt-space-4);
-      }
-      .form {
-        padding-block: var(--wt-space-3);
-      }
-      section {
-        padding-block-start: var(--wt-space-2);
-      }
-      .switch-setting {
-        max-width: var(--wt-field-max-width);
-        display: grid;
-        gap: var(--wt-space-1);
-      }
-      .readout,
-      .note,
-      wt-disclosure {
-        max-width: var(--wt-field-max-width);
-      }
-      wt-disclosure::part(header) {
-        grid-template-columns: var(--wt-font-size-sm) 1fr;
-      }
-      wt-disclosure::part(chevron) {
-        grid-column: 1;
-        transform: rotate(-90deg);
-      }
-      wt-disclosure[open]::part(chevron) {
-        transform: none;
-      }
-      .readout {
-        display: grid;
-        gap: var(--wt-space-1);
-        margin: 0;
-      }
-      .readout dt {
-        font-weight: var(--wt-font-weight-bold);
-      }
-      .readout dd {
-        margin: 0;
-      }
-      .note {
-        margin: 0;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      .switch-setting .note {
-        padding-inline-start: calc(var(--wt-tap-min) + var(--wt-space-3));
-      }
-    `,
-  ];
+  static override styles = [stationEditorStyles, stationTimingStyles];
 
   @property({ type: Boolean }) open = false;
   @property({ type: Boolean }) busy = false;
@@ -659,15 +605,27 @@ export class StationEditor extends LitElement {
     const ticketsSummary = [
       t(draft.printMovedSlips ? "prep.summary.moved_print" : "prep.summary.moved_skip"),
       t(draft.ticketGrouping === "combined" ? "prep.summary.combined" : "prep.summary.separate"),
-      t(draft.printHeldWork ? "prep.summary.held_print" : "prep.summary.held_skip"),
-      format("prep.summary.changes", { choice: t(CHANGES_LABELS[draft.changesAfterSending]) }),
-    ].join(" · ");
+      draft.printHeldWork ? t("prep.summary.held_print") : "",
+      format("prep.summary.changes", {
+        choice: t(CHANGES_LABELS[draft.changesAfterSending]).toLowerCase(),
+      }),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const closedSummary = closedOptions.find(
+      ({ value }) => value === draft.whenClosedSendsTo,
+    )!.label;
+    const screenSummary = stationTimingSummary(
+      draft,
+      t(`prep.bump_mode.${draft.bumpMode}`).toLowerCase(),
+      draft.showsRestOfOrder,
+    );
     return keyed(
       generation,
       html`<wt-modal
         open
         fixed-heading
-        size="standard"
+        size="compact"
         data-test="station-editor"
         heading=${t("prep.edit_station")}
         .dismissible=${!this.busy}
@@ -730,168 +688,175 @@ export class StationEditor extends LitElement {
             ></wt-switch>
             <span class="note" data-test="waits-for-pass-hint" aria-hidden="true">${passHint}</span>
           </div>
-          <wt-disclosure
-            card
-            data-test="tickets"
-            heading=${t("prep.section.tickets")}
-            .summary=${ticketsSummary}
-          >
-            <section>
-              <wt-combobox
-                name="printMovedSlips"
-                label=${t("prep.moved_slips")}
-                search="never"
-                .value=${movedChoice(this.draft.printMovedSlips)}
-                .options=${movedOptions()}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                  event.stopPropagation();
-                  if (current())
-                    this.changed(
-                      { ...this.draft, printMovedSlips: event.detail.value === "print" },
-                      "printMovedSlips",
-                    );
-                }}
-              ></wt-combobox>
-              <wt-combobox
-                name="ticketGrouping"
-                label=${t("prep.ticket_grouping")}
-                hint=${t("prep.ticket_grouping_hint")}
-                search="never"
-                .value=${this.draft.ticketGrouping}
-                .options=${groupingOptions()}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                  event.stopPropagation();
-                  const value = event.detail.value;
-                  if (current() && isTicketGrouping(value))
-                    this.changed({ ...this.draft, ticketGrouping: value }, "ticketGrouping");
-                }}
-              ></wt-combobox>
-              <div class="switch-setting">
-                <wt-switch
-                  name="printHeldWork"
-                  label=${t("prep.print_held_work")}
-                  .description=${heldHint}
-                  .checked=${this.draft.printHeldWork}
-                  @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
+          <div class="folds">
+            <wt-disclosure
+              card
+              data-test="tickets"
+              heading=${t("prep.section.tickets")}
+              .summary=${ticketsSummary}
+            >
+              ${expandedSummary(ticketsSummary)}
+              <section>
+                <wt-combobox
+                  name="printMovedSlips"
+                  label=${t("prep.moved_slips")}
+                  search="never"
+                  .value=${movedChoice(this.draft.printMovedSlips)}
+                  .options=${movedOptions()}
+                  @wt-change=${(event: CustomEvent<{ value: string }>) => {
                     event.stopPropagation();
                     if (current())
                       this.changed(
-                        { ...this.draft, printHeldWork: event.detail.checked },
-                        "printHeldWork",
+                        { ...this.draft, printMovedSlips: event.detail.value === "print" },
+                        "printMovedSlips",
                       );
                   }}
-                ></wt-switch>
-                <span class="note" data-test="held-work-hint" aria-hidden="true">${heldHint}</span>
-              </div>
-              <wt-combobox
-                name="changesAfterSending"
-                label=${t("prep.changes_after_sending")}
-                search="never"
-                .value=${this.draft.changesAfterSending}
-                .options=${changesOptions()}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                  event.stopPropagation();
-                  const value = event.detail.value;
-                  if (current() && isChangesAfterSending(value))
-                    this.changed(
-                      { ...this.draft, changesAfterSending: value },
-                      "changesAfterSending",
-                    );
-                }}
-              ></wt-combobox>
-            </section>
-          </wt-disclosure>
-          ${
-            this.station.isDefault
-              ? nothing
-              : html`<wt-disclosure
-                  card
-                  data-test="when-closed"
-                  heading=${t("prep.section.closed")}
-                  summary=${closedOptions.find(({ value }) => value === draft.whenClosedSendsTo)!.label}
-                  ?has-error=${refusedField === "whenClosedSendsTo"}
-                  ><section>
-                    <wt-combobox
-                      name="whenClosedSendsTo"
-                      label=${t("prep.when_closed_sends_to")}
-                      show-empty-option
-                      search="auto"
-                      .value=${this.draft.whenClosedSendsTo}
-                      .options=${closedOptions}
-                      .error=${refusedField === "whenClosedSendsTo" ? fieldMessage : ""}
-                      .searchPlaceholder=${t("prep.when_closed_sends_to")}
-                      .noResultsLabel=${t("venue.combobox_no_results")}
-                      @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                        event.stopPropagation();
-                        if (current())
-                          this.changed(
-                            { ...this.draft, whenClosedSendsTo: event.detail.value },
-                            "whenClosedSendsTo",
-                          );
-                      }}
-                      ><wt-help-tooltip
-                        slot="help"
-                        mode="help-mode"
-                        aria-label=${t("prep.when_closed_sends_to")}
-                        >${t("prep.when_closed_sends_to_hint")}</wt-help-tooltip
-                      ></wt-combobox
-                    >
-                  </section></wt-disclosure
-                >`
-          }
-          <wt-disclosure
-            card
-            data-test="station-screen"
-            heading=${t("prep.section.screen")}
-            .summary=${stationTimingSummary(draft, t(`prep.bump_mode.${draft.bumpMode}`))}
-            ?has-error=${TIMING_FIELDS.some((field) => errors[field] || refusedField === field)}
-            ><section>
-              ${renderStationTimings(
-                draft,
-                (field) => errors[field] || (refusedField === field ? fieldMessage : ""),
-                (field, value) => {
-                  if (current()) this.changed({ ...this.draft, [field]: value }, field);
-                },
-                (event) =>
-                  submitOnEnter(
-                    event,
-                    this.shadowRoot!.querySelector("[data-test=save-station-edit]"),
-                  ),
-              )}
-              <wt-combobox
-                name="bumpMode"
-                label=${t("prep.bump_mode")}
-                search="never"
-                .value=${this.draft.bumpMode}
-                .options=${bumpOptions()}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                  event.stopPropagation();
-                  const value = event.detail.value;
-                  if (current() && isBumpMode(value))
-                    this.changed({ ...this.draft, bumpMode: value }, "bumpMode");
-                }}
-              ></wt-combobox>
-              <div class="switch-setting">
-                <wt-switch
-                  name="showsRestOfOrder"
-                  label=${t("prep.shows_rest_of_order")}
-                  .description=${restHint}
-                  .checked=${this.draft.showsRestOfOrder}
-                  @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
+                ></wt-combobox>
+                <wt-combobox
+                  name="ticketGrouping"
+                  label=${t("prep.ticket_grouping")}
+                  hint=${t("prep.ticket_grouping_hint")}
+                  search="never"
+                  .value=${this.draft.ticketGrouping}
+                  .options=${groupingOptions()}
+                  @wt-change=${(event: CustomEvent<{ value: string }>) => {
                     event.stopPropagation();
-                    if (current())
+                    const value = event.detail.value;
+                    if (current() && isTicketGrouping(value))
+                      this.changed({ ...this.draft, ticketGrouping: value }, "ticketGrouping");
+                  }}
+                ></wt-combobox>
+                <div class="switch-setting">
+                  <wt-switch
+                    name="printHeldWork"
+                    label=${t("prep.print_held_work")}
+                    .description=${heldHint}
+                    .checked=${this.draft.printHeldWork}
+                    @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
+                      event.stopPropagation();
+                      if (current())
+                        this.changed(
+                          { ...this.draft, printHeldWork: event.detail.checked },
+                          "printHeldWork",
+                        );
+                    }}
+                  ></wt-switch>
+                  <span class="note" data-test="held-work-hint" aria-hidden="true"
+                    >${heldHint}</span
+                  >
+                </div>
+                <wt-combobox
+                  name="changesAfterSending"
+                  label=${t("prep.changes_after_sending")}
+                  search="never"
+                  .value=${this.draft.changesAfterSending}
+                  .options=${changesOptions()}
+                  @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                    event.stopPropagation();
+                    const value = event.detail.value;
+                    if (current() && isChangesAfterSending(value))
                       this.changed(
-                        { ...this.draft, showsRestOfOrder: event.detail.checked },
-                        "rest",
+                        { ...this.draft, changesAfterSending: value },
+                        "changesAfterSending",
                       );
                   }}
-                ></wt-switch>
-                <span class="note" data-test="rest-of-order-hint" aria-hidden="true"
-                  >${restHint}</span
-                >
-              </div>
-            </section></wt-disclosure
-          >
+                ></wt-combobox>
+              </section>
+            </wt-disclosure>
+            ${
+              this.station.isDefault
+                ? nothing
+                : html`<wt-disclosure
+                    card
+                    data-test="when-closed"
+                    heading=${t("prep.section.closed")}
+                    summary=${closedSummary}
+                    ?has-error=${refusedField === "whenClosedSendsTo"}
+                    >${expandedSummary(closedSummary)}
+                    <section>
+                      <wt-combobox
+                        name="whenClosedSendsTo"
+                        label=${t("prep.when_closed_sends_to")}
+                        show-empty-option
+                        search="auto"
+                        .value=${this.draft.whenClosedSendsTo}
+                        .options=${closedOptions}
+                        .error=${refusedField === "whenClosedSendsTo" ? fieldMessage : ""}
+                        .searchPlaceholder=${t("prep.when_closed_sends_to")}
+                        .noResultsLabel=${t("venue.combobox_no_results")}
+                        @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                          event.stopPropagation();
+                          if (current())
+                            this.changed(
+                              { ...this.draft, whenClosedSendsTo: event.detail.value },
+                              "whenClosedSendsTo",
+                            );
+                        }}
+                        ><wt-help-tooltip
+                          slot="help"
+                          mode="help-mode"
+                          aria-label=${t("prep.when_closed_sends_to")}
+                          >${t("prep.when_closed_sends_to_hint")}</wt-help-tooltip
+                        ></wt-combobox
+                      >
+                    </section></wt-disclosure
+                  >`
+            }
+            <wt-disclosure
+              card
+              data-test="station-screen"
+              heading=${t("prep.section.screen")}
+              .summary=${screenSummary}
+              ?has-error=${TIMING_FIELDS.some((field) => errors[field] || refusedField === field)}
+              >${expandedSummary(screenSummary)}
+              <section>
+                ${renderStationTimings(
+                  draft,
+                  (field) => errors[field] || (refusedField === field ? fieldMessage : ""),
+                  (field, value) => {
+                    if (current()) this.changed({ ...this.draft, [field]: value }, field);
+                  },
+                  (event) =>
+                    submitOnEnter(
+                      event,
+                      this.shadowRoot!.querySelector("[data-test=save-station-edit]"),
+                    ),
+                )}
+                <wt-combobox
+                  name="bumpMode"
+                  label=${t("prep.bump_mode")}
+                  search="never"
+                  .value=${this.draft.bumpMode}
+                  .options=${bumpOptions()}
+                  @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                    event.stopPropagation();
+                    const value = event.detail.value;
+                    if (current() && isBumpMode(value))
+                      this.changed({ ...this.draft, bumpMode: value }, "bumpMode");
+                  }}
+                ></wt-combobox>
+                <div class="switch-setting">
+                  <wt-switch
+                    name="showsRestOfOrder"
+                    label=${t("prep.shows_rest_of_order")}
+                    .description=${restHint}
+                    .checked=${this.draft.showsRestOfOrder}
+                    @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
+                      event.stopPropagation();
+                      if (current())
+                        this.changed(
+                          { ...this.draft, showsRestOfOrder: event.detail.checked },
+                          "rest",
+                        );
+                    }}
+                  ></wt-switch>
+                  <span class="note" data-test="rest-of-order-hint" aria-hidden="true"
+                    >${restHint}</span
+                  >
+                </div>
+              </section></wt-disclosure
+            >
+          </div>
         </div>
         <wt-form-actions
           slot="footer"
@@ -914,7 +879,7 @@ export class StationEditor extends LitElement {
           >
           <wt-button
             data-test="save-station-edit"
-            variant=${this.nothingToSend ? "secondary" : s.variant}
+            variant=${invalid || this.nothingToSend ? "secondary" : s.variant}
             ?disabled=${s.unchanged || this.nothingToSend || this.busy || invalid}
             ?loading=${this.busy}
             @click=${() => {

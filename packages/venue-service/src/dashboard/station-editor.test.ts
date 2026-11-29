@@ -154,6 +154,7 @@ it("opens with the station's name, printers and rest-of-order choice, the name r
   expect(printersField(el)!.values).toEqual(["epson"]);
   expect(restSwitch(el).checked).toBe(true);
   expect(restSwitch(el).label).toBe("Also list the order's dishes from other stations");
+  expect(fold(el, "station-screen").summary).toContain("also list dishes from other stations");
 });
 
 it("sends the name, printers and rest-of-order choice in one save", async () => {
@@ -381,9 +382,11 @@ it("marks Overdue as it is typed below Late and holds Save until corrected", asy
   expect(body.scrollTop).toBeGreaterThan(0);
   expect(title.getBoundingClientRect().top).toBe(top);
   const input = overdue.shadowRoot!.querySelector("input")!;
+  expect(getComputedStyle(input).appearance).toBe("textfield");
   await userEvent.fill(input, "4");
   expect(overdue.error).toBe("Make it longer than Late (5).");
   expect(formMessage(el)).toBe("Correct the highlighted fields to continue.");
+  expect(saveButton(el).variant).toBe("secondary");
   expect(saveButton(el).disabled).toBe(true);
   expect(fold(el, "station-screen").open).toBe(true);
   await save(el);
@@ -407,12 +410,13 @@ it("folds advanced fields and opens a closed section for its server refusal", as
   const closed = fold(el, "when-closed");
   expect(closed.summary).toBe("Ask each time");
   expect(fold(el, "tickets").summary).toBe(
-    "Slip when dishes move table · Identical dishes on one line · No advance printing · Changes: While held or waiting",
+    "Slip when dishes move table · identical dishes on one line · changes while held or waiting",
   );
   expect(fold(el, "station-screen").summary).toBe(
-    "Late 5 min · Overdue 12 · Forgotten 15 · Ready warning 3 · One item at a time",
+    "Late after 5 min · overdue 12 · forgotten 15 · ready warning 3 · done one item at a time",
   );
   await openFold(el, "when-closed");
+  expect(closed.querySelector("[data-test=expanded-summary]")?.textContent).toBe("Ask each time");
   await pickClosed(el, "bar");
   await userEvent.click(closed.shadowRoot!.querySelector("button")!);
   await closed.whenSettled();
@@ -576,7 +580,7 @@ it("keeps the folded Station screen summary readable while a minute is blank", a
   await section.whenSettled();
   expect(section.open).toBe(false);
   expect(section.shadowRoot!.querySelector('[part="summary"]')?.textContent).toBe(
-    "Late — · Overdue 12 · Forgotten 15 · Ready warning — · One item at a time",
+    "Late — · overdue 12 · forgotten 15 · ready warning — · done one item at a time",
   );
 });
 
@@ -1204,7 +1208,7 @@ it.each([390, 1280])(
       expect(fields.every((field) => group!.contains(field))).toBe(true);
       let bottom = 0;
       for (const field of fields) {
-        const box = field.getBoundingClientRect();
+        const box = field.shadowRoot!.querySelector("[part=field]")!.getBoundingClientRect();
         const mark = field.nextElementSibling!.querySelector(".mark")!.getBoundingClientRect();
         expect(Math.round(box.top)).toBeGreaterThanOrEqual(Math.round(bottom));
         expect(box.width).toBeGreaterThan(0);
@@ -1247,6 +1251,10 @@ it.each([
       );
       expect(blocks.some((block) => block.matches(".readout"))).toBe(true);
       const name = nameField(el).getBoundingClientRect();
+      const dialog = $(el, "wt-modal")!
+        .shadowRoot!.querySelector("dialog")!
+        .getBoundingClientRect();
+      expect(Math.abs(name.left - dialog.left - (dialog.right - name.right))).toBeLessThan(2);
       for (const block of blocks) {
         const box = block.getBoundingClientRect();
         expect(Math.round(box.left), block.className || block.localName).toBe(

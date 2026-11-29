@@ -23,16 +23,21 @@ const TIMING_MARKS = {
   readyWarningAfterMinutes: "prep.mark.ready_warning",
 } as const;
 
-export function stationTimingSummary(draft: Record<TimingField, string>, done: string) {
+export function stationTimingSummary(
+  draft: Record<TimingField, string>,
+  done: string,
+  showsRestOfOrder: boolean,
+) {
   const shown = (value: string) => value.trim() || "—";
   const late = draft.warmAfterMinutes.trim();
-  return format("prep.summary.screen", {
-    late: late === "" ? "—" : `${late} min`,
+  const summary = format("prep.summary.screen", {
+    late: late === "" ? "—" : format("prep.summary.late_after", { minutes: late }),
     overdue: shown(draft.overdueAfterMinutes),
     forgotten: shown(draft.forgottenAfterMinutes),
     ready: shown(draft.readyWarningAfterMinutes),
     done,
   });
+  return showsRestOfOrder ? `${summary} · ${t("prep.summary.rest_of_order")}` : summary;
 }
 
 export function renderStationTimings(
@@ -90,26 +95,45 @@ export const stationTimingStyles = css`
     gap: var(--wt-space-2);
   }
   .timing-row {
-    grid-template-columns: 224px minmax(0, 1fr);
+    --station-minute-width: 224px;
+    grid-template-columns: var(--station-minute-width) minmax(0, 1fr);
     align-items: start;
     column-gap: var(--wt-space-3);
   }
-  @media (max-width: 480px) {
+  .timing-row wt-input {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  .timing-row wt-input::part(field) {
+    max-width: var(--station-minute-width);
+  }
+  .timing-row wt-input::part(native) {
+    appearance: textfield;
+  }
+  .timing-row wt-input::part(native)::-webkit-inner-spin-button,
+  .timing-row wt-input::part(native)::-webkit-outer-spin-button {
+    appearance: none;
+  }
+  @media (max-width: 600px) {
     .timing-row {
+      --station-minute-width: none;
       grid-template-columns: minmax(0, 1fr);
     }
     .timing-row .mark-description {
+      grid-row: 2;
+      grid-column: 1;
       padding-block-start: 0;
     }
   }
-  .timing-row wt-input {
-    min-width: 0;
-  }
   .mark-description {
     display: flex;
+    grid-row: 1;
+    grid-column: 2;
     align-items: baseline;
     gap: var(--wt-space-2);
     padding-block-start: var(--wt-space-3);
+    pointer-events: none;
   }
   .mark {
     flex: none;
@@ -119,6 +143,7 @@ export const stationTimingStyles = css`
     border-radius: var(--wt-radius-sm);
   }
   .mark[data-field="warmAfterMinutes"] {
+    border-top-width: var(--wt-space-1);
     border-top-color: var(--wt-color-warning);
   }
   .mark[data-field="overdueAfterMinutes"],
@@ -126,11 +151,14 @@ export const stationTimingStyles = css`
     border-color: var(--wt-color-danger);
   }
   .mark[data-field="forgottenAfterMinutes"] {
+    border-style: dashed;
     animation: forgotten-sample var(--wt-duration-pulse-fast) ease-in-out 3;
   }
   .mark[data-field="readyWarningAfterMinutes"] {
-    border-color: var(--wt-color-warning);
-    box-shadow: inset 0 0 0 1px var(--wt-color-warning);
+    height: var(--wt-space-2);
+    border: 0;
+    border-radius: var(--wt-radius-full);
+    background: var(--wt-color-warning);
   }
   @keyframes forgotten-sample {
     50% {
