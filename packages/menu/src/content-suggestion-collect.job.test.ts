@@ -456,11 +456,18 @@ describe("the job body", () => {
       const mains = await section(tx, menu.id, "Mains", { ca: "Mains", es: "Mains in Spanish" });
       const draft = await buildSuggestionJob(tx, context, new Set());
       const items = parsed(draft).items;
-      expect(items.map(({ ref, family, missing }) => [ref, family, missing])).toEqual([
-        [`set_menu:${root}`, `set_menu:${root}`, []],
-        [`section:${mains}`, `set_menu:${root}`, ["en"]],
-        ["course:first", "course:first", ["en"]],
+      expect(items.map(({ ref, kind, family, missing }) => [ref, kind, family, missing])).toEqual([
+        [`set_menu:${root}`, "menu", `set_menu:${root}`, []],
+        [`section:${mains}`, "section", `set_menu:${root}`, ["en"]],
+        ["course:first", "course", "course:first", ["en"]],
       ]);
+      expect(
+        parsed(draft).houseStyle.find(({ staffName }) => staffName === "Lunch special"),
+      ).toEqual({
+        kind: "menu",
+        staffName: "Lunch special",
+        names: LUNCH_NAMES,
+      });
       expect(items[2]).toEqual({
         ref: "course:first",
         family: "course:first",

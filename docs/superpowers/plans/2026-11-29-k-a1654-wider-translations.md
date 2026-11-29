@@ -18,9 +18,11 @@ translation routes use the same allowed kinds for counts, pages, direct reads an
 Check every edit before the batch writes. Keep Translate all venue-wide under its existing
 permission and consent. Pair a set-menu root and its sections in `content-suggestion-collect.ts`,
 reuse the v1 request, and keep the closed kind check in `packages/db/src/schema/menu/suggestions.ts`.
-Confirm the Cloud release that boxes use includes #1488 before sending its new kind. Verify that
-Cloud refusing a kind leaves the rest of the run usable. Rebuild core's baseline, name the venue
-reset in the PR, and run the migration guards.
+Keep the set-menu kind in the editor and in local refs. Send set menus as `menu` on the v1 wire,
+as the watcher cleared on 30 November at 00:29. Verify the emitted body with the older v1 parser
+and #1488's parser. The earlier release must already accept `course`. Check that an individual
+failure after Cloud accepts the job preserves the other suggestions. Rebuild core's baseline,
+name the venue reset in the PR, and run the migration guards.
 
 Menu cases check count and paging, one set-menu root, a course disabled after read, and the job
 body and reply. Server cases check role-specific reads and batch permission. Add the labels and

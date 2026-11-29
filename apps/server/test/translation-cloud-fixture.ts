@@ -66,6 +66,7 @@ const ACTIONS: readonly string[] = [
   "translation-release",
   "translation-abandon",
 ];
+// Accept the v1 kinds before Cloud added a separate set-menu kind.
 const KINDS = new Set([
   "product",
   "variant",
@@ -77,7 +78,6 @@ const KINDS = new Set([
   "included_menu",
   "unit",
   "course",
-  "set_menu",
 ]);
 const kind = (v: unknown) => typeof v === "string" && KINDS.has(v);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
