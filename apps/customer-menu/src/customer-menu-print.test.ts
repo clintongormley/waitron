@@ -196,35 +196,47 @@ it("starts a set menu on a fresh sheet when the whole menu fits there", async ()
       language: "en",
       languages: ["en"],
       members: [
-        ...dishes,
         {
-          kind: "set_menu",
-          name: "Set lunch",
-          price: "18.00",
-          lines: [
+          kind: "section",
+          name: "Lunch specials",
+          members: [
+            ...dishes,
             {
-              count: 1,
-              courses: ["Mains"],
-              choices: Array.from({ length: 7 }, (_, index) => ({
-                name: `Fish ${index + 1}`,
-                price: "0.00",
-                unit: "",
-                allergens: null,
-                dietary: [],
-              })),
+              kind: "set_menu",
+              name: "Set lunch",
+              price: "18.00",
+              lines: [
+                {
+                  count: 1,
+                  courses: ["Mains"],
+                  choices: Array.from({ length: 7 }, (_, index) => ({
+                    name: `Fish ${index + 1}`,
+                    price: "0.00",
+                    unit: "",
+                    allergens: null,
+                    dietary: [],
+                  })),
+                },
+              ],
             },
           ],
         },
       ],
     },
     defaults: WAITRON_DEFAULTS,
-    preferences: { ...DEFAULT_CUSTOMER_MENU_PRINT, paper: "a5", orientation: "landscape" },
+    preferences: {
+      ...DEFAULT_CUSTOMER_MENU_PRINT,
+      paper: "a5",
+      orientation: "landscape",
+      allergens: "words",
+    },
     defaultLanguage: "en",
   });
   expect(count).toBe(2);
   const [first, second] = doc.querySelectorAll(".sheet");
   expect(first!.textContent).toContain("Starter 2");
   expect(first!.textContent).not.toContain("Set lunch");
+  expect(second!.querySelector(".continued")?.textContent).toBe("Lunch specials (continued)");
   expect(second!.querySelector(".set-title")!.textContent).toBe("Set lunch");
   expect(second!.querySelectorAll(".set-choice")).toHaveLength(7);
   expect(second!.querySelector(".set-total")!.textContent).toBe("€18.00");

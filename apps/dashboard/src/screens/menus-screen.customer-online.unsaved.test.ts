@@ -304,6 +304,7 @@ it("fits a whole printed sheet above Save and turns pages from the desk", async 
   });
   await page.getByRole("button", { name: "Previous page" }).click();
   await expect.element(position).toBeVisible();
+  expect(preview.activeElement).toBe(desk.element());
 });
 
 it("previews the default style draft and updates the tab after Save style", async () => {
@@ -451,7 +452,7 @@ it("keeps the draft while switching between Settings and Preview on a phone", as
 it("keeps Print settings while showing only the chosen panel on a phone", async () => {
   await page.viewport(390, 800);
   try {
-    await open();
+    const { app } = await open();
     await page.getByRole("radio", { name: "Print", exact: true }).click();
     await page.getByRole("radio", { name: "A5", exact: true }).click();
     const print = page.getByRole("button", { name: "Print or save as PDF" });
@@ -468,10 +469,33 @@ it("keeps Print settings while showing only the chosen panel on a phone", async 
     expect(language.getBoundingClientRect().bottom).toBeLessThan(
       print.element().getBoundingClientRect().top,
     );
+    const frame = app
+      .shadowRoot!.querySelector("dashboard-menus-screen")!
+      .shadowRoot!.querySelector("dashboard-menu-online-preview")!
+      .shadowRoot!.querySelector("iframe")!;
+    const sheets = await vi.waitFor(() => {
+      const rendered = frame.contentDocument!.querySelectorAll<HTMLElement>(".sheet");
+      expect(rendered.length).toBeGreaterThan(1);
+      return rendered;
+    });
+    const frameBounds = await vi.waitFor(() => {
+      const bounds = frame.getBoundingClientRect();
+      expect(bounds.width).toBeGreaterThan(300);
+      return bounds;
+    });
+    window.scrollBy(
+      0,
+      frameBounds.top + (sheets[1]!.offsetTop * frameBounds.width) / frame.offsetWidth + 3,
+    );
+    await expect
+      .element(page.getByText(`Page 2 of ${sheets.length}`, { exact: true }), { timeout: 1500 })
+      .toBeVisible();
+    window.scrollTo(0, 0);
     await page.getByRole("radio", { name: "Settings", exact: true }).click();
     await expect.element(page.getByRole("radio", { name: "A5", exact: true })).toBeChecked();
     await expect.element(saveButton()).toBeEnabled();
   } finally {
+    window.scrollTo(0, 0);
     await page.viewport(1280, 720);
   }
 });

@@ -57,7 +57,7 @@ export class MenuOnlinePreview extends LitElement {
       }
       .print-toolbar {
         align-items: end;
-        gap: var(--wt-space-2);
+        gap: var(--wt-space-1);
       }
       .print-tools,
       .paper-paging {
@@ -70,6 +70,7 @@ export class MenuOnlinePreview extends LitElement {
         margin-inline-start: auto;
       }
       .paper-paging {
+        gap: var(--wt-space-1);
         min-block-size: var(--wt-tap-min);
         white-space: nowrap;
       }
@@ -87,7 +88,7 @@ export class MenuOnlinePreview extends LitElement {
           gap: var(--wt-space-1);
         }
         .print-tools wt-combobox {
-          inline-size: 11ch;
+          inline-size: clamp(12ch, 21cqi, 16ch);
         }
         .print-tools wt-button {
           --wt-button-padding-inline: var(--wt-space-1);
@@ -128,6 +129,7 @@ export class MenuOnlinePreview extends LitElement {
         place-items: center;
         background: var(--wt-color-surface-sunken);
         border-radius: var(--wt-radius-lg);
+        box-shadow: inset 0 0 0 1px var(--wt-color-border);
         padding: var(--wt-space-2);
       }
       @container online-editor (inline-size > 760px) {
@@ -185,6 +187,7 @@ export class MenuOnlinePreview extends LitElement {
   @state() private pageIndex = 0;
   #request = 0;
   #printRequest = 0;
+  #scrollTarget?: EventTarget;
   readonly #resize = new ResizeObserver(() => requestAnimationFrame(() => this.#fitPaper()));
 
   constructor() {
@@ -194,13 +197,17 @@ export class MenuOnlinePreview extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    const scroller = this.#scrollBox();
+    this.#scrollTarget = scroller ?? document;
+    this.#scrollTarget.addEventListener("scroll", this.#followPaper, { passive: true });
     this.#resize.observe(this);
-    this.#resize.observe(this.#scrollBox() ?? document.documentElement);
+    this.#resize.observe(scroller ?? document.documentElement);
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.#resize.disconnect();
+    this.#scrollTarget?.removeEventListener("scroll", this.#followPaper);
     this.#printRequest++;
   }
 
@@ -284,21 +291,54 @@ export class MenuOnlinePreview extends LitElement {
     frame.style.transform = `scale(${scale})`;
     viewport.style.width = `${sheet.offsetWidth * scale}px`;
     viewport.style.height = `${height * scale}px`;
+    if (!oneSheet) this.#followPaper();
   }
+
+  readonly #followPaper = (): void => {
+    if (!this.print || typeof this.pageCount !== "number") return;
+    const tray = this.renderRoot.querySelector<HTMLElement>(".paper-tray");
+    const frame = tray?.querySelector("iframe");
+    if (!tray || !frame || getComputedStyle(tray).getPropertyValue("--print-sheet-at-a-time"))
+      return;
+    const bounds = frame.getBoundingClientRect();
+    if (!bounds.width || !tray.clientWidth) return;
+    const scroller = this.#scrollBox();
+    const clipTop = scroller?.getBoundingClientRect().top ?? 0;
+    const scrolling = scroller ?? document.scrollingElement;
+    if (
+      scrolling &&
+      scrolling.scrollTop > 0 &&
+      scrolling.scrollHeight - scrolling.scrollTop - scrolling.clientHeight <= 1
+    ) {
+      this.pageIndex = this.pageCount - 1;
+      return;
+    }
+    const paperTop = ((clipTop - bounds.top + 1) * frame.offsetWidth) / bounds.width;
+    const sheets = frame.contentDocument?.querySelectorAll<HTMLElement>(".sheet");
+    if (!sheets) return;
+    let index = 0;
+    for (const [page, sheet] of sheets.entries()) {
+      if (sheet.offsetTop > paperTop) break;
+      index = page;
+    }
+    this.pageIndex = index;
+  };
 
   #stepPage(step: number): void {
     if (typeof this.pageCount !== "number") return;
     const index = this.pageIndex + step;
     if (index < 0 || index >= this.pageCount) return;
-    this.pageIndex = index;
-    this.#fitPaper();
     const tray = this.renderRoot.querySelector<HTMLElement>(".paper-tray")!;
-    if (getComputedStyle(tray).getPropertyValue("--print-sheet-at-a-time")) return;
+    if (index === 0 || index === this.pageCount - 1) tray.focus({ preventScroll: true });
+    if (getComputedStyle(tray).getPropertyValue("--print-sheet-at-a-time")) {
+      this.pageIndex = index;
+      this.#fitPaper();
+      return;
+    }
     const frame = tray.querySelector("iframe")!;
     const sheet = frame.contentDocument!.querySelectorAll(".sheet")[index]!;
-    const top =
-      frame.getBoundingClientRect().top +
-      sheet.getBoundingClientRect().top * (frame.getBoundingClientRect().width / frame.offsetWidth);
+    const bounds = frame.getBoundingClientRect();
+    const top = bounds.top + (sheet.getBoundingClientRect().top * bounds.width) / frame.offsetWidth;
     const scroller = this.#scrollBox();
     (scroller ?? window).scrollBy(0, top - (scroller?.getBoundingClientRect().top ?? 0));
   }

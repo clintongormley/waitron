@@ -214,19 +214,19 @@ export const menuOnlineStyles = css`
     flex-direction: column;
     min-block-size: var(--print-editor-min-height, auto);
   }
-  .customer-menu-toolbar wt-segmented-control[name="customer-menu-mode"] {
+  .customer-menu-editor[data-print] wt-segmented-control[name="customer-menu-mode"] {
     inline-size: min(100%, calc(10 * var(--wt-space-6)));
   }
-  .customer-menu-toolbar wt-segmented-control::part(button),
+  .customer-menu-editor[data-print] .customer-menu-toolbar wt-segmented-control::part(button),
   .print-settings wt-segmented-control::part(button),
   .print-settings wt-segmented-control::part(label) {
     font-size: var(--wt-font-size-md);
   }
-  .customer-menu-toolbar wt-segmented-control::part(button),
+  .customer-menu-editor[data-print] .customer-menu-toolbar wt-segmented-control::part(button),
   .print-settings wt-segmented-control::part(button) {
     font-weight: var(--wt-font-weight-normal);
   }
-  .customer-menu-toolbar wt-segmented-control::part(selected),
+  .customer-menu-editor[data-print] .customer-menu-toolbar wt-segmented-control::part(selected),
   .print-settings wt-segmented-control::part(selected) {
     font-weight: var(--wt-font-weight-bold);
   }
@@ -245,7 +245,7 @@ export const menuOnlineStyles = css`
     .online-workspace {
       gap: 0;
     }
-    .customer-menu-toolbar wt-segmented-control[name="customer-menu-mode"] {
+    .customer-menu-editor[data-print] wt-segmented-control[name="customer-menu-mode"] {
       inline-size: 100%;
       max-inline-size: none;
     }
@@ -572,7 +572,7 @@ export class MenuOnlineSave implements ReactiveController {
   modeControl() {
     return html`<wt-segmented-control
       name="customer-menu-mode"
-      equal-width
+      ?equal-width=${this.mode === "print"}
       label=${t("customer_menu.online_view")}
       hide-label
       .options=${[

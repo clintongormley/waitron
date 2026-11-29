@@ -380,6 +380,17 @@ export async function renderPrintMenu(
   // Resolve used fonts before measuring, including glyphs that only occur on later pages.
   root.getBoundingClientRect();
   await doc.fonts.ready;
+  function continueOnSheet(block: HTMLElement) {
+    const column = addSheet();
+    const name = continuation.get(block);
+    if (name) {
+      const heading = doc.createElement("h2");
+      heading.className = "continued";
+      heading.textContent = `${name} (${words.text.continued})`;
+      column.append(heading);
+    }
+    return column;
+  }
   column.replaceChildren();
   for (const block of blocks) {
     if (block.parentElement === column) continue;
@@ -388,7 +399,7 @@ export async function renderPrintMenu(
       const last = setMenu.at(-1)!;
       column.append(...setMenu);
       if (last.getBoundingClientRect().bottom <= column.getBoundingClientRect().bottom) continue;
-      const next = addSheet();
+      const next = continueOnSheet(block);
       next.append(...setMenu);
       if (last.getBoundingClientRect().bottom <= next.getBoundingClientRect().bottom) {
         column = next;
@@ -399,14 +410,7 @@ export async function renderPrintMenu(
     column.append(block);
     if (block.getBoundingClientRect().bottom <= column.getBoundingClientRect().bottom) continue;
     if (column.childElementCount === 1) return null;
-    column = addSheet();
-    const name = continuation.get(block);
-    if (name) {
-      const heading = doc.createElement("h2");
-      heading.className = "continued";
-      heading.textContent = `${name} (${words.text.continued})`;
-      column.append(heading);
-    }
+    column = continueOnSheet(block);
     column.append(block);
     if (block.getBoundingClientRect().bottom > column.getBoundingClientRect().bottom) return null;
   }
