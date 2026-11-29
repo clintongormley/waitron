@@ -54,10 +54,12 @@ import {
 } from "./invoice-correction-legs.js";
 import { linkCorrectionToCancels } from "./cancelled-lines.js";
 import {
+  readSentCorrective,
   readShownCorrectiveDelivery,
   sendFiledCorrective,
   storedCorrectiveDelivery,
   type CorrectiveDelivery,
+  type SentCorrective,
 } from "./corrective-delivery.js";
 import { optionalDocument } from "./optional-document.js";
 import { fingerprint } from "./parties.js";
@@ -109,6 +111,8 @@ export interface InvoiceCorrectionView {
   reason: string;
   openedAt: string;
   correctiveSaleId: string | null;
+  /** The filed corrective, when it is a full invoice's and reading it did not fail. */
+  corrective?: SentCorrective;
   legs: TenderRefundView[];
   /** What /file would file now: `previewCorrectionAmounts` for the money back over the
    * correction's lineIds, or the code it refused with, the refusal's `reason` when it gave one, and
@@ -393,12 +397,20 @@ export async function openInvoiceCorrection(
 export async function readInvoiceCorrection(
   tx: Transaction,
   backend: FiscalBackend,
-  cfg: Pick<DeviceRequestConfig, "nodeId">,
+  cfg: DeviceRequestConfig,
   correctionId: string,
 ): Promise<InvoiceCorrectionView> {
   const { view, row, back, pending } = await summaryOf(tx, correctionId);
+  const correctiveSaleId = row.state === "filed" ? row.correctiveSaleId : null;
+  const corrective =
+    correctiveSaleId === null
+      ? null
+      : await optionalDocument(tx, "readSentCorrective", correctiveSaleId, () =>
+          readSentCorrective(tx, cfg, row, correctiveSaleId),
+        );
   return {
     ...view,
+    ...(corrective == null ? {} : { corrective }),
     fileNow:
       row.state !== "open" || pending > 0 || back === 0
         ? null
