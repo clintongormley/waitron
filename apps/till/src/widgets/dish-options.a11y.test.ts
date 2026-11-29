@@ -31,7 +31,7 @@ const withBread: TillProduct = {
       minPicks: 1,
       maxPicks: 1,
       items: [
-        offeredExtra("white", "White", "0.00", { preselected: true }),
+        offeredExtra("white", "White", "0.00"),
         offeredExtra("rye", "Rye", "0.50"),
       ],
     },
@@ -89,7 +89,6 @@ describe.each(["light", "dark"] as const)("the dish options panel (%s theme)", (
 
   it("has no violations with a required group unmet and Add greyed", async () => {
     const { el, host } = await mount(theme, withBread);
-    await tap(el, "pick-bread-white");
     expect(
       el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(".confirm")!.disabled,
     ).toBe(true);

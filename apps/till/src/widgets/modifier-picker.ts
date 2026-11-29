@@ -1038,11 +1038,13 @@ export class TillModifierPicker extends LitElement {
     });
   }
 
-  /** A list allowing one extra moves its pick; a larger one toggles, held inside its maximum. */
+  /** A list allowing one extra moves its pick, and a required one keeps it, as a radio does; a
+   * larger one toggles, held inside its maximum. */
   #toggle(list: OfferedExtrasList, productId: string, picked: boolean): void {
     const item = list.items.find((candidate) => candidate.productId === productId);
     if (item === undefined) return;
     if (!picked) {
+      if (list.maxPicks === 1 && list.minPicks >= 1) return;
       this.#setCount(list.id, productId, 0);
       return;
     }

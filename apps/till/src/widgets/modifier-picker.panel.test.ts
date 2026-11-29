@@ -328,27 +328,39 @@ describe("the dish options panel while adding", () => {
     expect(choiceSelected(tile(picker, "pick-side-salad"))).toBe(true);
   });
 
-  it("greys Add when a required list is emptied, with no line under the group", async () => {
-    const bread: OfferedModifier = {
-      ...sides,
-      id: "bread",
-      name: "Bread",
-      minPicks: 1,
-      maxPicks: 1,
-      items: [{ ...item("white", "White", "0.00"), preselected: true }, item("rye", "Rye", "0.50")],
-    };
-    const { picker } = await mount({ ...sirloin, offeredModifiers: [bread] });
-    expect(add(picker).disabled).toBe(false);
+  const bread = (preselected: boolean): OfferedModifier => ({
+    ...sides,
+    id: "bread",
+    name: "Bread",
+    minPicks: 1,
+    maxPicks: 1,
+    items: [{ ...item("white", "White", "0.00"), preselected }, item("rye", "Rye", "0.50")],
+  });
+
+  it("greys Add while a required list has no pick, with no line under the group", async () => {
+    const { picker } = await mount({ ...sirloin, offeredModifiers: [bread(false)] });
+    expect(add(picker).disabled).toBe(true);
     const group = picker.shadowRoot!.querySelector<HTMLElement>('[role="group"]')!;
     const before = group.textContent!.replace(/\s+/g, " ").trim();
-    await tap(picker, "pick-bread-white");
-    expect(choiceSelected(tile(picker, "pick-bread-white"))).toBe(false);
-    expect(add(picker).disabled).toBe(true);
-    expect(group.textContent!.replace(/\s+/g, " ").trim()).toBe(before);
     expect(picker.shadowRoot!.querySelector(".minimum-picks")).toBeNull();
     expect(picker.shadowRoot!.textContent).not.toContain(
       t("modifier.minimum_picks").replace("{count}", "1"),
     );
+    await tap(picker, "pick-bread-rye");
+    expect(add(picker).disabled).toBe(false);
+    expect(group.textContent!.replace(/\s+/g, " ").trim()).toBe(before);
+  });
+
+  it("keeps the pick when the picked tile of a Choose one extras list is tapped again", async () => {
+    const { picker } = await mount({ ...sirloin, offeredModifiers: [bread(true)] });
+    await tap(picker, "pick-bread-white");
+    expect(choiceSelected(tile(picker, "pick-bread-white"))).toBe(true);
+    expect(add(picker).disabled).toBe(false);
+    await tap(picker, "pick-bread-rye");
+    expect(choiceSelected(tile(picker, "pick-bread-rye"))).toBe(true);
+    expect(choiceSelected(tile(picker, "pick-bread-white"))).toBe(false);
+    await tap(picker, "pick-bread-rye");
+    expect(choiceSelected(tile(picker, "pick-bread-rye"))).toBe(true);
   });
 
   it("names each group by its heading and its rule", async () => {
