@@ -227,7 +227,7 @@ export class TillDeviceSheet extends LitElement {
   @property({ attribute: false }) nfcPermission: PermissionState | null = null;
   /** NFC failed to start in this page, so the hint no longer offers it. */
   @property({ type: Boolean }) nfcUnavailable = false;
-  /** Why the phone no longer has the reader it had, and what to do about it. */
+  /** Why this device no longer has the reader it had, and what to do about it. */
   @property({ attribute: false }) readerReason: string | null = null;
   @property({ attribute: false }) readerHint: string | null = null;
   /** A practice payment's reader: shown, never chosen. */

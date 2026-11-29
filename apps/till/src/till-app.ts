@@ -3435,7 +3435,7 @@ export class TillApp extends LitElement {
   @state() private payEquipmentErrors: Partial<Record<EquipmentRole, string>> = {};
   /** Each field's latest sheet pick; only that pick's failure is shown under the field. */
   #payEquipmentPicks = noEquipmentPicks();
-  /** Whether the phone has had a reader in this page. Not stored and not reset by logout: it
+  /** Whether this device has had a reader in this page. Not stored and not reset by logout: it
    * describes the page, not the person (design default 18). */
   #hadReader = false;
   /** What this page saw happen to the reader it last had; kept until it has a ready one again. */

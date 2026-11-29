@@ -212,7 +212,7 @@ export function takenFrom(before: DeviceEquipment | null, after: DeviceEquipment
   return null;
 }
 
-/** Why the phone no longer has the reader its previous read resolved to: another device carries
+/** Why the device no longer has the reader its previous read resolved to: another device carries
  * it, or it is offered no longer at all. */
 export type ReaderLoss = { kind: "taken"; text: string } | { kind: "gone"; name: string };
 

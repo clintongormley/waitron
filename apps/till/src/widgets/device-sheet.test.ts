@@ -140,12 +140,13 @@ describe("till-device-sheet", () => {
     }
   });
 
-  it("keeps a dialog's width, centred, on a wide till, and the full width on a phone", async () => {
+  it("keeps a dialog's width, centred, from 800 px wide, and the full width on an upright phone", async () => {
     film();
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     try {
       for (const [width, height] of [
         [1280, 800],
+        [844, 390],
         [390, 844],
       ] as const) {
         await page.viewport(width, height);
@@ -160,7 +161,9 @@ describe("till-device-sheet", () => {
         const clientWidth = document.documentElement.clientWidth;
         if (width > 800) {
           expect(right - left, `${width}x${height}`).toBeLessThanOrEqual(cap);
-          expect(right - left, `${width}x${height}`).toBeGreaterThan(cap - 1);
+          expect(right - left, `${width}x${height}`).toBeLessThan(clientWidth);
+          if (clientWidth > cap + 100)
+            expect(right - left, `${width}x${height}`).toBeGreaterThan(cap - 1);
           expect(Math.abs(left - (clientWidth - right)), `${width}x${height}`).toBeLessThanOrEqual(
             1,
           );
