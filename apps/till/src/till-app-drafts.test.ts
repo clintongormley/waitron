@@ -4210,11 +4210,13 @@ describe("till-app: a later addition is decided from the table's own groups", ()
     const { el } = await placementApp(false);
     await tap(el, "Steak");
     await tap(el, "Flan");
+    await tap(el, "Beer");
     draft(el).setLinePlaces([1], { kind: "new", slot: 4 });
     draft(el).setLineCourse(0, "desserts");
     expect(draft(el).lines.map((line) => line.place)).toEqual([
       { kind: "new", slot: 4 },
       { kind: "new", slot: 4 },
+      { kind: "fire" },
     ]);
     await back(el);
     emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
@@ -4222,6 +4224,7 @@ describe("till-app: a later addition is decided from the table's own groups", ()
     expect(draft(el).lines.map((line) => line.place)).toEqual([
       { kind: "new", slot: 4 },
       { kind: "new", slot: 4 },
+      undefined,
     ]);
   });
 
@@ -4904,7 +4907,12 @@ describe("till-app: another device's save arriving while the draft is shown", ()
   it("keeps the bar on the dish tapped when the server's draft still orders it", async () => {
     const { el } = await mountBeforeSave();
     await openTable(el);
-    server.save("v1", { billId: "wo-4", draftId: null, revision: 0, lines: [steakLine] });
+    server.save("v1", {
+      billId: "wo-4",
+      draftId: null,
+      revision: 0,
+      lines: [{ ...steakLine, slot: 0 }],
+    });
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     await tap(el, "Steak");
     expect(bar(el)).toContain("Steak ×1");
@@ -8965,7 +8973,7 @@ describe("direct New order actions", () => {
         expect(submitDraft.mock.calls[0]![2].groups).toEqual(
           kind === "send-all"
             ? [
-                { release: "hold", lineIds: ["line-2"] },
+                { release: "fire", lineIds: ["line-2"] },
                 { release: "hold", lineIds: ["line-3"] },
               ]
             : [{ release: "fire", lineIds: ["line-3"] }],
@@ -8976,7 +8984,7 @@ describe("direct New order actions", () => {
           await expect.poll(() => outbox.lineCount).toBe(0);
           expect(submitDraft).toHaveBeenCalledTimes(2);
           expect(submitDraft.mock.calls[1]![2].groups).toEqual([
-            { release: "hold", lineIds: ["line-2"] },
+            { release: "fire", lineIds: ["line-2"] },
           ]);
           expect(server.drafts).toEqual([]);
         }
@@ -8995,6 +9003,7 @@ describe("direct New order actions", () => {
         (button) => button.querySelector(".name")?.textContent === "Beer",
       )!,
     );
+    draft(el).setLinePlaces([0], { kind: "new", slot: 1 });
     await expect.poll(() => api.saveDraft.mock.calls.length).toBe(1);
     await expect.poll(() => tableOrder(el)!.billEdit?.draftRevision).toBe(1);
     const [selected] = draft(el).lines;
@@ -9042,7 +9051,7 @@ describe("direct New order actions", () => {
     await direct(el, "send-all");
     expect(api.submitDraft).toHaveBeenCalledOnce();
     expect(api.submitDraft.mock.calls[0]![2].groups).toEqual([
-      { release: "hold", lineIds: ["line-2"] },
+      { release: "fire", lineIds: ["line-2"] },
       { release: "hold", lineIds: ["line-3"] },
     ]);
     expect(outbox.lineCount).toBe(0);
