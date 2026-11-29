@@ -852,6 +852,26 @@ describe("editing a row through the dish options panel", () => {
       expect(store.lines[0]!.note).toBe("No salt / Sauce separately!");
     });
 
+    it("counts typing into it and undoing that as no change, and keeps its line breaks", async () => {
+      const { basket, store } = await editing(steak, "1", { ...answered, note: twoInstructions });
+      const picker = await opened(basket, true);
+      const input = nativeNote(picker);
+      await userEvent.click(input);
+      input.setSelectionRange(input.value.length, input.value.length);
+      await userEvent.keyboard("!");
+      await picker.updateComplete;
+      expect(save(picker)!.disabled).toBe(false);
+      await userEvent.keyboard("{Backspace}");
+      await picker.updateComplete;
+      expect(input.value).toBe("No salt / Sauce separately");
+      expect(save(picker)!.disabled).toBe(true);
+      await userEvent.click(tile(picker, "label-doneness-medium"));
+      await picker.updateComplete;
+      await userEvent.click(save(picker)!);
+      await expect.poll(() => pickerOf(basket)).toBeNull();
+      expect(store.lines[0]!.note).toBe(twoInstructions);
+    });
+
     it("is saved unchanged when staff change something else", async () => {
       const { basket, store } = await editing(steak, "1", { ...answered, note: twoInstructions });
       const picker = await opened(basket);

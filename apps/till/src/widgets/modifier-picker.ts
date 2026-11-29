@@ -47,6 +47,7 @@ import {
 } from "./dish-choice-groups.js";
 import {
   dishOptionsPanelStyles,
+  noteOnOneLine,
   renderDishOptionsPanel,
   renderPortionStepper,
   setMenuDishSubtitle,
@@ -881,7 +882,8 @@ export class TillModifierPicker extends LitElement {
       note: this.readOnly || (!adding && !this.withNote) ? undefined : this.note,
       onNoteChange: (note) => {
         if (!this.isConnected || !this.active) return;
-        this.note = note;
+        const saved = this.initialSelections?.note ?? "";
+        this.note = note === noteOnOneLine(saved) ? saved : note;
         this.#scope?.changed();
       },
       afterNote:
