@@ -178,6 +178,22 @@ state, each load of the decoder file the page recorded and each request the refu
 caught, with how its refusal ended. On the next sighting keep the job log and read that message
 before retrying.
 
+**The popover startup test's refused-download case has failed twice on CI the same way (2026-11-24
+and 2026-11-29).** `packages/ui/src/popover-startup.test.ts`, "missing support waits for the
+import; a failed chunk reports then mounts once", saw the popover fallback library load instead of
+being refused (`expected [ 'mounted' ] to deeply equal [ Any<TypeError>, 'mounted' ]`). The first
+sighting was CI run 45323660109; #4205 then changed the refusal's address pattern, a cause it
+could produce locally only by making Vite serve the library unprepared. The second, after #4205,
+was PR #4633's `test-ui` job `141174316960` at head `1fffc080d6`; that branch changes neither the
+test, `popover-startup.ts` nor `packages/ui/vitest.config.ts`, and the file passed 3 of 3 runs
+locally. The test's own control (the refusal removed) fails with exactly this message, so on CI the
+refusal did not catch the request; why is unknown. It and the QR scanner case above both refuse a
+download through `refuseChunk` in `packages/ui/vitest.config.ts`, which may share the cause. The
+job log is kept at `~/waitron-campaign-o/ci-logs/pr4633-job141174316960-test-ui.log`; the CI log
+does not show which address the page requested. Since #4633 the failure message names each load
+of the library the page recorded and each request the refusal caught, as #4523 did for the
+scanner; on the next sighting keep the job log and read that message before retrying.
+
 ## Server shard 2 stalled once on a hosted runner (PR #2664, 2026-11-09)
 
 Run [42690313010](https://github.com/clintongormley/waitron/actions/runs/42690313010), job
