@@ -269,10 +269,10 @@ elige **Factura**. Una factura rectificativa también puede salir por correo des
 **Enviar por correo electrónico**, o **Volver a enviar el correo** si falló.
 Usa **Ticket** para una copia compacta cuando se haya completado un original. Una factura
 rectificativa que no ha llegado a su cliente también puede salir por la impresora de tickets.
-Mientras espera a la impresora de oficina, pulsa **Imprimir en {printer} en su lugar**, que nombra la
-impresora de tickets. Si falló su impresión en la oficina o su correo, elige **Ticket** y luego
-**Imprimir en {printer}**. Si falla la impresión, comprueba el destino de **Reintentar original** o elige
-la impresora de tickets indicada en su lugar.
+Mientras siga en cola para la impresora de oficina o el correo, pulsa
+**Imprimir en {printer} en su lugar**, que nombra la impresora de tickets. Si falló su impresión en
+la oficina o su correo, elige **Ticket** y luego **Imprimir en {printer}**. Si falla la impresión,
+comprueba el destino de **Reintentar original** o elige la impresora de tickets indicada en su lugar.
 
 Si la caja indica que la impresora de oficina se ha quedado sin papel, añade papel y espera la
 factura. El aviso puede seguir en la pantalla de inicio de sesión si la caja se bloquea. Si puede que
