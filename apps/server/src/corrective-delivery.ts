@@ -57,8 +57,9 @@ const correctiveRequestKey = (correctionId: string) => `corrective:${correctionI
 async function readPreviousCorrectiveWay(
   tx: Transaction,
   targetId: string,
+  before?: string,
 ): Promise<OriginalWay | null> {
-  const correctives = await tx
+  const filed = await tx
     .select({
       saleId: sales.id,
       correctionId: invoiceCorrections.id,
@@ -76,6 +77,7 @@ async function readPreviousCorrectiveWay(
     )
     // Filing order, which neither the box's clock nor a change of invoice series reorders.
     .orderBy(desc(sql`${sales}.rowid`));
+  const correctives = filed.slice(filed.findIndex(({ saleId }) => saleId === before) + 1);
   if (correctives.length === 0) return null;
   const went = await readOriginalWays(
     tx,
@@ -113,12 +115,13 @@ async function readPreviousCorrectiveWay(
 }
 
 /** How the invoice `targetId` went (for a replacement that never went out, how the invoice it
- * replaced went), and the customer it names. With `previous`, the way of the corrective full
- * invoices filed against it instead ({@link readPreviousCorrectiveWay}), when one has a way. */
+ * replaced went), and the customer it names; instead, when one has a way, the way of the
+ * corrective full invoices filed against it ({@link readPreviousCorrectiveWay}), with `previous`
+ * set to `true`, or to a corrective's sale id for those filed before that one. */
 async function readWayOf(
   tx: Transaction,
   targetId: string,
-  previous = false,
+  previous: true | string,
 ): Promise<{ way: OriginalWay | null; customerName: string | null }> {
   const [target] = await tx
     .select({
@@ -131,14 +134,16 @@ async function readWayOf(
   // A replacement is never itself replaced (packages/core/src/record-replacement.ts), so one
   // step back reaches the invoice it replaced.
   const way =
-    (previous ? await readPreviousCorrectiveWay(tx, targetId) : null) ??
+    (await readPreviousCorrectiveWay(tx, targetId, previous === true ? undefined : previous)) ??
     (await readOriginalWay(tx, targetId)) ??
     (target!.replaces ? await readOriginalWay(tx, target!.corrects!) : null);
   return { way, customerName: target!.customerName };
 }
 
-/** How the invoice `correctiveSaleId` corrects went, as {@link readWayOf}. */
-async function readCorrectedWay(
+/** The previous way the give-back form's default for the corrective `correctiveSaleId` was worked
+ * out from: that of the correctives of the same invoice filed before it, else the invoice's own
+ * ({@link readWayOf}). */
+async function readWayBefore(
   tx: Transaction,
   correctiveSaleId: string,
 ): Promise<OriginalWay | null> {
@@ -146,7 +151,7 @@ async function readCorrectedWay(
     .select({ corrects: sales.correctsSaleId })
     .from(sales)
     .where(eq(sales.id, correctiveSaleId));
-  return (await readWayOf(tx, corrective!.corrects!)).way;
+  return (await readWayOf(tx, corrective!.corrects!, correctiveSaleId)).way;
 }
 
 /** Where a corrective full invoice goes. */
@@ -608,8 +613,9 @@ export interface SentCorrective {
   amount: string;
   /** How it is being sent, in the till's delivery-status shape; null when no attempt is recorded. */
   delivery: InvoiceDeliveryAttempt | null;
-  /** The invoice it corrects went on A4, and the send recorded when it was filed queued it on the
-   * receipt printer the give-back form showed, staff keeping it. */
+  /** The previous way its give-back form's default was worked out from went on A4
+   * ({@link readWayBefore}), and the send recorded when it was filed queued it on the pressing
+   * till's own receipt printer, staff keeping it. */
   printedOnReceiptNotA4: boolean;
 }
 
@@ -664,6 +670,6 @@ export async function readSentCorrective(
       sentWhenFiled.printJobId !== null &&
       // `sendFiledCorrective` marks the printer chosen unless staff kept the form's way.
       !sentWhenFiled.printerChosen &&
-      (await readCorrectedWay(tx, correctiveSaleId))?.medium === "a4",
+      (await readWayBefore(tx, correctiveSaleId))?.medium === "a4",
   };
 }

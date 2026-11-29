@@ -535,6 +535,38 @@ describe("a second give-back on the same invoice shows the way an earlier correc
     });
   });
 
+  /** Whether a second give-back on `saleId`, through `app` and keeping the window's way, says it
+   * printed on the receipt printer rather than A4; it checks the R1 went on the receipt printer. */
+  async function secondSaysReceiptNotA4(saleId: string, app: Hono) {
+    const answer = await give(saleId, await pressBody(saleId, {}, app), app);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const r1 = await filedR1(answer);
+    expect(await jobsOf(r1)).toEqual([{ printerId: receiptPrinterId(), kind: "document" }]);
+    const part = (answer.json as { parts: { corrective?: Record<string, unknown> }[] }).parts[0]!;
+    return part.corrective?.printedOnReceiptNotA4;
+  }
+
+  it("says the second printed on the receipt printer, not A4, when the first went on A4, though the invoice was emailed", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await firstCorrective(saleId, { medium: "print", printerId: officeId });
+    await officeOffTheList();
+    expect(await secondSaysReceiptNotA4(saleId, mailApp)).toBe(true);
+  });
+
+  it("does not say the second printed on the receipt printer, not A4, when the first was emailed, though the invoice went on A4", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "a4", pagePrinterId: officeId });
+    const first = await give(
+      saleId,
+      await pressBody(saleId, {
+        correctiveDelivery: { medium: "email", recipient: "new@example.com" },
+      }),
+    );
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    expect(await mailUntilEnded(await onlyDeliveryOf(await filedR1(first)), "sent")).toBe("sent");
+    expect(await secondSaysReceiptNotA4(saleId, venue.app)).toBe(false);
+  });
+
   it("shows the printer the corrective filed last went on, though the box's clock moved back before it was filed", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     await delivered(saleId, { medium: "email", recipient: "old@example.com" });
