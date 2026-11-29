@@ -7,7 +7,7 @@ import {
   products,
 } from "@waitron/db";
 import { requireUuidParam, readJsonBody } from "@waitron/server-kit";
-import { AppError } from "@waitron/shared";
+import { AppError, type Dining } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
@@ -17,6 +17,7 @@ import {
   isCustomLine,
   isNewCustomShape,
   isStoredCustomLine,
+  screenCustomLine,
   type CustomOrderLine,
   type StoredCustomOrderLine,
 } from "./custom-item.js";
@@ -188,6 +189,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
                     id: workingOrders.id,
                     partyId: workingOrders.partyId,
                     status: workingOrders.status,
+                    dining: workingOrders.dining,
                   })
                   .from(workingOrders)
                   .where(eq(workingOrders.id, body.workingOrderId))
@@ -216,13 +218,17 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
               ? unsentCount > 0
               : lines.length > 0;
         const alreadySent = new Set<string>();
-        const storedCustom = new Map<string, { name: string; productId: string }>();
+        const storedCustom = new Map<
+          string,
+          { name: string; productId: string; makeAt: string | null }
+        >();
         if (order !== undefined) {
           const rows = await tx
             .select({
               id: workingOrderLines.id,
               name: workingOrderLines.name,
               productId: workingOrderLines.productId,
+              makeAt: workingOrderLines.makeAtStationId,
               customItemKey: products.customItemKey,
               sentAt: workingOrderLines.sentAt,
               ticketId: ticketItems.id,
@@ -233,7 +239,11 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
             .where(eq(workingOrderLines.workingOrderId, order.id));
           for (const row of rows) {
             if (row.customItemKey !== null && row.productId !== null)
-              storedCustom.set(row.id, { name: row.name, productId: row.productId });
+              storedCustom.set(row.id, {
+                name: row.name,
+                productId: row.productId,
+                makeAt: row.makeAt,
+              });
             if (row.sentAt !== null || row.ticketId !== null) alreadySent.add(row.id);
           }
         }
@@ -281,6 +291,12 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
               )
             : null;
         const parents = priced?.lineRows.filter((line) => line.parentLineId === null) ?? [];
+        let dining: Dining | undefined;
+        // A new order holding lines always has a zone.
+        const customDining = async () =>
+          (dining ??=
+            order?.dining ??
+            (await VENUE_SERVICE.resolveOrderDining(tx, zoneId!, requestedDining)));
         const asked: DeadEndLine[] = [];
         if (sends) {
           let menuIndex = 0;
@@ -295,25 +311,33 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
               });
               continue;
             }
-            assertCustomQuantity(line.quantity);
             if (isStoredCustomLine(line)) {
+              assertCustomQuantity(line.quantity);
               // As a save refuses a custom line's id the order does not hold.
               const stored = storedCustom.get(line.workingOrderLineId);
               if (stored === undefined) throw invalid("lines");
               asked.push(
-                ...(await customDeadEndLine(tx, {
+                ...customDeadEndLine({
                   key,
+                  name: stored.name,
+                  productId: stored.productId,
                   quantity: line.quantity,
-                  makeAt,
-                  ...stored,
-                })),
+                  makeAt: line.makeAt === undefined ? stored.makeAt : line.makeAt,
+                }),
               );
               continue;
             }
-            const typed = (line.custom as { name?: unknown }).name;
-            const name = typeof typed === "string" ? typed : "";
+            const screened = screenCustomLine(
+              line as unknown as Record<string | symbol, unknown>,
+              await customDining(),
+            );
             asked.push(
-              ...(await customDeadEndLine(tx, { key, name, quantity: line.quantity, makeAt })),
+              ...customDeadEndLine({
+                key,
+                name: screened.name,
+                quantity: line.quantity,
+                makeAt: screened.makeAt,
+              }),
             );
           }
         }

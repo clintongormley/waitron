@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { asc, eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
-import { products, workingOrderLines, workingOrders } from "@waitron/db";
+import { describe, expect, it, vi } from "vitest";
+import { products, workingOrderLines, workingOrders, type Transaction } from "@waitron/db";
 import { seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
+import { customItemProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { Dining } from "@waitron/shared";
 import {
@@ -14,6 +15,7 @@ import {
   writePartyAllergy,
 } from "@waitron/venue-service";
 import { readBillEditState } from "./bill-editing.js";
+import { chooseCustomItemRates } from "./custom-item.js";
 import { seatTable } from "./parties.js";
 import { billActionBody } from "./testing/bill-action-fixture.js";
 import { writeGroupedLines } from "./testing/grouped-counter-order.js";
@@ -489,5 +491,32 @@ describe("a custom item nobody chose a rate for, moved between bills", () => {
       { product_id: await customProduct(v, "unchosen"), vat_rate: 1000 },
     ]);
     expect(filedBands(v, billId)).toEqual([{ rate: "10.00", base: "22.27", tax: "2.23" }]);
+  });
+
+  it("choosing two rates reads the area's rates once", async () => {
+    const v = await counterVenue();
+    const id = await park(v, [custom(), custom("Cava")]);
+    const [bottle, cava] = await linesOf(v, id);
+    await inTx(v.venue, async (tx) => {
+      await customItemProduct(tx, 2100);
+      await customItemProduct(tx, 1000);
+    });
+    await inTx(v.venue, async (tx: Transaction) => {
+      const session = (
+        tx as unknown as { session: { prepareQuery: (query: { sql: string }) => unknown } }
+      ).session;
+      const prepared = vi.spyOn(session, "prepareQuery");
+      await chooseCustomItemRates(tx, id, [
+        { lineId: bottle!.id, takeawayRateBp: 2100 },
+        { lineId: cava!.id, takeawayRateBp: 1000 },
+      ]);
+      const reads = prepared.mock.calls.filter(([query]) => query.sql.includes('from "taxpayer"'));
+      prepared.mockRestore();
+      expect(reads).toHaveLength(1);
+    });
+    expect(await linesOf(v, id)).toEqual([
+      { id: bottle!.id, productId: await customProduct(v, "2100") },
+      { id: cava!.id, productId: await customProduct(v, "1000") },
+    ]);
   });
 });

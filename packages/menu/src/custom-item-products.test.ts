@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { eq, isNotNull } from "drizzle-orm";
 import {
   captureError,
@@ -14,6 +14,7 @@ import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { customItemProduct } from "./custom-item-products.js";
 import { createProduct } from "./operations.js";
+import { readVenueVatRates } from "./takeaway-vat-rates.js";
 import { notCustomItem } from "./variant-fallback.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -105,6 +106,57 @@ describe("customItemProduct", () => {
     await spanishVenue();
     await app(async (tx) => {
       await expect(customItemProduct(tx, rate)).rejects.toMatchObject({
+        code: "management.request_invalid",
+        params: { field: "takeawayRateBp" },
+      });
+      expect(await tx.select({ id: products.id }).from(products)).toEqual([]);
+    });
+  });
+});
+
+/** The statements `action` prepares on `tx` that read the taxpayer, as reading the area's rates does. */
+async function taxpayerReads(tx: Transaction, action: () => Promise<unknown>): Promise<number> {
+  const session = (
+    tx as unknown as { session: { prepareQuery: (query: { sql: string }) => unknown } }
+  ).session;
+  const prepared = vi.spyOn(session, "prepareQuery");
+  try {
+    await action();
+    return prepared.mock.calls.filter(([query]) => query.sql.includes('from "taxpayer"')).length;
+  } finally {
+    prepared.mockRestore();
+  }
+}
+
+describe("customItemProduct given the area's rates", () => {
+  it("finds the hidden product without reading the rates again", async () => {
+    await spanishVenue();
+    const first = await app((tx) => customItemProduct(tx, 2100));
+    await app(async (tx) => {
+      const rates = await readVenueVatRates(tx);
+      let found: string | undefined;
+      expect(
+        await taxpayerReads(tx, async () => {
+          found = await customItemProduct(tx, 2100, rates);
+        }),
+      ).toBe(0);
+      expect(found).toBe(first);
+    });
+  });
+
+  it("the control: without them it reads the rates", async () => {
+    await spanishVenue();
+    await app((tx) => customItemProduct(tx, 2100));
+    await app(async (tx) => {
+      expect(await taxpayerReads(tx, () => customItemProduct(tx, 2100))).toBe(1);
+    });
+  });
+
+  it("still refuses a rate they do not pick", async () => {
+    await spanishVenue();
+    await app(async (tx) => {
+      const rates = await readVenueVatRates(tx);
+      await expect(customItemProduct(tx, 750, rates)).rejects.toMatchObject({
         code: "management.request_invalid",
         params: { field: "takeawayRateBp" },
       });

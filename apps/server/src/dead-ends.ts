@@ -1,7 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { kitchenStations, products } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
-import { customItemProduct } from "@waitron/menu";
 import { AppError } from "@waitron/shared";
 import { VENUE_SERVICE } from "./modules.js";
 
@@ -49,7 +48,8 @@ export async function availableStations(
 
 export interface DeadEndLine {
   key: string;
-  productId: string;
+  /** Absent for a new custom item. */
+  productId?: string;
   quantity: string;
   makeAt: string | null;
   /** A custom item's typed name, in place of its hidden product's. */
@@ -58,16 +58,17 @@ export interface DeadEndLine {
 
 /**
  * A custom line as the kitchen check asks about it: sent Nowhere, it reaches no station and is
- * left out; otherwise it routes on its stored hidden product, or, new, as every hidden product does.
+ * left out.
  */
-export async function customDeadEndLine(
-  tx: Transaction,
-  line: Omit<DeadEndLine, "productId"> & { productId?: string },
-): Promise<DeadEndLine[]> {
-  if (line.makeAt === null) return [];
-  return [{ ...line, productId: line.productId ?? (await customItemProduct(tx, null)) }];
+export function customDeadEndLine(line: DeadEndLine): DeadEndLine[] {
+  return line.makeAt === null ? [] : [line];
 }
 
+/**
+ * The lines whose station has no open replacement. A line with no product id routes as a product
+ * with no category and no routing row of its own, as every hidden product behind a custom item
+ * does: none has a category, and a routing cell cannot name one.
+ */
 export async function findDeadEnds(
   tx: Transaction,
   zoneId: string | null,
@@ -75,29 +76,32 @@ export async function findDeadEnds(
   at: Date,
 ): Promise<readonly DeadEnd[]> {
   if (lines.length === 0) return [];
-  const states = await (await VENUE_SERVICE.routingAt(tx, at)).stations();
+  const routing = await VENUE_SERVICE.routingAt(tx, at);
+  const states = await routing.stations();
   const routed = lines.filter((line) => !states.get(line.makeAt ?? "")?.active);
   if (routed.length === 0) return [];
+  const productIds = [
+    ...new Set(routed.flatMap((line) => (line.productId === undefined ? [] : [line.productId]))),
+  ];
   const productsById = new Map(
-    (
-      await tx
-        .select({ id: products.id, name: products.name })
-        .from(products)
-        .where(inArray(products.id, [...new Set(routed.map((line) => line.productId))]))
+    (productIds.length === 0
+      ? []
+      : await tx
+          .select({ id: products.id, name: products.name })
+          .from(products)
+          .where(inArray(products.id, productIds))
     ).map((row) => [row.id, row]),
   );
-  const outcomes = await VENUE_SERVICE.resolveMakers(
-    tx,
-    zoneId,
-    routed.map((line) => line.productId),
-    at,
-  );
+  const outcomes = await routing.makers(zoneId, productIds);
+  const uncategorised = routed.some((line) => line.productId === undefined)
+    ? await routing.uncategorisedMaker(zoneId)
+    : undefined;
   return routed.flatMap((line) => {
-    const outcome = outcomes.get(line.productId);
+    const outcome = line.productId === undefined ? uncategorised : outcomes.get(line.productId);
     if (outcome?.kind !== "no_replacement") return [];
     const station = states.get(outcome.stationId);
     if (station === undefined) return [];
-    const product = productsById.get(line.productId);
+    const product = line.productId === undefined ? undefined : productsById.get(line.productId);
     return [
       {
         key: line.key,

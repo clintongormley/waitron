@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -14,7 +15,12 @@ import {
 import { seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
-import { createExtraList, setTakeawayVatRate, writeProductModifiers } from "@waitron/menu";
+import {
+  createExtraList,
+  customItemProduct,
+  setTakeawayVatRate,
+  writeProductModifiers,
+} from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPrinter } from "@waitron/printing";
 import { CUSTOM_ITEMS_CLASSIFICATION_ID, type Dining } from "@waitron/shared";
@@ -252,6 +258,31 @@ describe("a custom item parked on the Counter", () => {
     const many = await park(v, [custom({}, { quantity: "100" })]);
     expect(many.answer.status).toBe(400);
     expect(many.answer.json.code).toBe("tab.portions_too_many");
+  });
+
+  it("a basket of custom lines on two rates reads the area's rates no more than one rate does", async () => {
+    const v = await counterVenue();
+    await inTx(v.venue, async (tx) => {
+      await customItemProduct(tx, 2100);
+      await customItemProduct(tx, 1000);
+    });
+    const taxpayerReads = async (lines: unknown[]) => {
+      const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
+      try {
+        const { answer } = await park(v, lines, "takeaway");
+        expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+        return prepare.mock.calls.filter(([text]) => text.includes('from "taxpayer"')).length;
+      } finally {
+        prepare.mockRestore();
+      }
+    };
+    const one = await taxpayerReads([custom({ takeawayRateBp: 2100 })]);
+    const two = await taxpayerReads([
+      custom({ takeawayRateBp: 2100 }),
+      custom({ name: "Cava", takeawayRateBp: 1000 }),
+    ]);
+    expect(one).toBeGreaterThan(0);
+    expect(two).toBe(one);
   });
 
   it("a takeaway custom line lands on its rate's product", async () => {

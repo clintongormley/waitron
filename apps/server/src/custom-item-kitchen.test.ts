@@ -297,4 +297,20 @@ describe("a custom item in the kitchen", () => {
     );
     expect(held.lines).toEqual([]);
   });
+
+  it("a menu dish held at an active station is not released when its route makes nothing; one with no station is", async () => {
+    const v = await counterVenue();
+    const id = await park(v, [
+      { menuItemId: v.tarta, quantity: "1", makeAt: v.barId },
+      { menuItemId: v.tarta, quantity: "1" },
+    ]);
+    const [, unchosen] = await linesOf(v, id);
+    await inTx(v.venue, (tx) =>
+      setRoutingCell(tx, { row: { kind: "all" }, zoneId: v.zoneId }, { kind: "no_preparation" }),
+    );
+    const held = await inTx(v.venue, (tx) =>
+      heldNoRouteLines(tx, id, "all", routingOnce(tx, new Date())),
+    );
+    expect(held.lines).toEqual([{ id: unchosen!.id, courseId: null }]);
+  });
 });

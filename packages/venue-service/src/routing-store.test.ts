@@ -2490,6 +2490,50 @@ describe("routing from cells", () => {
       await routed([f.bread, half], station(f.terraceBar), cell(allTerrace));
     }));
 
+  it("uncategorisedMaker answers as an uncategorised product with no cell of its own", async () =>
+    scoped(async (tx) => {
+      const f = await fixture(tx);
+      const both = async () => {
+        const resolver = await routingAt(tx, fixedInstant);
+        return {
+          asked: await resolver.uncategorisedMaker(f.terrace),
+          bread: (await resolver.makers(f.terrace, [f.bread])).get(f.bread),
+        };
+      };
+      const same = async (expected: unknown) =>
+        expect(await both()).toEqual({ asked: expected, bread: expected });
+      await same({ kind: "made", route: station(f.bar) });
+      await setRoutingCell(tx, { row: { kind: "all" }, zoneId: f.terrace }, station(f.terraceBar));
+      await same({ kind: "made", route: station(f.terraceBar) });
+      await setRoutingCell(tx, { row: noCategoryRow, zoneId: f.terrace }, noPrep);
+      await same({ kind: "made", route: noPrep });
+
+      await setRoutingCell(tx, { row: productRow(f.bread), zoneId: null }, station(f.bar));
+      expect(await both()).toEqual({
+        asked: { kind: "made", route: noPrep },
+        bread: { kind: "made", route: station(f.bar) },
+      });
+      await clearRoutingCell(tx, { row: productRow(f.bread), zoneId: null });
+
+      await setRoutingCell(tx, { row: noCategoryRow, zoneId: null }, station(f.terraceBar));
+      await clearRoutingCell(tx, { row: noCategoryRow, zoneId: f.terrace });
+      await tx.update(kitchenStations).set({ active: false });
+      await same({ kind: "no_replacement", stationId: f.terraceBar });
+    }));
+
+  it("a routing cell cannot name a product behind a custom item", async () =>
+    scoped(async (tx) => {
+      const f = await fixture(tx);
+      const cell: CellAddress = { row: productRow(f.bread), zoneId: null };
+      await setRoutingCell(tx, cell, noPrep);
+      await clearRoutingCell(tx, cell);
+      await tx.update(products).set({ customItemKey: "unchosen" }).where(eq(products.id, f.bread));
+      await expect(setRoutingCell(tx, cell, noPrep)).rejects.toMatchObject({
+        code: "route.subject_not_found",
+        params: { subject: "product", id: f.bread },
+      });
+    }));
+
   it("routes a variant and an extra by the parent-owned cell and its category path", async () =>
     scoped(async (tx) => {
       const f = await extrasFixture(tx);

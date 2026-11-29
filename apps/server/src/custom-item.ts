@@ -1,3 +1,4 @@
+import type { AreaVatRates } from "@waitron/country-packs";
 import type { ClosedZoneConfirmation } from "@waitron/module";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import {
@@ -160,7 +161,10 @@ interface ScreenedLine {
   productId?: string;
 }
 
-function screenCustomLine(line: Record<string | symbol, unknown>, dining: Dining): ScreenedLine {
+export function screenCustomLine(
+  line: Record<string | symbol, unknown>,
+  dining: Dining,
+): ScreenedLine {
   if (REFUSED_ON_CUSTOM.some((key) => Object.hasOwn(line, key))) throw invalid("lines");
   // A symbol here is a set-menu folder's mark, which a custom line cannot carry.
   if (Object.getOwnPropertySymbols(line).length > 0) throw invalid("lines");
@@ -259,10 +263,12 @@ export async function priceCustomBasket<L extends object>(
   if (fresh && context.serviceMode === "table_tab") throw invalid("lines");
   const authorizedBy = fresh ? await customItems!.confirmation.confirm(tx) : null;
   const productOf = new Map<number | null, string>();
+  let areaRates: AreaVatRates | undefined;
   for (const line of screened) {
     if (line === undefined || line.productId !== undefined || productOf.has(line.takeawayRateBp))
       continue;
-    productOf.set(line.takeawayRateBp, await customItemProduct(tx, line.takeawayRateBp));
+    if (line.takeawayRateBp !== null) areaRates ??= await readVenueVatRates(tx);
+    productOf.set(line.takeawayRateBp, await customItemProduct(tx, line.takeawayRateBp, areaRates));
   }
   const productIdOf = (line: ScreenedLine) => line.productId ?? productOf.get(line.takeawayRateBp)!;
   const menuLines = basket.filter((line): line is L => !pricedAsCustom(line));
@@ -479,6 +485,7 @@ export async function checkCustomItemRates(
   tx: Transaction,
   workingOrderId: string,
   rates: readonly CustomItemRate[],
+  areaRates?: AreaVatRates,
 ): Promise<Map<number, string[]>> {
   const toMove = new Map<number, string[]>();
   if (rates.length === 0) return toMove;
@@ -497,7 +504,7 @@ export async function checkCustomItemRates(
   const own = new Map(
     rows.flatMap((row) => (row.workingOrderId === workingOrderId ? [[row.id, row]] : [])),
   );
-  const { pickable } = await readVenueVatRates(tx);
+  const { pickable } = areaRates ?? (await readVenueVatRates(tx));
   const offered = new Set(pickable.map((rate) => stringToBasisPoints(rate)));
   const cohortRates = new Map<string, number>();
   for (const { lineId, takeawayRateBp } of rates) {
@@ -525,9 +532,11 @@ export async function chooseCustomItemRates(
   workingOrderId: string,
   rates: readonly CustomItemRate[],
 ): Promise<void> {
-  for (const [rate, lineIds] of await checkCustomItemRates(tx, workingOrderId, rates))
+  if (rates.length === 0) return;
+  const areaRates = await readVenueVatRates(tx);
+  for (const [rate, lineIds] of await checkCustomItemRates(tx, workingOrderId, rates, areaRates))
     await tx
       .update(workingOrderLines)
-      .set({ productId: await customItemProduct(tx, rate) })
+      .set({ productId: await customItemProduct(tx, rate, areaRates) })
       .where(inArray(workingOrderLines.id, lineIds));
 }

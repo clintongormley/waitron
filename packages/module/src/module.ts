@@ -507,6 +507,8 @@ export interface MakerResolver {
     productIds: readonly string[],
     periodId?: string | null | { otherTimeIn: string },
   ): Promise<ReadonlyMap<string, MakerOutcome>>;
+  /** As `makers` answers a product with no category and no routing row of its own. */
+  uncategorisedMaker(zoneId: string | null): Promise<MakerOutcome>;
   /** Answers by pick key. `dishStationId` is the dish's final station, null for no preparation.
    *  Unknown zones and products are refused as in `makers`. An empty list reads nothing. */
   extraMakers(

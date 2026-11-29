@@ -32,6 +32,7 @@ import {
   cellKey,
   changeReach,
   chooseMaker,
+  chooseUncategorisedMaker,
   chooseExtraMaker,
   chooseExtraMakerBeside,
   closedSendsTo,
@@ -989,18 +990,13 @@ export async function routingAt(
       await enterZone(zoneId, typeof periodId === "string");
       const { spellingByUuid, facts } = await productFacts(productIds);
       const selectedMoment = momentFor(zoneId, periodId);
-      for (const [uuid, id] of spellingByUuid) {
-        const choice = chooseMaker(rules, facts.get(uuid)!, zoneId, selectedMoment);
-        outcomes.set(
-          id,
-          choice.route !== null
-            ? { kind: "made", route: choice.route }
-            : choice.noReplacement
-              ? { kind: "no_replacement", stationId: choice.fallbacks[0]!.stationId }
-              : { kind: "no_station" },
-        );
-      }
+      for (const [uuid, id] of spellingByUuid)
+        outcomes.set(id, outcomeOf(chooseMaker(rules, facts.get(uuid)!, zoneId, selectedMoment)));
       return outcomes;
+    },
+    async uncategorisedMaker(zoneId) {
+      await enterZone(zoneId, false);
+      return outcomeOf(chooseUncategorisedMaker(rules, zoneId, momentFor(zoneId, null)));
     },
     async extraMakers(zoneId, extras) {
       const outcomes = new Map<string, ExtraMakerOutcome>();
@@ -1023,6 +1019,14 @@ export async function routingAt(
       return outcomes;
     },
   };
+}
+
+function outcomeOf(choice: MakerChoice): MakerOutcome {
+  return choice.route !== null
+    ? { kind: "made", route: choice.route }
+    : choice.noReplacement
+      ? { kind: "no_replacement", stationId: choice.fallbacks[0]!.stationId }
+      : { kind: "no_station" };
 }
 
 export async function resolveMakers(

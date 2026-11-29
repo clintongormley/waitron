@@ -801,7 +801,9 @@ export async function stampSent(
 /**
  * The dish lines of an order that have no ticket item and are not yet stamped sent, whose route is
  * `no_preparation`, and that sit in one of `courseIds` (`null` standing for no course) or are named
- * in `lineIds` — or every such line, with `"all"`: the no-preparation lines a send releases.
+ * in `lineIds` — or every such line, with `"all"`: the no-preparation lines a send releases. A line
+ * whose chosen station is active is left out, whatever its route says: that station makes it, as
+ * in `fireLines`.
  */
 export async function heldNoRouteLines(
   tx: Transaction,
@@ -854,7 +856,6 @@ export async function heldNoRouteLines(
     tx,
     candidates.map((line) => line.id),
   );
-  // As in `fireLines`, an active chosen station makes the line, whatever its route says.
   const unchosen = candidates.filter((line) => line.stationActive !== true);
   const routes = await makersByLine(await routing(), zoneId, unchosen);
   return {

@@ -411,11 +411,7 @@ export function mountTillDraftRoutes(
             if (stored?.customItemKey == null) asked.push({ ...asLine, productId: line.productId });
             else
               asked.push(
-                ...(await customDeadEndLine(tx, {
-                  ...asLine,
-                  name: stored.name,
-                  productId: line.productId,
-                })),
+                ...customDeadEndLine({ ...asLine, name: stored.name, productId: line.productId }),
               );
           }
         return {

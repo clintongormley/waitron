@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { asc, eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { DatabaseSync } from "node:sqlite";
+import { describe, expect, it, vi } from "vitest";
 import {
   activityLog,
   kitchenStations,
@@ -590,6 +591,86 @@ describe("the kitchen checks and a custom line", () => {
     const order = await deadEndsOfOrder(v, id);
     expect(order.status, JSON.stringify(order.json)).toBe(200);
     expect(order.json.deadEnds).toEqual([]);
+  });
+
+  it("the sale's check keeps a stored line's station when the till leaves it out, and Nowhere when it sends null", async () => {
+    const v = await counterVenue();
+    const id = await park(v, [custom("Stored at Pastry", "5.00", { makeAt: v.stationId })]);
+    const [stored] = await linesOf(v, id);
+    await deactivatePastry(v);
+    const fallback = await switchOffDefault(v);
+    const deadEndAt = (key: string) =>
+      expect.objectContaining({ key, name: "Stored at Pastry", stationId: fallback });
+    const deadEnd = deadEndAt("0");
+
+    const order = await deadEndsOfOrder(v, id);
+    expect(order.status, JSON.stringify(order.json)).toBe(200);
+    expect(order.json.deadEnds).toEqual([deadEndAt(stored!.id)]);
+    for (const [line, expected] of [
+      [resent(stored!, { makeAt: v.stationId }), [deadEnd]],
+      [resent(stored!), [deadEnd]],
+      [resent(stored!, { makeAt: null }), []],
+    ] as const) {
+      const sale = await deadEndsOfSale(v, [line], id);
+      expect(sale.status, JSON.stringify(sale.json)).toBe(200);
+      expect(sale.json.deadEnds, JSON.stringify(line)).toEqual(expected);
+    }
+  });
+
+  it("the sale's check writes no product and looks none up for new custom lines", async () => {
+    const v = await counterVenue();
+    const other = await inTx(v.venue, (tx) => createStation(tx, { name: "Terrace bar" }));
+    await deactivatePastry(v);
+    const fallback = await switchOffDefault(v);
+    const productRows = () =>
+      v.venue.db.all<{ id: string }>(sql`select id from products order by id`);
+    const before = productRows();
+    const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
+    let sale: Awaited<ReturnType<typeof deadEndsOfSale>>;
+    try {
+      sale = await deadEndsOfSale(v, [
+        custom("At the bar", "5.00", { makeAt: other.id }),
+        custom("At Pastry", "5.00", { makeAt: v.stationId }),
+      ]);
+    } finally {
+      prepare.mockRestore();
+    }
+    expect(sale.status, JSON.stringify(sale.json)).toBe(200);
+    expect(sale.json.deadEnds).toEqual([
+      expect.objectContaining({ key: "1", name: "At Pastry", stationId: fallback }),
+    ]);
+    expect(productRows()).toEqual(before);
+    const lookups = prepare.mock.calls.filter(([text]) => text.includes('"custom_item_key" = ?'));
+    expect(lookups).toEqual([]);
+  });
+
+  it("the sale's check refuses a new custom line the send would refuse", async () => {
+    const v = await counterVenue();
+    for (const [line, field] of [
+      [custom(""), "name"],
+      [custom("Line\nbreak"), "name"],
+      [custom("x".repeat(61)), "name"],
+      [custom(undefined, "0.00"), "unitPriceGross"],
+      [custom(undefined, "abc"), "unitPriceGross"],
+      [custom(undefined, undefined, { makeAt: "pastry" }), "makeAt"],
+      [custom(undefined, undefined, { productId: randomUUID() }), "lines"],
+      [
+        {
+          custom: { name: "Rated", unitPriceGross: "5.00", takeawayRateBp: 2100 },
+          quantity: "1",
+        },
+        "takeawayRateBp",
+      ],
+    ] as const) {
+      const answer = await deadEndsOfSale(v, [line]);
+      expect(answer.status, JSON.stringify(line)).toBe(400);
+      expect(answer.json, JSON.stringify(line)).toEqual({
+        code: "management.request_invalid",
+        params: { field },
+      });
+    }
+    const named = await deadEndsOfSale(v, [custom("  Two   spaces  ", "5.00", { makeAt: null })]);
+    expect(named.status, JSON.stringify(named.json)).toBe(200);
   });
 
   for (const [how, stop, why] of [
