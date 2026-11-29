@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import type { CurrentOrders } from "./api/kitchen-api.js";
@@ -7,6 +7,7 @@ import type { TillApp } from "./till-app.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
 import { setLocale, t } from "./i18n/t.js";
 import { resized } from "./screens/till-table-order-screen.test-helpers.js";
+import { loadPhoneFont, PHONE_FONT, textRects } from "./widgets/test-helpers.js";
 import {
   emit,
   flush,
@@ -179,58 +180,101 @@ const sentRows = (count: number): CurrentOrders => ({
   ],
 });
 
+const DRAFT_BUTTONS = [
+  "[data-draft-move]",
+  "[data-draft-remove]",
+  '[data-draft-action="fire-selected"]',
+] as const;
+
+/** Text 0.1 em a letter wider than the font draws it, as a wider font or a longer word would be. */
+const widerLetters = new CSSStyleSheet();
+widerLetters.replaceSync("button { letter-spacing: 0.1em; text-rendering: geometricPrecision; }");
+
 describe("on a handheld turned sideways, the order keeps room above its dock", () => {
+  let font: FontFace | undefined;
+
+  /** An 844 × 390 handheld showing a draft beside the menu in `locale`, drawn in a phone's font. */
+  async function sideways(locale: "en" | "es") {
+    await page.viewport(844, 390);
+    font = await loadPhoneFont();
+    const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+      getDeviceIdentity: vi
+        .fn()
+        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "phone-portrait" }),
+      readCurrentOrders: vi.fn(async () => sentRows(16)),
+    });
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    const order = await openPartyTable(el);
+    order
+      .shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!
+      .store.addProduct(dish, "1");
+    setLocale(locale);
+    await flush(el);
+
+    // The language change draws the app afresh, and the new screen lays itself out after.
+    await expect
+      .poll(() => tableOrder(el)?.shadowRoot?.querySelector(".order-dock.beside") ?? null)
+      .not.toBeNull();
+    await resized(tableOrder(el)!);
+    const root = tableOrder(el)!.shadowRoot!;
+    expect(root.querySelector('[data-draft-action="fire-selected"]')!.textContent!.trim()).toBe(
+      t("table.group_fire"),
+    );
+    const buttons = DRAFT_BUTTONS.map((selector) => root.querySelector<HTMLElement>(selector)!);
+    const tops = () => buttons.map((button) => button.getBoundingClientRect().top);
+    return { el, root, buttons, tops };
+  }
+
+  const oldWidth = innerWidth,
+    oldHeight = innerHeight;
+  afterEach(async () => {
+    if (font !== undefined) document.fonts.delete(font);
+    font = undefined;
+    setLocale("en");
+    await page.viewport(oldWidth, oldHeight);
+  });
+
   it.each(["en", "es"] as const)(
     "in %s the draft bar's three buttons share one row, leaving room for an opened sent dish",
     async (locale) => {
-      const oldWidth = innerWidth,
-        oldHeight = innerHeight;
-      await page.viewport(844, 390);
-      try {
-        const { el } = await mountApp({
-          getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
-          getDeviceIdentity: vi
-            .fn()
-            .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "phone-portrait" }),
-          readCurrentOrders: vi.fn(async () => sentRows(16)),
-        });
-        const order = await openPartyTable(el);
-        order
-          .shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!
-          .store.addProduct(dish, "1");
-        setLocale(locale);
-        await flush(el);
+      const { el, root, tops } = await sideways(locale);
+      const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
+      expect(dock.getBoundingClientRect().height).toBeGreaterThan(0);
+      expect(Math.max(...tops()) - Math.min(...tops())).toBeLessThanOrEqual(1);
 
-        // The language change draws the app afresh, and the new screen lays itself out after.
-        await expect
-          .poll(() => tableOrder(el)?.shadowRoot?.querySelector(".order-dock.beside") ?? null)
-          .not.toBeNull();
-        await resized(tableOrder(el)!);
-        const root = tableOrder(el)!.shadowRoot!;
-        expect(root.querySelector('[data-draft-action="fire-selected"]')!.textContent!.trim()).toBe(
-          t("table.group_fire"),
-        );
-        const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
-        expect(dock.getBoundingClientRect().height).toBeGreaterThan(0);
-        const tops = [
-          "[data-draft-move]",
-          "[data-draft-remove]",
-          '[data-draft-action="fire-selected"]',
-        ].map((selector) => root.querySelector<HTMLElement>(selector)!.getBoundingClientRect().top);
-        expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
-
-        const body = shell(el).shadowRoot!.querySelector<HTMLElement>("main.body")!;
-        const header = shell(el).shadowRoot!.querySelector<HTMLElement>("header.head")!;
-        expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
-        const strip =
-          dock.getBoundingClientRect().top -
-          Math.max(header.getBoundingClientRect().bottom, body.getBoundingClientRect().top);
-        // An opened one-line sent dish is 108 px tall; the rest is its gap and CI's larger fonts.
-        expect(strip).toBeGreaterThanOrEqual(150);
-      } finally {
-        setLocale("en");
-        await page.viewport(oldWidth, oldHeight);
-      }
+      const body = shell(el).shadowRoot!.querySelector<HTMLElement>("main.body")!;
+      const header = shell(el).shadowRoot!.querySelector<HTMLElement>("header.head")!;
+      expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+      const strip =
+        dock.getBoundingClientRect().top -
+        Math.max(header.getBoundingClientRect().bottom, body.getBoundingClientRect().top);
+      // An opened one-line sent dish is 108 px tall.
+      expect(strip).toBeGreaterThanOrEqual(150);
     },
   );
+
+  it("in es with letters wider than a phone draws them, the three buttons still share one row, each a whole tap target holding its label", async () => {
+    const { root, buttons, tops } = await sideways("es");
+    for (const button of buttons) {
+      const shadow = button.shadowRoot!;
+      shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, widerLetters];
+    }
+    expect(Math.max(...tops()) - Math.min(...tops())).toBeLessThanOrEqual(1);
+    // A label broken between its words shows the widened labels did not fit the row whole.
+    expect(
+      buttons.some((button) => new Set(textRects(button).map((rect) => rect.top)).size > 1),
+    ).toBe(true);
+    const bar = root.querySelector<HTMLElement>(".draft-bar")!.getBoundingClientRect();
+    for (const button of buttons) {
+      const box = button.getBoundingClientRect();
+      expect(box.right, button.textContent!).toBeLessThanOrEqual(bar.right);
+      expect(box.width, button.textContent!).toBeGreaterThanOrEqual(44);
+      expect(box.height, button.textContent!).toBeGreaterThanOrEqual(44);
+      for (const rect of textRects(button)) {
+        expect(rect.left, button.textContent!).toBeGreaterThanOrEqual(box.left);
+        expect(rect.right, button.textContent!).toBeLessThanOrEqual(box.right);
+      }
+    }
+  });
 });

@@ -1374,7 +1374,8 @@ two (`apps/till/src/widgets/floor-bar.ts`). Guards: `till-table-order-screen.ord
 and `apps/till/src/till-app-order-dock-messages.test.ts`, weaker than the paragraph: the screen
 cases use a stand-in for the shell's scroll area, and the messages case is checked at 390 × 844
 and 1024 × 768 only; its "on a handheld turned sideways" cases check the bar's one row and the room
-above the dock at 844 × 390, in English and Spanish.
+above the dock at 844 × 390, in English and Spanish in `PHONE_FONT`, and the one row again in
+Spanish with the buttons' letters spaced 0.1 em wider, where a label breaks inside its button.
 
 **Table screen below the width: the rising menu, its Order foot and tile numbers (A797 slice 10).**
 Below `DRAFT_SIDE_BY_SIDE_MIN_WIDTH` (720 px of the screen's own width) the table screen is not
