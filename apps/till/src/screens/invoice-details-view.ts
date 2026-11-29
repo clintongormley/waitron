@@ -1,7 +1,9 @@
 import { html } from "lit";
 import "../widgets/invoice-details-screen.js";
-import type { TillInvoiceDetailsScreen } from "../widgets/invoice-details-screen.js";
-import type { InvoiceRecipientDetail } from "../widgets/invoice-details-host.js";
+import type {
+  InvoiceRecipientDetail,
+  TillInvoiceDetailsScreen,
+} from "../widgets/invoice-details-screen.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 

@@ -71,7 +71,6 @@ describe("the till opens the full invoice as a full screen", () => {
       const { el, order } = await openTableWith();
       const screen = await openFrom(el, order, from);
 
-      expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
       expect(screen.backLabel).toBe(order.tableHeading);
       expect(screen.backLabel).not.toBe("");
       expect(screen.billName).toBe(billLabel(billOf({ revision: 7 })));

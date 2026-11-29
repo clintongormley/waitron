@@ -134,14 +134,7 @@ export const invoiceDetailsFieldsStyles = css`
   till-invoice-details-fields {
     display: flex;
     flex-direction: column;
-    gap: var(--wt-space-4);
-    width: var(--wt-form-max-width);
-    max-width: 100%;
-  }
-
-  till-invoice-details-fields[layout="screen"] {
     gap: var(--wt-space-2);
-    width: auto;
   }
 
   till-invoice-details-fields .pair {
@@ -173,7 +166,7 @@ export const invoiceDetailsFieldsStyles = css`
 `;
 
 /**
- * The full invoice's recipient and send fields. It never saves and draws no window or foot: the
+ * The full invoice's recipient and send fields. It never saves and draws no frame or foot: the
  * opener reads {@link check}, {@link changed} and {@link failed}, and calls {@link commit} after a
  * save. It fires `invoice-details-change` whenever what those report may have changed, and
  * `invoice-details-edit` when the refused field is edited.
@@ -182,8 +175,6 @@ export const invoiceDetailsFieldsStyles = css`
 export class TillInvoiceDetailsFields extends LitElement {
   @property({ attribute: false }) refusal = "";
   @property({ attribute: false }) refusalField = "";
-  /** `screen` is the full screen's order, with Print it or Email it and one Printer dropdown. */
-  @property({ reflect: true }) layout: "window" | "screen" = "window";
   @property({
     attribute: false,
     hasChanged: (value: InvoicePrinterOption[], old?: InvoicePrinterOption[]) =>
@@ -258,7 +249,7 @@ export class TillInvoiceDetailsFields extends LitElement {
     this.requestUpdate();
   }
 
-  /** For a window's `beforeClose`; absent with no application to ask. */
+  /** For the screen's `beforeClose`; absent with no application to ask. */
   get beforeLeave(): ((reason: LeaveReason) => Promise<boolean>) | undefined {
     return this.#leave ? this.#beforeLeave : undefined;
   }
@@ -288,12 +279,11 @@ export class TillInvoiceDetailsFields extends LitElement {
     };
   }
 
-  #offered(): InvoicePrinterOption[] {
+  #offered(): string[] {
     if (!this.offerSend) return [];
-    const offered = [{ value: "receipt", label: t("invoice.delivery_receipt") }, ...this.printers];
-    if (this.emailOffered) offered.push({ value: "email", label: t("invoice.delivery_email") });
-    if (this.unconfirmedLabel !== "")
-      offered.push({ value: "saved", label: this.unconfirmedLabel });
+    const offered = ["receipt", ...this.printers.map((printer) => printer.value)];
+    if (this.emailOffered) offered.push("email");
+    if (this.unconfirmedLabel !== "") offered.push("saved");
     return offered;
   }
 
@@ -373,7 +363,7 @@ export class TillInvoiceDetailsFields extends LitElement {
     };
   }
 
-  /** Stops the fields for good, as their window closes. */
+  /** Stops the fields for good, as their screen closes. */
   close(): void {
     this.#active = false;
     this.#release();
@@ -393,7 +383,7 @@ export class TillInvoiceDetailsFields extends LitElement {
     if (
       (changed.has("printers") || changed.has("emailOffered") || changed.has("unconfirmedLabel")) &&
       this.#baseline !== undefined &&
-      !this.#offered().some((option) => option.value === this.medium)
+      !this.#offered().includes(this.medium)
     ) {
       this.medium = mediumOf(this.send);
       this.#changed();
@@ -625,7 +615,7 @@ export class TillInvoiceDetailsFields extends LitElement {
   #chooseBy(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
     if (!this.isConnected || !this.#active) return;
-    const kept = this.#offered().some((option) => option.value === this.#printMedium);
+    const kept = this.#printMedium !== undefined && this.#offered().includes(this.#printMedium);
     this.medium =
       event.detail.value === "email"
         ? "email"
@@ -668,21 +658,7 @@ export class TillInvoiceDetailsFields extends LitElement {
     ></wt-input>`;
   }
 
-  #renderSend() {
-    const offered = this.#offered();
-    if (offered.length === 0) return nothing;
-    return html`<wt-combobox
-        name="delivery"
-        search="never"
-        .label=${t("invoice.delivery")}
-        .options=${offered}
-        .value=${this.medium}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#chooseSend(event)}
-      ></wt-combobox>
-      ${this.medium === "email" ? this.#emailField() : nothing}`;
-  }
-
-  /** The screen's send choice: Print it or Email it, then the printer or the customer's email. */
+  /** Print it or Email it, then the printer or the customer's email. */
   #renderSendSection() {
     if (this.#offered().length === 0) return nothing;
     const byEmail = this.medium === "email";
@@ -835,11 +811,9 @@ export class TillInvoiceDetailsFields extends LitElement {
     ></wt-combobox>`;
     const note =
       this.emailNote === "" ? nothing : html`<p class="note" data-email-note>${this.emailNote}</p>`;
-    if (this.layout === "screen")
-      return html`${taxId}${identifierType}${identifierCountry}${legalName}${country}${address}
-        <div class="pair">${postalCode}${locality}</div>
-        ${province}${this.#renderSendSection()}${note}`;
-    return html`${identifierType}${identifierCountry}${taxId}${legalName}${address}${postalCode}${locality}${province}${country}${this.#renderSend()}${note}`;
+    return html`${taxId}${identifierType}${identifierCountry}${legalName}${country}${address}
+      <div class="pair">${postalCode}${locality}</div>
+      ${province}${this.#renderSendSection()}${note}`;
   }
 }
 

@@ -291,7 +291,7 @@ import {
 } from "./state/deferred-close.js";
 import "./widgets/presented-pay-dialog.js";
 import type { PresentedPayDetail, TillPresentedPayDialog } from "./widgets/presented-pay-dialog.js";
-import type { InvoiceRecipientDetail } from "./widgets/invoice-details-host.js";
+import type { InvoiceRecipientDetail } from "./widgets/invoice-details-screen.js";
 import type { RememberedAddress } from "./widgets/invoice-details-fields.js";
 import { invoiceRefusalOf, renderInvoiceDetails } from "./screens/invoice-details-view.js";
 import "./widgets/make-now.js";

@@ -6,15 +6,12 @@ import type {
   AddressLookupResult,
   WtAddressLookup,
 } from "@waitron/ui/src/components/wt-address-lookup.js";
-import { cleanupWidgets, mountWidget, resetPage } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, panelBackButton, resetPage } from "./test-helpers.js";
 import { TillApi } from "../api/client.js";
 import { setLocale } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
-import "./invoice-recipient-dialog.js";
-import type {
-  InvoiceRecipientDetail,
-  TillInvoiceRecipientDialog,
-} from "./invoice-recipient-dialog.js";
+import "./invoice-details-screen.js";
+import type { InvoiceRecipientDetail, TillInvoiceDetailsScreen } from "./invoice-details-screen.js";
 
 beforeEach(() => setLocale("en"));
 afterEach(() => {
@@ -35,10 +32,10 @@ const provider: AddressLookupProvider = {
   resolve: async () => MADRID,
 };
 
-type Dialog = TillInvoiceRecipientDialog & { addressProvider?: AddressLookupProvider };
+type Dialog = TillInvoiceDetailsScreen & { addressProvider?: AddressLookupProvider };
 
 async function mountDialog(props: Partial<Dialog> = { addressProvider: provider }) {
-  const { el } = await mountWidget<Dialog>("till-invoice-recipient-dialog", props);
+  const { el } = await mountWidget<Dialog>("till-invoice-details-screen", props);
   return el;
 }
 
@@ -104,7 +101,7 @@ function deferredProvider() {
   return { resolving, answers };
 }
 
-describe("the invoice recipient dialog's address search", () => {
+describe("the full invoice's address search", () => {
   it("keeps suggestions off if a Spanish availability answer arrives in another country", async () => {
     let answer!: (reply: { available: boolean }) => void;
     const availability = new Promise<{ available: boolean }>((resolve) => {
@@ -230,7 +227,7 @@ describe("the invoice recipient dialog's address search", () => {
     expect(lookup(el)!.getBoundingClientRect().height).toBeGreaterThan(0);
   });
 
-  it("Escape closes an open list and leaves the dialog open", async () => {
+  it("Escape closes an open list and leaves the screen open", async () => {
     const el = await mountDialog();
     let cancelled = false;
     el.addEventListener("invoice-recipient-cancel", () => (cancelled = true));
@@ -507,11 +504,11 @@ describe("the invoice recipient dialog's address search", () => {
     expect(value(el, "address")).toBe("Calle Mayor");
   });
 
-  it("ignores a chosen address once the dialog has closed", async () => {
-    const el = await mountDialog();
+  it("ignores a chosen address once the screen has closed", async () => {
+    const el = await mountDialog({ addressProvider: provider, backLabel: "Table 4" });
     let cancelled = false;
     el.addEventListener("invoice-recipient-cancel", () => (cancelled = true));
-    q(el, "wt-button[slot=cancel]")!.click();
+    panelBackButton(q(el, "wt-top-bar")!).click();
     await vi.waitFor(() => expect(cancelled).toBe(true));
     await choose(el, MADRID);
     expect(value(el, "address")).toBe("");

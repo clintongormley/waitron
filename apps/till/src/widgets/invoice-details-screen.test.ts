@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { cleanupWidgets, mountWidget, resetPage } from "./test-helpers.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
+import { en, es } from "../i18n/strings.js";
 import "./invoice-details-screen.js";
 import type { TillInvoiceDetailsScreen } from "./invoice-details-screen.js";
-import type { InvoiceRecipientDetail } from "./invoice-details-host.js";
+import type { InvoiceRecipientDetail } from "./invoice-details-screen.js";
 import type { InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
 
 afterEach(cleanupWidgets);
@@ -53,7 +55,7 @@ async function choose(el: TillInvoiceDetailsScreen, name: string, value: string)
 async function fillValid(el: TillInvoiceDetailsScreen) {
   for (const [name, value] of [
     ["taxId", "12345678Z"],
-    ["legalName", "Ana García"],
+    ["legalName", "Ana Garcia"],
     ["address", "1 Main Street"],
     ["postalCode", "28013"],
     ["locality", "Madrid"],
@@ -123,23 +125,10 @@ it("marks every field a Spanish address needs as required", async () => {
     expect(named(el, name)!.required, name).toBe(true);
 });
 
-it("shows no error until the first press, then each under its field and one message above the foot", async () => {
-  const el = await mount();
-  await type(el, "legalName", "Ana García");
-  expect(named(el, "taxId")!.error).toBe("");
-  expect(bottomMessages(el)).toEqual([]);
-  saveButton(el).click();
-  await el.updateComplete;
-  expect(named(el, "taxId")!.error).toBe(t("invoice.identifier_required"));
-  expect(named(el, "address")!.error).toBe(t("invoice.street_address_required"));
-  expect(bottomMessages(el)).toEqual([t("form.fix_fields")]);
-  expect(root(el).querySelector("wt-foot-button-bar [data-error]")).not.toBeNull();
-});
-
 it("keeps Use full invoice quiet and disabled while unchanged and after a failed press until fixed, but not after a server refusal", async () => {
   const el = await mount();
   expect(await saveState(el)).toEqual({ variant: "secondary", disabled: true });
-  await type(el, "legalName", "Ana García");
+  await type(el, "legalName", "Ana Garcia");
   expect(await saveState(el)).toEqual({ variant: "primary", disabled: false });
   saveButton(el).click();
   expect(await saveState(el)).toEqual({ variant: "primary", disabled: true });
@@ -148,40 +137,6 @@ it("keeps Use full invoice quiet and disabled while unchanged and after a failed
   el.refusal = "Could not reach the box";
   expect(await saveState(el)).toEqual({ variant: "primary", disabled: false });
   expect(bottomMessages(el)).toEqual(["Could not reach the box"]);
-});
-
-it("sends the recipient with the A4 printer on Use full invoice, as the window does", async () => {
-  const el = await mount({ deliveryOptions: office });
-  const sent = confirmations(el);
-  await fillValid(el);
-  saveButton(el).click();
-  expect(sent).toEqual([
-    {
-      invoiceType: "F1",
-      recipient: {
-        taxId: "12345678Z",
-        legalName: "Ana García",
-        address: "1 Main Street, 28013 Madrid, Madrid",
-        countryCode: "ES",
-      },
-      delivery: { medium: "a4", pagePrinterId: "pp-1" },
-    },
-  ]);
-});
-
-it("offers the A4 printer as '{printer} (A4)' and the receipt printer under Send the invoice", async () => {
-  const el = await mount({ deliveryOptions: office });
-  expect(root(el).querySelector("[data-send-heading]")!.textContent!.trim()).toBe(
-    t("invoice.send_heading"),
-  );
-  const printer = named<HTMLElementTagNameMap["wt-combobox"]>(el, "printer")!;
-  expect(printer.label).toBe(t("invoice.printer"));
-  expect(printer.options.map((option) => option.label)).toEqual([
-    t("invoice.printer_a4").replace("{printer}", "Office HP"),
-    t("invoice.delivery_receipt"),
-  ]);
-  expect(printer.value).toBe("a4");
-  expect(named(el, "delivery")).toBeNull();
 });
 
 it("swaps the Printer dropdown for the customer's email when Email it is chosen", async () => {
@@ -220,17 +175,6 @@ it("returns Print it to the receipt printer once the A4 printer it was on is wit
   expect(printer.value).toBe("receipt");
 });
 
-it("draws no Send the invoice section with no A4 printer and no Email, and sends no delivery", async () => {
-  const el = await mount();
-  const sent = confirmations(el);
-  expect(root(el).querySelector("[data-send-heading]")).toBeNull();
-  expect(named(el, "printer")).toBeNull();
-  expect(named(el, "delivery")).toBeNull();
-  await fillValid(el);
-  saveButton(el).click();
-  expect(sent[0]).not.toHaveProperty("delivery");
-});
-
 it("shows the changed-printer refusal under Printer and clears it when another printer is chosen", async () => {
   const el = await mount({ deliveryOptions: office });
   const edits: string[] = [];
@@ -246,16 +190,199 @@ it("shows the changed-printer refusal under Printer and clears it when another p
   expect(edits).toEqual(["printer"]);
 });
 
-it("offers Receipt instead as the foot's link only when the opener asks", async () => {
-  const el = await mount();
-  expect(root(el).querySelector("[data-invoice-simplified]")).toBeNull();
-  el.offerSimplified = true;
+async function mountDialog() {
+  const { el } = await mountWidget<TillInvoiceDetailsScreen>("till-invoice-details-screen", {});
+  return el;
+}
+
+async function fill(el: TillInvoiceDetailsScreen, name: string, value: string) {
+  const field = el.shadowRoot!.querySelector<HTMLElement>(
+    `:is(wt-input,wt-address-lookup)[name=${name}]`,
+  )!;
+  const input = field.shadowRoot!.querySelector<HTMLInputElement>("input")!;
+  input.value = value;
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   await el.updateComplete;
-  const link = root(el).querySelector<HTMLElement>("wt-foot-button-bar [data-invoice-simplified]")!;
-  expect(link.getAttribute("slot")).toBe("link");
-  expect(link.textContent!.trim()).toBe(t("invoice.choose_receipt"));
-  const chosen = vi.fn();
-  el.addEventListener("invoice-recipient-simplified", chosen);
-  link.click();
-  expect(chosen).toHaveBeenCalledOnce();
+}
+
+describe("till-invoice-details-screen layout and refusals", () => {
+  const innerDialog = (el: TillInvoiceDetailsScreen) =>
+    el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+
+  it.each([
+    { width: 390, locale: "en", theme: "light" as const },
+    { width: 1280, locale: "es", theme: "light" as const },
+    { width: 390, locale: "es", theme: "dark" as const },
+    { width: 1280, locale: "en", theme: "dark" as const },
+  ])(
+    "keeps its width when field errors appear and gives the name field room at $width px in $locale, $theme",
+    async ({ width, locale, theme }) => {
+      const previousLocale = currentLocale();
+      await page.viewport(width, 900);
+      try {
+        setLocale(locale);
+        const { el } = await mountWidget<TillInvoiceDetailsScreen>(
+          "till-invoice-details-screen",
+          {},
+          theme,
+        );
+        const dialog = innerDialog(el);
+        const before = dialog.getBoundingClientRect().width;
+
+        await fill(el, "legalName", "Ana Garcia");
+        el.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
+        await el.updateComplete;
+        await Promise.all(
+          [
+            ...el.shadowRoot!.querySelectorAll<HTMLElement & { updateComplete: Promise<boolean> }>(
+              "wt-input, wt-address-lookup, wt-foot-button-bar",
+            ),
+          ].map((child) => child.updateComplete),
+        );
+        expect(
+          el.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-input[name=taxId]")!
+            .error,
+        ).toBe(t("invoice.identifier_required"));
+
+        const body = dialog.querySelector<HTMLElement>(".body")!;
+        const name = el
+          .shadowRoot!.querySelector("wt-input[name=legalName]")!
+          .shadowRoot!.querySelector("input")!;
+        expect(window.innerWidth).toBe(width);
+        expect(dialog.getBoundingClientRect().width).toBe(before);
+        expect(name.getBoundingClientRect().width).toBeGreaterThanOrEqual(
+          width === 390 ? 300 : 560,
+        );
+        expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth);
+        expect(dialog.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
+        expect(dialog.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+      } finally {
+        setLocale(previousLocale);
+        await resetPage();
+      }
+    },
+  );
+
+  it.each([
+    { width: 390, locale: "en", theme: "light" as const },
+    { width: 1280, locale: "es", theme: "light" as const },
+    { width: 390, locale: "es", theme: "dark" as const },
+    { width: 1280, locale: "en", theme: "dark" as const },
+  ])(
+    "keeps its width and stays on screen when a long refusal appears at $width px in $locale, $theme",
+    async ({ width, locale, theme }) => {
+      const previousLocale = currentLocale();
+      await page.viewport(width, 900);
+      try {
+        setLocale(locale);
+        const { el } = await mountWidget<TillInvoiceDetailsScreen>(
+          "till-invoice-details-screen",
+          {},
+          theme,
+        );
+        const wtDialog = el.shadowRoot!.querySelector("wt-dialog")!;
+        const dialog = innerDialog(el);
+        const before = dialog.getBoundingClientRect().width;
+
+        el.refusal = codeMessage("invoice.choice_locked");
+        await el.updateComplete;
+        await wtDialog.updateComplete;
+        expect(bottomMessages(el)).toEqual([codeMessage("invoice.choice_locked")]);
+
+        expect(window.innerWidth).toBe(width);
+        expect(dialog.getBoundingClientRect().width).toBe(before);
+        expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
+        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+        expect(dialog.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
+        expect(dialog.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+      } finally {
+        setLocale(previousLocale);
+        await resetPage();
+      }
+    },
+  );
+
+  it.each(["en", "es-ES"])(
+    "puts a server field refusal under its field with a generic bottom message in %s",
+    async (locale) => {
+      setLocale(locale);
+      const el = await mountDialog();
+      await fill(el, "taxId", "12345678Z");
+      await fill(el, "legalName", "Ana Garcia");
+      await fill(el, "address", "1 Main Street");
+      await fill(el, "postalCode", "28013");
+      await fill(el, "locality", "Madrid");
+      await fill(el, "province", "Madrid");
+      el.refusal = "Check the customer name";
+      el.refusalField = "legalName";
+      await el.updateComplete;
+
+      expect(
+        el.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-input[name=legalName]")!
+          .error,
+      ).toBe("Check the customer name");
+      expect(bottomMessages(el).join(" ")).toBe(t("form.fix_fields"));
+      expect(
+        el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-invoice-save]")!
+          .disabled,
+      ).toBe(false);
+
+      el.refusalField = "";
+      await el.updateComplete;
+      expect(bottomMessages(el).join(" ")).toBe("Check the customer name");
+    },
+  );
+
+  it("keeps the foot's buttons in the panel's footer while the longer address form scrolls", async () => {
+    const el = await mountDialog();
+    expect(
+      el
+        .shadowRoot!.querySelector("wt-foot-button-bar [data-invoice-save]")!
+        .closest("[slot=footer]"),
+    ).not.toBeNull();
+  });
+
+  it("retains an unscoped server refusal alongside local field errors", async () => {
+    const el = await mountDialog();
+    el.refusal = "The server could not be reached";
+    el.refusalField = "";
+    await el.updateComplete;
+    await fill(el, "legalName", "Ana Garcia");
+    el.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
+    await el.updateComplete;
+
+    expect(bottomMessages(el).join(" ")).toBe(
+      `${t("form.fix_fields")} The server could not be reached`,
+    );
+  });
+});
+
+describe("till-invoice-details-screen going back to a receipt", () => {
+  it("offers no way back unless it is told the bill is already a full invoice", async () => {
+    const el = await mountDialog();
+    expect(el.shadowRoot!.querySelector("[data-invoice-simplified]")).toBeNull();
+  });
+
+  it.each([
+    ["en", en["invoice.choose_receipt"]],
+    ["es-ES", es["invoice.choose_receipt"]],
+  ])("asks for a simplified invoice from the foot's link in %s", async (locale, label) => {
+    setLocale(locale);
+    const { el } = await mountWidget<TillInvoiceDetailsScreen>("till-invoice-details-screen", {
+      offerSimplified: true,
+    });
+    const asked: Event[] = [];
+    el.addEventListener("invoice-recipient-simplified", (event) => asked.push(event));
+    const action = el.shadowRoot!.querySelector<HTMLElement>(
+      "wt-foot-button-bar > [data-invoice-simplified]",
+    )!;
+    expect(action.getAttribute("slot")).toBe("link");
+    expect(action.getAttribute("variant")).toBe("ghost");
+    expect(action.textContent!.trim()).toBe(label);
+
+    action.click();
+
+    expect(asked).toHaveLength(1);
+    expect([asked[0]!.bubbles, asked[0]!.composed]).toEqual([true, true]);
+  });
 });

@@ -2,15 +2,12 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController } from "@waitron/ui";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, panelBackButton } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
-import "./invoice-recipient-dialog.js";
+import "./invoice-details-screen.js";
 import type { InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
-import type {
-  InvoiceRecipientDetail,
-  RememberedAddress,
-  TillInvoiceRecipientDialog,
-} from "./invoice-recipient-dialog.js";
+import type { RememberedAddress } from "./invoice-details-fields.js";
+import type { InvoiceRecipientDetail, TillInvoiceDetailsScreen } from "./invoice-details-screen.js";
 
 const passport: InvoiceRecipientDetail["recipient"] = {
   taxId: "X1234567",
@@ -37,7 +34,8 @@ class SavedRecipientApp extends LitElement {
   closes = 0;
   submitted: InvoiceRecipientDetail[] = [];
   override render() {
-    return html`<till-invoice-recipient-dialog
+    return html`<till-invoice-details-screen
+        .backLabel=${"Table 4"}
         .deliveryOptions=${this.options}
         .savedDelivery=${this.saved}
         .staged=${this.staged}
@@ -46,9 +44,9 @@ class SavedRecipientApp extends LitElement {
         @invoice-recipient-cancel=${() => this.closes++}
         @invoice-recipient-confirm=${(event: CustomEvent<InvoiceRecipientDetail>) => {
           this.submitted.push(event.detail);
-          this.confirmed.push((event.currentTarget as TillInvoiceRecipientDialog).confirmedAddress);
+          this.confirmed.push((event.currentTarget as TillInvoiceDetailsScreen).confirmedAddress);
         }}
-      ></till-invoice-recipient-dialog
+      ></till-invoice-details-screen
       >${this.leave.render({ heading: t("unsaved.heading"), message: t("unsaved.message"), keepLabel: t("unsaved.keep"), discardLabel: t("unsaved.discard") })}`;
   }
 }
@@ -58,17 +56,17 @@ afterEach(cleanupWidgets);
 
 async function mount(props: Partial<SavedRecipientApp> = {}) {
   const { el: app } = await mountWidget<SavedRecipientApp>("recipient-saved-test-app", props);
-  const form = app.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+  const form = app.shadowRoot!.querySelector("till-invoice-details-screen")!;
   await form.updateComplete;
   await form.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
   return { app, form };
 }
-function control(form: TillInvoiceRecipientDialog, name: string) {
+function control(form: TillInvoiceDetailsScreen, name: string) {
   return form.shadowRoot!.querySelector<
     HTMLElementTagNameMap["wt-input"] | HTMLElementTagNameMap["wt-combobox"]
   >(`[name=${name}]`)!;
 }
-function values(form: TillInvoiceRecipientDialog) {
+function values(form: TillInvoiceDetailsScreen) {
   return Object.fromEntries(
     [
       "identifierType",
@@ -80,20 +78,20 @@ function values(form: TillInvoiceRecipientDialog) {
       "locality",
       "province",
       "countryCode",
-      "delivery",
+      "printer",
     ].map((name) => [name, control(form, name)?.value]),
   );
 }
-function saveButton(form: TillInvoiceRecipientDialog) {
+function saveButton(form: TillInvoiceDetailsScreen) {
   return form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-invoice-save]")!;
 }
-async function saveState(form: TillInvoiceRecipientDialog) {
+async function saveState(form: TillInvoiceDetailsScreen) {
   await form.updateComplete;
   const save = saveButton(form);
   await save.updateComplete;
   return { variant: save.variant, disabled: save.disabled };
 }
-async function fill(form: TillInvoiceRecipientDialog, name: string, value: string) {
+async function fill(form: TillInvoiceDetailsScreen, name: string, value: string) {
   const field = control(form, name) as HTMLElementTagNameMap["wt-input"];
   await field.updateComplete;
   const input = field.shadowRoot!.querySelector<HTMLInputElement>("input")!;
@@ -118,7 +116,7 @@ it("opens with every field of the saved recipient and its delivery filled in", a
     locality: "Madrid",
     province: "Madrid",
     countryCode: "ES",
-    delivery: "a4",
+    printer: "a4",
   });
 });
 
@@ -153,13 +151,13 @@ const savedFields = {
 
 it("opens a staged invoice with a saved recipient and no saved delivery on receipt paper, quiet", async () => {
   const { form } = await mount({ staged: true, saved: undefined });
-  expect(values(form)).toEqual({ ...savedFields, delivery: "receipt" });
+  expect(values(form)).toEqual({ ...savedFields, printer: "receipt" });
   expect(await saveState(form)).toEqual({ variant: "secondary", disabled: true });
 });
 
 it("opens an unstaged invoice with a saved recipient and no saved delivery on A4, quiet", async () => {
   const { form } = await mount({ staged: false, saved: undefined });
-  expect(values(form)).toEqual({ ...savedFields, delivery: "a4" });
+  expect(values(form)).toEqual({ ...savedFields, printer: "a4" });
   expect(await saveState(form)).toEqual({ variant: "secondary", disabled: true });
 });
 
@@ -184,10 +182,10 @@ it("sends the edited recipient, with the rest of the saved one unchanged, on Use
   ]);
 });
 
-it("closes on Cancel without asking about unsaved changes when nothing changed", async () => {
+it("closes on Back without asking about unsaved changes when nothing changed", async () => {
   const { app, form } = await mount();
   expect(unload()).toBe(false);
-  form.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
+  panelBackButton(form.shadowRoot!.querySelector<HTMLElement>("wt-top-bar")!).click();
   await expect.poll(() => app.closes).toBe(1);
   expect(app.submitted).toEqual([]);
   await app.updateComplete;

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { es } from "../i18n/strings.js";
 import "./invoice-details-fields.js";
 import type { TillInvoiceDetailsFields } from "./invoice-details-fields.js";
 
@@ -64,7 +65,7 @@ it.each([
 ] as const)("check() returns the recipient and the send choice for %s", async (choice, send) => {
   const el = await mount();
   await fill(el);
-  await edit(el, "delivery", choice);
+  await edit(el, choice === "email" ? "delivery" : "printer", choice);
   if (choice === "email") await edit(el, "email", "ana@example.com");
   expect(el.check()).toEqual({
     recipient: {
@@ -110,7 +111,7 @@ it("returns an unconfirmed saved choice as saved until another is chosen", async
   const el = await mount({ unconfirmedLabel: "Saved choice: email", send: { by: "saved" } });
   await fill(el);
   expect(el.check()?.send).toEqual({ by: "saved" });
-  await edit(el, "delivery", "office");
+  await edit(el, "printer", "office");
   expect(el.check()?.send).toEqual({ by: "print", printer: "office" });
 });
 
@@ -180,4 +181,41 @@ it("counts a change until commit() takes the checked values as the starting poin
   expect(complete()).toBe(true);
   expect(el.changed).toBe(false);
   expect(changes).toHaveReturnedWith(false);
+});
+
+it.each([
+  ["en", "Customer city"],
+  ["es-ES", es["invoice.locality"]],
+] as const)("labels the town field as the city in %s", async (locale, label) => {
+  const previousLocale = currentLocale();
+  try {
+    setLocale(locale);
+    const el = await mount();
+    expect(
+      el.querySelector<HTMLElement & { label: string }>("wt-input[name=locality]")!.label,
+    ).toBe(label);
+  } finally {
+    setLocale(previousLocale);
+  }
+});
+
+it("shows Spain in the selected language", async () => {
+  const el = await mount();
+  const country = el.querySelector<HTMLElement & { value: string }>(
+    "wt-combobox[name=countryCode]",
+  )!;
+  expect(country.value).toBe("ES");
+  expect(
+    (country as HTMLElementTagNameMap["wt-combobox"]).options.find((o) => o.value === "ES")?.label,
+  ).toBe("Spain");
+});
+
+it("turns off autocorrect, the capital first letter and spellcheck on the tax number", async () => {
+  const el = await mount();
+  const field = el.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=taxId]")!;
+  await field.updateComplete;
+  const input = field.shadowRoot!.querySelector("input")!;
+  expect(
+    ["autocapitalize", "autocorrect", "spellcheck"].map((name) => input.getAttribute(name)),
+  ).toEqual(["none", "off", "false"]);
 });
