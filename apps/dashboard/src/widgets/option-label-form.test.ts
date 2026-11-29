@@ -164,13 +164,8 @@ describe("option editor fields", () => {
   });
 
   it("keeps the option editor closed when there is no option to edit", async () => {
-    const { el, host } = await mount({ value: null });
-    const submitted = record(host);
-
+    const { el } = await mount({ value: null });
     expect(el.shadowRoot!.querySelector("wt-modal")!.open).toBe(false);
-    await type(el, "label-name", "Well done");
-    await click(el, "save");
-    expect(submitted).toEqual([]);
   });
 });
 

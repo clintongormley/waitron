@@ -67,7 +67,6 @@ export class OptionLabelForm extends LitElement {
   @property({ type: Boolean }) open = false;
   @property({ attribute: false }) draftParent?: object;
   @property({ type: Boolean }) busy = false;
-  /** The option to edit; null adds a new one. */
   @property({ attribute: false }) value: DraftLabel | null = null;
   @property({ attribute: false }) languages: ContentLanguages = {
     defaultLanguage: "en",

@@ -207,8 +207,10 @@ test("a loading replacement keeps following its new headings without revealing a
   await el.updateComplete;
   expect(part(el, "thead")).not.toBe(before);
   await frames();
+  const beforeResize = headHeight(el);
   el.style.setProperty("--wt-tap-min", "80px");
   await frames();
+  expect(headHeight(el)).not.toBe(beforeResize);
   expect(part(el, ".scroll").style.scrollPaddingBlockStart).toBe(headHeight(el));
 });
 
