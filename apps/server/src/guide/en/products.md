@@ -115,8 +115,8 @@ The two fall back separately. Filling in a customer-facing name does not change 
 sees, and filling in a prep station name does not change what the diner reads. While either name is
 blank, its field shows the name that will be used instead.
 
-You can also add a customer-facing description, under **On the menu**, and a photo, which sits
-beside the name.
+Under **On the menu**, write a customer-facing description. You can use more than two lines.
+You can also add a photo beside the name.
 
 ## Give the product a main category {#category}
 

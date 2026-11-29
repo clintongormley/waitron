@@ -168,9 +168,9 @@ test("renders its label", async () => {
   expect(el.shadowRoot!.querySelector("label")?.textContent?.trim()).toBe("Weight");
 });
 
-test("its value has a 16px minimum and its floated label stays small", async () => {
+test("its value uses the body size and its floated label stays small", async () => {
   const el = await mount('<wt-input label="Weight" value="1.25"></wt-input>');
-  expect(getComputedStyle(el.shadowRoot!.querySelector("input")!).fontSize).toBe("16px");
+  expect(getComputedStyle(el.shadowRoot!.querySelector("input")!).fontSize).toBe("14px");
   expect(getComputedStyle(el.shadowRoot!.querySelector("label")!).fontSize).toBe("12px");
 });
 
@@ -672,10 +672,12 @@ test("a disabled field paints its own paler fill, a dashed line and muted text, 
   host.style.setProperty("--wt-opacity-disabled", "0.3");
   host.style.setProperty("--wt-color-field-fill-disabled", "rgb(21, 22, 23)");
   host.style.setProperty("--wt-color-text-muted", "rgb(24, 25, 26)");
+  host.style.setProperty("--wt-color-field-underline", "rgb(7, 7, 7)");
   const { field, input } = parts(el);
   expect(field.hasAttribute("data-disabled")).toBe(true);
   expect(getComputedStyle(field).backgroundColor).toBe("rgb(21, 22, 23)");
   expect(getComputedStyle(field, "::after").borderBottomStyle).toBe("dashed");
+  expect(getComputedStyle(field, "::after").borderBottomColor).toBe("rgb(7, 7, 7)");
   expect(getComputedStyle(field).boxShadow).toBe("none");
   expect(getComputedStyle(input).color).toBe("rgb(24, 25, 26)");
   expect(getComputedStyle(input).opacity).toBe("1");
@@ -747,13 +749,13 @@ test("the placeholder paints from the muted-text token", async () => {
 });
 
 for (const type of ["text", "password"]) {
-  test(`an empty ${type} field's resting label keeps the body size while typed text has a minimum`, async () => {
+  test(`an empty ${type} field's resting label and typed text follow the body size`, async () => {
     const el = await mount(`<wt-input label="Name" type="${type}"></wt-input>`);
     const { field, label, input } = parts(el);
     expect(field.getAttribute("data-label")).toBe("rest");
     expect(getComputedStyle(label).fontSize).toBe("14px");
     host.style.setProperty("--wt-font-size-md", "15px");
-    expect(getComputedStyle(input).fontSize).toBe("16px");
+    expect(getComputedStyle(input).fontSize).toBe("15px");
     expect(getComputedStyle(label).fontSize).toBe("15px");
   });
 }
@@ -823,9 +825,9 @@ test("a focused input keeps its focus marking regardless of a dropdown-only stat
   expect(getComputedStyle(label).color).toBe("rgb(4, 5, 6)");
 });
 
-test("a field at rest draws its bottom line from the field-line token at the resting width", async () => {
+test("a field at rest draws its bottom line from the field-underline token at the resting width", async () => {
   const el = await mount('<wt-input label="Name"></wt-input>');
-  host.style.setProperty("--wt-color-field-line", "rgb(7, 7, 7)");
+  host.style.setProperty("--wt-color-field-underline", "rgb(7, 7, 7)");
   host.style.setProperty("--wt-field-line-width", "1px");
   host.style.setProperty("--wt-color-field-fill", "rgb(8, 8, 8)");
   const { field } = parts(el);
@@ -912,6 +914,7 @@ test.each([
 
 test("the value paints from the field-value token", async () => {
   const el = await mount('<wt-input label="Name" value="Ann"></wt-input>');
+  host.style.setProperty("--wt-color-text", "rgb(41, 42, 43)");
   host.style.setProperty("--wt-color-field-value", "rgb(31, 32, 33)");
   expect(getComputedStyle(parts(el).input).color).toBe("rgb(31, 32, 33)");
 });
@@ -1059,7 +1062,7 @@ test("a read-only field paints the editable field's fill, line and value colour,
   const el = await mount('<wt-input label="Email" value="ann@example.com" readonly></wt-input>');
   host.style.setProperty("--wt-color-field-fill", "rgb(8, 8, 8)");
   host.style.setProperty("--wt-color-field-fill-disabled", "rgb(21, 22, 23)");
-  host.style.setProperty("--wt-color-field-line", "rgb(7, 7, 7)");
+  host.style.setProperty("--wt-color-field-underline", "rgb(7, 7, 7)");
   host.style.setProperty("--wt-field-line-width", "1px");
   host.style.setProperty("--wt-color-field-value", "rgb(31, 32, 33)");
   host.style.setProperty("--wt-color-text-muted", "rgb(24, 25, 26)");
@@ -1148,14 +1151,14 @@ test("a time input applies quarter-hour steps to the native control and clears t
   expect(input.validity.stepMismatch).toBe(false);
 });
 
-test("typed text has a scalable minimum and respects larger inherited text", async () => {
+test("typed text scales with the body and respects larger inherited text", async () => {
   const rootStyle = document.documentElement.getAttribute("style");
   try {
     const el = await mount('<wt-input label="Value"></wt-input>');
     const control = el.shadowRoot!.querySelector("input")!;
-    expect(getComputedStyle(control).fontSize).toBe("16px");
+    expect(getComputedStyle(control).fontSize).toBe("14px");
     document.documentElement.style.fontSize = "32px";
-    expect(getComputedStyle(control).fontSize).toBe("32px");
+    expect(getComputedStyle(control).fontSize).toBe("28px");
     host.style.setProperty("--wt-font-size-md", "2rem");
     expect(getComputedStyle(control).fontSize).toBe("64px");
     el.style.fontSize = "72px";
@@ -1527,6 +1530,7 @@ test.each(["light", "dark"])(
   async (theme) => {
     const el = await mount(OUTLINED_SEARCH);
     host.setAttribute("data-theme", theme);
+    host.style.setProperty("--wt-color-field-value", "rgb(31, 32, 33)");
     const { field, input } = parts(el);
     el.focus();
     await userEvent.keyboard("80.52");

@@ -41,6 +41,7 @@ const entries = Object.entries(GUIDE_PAGE_TOKENS);
 it("each colour the guide page copies matches the token, light and dark", () => {
   const copies = entries.filter(([, value]) => typeof value !== "string");
   expect(copies.length).toBeGreaterThan(0);
+  expect(GUIDE_PAGE_TOKENS).toHaveProperty("--wt-color-field-underline");
   for (const [name, value] of copies) {
     const [lightCopy, darkCopy] = value as readonly [string, string];
     expect(declared(light, name), `${name}, light`).toEqual([lightCopy]);
@@ -53,6 +54,7 @@ it("each colour the guide page copies matches the token, light and dark", () => 
 it("each size the guide page copies matches the token", () => {
   const copies = entries.filter(([, value]) => typeof value === "string");
   expect(copies.length).toBeGreaterThan(0);
+  expect(GUIDE_PAGE_TOKENS).toHaveProperty("--wt-field-text-font-size-fine");
   for (const [name, value] of copies) {
     expect(declared(structure, name), name).toEqual([value]);
   }

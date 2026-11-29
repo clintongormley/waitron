@@ -31,15 +31,28 @@ export class WtTextarea extends LitElement {
       }
 
       .field:not([data-compact]) .field-control {
-        padding-top: 0;
-        min-height: max(
-          var(--wt-tap-min),
-          calc(var(--wt-field-height) - var(--wt-space-3) - var(--wt-font-size-sm))
+        --textarea-field-min: calc(
+          var(--wt-field-height) - var(--wt-space-3) - var(--wt-font-size-sm)
         );
+        --textarea-block-padding: var(--wt-space-2);
+        padding-top: 0;
+        min-height: max(var(--wt-tap-min), var(--textarea-field-min));
       }
 
       .field-control {
         resize: vertical;
+      }
+
+      @supports (field-sizing: content) {
+        :host([autogrow]) .field-control {
+          field-sizing: content;
+          resize: none;
+          min-height: max(
+            var(--wt-tap-min),
+            var(--textarea-field-min, 0px),
+            calc(var(--textarea-rows) * 1lh + var(--textarea-block-padding, 2 * var(--wt-space-2)))
+          );
+        }
       }
 
       .field .inherit-cue {
@@ -58,6 +71,7 @@ export class WtTextarea extends LitElement {
   @property() label = "";
   @property() name = "";
   @property({ type: Number }) rows = 3;
+  @property({ type: Boolean, reflect: true }) autogrow = false;
   @property({ type: Number }) maxlength?: number;
   @property() placeholder = "";
   @property({ attribute: false }) inherited?: InheritedFieldValue;
@@ -124,6 +138,11 @@ export class WtTextarea extends LitElement {
             id=${id}
             name=${this.name || nothing}
             rows=${this.rows}
+            style=${
+              this.autogrow
+                ? `--textarea-rows: ${Number.isInteger(this.rows) && this.rows > 0 ? this.rows : 2}`
+                : nothing
+            }
             .value=${this.value}
             placeholder=${inherited?.value ?? (this.placeholder || this.hint)}
             maxlength=${this.maxlength ?? nothing}

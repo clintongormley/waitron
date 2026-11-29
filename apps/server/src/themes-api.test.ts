@@ -235,6 +235,19 @@ describe("the custom theme routes", () => {
     expect(listed.themes[0].choices.text).toEqual(text);
   });
 
+  it("saves a custom field underline and uses it in the active theme CSS", async () => {
+    const id = await created("Green", DARK_GREEN);
+    const handSet = { light: { "field-underline": "#516e70", "field-line": "#686c78" }, dark: {} };
+    const res = await save(managerCookie, id, { theme: { ...DARK_GREEN, handSet } });
+    expect(res.status).toBe(200);
+    const listed = await (await list(managerCookie)).json();
+    expect(listed.themes[0].choices.handSet).toEqual(handSet);
+    await switched(id);
+    const { css } = await venueTheme();
+    expect(css).toContain("--wt-color-field-underline: #516e70;");
+    expect(css).toContain("--wt-color-field-line: #686c78;");
+  });
+
   it("a 10 px Small text is stored and answered with its warning", async () => {
     const id = await created("Small", LEMON);
     const theme = { ...LEMON, brandColor: null, text: { size: { sm: 10 } } };

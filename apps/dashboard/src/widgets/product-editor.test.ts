@@ -4522,6 +4522,11 @@ const descriptionFallbacks = (el: ProductEditor, locales = ["en", "es"]) =>
 
 it("hints a variant's description with its parent's only while every language is blank", async () => {
   const el = await mountBilingualVariant();
+  for (const locale of ["en", "es"]) {
+    const field = control<HTMLElementTagNameMap["wt-textarea"]>(el, `description-${locale}`);
+    expect(field.shadowRoot!.querySelector("textarea")!.rows).toBe(2);
+    expect(field.hasAttribute("autogrow")).toBe(true);
+  }
   expect(descriptionFallbacks(el)).toEqual(["Roasted in house", "Tostado en casa"]);
   await input(el, "description-en", "Served in a glass");
   expect(descriptionFallbacks(el)).toEqual(["", "Served in a glass"]);

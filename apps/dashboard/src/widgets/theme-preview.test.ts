@@ -146,7 +146,7 @@ it("each panel paints its own version of the draft", async () => {
   expect(dark.getAttribute("data-theme")).toBe("dark");
   expect(light.getAttribute("aria-hidden")).toBe("true");
   expect(primary(light)).toBe("#1e5b3a");
-  expect(primary(dark)).toBe("#437e5b");
+  expect(primary(dark)).toBe("#4a8562");
   expect(getComputedStyle(light).colorScheme).toBe("light");
   expect(getComputedStyle(dark).colorScheme).toBe("dark");
   expect(getComputedStyle(light.querySelector(".save")!).backgroundColor).toBe("rgb(30, 91, 58)");
@@ -230,7 +230,7 @@ it("the panels follow their own mode whatever the device says", async () => {
         scheme,
         mode,
         "#1e5b3a",
-        "#437e5b",
+        "#4a8562",
       ]);
       cleanupWidgets();
     }
@@ -514,7 +514,7 @@ it("each panel draws its text at the theme's sizes", async () => {
         fontSize(box.querySelector(".field-value")!),
         fontSize(box.querySelector(".field-label")!),
         fontSize(box.closest("figure")!.querySelector("h4")!),
-      ]).toEqual([textScale, mode, textScale === 100 ? "16px" : md, sm, "12px"]);
+      ]).toEqual([textScale, mode, md, sm, "12px"]);
     }
     cleanupWidgets();
   }

@@ -2759,7 +2759,7 @@ describe("colour swatches", () => {
       const chip = chipOf(el, key);
       expect(getComputedStyle(chip).position, key).toBe("static");
       expect(getComputedStyle(chip).backgroundColor, key).toBe(
-        key === "m-burger" ? "rgba(0, 0, 0, 0)" : "rgb(240, 241, 244)",
+        key === "m-burger" ? "rgba(0, 0, 0, 0)" : "rgb(237, 245, 248)",
       );
       expect(chip.hasAttribute("style"), key).toBe(false);
       expect(chip.part.contains("color-swatch"), key).toBe(true);
@@ -2909,7 +2909,7 @@ describe("colour swatches", () => {
     await toggle(el, "included-wine/wine-red");
     const sent = sentEvents(el);
     for (const [key, colour] of [
-      ["included-wine", "rgb(240, 241, 244)"],
+      ["included-wine", "rgb(237, 245, 248)"],
       ["included-wine/wine-red", "rgb(122, 31, 61)"],
       ["included-wine/wine-red/wine-rioja", "rgb(74, 42, 107)"],
     ] as const) {

@@ -166,11 +166,11 @@ describe("the read-only Look card", () => {
     setLocale("en-GB");
     const el = await mount(inUse(lucia), true);
     expect(row(el, "theme")).toBe("Bar Lucy");
-    expect(row(el, "brand")).toBe("Custom · #1e5b3a · dark screens #437e5b");
+    expect(row(el, "brand")).toBe("Custom · #1e5b3a · dark screens #4a8562");
     const chips = [...el.shadowRoot!.querySelectorAll("[data-test=saved-brand] .chip")];
     expect(chips.map((chip) => chip.getAttribute("style"))).toEqual([
       "background:#1e5b3a",
-      "background:#437e5b",
+      "background:#4a8562",
     ]);
     expect(chips.every((chip) => chip.getAttribute("aria-hidden") === "true")).toBe(true);
     expect(row(el, "background")).toBe("Tinted");
@@ -690,7 +690,7 @@ describe("editing the Look card in place", () => {
     expect(q(el, "section.settings-card")!.hasAttribute("data-editing")).toBe(false);
     expect(saveTheme).not.toHaveBeenCalled();
     expect(row(el, "theme")).toBe("Bar Lucy");
-    expect(row(el, "brand")).toBe("Custom · #1e5b3a · dark screens #437e5b");
+    expect(row(el, "brand")).toBe("Custom · #1e5b3a · dark screens #4a8562");
     expect(row(el, "background")).toBe("Tinted");
     expect(row(el, "corners")).toBe("Round");
   });
@@ -1205,7 +1205,7 @@ describe("readability warnings in the editor", () => {
     await el.updateComplete;
     expect(q(el, "section.settings-card")!.hasAttribute("data-editing")).toBe(false);
     expect(saveTheme).not.toHaveBeenCalled();
-    expect(row(el, "brand")).toBe("Custom · #1e5b3a · dark screens #437e5b");
+    expect(row(el, "brand")).toBe("Custom · #1e5b3a · dark screens #4a8562");
     expect(row(el, "background")).toBe("Tinted");
     expect(row(el, "corners")).toBe("Round");
   });
@@ -1213,7 +1213,7 @@ describe("readability warnings in the editor", () => {
   it("a saved fix shows as fixed when the editor opens", async () => {
     setLocale("en-GB");
     const { el } = await mountEditing(inUse(lucia));
-    expect(text(q(el, "[data-test=brand-fixed-dark]"))).toBe("Buttons on dark screens: #437e5b");
+    expect(text(q(el, "[data-test=brand-fixed-dark]"))).toBe("Buttons on dark screens: #4a8562");
     expect(q(el, "[data-test=brand-undo-dark]")).not.toBeNull();
     expect(q(el, "[data-test=brand-warning-dark]")).toBeNull();
     expect(button(el, "save").variant).toBe("secondary");
@@ -1231,7 +1231,7 @@ describe("readability warnings in the editor", () => {
     expect(tinted.map((w) => [w.field, w.mode])).toEqual([["brandColor", "dark"]]);
     expect(text(q(el, "[data-test=brand-fix-dark]"))).toBe(`Use ${tinted[0]!.fix} on dark screens`);
     await chooseSegment(el, "background", "Neutral");
-    expect(text(q(el, "[data-test=brand-fix-dark]"))).toBe("Use #cd423d on dark screens");
+    expect(text(q(el, "[data-test=brand-fix-dark]"))).toBe("Use #d44943 on dark screens");
   });
 
   it("Fix all shows for two fixable warnings and fixes them", async () => {

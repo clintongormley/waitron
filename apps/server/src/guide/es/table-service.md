@@ -235,8 +235,8 @@ recibes uno por un cambio que nadie de tu personal ha hecho, revisa la cuenta en
 
 ## Buscar cuenta {#find-a-bill}
 
-**Buscar cuenta** muestra las ventas terminadas, de la más reciente a la más antigua. Busca por
-número, mesa, nombre, últimas cifras de una tarjeta o un importe, como 80,52. Se abre con las ventas
+**Buscar cuenta** muestra las ventas terminadas, de la más reciente a la más antigua. Usa el campo
+de búsqueda de arriba para buscar por número, mesa, nombre, últimas cifras de una tarjeta o un importe, como 80,52. Se abre con las ventas
 de hoy: para una anterior, elige los días en el botón debajo de la búsqueda, como **Cualquier fecha** o
 **Desde / Hasta**. Los botones de al lado muestran las ventas de una persona o de un tipo, como
 las devoluciones. Encima de las ventas, una franja cuenta las cuentas de clientes que se fueron sin

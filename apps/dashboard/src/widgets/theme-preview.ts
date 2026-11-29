@@ -155,6 +155,11 @@ export class ThemePreview extends LitElement {
         text-overflow: ellipsis;
         white-space: nowrap;
       }
+      @media (pointer: fine) {
+        .field-value {
+          font-size: var(--wt-field-text-font-size-fine);
+        }
+      }
       .row {
         display: flex;
         flex-wrap: wrap;

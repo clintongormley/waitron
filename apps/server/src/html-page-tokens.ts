@@ -17,9 +17,9 @@ export const GUIDE_PAGE_TOKENS: Readonly<Record<string, readonly [string, string
   "--wt-color-primary-disabled": ["#7acae9", "#16353e"],
   "--wt-color-on-primary-disabled": ["#ffffff", "#91a9b2"],
   "--wt-color-danger": ["#b3261e", "#ff7f73"],
-  "--wt-color-field-fill": ["#f0f1f4", "#262a33"],
-  "--wt-color-field-line": ["#7d8390", "#7a8291"],
-  "--wt-color-field-value": ["#000000", "#ffffff"],
+  "--wt-color-field-fill": ["#edf5f8", "#24313a"],
+  "--wt-color-field-underline": ["#7c9097", "#647c84"],
+  "--wt-color-field-value": ["#231f20", "#eceef2"],
   "--wt-space-1": "4px",
   "--wt-space-2": "8px",
   "--wt-space-3": "12px",
@@ -40,6 +40,7 @@ export const GUIDE_PAGE_TOKENS: Readonly<Record<string, readonly [string, string
   "--wt-font-size-xl": "1.375rem",
   "--wt-font-weight-bold": "600",
   "--wt-text-control-font-size": "max(1rem, 1em, var(--wt-font-size-md))",
+  "--wt-field-text-font-size-fine": "max(1em, var(--wt-font-size-md))",
 };
 
 /**

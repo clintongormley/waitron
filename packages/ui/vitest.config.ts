@@ -137,6 +137,7 @@ const refusePopoverChunk = refuseChunk(/@oddbird[/_]popover-polyfill/);
 const refuseQrDecoderChunk = refuseChunk(/[/_]jsqr[/@.]/);
 const fallbackTests = "src/popover-fallback.test.ts";
 const touchTests = "src/icon-button.touch.test.ts";
+const fieldTextSizeTests = "src/field-text-size.test.ts";
 const scaledTests = "src/components/wt-data-table.scaled.test.ts";
 
 export default defineConfig({
@@ -176,7 +177,7 @@ export default defineConfig({
         {
           browser: "chromium",
           name: "chromium-touch",
-          include: [touchTests],
+          include: [touchTests, fieldTextSizeTests],
           provider: playwright({ contextOptions: { hasTouch: true } }),
         },
         // A screen scaling applies to the whole browser context, so the scaled test gets its own instance.

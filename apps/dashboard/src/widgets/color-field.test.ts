@@ -433,7 +433,7 @@ describe("colourValueField", () => {
       const field = codeField(el);
       await field.updateComplete;
       const input = field.shadowRoot!.querySelector("input")!;
-      expect(getComputedStyle(input).fontSize).toBe(rootSize);
+      expect(getComputedStyle(input).fontSize).toBe(rootSize === "16px" ? "14px" : "28px");
       expect(input.scrollWidth).toBeLessThanOrEqual(input.clientWidth);
     } finally {
       if (rootStyle === null) document.documentElement.removeAttribute("style");

@@ -88,10 +88,10 @@ for (const mode of MODES) {
 }
 
 // Reads the totals the tests above collect, so it holds only when every one of them ran first, in order.
-test("the one-colour sweep's totals match the reference's", () => {
+test("the one-colour sweep's totals match the field palette", () => {
   expect(single).toEqual({
-    light: { cases: 176, noWarning: 81, handWarned: 95 },
-    dark: { cases: 176, noWarning: 76, handWarned: 100 },
+    light: { cases: 184, noWarning: 85, handWarned: 99 },
+    dark: { cases: 184, noWarning: 85, handWarned: 99 },
     noFix: 0,
     unexplained: 0,
     failingAfterFixAll: 0,

@@ -60,6 +60,39 @@ test("rows sets the native rows, three by default", async () => {
   expect(parts(tall).textarea.rows).toBe(6);
 });
 
+test("an autogrowing textarea expands at a steady width and returns to its two-row minimum", async () => {
+  const growing = (await mount(
+    '<wt-textarea label="Note" rows="2" autogrow></wt-textarea>',
+  )) as HTMLElementTagNameMap["wt-textarea"];
+  const fixed = await mount('<wt-textarea label="Note" rows="2"></wt-textarea>');
+  const growingControl = parts(growing).textarea;
+  const fixedControl = parts(fixed).textarea;
+  const short = growingControl.getBoundingClientRect();
+  expect(getComputedStyle(growingControl).resize).toBe("none");
+  expect(short.height).toBe(fixedControl.getBoundingClientRect().height);
+
+  growing.inherited = { value: "First line\nSecond line\nThird line\nFourth line" };
+  await growing.updateComplete;
+  expect(growingControl.getBoundingClientRect().height).toBeGreaterThan(short.height);
+
+  for (const control of [growingControl, fixedControl]) {
+    control.value = "First line\nSecond line\nThird line\nFourth line";
+    control.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  }
+  const tall = growingControl.getBoundingClientRect();
+  expect(tall.height).toBeGreaterThan(short.height);
+  expect(tall.width).toBe(short.width);
+  expect(fixedControl.getBoundingClientRect().height).toBe(short.height);
+
+  growingControl.value = "Short note";
+  growingControl.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  expect(growingControl.getBoundingClientRect().height).toBe(short.height);
+
+  growingControl.value = "";
+  growingControl.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  expect(growingControl.getBoundingClientRect().height).toBeGreaterThan(short.height);
+});
+
 test("the field box is at least the field height tall and grows with its rows", async () => {
   const one = await mount('<wt-textarea label="Note" rows="1"></wt-textarea>');
   host.style.setProperty("--wt-field-height", "70px");
@@ -108,13 +141,13 @@ test("the value starts where a one-line field's value does", async () => {
   expect(areaTop).toBe(lineTop);
 });
 
-test("an empty textarea's resting label keeps the body size while typed text has a minimum", async () => {
+test("an empty textarea's resting label and typed text follow the body size", async () => {
   const el = await mount('<wt-textarea label="Note"></wt-textarea>');
   const { field, label, textarea } = parts(el);
   expect(field.getAttribute("data-label")).toBe("rest");
   expect(getComputedStyle(label).fontSize).toBe("14px");
   host.style.setProperty("--wt-font-size-md", "15px");
-  expect(getComputedStyle(textarea).fontSize).toBe("16px");
+  expect(getComputedStyle(textarea).fontSize).toBe("15px");
   expect(getComputedStyle(label).fontSize).toBe("15px");
 });
 
@@ -176,7 +209,7 @@ test("focusing an empty textarea floats its label and draws the focus line and l
 
 test("at rest the box paints its fill and bottom line from the field tokens, and the value from the value token", async () => {
   const el = await mount('<wt-textarea label="Note" value="x"></wt-textarea>');
-  host.style.setProperty("--wt-color-field-line", "rgb(7, 7, 7)");
+  host.style.setProperty("--wt-color-field-underline", "rgb(7, 7, 7)");
   host.style.setProperty("--wt-field-line-width", "1px");
   host.style.setProperty("--wt-color-field-fill", "rgb(8, 8, 8)");
   host.style.setProperty("--wt-color-field-value", "rgb(31, 32, 33)");
@@ -449,14 +482,14 @@ test("an error set in the same turn is found by focusFirstInvalid", async () => 
   );
 });
 
-test("typed text has a scalable minimum and respects larger inherited text", async () => {
+test("typed text scales with the body and respects larger inherited text", async () => {
   const rootStyle = document.documentElement.getAttribute("style");
   try {
     const el = await mount('<wt-textarea label="Value"></wt-textarea>');
     const control = el.shadowRoot!.querySelector("textarea")!;
-    expect(getComputedStyle(control).fontSize).toBe("16px");
+    expect(getComputedStyle(control).fontSize).toBe("14px");
     document.documentElement.style.fontSize = "32px";
-    expect(getComputedStyle(control).fontSize).toBe("32px");
+    expect(getComputedStyle(control).fontSize).toBe("28px");
     host.style.setProperty("--wt-font-size-md", "2rem");
     expect(getComputedStyle(control).fontSize).toBe("64px");
     el.style.fontSize = "72px";

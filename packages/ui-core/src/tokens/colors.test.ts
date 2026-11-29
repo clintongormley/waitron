@@ -199,6 +199,7 @@ describe.each(["light", "dark"] as const)("bar track (%s)", (theme) => {
 const FIELD_TOKENS = [
   "--wt-color-field-fill",
   "--wt-color-field-line",
+  "--wt-color-field-underline",
   "--wt-color-field-label-focus",
   "--wt-color-field-fill-disabled",
   "--wt-color-field-value",
@@ -208,6 +209,14 @@ describe.each(["light", "dark"] as const)("field tokens (%s)", (theme) => {
   test("every field token is set", () => {
     const el = mount(theme);
     for (const name of FIELD_TOKENS) expect(token(el, name), name).not.toBe("");
+  });
+
+  test("paints the default fill, resting underline and body-coloured value", () => {
+    const el = mount(theme);
+    expect(token(el, "--wt-color-field-fill")).toBe(theme === "light" ? "#edf5f8" : "#24313a");
+    expect(token(el, "--wt-color-field-underline")).toBe(theme === "light" ? "#7c9097" : "#647c84");
+    expect(token(el, "--wt-color-field-value")).toBe(token(el, "--wt-color-text"));
+    expect(token(el, "--wt-color-field-line")).toBe(theme === "light" ? "#7d8390" : "#7a8291");
   });
 
   test("the field's marks meet WCAG on the fill and around it", () => {

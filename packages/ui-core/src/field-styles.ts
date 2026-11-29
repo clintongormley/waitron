@@ -48,6 +48,11 @@ export function fieldLabel(forId: string, label: string, required: boolean): Tem
  * `.field-label` and a `.field-control`, the `.row` that sets it beside a `help` slot, and the
  * `.error` and visually hidden `.hint` paragraphs under it. See design-system.md → Forms. */
 export const fieldStyles = css`
+  @media (pointer: fine) {
+    :host {
+      --wt-text-control-font-size: var(--wt-field-text-font-size-fine);
+    }
+  }
   .field {
     position: relative;
     display: flex;
@@ -56,7 +61,7 @@ export const fieldStyles = css`
     background: var(--wt-color-field-fill);
     border-start-start-radius: var(--wt-radius-md);
     border-start-end-radius: var(--wt-radius-md);
-    box-shadow: inset 0 calc(-1 * var(--wt-field-line-width)) 0 var(--wt-color-field-line);
+    box-shadow: inset 0 calc(-1 * var(--wt-field-line-width)) 0 var(--wt-color-field-underline);
   }
   .field-label {
     position: absolute;
@@ -161,7 +166,7 @@ export const fieldStyles = css`
     position: absolute;
     inset-inline: 0;
     bottom: 0;
-    border-bottom: var(--wt-field-line-width) dashed var(--wt-color-field-line);
+    border-bottom: var(--wt-field-line-width) dashed var(--wt-color-field-underline);
     pointer-events: none;
   }
   .field[data-disabled] .field-label {

@@ -221,8 +221,8 @@ nobody in your team made, check the account straight away.
 
 ## Find a bill {#find-a-bill}
 
-**Find a bill** lists finished sales, newest first. Search by number, table, name, a card's last
-digits or an amount, such as 80.52. It opens on today's sales: for an older one, choose the days
+**Find a bill** lists finished sales, newest first. Use the search field at the top to look up a
+number, table, name, a card's last digits or an amount, such as 80.52. It opens on today's sales: for an older one, choose the days
 from the button under the search, such as **Any date** or **From / To**. The buttons beside it show one
 person's sales or one kind, such as refunds. Above the sales, a strip counts the bills guests left
 without paying and the counter orders not yet finished: tap it and choose one to open it. Refunds not

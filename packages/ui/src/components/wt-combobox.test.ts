@@ -280,7 +280,7 @@ test("meets the tap target and paints from the theme tokens", async () => {
   const { el, trigger } = await mountCombobox();
   host.style.setProperty("--wt-tap-min", "52px");
   host.style.setProperty("--wt-color-field-fill", "rgb(1, 2, 3)");
-  host.style.setProperty("--wt-color-field-line", "rgb(4, 5, 6)");
+  host.style.setProperty("--wt-color-field-underline", "rgb(4, 5, 6)");
   expect(trigger.getBoundingClientRect().height).toBeGreaterThanOrEqual(52);
   const field = el.shadowRoot!.querySelector(".field")!;
   expect(getComputedStyle(field).backgroundColor).toBe("rgb(1, 2, 3)");
@@ -1690,10 +1690,12 @@ test("a dropdown draws its labels, chosen value and placeholder at a text field'
     value: size(inputValue),
     placeholder: getComputedStyle(nativePlaceholder, "::placeholder").fontSize,
   });
-  expect(expected().restingLabel).not.toBe(expected().value);
+  expect(expected()).toMatchObject({ restingLabel: "14px", value: "14px" });
   expect(sizes()).toEqual(expected());
   host.style.setProperty("--wt-font-size-md", "17px");
-  host.style.setProperty("--wt-text-control-font-size", "19px");
+  for (const field of [filledInput!, promptedInput!, chosen, prompted]) {
+    field.style.setProperty("--wt-text-control-font-size", "19px");
+  }
   expect(expected()).toMatchObject({ restingLabel: "17px", value: "19px" });
   expect(sizes()).toEqual(expected());
 });
@@ -1726,7 +1728,7 @@ for (const scale of [100, 130] as const) {
     for (const [name, size] of Object.entries(fontSizes(scale, WAITRON_DEFAULTS)))
       host.style.setProperty(name, size);
     const { field, label, trigger, value, chevron } = fieldParts(el);
-    expect(getComputedStyle(value).fontSize).toBe(scale === 100 ? "16px" : "18px");
+    expect(getComputedStyle(value).fontSize).toBe(scale === 100 ? "14px" : "18px");
     const middle = (part: Element) => {
       const box = part.getBoundingClientRect();
       return box.top + box.height / 2;
@@ -1832,10 +1834,11 @@ test("focusing the closed trigger draws the focus line and label colour, and no 
 
 test("opening sets data-open, and with a search box the field box drops its focus marking while the list is open", async () => {
   const el = await mountWith('<wt-combobox label="Dietary tags"></wt-combobox>');
-  host.style.setProperty("--wt-color-field-line", "rgb(7, 7, 7)");
+  host.style.setProperty("--wt-color-field-underline", "rgb(7, 7, 7)");
   host.style.setProperty("--wt-color-text-muted", "rgb(8, 8, 8)");
   host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
-  const { field, label, trigger, popup } = fieldParts(el);
+  const { field, label, trigger, popup, chevron } = fieldParts(el);
+  expect(getComputedStyle(chevron).color).toBe("rgb(8, 8, 8)");
   expect(field.hasAttribute("data-open")).toBe(false);
   await userEvent.click(trigger);
   await vi.waitFor(() => expect(field.hasAttribute("data-open")).toBe(true));
@@ -4213,7 +4216,7 @@ test.each(["isComposing", "keyCode 229"] as const)(
   },
 );
 
-test("search text keeps a 16px minimum and follows doubled browser text", async () => {
+test("search text follows the body size and doubled browser text", async () => {
   const rootStyle = document.documentElement.getAttribute("style");
   try {
     const { el, trigger } = await mountCombobox(
@@ -4222,9 +4225,9 @@ test("search text keeps a 16px minimum and follows doubled browser text", async 
     trigger.click();
     await el.updateComplete;
     const control = el.shadowRoot!.querySelector("input.search")!;
-    expect(getComputedStyle(control).fontSize).toBe("16px");
+    expect(getComputedStyle(control).fontSize).toBe("14px");
     document.documentElement.style.fontSize = "32px";
-    expect(getComputedStyle(control).fontSize).toBe("32px");
+    expect(getComputedStyle(control).fontSize).toBe("28px");
     host.style.setProperty("--wt-font-size-md", "2rem");
     expect(getComputedStyle(control).fontSize).toBe("64px");
   } finally {

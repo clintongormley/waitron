@@ -327,7 +327,7 @@ describe("the Look card's Advanced section", () => {
         "wt-input[name^='handSet.']",
       ),
     ];
-    expect(fields).toHaveLength(44);
+    expect(fields).toHaveLength(46);
     expect(fields.every((field) => field.disabled)).toBe(true);
     release();
   });
@@ -791,7 +791,7 @@ describe("the dark version's own button colour", () => {
       try {
         const { el } = await mountEditing();
         const fixedLine = q(el, "[data-test=brand-fixed-dark]")!;
-        expect(words(fixedLine)).toBe("Buttons on dark screens: #437e5b");
+        expect(words(fixedLine)).toBe("Buttons on dark screens: #4a8562");
         const link = button(el, "pick-dark");
         expect(words(link)).toBe("Pick a different colour for dark screens");
         expect(fixedLine.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(
@@ -851,7 +851,7 @@ describe("the dark version's own button colour", () => {
     expect(advanced(el).draft.choices.handSet.dark.primary).toBeUndefined();
     expect(advanced(el).draft.choices.brandFix).toEqual({});
     expect(q(el, "[data-test=brand-warning-dark]")).not.toBeNull();
-    expect(words(q(el, "[data-test=brand-fix-dark]"))).toBe("Use #437e5b on dark screens");
+    expect(words(q(el, "[data-test=brand-fix-dark]"))).toBe("Use #4a8562 on dark screens");
     expect(q(el, "[data-test=dark-own]")).toBeNull();
     expect(q(el, "[data-test=pick-dark]")).not.toBeNull();
   });
@@ -884,7 +884,7 @@ describe("the dark version's own button colour", () => {
     await press(el, "hand-worked-out-dark-primary");
     expect(preview(el).theme.dark["--wt-color-primary"]).toBe("#1e5b3a");
     expect(q(el, "[data-test=brand-warning-dark]")).not.toBeNull();
-    expect(words(q(el, "[data-test=brand-fix-dark]"))).toBe("Use #437e5b on dark screens");
+    expect(words(q(el, "[data-test=brand-fix-dark]"))).toBe("Use #4a8562 on dark screens");
   });
 
   for (const [colour, link] of [

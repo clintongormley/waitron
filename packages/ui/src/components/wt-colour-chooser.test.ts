@@ -253,10 +253,12 @@ describe("the field", () => {
       floatedLabel: size(filledInput!.shadowRoot!.querySelector(".field-label")!),
       value: size(filledInput!.shadowRoot!.querySelector("input")!),
     });
-    expect(expected().restingLabel).not.toBe(expected().value);
+    expect(expected()).toMatchObject({ restingLabel: "14px", value: "14px" });
     expect(sizes()).toEqual(expected());
     host.style.setProperty("--wt-font-size-md", "17px");
-    host.style.setProperty("--wt-text-control-font-size", "19px");
+    for (const field of [filledInput!, chosen.el]) {
+      field.style.setProperty("--wt-text-control-font-size", "19px");
+    }
     expect(expected()).toMatchObject({ restingLabel: "17px", value: "19px" });
     expect(sizes()).toEqual(expected());
   });
@@ -292,7 +294,7 @@ describe("the field", () => {
         host.style.setProperty(name, size);
       const chevron = el.shadowRoot!.querySelector(".chevron")!;
       expect(getComputedStyle(trigger.querySelector(".value")!).fontSize).toBe(
-        scale === 100 ? "16px" : "18px",
+        scale === 100 ? "14px" : "18px",
       );
       expect(field.dataset.label).toBe("rest");
       const resting = field.getBoundingClientRect().height;

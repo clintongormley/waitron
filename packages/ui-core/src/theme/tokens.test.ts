@@ -33,7 +33,8 @@ describe("the token list a theme writes", () => {
       .map((name) => name.slice(PREFIX.length))
       .filter((key) => !MEANING.test(key) && key !== "scrim" && !(key in FIXED));
     expect(new Set(THEME_COLOURS)).toEqual(new Set(neutral));
-    expect(THEME_COLOURS).toHaveLength(22);
+    expect(THEME_COLOURS).toContain("field-underline");
+    expect(THEME_COLOURS).toHaveLength(23);
     expect(new Set(THEME_COLOURS).size).toBe(THEME_COLOURS.length);
   });
 
@@ -116,7 +117,7 @@ describe("the token list a theme writes", () => {
       "--wt-font-weight-bold",
     ]);
     expect(THEME_COLOURS[0]).toBe("bg");
-    expect(THEME_COLOURS[21]).toBe("stepper-button");
+    expect(THEME_COLOURS[22]).toBe("stepper-button");
   });
 
   // Weaker than its name: it reads packages/ui-core/src only, as text, so a copy in apps/ or

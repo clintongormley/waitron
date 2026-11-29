@@ -625,7 +625,7 @@ test("the number and both buttons sit in a filled field box, with its label on t
   host.style.setProperty("--wt-field-height", "70px");
   host.style.setProperty("--wt-font-size-md", "17px");
   host.style.setProperty("--wt-color-field-fill", "rgb(8, 8, 8)");
-  host.style.setProperty("--wt-color-field-line", "rgb(7, 7, 7)");
+  host.style.setProperty("--wt-color-field-underline", "rgb(7, 7, 7)");
   host.style.setProperty("--wt-field-line-width", "1px");
   host.style.setProperty("--wt-font-size-sm", "11px");
   const field = box(el);
@@ -847,7 +847,7 @@ test("a three-digit number fits between the buttons at double browser text size"
       '<wt-number-stepper label="Quantity" hide-label value="999"></wt-number-stepper>',
     );
     const input = parts(el).input;
-    expect(getComputedStyle(input).fontSize).toBe("32px");
+    expect(getComputedStyle(input).fontSize).toBe("28px");
     expect(input.scrollWidth).toBeLessThanOrEqual(input.clientWidth);
   } finally {
     if (rootStyle === null) document.documentElement.removeAttribute("style");

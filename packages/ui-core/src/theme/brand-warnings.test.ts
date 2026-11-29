@@ -33,7 +33,7 @@ describe("the brand colour's readability warning", () => {
       ["field-fill", "bg", "surface", "surface-raised", "stepper-button"].map((key) =>
         ratio(primary, theme.light[P(key)]!),
       ),
-    ).toEqual(["1.32", "1.39", "1.49", "1.49", "1.31"]);
+    ).toEqual(["1.35", "1.39", "1.49", "1.49", "1.31"]);
 
     const fixed = deriveTheme({ ...LEMON, brandFix: { light: true } });
     expect(fixed.warnings).toEqual([]);
@@ -47,7 +47,7 @@ describe("the brand colour's readability warning", () => {
         field: "brandColor",
         mode: "dark",
         against: ["field-fill", "bg", "surface", "surface-raised", "stepper-button"],
-        fix: "#437e5b",
+        fix: "#4a8562",
         blockedBy: [],
       },
     ]);
@@ -56,11 +56,11 @@ describe("the brand colour's readability warning", () => {
       ["field-fill", "bg", "surface", "surface-raised", "stepper-button"].map((key) =>
         ratio(primary, theme.dark[P(key)]!),
       ),
-    ).toEqual(["1.86", "2.37", "2.18", "1.95", "1.84"]);
+    ).toEqual(["1.65", "2.37", "2.18", "1.95", "1.84"]);
 
     const fixed = deriveTheme({ ...DARK_GREEN, brandFix: { dark: true } });
     expect(fixed.warnings).toEqual([]);
-    expect(fixed.dark[P("primary")]).toBe("#437e5b");
+    expect(fixed.dark[P("primary")]).toBe("#4a8562");
   });
 
   test("the burgundy brand (#7a1f2b), Tinted, warns in dark with its fix", () => {
@@ -69,7 +69,7 @@ describe("the brand colour's readability warning", () => {
         field: "brandColor",
         mode: "dark",
         against: ["field-fill", "bg", "surface", "surface-raised", "stepper-button"],
-        fix: "#b05157",
+        fix: "#ba5a60",
         blockedBy: [],
       },
     ]);
@@ -104,7 +104,7 @@ describe("the brand colour's readability warning", () => {
         field: "brandColor",
         mode: "dark",
         against: ["field-fill", "surface-raised", "stepper-button"],
-        fix: "#167c9b",
+        fix: "#2082a2",
         blockedBy: [],
       },
     ]);
