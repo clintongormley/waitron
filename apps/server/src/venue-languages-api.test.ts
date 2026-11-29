@@ -223,7 +223,9 @@ it("uses the stored receipt language when there are no saved content languages",
   );
   const response = await read();
   expect(response.status).toBe(200);
-  expect((await response.json()).receiptLanguage).toEqual({
+  const model = await response.json();
+  expect(model.contentSaved).toBe(false);
+  expect(model.receiptLanguage).toEqual({
     language: "gl-ES",
     choices: spainChoices,
     fixed: null,

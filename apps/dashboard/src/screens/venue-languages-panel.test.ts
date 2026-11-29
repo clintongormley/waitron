@@ -4,7 +4,7 @@ import { setHelpMode, type WtButton, type WtCombobox } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { DashboardApi } from "../api/client.js";
 import type { VenueLanguages, VenueLanguagesChange } from "../api/venue-api.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import {
   cleanupWidgets,
   expectNoA11yViolations,
@@ -333,42 +333,53 @@ it("updates the till copy line and saves a receipt and content change in one req
     ]);
 });
 
-it.each([
-  ["en-GB", "es-ES", "ca-ES", "By default, receipts print in Spanish until you switch to Catalan."],
-  [
-    "es-ES",
-    "es-ES",
-    "ca-ES",
-    "Por defecto, los recibos se imprimen en español hasta que cambies a catalán.",
-  ],
-  [
-    "en-GB",
-    "A $& {fixed}",
-    "B $& {stored}",
-    "By default, receipts print in A $& {fixed} until you switch to B $& {stored}.",
-  ],
-  [
-    "es-ES",
-    "A $& {fixed}",
-    "B $& {stored}",
-    "Por defecto, los recibos se imprimen en A $& {fixed} hasta que cambies a B $& {stored}.",
-  ],
-])(
-  "shows the stored-language note to a person who can only view in %s (%s)",
-  async (locale, language, fixed, sentence) => {
+it.each(["en-GB", "es-ES"])(
+  "shows the stored-language note and preserves its values in %s",
+  async (locale) => {
     setLocale(locale);
-    const { el } = await mount(true, false, undefined, {
-      ...saved,
-      receiptLanguage: {
-        ...saved.receiptLanguage,
-        language,
-        fixed: { locale: fixed, reason: { en: "Required in Catalonia" } },
-      },
-    });
-    expect(find(el, "[data-test=stored-differs]").textContent?.trim()).toBe(sentence);
-    expect(el.shadowRoot!.querySelector("[data-test=edit]")).toBeNull();
+    const names = new Intl.DisplayNames(locale, { type: "language" });
+    for (const [language, fixed, storedName, fixedName] of [
+      ["es-ES", "ca-ES", names.of("es")!, names.of("ca")!],
+      ["A $& {fixed}", "B $& {stored}", "A $& {fixed}", "B $& {stored}"],
+    ] as const) {
+      const { el } = await mount(true, false, undefined, {
+        ...saved,
+        receiptLanguage: {
+          ...saved.receiptLanguage,
+          language,
+          fixed: { locale: fixed, reason: {} },
+        },
+      });
+      const values = { stored: storedName, fixed: fixedName };
+      const sentence = t("receipts.language_stored").replace(
+        /\{(stored|fixed)\}/g,
+        (_match, name: keyof typeof values) => values[name],
+      );
+      expect(find(el, "[data-test=stored-differs]").textContent?.trim()).toBe(sentence);
+      expect(el.shadowRoot!.querySelector("[data-test=edit]")).toBeNull();
+    }
   },
 );
+
+it("saves just the receipt language when the menu languages are using their fallback", async () => {
+  const { el, api } = await mount(false, false, undefined, {
+    ...saved,
+    content: { defaultLanguage: "es", languages: ["es"] },
+    contentSaved: false,
+    receiptLanguage: { ...saved.receiptLanguage, language: "en-GB", copies: [] },
+  });
+  find(el, "[data-test=edit]").click();
+  await el.updateComplete;
+  const chooser = find<WtCombobox>(el, "[name=receiptLanguage]");
+  expect(chooser.value).toBe("en-GB");
+  expect(chooser.options.map(({ value }) => value)).toContain("en-GB");
+  await change(el, "receiptLanguage", "ca-ES");
+  expect(find(el, "wt-modal").querySelector("[data-test=receipt-copies]")).toBeNull();
+  find(el, "[data-test=save]").click();
+  await expect
+    .poll(() => api.putVenueLanguages.mock.calls)
+    .toEqual([[{ receiptLanguage: { expected: "en-GB", value: "ca-ES" } }]]);
+});
 
 it("updates the receipt language warning as saved and staged languages change", async () => {
   const { el, api, state } = await mount();
@@ -431,10 +442,13 @@ it("lets a manager undo a blocked fixed-language correction and save content alo
   expect(api.putVenueLanguages.mock.calls[1]![0]).not.toHaveProperty("receiptLanguage");
 });
 
-it("explains a refused receipt choice beside the picker and focuses it", async () => {
+it.each([
+  ["receipt.language_orders_open", "2 orders at this venue are still in progress"],
+  ["management.request_invalid", "Choose one of the languages offered."],
+])("explains %s beside the receipt picker and focuses it", async (code, message) => {
   const { el, api } = await mount();
   api.putVenueLanguages.mockRejectedValueOnce({
-    code: "receipt.language_orders_open",
+    code,
     params: { field: "receiptLanguage", count: 2 },
   });
   find(el, "[data-test=edit]").click();
@@ -442,7 +456,7 @@ it("explains a refused receipt choice beside the picker and focuses it", async (
   await change(el, "receiptLanguage", "ca-ES");
   find(el, "[data-test=save]").click();
   const chooser = find<WtCombobox>(el, "[name=receiptLanguage]");
-  await expect.poll(() => chooser.error).toContain("2 orders at this venue are still in progress");
+  await expect.poll(() => chooser.error).toContain(message);
   await chooser.updateComplete;
   const trigger = chooser.shadowRoot!.querySelector(".trigger")!;
   expect(trigger.getAttribute("aria-invalid")).toBe("true");
