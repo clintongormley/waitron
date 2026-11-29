@@ -85,15 +85,13 @@ export function invoicePrintDestination(
 
 export function shouldRereadDelivery(
   delivery: InvoiceDeliveryStatus | null | undefined,
-  billFullInvoice: boolean,
+  fullInvoice: boolean,
   live: boolean | undefined,
   stale: boolean,
 ): boolean {
   const status = delivery?.current?.status;
   if (status === "queued" || status === "sending") return true;
-  return (
-    billFullInvoice && (status === "unknown" || stale || (!live && !delivery?.originalCompleted))
-  );
+  return fullInvoice && (status === "unknown" || stale || (!live && !delivery?.originalCompleted));
 }
 
 /** A receipt attempt is worded by the original's print status. */

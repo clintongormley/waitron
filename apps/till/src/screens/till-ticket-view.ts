@@ -253,6 +253,14 @@ export class TillTicketView extends LitElement {
     )
       return null;
     if (status === "done" || this.deliveries?.originalCompleted) return "duplicate";
+    if (this.receiptCopiesOnly && this.result.invoiceType === "R1") {
+      // The reprint route prints a new original once Retry original can no longer reach a printer.
+      const print = this.originalReceiptPrint;
+      const retryGone =
+        print?.status === "failed" &&
+        (print.printerWithdrawn === true || print.failureCode === "printer.deleted");
+      return status === "not_queued" || retryGone ? "original" : null;
+    }
     return status === "not_queued" && !this.receiptCopiesOnly ? "original" : null;
   }
 
@@ -291,7 +299,7 @@ export class TillTicketView extends LitElement {
                 this.printDocument === null
                   ? html`
                       ${
-                        !this.receiptCopiesOnly || designation === "duplicate"
+                        !this.receiptCopiesOnly || designation !== null
                           ? html`<wt-button
                               data-test="document-receipt"
                               variant="secondary"
@@ -810,10 +818,7 @@ export class TillTicketView extends LitElement {
     const delivered =
       (notQueued && this.deliveries?.originalCompleted === true) || failedButDelivered;
     const uncertain =
-      this.#mayHaveArrived ||
-      (this.autoRefreshDelivery &&
-        attempt?.designation === "original" &&
-        attempt.status === "unknown");
+      this.#mayHaveArrived || (attempt?.designation === "original" && attempt.status === "unknown");
     const warning =
       !delivered &&
       !this.#handoverConfirmed &&

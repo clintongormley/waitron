@@ -267,8 +267,10 @@ elección no se ha guardado, pulsa **Reintentar**; usa **Actualizar** si no se p
 Para una factura completa antigua sin cuenta, o una factura rectificativa, ábrela en **Buscar cuenta** y
 elige **Factura**. Una factura rectificativa también puede salir por correo desde ahí: elige
 **Enviar por correo electrónico**, o **Volver a enviar el correo** si falló.
-Usa **Ticket** para una copia compacta cuando se haya completado un original. Si falla la impresión,
-comprueba el destino de **Reintentar original** o elige la impresora de tickets indicada en su lugar.
+Usa **Ticket** para una copia compacta cuando se haya completado un original. Una factura
+rectificativa que no ha llegado a su cliente también puede salir por la impresora de tickets: elige
+**Ticket** y luego **Imprimir en {printer}**. Si falla la impresión, comprueba el destino de
+**Reintentar original** o elige la impresora de tickets indicada en su lugar.
 
 Si la caja indica que la impresora de oficina se ha quedado sin papel, añade papel y espera la
 factura. El aviso puede seguir en la pantalla de inicio de sesión si la caja se bloquea. Si puede que

@@ -2415,7 +2415,7 @@ describe("a filed corrective full invoice that sends nothing raises the undelive
     ]);
   });
 
-  it("records one failed attempt for a corrective filed later whose window showed no way, and Find a bill's Reprint prints it", async () => {
+  it("records one failed attempt for a corrective filed later whose window showed no way, and the reprint route prints it", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
     const mayPrintAgain = await tillsMayNotPrint();
     const body = await leftOpen(saleId, null);

@@ -10110,7 +10110,7 @@ export class TillApp extends LitElement {
     } catch {
       if (!this.#ticketIsCurrent(target, session, visit)) return;
       this.originalReceiptReadFailed = true;
-      if (this.#billFullInvoice) this.#scheduleDeliveryReread(target, session, visit);
+      if (deliversAsFullInvoice(this.result)) this.#scheduleDeliveryReread(target, session, visit);
     }
   }
 
@@ -10247,7 +10247,10 @@ export class TillApp extends LitElement {
       this.originalReceiptReadFailed ||
       (this.invoicePrinterBlocked && this.#invoicePrinterSaved);
     const live = this.#live?.up;
-    if (!shouldRereadDelivery(this.invoiceDeliveries, this.#billFullInvoice, live, stale)) return;
+    if (
+      !shouldRereadDelivery(this.invoiceDeliveries, deliversAsFullInvoice(this.result), live, stale)
+    )
+      return;
     this.#deliveryReread = setTimeout(() => {
       this.#deliveryReread = undefined;
       if (!this.#ticketIsCurrent(target, session, visit)) return;
@@ -10388,6 +10391,9 @@ export class TillApp extends LitElement {
 
   async #onPrintReceipt(retry = false): Promise<void> {
     const target = this.#ticketDeliveryTarget();
+    // The reprint route prints a corrective invoice's original while none has completed.
+    if (target?.transaction && !retry && this.result?.invoiceType === "R1")
+      return this.#sendReprint(target.id, undefined, true);
     if (
       target === undefined ||
       (target.transaction && !retry) ||
@@ -10397,7 +10403,7 @@ export class TillApp extends LitElement {
       return;
     const session = this.#operatorSession;
     const visit = this.#receiptPrintVisit;
-    const full = this.result?.invoiceType === "F1";
+    const full = deliversAsFullInvoice(this.result);
     if (
       retry &&
       (this.originalReceiptPrint?.status !== "failed" ||
