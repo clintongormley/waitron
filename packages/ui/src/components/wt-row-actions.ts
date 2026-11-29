@@ -163,8 +163,7 @@ export class WtRowActions extends LitElement {
         --wt-row-actions-bottom: var(--wt-menu-sheet-bottom-offset);
       }
       :host([bottom-sheet][sheet-variant="menu"]) .actions {
-        padding: 0 env(safe-area-inset-right) calc(var(--wt-space-5) + env(safe-area-inset-bottom))
-          env(safe-area-inset-left);
+        padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
         overflow: hidden;
         border: 0;
         box-shadow: var(--wt-menu-sheet-shadow);
@@ -180,6 +179,8 @@ export class WtRowActions extends LitElement {
         min-height: 0;
         overflow-y: auto;
         overscroll-behavior: contain;
+        /* Inside the scroller, so a long list runs to the sheet's edge and the gap follows its last row. */
+        padding-bottom: calc(var(--wt-space-5) + env(safe-area-inset-bottom));
       }
       :host([bottom-sheet][sheet-variant="menu"]) .actions::before {
         content: "";
@@ -624,7 +625,7 @@ export class WtRowActions extends LitElement {
           @auxclick=${this.judgeAuxclick}
         >
           ${this.menuSheet && this.sheetHeading ? html`<h2 id="sheet-heading">${this.sheetHeading}</h2>` : nothing}
-          <div class="rows">
+          <div class="rows" part=${this.menuSheet ? "rows" : nothing}>
             <slot @slotchange=${this.onSlotChange} @click=${this.onAction}></slot>
           </div>
         </div>

@@ -159,8 +159,10 @@ export const floorBarStyles = css`
     pointer-events: none;
   }
   .floor-bar wt-row-actions::part(sheet) {
-    padding-block-end: 0;
     box-shadow: none;
+  }
+  .floor-bar wt-row-actions::part(rows) {
+    padding-block-end: 0;
   }
   .floor-bar > [data-view-toggle]::part(button) {
     min-block-size: calc(var(--wt-tap-min) + var(--wt-space-1));

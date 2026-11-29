@@ -278,7 +278,7 @@ export const billControlStyles = css`
   .bill-switcher[bottom-sheet] .bill-switcher-menu {
     --wt-menu-row-height: var(--wt-field-height);
   }
-  .bill-switcher[bottom-sheet]::part(sheet) {
+  .bill-switcher[bottom-sheet]::part(rows) {
     padding-block-end: max(
       calc(var(--wt-space-4) + var(--wt-space-1)),
       env(safe-area-inset-bottom)

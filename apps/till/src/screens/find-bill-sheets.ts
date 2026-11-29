@@ -65,6 +65,9 @@ export const findBillSheetStyles = css`
     font-size: var(--wt-font-size-sm);
   }
   [data-section-heading] {
+    position: sticky;
+    top: 0;
+    background: var(--wt-color-surface);
     padding: var(--wt-menu-sheet-heading-padding-top) var(--wt-menu-row-padding-start)
       var(--wt-space-1);
     color: var(--wt-color-text-muted);

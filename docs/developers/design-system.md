@@ -1084,7 +1084,9 @@ trigger. Plain action disclosures keep their ordinary Tab order.
 Use `bottom-sheet sheet-variant="menu"` on `wt-row-actions` for the till's menu sheet.
 The sheet leaves `--wt-space-5` under its last row, plus the phone's bottom safe area.
 A sheet taller than the room scrolls only its rows: the grab handle and heading stay at its top
-(`wt-row-actions.test.ts`, "a long menu sheet scrolls only its rows").
+(`wt-row-actions.test.ts`, "a long menu sheet scrolls only its rows"). That space under the last
+row belongs to the scrolling rows, so a long list runs to the sheet's edge until it reaches its
+end; change it on the `rows` part, not the `sheet` part.
 Set `sheet-heading` to show a title and name the dialog. A sheet without a heading takes
 its name from `sheet-label`, or from the trigger's `label` when you omit it. Use `data-sheet-heading` on a direct child to label a
 section. If the sheet needs to stop above a bottom bar, set `--wt-menu-sheet-bottom-offset`

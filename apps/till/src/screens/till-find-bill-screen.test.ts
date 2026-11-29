@@ -1804,6 +1804,61 @@ it.each([
   },
 );
 
+it("keeps the Counter orders heading at the top of the long bills sheet's scroll area while its rows show", async () => {
+  await pageAt(390, 844);
+  try {
+    const unpaid = Array.from({ length: 12 }, (_, index) =>
+      billRow({ ...departed, workingOrderId: `owed-${index + 1}`, tables: [`T${index + 1}`] }),
+    );
+    const counter = Array.from({ length: 20 }, (_, index) => counterOrder(index + 1));
+    const { el } = await mount(owedSource([...unpaid, ...counter]));
+    await ready(el);
+    const strip = await openSheet(el, "owed-strip");
+    const scroller = strip.shadowRoot!.querySelector<HTMLElement>(".rows")!;
+    const heading = el.shadowRoot!.querySelector<HTMLElement>(
+      "[data-counter-orders] [data-section-heading]",
+    )!;
+    scroller.scrollTop = scroller.scrollHeight;
+    await vi.waitFor(() =>
+      expect(scroller.scrollTop).toBe(scroller.scrollHeight - scroller.clientHeight),
+    );
+    expect(scroller.scrollTop).toBeGreaterThan(0);
+    expect(heading.getBoundingClientRect().top).toBeCloseTo(
+      scroller.getBoundingClientRect().top,
+      1,
+    );
+    expect(getComputedStyle(heading).backgroundColor).toBe(
+      tokenColour(el.shadowRoot!, "--wt-color-surface"),
+    );
+    const box = heading.getBoundingClientRect();
+    expect(el.shadowRoot!.elementFromPoint(box.left + box.width / 2, box.bottom - 1)).toBe(heading);
+  } finally {
+    await resetPage();
+  }
+});
+
+it.each(["staff", "kind"])(
+  "draws the short %s sheet's rows 52 px tall with --wt-space-5 under the last one and nothing to scroll",
+  async (chip) => {
+    await pageAt(390, 844);
+    try {
+      const { el } = await mount();
+      await ready(el);
+      const menu = await openSheet(el, chip);
+      const sheet = menu.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+      const scroller = menu.shadowRoot!.querySelector<HTMLElement>(".rows")!;
+      const rows = [...menu.querySelectorAll<HTMLElement>("[data-choice]")];
+      for (const row of rows) expect(row.getBoundingClientRect().height).toBeCloseTo(52, 1);
+      expect(
+        sheet.getBoundingClientRect().bottom - rows.at(-1)!.getBoundingClientRect().bottom,
+      ).toBeCloseTo(24, 1);
+      expect(scroller.scrollHeight).toBeLessThanOrEqual(scroller.clientHeight);
+    } finally {
+      await resetPage();
+    }
+  },
+);
+
 it("draws the bills strip's line whole at 390 px in Spanish, wrapping it rather than cutting the amount", async () => {
   const face = await loadPhoneFont();
   try {
