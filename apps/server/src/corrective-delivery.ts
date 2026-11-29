@@ -2,7 +2,6 @@ import "./errors.js";
 import { and, desc, eq, or } from "drizzle-orm";
 import { correctionTargetFor, formatInvoiceNumber } from "@waitron/core";
 import {
-  invoiceCorrections,
   invoiceDeliveries,
   invoiceSeries,
   isA4Printer,
@@ -497,17 +496,6 @@ export async function sendFiledCorrective(
     });
 }
 
-async function readStoredDelivery(
-  tx: Transaction,
-  correctionId: string,
-): Promise<CorrectiveDelivery | null> {
-  const [row] = await tx
-    .select({ delivery: invoiceCorrections.delivery })
-    .from(invoiceCorrections)
-    .where(eq(invoiceCorrections.id, correctionId));
-  return row!.delivery;
-}
-
 /** A filed corrective full invoice as a give-back's answer shows it. */
 export interface SentCorrective {
   saleId: string;
@@ -552,6 +540,7 @@ export async function readSentCorrective(
     .select({
       medium: invoiceDeliveries.medium,
       printJobId: invoiceDeliveries.printJobId,
+      printerChosen: invoiceDeliveries.printerChosen,
     })
     .from(invoiceDeliveries)
     .where(
@@ -570,7 +559,8 @@ export async function readSentCorrective(
       sentWhenFiled?.medium === "receipt" &&
       // A receipt attempt recorded as sending nothing has no job.
       sentWhenFiled.printJobId !== null &&
-      (await readStoredDelivery(tx, correctionId))?.byDefault === true &&
+      // `sendFiledCorrective` marks the printer chosen unless staff kept the form's way.
+      !sentWhenFiled.printerChosen &&
       (await readCorrectedWay(tx, correctiveSaleId))?.medium === "a4",
   };
 }
