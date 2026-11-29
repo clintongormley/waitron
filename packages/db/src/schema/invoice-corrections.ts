@@ -21,7 +21,8 @@ import { originChecks, saleSourceColumn } from "./origin.js";
 import { sales } from "./sales.js";
 
 /** Where the corrective full invoice goes: the way staff chose, or, with `byDefault`, the way the
- * give-back window showed when they kept it. */
+ * give-back window showed when they kept it, or the way the box worked out at the press when the
+ * till named none. */
 export type InvoiceCorrectionDelivery = (
   { medium: "print"; printerId: string } | { medium: "email"; recipient: string }
 ) & { byDefault?: true };

@@ -255,7 +255,7 @@ before sending it again.
 
 From a full invoice's delivery alert, choose **Go to Orders** to open that invoice. A corrective
 invoice's alert has no button: when it says the invoice has not reached its customer, print it
-with **Reprint** in **Find a bill** on a till.
+with **Reprint** in **Find a bill** on a till with its receipt printer switched on.
 
 To find an older bill, choose **Any date** or set the date range. Search covers every matching bill,
 including other pages. Use **Previous page** and **Next page** to move through 50 bills at a time.
@@ -471,7 +471,7 @@ supervisor or manager approves asking with their PIN. If the window says the box
 choose **Send again**. **Check again** and **Send again** never refund the same money twice. A
 corrective invoice goes out by itself when it is filed. The window says where it goes: to send it
 to another printer or email address, choose **Change** before you give the money back. If the card company answers only later (when you
-choose **Check again**, or by itself), or you finish the refund from **Find a bill**, it still goes the way the window showed. If that printer or email is no longer available by then, or the window showed no way, nothing is sent and the dashboard shows the invoice as not delivered: print it with **Reprint** in **Find a bill**. Give the customer what prints. A corrective receipt or invoice that does not print by itself can be printed
+choose **Check again**, or by itself), or you finish the refund from **Find a bill**, it still goes the way the window showed. If that printer or email is no longer available by then, nothing is sent and the dashboard shows the invoice as not delivered: print it with **Reprint** in **Find a bill** on a till with its receipt printer switched on. Give the customer what prints. A corrective receipt or invoice that does not print by itself can be printed
 from **Find a bill**.
 
 If you close the window before all the money is refunded, tap the refunds strip at the top of

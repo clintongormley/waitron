@@ -80,7 +80,7 @@ export type PressedCorrectiveDelivery = CorrectiveDelivery & { byDefault?: true 
 
 /** Where a give-back's corrective full invoice goes, and what staff may choose instead. */
 export interface CorrectiveChoice {
-  /** The way it goes unless staff choose another; null when it is not sent at all. */
+  /** The way it goes unless staff choose another; null when the form has none to show. */
   default:
     | { medium: "email"; recipient: string | null }
     | { medium: "a4" | "receipt"; printerId: string; printerName: string }

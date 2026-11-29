@@ -272,7 +272,7 @@ la factura se haya impreso, revisa la impresora antes de volver a enviarla.
 
 En el aviso de entrega de una factura completa, elige **Ir a Pedidos** para abrir esa factura. El
 aviso de una factura rectificativa no tiene botón: cuando dice que la factura no ha llegado a su
-cliente, imprímela con **Reimprimir** en **Buscar cuenta** en una caja.
+cliente, imprímela con **Reimprimir** en **Buscar cuenta** en una caja con su impresora de tickets encendida.
 
 Para buscar una cuenta anterior, elige **Cualquier fecha** o indica el intervalo de fechas. La búsqueda
 abarca todas las cuentas que coincidan, incluidas las de otras páginas. Usa **Página anterior** y
@@ -500,7 +500,7 @@ que el servidor no respondió, elige **Enviar de nuevo**. **Comprobar de nuevo**
 nunca devuelven el mismo dinero dos veces. Una factura rectificativa sale sola cuando se emite. La
 ventana dice adónde va: para enviarla a otra impresora o a otra
 dirección de correo, elige **Cambiar** antes de devolver el dinero. Si la compañía de la tarjeta responde más tarde (al
-elegir **Comprobar de nuevo**, o por sí sola), o terminas la devolución desde **Buscar cuenta**, sale igualmente como mostraba la ventana. Si para entonces esa impresora o el correo ya no están disponibles, o la ventana no mostraba ninguna forma de envío, no se envía nada y el panel muestra la factura como no entregada: imprímela con **Reimprimir** en **Buscar cuenta**. Entrega al cliente lo que se
+elegir **Comprobar de nuevo**, o por sí sola), o terminas la devolución desde **Buscar cuenta**, sale igualmente como mostraba la ventana. Si para entonces esa impresora o el correo ya no están disponibles, no se envía nada y el panel muestra la factura como no entregada: imprímela con **Reimprimir** en **Buscar cuenta** en una caja con su impresora de tickets encendida. Entrega al cliente lo que se
 imprima. Un ticket rectificativo o una factura
 rectificativa que no se imprime solo se puede imprimir desde **Buscar cuenta**.
 

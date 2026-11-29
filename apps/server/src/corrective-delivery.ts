@@ -148,8 +148,9 @@ export type CorrectiveWay =
 type DefaultWay =
   Exclude<CorrectiveWay, { medium: "receipt" }> | { medium: "receipt"; printerId: string };
 
-/** The way staff chose on the give-back form, checked by {@link checkCorrectiveDelivery}, or the
- * way the form showed when they kept it (`byDefault`). */
+/** The way staff chose on the give-back form, checked by {@link checkCorrectiveDelivery}; with
+ * `byDefault`, the way the form showed when they kept it, or the way the box worked out at the
+ * press when the till named none. */
 export type CorrectiveDelivery = InvoiceCorrectionDelivery;
 
 /** The printer `printerId` as `cfg`'s device is offered it for full invoices now, if it is. */
@@ -296,8 +297,8 @@ async function readDefaultWay(
   };
 }
 
-/** The way the give-back form showed on `cfg`'s device for the corrective full invoice of
- * `originalSaleId`, as stored when staff keep it; null when it showed none. */
+/** The way the give-back form would show now on `cfg`'s device for the corrective full invoice of
+ * `originalSaleId`, marked `byDefault`; null when it would show none. */
 export async function readShownCorrectiveDelivery(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
@@ -386,8 +387,7 @@ const sameWay = (a: CorrectiveDelivery, b: CorrectiveDelivery) =>
     ? b.medium === "print" && b.printerId === a.printerId
     : b.medium === "email" && b.recipient === a.recipient;
 
-/** Whether a press that sent `given` (absent: kept the form's way without naming it) stored
- * `stored`. */
+/** Whether a press that sent `given` (absent: the till named no way) stored `stored`. */
 export function sameCorrectiveDelivery(
   stored: CorrectiveDelivery | null,
   given: CorrectiveDelivery | undefined,
@@ -451,9 +451,9 @@ type UnsentWay =
  * Sends the corrective full invoice `correctiveSaleId` (request key `corrective:<correction id>`),
  * under the person who opened the correction: the way `chosen` at the press while this box can
  * still email it, or its printer is still on and not deleted, whichever till files it, since the
- * device that pressed was checked then. Whenever it sends nothing (that way is gone, sending it
- * failed, or there is no way), it records a failed attempt, so the invoice shows as undelivered.
- * A failure to send or to record leaves the filing as it is.
+ * device that pressed was checked then. When that way is gone, sending it threw, or there is no
+ * way, it records a failed attempt, so the invoice shows as undelivered; a receipt print the
+ * receipt path does not queue (`"exists"`, `"not_queued"`) records none.
  */
 export async function sendFiledCorrective(
   tx: Transaction,
@@ -465,7 +465,7 @@ export async function sendFiledCorrective(
 ): Promise<void> {
   const requestKey = correctiveRequestKey(correction.id);
   const personId = correction.requestedBy;
-  // A receipt attempt names no printer, so a print whose printer was not read claims no kind.
+  // A receipt attempt names no printer, so it stands for every unsent way but email and A4.
   let unsent: UnsentWay =
     chosen?.medium === "email"
       ? { medium: "email", recipient: chosen.recipient }
@@ -523,7 +523,7 @@ export async function sendFiledCorrective(
           resolution: printer.resolution!,
           opensDrawer: false,
         }),
-        // A kept default is the pressing device's receipt role, not a printer a person chose.
+        // A kept default is not a printer a person chose.
         printerChosen: chosen.byDefault !== true,
       },
     );
