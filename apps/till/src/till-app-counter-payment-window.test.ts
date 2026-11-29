@@ -881,20 +881,16 @@ it("keeps charging the box's total once Pay saves only the invoice choice of a r
   expect(counter.store.total).toBe("2.70");
   emit(counter, "choose-invoice");
   await flush(el);
-  emit(
-    el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
-    "invoice-recipient-confirm",
-    {
-      delivery: { medium: "receipt" },
-      recipient: {
-        countryCode: "ES",
-        address: "1 Main Street",
-        legalName: "Example Guest",
-        taxId: "12345678Z",
-      },
-      invoiceType: "F1",
+  emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
+    delivery: { medium: "receipt" },
+    recipient: {
+      countryCode: "ES",
+      address: "1 Main Street",
+      legalName: "Example Guest",
+      taxId: "12345678Z",
     },
-  );
+    invoiceType: "F1",
+  });
   await flush(el);
   const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
   await tender.updateComplete;

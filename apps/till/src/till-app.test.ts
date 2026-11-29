@@ -4213,19 +4213,15 @@ describe("till-app", () => {
 
     emit(c, "choose-invoice");
     await flush(el);
-    emit(
-      el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
-      "invoice-recipient-confirm",
-      {
-        invoiceType: "F1",
-        recipient: {
-          taxId: "12345678Z",
-          legalName: "Ana García",
-          address: "1 Main Street, 28013 Madrid, Madrid",
-          countryCode: "ES",
-        },
+    emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
+      invoiceType: "F1",
+      recipient: {
+        taxId: "12345678Z",
+        legalName: "Ana García",
+        address: "1 Main Street, 28013 Madrid, Madrid",
+        countryCode: "ES",
       },
-    );
+    });
     await flush(el);
     emit(c, "place-order");
     await flush(el);
