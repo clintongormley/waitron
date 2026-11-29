@@ -410,6 +410,19 @@ describe("department list", () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
+  it("omits the move action when no other department is active", async () => {
+    const el = await setup({
+      ...model,
+      departments: model.departments.map((department) => ({
+        ...department,
+        active: department.id === "d1",
+      })),
+    });
+    const menu = find(el, 'wt-row-actions[data-zone-id="z1"]')!;
+    expect(menu.querySelector('[data-test="edit-zone-z1"]')).not.toBeNull();
+    expect(menu.querySelector('[data-test="move-to-department-z1"]')).toBeNull();
+  });
+
   it("gives each unassigned zone its own assignment action", async () => {
     const el = await setup({
       ...model,

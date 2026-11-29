@@ -223,17 +223,28 @@ it("a real pointer drag releases over the pinned cell without opening an editor"
     ]);
   expect(opened).not.toHaveBeenCalled();
 });
-it("keyboard grip pickup, destination selection and drop move once and keep row focus", async () => {
-  const { table, grip, writes } = await setup();
+it("a refused keyboard move keeps grip focus during and after the request", async () => {
+  let reject!: (error: unknown) => void;
+  const { el, table, grip, writes } = await setup(async () => {
+    await new Promise<void>((_resolve, refuse) => {
+      reject = refuse;
+    });
+  });
   grip.focus();
-  await userEvent.keyboard(" ");
-  await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
-  await userEvent.keyboard("{Enter}");
+  await userEvent.keyboard(" {ArrowDown}{ArrowDown}{ArrowDown}{Enter}");
   await expect
     .poll(() => writes)
     .toEqual([
       ["/management-api/venue-service/zones/z1", "PUT", { departmentId: "d2", beforeZoneId: "z4" }],
     ]);
+  await el.updateComplete;
+  await table.updateComplete;
+  const focusedWhileSaving = table.shadowRoot!.activeElement;
+  reject({ code: "zone.not_found" });
+  await expect
+    .poll(() => el.shadowRoot!.querySelector('[role="alert"]')?.textContent)
+    .toBe("The change could not be saved.");
+  expect(focusedWhileSaving).toBe(grip);
   expect(table.shadowRoot!.activeElement).toBe(grip);
 });
 it("a pending move disables only conflicting grips and a refusal preserves assignment", async () => {

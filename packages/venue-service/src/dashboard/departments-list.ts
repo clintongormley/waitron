@@ -369,12 +369,16 @@ export class DepartmentsList extends LitElement {
             label: t("venue.edit"),
             event: "edit-zone",
           },
-          {
-            icon: "menu-move",
-            key: `move-to-department-${row.id}`,
-            label: t("venue.move_to_department_dialog"),
-            event: "move-to-department",
-          },
+          ...(this.model!.departments.some(({ active, id }) => active && id !== row.departmentId)
+            ? [
+                {
+                  icon: "menu-move",
+                  key: `move-to-department-${row.id}`,
+                  label: t("venue.move_to_department_dialog"),
+                  event: "move-to-department",
+                },
+              ]
+            : []),
         ];
     const detail = department ? { departmentId: row.id } : { zoneId: row.id };
     return html`<wt-row-actions
