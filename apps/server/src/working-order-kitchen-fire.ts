@@ -121,13 +121,19 @@ export async function makersByLine(
     lateStationId: string | null;
     menuId: string | null;
     offerDepartmentId: string | null;
+    /** A custom line's `customItemKey` with a `null` `makeAtStationId` is sent Nowhere. */
+    customItemKey?: string | null;
+    makeAtStationId?: string | null;
   }[],
 ): Promise<ReadonlyMap<string, MakerOutcome>> {
   const outcomes = new Map<string, MakerOutcome>();
+  for (const { id, customItemKey, makeAtStationId } of lines)
+    if (customItemKey != null && makeAtStationId === null)
+      outcomes.set(id, { kind: "made", route: { kind: "no_preparation" } });
   if (lines.some(({ lateStationId }) => lateStationId !== null)) {
     const stations = await resolver.stations();
     for (const { id, lateStationId } of lines) {
-      if (lateStationId === null) continue;
+      if (lateStationId === null || outcomes.has(id)) continue;
       const station = stations.get(lateStationId);
       if (station === undefined) continue;
       const stationId = station.open ? lateStationId : station.sendsTo;
@@ -447,9 +453,11 @@ export async function fireLines(
       makeAtStationId: workingOrderLines.makeAtStationId,
       latePeriodId: workingOrderLines.latePeriodId,
       stationActive: kitchenStations.active,
+      customItemKey: products.customItemKey,
     })
     .from(workingOrderLines)
     .leftJoin(kitchenStations, eq(kitchenStations.id, workingOrderLines.makeAtStationId))
+    .leftJoin(products, eq(products.id, workingOrderLines.productId))
     .where(
       inArray(
         workingOrderLines.id,
@@ -822,9 +830,12 @@ export async function heldNoRouteLines(
       quantity: workingOrderLines.quantity,
       ...lastOrderLineColumns,
       latePeriodId: workingOrderLines.latePeriodId,
+      makeAtStationId: workingOrderLines.makeAtStationId,
+      customItemKey: products.customItemKey,
     })
     .from(workingOrderLines)
     .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
+    .leftJoin(products, eq(products.id, workingOrderLines.productId))
     .where(
       and(
         eq(workingOrderLines.workingOrderId, orderId),
