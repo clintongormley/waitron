@@ -60,10 +60,20 @@ it("fits the Spanish framing action on one line in the desktop editor", async ()
   await page.viewport(1440, 900);
   const library = await mountLibrary(false, "light");
   const { modal } = await openEditor(library);
-  const adjust = modal.querySelector("[data-test=adjust-framing]")!;
+  const adjust = modal.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    "[data-test=adjust-framing]",
+  )!;
+  adjust.style.fontFamily = "monospace";
+  adjust.style.fontSize = "16px";
+  const button = measured(adjust.shadowRoot!.querySelector("button")!);
   const label = document.createRange();
   label.selectNodeContents(adjust);
-  expect(label.getClientRects()).toHaveLength(1);
+  const lines = [...label.getClientRects()].filter((rect) => rect.width > 0);
+  expect(new Set(lines.map((line) => line.top)).size).toBe(1);
+  for (const line of lines) {
+    expect(line.left).toBeGreaterThan(button.left);
+    expect(line.right).toBeLessThan(button.right);
+  }
 });
 
 it("shows the full Spanish upload date in Edit photo", async () => {

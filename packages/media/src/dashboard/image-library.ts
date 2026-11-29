@@ -1405,6 +1405,7 @@ export class ImageLibrary extends LitElement {
                   this.picker
                     ? nothing
                     : html`<wt-button
+                        icon="image"
                         data-test=${`frame-${image.id}`}
                         ?disabled=${this.batchRunning}
                         @click=${() => {

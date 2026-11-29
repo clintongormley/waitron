@@ -412,10 +412,13 @@ export const imageLibraryStyles = css`
   }
   .photo-links {
     --wt-button-padding-inline: var(--wt-space-2);
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
+    display: flex;
+    flex-wrap: wrap;
     gap: var(--wt-space-2);
+  }
+  .photo-links > * {
+    flex: 1 1 max-content;
+    min-width: 0;
   }
   .photo-links wt-button {
     width: 100%;
