@@ -393,6 +393,21 @@ export async function openInvoiceCorrection(
   };
 }
 
+/** The corrective `correction` filed, as an answer shows it; null when it filed none. Read inside the
+ * caller's transaction: a failed read leaves it out of the answer, never undoes or fails the request. */
+export async function readFiledCorrective(
+  tx: Transaction,
+  cfg: DeviceRequestConfig,
+  correction: InvoiceCorrectionRow,
+): Promise<SentCorrective | null> {
+  const correctiveSaleId = correction.correctiveSaleId;
+  if (correctiveSaleId === null) return null;
+  const corrective = await optionalDocument(tx, "readSentCorrective", correctiveSaleId, () =>
+    readSentCorrective(tx, cfg, correction, correctiveSaleId),
+  );
+  return corrective ?? null;
+}
+
 /** The correction `correctionId`, its refunds and what filing it would file now. */
 export async function readInvoiceCorrection(
   tx: Transaction,
@@ -401,13 +416,7 @@ export async function readInvoiceCorrection(
   correctionId: string,
 ): Promise<InvoiceCorrectionView> {
   const { view, row, back, pending } = await summaryOf(tx, correctionId);
-  const correctiveSaleId = row.state === "filed" ? row.correctiveSaleId : null;
-  const corrective =
-    correctiveSaleId === null
-      ? null
-      : await optionalDocument(tx, "readSentCorrective", correctiveSaleId, () =>
-          readSentCorrective(tx, cfg, row, correctiveSaleId),
-        );
+  const corrective = await readFiledCorrective(tx, cfg, row);
   return {
     ...view,
     ...(corrective == null ? {} : { corrective }),
