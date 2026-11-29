@@ -391,9 +391,12 @@ it("prints price columns for selected variants and repeats only their dishes on 
     0,
   );
   const verdejo = dish(0, "Verdejo");
-  expect(verdejo.querySelector("strong")!.getBoundingClientRect().left).toBeGreaterThan(
+  const verdejoName = verdejo.querySelector("strong")!.getBoundingClientRect();
+  const verdejoPrice = verdejo.querySelector(".price-cell .price")!.getBoundingClientRect();
+  expect(verdejoName.left).toBeGreaterThan(
     verdejo.querySelector("img")!.getBoundingClientRect().right,
   );
+  expect(Math.abs(verdejoName.top - verdejoPrice.top)).toBeLessThan(4);
   const css = doc.defaultView!.getComputedStyle(rioja);
   expect(css.borderBottomStyle).toBe("dotted");
   expect(olives.querySelectorAll(".price-cell")).toHaveLength(1);

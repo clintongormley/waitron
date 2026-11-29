@@ -122,7 +122,7 @@ const printStyles = `
   }
   [data-layout="price-list"][data-photos="large"] .price-item .photo { inline-size: min(32mm, 45%); }
   .price-grid, .price-plain {
-    display: grid; column-gap: 2mm; align-items: baseline;
+    display: grid; column-gap: 2mm; align-items: start;
   }
   .price-grid {
     grid-template-columns: minmax(33.333%, 1fr) repeat(var(--price-columns), minmax(0, ${priceColumnWidth - 2}mm));
@@ -140,7 +140,7 @@ const printStyles = `
   [data-layout="price-list"] .block + .block[data-opening="group"] { padding-block-start: 7mm; }
   [data-layout="price-list"] .block + .block[data-opening="section"] { padding-block-start: 5mm; }
   [data-layout="price-list"] .block + .block[data-opening="dish"] { padding-block-start: 2mm; }
-  [data-layout="price-list"][data-lines] .block::before { content: none; }
+  [data-layout="price-list"][data-lines] .block + .block[data-opening="group"]::before { content: none; }
   [data-layout="price-list"][data-lines] .dish {
     border-block-end: .2mm dotted var(--wt-menu-dish-line); padding-block-end: 1mm;
   }
