@@ -186,34 +186,46 @@ export async function readGroups(
 /** The group waiting to be released, and when staff are reminded to release it (D11). */
 export interface ReleaseReminder {
   groupId: string;
+  courseName?: string;
   /** Null while earlier active dishes remain unserved, or when no completion dates it. */
   dueAt: string | null;
 }
+interface ReminderTiming {
+  warnMinutes: number | null;
+  courseName?: string;
+}
+
 /** `servedAt` carries the effective completion time, including charged cancellation. */
 export function releaseReminder(
   groups: readonly Pick<OrderGroup, "id" | "state" | "remindAt">[],
   lines: readonly { groupId: string | null; servedAt: string | null; fullyCancelled?: true }[],
-  minutesFor: (groupId: string) => number | null,
+  timingFor: (groupId: string) => ReminderTiming,
 ): ReleaseReminder | null {
   const waiting = groups.findIndex((group) => {
-    if (group.state !== "held" || minutesFor(group.id) === null) return false;
+    if (group.state !== "held" || timingFor(group.id).warnMinutes === null) return false;
     const own = lines.filter((line) => line.groupId === group.id);
     return own.length === 0 || own.some((line) => line.fullyCancelled !== true);
   });
   if (waiting === -1) return null;
   const { id: groupId, remindAt } = groups[waiting]!;
-  const minutes = minutesFor(groupId)!;
+  const { warnMinutes, courseName } = timingFor(groupId);
+  const undated: ReleaseReminder = {
+    groupId,
+    ...(courseName === undefined ? {} : { courseName }),
+    dueAt: null,
+  };
   const ahead = new Set(groups.slice(0, waiting).map((group) => group.id));
   let latest: number | null = null;
   for (const line of lines) {
     if (line.groupId === null || !ahead.has(line.groupId)) continue;
-    if (line.servedAt === null) return { groupId, dueAt: null };
+    if (line.servedAt === null) return undated;
     latest = Math.max(latest ?? Number.NEGATIVE_INFINITY, Date.parse(line.servedAt));
   }
-  if (remindAt !== null) return { groupId, dueAt: remindAt };
+  if (latest === null) return undated;
+  const naturalDueAt = new Date(latest + warnMinutes! * 60_000).toISOString();
   return {
-    groupId,
-    dueAt: latest === null ? null : new Date(latest + minutes * 60_000).toISOString(),
+    ...undated,
+    dueAt: remindAt === null ? naturalDueAt : latestTime([naturalDueAt, remindAt])!,
   };
 }
 
@@ -223,14 +235,15 @@ function readCourseReminderTiming(tx: Transaction) {
       id: kitchenCourses.id,
       displayOrder: kitchenCourses.displayOrder,
       warnMinutes: kitchenCourses.warnMinutes,
+      courseName: kitchenCourses.name,
     })
     .from(kitchenCourses);
 }
 
-function groupReminderMinutes(
+function groupReminderTiming(
   lines: readonly { groupId: string | null; courseId: string | null }[],
-  courses: readonly { id: string; displayOrder: number; warnMinutes: number | null }[],
-): (groupId: string) => number | null {
+  courses: Awaited<ReturnType<typeof readCourseReminderTiming>>,
+): (groupId: string) => ReminderTiming {
   const ordered = [...courses].sort(
     (a, b) => a.displayOrder - b.displayOrder || a.id.localeCompare(b.id),
   );
@@ -239,7 +252,7 @@ function groupReminderMinutes(
       lines.filter((line) => line.groupId === groupId).map((line) => line.courseId),
     );
     const course = ordered.find((course) => ids.has(course.id));
-    return course === undefined ? 10 : course.warnMinutes;
+    return course ?? { warnMinutes: 10 };
   };
 }
 /**
@@ -310,7 +323,7 @@ export async function readReleaseReminders(
             servedAt: serviceCompletedAt(line),
             ...(line.cancelledQuantity >= line.quantity ? { fullyCancelled: true as const } : {}),
           })),
-        groupReminderMinutes(lines, courses),
+        groupReminderTiming(lines, courses),
       ),
     );
   }
@@ -684,7 +697,7 @@ export async function readCurrentOrders(tx: Transaction, partyId: string): Promi
     };
     (group?.rows ?? ungrouped).push(row);
   }
-  const minutesFor = groupReminderMinutes(dishes, await readCourseReminderTiming(tx));
+  const timingFor = groupReminderTiming(dishes, await readCourseReminderTiming(tx));
   return {
     revision: party.revision,
     hasGroups: nextDisplayNumber > 1,
@@ -695,7 +708,7 @@ export async function readCurrentOrders(tx: Transaction, partyId: string): Promi
     reminder: releaseReminder(
       shown.filter((group) => group.rows.length > 0),
       dishes,
-      party.state === "open" ? minutesFor : () => null,
+      party.state === "open" ? timingFor : () => ({ warnMinutes: null }),
     ),
     groups: shown,
     ungrouped,

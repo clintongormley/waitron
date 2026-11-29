@@ -696,10 +696,19 @@ describe("the release reminder in Sent", () => {
     expect(q(el, "[data-reminder-fire]")).toBeNull();
   });
 
-  it("offers Snooze and Fire on the group once its reminder is due", async () => {
-    const { el } = await mountSent();
+  it("names the due course and offers Snooze and Fire on its group", async () => {
+    const orders = current();
+    const { el } = await mountSent({
+      currentOrders: { ...orders, reminder: { ...orders.reminder!, courseName: "Desserts" } },
+    });
     expect(reminder(el)!.dataset.groupReminder).toBe("due");
-    expect(text(reminder(el)!)).toContain(t("table.reminder_due"));
+    const time = new Intl.DateTimeFormat(currentLocale(), {
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(now));
+    expect(text(reminder(el)!.querySelector("span")!)).toBe(
+      `Group 3 · Fire the Desserts · ${time}`,
+    );
     expect(sq(el, '[data-group-fire="g3"]')).not.toBeNull();
     expect(sq(el, '[data-group-fire="g4"]')).not.toBeNull();
     const snoozes = capture(el, "snooze-group");

@@ -1,4 +1,16 @@
 import type { ReleaseReminder } from "../api/kitchen-api.js";
+import { t } from "../i18n/t.js";
+import type { StringKey } from "../i18n/strings.js";
+
+export function fireWarningWords(
+  reminder: ReleaseReminder | null | undefined,
+  fallback: StringKey = "floor.fire_due",
+): string {
+  const course = reminder?.courseName;
+  return course === undefined
+    ? t(fallback)
+    : t("floor.fire_named").replace("{course}", () => course);
+}
 
 /** The longest delay `setTimeout` holds: 2^31 − 1 ms, about 24.8 days. */
 const LONGEST_TIMER_MS = 2 ** 31 - 1;

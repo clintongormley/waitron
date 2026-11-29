@@ -387,13 +387,13 @@ async function fourGroups(v: Venue) {
   const g1 = await group(v, s.partyId, "fire", [line(v, "croquetas")]);
   const g2 = await groupedGroup(v, s, "fire", [line(v, "steak", "2")]);
   const [course] = await suite.db
-    .select({ id: kitchenCourses.id })
+    .select({ id: kitchenCourses.id, name: kitchenCourses.name })
     .from(kitchenCourses)
     .orderBy(kitchenCourses.displayOrder)
     .limit(1);
   const g3 = await group(v, s.partyId, "hold", [{ ...line(v, "flan"), courseId: course!.id }]);
   const g4 = await group(v, s.partyId, "hold", [{ ...line(v, "water"), courseId: course!.id }]);
-  return { ...s, g1, g2, g3, g4 };
+  return { ...s, g1, g2, g3, g4, courseName: course!.name };
 }
 
 /** {@link fourGroups} with group 1 fully served at 20:00 and group 2 at 20:05. */
@@ -447,7 +447,7 @@ describe("releaseReminder (pure; D11)", () => {
 
   it("skips an Off group without starting a later countdown until that earlier group is served", () => {
     const groups = [fired("g1"), held("g2"), held("g3")];
-    const minutes = (id: string) => (id === "g2" ? null : 5);
+    const timing = (id: string) => ({ warnMinutes: id === "g2" ? null : 5 });
     expect(
       releaseReminder(
         groups,
@@ -455,7 +455,7 @@ describe("releaseReminder (pure; D11)", () => {
           { groupId: "g1", servedAt: T(0) },
           { groupId: "g2", servedAt: null },
         ],
-        minutes,
+        timing,
       ),
     ).toEqual({ groupId: "g3", dueAt: null });
     expect(
@@ -465,7 +465,7 @@ describe("releaseReminder (pure; D11)", () => {
           { groupId: "g1", servedAt: T(0) },
           { groupId: "g2", servedAt: T(3) },
         ],
-        minutes,
+        timing,
       ),
     ).toEqual({ groupId: "g3", dueAt: T(8) });
   });
@@ -479,7 +479,7 @@ describe("releaseReminder (pure; D11)", () => {
           { groupId: "g2", servedAt: T(5) },
           { groupId: "g2", servedAt: T(2) },
         ],
-        () => 10,
+        () => ({ warnMinutes: 10 }),
       ),
     ).toEqual({ groupId: "g3", dueAt: T(15) });
   });
@@ -492,7 +492,7 @@ describe("releaseReminder (pure; D11)", () => {
           { groupId: "g1", servedAt: T(0) },
           { groupId: "g2", servedAt: T(5) },
         ],
-        () => 0,
+        () => ({ warnMinutes: 0 }),
       ),
     ).toEqual({ groupId: "g3", dueAt: T(5) });
   });
@@ -505,7 +505,7 @@ describe("releaseReminder (pure; D11)", () => {
           { groupId: "g1", servedAt: T(0) },
           { groupId: "g2", servedAt: null },
         ],
-        () => 10,
+        () => ({ warnMinutes: 10 }),
       ),
     ).toEqual({ groupId: "g3", dueAt: null });
   });
@@ -515,7 +515,7 @@ describe("releaseReminder (pure; D11)", () => {
       releaseReminder(
         [fired("g1"), held("g2", T(30))],
         [{ groupId: "g1", servedAt: null }],
-        () => 10,
+        () => ({ warnMinutes: 10 }),
       ),
     ).toEqual({ groupId: "g2", dueAt: null });
   });
@@ -525,7 +525,7 @@ describe("releaseReminder (pure; D11)", () => {
       releaseReminder(
         [fired("g1"), held("g2", T(40))],
         [{ groupId: "g1", servedAt: T(0) }],
-        () => 10,
+        () => ({ warnMinutes: 10 }),
       ),
     ).toEqual({ groupId: "g2", dueAt: T(40) });
   });
@@ -535,19 +535,19 @@ describe("releaseReminder (pure; D11)", () => {
       releaseReminder(
         [fired("g1"), fired("empty"), held("g3")],
         [{ groupId: "g1", servedAt: T(0) }],
-        () => 10,
+        () => ({ warnMinutes: 10 }),
       ),
     ).toEqual({ groupId: "g3", dueAt: T(10) });
   });
 
-  it("names a first held group with no fired group before it, without a time unless snoozed", () => {
-    expect(releaseReminder([held("g1"), fired("g2")], [], () => 10)).toEqual({
+  it("leaves a first held group undated without an earlier completion, even when snoozed", () => {
+    expect(releaseReminder([held("g1"), fired("g2")], [], () => ({ warnMinutes: 10 }))).toEqual({
       groupId: "g1",
       dueAt: null,
     });
-    expect(releaseReminder([held("g1", T(20))], [], () => 10)).toEqual({
+    expect(releaseReminder([held("g1", T(20))], [], () => ({ warnMinutes: 10 }))).toEqual({
       groupId: "g1",
-      dueAt: T(20),
+      dueAt: null,
     });
   });
 
@@ -560,16 +560,20 @@ describe("releaseReminder (pure; D11)", () => {
           { groupId: "g3", servedAt: null },
           { groupId: null, servedAt: null },
         ],
-        () => 10,
+        () => ({ warnMinutes: 10 }),
       ),
     ).toEqual({ groupId: "g2", dueAt: T(10) });
   });
 
   it("is none with no held group, and none at all while reminders are off", () => {
     expect(
-      releaseReminder([fired("g1")], [{ groupId: "g1", servedAt: T(0) }], () => 10),
+      releaseReminder([fired("g1")], [{ groupId: "g1", servedAt: T(0) }], () => ({
+        warnMinutes: 10,
+      })),
     ).toBeNull();
-    expect(releaseReminder([fired("g1"), held("g2", T(20))], [], () => null)).toBeNull();
+    expect(
+      releaseReminder([fired("g1"), held("g2", T(20))], [], () => ({ warnMinutes: null })),
+    ).toBeNull();
   });
 });
 
@@ -593,13 +597,29 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
         .set({ heldUntilFired: false, warnMinutes: 0 })
         .where(eq(kitchenCourses.id, first!.id));
     });
-    expect(await floorReminder(s.tableId)).toEqual({ groupId: s.g3.id, dueAt: T(5) });
-    expect((await currentOrders(s.partyId)).reminder).toEqual({ groupId: s.g3.id, dueAt: T(5) });
+    expect(await floorReminder(s.tableId)).toEqual({
+      groupId: s.g3.id,
+      courseName: s.courseName,
+      dueAt: T(5),
+    });
+    expect((await currentOrders(s.partyId)).reminder).toEqual({
+      groupId: s.g3.id,
+      courseName: s.courseName,
+      dueAt: T(5),
+    });
     await inTx((tx) =>
       tx.update(kitchenCourses).set({ warnMinutes: null }).where(eq(kitchenCourses.id, first!.id)),
     );
-    expect(await floorReminder(s.tableId)).toEqual({ groupId: extra.id, dueAt: null });
-    expect((await currentOrders(s.partyId)).reminder).toEqual({ groupId: extra.id, dueAt: null });
+    expect(await floorReminder(s.tableId)).toEqual({
+      groupId: extra.id,
+      courseName: "Later course",
+      dueAt: null,
+    });
+    expect((await currentOrders(s.partyId)).reminder).toEqual({
+      groupId: extra.id,
+      courseName: "Later course",
+      dueAt: null,
+    });
     expect(
       (await inTx((tx) => listOrderGroups(tx, s.partyId))).groups
         .filter((group) => group.state === "held")
@@ -616,7 +636,7 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
     const b = await inTx((tx) => createCourse(tx, { name: "Late course", displayOrder: 30 }));
     const held = await group(v, s.partyId, "hold", [
       { ...line(v, "flan"), courseId: b.id },
-      { ...line(v, "steak"), courseId: a.id },
+      { ...line(v, "water"), courseId: a.id },
     ]);
     await inTx(async (tx) => {
       await tx
@@ -625,17 +645,23 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
         .where(eq(kitchenCourses.id, a.id));
       await tx.update(kitchenCourses).set({ warnMinutes: 0 }).where(eq(kitchenCourses.id, b.id));
     });
-    expect(await floorReminder(s.tableId)).toEqual({ groupId: held.id, dueAt: T(30) });
-    expect((await currentOrders(s.partyId)).reminder).toEqual({ groupId: held.id, dueAt: T(30) });
+    const expected = { groupId: held.id, courseName: "Early course", dueAt: T(30) };
+    expect(await floorReminder(s.tableId)).toEqual(expected);
+    expect((await currentOrders(s.partyId)).reminder).toEqual(expected);
   });
 
   it("makes group 3 due at 20:15 when group 1 was fully served at 20:00 and group 2 at 20:05", async () => {
     const v = await setupVenue();
     const s = await servedUpToGroupTwo(v);
 
-    expect(await floorReminder(s.tableId)).toEqual({ groupId: s.g3.id, dueAt: T(15) });
+    expect(await floorReminder(s.tableId)).toEqual({
+      groupId: s.g3.id,
+      courseName: s.courseName,
+      dueAt: T(15),
+    });
     expect((await currentOrders(s.partyId)).reminder).toEqual({
       groupId: s.g3.id,
+      courseName: s.courseName,
       dueAt: T(15),
     });
   });
@@ -645,12 +671,24 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
     const s = await fourGroups(v);
     await at(T(0), () => serveGroup(v, s.partyId, s.g1.id));
 
-    expect(await floorReminder(s.tableId)).toEqual({ groupId: s.g3.id, dueAt: null });
+    expect(await floorReminder(s.tableId)).toEqual({
+      groupId: s.g3.id,
+      courseName: s.courseName,
+      dueAt: null,
+    });
 
     await at(T(5), () => serve(v, s.partyId, [{ lineId: s.g2.lineIds[0]!, quantity: "1" }]));
 
-    expect(await floorReminder(s.tableId)).toEqual({ groupId: s.g3.id, dueAt: null });
-    expect((await currentOrders(s.partyId)).reminder).toEqual({ groupId: s.g3.id, dueAt: null });
+    expect(await floorReminder(s.tableId)).toEqual({
+      groupId: s.g3.id,
+      courseName: s.courseName,
+      dueAt: null,
+    });
+    expect((await currentOrders(s.partyId)).reminder).toEqual({
+      groupId: s.g3.id,
+      courseName: s.courseName,
+      dueAt: null,
+    });
   });
 
   it("makes it due at 20:20 when snoozed 5 minutes at 20:15, leaving group 2's served time as it was", async () => {
@@ -663,7 +701,11 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
 
     expect(answer).toEqual({ revision: revision + 1 });
     expect(await remindAtOf(s.g3.id)).toBe(T(20));
-    expect(await floorReminder(s.tableId)).toEqual({ groupId: s.g3.id, dueAt: T(20) });
+    expect(await floorReminder(s.tableId)).toEqual({
+      groupId: s.g3.id,
+      courseName: s.courseName,
+      dueAt: T(20),
+    });
     expect(await servedAtOf(s.g2.lineIds)).toEqual(servedBefore);
     expect(servedBefore[0]!.servedAt).toBe(T(5));
   });
@@ -676,9 +718,17 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
     await fire(v, s.partyId, s.g3.id);
 
     expect(await remindAtOf(s.g3.id)).toBeNull();
-    expect(await floorReminder(s.tableId)).toEqual({ groupId: s.g4.id, dueAt: null });
+    expect(await floorReminder(s.tableId)).toEqual({
+      groupId: s.g4.id,
+      courseName: s.courseName,
+      dueAt: null,
+    });
     await at(T(30), () => serveGroup(v, s.partyId, s.g3.id));
-    expect(await floorReminder(s.tableId)).toEqual({ groupId: s.g4.id, dueAt: T(40) });
+    expect(await floorReminder(s.tableId)).toEqual({
+      groupId: s.g4.id,
+      courseName: s.courseName,
+      dueAt: T(40),
+    });
   });
 
   it("moves the reminder to group 4 when it is reordered ahead of group 3, clearing group 3's snooze", async () => {
@@ -688,7 +738,11 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
 
     await reorder(s.partyId, [s.g4.id, s.g3.id]);
 
-    expect(await floorReminder(s.tableId)).toEqual({ groupId: s.g4.id, dueAt: T(15) });
+    expect(await floorReminder(s.tableId)).toEqual({
+      groupId: s.g4.id,
+      courseName: s.courseName,
+      dueAt: T(15),
+    });
     expect(await remindAtOf(s.g3.id)).toBeNull();
   });
 
@@ -700,7 +754,11 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
     await reorder(s.partyId, [s.g3.id, s.g4.id]);
 
     expect(await remindAtOf(s.g3.id)).toBe(T(20));
-    expect(await floorReminder(s.tableId)).toEqual({ groupId: s.g3.id, dueAt: T(20) });
+    expect(await floorReminder(s.tableId)).toEqual({
+      groupId: s.g3.id,
+      courseName: s.courseName,
+      dueAt: T(20),
+    });
   });
 
   it("clears the snooze of a group reordered FORWARD, which a merge left behind the waiting one", async () => {
@@ -750,7 +808,11 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
       .from(orderGroups)
       .where(eq(orderGroups.id, s.g3.id));
     expect(removed).toEqual({ state: "removed", remindAt: null });
-    expect(await floorReminder(s.tableId)).toEqual({ groupId: s.g4.id, dueAt: T(15) });
+    expect(await floorReminder(s.tableId)).toEqual({
+      groupId: s.g4.id,
+      courseName: s.courseName,
+      dueAt: T(15),
+    });
     expect((await currentOrders(s.partyId)).groups.map((g) => g.id)).toEqual([
       s.g1.id,
       s.g2.id,
@@ -774,7 +836,11 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
     await group(v, bare.partyId, "fire", [line(v, "croquetas")]);
     await inTx((tx) => setCourseWarningMinutes(tx, 25));
 
-    expect(await floorReminder(s.tableId)).toEqual({ groupId: s.g3.id, dueAt: T(30) });
+    expect(await floorReminder(s.tableId)).toEqual({
+      groupId: s.g3.id,
+      courseName: s.courseName,
+      dueAt: T(30),
+    });
     expect(await floorReminder(bare.tableId)).toBeNull();
   });
 
@@ -787,10 +853,12 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
 
     expect(rows.find((row) => row.id === a.tableId)!.party!.reminder).toEqual({
       groupId: a.g3.id,
+      courseName: a.courseName,
       dueAt: T(15),
     });
     expect(rows.find((row) => row.id === b.tableId)!.party!.reminder).toEqual({
       groupId: b.g3.id,
+      courseName: b.courseName,
       dueAt: null,
     });
   });
@@ -809,8 +877,16 @@ describe("course reminders across departments", () => {
       });
       await tx.update(diningTables).set({ zoneId: zone.id }).where(eq(diningTables.id, s.tableId));
     });
-    expect(await floorReminder(s.tableId)).toEqual({ groupId: s.g3.id, dueAt: T(30) });
-    expect((await currentOrders(s.partyId)).reminder).toEqual({ groupId: s.g3.id, dueAt: T(30) });
+    expect(await floorReminder(s.tableId)).toEqual({
+      groupId: s.g3.id,
+      courseName: s.courseName,
+      dueAt: T(30),
+    });
+    expect((await currentOrders(s.partyId)).reminder).toEqual({
+      groupId: s.g3.id,
+      courseName: s.courseName,
+      dueAt: T(30),
+    });
   });
 
   it("reads course warning minutes once for the whole floor", async () => {
@@ -902,7 +978,11 @@ describe("snoozeReminder (D8, D11, D19)", () => {
     expect(await remindAtOf(s.g4.id)).toBeNull();
     await fire(v, s.partyId, s.g3.id);
     await at(T(30), () => serveGroup(v, s.partyId, s.g3.id));
-    expect(await floorReminder(s.tableId)).toEqual({ groupId: s.g4.id, dueAt: T(40) });
+    expect(await floorReminder(s.tableId)).toEqual({
+      groupId: s.g4.id,
+      courseName: s.courseName,
+      dueAt: T(40),
+    });
   });
 
   it("takes the waiting group from the sequence: after group 4 is reordered ahead, it is snoozed and group 3 refused", async () => {
@@ -983,15 +1063,27 @@ describe("unsnoozeReminder (D8, D11, D19)", () => {
     const v = await setupVenue();
     const s = await servedUpToGroupTwo(v);
     await at(T(15), () => snooze(v, s.partyId, s.g3.id, 5));
-    expect(await floorReminder(s.tableId)).toEqual({ groupId: s.g3.id, dueAt: T(20) });
+    expect(await floorReminder(s.tableId)).toEqual({
+      groupId: s.g3.id,
+      courseName: s.courseName,
+      dueAt: T(20),
+    });
     const revision = await revisionOf(s.partyId);
 
     const answer = await at(T(16), () => unsnooze(v, s.partyId, s.g3.id));
 
     expect(answer).toEqual({ revision: revision + 1 });
     expect(await remindAtOf(s.g3.id)).toBeNull();
-    expect(await floorReminder(s.tableId)).toEqual({ groupId: s.g3.id, dueAt: T(15) });
-    expect((await currentOrders(s.partyId)).reminder).toEqual({ groupId: s.g3.id, dueAt: T(15) });
+    expect(await floorReminder(s.tableId)).toEqual({
+      groupId: s.g3.id,
+      courseName: s.courseName,
+      dueAt: T(15),
+    });
+    expect((await currentOrders(s.partyId)).reminder).toEqual({
+      groupId: s.g3.id,
+      courseName: s.courseName,
+      dueAt: T(15),
+    });
   });
 
   it("accepts clearing a group with no snooze, moving only the party's revision", async () => {
@@ -1003,7 +1095,11 @@ describe("unsnoozeReminder (D8, D11, D19)", () => {
 
     expect(answer).toEqual({ revision: revision + 1 });
     expect(await remindAtOf(s.g3.id)).toBeNull();
-    expect(await floorReminder(s.tableId)).toEqual({ groupId: s.g3.id, dueAt: T(15) });
+    expect(await floorReminder(s.tableId)).toEqual({
+      groupId: s.g3.id,
+      courseName: s.courseName,
+      dueAt: T(15),
+    });
   });
 
   it("answers a repeat of the same submission with the first answer, leaving a snooze taken since", async () => {
@@ -1122,7 +1218,7 @@ describe("unsnoozeReminder (D8, D11, D19)", () => {
 
     await fire(v, a.partyId, aHeld.id);
     await at(T(30), () => serveGroup(v, a.partyId, aHeld.id));
-    expect(await floorReminder(a.tableId)).toEqual({ groupId: bHeld.id, dueAt: T(20) });
+    expect(await floorReminder(a.tableId)).toEqual({ groupId: bHeld.id, dueAt: T(40) });
 
     await at(T(31), () => unsnooze(v, a.partyId, bHeld.id));
 

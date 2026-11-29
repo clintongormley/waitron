@@ -12,7 +12,7 @@ import { countText, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { heldChip } from "../widgets/signal-chips.js";
 import { needsMovingToday } from "./floor-today.js";
-import { minutesToFire, reminderDueAt } from "./release-reminder.js";
+import { fireWarningWords, minutesToFire, reminderDueAt } from "./release-reminder.js";
 import { currentStep, stepWaitMinutes } from "./service-steps.js";
 import { signalOf } from "./table-signals.js";
 import { PRECEDENCE, tableStates, type TableStateKind } from "./table-precedence.js";
@@ -90,7 +90,6 @@ const FIXED_CUE: Partial<Record<MapKind, { icon: FloorCueIcon; text: StringKey }
 const FIXED_WORDS: Partial<Record<MapKind, StringKey>> = {
   forgotten: "floor.forgotten",
   overdue: "signal.wait_overdue",
-  fire: "floor.fire_due",
   bill: "signal.bill_requested",
   "not-sent": "floor.unsent_mark",
   waiting: "signal.wait_warm",
@@ -174,6 +173,13 @@ export function kindWords(kind: MapKind, members: readonly TableState[], now: nu
   switch (kind) {
     case "unavailable":
       return t("signal.unavailable").replace("{items}", () => unavailableDishes(members));
+    case "fire": {
+      const reminder = oldestDueReminder(members, now);
+      const words = fireWarningWords(reminder);
+      return reminder?.courseName === undefined
+        ? words
+        : `${words} · ${minuteWords(elapsedMinutes(reminderDueAt(reminder), now))}`;
+    }
     case "ready":
       return readyText(largestReady(members));
     case "step":
@@ -253,6 +259,15 @@ function timedJob(text: string, compact: string, since: number, now: number): Fl
   if (!Number.isFinite(since)) return { text, compact };
   const minutes = elapsedMinutes(since, now);
   return { text, time: minuteWords(minutes), compact, compactTime: compactMinutes(minutes) };
+}
+
+function oldestDueReminder(members: readonly TableState[], now: number) {
+  let earliest: NonNullable<TableState["party"]>["reminder"] = null;
+  for (const { party } of members) {
+    const dueAt = reminderDueAt(party?.reminder);
+    if (dueAt <= now && dueAt < reminderDueAt(earliest)) earliest = party!.reminder;
+  }
+  return earliest;
 }
 
 function oldestSignal(members: readonly TableState[], kind: "bill_requested" | "needs_clearing") {
@@ -338,12 +353,16 @@ export function floorJob(
         compactTime: compactMinutes(minutes),
       };
     }
-    case "fire":
-      return {
-        text: t("floor.job_fire"),
-        time: t("floor.job_now"),
-        compact: t("floor.job_fire_short"),
-      };
+    case "fire": {
+      const reminder = oldestDueReminder(members, now);
+      const text = fireWarningWords(reminder, "floor.job_fire");
+      return timedJob(
+        text,
+        reminder?.courseName === undefined ? t("floor.job_fire_short") : text,
+        reminderDueAt(reminder),
+        now,
+      );
+    }
     case "held": {
       const { dueAt } = soonestHeld(members, now);
       const text = t("floor.job_held");
@@ -385,6 +404,8 @@ function jobMinuteStart(table: TableState, now: number, kind = mapKinds(table, n
       return oldestSignal([table], "needs_clearing");
     case "step":
       return stamp(currentStep(table.signals, now)?.dueAt);
+    case "fire":
+      return reminderDueAt(oldestDueReminder([table], now));
     default:
       return Number.POSITIVE_INFINITY;
   }
@@ -476,9 +497,11 @@ export function pinLook(rows: readonly TableState[], now: number): PinLook {
       ? heldChip(soonestHeld(rows, now).member.signals, Number.POSITIVE_INFINITY, now)!.text
       : top === "step"
         ? latestStep(rows, now).name
-        : top === "ready" && oldestStation(rows) !== undefined
-          ? job!.text
-          : kindWords(top, rows, now);
+        : top === "fire"
+          ? fireWarningWords(oldestDueReminder(rows, now))
+          : top === "ready" && oldestStation(rows) !== undefined
+            ? job!.text
+            : kindWords(top, rows, now);
   return { fill, icon: cue?.icon ?? null, text };
 }
 

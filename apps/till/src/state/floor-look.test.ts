@@ -202,6 +202,22 @@ describe("mapLook", () => {
     expect(mapLook([row], now).job).toMatchObject({ compact, compactTime: "11′" });
   });
 
+  it("counts a fire job's age from its due time and schedules its next minute", () => {
+    const dueAt = new Date(now - 179_999).toISOString();
+    const row = table({ party: party({ reminder: { groupId: "g2", dueAt } }) });
+    expect(mapLook([row], now).job?.time).toBe("2 min");
+    expect(nextMapJobMinute(row, now)).toBe(now + 1);
+    expect(reminderClock([row], now)).not.toBe(reminderClock([row], now + 1));
+  });
+
+  it("uses the oldest due reminder for the name and time on a linked tile", () => {
+    const row = (id: string, courseName: string, dueAt: string) =>
+      table({ id, party: party({ id, reminder: { groupId: id, courseName, dueAt } }) });
+    const linked = [row("a", "Desserts", inMinutes(-1)), row("b", "Mains", inMinutes(-4))];
+    expect(mapLook(linked, now).job).toMatchObject({ text: "Fire the Mains", time: "4 min" });
+    expect(pinLook(linked, now).text).toBe("Fire the Mains");
+  });
+
   it("changes the map cache key at the displayed minute boundary", () => {
     const since = new Date(now - 30_000).toISOString();
     const billTable = table({ signals: [{ kind: "bill_requested", requestedAt: since }] });
@@ -1025,7 +1041,7 @@ describe("pinLook", () => {
 });
 
 describe("reminderClock", () => {
-  it("changes when a minute to fire changes or a reminder falls due, and not otherwise", () => {
+  it("changes at countdown minutes, at the due time and at elapsed minutes", () => {
     // Due 20 s past a wall-clock minute, so the countdown's minutes and the clock's change apart.
     const dueAt = now + 4 * 60_000 + 20_000;
     const tables = [
@@ -1041,7 +1057,8 @@ describe("reminderClock", () => {
     expect(at(countdownMinute - 1)).not.toBe(at(countdownMinute));
     expect(at(now - 10_000)).toBe(at(now + 10_000));
     expect(at(dueAt - 1)).not.toBe(at(dueAt));
-    expect(at(dueAt)).toBe(at(dueAt + 5 * 60_000));
+    expect(at(dueAt)).toBe(at(dueAt + 59_999));
+    expect(at(dueAt + 59_999)).not.toBe(at(dueAt + 60_000));
     expect(reminderClock([table({ id: "c", ...free })], now)).toBe("");
   });
 });

@@ -1,5 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { minutesToFire, nextCountdownChange, reminderDueAt } from "./release-reminder.js";
+import {
+  fireWarningWords,
+  minutesToFire,
+  nextCountdownChange,
+  reminderDueAt,
+} from "./release-reminder.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
+
+describe("fireWarningWords", () => {
+  it.each([
+    ["en", "Mains", "Fire the Mains"],
+    ["es", "Platos principales", "Marchar Platos principales"],
+    ["en", undefined, "Time to fire"],
+    ["es", undefined, "Hora de marchar"],
+  ])("uses the configured course and the words for %s", (locale, courseName, expected) => {
+    const before = currentLocale();
+    try {
+      setLocale(locale);
+      expect(fireWarningWords({ groupId: "g-1", dueAt: null, courseName })).toBe(expected);
+    } finally {
+      setLocale(before);
+    }
+  });
+});
 
 describe("reminderDueAt", () => {
   it("reads a reminder whose time cannot be read as never due", () => {

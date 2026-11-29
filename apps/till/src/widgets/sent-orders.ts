@@ -25,7 +25,7 @@ import {
 } from "../state/sent-sections.js";
 import { sentMenuDishes } from "../state/set-menus.js";
 import { setMenuTag, setMenuTagStyles } from "./set-menu-presentation.js";
-import { reminderDueAt } from "../state/release-reminder.js";
+import { fireWarningWords, reminderDueAt } from "../state/release-reminder.js";
 import { groupName } from "./group-name.js";
 import { nutritionIcons, nutritionIconStyles } from "./nutrition-icons.js";
 import { nutritionDietLabels } from "../diet-labels.js";
@@ -812,7 +812,7 @@ export class TillSentOrders extends LitElement {
     return html`<div class="reminder" data-group-reminder=${due ? "due" : "waiting"}>
       <span
         >${[groupName(group), ...(names === "" ? [] : [names])].join(" · ")} ·
-        ${due ? `${t("table.reminder_due")} · ${clockTime(reminderDueAt(reminder))}` : t("table.reminder_at").replace("{time}", clockTime(reminderDueAt(reminder)))}</span
+        ${due ? `${fireWarningWords(reminder, "table.reminder_due")} · ${clockTime(reminderDueAt(reminder))}` : t("table.reminder_at").replace("{time}", clockTime(reminderDueAt(reminder)))}</span
       >
       ${
         group.remindAt === null

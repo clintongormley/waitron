@@ -829,10 +829,9 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
 
 - **A1650. Tables warn when nothing happens; each course says once whether it waits (owner, 28
   November 2026).** Service steps, their Done taps and the department meal timeline go. The till
-  warns only on silence: no order N minutes after seating, a held course not sent N minutes after
-  earlier courses are served, and a quiet table (stops once paid). Each warning can be snoozed.
-  The Tables tab keeps two warning timings and Needs clearing. Changes TILL-REDESIGN-1's job table
-  (§9.2).
+  still needs warnings for no order N minutes after seating and a quiet table (stops once paid).
+  Both can be snoozed. The Tables tab keeps two warning timings and Needs clearing. Changes
+  TILL-REDESIGN-1's job table (§9.2).
   [Design](superpowers/specs/2026-11-28-a1650-table-warnings-design.md)
 
 ### Printers, the print agent and receipts

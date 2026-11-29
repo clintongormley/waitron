@@ -464,10 +464,12 @@ describe("the floor's attention signals", () => {
     await inTx(v, (tx) => setCourseWarningMinutes(tx, 10));
     const table2 = await v.table("Mesa 2");
     const { partyId, tabId } = await seat(v, table2);
+    await orderForParty(v, partyId, ["Water"], tabId);
+    await inTx(v, (tx) => serveLine(tx, v.cfg, tabId, 1));
     await order(v, tabId, "Caña", "Caña", "Caña");
     const mains = await holdGroup(v, partyId, "Burger");
     const snooze = await command(v, partyId);
-    await inTx(v, (tx) => snoozeReminder(tx, v.cfg, partyId, mains, 5, snooze));
+    await inTx(v, (tx) => snoozeReminder(tx, v.cfg, partyId, mains, 15, snooze));
     await makeReady(v, tabId, "Caña");
     const requestedAt = await askForBill(v, partyId);
     const barReady = {
@@ -493,13 +495,13 @@ describe("the floor's attention signals", () => {
 
     const fire = await command(v, partyId);
     await inTx(v, (tx) => fireGroup(tx, v.cfg, partyId, mains, fire));
-    await pay(v, tabId, "21.00");
+    await pay(v, tabId, "23.00");
 
     // Paid, but the drinks still wait at the bar.
     expect((await floorRow(v, table2)).signals).toEqual([barReady]);
     expect(await billRequestedAt(v, partyId)).toBeNull();
 
-    for (const lineNo of [1, 2, 3]) {
+    for (const lineNo of [2, 3, 4]) {
       await inTx(v, (tx) => serveLine(tx, v.cfg, tabId, lineNo));
     }
 

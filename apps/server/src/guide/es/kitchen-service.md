@@ -449,11 +449,11 @@ Confirma las instrucciones de alergia en la ventana de alergias de la mesa antes
 preparación. En una estación o en el pase, lee la copia que acompaña a cada plato. Las pantallas de estación
 no abren el editor de alergias de la mesa. En la estación, confirma las correcciones.
 
-Un grupo en espera vence unos minutos después de que se hayan servido los platos marchados antes
-que él. Fija el tiempo de cada recordatorio en **Orden de platos**, en el panel. Elige
-**Dejar · avisar en cuanto se sirva lo anterior** para recibir el aviso en cuanto se hayan servido
-esos platos, o **Dejar · sin aviso** para desactivar el recordatorio. El aviso nunca marcha
-los platos por ti.
+Cuando toca marchar los platos de un grupo en espera, en Sala ves el nombre del orden de platos,
+por ejemplo **Marchar Platos principales**. Abre el pedido de la mesa y toca **Marchar** para enviar
+el grupo a cocina o **Posponer 5 min** para volver más tarde. Fija el tiempo del aviso en **Orden
+de platos**, en el panel. Elige **Dejar · avisar en cuanto se sirva lo anterior** para recibir el
+aviso enseguida o **Dejar · sin aviso** para desactivarlo.
 
 ## Haz que una estación espere al pase {#station-waits}
 

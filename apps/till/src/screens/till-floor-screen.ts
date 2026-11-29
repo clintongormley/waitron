@@ -129,6 +129,7 @@ import { TABLE_REQUEST_LIMIT_MS, limited } from "../state/draft-sync.js";
 import { delayUntil, nextCountdownChange, reminderDueAt } from "../state/release-reminder.js";
 import {
   MAP_PRECEDENCE,
+  kindWords,
   mapLook,
   nextMapJobMinute,
   readyText,
@@ -1132,6 +1133,9 @@ export class TillFloorScreen extends LitElement {
       next = Math.min(
         next,
         nextStepChangeAt(table.signals, this.#drawnAt),
+        table.zoneId === zone?.activeKey && table.party?.reminder?.courseName !== undefined
+          ? nextMapJobMinute(table, this.#drawnAt, "fire")
+          : Number.POSITIVE_INFINITY,
         mapIds?.has(table.id) ? nextMapJobMinute(table, this.#drawnAt) : Number.POSITIVE_INFINITY,
       );
       const dueAt = reminderDueAt(table.party?.reminder);
@@ -2541,7 +2545,7 @@ export class TillFloorScreen extends LitElement {
           toServe: t("floor.to_serve"),
           reserved: t("floor.reserved"),
           unsent: t("floor.unsent_mark"),
-          fireDue: t("floor.fire_due"),
+          fireDue: kindWords("fire", [table], this.#drawnAt),
           forgotten: t("floor.forgotten"),
         }}
       ></wt-table-token>
@@ -3008,7 +3012,8 @@ export class TillFloorScreen extends LitElement {
       marks.push({
         kind: "fire",
         mark: html`<span class="badge fire-due" data-fire-due
-          ><wt-icon name="floor-fire" size="sm"></wt-icon>${t("floor.fire_due")}</span
+          ><wt-icon name="floor-fire" size="sm"></wt-icon
+          >${kindWords("fire", [table], this.#drawnAt)}</span
         >`,
       });
     }
