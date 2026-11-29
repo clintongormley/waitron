@@ -545,26 +545,43 @@ export async function renderPrintMenu(
     }
     return true;
   }
-  function balance([left, right]: [HTMLElement, HTMLElement]) {
-    if (right.childElementCount) return;
-    const blocks = [...left.querySelectorAll<HTMLElement>(":scope > .block")];
-    const first = blocks[0];
+  function balance([left, right]: [HTMLElement, HTMLElement], keyTop?: number) {
+    if (keyTop === undefined && right.childElementCount) return;
+    const leftBlocks = [...left.querySelectorAll<HTMLElement>(":scope > .block")];
+    const rightBlocks = [...right.querySelectorAll<HTMLElement>(":scope > .block")];
+    const first = leftBlocks[0];
     if (!first) return;
-    const middle =
-      (first.getBoundingClientRect().top + blocks.at(-1)!.getBoundingClientRect().bottom) / 2;
+    const blocks = [...leftBlocks, ...rightBlocks];
+    const leftTop = first.getBoundingClientRect().top;
+    const rightTop = rightBlocks[0]?.getBoundingClientRect().top ?? filledTo(right);
+    const leftHeight = filledTo(left) - leftTop;
+    const middle = (leftHeight + filledTo(right) - rightTop) / 2;
     const setMenuParts = new Set([...setMenus.values()].flatMap((group) => group.slice(1)));
-    const distance = (block: HTMLElement) => Math.abs(block.getBoundingClientRect().top - middle);
+    const distance = (block: HTMLElement) =>
+      Math.abs(
+        block.getBoundingClientRect().top +
+          (block.parentElement === left ? -leftTop : leftHeight - rightTop) -
+          middle,
+      );
     const split = blocks
       .slice(1)
       .filter((block) => !setMenuParts.has(block))
       .sort((a, b) => distance(a) - distance(b))[0];
     if (!split) return;
-    const tail = blocks.slice(blocks.indexOf(split));
+    const oldLeft = [...left.childNodes];
+    const oldRight = [...right.childNodes];
+    const index = blocks.indexOf(split);
+    left.replaceChildren(
+      ...oldLeft.filter((node) => node === first.previousSibling),
+      ...blocks.slice(0, index),
+    );
+    right.replaceChildren();
     continueIn(right, split);
-    right.append(...tail);
-    if (!fits(right, tail.at(-1)!)) {
-      left.append(...tail);
-      right.replaceChildren();
+    right.append(...blocks.slice(index));
+    const bottom = keyTop ?? right.getBoundingClientRect().bottom;
+    if (Math.max(filledTo(left), filledTo(right)) > bottom) {
+      left.replaceChildren(...oldLeft);
+      right.replaceChildren(...oldRight);
     }
   }
 
@@ -586,10 +603,9 @@ export async function renderPrintMenu(
   if (legend && twoColumns) {
     const [left, right] = last;
     left.parentElement!.append(legend);
-    if (
-      legend.getBoundingClientRect().top < Math.max(filledTo(left), filledTo(right)) ||
-      !fits(left, legend)
-    ) {
+    const top = legend.getBoundingClientRect().top;
+    if (top < Math.max(filledTo(left), filledTo(right))) balance(last, top);
+    if (top < Math.max(filledTo(left), filledTo(right)) || !fits(left, legend)) {
       const [next] = addSheet();
       next.parentElement!.append(legend);
       if (!fits(next, legend)) return null;
