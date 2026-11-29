@@ -276,6 +276,8 @@ export class SetupHandoverScreen extends LitElement {
   @state() private backupKeyName?: string;
   @state() private masterKey = "";
   @state() private masterKeyRefused = false;
+  /** The box's refusal of the chosen USB file, shown under the list. */
+  @state() private backupFileError?: StringKey;
   @state() private backupRestarting = false;
   @state() private followRestarting = false;
   /** Waiting for the spare's followed copy to catch up, asking again every 2 seconds. */
@@ -1300,6 +1302,7 @@ export class SetupHandoverScreen extends LitElement {
     this.#stopFollowing();
     this.busy = true;
     this.actionError = "";
+    this.backupFileError = undefined;
     const backup = this.backup;
     const masterKey = this.backupKeyName === undefined ? undefined : this.masterKey;
     try {
@@ -1320,14 +1323,20 @@ export class SetupHandoverScreen extends LitElement {
       this.backupRestarting = this.restarting = true;
       this.#restartPolling();
     } catch (cause) {
-      const { code, params } = cause as { code?: string; params?: { keyName?: unknown } };
+      const { code, params } = cause as {
+        code?: string;
+        params?: { keyName?: unknown; field?: unknown };
+      };
       const keyName = typeof params?.keyName === "string" ? params.keyName : undefined;
       const keyRefusal = ["handover.backup_needs_master_key", "promotion.break_glass_invalid"];
       const keyAsked = keyName !== undefined && keyRefusal.includes(code ?? "");
       if (keyAsked) {
         this.backupKeyName = keyName;
         this.masterKeyRefused = code === "promotion.break_glass_invalid";
-      } else this.actionError = this.#emergencyError(cause);
+      } else if (code === "restore.drive_file_unreadable")
+        this.backupFileError = "shell.restore.drive_file_unreadable";
+      else if (params?.field === "file") this.backupFileError = "restore.preview_file_error";
+      else this.actionError = this.#emergencyError(cause);
       this.busy = false;
       if (!keyAsked) return;
       await this.updateComplete;
@@ -1343,6 +1352,7 @@ export class SetupHandoverScreen extends LitElement {
     this.backup = this.backupKeyName = undefined;
     this.masterKey = "";
     this.masterKeyRefused = false;
+    this.backupFileError = undefined;
   }
   async #chooseAnotherBackup(): Promise<void> {
     this.#forgetBackup();
@@ -1630,6 +1640,7 @@ export class SetupHandoverScreen extends LitElement {
     return this.actionError
       ? this.actionError
       : this.masterKeyRefused ||
+          this.backupFileError !== undefined ||
           this.reason.length > 500 ||
           (this.attempted &&
             (this.#isEmergency && this.#emailStep ? !this.#emailValid : !this.#valid()))
@@ -1680,7 +1691,8 @@ export class SetupHandoverScreen extends LitElement {
         ? "working"
         : "waiting";
     const held = !preview && this.heldOffered ? this.heldCopy : undefined;
-    const refused = !preview && !working && this.actionError !== "";
+    const refused =
+      !preview && !working && (this.actionError !== "" || this.backupFileError !== undefined);
     const backupOffered = refused && this.#offersOtherCopy && !this.backupOpen;
     return html`<div role="status">
         <ol class="progress">
@@ -1801,6 +1813,7 @@ export class SetupHandoverScreen extends LitElement {
         ?disabled=${this.busy}
         .list=${this.#listDrives}
         .file=${this.backup}
+        .error=${this.backupFileError === undefined ? "" : t(this.backupFileError)}
         @drive-file-change=${(event: CustomEvent<DriveFileChange>) => {
           this.#forgetBackup();
           this.backup = event.detail.file;

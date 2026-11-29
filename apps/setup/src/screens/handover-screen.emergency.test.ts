@@ -115,6 +115,8 @@ async function mount(
     changeBeforeDeclare?: boolean;
     backupRefusal?: string;
     backupRefusalReason?: string;
+    /** The refused field `backupRefusal` names, as the box's request check does. */
+    backupRefusalField?: string;
     /** The chosen backup was made under an older master key, so only OLDER_MASTER_KEY opens it. */
     olderBackup?: boolean;
     /** The backup files on the spare's USB drives, newest first; the two fakes by default. */
@@ -311,7 +313,7 @@ async function mount(
           JSON.stringify({
             error: {
               code: options.backupRefusal,
-              params: { reason: options.backupRefusalReason },
+              params: { reason: options.backupRefusalReason, field: options.backupRefusalField },
             },
           }),
           { status: 409 },
@@ -921,18 +923,31 @@ it("Use this backup sends the chosen file", async () => {
   expect(backupPosts(posts)).toEqual([{ signIn, file: driveChoice(OLDER_DRIVE_BACKUP) }]);
 });
 
-it("a chosen file the spare cannot read says why and keeps the drive list", async () => {
-  setLocale("en-GB");
-  const { el, posts } = await mount({
-    later: failedAutomaticCopy,
-    backupRefusal: "restore.drive_file_unreadable",
-  });
-  await useBackupFile(el, OLDER_DRIVE_BACKUP);
-  await vi.waitFor(() => expect(actions(el)).toContain(t("shell.restore.drive_file_unreadable")));
-  expect(q(el, "[data-test=sign-in-password]")).toBeNull();
-  expect(driveList(el)).not.toBeNull();
-  expect(backupPosts(posts)).toEqual([{ signIn, file: driveChoice(OLDER_DRIVE_BACKUP) }]);
-});
+it.each([
+  ["restore.drive_file_unreadable", undefined, "shell.restore.drive_file_unreadable", "en-GB"],
+  ["restore.drive_file_unreadable", undefined, "shell.restore.drive_file_unreadable", "es-ES"],
+  ["handover.request_invalid", "file", "restore.preview_file_error", "en-GB"],
+  ["handover.request_invalid", "file", "restore.preview_file_error", "es-ES"],
+] as const)(
+  "a chosen file the spare refuses (%s, %s) shows %s under the drive list in %s, until another is chosen",
+  async (code, field, words, locale) => {
+    setLocale(locale);
+    const { el, posts } = await mount({
+      later: failedAutomaticCopy,
+      backupRefusal: code,
+      backupRefusalField: field,
+    });
+    await useBackupFile(el, OLDER_DRIVE_BACKUP);
+    await vi.waitFor(() => expect(driveList(el).error).toBe(t(words)));
+    expect(actions(el)).toBe(t("handover.fix"));
+    expect(q(el, "[data-test=sign-in-password]")).toBeNull();
+    expect(backupPosts(posts)).toEqual([{ signIn, file: driveChoice(OLDER_DRIVE_BACKUP) }]);
+    chooseDriveFile(el, DRIVE_BACKUP);
+    await el.updateComplete;
+    expect(driveList(el).error).toBe("");
+    expect(actions(el)).toBe("");
+  },
+);
 
 it("an older backup asks for its master key and sends it with the same file", async () => {
   const { el, posts } = await mount({ later: failedAutomaticCopy, olderBackup: true });
