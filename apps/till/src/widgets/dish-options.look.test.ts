@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cheese, offeredExtra, sauce, sirloin } from "../../test/dish-options.js";
+import type { LineNutrition } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillModifierPicker } from "./modifier-picker.js";
@@ -392,5 +393,108 @@ describe("the design review's measurements", () => {
     expect(add.top - box(bar).top).toBeCloseTo(4, 0);
     expect(box(bar).bottom - add.bottom).toBeCloseTo(22, 0);
     expect(getComputedStyle(bar).boxShadow).toMatch(/ 0px -4px 12px 0px$/);
+  });
+});
+
+describe("a sent row's read-only panel", () => {
+  const readOnly = {
+    product: sirloin,
+    quantity: "1",
+    lineDetails: true,
+    withNote: true,
+    readOnly: true,
+    initialSelections: {
+      extras: [
+        { listId: "cheese", productId: "cheddar", name: "Cheddar", price: "1.00", quantity: 2 },
+        { listId: "side", productId: "chips", name: "Chips", price: "0.00", quantity: 1 },
+      ],
+      options: [{ listId: "doneness", labelId: "medium" }],
+      note: "No salt",
+    },
+    nutrition: { allergens: { milk: {}, eggs: {} }, dietaryDeclarations: [] },
+  };
+  const headings = (root: ShadowRoot) =>
+    [...root.querySelectorAll(".dish-options-body .choice-heading-name")].map((name) =>
+      name.textContent!.trim(),
+    );
+
+  it("heads the quantity, each answered group in the menu's order, the note and Contains, each over its answers as text", async () => {
+    const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", readOnly);
+    const root = el.shadowRoot!;
+    expect(headings(root)).toEqual(["Quantity", "Doneness", "Side", "Cheese", "Note", "Contains"]);
+    expect(
+      [...root.querySelectorAll(".recorded-value")].map((value) => value.textContent!.trim()),
+    ).toEqual(["1", "Medium", "Chips", "Cheddar ×2", "No salt"]);
+    expect(root.querySelector("wt-choice-tile")).toBeNull();
+    expect(
+      [...root.querySelectorAll("[data-line-nutrition] .allergen-chip")].map((chip) =>
+        chip.textContent!.trim(),
+      ),
+    ).toEqual(["Eggs", "Milk"]);
+  });
+
+  it("sets its headings where the panel's do, its answers where a tile's name starts, and its first heading 12 px under the top bar", async () => {
+    const editable = await mount();
+    const tile = editable.shadowRoot!.querySelector("wt-choice-tile")!;
+    const tileText = textRects(part(tile, "label"))[0]!.left;
+    const panelHeading = box(editable.shadowRoot!.querySelector(".choice-heading-name")!).left;
+    cleanupWidgets();
+    const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", readOnly);
+    const root = el.shadowRoot!;
+    for (const name of root.querySelectorAll(".dish-options-body .choice-heading-name"))
+      expect.soft(box(name).left).toBeCloseTo(panelHeading, 0);
+    for (const value of root.querySelectorAll(".recorded-value"))
+      expect.soft(textRects(value)[0]!.left).toBeCloseTo(tileText, 0);
+    const bar = box(root.querySelector("wt-top-bar")!);
+    const first = box(root.querySelector(".choice-heading-name")!);
+    expect(first.top - bar.bottom).toBeCloseTo(12, 0);
+  });
+});
+
+describe("Contains in the panel", () => {
+  const opened = (nutrition: LineNutrition) => ({
+    product: { ...sirloin, offeredModifiers: [sauce] },
+    quantity: "1",
+    lineDetails: true,
+    withNote: true,
+    initialSelections: {},
+    nutrition,
+  });
+
+  it("heads Contains as a group is headed, at the groups' inset, over the allergens as one line of the tiles' pills", async () => {
+    const { el } = await mountWidget<TillModifierPicker>(
+      "till-modifier-picker",
+      opened({ allergens: { milk: {}, eggs: {}, fish: {} }, dietaryDeclarations: [] }),
+    );
+    const root = el.shadowRoot!;
+    const group = box(root.querySelector(".choice-heading-name")!).left;
+    const contains = root.querySelector("[data-line-nutrition] .choice-heading-name")!;
+    expect(contains.textContent!.trim()).toBe("Contains");
+    expect(box(contains).left).toBeCloseTo(group, 0);
+    const chips = [...root.querySelectorAll("[data-line-nutrition] .allergen-chip")];
+    expect(chips).toHaveLength(3);
+    expect(new Set(chips.map((chip) => Math.round(box(chip).top))).size).toBe(1);
+    const tileChip = root.querySelector("wt-choice-tile .allergen-chip")!;
+    expect(getComputedStyle(chips[0]!).borderRadius).toBe(getComputedStyle(tileChip).borderRadius);
+    expect(box(chips[0]!).height).toBeCloseTo(box(tileChip).height, 0);
+    expect(box(chips[0]!).left).toBeCloseTo(group, 0);
+  });
+
+  it("drops the heading for a dish whose allergens are not reviewed, saying so on its own line at the groups' inset", async () => {
+    const { el } = await mountWidget<TillModifierPicker>(
+      "till-modifier-picker",
+      opened({ allergens: null, dietaryDeclarations: [] }),
+    );
+    const root = el.shadowRoot!;
+    const section = root.querySelector("[data-line-nutrition]")!;
+    expect(section.textContent).not.toContain("Contains");
+    const line = [...section.querySelectorAll("p")].find(
+      (p) => p.textContent!.trim() === "Allergens not yet reviewed",
+    )!;
+    expect(line).toBeDefined();
+    expect(textRects(line)[0]!.left).toBeCloseTo(
+      box(root.querySelector(".choice-heading-name")!).left,
+      0,
+    );
   });
 });

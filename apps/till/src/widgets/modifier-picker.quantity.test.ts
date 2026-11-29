@@ -4,7 +4,13 @@ import type { WtInput, WtButton, WtStepper } from "@waitron/ui";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { TillModifierPicker, ModifierConfirmDetail } from "./modifier-picker.js";
-import { cleanupWidgets, mountWidget, quantityButton, stepPortionsTo } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  quantityButton,
+  recordedGroups,
+  stepPortionsTo,
+} from "./test-helpers.js";
 import "./modifier-picker.js";
 
 const product: TillProduct = {
@@ -55,10 +61,7 @@ it.each([
         readOnly: true,
         initialSelections: {},
       });
-      const paragraphs = [...el.shadowRoot!.querySelectorAll(".dish-options-details p")].map((p) =>
-        p.textContent!.replace(/\s+/g, " ").trim(),
-      );
-      expect(paragraphs).toContain(`${t("table.split_quantity")}: ${shown}`);
+      expect(recordedGroups(el)[0]).toEqual([t("table.split_quantity"), shown]);
     } finally {
       setLocale(prior);
     }
@@ -149,7 +152,7 @@ it("A738 a decimal quantity changes Save and running price without rounding", as
   }
 });
 
-it("starts a read-only row's first section one --wt-space-3 below the top bar, as the note does", async () => {
+it("starts a read-only row's first heading, its quantity's, one --wt-space-3 below the top bar", async () => {
   const size = { width: window.innerWidth, height: window.innerHeight };
   await page.viewport(390, 844);
   try {
@@ -164,7 +167,9 @@ it("starts a read-only row's first section one --wt-space-3 below the top bar, a
     await el.updateComplete;
     const root = el.shadowRoot!;
     const bar = root.querySelector("wt-top-bar")!.getBoundingClientRect();
-    const first = root.querySelector("[data-line-nutrition] h3")!.getBoundingClientRect();
+    const heading = root.querySelector(".choice-heading-name")!;
+    expect(heading.textContent!.trim()).toBe(t("table.split_quantity"));
+    const first = heading.getBoundingClientRect();
     const probe = document.createElement("div");
     probe.style.blockSize = "var(--wt-space-3)";
     root.append(probe);

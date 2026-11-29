@@ -19,6 +19,7 @@ import {
   mountWidget,
   pickerCancel,
   quantityButton,
+  recordedGroups,
 } from "./test-helpers.js";
 
 const dish: TillProduct = {
@@ -294,7 +295,7 @@ it("A738 sent inspection keeps frozen answers after the offered list disappears"
   await el.updateComplete;
   const picker = pickerOf(el)!;
   await picker.updateComplete;
-  expect(picker.shadowRoot!.textContent).toContain("Preparation staff: Rare staff");
+  expect(recordedGroups(picker)).toContainEqual(["Preparation staff", "Rare staff"]);
   expect(picker.shadowRoot!.textContent).not.toContain("Kitchen rare");
   expect(picker.shadowRoot!.textContent).not.toContain("Customer rare");
 });
@@ -861,9 +862,12 @@ describe("editing a row through the dish options panel", () => {
     expect(picker.shadowRoot!.querySelector("wt-stepper")).toBeNull();
     expect(picker.shadowRoot!.querySelector('[data-test="line-note"]')).toBeNull();
     expect(picker.shadowRoot!.querySelector("wt-choice-tile")).toBeNull();
-    const shown = picker.shadowRoot!.textContent!;
-    expect(shown).toContain("Pepper ×1");
-    expect(shown).toContain("Well rested");
+    expect(recordedGroups(picker)).toEqual([
+      [t("table.split_quantity"), "2"],
+      ["Doneness", "Rare"],
+      ["Sauce", "Pepper"],
+      [t("line.note.button"), "Well rested"],
+    ]);
     pickerCancel(picker).click();
     await expect.poll(() => pickerOf(el)).toBeNull();
   });

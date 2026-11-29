@@ -1148,3 +1148,12 @@ export function clearOf(line: { text: DOMRect; right: number }, count: DOMRect, 
     line.text.bottom <= count.top - ring
   );
 }
+
+/** A read-only dish panel's groups as drawn: each heading, then the answers under it. */
+export function recordedGroups(picker: HTMLElement): string[][] {
+  return [...picker.shadowRoot!.querySelectorAll(".recorded-group")].map((group) =>
+    [...group.querySelectorAll(".choice-heading-name, .recorded-value")].map((part) =>
+      part.textContent!.trim(),
+    ),
+  );
+}

@@ -312,9 +312,9 @@ function sectionGaps(picker: TillModifierPicker, sections: Element[]): number[] 
 }
 
 /** `--wt-space-3` in pixels, as the picker resolves it. */
-function spaceThree(picker: TillModifierPicker): number {
+function spaceThree(picker: TillModifierPicker, token = "--wt-space-3"): number {
   const probe = document.createElement("div");
-  probe.style.blockSize = "var(--wt-space-3)";
+  probe.style.blockSize = `var(${token})`;
   picker.shadowRoot!.append(probe);
   const size = probe.getBoundingClientRect().height;
   probe.remove();
@@ -322,7 +322,7 @@ function spaceThree(picker: TillModifierPicker): number {
 }
 
 it.each([false, true])(
-  "separates the sections under a row's note by one gap at 390, with tools %s",
+  "separates the sections under a row's note by one gap at 390, and starts the declarations a group's gap below them, with tools %s",
   async (withTools) => {
     const { el } = await holding();
     if (withTools) {
@@ -334,13 +334,19 @@ it.each([false, true])(
     await resized(el);
     const root = picker.shadowRoot!;
     const courseField = root.querySelector('[name="course"]')!;
-    const nutrition = root.querySelector("[data-line-nutrition]")!;
+    const facts = root.querySelector("[data-line-nutrition] > :first-child")!;
     const tools = withTools ? el.shadowRoot!.querySelector("[data-draft-line-details]")! : null;
     if (tools !== null)
       expect(tools.querySelector("[data-flag-remove]")!.checkVisibility()).toBe(true);
     const gap = spaceThree(picker);
     expect(gap).toBeGreaterThan(0);
-    const gaps = sectionGaps(picker, [courseField, ...(tools === null ? [] : [tools]), nutrition]);
+    const sections = [courseField, ...(tools === null ? [] : [tools])];
+    const gaps = sectionGaps(picker, sections);
     for (const each of gaps) expect(each).toBeCloseTo(gap, 0);
+    const groupGap = spaceThree(picker, "--wt-space-4");
+    expect(groupGap).toBeGreaterThan(gap);
+    const factsTop =
+      facts.getBoundingClientRect().top + parseFloat(getComputedStyle(facts).paddingTop);
+    expect(factsTop - sections.at(-1)!.getBoundingClientRect().bottom).toBeCloseTo(groupGap, 0);
   },
 );

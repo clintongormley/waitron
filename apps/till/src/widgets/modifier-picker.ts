@@ -33,7 +33,7 @@ import {
   soldByTheUnit,
   unitName,
 } from "./product-name.js";
-import { lineNutrition } from "./line-nutrition.js";
+import { renderPanelNutrition, renderRecordedGroups } from "./dish-options-recorded.js";
 import { allowsAllergenChoice, EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
 import type { LineNutrition } from "../api/kitchen-api.js";
 import { lineExtrasEditorStyles, renderLineExtrasEditor } from "./line-extras-editor.js";
@@ -857,7 +857,7 @@ export class TillModifierPicker extends LitElement {
       onClosed: (event) => this.#closed(event),
       inert: !adding && this.disabled,
       choices: this.readOnly
-        ? nothing
+        ? renderRecordedGroups(this.product, this.quantity, this.initialSelections)
         : html`${
             (this.product.variants?.length ?? 0) > 0 && variants.length === 0
               ? html`<p class="refusal" role="alert">${t("modifier.no_compatible_size")}</p>`
@@ -885,13 +885,13 @@ export class TillModifierPicker extends LitElement {
         this.note = note;
         this.#scope?.changed();
       },
-      afterNote: adding
-        ? undefined
-        : this.readOnly
-          ? html`${this.#renderLineFacts()}${renderRecordedLine(this.product, this.quantity, this.initialSelections)}`
+      afterNote:
+        adding || this.readOnly
+          ? undefined
           : html`${this.#editsQuantity && !this.#stepsPortions ? this.#renderQuantityField() : nothing}
-            ${this.#renderCourse()}${this.#renderLineFacts()}${this.#renderStale(stale)}
-            ${this.#renderRetainedExtras()}`,
+              ${this.#renderCourse()}<slot name="line-details"></slot>${this.#renderStale(stale)}
+              ${this.#renderRetainedExtras()}`,
+      facts: adding ? undefined : renderPanelNutrition(this.nutrition, this.recordedWhenSent),
       beforeAdd: this.#stepsPortions
         ? renderPortionStepper({
             value: Number(this.editedQuantity),
@@ -976,12 +976,6 @@ export class TillModifierPicker extends LitElement {
             this.#scope?.changed();
           }}
         ></wt-combobox>`;
-  }
-
-  /** The tools the basket puts in the `line-details` slot, then the dish's declarations. */
-  #renderLineFacts() {
-    return html`<slot name="line-details"></slot
-      >${lineNutrition(this.nutrition, this.recordedWhenSent)}`;
   }
 
   #renderStale(stale: readonly SelectedExtra[]) {

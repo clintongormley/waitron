@@ -16,6 +16,7 @@ import { setMenuPrice } from "./set-menu-presentation.js";
 import { quantityLabel } from "../state/order-line.js";
 import { soldByTheUnit } from "./product-name.js";
 import { dishChoiceGroupStyles } from "./dish-choice-groups.js";
+import { dishOptionsRecordedStyles } from "./dish-options-recorded.js";
 import { trackDialog } from "./track-dialog.js";
 
 /**
@@ -35,8 +36,10 @@ export interface DishOptionsPanelProps {
   /** No note field when absent, as on a row that can no longer change. */
   note?: string;
   onNoteChange: (note: string) => void;
-  /** What an opened row shows under its note: its amount, course, tools and declarations. */
+  /** What an opened row shows under its note: its amount, course and tools. */
   afterNote?: unknown;
+  /** The dish's declarations, last. */
+  facts?: unknown;
   /** Makes the body unusable while the host cannot take a change. */
   inert?: boolean;
   /** What the foot shows before Add, such as a quantity stepper. */
@@ -52,6 +55,7 @@ export interface DishOptionsPanelProps {
 
 export const dishOptionsPanelStyles = [
   dishChoiceGroupStyles,
+  dishOptionsRecordedStyles,
   formMessageStyles,
   css`
     .dish-options-body {
@@ -115,14 +119,12 @@ export const dishOptionsPanelStyles = [
       padding-block-start: var(--wt-space-3);
     }
 
-    .dish-options-body > .dish-options-details > *,
-    .dish-options-details > [data-line-nutrition] > :first-child {
-      margin-block-start: 0;
+    .dish-options-details:not(:last-child) {
+      padding-block-end: 0;
     }
 
-    .dish-options-body > .dish-options-details > *,
-    .dish-options-details > [data-line-nutrition] > :last-child {
-      margin-block-end: 0;
+    .dish-options-body > .dish-options-details > * {
+      margin-block: 0;
     }
 
     .dish-options-body > .dish-options-details > .min-quantity-action {
@@ -185,6 +187,7 @@ export function renderDishOptionsPanel(props: DishOptionsPanelProps) {
             ? nothing
             : html`<div class="dish-options-details">${props.afterNote}</div>`
         }
+        ${props.facts ?? nothing}
       </div>
       ${
         props.addLabel === undefined
