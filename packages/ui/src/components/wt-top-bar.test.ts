@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { cleanup, host, mountInShadowRoot } from "../test-helpers.js";
 import { mountThemed } from "../a11y-helpers.js";
 import "../index.js";
+import type { WtTopBar } from "./wt-top-bar.js";
 
 afterEach(async () => {
   cleanup();
@@ -80,4 +81,82 @@ test("Back emits one composed event from the bar", async () => {
     document.removeEventListener("wt-back", listener);
     document.removeEventListener("click", original);
   }
+});
+
+test("a close label draws a 44 px icon-only close at the start that sends one wt-back", async () => {
+  const bar = await mountThemed(
+    '<wt-top-bar heading="Sirloin" subtitle="€21.50" back-label="Table 4" close-label="Close"></wt-top-bar>',
+    "light",
+  );
+  host.style.setProperty("--wt-color-text", "rgb(25, 35, 45)");
+  const header = bar.shadowRoot!.querySelector("header")!;
+  const buttons = header.querySelectorAll("wt-button");
+  expect(buttons).toHaveLength(1);
+  const close = buttons[0]!;
+  expect(close.getAttribute("variant")).toBe("ghost");
+  expect(bar.shadowRoot!.querySelector(".back-label")).toBeNull();
+  const button = close.shadowRoot!.querySelector("button")!;
+  expect(page.getByRole("button", { name: "Close", exact: true }).query()).toBe(button);
+  const box = button.getBoundingClientRect();
+  expect([box.width, box.height]).toEqual([44, 44]);
+  expect(box.left - header.getBoundingClientRect().left).toBe(4);
+  const icon = close.querySelector("wt-icon")!;
+  expect(icon.getAttribute("name")).toBe("close");
+  expect(icon.shadowRoot!.querySelector("path")?.getAttribute("d")).toMatch(/^M/);
+  expect(getComputedStyle(icon).color).toBe("rgb(25, 35, 45)");
+  expect(icon.getBoundingClientRect().width).toBe(22);
+
+  const listener = vi.fn();
+  document.addEventListener("wt-back", listener);
+  try {
+    await userEvent.click(button);
+    expect(listener).toHaveBeenCalledOnce();
+    expect(listener.mock.calls[0]![0]).toMatchObject({ bubbles: true, composed: true, detail: {} });
+  } finally {
+    document.removeEventListener("wt-back", listener);
+  }
+});
+
+test("removing the close label brings Back back", async () => {
+  const bar = await mountInShadowRoot(
+    '<wt-top-bar heading="Sirloin" back-label="Table 4" close-label="Close"></wt-top-bar>',
+  );
+  bar.removeAttribute("close-label");
+  await (bar as WtTopBar).updateComplete;
+  const buttons = bar.shadowRoot!.querySelectorAll("wt-button");
+  expect(buttons).toHaveLength(1);
+  expect(buttons[0]!.querySelector("wt-icon")!.getAttribute("name")).toBe("chevron-left");
+  expect(page.getByRole("button", { name: "Table 4", exact: true }).query()).toBe(
+    buttons[0]!.shadowRoot!.querySelector("button"),
+  );
+  expect(bar.shadowRoot!.querySelector(".close")).toBeNull();
+});
+
+test("a whitespace-only close label draws Back, not a nameless close", async () => {
+  const bar = await mountInShadowRoot(
+    '<wt-top-bar heading="Sirloin" back-label="Table 4" close-label="  "></wt-top-bar>',
+  );
+  const buttons = bar.shadowRoot!.querySelectorAll("wt-button");
+  expect(buttons).toHaveLength(1);
+  expect(buttons[0]!.querySelector("wt-icon")!.getAttribute("name")).toBe("chevron-left");
+  expect(page.getByRole("button", { name: "Table 4", exact: true }).query()).toBe(
+    buttons[0]!.shadowRoot!.querySelector("button"),
+  );
+  expect(bar.shadowRoot!.querySelector(".close")).toBeNull();
+});
+
+test("removing the Back label leaves no Back button", async () => {
+  const bar = await mountInShadowRoot(
+    '<wt-top-bar heading="Sirloin" back-label="Table 4"></wt-top-bar>',
+  );
+  bar.removeAttribute("back-label");
+  await (bar as WtTopBar).updateComplete;
+  expect(bar.shadowRoot!.querySelector(".back wt-button")).toBeNull();
+});
+
+test("removing the subtitle leaves no subtitle line", async () => {
+  const bar = await mountInShadowRoot('<wt-top-bar heading="Pay" subtitle="Bill 1"></wt-top-bar>');
+  bar.removeAttribute("subtitle");
+  await (bar as WtTopBar).updateComplete;
+  expect(bar.shadowRoot!.querySelector(".subtitle")).toBeNull();
 });

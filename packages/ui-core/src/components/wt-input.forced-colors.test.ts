@@ -146,3 +146,22 @@ test("a focused invalid outlined field's edge is still thicker than a focused va
   const invalid = await focusedEdges(OUTLINED.replace("<wt-input ", "<wt-input invalid "));
   expectEverySide(invalid, (side, width) => expect(width, side).toBeGreaterThan(valid[side]));
 });
+
+test("a dashed outlined field's edge still shows, dashed at rest and solid once filled", async () => {
+  const dashedInk = async (markup: string) => {
+    const field = fieldOf(await mount(markup));
+    const box = field.getBoundingClientRect();
+    const at = await elementPixels(field);
+    const background = at(box.left + box.width / 2, box.top + box.height / 2);
+    let ink = 0;
+    for (let x = box.left + 12; x < box.right - 12; x += 1)
+      if (!same(at(x, box.top + 0.5), background)) ink += 1;
+    return ink / (box.width - 24);
+  };
+  const resting = await dashedInk(OUTLINED.replace("<wt-input ", "<wt-input dashed "));
+  expect(resting).toBeGreaterThan(0.2);
+  expect(resting).toBeLessThan(0.9);
+  expect(
+    await dashedInk(OUTLINED.replace("<wt-input ", '<wt-input dashed value="No onion" ')),
+  ).toBeGreaterThan(0.95);
+});

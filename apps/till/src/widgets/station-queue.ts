@@ -8,7 +8,7 @@ import { queueCrossRefs } from "./queue-crossrefs.js";
 import { ContentLanguageController } from "@waitron/ui";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { TickingClock, baseStyles, registerIcons } from "@waitron/ui";
+import { CLOSE_ICON_PATH, TickingClock, baseStyles, registerIcons } from "@waitron/ui";
 import { classifyBand, conjunctionList, thousandthsToDecimal } from "@waitron/shared";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { dietBadgeStyles, dietBadges } from "./diet-badges.js";
@@ -56,15 +56,11 @@ import type {
 } from "../api/client.js";
 import type { TicketState } from "../api/kitchen-api.js";
 
-/** A diagonal cross: a void notice here, and the till app's `close` icon. */
-export const CROSS_ICON_PATH =
-  "M3 4.4 4.4 3 8 6.6 11.6 3 13 4.4 9.4 8 13 11.6 11.6 13 8 9.4 4.4 13 3 11.6 6.6 8Z";
-
 const NOTICE_ICONS: Record<`notice-${KitchenNoticeKind}`, string> = {
   "notice-recalled": "M6 2 1.5 6 6 10V7h4a2.5 2.5 0 0 1 0 5H6v2h4a4.5 4.5 0 0 0 0-9H6Z",
-  "notice-void": CROSS_ICON_PATH,
+  "notice-void": CLOSE_ICON_PATH,
   "notice-allergy_changed": "M7 1H9V10H7ZM7 12H9V14H7Z",
-  "notice-allergy_removed": CROSS_ICON_PATH,
+  "notice-allergy_removed": CLOSE_ICON_PATH,
   "notice-changed": "M11.3 1.9 14.1 4.7 5.8 13H3V10.2ZM2 14.5H14V15.5H2Z",
   "notice-moved": "M2 7H10.6L7.3 3.7 8.7 2.3 14.4 8 8.7 13.7 7.3 12.3 10.6 9H2Z",
   "notice-rerouted": "M2 7H10.6L7.3 3.7 8.7 2.3 14.4 8 8.7 13.7 7.3 12.3 10.6 9H2Z",

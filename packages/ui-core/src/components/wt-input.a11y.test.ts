@@ -174,6 +174,14 @@ describe.each(["light", "dark"] as const)("wt-input a11y (%s theme)", (theme) =>
       ).not.toBeNull();
     });
 
+    test("dashed, empty and filled", async () => {
+      await mountThemed(
+        `<div>${search("dashed")}${search('dashed value="No onion"')}</div>`,
+        theme,
+      );
+      await expectNoA11yViolations(host);
+    });
+
     test("focused with a value", async () => {
       const el = await mountThemed(search('value="80.52"'), theme);
       el.focus();

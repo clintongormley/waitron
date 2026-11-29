@@ -12,6 +12,7 @@ describe.each(["light", "dark"] as const)("wt-choice-tile (%s)", (theme) => {
         <wt-choice-tile variant="pill" label="Bill 1" selected></wt-choice-tile>
         <wt-choice-tile variant="pill" label="New bill"></wt-choice-tile>
         <wt-choice-tile variant="pill" label="Bill 2" disabled></wt-choice-tile>
+        <wt-choice-tile variant="pill" label="Bacon" hint="+€1.50" selected><span slot="detail">Gluten · Milk</span></wt-choice-tile>
       </div>`,
       theme,
     );
@@ -23,6 +24,7 @@ describe.each(["light", "dark"] as const)("wt-choice-tile (%s)", (theme) => {
         <wt-choice-tile check-position="${position}" label="Whole bill" hint="€73.20" selected></wt-choice-tile>
         <wt-choice-tile check-position="${position}" label="Split equally" hint="Between guests"></wt-choice-tile>
         <wt-choice-tile check-position="${position}" label="Items" disabled></wt-choice-tile>
+        <wt-choice-tile check-position="${position}" label="Bacon" hint="+€1.50" selected><span slot="detail">Gluten · Milk</span></wt-choice-tile>
       </div>`,
       theme,
     );

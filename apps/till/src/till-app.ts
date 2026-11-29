@@ -248,7 +248,6 @@ import "@waitron/ui/src/components/wt-banner.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import "./screens/till-station-screen.js";
 import type { HoldReloadDetail } from "./screens/till-station-screen.js";
-import { CROSS_ICON_PATH } from "./widgets/station-queue.js";
 import "./screens/till-enrol-screen.js";
 import "./screens/till-device-chooser.js";
 import "./screens/till-pass-screen.js";
@@ -746,7 +745,6 @@ async function settledWithin(work: Promise<unknown>, ms: number): Promise<void> 
 
 registerIcons({
   ...NUTRITION_ICONS,
-  close: CROSS_ICON_PATH,
   minus: "M2.5 7.25H13.5V8.75H2.5Z",
   plus: "M7.25 2.5H8.75V7.25H13.5V8.75H8.75V13.5H7.25V8.75H2.5V7.25H7.25Z",
   ...DROPDOWN_ICONS,
