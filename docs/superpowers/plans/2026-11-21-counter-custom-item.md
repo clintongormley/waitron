@@ -405,7 +405,9 @@ names no order").
 - **At a send, a wrong or throttled custom-item PIN is answered `authorization.not_permitted`
   `{ permission: "order.custom_item" }`**, and still counts towards the limit. `pin.invalid` and `pin.throttled`
   name nobody, and the till's `lateSendApprovalAsked` (`till-app.ts:1783`) takes either for the late-dish PIN
-  whenever one is in the send. Only the approval route answers the precise reason.
+  whenever one is in the send. Only the approval route answers the precise reason. As built in PR 2
+  (2026-11-29): a payment retried under a submission id already recorded gets its recorded answer, as a
+  late dish's does; a wrong PIN in it still counts towards the limit.
 
 - [ ] **Failing tests:** "staff with a supervisor's PIN adds it" (activity `authorizedBy`); "a wrong or
   throttled PIN at a send is answered `authorization.not_permitted`, stores nothing, and counts towards the
@@ -458,7 +460,9 @@ dead-ends routes `till-api.ts` 1740 (`/sale`) and 3999 (`/order`).
   till sends the whole basket, `till-app.ts:8355`), `/order` likewise; "a custom line at a deleted station is
   asked about like any dish", on both, when the default station is closed or off. A NEW one is asked through
   `customItemProduct(tx, null)`: `productFacts` (`routing-store.ts:900`) refuses an unknown product id, and
-  every hidden product routes alike. (`/api/dead-ends/draft` cannot hold one.)
+  every hidden product routes alike. (`/api/dead-ends/draft` cannot hold one.) As built in PR 2
+  (2026-11-29): a NEW one is asked through the routing service's `uncategorisedMaker`, so the check
+  creates no hidden product.
 - [ ] Run; FAIL; implement; run the file, `working-order.test.ts`, `dead-ends.test.ts`,
   `adjustments-api.test.ts`; PASS. Commit `Custom item: quantity changes and adjustments`.
 
@@ -486,7 +490,8 @@ Spec item 4. After Task 7c a switch by staff is the only way an existing order b
 /api/working-orders/:id/dining` 2070; `custom-item.ts` `chooseCustomItemRates`; `unchosenCustomLines`
 (Task 1 left it to this task, its only user); `packages/venue-service/src/errors.ts` and
 `apps/server/src/errors.ts` (both, as `order.service_context_missing` is), STATUS (`till-api.ts:517`),
-`apps/till/src/i18n/codes.ts`.
+`apps/till/src/i18n/codes.ts`. As built in PR 2 (2026-11-29): only `apps/server/src/errors.ts`
+declares it, since only the server raises it.
 
 **Produces:**
 - `order.custom_item_rate_required` `{ workingOrderId: string; lineIds: string[] }`, 409, thrown only by

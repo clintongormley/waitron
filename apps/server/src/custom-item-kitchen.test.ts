@@ -196,7 +196,7 @@ describe("a custom item in the kitchen", () => {
 
   it("a custom line sent with no station to make it is named in the refusal, masked in the log", async () => {
     const v = await counterVenue();
-    const id = await park(v, [custom(v.barId, "Cake for María Pérez")]);
+    const id = await park(v, [custom(v.barId, "Cake for Mary Peterson")]);
     await inTx(v.venue, async (tx) => {
       await deleteStation(tx, v.barId);
       await tx.update(kitchenStations).set({ isDefault: false });
@@ -222,11 +222,11 @@ describe("a custom item in the kitchen", () => {
     });
     expect([refused.status, refused.json]).toEqual([
       409,
-      { code: "station.no_default", params: { dishes: "Cake for María Pérez" } },
+      { code: "station.no_default", params: { dishes: "Cake for Mary Peterson" } },
     ]);
     const line = logged.find((text) => text.includes('"event":"station.no_default"'));
     expect(line).toBeDefined();
-    expect(line).not.toMatch(/María|Pérez/);
+    expect(line).not.toMatch(/Mary|Peterson/);
   });
 
   it("a Nowhere line on an order moved to a table is stamped sent, and its bill can be paid", async () => {
