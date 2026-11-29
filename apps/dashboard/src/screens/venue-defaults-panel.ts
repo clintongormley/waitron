@@ -34,6 +34,9 @@ export class VenueDefaultsPanel extends LitElement {
         display: block;
         min-width: 0;
       }
+      :host([hidden]) {
+        display: none;
+      }
       p {
         margin: var(--wt-space-3) 0 0;
       }
@@ -100,6 +103,9 @@ export class VenueDefaultsPanel extends LitElement {
   }
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("readOnly") && this.readOnly) this.#cancel();
+  }
+  override updated(): void {
+    this.hidden = this.model?.takeawayVat === false && !this.readError;
   }
   #begin(): void {
     const model = this.model;

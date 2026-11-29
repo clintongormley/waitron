@@ -156,6 +156,7 @@ it("hides Defaults where the region charges no takeaway VAT", async () => {
   await expect.poll(() => r.api.getVenueDefaults.mock.calls.length).toBe(1);
   await flush(el);
   expect(q(el, "section.settings-card")).toBeNull();
+  expect(el.checkVisibility()).toBe(false);
 });
 
 it("Edit offers the pickable takeaway rates as percentages, required and without search", async () => {
