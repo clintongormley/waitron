@@ -329,7 +329,7 @@ export class TillInvoiceDetailsScreen extends LitElement {
     >
       <wt-full-screen-panel .bodyLabel=${heading}>
         <section slot="header">
-          <wt-top-bar .backLabel=${this.backLabel} .subtitle=${this.billName}
+          <wt-top-bar .backLabel=${this.backLabel || t("action.back")} .subtitle=${this.billName}
             ><span slot="title">${heading}</span></wt-top-bar
           >
         </section>

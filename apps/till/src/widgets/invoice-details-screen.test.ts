@@ -87,6 +87,14 @@ it("is a full-screen panel whose top bar names the screen before, the heading an
   expect(bar.subtitle).toBe("Bill 1");
 });
 
+it("draws Back, saying Back, when it is not told the screen before", async () => {
+  const el = await mount({ backLabel: "" });
+  const bar = root(el).querySelector<HTMLElementTagNameMap["wt-top-bar"]>("wt-top-bar")!;
+  await bar.updateComplete;
+  expect(bar.backLabel).toBe(t("action.back"));
+  expect(bar.shadowRoot!.querySelector("wt-button")).not.toBeNull();
+});
+
 it("lists the tax number first, then the identifier type, name, country and address, and focuses the tax number", async () => {
   const el = await mount();
   const names = [
