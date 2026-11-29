@@ -14,6 +14,14 @@ declare module "@waitron/shared" {
     "fiscal.node_not_registered": { nodeId: string };
     /** A void or correction named a sale with no prior `recordSale`. */
     "fiscal.sale_not_recorded": { saleId: string };
+    /** Thrown by `FakeFiscalBackend.recordCorrection` for a restatement whose restated total is
+     * not the replaced total plus the change. */
+    "fiscal.restatement_total_mismatch": {
+      saleId: string;
+      replaced: string;
+      change: string;
+      restated: string;
+    };
     /** No fiscal module set is implemented for this territory; thrown by `resolveFiscalModules`
      * (`@waitron/provisioning`). `territory` is the operator-supplied `fiscal_territory`, echoed
      * so the refusal can be acted on. */

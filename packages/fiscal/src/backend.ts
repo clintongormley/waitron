@@ -78,6 +78,19 @@ export interface FiledVersionFigures {
   vatBreakdown: VatBreakdownLine[];
 }
 
+/** What `FiscalBackend.recordCorrection` is told about a corrective, beside the corrective itself. */
+export type CorrectionRequest = {
+  correctsSaleId: SaleId;
+  rectifiesSaleId?: SaleId;
+  operationDate?: string;
+} & (
+  | { replaces?: true; restatement?: never }
+  | {
+      replaces?: never;
+      restatement: { replaced: FiledVersionFigures; restated: FiledVersionFigures };
+    }
+);
+
 /**
  * A sale's filed figures: its newest version's, and those of the newest version the authority
  * accepted (null when none has been). Unreadable when the versions are not one line of fixes, or a
@@ -528,12 +541,19 @@ export interface FiscalBackend {
    * the sale being corrected. With `replaces`, the corrective is by replacement: `sale` carries the
    * invoice's full, correct amounts in place of the original's rather than a change to them, and
    * `operationDate` (a calendar day, `YYYY-MM-DD`) is the day the original sale really happened.
-   * `operationDate` is read only with `replaces`.
+   * `rectifiesSaleId` is the version of the invoice the record names as the one it rectifies, on
+   * any corrective, by differences or by restatement; absent, the record names `correctsSaleId`.
+   * With `restatement`, `sale` still carries the change, while the record files `restated`, the
+   * invoice's figures after the change, in place of `replaced`, those of the version it names;
+   * `operationDate` is the original sale's day as with `replaces`. `operationDate` is read only
+   * with `replaces` or `restatement`. The Veri*Factu backend ignores `rectifiesSaleId` and
+   * `restatement` until A1642 PR 1c, filing a correction by differences of `correctsSaleId`; it files
+   * `operationDate` only with `replaces`, and refuses a malformed one on any correction.
    */
   recordCorrection(
     tx: Transaction,
     sale: SaleForFiscalRecord,
-    correction: { correctsSaleId: SaleId; replaces?: true; operationDate?: string },
+    correction: CorrectionRequest,
   ): Promise<FiscalRecordRef>;
 
   /**
