@@ -3230,6 +3230,78 @@ describe("a give-back still under way", () => {
     );
   });
 
+  describe("keeps what a step answered once the window draws again", () => {
+    const ALL_BACK = { ...UNDER_WAY, moneyBack: "6.00", left: "0.00" };
+    /** Waits for `call`, then for the window to have drawn the step's end. */
+    async function settled(el: TillGiveBackDialog, call: ReturnType<typeof vi.fn>) {
+      await vi.waitFor(() => expect(call).toHaveBeenCalledOnce());
+      await vi.waitFor(() => expect(root(el).querySelector("wt-dialog")!.dismissible).toBe(true));
+      await el.updateComplete;
+      await underWay(el)!.updateComplete;
+    }
+    const inView = (el: TillGiveBackDialog, selector: string) =>
+      underWay(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
+
+    it("the last cash given back", async () => {
+      const api = withView({ underWay: UNDER_WAY });
+      api.giveInvoiceCorrectionCash.mockResolvedValueOnce({
+        correction: { ...ALL_BACK, state: "filed" },
+        refunds: [],
+        replayed: false,
+      });
+      const { el } = await mount(api);
+      el.corrections = new InvoiceCorrectionSession(SCOPE, api);
+      await vi.waitFor(() => expect(inView(el, "[data-choice=cash]")).not.toBeNull());
+
+      await userEvent.click(page.elementLocator(inView(el, "[data-choice=cash]")!));
+      await settled(el, api.giveInvoiceCorrectionCash);
+
+      expect(text(inView(el, "[data-outcome]"))).toBe(
+        `${t("give_back.uw_finished").replace("{amount}", "€6.00")} ${t("give_back.uw_cash_given").replace("{amount}", "€4.00")}`,
+      );
+    });
+
+    it("Finish", async () => {
+      const api = withView({ underWay: { ...ALL_BACK } });
+      api.fileInvoiceCorrection.mockResolvedValueOnce({
+        ...ALL_BACK,
+        state: "filed",
+        correctiveSaleId: "corrective-1",
+        corrective: sentCorrective({ medium: "a4" }),
+      });
+      const { el } = await mount(api);
+      await vi.waitFor(() => expect(inView(el, "[data-choice=finish]")).not.toBeNull());
+
+      await userEvent.click(page.elementLocator(inView(el, "[data-choice=finish]")!));
+      await settled(el, api.fileInvoiceCorrection);
+
+      expect(text(inView(el, "[data-outcome]"))).toBe(
+        `${t("give_back.uw_finished").replace("{amount}", "€6.00")} A corrective invoice for Acme SL (−€4.50) is printing.`,
+      );
+      expect(inView(el, "[data-choice=finish]")).toBeNull();
+    });
+
+    it("what is back, read again after a card refund", async () => {
+      const api = withView({ underWay: UNDER_WAY });
+      api.getRefundableTenders.mockResolvedValue([
+        { ...WAITING_TENDER, appliedRemaining: "10.00", pendingRefundId: null },
+      ]);
+      api.refundTransaction.mockResolvedValueOnce(
+        refundAnswer({ state: "completed", appliedAmount: "4.00" }),
+      );
+      api.getInvoiceCorrection.mockResolvedValue(ALL_BACK);
+      const { el } = await mount(api);
+      await vi.waitFor(() => expect(inView(el, "[data-choice=card]")).not.toBeNull());
+
+      await userEvent.click(page.elementLocator(inView(el, "[data-choice=card]")!));
+      await settled(el, api.getInvoiceCorrection);
+
+      expect(text(inView(el, "[data-left]"))).toBe(
+        t("give_back.uw_left").replace("{amount}", "€0.00"),
+      );
+    });
+  });
+
   it("opens on the choice when what this till saved cannot be read", async () => {
     localStorage.setItem(
       `waitron.tender-refund:${JSON.stringify([SCOPE.deviceId, SCOPE.personId])}:${JSON.stringify(["give-back", "sale-1"])}`,
