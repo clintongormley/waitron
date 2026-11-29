@@ -772,14 +772,22 @@ for (const locale of ["en", "es"] as const) {
         sections: [],
       },
     };
+    const setMenuCustomerDefaults = {
+      ...menuCustomerDefaults,
+      customer_print_preferences: {
+        ...menuCustomerDefaults.customer_print_preferences,
+        layout: "card",
+      },
+    };
     const historicalSeeded = madridWithRenamedTables(canonical.seeded, { menus: "catalogues" });
     delete historicalSeeded.tables.customer_menu_styles;
     const historicalMenus = historicalSeeded.tables.catalogues!;
     historicalMenus.foreignKeys = historicalMenus.foreignKeys.filter(
       (key) => key.from !== "customer_menu_style_id",
     );
-    for (const [name, value] of Object.entries(menuCustomerDefaults)) {
-      for (const row of Object.values(historicalMenus.rows)) {
+    for (const row of Object.values(historicalMenus.rows)) {
+      const defaults = row.kind === "set_menu" ? setMenuCustomerDefaults : menuCustomerDefaults;
+      for (const [name, value] of Object.entries(defaults)) {
         expect(row[name], `${String(row.id)}/${name}`).toEqual(value);
         delete row[name];
       }
@@ -3222,7 +3230,12 @@ for (const locale of ["en", "es"] as const) {
         { name: "kind", type: "TEXT", notnull: 1, dflt_value: "'menu'", pk: 0 },
         { name: "set_price", type: "INTEGER", notnull: 0, dflt_value: null, pk: 0 },
       );
-      for (const row of Object.values(menus.rows)) Object.assign(row, menuCustomerDefaults);
+      for (const row of Object.values(menus.rows)) {
+        Object.assign(
+          row,
+          row.kind === "set_menu" ? setMenuCustomerDefaults : menuCustomerDefaults,
+        );
+      }
       menus.foreignKeys.push({
         id: 0,
         seq: 0,
