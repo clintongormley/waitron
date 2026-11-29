@@ -24,6 +24,7 @@ import { moveDishes } from "./testing/bill-action-fixture.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
 import { COMP_BILL_REASON, cancelLine, reasonIdOf } from "./testing/cancel-line.js";
+import { mockRowIdOrder } from "./testing/descending-ids.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import {
   BEER,
@@ -804,12 +805,15 @@ describe("Pay for items' preview refuses what the payment refuses, in the paymen
       percentBp: null,
       givenTogether: randomUUID(),
     } as const;
-    const first = await hold({
-      ...together,
-      lineId: await specLineId(spec, bill.tabId, "Flan"),
-      amount: 100,
-    });
-    await hold({ ...together, lineId: soup, amount: 700 });
+    const flan = await specLineId(spec, bill.tabId, "Flan");
+    const restoreIds = mockRowIdOrder("ascending");
+    let first: string;
+    try {
+      first = await hold({ ...together, lineId: flan, amount: 100 });
+      await hold({ ...together, lineId: soup, amount: 700 });
+    } finally {
+      restoreIds();
+    }
     // 7.00 of the 8.00 is the Soup's, which costs 6.00 once its Bread is cancelled.
     await inTx(venue, async (tx) => {
       const [bread] = await tx
