@@ -924,7 +924,7 @@ const sides: OfferedExtrasList = {
   name: "Side",
   maxPicks: 2,
   items: [
-    { ...side, productId: "p-peppers", name: "Roast peppers", price: "1.50", maxQuantity: 1 },
+    { ...side, productId: "p-leeks", name: "Roast leeks", price: "1.50", maxQuantity: 1 },
     { ...side, productId: "p-salad", name: "Side salad", price: "0.00", maxQuantity: 1 },
   ],
 };
@@ -956,7 +956,7 @@ it.each(["en", "es-ES"])(
         "label-list-cooked-label-rare",
         "label-list-cooked-label-medium",
         "label-list-cooked-label-medium-rare",
-        "pick-list-sides-p-peppers",
+        "pick-list-sides-p-leeks",
         "pick-list-sides-p-salad",
       ]);
       const boxes = tiles.map((each) => each.getBoundingClientRect());
