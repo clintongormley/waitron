@@ -8,6 +8,10 @@ registrar un cobro.
 
 ## Invitar o aplicar un descuento {#comps-and-discounts}
 
+Para aplicar un descuento a toda la cuenta de una mesa, elige **Descuento en la cuenta** en **⋮**
+junto al selector de cuentas. Elige **Revisar descuento** para ver el importe antes de aplicarlo.
+Usa la flecha para volver y cambiar el importe o el motivo.
+
 Elige un motivo en **Descuento…** al dejar un artículo gratis o reducir su precio. Con **Aplicar invitaciones**,
 puedes aplicarlo hasta los límites del motivo y de la cuenta. Si necesitas autorización, elige a
 alguien con **Autorizar invitaciones** y pídele que introduzca su PIN. Puede superar esos límites

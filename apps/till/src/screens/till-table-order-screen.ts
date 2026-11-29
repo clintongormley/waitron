@@ -3038,14 +3038,16 @@ export class TillTableOrderScreen extends LitElement {
     const name = shown === undefined ? t("adjust.whole_bill") : this.#billName(shown);
     return billActionRow(
       "table.discount_bill_dialog",
-      () =>
-        this.#adjust("discount", {
-          lineId: null,
-          name,
-          quantity: null,
-          total: this.#payStore!.total,
-          unitTotal: null,
-        }),
+      (event) =>
+        this.#fromMenu(event, () =>
+          this.#adjust("discount", {
+            lineId: null,
+            name,
+            quantity: null,
+            total: this.#payStore!.total,
+            unitTotal: null,
+          }),
+        ),
       { hook: "discount" },
     );
   }
@@ -5403,7 +5405,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #billName(bill: PartyBill): string {
-    return billName(this.party?.displayName ?? "", bill);
+    return billName(this.billPanelPartyName, bill);
   }
 
   #money(amount: string): string {

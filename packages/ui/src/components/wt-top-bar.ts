@@ -65,6 +65,10 @@ export class WtTopBar extends LitElement {
         text-wrap: nowrap;
       }
 
+      .back-label {
+        white-space: nowrap;
+      }
+
       .title {
         display: block;
       }
@@ -76,7 +80,8 @@ export class WtTopBar extends LitElement {
 
       :host([wrap-heading]) h2 {
         max-inline-size: calc(
-          100cqi - 2 * (var(--wt-tap-min) + var(--wt-space-6) + var(--wt-space-3))
+          100cqi - 2 *
+            (var(--wt-tap-min) + var(--wt-space-6) + var(--wt-space-4) + var(--wt-space-3))
         );
       }
 

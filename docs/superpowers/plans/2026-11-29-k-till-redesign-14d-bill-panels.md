@@ -38,6 +38,10 @@ in `apps/till/src/widgets/`.
    `till-app-bill-payments.test.ts` checks both invoice entries, bounds and saved choice.
    `till-app-adjustments.test.ts` checks the whole-bill panel and the row target. Run both widget
    unsaved suites. Keep preview, approval, focus and issuance.
+   **29 November, 10:39.** The owner chose “Land #4648; K drops its copy (Recommended)”.
+   The watcher relayed the decision in Lane K's questions.md. Use the shared Full invoice
+   screen already wired to the bill menu in #4648. Keep the reviewed whole-bill Comp panel.
+   The existing invoice screen suite verifies the menu entry and placement.
 3. **Print** (~130 code / 140 test lines). The watcher decided on 29 November at 01:44
    that Print stays one tap and only the unserved-dishes choice opens with Back. Claude
    recommended one panel after either Print button. The watcher cleared it at 03:49.
