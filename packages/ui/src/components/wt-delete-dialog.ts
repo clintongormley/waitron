@@ -134,6 +134,7 @@ export class WtDeleteDialog extends LitElement {
   @property({ attribute: false }) impact: DeleteImpact | null = null;
   @property({ type: Boolean }) loading = false;
   @property({ type: Boolean }) submitting = false;
+  @property({ type: Boolean }) submittingSecondary = false;
   @property() readError = "";
   @property() actionError = "";
   /** Until it is set nothing is drawn, so no unnamed dialog can open. */
@@ -152,12 +153,18 @@ export class WtDeleteDialog extends LitElement {
     );
   }
 
+  private get busy(): boolean {
+    return this.submitting || this.submittingSecondary;
+  }
+
   private shown = false;
 
   override updated(changed: PropertyValues<this>): void {
     const shown = this.open && this.copy !== undefined;
     const closeBecameAvailable =
-      this.closeOnly && !this.submitting && (changed.has("closeOnly") || changed.has("submitting"));
+      this.closeOnly &&
+      !this.busy &&
+      (changed.has("closeOnly") || changed.has("submitting") || changed.has("submittingSecondary"));
     if (shown && (!this.shown || closeBecameAvailable)) {
       void this.focusCancel();
     }
@@ -176,25 +183,25 @@ export class WtDeleteDialog extends LitElement {
 
   private onConfirm(event: Event): void {
     event.stopPropagation();
-    if (this.submitting || !this.ready) return;
+    if (this.busy || !this.ready) return;
     this.emit("wt-delete-confirm", { id: this.impact!.target.id });
   }
 
   private onRetry(event: Event): void {
     event.stopPropagation();
-    if (this.loading) return;
+    if (this.loading || this.busy) return;
     this.emit("wt-delete-retry", {});
   }
 
   private onSecondary(event: Event): void {
     event.stopPropagation();
-    if (this.submitting) return;
+    if (this.busy) return;
     this.emit("wt-delete-secondary", {});
   }
 
   private onCancel(event: Event): void {
     event.stopPropagation();
-    if (this.submitting) return;
+    if (this.busy) return;
     this.close();
   }
 
@@ -265,7 +272,7 @@ export class WtDeleteDialog extends LitElement {
         .open=${this.open}
         .heading=${copy.heading}
         .opener=${this.opener}
-        .dismissible=${!this.submitting}
+        .dismissible=${!this.busy}
         @wt-close=${this.onModalClose}
       >
         ${
@@ -317,7 +324,7 @@ export class WtDeleteDialog extends LitElement {
             slot=${closeOnly ? nothing : "cancel"}
             data-test="delete-cancel"
             variant="secondary"
-            ?disabled=${this.submitting}
+            ?disabled=${this.busy}
             @click=${this.onCancel}
             >${alternative?.cancel ?? copy.cancel}</wt-button
           >
@@ -327,6 +334,7 @@ export class WtDeleteDialog extends LitElement {
                   slot="secondary"
                   data-test="delete-retry"
                   variant="secondary"
+                  ?disabled=${this.busy}
                   ?loading=${this.loading}
                   @click=${this.onRetry}
                   >${copy.retry}</wt-button
@@ -336,7 +344,8 @@ export class WtDeleteDialog extends LitElement {
                     slot="secondary"
                     data-test="delete-secondary"
                     variant="secondary"
-                    ?disabled=${this.submitting}
+                    ?disabled=${this.busy}
+                    ?loading=${this.submittingSecondary}
                     @click=${this.onSecondary}
                     >${copy.secondary}</wt-button
                   >`
@@ -348,7 +357,7 @@ export class WtDeleteDialog extends LitElement {
               : html`<wt-button
                   data-test="delete-confirm"
                   variant=${this.submitting || ready ? "danger" : "secondary"}
-                  ?disabled=${this.submitting || !ready}
+                  ?disabled=${this.busy || !ready}
                   ?loading=${this.submitting}
                   @click=${this.onConfirm}
                   >${alternative?.confirm ?? copy.confirm}</wt-button

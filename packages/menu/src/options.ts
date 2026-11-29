@@ -269,6 +269,15 @@ export async function updateOptionList(
   return getOptionList(tx, optionListId);
 }
 
+export async function disableOptionList(
+  tx: Transaction,
+  callerListId: string,
+): Promise<OptionList> {
+  const optionListId = callerListId.toLowerCase();
+  await tx.update(optionLists).set({ active: false }).where(eq(optionLists.id, optionListId));
+  return getOptionList(tx, optionListId);
+}
+
 export async function deleteOptionList(tx: Transaction, optionListId: string): Promise<void> {
   await assertOptionList(tx, optionListId);
   // A saved order holds the list id and wording as copied values, so deletion leaves its answer intact.

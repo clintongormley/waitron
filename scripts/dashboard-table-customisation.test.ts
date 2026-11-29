@@ -77,7 +77,6 @@ const allowed = new Map<string, Reason>([
     "nothing to offer",
   ],
   ['apps/dashboard/src/screens/devices-screen.ts | ${t("devices.waiting_title")}', "picker"],
-  ["apps/dashboard/src/screens/modifiers-screen.ts | ${options.label}", "nothing to offer"],
   [
     "apps/dashboard/src/screens/modifiers-screen.ts | ${this.#usedByHeading(viewing)}",
     "nothing to offer",

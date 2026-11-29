@@ -367,6 +367,12 @@ export async function updateExtraList(
   return getExtraList(tx, extraListId);
 }
 
+export async function disableExtraList(tx: Transaction, callerListId: string): Promise<ExtraList> {
+  const extraListId = callerListId.toLowerCase();
+  await tx.update(extraLists).set({ active: false }).where(eq(extraLists.id, extraListId));
+  return getExtraList(tx, extraListId);
+}
+
 export async function deleteExtraList(tx: Transaction, extraListId: string): Promise<void> {
   await assertExtraListForWrite(tx, extraListId);
   await tx.delete(extraLists).where(eq(extraLists.id, extraListId));

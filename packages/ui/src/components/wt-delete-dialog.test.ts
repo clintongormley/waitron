@@ -485,6 +485,32 @@ test("a delete in flight keeps Delete red and busy, sends nothing more and canno
   expect(inner(el, "cancel").disabled).toBe(false);
 });
 
+test("a secondary request keeps the dialog open and shows busy only on the chosen action", async () => {
+  const el = await openDialog();
+  el.copy = { ...copy, secondary: "Disable" };
+  const actions = record(el, "wt-delete-secondary");
+  const confirms = record(el, "wt-delete-confirm");
+  el.addEventListener("wt-delete-secondary", () => (el.submittingSecondary = true));
+  await settle(el);
+  await userEvent.click(inner(el, "secondary"));
+  await settle(el);
+  expect(inner(el, "secondary").getAttribute("aria-busy")).toBe("true");
+  expect(inner(el, "secondary").disabled).toBe(true);
+  expect(inner(el, "confirm").getAttribute("aria-busy")).toBeNull();
+  expect(inner(el, "confirm").disabled).toBe(true);
+  expect(inner(el, "cancel").disabled).toBe(true);
+  button(el, "secondary").dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+  button(el, "confirm").dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+  await userEvent.keyboard("{Escape}");
+  await userEvent.keyboard("{Escape}");
+  expect(nativeDialog(el).open).toBe(true);
+  expect(actions).toHaveLength(1);
+  expect(confirms).toEqual([]);
+  el.submittingSecondary = false;
+  await settle(el);
+  expect(inner(el, "cancel").disabled).toBe(false);
+});
+
 test("new copy while open leaves focus where the keyboard put it", async () => {
   const el = await openDialog();
   await expect.poll(deepActiveElement).toBe(inner(el, "cancel"));

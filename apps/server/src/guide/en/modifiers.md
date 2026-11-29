@@ -84,8 +84,9 @@ Publish each menu to make these changes available on the till.
 
 ## See what uses a list {#used-by}
 
-Each tab's table has a **Used by** column counting the products carrying the list, for example
-"2 products". A list that nothing uses reads "Not used". Click the count to see those products.
+Each page's **Used by** column counts the products carrying the list. Select the count to see and
+search those products, or choose **Edit list** to open the list's editor. An unused list reads
+**Not used**.
 
 ## Deleting a list detaches it, and nothing refuses the delete {#deleting}
 
@@ -106,8 +107,10 @@ changes together. To take one or more sent dishes off the bill, use **Void…**,
 **Cancel item**. Once the station has started a dish, or any of it has been served, it can no longer be changed.
 The dish keeps the price it was sold at.
 
-To stop a list being asked without deleting it, turn its **Active** switch off, or remove it from
-that one product's **Extras and options** group.
+Choose **Disable** in the confirmation window to switch off the list and keep its product links.
+To use the list again, turn **Active** on in its editor and save. Fix any errors the editor shows
+and save again. Publish the affected menus after either change so the till uses the new setting.
+To take the list off one product, remove it from that product's **Extras and options** group.
 
 ## Allergens and dietary information {#allergens}
 

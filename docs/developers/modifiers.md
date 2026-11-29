@@ -38,7 +38,7 @@ same six with one path segment different. They are mounted by one helper, `mount
 | `GET /management-api/modifiers/{options,extras}` | `{ optionLists: OptionListRow[] }` / `{ extraLists: ExtraListRow[] }`: each list with a `usage` object: `products`, the number of products carrying it |
 | `POST /management-api/modifiers/{options,extras}` | the created list under `optionList` / `extraList`, 201 |
 | `GET /management-api/modifiers/{options,extras}/:id` | the list under `optionList` / `extraList` |
-| `PATCH /management-api/modifiers/{options,extras}/:id` | the updated list, same key. The body is the COMPLETE list, not a patch of changed fields |
+| `PATCH /management-api/modifiers/{options,extras}/:id` | the updated list, same key. Send the full list to edit it. The exact body `{ "active": false }` switches it off and preserves its contents and product links |
 | `DELETE /management-api/modifiers/{options,extras}/:id` | `{ ok: true }` |
 | `GET /management-api/modifiers/{options,extras}/:id/dependants` | `{ dependants }` for the Used by popup and the delete confirmation: for both kinds, `products`, the products carrying the list |
 

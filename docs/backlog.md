@@ -504,16 +504,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **The picker collapses on `focusout` alone** (`#finishEditing`). If the editor is reported
   snapping shut mid-selection, make the collapse depend on `relatedTarget`.
 
-- **A1649. Extras and Options become two pages, and their editors get clearer (owner, 28 November
-  2026).** The Modifiers screen splits into **Extras** and **Options** sidebar pages, each with a
-  sentence saying what it is for and a link to the other; "Modifiers" leaves all visible text (the
-  product editor's group becomes "Extras and options", the till's button "Choices"). A typed extras
-  price is marked as set here; on a phone each extra is a two-line card with prices lined up;
-  options are added by typing; Delete asks through `wt-delete-dialog`; the shared table's sort
-  headings reach the tap size. Delete and Disable remain open, along with the compact **Used by**
-  window and its **Edit list** action.
-  [Design](superpowers/specs/2026-11-28-extras-and-options-pages.md)
-
 - **A1655. The Image library shows where each photo is used and warns about poor photos (owner, 28
   November 2026).** Each tile says "Used in 2" or "Not used" in place of the upload date, and a Show
   menu filters All photos, Not used, Low resolution (under 800px on the shorter side; the server

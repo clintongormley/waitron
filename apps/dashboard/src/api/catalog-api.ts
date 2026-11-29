@@ -320,4 +320,8 @@ export class CatalogApi extends MenuApi {
       )
     ).dependants;
   }
+
+  async disableModifierList(kind: "extras" | "options", id: string): Promise<void> {
+    await this.#request(`/management-api/modifiers/${kind}/${id}`, "PATCH", { active: false });
+  }
 }

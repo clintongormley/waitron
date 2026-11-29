@@ -19,6 +19,7 @@ interface ListSurface<TList, TDependants> {
   read: (tx: Transaction, id: string) => Promise<TList>;
   create: (tx: Transaction, body: unknown) => Promise<TList>;
   update: (tx: Transaction, id: string, body: unknown) => Promise<TList>;
+  disable: (tx: Transaction, id: string) => Promise<TList>;
   remove: (tx: Transaction, id: string) => Promise<void>;
   dependants: (tx: Transaction, id: string) => Promise<TDependants>;
 }
@@ -64,7 +65,17 @@ export function mountListSurface<TList, TDependants>(
       const id = requireUuidParam(c.req.param("id"), surface.idKind);
       const sessionId = requireManagementSession(c);
       const body = await readJsonBody(c);
-      const updated = await gated(c, sessionId, (tx) => surface.update(tx, id, body));
+      // Switching off a saved list must preserve its contents even if an item no longer passes
+      // the editor's validation.
+      const updated = await gated(c, sessionId, (tx) =>
+        typeof body === "object" &&
+        body !== null &&
+        "active" in body &&
+        body.active === false &&
+        Object.keys(body).length === 1
+          ? surface.disable(tx, id)
+          : surface.update(tx, id, body),
+      );
       return c.json({ [surface.itemKey]: updated });
     }),
   );

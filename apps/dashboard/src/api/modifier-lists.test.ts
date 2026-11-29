@@ -90,3 +90,14 @@ it("unwraps the option- and extras-list envelopes and sends the authoring bodies
     ["/management-api/modifiers/extras/e1/dependants", "GET", undefined],
   ]);
 });
+
+it("sends only the active flag when disabling either kind of list", async () => {
+  const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(new Response("{}")));
+  const api = new DashboardApi("", fetchImpl);
+  await api.disableModifierList("extras", "e1");
+  await api.disableModifierList("options", "o1");
+  expect(fetchImpl.mock.calls.map(([url, init]) => [url, init?.method, init?.body])).toEqual([
+    ["/management-api/modifiers/extras/e1", "PATCH", '{"active":false}'],
+    ["/management-api/modifiers/options/o1", "PATCH", '{"active":false}'],
+  ]);
+});

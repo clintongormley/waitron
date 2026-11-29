@@ -93,9 +93,9 @@ estos cambios lleguen a la caja.
 
 ## Consulta qué usa una lista {#used-by}
 
-La tabla de cada pestaña tiene una columna **Usado en** que cuenta los productos que llevan la lista,
-por ejemplo "2 productos". Una lista que nada usa pone "Sin usar". Haz clic en el número para ver esos
-productos.
+La columna **Usado en** de cada página cuenta los productos que llevan la lista. Selecciona el
+número para ver y buscar esos productos, o pulsa **Editar lista** para abrir el editor. Si ningún
+producto lleva la lista, verás **Sin usar**.
 
 ## Eliminar una lista la quita de los productos, y nada impide eliminarla {#deleting}
 
@@ -116,8 +116,11 @@ cambia entera. Para quitar uno o varios platos enviados de la cuenta, usa **Canc
 Cuando la estación ya ha empezado un plato, o ya se ha servido parte de él, no se puede cambiar.
 El plato conserva el precio al que se vendió.
 
-Para que la caja deje de pedir una lista sin eliminarla, desactiva su interruptor **Activa**, o
-quítala del grupo **Extras y opciones** de ese producto concreto.
+Elige **Deshabilitar** en la ventana de confirmación para apagar la lista y conservar sus vínculos
+con los productos. Para volver a usarla, enciende **Activa** en el editor y guarda. Corrige los
+errores que indique el editor y vuelve a guardar. Publica las cartas afectadas después de
+cualquiera de los dos cambios para aplicarlo en el TPV.
+Para quitarla de un solo producto, elimínala del grupo **Extras y opciones** de ese producto.
 
 ## Alérgenos e información dietética {#allergens}
 
