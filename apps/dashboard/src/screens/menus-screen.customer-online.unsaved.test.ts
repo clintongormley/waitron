@@ -374,7 +374,9 @@ it.each([
   range.setStart(text, text.textContent!.indexOf(word));
   range.setEnd(text, text.textContent!.length);
   expect(range.getClientRects()).toHaveLength(1);
-  await layouts.getByRole("button", { name: t("customer_menu.print_two-columns") }).click();
+  const twoColumns = layouts.getByRole("button", { name: t("customer_menu.print_two-columns") });
+  await twoColumns.click();
+  await expect.element(twoColumns).toHaveAttribute("aria-pressed", "true");
   expect(range.getClientRects()).toHaveLength(1);
 });
 

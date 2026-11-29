@@ -322,6 +322,19 @@ it("prints price columns for selected variants and repeats only their dishes on 
                 choice("", "7.00"),
               ],
             },
+            {
+              ...pepper,
+              name: "Broth",
+              image: null,
+              variants: [choice("", "9.50")],
+            },
+            {
+              ...pepper,
+              name: "Sparkling cider",
+              image: null,
+              description: "Dry sparkling cider",
+              variants: [choice("", "4.25"), choice("Carafe", "13.00")],
+            },
           ],
         },
         {
@@ -377,6 +390,10 @@ it("prints price columns for selected variants and repeats only their dishes on 
   expect(dish(0, 2).querySelector("img")?.naturalWidth).toBe(32);
   expect(dish(1, 0).textContent).not.toMatch(/Dry white with citrus|€7\.00/);
   expect(dish(1, 0).querySelector("img")).toBeNull();
+  expect(dish(0, 3).textContent).toMatch(/Broth[\s\S]*€9\.50/);
+  expect(dish(0, 4).textContent).toMatch(/Sparkling cider[\s\S]*€4\.25/);
+  expect(dish(1, 1).textContent).toMatch(/Sparkling cider[\s\S]*€13\.00/);
+  expect(dish(1, 1).textContent).not.toMatch(/Dry sparkling cider|€4\.25/);
   expect(sheets[1]!.textContent).toContain("Wine");
   expect(sheets[1]!.textContent).not.toContain("Glass");
   expect(doc.querySelectorAll("footer")).toHaveLength(1);
@@ -387,9 +404,11 @@ it("prints price columns for selected variants and repeats only their dishes on 
   expect(key.getBoundingClientRect().width).toBeCloseTo(cider.getBoundingClientRect().width);
   expect(key.textContent).toContain("Soybeans");
   const printed = await commands.printMenuPdf(`<!doctype html>${doc.documentElement.outerHTML}`);
-  expect(printed.map((sheet) => sheet.match(/Rioja|Olives|Verdejo|Cider/g))).toEqual([
-    ["Rioja", "Olives", "Verdejo"],
-    ["Verdejo"],
+  expect(
+    printed.map((sheet) => sheet.match(/Rioja|Olives|Verdejo|Broth|Sparkling cider|Cider/g)),
+  ).toEqual([
+    ["Rioja", "Olives", "Verdejo", "Broth", "Sparkling cider"],
+    ["Verdejo", "Sparkling cider"],
     ["Cider"],
   ]);
   expect(printed[2]).toContain("Allergen key");

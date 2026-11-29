@@ -6530,7 +6530,9 @@ The default confirmation names menus that follow the venue default. Delete names
 the style when it refuses and protects the tab’s staged choice. On a wide editor, Computer fits the column beside
 Settings. In the narrow editor, Computer can scroll inside the preview to show its wider layout.
 When the menu is published, **Paper** in the style window uses the current Print settings and
-shows a stack of sheets fitted to the preview column. The print action stays on the Print tab.
+shows a stack of sheets fitted to the preview column. On Paper, the name field stays beside
+the save buttons during copy or rename while the preview stays on the current sheet. The print
+action stays on the Print tab.
 In Print, a wide editor shows a whole sheet on a desk beside the paper settings. Turn pages
 with the buttons in the toolbar or the arrow keys while the desk has focus. On a phone, pick
 **Settings** or **Preview**. The Preview view shows the sheets in a stack, and both views keep the

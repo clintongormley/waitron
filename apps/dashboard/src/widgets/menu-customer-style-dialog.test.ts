@@ -227,7 +227,14 @@ it("previews the printed sheets while editing a style in the selected language",
   await expect.element(name).toBeVisible();
   expect(first() === savedFirst).toBe(true);
   const input = name.element();
-  await expect.poll(() => (input.getRootNode() as ShadowRoot).activeElement === input).toBe(true);
+  const focused = () => (input.getRootNode() as ShadowRoot).activeElement === input;
+  await expect.poll(focused).toBe(true);
+  const field = input.getBoundingClientRect();
+  const window = modalOf(el).shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
+  expect(field.top).toBeGreaterThanOrEqual(window.top);
+  expect(field.bottom).toBeLessThanOrEqual(window.bottom);
+  el.shadowRoot!.querySelector<HTMLElement>('wt-input[name="pageColor"]')!.focus();
+  expect(focused()).toBe(true);
   await new Promise<void>((ready) =>
     requestAnimationFrame(() => requestAnimationFrame(() => ready())),
   );
