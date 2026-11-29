@@ -2063,7 +2063,7 @@ its width changes, the table sets `narrow` at 440 px or less and removes it abov
 A screen may style its cells on
 `wt-data-table[narrow]`, as the Products tree does for its category name box. An always-open
 tree can set `hide-tree-spacer` to omit the arrow gap while keeping the nesting indent.
-To shade a clickable row at rest, set `--row-resting-background` on its cell parts. The table
+To shade a clickable row at rest, set `--wt-table-row-background` on its cell parts. The table
 still paints the hover and keyboard focus background across all cells, including pinned ones.
 
 A tree using `flatTreeSearch` can set `filterCandidates(rows, hasFilters)` to narrow the rows offered to

@@ -1579,7 +1579,7 @@ const es: Record<keyof typeof en, string> = {
   "venue.readiness.default_station_missing":
     "Ninguna estación de preparación predeterminada está activa. Los artículos que ninguna regla envía a una estación no se pueden enviar.",
   "venue.readiness.department_description": "Configurar la descripción para Hacienda",
-  "venue.readiness.department_no_periods": "Todavía no hay períodos de apertura.",
+  "venue.readiness.department_no_periods": "Todavía no hay periodos de apertura.",
   "venue.readiness.date_shared":
     "{otherLink} y {nameLink} caen el {date}. Se aplica {name}; cambia uno para elegir.",
   "venue.readiness.menu_empty": "{menu} todavía no tiene productos.",

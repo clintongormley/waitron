@@ -6,6 +6,7 @@ import {
   mountInShadowRoot,
   cleanup,
   expectRowMenusOnScreen,
+  host,
 } from "@waitron/ui/src/test-helpers.js";
 import type { WtDataTable } from "@waitron/ui/src/components/wt-data-table.js";
 import { VenueServiceApi, type VenueServiceView } from "./client.js";
@@ -188,6 +189,22 @@ describe("department list", () => {
       ["Deli", "Counter service", "Paid before preparation"],
     ]);
   });
+  it("aligns a zone's row controls with the name", async () => {
+    const el = await setup();
+    const row = find(el, '[data-row-key="zone:z1"]')!;
+    const middle = (control: Element) => {
+      const box = control.getBoundingClientRect();
+      return box.top + box.height / 2;
+    };
+    const name = middle(row.querySelector('[part~="name-link"]')!);
+    for (const control of [
+      row.querySelector('wt-icon[name="grip"]')!,
+      row.querySelector('[part="inherited"]')!,
+      row.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!,
+    ]) {
+      expect(Math.abs(middle(control) - name)).toBeLessThanOrEqual(3);
+    }
+  });
   it("keeps the department band and highlights every clickable cell on hover", async () => {
     const el = await setup();
     const departmentCells = [...rows(el)[0]!.querySelectorAll("td")];
@@ -202,6 +219,10 @@ describe("department list", () => {
     expect(rest[0]).not.toBe(active);
     await userEvent.hover(departmentCells[0]!);
     expect(backgrounds()).toEqual(departmentCells.map(() => active));
+    await commands.parkPointer();
+    await userEvent.keyboard("{Tab}");
+    departmentCells[0]!.querySelector<HTMLButtonElement>(".row-activate")!.focus();
+    expect(backgrounds()).toEqual(departmentCells.map(() => active));
   });
   it("keeps each setup note and its fix in the row it concerns", async () => {
     const el = await setup({
@@ -213,7 +234,7 @@ describe("department list", () => {
           code: "zone.menu_empty",
           zoneId: "z2",
           zoneName: "Bar",
-          menuId: "m1",
+          menuId: "m~1",
           menuName: "Lunch",
         },
         {
@@ -238,51 +259,61 @@ describe("department list", () => {
     expect(notes("department:d2")).toEqual([]);
     expect(notes("zone:z1")).toEqual([["No published menu yet. Publish a menu", "/menus"]]);
     expect(notes("zone:z2")).toEqual([
-      ["Lunch has no products yet. Add products", "/menus/menu/m1/view/structure"],
+      ["Lunch has no products yet. Add products", "/menus/menu/m%7E1/view/structure"],
       ["Dinner has no products yet. Add products", "/menus/menu/m2/view/structure"],
     ]);
   });
-  it("stacks both notes underneath the zone name on a phone", async () => {
-    const previous = [window.innerWidth, window.innerHeight] as const;
-    try {
-      await page.viewport(390, 844);
-      const el = await setup({
-        ...model,
-        readiness: [
-          {
-            code: "zone.menu_empty",
-            zoneId: "z2",
-            zoneName: "Bar",
-            menuId: "m1",
-            menuName: "Lunch",
-          },
-          {
-            code: "zone.menu_empty",
-            zoneId: "z2",
-            zoneName: "Bar",
-            menuId: "m2",
-            menuName: "A long seasonal dinner menu",
-          },
-        ],
-      });
-      await vi.waitFor(() => expect(table(el).hasAttribute("narrow")).toBe(true));
-      const row = find(el, '[data-row-key="zone:z2"]')!;
-      const name = row.querySelector('[data-test="open-zone-name-z2"]')!.getBoundingClientRect();
-      const notes = [...row.querySelectorAll('[part="setup-issue"]')];
-      expect(notes).toHaveLength(2);
-      const menuLeft = row.querySelector('td[data-pinned="end"]')!.getBoundingClientRect().left;
-      let previousBottom = name.bottom;
-      for (const note of notes) {
-        const bounds = note.getBoundingClientRect();
-        expect(bounds.left).toBeCloseTo(name.left, 0);
-        expect(bounds.right).toBeLessThanOrEqual(menuLeft);
-        expect(bounds.top).toBeGreaterThanOrEqual(previousBottom);
-        previousBottom = bounds.bottom;
+  it.each(["en", "es"])(
+    "keeps stacked notes and Service visible on a phone (%s)",
+    async (locale) => {
+      setLocale(locale);
+      const previous = [window.innerWidth, window.innerHeight] as const;
+      try {
+        await page.viewport(390, 844);
+        const el = await setup({
+          ...model,
+          readiness: [
+            {
+              code: "zone.menu_empty",
+              zoneId: "z2",
+              zoneName: "Bar",
+              menuId: "m1",
+              menuName: "Lunch",
+            },
+            {
+              code: "zone.menu_empty",
+              zoneId: "z2",
+              zoneName: "Bar",
+              menuId: "m2",
+              menuName: "A long seasonal dinner menu",
+            },
+          ],
+        });
+        host.style.width = "calc(100vw - 32px)";
+        await vi.waitFor(() => expect(table(el).hasAttribute("narrow")).toBe(true));
+        const row = find(el, '[data-row-key="zone:z2"]')!;
+        const name = row.querySelector('[data-test="open-zone-name-z2"]')!.getBoundingClientRect();
+        const notes = [...row.querySelectorAll('[part="setup-issue"]')];
+        expect(notes).toHaveLength(2);
+        const menuLeft = row.querySelector('td[data-pinned="end"]')!.getBoundingClientRect().left;
+        const service = find(el, 'th[part="column-orderStart"]')!.getBoundingClientRect();
+        expect(service.right).toBeLessThanOrEqual(menuLeft + 1);
+        let previousBottom = name.bottom;
+        for (const note of notes) {
+          const bounds = note.getBoundingClientRect();
+          expect(bounds.left).toBeCloseTo(name.left, 0);
+          expect(bounds.right).toBeLessThanOrEqual(service.left);
+          expect(bounds.top).toBeGreaterThanOrEqual(previousBottom);
+          const link = note.querySelector("a")!;
+          expect(link.getClientRects()).toHaveLength(1);
+          expect(link.getBoundingClientRect().right).toBeLessThanOrEqual(service.left);
+          previousBottom = bounds.bottom;
+        }
+      } finally {
+        await page.viewport(...previous);
       }
-    } finally {
-      await page.viewport(...previous);
-    }
-  });
+    },
+  );
   it("draws no public-holiday warning for a readiness code it does not know", async () => {
     const el = await setup({
       ...model,
@@ -410,6 +441,7 @@ describe("department list", () => {
     const add = find(el, '[data-test="add-department"]')!;
     expect(add.textContent!.trim()).toBe("Add department");
     expect(add.getAttribute("icon")).toBe("menu-add");
+    expect(add.getAttribute("variant")).toBe("primary");
   });
   it.each([
     ["add-department", "add-department", null],

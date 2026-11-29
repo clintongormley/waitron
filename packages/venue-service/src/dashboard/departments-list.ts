@@ -98,7 +98,7 @@ export class DepartmentsList extends LitElement {
         border-radius: var(--wt-radius-md);
       }
       wt-data-table::part(department-cell) {
-        --row-resting-background: var(--wt-color-bg);
+        --wt-table-row-background: var(--wt-color-bg);
       }
       wt-data-table::part(department-name) {
         font-weight: var(--wt-font-weight-bold);
@@ -106,7 +106,17 @@ export class DepartmentsList extends LitElement {
       wt-data-table::part(row-name) {
         display: flex;
         align-items: flex-start;
+        gap: var(--wt-space-1);
         max-inline-size: 100%;
+      }
+      wt-data-table[narrow]::part(row-name) {
+        max-inline-size: calc(var(--wt-cell-name-max-width) + var(--wt-space-4));
+      }
+      wt-data-table[narrow]::part(service-policy) {
+        display: inline-block;
+        max-inline-size: calc(var(--wt-tap-min) + var(--wt-space-5) + var(--wt-space-1));
+        overflow-wrap: anywhere;
+        white-space: normal;
       }
       wt-data-table::part(name-notes) {
         display: flex;
@@ -119,9 +129,16 @@ export class DepartmentsList extends LitElement {
         max-inline-size: var(--wt-cell-name-max-width);
         overflow-wrap: anywhere;
       }
+      wt-data-table::part(zone-grip),
+      wt-data-table::part(row-menu) {
+        margin-block: calc(-1 * var(--wt-space-3)) calc(-1 * var(--wt-space-2));
+      }
       wt-data-table::part(zone-grip) {
         --wt-action-native-icon-color: var(--wt-color-text-muted);
+        display: grid;
+        place-items: center;
         flex: none;
+        margin-inline-start: calc(-1 * var(--wt-space-3));
         cursor: grab;
         background: none;
         border: 0;
@@ -148,14 +165,15 @@ export class DepartmentsList extends LitElement {
         white-space: normal;
         overflow-wrap: anywhere;
       }
-      wt-data-table[narrow]::part(setup-issue) {
-        max-inline-size: calc(1.5 * var(--wt-cell-name-max-width));
+      wt-data-table::part(setup-link) {
+        white-space: nowrap;
       }
       wt-data-table::part(setup-issue)::before {
         content: "";
-        inline-size: var(--wt-space-2);
-        block-size: var(--wt-space-2);
-        margin-block-start: calc((1lh - var(--wt-space-2)) / 2);
+        --note-dot-size: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+        inline-size: var(--note-dot-size);
+        block-size: var(--note-dot-size);
+        margin-block-start: calc((1lh - var(--note-dot-size)) / 2);
         border-radius: var(--wt-radius-full);
         background: var(--wt-color-warning);
       }
@@ -238,19 +256,19 @@ export class DepartmentsList extends LitElement {
       if (issue.code === "department.no_periods" && issue.departmentId === row.id)
         return setupIssue(
           html`${t("venue.readiness.department_no_periods")}
-            <a part="link" href=${periodsPath}>${t("venue.set_up_periods")}</a>`,
+            <a part="link setup-link" href=${periodsPath}>${t("venue.set_up_periods")}</a>`,
         );
     } else {
       if (issue.code === "zone.menu_unpublished" && issue.zoneId === row.id)
         return setupIssue(
           html`${t("venue.readiness.zone_menu_unpublished")}
-            <a part="link" href="/menus">${t("venue.readiness.publish_menu")}</a>`,
+            <a part="link setup-link" href="/menus">${t("venue.readiness.publish_menu")}</a>`,
         );
       if (issue.code === "zone.menu_empty" && issue.zoneId === row.id)
         return setupIssue(
           html`${format("venue.readiness.menu_empty", { menu: issue.menuName })}
             <a
-              part="link"
+              part="link setup-link"
               href=${`/menus/menu/${encodePathSegment(issue.menuId)}/view/structure`}
               aria-label=${format("venue.readiness.add_menu_products", { menu: issue.menuName })}
               >${t("venue.readiness.add_products")}</a
@@ -300,7 +318,9 @@ export class DepartmentsList extends LitElement {
       ticket_then_pay: "venue.paid_at_collection",
     } as const;
     const value = this.#value(row, field);
-    return html`<span part="policy">${t(labels[value as keyof typeof labels])}</span>`;
+    return html`<span part=${field === "orderStart" ? "policy service-policy" : "policy"}
+      >${t(labels[value as keyof typeof labels])}</span
+    >`;
   }
   #actions(row: DepartmentZoneRow) {
     const department = row.kind === "department";
@@ -329,6 +349,7 @@ export class DepartmentsList extends LitElement {
         ];
     const detail = department ? { departmentId: row.id } : { zoneId: row.id };
     return html`<wt-row-actions
+      part="row-menu"
       data-zone-id=${department ? nothing : row.id}
       label=${`${row.name}: ${t("venue.actions")}`}
       align="end"
@@ -399,7 +420,7 @@ export class DepartmentsList extends LitElement {
                       if (!this.moving.has(row.id)) this.drag.key(event, row.id);
                     }}
                   >
-                    <wt-icon name="grip"></wt-icon>
+                    <wt-icon name="grip" size="lg"></wt-icon>
                   </button>`
                 : nothing
             }<span part="name-notes"
@@ -444,6 +465,7 @@ export class DepartmentsList extends LitElement {
       <div class="toolbar">
         <h2>${t("nav.departments_zones")}</h2>
         <wt-button
+          variant="primary"
           icon="menu-add"
           data-test="add-department"
           @click=${() => this.#emit("add-department")}
@@ -466,6 +488,7 @@ export class DepartmentsList extends LitElement {
         .rowKey=${(row: DepartmentZoneRow) => `${row.kind}:${row.id}`}
         .rowParent=${(row: DepartmentZoneRow) => (row.kind === "zone" ? `department:${row.departmentId}` : null)}
         hide-tree-spacer
+        top-aligned
         .rowCollapsible=${() => false}
         .rowCellParts=${(row: DepartmentZoneRow) => (row.kind === "department" ? "department-cell" : "")}
         .rowClick=${(row: DepartmentZoneRow) => this.#open(row)}
