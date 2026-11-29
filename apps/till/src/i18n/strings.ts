@@ -3081,7 +3081,7 @@ export const es: Record<StringKey, string> = {
   "kitchen_note.table_title": "Nota para la cocina",
   "kitchen_note.table_scope": "{table} · todas las cuentas",
   "kitchen_note.table_hint":
-    "Se imprime encima de los platos de esta mesa en cada comanda y aparece en las pantallas de cocina.",
+    "Se imprime encima de los platos de esta mesa y aparece en las pantallas de cocina.",
   "kitchen_note.table_allergies": "Anota las alergias en Alergias.",
   "kitchen_note.placeholder": "Todo junto, tienen un tren a las 14:30",
   "kitchen_note.too_long": "Usa un máximo de 2000 caracteres.",

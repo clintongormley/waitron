@@ -154,6 +154,7 @@ export class TillOrderKitchenNote extends LitElement {
   ];
   @property() tableLabel = "";
   @property({ attribute: false }) panelInset = 0;
+  @property({ attribute: false }) readPanelInset?: () => number;
   @property({ attribute: false }) focusTableMenu?: () => void;
   @property() scopeKey = "";
   @property() note: string | null = null;
@@ -201,6 +202,7 @@ export class TillOrderKitchenNote extends LitElement {
 
   override updated(): void {
     this.toggleAttribute("data-empty-table-note", this.tableLabel !== "" && this.note === null);
+    this.toggleAttribute("data-order-panel", this.tableLabel !== "" && this.editing);
     if (this.#focusHeading) {
       this.#focusHeading = false;
       const heading = this.renderRoot.querySelector<HTMLElement>("[data-edit]");
@@ -240,6 +242,7 @@ export class TillOrderKitchenNote extends LitElement {
   openEditor(source?: "menu"): void {
     if (this.busy || this.editing) return;
     this.#openedFromMenu = source === "menu";
+    this.panelInset = this.readPanelInset?.() ?? this.panelInset;
     this.#opening = { scopeKey: this.scopeKey, visit: this.visit };
     this.#baseline = normalise(this.note);
     this.draft = this.note ?? "";

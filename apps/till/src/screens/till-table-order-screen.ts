@@ -7001,7 +7001,7 @@ export class TillTableOrderScreen extends LitElement {
   #kitchenNoteEditor(draft: WorkingOrderStore | null): TemplateResult {
     const party = this.party;
     return html`<till-order-kitchen-note
-      data-order-panel
+      .readPanelInset=${() => this.orderPaneInset}
       .tableLabel=${this.tableHeading}
       .scopeKey=${party === null ? `order:${this.orderId ?? draft?.id ?? ""}` : `party:${party.id}`}
       .note=${party === null ? (draft?.kitchenNote ?? null) : this.kitchenNote}
