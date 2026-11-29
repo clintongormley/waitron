@@ -1437,8 +1437,12 @@ panel drawn by `renderDishOptionsPanel` (`apps/till/src/widgets/dish-options-pan
 by `apps/till/src/widgets/dish-choice-groups.ts`. Opening a row from the basket (Options, Note,
 holding it, Last added) draws the same panel with the row's answers picked: the note field is always
 shown, and under it the row's amount field (labelled “Amount”, its unit inside the field, for a
-weighed dish or a count that is not whole), course (labelled “Course”), flag, routing and station
-tools and declarations, one `--wt-space-3` gap apart. A flagged row's Remove and Keep sit under one
+weighed dish or a count that is not whole), course (labelled “Course”), and flag, routing and station
+tools, one `--wt-space-3` gap apart; boxed fields and buttons line up with the note, 12 px in, and a
+line of text there starts 16 px in, where the headings' text does. Last come the dish's declarations
+(`widgets/dish-options-recorded.ts`): “Contains” as a group heading over one line of the tiles'
+allergen pills, then “Dietary” the same way; a dish nobody has reviewed shows only “Allergens not yet
+reviewed”, with no heading. A flagged row's Remove and Keep sit under one
 line: ⚠, the badge the order row shows, then, for a sold-out dish, “Bravas sold out after it was
 added.”, and “Remove takes it off this order; Keep leaves it on until it can be sent.”; Remove's text
 is `--wt-color-danger`. The foot's stepper never tops out below the row's
@@ -1446,10 +1450,15 @@ own count, and its button reads “Save · €21.50” (plain “Save” at zero
 read, or on a row the box prices inside a set menu), disabled until something changes. On that
 set-menu row the subtitle is what the row adds to the bill, as the order row shows it (“+€5.00”), or
 nothing when it adds nothing. A row that can no longer change (sent, or read-only) shows
-what it holds under × alone (its quantity named, a weighed amount with its unit), with no note
-field and no foot. A sent dish's change window holds the picker `inline`: the same groups, flush
-with its count field, one tile to a row because the window is too narrow for two, with no top bar
-or foot.
+what it holds under × alone, with no note field, no tiles and no foot: “Quantity” as a group heading
+(12 px under the top bar) over its count (a weighed amount with its unit), then each answered group
+in the menu's order, its heading over the chosen answers as plain text where a tile's name starts (a
+single pick without “×1”), then the note under “Note”, then the declarations. Saving with a field to
+correct shows “Correct the highlighted fields to continue.” 8 px above the foot. A sent dish's change
+window holds the picker `inline`: the same groups, flush with its count field, two tiles across with
+an 8 px gap, with no top bar or foot. On a phone that window is the screen width less 12 px each side
+(366 at 390), in every language, and at most `--wt-modal-compact-width` elsewhere
+(`widgets/dish-details-window.ts`, through `--wt-dialog-max-width` and the window's `body` part).
 The panel is a `wt-dialog full-screen` holding a `wt-full-screen-panel`. Its `wt-top-bar` sets
 `close-label` (“Close”), so the × sits at the start, with the dish's name as the heading and its
 menu price as the subtitle; a set menu's dish shows the folder's price instead (“Included” or
