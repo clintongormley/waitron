@@ -105,9 +105,9 @@ describe("a colour set by hand that is hard to read", () => {
         "field-fill",
         "field-fill-disabled",
       ].map((key) => ratio("#8fa898", theme.light[P(key)]!)),
-    ).toEqual(["2.27", "2.55", "2.55", "2.04", "2.24", "2.38"]);
+    ).toEqual(["2.27", "2.55", "2.55", "2.04", "2.32", "2.38"]);
     expect(theme.tintStrength?.light).toBe(1);
-    expect(theme.light[P("field-fill")]).toBe("#ebf2ed");
+    expect(theme.light[P("field-fill")]).toBe("#eef6f1");
     expect(groupAgainst(theme.warnings[1]!.against)).toEqual([
       { kind: "colour", key: "bg" },
       { kind: "colour", key: "surface" },
@@ -129,7 +129,7 @@ describe("a colour set by hand that is hard to read", () => {
         "field-fill",
         "field-fill-disabled",
       ].map((key) => ratio("#526a5b", fixed.light[P(key)]!)),
-    ).toEqual(["5.22", "5.88", "5.88", "4.70", "5.17", "5.49"]);
+    ).toEqual(["5.22", "5.88", "5.88", "4.70", "5.34", "5.49"]);
     const onStations = STATION_FILLS.map((key) =>
       contrastRatio("#526a5b", WAITRON_DEFAULTS.light[P(key)]!),
     );
@@ -137,17 +137,18 @@ describe("a colour set by hand that is hard to read", () => {
     expect(Math.max(...onStations).toFixed(2)).toBe("5.11");
   });
 
-  test("pure blue cards (#0000ff) warn against 24 colours, and their fix clears every rule", () => {
+  test("pure blue cards (#0000ff) warn against 25 colours, and their fix clears every rule", () => {
     const theme = derive(handLight({ surface: "#0000ff" }));
     expect(theme.warnings).toHaveLength(1);
     const warning = theme.warnings[0]!;
     expect(warning).toMatchObject({ field: "handSet.light.surface", fix: "#ffffff" });
-    expect(warning.against).toHaveLength(24);
+    expect(warning.against).toHaveLength(25);
     expect(warning.against).toEqual(expect.arrayContaining(STATION_DOTS));
     expect(groupAgainst(warning.against)).toEqual([
       { kind: "colour", key: "text" },
       { kind: "colour", key: "text-muted" },
       { kind: "colour", key: "field-line" },
+      { kind: "colour", key: "field-underline" },
       { kind: "colour", key: "primary-text" },
       { kind: "colour", key: "google-button-line" },
       { kind: "colour", key: "danger" },
@@ -480,7 +481,7 @@ describe("the brand colour's fix beside colours set by hand", () => {
         field: "brandColor",
         mode: "dark",
         against: ["field-fill", "bg", "surface", "surface-raised", "stepper-button"],
-        fix: "#737373",
+        fix: "#797979",
         blockedBy: [],
       },
       {
@@ -498,7 +499,7 @@ describe("the brand colour's fix beside colours set by hand", () => {
         blockedBy: [],
       },
     ]);
-    expect(derive({ ...choices, brandFix: { dark: true } }).dark[P("primary")]).toBe("#737373");
+    expect(derive({ ...choices, brandFix: { dark: true } }).dark[P("primary")]).toBe("#797979");
   });
 });
 

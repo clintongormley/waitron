@@ -497,7 +497,7 @@ describe("the box pages' form style", () => {
         expect(
           await page.locator("#f-email").evaluate((el) => getComputedStyle(el).backgroundColor),
           scheme,
-        ).toBe(scheme === "light" ? "rgb(240, 241, 244)" : "rgb(38, 42, 51)");
+        ).toBe(scheme === "light" ? "rgb(237, 245, 248)" : "rgb(36, 49, 58)");
         await page.close();
       }
     } finally {
@@ -645,7 +645,7 @@ describe("the box pages' form style", () => {
       ]) {
         await page.setContent(html);
         expect(await page.locator("#f-email").evaluate((el) => getComputedStyle(el).fontSize)).toBe(
-          "16px",
+          "14px",
         );
         expect(await page.locator("form").evaluate((el) => getComputedStyle(el).width)).toBe(
           "576px",
@@ -669,14 +669,18 @@ describe("the box pages' form style", () => {
 </form>`;
     const expected = {
       light: {
-        fill: "rgb(240, 241, 244)",
+        fill: "rgb(237, 245, 248)",
+        underline: "rgb(124, 144, 151)",
+        value: "rgb(35, 31, 32)",
         danger: "rgb(179, 38, 30)",
         primary: "rgb(0, 115, 146)",
         onPrimary: "rgb(255, 255, 255)",
         disabled: "rgb(122, 202, 233)",
       },
       dark: {
-        fill: "rgb(38, 42, 51)",
+        fill: "rgb(36, 49, 58)",
+        underline: "rgb(100, 124, 132)",
+        value: "rgb(236, 238, 242)",
         danger: "rgb(255, 127, 115)",
         primary: "rgb(113, 207, 235)",
         onPrimary: "rgb(0, 16, 22)",
@@ -689,6 +693,7 @@ describe("the box pages' form style", () => {
         const page = await browser.newPage({
           viewport: { width: 390, height: 844 },
           colorScheme: scheme,
+          hasTouch: true,
         });
         await page.setContent(renderBoxPage("en", "Form", form, BOX_FORM_STYLE));
         const style = (selector: string, property: string) =>
@@ -697,6 +702,9 @@ describe("the box pages' form style", () => {
             .evaluate((el, name) => getComputedStyle(el).getPropertyValue(name), property);
         const colours = expected[scheme];
         expect(await style("#f-password", "background-color"), scheme).toBe(colours.fill);
+        expect(await style("#f-password", "box-shadow"), scheme).toContain(colours.underline);
+        expect(await style("#f-password", "color"), scheme).toBe(colours.value);
+        expect(await style("#f-password", "font-size"), scheme).toBe("16px");
         expect(await style("#f-password", "width"), scheme).toBe(await style("form", "width"));
         expect(await style("#f-email", "box-shadow"), scheme).toContain(colours.danger);
         expect(await style("#f-email-error", "color"), scheme).toBe(colours.danger);

@@ -74,7 +74,7 @@ for (const brandColor of BRANDS) {
   }
 }
 
-test("the sweep's totals match the reference's", () => {
+test("the sweep's totals match the field palette", () => {
   const totals = {
     cases: 0,
     warnings: 0,
@@ -111,9 +111,9 @@ test("the sweep's totals match the reference's", () => {
     warnedDark: totals.warnedDark.size,
   }).toEqual({
     cases: 864,
-    warnings: 363,
-    warnedLight: 112,
-    warnedDark: 73,
+    warnings: 377,
+    warnedLight: 111,
+    warnedDark: 78,
     noFix: 0,
     failingAfterFix: 0,
     unexplained: 0,

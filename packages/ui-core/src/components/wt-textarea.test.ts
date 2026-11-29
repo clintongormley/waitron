@@ -208,7 +208,7 @@ test("focusing an empty textarea floats its label and draws the focus line and l
 
 test("at rest the box paints its fill and bottom line from the field tokens, and the value from the value token", async () => {
   const el = await mount('<wt-textarea label="Note" value="x"></wt-textarea>');
-  host.style.setProperty("--wt-color-field-line", "rgb(7, 7, 7)");
+  host.style.setProperty("--wt-color-field-underline", "rgb(7, 7, 7)");
   host.style.setProperty("--wt-field-line-width", "1px");
   host.style.setProperty("--wt-color-field-fill", "rgb(8, 8, 8)");
   host.style.setProperty("--wt-color-field-value", "rgb(31, 32, 33)");

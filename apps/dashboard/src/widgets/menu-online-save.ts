@@ -91,6 +91,11 @@ export const menuOnlineStyles = css`
     color: var(--wt-color-text-muted);
     overflow-wrap: anywhere;
   }
+  @media (pointer: fine) {
+    .online-address p {
+      font-size: var(--wt-field-text-font-size-fine);
+    }
+  }
   .online-address wt-input {
     grid-column: 2;
     min-inline-size: 0;

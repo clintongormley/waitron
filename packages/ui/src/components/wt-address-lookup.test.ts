@@ -504,7 +504,7 @@ test("meets the tap target and paints from the field tokens", async () => {
   const el = await mountLookup();
   host.style.setProperty("--wt-tap-min", "52px");
   host.style.setProperty("--wt-color-field-fill", "rgb(1, 2, 3)");
-  host.style.setProperty("--wt-color-field-line", "rgb(4, 5, 6)");
+  host.style.setProperty("--wt-color-field-underline", "rgb(4, 5, 6)");
   const field = el.shadowRoot!.querySelector(".field")!;
   expect(input(el).getBoundingClientRect().height).toBeGreaterThanOrEqual(52);
   expect(getComputedStyle(field).backgroundColor).toBe("rgb(1, 2, 3)");
@@ -935,14 +935,14 @@ test.each(["isComposing", "keyCode 229"] as const)(
   },
 );
 
-test("search text keeps a 16px minimum and follows doubled browser text", async () => {
+test("search text follows the desktop field size and doubled browser text", async () => {
   const rootStyle = document.documentElement.getAttribute("style");
   try {
     const el = await mountLookup();
     const control = input(el);
-    expect(getComputedStyle(control).fontSize).toBe("16px");
+    expect(getComputedStyle(control).fontSize).toBe("14px");
     document.documentElement.style.fontSize = "32px";
-    expect(getComputedStyle(control).fontSize).toBe("32px");
+    expect(getComputedStyle(control).fontSize).toBe("28px");
     host.style.setProperty("--wt-font-size-md", "2rem");
     expect(getComputedStyle(control).fontSize).toBe("64px");
   } finally {

@@ -60,7 +60,7 @@ describe("colours set by hand", () => {
     const light = theme.light;
     expect(light[P("surface-lifted")]).toBe("#fce0e0");
     expect(light[P("surface-sunken")]).toBe("#e2d6d6");
-    expect(light[P("field-fill")]).toBe("#f7eeed");
+    expect(light[P("field-fill")]).toBe("#faf1f1");
     expect(ratio("#ffffff", light[P("primary")]!)).toBe("10.20");
     expect(ratio(light[P("primary")]!, CREAM)).toBe("9.07");
     expect(theme.warnings.filter((warning) => warning.mode === "light")).toEqual([]);
@@ -93,7 +93,7 @@ describe("colours set by hand", () => {
     expect(theme.light).toEqual(plain.light);
 
     const lightOwn = deriveTheme(withHand(DARK_GREEN, "light", { primary: "#5fa77a" }));
-    expect(changedTokens(plain, lightOwn, "light")).toHaveLength(8);
+    expect(changedTokens(plain, lightOwn, "light")).toHaveLength(9);
     expect(failingIn(plain, "dark")).toHaveLength(5);
   });
 
@@ -106,7 +106,7 @@ describe("colours set by hand", () => {
     const workedOut = deriveTheme(withHand(normalised, "dark", {}));
     expect(workedOut.dark[P("primary")]).toBe("#1e5b3a");
     expect(workedOut.warnings).toEqual([
-      expect.objectContaining({ field: "brandColor", mode: "dark", fix: "#437e5b" }),
+      expect.objectContaining({ field: "brandColor", mode: "dark", fix: "#4a8562" }),
     ]);
   });
 

@@ -280,7 +280,7 @@ test("meets the tap target and paints from the theme tokens", async () => {
   const { el, trigger } = await mountCombobox();
   host.style.setProperty("--wt-tap-min", "52px");
   host.style.setProperty("--wt-color-field-fill", "rgb(1, 2, 3)");
-  host.style.setProperty("--wt-color-field-line", "rgb(4, 5, 6)");
+  host.style.setProperty("--wt-color-field-underline", "rgb(4, 5, 6)");
   expect(trigger.getBoundingClientRect().height).toBeGreaterThanOrEqual(52);
   const field = el.shadowRoot!.querySelector(".field")!;
   expect(getComputedStyle(field).backgroundColor).toBe("rgb(1, 2, 3)");
@@ -1834,7 +1834,7 @@ test("focusing the closed trigger draws the focus line and label colour, and no 
 
 test("opening sets data-open, and with a search box the field box drops its focus marking while the list is open", async () => {
   const el = await mountWith('<wt-combobox label="Dietary tags"></wt-combobox>');
-  host.style.setProperty("--wt-color-field-line", "rgb(7, 7, 7)");
+  host.style.setProperty("--wt-color-field-underline", "rgb(7, 7, 7)");
   host.style.setProperty("--wt-color-text-muted", "rgb(8, 8, 8)");
   host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
   const { field, label, trigger, popup } = fieldParts(el);

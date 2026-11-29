@@ -327,8 +327,8 @@ describe("theme words", () => {
     );
   });
 
-  it("gives each of the 22 theme colours its own plain name in both languages", () => {
-    expect(THEME_COLOURS).toHaveLength(22);
+  it("gives each of the 23 theme colours its own plain name in both languages", () => {
+    expect(THEME_COLOURS).toHaveLength(23);
     for (const locale of ["en-GB", "es-ES"]) {
       setLocale(locale);
       const names = THEME_COLOURS.map((key) => themeColourName(key));

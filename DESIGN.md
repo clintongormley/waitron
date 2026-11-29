@@ -16,9 +16,10 @@ colors:
   ink: "#231f20"
   ink-muted: "#626366"
   hairline: "#d6d9e0"
-  field-fill: "#f0f1f4"
+  field-fill: "#edf5f8"
+  field-underline: "#7c9097"
   field-line: "#7d8390"
-  field-value: "#000000"
+  field-value: "#231f20"
   danger: "#b3261e"
   danger-hover: "#9a1f18"
   success: "#1a7f5a"
@@ -30,9 +31,10 @@ colors:
   night-ink: "#eceef2"
   night-ink-muted: "#a1a7b3"
   night-hairline: "#333945"
-  night-field-fill: "#262a33"
+  night-field-fill: "#24313a"
+  night-field-underline: "#647c84"
   night-field-line: "#7a8291"
-  night-field-value: "#ffffff"
+  night-field-value: "#eceef2"
   night-danger: "#ff7f73"
   night-success: "#4ac08d"
   night-warning: "#f2b24c"
@@ -188,8 +190,10 @@ deliberately wide set of status colours that only ever mean something.
 - **Ink** (`ink`) and **Ink muted** (`ink-muted`): body text, and labels, hints and resting
   navigation items.
 - **Hairline** (`hairline`): borders and dividers.
-- **Field fill** (`field-fill`), **Field line** (`field-line`) and **Field value**
-  (`field-value`): the filled field box, its bottom line and the value inside it.
+- **Field fill** (`field-fill`) tints the box. **Field underline** (`field-underline`) marks its
+  bottom edge and **Field value** (`field-value`) paints the typed text.
+- **Field line** (`field-line`) paints switch tracks and shared edges such as the held kitchen
+  card border.
 - The `night-*` values are the dark theme's counterparts of the roles they name.
 
 ### Status
@@ -238,7 +242,8 @@ native and read at once. Hierarchy comes from four sizes and three weights.
   a table token's name.
 - **Body** (400, 0.875rem): running text on the dashboard. A field value's weight follows the
   contract's "Typography roles" table.
-- **Control** (400, at least 1rem): text inside inputs, so phones do not zoom on focus.
+- **Control** (400): text inside fields starts at 14px with a mouse and 16px on touch at the
+  normal browser size. It follows larger inherited or venue text.
 - **Label** (600, 0.75rem, uppercase with 0.04em spacing for group labels): group labels and
   navigation group headers; field labels use the same size at normal weight in muted ink.
 
@@ -341,9 +346,10 @@ be found is solid teal from the start.
 
 ### Inputs / Fields
 
-- **Style:** a filled box (`field-fill`), 56px tall, top corners rounded, a 1px `field-line` along
-  the bottom and no other border. The label rests in the middle while the field is empty, then
-  floats small at the top left.
+- **Style:** a teal-tinted box (`field-fill`), 56px tall, with rounded top corners and a 1px
+  `field-underline` along the bottom. The label rests in the middle while the field is empty,
+  then floats small at the top left. Product descriptions start at two lines and grow with the
+  text in browsers that support CSS field sizing.
 - **Focus:** the bottom line thickens to 2px of Waitron Teal and the label turns teal; no separate
   focus ring.
 - **Error:** a red bottom line and the error under the field; one short message above the form's

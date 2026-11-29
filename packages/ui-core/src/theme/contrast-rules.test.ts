@@ -20,7 +20,7 @@ const SIZES: Record<ContrastGroupId, readonly [light: number, dark: number]> = {
   "lifted-surface": [6, 6],
   "sunken-surface": [1, 1],
   "bar-track": [3, 3],
-  field: [11, 11],
+  field: [15, 15],
   "primary-text": [4, 4],
   "search-highlight": [2, 2],
   "hover-text": [2, 2],
@@ -72,8 +72,8 @@ describe("the rule groups", () => {
   }
 
   test("all the rules, in table order", () => {
-    expect(allRules("light")).toHaveLength(407);
-    expect(allRules("dark")).toHaveLength(413);
+    expect(allRules("light")).toHaveLength(411);
+    expect(allRules("dark")).toHaveLength(417);
     expect(allRules("dark")).toEqual(CONTRAST_GROUPS.flatMap((group) => rulesIn(group.id, "dark")));
   });
 
@@ -127,6 +127,21 @@ describe("the rule groups", () => {
 });
 
 describe.each(MODES)("Waitron's own palette (%s)", (mode) => {
+  test("holds each field line at 3:1 against all four field surfaces", () => {
+    const rules = rulesIn("field", mode);
+    for (const line of ["field-line", "field-underline"]) {
+      expect(rules.filter((rule) => rule.a === colourToken(line))).toEqual(
+        ["field-fill", "surface", "surface-raised", "bg"].map((surface) => ({
+          group: "field",
+          a: colourToken(line),
+          b: colourToken(surface),
+          kind: "at-least",
+          need: 3,
+        })),
+      );
+    }
+  });
+
   test("passes every rule", () => {
     expect(failureLabels(checkRules(allRules(mode), colourOf(mode)))).toEqual([]);
   });
@@ -146,8 +161,8 @@ describe.each(MODES)("Waitron's own palette (%s)", (mode) => {
 describe("the rules naming a colour the theme writes", () => {
   const themeTokens = new Set<string>(THEME_COLOURS.map(colourToken));
   test.each([
-    ["light", 115],
-    ["dark", 120],
+    ["light", 119],
+    ["dark", 124],
   ] as const)("%s", (mode, count) => {
     expect(THEME_RULES[mode]).toEqual(
       allRules(mode).filter((rule) => themeTokens.has(rule.a) || themeTokens.has(rule.b)),

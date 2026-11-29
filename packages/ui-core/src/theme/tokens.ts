@@ -19,6 +19,7 @@ export const THEME_COLOURS = [
   "primary-text",
   "focus",
   "field-fill",
+  "field-underline",
   "field-line",
   "field-label-focus",
   "field-value",

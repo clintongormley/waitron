@@ -124,8 +124,8 @@ Cada uno recurre a su alternativa por separado. Rellenar un nombre para el clien
 la estación, y rellenar un nombre de estación de preparación no cambia lo que lee el comensal. Mientras uno de los dos
 esté en blanco, su campo muestra el nombre que se usará en su lugar.
 
-También puedes añadir una descripción para el cliente, en **En la carta**, y una foto, que va junto al
-nombre.
+Escribe una descripción para el cliente en **En la carta**. Puedes usar más de dos líneas.
+También puedes añadir una foto junto al nombre.
 
 ## Da al producto una categoría principal {#category}
 

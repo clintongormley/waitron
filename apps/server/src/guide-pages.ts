@@ -103,6 +103,9 @@ max-width: var(--wt-form-max-width);
 font-size: var(--wt-font-size-md);
 color: var(--wt-color-text);
 }
+@media (pointer: fine) {
+.box-form { --wt-text-control-font-size: var(--wt-field-text-font-size-fine); }
+}
 .box-form p { margin: 0; }
 .box-form label[for] {
 display: block;
@@ -122,7 +125,7 @@ border: 0;
 border-start-start-radius: var(--wt-radius-md);
 border-start-end-radius: var(--wt-radius-md);
 background: var(--wt-color-field-fill);
-box-shadow: inset 0 calc(-1 * var(--wt-field-line-width)) 0 var(--wt-color-field-line);
+box-shadow: inset 0 calc(-1 * var(--wt-field-line-width)) 0 var(--wt-color-field-underline);
 color: var(--wt-color-field-value);
 font: inherit;
 font-size: var(--wt-text-control-font-size);

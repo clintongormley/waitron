@@ -111,7 +111,8 @@ const TINT_TARGETS: Readonly<
     "surface-sunken": [0.885, 0.014],
     border: [0.885, 0.014],
     track: [0.845, 0.014],
-    "field-fill": [0.955, 0.01],
+    "field-fill": [0.965, 0.01],
+    "field-underline": [0.62, 0.025],
     "field-fill-disabled": [0.975, 0.006],
   },
   dark: {
@@ -121,7 +122,8 @@ const TINT_TARGETS: Readonly<
     "surface-sunken": [0.17, 0.012],
     border: [0.33, 0.016],
     track: [0.33, 0.016],
-    "field-fill": [0.27, 0.016],
+    "field-fill": [0.305, 0.024],
+    "field-underline": [0.59, 0.03],
     "field-fill-disabled": [0.235, 0.012],
   },
 };

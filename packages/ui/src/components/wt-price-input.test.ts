@@ -824,7 +824,7 @@ test("draws the amount in a filled field box, its label resting large inside it 
   host.style.setProperty("--wt-field-height", "70px");
   host.style.setProperty("--wt-font-size-md", "17px");
   host.style.setProperty("--wt-color-field-fill", "rgb(8, 8, 8)");
-  host.style.setProperty("--wt-color-field-line", "rgb(7, 7, 7)");
+  host.style.setProperty("--wt-color-field-underline", "rgb(7, 7, 7)");
   host.style.setProperty("--wt-field-line-width", "1px");
   const { field: box, label, input } = field(el);
   expect(box.getAttribute("part")).toBe("field");

@@ -113,7 +113,7 @@ export class WtCombobox extends LitElement {
       /* The search box marks focus for an open searchable list; the trigger marks it when no search
          box exists, even while the list holds keyboard focus. */
       .field[data-open][data-search]:not([data-invalid], [data-disabled], [data-boxed]) {
-        box-shadow: inset 0 calc(-1 * var(--wt-field-line-width)) 0 var(--wt-color-field-line);
+        box-shadow: inset 0 calc(-1 * var(--wt-field-line-width)) 0 var(--wt-color-field-underline);
       }
       .field[data-open][data-search]:not([data-invalid], [data-disabled]) .field-label {
         color: var(--wt-color-text-muted);

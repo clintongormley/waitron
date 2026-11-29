@@ -38,6 +38,7 @@ export const COLOUR_SECTIONS: readonly ColourSection[] = [
     id: "fields",
     keys: [
       "field-fill",
+      "field-underline",
       "field-line",
       "field-label-focus",
       "field-value",

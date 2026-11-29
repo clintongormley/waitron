@@ -121,7 +121,7 @@ describe("closed", () => {
 });
 
 describe("opened", () => {
-  it("draws the intro, the column heads and 22 rows of two values each", async () => {
+  it("draws the intro, the column heads and 23 rows of two values each", async () => {
     const el = await mount(CREAM);
     await open(el);
     expect(q(el, "[data-test=advanced-intro]").textContent!.trim()).toBe(
@@ -142,10 +142,14 @@ describe("opened", () => {
     expect(rows.map((row) => row.querySelector(".name")!.textContent!.trim())).toEqual(
       inOrder.map(themeColourName),
     );
-    expect(el.shadowRoot!.querySelectorAll("wt-input[name^='handSet.']")).toHaveLength(44);
+    expect(el.shadowRoot!.querySelectorAll("wt-input[name^='handSet.']")).toHaveLength(46);
     expect(
       el.shadowRoot!.querySelectorAll("input[type=color][name^='handSetPicker.']"),
-    ).toHaveLength(44);
+    ).toHaveLength(46);
+    expect(q(el, "[data-test=hand-row-field-underline] .name").textContent).toBe("Field underline");
+    expect(q(el, "[data-test=hand-row-field-line] .name").textContent).toBe(
+      "Switch and shared edges",
+    );
     for (const key of THEME_COLOURS)
       for (const mode of ["light", "dark"]) {
         expect(codeField(el, mode, key)).not.toBeNull();
@@ -265,7 +269,7 @@ describe("events", () => {
       ...el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-input"]>("wt-input"),
       ...el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-button"]>("wt-button"),
     ];
-    expect(controls.length).toBe(44 + 44 + 2);
+    expect(controls.length).toBe(46 + 46 + 2);
     expect(controls.every((control) => control.disabled)).toBe(true);
   });
 });

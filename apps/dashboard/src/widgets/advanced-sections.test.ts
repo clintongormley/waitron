@@ -33,8 +33,8 @@ function holding(warning: ThemeWarning): string[] {
 describe("advanced sections", () => {
   it("holds each theme colour in exactly one section", () => {
     const flat = COLOUR_SECTIONS.flatMap((section) => section.keys);
-    expect(flat.length).toBe(22);
-    expect(new Set(flat).size).toBe(22);
+    expect(flat.length).toBe(23);
+    expect(new Set(flat).size).toBe(23);
     for (const key of THEME_COLOURS) expect(flat).toContain(key);
   });
 
@@ -61,6 +61,7 @@ describe("advanced sections", () => {
         "fields",
         [
           "field-fill",
+          "field-underline",
           "field-line",
           "field-label-focus",
           "field-value",

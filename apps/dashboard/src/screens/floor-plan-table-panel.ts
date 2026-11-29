@@ -70,7 +70,7 @@ export class FloorPlanTablePanel extends LitElement {
         background: var(--wt-color-field-fill);
         border-start-start-radius: var(--wt-radius-md);
         border-start-end-radius: var(--wt-radius-md);
-        box-shadow: inset 0 calc(-1 * var(--wt-field-line-width)) 0 var(--wt-color-field-line);
+        box-shadow: inset 0 calc(-1 * var(--wt-field-line-width)) 0 var(--wt-color-field-underline);
       }
       .moveable wt-switch {
         align-self: center;

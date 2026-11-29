@@ -65,6 +65,11 @@ export const courseSettingsStyles = css`
     .with-course-settings .open-name {
       font-size: var(--wt-text-control-font-size);
     }
+    @media (pointer: fine) {
+      .with-course-settings .open-name {
+        font-size: var(--wt-field-text-font-size-fine);
+      }
+    }
     .with-course-settings tfoot td {
       vertical-align: bottom;
       padding-block: var(--wt-space-1);

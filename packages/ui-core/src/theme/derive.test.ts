@@ -78,10 +78,10 @@ describe("Waitron's look", () => {
     expectFullList(theme);
   });
 
-  test("Tinted moves six light and eight dark colours, none of them in the brand family", () => {
+  test("Tinted moves seven light and nine dark colours, none of them in the brand family", () => {
     const theme = deriveTheme({ ...WAITRON_CHOICES, background: "tinted" });
-    expect(differing(theme, "light")).toHaveLength(6);
-    expect(differing(theme, "dark")).toHaveLength(8);
+    expect(differing(theme, "light")).toHaveLength(7);
+    expect(differing(theme, "dark")).toHaveLength(9);
     for (const mode of MODES) {
       for (const colour of BRAND_FAMILY) {
         expect(theme[mode][P(colour)], `${mode} ${colour}`).toBe(WAITRON_DEFAULTS[mode][P(colour)]);
@@ -106,6 +106,17 @@ describe("Waitron's look", () => {
 });
 
 describe("the dark-green brand (#1e5b3a), Tinted, Round", () => {
+  test.each(MODES)("tints the %s underline only for Tinted backgrounds", (mode) => {
+    const neutral = deriveTheme({ ...DARK_GREEN, background: "neutral" });
+    const tinted = deriveTheme(DARK_GREEN);
+    expect(neutral[mode][P("field-underline")]).toBe(mode === "light" ? "#7c9097" : "#647c84");
+    expect(tinted[mode][P("field-underline")]).not.toBe(neutral[mode][P("field-underline")]);
+    expect(tinted[mode][P("field-line")]).toBe(neutral[mode][P("field-line")]);
+    expect(
+      contrastRatio(tinted[mode][P("field-underline")]!, tinted[mode][P("field-fill")]!),
+    ).toBeGreaterThanOrEqual(3);
+  });
+
   test("paints the brand colour as picked in both modes", () => {
     const theme = deriveTheme(DARK_GREEN);
     expect(theme.light[P("primary")]).toBe("#1e5b3a");
@@ -115,7 +126,7 @@ describe("the dark-green brand (#1e5b3a), Tinted, Round", () => {
     expect(theme.dark[P("primary")]).toBe("#1e5b3a");
     expect(theme.dark[P("bg")]).toBe("#0b110d");
     expect(theme.dark[P("surface")]).toBe("#141b17");
-    expect(theme.dark[P("field-fill")]).toBe("#202923");
+    expect(theme.dark[P("field-fill")]).toBe("#25332a");
     for (const mode of MODES) {
       expect(THEME_RADII.map((radius) => theme[mode][radius])).toEqual(["8px", "14px", "24px"]);
     }
@@ -124,9 +135,9 @@ describe("the dark-green brand (#1e5b3a), Tinted, Round", () => {
 
   test("the dark brand fix paints the fix's shade in dark and leaves light alone", () => {
     const theme = deriveTheme({ ...DARK_GREEN, brandFix: { dark: true } });
-    expect(theme.dark[P("primary")]).toBe("#437e5b");
-    expect(theme.dark[P("on-primary")]).toBe("#ffffff");
-    expect(ratio("#ffffff", theme.dark[P("primary")]!)).toBe("4.80");
+    expect(theme.dark[P("primary")]).toBe("#4a8562");
+    expect(theme.dark[P("on-primary")]).toBe("#000000");
+    expect(ratio("#000000", theme.dark[P("primary")]!)).toBe("4.82");
     expect(theme.dark[P("bg")]).toBe("#0b110d");
     expect(theme.light).toEqual(deriveTheme(DARK_GREEN).light);
     expectFullList(theme);
@@ -152,10 +163,11 @@ describe("the dark-green brand (#1e5b3a), Tinted, Round", () => {
       [P("on-primary-disabled")]: "#ffffff",
       [P("primary-text")]: "#1e5b3a",
       [P("focus")]: "#1e5b3a",
-      [P("field-fill")]: "#ebf2ed",
+      [P("field-fill")]: "#eef6f1",
+      [P("field-underline")]: "#7b8b80",
       [P("field-line")]: "#7d8390",
       [P("field-label-focus")]: "#1e5b3a",
-      [P("field-value")]: "#000000",
+      [P("field-value")]: "#231f20",
       [P("field-fill-disabled")]: "#f4f8f5",
       [P("stepper-button")]: "#def8e7",
       "--wt-radius-sm": "8px",
@@ -187,10 +199,11 @@ describe("the dark-green brand (#1e5b3a), Tinted, Round", () => {
       [P("on-primary-disabled")]: "#96ab9d",
       [P("primary-text")]: "#73af89",
       [P("focus")]: "#73af89",
-      [P("field-fill")]: "#202923",
+      [P("field-fill")]: "#25332a",
+      [P("field-underline")]: "#6f8376",
       [P("field-line")]: "#7a8291",
       [P("field-label-focus")]: "#73af89",
-      [P("field-value")]: "#ffffff",
+      [P("field-value")]: "#eceef2",
       [P("field-fill-disabled")]: "#1a201c",
       [P("stepper-button")]: "#182c1f",
       "--wt-radius-sm": "8px",
@@ -285,7 +298,7 @@ describe("the dark-green brand (#1e5b3a), Tinted, Round", () => {
     const frozen = deepFreeze({ ...DARK_GREEN, brandFix: { dark: true as const } });
     const first = deriveTheme(frozen);
     expect(deriveTheme(frozen)).toEqual(first);
-    expect(first.dark[P("primary")]).toBe("#437e5b");
+    expect(first.dark[P("primary")]).toBe("#4a8562");
   });
 });
 
@@ -346,13 +359,13 @@ describe("text warnings", () => {
 });
 
 describe("Waitron's teal typed as a custom colour (#007392), Neutral", () => {
-  test("works out its own dark link colour rather than Waitron's, and offers #167c9b for its dark buttons", () => {
+  test("works out its own dark link colour rather than Waitron's, and offers #2082a2 for its dark buttons", () => {
     const theme = deriveTheme({ ...WAITRON_CHOICES, brandColor: "#007392" });
     expect(theme.dark[P("primary")]).toBe("#007392");
     expect(theme.dark[P("on-primary")]).toBe("#ffffff");
     expect(theme.dark[P("primary-text")]).toBe("#52accd");
     expect(theme.warnings).toEqual([
-      expect.objectContaining({ field: "brandColor", mode: "dark", fix: "#167c9b" }),
+      expect.objectContaining({ field: "brandColor", mode: "dark", fix: "#2082a2" }),
     ]);
     expect(theme.dark[P("primary-text")]).not.toBe(WAITRON_DEFAULTS.dark[P("primary-text")]);
     expectFullList(theme);
@@ -385,7 +398,7 @@ describe("the tint gives way", () => {
       ["bg", "surface-sunken", "border", "track", "field-fill", "field-fill-disabled"].map(
         (colour) => theme.light[P(colour)],
       ),
-    ).toEqual(["#f7f7f8", "#d6d9e0", "#d6d9e0", "#cdd0d8", "#f0f1f4", "#f7f7f8"]);
+    ).toEqual(["#f7f7f8", "#d6d9e0", "#d6d9e0", "#cdd0d8", "#edf5f8", "#f7f7f8"]);
     expect(theme.light[P("text")]).toBe("#59595a");
   });
 
