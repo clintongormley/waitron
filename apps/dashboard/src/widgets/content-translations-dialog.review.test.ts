@@ -620,6 +620,23 @@ it("reveals the second staged page when its 51st field is refused", async () => 
   expect(el.shadowRoot!.querySelector("[data-test=hidden-count]")!.textContent).toContain("50");
 });
 
+it("keeps the edited count and its filter together in the phone editor", async () => {
+  await page.viewport(390, 844);
+  setLocale("en-GB");
+  const { el } = await mount({}, config, "es", "light", true);
+  await edit(el, "Soup");
+  const count = el.shadowRoot!.querySelector("[data-test=edited-count]")!;
+  const show = button(el, "show-edited");
+  await show.updateComplete;
+  const countBounds = count.getBoundingClientRect();
+  const showBounds = show.getBoundingClientRect();
+  expect(countBounds.right).toBeLessThan(showBounds.left);
+  expect(countBounds.top + countBounds.height / 2).toBeCloseTo(
+    showBounds.top + showBounds.height / 2,
+    -1,
+  );
+});
+
 for (const locale of ["en-GB", "es-ES"] as const) {
   for (const theme of ["light", "dark"] as const) {
     it.each([390, 1280])(

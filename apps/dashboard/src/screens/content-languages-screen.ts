@@ -55,7 +55,8 @@ export class ContentLanguagesScreen extends LitElement {
         max-inline-size: 900px;
       }
       .help,
-      .settings {
+      .settings,
+      wt-data-table::part(language-meta) {
         color: var(--wt-color-text-muted);
       }
       .settings a {
@@ -64,7 +65,6 @@ export class ContentLanguagesScreen extends LitElement {
       wt-data-table {
         margin-block: var(--wt-space-4);
       }
-
       wt-data-table::part(language-name) {
         color: var(--wt-color-text);
         font-weight: var(--wt-font-weight-bold);
@@ -72,7 +72,6 @@ export class ContentLanguagesScreen extends LitElement {
       }
       wt-data-table::part(language-meta) {
         display: block;
-        color: var(--wt-color-text-muted);
         white-space: normal;
       }
       wt-data-table::part(main-language),
@@ -95,6 +94,7 @@ export class ContentLanguagesScreen extends LitElement {
       wt-data-table::part(language-cell) {
         height: calc(var(--wt-tap-min) + var(--wt-space-3));
         padding-block: var(--wt-space-1);
+        vertical-align: middle;
       }
       wt-data-table::part(missing-count),
       wt-data-table::part(required-count) {

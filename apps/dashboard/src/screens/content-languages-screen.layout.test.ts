@@ -21,6 +21,7 @@ afterEach(async () => {
 
 describe.each(["light", "dark"] as const)("regional translation warnings (%s)", (theme) => {
   const requiredNote = resolveInstalledContentLanguageNote({ country: "ES", area: "Barcelona" })!;
+  const config = { defaultLanguage: "en", languages: ["es", "ar", "ca", "en", "en-GB"] };
   it.each([390, 1280])(
     "keeps the full note readable and actions reachable at %i px",
     async (width) => {
@@ -30,16 +31,14 @@ describe.each(["light", "dark"] as const)("regional translation warnings (%s)", 
         cleanupWidgets();
         setLocale(locale);
         const api = {
-          getContentLanguages: vi
-            .fn()
-            .mockResolvedValue({ defaultLanguage: "en", languages: ["es", "ar", "ca", "en"] }),
+          getContentLanguages: vi.fn().mockResolvedValue(config),
           getContentLanguageRules: vi.fn().mockResolvedValue({
             required: ["es", "ca"],
             official: ["es", "ca"],
             requiredNote,
           }),
           getContentSuggestions: vi.fn().mockResolvedValue({
-            config: { defaultLanguage: "en", languages: ["es", "ar", "ca", "en"] },
+            config,
             required: ["es", "ca"],
             configuration: "suggestion-config",
             waitingFixes: 0,
@@ -76,7 +75,12 @@ describe.each(["light", "dark"] as const)("regional translation warnings (%s)", 
         expect(note()!.scrollHeight).toBeLessThanOrEqual(note()!.clientHeight + 1);
         await table()!.updateComplete;
         expect(table()!.columns).toHaveLength(width === 390 ? 2 : 3);
-        expect(table()!.rows).toEqual(["en", "ca", "ar", "es"]);
+        expect(table()!.rows.filter((code) => code !== "en-GB")).toEqual(["en", "ca", "ar", "es"]);
+        const regional = table()!.shadowRoot!.querySelector('[data-row-key="en-GB"]')!;
+        const rowBounds = regional.getBoundingClientRect();
+        const name = regional.querySelector('[part="language-name"]')!.getBoundingClientRect();
+        const status = regional.querySelector('[part="language-meta"]')!.getBoundingClientRect();
+        expect(name.top - rowBounds.top).toBeCloseTo(rowBounds.bottom - status.bottom, -1);
         if (width === 390) {
           const completeRequired = table()!.shadowRoot!.querySelector('[data-row-key="es"]');
           expect(completeRequired?.textContent?.toLocaleLowerCase(locale)).toContain(

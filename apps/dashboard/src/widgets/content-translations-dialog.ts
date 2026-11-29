@@ -102,6 +102,7 @@ export class ContentTranslationsDialog extends LitElement {
         display: flex;
         flex-wrap: wrap;
         gap: var(--wt-space-3);
+        align-items: center;
       }
       .help {
         color: var(--wt-color-text-muted);
@@ -1023,9 +1024,21 @@ export class ContentTranslationsDialog extends LitElement {
                 ${
                   !this.languageView || count > 0
                     ? html`
-                        <span data-test="edited-count"
-                          >${fill("translations.edited", { count: String(count) })}${this.languageView ? html`<span aria-hidden="true"> ·</span>` : nothing}</span
-                        >
+                        <div class="review-actions">
+                          <span data-test="edited-count"
+                            >${fill("translations.edited", { count: String(count) })}${this.languageView ? html`<span aria-hidden="true"> ·</span>` : nothing}</span
+                          >
+                          <wt-button
+                            data-test="show-edited"
+                            variant=${this.languageView ? "link" : count ? "primary" : "secondary"}
+                            ?disabled=${locked || (!count && !this.staged)}
+                            @click=${() => {
+                              this.staged = !this.staged;
+                              void this.#select({ staged: this.staged });
+                            }}
+                            >${t(this.staged ? "translations.show_all" : "translations.show_edited")}</wt-button
+                          >
+                        </div>
                         ${
                           !this.languageView || reader.hiddenCount > 0
                             ? html`<span data-test="hidden-count"
@@ -1033,16 +1046,6 @@ export class ContentTranslationsDialog extends LitElement {
                               >`
                             : nothing
                         }
-                        <wt-button
-                          data-test="show-edited"
-                          variant=${this.languageView ? "link" : count ? "primary" : "secondary"}
-                          ?disabled=${locked || (!count && !this.staged)}
-                          @click=${() => {
-                            this.staged = !this.staged;
-                            void this.#select({ staged: this.staged });
-                          }}
-                          >${t(this.staged ? "translations.show_all" : "translations.show_edited")}</wt-button
-                        >
                       `
                     : nothing
                 }
