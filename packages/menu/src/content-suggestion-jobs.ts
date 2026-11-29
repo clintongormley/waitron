@@ -55,6 +55,7 @@ export async function startSuggestionRun(
   tx: Transaction,
   context: TranslationContext,
   now: Date = new Date(),
+  visibleKinds?: readonly TranslationGapKind[],
 ): Promise<SuggestionRunView | null> {
   if (await readActiveSuggestionJob(tx)) throw new AppError("content.suggestion_job_running", {});
   const settings = await readTranslationSettings(tx, context);
@@ -75,7 +76,7 @@ export async function startSuggestionRun(
     runTotal: Object.keys(draft.sent).length + draft.remaining,
     createdAt: now.toISOString(),
   });
-  return readSuggestionRun(tx);
+  return readSuggestionRun(tx, visibleKinds);
 }
 
 export async function recordSuggestionJobSubmitted(

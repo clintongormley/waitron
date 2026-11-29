@@ -194,7 +194,9 @@ it("shows only reviewable suggestions in the waiting count while a later run is 
         unitPrice: "3.00",
       }),
     );
-    expect(await send(http, "POST", JOBS, { body: "{}" })).toHaveProperty("status", 200);
+    const started = await send(http, "POST", JOBS, { body: "{}" });
+    expect(started.status).toBe(200);
+    expect(await started.json()).toMatchObject({ run: { state: "sending", waiting: 1 } });
     expect((await read(http)).run).toMatchObject({ state: "sending", waiting: 1 });
   } finally {
     await f.close();

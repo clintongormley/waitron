@@ -109,10 +109,10 @@ export function mountContentSuggestionsApi(
           invalid();
         const available = await service();
         const started = await withTransaction(deps.db, async (tx) => {
-          await authorize(tx, sessionId);
+          const { authority } = await authorize(tx, sessionId);
           if (available !== "on") throw new AppError("cloud.not_configured", {});
           if (!deps.isPrimary()) throw new AppError("cloud.not_primary", {});
-          return startSuggestionRun(tx, deps.context);
+          return startSuggestionRun(tx, deps.context, undefined, translationKindsFor(authority));
         });
         if (started) deps.wake();
         return c.json({ run: started });
