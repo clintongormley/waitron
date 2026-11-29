@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
+import { decimal } from "@waitron/shared";
 import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
+import type { CoursePrice } from "../state/table-set-menu-bill.js";
 import { es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -25,6 +27,7 @@ type Panel = LitElement & {
   busy: boolean;
   now: number;
   lines: readonly TabLine[];
+  coursePrices: ReadonlyMap<string, CoursePrice> | undefined;
 };
 const burgers = [burgerLine("burger-1", 1), burgerLine("burger-2", 2), burgerLine("burger-3", 3)];
 
@@ -163,6 +166,24 @@ it("shares each line's price between its dishes to the cent, rounded toward zero
     "0.03",
     "0.04",
   ]);
+});
+
+it("shares a dish's Courses price between its unfolded dishes, as the row's own price is shared", async () => {
+  const el = await mount(
+    sentCurrent([sentDish("bravas", { quantity: "3.000", netAmount: "30.00" })]),
+    {
+      coursePrices: new Map([["bravas", { amount: decimal("10.00"), covered: false }]]),
+    },
+  );
+  await tap(el, arrow("bravas"));
+  expect(text(find(el, "li:not([data-sent-portion]) .row-price")!)).toBe("€10.00");
+  expect(portionTexts(el).map(([, , price]) => price)).toEqual(["€3.33", "€3.33", "€3.34"]);
+  el.coursePrices = new Map([["bravas", { amount: decimal("3.00"), covered: true }]]);
+  await el.updateComplete;
+  expect(portionTexts(el).map(([, , price]) => price)).toEqual(["+€1.00", "+€1.00", "+€1.00"]);
+  el.coursePrices = new Map([["bravas", { amount: decimal("0.00"), covered: true }]]);
+  await el.updateComplete;
+  expect(portionTexts(el).map(([, , price]) => price)).toEqual(["in menu", "in menu", "in menu"]);
 });
 
 it("opens each unfolded portion on its own, and Serve 1 sends that portion only", async () => {

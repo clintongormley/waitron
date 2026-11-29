@@ -1,19 +1,12 @@
 import type { PartyAllergySnapshot } from "@waitron/module";
-import { allergyMark, allergyMarkStyles } from "./party-allergy-mark.js";
-import { LitElement, css, html, nothing, type TemplateResult } from "lit";
+import { allergyMark } from "./party-allergy-mark.js";
+import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { keyed } from "lit/directives/keyed.js";
-import { baseStyles, Gestures, preventTouchContextMenu, visuallyHiddenStyles } from "@waitron/ui";
+import { Gestures, preventTouchContextMenu } from "@waitron/ui";
 import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
-import {
-  decimal,
-  formatMoney,
-  shareByWeight,
-  subtractDecimal,
-  sumDecimals,
-  type BillSetMenuState,
-} from "@waitron/shared";
+import { decimal, formatMoney, type BillSetMenuState } from "@waitron/shared";
 import type {
   CurrentOrderRow,
   CurrentOrders,
@@ -32,7 +25,7 @@ import {
 } from "../state/sent-sections.js";
 import { sentMenuDishes } from "../state/set-menus.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
-import { coursePriceText, setMenuTag, setMenuTagStyles } from "./set-menu-presentation.js";
+import { setMenuTag } from "./set-menu-presentation.js";
 import {
   delayUntil,
   fireWarningAge,
@@ -42,9 +35,9 @@ import {
 } from "../state/release-reminder.js";
 import { optionNames } from "./option-snapshot.js";
 import { groupName } from "./group-name.js";
-import { nutritionIcons, nutritionIconStyles } from "./nutrition-icons.js";
+import { nutritionIcons } from "./nutrition-icons.js";
 import { nutritionDietLabels } from "../diet-labels.js";
-import { sentCompanion, sentRow, sentRowStyles, sentStateWords } from "./sent-row.js";
+import { sentCompanion, sentRow, sentStateWords } from "./sent-row.js";
 import {
   OpenSentRow,
   type RowPortions,
@@ -52,18 +45,12 @@ import {
   followRow,
   rowPortions,
   sentOpenControls,
-  sentOpenStyles,
   sentRowDrawn,
 } from "./sent-row-open.js";
-import {
-  boxState,
-  portionsBelow,
-  sentPortions,
-  sentUnfoldStyles,
-  unfoldArrow,
-  unfolds,
-} from "./sent-row-unfold.js";
+import { boxState, portionsBelow, sentPortions, unfoldArrow, unfolds } from "./sent-row-unfold.js";
 import { revealOpenBox, scrollAreaOf } from "./row-text.js";
+import { sentOrdersStyles } from "./sent-orders-styles.js";
+import { sentPortionPrices, sentRowPrice } from "./sent-row-prices.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-course-heading.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -123,73 +110,7 @@ export class TillSentOrders extends LitElement {
   @property({ attribute: false }) coursePrices?: ReadonlyMap<string, CoursePrice>;
   #setMenuDishes = new Map<string, { setMenuId: string; price: string }>();
 
-  static override styles = [
-    baseStyles,
-    nutritionIconStyles,
-    setMenuTagStyles,
-    allergyMarkStyles,
-    sentRowStyles,
-    sentOpenStyles,
-    sentUnfoldStyles,
-    css`
-      :host {
-        display: block;
-        min-width: 0;
-      }
-      section {
-        min-width: 0;
-      }
-      [data-sent-panel] {
-        padding-block-end: var(--wt-space-3);
-      }
-      .visually-hidden {
-        ${visuallyHiddenStyles}
-      }
-      ul {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-      .group[data-dragging] {
-        outline: var(--wt-focus-ring);
-      }
-      .section-title[data-group-drag] {
-        display: inline-flex;
-        align-items: center;
-        min-height: var(--wt-tap-min);
-        touch-action: none;
-        user-select: none;
-      }
-      [data-serve-all]:not([disabled]) {
-        --wt-action-text: var(--wt-color-primary-text);
-      }
-      /* A word, not a block: its tap area spills into the heading's own padding (or, on a line of
-         its own, the equal gap above it), so the heading stays as tall as its words. Padding equal
-         to each spill keeps the word where it would sit without the tap area. */
-      [data-serve-all] {
-        --wt-action-font-size: var(--wt-font-size-md);
-        --wt-action-weight: var(--wt-font-weight-bold);
-        --wt-action-border-color: transparent;
-        --wt-action-padding: var(--wt-space-3) var(--wt-space-2)
-          var(--wt-course-heading-padding-bottom);
-        margin-block: calc(-1 * var(--wt-space-3))
-          calc(-1 * var(--wt-course-heading-padding-bottom));
-      }
-      .reminder {
-        display: grid;
-        gap: var(--wt-space-2);
-        padding: var(--wt-space-3);
-        background: var(--wt-color-surface-raised);
-        overflow-wrap: anywhere;
-      }
-      .reminder-actions:not([hidden]) {
-        display: flex;
-        justify-content: flex-end;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
-      }
-    `,
-  ];
+  static override styles = sentOrdersStyles;
   @property() scope = "";
   @property() billId = "";
   @property({ attribute: false }) snapshot: SentOrdersSnapshot | null = null;
@@ -883,7 +804,7 @@ export class TillSentOrders extends LitElement {
             return html`${this.#row(section, linesById, row, opening, now, {
               end: unfoldArrow(row, unfolded, (event) => this.#clickRow(row, event)),
               expanded: unfolds(row) ? unfolded : undefined,
-            })}${unfolded ? sentPortions(row).map((portion) => this.#row(section, linesById, portion, opening, now, { portion: portion.id })) : nothing}`;
+            })}${unfolded ? this.#portions(section, linesById, row, opening, now) : nothing}`;
           },
         )}
         ${section.companions.map((row) =>
@@ -896,13 +817,35 @@ export class TillSentOrders extends LitElement {
       </ul>
     </section>`;
   }
+  #portions(
+    section: SentSection,
+    linesById: SentModel["linesById"],
+    row: SentRow,
+    opening: string,
+    now: number,
+  ): TemplateResult[] {
+    const portions = sentPortions(row);
+    const prices = sentPortionPrices(row, portions, this.coursePrices);
+    return portions.map((portion) =>
+      this.#row(section, linesById, portion, opening, now, {
+        portion: portion.id,
+        ...prices.get(portion.id),
+      }),
+    );
+  }
   #row(
     section: SentSection,
     linesById: SentModel["linesById"],
     row: SentRow,
     opening: string,
     now: number,
-    view: { end?: TemplateResult | typeof nothing; portion?: string; expanded?: boolean },
+    view: {
+      end?: TemplateResult | typeof nothing;
+      portion?: string;
+      expanded?: boolean;
+      price?: string;
+      inMenu?: boolean;
+    },
   ): TemplateResult {
     const open = this.#open.is(this.#opening, row.id);
     const state = open ? boxState(row, now, this.#heldNow()) : undefined;
@@ -913,7 +856,7 @@ export class TillSentOrders extends LitElement {
       heading: section.title.state,
       now,
       heldNow: this.#heldNow(),
-      ...this.#rowPrice(row, view.portion !== undefined),
+      ...sentRowPrice(row, this.coursePrices, (value) => this.#money(value)),
       options:
         this.coursePrices !== undefined && line?.lineNo === lineNo
           ? optionNames(line.optionSnapshots)
@@ -953,28 +896,6 @@ export class TillSentOrders extends LitElement {
         if (this.#fromOpenRow(row, opening, event)) this.#info(row);
       },
     });
-  }
-  #rowPrice(row: SentRow, portion: boolean) {
-    const total = { price: this.#money(row.amount), inMenu: false };
-    const lines = new Map(row.slices.map(({ row: line }) => [line.lineId, line]));
-    const prices = [...lines.values()].map((line) => {
-      const price = this.coursePrices?.get(line.lineId);
-      const cancelled = decimal(line.cancelledQuantity ?? "0");
-      if (price === undefined || (Number(cancelled) === 0 && !portion)) return price;
-      const active = subtractDecimal(decimal(line.quantity), cancelled);
-      const [cancelledAmount, activeAmount] = shareByWeight(price.amount, [cancelled, active]);
-      if (row.state === "cancelled_charged") return { ...price, amount: cancelledAmount! };
-      // A row of one dish unfolded from a line takes one dish's share of the line's price.
-      const one = decimal("1");
-      const amount = portion
-        ? shareByWeight(activeAmount!, [one, subtractDecimal(active, one)])[0]!
-        : activeAmount!;
-      return { ...price, amount };
-    });
-    if (prices.some((price) => price === undefined)) return total;
-    const covered = prices.every((price) => price!.covered);
-    const amount = sumDecimals(prices.map((price) => price!.amount));
-    return { price: coursePriceText({ amount, covered }), inMenu: covered && Number(amount) === 0 };
   }
   #reminder(model: SentModel): TemplateResult | typeof nothing {
     const reminder = model.reminder;

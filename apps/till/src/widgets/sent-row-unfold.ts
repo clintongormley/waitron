@@ -45,9 +45,16 @@ function share(total: Decimal, count: Decimal): Decimal {
     : each;
 }
 
+/** `total` shared between `count` dishes to the cent, rounded toward zero, the last taking what
+ * is left, so no dish's sign differs from the total's. */
+export function shareAmong(total: Decimal, count: number): Decimal[] {
+  const each = share(total, decimal(String(count)));
+  const last = subtractDecimal(total, multiplyDecimal(each, decimal(String(count - 1))));
+  return Array.from({ length: count }, (_, index) => (index === count - 1 ? last : each));
+}
+
 /** An unfolded row's portions, each a row of one: a line's served portions before its unserved
- * ones, and its price shared between them to the cent, rounded toward zero, the last taking what
- * is left, so no portion's sign differs from the line's. */
+ * ones, and its price shared between them by `shareAmong`. */
 export function sentPortions(row: SentRow): SentRow[] {
   const lines = new Map<string, SentSlice[]>();
   for (const slice of row.slices) {
@@ -56,16 +63,14 @@ export function sentPortions(row: SentRow): SentRow[] {
   }
   return [...lines].flatMap(([id, slices]) => {
     const count = slices.reduce((total, slice) => total + Number(slice.quantity), 0);
-    const total = sumDecimals(slices.map((slice) => decimal(slice.amount)));
-    const each = share(total, decimal(String(count)));
-    const last = subtractDecimal(total, multiplyDecimal(each, decimal(String(count - 1))));
+    const amounts = shareAmong(sumDecimals(slices.map((slice) => decimal(slice.amount))), count);
     const kinds = slices.flatMap((slice) => Array<SentSlice>(Number(slice.quantity)).fill(slice));
     return kinds.map((slice, index) => ({
       ...toRow([
         {
           ...slice,
           quantity: "1",
-          amount: toScale(index === count - 1 ? last : each, MONEY_SCALE),
+          amount: toScale(amounts[index]!, MONEY_SCALE),
         },
       ]),
       id: `${id}#${index}`,
