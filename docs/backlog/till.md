@@ -935,10 +935,9 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
 
 - **A step done before a bill moves onto a seated table, or before two parties combine, is asked
   again at the receiving table (watcher, 2026-11-16, #3507; kept by the watcher 2026-11-24, not
-  asked, until the owner's redesign of the table screens).** "Asking twice is a small annoyance; a missed step is a lost sale." A Done is copied
-  only to the party a move to a free table or a split opens, and only when a dish comes with it
-  (`carryDoneWithBill`,
-  `apps/server/src/service-step-done.ts`).
+  asked, until the owner's redesign of the table screens).** "Asking twice is a small annoyance; a missed step is a lost sale." A Done was copied
+  only to the party a move to a free table or a split opened, and only when a dish came with it.
+  _2026-11-29: [A1650 slice 3a](../superpowers/plans/2026-11-29-a1650-remove-service-steps.md) retires the Done action and its carry between parties._
 
 - **A dragged table keeps its square when the map refits mid-drag (A766 decision 4, kept by the
   watcher 2026-11-16; kept by the watcher 2026-11-24, not asked).** After a refit the drawn table is no longer under the

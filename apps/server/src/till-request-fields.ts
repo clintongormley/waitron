@@ -342,12 +342,7 @@ export function requireDraftParam(draftId: string): string {
   if (!isUuid(draftId)) throw new AppError("draft.not_found", { draftId });
   return draftId.toLowerCase();
 }
-/** A step route's step, in lower case as ids are stored: an id that is no UUID names none. */
-export function requireStepParam(stepId: string): string {
-  if (!isUuid(stepId)) throw new AppError("service_step.not_found", { stepId });
-  return stepId.toLowerCase();
-}
-/** When the till showed a step as due, as the floor read sent it, in milliseconds. */
+/** The warning deadline the floor showed, in milliseconds. */
 export function requireShownDueAt(value: unknown): number {
   const at = typeof value === "string" ? Date.parse(value) : Number.NaN;
   if (!Number.isFinite(at) || new Date(at).toISOString() !== value) throw invalid("dueAt");

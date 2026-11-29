@@ -37,8 +37,6 @@ export function signalChips(
             icon: "floor-timer",
           },
         ];
-      case "service_step":
-        return [];
       case "ready":
         return signal.byStation.map(({ stationName, count }) => ({
           key: "ready",

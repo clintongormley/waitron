@@ -6,8 +6,8 @@ import { notSetMenuLine } from "./set-menu-bill.js";
 
 type TableWarning = Extract<TableSignal, { kind: "no_order_yet" | "quiet_table" }>;
 
-export const isOrderArrival = sql<number>`${orderEvents.kind} = 'group.lines_moved'`;
-export const placedOrderEvent = or(
+const isOrderArrival = sql<number>`${orderEvents.kind} = 'group.lines_moved'`;
+const placedOrderEvent = or(
   inArray(orderEvents.kind, ["group.submitted", "group.joined"]),
   and(
     eq(orderEvents.kind, "group.lines_moved"),

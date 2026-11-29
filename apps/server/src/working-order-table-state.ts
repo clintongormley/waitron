@@ -33,7 +33,6 @@ import { type UnsentDraft, readUnsentDrafts } from "./order-drafts.js";
 import { type ReleaseReminder, readReleaseReminders } from "./order-group-reads.js";
 import { type FamilyBill, readBillsOfParties } from "./parties.js";
 import { readTableWarnings } from "./table-warnings.js";
-import { readTableSteps, stepSignal } from "./service-step-signals.js";
 import { readPartySignals, tableSignals, type SeatedPartyFacts } from "./table-signals.js";
 import { parseUnservedLines, minutesSince } from "./working-order-station-queue.js";
 import { readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
@@ -258,16 +257,6 @@ export async function listTablesWithState(
   const seatedParties = [...new Set(seated.values())];
   const partySignals = await readPartySignals(tx, seatedParties, facts, nowMs);
   const warnings = await readTableWarnings(tx, [...seated.keys()], nowMs, facts);
-  const tableSteps = await readTableSteps(
-    tx,
-    seatedParties.map((party) => ({
-      partyId: party.id,
-      openedAt: facts.get(party.id)!.openedAt,
-      tableIds: party.tableIds,
-    })),
-    nowMs,
-  );
-
   const states = result.rows.map((r) => {
     const hasOpenTab = Number(r.open_bills) > 0;
     const party = seated.get(r.id);
@@ -316,7 +305,6 @@ export async function listTablesWithState(
       signals: [
         ...tableSignals(
           party === undefined ? undefined : partySignals.get(party.id),
-          stepSignal(tableSteps.get(r.id)),
           r.needs_clearing_since,
         ),
         ...(warning === undefined ? [] : [warning]),
@@ -409,7 +397,6 @@ async function readSeatedParties(
       state: parties.state,
       name: parties.name,
       billRequestedAt: parties.billRequestedAt,
-      openedAt: parties.openedAt,
     })
     .from(partyTables)
     .innerJoin(parties, eq(parties.id, partyTables.partyId))
@@ -438,7 +425,6 @@ async function readSeatedParties(
     facts.set(member.partyId, {
       bills: own,
       billRequestedAt: member.billRequestedAt,
-      openedAt: member.openedAt,
       ...(naturalDueAt === undefined ? {} : { fireDueAt: naturalDueAt }),
     });
     partyOf.set(member.partyId, {

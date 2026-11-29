@@ -6,7 +6,6 @@ import "./till-floor-screen.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import type { TableParty, TableState, TableToday } from "../api/floor-api.js";
 import type { TableSignal } from "@waitron/shared";
-import { dueStepSignal } from "../../test/service-steps.js";
 
 const now = Date.parse("2026-09-30T20:00:00.000Z");
 const past = new Date(now - 60_000).toISOString();
@@ -151,13 +150,6 @@ describe("till-floor-screen: the signals at a table", () => {
       table({ signals: [ready(["bar", "Bar", 1], ["kitchen", "Kitchen", 2])] }),
     ]);
     expect(chips(card(el, "t2"))).toEqual(["Bar: 1 ready", "Kitchen: 2 ready"]);
-  });
-
-  it("ignores a legacy service step still on the read", async () => {
-    const el = await mountFloor([
-      table({ signals: [dueStepSignal("Take order", new Date(now).toISOString())] }),
-    ]);
-    expect(chips(card(el, "t2"))).toEqual([]);
   });
 
   it("names the dishes of a held group that can no longer be sold, one chip per group", async () => {
@@ -323,7 +315,7 @@ describe("till-floor-screen: what each station has ready", () => {
 
   it("is not shown while nothing is ready", async () => {
     const el = await mountFloor([
-      table({ signals: [dueStepSignal("Take order", new Date(now).toISOString())] }),
+      table({ signals: [{ kind: "no_order_yet", dueAt: new Date(now).toISOString() }] }),
     ]);
     expect(el.shadowRoot!.querySelector("[data-station-summary]")).toBeNull();
   });

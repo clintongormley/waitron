@@ -417,8 +417,6 @@ export const STILL_TO_CLEAN: readonly string[] = [
   "apps/server/src/schedule-api.test.ts",
   "apps/server/src/sent-order-number.test.ts",
   "apps/server/src/served-at-fiscal-hash.test.ts",
-  "apps/server/src/service-step-done.test.ts",
-  "apps/server/src/service-step-signals.test.ts",
   "apps/server/src/setup-api.recovery-input.test.ts",
   "apps/server/src/setup-api.throwaway.test.ts",
   "apps/server/src/setup-email-provision.test.ts",

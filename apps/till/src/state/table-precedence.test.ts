@@ -130,18 +130,6 @@ describe("tableStates", () => {
     expect(tableStates(table(over), now)).toEqual(kinds);
   });
 
-  it("ignores a legacy step even if it is due", () => {
-    const due = table({
-      signals: [
-        {
-          kind: "service_step",
-          steps: [{ stepId: "s1", name: "Dessert?", dueAt: inMinutes(-1) }],
-        },
-      ],
-    });
-    expect(tableStates(due, now)).toEqual(["nothing-needed"]);
-  });
-
   it("ready counts a ready signal or count, ignoring retired dispatch", () => {
     expect(tableStates(table({ signals: [ready] }), now)).toEqual(["ready"]);
     expect(tableStates(table({ readyToServe: 2 }), now)).toEqual(["ready"]);

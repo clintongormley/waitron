@@ -67,7 +67,6 @@ function seated(signals: TableState["signals"]): TableState {
   };
 }
 
-/** The floor holds the step until Snooze has been sent, then reads without it, or fails to read. */
 function floorUntilSnoozed(
   snoozeTableWarning: ReturnType<typeof vi.fn>,
   readFailsAfterSnooze: boolean,

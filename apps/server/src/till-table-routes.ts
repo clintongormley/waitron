@@ -49,7 +49,6 @@ import {
   withCheckUnder,
 } from "./pin-check-ahead.js";
 import { requestCfg } from "./request-config.js";
-import { markServiceStepDone } from "./service-step-done.js";
 import { joinTables, moveGuests, splitTable } from "./table-actions.js";
 import { listZones } from "./tables.js";
 import { groupCommand } from "./till-order-commands.js";
@@ -60,7 +59,6 @@ import {
   requireRevision,
   parseDrawerOverride,
   overridePinAttempts,
-  requireStepParam,
   requireShownDueAt,
   requireGuestCountOrNull,
   tableActionCommand,
@@ -389,27 +387,6 @@ export function mountTillTableRoutes(
       const answer = await withTransaction(deps.db, async (tx) => {
         await checkZones(tx, session, [{ partyId }]);
         return requestBill(tx, partyId, requested, args);
-      });
-      return c.json(answer);
-    }),
-  );
-
-  app.post("/api/parties/:id/service-steps/:stepId/done", (c) =>
-    run(c, log, async () => {
-      const session = await requireSession(deps, c, { action: "take-orders" });
-      const partyId = requirePartyParam(c.req.param("id"));
-      const stepId = requireStepParam(c.req.param("stepId"));
-      const dueAt = requireShownDueAt(asObject(await readRawJsonBody<unknown>(c)).dueAt);
-      const answer = await withTransaction(deps.db, async (tx) => {
-        await checkZones(tx, session, [{ partyId }]);
-        return markServiceStepDone(tx, {
-          deviceProfileId: session.device.deviceProfileId,
-          partyId,
-          stepId,
-          dueAt,
-          personId: session.personId,
-          nowMs: Date.now(),
-        });
       });
       return c.json(answer);
     }),

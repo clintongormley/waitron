@@ -428,8 +428,6 @@ quien envía no es encargado, la caja pide el PIN de un encargado tras **La esta
 En un local nuevo en España, Bebidas, Pica pica, Entradas y Café se marchan al momento por
 defecto. Platos principales y Postres quedan en espera para más tarde. Elige el orden de plato de
 cada producto y organiza los platos de la mesa en **Nuevo pedido** antes de enviarlos. En el mostrador, el envío marcha todos los platos juntos.
-El paso **¿Postre?** te recuerda visitar la mesa; puedes marchar los postres ya pedidos
-sin marcar ese paso como hecho.
 
 Pide los platos en espera desde el pedido de la mesa. Las colas de las estaciones y el pase muestran
 los órdenes de plato y los grupos en espera sin botón Marchar. En las colas de las estaciones, los platos en espera se muestran

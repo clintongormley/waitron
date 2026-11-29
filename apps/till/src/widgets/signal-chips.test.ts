@@ -75,14 +75,6 @@ describe("signalChips", () => {
   it("gives the order warning its name before a clock is supplied", () => {
     expect(signalChips([noOrderWarning()])[0]?.text).toBe("Take the order");
   });
-
-  it("skips a legacy service step", () => {
-    const step: TableSignal = {
-      kind: "service_step",
-      steps: [{ stepId: "s1", name: "Ask", dueAt: new Date(now).toISOString() }],
-    };
-    expect(signalChips([step], { now })).toEqual([]);
-  });
 });
 
 describe("chipState", () => {
