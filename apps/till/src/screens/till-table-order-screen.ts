@@ -3266,9 +3266,7 @@ export class TillTableOrderScreen extends LitElement {
     );
     return html`<div class="total-row" data-order-summary data-party-outstanding-row>
       <span class="label">${t("table.still_to_pay")}</span>
-      <span class="amount" data-party-outstanding
-        >${this.#money(owed)}</span
-      >
+      <span class="amount" data-party-outstanding>${this.#money(owed)}</span>
     </div>`;
   }
 
