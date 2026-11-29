@@ -190,6 +190,7 @@ const MONDAY = "2026-03-16";
 const TUESDAY = "2026-03-17";
 const WEDNESDAY = "2026-03-18";
 const FAR_OFF = "2999-01-01";
+const IMPOSSIBLE_DAYS = ["2026-02-30", "2026-13-01"];
 
 describe("setTakeawayVatRateFrom", () => {
   it("writes one row from the day, replaces it the same day, and removes it when back to the day before's rate", async () => {
@@ -279,6 +280,25 @@ describe("setTakeawayVatRateFrom", () => {
     expect(await rowsOf(variant)).toEqual([{ startsOn: null, rate: 400 }]);
     await app((tx) => setTakeawayVatRateFrom(tx, id, TUESDAY, "21.00"));
     expect(await rowsOf(id)).toEqual([{ startsOn: null, rate: 2100 }]);
+  });
+
+  it("refuses a day that is not on the calendar and writes nothing", async () => {
+    await spanishVenue();
+    const parent = await product();
+    const variant = await product(parent);
+    await seedTakeawayVatRate(suite.db, parent);
+    const left = await app(async (tx) => {
+      for (const id of [parent, variant]) {
+        for (const day of IMPOSSIBLE_DAYS) {
+          await expect(setTakeawayVatRateFrom(tx, id, day, "4.00")).rejects.toMatchObject({
+            code: "product.invalid",
+            params: { field: "takeawayVatFrom" },
+          });
+        }
+      }
+      return [await rowsOf(parent, tx), await rowsOf(variant, tx)];
+    });
+    expect(left).toEqual([[{ startsOn: null, rate: 1000 }], []]);
   });
 
   it("refuses a product that does not exist", async () => {
@@ -389,6 +409,39 @@ describe("followParentTakeawayVatRate", () => {
     await seedTakeawayVatRate(suite.db, parent);
     await app((tx) => followParentTakeawayVatRate(tx, variant, WEDNESDAY));
     expect(await rowsOf(variant)).toEqual([]);
+  });
+
+  it("refuses a day that is not on the calendar and keeps the variant's rows", async () => {
+    await spanishVenue();
+    const parent = await product();
+    const variant = await product(parent);
+    await seedTakeawayVatRate(suite.db, parent);
+    await seedTakeawayVatRate(suite.db, variant);
+    const left = await app(async (tx) => {
+      for (const day of IMPOSSIBLE_DAYS) {
+        await expect(followParentTakeawayVatRate(tx, variant, day)).rejects.toMatchObject({
+          code: "product.invalid",
+          params: { field: "takeawayVatFrom" },
+        });
+      }
+      return rowsOf(variant, tx);
+    });
+    expect(left).toEqual([{ startsOn: null, rate: 1000 }]);
+  });
+
+  it("refuses to follow a product with no rate and keeps the variant's rows", async () => {
+    await spanishVenue();
+    const parent = await product();
+    const variant = await product(parent);
+    await seedTakeawayVatRate(suite.db, variant);
+    const left = await app(async (tx) => {
+      await expect(followParentTakeawayVatRate(tx, variant, WEDNESDAY)).rejects.toMatchObject({
+        code: "product.invalid",
+        params: { field: "takeawayVatRate" },
+      });
+      return rowsOf(variant, tx);
+    });
+    expect(left).toEqual([{ startsOn: null, rate: 1000 }]);
   });
 
   it("refuses a top-level product and one that does not exist", async () => {

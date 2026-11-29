@@ -13,6 +13,7 @@ import {
   AppError,
   basisPointsToDecimal,
   classifySavedTimeZone,
+  isCalendarDate,
   localCalendarDate,
   rateOn,
   stringToBasisPoints,
@@ -95,6 +96,12 @@ async function storedRatesOf(tx: Transaction, productId: string): Promise<Stored
     .orderBy(asc(productTakeawayVatRates.startsOn));
 }
 
+/** The table's CHECK takes any `####-##-##`, and a stored impossible day makes every later read of
+ * the product's rates throw. */
+function checkStartDay(day: string): void {
+  if (!isCalendarDate(day)) throw new AppError("product.invalid", { field: "takeawayVatFrom" });
+}
+
 async function parentOf(tx: Transaction, productId: string): Promise<string | null> {
   const [product] = await tx
     .select({ parentId: products.parentId })
@@ -110,7 +117,8 @@ async function parentOf(tx: Transaction, productId: string): Promise<string | nu
  * removed instead, so changing a rate and back on one day leaves the list as it was. A variant with
  * no rows of its own first copies its parent's rows that start before `day`, so its earlier days
  * keep the rate they had. A product with no rows at all has no earlier rate to keep, so its row
- * starts from the beginning of time.
+ * starts from the beginning of time. A `day` that is not on the calendar is refused as
+ * `product.invalid { field: "takeawayVatFrom" }`.
  */
 export async function setTakeawayVatRateFrom(
   tx: Transaction,
@@ -119,6 +127,7 @@ export async function setTakeawayVatRateFrom(
   rate: string,
   rates?: AreaVatRates,
 ): Promise<void> {
+  checkStartDay(day);
   const parentId = await parentOf(tx, productId);
   checkPickableTakeawayVatRate(rate, rates ?? (await readVenueVatRates(tx)));
   const basisPoints = stringToBasisPoints(rate);
@@ -157,18 +166,22 @@ export async function setTakeawayVatRateFrom(
 /**
  * The variant follows its parent's rate again: its rows go. Refused as
  * `product.takeaway_vat_history` when that would change the rate of a day before `day`
- * (`sold_at_own_rate`) or drop a row starting after it (`scheduled_changes`).
+ * (`sold_at_own_rate`) or drop a row starting after it (`scheduled_changes`). Refused as
+ * `product.invalid` when `day` is not on the calendar (`takeawayVatFrom`) or the parent has no rate
+ * to follow (`takeawayVatRate`).
  */
 export async function followParentTakeawayVatRate(
   tx: Transaction,
   variantId: string,
   day: string,
 ): Promise<void> {
+  checkStartDay(day);
   const parentId = await parentOf(tx, variantId);
   if (parentId === null) throw new AppError("product.invalid", { field: "takeawayVatRate" });
   const own = await storedRatesOf(tx, variantId);
   if (own.length === 0) return;
   const parent = await storedRatesOf(tx, parentId);
+  if (parent.length === 0) throw new AppError("product.invalid", { field: "takeawayVatRate" });
   const productRate = rateOn(
     parent.map((row) => ({ from: row.startsOn, rate: basisPointsToDecimal(row.rate) })),
     day,
@@ -184,7 +197,7 @@ export async function followParentTakeawayVatRate(
     row.startsOn !== null && row.startsOn < day ? [row.startsOn] : [],
   );
   const differs =
-    own[0]!.rate !== parent[0]?.rate ||
+    own[0]!.rate !== parent[0]!.rate ||
     earlierStarts.some((start) => rateAt(own, start) !== rateAt(parent, start));
   if (differs) throw refuse("sold_at_own_rate");
   if (own.some((row) => row.startsOn !== null && row.startsOn > day)) {
