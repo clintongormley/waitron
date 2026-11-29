@@ -145,10 +145,11 @@ export async function requestPrintDelivery(
   return rowAttempt(row);
 }
 
+/** `transport` is asked only for a new request, so a replay is answered even when it would throw. */
 export async function requestEmailDelivery(
   tx: Transaction,
   saleId: string,
-  request: Request & { recipient: string; transport: boolean },
+  request: Request & { recipient: string; transport: () => Promise<boolean> },
 ): Promise<InvoiceDeliveryAttempt> {
   await expireInvoiceDeliveryClaims(tx);
   const replay = await replayed(
@@ -160,7 +161,7 @@ export async function requestEmailDelivery(
   if (replay !== undefined) return rowAttempt(replay);
   const [sale] = await tx.select({ id: sales.id }).from(sales).where(eq(sales.id, saleId));
   if (sale === undefined) throw new AppError("invoice_delivery.not_found", {});
-  if (!(await canEmailInvoice(tx, { kind: "sale", saleId }, request.transport))) {
+  if (!(await canEmailInvoice(tx, { kind: "sale", saleId }, await request.transport()))) {
     throw new AppError("invoice_delivery.email_unavailable", {});
   }
   const row = await reserveInvoiceDelivery(tx, saleId, {
@@ -174,13 +175,14 @@ export async function requestEmailDelivery(
 
 /**
  * Emails the invoice again, to the address of the sale's current email attempt once it has failed
- * or may not have arrived, while no original has reached the customer.
+ * or may not have arrived, while no original has reached the customer. `transport` is asked only
+ * for a new request, as in {@link requestEmailDelivery}.
  */
 export async function retryEmailDelivery(
   tx: Transaction,
   saleId: string,
   deliveryId: string,
-  request: Request & { transport: boolean },
+  request: Request & { transport: () => Promise<boolean> },
 ): Promise<InvoiceDeliveryAttempt> {
   await expireInvoiceDeliveryClaims(tx);
   const [ended] = await tx
@@ -199,7 +201,7 @@ export async function retryEmailDelivery(
   if (status.current?.id !== deliveryId || status.actions.retryOriginal?.medium !== "email") {
     throw new AppError("invoice_delivery.active", {});
   }
-  if (!(await canEmailInvoice(tx, { kind: "sale", saleId }, request.transport))) {
+  if (!(await canEmailInvoice(tx, { kind: "sale", saleId }, await request.transport()))) {
     throw new AppError("invoice_delivery.email_unavailable", {});
   }
   const row = await reserveInvoiceDelivery(tx, saleId, {

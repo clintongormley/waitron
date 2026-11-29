@@ -311,15 +311,14 @@ export function mountTransactionReceiptApi(
       const requestKey = requireBodyUuid(body.requestKey, "requestKey");
       if (body.medium === "email") {
         const recipient = requireRecipient(body.recipient);
-        const attempt = await withTransaction(deps.db, async (tx) => {
-          const transport = (await deps.invoiceEmailAvailable?.(tx)) === true;
-          return requestEmailDelivery(tx, await fullInvoiceSale(tx, session, id), {
+        const attempt = await withTransaction(deps.db, async (tx) =>
+          requestEmailDelivery(tx, await fullInvoiceSale(tx, session, id), {
             requestKey,
             personId: session.personId,
             recipient,
-            transport,
-          });
-        });
+            transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
+          }),
+        );
         return c.json(attempt);
       }
       const printerId = requireBodyUuid(body.printerId, "printerId");
@@ -360,15 +359,13 @@ export function mountTransactionReceiptApi(
       const id = parsedId(c.req.param("saleId"));
       const body = await readJsonBody<{ requestKey?: unknown }>(c);
       const requestKey = requireBodyUuid(body.requestKey, "requestKey");
-      const attempt = await withTransaction(deps.db, async (tx) => {
-        const transport = (await deps.invoiceEmailAvailable?.(tx)) === true;
-        return retryEmailDelivery(
-          tx,
-          await fullInvoiceSale(tx, session, id),
-          c.req.param("deliveryId"),
-          { requestKey, personId: session.personId, transport },
-        );
-      });
+      const attempt = await withTransaction(deps.db, async (tx) =>
+        retryEmailDelivery(tx, await fullInvoiceSale(tx, session, id), c.req.param("deliveryId"), {
+          requestKey,
+          personId: session.personId,
+          transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
+        }),
+      );
       return c.json(attempt);
     }),
   );

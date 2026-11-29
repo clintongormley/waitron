@@ -2279,6 +2279,29 @@ describe("POST /api/sales/:id/deliveries/:deliveryId/retry (email again)", () =>
     expect(await deliveryRows(saleId)).toEqual(rows);
   });
 
+  it("answers a replayed email and a replayed retry with their attempts while the mail settings cannot be read", async () => {
+    const v = await venue();
+    const { orderId, saleId } = await invoice(v);
+    const emailKey = randomUUID();
+    const emailed = await emailIt(v, orderId, CUSTOMER_EMAIL, emailKey);
+    expect(emailed.status).toBe(200);
+    await emailWorkerPass("throws");
+    const retryKey = randomUUID();
+    const retried = await retry(v, orderId, emailed.body!.id as string, retryKey);
+    expect(retried.status).toBe(200);
+    const rows = await deliveryRows(saleId);
+    v.email.transport = new Error("sealed mail settings cannot be opened");
+    expect(await emailIt(v, orderId, CUSTOMER_EMAIL, emailKey)).toMatchObject({
+      status: 200,
+      body: { id: emailed.body!.id },
+    });
+    expect(await retry(v, orderId, emailed.body!.id as string, retryKey)).toMatchObject({
+      status: 200,
+      body: { id: retried.body!.id },
+    });
+    expect(await deliveryRows(saleId)).toEqual(rows);
+  });
+
   it("refuses a retry whose request key already emailed the invoice, changing nothing", async () => {
     const v = await venue();
     const { orderId, saleId } = await invoice(v);

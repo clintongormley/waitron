@@ -355,6 +355,55 @@ it("offers no email for an orderless full invoice, which Find a bill cannot emai
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
   expect(answer.json).toMatchObject({ actions: { email: null, retryOriginal: null } });
 });
+/**
+ * A corrective full invoice whose department has an email contact, and an app whose mail-settings
+ * read answers `mail.read()`.
+ */
+async function emailableCorrective() {
+  const recipient = { counterpartyTaxId: "B00000000", counterpartyLegalName: "Stored recipient" };
+  const original = await projectionInvoice(recipient);
+  const corrective = await correctiveOf(original.id, false, recipient);
+  for (const department of await inTx(venue, (tx) => tx.select().from(departments)))
+    await seedDepartmentReceipt(store.db, department.id, {
+      operationDescription: "Restaurante",
+      email: "dining@example.test",
+    });
+  const mail = { read: (): Promise<boolean> => Promise.resolve(true) };
+  const app = venue.appWith({ invoiceEmailAvailable: () => mail.read() });
+  return { sale: corrective, mail, app };
+}
+it("answers a repeated Find a bill email and email retry with their attempts while the mail settings cannot be read", async () => {
+  const { sale, mail, app } = await emailableCorrective();
+  const path = `/api/transactions/${sale.id}/deliveries`;
+  const email = { medium: "email", recipient: "ana@example.com", requestKey: randomUUID() };
+  const first = await send(app, venue.cookie, "POST", path, email);
+  expect(first.status, JSON.stringify(first.json)).toBe(200);
+  const firstId = first.json.id as string;
+  await inTx(venue, async (tx) => {
+    await startInvoiceEmail(tx, firstId);
+    await abandonInvoiceEmail(tx, firstId, new Date());
+  });
+  const again = { requestKey: randomUUID() };
+  const retried = await send(app, venue.cookie, "POST", `${path}/${firstId}/retry`, again);
+  expect(retried.status, JSON.stringify(retried.json)).toBe(200);
+  const rows = () =>
+    inTx(venue, (tx) =>
+      tx.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, sale.id)),
+    );
+  const written = await rows();
+  expect(written).toHaveLength(2);
+
+  mail.read = () => Promise.reject(new Error("sealed mail settings cannot be opened"));
+  expect(await send(app, venue.cookie, "POST", path, email)).toMatchObject({
+    status: 200,
+    json: { id: firstId },
+  });
+  expect(await send(app, venue.cookie, "POST", `${path}/${firstId}/retry`, again)).toMatchObject({
+    status: 200,
+    json: { id: retried.json.id },
+  });
+  expect(await rows()).toEqual(written);
+});
 it("keeps the original Invoice destination through status, retry and handover", async () => {
   const sale = await projectionInvoice({
     counterpartyTaxId: "B00000000",

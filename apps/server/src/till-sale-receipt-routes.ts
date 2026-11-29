@@ -277,14 +277,13 @@ export function mountTillSaleReceiptRoutes(
         return c.json(attempt);
       }
       const recipient = requireRecipient(body.recipient);
-      const attempt = await withTransaction(deps.db, async (tx) => {
-        const transport = (await deps.invoiceEmailAvailable?.(tx)) === true;
-        return requestEmailDelivery(tx, await zonedSale(tx, session, id), {
+      const attempt = await withTransaction(deps.db, async (tx) =>
+        requestEmailDelivery(tx, await zonedSale(tx, session, id), {
           ...request,
           recipient,
-          transport,
-        });
-      });
+          transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
+        }),
+      );
       return c.json(attempt);
     }),
   );
@@ -335,14 +334,13 @@ export function mountTillSaleReceiptRoutes(
       const deliveryId = c.req.param("deliveryId");
       const body = await readJsonBody<{ requestKey?: unknown }>(c);
       const requestKey = requireBodyUuid(body.requestKey, "requestKey");
-      const attempt = await withTransaction(deps.db, async (tx) => {
-        const transport = (await deps.invoiceEmailAvailable?.(tx)) === true;
-        return retryEmailDelivery(tx, await zonedSale(tx, session, id), deliveryId, {
+      const attempt = await withTransaction(deps.db, async (tx) =>
+        retryEmailDelivery(tx, await zonedSale(tx, session, id), deliveryId, {
           requestKey,
           personId: session.personId,
-          transport,
-        });
-      });
+          transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
+        }),
+      );
       return c.json(attempt);
     }),
   );
