@@ -16,7 +16,13 @@ import {
   navigationGuardFor,
   saveActionState,
 } from "@waitron/ui";
-import type { DeleteDialogCopy, DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
+import type {
+  DeleteDialogCopy,
+  DraftScope,
+  LeaveCoordinator,
+  LeaveReason,
+  NavigationGuard,
+} from "@waitron/ui";
 import {
   QueryController,
   currentLocale,
@@ -304,6 +310,7 @@ export class ImageLibrary extends LitElement {
   @state() private unusedTotal = 0;
   @state() private show: ImageShow = "all";
   @state() private answeredSearch: string | null = null;
+  @state() private confirmedEmptyLibrary = false;
   @state() private search = "";
   @state() private sort: ImageSort = "relevance";
   @state() private offset = 0;
@@ -456,23 +463,30 @@ export class ImageLibrary extends LitElement {
     this.offset =
       Number.isInteger(page) && Number.isSafeInteger(offset) && offset >= 0 ? offset : 0;
   }
+  #saveListView(
+    guard: NavigationGuard | undefined = navigationGuardFor(window),
+    followingUse = false,
+  ): boolean {
+    if (this.picker || !guard) return true;
+    const url = new URL(guard.href);
+    const view = url.searchParams;
+    if (url.pathname !== "/images") return true;
+    if (!followingUse && !Object.values(IMAGE_VIEW_QUERY).some((key) => view.has(key))) return true;
+    view.set(IMAGE_VIEW_QUERY.search, this.search);
+    view.set(IMAGE_VIEW_QUERY.show, this.show);
+    view.set(IMAGE_VIEW_QUERY.sort, this.sort);
+    view.set(
+      IMAGE_VIEW_QUERY.page,
+      String(this.#searchTimer === undefined ? this.offset / PAGE_SIZE + 1 : 1),
+    );
+    return url.href === guard.href || guard.rewrite(url) === "proceeded";
+  }
   readonly #followUse = (event: MouseEvent): void => {
     if (event.defaultPrevented || leftToBrowser(event)) return;
     const guard = navigationGuardFor(window);
     if (!guard) return;
     event.preventDefault();
-    const url = new URL(guard.href);
-    if (url.pathname === "/images") {
-      const view = url.searchParams;
-      view.set(IMAGE_VIEW_QUERY.search, this.search);
-      view.set(IMAGE_VIEW_QUERY.show, this.show);
-      view.set(IMAGE_VIEW_QUERY.sort, this.sort);
-      view.set(
-        IMAGE_VIEW_QUERY.page,
-        String(this.#searchTimer === undefined ? this.offset / PAGE_SIZE + 1 : 1),
-      );
-      if (guard.rewrite(url) !== "proceeded") return;
-    }
+    if (!this.#saveListView(guard, true)) return;
     void guard.write((event.currentTarget as HTMLAnchorElement).href);
   };
 
@@ -485,6 +499,7 @@ export class ImageLibrary extends LitElement {
     }
     this.loadError = false;
     this.answeredSearch = null;
+    this.#saveListView();
     const { sort, direction } = SORT_OPTIONS[this.sort];
     const query: ImageQuery = {
       search: this.search,
@@ -515,6 +530,8 @@ export class ImageLibrary extends LitElement {
           this.total = value.total;
           this.unusedTotal = value.unusedTotal;
           this.answeredSearch = query.search;
+          this.confirmedEmptyLibrary =
+            query.search === "" && query.show === undefined && value.total === 0;
           if (this.offset > 0 && this.offset >= value.total) {
             this.offset = Math.max(0, Math.ceil(value.total / PAGE_SIZE) - 1) * PAGE_SIZE;
             void this.#load(true);
@@ -1235,10 +1252,9 @@ export class ImageLibrary extends LitElement {
     const empty =
       !this.picker &&
       !this.loadError &&
-      this.answeredSearch === "" &&
+      this.confirmedEmptyLibrary &&
       this.search === "" &&
       this.show === "all" &&
-      this.total === 0 &&
       images.length === 0;
     return html`<header class=${this.picker ? "picker-header" : "library-header"}>
         ${
@@ -1286,6 +1302,7 @@ export class ImageLibrary extends LitElement {
                   this.search = event.detail.value;
                   clearTimeout(this.#searchTimer);
                   this.#searchTimer = setTimeout(() => this.#filter(), 250);
+                  this.#saveListView();
                 }}
                 ><wt-icon slot="start" name="search"></wt-icon
               ></wt-input>

@@ -472,3 +472,18 @@ it("draws no empty-library prompt until a successful All photos response", async
   await expect.poll(text).toContain("The image library could not be loaded.");
   expect(empty()).toBeNull();
 });
+
+it("keeps the empty library layout while reloading in a new language", async () => {
+  const api = await mount();
+  const empty = () => el.shadowRoot!.querySelector('[data-test="empty-library"]');
+  await expect.poll(empty).not.toBeNull();
+  const request = deferred<{ images: LibraryImage[]; total: number; unusedTotal: number }>();
+  api.listImages.mockReturnValueOnce(request.promise);
+  setLocale("es-ES");
+  await expect.poll(() => api.listImages.mock.lastCall?.[0].language).toBe("es-ES");
+  await el.updateComplete;
+  expect(empty()).not.toBeNull();
+  request.resolve({ images: [image("bread", "Pan")], total: 1, unusedTotal: 1 });
+  await expect.poll(() => el.shadowRoot!.querySelector('[data-image="bread"]')).not.toBeNull();
+  expect(empty()).toBeNull();
+});

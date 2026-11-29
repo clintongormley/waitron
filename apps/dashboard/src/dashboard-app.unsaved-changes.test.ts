@@ -1261,6 +1261,16 @@ it("restores the Image library view on Back and starts fresh from the sidebar", 
   await expect.poll(() => location.pathname).toBe("/images");
   await expect.poll(() => queries.length).toBeGreaterThan(beforeBack);
   expect(lastQuery()).toMatchObject(pageTwo);
+  change("image-show", "all");
+  await expect.poll(lastQuery).toMatchObject({ search: "bread", offset: "0" });
+  history.forward();
+  await expect.poll(() => location.pathname).toBe("/products/product/bread");
+  const beforeSecondBack = queries.length;
+  history.back();
+  await expect.poll(() => location.pathname).toBe("/images");
+  await expect.poll(() => queries.length).toBeGreaterThan(beforeSecondBack);
+  expect(queries.at(-1)!.get("show")).toBeNull();
+  expect(lastQuery()).toMatchObject({ search: "bread", offset: "0" });
   app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-orders]")!.click();
   await expect.poll(() => location.pathname).toBe("/orders");
   expect(location.search).toBe("");
