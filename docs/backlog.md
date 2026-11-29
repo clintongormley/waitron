@@ -975,6 +975,12 @@ Detail: [backlog/dashboard.md](backlog/dashboard.md).
 
 - **Other browser check** (bundle of 5, size S). [Detail](backlog/dashboard.md#bundle-other-browser-check)
 
+- **A1675. Lighter form fields (owner, 29 November 2026).** Every field primitive takes a
+  teal-tinted fill, a teal-grey resting underline that still meets 3 : 1, typed text in the body
+  colour at 14px with a mouse and 16px on touch, and the product editor's description boxes start
+  two lines tall. Dashboard and till alike.
+  [Design](superpowers/specs/2026-11-29-field-look-design.md)
+
 ### Interface languages
 
 _Formerly entries spread across the old sections, C125 among them; part of A9._ Detail: [backlog/languages.md](backlog/languages.md).
