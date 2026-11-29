@@ -342,6 +342,7 @@ describe("A1515 pay for items: cash and hand-keyed card", () => {
         v.cfg,
         billId,
         { picks, method: "cash", tendered: "20.00" },
+        v.operator,
         null,
       ),
     ).toEqual({ total: "17.50", applied: "17.50", tip: "0.00", change: "2.50" });
@@ -376,6 +377,7 @@ describe("A1515 pay for items: cash and hand-keyed card", () => {
         v.cfg,
         billId,
         { picks, method: "card" },
+        v.operator,
         null,
       ).catch((error: unknown) => error);
 

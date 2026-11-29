@@ -578,6 +578,7 @@ describe("Pay for items on a sent Counter order", () => {
         v.cfg,
         orderId,
         { picks: [{ lineId: await lineOf(orderId, "Burger") }], method: "cash", tendered: "20.00" },
+        v.operator,
         null,
       ),
     ).toEqual({ total: "12.00", applied: "12.00", tip: "0.00", change: "8.00" });
@@ -635,6 +636,7 @@ describe("Pay for items on a sent Counter order", () => {
           v.cfg,
           orderId,
           { picks, method: "cash", tendered: "12.00" },
+          v.operator,
           null,
         ),
       );

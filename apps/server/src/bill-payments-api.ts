@@ -462,7 +462,8 @@ export function mountBillPaymentsApi(
       await gateZones(deps, session, [{ orderId: id }]);
       const ask = parseItemsAsk(asObject(await readRawJsonBody<unknown>(c)));
       const saleCfg = sendingCfg(requestCfg(deps.cfg, session), c, session.device);
-      return c.json(await previewPayForItems(fiscal, saleCfg, id, ask, session.device));
+      const operator = { personId: session.personId, sessionId: session.sessionId };
+      return c.json(await previewPayForItems(fiscal, saleCfg, id, ask, operator, session.device));
     }),
   );
 

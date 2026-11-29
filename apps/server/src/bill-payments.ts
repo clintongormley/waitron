@@ -255,7 +255,7 @@ async function requireReadyForPayment(
   workingOrderId: string,
   payable: PayableBill,
   operator: { personId: string },
-  req: BillPaymentRequest,
+  req: Pick<BillPaymentRequest, "dining" | "expectedEdit">,
 ): Promise<void> {
   refuseOtherDining(workingOrderId, payable, req.dining);
   await requireOrderBillEditor(tx, workingOrderId, {
@@ -443,7 +443,7 @@ export async function checkBillPayable(
   tx: Transaction,
   workingOrderId: string,
   operator: { personId: string },
-  req: BillPaymentRequest,
+  req: Pick<BillPaymentRequest, "dining" | "expectedEdit" | "ownReceipt">,
 ): Promise<{ payable: PayableBill; figures: BillFigures } & HeldMoney> {
   const payable = await requirePayableBill(tx, workingOrderId);
   await requireReadyForPayment(tx, workingOrderId, payable, operator, req);

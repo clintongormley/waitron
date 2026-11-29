@@ -1,13 +1,11 @@
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { endingRestores, type Ending } from "@waitron/adjustments";
 import { withIssuanceTransaction } from "@waitron/core";
-import type { FiscalBackend } from "@waitron/fiscal";
 import {
   billPayments,
   withTransaction,
   workingOrderLines,
   workingOrders,
-  type Database,
   type Transaction,
 } from "@waitron/db";
 import { findPaymentByBillPayment, readPaymentsSettings } from "@waitron/payments";
@@ -28,11 +26,17 @@ import {
   type BillCommand,
 } from "./bill-actions.js";
 import { refuseBelowAdvances, type BillAdvances } from "./bill-advances.js";
-import { invalid, money, previewAllocation, ZERO, type BillFunds } from "./bill-allocation.js";
+import { invalid, money, previewAllocation } from "./bill-allocation.js";
 import { readBillEditState, requireBillEditors } from "./bill-editing.js";
-import { diskFullBeforePayment, takeBillPaymentIn } from "./bill-payments.js";
+import {
+  checkBillPayable,
+  checkCoveringPayment,
+  checkTradingFor,
+  diskFullBeforePayment,
+  takeBillPaymentIn,
+} from "./bill-payments.js";
 import { refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
-import { unissuedFigures } from "./bill-payment-rows.js";
+import { fundsOf, unissuedFigures } from "./bill-payment-rows.js";
 import {
   beginReaderBillPayment,
   collectBegunReaderPayment,
@@ -53,7 +57,7 @@ import { outsideCardDetails } from "./outside-card.js";
 import { withSettledSlip } from "./payment-slip-print.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import { grossLineTotal } from "./order-line-quantities.js";
-import { fingerprint } from "./parties.js";
+import { fingerprint, partyRevision } from "./parties.js";
 import { lastReopenedBill } from "./reopened-bills.js";
 import { sentCounterOrderWithoutReceipt, withSentOrderOpen } from "./sent-order-open.js";
 import { setMenuDiscountsLeftBy } from "./set-menu-discount-ending.js";
@@ -61,7 +65,7 @@ import { setMenusHeldWhole, traceDiscountOrigins } from "./bill-discounts-moves.
 import { refuseMovingFrozenDishes } from "./set-menu-moves.js";
 import { owedAfterPayingFor } from "./pay-for-items-discounts.js";
 import type { TakenRows } from "./set-menu-regroup.js";
-import { refuseReopen, reopenToSplitIn } from "./split-after-print.js";
+import { reopenToSplitIn } from "./split-after-print.js";
 import type { TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { DeviceRequestConfig, OriginConfig } from "./trading-context.js";
@@ -633,60 +637,144 @@ export interface PayForItemsAsk {
   entry?: "reader";
 }
 
+/** What a preview of Pay for items answers. */
+export interface ItemsPreview {
+  total: string;
+  applied: string;
+  tip: string;
+  change: string | null;
+}
+
+/** Ends a preview's transaction so the database undoes all of it. Only {@link previewPayForItems}
+ * throws or catches one, so nothing a preview writes can be committed. */
+class PreviewUndone {
+  constructor(readonly answer: ItemsPreview) {}
+}
+
 /**
- * What paying for the chosen items would take, writing nothing: their price after the discounts
- * their own bill would hold, as {@link priceItemPicks} reads it and with its refusals, allocated as
- * a whole payment of a bill of that total. A printed bill is priced by its own dishes, which a
- * reopen would copy, after Reopen bill's refusals.
+ * What paying for the chosen items would take: the payment's own steps, run on the bill as it is
+ * now and then undone whole, so the figure is the one the payment charges and each refusal is its
+ * own. A printed bill is reopened ({@link reopenIfPrinted}), the items move to a new bill
+ * ({@link moveItemsToNewBill}, holding the source's invoice for a reader card), and the new bill
+ * meets the payment's checks; a discount that would not hold is named as the row the till shows,
+ * on the bill it asked about.
  */
 export async function previewPayForItems(
-  deps: { db: Database; admission: TradingAdmission; backend: FiscalBackend },
+  deps: TillSaleDeps,
   cfg: DeviceRequestConfig,
   fromBillId: string,
   ask: PayForItemsAsk,
+  operator: { personId: string; sessionId: string },
   device: DeviceBinding | null,
-): Promise<{ total: string; applied: string; tip: string; change: string | null }> {
+): Promise<ItemsPreview> {
   if (ask.method === "cash" ? ask.tendered === undefined : ask.tendered !== undefined)
     throw invalid("tendered");
-  return withTransaction(deps.db, async (tx) => {
-    const [bill] = await tx
-      .select({ status: workingOrders.status, partyId: workingOrders.partyId })
-      .from(workingOrders)
-      .where(eq(workingOrders.id, fromBillId));
-    if (bill === undefined) throw new AppError("tab.not_open", { tabId: fromBillId });
-    if (bill.status === "placed") {
-      if (!(await sentCounterOrderWithoutReceipt(tx, fromBillId, bill))) {
-        assertProfileAction(device, "take-orders");
-        await refuseReopen(tx, deps, cfg, fromBillId, bill);
-      }
-    } else refuseClosedBill(fromBillId, bill.status);
-    if (ask.picks.length === 0) throw new AppError("sale.empty_basket", {});
-    const total = await priceItemPicks(tx, fromBillId, ask.picks, ask.entry === "reader");
-    const funds: BillFunds = {
-      workingOrderId: fromBillId,
-      total,
-      received: ZERO,
-      reserved: ZERO,
-    };
-    const addedTip = decimal(ask.addedTip ?? "0.00");
-    const { doc } = await readPaymentsSettings(tx);
-    const preview = previewAllocation(
-      funds,
-      {
-        kind: "share",
-        shareOf: 1,
-        payment:
-          ask.method === "cash"
-            ? { method: "cash", tendered: decimal(ask.tendered!), addedTip }
-            : { method: "card", addedTip },
-      },
-      { tipsEnabled: doc.tipsEnabled },
-    );
-    return {
-      total: money(total),
-      applied: money(preview.applied),
-      tip: money(preview.tip),
-      change: preview.change === null ? null : money(preview.change),
-    };
+  try {
+    await withTransaction(deps.db, async (tx) => {
+      throw new PreviewUndone(await previewIn(tx, deps, cfg, fromBillId, ask, operator, device));
+    });
+  } catch (error) {
+    if (error instanceof PreviewUndone) return error.answer;
+    throw error;
+  }
+  throw new Error("pay for items' preview: its transaction ended without its answer");
+}
+
+async function previewIn(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  fromBillId: string,
+  ask: PayForItemsAsk,
+  operator: { personId: string; sessionId: string },
+  device: DeviceBinding | null,
+): Promise<ItemsPreview> {
+  const [bill] = await tx
+    .select({ partyId: workingOrders.partyId })
+    .from(workingOrders)
+    .where(eq(workingOrders.id, fromBillId));
+  if (bill === undefined) throw new AppError("tab.not_open", { tabId: fromBillId });
+  // The bill as it is now: one changed since the till read it is the payment's to refuse.
+  const source = await reopenIfPrinted(
+    tx,
+    deps,
+    cfg,
+    {
+      fromBillId,
+      picks: ask.picks,
+      party:
+        bill.partyId === null
+          ? {}
+          : { partyId: bill.partyId, expectedPartyRevision: await partyRevision(tx, bill.partyId) },
+      expectedEdits: [await readBillEditState(tx, fromBillId)],
+    },
+    operator,
+    device,
+  );
+  const { billId, discountsFrom } = await moveItemsToNewBill(
+    tx,
+    cfg,
+    source.fromBillId,
+    source.picks,
+    {
+      operatorId: operator.personId,
+      ...source.party,
+      expectedEdits: source.expectedEdits,
+      admission: deps.admission,
+    },
+    { deps, cfg },
+    { holdSourceInvoice: ask.entry === "reader", sentOrder: source.sentOrder },
+  );
+  const reading = deps.clock.now();
+  await checkTradingFor(tx, deps, cfg, reading);
+  const { held, advances, figures } = await checkBillPayable(tx, billId, operator, {
+    expectedEdit: await readBillEditState(tx, billId),
+  });
+  deps.backend.assertRecordableAt(reading);
+  try {
+    await checkCoveringPayment(tx, billId, advances, figures);
+  } catch (error) {
+    throw asNamedOn(error, fromBillId, discountsFrom);
+  }
+  const { doc } = await readPaymentsSettings(tx);
+  const preview = previewAllocation(
+    fundsOf(fromBillId, figures.meal, held),
+    {
+      kind: "share",
+      shareOf: 1,
+      payment:
+        ask.method === "cash"
+          ? {
+              method: "cash",
+              tendered: decimal(ask.tendered!),
+              addedTip: decimal(ask.addedTip ?? "0.00"),
+            }
+          : { method: "card", addedTip: decimal(ask.addedTip ?? "0.00") },
+    },
+    { tipsEnabled: doc.tipsEnabled },
+  );
+  return {
+    total: money(figures.meal),
+    applied: money(preview.applied),
+    tip: money(preview.tip),
+    change: preview.change === null ? null : money(preview.change),
+  };
+}
+
+/** `adjustment.no_longer_applies` refused on the new bill, as the till that asked about
+ * `fromBillId` knows it: that bill, and each discount as the row it was there. */
+function asNamedOn(
+  error: unknown,
+  fromBillId: string,
+  discountsFrom: Map<string, string>,
+): unknown {
+  if (!(error instanceof AppError) || error.code !== "adjustment.no_longer_applies") return error;
+  const { discounts } = (error as AppError<"adjustment.no_longer_applies">).params;
+  return new AppError("adjustment.no_longer_applies", {
+    workingOrderId: fromBillId,
+    discounts: discounts.map((entry) => ({
+      ...entry,
+      discountId: discountsFrom.get(entry.discountId) ?? entry.discountId,
+    })),
   });
 }
