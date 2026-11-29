@@ -17,11 +17,13 @@ import type { StringKey } from "../i18n/strings.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { findBillRow, findBillRowStyles } from "./find-bill-row.js";
 import {
+  billLines,
   findBillChip,
   findBillPageRow,
   findBillSheetRow,
   findBillSheetStyles,
   findBillStrip,
+  refundLines,
 } from "./find-bill-sheets.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
@@ -271,33 +273,6 @@ export class TillFindBillScreen extends LitElement {
     // A busy till disables every bill, and a disabled one cannot take focus.
     (target.disabled ? menu : target).focus();
   }
-  #billText(row: BillRow, timeZone: string): string {
-    const place =
-      [
-        ...new Set(
-          [
-            row.tables.join(", ") || (row.partyId === null ? t("station.counter") : ""),
-            row.partyName,
-            row.label,
-          ].filter(Boolean),
-        ),
-      ].join(" · ") || `#${row.orderNumber}`;
-    const money = (value: string) => formatMoney(value, currentLocale());
-    if (row.partyId === null)
-      return `#${row.orderNumber} · ${place} · ${label(row.state)} · ${money(row.total)}`;
-    const left =
-      row.departedAt === null
-        ? []
-        : [
-            t("find_bill.left_on").replace(
-              "{date}",
-              new Date(row.departedAt).toLocaleDateString(currentLocale(), { timeZone }),
-            ),
-          ];
-    return [place, ...left, t("find_bill.owes").replace("{amount}", money(row.stillOwed))].join(
-      " · ",
-    );
-  }
   #owedFailure() {
     return html`<p role="alert" class="error">${label("load_failed")}</p>
       <wt-button variant="secondary" data-owed-retry @click=${() => void this.#loadOwed()}
@@ -325,9 +300,10 @@ export class TillFindBillScreen extends LitElement {
             ?data-owed=${!counterOrders}
             ?data-counter-orders=${counterOrders}
           >
+            <div data-section-heading aria-hidden="true">${heading}</div>
             ${rows.map((row) =>
               findBillSheetRow(
-                this.#billText(row, timeZone),
+                billLines(row, timeZone),
                 row !== last,
                 this.busy,
                 () => this.#emit("find-bill-open", { row }),
@@ -338,8 +314,8 @@ export class TillFindBillScreen extends LitElement {
     return findBillStrip({
       name: "owed-strip",
       title: countText(this.owedTotal, "find_page.bills_open", "find_page.bills_open_one"),
-      detail: this.#billText(this.owed[0]!, timeZone),
-      heading: label("unpaid_and_counter_orders"),
+      detail: billLines(this.owed[0]!, timeZone).strip,
+      sheetLabel: label("unpaid_and_counter_orders"),
       rows: html`<div role="menu" tabindex="-1" aria-label=${label("unpaid_and_counter_orders")}>
           ${group(owed, false, t("find_bill.unpaid"))}${group(counter, true, label("counter_orders"))}
           ${
@@ -373,21 +349,6 @@ export class TillFindBillScreen extends LitElement {
     } catch {
       if (controller === this.#correctionsController) this.correctionsError = true;
     }
-  }
-  /** Fills every placeholder in one pass, so a reason holding `{left}` or `$&` stays as typed. */
-  #correctionRow(correction: OpenInvoiceCorrection, timeZone: string): string {
-    const money = (value: string) => formatMoney(value, currentLocale());
-    const values: Record<string, string> = {
-      invoice: correction.invoiceNumber,
-      when: new Date(correction.openedAt).toLocaleString(currentLocale(), { timeZone }),
-      reason: correction.reason,
-      left: money(correction.left),
-      gross: money(correction.gross),
-    };
-    return label("correction_row").replace(
-      /\{(\w+)\}/g,
-      (match, key: string) => values[key] ?? match,
-    );
   }
   #correctionDetail(correction: OpenInvoiceCorrection): string {
     const waiting = Number(correction.pending) !== 0;
@@ -429,7 +390,7 @@ export class TillFindBillScreen extends LitElement {
               rows: html`<div role="menu" aria-label=${label("corrections")}>
                 ${corrections.map((correction, index) =>
                   findBillSheetRow(
-                    this.#correctionRow(correction, timeZone),
+                    refundLines(correction, timeZone),
                     index < corrections.length - 1,
                     this.busy,
                     () => this.#emit("find-correction-open", { correction }),

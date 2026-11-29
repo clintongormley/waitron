@@ -1,6 +1,11 @@
 import { css, html, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { fill, t } from "../i18n/t.js";
+import { formatMoney } from "@waitron/shared";
+import type { BillRow } from "../api/find-bill-types.js";
+import type { OpenInvoiceCorrection } from "../api/invoice-correction-types.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import type { StringKey } from "../i18n/strings.js";
+import { venueDay } from "./find-bill-row.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -56,11 +61,26 @@ export const findBillSheetStyles = css`
     font-weight: var(--wt-font-weight-bold);
   }
   [data-strip-detail] {
-    overflow: hidden;
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  }
+  [data-section-heading] {
+    padding: var(--wt-menu-sheet-heading-padding-top) var(--wt-menu-row-padding-start)
+      var(--wt-space-1);
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+    font-weight: var(--wt-font-weight-bold);
+    letter-spacing: var(--wt-letter-spacing-caps);
+    text-transform: uppercase;
+  }
+  [data-page-row] {
+    justify-content: center;
+    min-block-size: var(--wt-menu-row-height);
+    padding-inline: var(--wt-space-4);
+    color: var(--wt-color-primary-text);
+    font-size: calc((var(--wt-font-size-md) + var(--wt-menu-row-label-size)) / 2);
+    font-weight: var(--wt-font-weight-bold);
+    text-align: center;
   }
   .strip [data-row-choice]:disabled {
     color: var(--wt-color-text-muted);
@@ -115,7 +135,9 @@ export function findBillStrip(options: {
   name: string;
   title: string;
   detail: string;
-  heading: string;
+  /** A sheet whose rows carry their own section headings is named without a visible heading. */
+  heading?: string;
+  sheetLabel?: string;
   rows: TemplateResult;
 }) {
   return html`<wt-row-actions
@@ -124,20 +146,21 @@ export function findBillStrip(options: {
     bottom-sheet
     sheet-variant="menu"
     label=${fill(t("find_page.strip_label"), { title: options.title, detail: options.detail })}
-    sheet-heading=${options.heading}
+    sheet-heading=${ifDefined(options.heading)}
+    sheet-label=${ifDefined(options.sheetLabel)}
   >
     <span slot="trigger"
       ><span class="strip-lines"
         ><span data-strip-title>${options.title}</span>
         <span data-strip-detail>${options.detail}</span></span
-      ><wt-icon name="chevron-right" aria-hidden="true"></wt-icon
+      ><wt-icon name="chevron-right" size="lg" aria-hidden="true"></wt-icon
     ></span>
     ${options.rows}
   </wt-row-actions>`;
 }
 
 export function findBillSheetRow(
-  label: string,
+  row: { label: string; value: string },
   divider: boolean,
   disabled: boolean,
   open: () => void,
@@ -152,7 +175,7 @@ export function findBillSheetRow(
     ?disabled=${disabled}
     @click=${open}
   >
-    <wt-menu-row label=${label} ?divider=${divider}></wt-menu-row>
+    <wt-menu-row label=${row.label} value=${row.value} chevron ?divider=${divider}></wt-menu-row>
   </button>`;
 }
 
@@ -172,8 +195,70 @@ export function findBillPageRow(options: { failed: boolean; loading: boolean; re
       if (!options.loading) options.read();
     }}
   >
-    <wt-menu-row
-      label=${t(options.failed ? "find_page.retry" : "find_page.show_more")}
-    ></wt-menu-row>
+    ${t(options.failed ? "find_page.retry" : "find_page.show_more")}
   </button>`;
+}
+
+const isVenueToday = (at: Date, timeZone: string) =>
+  venueDay(at, timeZone) === venueDay(new Date(), timeZone);
+
+/** A bill's strip line puts the amount before the state, so a wrapped line never splits it. */
+export function billLines(
+  row: BillRow,
+  timeZone: string,
+): { strip: string; label: string; value: string } {
+  const join = (parts: string[]) => parts.filter(Boolean).join(" · ");
+  const locale = currentLocale();
+  const names = [
+    ...new Set([row.tables.join(", "), row.partyName ?? "", row.label ?? ""].filter(Boolean)),
+  ];
+  if (row.partyId === null) {
+    const value = formatMoney(row.total, locale);
+    const state = t(`find_page.${row.state}` as StringKey);
+    const number = `#${row.orderNumber}`;
+    return {
+      strip: join([number, row.tables.length ? "" : t("station.counter"), ...names, value, state]),
+      label: join([number, ...names, state]),
+      value,
+    };
+  }
+  const value = formatMoney(row.stillOwed, locale);
+  const place = join(names) || `#${row.orderNumber}`;
+  const departed = row.departedAt === null ? null : new Date(row.departedAt);
+  const left =
+    departed === null
+      ? ""
+      : isVenueToday(departed, timeZone)
+        ? t("find_bill.left")
+        : fill(t("find_bill.left_on"), {
+            date: departed.toLocaleDateString(locale, { timeZone }),
+          });
+  return {
+    strip: join([place, fill(t("find_bill.owes"), { amount: value }), left]),
+    label: join([place, left]),
+    value,
+  };
+}
+
+export function refundLines(
+  correction: OpenInvoiceCorrection,
+  timeZone: string,
+): { label: string; value: string } {
+  const locale = currentLocale();
+  const waiting = Number(correction.pending) !== 0;
+  const at = new Date(correction.openedAt);
+  const when = at.toLocaleString(locale, {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    ...(isVenueToday(at, timeZone) ? {} : { day: "2-digit", month: "2-digit", year: "numeric" }),
+  });
+  return {
+    label: fill(t(waiting ? "find_page.refund_row_waiting" : "find_page.refund_row_left"), {
+      invoice: correction.invoiceNumber,
+      when,
+      reason: correction.reason,
+    }),
+    value: formatMoney(waiting ? correction.pending : correction.left, locale),
+  };
 }

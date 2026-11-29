@@ -7,7 +7,7 @@ import "@waitron/ui/src/components/wt-icon.js";
 
 const label = (key: string) => t(`find_page.${key}` as StringKey);
 
-function venueDay(at: Date, timeZone: string): string {
+export function venueDay(at: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone,
     year: "numeric",

@@ -112,6 +112,12 @@ async function openSheet(el: Screen, name: string) {
 }
 const rowLabel = (button: Element) =>
   button.querySelector<HTMLElement & { label: string }>("wt-menu-row")!.label;
+const menuRow = (button: Element) => {
+  const row = button.querySelector<
+    HTMLElement & { label: string; value: string | number; chevron: boolean }
+  >("wt-menu-row")!;
+  return { label: row.label, value: row.value, chevron: row.chevron };
+};
 async function pick(el: Screen, chip: string, choice: string) {
   const menu = await openSheet(el, chip);
   await userEvent.click(menu.querySelector<HTMLElement>(`[data-choice="${choice}"]`)!);
@@ -131,12 +137,13 @@ it("formats both lists in the venue time zone even when the browser uses another
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-15T09:45:00.000Z"));
   const at = "2026-10-15T09:30:00.000Z";
+  const left = "2026-10-14T09:30:00.000Z";
   const source = findBillApi(async (url) =>
     json(
       url.pathname.endsWith("options")
         ? { ...billOptions, timeZone: "Pacific/Honolulu" }
         : url.pathname === "/api/bills"
-          ? listPage([billRow({ partyId: "party-1", departedAt: at })])
+          ? listPage([billRow({ partyId: "party-1", departedAt: left })])
           : { ...listPage([transactionRow({ issuedAt: at })]), dates: resolvedDates },
     ),
   );
@@ -145,8 +152,38 @@ it("formats both lists in the venue time zone even when the browser uses another
   expect(words(row(el).querySelector("[data-time]"))).toBe("23:30");
   await vi.waitFor(() =>
     expect(words(sheetOf(el, "owed-strip")?.querySelector("[data-strip-detail]"))).toContain(
-      "14/10/2026",
+      "13/10/2026",
     ),
+  );
+});
+it("leaves out the date of a bill left today in the venue's time zone, and of a refund opened today", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-15T21:45:00.000Z"));
+  const { el } = await mount(
+    findBillApi(
+      async (url) =>
+        json(
+          url.pathname.endsWith("options")
+            ? billOptions
+            : url.pathname === "/api/bills"
+              ? listPage([departed], 1)
+              : { ...listPage([transactionRow()]), dates: resolvedDates },
+        ),
+      [openCorrection()],
+    ),
+  );
+  await ready(el);
+  const strip = await openSheet(el, "owed-strip");
+  expect(words(strip.querySelector("[data-strip-detail]"))).toBe(
+    "T4 · Ana · €30.00 owed · Left without paying",
+  );
+  expect(rowLabel(el.shadowRoot!.querySelector('[data-bill="bill-owed"]')!)).toBe(
+    "T4 · Ana · Left without paying",
+  );
+  await userEvent.keyboard("{Escape}");
+  await openSheet(el, "refunds-strip");
+  expect(rowLabel(el.shadowRoot!.querySelector('[data-correction="correction-1"]')!)).toBe(
+    "T/0012 · 14:00 · Overcharged · Left to refund",
   );
 });
 it.each([
@@ -1389,9 +1426,11 @@ it("lists the refunds under way in a lifted strip whose sheet opens the one chos
   expect(words(strip.querySelector("[data-strip-detail]"))).toBe(
     "T/0013 · €15.00 waiting for the card company",
   );
-  expect(strip.querySelector('[slot="trigger"] wt-icon')!.getAttribute("name")).toBe(
+  const chevron = strip.querySelector('[slot="trigger"] wt-icon')!;
+  expect([chevron.getAttribute("name"), chevron.getAttribute("size")]).toEqual([
     "chevron-right",
-  );
+    "lg",
+  ]);
   expect(strip.getAttribute("sheet-heading")).toBe("Refunds under way");
   await strip.updateComplete;
   expect(strip.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute("aria-label")).toBe(
@@ -1400,9 +1439,16 @@ it("lists the refunds under way in a lifted strip whose sheet opens the one chos
   expect(requests(fetcher, "/api/invoice-corrections")).toHaveLength(1);
   await openSheet(el, "refunds-strip");
   const button = el.shadowRoot!.querySelector<HTMLElement>('[data-correction="correction-1"]')!;
-  expect(rowLabel(button)).toBe(
-    "T/0012 · 15/10/2026, 14:00:00 · Overcharged · €4.05 of €6.05 left to refund",
-  );
+  expect(menuRow(button)).toEqual({
+    label: "T/0012 · 15/10/2026, 14:00 · Overcharged · Left to refund",
+    value: "€4.05",
+    chevron: true,
+  });
+  expect(menuRow(el.shadowRoot!.querySelector('[data-correction="correction-2"]')!)).toEqual({
+    label: "T/0013 · 15/10/2026, 14:00 · Overcharged · Waiting for the card company",
+    value: "€15.00",
+    chevron: true,
+  });
   const opened = vi.fn();
   el.addEventListener("find-correction-open", opened);
   await userEvent.click(button);
@@ -1422,6 +1468,29 @@ it("says one refund under way and what is left to refund", async () => {
   expect(words(strip.querySelector("[data-strip-detail]"))).toBe("T/0012 · €4.05 left to refund");
 });
 
+it("says in Spanish, in a short line, that a refund waits for the card company", async () => {
+  const { el } = await mount(
+    findBillApi(undefined, [openCorrection({ invoiceNumber: "T/0013", pending: "15.00" })]),
+  );
+  setLocale("es-ES");
+  await ready(el);
+  const strip = await vi.waitFor(() => {
+    const found = sheetOf(el, "refunds-strip");
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  await el.updateComplete;
+  expect(words(strip.querySelector("[data-strip-detail]"))).toBe(
+    "T/0013 · 15,00 € pendientes de la tarjeta",
+  );
+  await openSheet(el, "refunds-strip");
+  expect(menuRow(el.shadowRoot!.querySelector('[data-correction="correction-1"]')!)).toEqual({
+    label: "T/0013 · 15/10/2026, 14:00 · Overcharged · Pendiente de la tarjeta",
+    value: "15,00\u00a0€",
+    chevron: true,
+  });
+});
+
 it("shows no corrections section when none is under way", async () => {
   const { el, fetcher } = await mount();
   await ready(el);
@@ -1436,7 +1505,7 @@ it("writes a reason exactly as typed, even one holding replacement patterns", as
   await ready(el);
   await openSheet(el, "refunds-strip");
   expect(rowLabel(el.shadowRoot!.querySelector('[data-correction="correction-1"]')!)).toBe(
-    `T/0012 · 15/10/2026, 14:00:00 · ${reason} · €4.05 of €6.05 left to refund`,
+    `T/0012 · 15/10/2026, 14:00 · ${reason} · Left to refund`,
   );
 });
 
@@ -1586,32 +1655,36 @@ it.each([
     departed,
     "[data-owed]",
     "Unpaid bills",
-    "T4 · Ana · Left without paying on 15/10/2026 · €30.00 owed",
+    "T4 · Ana · €30.00 owed · Left without paying on 15/10/2026",
+    { label: "T4 · Ana · Left without paying on 15/10/2026", value: "€30.00", chevron: true },
   ],
   [
     "a parked counter order",
     counterRow("held"),
     "[data-counter-orders]",
     "Counter orders",
-    "#42 · Counter · Riley · Parked · €25.10",
+    "#42 · Counter · Riley · €25.10 · Parked",
+    { label: "#42 · Riley · Parked", value: "€25.10", chevron: true },
   ],
   [
     "a presented counter order",
     counterRow("unpaid"),
     "[data-counter-orders]",
     "Counter orders",
-    "#42 · Counter · Riley · Unpaid · €25.10",
+    "#42 · Counter · Riley · €25.10 · Unpaid",
+    { label: "#42 · Riley · Unpaid", value: "€25.10", chevron: true },
   ],
   [
     "a paid counter order not handed over",
     counterRow("paid-not-handed-over"),
     "[data-counter-orders]",
     "Counter orders",
-    "#42 · Counter · Riley · Paid, not handed over · €25.10",
+    "#42 · Counter · Riley · €25.10 · Paid, not handed over",
+    { label: "#42 · Riley · Paid, not handed over", value: "€25.10", chevron: true },
   ],
 ] as const)(
   "lists %s in the bills strip above the sales and opens it as a bill from its sheet",
-  async (_, row, section, heading, words) => {
+  async (_, row, section, heading, words, sheetRow) => {
     const { el } = await mount(owedSource([row]));
     await ready(el);
     const strip = await openSheet(el, "owed-strip");
@@ -1621,7 +1694,7 @@ it.each([
       `${section} [data-bill="${row.workingOrderId}"]`,
     )!;
     expect(el.shadowRoot!.querySelector(section)!.getAttribute("aria-label")).toBe(heading);
-    expect(rowLabel(button)).toBe(words);
+    expect(menuRow(button)).toEqual(sheetRow);
     const opened = vi.fn();
     el.addEventListener("find-bill-open", opened);
     el.busy = true;
@@ -1692,8 +1765,74 @@ it("names the unpaid bills and counter orders in Spanish", async () => {
   const strip = sheetOf(el, "owed-strip")!;
   await strip.updateComplete;
   expect(strip.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute("aria-label")).toBe(
-    "2 cuentas abiertas, T4 · Ana · Se fueron sin pagar el 15/10/2026 · Debe 30,00\u00a0€, abrir la lista",
+    "2 cuentas abiertas, T4 · Ana · Debe 30,00\u00a0€ · Se fueron sin pagar el 15/10/2026, abrir la lista",
   );
+});
+
+it.each([
+  ["en-GB", "Unpaid bills", "Counter orders", "Unpaid bills and counter orders"],
+  [
+    "es-ES",
+    "Cuentas sin pagar",
+    "Pedidos de mostrador",
+    "Cuentas sin pagar y pedidos de mostrador",
+  ],
+])(
+  "heads the bills sheet's table rows and counter rows each with its own small capitals (%s)",
+  async (language, unpaid, counter, sheetName) => {
+    const { el } = await mount(owedSource([departed, counterRow("held")]));
+    setLocale(language);
+    await ready(el);
+    const strip = await openSheet(el, "owed-strip");
+    const sheet = strip.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+    expect(strip.shadowRoot!.querySelector("h2")).toBeNull();
+    expect(sheet.getAttribute("aria-label")).toBe(sheetName);
+    for (const [section, heading] of [
+      ["[data-owed]", unpaid],
+      ["[data-counter-orders]", counter],
+    ] as const) {
+      const group = el.shadowRoot!.querySelector(section)!;
+      const shown = group.querySelector<HTMLElement>("[data-section-heading]")!;
+      expect(words(shown)).toBe(heading);
+      expect(getComputedStyle(shown).textTransform).toBe("uppercase");
+      expect(shown.getBoundingClientRect().height).toBeGreaterThan(0);
+      expect(shown.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        group.querySelector("[data-bill]")!.getBoundingClientRect().top,
+      );
+      expect(group.getAttribute("aria-label")).toBe(heading);
+    }
+  },
+);
+
+it("draws the bills strip's line whole at 390 px in Spanish, wrapping it rather than cutting the amount", async () => {
+  const face = await loadPhoneFont();
+  try {
+    await pageAt(390, 844);
+    const long = billRow({
+      ...departed,
+      tables: ["Terraza 12"],
+      partyName: "Familia Ruiz Fernández",
+      stillOwed: "1234.50",
+    });
+    const { el, host } = await mount(owedSource([long]));
+    host.style.setProperty("--wt-font-family", PHONE_FONT);
+    setLocale("es-ES");
+    await ready(el);
+    const detail = await vi.waitFor(() => {
+      const found = sheetOf(el, "owed-strip")?.querySelector<HTMLElement>("[data-strip-detail]");
+      expect(found).toBeTruthy();
+      return found!;
+    });
+    await el.updateComplete;
+    expect(words(detail)).toBe(
+      "Terraza 12 · Familia Ruiz Fernández · Debe 1234,50 € · Se fueron sin pagar el 15/10/2026",
+    );
+    expect(detail.scrollWidth).toBeLessThanOrEqual(detail.clientWidth);
+    expect(new Set(textRects(detail).map((rect) => Math.round(rect.top))).size).toBeGreaterThan(1);
+  } finally {
+    document.fonts.delete(face);
+    await resetPage();
+  }
 });
 
 it.each([
@@ -1824,7 +1963,7 @@ it("tells two unnamed counter orders apart by their order numbers", async () => 
     expect(found).toHaveLength(2);
     return found.map(rowLabel);
   });
-  expect(texts).toEqual(["#41 · Counter · Parked · €25.10", "#43 · Counter · Parked · €25.10"]);
+  expect(texts).toEqual(["#41 · Parked", "#43 · Parked"]);
 });
 
 const counterOrder = (index: number) =>
@@ -1865,7 +2004,7 @@ it("reads the next page of unpaid bills and counter orders when more exist than 
   expect(el.shadowRoot!.querySelector('[data-bill="counter-51"]')).toBeNull();
   const strip = await openSheet(el, "owed-strip");
   const more = el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!;
-  expect(rowLabel(more)).toBe("Show more");
+  expect(words(more)).toBe("Show more");
   await userEvent.click(more);
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector('[role="alert"]')).not.toBeNull());
   expect(bills()).toHaveLength(50);
@@ -1886,6 +2025,28 @@ it("reads the next page of unpaid bills and counter orders when more exist than 
   ]);
 });
 
+it("draws Show more as a centred link in the brand text colour, 15 semibold, with no ›", async () => {
+  const { el } = await mount(pagedSource());
+  await ready(el);
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelectorAll("[data-bill]")).toHaveLength(50));
+  const strip = await openSheet(el, "owed-strip");
+  const more = el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!;
+  const style = getComputedStyle(more);
+  expect([style.color, style.fontSize, style.fontWeight]).toEqual([
+    tokenColour(el.shadowRoot!, "--wt-color-primary-text"),
+    "15px",
+    "600",
+  ]);
+  expect(more.querySelector("wt-icon, wt-menu-row")).toBeNull();
+  const row = more.getBoundingClientRect();
+  const sheet = strip.shadowRoot!.querySelector('[part="sheet"]')!.getBoundingClientRect();
+  expect([row.left, row.right]).toEqual([sheet.left, sheet.right]);
+  const [text] = textRects(more);
+  expect(Math.abs(text!.left + text!.width / 2 - (row.left + row.width / 2))).toBeLessThanOrEqual(
+    1,
+  );
+});
+
 it("reaches Show more and Retry from the keyboard, keeping the sheet open and focus in it", async () => {
   let failMore = true;
   const { el, fetcher } = await mount(pagedSource(() => !failMore));
@@ -1898,10 +2059,10 @@ it("reaches Show more and Retry from the keyboard, keeping the sheet open and fo
   await userEvent.keyboard("{End}");
   expect(focused()!.hasAttribute("data-owed-more")).toBe(true);
   expect(focused()!.getAttribute("role")).toBe("menuitem");
-  expect(rowLabel(focused()!)).toBe("Show more");
+  expect(words(focused()!)).toBe("Show more");
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(focused()?.hasAttribute("data-owed-retry")).toBe(true));
-  expect(rowLabel(focused()!)).toBe("Retry");
+  expect(words(focused()!)).toBe("Retry");
   expect(isOpen(strip)).toBe(true);
   expect(words(el.shadowRoot!.querySelector('[role="alert"]'))).toBe(
     "The list could not be loaded. Try again.",
