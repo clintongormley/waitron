@@ -888,7 +888,7 @@ describe("the editor", () => {
       true,
     );
     expect(el.shadowRoot!.querySelector("#approval-hint")?.textContent).toBe(
-      "If you can't approve discounts, ask someone who can to enter their PIN.",
+      "Staff who can't approve discounts need an approver's PIN every time.",
     );
     expect(el.shadowRoot!.querySelector('[name="maxAmount"]')).toBeNull();
     expect(

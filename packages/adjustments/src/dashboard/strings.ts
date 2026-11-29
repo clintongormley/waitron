@@ -108,7 +108,7 @@ const en = {
   "adjustments.approval.always": "Always",
   "adjustments.approval.limits": "Only past these limits",
   "adjustments.approval.always_hint":
-    "If you can't approve discounts, ask someone who can to enter their PIN.",
+    "Staff who can't approve discounts need an approver's PIN every time.",
   "adjustments.approval.limits_hint":
     "Leave a limit blank for none. The limit for all discounts on a bill applies too.",
   "adjustments.approval.always_summary": "Always needs approval",
@@ -298,7 +298,7 @@ const es: Record<keyof typeof en, string> = {
   "adjustments.approval.always": "Siempre",
   "adjustments.approval.limits": "Solo al superar estos límites",
   "adjustments.approval.always_hint":
-    "Si no puedes aprobar descuentos, pide a una persona autorizada que introduzca su PIN.",
+    "El personal que no puede aprobar descuentos necesita el PIN de una persona autorizada cada vez.",
   "adjustments.approval.limits_hint":
     "Deja un límite en blanco si no quieres aplicarlo. El límite para todos los descuentos de la cuenta también se aplica.",
   "adjustments.approval.always_summary": "Siempre necesita aprobación",
