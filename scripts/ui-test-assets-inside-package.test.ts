@@ -12,8 +12,10 @@ import { describe, expect, it } from "vitest";
  *
  * Weaker than its name: it reads `.ts` files under `packages/ui/src` and `packages/ui/test` only,
  * so the package's root files (`vite.config.ts`, `vitest.config.ts`), `packages/ui/demo` and every
- * other package go unread. A path held in a variable or built from parts, a `fetch(…)` and an
- * `import.meta.glob(…)` are invisible to it.
+ * other package go unread. A path held in a variable, a `fetch(…)`, an `import.meta.glob(…)`, an
+ * `import(…)` with a second argument, `vi.mock`, `vi.importActual`, `import.meta.resolve` and a
+ * path that climbs out and back in under `ui/` are invisible to it. It also refuses such a path
+ * written in a comment, in a string, or in an `import type`.
  */
 
 const repoRoot = join(import.meta.dirname, "..");

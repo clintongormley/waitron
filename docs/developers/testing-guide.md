@@ -2884,11 +2884,11 @@ on every element of the widget's shadow root.
 
 ## A mutation-tested package's tests reach only files inside it
 
-Stryker runs a package's tests in a copy of that package under the package's own `.stryker-tmp/`.
-A relative path that climbs out of the package, such as the
-`../../../apps/server/src/assets/invoice-noto-sans.ttf` that `loadPhoneFont()` in
-`packages/ui/src/test-helpers.ts` used to name, then points somewhere inside `.stryker-tmp/` where
-nothing is, and the run fails in its first, unmutated pass. The ui tests now load
+Stryker runs a package's tests in a copy of that package at `<package>/.stryker-tmp/sandbox-<random>/`.
+A relative path that climbs out of the package then climbs out of the copy instead, to a place
+where nothing is: the `../../../apps/server/src/assets/invoice-noto-sans.ttf` that `loadPhoneFont()`
+in `packages/ui/src/test-helpers.ts` used to name lands at `packages/ui/apps/server/…`, and the run
+fails in its first, unmutated pass. The ui tests now load
 `packages/ui/test/fonts/phone-noto-sans.ttf`, a subset of that font whose size, checksum and build
 command are in [the Noto Sans README](../../deploy/third-party/noto-sans/README.md#ui-test-phone-subset).
 
@@ -2903,7 +2903,10 @@ of the font it printed "Initial test run succeeded. Ran 4360 tests", with no net
 `import`, an `export … from` or an `import(…)`, dropping any `?url`, `?raw` or `?inline` query
 first. It reads only `.ts` files under `packages/ui/src` and `packages/ui/test`: not the package's
 root files (`vite.config.ts`, `vitest.config.ts`), not `packages/ui/demo`, and no other package. A
-path held in a variable or built from parts, a `fetch(…)` and an `import.meta.glob(…)` pass it.
+path held in a variable, a `fetch(…)`, an `import.meta.glob(…)`, an `import(…)` with a second
+argument, `vi.mock`, `vi.importActual`, `import.meta.resolve` and a path that climbs out and back in
+under `ui/` pass it. It also refuses such a path written in a comment, in a string, or in an
+`import type`.
 
 ## A check of what an observer's first report does polls for it, never counts frames
 

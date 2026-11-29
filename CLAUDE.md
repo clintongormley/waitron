@@ -145,8 +145,8 @@ Receipts moved on 2026-11-24 are in [ci-and-gates](docs/developers/ci-and-gates.
   mutation**, depending on the package's coverage settings and Stryker `mutate` list.
 - **Stryker runs a mutation-tested package's tests in a copy of that package, so a test that
   reaches a file outside its package by a relative path finds nothing there, and the mutation run
-  fails before it mutates anything.** Cost: nightly mutation-ui failed with 25 "A network error
-  occurred." failures in `wt-course-heading.test.ts`. Guard:
+  fails before it mutates anything.** Cost: six shards of the 2026-11-29 nightly mutation-ui run
+  failed, each with 25 "A network error occurred." failures in `wt-course-heading.test.ts`. Guard:
   `scripts/ui-test-assets-inside-package.test.ts`, weaker than its name: ui only, string-literal
   paths in `.ts` files only.
   [Receipt and limits](docs/developers/testing-guide.md#a-mutation-tested-packages-tests-reach-only-files-inside-it).
