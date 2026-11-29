@@ -114,7 +114,7 @@ it("returns an unconfirmed saved choice as saved until another is chosen", async
   expect(el.check()?.send).toEqual({ by: "print", printer: "office" });
 });
 
-it("keeps the chosen send and stays quiet when given an equal but new printer list", async () => {
+it("keeps the chosen send when given an equal but new printer list", async () => {
   const el = await mount({ send: { by: "print", printer: "office" } });
   await edit(el, "delivery", "email");
   await edit(el, "email", "ana@example.com");
@@ -124,7 +124,6 @@ it("keeps the chosen send and stays quiet when given an equal but new printer li
   await el.updateComplete;
   expect(changes).not.toHaveBeenCalled();
   await fill(el);
-  changes.mockClear();
   expect(el.check()?.send).toEqual({ by: "email", address: "ana@example.com" });
 });
 
