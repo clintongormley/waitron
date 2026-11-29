@@ -321,6 +321,7 @@ describe("links into the painter", () => {
   it("edits a season over the year and sends the changed row without moving the address", async () => {
     const writes: unknown[] = [];
     const el = await mount("/opening-hours/view/year/year/2027", undefined, writes);
+    const refreshed = vi.spyOn(el.api, "rereadWatches");
     const seasonChips = await chips(el);
     const menu = seasonChips.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
       "[data-season=spring] wt-row-actions",
@@ -345,6 +346,7 @@ describe("links into the painter", () => {
       editor!.shadowRoot!.querySelector<HTMLElement>("[data-test=save-seasons]")!,
     );
     await expect.poll(() => el.shadowRoot!.querySelector("seasons-window")).toBeNull();
+    expect(refreshed).toHaveBeenCalledOnce();
     expect(writes).toEqual([
       [
         "/management-api/venue-service/seasons",
@@ -363,6 +365,7 @@ describe("links into the painter", () => {
   it("does not let a delete run before the Calendar has read its impact", async () => {
     const writes: unknown[] = [];
     const el = await mount("/opening-hours/view/year/year/2027", undefined, writes);
+    const refreshed = vi.spyOn(el.api, "rereadWatches");
     const seasonChips = await chips(el);
     const menu = seasonChips.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
       "[data-season=spring] wt-row-actions",
@@ -394,6 +397,7 @@ describe("links into the painter", () => {
     expect(panel!.shadowRoot!.textContent).toContain("for Restaurant and bar, and for Deli");
     await userEvent.click(confirm);
     await expect.poll(() => el.shadowRoot!.querySelector("season-delete-dialog")).toBeNull();
+    expect(refreshed).toHaveBeenCalledOnce();
     expect(writes).toEqual([
       [
         "/management-api/venue-service/seasons",

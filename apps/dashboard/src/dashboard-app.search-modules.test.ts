@@ -2,7 +2,7 @@ import { page, userEvent } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
 import { LiveData, type DashboardRequest } from "@waitron/dashboard-kit";
 import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
-import { leaveCoordinatorFor, type WtInput } from "@waitron/ui";
+import { leaveCoordinatorFor, navigationGuardFor, type WtInput } from "@waitron/ui";
 import type { DashboardApi } from "./api/client.js";
 import type { DashboardApp } from "./dashboard-app.js";
 import { cleanupWidgets, mountWidget, expectNoA11yViolations } from "./widgets/test-helpers.js";
@@ -536,6 +536,9 @@ it.each(["sidebar", "Back"])(
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-opening-hours]")!,
     );
     await expect.poll(() => calendarChips(el)?.seasons.map(({ name }) => name)).toEqual(["Spring"]);
+    if (way === "Back")
+      await navigationGuardFor(window)!.write("/opening-hours/view/year/year/2027");
+    const editingPath = location.pathname;
     const menu = calendarChips(el)!.shadowRoot!.querySelector("wt-row-actions")!;
     await menu.updateComplete;
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
@@ -555,15 +558,15 @@ it.each(["sidebar", "Back"])(
     await expect.poll(() => question.open).toBe(true);
     await userEvent.click(question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!);
     await expect.poll(() => question.open).toBe(false);
-    expect(location.pathname).toBe("/opening-hours");
+    expect(location.pathname).toBe(editingPath);
     expect(input.value).toBe("Late spring");
     leave();
     await expect.poll(() => question.open).toBe(true);
     await userEvent.click(
       question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!,
     );
-    await expect.poll(() => location.pathname).toBe("/periods");
-    expect(editor()).toBeFalsy();
+    await expect.poll(() => location.pathname).toBe(way === "Back" ? "/opening-hours" : "/periods");
+    await expect.poll(editor).toBeFalsy();
     expect(leaveCoordinatorFor(el)!.isDirty()).toBe(false);
   },
 );

@@ -503,21 +503,21 @@ it.each([
   });
 });
 
-it("takes a new season's initial hours from its saved source and shortens that source's range", () => {
+it("takes a new season's hours from its source and measures the moved days across New Year", () => {
   const saved = draftOf(year);
-  const draft = withRow(addRow(saved), "new-1", { month: "07", day: "1", name: "Feria" });
+  const draft = withRow(addRow(saved), "new-1", { month: "12", day: "15", name: "Feria" });
   expect(seasonPreview(draft.rows.at(-1)!, draft, saved)).toEqual({
-    start: "07-01",
-    end: "08-31",
-    next: "Autumn",
-    source: "Summer",
+    start: "12-15",
+    end: "02-28",
+    next: "Spring",
+    source: "Winter",
     neighbours: [
       {
-        name: "Summer",
-        oldEnd: "08-31",
-        newEnd: "06-30",
-        from: "07-01",
-        to: "08-31",
+        name: "Winter",
+        oldEnd: "02-28",
+        newEnd: "12-14",
+        from: "12-15",
+        to: "02-28",
         owner: "Feria",
         longer: false,
       },

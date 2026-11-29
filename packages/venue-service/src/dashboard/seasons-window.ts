@@ -400,7 +400,7 @@ export class SeasonsWindow extends LitElement {
                   : change.from.slice(0, 2) === change.to.slice(0, 2)
                     ? `${Number(change.from.slice(3))}–${formatEnd(change.to)}`
                     : `${formatMonthDay(change.from)} – ${formatEnd(change.to)}`,
-              owner: change.owner,
+              owner: change.owner.trim() || name,
             })}
           </p>`,
       )}

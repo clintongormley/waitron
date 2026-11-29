@@ -5475,11 +5475,12 @@ describe("dashboard URL navigation", () => {
     ["manager", ["venue.configure"], ["venue-service"], "/prep-stations/view/stations"],
     ["supervisor", ["venue.view"], ["venue-service"], "/overview"],
     ["manager", [], [], "/overview"],
+    ["manager", [], [], "/overview", "/seasons"],
   ] as const)(
-    "replaces a retired printing bookmark with a permitted destination (%s, %s)",
-    async (role, permissions, modules, destination) => {
+    "replaces a retired bookmark with a permitted destination (%s, %s)",
+    async (role, permissions, modules, destination, bookmark = "/printing-rules") => {
       history.replaceState(null, "", "/staff");
-      history.pushState(null, "", "/printing-rules");
+      history.pushState(null, "", bookmark);
       const push = vi.spyOn(history, "pushState");
       onTestFinished(() => push.mockRestore());
       const { el } = await mountWidget<DashboardApp>("dashboard-app", {
@@ -5512,7 +5513,7 @@ describe("dashboard URL navigation", () => {
       await flush(el);
       await expect.poll(() => location.pathname).toBe(destination);
       expect(push).not.toHaveBeenCalled();
-      expect(navItem(el, "printing-rules")).toBeNull();
+      expect(navItem(el, bookmark.slice(1))).toBeNull();
       expect(el.shadowRoot!.querySelector("dashboard-printing-rules-screen")).toBeNull();
       const back = new Promise<void>((resolve) =>
         window.addEventListener("popstate", () => resolve(), { once: true }),
