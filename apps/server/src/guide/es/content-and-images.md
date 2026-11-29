@@ -209,8 +209,8 @@ muestra el recorte cuadrado. El visor de foto completa muestra la imagen actual 
 foto; todavía no ha guardado nada. Escape o un clic fuera de Ajustar encuadre descartan solo los
 cambios que no has aceptado con Listo. Elige **Guardar** en Editar foto para conservar a la vez los
 nombres y el encuadre, o Cancelar para descartar el borrador de la ventana. En la pestaña
-**Carta para clientes** de la carta, elige **Pequeñas** o **Grandes** en **Fotos**. Comprueba el
-recorte cuadrado en la lista y el recorte 4:3 en la página del plato.
+**Carta para clientes** de la carta, elige **Pequeñas** o **Grandes** en **Fotos**. En la vista
+previa, comprueba el recorte cuadrado en la lista y el recorte 4:3 en la página del plato.
 
 Elige **Reemplazar foto** para seleccionar otro archivo JPEG, PNG o WebP. Su nombre de archivo
 aparece en la ventana, y todos los nombres traducidos se quedan como los dejaste. Al reemplazarla se
