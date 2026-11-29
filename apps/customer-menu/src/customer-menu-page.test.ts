@@ -287,11 +287,145 @@ describe("Customer menu page", () => {
     expect.soft(getComputedStyle(image).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
   });
 
+  it.each([
+    { width: 390, size: "small", listWidth: 60, detailWidth: (160 * 4) / 3 },
+    { width: 390, size: "large", listWidth: 94, detailWidth: 390 },
+    { width: 1440, size: "small", listWidth: 60, detailWidth: (160 * 4) / 3 },
+    { width: 1440, size: "large", listWidth: 240, detailWidth: (320 * 4) / 3 },
+  ] as const)(
+    "shows a square list photo and the whole $size dish photo at $width px",
+    async ({ width, size, listWidth, detailWidth }) => {
+      await page.viewport(width, 900);
+      const { menu } = published();
+      const section = menu.members[1]!;
+      if (section.kind !== "section" || section.members[0]?.kind !== "product") {
+        throw new Error("Missing photographed dish");
+      }
+      const photographed = section.members[0];
+      photographed.name = "Galician-style octopus with smoked paprika";
+      photographed.price = { min: "16.50", max: "28.50" };
+      const { customer } = await openMenu(menu, "light", true);
+      customer.photos = size;
+      customer.photoSource = (_, use) =>
+        use === "detail"
+          ? "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='1200'%20height='900'/%3E"
+          : "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='480'%20height='480'/%3E";
+      await customer.updateComplete;
+      const dishes = customer.shadowRoot!.querySelectorAll(".dish");
+      const [pepper, bread] = dishes;
+      const list = pepper!.querySelector("img")!.getBoundingClientRect();
+      const heading = pepper!.querySelector(".dish-heading")!.getBoundingClientRect();
+      expect.soft(list.width).toBeCloseTo(listWidth, 0);
+      expect.soft(list.height).toBeCloseTo(list.width, 0);
+      if (width === 1440 && size === "large") {
+        expect.soft(heading.width).toBeCloseTo(pepper!.getBoundingClientRect().width, 0);
+        expect
+          .soft(heading.top)
+          .toBeCloseTo(bread!.querySelector(".dish-heading")!.getBoundingClientRect().top, 0);
+        expect.soft(heading.top).toBeGreaterThan(list.bottom);
+        const price = pepper!.querySelector(".price")!.getBoundingClientRect();
+        expect.soft(price.right).toBeCloseTo(list.right, 0);
+        expect.soft(price.top).toBeLessThan(heading.top + 8);
+      } else {
+        expect.soft(list.left).toBeGreaterThan(heading.right);
+        expect.soft(list.top).toBeCloseTo(heading.top, 0);
+        if (width === 1440) {
+          expect
+            .soft(heading.top)
+            .toBeCloseTo(bread!.querySelector(".dish-heading")!.getBoundingClientRect().top, 0);
+          const name = pepper!.querySelector(".dish-name")!.getBoundingClientRect();
+          const description = pepper!.querySelector(".description")!.getBoundingClientRect();
+          const price = pepper!.querySelector(".price")!.getBoundingClientRect();
+          expect.soft(description.top).toBeGreaterThanOrEqual(name.bottom);
+          expect.soft(price.top).toBeGreaterThanOrEqual(description.bottom);
+          expect.soft(price.left).toBeCloseTo(name.left, 0);
+        }
+      }
+      const dish = page.getByRole("button", { name: photographed.name, exact: true });
+      await dish.click();
+      const photo = customer.shadowRoot!.querySelector<HTMLImageElement>(".detail-lead img")!;
+      await photo.decode();
+      const detail = photo.getBoundingClientRect();
+      const back = page.getByRole("button", { name: "Back to menu" });
+      const pill = back.element().getBoundingClientRect();
+      expect.soft(detail.width).toBeCloseTo(detailWidth, 0);
+      expect.soft(detail.height).toBeCloseTo((detail.width * 3) / 4, 0);
+      expect.soft(pill.left).toBeGreaterThanOrEqual(detail.left);
+      expect.soft(pill.right).toBeLessThanOrEqual(detail.right);
+      if (size === "small") {
+        expect.soft(pill.bottom).toBeLessThan(detail.top);
+        if (width === 390) {
+          const title = page.getByRole("heading", { name: photographed.name }).element();
+          expect.soft(detail.left).toBeCloseTo(title.getBoundingClientRect().left, 0);
+        }
+        expect.soft(parseFloat(getComputedStyle(photo).borderTopLeftRadius)).toBeGreaterThan(0);
+      } else {
+        expect.soft(pill.top).toBeGreaterThan(detail.top);
+        expect.soft(pill.bottom).toBeLessThan(detail.bottom);
+      }
+      await back.click();
+      await expect.element(dish).toBeVisible();
+    },
+  );
+
+  it("keeps space for the wide preview's dish photo before its size is known", async () => {
+    await page.viewport(1440, 900);
+    const { customer } = await openMenu(published().menu);
+    const path = "/delayed-dish-photo.webp";
+    customer.photoSource = (_, use) => (use === "detail" ? path : photo);
+    const session = cdp();
+    await session.send("Fetch.enable", { patterns: [{ urlPattern: `*${path}` }] });
+    try {
+      await page.getByRole("button", { name: "Roast pepper", exact: true }).click();
+      const image = customer.shadowRoot!.querySelector<HTMLImageElement>(".detail-lead img")!;
+      expect(image.complete).toBe(false);
+      const bounds = image.getBoundingClientRect();
+      expect.soft(bounds.width).toBeCloseTo((320 * 4) / 3, 0);
+      expect.soft(bounds.height).toBeCloseTo(320, 0);
+      const style = getComputedStyle(image);
+      expect.soft(parseFloat(style.borderBottomLeftRadius)).toBeGreaterThan(0);
+      expect.soft(style.borderBottomRightRadius).toBe(style.borderBottomLeftRadius);
+    } finally {
+      await session.send("Fetch.disable");
+    }
+  });
+
+  it("keeps normal row spacing when a desktop Large row has no photos", async () => {
+    await page.viewport(1440, 900);
+    const { menu } = published();
+    const section = menu.members[1]!;
+    if (section.kind !== "section") throw new Error("Expected a menu section");
+    section.members.push(
+      ...["Salad", "Rice", "Beans", "Olives"].map((name) => ({ ...section.members[1]!, name })),
+    );
+    const { customer } = await openMenu(menu, "light", true);
+    const dishes = customer.shadowRoot!.querySelectorAll(".dish");
+    const rowGap = () =>
+      dishes[3]!.querySelector(".dish-heading")!.getBoundingClientRect().top -
+      dishes[2]!.getBoundingClientRect().bottom;
+    const withPhotos = rowGap();
+    customer.photos = "none";
+    await customer.updateComplete;
+    expect(withPhotos).toBeCloseTo(rowGap(), 0);
+  });
+
+  it("shows the declared-allergen notice below a divider on a dish without a photo", async () => {
+    const { customer } = await openMenu(published().menu);
+    await page.getByRole("button", { name: "House bread", exact: true }).click();
+    const notice = customer.shadowRoot!.querySelector(".detail p:last-child")!;
+    expect
+      .soft(notice.textContent?.trim())
+      .toBe(
+        "Icons show declared allergens. No icon does not mean allergen-free. Tell staff about allergies.",
+      );
+    expect(parseFloat(getComputedStyle(notice).borderBlockStartWidth)).toBeGreaterThan(0);
+  });
+
   it("keeps the wide standalone dish photo at its original size inside the menu column", async () => {
     await page.viewport(1440, 900);
     const { customer } = await openMenu(published().menu, "light", true);
     customer.photoSource = () =>
-      "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='240'%20height='120'/%3E";
+      "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='240'%20height='180'/%3E";
     await page.getByRole("button", { name: "Roast pepper", exact: true }).click();
     const heading = page.getByRole("heading", { level: 1, name: "Roast pepper", exact: true });
     await expect.element(heading).toBeVisible();

@@ -204,7 +204,9 @@ viewer shows the complete current picture.
 **Reset** returns to the centre at 100% zoom. **Done** brings your framing back to Edit photo;
 it has not saved anything yet. Escape or a click outside Adjust framing discards only the changes
 you have not accepted with Done. Choose **Save** in Edit photo to keep the names and framing
-together, or Cancel to discard the outer draft.
+together, or Cancel to discard the outer draft. In the menu's **Customer menu** tab, set
+**Photos** to **Small** or **Large**. In the preview, check the square crop in the list and
+the 4:3 crop on the dish page.
 
 Choose **Replace photo** to select another JPEG, PNG or WebP file. Its file name appears in the
 window, while every translated name stays as you left it. Replacement resets the framing because

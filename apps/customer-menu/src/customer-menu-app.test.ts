@@ -14,7 +14,10 @@ import { mountCustomerMenu } from "./main.js";
 import "./main.css";
 
 const image = `${"a".repeat(64)}.webp`;
-const photoUrl = "/_customer-menu/photos/roast-pepper.webp";
+const dishPhotos = {
+  list: "/_customer-menu/photos/roast-pepper-square.webp",
+  detail: "/_customer-menu/photos/roast-pepper-detail.webp",
+};
 const menu: PublicGuestMenu = {
   name: "Lunch for guests",
   language: "en",
@@ -37,7 +40,7 @@ const menu: PublicGuestMenu = {
 
 function openMenu(
   photos: CustomerMenuPhotoSize,
-  photoUrls: Record<string, string>,
+  photoUrls: Record<string, typeof dishPhotos>,
   published = menu,
   appearance?: unknown,
   logoUrl?: string,
@@ -91,26 +94,25 @@ it("reads the published snapshot into the page's main heading and language links
   expect(document.title).toBe("Lunch for guests");
 });
 
-it("uses a prepared photo URL from the snapshot", async () => {
-  const main = openMenu("small", { [image]: photoUrl });
-  await expect
-    .poll(() => main.firstElementChild?.shadowRoot?.querySelector("img")?.getAttribute("src"))
-    .toBe(photoUrl);
-});
-
-it("reads the logo URL separately from the same image's dish URL", async () => {
+it("uses the separate snapshot URLs for the dish list, detail and logo", async () => {
   const logoUrl = "/_customer-menu/photos/brand.webp";
   const appearance = prepareMenuAppearance(WAITRON_DEFAULTS, { logoImage: image });
-  const main = openMenu("small", { [image]: photoUrl }, menu, appearance, logoUrl);
+  const main = openMenu("small", { [image]: dishPhotos }, menu, appearance, logoUrl);
   const customer = main.querySelector("customer-menu-page")!;
   await customer.updateComplete;
   expect(customer.shadowRoot!.querySelector("header img")?.getAttribute("src")).toBe(logoUrl);
-  expect(customer.shadowRoot!.querySelector(".dish img")?.getAttribute("src")).toBe(photoUrl);
+  expect(customer.shadowRoot!.querySelector(".dish img")?.getAttribute("src")).toBe(
+    dishPhotos.list,
+  );
+  await page.getByRole("button", { name: "Roast pepper", exact: true }).click();
+  expect(customer.shadowRoot!.querySelector(".detail img")?.getAttribute("src")).toBe(
+    dishPhotos.detail,
+  );
 });
 
 it.each([
   { photos: "large", photoUrls: {}, name: "the snapshot has no URL" },
-  { photos: "none", photoUrls: { [image]: photoUrl }, name: "Photos is None" },
+  { photos: "none", photoUrls: { [image]: dishPhotos }, name: "Photos is None" },
 ] as const)("omits the photo when $name", async ({ photos, photoUrls }) => {
   const main = openMenu(photos, photoUrls);
   await expect.element(page.getByRole("button", { name: "Roast pepper" })).toBeVisible();

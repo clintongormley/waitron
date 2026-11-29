@@ -22,7 +22,7 @@ export async function renderRendition(
       shape === "square"
         ? { width: 480, height: 480 }
         : shape === "till"
-          ? { width: 480, height: 360 }
+          ? { width: 1200, height: 900 }
           : {
               width: Math.max(1, Math.round(STORED_LONG_EDGE * Math.min(1, ratio))),
               height: Math.max(1, Math.round(STORED_LONG_EDGE * Math.min(1, 1 / ratio))),

@@ -237,7 +237,7 @@ describe("the customer menu Online preview", () => {
     await expect
       .element(
         page.getByText(
-          "Icons show declared allergens. No icon does not mean allergen-free. Ask staff about allergens.",
+          "Icons show declared allergens. No icon does not mean allergen-free. Tell staff about allergies.",
           { exact: true },
         ),
       )
@@ -268,16 +268,17 @@ describe("the customer menu Online preview", () => {
     const bread = page.getByText("House bread", { exact: true }).element();
     expect(bread.getBoundingClientRect().left).toBeGreaterThan(pepper.getBoundingClientRect().left);
     const dish = pepper.closest(".dish")!;
+    const photo = dish.querySelector("img")!;
     const priceLabel = dish.querySelector(".price")!;
     expect(getComputedStyle(priceLabel).fontSize).toBe(getComputedStyle(pepper).fontSize);
     const price = document.createRange();
     price.selectNodeContents(priceLabel);
-    const photo = dish.querySelector("img")!;
     const dishPriceBox = price.getBoundingClientRect();
     const nameBox = pepper.getBoundingClientRect();
     expect(dishPriceBox.top).toBeLessThan(nameBox.bottom);
     expect(dishPriceBox.left).toBeGreaterThan(nameBox.right);
-    expect(dishPriceBox.right).toBeCloseTo(photo.getBoundingClientRect().right, 0);
+    expect.soft(bread.getBoundingClientRect().top).toBeCloseTo(nameBox.top, 0);
+    expect.soft(dishPriceBox.right).toBeCloseTo(photo.getBoundingClientRect().right, 0);
     await page.getByRole("radio", { name: "Phone" }).click();
     await vi.waitFor(() => {
       expect(bread.getBoundingClientRect().left).toBe(pepper.getBoundingClientRect().left);
@@ -640,30 +641,40 @@ describe("the customer menu Online preview", () => {
     await expect.element(page.getByRole("heading", { name: "Late lunch" })).not.toBeInTheDocument();
   });
 
-  it("shows the current crop and replacement behind a published photo reference", async () => {
-    const cropped = "/media/current-crop.webp";
-    const network = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+  it("uses the current square, detail and logo recipes behind a published photo reference", async () => {
+    const square = "/media/replacement-square.webp";
+    const detail = "/media/replacement-detail.webp";
+    const logo = "/media/replacement-logo.webp";
+    const network = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
       Response.json({
         images: {
           [photoReference]: {
             id: "photo",
             revision: 2,
             source: "/media/replacement.webp",
-            square: "/media/square-crop.webp",
-            till: "/media/till-crop.webp",
-            display: cropped,
+            square,
+            till: detail,
+            display: logo,
           },
         },
       }),
     );
     try {
-      const { el } = await open(() => Response.json(published()));
-      await expect.element(page.getByRole("heading", { name: "Lunch for guests" })).toBeVisible();
-      await vi.waitFor(() =>
-        expect(customerPage(el)?.shadowRoot?.querySelector("img")?.getAttribute("src")).toBe(
-          cropped,
-        ),
+      const { el } = await open(() =>
+        Response.json({ ...published(), appearance: { logoImage: photoReference } }),
       );
+      const image = (selector: string) =>
+        customerPage(el)?.shadowRoot?.querySelector(selector)?.getAttribute("src");
+      for (const size of ["Large", "Small"]) {
+        await page.getByRole("radio", { name: size, exact: true }).click();
+        await vi.waitFor(() => {
+          expect(image("header img")).toBe(logo);
+          expect(image(".dish img")).toBe(square);
+        });
+        await page.getByRole("button", { name: "Roast pepper", exact: true }).click();
+        await vi.waitFor(() => expect(image(".detail img")).toBe(detail));
+        await page.getByRole("button", { name: "Back to menu" }).click();
+      }
     } finally {
       network.mockRestore();
     }

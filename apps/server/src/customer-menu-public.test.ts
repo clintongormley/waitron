@@ -123,8 +123,8 @@ it("serves only the chosen logo with dish photos off, then withdraws it", async 
   expect((await ask(app, logoUrl)).status).toBe(404);
 });
 
-it("keeps a small dish photo square when the same image is the menu logo", async () => {
-  const { photo, view } = await fixture(true, { photos: "small" });
+it("serves separate recipes when a dish photo is also the menu logo", async () => {
+  const { menu, photo, view } = await fixture(true);
   await withTransaction(suite.db, async (tx) => {
     await tx
       .update(customerMenuStyles)
@@ -132,16 +132,22 @@ it("keeps a small dish photo square when the same image is the menu logo", async
       .where(eq(customerMenuStyles.isDefault, true));
   });
   const snapshot = (await view.read()).menus.get("lunch")?.get("en");
-  const dishUrl = snapshot?.photoUrls[photo!.filename];
-  expect(dishUrl).toContain("/square/");
-  expect(snapshot?.logoUrl).toContain("/display/");
+  const dish = snapshot!.photoUrls[photo!.filename]!;
+  const logo = snapshot!.logoUrl!;
+  expect(logo).toContain("/display/");
   const app = createCustomerMenuApp(
     await guestBuild(),
     view,
     async () => true,
     () => {},
   );
-  for (const url of [dishUrl!, snapshot!.logoUrl!]) expect((await ask(app, url)).status).toBe(200);
+  for (const url of [dish.list, dish.detail, logo]) expect((await ask(app, url)).status).toBe(200);
+  await withTransaction(suite.db, (tx) =>
+    saveCustomerMenuOnlineSettings(tx, menu.id, { ...online, photos: "none" }),
+  );
+  expect((await ask(app, dish.list)).status).toBe(404);
+  expect((await ask(app, dish.detail)).status).toBe(404);
+  expect((await ask(app, logo)).status).toBe(200);
 });
 
 it("redraws the published text after a new edition and removes an address switched off", async () => {
@@ -224,7 +230,10 @@ it("renders only the exact public photo recipe and withdraws it when photos are 
   const { menu, photo, view } = await fixture(true);
   const path = `/_customer-menu/photos/v1/${photo!.filename}/square/5000-5000-100.webp`;
   expect((await view.read()).menus.get("lunch")?.get("en")?.photoUrls).toEqual({
-    [photo!.filename]: path,
+    [photo!.filename]: {
+      list: path,
+      detail: `/_customer-menu/photos/v2/${photo!.filename}/till/5000-5000-100.webp`,
+    },
   });
   expect(await view.readPhoto(path.replace("/square/", "/display/"))).toBeNull();
   expect(
@@ -395,18 +404,24 @@ it("refuses even installed assets after the serving gate closes", async () => {
     });
 });
 
-it("finds photos inside sections and serves large photos in the display shape", async () => {
-  const { photo, view } = await fixture(true, { inSection: true, photos: "large" });
-  const path = `/_customer-menu/photos/v1/${photo!.filename}/display/5000-5000-100.webp`;
-  expect((await view.read()).menus.get("lunch")?.get("en")?.photoUrls).toEqual({
-    [photo!.filename]: path,
-  });
-  expect(
-    Buffer.from((await view.readPhoto(path))!)
-      .subarray(8, 12)
-      .toString(),
-  ).toBe("WEBP");
-});
+it.each(["small", "large"] as const)(
+  "serves the framed list and detail photos for a dish inside a section in %s",
+  async (photos) => {
+    const { photo, view } = await fixture(true, { inSection: true, photos });
+    const list = `/_customer-menu/photos/v1/${photo!.filename}/square/5000-5000-100.webp`;
+    const detail = `/_customer-menu/photos/v2/${photo!.filename}/till/5000-5000-100.webp`;
+    expect((await view.read()).menus.get("lunch")?.get("en")?.photoUrls).toEqual({
+      [photo!.filename]: { list, detail },
+    });
+    for (const url of [list, detail]) {
+      expect(
+        Buffer.from((await view.readPhoto(url))!)
+          .subarray(8, 12)
+          .toString(),
+      ).toBe("WEBP");
+    }
+  },
+);
 
 it("builds one view for reads that arrive together", async () => {
   const { view } = await fixture();
