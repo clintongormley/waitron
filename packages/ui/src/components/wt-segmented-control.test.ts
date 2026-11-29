@@ -188,7 +188,7 @@ test("the dark variant fills the selection with the text colour and leaves the d
   expect([selected!.backgroundColor, selected!.color]).toEqual(["rgb(1, 2, 3)", "rgb(4, 5, 6)"]);
 });
 
-test("the dark variant draws its words at the medium size and its choices a border taller than the tap target", async () => {
+test("the dark variant draws its words at the medium size and keeps the tap height", async () => {
   const el = await setup();
   host.style.setProperty("--wt-font-size-sm", "11px");
   host.style.setProperty("--wt-font-size-md", "17px");
@@ -203,9 +203,9 @@ test("the dark variant draws its words at the medium size and its choices a bord
   el.variant = "dark";
   await el.updateComplete;
   expect(sizes()).toEqual([
-    ["17px", "600", 42],
-    ["17px", "600", 42],
-    ["17px", "600", 42],
+    ["17px", "600", 40],
+    ["17px", "600", 40],
+    ["17px", "600", 40],
   ]);
 });
 
