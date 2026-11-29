@@ -58,6 +58,11 @@ export const dishOptionsPanelStyles = [
       --wt-dish-note-height: calc(var(--wt-tap-min) + var(--wt-space-2));
     }
 
+    /* A field the keyboard brings into view stops this far above the foot rather than against it. */
+    .dish-options-panel::part(body) {
+      scroll-padding-block-end: var(--wt-space-3);
+    }
+
     /* An outlined field is --wt-tap-min tall; the frame's note is 52. */
     .dish-options-note {
       display: block;
@@ -138,7 +143,7 @@ export function renderDishOptionsPanel(props: DishOptionsPanelProps) {
     .ariaLabel=${props.heading}
     @wt-close=${props.onClosed}
   >
-    <wt-full-screen-panel .bodyLabel=${props.heading}>
+    <wt-full-screen-panel class="dish-options-panel" .bodyLabel=${props.heading}>
       <section slot="header">
         <wt-top-bar
           .heading=${props.heading}

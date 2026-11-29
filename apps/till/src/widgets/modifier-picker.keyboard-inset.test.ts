@@ -101,3 +101,53 @@ it("the options panel's foot stays above the keyboard while the kitchen note is 
   expect(add.bottom).toBeLessThanOrEqual(500.5);
   expect(field.shadowRoot!.activeElement).toBe(input);
 });
+
+it("leaves a gap between the kitchen note and the foot when the keyboard scrolls it into view", async () => {
+  await page.viewport(390, 844);
+  const labels = Array.from({ length: 12 }, (_, index) => ({
+    id: `label-${index}`,
+    name: `Choice ${index}`,
+    customerName: null,
+    kitchenName: null,
+    available: true,
+  }));
+  const { el, host } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+    product: {
+      ...product,
+      offeredModifiers: [
+        {
+          kind: "options",
+          id: "list",
+          name: "Doneness",
+          customerName: null,
+          kitchenName: null,
+          defaultLabelId: null,
+          labels,
+        },
+      ],
+    },
+  });
+  const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+  await dialog.updateComplete;
+  const field = el.shadowRoot!.querySelector<HTMLElement>('wt-input[data-test="line-note"]')!;
+  const input = field.shadowRoot!.querySelector("input")!;
+  input.focus({ preventScroll: true });
+
+  const viewport = new FakeViewport();
+  stop = watchKeyboardInsets({ visualViewport: viewport, innerHeight: 844 }, host);
+  viewport.height = 500;
+  viewport.dispatchEvent(new Event("resize"));
+
+  const foot = el.shadowRoot!.querySelector<HTMLElement>(".dish-options-foot")!;
+  const probe = document.createElement("div");
+  probe.style.blockSize = "var(--wt-space-3)";
+  el.shadowRoot!.append(probe);
+  const gap = probe.getBoundingClientRect().height;
+  probe.remove();
+  expect(gap).toBeGreaterThan(0);
+  await expect.poll(() => foot.getBoundingClientRect().bottom).toBeLessThanOrEqual(500.5);
+  await expect
+    .poll(() => foot.getBoundingClientRect().top - field.getBoundingClientRect().bottom)
+    .toBeCloseTo(gap, 0);
+  expect(field.shadowRoot!.activeElement).toBe(input);
+});
