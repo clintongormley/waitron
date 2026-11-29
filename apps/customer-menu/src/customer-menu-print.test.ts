@@ -82,6 +82,15 @@ it("places every dish and its price on the same printed sheet, with the heading 
   expect(pages.length).toBeGreaterThan(1);
   expect(pages[0]!.textContent).toContain("Starters");
   expect(pages[0]!.textContent).toContain("Dish 1");
+  for (const page of pages.slice(1)) {
+    expect(page.querySelector("h1")).toBeNull();
+    expect(page.querySelector("h2")?.textContent).toBe("Starters (continued)");
+  }
+  const firstDish = doc.querySelector(".dish")!;
+  const name = firstDish.querySelector("strong")!.parentElement!.getBoundingClientRect();
+  const price = firstDish.querySelector(".price")!.getBoundingClientRect();
+  expect(price.top).toBeGreaterThanOrEqual(name.bottom);
+  expect(price.left + price.width / 2).toBeCloseTo(name.left + name.width / 2, 0);
   expect(
     [...pages[0]!.querySelectorAll("h2, h3")].map(
       (heading) => `${heading.tagName}: ${heading.textContent}`,
@@ -152,6 +161,10 @@ it("keeps a set menu printable when its choices span several sheets", async () =
   expect(pages[0]!.textContent).toMatch(/Two courses.*€18\.00[\s\S]*Starters\s+Soup/);
   const firstMain = pages.find((page) => page.textContent!.includes("Mains"));
   expect(firstMain?.textContent).toMatch(/Mains\s+Fish 1\s*\+€3\.00/);
+  expect([...firstMain!.querySelectorAll("h3")].map((h) => h.textContent)).toContain("Mains");
+  for (const page of pages.slice(1)) {
+    expect(page.textContent).toContain("Two courses (continued)");
+  }
   const lastChoice = [...pages.at(-1)!.querySelectorAll(".set-choice")].at(-1)!;
   expect(lastChoice.textContent).toContain("Fish 30");
   expect(doc.defaultView!.getComputedStyle(lastChoice.closest(".block")!).borderBlockEndStyle).toBe(
@@ -176,8 +189,8 @@ it("waits for real pictures and prints an allergen key on white paper", async ()
     language: "en",
     languages: ["en"],
     members: [
-      { ...pepper, variants: [portion] },
-      { ...pepper, name: "Soup", image: "missing" },
+      pepper,
+      { ...pepper, name: "Soup", image: "missing", variants: [portion] },
       { ...pepper, name: "Cheese", image: null, allergens: null, dietary: [] },
     ],
   };
@@ -207,10 +220,50 @@ it("waits for real pictures and prints an allergen key on white paper", async ()
       /Allergen key[\s\S]*gluten[\s\S]*Milk/,
     );
     expect(doc.querySelector(".sheet")!.textContent).toContain("€8.00/g");
+    const dish = doc.querySelector(".dish")!;
+    const name = dish.querySelector("strong")!.getBoundingClientRect();
+    expect(
+      Math.abs(dish.querySelector("img")!.getBoundingClientRect().top - name.top),
+    ).toBeLessThan(4);
+    expect(dish.querySelector(".price")!.getBoundingClientRect().left).toBeGreaterThan(name.left);
     expect(doc.defaultView!.getComputedStyle(doc.querySelector(".sheet")!).backgroundColor).toBe(
       "rgb(255, 255, 255)",
     );
   }
+});
+
+it("shows distinct declarations and omits a price range when individual prices appear", async () => {
+  const doc = printDocument();
+  await renderPrintMenu(doc, {
+    menu: {
+      name: "Lunch",
+      language: "en",
+      languages: ["en"],
+      members: [
+        {
+          ...pepper,
+          price: { min: "5.00", max: "8.00" },
+          variants: [
+            { ...pepper, name: "Small", price: "5.00", unit: "" },
+            { ...pepper, name: "Large", price: "8.00", unit: "", allergens: { eggs: {} } },
+          ],
+        },
+      ],
+    },
+    defaults: WAITRON_DEFAULTS,
+    preferences: { ...DEFAULT_CUSTOMER_MENU_PRINT, allergens: "words" },
+    defaultLanguage: "en",
+  });
+  const text = doc.querySelector(".dish")!.textContent!;
+  expect(text.match(/Milk/g)).toHaveLength(1);
+  expect(text.match(/Vegetarian/g)).toHaveLength(1);
+  expect(text).toMatch(/Large[^€]*€8\.00[^A-Z]*Eggs/);
+  expect(text.match(/€5\.00/g)).toHaveLength(1);
+  expect(text.match(/€8\.00/g)).toHaveLength(1);
+  const sheet = doc.querySelector(".sheet")!;
+  const css = (element: Element) => doc.defaultView!.getComputedStyle(element);
+  expect(css(sheet).backgroundColor).toBe("rgb(255, 255, 255)");
+  expect(css(sheet.querySelector("h1")!).color).not.toBe(css(sheet.querySelector("strong")!).color);
 });
 
 it.each([false, true])(

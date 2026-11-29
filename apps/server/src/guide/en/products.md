@@ -468,7 +468,8 @@ Open **Customer menu**, then **Print**. Choose the paper, orientation, photos, a
 and page colour. Loose dishes and set menus appear first, followed by the sections in menu order.
 Choose **Save** to keep those settings with the menu.
 
-Choose **Language** above the preview and check the page count. Choose **Print or save as PDF**
+On a phone, switch between **Settings** and **Preview**. Choose **Language** above the preview
+and check the page count. Choose **Print or save as PDF**
 and pick your printer or PDF destination in the browser’s print window.
 
 ## Patch the live menu in an emergency {#patch-live-menu}

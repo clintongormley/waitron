@@ -209,6 +209,21 @@ export const menuOnlineStyles = css`
   wt-segmented-control[name="customer-menu-photos"]::part(button) {
     padding-inline: var(--wt-space-3);
   }
+  .print-settings wt-segmented-control {
+    display: grid;
+    grid-template-columns: 8ch minmax(0, 1fr);
+    align-items: center;
+    gap: var(--wt-space-2);
+  }
+  .print-settings wt-segmented-control::part(label) {
+    margin: 0;
+  }
+  .print-settings wt-segmented-control::part(button) {
+    padding-inline: var(--wt-space-1);
+  }
+  .print-settings wt-segmented-control[name="customer-print-photos"]::part(button) {
+    padding-inline: 0;
+  }
   .online-workspace {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -227,6 +242,15 @@ export const menuOnlineStyles = css`
     .online-workspace:not([data-print])[data-view="preview"] .online-card {
       display: contents;
     }
+    /* The frame needs layout to measure sheets while Settings is visible. */
+    .online-workspace[data-print][data-view="settings"] dashboard-menu-online-preview {
+      position: absolute;
+      visibility: hidden;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: clip;
+    }
+    .online-workspace[data-print][data-view="preview"] .online-settings,
     .online-workspace:not([data-print])[data-view="settings"] dashboard-menu-online-preview,
     .online-workspace:not([data-print])[data-view="preview"]
       .online-settings
@@ -235,7 +259,7 @@ export const menuOnlineStyles = css`
       .online-card
       > :not(.online-availability),
     .online-workspace:not([data-print])[data-view="preview"] .online-unpublished,
-    .online-workspace:not([data-print])[data-view="preview"] + wt-form-actions {
+    .online-workspace[data-view="preview"] + wt-form-actions {
       display: none;
     }
   }
@@ -520,6 +544,7 @@ export class MenuOnlineSave implements ReactiveController {
       @wt-change=${(event: CustomEvent<{ value: "online" | "print" }>) => {
         event.stopPropagation();
         this.mode = event.detail.value;
+        if (this.mode === "print") this.view = "settings";
         this.host.requestUpdate();
       }}
     ></wt-segmented-control>`;
@@ -529,7 +554,7 @@ export class MenuOnlineSave implements ReactiveController {
     return html`<wt-segmented-control
       class="online-view"
       name="customer-menu-view"
-      label=${t("customer_menu.online_panel")}
+      label=${t("customer_menu.view_panel")}
       hide-label
       .options=${[
         { value: "settings", label: t("customer_menu.settings") },

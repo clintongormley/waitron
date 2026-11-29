@@ -19,9 +19,10 @@ const fontUrl = new URL("./assets/menu-noto-sans.woff2", import.meta.url).href;
 const printStyles = `
   @font-face { font-family: "Waitron Menu Noto Sans"; src: url("${fontUrl}") format("woff2"); font-weight: 100 900; }
   body { margin: 0; }
-  main { display: flow-root; font-family: var(--wt-font-family); font-size: 11pt; line-height: 1.35; font-variant-ligatures: none; }
+  main { display: flow-root; font-family: var(--wt-font-family); font-size: calc(11pt * var(--paper-type));
+    line-height: 1.35; font-variant-ligatures: none; }
   .sheet { box-sizing: border-box; inline-size: calc(var(--paper-width) - 2mm);
-    block-size: calc(var(--paper-height) - 15mm); padding: 10mm;
+    block-size: calc(var(--paper-height) - 15mm); padding: 10mm calc(var(--paper-width) * .075);
     color: var(--wt-color-text); background: var(--wt-color-bg);
     display: flex; flex-direction: column; overflow-wrap: anywhere;
     -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -29,30 +30,45 @@ const printStyles = `
   @media print {
     html, body { background: var(--paper-color); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
-  header { display: flex; align-items: center; justify-content: center; gap: 4mm; margin-block-end: 4mm; }
+  header { display: flex; align-items: center; justify-content: center; gap: 4mm; margin-block-end: 4mm; text-align: center; }
   header img { inline-size: 24mm; block-size: 11mm; object-fit: contain; }
-  h1, h2, h3 { font-family: var(--wt-menu-heading-font); color: var(--wt-menu-heading-color, var(--wt-color-text)); margin: 0; }
-  h1 { font-size: 20pt; }
-  h2, h3 { margin-block: 2mm 1mm; text-align: center; }
-  h2 { font-size: 14pt; } h3 { font-size: 12pt; }
-  .column { flex: 1; min-block-size: 0; inline-size: min(100%, 140mm); margin-inline: auto; }
+  header, h1, h2, h3, .supplement {
+    font-family: var(--wt-menu-heading-font);
+    color: var(--wt-menu-heading-color, var(--wt-color-primary-text));
+    font-weight: var(--wt-menu-heading-weight, var(--wt-font-weight-bold));
+  }
+  h1, h2, h3 { margin: 0; font-weight: inherit; }
+  h1 { font-size: calc(24pt * var(--paper-type)); }
+  h2, h3 { margin-block: 2mm 1mm; text-align: center; font-weight: var(--wt-menu-heading-weight, var(--wt-font-weight-bold)); }
+  h2 { font-size: calc(17pt * var(--paper-type)); } h3 { font-size: calc(12pt * var(--paper-type)); }
+  h2.continued, .running { font-size: calc(10pt * var(--paper-type)); }
+  .running { margin-block-end: 2mm; }
+  .column { flex: 1; min-block-size: 0; text-align: center; }
   .block { break-inside: avoid; }
   .dish { padding-block: 2mm; }
   [data-lines] .block[data-dish-end] { border-block-end: .2mm solid var(--wt-menu-dish-line); }
-  .set-choice { padding-inline-start: 4mm; }
-  .entry { display: flex; justify-content: space-between; gap: 3mm; }
-  [data-capitals] .entry strong { text-transform: uppercase; }
+  .dish:has(.photo) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3mm; text-align: start; }
+  .dish:has(.photo) .product-details { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 2mm; }
+  .dish:has(.photo) .product-details > .price { grid-area: 1 / 2; margin: 0; }
+  .dish:has(.photo) .product-details > :is(.description, .choice) { grid-column: 1 / -1; }
+  [data-capitals] .dish strong { text-transform: uppercase; }
   .price { white-space: nowrap; }
-  p, ul { margin: 1mm 0 0; }
-  .photo { display: block; float: inline-end; inline-size: 22mm; block-size: 18mm; object-fit: cover; margin: 2mm 0 0 3mm; }
+  .dish > div > .price { display: block; margin-block-start: 1mm; }
+  p { margin: 1mm 0 0; }
+  .description, .declarations { color: var(--wt-color-text-muted); }
+  .photo { display: block; inline-size: 22mm; block-size: 18mm; object-fit: cover; }
   [data-photos="large"] .photo { inline-size: 38mm; block-size: 28mm; }
-  .dish { display: flow-root; }
-  .declarations { display: flex; flex-wrap: wrap; align-items: center; gap: 1mm 3mm; }
-  .declarations span, .legend-row { display: inline-flex; gap: 1mm; align-items: center; }
+  .choice { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 2mm; }
+  .dish:has(.photo) .choice { justify-content: start; }
+  .declarations { font-size: calc(9pt * var(--paper-type)); }
+  .declarations > span, .legend-row { display: inline-flex; gap: 1mm; align-items: center; }
+  .declarations > span { margin-inline-start: 1.5mm; }
+  .legend-row { margin-inline: 1.5mm; }
   svg { inline-size: 4mm; block-size: 4mm; fill: currentColor; flex: none; }
   @media screen {
-    .sheet { margin: 0 auto 19mm; box-shadow: 0 15mm var(--wt-color-bg); }
-    .sheet:last-child { margin-block-end: 15mm; }
+    .sheet { block-size: var(--paper-height); padding-block-end: 25mm;
+      box-shadow: inset 0 0 0 .2mm var(--wt-color-border); }
+    .sheet + .sheet { margin-block-start: 5mm; }
   }
 `;
 
@@ -88,7 +104,7 @@ function* dishBlocks(members: GuestMember[]) {
     const headings = path
       .slice(first)
       .map(({ name }, index) => ({ name, nested: first + index > 0 }));
-    yield { dish, headings };
+    yield { dish, headings, section: headings.length ? undefined : path.at(-1)?.name };
     previous = path;
   }
 }
@@ -99,18 +115,28 @@ function glyph(key: string, label: string) {
   </svg>`;
 }
 
-function declarations(value: GuestDeclarations, words: Words, icons: boolean, key: Set<string>) {
-  const allergens = allergenLabels(value.allergens, words);
-  if (allergens.length === 0 && value.dietary.length === 0) return nothing;
-  return html`<p class="declarations" lang=${words.language}>
+function declarationParts(value: GuestDeclarations, words: Words) {
+  return { allergens: allergenLabels(value.allergens, words), dietary: value.dietary };
+}
+
+type Declarations = ReturnType<typeof declarationParts>;
+
+function declarations(
+  { allergens, dietary }: Declarations,
+  words: Words,
+  icons: boolean,
+  key: Set<string>,
+) {
+  if (allergens.length === 0 && dietary.length === 0) return nothing;
+  return html`<span class="declarations" lang=${words.language}>
     ${allergens.map(({ code, label, kinds }) => {
       key.add(code);
       return icons
         ? html`<span>${glyph(`allergen-${code}`, label)}${kinds || nothing}</span>`
         : html`<span>${label}</span>`;
     })}
-    ${value.dietary.map((diet) => html`<span>${words.text[diet]}</span>`)}
-  </p>`;
+    ${dietary.map((diet) => html`<span>${words.text[diet]}</span>`)}
+  </span>`;
 }
 
 function dishContent(
@@ -121,31 +147,22 @@ function dishContent(
 ) {
   const { language } = options.menu;
   const { photos, allergens } = options.preferences;
-  const labels = (value: GuestDeclarations) =>
-    declarations(value, words, allergens === "icons", key);
-  const price =
-    dish.kind === "product" ? dishPrice(dish, language) : formatMoney(dish.price, language);
-  const nameAndPrice = html`<div class="entry">
-    <strong>${dish.name}</strong><span class="price">${price}</span>
-  </div>`;
+  const labels = (value: Declarations) => declarations(value, words, allergens === "icons", key);
   const title = headings.map(({ name, nested }) =>
     nested ? html`<h3>${name}</h3>` : html`<h2>${name}</h2>`,
   );
-  const choiceRow = (choice: GuestChoice, price: string) => html`
-    <div class="entry"><span>${choice.name}</span><span class="price">${price}</span></div>
-    ${labels(choice)}
-  `;
   const amount = (choice: GuestChoice) =>
     formatMoney(choice.price, language) + unitRate(choice.unit);
   if (dish.kind === "set_menu") {
     const courses = dish.lines.flatMap((line) => {
-      const course = html`<p>${courseLabel(line, language)}</p>`;
+      const course = html`<h3>${courseLabel(line, language)}</h3>`;
       if (line.choices.length === 0) return [course];
       return line.choices.map(
         (choice, index) => html`
           ${index === 0 ? course : nothing}
-          <div class="set-choice">
-            ${choiceRow(choice, choice.price === "0.00" ? "" : `+${amount(choice)}`)}
+          <div class="choice set-choice">
+            <span>${choice.name}${labels(declarationParts(choice, words))}</span>
+            ${choice.price === "0.00" ? nothing : html`<span class="price supplement">+${amount(choice)}</span>`}
           </div>
         `,
       );
@@ -153,31 +170,66 @@ function dishContent(
     const [first, ...rest] = courses;
     return [
       html`${title}
-        <div class="dish">${nameAndPrice}</div>
+        <div class="dish">
+          <div>
+            <strong>${dish.name}</strong
+            ><span class="price">${formatMoney(dish.price, language)}</span>
+          </div>
+        </div>
         ${first ?? nothing}`,
       ...rest,
     ];
   }
   const photo =
     dish.image && photos !== "none" ? options.photoSource?.(dish.image, photos) : undefined;
+  const choices = dish.variants.map((choice) => ({ choice, ...declarationParts(choice, words) }));
+  const dishLabels = declarationParts(dish, words);
+  // A declaration beside the name must apply to every offered variant.
+  const common = {
+    allergens: dishLabels.allergens.filter(({ label }) =>
+      choices.every((choice) => choice.allergens.some((item) => item.label === label)),
+    ),
+    dietary: dishLabels.dietary.filter((diet) =>
+      choices.every((choice) => choice.dietary.includes(diet)),
+    ),
+  };
+  const name = html`<span><strong>${dish.name}</strong>${labels(common)}</span>`;
+  const price = choices.length
+    ? nothing
+    : html`<span class="price">${dishPrice(dish, language)}</span>`;
+  const description = dish.description
+    ? html`<p class="description">${dish.description}</p>`
+    : nothing;
   return [
     html`${title}
       <div class="dish">
-        ${nameAndPrice} ${photo ? html`<img class="photo" src=${photo} alt="" />` : nothing}
-        ${dish.description ? html`<p>${dish.description}</p>` : nothing} ${labels(dish)}
-        ${
-          dish.variants.length
-            ? html`<ul>
-                ${dish.variants.map((choice) => html`<li>${choiceRow(choice, amount(choice))}</li>`)}
-              </ul>`
-            : nothing
-        }
+        <div class="product-details">
+          ${name} ${description} ${price}
+          ${choices.map(
+            ({ choice, allergens, dietary }) =>
+              html` <div class="choice">
+                <span>${choice.name}</span><span class="price">${amount(choice)}</span>
+                ${labels({
+                  allergens: allergens.filter(
+                    ({ label }) => !common.allergens.some((item) => item.label === label),
+                  ),
+                  dietary: dietary.filter((diet) => !common.dietary.includes(diet)),
+                })}
+              </div>`,
+          )}
+        </div>
+        ${photo ? html`<img class="photo" src=${photo} alt="" />` : nothing}
       </div>`,
   ];
 }
 
 function printAppearance({ defaults, appearance, preferences }: PrintMenuOptions) {
-  if (preferences.pageColor === "style") return prepareMenuAppearance(defaults, appearance ?? {})!;
+  if (preferences.pageColor === "style") {
+    return prepareMenuAppearance(defaults, {
+      ...appearance,
+      pageColor: appearance?.pageColor ?? "#ffffff",
+    })!;
+  }
   const onWhite = (color?: string) =>
     color && contrastRatio(color, "#ffffff") >= 4.5 ? color : undefined;
   return prepareMenuAppearance(defaults, {
@@ -209,6 +261,7 @@ export async function renderPrintMenu(
   style.textContent = `@page { size: ${width}mm ${height}mm; margin: 0; } ${printStyles}`;
   root.style.setProperty("--paper-width", `${width}mm`);
   root.style.setProperty("--paper-height", `${height}mm`);
+  root.style.setProperty("--paper-type", String(Math.min(1.28, Math.max(0.92, width / 210))));
   for (const [name, value] of Object.entries(tokens)) root.style.setProperty(name, value);
   root.toggleAttribute("data-capitals", uppercaseNames === true);
   root.toggleAttribute("data-lines", dishLines === true);
@@ -225,18 +278,26 @@ export async function renderPrintMenu(
     page.className = "sheet";
     const column = doc.createElement("div");
     column.className = "column";
-    page.append(header.cloneNode(true), column);
+    const title = header.cloneNode(true) as HTMLElement;
+    if (root.childElementCount) {
+      title.className = "running";
+      title.textContent = menu.name;
+    }
+    page.append(title, column);
     root.append(page);
     return column;
   }
   const words = guestMenuWords(menu.language, options.defaultLanguage);
   const key = new Set<string>();
+  const continuation = new Map<HTMLElement, string>();
   const blocks: HTMLElement[] = [...dishBlocks(menu.members)].flatMap((item) =>
     dishContent(item, options, words, key).map((content, index, parts) => {
       const block = doc.createElement("div");
       block.className = "block";
       block.toggleAttribute("data-dish-end", index === parts.length - 1);
       render(content, block);
+      const name = index === 0 ? item.section : item.dish.name;
+      if (name) continuation.set(block, name);
       return block;
     }),
   );
@@ -275,6 +336,13 @@ export async function renderPrintMenu(
     if (block.getBoundingClientRect().bottom <= column.getBoundingClientRect().bottom) continue;
     if (column.childElementCount === 1) return null;
     column = addSheet();
+    const name = continuation.get(block);
+    if (name) {
+      const heading = doc.createElement("h2");
+      heading.className = "continued";
+      heading.textContent = `${name} (${words.text.continued})`;
+      column.append(heading);
+    }
     column.append(block);
     if (block.getBoundingClientRect().bottom > column.getBoundingClientRect().bottom) return null;
   }

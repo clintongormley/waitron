@@ -508,7 +508,8 @@ Abre **Carta para clientes** y elige **Impresión**. Elige el papel, la orientac
 los alérgenos y el color de la página. Los platos sueltos y los menús aparecen primero, seguidos
 por las secciones en el orden de la carta. Pulsa **Guardar** para conservar los ajustes.
 
-Elige el **Idioma** encima de la vista previa y comprueba el número de páginas. Pulsa
+En el móvil, cambia entre **Ajustes** y **Vista previa**. Elige el **Idioma** encima de la vista
+previa y comprueba el número de páginas. Pulsa
 **Imprimir o guardar como PDF** y elige la impresora o el destino del PDF en la ventana del navegador.
 
 ## Corrige la carta publicada en una emergencia {#patch-live-menu}

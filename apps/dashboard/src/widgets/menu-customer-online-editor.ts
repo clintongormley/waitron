@@ -72,7 +72,7 @@ export function renderCustomerOnlineEditor({
         ></dashboard-menu-customer-style-dialog>`,
       )}
     </div>
-    ${online.mode === "online" ? online.viewControl() : null}
+    ${online.viewControl()}
     <div class="online-workspace" data-view=${online.view} ?data-print=${print !== undefined}>
       ${
         print

@@ -54,8 +54,26 @@ export class MenuOnlinePreview extends LitElement {
         gap: var(--wt-space-3);
         margin-block: var(--menu-preview-space, var(--wt-space-4));
       }
+      .print-tools {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-3);
+        margin-inline-start: auto;
+      }
       wt-combobox {
         inline-size: min(100%, 16ch);
+      }
+      .print-tools wt-combobox {
+        inline-size: 16ch;
+        min-inline-size: 0;
+      }
+      @container (width <= 420px) {
+        .toolbar:has(.print-tools) {
+          display: grid;
+        }
+        .print-tools {
+          margin-inline-start: 0;
+        }
       }
       @container online-editor (inline-size <= 760px) {
         .computer {
@@ -78,6 +96,11 @@ export class MenuOnlinePreview extends LitElement {
         border-radius: var(--wt-radius-md);
         padding: var(--wt-space-3);
       }
+      @container (width > 550px) {
+        .paper-tray {
+          padding: var(--wt-space-5);
+        }
+      }
       .paper-viewport {
         position: relative;
         overflow: clip;
@@ -89,6 +112,8 @@ export class MenuOnlinePreview extends LitElement {
         height: 1px;
         border: 0;
         transform-origin: top left;
+        /* Match the document so that empty space shows the tray in both themes. */
+        color-scheme: only light;
       }
       .phone {
         max-inline-size: 390px;
@@ -232,6 +257,25 @@ export class MenuOnlinePreview extends LitElement {
   }
 
   #toolbar() {
+    const language = html`<wt-combobox
+      name="customer-preview-language"
+      label=${t("content_languages.language")}
+      .value=${this.language}
+      .options=${this.languages.map((value) => ({
+        value,
+        label: contentLanguageDisplayName(
+          value,
+          currentLocale(),
+          installedContentLanguagePresentation(),
+        ),
+      }))}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+        event.stopPropagation();
+        if (event.detail.value === this.language) return;
+        this.language = event.detail.value;
+        void this.reload();
+      }}
+    ></wt-combobox>`;
     return html`<div class="toolbar">
       ${
         this.print
@@ -261,34 +305,18 @@ export class MenuOnlinePreview extends LitElement {
               }}
             ></wt-segmented-control>`
       }
-      <wt-combobox
-        name="customer-preview-language"
-        label=${t("content_languages.language")}
-        .value=${this.language}
-        .options=${this.languages.map((value) => ({
-          value,
-          label: contentLanguageDisplayName(
-            value,
-            currentLocale(),
-            installedContentLanguagePresentation(),
-          ),
-        }))}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          event.stopPropagation();
-          if (event.detail.value === this.language) return;
-          this.language = event.detail.value;
-          void this.reload();
-        }}
-      ></wt-combobox>
       ${
         this.print
-          ? html`<wt-button
-              variant="primary"
-              .disabled=${typeof this.pageCount !== "number"}
-              @click=${() => this.renderRoot.querySelector("iframe")?.contentWindow?.print()}
-              >${t("customer_menu.print_action")}</wt-button
-            >`
-          : nothing
+          ? html`<div class="print-tools">
+              ${language}
+              <wt-button
+                variant="secondary"
+                .disabled=${typeof this.pageCount !== "number"}
+                @click=${() => this.renderRoot.querySelector("iframe")?.contentWindow?.print()}
+                >${t("customer_menu.print_action")}</wt-button
+              >
+            </div>`
+          : language
       }
     </div>`;
   }

@@ -8,10 +8,11 @@ export function renderMenuPrintEditor(
   edit: (change: Partial<CustomerMenuPrintPreferences>) => void,
 ) {
   return html`<div class="online-settings">
-    <div class="online-appearance">
+    <div class="online-appearance print-settings">
       ${Object.entries(CUSTOMER_MENU_PRINT_CHOICES).map(([choice, values]) => {
         const key = choice as keyof typeof CUSTOMER_MENU_PRINT_CHOICES;
         return html`<wt-segmented-control
+          equal-width
           name=${`customer-print-${key}`}
           label=${t(`customer_menu.print_${key}`)}
           .options=${values.map((value) => ({
