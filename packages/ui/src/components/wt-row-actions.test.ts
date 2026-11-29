@@ -973,6 +973,25 @@ describe("opens-below", () => {
     }
   });
 
+  it("docks a fit-trigger menu across the whole window", async () => {
+    const { el, trigger, popup } = await mountActions();
+    el.fitTrigger = true;
+    await el.updateComplete;
+    await userEvent.click(trigger);
+    expect(popup.getBoundingClientRect().width).toBeCloseTo(
+      trigger.getBoundingClientRect().width,
+      1,
+    );
+    el.setAttribute("bottom-sheet", "");
+    const sheet = popup.querySelector<HTMLElement>(".actions")!;
+    await vi.waitFor(() => {
+      expect(popup.getBoundingClientRect().width).toBe(innerWidth);
+      expect(sheet.getBoundingClientRect().left).toBe(0);
+      expect(sheet.getBoundingClientRect().right).toBe(innerWidth);
+    });
+    expect(popup.style.width).toBe("");
+  });
+
   it("dismisses a bottom sheet without tapping the covered control", async () => {
     const el = await mount(
       '<wt-row-actions label="Actions" bottom-sheet><button>Edit</button></wt-row-actions>',
@@ -1471,7 +1490,7 @@ describe("fit-trigger and --wt-row-actions-offset", () => {
     async (opensBelow) => {
       const { el, trigger, popup } = await sizedTrigger(200, "Bar", "");
       el.opensBelow = opensBelow;
-      el.style.setProperty("--wt-row-actions-offset", "8px");
+      el.style.setProperty("--wt-row-actions-offset", "var(--wt-space-2)");
       await el.updateComplete;
       el.show();
       expect(popup.getBoundingClientRect().top).toBeCloseTo(

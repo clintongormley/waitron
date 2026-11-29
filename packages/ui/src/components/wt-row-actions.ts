@@ -275,7 +275,7 @@ export class WtRowActions extends LitElement {
   /** Opens the popup under the trigger and scrolls what does not fit, rather than moving it up over
    * the trigger, where a second tap would land on an action. */
   @property({ type: Boolean, attribute: "opens-below" }) opensBelow = false;
-  /** Makes the anchored popup exactly as wide as its trigger. */
+  /** Makes the anchored popup as wide as its trigger, within the usual maximum width. */
   @property({ type: Boolean, attribute: "fit-trigger", reflect: true }) fitTrigger = false;
   @property({ type: Boolean, attribute: "bottom-sheet", reflect: true }) bottomSheet = false;
   @property({ attribute: "sheet-variant", reflect: true }) sheetVariant: "menu" | "" = "";
@@ -400,6 +400,7 @@ export class WtRowActions extends LitElement {
       style.removeProperty("top");
       style.removeProperty("left");
       style.removeProperty("max-height");
+      style.removeProperty("width");
       return;
     }
     const trigger = this.trigger.getBoundingClientRect();
