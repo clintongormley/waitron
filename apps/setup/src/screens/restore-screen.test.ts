@@ -26,6 +26,7 @@ import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
 import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-reader.js";
 import type { KeptRestoreRequest, RestoreRequestDetail } from "../events.js";
 import type { SetupRecoveryCopy } from "./recovery-copy.js";
+import type { SetupRecoveryAllocation } from "./recovery-allocation.js";
 import { SetupRestoreScreen } from "./restore-screen.js";
 
 beforeEach(() => {
@@ -928,6 +929,32 @@ describe("SetupRestoreScreen environment from Review backup", () => {
     >("wt-form-actions")!;
     await actions.updateComplete;
     expect(actions.error).toBe(bottom);
+  });
+
+  it.each([
+    { code: "setup.request_invalid", params: { field: "file" } },
+    { code: "restore.drive_file_unreadable", params: {} },
+  ])("a drive file %o refused while the box copies it shows under the list", async (refusal) => {
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    await fill(el, { file: true, masterKey: true, acknowledge: true });
+    await reviewBackup(el);
+    const copy = q<SetupRecoveryCopy>(el, "setup-recovery-copy")!;
+    vi.spyOn(copy.api, "stageRecovery").mockRejectedValue(refusal);
+    const allocation = copy.shadowRoot!.querySelector<SetupRecoveryAllocation>(
+      "setup-recovery-allocation",
+    )!;
+    const { binding } = REVIEWED_CREDENTIALS.recoveryOperation;
+    await expect(
+      allocation.prepare!({
+        binding: { ...binding, eventId: "staged-event" },
+        context: { selectedSourceId: binding.sourceId, oldBoxGone: false, soleRecovery: true },
+        nodeRecoverySecret: KEY,
+        proposal: { action: "clock-challenge" },
+      }),
+    ).rejects.toBe(refusal);
+    await el.updateComplete;
+    expect(filePicker(el).error).toBe("Check the backup file.");
+    expect(fieldMessages(el)).toEqual(["Check the backup file."]);
   });
 
   it("leaves the environment alone when Review is refused for another reason", async () => {

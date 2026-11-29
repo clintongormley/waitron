@@ -113,6 +113,10 @@ export class SetupRecoveryCopy extends LitElement {
     const current = this.#previewCurrent;
     if (!current?.()) throw new Error("Selected recovery copy changed");
     if (this.error === "interrupted") this.error = undefined;
+    else if (this.error === "file" || this.error === "unreadable") {
+      this.error = undefined;
+      this.#notifyRefusal();
+    }
     try {
       return await this.#stageAndPrepare(request, current);
     } catch (cause) {
@@ -120,6 +124,13 @@ export class SetupRecoveryCopy extends LitElement {
         this.#endIfSetupConflict(cause);
         const error = cause as ApiError | undefined;
         if (error?.code === "restore.upload_interrupted") this.error = "interrupted";
+        else if (
+          error?.code === "restore.drive_file_unreadable" ||
+          error?.params?.field === "file"
+        ) {
+          this.error = error.code === "restore.drive_file_unreadable" ? "unreadable" : "file";
+          this.#notifyRefusal(error);
+        }
         // A named refusal without a backup key number asks for the copy's current master key.
         if (this.cloudPointId === undefined && request.nodeRecoverySecret === this.masterKey) {
           const keyName = refusedKeyName(error);

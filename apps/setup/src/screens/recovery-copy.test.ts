@@ -396,6 +396,32 @@ it("Edit these details from the restore page goes back to choosing the backup an
   expect(el.shadowRoot!.querySelector("[data-test=preview]")).not.toBeNull();
   expect(calls).toHaveLength(sent);
 });
+it.each([
+  [{ code: "setup.request_invalid", params: { field: "file" } }, "restore.preview_file_error"],
+  [{ code: "restore.drive_file_unreadable", params: {} }, "shell.restore.drive_file_unreadable"],
+] as const)(
+  "names the file for a drive file %o refused while it is copied, and clears it on retry",
+  async ({ code, params }, words) => {
+    const { el, prepare } = await mounted((attempt) =>
+      attempt === 0 ? refusedStaged(code, params) : undefined,
+    );
+    const fields: unknown[] = [];
+    el.addEventListener("preview-refusal", (event) =>
+      fields.push((event as CustomEvent<{ field?: string }>).detail.field),
+    );
+    const actions = () =>
+      el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string };
+    await expect(prepare()(request())).rejects.toMatchObject({ code });
+    await el.updateComplete;
+    expect(actions().error).toBe(t(words));
+    expect(fields).toEqual(["file"]);
+    await prepare()(request());
+    await el.updateComplete;
+    expect(actions().error).toBe("");
+    expect(fields).toEqual(["file", undefined]);
+  },
+);
+
 it("explains an interrupted staging upload and clears the message after retry", async () => {
   const { el, prepare } = await mounted((attempt) =>
     attempt === 0 ? new Response("Request Timeout", { status: 408 }) : undefined,
