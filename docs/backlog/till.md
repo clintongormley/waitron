@@ -495,18 +495,6 @@ banner is a plain line where the mock-up draws a tinted box (`wt-banner` would b
 floor menu's heading is in sentence case, not small capitals. Mock-ups:
 removed from the repository on 2026-11-02. Left open by A504.
 
-## A1333. A table with no dishes left can still show "Another order?" (left open by A803 slice 4b).
-
-A table that sent its own order keeps those order times after every bill has left, so the step
-stays. Run at `c11d7ff0c3`, before 4b's service-step fix, a party moving its one fired bill to a
-free table left its old table on "Another order?". The people may
-still be sitting there. See #2454's "Left open". Since A803 4c, Split anyway (everything ticked
-goes) reaches this state more easily. Part of the owner's redesign of the table screens. The same holds for a step
-that follows a Done ("Coffee?"), including a Done copied with a bill that has since moved on again
-(#3507's re-read: a bill moved from table 1 to free table 2, then on to free table 3, left table 2
-showing "Coffee?").
-
-
 ## A1033. A full invoice's later copies change their guests line when a bill moves to the counter (left open by A758-7).
 
 A full invoice reads its guests from the bill's party each time
@@ -719,8 +707,6 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
 - **A672. A turned floor plan table narrower than its unturned box stops short of the plan's left or
   top edge.** Kept as built.
   [Detail](till.md#a-turned-floor-plan-table-narrower-than-its-unturned-box-stops-short-of-the-plans-left-or-top-edge)
-- **A1333. A table with no dishes left can still show "Another order?".**
-  [Detail](till.md#a1333-a-table-with-no-dishes-left-can-still-show-another-order-left-open-by-a803-slice-4b)
 - **A470. Check screen-reader activation on the floor.**
   [Detail](till.md#a470--the-tills-floor-map-follow-ups)
 

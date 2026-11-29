@@ -2822,52 +2822,6 @@ CREATE TABLE `party_allergy_guests` (
 	CONSTRAINT "party_allergy_guests_note_ck" CHECK("party_allergy_guests"."note" is null or length("party_allergy_guests"."note") <= 2000)
 );
 --> statement-breakpoint
-CREATE TABLE `service_step_completions` (
-	`id` text PRIMARY KEY NOT NULL,
-	`party_id` text NOT NULL,
-	`step_id` text NOT NULL,
-	`done_at` text NOT NULL,
-	`done_by` text NOT NULL,
-	FOREIGN KEY (`done_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
-	FOREIGN KEY (`party_id`) REFERENCES `parties`(`id`) ON UPDATE no action ON DELETE cascade,
-	FOREIGN KEY (`step_id`) REFERENCES `service_steps`(`id`) ON UPDATE no action ON DELETE cascade
-);
---> statement-breakpoint
-CREATE INDEX `service_step_completions_party_idx` ON `service_step_completions` (`party_id`,`step_id`);--> statement-breakpoint
-CREATE INDEX `service_step_completions_step_idx` ON `service_step_completions` (`step_id`);--> statement-breakpoint
-CREATE TABLE `service_steps` (
-	`id` text PRIMARY KEY NOT NULL,
-	`department_id` text NOT NULL,
-	`position` integer NOT NULL,
-	`name` text NOT NULL,
-	`start` text NOT NULL,
-	`course_id` text,
-	`after_step_id` text,
-	`minutes` integer NOT NULL,
-	FOREIGN KEY (`department_id`) REFERENCES `departments`(`id`) ON UPDATE no action ON DELETE no action,
-	FOREIGN KEY (`course_id`) REFERENCES `kitchen_courses`(`id`) ON UPDATE no action ON DELETE no action,
-	FOREIGN KEY (`department_id`,`after_step_id`) REFERENCES `service_steps`(`department_id`,`id`) ON UPDATE no action ON DELETE restrict,
-	CONSTRAINT "service_steps_after_step_ck" CHECK(("service_steps"."start" = 'after_step') = ("service_steps"."after_step_id" is not null) and ("service_steps"."after_step_id" is null or "service_steps"."after_step_id" <> "service_steps"."id")),
-	CONSTRAINT "service_steps_start_ck" CHECK("service_steps"."start" in ('seated', 'after_step', 'course_served', 'all_served', 'since_last_order')),
-	CONSTRAINT "service_steps_course_ck" CHECK(("service_steps"."start" = 'course_served') = ("service_steps"."course_id" is not null)),
-	CONSTRAINT "service_steps_minutes_ck" CHECK("service_steps"."minutes" between 0 and 120 and ("service_steps"."start" <> 'since_last_order' or "service_steps"."minutes" >= 1))
-);
---> statement-breakpoint
-CREATE UNIQUE INDEX `service_steps_department_id_uq` ON `service_steps` (`department_id`,`id`);--> statement-breakpoint
-CREATE INDEX `service_steps_department_position_idx` ON `service_steps` (`department_id`,`position`);--> statement-breakpoint
-CREATE INDEX `service_steps_course_idx` ON `service_steps` (`course_id`);--> statement-breakpoint
-CREATE TABLE `department_courses` (
-	`department_id` text NOT NULL,
-	`course_id` text NOT NULL,
-	`held_until_fired` integer DEFAULT true NOT NULL,
-	`reminder_minutes` integer DEFAULT 10,
-	PRIMARY KEY(`department_id`, `course_id`),
-	FOREIGN KEY (`department_id`) REFERENCES `departments`(`id`) ON UPDATE no action ON DELETE cascade,
-	FOREIGN KEY (`course_id`) REFERENCES `kitchen_courses`(`id`) ON UPDATE no action ON DELETE cascade,
-	CONSTRAINT "department_courses_reminder_minutes_ck" CHECK("department_courses"."reminder_minutes" between 0 and 120)
-);
---> statement-breakpoint
-CREATE INDEX `department_courses_course_idx` ON `department_courses` (`course_id`);--> statement-breakpoint
 CREATE TABLE `opening_hours` (
 	`id` text PRIMARY KEY NOT NULL,
 	`department_id` text,

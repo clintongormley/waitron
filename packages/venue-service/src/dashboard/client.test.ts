@@ -324,30 +324,6 @@ describe("combined settings requests", () => {
     ]);
   });
 
-  it("saveDepartmentSettings sends the steps when given", async () => {
-    const serviceSteps = [
-      { id: "s1", name: "Set up", start: "seated" as const, courseId: null, minutes: 0 },
-      { name: "Dessert?", start: "course_served" as const, courseId: "c1", minutes: 10 },
-    ];
-    const input: DepartmentSettingsInput = {
-      name: "Dining",
-      tradingName: "Receipt",
-      orderStart: "table",
-      paidWhen: "ticket_then_pay",
-      collectionNumber: "numbered",
-      needsClearing: false,
-      lateSendNeedsManager: false,
-
-      serviceSteps,
-    };
-    const answer = departmentSettingsAnswer(zonesModel, "d1", input);
-    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(answer));
-    const api = new VenueServiceApi(createRequest({ fetchImpl: fetchImpl as typeof fetch }));
-    await expect(api.saveDepartmentSettings("d1", input)).resolves.toEqual(answer);
-    const [[, init]] = fetchImpl.mock.calls as unknown as [string, RequestInit][];
-    expect(JSON.parse(init!.body as string).serviceSteps).toEqual(serviceSteps);
-  });
-
   it("sends four inherited zone settings in one PUT and preserves a refusal", async () => {
     const fetchImpl = vi
       .fn()

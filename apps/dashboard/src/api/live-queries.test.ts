@@ -1105,7 +1105,6 @@ it("kitchen delete impact subscribes to every refusal, setting and naming source
   expect(dashboardQuery(api, "getCourseDeleteImpact", ["course"]).dependencies).toEqual([
     { type: "kitchen_courses" },
     { type: "products" },
-    { type: "service_steps" },
   ]);
 });
 it("kitchen delete receives an arriving blocker and removed binding through passive rereads", async () => {
@@ -1183,7 +1182,6 @@ it.each(["Zone", "Department"] as const)(
       "devices",
       "routing_cells",
       "routing_cell_periods",
-      "service_steps",
       "menu_periods",
       "opening_hours",
       "department_transfer_destinations",

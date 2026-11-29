@@ -112,8 +112,6 @@ const model: VenueServiceView = {
   lateSendManagerDepartmentIds: [],
   warningMinutesByDepartment: {},
   estimatedMarginByDepartment: {},
-  serviceSteps: [],
-  courses: [],
 };
 
 afterEach(() => {

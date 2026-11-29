@@ -37,8 +37,6 @@ const model: VenueServiceView = {
   lateSendManagerDepartmentIds: [],
   warningMinutesByDepartment: {},
   estimatedMarginByDepartment: {},
-  serviceSteps: [],
-  courses: [],
 };
 const dialogs: DepartmentDialog[] = [
   { kind: "add-department" },

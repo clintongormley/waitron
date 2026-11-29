@@ -17,14 +17,10 @@ export {
   routingCellPeriods,
   routingCells,
   seasons,
-  SERVICE_STEP_STARTS,
-  serviceStepCompletions,
-  serviceSteps,
   specialDayDates,
   specialDays,
   ZONE_PAINT_KINDS,
 } from "@waitron/db";
-export type { ServiceStepStart } from "@waitron/db";
 export * from "./operations.js";
 export { serveRecordedSetMenus } from "./set-menu-copies.js";
 export * from "./dining.js";
@@ -92,22 +88,6 @@ export {
 export * from "./department-receipts.js";
 
 export {
-  addStarterServiceSteps,
-  listServiceSteps,
-  listStepCourses,
-  saveServiceSteps,
-  type ServiceStep,
-  type ServiceStepInput,
-} from "./service-steps.js";
-
-export {
-  readCourseDeleteSettings,
-  courseDeleteSettingsRemoves,
-  clearCourseDeleteSettings,
-  type CourseDeleteSettings,
-} from "./course-delete-settings.js";
-
-export {
   readStationDeleteSettings,
   clearStationDeleteSettings,
   type StationDeleteSettings,
@@ -136,7 +116,6 @@ export {
 export { readSeasons } from "./seasons.js";
 export {
   STARTER_COURSE_NAMES,
-  STARTER_STEP_NAMES,
   STARTER_PERIOD_NAMES,
   STARTER_SEASON_NAMES,
   STARTER_ZONE_NAMES,

@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  departments,
   diningTables,
   tableMerges,
   floorZones,
@@ -66,6 +67,7 @@ it("leaves today's floor changes and station closure behind when importing", asy
   await withTransaction(source.db, async (tx) => {
     const [zone] = await tx.select({ id: floorZones.id }).from(floorZones);
     await setZoneSalePolicyOverride(tx, zone!.id, "orderStart", "table");
+    await tx.update(departments).set({ noOrderWarnMinutes: null, quietWarnMinutes: 30 });
     const [master] = await tx
       .insert(floorPlanTables)
       .values({ zoneId: zone!.id, label: "Saved table", shortName: "S1" })
@@ -124,7 +126,7 @@ it("leaves today's floor changes and station closure behind when importing", asy
   expect(() =>
     decodeConfigurationBundle(
       encodeConfigurationBundle(
-        { ...bundle, version: 27 } as unknown as typeof bundle,
+        { ...bundle, version: 67 } as unknown as typeof bundle,
         "a secure passphrase",
       ),
       "a secure passphrase",
@@ -218,6 +220,14 @@ it("leaves today's floor changes and station closure behind when importing", asy
     modules: ALL_MODULES,
     beforeCommit: (tx) => importConfigurationTables(tx, bundle, ALL_MODULES, versions),
   });
+  expect(
+    await target.db
+      .select({
+        noOrderWarnMinutes: departments.noOrderWarnMinutes,
+        quietWarnMinutes: departments.quietWarnMinutes,
+      })
+      .from(departments),
+  ).toEqual([{ noOrderWarnMinutes: null, quietWarnMinutes: 30 }]);
   expect(await target.db.select().from(kitchenCourses)).toContainEqual(
     expect.objectContaining({
       name: "Shared course",

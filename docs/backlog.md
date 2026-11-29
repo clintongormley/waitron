@@ -740,7 +740,7 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   [Detail](backlog/till.md#cash-handed-back-for-a-voided-cash-sale-is-recorded-nowhere)
 
 - **For the owner's redesign of the table screens and review of the device screens** (remaining work). Holds A1211, A893, A856, A859, A561, A562, A1101, A550 till booking warnings, A672,
-  A1333, A470.
+  A470.
   [Detail](backlog/till.md#bundle-for-the-owners-redesign-of-the-table-screens-and-review-of-the-device-screens)
 
 - **A474 — today's floor changes on the till: follow-ups (2026-10-11).** The map's drag works out
@@ -825,8 +825,7 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   [Detail](backlog/till.md#the-tills-home-page-task-9-729)
 
 - **A1650. Tables warn when nothing happens; each course says once whether it waits (owner, 28
-  November 2026).** Remove the retired service-step settings and stored data, and hide the Tables tab in
-  departments without table zones. Changes TILL-REDESIGN-1's job table (§9.2).
+  November 2026).** Hide the Tables tab in departments without table zones.
   [Design](superpowers/specs/2026-11-28-a1650-table-warnings-design.md)
 
 ### Printers, the print agent and receipts
@@ -1557,7 +1556,7 @@ _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._
   The recovery-pack status suite uses Martha Green for its staff sample and name readback.
   The single- and multi-bill editor suites use Anna and Lewis as local staff samples.
   The `floor-today-*` route suites use Anna as their staff sample.
-  Local course-retention, service-step, status, kitchen-note, allergy, today-join, course and party route fixtures use Anna for staff.
+  Local course-retention, status, kitchen-note, allergy, today-join, course and party route fixtures use Anna for staff.
   The provision, setup-api.throwaway, break-glass-command and
   backup-api.settings-evidence suites use Administrator for their local administrator display-name samples.
   The setup-api and setup-api.throwaway suites use Anna Mary and Smith Green for their administrator real-name samples.

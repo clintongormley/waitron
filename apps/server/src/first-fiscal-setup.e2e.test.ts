@@ -701,9 +701,9 @@ it("keeps English working names through fresh Live publication with Spanish rece
   }
   const db = new DatabaseSync(join(venueDir, "venue.db"), { readOnly: true });
   try {
-    expect(db.prepare("select name from service_steps order by position").all()).toEqual(
-      ["Set up", "Take order", "Dessert?", "Coffee or bill?"].map((name) => ({ name })),
-    );
+    expect(
+      db.prepare("select name from kitchen_courses where starter_key = 'mains'").all(),
+    ).toEqual([{ name: "Mains" }]);
     expect(
       db
         .prepare(

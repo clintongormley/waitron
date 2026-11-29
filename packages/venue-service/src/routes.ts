@@ -14,15 +14,7 @@ import {
   type Dining,
   type DiningPolicy,
 } from "@waitron/shared";
-import { MAX_SERVICE_STEP_MINUTES, MAX_SERVICE_STEPS } from "./service-step-limits.js";
-import {
-  departments,
-  floorZones,
-  SERVICE_STEP_STARTS,
-  withTransaction,
-  type ServiceStepStart,
-  type Transaction,
-} from "@waitron/db";
+import { departments, floorZones, withTransaction, type Transaction } from "@waitron/db";
 import { authorizeManager, holds, type PersonAuthority } from "@waitron/identity";
 import type { ModuleRouteContext, ModuleRoutes } from "@waitron/module";
 import {
@@ -92,7 +84,6 @@ import { onlyKeys } from "./request-keys.js";
 import { listNeedsClearingDepartmentIds } from "./table-clearing.js";
 import { listLateSendManagerDepartmentIds } from "./late-send.js";
 import { listEstimatedMarginByDepartment, requireEstimatedMargin } from "./estimated-margin.js";
-import { listServiceSteps, listStepCourses, type ServiceStepInput } from "./service-steps.js";
 import { venueChargesTakeawayVat } from "./dining.js";
 
 const STATUS: Record<string, ContentfulStatusCode> = {
@@ -104,8 +95,6 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "shared.invalid_id": 400,
   "department.name_taken": 409,
   "department.not_found": 404,
-  "service_step.not_found": 404,
-  "course.not_found": 404,
   "department_transfer.settings_invalid": 400,
   "department.last_active": 409,
   "zone.table_in_use": 409,
@@ -225,56 +214,6 @@ function requireTransferSettings(value: unknown) {
     requireBodyUuid(id, "destinationDepartmentIds"),
   );
   return { receivingProfileId, destinationDepartmentIds };
-}
-
-const SERVICE_STEP_KEYS = ["id", "key", "afterStepKey", "name", "start", "courseId", "minutes"];
-
-function requireServiceSteps(value: unknown): ServiceStepInput[] {
-  if (!Array.isArray(value) || value.length > MAX_SERVICE_STEPS)
-    throw new AppError("management.request_invalid", { field: "serviceSteps" });
-  const seen = new Set<string>();
-  return value.map((entry: unknown, index) => {
-    const field = `serviceSteps.${index}`;
-    if (!isRecord(entry) || Object.keys(entry).some((key) => !SERVICE_STEP_KEYS.includes(key)))
-      throw new AppError("management.request_invalid", { field });
-    const id = entry.id === undefined ? undefined : requireBodyUuid(entry.id, `${field}.id`);
-    if (id !== undefined) {
-      if (seen.has(id)) throw new AppError("management.request_invalid", { field: `${field}.id` });
-      seen.add(id);
-    }
-    const name = requireName(entry.name, `${field}.name`);
-    const starts: readonly unknown[] = SERVICE_STEP_STARTS;
-    if (!starts.includes(entry.start))
-      throw new AppError("management.request_invalid", { field: `${field}.start` });
-    const start = entry.start as ServiceStepStart;
-    const key = entry.key === undefined ? undefined : requireName(entry.key, `${field}.key`);
-    if (start !== "after_step" && entry.afterStepKey !== undefined && entry.afterStepKey !== null)
-      throw new AppError("management.request_invalid", { field: `${field}.start` });
-    const afterStepKey =
-      start === "after_step" ? requireName(entry.afterStepKey, `${field}.start`) : null;
-    if (start !== "course_served" && entry.courseId !== undefined && entry.courseId !== null)
-      throw new AppError("management.request_invalid", { field: `${field}.courseId` });
-    const courseId =
-      start === "course_served" ? requireBodyUuid(entry.courseId, `${field}.courseId`) : null;
-    const minutes = entry.minutes;
-    if (
-      typeof minutes !== "number" ||
-      !Number.isInteger(minutes) ||
-      minutes < 0 ||
-      minutes > MAX_SERVICE_STEP_MINUTES ||
-      (start === "since_last_order" && minutes < 1)
-    )
-      throw new AppError("management.request_invalid", { field: `${field}.minutes` });
-    return {
-      ...(id === undefined ? {} : { id }),
-      ...(key === undefined ? {} : { key }),
-      afterStepKey,
-      name,
-      start,
-      courseId,
-      minutes,
-    };
-  });
 }
 
 function requireDisplayOrder(value: unknown): number {
@@ -547,8 +486,6 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
       needsClearingDepartmentIds: await listNeedsClearingDepartmentIds(tx),
       lateSendManagerDepartmentIds: await listLateSendManagerDepartmentIds(tx),
       estimatedMarginByDepartment: await listEstimatedMarginByDepartment(tx),
-      serviceSteps: await listServiceSteps(tx),
-      courses: await listStepCourses(tx),
       takeawayVat: await venueChargesTakeawayVat(tx),
     });
 
@@ -809,7 +746,6 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
           "estimatedMargin",
           "noOrderWarnMinutes",
           "quietWarnMinutes",
-          "serviceSteps",
         ]);
         if (body.needsClearing !== undefined && typeof body.needsClearing !== "boolean")
           throw new AppError("management.request_invalid", { field: "needsClearing" });
@@ -858,9 +794,6 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
           ...(body.estimatedMargin === undefined
             ? {}
             : { estimatedMarginBp: requireEstimatedMargin(body.estimatedMargin) }),
-          ...(body.serviceSteps === undefined
-            ? {}
-            : { serviceSteps: requireServiceSteps(body.serviceSteps) }),
         };
         for (const [field, allowed] of [
           ["noOrderWarnMinutes", NO_ORDER_WARN_MINUTES],

@@ -74,8 +74,6 @@ const model: VenueServiceView = {
   lateSendManagerDepartmentIds: [],
   warningMinutesByDepartment: {},
   estimatedMarginByDepartment: {},
-  serviceSteps: [],
-  courses: [],
 };
 beforeEach(() => {
   setLocale("en");

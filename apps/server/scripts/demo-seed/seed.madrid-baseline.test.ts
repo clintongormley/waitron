@@ -18,7 +18,7 @@ import {
   type MadridColumnDrops,
 } from "./testing/madrid-dropped-columns.js";
 import { afterEach, expect, it, vi } from "vitest";
-import { STARTER_COURSE_NAMES, STARTER_STEP_NAMES } from "@waitron/venue-service";
+import { STARTER_COURSE_NAMES } from "@waitron/venue-service";
 import { createHash } from "node:crypto";
 import {
   canonicalMadridSemantics,
@@ -481,8 +481,9 @@ const ADDED_TABLES = [
   "bill_set_menu_copies",
   "bill_advances",
 ];
-const REMOVED_TABLES_WITH_ROWS = ["location_catalogues", "locations"];
+const REMOVED_TABLES_WITH_ROWS = ["location_catalogues", "locations", "service_steps"];
 const REMOVED_TABLES = [
+  "service_step_completions",
   "fiscal_certificate_reminders",
   "fiscal_allocations",
   "fiscal_reservations",
@@ -971,15 +972,6 @@ for (const locale of ["en", "es"] as const) {
       await readFile(new URL(`plain-name-changes.${locale}.json`, root), "utf8"),
     ) as MadridNameChange[];
     expected.seeded = madridWithNameChanges(expected.seeded, nameChanges);
-    if (locale === "en") {
-      const department = '@departments:["Deli"]';
-      for (const [position, name] of ["Set up", "Take order", "Anything else?"].entries()) {
-        const key = `@service_steps:${JSON.stringify([department, position])}`;
-        const row = expected.seeded.tables.service_steps!.rows[key]!;
-        expect(row.name).toBe(["Montar mesa", "Tomar nota", "¿Algo más?"][position]);
-        row.name = name;
-      }
-    }
     const tableRenames = {
       attendance_day_work: "attendance_days",
       attendance_response_commands: "attendance_answers",
@@ -1862,7 +1854,6 @@ for (const locale of ["en", "es"] as const) {
         ...parties.foreignKeys.map((key) => ({ ...key, id: key.id + 3 })),
       ];
       for (const [name, column] of [
-        ["service_step_completions", "done_by"],
         ["ticket_item_moves", "moved_by_person_id"],
         ["bookings", "created_by"],
       ]) {
@@ -2608,83 +2599,9 @@ for (const locale of ["en", "es"] as const) {
         { name: "warn_minutes", type: "INTEGER", notnull: 0, dflt_value: "10", pk: 0 },
       );
       for (const row of Object.values(coursesNow.rows)) row.warn_minutes = 10;
-      expected[phase].tables.department_courses = {
-        ...structuredClone(canonical[phase].tables.department_courses!),
-        rows: {},
-      };
-      phases[phase]!.department_courses = 0;
       expected[phase] = madridWithDroppedColumns(expected[phase], {
         departments: ["release_reminder_minutes"],
       });
-      const stepsNow = expected[phase].tables.service_steps!;
-      stepsNow.columns.splice(
-        stepsNow.columns.findIndex((column) => column.name === "course_id") + 1,
-        0,
-        { name: "after_step_id", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
-      );
-      stepsNow.foreignKeys = [
-        {
-          id: 0,
-          seq: 0,
-          table: "service_steps",
-          from: "department_id",
-          to: "department_id",
-          on_update: "NO ACTION",
-          on_delete: "RESTRICT",
-          match: "NONE",
-        },
-        {
-          id: 0,
-          seq: 1,
-          table: "service_steps",
-          from: "after_step_id",
-          to: "id",
-          on_update: "NO ACTION",
-          on_delete: "RESTRICT",
-          match: "NONE",
-        },
-        ...stepsNow.foreignKeys.map((key) => ({ ...key, id: key.id + 1 })),
-      ];
-      for (const row of Object.values(stepsNow.rows)) {
-        row.after_step_id =
-          row.start === "after_previous"
-            ? Object.values(stepsNow.rows).find(
-                (parent) =>
-                  parent.department_id === row.department_id &&
-                  parent.position === Number(row.position) - 1,
-              )!.id!
-            : null;
-        if (row.start === "after_previous") row.start = "after_step";
-      }
-      if (phase !== "before") {
-        const departments = Object.values(expected[phase].tables.departments!.rows);
-        for (const department of departments) {
-          const visits = Object.values(stepsNow.rows).filter(
-            (row) => row.department_id === department.id,
-          );
-          const old = visits.find((row) => row.position === 2)!;
-          expect(old.start).toBe("all_served");
-          expect(old.minutes).toBe(10);
-          const english =
-            locale === "en" && phase === "seeded" && department.id === '@departments:["Deli"]';
-          old.name = english ? "Dessert?" : STARTER_STEP_NAMES["Dessert?"].es;
-          old.start = "course_served";
-          old.minutes = 5;
-          old.course_id = Object.values(coursesNow.rows).find(
-            (row) => row.starter_key === "mains",
-          )!.id;
-          const id = `@service_steps:${JSON.stringify([department.id, 3])}`;
-          stepsNow.rows[id] = {
-            ...old,
-            id,
-            position: 3,
-            name: english ? "Coffee or bill?" : STARTER_STEP_NAMES["Coffee or bill?"].es,
-            course_id: Object.values(coursesNow.rows).find((row) => row.starter_key === "desserts")!
-              .id,
-          };
-        }
-        phases[phase]!.service_steps += departments.length;
-      }
       const admissions = expected[phase].tables.device_profile_admission_roles!;
       admissions.columns = [
         { name: "device_profile_id", type: "TEXT", notnull: 1, dflt_value: null, pk: 1 },

@@ -2460,8 +2460,6 @@ describe("dashboard-app", () => {
           lateSendManagerDepartmentIds: [],
           warningMinutesByDepartment: {},
           estimatedMarginByDepartment: {},
-          serviceSteps: [],
-          courses: [],
         } as never)
       : stubRequest(path, method, body, options);
 
@@ -5708,8 +5706,6 @@ describe("dashboard URL navigation", () => {
             lateSendManagerDepartmentIds: [],
             warningMinutesByDepartment: {},
             estimatedMarginByDepartment: {},
-            serviceSteps: [],
-            courses: [],
           }
         : []) as never;
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api, request });
@@ -5784,8 +5780,6 @@ describe("dashboard URL navigation", () => {
             lateSendManagerDepartmentIds: [],
             warningMinutesByDepartment: {},
             estimatedMarginByDepartment: {},
-            serviceSteps: [],
-            courses: [],
           }
         : []) as never;
     const { el } = await mountWidget<DashboardApp>("dashboard-app", {
@@ -9942,8 +9936,6 @@ describe("department list links inside dashboard capture", () => {
       lateSendManagerDepartmentIds: [],
       warningMinutesByDepartment: {},
       estimatedMarginByDepartment: {},
-      serviceSteps: [],
-      courses: [],
     };
     el.shadowRoot!.append(list);
     await list.updateComplete;
@@ -10060,8 +10052,6 @@ describe("mounted public department dialogs", () => {
       lateSendManagerDepartmentIds: [],
       warningMinutesByDepartment: {},
       estimatedMarginByDepartment: {},
-      serviceSteps: [],
-      courses: [],
     };
     const request: DashboardRequest = async (url) => {
       if (url === "/management-api/venue-service") return structuredClone(model) as never;

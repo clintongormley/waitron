@@ -365,7 +365,7 @@ also qualifies the historical operation-description references in this section.
   The recovery-pack status suite uses Martha Green for its staff sample and name readback.
   The single- and multi-bill editor suites use Anna and Lewis as local staff samples.
   The `floor-today-*` route suites use Anna as their staff sample.
-  Local course-retention, service-step, status, kitchen-note, allergy, today-join, course and party route fixtures use Anna for staff.
+  Local course-retention, status, kitchen-note, allergy, today-join, course and party route fixtures use Anna for staff.
   The provision, setup-api.throwaway, break-glass-command and
   backup-api.settings-evidence suites use Administrator for their local administrator display-name samples.
   The setup-api and setup-api.throwaway suites use Anna Mary and Smith Green for their administrator real-name samples.
@@ -618,7 +618,7 @@ also qualifies the historical operation-description references in this section.
   (`apps/server/src/setup-api.test.ts`) uses English location, administrator, product,
   series-code, zone and department samples, and keeps its `es-ES` locale, its Spanish addresses,
   and the operation description "Venta en establecimiento" its operation-description case reads from the fiscal package.
-  Group-route and course-deletion service-step suites use English names for their own courses.
+  Group-route suites use English names for their own courses.
   The printer-test-page suite uses English printer and trading names; it keeps the QR caption
   «QR tributario:», the sample invoice number «MUESTRA/1», the Spanish receipt's practice mark
   «DOCUMENTO DE PRUEBA», its no-invoice notice «Este documento no es una factura» as the 58mm

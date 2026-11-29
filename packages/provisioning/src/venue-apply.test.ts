@@ -110,9 +110,6 @@ it("uses the explicit English working language for module starters while keeping
         staff_name,
       })),
     );
-  expect
-    .soft(suite.db.all(sql`select name from service_steps order by position`))
-    .toEqual(["Set up", "Take order", "Dessert?", "Coffee or bill?"].map((name) => ({ name })));
   expect.soft(suite.db.all(sql`select name from kitchen_courses order by display_order`)).toEqual(
     ["Drinks", "Sharing plates", "Starters", "Mains", "Desserts", "Coffee"].map((name) => ({
       name,

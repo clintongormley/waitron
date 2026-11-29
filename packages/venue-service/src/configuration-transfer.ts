@@ -1,6 +1,5 @@
 import { effectiveOrderStart, type OrderStart } from "./zone-order-start.js";
 import { sql } from "drizzle-orm";
-import { serviceStepOrder } from "./service-steps.js";
 import { getCountryPack } from "@waitron/country-packs";
 import {
   AppError,
@@ -16,8 +15,7 @@ import { isReadableClock } from "./hours-clock.js";
 import { menuPeriodName, parseLastOrders } from "./menu-timetable-rules.js";
 import type { PaintRange } from "./day-paint.js";
 import { civilDateOf } from "@waitron/reporting";
-import { SERVICE_STEP_STARTS, ZONE_PAINT_KINDS, type Transaction } from "@waitron/db";
-import { MAX_SERVICE_STEP_MINUTES, MAX_SERVICE_STEPS } from "./service-step-limits.js";
+import { ZONE_PAINT_KINDS, type Transaction } from "@waitron/db";
 import { parseSeasonStart } from "./season-rules.js";
 import { NO_HOLIDAY_DATES, sharedSpecialDate } from "./repeat-rules.js";
 import { firstSkippedEnd } from "./special-days.js";
@@ -627,56 +625,6 @@ function validateDepartmentSettings(tables: Tables): void {
   }
 }
 
-function validateServiceSteps(tables: Tables): void {
-  const departments = ids(tables.departments);
-  const courses = ids(tables.kitchen_courses);
-  const starts: readonly unknown[] = SERVICE_STEP_STARTS;
-  const steps = tables.service_steps ?? [];
-  const byId = new Map(steps.map((row) => [row.id, row]));
-  const counts = new Map<unknown, number>();
-  for (const row of tables.service_steps ?? []) {
-    if (!departments.has(row.department_id)) refuse("service_steps.department_id");
-    const count = (counts.get(row.department_id) ?? 0) + 1;
-    if (count > MAX_SERVICE_STEPS) refuse("service_steps");
-    counts.set(row.department_id, count);
-    if (typeof row.name !== "string" || row.name === "" || row.name.trim() !== row.name)
-      refuse("service_steps.name");
-    const position = row.position;
-    if (typeof position !== "number" || !Number.isInteger(position) || position < 0)
-      refuse("service_steps.position");
-    if (!starts.includes(row.start)) refuse("service_steps.start");
-    const course = row.course_id ?? null;
-    if (
-      (row.start === "course_served") !== (course !== null) ||
-      (course !== null && !courses.has(course))
-    )
-      refuse("service_steps.course_id");
-    const minutes = row.minutes;
-    if (
-      typeof minutes !== "number" ||
-      !Number.isInteger(minutes) ||
-      minutes < 0 ||
-      minutes > MAX_SERVICE_STEP_MINUTES ||
-      (row.start === "since_last_order" && minutes < 1)
-    )
-      refuse("service_steps.minutes");
-    const parent = row.after_step_id ?? null;
-    if (
-      (row.start === "after_step") !== (parent !== null) ||
-      (parent !== null &&
-        (typeof parent !== "string" || byId.get(parent)?.department_id !== row.department_id))
-    )
-      refuse("service_steps.after_step_id");
-  }
-  serviceStepOrder(
-    steps.map((row) => ({
-      key: String(row.id),
-      afterStepKey: (row.after_step_id ?? null) as string | null,
-    })),
-    () => refuse("service_steps.after_step_id"),
-  );
-}
-
 function validateVenueServiceConfiguration(
   tables: Tables,
   bundle?: {
@@ -690,7 +638,6 @@ function validateVenueServiceConfiguration(
   validateDepartmentSettings(tables);
   validateServiceHierarchy(tables);
   validateCounterTables(tables);
-  validateServiceSteps(tables);
   validateReceiptFields(tables);
   validateHolidayConfiguration(bundle?.holidayArea);
   validateMenuTimetables(tables);
@@ -703,7 +650,6 @@ export const VENUE_SERVICE_CONFIGURATION_TRANSFER = {
   kind: "tables",
   tables: [
     { name: "departments", leaveBehindWhenFalse: "active" },
-    { name: "service_steps" },
     { name: "department_transfer_destinations" },
     { name: "routing_cells" },
     {

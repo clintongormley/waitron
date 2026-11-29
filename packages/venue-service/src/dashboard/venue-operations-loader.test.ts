@@ -25,8 +25,6 @@ function model(name = "Restaurant"): VenueServiceView {
     lateSendManagerDepartmentIds: [],
     warningMinutesByDepartment: {},
     estimatedMarginByDepartment: {},
-    serviceSteps: [],
-    courses: [],
   };
 }
 class App extends LitElement {

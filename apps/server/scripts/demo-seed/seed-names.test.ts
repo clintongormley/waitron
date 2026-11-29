@@ -1,4 +1,3 @@
-import { STARTER_STEP_NAMES } from "@waitron/venue-service";
 import { afterEach, expect, it, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import { sql } from "drizzle-orm";
@@ -50,23 +49,6 @@ for (const locale of ["en", "es"] as const) {
       departmentTradingNames: getCountryPack("ES")!.demo!.departmentTradingNames,
       dataSet: CASA_DELGADO_ES,
     });
-    expect(
-      suite.db.all(sql`
-        select s.name from service_steps s join departments d on d.id = s.department_id
-        where d.name = ${CASA_DELGADO_ES.floor.departmentNames.deli[locale]}
-        order by s.position
-      `),
-    ).toEqual(
-      (locale === "en"
-        ? ["Set up", "Take order", "Dessert?", "Coffee or bill?"]
-        : [
-            STARTER_STEP_NAMES["Set up"].es,
-            STARTER_STEP_NAMES["Take order"].es,
-            STARTER_STEP_NAMES["Dessert?"].es,
-            STARTER_STEP_NAMES["Coffee or bill?"].es,
-          ]
-      ).map((name) => ({ name })),
-    );
     const rows = suite.db.all<{ name: string; kitchen_name: string | null; customer_name: string }>(
       sql`select name, kitchen_name, customer_name from products`,
     );

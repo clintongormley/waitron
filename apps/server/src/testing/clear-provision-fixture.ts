@@ -18,7 +18,6 @@ export async function clearProvisionFixture(db: Database): Promise<void> {
       "routing_cells",
       "device_approved_profiles",
       "floor_plan_sets",
-      "service_steps",
       "kitchen_courses",
       "floor_zones",
       "departments",

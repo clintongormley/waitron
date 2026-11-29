@@ -9,7 +9,6 @@ import {
   withTransaction,
   menus,
   kitchenStations,
-  serviceSteps,
   kitchenCourses,
 } from "@waitron/db";
 import type { Database } from "@waitron/db";
@@ -23,12 +22,10 @@ import { createServiceZone } from "./operations.js";
 import { readProfileKitchenScreens } from "./kitchen-screens.js";
 import { readProfileServiceAccess, setProfileServiceAccess } from "./profile-access.js";
 import { VENUE_SERVICE_PROVISIONING } from "./provisioning.js";
-import { deleteServiceSteps, STARTER_STEPS } from "./service-steps.js";
 import {
   STARTER_COURSE_NAMES,
   STARTER_PERIOD_NAMES,
   STARTER_SEASON_NAMES,
-  STARTER_STEP_NAMES,
   STARTER_ZONE_NAMES,
 } from "./starter-content.js";
 
@@ -60,11 +57,6 @@ describe("VENUE_SERVICE_PROVISIONING", () => {
       const names = (english: string, translations: Record<string, { es: string }>) => ({
         name: staffLanguage === "en" ? english : translations[english]!.es,
       });
-      expect(rows(sql`select name from service_steps order by position`)).toEqual(
-        ["Set up", "Take order", "Dessert?", "Coffee or bill?"].map((name) =>
-          names(name, STARTER_STEP_NAMES),
-        ),
-      );
       expect(rows(sql`select name from floor_zones`)).toEqual([
         names("Counter", STARTER_ZONE_NAMES),
       ]);
@@ -158,14 +150,7 @@ describe("VENUE_SERVICE_PROVISIONING", () => {
       const authored = await rows();
       await seed();
       expect(await rows()).toEqual(authored);
-      await withTransaction(db, async (tx) => {
-        const steps = await tx.select({ id: serviceSteps.id }).from(serviceSteps);
-        await deleteServiceSteps(
-          tx,
-          steps.map((step) => step.id),
-        );
-        await tx.delete(kitchenCourses);
-      });
+      await withTransaction(db, (tx) => tx.delete(kitchenCourses));
       await seed();
       expect(await rows()).toEqual([]);
     });
@@ -245,110 +230,12 @@ describe("VENUE_SERVICE_PROVISIONING", () => {
       select p.name from menu_periods p join departments d on d.id = p.department_id
       `);
     expect(periods.rows).toEqual([{ name: STARTER_PERIOD_NAMES.Open.es }]);
-    const steps = await db.execute<{ name: string }>(sql`
-      select s.name from service_steps s join departments d on d.id = s.department_id
-       order by s.position`);
-    expect(steps.rows).toEqual(
-      STARTER_STEPS.map((step) => ({ name: STARTER_STEP_NAMES[step.name].es })),
-    );
     const seasons = await db.transaction((tx) => readSeasons(tx));
     expect(seasons.map(({ name }) => name)).toEqual(
       (["Spring", "Summer", "Autumn", "Winter"] as const).map(
         (season) => STARTER_SEASON_NAMES[season].es,
       ),
     );
-  });
-
-  describe("the starter service steps", () => {
-    async function venue(name: string) {
-      await seedVenue(db, { name, invoiceLocales: ["en-GB"] });
-      const node = { nodeId: await seedNode(db) };
-      return {
-        seed: () => withTransaction(db, (tx) => VENUE_SERVICE_PROVISIONING.seed!.run(tx, node)),
-        steps: async () =>
-          (
-            await db.execute<{
-              name: string;
-              start: string;
-              minutes: number;
-              position: number;
-            }>(sql`
-              select s.name, s.start, s.minutes, s.position from service_steps s
-              join departments d on d.id = s.department_id
-               order by s.position`)
-          ).rows,
-      };
-    }
-
-    it("the seed gives the department it creates the starter steps", async () => {
-      const { seed, steps } = await venue("Starter seed");
-      await seed();
-      expect(await steps()).toEqual([
-        { name: "Set up", start: "seated", minutes: 0, position: 0 },
-        { name: "Take order", start: "after_step", minutes: 2, position: 1 },
-        { name: "Dessert?", start: "course_served", minutes: 5, position: 2 },
-        { name: "Coffee or bill?", start: "course_served", minutes: 5, position: 3 },
-      ]);
-    });
-
-    it("links the visits to the preset courses created by the seed", async () => {
-      const { seed } = await venue("Linked visits");
-      await seed();
-      const steps = await db.select().from(serviceSteps).orderBy(serviceSteps.position);
-      const courses = await db.select().from(kitchenCourses);
-      expect(
-        steps.map(({ name, courseId, afterStepId }) => ({ name, courseId, afterStepId })),
-      ).toEqual([
-        { name: "Set up", courseId: null, afterStepId: null },
-        { name: "Take order", courseId: null, afterStepId: steps[0]!.id },
-        {
-          name: "Dessert?",
-          courseId: courses.find((c) => c.starterKey === "mains")!.id,
-          afterStepId: null,
-        },
-        {
-          name: "Coffee or bill?",
-          courseId: courses.find((c) => c.starterKey === "desserts")!.id,
-          afterStepId: null,
-        },
-      ]);
-      await db
-        .update(serviceSteps)
-        .set({ name: "House visit", minutes: 8 })
-        .where(eq(serviceSteps.id, steps[2]!.id));
-      const authored = await db.select().from(serviceSteps).orderBy(serviceSteps.position);
-      await seed();
-      expect(await db.select().from(serviceSteps).orderBy(serviceSteps.position)).toEqual(authored);
-    });
-
-    it("a second run of the seed puts back no step the venue deleted", async () => {
-      const { seed, steps } = await venue("Starter re-run");
-      await seed();
-      expect(await steps()).toHaveLength(4);
-      await withTransaction(db, async (tx) => {
-        const rows = await tx.select({ id: serviceSteps.id }).from(serviceSteps);
-        await deleteServiceSteps(
-          tx,
-          rows.map((row) => row.id),
-        );
-      });
-      await seed();
-      expect(await steps()).toEqual([]);
-    });
-
-    it("the seed adds no steps to the department it promotes to default", async () => {
-      const { seed, steps } = await venue("Starter promote");
-      const [department] = await db
-        .insert(departments)
-        .values({ name: "Bar", tradingName: "Bar", active: true })
-        .returning({ id: departments.id });
-      await seed();
-      const [promoted] = await db
-        .select({ id: departments.id, isDefault: departments.isDefault })
-        .from(departments);
-      expect(promoted).toEqual({ id: department!.id, isDefault: true });
-      expect(await steps()).toEqual([]);
-    });
   });
 
   it("gives the venue the four default seasons", async () => {

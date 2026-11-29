@@ -1,4 +1,4 @@
-import { STARTER_STEP_NAMES } from "@waitron/venue-service";
+import { STARTER_COURSE_NAMES } from "@waitron/venue-service";
 import { readModuleConfig } from "../src/module-config.js";
 import { readSettings } from "@waitron/db";
 import { MODULES_SETTINGS } from "../src/modules.js";
@@ -895,20 +895,8 @@ describe("developer demo regions", () => {
               },
             ]);
             expect(
-              store.venue.all(
-                sql`select s.name from service_steps s join departments d on d.id = s.department_id where d.is_default = 1 order by s.position`,
-              ),
-            ).toEqual(
-              (staff === "en"
-                ? ["Set up", "Take order", "Dessert?", "Coffee or bill?"]
-                : [
-                    STARTER_STEP_NAMES["Set up"].es,
-                    STARTER_STEP_NAMES["Take order"].es,
-                    STARTER_STEP_NAMES["Dessert?"].es,
-                    STARTER_STEP_NAMES["Coffee or bill?"].es,
-                  ]
-              ).map((name) => ({ name })),
-            );
+              store.venue.all(sql`select name from kitchen_courses where starter_key = 'mains'`),
+            ).toEqual([{ name: staff === "en" ? "Mains" : STARTER_COURSE_NAMES.Mains.es }]);
             const rows = store.venue.all<{ name: string }>(sql`select name from products`);
             expect(
               rows.some(
@@ -969,20 +957,8 @@ describe("Valencian developer demo", () => {
             },
           ]);
           expect(
-            store.venue.all(
-              sql`select s.name from service_steps s join departments d on d.id = s.department_id where d.is_default = 1 order by s.position`,
-            ),
-          ).toEqual(
-            (locale === "en-GB"
-              ? ["Set up", "Take order", "Dessert?", "Coffee or bill?"]
-              : [
-                  STARTER_STEP_NAMES["Set up"].es,
-                  STARTER_STEP_NAMES["Take order"].es,
-                  STARTER_STEP_NAMES["Dessert?"].es,
-                  STARTER_STEP_NAMES["Coffee or bill?"].es,
-                ]
-            ).map((name) => ({ name })),
-          );
+            store.venue.all(sql`select name from kitchen_courses where starter_key = 'mains'`),
+          ).toEqual([{ name: locale === "en-GB" ? "Mains" : STARTER_COURSE_NAMES.Mains.es }]);
           const staffName = locale === "en-GB" ? "Eel and potato stew" : "All i pebre";
           expect(
             store.venue.all(sql`select name,kitchen_name from products where name=${staffName}`),
@@ -1048,20 +1024,8 @@ describe("Galician developer demo", () => {
             },
           ]);
           expect(
-            store.venue.all(
-              sql`select s.name from service_steps s join departments d on d.id = s.department_id where d.is_default = 1 order by s.position`,
-            ),
-          ).toEqual(
-            (locale === "en-GB"
-              ? ["Set up", "Take order", "Dessert?", "Coffee or bill?"]
-              : [
-                  STARTER_STEP_NAMES["Set up"].es,
-                  STARTER_STEP_NAMES["Take order"].es,
-                  STARTER_STEP_NAMES["Dessert?"].es,
-                  STARTER_STEP_NAMES["Coffee or bill?"].es,
-                ]
-            ).map((name) => ({ name })),
-          );
+            store.venue.all(sql`select name from kitchen_courses where starter_key = 'mains'`),
+          ).toEqual([{ name: locale === "en-GB" ? "Mains" : STARTER_COURSE_NAMES.Mains.es }]);
           const staffName = locale === "en-GB" ? "Galician savoury pie" : "Empanada gallega";
           expect(
             store.venue.all(sql`select name,kitchen_name from products where name=${staffName}`),

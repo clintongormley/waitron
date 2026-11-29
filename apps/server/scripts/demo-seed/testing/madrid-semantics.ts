@@ -370,9 +370,6 @@ export async function canonicalMadridSemantics(
       case "routing_cells":
         key = parts("category_id", "product_id", "zone_id");
         break;
-      case "service_steps":
-        key = parts("department_id", "position");
-        break;
       default:
         throw new Error(`unclassified identity: ${table}`);
     }

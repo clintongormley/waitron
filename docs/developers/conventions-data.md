@@ -193,8 +193,8 @@ it. Starter content Waitron writes into a new venue, from a module's seed or a c
 English in its code and translated at setup from a translation file in the writing package,
 `src/starter-content.ts`, keyed by the English. So far that holds for the void and comp reasons
 (`packages/adjustments/src/starter-content.ts`), for the default kitchen station and the device
-profiles (`packages/provisioning/src/starter-content.ts`), and for the service steps, the default
-seasons, the counter zone and the starter menu period
+profiles (`packages/provisioning/src/starter-content.ts`), and for the default seasons,
+the counter zone, starter courses and the starter menu period
 (`packages/venue-service/src/starter-content.ts`); and for the units and the first
 menu (`packages/menu/src/starter-content.ts`), A918.
 A language map, such as a reason's names, gets the venue's starting content languages (the area's
@@ -2680,10 +2680,9 @@ unpaid or uncollected deliveries, booked or seated bookings, open or placed orde
 transfers and affected ordering profiles can refuse the whole change. No live work is ended to make
 Delete succeed. A successful hierarchy Delete clears its saved, today, reset and join floor state,
 including tables with no today row and reset targets with no live table. Shared menus, venue dates
-and holidays remain; owned routing, periods, opening overrides, transfer settings and service steps are removed.
-The preview does not list the deleted item's own service periods and their staff menu settings,
-its hours and zone closed times, its service settings or its service steps, though
-Delete removes them (owner, 2026-11-14, A1528).
+and holidays remain. Delete removes owned routing, periods, opening overrides and transfer settings.
+The preview omits the deleted item’s own service periods and staff menu settings, hours, zone
+closed times and service settings (owner, 2026-11-14, A1528).
 
 Ordering profiles keep one department. A nonretired ordering profile bound to the department
 refuses its deletion, even without an active device. Removing its only usable zone also refuses.

@@ -16,8 +16,6 @@ export function courseDeleteCopy(): DeleteDialogCopy {
     loading: t("printers.delete_loading"),
     item: (item) => {
       switch (item.key) {
-        case "course_service_steps":
-          return countOf("kitchen.delete_course_service_steps", item.count);
         case "course_set_menu_lines":
           return countOf("kitchen.delete_course_set_menu_lines", item.count);
         default:

@@ -1345,10 +1345,9 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
       expectThrowawayVenue(venue.store.venue, "60000012G");
       expect(
         venue.store.venue.all(sql`
-        select s.name from service_steps s join departments d on d.id = s.department_id
-        where d.is_default = 1 order by s.position
+        select name from kitchen_courses where starter_key = 'mains'
       `),
-      ).toEqual(["Set up", "Take order", "Dessert?", "Coffee or bill?"].map((name) => ({ name })));
+      ).toEqual([{ name: "Mains" }]);
       expect(
         venue.store.venue.all(sql`
         select name, kitchen_name from products where json_extract(customer_name, '$.en') = 'Ham croquettes'

@@ -1,7 +1,6 @@
 import type { DeleteImpact, Dining, DiningPolicy, TableWarningMinutes } from "@waitron/shared";
 import type { FloorPlanSetDeleteImpact, FloorPlanSetsModel } from "../floor-plan-set-types.js";
 import type { LocalDate } from "../hours-types.js";
-import type { ServiceStep, ServiceStepInput } from "../service-steps.js";
 import type { DashboardRequest, LiveData } from "@waitron/dashboard-kit";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import { ModelWatches } from "./model-watch.js";
@@ -57,7 +56,6 @@ export interface DepartmentSettingsInput extends Pick<
   /** A dot-decimal percent from 0 to 100 with at most two places; `null` clears it. */
   estimatedMargin?: string | null;
   transfers?: { receivingProfileId: string | null; destinationDepartmentIds: string[] };
-  serviceSteps?: ServiceStepInput[];
 }
 export type DepartmentEditInput = DepartmentSettingsInput;
 export type ZoneServiceSettingsInput = Omit<ZoneSalePolicy, "zoneId" | "effective">;
@@ -109,8 +107,6 @@ export interface VenueServiceModel {
   /** Each active department that has an estimated margin, as a two-place percent ("30.00"). */
   estimatedMarginByDepartment: Record<string, string>;
   warningMinutesByDepartment: Record<string, TableWarningMinutes>;
-  serviceSteps: ServiceStep[];
-  courses: { id: string; name: string }[];
   /** Whether the venue's region charges a different VAT rate on food taken away. */
   takeawayVat?: boolean;
 }

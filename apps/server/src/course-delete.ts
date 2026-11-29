@@ -5,7 +5,6 @@ import {
   kitchenCourses,
   menus,
   setMenuLines,
-  departmentCourses,
   orderDraftLines,
   products,
   setMenuLineCourses,
@@ -13,24 +12,15 @@ import {
   workingOrderLines,
   type Transaction,
 } from "@waitron/db";
-import {
-  clearCourseDeleteSettings,
-  courseDeleteSettingsRemoves,
-  readCourseDeleteSettings,
-  type CourseDeleteSettings,
-  serviceSteps,
-} from "@waitron/venue-service";
 import { idsInUse, type Reference } from "./in-use.js";
 
 /** Retention references; `in-use-references.test.ts` checks declared foreign keys only. */
 export const COURSE_REFERENCES: readonly Reference[] = [
   { table: products, column: products.courseId },
   { table: setMenuLineCourses, column: setMenuLineCourses.courseId },
-  { table: departmentCourses, column: departmentCourses.courseId },
   { table: orderDraftLines, column: orderDraftLines.courseId },
   { table: workingOrderLines, column: workingOrderLines.courseId },
   { table: ticketItems, column: ticketItems.courseId },
-  { table: serviceSteps, column: serviceSteps.courseId },
 ];
 
 export function coursesInUse(tx: Transaction, ids: readonly string[]): Promise<Set<string>> {
@@ -40,7 +30,7 @@ export function coursesInUse(tx: Transaction, ids: readonly string[]): Promise<S
 async function courseDeleteRules(
   tx: Transaction,
   id: string,
-): Promise<{ impact: DeleteImpact; retained: boolean; settings: CourseDeleteSettings }> {
+): Promise<{ impact: DeleteImpact; retained: boolean }> {
   const [target] = await tx
     .select({ id: kitchenCourses.id, name: kitchenCourses.name })
     .from(kitchenCourses)
@@ -58,10 +48,8 @@ async function courseDeleteRules(
     .innerJoin(setMenuLines, eq(setMenuLines.id, setMenuLineCourses.lineId))
     .innerJoin(menus, eq(menus.id, setMenuLines.menuId))
     .where(and(eq(setMenuLineCourses.courseId, id), eq(menus.active, true)));
-  const settings = await readCourseDeleteSettings(tx, id);
   return {
     retained,
-    settings,
     impact: {
       target,
       refusals: [],
@@ -73,7 +61,6 @@ async function courseDeleteRules(
         ...(lines!.count > 0
           ? [{ key: "course_set_menu_lines", count: lines!.count, targets: [] }]
           : []),
-        ...courseDeleteSettingsRemoves(settings),
       ],
     },
   };
@@ -84,11 +71,9 @@ export async function readCourseDeleteImpact(tx: Transaction, id: string): Promi
 }
 
 export async function deleteCourse(tx: Transaction, id: string): Promise<DeleteImpact> {
-  const { impact, retained, settings } = await courseDeleteRules(tx, id);
+  const { impact, retained } = await courseDeleteRules(tx, id);
   await tx.update(products).set({ courseId: null }).where(eq(products.courseId, id));
   await tx.delete(setMenuLineCourses).where(eq(setMenuLineCourses.courseId, id));
-  await clearCourseDeleteSettings(tx, settings);
-  await tx.delete(departmentCourses).where(eq(departmentCourses.courseId, id));
   if (retained) {
     await tx.update(kitchenCourses).set({ active: false }).where(eq(kitchenCourses.id, id));
   } else {

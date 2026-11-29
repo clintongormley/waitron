@@ -9,7 +9,6 @@ import {
   type Transaction,
 } from "@waitron/db";
 import {
-  addStarterServiceSteps,
   createServiceZone,
   departments,
   createFloorPlanSet,
@@ -72,7 +71,6 @@ export async function seedFloor(
   const deliDepartmentId = deliRow?.id;
   if (deliDepartmentId === undefined)
     throw new Error("seedFloor: failed to create deli department");
-  await addStarterServiceSteps(tx, deliDepartmentId, locale);
 
   const zoneIds = new Map<string, string>();
   for (const zone of floor.zones) {

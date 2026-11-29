@@ -32,8 +32,6 @@ function model(count = 2): VenueServiceView {
     lateSendManagerDepartmentIds: [],
     warningMinutesByDepartment: {},
     estimatedMarginByDepartment: {},
-    serviceSteps: [],
-    courses: [],
   };
 }
 beforeEach(() => setLocale("en"));

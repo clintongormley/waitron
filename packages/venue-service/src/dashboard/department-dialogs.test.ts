@@ -51,8 +51,6 @@ export const view: VenueServiceView = {
   lateSendManagerDepartmentIds: [],
   warningMinutesByDepartment: {},
   estimatedMarginByDepartment: {},
-  serviceSteps: [],
-  courses: [],
 };
 export const dialogs: DepartmentDialog[] = [
   { kind: "add-department" },
