@@ -1,8 +1,14 @@
 import axe from "axe-core";
 import { LitElement, html } from "lit";
-import { expect } from "vitest";
+import { expect, vi, type Mock, type MockInstance } from "vitest";
 import { LeaveController, applyTokens } from "@waitron/ui";
 import { encodeMasterKeyCode } from "@waitron/shared";
+import {
+  SetupApi,
+  type DriveBackupFile,
+  type DriveBackupList,
+  type DriveFileChoice,
+} from "../api/client.js";
 
 export type Theme = "light" | "dark";
 
@@ -89,6 +95,59 @@ export async function mountWithLeave<T extends HTMLElement>(
 /** Removes every host mounted since the last cleanup. Use as `afterEach(cleanupWidgets)`. */
 export function cleanupWidgets(): void {
   for (const host of mounted.splice(0)) host.remove();
+  for (const spy of driveListSpies.splice(0)) spy.mockRestore();
+}
+
+/** The newest backup file on the fake USB drive. */
+export const DRIVE_BACKUP: DriveBackupFile = {
+  drive: "sdb1",
+  path: "backups/waitron-20261122T030000Z-newest.backup.enc",
+  size: 3_400_000_000,
+  takenAt: "2026-11-22T03:00:00.000Z",
+};
+/** An older backup file on the same drive. */
+export const OLDER_DRIVE_BACKUP: DriveBackupFile = {
+  drive: "sdb1",
+  path: "backups/waitron-20261001T030000Z-older.backup.enc",
+  size: 512_300_000,
+  takenAt: "2026-10-01T03:00:00.000Z",
+};
+
+/** The `{drive, path}` a page keeps and sends for `file`, as a new object each call. */
+export const driveChoice = ({ drive, path }: DriveFileChoice): DriveFileChoice => ({ drive, path });
+
+/** The box's answer listing `files` on the fake USB drive, newest first, as the box sends them. */
+export const driveListAnswer = (files: DriveBackupFile[]): DriveBackupList => ({
+  drives: [{ drive: "sdb1", fileSystem: "exfat", readable: true }],
+  files: files.map((file) => ({ ...file })),
+});
+
+/** A drive list call answering `files`; none by default. */
+export function fakeDriveList(...files: DriveBackupFile[]): Mock<() => Promise<DriveBackupList>> {
+  return vi.fn(async () => driveListAnswer(files));
+}
+
+const driveListSpies: MockInstance[] = [];
+
+/** Every `SetupApi`'s Restore from backup list answers `files` until `cleanupWidgets`. */
+export function stubRestoreDrives(...files: DriveBackupFile[]): MockInstance {
+  const spy = vi
+    .spyOn(SetupApi.prototype, "listRestoreDrives")
+    .mockImplementation(fakeDriveList(...files));
+  driveListSpies.push(spy);
+  return spy;
+}
+
+/**
+ * Picks `file` on the drive list drawn in `screen`'s shadow root, as its row's radio says it; none,
+ * as Look again says a chosen file has gone.
+ */
+export function chooseDriveFile(screen: HTMLElement, file: DriveFileChoice | undefined): void {
+  screen.shadowRoot!.querySelector("setup-drive-backups")!.dispatchEvent(
+    new CustomEvent("drive-file-change", {
+      detail: { file: file && driveChoice(file), automatic: false },
+    }),
+  );
 }
 
 export function formatViolations(violations: axe.Result[]): string {

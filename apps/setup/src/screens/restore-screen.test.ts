@@ -1,36 +1,43 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
-import {
-  chooseFiles,
-  chooseOption,
-  drawnFileName,
-  fileControl,
-} from "@waitron/ui/src/test-helpers.js";
-import { canFilm, type WtFileInput } from "@waitron/ui";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { chooseOption } from "@waitron/ui/src/test-helpers.js";
+import { canFilm } from "@waitron/ui";
 import { setLocale } from "../i18n/t.js";
-import { SetupApi } from "../api/client.js";
+import { SetupApi, type DriveFileChoice } from "../api/client.js";
+import type { SetupDriveBackups } from "../widgets/drive-backups.js";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import {
+  DRIVE_BACKUP,
+  OLDER_DRIVE_BACKUP,
+  chooseDriveFile,
   cleanupWidgets,
+  driveChoice,
   mountWidget,
   mountWithLeave,
   REVIEWED_CREDENTIALS,
   REVIEWED_PREVIEW,
   enterRecoveryDetails,
+  fakeDriveList,
   reviewBackup,
+  stubRestoreDrives,
   typeMasterKey,
 } from "../widgets/test-helpers.js";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
 import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-reader.js";
 import type { KeptRestoreRequest, RestoreRequestDetail } from "../events.js";
+import type { SetupRecoveryCopy } from "./recovery-copy.js";
+import type { SetupRecoveryAllocation } from "./recovery-allocation.js";
 import { SetupRestoreScreen } from "./restore-screen.js";
 
+beforeEach(() => {
+  stubRestoreDrives();
+});
 afterEach(cleanupWidgets);
 const q = <T extends HTMLElement>(el: SetupRestoreScreen, selector: string): T | null =>
   el.shadowRoot!.querySelector<T>(selector);
 
-const BACKUP = new File(["encrypted"], "waitron.backup");
+const BACKUP = driveChoice(DRIVE_BACKUP);
+const OTHER = driveChoice(OLDER_DRIVE_BACKUP);
 
 /** A whole master key, as the field prints it; the recovery details `reviewBackup` enters use it too. */
 const KEY = REVIEWED_CREDENTIALS.nodeRecoverySecret;
@@ -42,13 +49,13 @@ const keyControl = (el: SetupRestoreScreen): HTMLInputElement =>
     .shadowRoot!.querySelector('wt-input[name="master-key"]')!
     .shadowRoot!.querySelector("input")!;
 
-const artifactPicker = (el: SetupRestoreScreen) => q<WtFileInput>(el, "[data-test=artifact]")!;
-const chooseBackup = (el: SetupRestoreScreen, backup: File) =>
-  chooseFiles(artifactPicker(el), backup);
+const filePicker = (el: SetupRestoreScreen) => q<SetupDriveBackups>(el, "[data-test=file]")!;
+const chooseBackup = (el: SetupRestoreScreen, backup: DriveFileChoice) =>
+  chooseDriveFile(el, backup);
 
-/** The box `wt-file-input` draws its rings on. */
+/** The group the drive list marks invalid. */
 const fileField = (el: SetupRestoreScreen): Element =>
-  artifactPicker(el).shadowRoot!.querySelector("[part=field]")!;
+  filePicker(el).shadowRoot!.querySelector("fieldset")!;
 
 async function typeKey(el: SetupRestoreScreen, value: string): Promise<void> {
   await typeMasterKey(el, value);
@@ -57,9 +64,9 @@ async function typeKey(el: SetupRestoreScreen, value: string): Promise<void> {
 
 async function fill(
   el: SetupRestoreScreen,
-  decisions: { artifact?: boolean; masterKey?: boolean; acknowledge?: boolean },
+  decisions: { file?: boolean; masterKey?: boolean; acknowledge?: boolean },
 ): Promise<void> {
-  if (decisions.artifact) {
+  if (decisions.file) {
     chooseBackup(el, BACKUP);
   }
   if (decisions.masterKey) await typeKey(el, KEY);
@@ -83,15 +90,11 @@ async function bottomOf(el: SetupRestoreScreen): Promise<string> {
 function fieldMessages(el: SetupRestoreScreen): string[] {
   return [
     ...el.shadowRoot!.querySelectorAll<HTMLElement & { error?: string }>(
-      "p.error[id$='-error'], wt-file-input, wt-master-key-input, wt-input, wt-combobox",
+      "p.error[id$='-error'], setup-drive-backups, wt-master-key-input, wt-input, wt-combobox",
     ),
   ]
     .map((node) => (node instanceof HTMLParagraphElement ? node.textContent! : node.error!).trim())
     .filter((message) => message !== "");
-}
-
-function expectDangerRing(box: Element): void {
-  expect(getComputedStyle(box).boxShadow).toContain("rgb(4, 5, 6)");
 }
 
 const FIX_FIELDS = "Correct the highlighted fields to continue.";
@@ -105,6 +108,11 @@ describe("SetupRestoreScreen", () => {
     host.addEventListener("setup-goto", navigation);
     q(el, "[data-test=cloud-restore]")!.click();
     expect(navigation.mock.calls[0]?.[0].detail).toEqual({ screen: "cloud-restore" });
+  });
+
+  it("draws the Cloud recovery control as a link", async () => {
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    expect(q(el, "[data-test=cloud-restore]")!.getAttribute("variant")).toBe("link");
   });
 
   it("marks every required decision and emits nothing when blank", async () => {
@@ -132,7 +140,7 @@ describe("SetupRestoreScreen", () => {
       const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
       const listener = vi.fn();
       host.addEventListener("restore-requested", listener);
-      await fill(el, { artifact: true, masterKey: true, acknowledge: true });
+      await fill(el, { file: true, masterKey: true, acknowledge: true });
       q(el, "[data-test=restore]")!.click();
       await el.updateComplete;
       expect(listener).not.toHaveBeenCalled();
@@ -144,7 +152,7 @@ describe("SetupRestoreScreen", () => {
 
   it("drops the Review backup line, and gives Restore back, when the file it was for is discarded", async () => {
     const { el, discard } = await mountWithLeave<SetupRestoreScreen>("setup-restore-screen", {});
-    await fill(el, { artifact: true, masterKey: true, acknowledge: true });
+    await fill(el, { file: true, masterKey: true, acknowledge: true });
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     const restore = q<HTMLElement & { disabled: boolean }>(el, "[data-test=restore]")!;
@@ -159,7 +167,7 @@ describe("SetupRestoreScreen", () => {
     const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
     const listener = vi.fn();
     host.addEventListener("restore-requested", listener);
-    await fill(el, { artifact: true, masterKey: true, acknowledge: true });
+    await fill(el, { file: true, masterKey: true, acknowledge: true });
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     expect(await bottomOf(el)).toBe(REVIEW_FIRST);
@@ -173,11 +181,11 @@ describe("SetupRestoreScreen", () => {
     const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
     const listener = vi.fn();
     host.addEventListener("restore-requested", listener);
-    await fill(el, { artifact: true, masterKey: true, acknowledge: true });
+    await fill(el, { file: true, masterKey: true, acknowledge: true });
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     expect(await bottomOf(el)).toBe(REVIEW_FIRST);
-    chooseBackup(el, new File(["other"], "other.backup"));
+    chooseBackup(el, OTHER);
     await vi.waitFor(async () => expect(await bottomOf(el)).toBe(""));
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
@@ -191,7 +199,7 @@ describe("SetupRestoreScreen", () => {
     });
     const listener = vi.fn();
     host.addEventListener("restore-requested", listener);
-    await fill(el, { artifact: true, masterKey: true, acknowledge: true });
+    await fill(el, { file: true, masterKey: true, acknowledge: true });
     const copy = q<HTMLElement & { updateComplete: Promise<unknown> }>(el, "setup-recovery-copy")!;
     await copy.updateComplete;
     copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
@@ -204,10 +212,9 @@ describe("SetupRestoreScreen", () => {
     expect(await bottomOf(el)).toBe(FIX_FIELDS);
   });
 
-  it("emits the artifact, master key, environment and acknowledgement", async () => {
+  it("emits the file, master key, environment and acknowledgement", async () => {
     const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
-    const artifact = new File(["encrypted"], "waitron.backup");
-    chooseBackup(el, artifact);
+    chooseBackup(el, BACKUP);
     await typeKey(el, KEY);
     const ack = q<HTMLInputElement>(el, "[data-test=acknowledge]")!;
     ack.checked = true;
@@ -223,11 +230,217 @@ describe("SetupRestoreScreen", () => {
     q(el, "[data-test=restore]")!.click();
     await expect(outcome).resolves.toEqual({
       ...REVIEWED_CREDENTIALS,
-      artifact,
+      file: BACKUP,
       masterKey: KEY,
       environment: "production",
       oldBoxGone: false,
     });
+  });
+
+  it("lists the box's drives when it opens, and again on Look again", async () => {
+    const list = stubRestoreDrives(DRIVE_BACKUP);
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(1));
+    const picker = filePicker(el);
+    expect(picker.required).toBe(true);
+    expect(picker.querySelector("wt-help-tooltip[slot=help]")!.getAttribute("aria-label")).toBe(
+      "Help with backup file",
+    );
+    await vi.waitFor(() =>
+      expect(picker.shadowRoot!.querySelector("[data-test=looking]")).toBeNull(),
+    );
+    picker.shadowRoot!.querySelector<HTMLElement>("[data-test=look-again]")!.click();
+    await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+  });
+
+  it("hands the list the same read on every redraw, so typing elsewhere does not redraw it", async () => {
+    stubRestoreDrives(DRIVE_BACKUP);
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    const read = filePicker(el).list;
+    await fill(el, { masterKey: true });
+    await el.updateComplete;
+    expect(filePicker(el).list).toBe(read);
+  });
+
+  it("a file Look again finds gone is asked for only once Restore is pressed", async () => {
+    const list = stubRestoreDrives(DRIVE_BACKUP);
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    const picker = filePicker(el);
+    await vi.waitFor(() => expect(picker.file).toEqual(BACKUP));
+    list.mockImplementation(fakeDriveList(OLDER_DRIVE_BACKUP));
+    picker.shadowRoot!.querySelector<HTMLElement>("[data-test=look-again]")!.click();
+    await vi.waitFor(() => expect(picker.file).toBeUndefined());
+    await el.updateComplete;
+    await picker.updateComplete;
+    const shown = () =>
+      picker.shadowRoot!.querySelector("[data-test=error]")?.textContent?.trim() ?? "";
+    expect(shown()).toBe("");
+    await fill(el, { masterKey: true, acknowledge: true });
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    await picker.updateComplete;
+    expect(shown()).toBe("Choose a backup file.");
+  });
+
+  it("a Look again that finds the file gone while Review backup is answered drops that review", async () => {
+    const list = stubRestoreDrives(DRIVE_BACKUP);
+    const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    const picker = filePicker(el);
+    await vi.waitFor(() => expect(picker.file).toEqual(BACKUP));
+    await fill(el, { masterKey: true, acknowledge: true });
+    const copy = q<SetupRecoveryCopy>(el, "setup-recovery-copy")!;
+    let answerReview!: () => void;
+    const previewRestore = vi
+      .spyOn(copy.api, "previewRestore")
+      .mockImplementation(
+        () =>
+          new Promise(
+            (resolve) => (answerReview = () => resolve(structuredClone(REVIEWED_PREVIEW))),
+          ),
+      );
+    await copy.updateComplete;
+    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    await vi.waitFor(() => expect(previewRestore).toHaveBeenCalledTimes(1));
+    list.mockImplementation(fakeDriveList(OLDER_DRIVE_BACKUP));
+    picker.shadowRoot!.querySelector<HTMLElement>("[data-test=look-again]")!.click();
+    await vi.waitFor(() => expect(picker.file).toBeUndefined());
+    answerReview();
+    await new Promise((resolve) => setTimeout(resolve));
+    await copy.updateComplete;
+    expect(copy.shadowRoot!.querySelector("[data-test=selected-copy]")).toBeNull();
+    const listener = vi.fn();
+    host.addEventListener("restore-requested", listener);
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    await picker.updateComplete;
+    expect(listener).not.toHaveBeenCalled();
+    expect(picker.error).toBe("Choose a backup file.");
+  });
+
+  it("Restore sends the chosen drive file", async () => {
+    stubRestoreDrives(DRIVE_BACKUP, OLDER_DRIVE_BACKUP);
+    const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    const picker = filePicker(el);
+    await vi.waitFor(() =>
+      expect(picker.shadowRoot!.querySelectorAll("input[type=radio]")).toHaveLength(2),
+    );
+    await el.updateComplete;
+    expect(filePicker(el).file).toEqual(BACKUP);
+    picker.shadowRoot!.querySelectorAll<HTMLInputElement>("input[type=radio]")[1]!.click();
+    await el.updateComplete;
+    await fill(el, { masterKey: true, acknowledge: true });
+    const listener = vi.fn();
+    host.addEventListener("restore-requested", listener);
+    await reviewBackup(el);
+    q(el, "[data-test=restore]")!.click();
+    expect(
+      listener.mock.calls.map(([event]) => (event as CustomEvent).detail.request.file),
+    ).toEqual([OTHER]);
+  });
+
+  it("never chooses the newest file over a kept request's", async () => {
+    stubRestoreDrives(DRIVE_BACKUP, OLDER_DRIVE_BACKUP);
+    const request: KeptRestoreRequest = {
+      file: OTHER,
+      masterKey: KEY,
+      environment: "production",
+      oldBoxGone: false,
+    };
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { request });
+    const picker = filePicker(el);
+    await vi.waitFor(() =>
+      expect(picker.shadowRoot!.querySelectorAll("input[type=radio]")).toHaveLength(2),
+    );
+    await el.updateComplete;
+    expect(picker.file).toEqual(OTHER);
+    const radios = picker.shadowRoot!.querySelectorAll<HTMLInputElement>("input[type=radio]");
+    expect([...radios].map((radio) => radio.checked)).toEqual([false, true]);
+  });
+
+  it("a kept request's file the first list does not show is cleared, so Review backup sends nothing", async () => {
+    stubRestoreDrives(DRIVE_BACKUP);
+    const request: KeptRestoreRequest = {
+      file: OTHER,
+      masterKey: KEY,
+      environment: "production",
+      oldBoxGone: false,
+    };
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
+      request,
+      invalidField: "file",
+      errorMessage: "The backup file could not be read.",
+      refusal: {},
+    });
+    const picker = filePicker(el);
+    await vi.waitFor(() =>
+      expect(picker.shadowRoot!.querySelectorAll("input[type=radio]")).toHaveLength(1),
+    );
+    await el.updateComplete;
+    expect(picker.file).toBeUndefined();
+    const radios = picker.shadowRoot!.querySelectorAll<HTMLInputElement>("input[type=radio]");
+    expect([...radios].map((radio) => radio.checked)).toEqual([false]);
+    expect(picker.error).toBe("The backup file could not be read.");
+    const copy = q<SetupRecoveryCopy>(el, "setup-recovery-copy")!;
+    const previewRestore = vi.spyOn(copy.api, "previewRestore");
+    await copy.updateComplete;
+    const review = copy.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
+      "[data-test=preview]",
+    )!;
+    expect(review.disabled).toBe(true);
+    await copy.review();
+    expect(previewRestore).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["after it is drawn", true],
+    ["before it is drawn", false],
+  ])("picking the reviewed file again keeps its review, and Restore %s sends", async (_, drawn) => {
+    const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    await fill(el, { file: true, masterKey: true, acknowledge: true });
+    await reviewBackup(el);
+    chooseBackup(el, driveChoice(BACKUP));
+    if (drawn) await el.updateComplete;
+    const listener = vi.fn();
+    host.addEventListener("restore-requested", listener);
+    q(el, "[data-test=restore]")!.click();
+    expect(listener).toHaveBeenCalledOnce();
+    expect(await bottomOf(el)).toBe("");
+  });
+
+  it("a late automatic choice never replaces the file a kept request names", async () => {
+    stubRestoreDrives(DRIVE_BACKUP, OLDER_DRIVE_BACKUP);
+    const request: KeptRestoreRequest = {
+      file: OTHER,
+      masterKey: KEY,
+      environment: "production",
+      oldBoxGone: false,
+    };
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { request });
+    filePicker(el).dispatchEvent(
+      new CustomEvent("drive-file-change", {
+        detail: { file: BACKUP, automatic: true },
+      }),
+    );
+    await el.updateComplete;
+    expect(filePicker(el).file).toEqual(OTHER);
+  });
+
+  it("the same file named again as a new object keeps the kept request's old-server answer", async () => {
+    stubRestoreDrives(DRIVE_BACKUP);
+    const request: KeptRestoreRequest = {
+      file: BACKUP,
+      masterKey: KEY,
+      environment: "production",
+      oldBoxGone: true,
+    };
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
+      request,
+      liveSince: "2026-09-23T11:58:00.000Z",
+    });
+    chooseBackup(el, driveChoice(BACKUP));
+    await el.updateComplete;
+    expect(q(el, "[data-test=live-warning]")).not.toBeNull();
+    expect(q<HTMLInputElement>(el, "[data-test=old-box-gone]")!.checked).toBe(true);
   });
 
   it("picks the environment from the shared dropdown, with its help beside the box", async () => {
@@ -261,7 +474,7 @@ describe("SetupRestoreScreen", () => {
     expect(
       environment!.querySelector("wt-help-tooltip[slot=help]")!.getAttribute("aria-label"),
     ).toBe("Help with backup environment");
-    await fill(el, { artifact: true, masterKey: true, acknowledge: true });
+    await fill(el, { file: true, masterKey: true, acknowledge: true });
     await chooseOption(environment!, "preproduction");
     await el.updateComplete;
     const listener = vi.fn();
@@ -276,7 +489,7 @@ describe("SetupRestoreScreen", () => {
 
   it("restores a preparation backup when the operator picks that environment", async () => {
     const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
-    await fill(el, { artifact: true, masterKey: true, acknowledge: true });
+    await fill(el, { file: true, masterKey: true, acknowledge: true });
     await chooseOption(q(el, "[data-test=environment]")!, "preproduction");
     await el.updateComplete;
     const listener = vi.fn();
@@ -286,7 +499,7 @@ describe("SetupRestoreScreen", () => {
     expect(listener.mock.calls.map(([event]) => (event as CustomEvent).detail.request)).toEqual([
       {
         ...REVIEWED_CREDENTIALS,
-        artifact: BACKUP,
+        file: BACKUP,
         masterKey: KEY,
         environment: "preproduction",
         oldBoxGone: false,
@@ -296,10 +509,10 @@ describe("SetupRestoreScreen", () => {
 
   it.each([
     ["the backup file", { masterKey: true, acknowledge: true }, "Choose a backup file."],
-    ["the master key", { artifact: true, acknowledge: true }, "Enter the master key."],
+    ["the master key", { file: true, acknowledge: true }, "Enter the master key."],
     [
       "the confirmation",
-      { artifact: true, masterKey: true },
+      { file: true, masterKey: true },
       "Confirm that no other running box has newer data.",
     ],
   ])("lists only %s when it is the one decision missing", async (_, decisions, message) => {
@@ -319,7 +532,7 @@ describe("SetupRestoreScreen", () => {
       liveSince: "2026-09-23T11:58:00.000Z",
     });
     expect(q(el, "[data-test=live-warning]")!.textContent).toContain("2026-09-23T11:58:00.000Z");
-    await fill(el, { artifact: true, masterKey: true, acknowledge: true });
+    await fill(el, { file: true, masterKey: true, acknowledge: true });
     const listener = vi.fn();
     host.addEventListener("restore-requested", listener);
     q(el, "[data-test=restore]")!.click();
@@ -354,7 +567,7 @@ describe("SetupRestoreScreen", () => {
   it("sends no old-server answer when it was not asked", async () => {
     const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
     expect(q(el, "[data-test=live-warning]")).toBeNull();
-    await fill(el, { artifact: true, masterKey: true, acknowledge: true });
+    await fill(el, { file: true, masterKey: true, acknowledge: true });
     const listener = vi.fn();
     host.addEventListener("restore-requested", listener);
     await reviewBackup(el);
@@ -368,8 +581,9 @@ describe("SetupRestoreScreen", () => {
   // The old-server question is answered by sending the same backup again; the shell hands the last
   // request back so the file does not have to be chosen and the key typed a second time.
   it("comes back from a refusal with the backup, the key and the answers kept", async () => {
+    stubRestoreDrives(DRIVE_BACKUP);
     const request: KeptRestoreRequest = {
-      artifact: BACKUP,
+      file: BACKUP,
       masterKey: KEY,
       environment: "preproduction",
       oldBoxGone: false,
@@ -378,9 +592,7 @@ describe("SetupRestoreScreen", () => {
       request,
       liveUnknown: true,
     });
-    expect(artifactPicker(el).files[0]).toBe(BACKUP);
-    await artifactPicker(el).updateComplete;
-    expect(drawnFileName(artifactPicker(el))).toBe("waitron.backup");
+    expect(filePicker(el).file).toEqual(BACKUP);
     expect(keyControl(el).value).toBe(KEY);
     expect(q<HTMLSelectElement>(el, "[data-test=environment]")!.value).toBe("preproduction");
     expect(q<HTMLInputElement>(el, "[data-test=acknowledge]")!.checked).toBe(true);
@@ -399,8 +611,9 @@ describe("SetupRestoreScreen", () => {
 
   // The old-server check was made on the backup that was sent; another file is another copy.
   it("drops the old-server answer when a different backup file is chosen", async () => {
+    stubRestoreDrives(DRIVE_BACKUP, OLDER_DRIVE_BACKUP);
     const request: KeptRestoreRequest = {
-      artifact: BACKUP,
+      file: BACKUP,
       masterKey: KEY,
       environment: "production",
       oldBoxGone: true,
@@ -410,8 +623,7 @@ describe("SetupRestoreScreen", () => {
       liveSince: "2026-09-23T11:58:00.000Z",
     });
     expect(q<HTMLInputElement>(el, "[data-test=old-box-gone]")!.checked).toBe(true);
-    const other = new File(["other"], "other.backup");
-    chooseBackup(el, other);
+    chooseBackup(el, OTHER);
     await el.updateComplete;
     expect(q(el, "[data-test=live-warning]")).toBeNull();
     const listener = vi.fn();
@@ -419,7 +631,7 @@ describe("SetupRestoreScreen", () => {
     await reviewBackup(el);
     q(el, "[data-test=restore]")!.click();
     expect(listener.mock.calls.map(([event]) => (event as CustomEvent).detail.request)).toEqual([
-      { ...request, ...REVIEWED_CREDENTIALS, artifact: other, oldBoxGone: false },
+      { ...request, ...REVIEWED_CREDENTIALS, file: OTHER, oldBoxGone: false },
     ]);
   });
 
@@ -440,16 +652,14 @@ describe("SetupRestoreScreen", () => {
       expect(await bottomOf(el)).toBe(FIX_FIELDS);
       expect(q(el, "wt-form-error-summary")).toBeNull();
       expect(q(el, "[data-test=restore]")!.hasAttribute("disabled")).toBe(true);
-      await vi.waitFor(() =>
-        expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=artifact]")),
-      );
+      await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=file]")));
     });
 
     it("clears each message as its decision is made, and gives Restore back when the last is", async () => {
       const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
       q(el, "[data-test=restore]")!.click();
       await el.updateComplete;
-      await fill(el, { artifact: true, masterKey: true });
+      await fill(el, { file: true, masterKey: true });
       expect(fieldMessages(el)).toEqual(["Confirm that no other running box has newer data."]);
       expect(q(el, "[data-test=restore]")!.hasAttribute("disabled")).toBe(true);
       await fill(el, { acknowledge: true });
@@ -460,7 +670,7 @@ describe("SetupRestoreScreen", () => {
 
     it("marks a decision again when it is undone after the press", async () => {
       const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
-      await fill(el, { artifact: true, acknowledge: true });
+      await fill(el, { file: true, acknowledge: true });
       q(el, "[data-test=restore]")!.click();
       await el.updateComplete;
       await fill(el, { masterKey: true });
@@ -513,49 +723,36 @@ describe("SetupRestoreScreen", () => {
       expect(fieldMessages(el)).not.toContain(refusal);
     });
 
-    it("rings a missing backup file only after Restore is pressed, and not once one is chosen", async () => {
-      const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
-      host.style.setProperty("--wt-color-danger", "rgb(4, 5, 6)");
-      const picker = artifactPicker(el);
-      expect(getComputedStyle(fileField(el)).boxShadow).not.toContain("rgb(4, 5, 6)");
+    it("marks a missing backup file only after Restore is pressed, and not once one is chosen", async () => {
+      const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+      const picker = filePicker(el);
+      await picker.updateComplete;
+      expect(fileField(el).getAttribute("aria-invalid")).toBe("false");
       q(el, "[data-test=restore]")!.click();
       await el.updateComplete;
       await picker.updateComplete;
-      expectDangerRing(fileField(el));
-      await fill(el, { artifact: true });
+      expect(fileField(el).getAttribute("aria-invalid")).toBe("true");
+      await fill(el, { file: true });
       await picker.updateComplete;
-      expect(getComputedStyle(fileField(el)).boxShadow).not.toContain("rgb(4, 5, 6)");
-    });
-
-    // The shared field draws no focus ring of its own; its red line stands in while it is invalid
-    // (design-system.md, Forms → Focus).
-    it("keeps keyboard focus on a missing backup file under the danger ring", async () => {
-      const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
-      host.style.setProperty("--wt-color-danger", "rgb(4, 5, 6)");
-      q(el, "[data-test=restore]")!.click();
-      await el.updateComplete;
-      await artifactPicker(el).updateComplete;
-      const file = fileControl(artifactPicker(el));
-      await userEvent.keyboard("{Shift}");
-      file.focus();
-      expect(file.matches(":focus-visible")).toBe(true);
-      expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=artifact]"));
-      expectDangerRing(fileField(el));
+      expect(fileField(el).getAttribute("aria-invalid")).toBe("false");
     });
   });
 
   describe("a refusal about one field", () => {
     const REQUEST: KeptRestoreRequest = {
-      artifact: BACKUP,
+      file: BACKUP,
       masterKey: KEY,
       environment: "production",
       oldBoxGone: false,
     };
     const REFUSAL = {
-      artifact: "Check the backup file.",
+      file: "Check the backup file.",
       masterKey: "Check the master key.",
       environment: "Check the backup environment.",
     } as const;
+    beforeEach(() => {
+      stubRestoreDrives(DRIVE_BACKUP);
+    });
 
     it("shows it under that field and focuses it, leaving Restore working", async () => {
       const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
@@ -581,7 +778,7 @@ describe("SetupRestoreScreen", () => {
     });
 
     it.each([
-      ["artifact", (el: SetupRestoreScreen) => fileControl(artifactPicker(el))],
+      ["file", (el: SetupRestoreScreen) => fileField(el)],
       [
         "environment",
         (el: SetupRestoreScreen) =>
@@ -608,15 +805,15 @@ describe("SetupRestoreScreen", () => {
       expect(getComputedStyle(box).boxShadow).toContain("rgb(4, 5, 6)");
     });
 
-    it("rings the backup file it names in the danger colour", async () => {
+    it("outlines the backup file list it names in the danger colour", async () => {
       const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
         request: REQUEST,
-        errorMessage: REFUSAL.artifact,
-        invalidField: "artifact",
+        errorMessage: REFUSAL.file,
+        invalidField: "file",
       });
       host.style.setProperty("--wt-color-danger", "rgb(4, 5, 6)");
-      await artifactPicker(el).updateComplete;
-      expectDangerRing(fileField(el));
+      await vi.waitFor(() => expect(fileField(el).querySelector("ul")).not.toBeNull());
+      expect(getComputedStyle(fileField(el).querySelector("ul")!).borderColor).toBe("rgb(4, 5, 6)");
     });
 
     it("drops it when the named field changes", async () => {
@@ -634,8 +831,8 @@ describe("SetupRestoreScreen", () => {
     it("drops it on the next press and sends the request again", async () => {
       const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
         request: REQUEST,
-        errorMessage: REFUSAL.artifact,
-        invalidField: "artifact",
+        errorMessage: REFUSAL.file,
+        invalidField: "file",
       });
       const listener = vi.fn();
       host.addEventListener("restore-requested", listener);
@@ -666,7 +863,7 @@ describe("SetupRestoreScreen in Spanish", () => {
     setLocale("es-ES");
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
     expect(q(el, "h1")!.textContent).toBe("Restaurar desde una copia de seguridad");
-    const picker = artifactPicker(el);
+    const picker = filePicker(el);
     await picker.updateComplete;
     expect(picker.shadowRoot!.textContent).toContain("Archivo de copia de seguridad");
     expect(q(el, "[data-test=restore]")!.textContent).toBe("Restaurar la copia");
@@ -689,7 +886,7 @@ describe("SetupRestoreScreen in Spanish", () => {
     expect(warning).toContain("El servidor anterior escribió en su bucket el");
     expect(warning).toContain("Apágalo para siempre antes de continuar.");
     expect(q(el, "[data-test=live-warning] time")!.textContent).toContain("sept");
-    await fill(el, { artifact: true, masterKey: true, acknowledge: true });
+    await fill(el, { file: true, masterKey: true, acknowledge: true });
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     expect(q(el, "#old-box-gone-error")!.textContent).toBe(
@@ -712,7 +909,7 @@ describe("SetupRestoreScreen environment from Review backup", () => {
   function previewsAs(copyEnvironment: "production" | "preproduction", refusal?: object) {
     const sent: string[] = [];
     const api = new SetupApi("", async (_input, init) => {
-      const environment = new Headers(init!.headers).get("x-waitron-restore-environment")!;
+      const environment = JSON.parse(String(init!.body)).environment as string;
       sent.push(environment);
       if (refusal !== undefined) return Response.json({ error: refusal }, { status: 422 });
       if (environment !== copyEnvironment)
@@ -732,7 +929,7 @@ describe("SetupRestoreScreen environment from Review backup", () => {
 
   async function mountWith(api: SetupApi) {
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { api });
-    await fill(el, { artifact: true, masterKey: true });
+    await fill(el, { file: true, masterKey: true });
     const copy = q<HTMLElement & { updateComplete: Promise<unknown> }>(el, "setup-recovery-copy")!;
     await copy.updateComplete;
     return { el, copy };
@@ -753,6 +950,51 @@ describe("SetupRestoreScreen environment from Review backup", () => {
     expect(environmentField(el).error).toBe("");
     expect(fieldMessages(el)).toEqual([]);
     expect(copy.shadowRoot!.textContent).not.toContain("Check the backup environment.");
+  });
+
+  it.each([
+    [{ code: "setup.request_invalid", params: { field: "file" } }, "Check the backup file."],
+    [
+      { code: "restore.drive_file_unreadable" },
+      "The backup file could not be read. Check that the USB stick or drive is still plugged into this box, then press Look again.",
+    ],
+  ])("a refused drive file %o at Review shows under the list", async (refusal, bottom) => {
+    const { api } = previewsAs("production", refusal);
+    const { el, copy } = await mountWith(api);
+    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    await vi.waitFor(() => expect(filePicker(el).error).toBe("Check the backup file."));
+    expect(fieldMessages(el)).toEqual(["Check the backup file."]);
+    const actions = copy.shadowRoot!.querySelector<
+      HTMLElement & { error: string; updateComplete: Promise<unknown> }
+    >("wt-form-actions")!;
+    await actions.updateComplete;
+    expect(actions.error).toBe(bottom);
+  });
+
+  it.each([
+    { code: "setup.request_invalid", params: { field: "file" } },
+    { code: "restore.drive_file_unreadable", params: {} },
+  ])("a drive file %o refused while the box copies it shows under the list", async (refusal) => {
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    await fill(el, { file: true, masterKey: true, acknowledge: true });
+    await reviewBackup(el);
+    const copy = q<SetupRecoveryCopy>(el, "setup-recovery-copy")!;
+    vi.spyOn(copy.api, "stageRecovery").mockRejectedValue(refusal);
+    const allocation = copy.shadowRoot!.querySelector<SetupRecoveryAllocation>(
+      "setup-recovery-allocation",
+    )!;
+    const { binding } = REVIEWED_CREDENTIALS.recoveryOperation;
+    await expect(
+      allocation.prepare!({
+        binding: { ...binding, eventId: "staged-event" },
+        context: { selectedSourceId: binding.sourceId, oldBoxGone: false, soleRecovery: true },
+        nodeRecoverySecret: KEY,
+        proposal: { action: "clock-challenge" },
+      }),
+    ).rejects.toBe(refusal);
+    await el.updateComplete;
+    expect(filePicker(el).error).toBe("Check the backup file.");
+    expect(fieldMessages(el)).toEqual(["Check the backup file."]);
   });
 
   it("leaves the environment alone when Review is refused for another reason", async () => {
@@ -778,7 +1020,7 @@ describe("SetupRestoreScreen environment from Review backup", () => {
   it("switches the environment once per edit, however the refusals disagree", async () => {
     const sent: string[] = [];
     const api = new SetupApi("", async (_input, init) => {
-      const environment = new Headers(init!.headers).get("x-waitron-restore-environment")!;
+      const environment = JSON.parse(String(init!.body)).environment as string;
       sent.push(environment);
       const backup = environment === "production" ? "preproduction" : "production";
       return Response.json(
@@ -834,7 +1076,7 @@ describe("SetupRestoreScreen environment from Review backup", () => {
 
   it("shows no note beside a second environment refusal", async () => {
     const api = new SetupApi("", async (_input, init) => {
-      const environment = new Headers(init!.headers).get("x-waitron-restore-environment")!;
+      const environment = JSON.parse(String(init!.body)).environment as string;
       const backup = environment === "production" ? "preproduction" : "production";
       return Response.json(
         {
@@ -875,7 +1117,7 @@ describe("SetupRestoreScreen environment from Review backup", () => {
     const sent: string[] = [];
     let copyEnvironment = "preproduction";
     const api = new SetupApi("", async (_input, init) => {
-      const environment = new Headers(init!.headers).get("x-waitron-restore-environment")!;
+      const environment = JSON.parse(String(init!.body)).environment as string;
       sent.push(environment);
       if (environment !== copyEnvironment)
         return Response.json(
@@ -894,7 +1136,7 @@ describe("SetupRestoreScreen environment from Review backup", () => {
     expect(environmentField(el).value).toBe("preproduction");
 
     copyEnvironment = "production";
-    chooseBackup(el, new File(["other"], "live.backup"));
+    chooseBackup(el, OTHER);
     await el.updateComplete;
     await copy.updateComplete;
     expect(followedNote(el)).toBeUndefined();
@@ -991,7 +1233,7 @@ describe("Restore from backup's master key", () => {
   it("the master key typed once opens the backup and authorises recovery", async () => {
     const opened: Array<string | null> = [];
     const api = new SetupApi("", async (_url, init) => {
-      opened.push(new Headers(init?.headers).get("x-waitron-master-key"));
+      opened.push(JSON.parse(String(init?.body)).masterKey as string);
       return Response.json(REVIEWED_PREVIEW);
     });
     const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { api });
@@ -1061,8 +1303,9 @@ describe("Restore from backup's master key", () => {
   );
 
   it("the typed master key survives a refusal and a language switch", async () => {
+    stubRestoreDrives(DRIVE_BACKUP);
     const request: KeptRestoreRequest = {
-      artifact: BACKUP,
+      file: BACKUP,
       masterKey: KEY,
       environment: "production",
       oldBoxGone: false,

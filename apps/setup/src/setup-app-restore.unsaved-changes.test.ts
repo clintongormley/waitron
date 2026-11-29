@@ -1,14 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { leaveCoordinatorFor, type WtFileInput } from "@waitron/ui";
+import { leaveCoordinatorFor } from "@waitron/ui";
 import { SetupApp, type Screen } from "./setup-app.js";
-import type { SetupApi } from "./api/client.js";
+import type { DriveBackupList, SetupApi } from "./api/client.js";
+import type { SetupDriveBackups } from "./widgets/drive-backups.js";
 import type { SetupRestoreScreen } from "./screens/restore-screen.js";
 import type { WtInput } from "@waitron/ui/src/components/wt-input.js";
 import type { WtUnsavedChanges } from "@waitron/ui/src/components/wt-unsaved-changes.js";
-import { chooseFiles, drawnFileName } from "@waitron/ui/src/test-helpers.js";
 import {
+  DRIVE_BACKUP,
+  OLDER_DRIVE_BACKUP,
+  chooseDriveFile,
   cleanupWidgets,
+  driveChoice,
+  fakeDriveList,
   mountWidget,
   REVIEWED_CREDENTIALS,
   reviewBackup,
@@ -32,15 +37,12 @@ const keyInput = (form: SetupRestoreScreen) =>
     .shadowRoot!.querySelector('wt-input[name="master-key"]')!
     .shadowRoot!.querySelector("input")!;
 const keyValue = (form: SetupRestoreScreen) => keyInput(form).value;
-const artifact = (form: SetupRestoreScreen) => q<WtFileInput>(form, "[data-test=artifact]");
-async function drawn(form: SetupRestoreScreen): Promise<string | null> {
-  await form.updateComplete;
-  await artifact(form).updateComplete;
-  return drawnFileName(artifact(form));
-}
-const backup = new File(["encrypted"], "waitron.backup");
-async function mount() {
+/** The file the drive list shows as chosen. */
+const chosen = (form: SetupRestoreScreen) => q<SetupDriveBackups>(form, "[data-test=file]").file;
+const backup = driveChoice(OLDER_DRIVE_BACKUP);
+async function mount(listRestoreDrives: () => Promise<DriveBackupList> = fakeDriveList()) {
   const api = {
+    listRestoreDrives,
     firstSetupStatus: vi.fn().mockResolvedValue({ claimed: false }),
     firstSetupOfferings: vi.fn().mockResolvedValue({ modules: [] }),
     getDiscovery: vi.fn().mockResolvedValue({ caDownloadAvailable: false }),
@@ -56,8 +58,8 @@ async function mount() {
   return { el, form, host, api };
 }
 async function edit(form: SetupRestoreScreen, field: string) {
-  if (field === "artifact") {
-    chooseFiles(artifact(form), backup);
+  if (field === "file") {
+    chooseDriveFile(form, backup);
   } else if (field === "master-key") {
     await typeMasterKey(form, KEY);
   } else {
@@ -86,7 +88,7 @@ function unload() {
   return event.defaultPrevented;
 }
 async function fill(form: SetupRestoreScreen) {
-  await edit(form, "artifact");
+  await edit(form, "file");
   await edit(form, "master-key");
   await edit(form, "environment");
   const ack = q<HTMLInputElement>(form, "[data-test=acknowledge]");
@@ -96,7 +98,7 @@ async function fill(form: SetupRestoreScreen) {
 }
 
 describe("setup archive restore unsaved changes", () => {
-  it.each(["artifact", "master-key", "environment"])(
+  it.each(["file", "master-key", "environment"])(
     "Back preserves edited %s until Discard, restoring only the child",
     async (field) => {
       const { el, form } = await mount();
@@ -112,10 +114,8 @@ describe("setup archive restore unsaved changes", () => {
       await expect.poll(() => warning(el).open).toBe(true);
       expect(screen(el)).toBe("restore");
       await choose(el, "keep");
-      if (field === "artifact") {
-        expect(artifact(form).files[0]).toBe(backup);
-        expect(await drawn(form)).toBe("waitron.backup");
-      } else
+      if (field === "file") expect(chosen(form)).toEqual(backup);
+      else
         expect(
           field === "environment"
             ? (q(form, `[data-test=${field}]`) as WtInput).value
@@ -125,8 +125,7 @@ describe("setup archive restore unsaved changes", () => {
       await expect.poll(() => warning(el).open).toBe(true);
       await choose(el, "discard");
       await expect.poll(() => screen(el)).toBe("role");
-      expect(artifact(form).files).toHaveLength(0);
-      expect(await drawn(form)).toBeNull();
+      expect(chosen(form)).toBeUndefined();
       expect(keyValue(form)).toBe("");
       expect((q(form, "[data-test=environment]") as WtInput).value).toBe("production");
       expect(leaveCoordinatorFor(el)!.isDirty([el])).toBe(true);
@@ -140,8 +139,7 @@ describe("setup archive restore unsaved changes", () => {
     await choose(el, "keep");
     expect(screen(el)).toBe("restore");
     expect(keyValue(form)).toBe(KEY);
-    expect(artifact(form).files[0]).toBe(backup);
-    expect(await drawn(form)).toBe("waitron.backup");
+    expect(chosen(form)).toEqual(backup);
     back(form, "cloud-restore");
     await expect.poll(() => warning(el).open).toBe(true);
     await choose(el, "discard");
@@ -170,7 +168,7 @@ describe("setup archive restore unsaved changes", () => {
     const { el, form } = await mount();
     await fill(form);
     expect(unload()).toBe(true);
-    chooseFiles(artifact(form));
+    chooseDriveFile(form, undefined);
     await typeMasterKey(form, "");
     q(form, "[data-test=environment]").dispatchEvent(
       new CustomEvent("wt-change", {
@@ -266,7 +264,7 @@ describe("setup archive restore unsaved changes", () => {
       );
   });
   it("a refused request remains protected against the original empty form", async () => {
-    const { el, form, api } = await mount();
+    const { el, form, api } = await mount(fakeDriveList(DRIVE_BACKUP, OLDER_DRIVE_BACKUP));
     vi.mocked(api.restore).mockRejectedValue({ code: "restore.environment_mismatch" });
     await fill(form);
     await reviewBackup(form);
@@ -275,16 +273,14 @@ describe("setup archive restore unsaved changes", () => {
     await expect
       .poll(
         () =>
-          el.shadowRoot!.querySelector<SetupRestoreScreen>("setup-restore-screen")?.request
-            ?.artifact,
+          el.shadowRoot!.querySelector<SetupRestoreScreen>("setup-restore-screen")?.request?.file,
       )
-      .toBe(backup);
+      .toEqual(backup);
     const returned = el.shadowRoot!.querySelector<SetupRestoreScreen>("setup-restore-screen")!;
     await returned.updateComplete;
     expect(unload()).toBe(true);
     expect(keyValue(returned)).toBe(KEY);
-    expect(artifact(returned).files[0]).toBe(backup);
-    expect(await drawn(returned)).toBe("waitron.backup");
+    expect(chosen(returned)).toEqual(backup);
     back(returned);
     await expect.poll(() => warning(el).open).toBe(true);
     await choose(el, "keep");
@@ -323,7 +319,7 @@ describe("setup archive restore unsaved changes", () => {
     await el.updateComplete;
     // The master-key field forgets its key whenever it leaves the page, and says so to the form.
     expect(keyValue(form)).toBe("");
-    expect(artifact(form).files[0]).toBe(backup);
+    expect(chosen(form)).toEqual(backup);
     expect(unload()).toBe(true);
     q(form, "[data-test=restore]").click();
     await form.updateComplete;
@@ -458,4 +454,42 @@ describe("setup archive restore unsaved changes", () => {
       expect(unload()).toBe(false);
     },
   );
+
+  describe("the newest file the list chooses by itself", () => {
+    it("leaving straight after the list arrives asks nothing", async () => {
+      const { el, form } = await mount(fakeDriveList(DRIVE_BACKUP, OLDER_DRIVE_BACKUP));
+      await expect.poll(() => chosen(form)).toEqual(driveChoice(DRIVE_BACKUP));
+      expect(unload()).toBe(false);
+      back(form);
+      await expect.poll(() => screen(el)).toBe("role");
+      expect(warning(el).open).toBe(false);
+    });
+
+    it.each(["master-key", "environment"])(
+      "%s edited while the list was being read still counts",
+      async (field) => {
+        let answer!: (list: DriveBackupList) => void;
+        const { el, form } = await mount(
+          () => new Promise<DriveBackupList>((resolve) => (answer = resolve)),
+        );
+        await edit(form, field);
+        answer(await fakeDriveList(DRIVE_BACKUP)());
+        await expect.poll(() => chosen(form)).toEqual(driveChoice(DRIVE_BACKUP));
+        expect(unload()).toBe(true);
+        back(form);
+        await expect.poll(() => warning(el).open).toBe(true);
+        await choose(el, "discard");
+        await expect.poll(() => screen(el)).toBe("role");
+      },
+    );
+
+    it("another file chosen after it is unsaved work", async () => {
+      const { el, form } = await mount(fakeDriveList(DRIVE_BACKUP, OLDER_DRIVE_BACKUP));
+      await expect.poll(() => chosen(form)).toEqual(driveChoice(DRIVE_BACKUP));
+      await edit(form, "file");
+      expect(unload()).toBe(true);
+      back(form);
+      await expect.poll(() => warning(el).open).toBe(true);
+    });
+  });
 });

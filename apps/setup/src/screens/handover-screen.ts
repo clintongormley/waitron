@@ -9,7 +9,6 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-textarea.js";
-import "@waitron/ui/src/components/wt-file-input.js";
 import "@waitron/ui/src/components/wt-master-key-input.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-spinner.js";
@@ -36,17 +35,21 @@ import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-rea
 import { formatDuration, isValidEmail, makeBrowserUuid } from "@waitron/shared";
 import {
   SetupApi,
+  fileRefusal,
   type HandoverStatus,
   type HandoverSignIn,
   type EmergencyHandoverPreview,
   type EmergencyHandoverDeclaration,
   type FollowedCopyTake,
+  type DriveBackupList,
+  type DriveFileChoice,
 } from "../api/client.js";
 import { passwordVisibility, currentLocale, format, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { masterKeyFieldWords } from "../i18n/master-key-words.js";
-import { fileInputCopy } from "../file-input-copy.js";
+import { type DriveFileChange } from "../widgets/drive-backups.js";
+import "../widgets/drive-backups.js";
 
 const activated = (status?: HandoverStatus) =>
   status?.role === "destination" &&
@@ -92,6 +95,10 @@ function focusFallen(): boolean {
   while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
   return active === null || active === document.body;
 }
+type Refusal = {
+  code?: string;
+  params?: { operationId?: string; sourceServersUrl?: string; reason?: string; min?: number };
+} | null;
 /** Refusals a fresh passkey answer can lift: no proof cookie, a lapsed one, or a used challenge. */
 const PROOF_REFUSALS = new Set(["password.invalid", "passkey.challenge_expired"]);
 class PasskeyNotUsed extends Error {}
@@ -170,7 +177,7 @@ export class SetupHandoverScreen extends LitElement {
       }
       wt-input,
       wt-textarea,
-      wt-file-input,
+      setup-drive-backups,
       wt-segmented-control {
         display: block;
         margin-bottom: var(--wt-space-3);
@@ -263,11 +270,15 @@ export class SetupHandoverScreen extends LitElement {
   /** Proceed was pressed on the prepared copy, so the statements are asked. */
   @state() private proceeded = false;
   @state() private backupOpen = false;
-  @state() private backup?: File;
+  /** A list read from an earlier opening of the backup choice is ignored. */
+  #backupOpenings = 0;
+  @state() private backup?: DriveFileChoice;
   /** The master key the chosen backup needs, named by the spare when its own key does not open it. */
   @state() private backupKeyName?: string;
   @state() private masterKey = "";
   @state() private masterKeyRefused = false;
+  /** The box's refusal of the chosen USB file, shown under the list. */
+  @state() private backupFileError?: StringKey;
   @state() private backupRestarting = false;
   @state() private followRestarting = false;
   /** Waiting for the spare's followed copy to catch up, asking again every 2 seconds. */
@@ -702,21 +713,32 @@ export class SetupHandoverScreen extends LitElement {
   async #step<T>(
     send: (signIn: HandoverSignIn | undefined) => Promise<T>,
     unlock: Unlock,
+    signal?: AbortSignal,
   ): Promise<T> {
+    const sent = this.#assertion;
     try {
       const answer = await send(this.#signIn());
-      if ((answer as Partial<FollowedCopyTake> | undefined)?.state !== "catching-up")
+      if (
+        (answer as Partial<FollowedCopyTake> | undefined)?.state !== "catching-up" &&
+        this.#assertion === sent
+      )
         this.#assertion = undefined;
       return answer;
     } catch (cause) {
       const code = (cause as { code?: unknown } | null)?.code;
-      if (typeof code === "string") this.#assertion = undefined;
-      if (!this.usePasskey || unlock === "none" || !PROOF_REFUSALS.has(code as string)) throw cause;
+      if (typeof code === "string" && this.#assertion === sent) this.#assertion = undefined;
+      if (
+        !this.usePasskey ||
+        unlock === "none" ||
+        !PROOF_REFUSALS.has(code as string) ||
+        signal?.aborted
+      )
+        throw cause;
       if (unlock === "ask") throw new PasskeyNeedsPress();
     }
     try {
       const { options } = await this.api.switchPasskeyChallenge();
-      if (this.#left) throw new PasskeyNotUsed();
+      if (this.#left || signal?.aborted) throw new PasskeyNotUsed();
       if (document.visibilityState === "hidden") throw new PasskeyNeedsPress();
       // Every call aborts the ceremony before it, so the field's offer must not renew over this one.
       this.#stopAutofill();
@@ -730,7 +752,9 @@ export class SetupHandoverScreen extends LitElement {
       if (this.#modalOpen) this.requestUpdate();
       this.#modalOpen = false;
     }
-    return this.#step(send, "none");
+    // A dropped call leaves the answer for the next step.
+    if (signal?.aborted) throw new PasskeyNotUsed();
+    return this.#step(send, "none", signal);
   }
   #valid(): boolean {
     return this.usePasskey || (this.#emailValid && this.password !== "");
@@ -900,10 +924,12 @@ export class SetupHandoverScreen extends LitElement {
     else if (!(await focusFirstInvalid(root))) root.querySelector<HTMLElement>("h1")?.focus();
   }
   #emergencyError(cause: unknown): string {
-    const error = cause as {
-      code?: string;
-      params?: { operationId?: string; sourceServersUrl?: string; reason?: string; min?: number };
-    } | null;
+    const error = cause as Refusal;
+    this.#noteRefusal(error);
+    return this.#refusalWords(this.#refusalKey(error?.code, error, cause));
+  }
+  /** The link and the refused-copy mark a refusal leaves on the page. */
+  #noteRefusal(error: Refusal): void {
     const code = error?.code;
     const serversUrl =
       code === "handover.source_still_answering"
@@ -924,7 +950,8 @@ export class SetupHandoverScreen extends LitElement {
       "handover.copy_check_failed",
       "handover.copy_mismatch",
     ].includes(code ?? "");
-    const key = this.#refusalKey(code, error, cause);
+  }
+  #refusalWords(key: StringKey): string {
     if (SIGN_IN_REFUSAL_KEYS.has(key)) {
       this.#reopenSignIn();
       if (!this.copyPreview) this.preparing = false;
@@ -1015,6 +1042,7 @@ export class SetupHandoverScreen extends LitElement {
     if (code === "handover.controlled_unresolved") return "handover.emergency.controlled";
     if (code === "handover.copy_predates_destination") return "handover.emergency.backup_too_old";
     if (code === "restore.archive_resource_limit") return "shell.restore.archive_resource_limit";
+    if (code === "restore.upload_interrupted") return "shell.restore.upload_interrupted";
     if (code === "restore.manifest_invalid")
       return error?.params?.reason === "unsupported"
         ? "shell.restore.manifest_unsupported"
@@ -1288,15 +1316,12 @@ export class SetupHandoverScreen extends LitElement {
     this.#stopFollowing();
     this.busy = true;
     this.actionError = "";
+    this.backupFileError = undefined;
+    const backup = this.backup;
+    const masterKey = this.backupKeyName === undefined ? undefined : this.masterKey;
     try {
-      const backup = this.backup;
       await this.#step(
-        (signIn) =>
-          this.api.selectEmergencyBackup(
-            backup,
-            signIn,
-            this.backupKeyName === undefined ? undefined : this.masterKey,
-          ),
+        (signIn) => this.api.selectEmergencyBackup(backup, signIn, masterKey),
         "prompt",
       );
       this.#forgetBackup();
@@ -1312,14 +1337,23 @@ export class SetupHandoverScreen extends LitElement {
       this.backupRestarting = this.restarting = true;
       this.#restartPolling();
     } catch (cause) {
-      const { code, params } = cause as { code?: string; params?: { keyName?: unknown } };
+      const { code, params } = cause as {
+        code?: string;
+        params?: { keyName?: unknown };
+      };
       const keyName = typeof params?.keyName === "string" ? params.keyName : undefined;
       const keyRefusal = ["handover.backup_needs_master_key", "promotion.break_glass_invalid"];
       const keyAsked = keyName !== undefined && keyRefusal.includes(code ?? "");
+      const fileRefused = fileRefusal(cause);
       if (keyAsked) {
         this.backupKeyName = keyName;
         this.masterKeyRefused = code === "promotion.break_glass_invalid";
-      } else this.actionError = this.#emergencyError(cause);
+      } else if (fileRefused !== undefined)
+        this.backupFileError =
+          fileRefused === "unreadable"
+            ? "shell.restore.drive_file_unreadable"
+            : "restore.preview_file_error";
+      else this.actionError = this.#emergencyError(cause);
       this.busy = false;
       if (!keyAsked) return;
       await this.updateComplete;
@@ -1335,12 +1369,13 @@ export class SetupHandoverScreen extends LitElement {
     this.backup = this.backupKeyName = undefined;
     this.masterKey = "";
     this.masterKeyRefused = false;
+    this.backupFileError = undefined;
   }
   async #chooseAnotherBackup(): Promise<void> {
     this.#forgetBackup();
     this.actionError = "";
     await this.updateComplete;
-    this.shadowRoot!.querySelector<HTMLElement>('[name="handover-backup"]')?.focus();
+    this.shadowRoot!.querySelector("setup-drive-backups")?.focus();
   }
   #validDeclaration(): boolean {
     return (
@@ -1622,6 +1657,7 @@ export class SetupHandoverScreen extends LitElement {
     return this.actionError
       ? this.actionError
       : this.masterKeyRefused ||
+          this.backupFileError !== undefined ||
           this.reason.length > 500 ||
           (this.attempted &&
             (this.#isEmergency && this.#emailStep ? !this.#emailValid : !this.#valid()))
@@ -1672,7 +1708,8 @@ export class SetupHandoverScreen extends LitElement {
         ? "working"
         : "waiting";
     const held = !preview && this.heldOffered ? this.heldCopy : undefined;
-    const refused = !preview && !working && this.actionError !== "";
+    const refused =
+      !preview && !working && (this.actionError !== "" || this.backupFileError !== undefined);
     const backupOffered = refused && this.#offersOtherCopy && !this.backupOpen;
     return html`<div role="status">
         <ol class="progress">
@@ -1771,13 +1808,14 @@ export class SetupHandoverScreen extends LitElement {
           ? html`<p>
               <wt-button
                 variant="link"
-                data-test="upload-backup"
+                data-test="use-backup-file"
                 @click=${async () => {
+                  this.#backupOpenings++;
                   this.backupOpen = true;
                   await this.updateComplete;
-                  this.shadowRoot!.querySelector<HTMLElement>('[name="handover-backup"]')?.focus();
+                  this.shadowRoot!.querySelector("setup-drive-backups")?.focus();
                 }}
-                >${t("handover.emergency.upload_backup")}</wt-button
+                >${t("handover.emergency.use_backup_file")}</wt-button
               >
             </p>`
           : nothing
@@ -1787,22 +1825,42 @@ export class SetupHandoverScreen extends LitElement {
   }
   #backupFields() {
     return html`<p>${t("handover.emergency.backup_intro")}</p>
-      <wt-file-input
-        name="handover-backup"
-        label=${t("handover.emergency.backup_file")}
-        .files=${this.backup ? [this.backup] : []}
-        .copy=${fileInputCopy()}
-        .locale=${currentLocale()}
+      <setup-drive-backups
+        spare
+        required
         ?disabled=${this.busy}
-        @wt-change=${(event: CustomEvent<{ files: File[] }>) => {
-          event.stopPropagation();
+        .list=${this.#listDrives}
+        .file=${this.backup}
+        .error=${this.backupFileError === undefined ? "" : t(this.backupFileError)}
+        @drive-file-change=${(event: CustomEvent<DriveFileChange>) => {
           this.#forgetBackup();
-          this.backup = event.detail.files[0];
+          this.backup = event.detail.file;
           this.actionError = "";
         }}
-      ></wt-file-input>
+      ></setup-drive-backups>
       ${this.backupKeyName === undefined ? nothing : this.#masterKeyField(this.backupKeyName)}`;
   }
+  /**
+   * A refused sign-in goes back to the sign-in, as at any step; the list words the rest. A refusal
+   * that arrives once the list has closed or dropped the read, or the page was left, changes
+   * nothing here.
+   */
+  readonly #listDrives = async (signal: AbortSignal): Promise<DriveBackupList> => {
+    const opened = this.#backupOpenings;
+    try {
+      return await this.#step((signIn) => this.api.listEmergencyDrives(signIn), "prompt", signal);
+    } catch (cause) {
+      if (opened === this.#backupOpenings && this.backupOpen && !signal.aborted) {
+        const error = cause as Refusal;
+        const key = this.#refusalKey(error?.code, error, cause);
+        if (SIGN_IN_REFUSAL_KEYS.has(key)) {
+          this.#noteRefusal(error);
+          this.actionError = this.#refusalWords(key);
+        }
+      }
+      throw cause;
+    }
+  };
   #masterKeyField(keyName: string) {
     const words = masterKeyFieldWords();
     return html`<p data-test="backup-needs-master-key" role="alert">

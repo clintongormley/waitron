@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { SetupApi } from "./client.js";
+import { SetupApi, fileRefusal } from "./client.js";
 import type { ProvisionBody } from "./client.js";
 import { REVIEWED_BUCKET, REVIEWED_CREDENTIALS as CREDENTIALS } from "../widgets/test-helpers.js";
 
@@ -413,20 +413,6 @@ describe("SetupApi", () => {
     });
   });
 
-  it("sends the old-server answer with an archive restore as 1 or 0", async () => {
-    const fetchImpl = vi
-      .fn()
-      .mockResolvedValue(jsonResponse({ restoreStaged: true, restarting: true }, true, 202));
-    const api = new SetupApi("", fetchImpl);
-    await api.restore(new Blob([Uint8Array.from([1])]), "k", "production", true, CREDENTIALS);
-    await api.restore(new Blob([Uint8Array.from([1])]), "k", "production", false, CREDENTIALS);
-    expect(
-      fetchImpl.mock.calls.map(([, init]) =>
-        ((init as RequestInit).body as FormData).get("oldBoxGone"),
-      ),
-    ).toEqual(["1", "0"]);
-  });
-
   it("restoreFromBucket POSTs the bucket source as JSON and leaves out a venue not yet confirmed", async () => {
     const staged = { restoreStaged: true, restarting: true };
     const fetchImpl = vi
@@ -574,7 +560,7 @@ describe("SetupApi", () => {
     const api = new SetupApi("", fetchImpl);
     await expect(
       api.restore(
-        new Blob([Uint8Array.from([1])]),
+        { drive: "sda1", path: "backups/waitron-backup-2026-11-28T10-00-00Z.enc" },
         "recovery-key",
         "production",
         false,
@@ -627,6 +613,195 @@ it("reads certificate availability from the real discovery path", async () => {
   expect(paths).toEqual(["/setup-api/discovery"]);
 });
 
+const CHOICE = {
+  drive: "sda1",
+  path: "backups/waitron-backup-2026-11-28T10-00-00Z.enc",
+} as const;
+
+function sentJson(fetchImpl: ReturnType<typeof vi.fn>, call = 0): unknown {
+  const init = fetchImpl.mock.calls[call]![1] as RequestInit;
+  expect(init.method).toBe("POST");
+  expect(init.credentials).toBe("include");
+  expect(init.headers).toEqual({ "content-type": "application/json" });
+  expect(typeof init.body).toBe("string");
+  return JSON.parse(init.body as string);
+}
+
+/**
+ * Setup runs in the browser and `apps/server` depends on it, so the server's parser
+ * (`receiveDriveArchive` in apps/server/src/drive-backup-files.ts) cannot be imported here. This
+ * follows its documented rules: a JSON object holding `file`, exactly `{drive, path}`; every other
+ * key a field the route names; each field a string, or an object read as its JSON text.
+ */
+function driveFields(body: unknown, routeFields: readonly string[]): Map<string, string> {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) throw new Error("body");
+  const record = body as Record<string, unknown>;
+  expect(Object.keys(record.file as object).sort()).toEqual(["drive", "path"]);
+  const fields = new Map<string, string>();
+  for (const [name, value] of Object.entries(record)) {
+    if (name === "file") continue;
+    if (!routeFields.includes(name)) throw new Error(`unnamed field ${name}`);
+    if (typeof value === "string") fields.set(name, value);
+    else if (typeof value === "object" && value !== null) fields.set(name, JSON.stringify(value));
+    else throw new Error(`field ${name} is neither a string nor an object`);
+  }
+  return fields;
+}
+
+const RESTORE_FIELDS = [
+  "masterKey",
+  "environment",
+  "oldBoxGone",
+  "recoveryOperation",
+  "nodeRecoverySecret",
+  "recoveryContext",
+];
+
+describe("SetupApi names a backup file on a drive the box reads", () => {
+  const list = {
+    drives: [{ drive: "sda1", fileSystem: "vfat" as const, readable: true }],
+    files: [{ ...CHOICE, size: 2_500_000_000, takenAt: "2026-11-28T10:00:00.000Z" }],
+  };
+
+  it("lists the box's drives for setup's restore with an empty JSON body", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(list));
+    const api = new SetupApi("", fetchImpl);
+    expect(await api.listRestoreDrives()).toEqual(list);
+    expect(fetchImpl.mock.calls[0]![0]).toBe("/setup-api/recovery/drives");
+    expect(sentJson(fetchImpl)).toEqual({});
+  });
+
+  it("lists the spare's drives for the emergency switch with the sign-in", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(list));
+    const api = new SetupApi("", fetchImpl);
+    const signIn = { email: "ada@example.com", password: "correct horse" };
+    expect(await api.listEmergencyDrives(signIn)).toEqual(list);
+    await api.listEmergencyDrives(undefined);
+    expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([
+      "/api/node/handover/emergency/drives",
+      "/api/node/handover/emergency/drives",
+    ]);
+    expect(sentJson(fetchImpl, 0)).toEqual({ signIn });
+    expect(sentJson(fetchImpl, 1)).toEqual({});
+  });
+
+  it("rejects a refused list with the envelope's code and the HTTP status", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ error: { code: "box_host.busy" } }, false, 409));
+    const api = new SetupApi("", fetchImpl);
+    await expect(api.listRestoreDrives()).rejects.toEqual({
+      code: "box_host.busy",
+      params: undefined,
+      status: 409,
+    });
+  });
+
+  it("restores from a drive file as JSON the server's drive parser reads, old server gone as 1", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ restoreStaged: true, restarting: true }, true, 202));
+    const api = new SetupApi("", fetchImpl);
+    const recoveryContext = { selectedSourceId: "s", oldBoxGone: true, soleRecovery: true };
+    expect(
+      await api.restore(CHOICE, "k", "production", true, { ...CREDENTIALS, recoveryContext }),
+    ).toEqual({ restoreStaged: true, restarting: true });
+    await api.restore(CHOICE, "k", "preproduction", false, CREDENTIALS);
+    expect(fetchImpl.mock.calls[0]![0]).toBe("/setup-api/restore");
+    const first = sentJson(fetchImpl, 0);
+    expect(first).toEqual({
+      file: CHOICE,
+      masterKey: "k",
+      environment: "production",
+      oldBoxGone: "1",
+      recoveryOperation: CREDENTIALS.recoveryOperation,
+      nodeRecoverySecret: CREDENTIALS.nodeRecoverySecret,
+      recoveryContext,
+    });
+    const fields = driveFields(first, RESTORE_FIELDS);
+    expect(fields.get("oldBoxGone")).toBe("1");
+    expect(JSON.parse(fields.get("recoveryOperation")!)).toEqual(CREDENTIALS.recoveryOperation);
+    expect(JSON.parse(fields.get("recoveryContext")!)).toEqual(recoveryContext);
+    expect(driveFields(sentJson(fetchImpl, 1), RESTORE_FIELDS).get("oldBoxGone")).toBe("0");
+  });
+
+  it("stages a drive file for recovery with its request as an object field", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ stagedId: "staged-1" }));
+    const api = new SetupApi("", fetchImpl);
+    expect(await api.stageRecovery(CHOICE, "k", "preproduction", "event-1")).toEqual({
+      stagedId: "staged-1",
+    });
+    expect(fetchImpl.mock.calls[0]![0]).toBe("/setup-api/recovery/stage");
+    const body = sentJson(fetchImpl);
+    const request = {
+      eventId: "event-1",
+      source: { kind: "archive", masterKey: "k", environment: "preproduction" },
+    };
+    expect(body).toEqual({ file: CHOICE, request });
+    expect(JSON.parse(driveFields(body, ["request"]).get("request")!)).toEqual(request);
+  });
+
+  it("reviews a drive file with its key in the body, never in a header or the URL", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ sourceId: "s" }));
+    const api = new SetupApi("", fetchImpl);
+    expect(await api.previewRestore(CHOICE, "k", "production")).toEqual({ sourceId: "s" });
+    expect(fetchImpl.mock.calls[0]![0]).toBe("/setup-api/restore/preview");
+    const body = sentJson(fetchImpl);
+    expect(body).toEqual({ file: CHOICE, masterKey: "k", environment: "production" });
+    expect([...driveFields(body, ["masterKey", "environment"])]).toEqual([
+      ["masterKey", "k"],
+      ["environment", "production"],
+    ]);
+  });
+
+  it("selects a drive file for the emergency switch with the sign-in and any master key", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ restarting: true }));
+    const api = new SetupApi("", fetchImpl);
+    const signIn = { email: "ada@example.com", password: "correct horse" };
+    await api.selectEmergencyBackup(CHOICE, signIn, "k");
+    await api.selectEmergencyBackup(CHOICE, undefined);
+    expect(fetchImpl.mock.calls[0]![0]).toBe("/api/node/handover/emergency/backup");
+    expect(sentJson(fetchImpl, 0)).toEqual({ signIn, masterKey: "k", file: CHOICE });
+    expect(sentJson(fetchImpl, 1)).toEqual({ file: CHOICE });
+  });
+
+  it("rejects a refused switch backup with the envelope's code and field", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse(
+          { error: { code: "handover.request_invalid", params: { field: "file" } } },
+          false,
+          400,
+        ),
+      );
+    const api = new SetupApi("", fetchImpl);
+    await expect(api.selectEmergencyBackup(CHOICE, undefined)).rejects.toEqual({
+      code: "handover.request_invalid",
+      params: { field: "file" },
+      status: 400,
+    });
+  });
+
+  it.each(["timeout", "disconnect"])(
+    "explains a connection lost (%s) while the box reads the drive file, on every restore route",
+    async (failure) => {
+      const api = new SetupApi("", async () => {
+        if (failure === "disconnect") throw new TypeError("Failed to fetch");
+        return new Response("Request Timeout", { status: 408 });
+      });
+      for (const run of [
+        () => api.previewRestore(CHOICE, "k", "preproduction"),
+        () => api.stageRecovery(CHOICE, "k", "preproduction", "event"),
+        () => api.restore(CHOICE, "k", "preproduction", false, CREDENTIALS),
+        () => api.selectEmergencyBackup(CHOICE, undefined),
+      ]) {
+        await expect(run()).rejects.toMatchObject({ code: "restore.upload_interrupted" });
+      }
+    },
+  );
+});
+
 describe("SetupApi calls the fetch it was given as a free function", () => {
   // The browser's own fetch throws "Illegal invocation" when called as a method of another object;
   // this stub refuses the same way, where a vi.fn accepts any receiver.
@@ -640,7 +815,7 @@ describe("SetupApi calls the fetch it was given as a free function", () => {
   const artifact = (): Blob => new Blob([Uint8Array.from([1])]);
   const calls: [string, (api: SetupApi) => Promise<unknown>][] = [
     ["getStatus", (api) => api.getStatus()],
-    ["restore", (api) => api.restore(artifact(), "recovery-key", "production", false, CREDENTIALS)],
+    ["restore", (api) => api.restore(CHOICE, "recovery-key", "production", false, CREDENTIALS)],
     [
       "restoreFromBucket",
       (api) =>
@@ -741,5 +916,21 @@ describe("setup email test", () => {
       code: "email.settings_invalid",
       params: { field: "from" },
     });
+  });
+});
+
+describe("fileRefusal", () => {
+  it("tells an unreadable drive file from a refused file, and from anything else", () => {
+    expect(fileRefusal({ code: "restore.drive_file_unreadable", params: {} })).toBe("unreadable");
+    expect(fileRefusal({ code: "restore.drive_file_unreadable", params: { field: "file" } })).toBe(
+      "unreadable",
+    );
+    expect(fileRefusal({ code: "setup.request_invalid", params: { field: "file" } })).toBe("file");
+    expect(fileRefusal({ code: "setup.request_invalid", params: { field: "masterKey" } })).toBe(
+      undefined,
+    );
+    expect(fileRefusal({ code: "restore.upload_interrupted" })).toBeUndefined();
+    expect(fileRefusal(undefined)).toBeUndefined();
+    expect(fileRefusal(null)).toBeUndefined();
   });
 });

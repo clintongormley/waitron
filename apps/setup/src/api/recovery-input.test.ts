@@ -15,31 +15,29 @@ const credentials = {
   nodeRecoverySecret: "node-key-separate",
 };
 
-it("sends the archive and separate recovery credentials in multipart fields, leaving Content-Type to the browser", async () => {
+const file = { drive: "sda1", path: "backups/waitron-backup-2026-11-28T10-00-00Z.enc" };
+
+const sentBody = (init: RequestInit | undefined): Record<string, unknown> =>
+  JSON.parse(init!.body as string) as Record<string, unknown>;
+
+it("sends the drive file and separate recovery credentials as JSON fields", async () => {
   const transport = vi.fn<typeof fetch>(async () =>
     Response.json({ restoreStaged: true, restarting: true }, { status: 202 }),
   );
   const api = new SetupApi("", transport);
-  await api.restore(
-    new Blob(["encrypted-copy"]),
-    "archive-key",
-    "preproduction",
-    true,
-    credentials,
-  );
+  await api.restore(file, "archive-key", "preproduction", true, credentials);
   expect(transport.mock.calls[0]![0]).toBe("/setup-api/restore");
   const init = transport.mock.calls[0]![1]!;
-  expect(init.headers).toBeUndefined();
+  expect(init.headers).toEqual({ "content-type": "application/json" });
   expect(init.credentials).toBe("include");
-  const form = init.body as FormData;
-  expect(form).toBeInstanceOf(FormData);
-  expect(form.get("masterKey")).toBe("archive-key");
-  expect(form.has("recoveryKey")).toBe(false);
-  expect(form.get("environment")).toBe("preproduction");
-  expect(form.get("oldBoxGone")).toBe("1");
-  expect(form.get("nodeRecoverySecret")).toBe("node-key-separate");
-  expect(JSON.parse(String(form.get("recoveryOperation")))).toEqual(credentials.recoveryOperation);
-  expect(await (form.get("artifact") as Blob).text()).toBe("encrypted-copy");
+  const body = sentBody(init);
+  expect(body.file).toEqual(file);
+  expect(body.masterKey).toBe("archive-key");
+  expect(Object.hasOwn(body, "recoveryKey")).toBe(false);
+  expect(body.environment).toBe("preproduction");
+  expect(body.oldBoxGone).toBe("1");
+  expect(body.nodeRecoverySecret).toBe("node-key-separate");
+  expect(body.recoveryOperation).toEqual(credentials.recoveryOperation);
 });
 
 it("a file restore sends the master key once, as masterKey, and never a backup key", async () => {
@@ -47,15 +45,15 @@ it("a file restore sends the master key once, as masterKey, and never a backup k
     Response.json({ restoreStaged: true, restarting: true }, { status: 202 }),
   );
   const api = new SetupApi("", transport);
-  await api.restore(new Blob(["encrypted-copy"]), "typed master key", "production", false, {
+  await api.restore(file, "typed master key", "production", false, {
     ...credentials,
     nodeRecoverySecret: "typed master key",
   });
-  const form = transport.mock.calls[0]![1]!.body as FormData;
-  expect(form.getAll("masterKey")).toEqual(["typed master key"]);
-  expect(form.has("nodeRecoverySecret")).toBe(false);
-  expect(form.has("recoveryKey")).toBe(false);
-  expect(JSON.parse(String(form.get("recoveryOperation")))).toEqual(credentials.recoveryOperation);
+  const body = sentBody(transport.mock.calls[0]![1]);
+  expect(body.masterKey).toBe("typed master key");
+  expect(Object.hasOwn(body, "nodeRecoverySecret")).toBe(false);
+  expect(Object.hasOwn(body, "recoveryKey")).toBe(false);
+  expect(body.recoveryOperation).toEqual(credentials.recoveryOperation);
 });
 
 it("forwards Cloud recovery credentials in JSON, with no credential in the URL", async () => {
@@ -72,7 +70,7 @@ it("forwards Cloud recovery credentials in JSON, with no credential in the URL",
   });
 });
 
-it("preserves the refusal and its field when a multipart recovery is rejected", async () => {
+it("preserves the refusal and its field when a drive file recovery is rejected", async () => {
   const api = new SetupApi("", async () =>
     Response.json(
       { error: { code: "setup.request_invalid", params: { field: "nodeRecoverySecret" } } },
@@ -80,7 +78,7 @@ it("preserves the refusal and its field when a multipart recovery is rejected", 
     ),
   );
   await expect(
-    api.restore(new Blob(["encrypted-copy"]), "archive-key", "preproduction", true, credentials),
+    api.restore(file, "archive-key", "preproduction", true, credentials),
   ).rejects.toEqual({
     code: "setup.request_invalid",
     params: { field: "nodeRecoverySecret" },
@@ -88,10 +86,10 @@ it("preserves the refusal and its field when a multipart recovery is rejected", 
   });
 });
 
-it("keeps the selected source and isolation declarations in archive multipart recovery", async () => {
-  let submitted: FormData | undefined;
+it("keeps the selected source and isolation declarations in a drive file recovery", async () => {
+  let submitted: Record<string, unknown> | undefined;
   const api = new SetupApi("", async (_url, init) => {
-    submitted = init?.body as FormData;
+    submitted = sentBody(init);
     return Response.json({ restoreStaged: true, restarting: true }, { status: 202 });
   });
   const recoveryContext = {
@@ -99,29 +97,26 @@ it("keeps the selected source and isolation declarations in archive multipart re
     oldBoxGone: true,
     soleRecovery: true,
   };
-  await api.restore(new Blob(["encrypted-copy"]), "archive-key", "preproduction", true, {
+  await api.restore(file, "archive-key", "preproduction", true, {
     ...credentials,
     recoveryContext,
   });
-  expect(submitted?.get("recoveryContext")).toBe(JSON.stringify(recoveryContext));
-  expect(submitted?.get("nodeRecoverySecret")).toBe("node-key-separate");
-  expect(JSON.parse(String(submitted?.get("recoveryOperation")))).toEqual(
-    credentials.recoveryOperation,
-  );
+  expect(submitted?.recoveryContext).toEqual(recoveryContext);
+  expect(submitted?.nodeRecoverySecret).toBe("node-key-separate");
+  expect(submitted?.recoveryOperation).toEqual(credentials.recoveryOperation);
 });
 
 it.each(["timeout", "disconnect"])(
-  "explains an interrupted backup upload (%s) on every browser upload route",
+  "explains an interrupted connection (%s) on every drive file route",
   async (failure) => {
     const api = new SetupApi("", async () => {
       if (failure === "disconnect") throw new TypeError("Failed to fetch");
       return new Response("Request Timeout", { status: 408 });
     });
-    const blob = new Blob(["encrypted"]);
     for (const run of [
-      () => api.previewRestore(blob, "key", "preproduction"),
-      () => api.stageRecovery(blob, "key", "preproduction", "event"),
-      () => api.restore(blob, "key", "preproduction", false, credentials),
+      () => api.previewRestore(file, "key", "preproduction"),
+      () => api.stageRecovery(file, "key", "preproduction", "event"),
+      () => api.restore(file, "key", "preproduction", false, credentials),
     ]) {
       await expect(run()).rejects.toMatchObject({ code: "restore.upload_interrupted" });
     }

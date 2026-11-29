@@ -136,16 +136,18 @@ Cuando la copia esté comprobada, revisa **Última venta o pedido en esta copia*
 del local. Puede faltar lo posterior. Después elige **Seguir**.
 
 Si falla la preparación automática, puedes usar una copia de seguridad cifrada. En **Preparando
-el local**, elige **Subir un archivo de copia de seguridad en su lugar**, elige el archivo y pulsa
-**Usar esta copia**. Si la clave propia del servidor de reserva no la abre, la página dice «Esta
+el local**, elige **Usar un archivo de copia de seguridad en su lugar**. Conecta al servidor de
+reserva la memoria USB o el disco con la copia, elige el archivo en **Archivo de copia de
+seguridad** y pulsa **Usar esta copia**. Si la clave propia del servidor de reserva no la abre, la página dice «Esta
 copia necesita la clave maestra del …»: escribe esa clave maestra o elige su paquete de
 recuperación y vuelve a pulsar **Usar esta copia**, o elige **Elegir otro archivo**.
 Mantén la página abierta mientras se reinicia y revisa **Copia de seguridad seleccionada** y su
 última venta o pedido antes de elegir **Seguir**. Elige una copia hecha después de que este
 servidor de reserva se uniera a su principal actual.
 
-Si la página indica que falta espacio temporal, libera espacio en el disco del servidor de
-reserva antes de volver a elegir la copia de seguridad.
+Si la página indica que el servidor no puede copiar o abrir la copia dentro de sus límites de
+tamaño y espacio libre, libera espacio en el disco del servidor de reserva antes de volver a
+elegir la copia de seguridad.
 
 En **Listo para cambiar**, marca las tres declaraciones y explica por qué haces el cambio. Elige **Cambiar a este servidor**. La página **Cambiando a este servidor** comprueba entonces la hora de este
 servidor e inicia el local por sí sola; mantén la página abierta mientras se reinicia el servidor.
@@ -162,7 +164,7 @@ comprobar tu passkey, vuelve a elegir el paso (después de **Cambiar a este serv
 Si la copia cambia antes de hacer el cambio, la página vuelve a **Preparando el local**: revisa su
 última venta o pedido, elige **Seguir** y vuelve a marcar las tres declaraciones. Si la copia no
 supera su comprobación al elegir **Cambiar a este servidor**, la página también vuelve allí: elige
-**Volver a intentarlo** o **Subir un archivo de copia de seguridad en su lugar**.
+**Volver a intentarlo** o **Usar un archivo de copia de seguridad en su lugar**.
 
 Una vez elegido **Cambiar a este servidor**, al recargar o abrir la dirección en otro
 dispositivo se encuentra el cambio; identifícate y elige **Volver a intentarlo**. Un traspaso controlado pendiente

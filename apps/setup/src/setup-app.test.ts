@@ -10,6 +10,7 @@ import type { DeepPartial, Screen } from "./setup-app.js";
 import {
   SetupApi,
   type ConfigurationPreview,
+  type DriveFileChoice,
   type ProvisionBody,
   type SetupStatus,
 } from "./api/client.js";
@@ -26,8 +27,13 @@ import { shellEn, shellEs } from "./i18n/strings/shell.js";
 import { wizardApi } from "../test/first-setup-browser.js";
 import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
 import {
+  DRIVE_BACKUP,
+  OLDER_DRIVE_BACKUP,
   REVIEWED_BUCKET,
+  chooseDriveFile,
+  driveChoice,
   enterBucket,
+  fakeDriveList,
   REVIEWED_CREDENTIALS,
   REVIEWED_PREVIEW,
   enterRecoveryDetails,
@@ -73,6 +79,7 @@ function stubApi(overrides: Partial<Record<keyof SetupApi, unknown>> = {}): Setu
     provision: vi.fn().mockResolvedValue({ provisioned: true, restarting: true }),
     ...joinStubs(),
     restore: vi.fn().mockResolvedValue({ restoreStaged: true, restarting: true }),
+    listRestoreDrives: fakeDriveList(),
     restoreFromBucket: vi.fn().mockResolvedValue({ restoreStaged: true, restarting: true }),
     startCloudRecovery: vi.fn(),
     cloudRecoveryStatus: vi.fn(),
@@ -143,7 +150,7 @@ function provisionRequest(el: SetupApp): void {
 function restoreRequest(
   el: SetupApp,
   request: {
-    artifact: File;
+    file: DriveFileChoice;
     masterKey: string;
     environment: "production" | "preproduction";
     oldBoxGone?: boolean;
@@ -319,7 +326,7 @@ async function reloadOntoHeldFirstSetup(): Promise<void> {
  * screen's `#<name>-error` paragraph. */
 function messageUnder(screen: HTMLElement, name: string): string | null {
   const field = screen.shadowRoot!.querySelector<HTMLElement & { error: string }>(
-    `:is(wt-file-input, wt-master-key-input, wt-input, wt-textarea, wt-combobox)[data-test="${name}"]`,
+    `:is(wt-file-input, setup-drive-backups, wt-master-key-input, wt-input, wt-textarea, wt-combobox)[data-test="${name}"]`,
   );
   if (field !== null) return field.error;
   return screen.shadowRoot!.querySelector(`#${name}-error`)?.textContent ?? null;
@@ -1126,14 +1133,14 @@ describe("setup-app", () => {
     const restore = vi.fn().mockResolvedValue({ restoreStaged: true, restarting: true });
     const el = await mountSetupApp(stubApi({ restore }));
     const request = {
-      artifact: new File(["encrypted"], "waitron.backup"),
+      file: driveChoice(DRIVE_BACKUP),
       masterKey: "recovery-key",
       environment: "production" as const,
     };
     restoreRequest(el, request);
     await flush(el);
     expect(restore).toHaveBeenCalledWith(
-      request.artifact,
+      request.file,
       request.masterKey,
       request.environment,
       false,
@@ -1146,7 +1153,7 @@ describe("setup-app", () => {
     const restore = vi.fn().mockRejectedValue({ code: "server.internal", params: {} });
     const el = await mountSetupApp(stubApi({ restore }));
     restoreRequest(el, {
-      artifact: new File(["encrypted"], "waitron.backup"),
+      file: driveChoice(DRIVE_BACKUP),
       masterKey: "recovery-key",
       environment: "production",
     });
@@ -2816,7 +2823,7 @@ describe("resetting a join that stopped partway", () => {
       "a backup file",
       (el: SetupApp) =>
         restoreRequest(el, {
-          artifact: new File(["encrypted"], "waitron.backup"),
+          file: driveChoice(DRIVE_BACKUP),
           masterKey: "k",
           environment: "production",
         }),
@@ -3611,7 +3618,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
       stubApi({ restore: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) }),
     );
     restoreRequest(el, {
-      artifact: new File(["encrypted"], "waitron.backup"),
+      file: driveChoice(DRIVE_BACKUP),
       masterKey: "recovery-key",
       environment: "production",
     });
@@ -3723,7 +3730,7 @@ describe("restore, configuration and fiscal-test outcomes", () => {
         .mockRejectedValue({ code: "restore.mystery", params: {}, status: 400 });
       const el = await mountSetupApp(stubApi({ restore }));
       restoreRequest(el, {
-        artifact: new File(["backup"], "venue.waitron-backup"),
+        file: driveChoice(DRIVE_BACKUP),
         masterKey: "recovery key",
         environment: "production",
       });
@@ -4904,7 +4911,7 @@ describe("restore from my bucket", () => {
 
 describe("restoring a backup file whose old server may still be running", () => {
   const backup = {
-    artifact: new File([Uint8Array.from([1])], "b.wbk"),
+    file: driveChoice(DRIVE_BACKUP),
     masterKey: "k",
     environment: "production" as const,
   };
@@ -4942,7 +4949,7 @@ describe("restoring a backup file whose old server may still be running", () => 
       await flush(el);
       await flush(el);
       expect(restore).toHaveBeenLastCalledWith(
-        backup.artifact,
+        backup.file,
         "k",
         "production",
         true,
@@ -4953,14 +4960,21 @@ describe("restoring a backup file whose old server may still be running", () => 
   );
 
   it.each([
-    ["recovery.passphrase_invalid", {}, "artifact", "Check the backup file."],
+    ["recovery.passphrase_invalid", {}, "file", "Check the backup file."],
+    [
+      "restore.drive_file_unreadable",
+      {},
+      "file",
+      "The backup file could not be read. Check that the USB stick or drive is still plugged into this box, then press Look again.",
+    ],
     [
       "restore.environment_mismatch",
       { backup: "preproduction", target: "production" },
       "environment",
       "The backup comes from the other environment. Choose the environment it came from.",
     ],
-    ["setup.request_invalid", { field: "artifact" }, "artifact", "Check the backup file."],
+    ["setup.request_invalid", { field: "artifact" }, "file", "Check the backup file."],
+    ["setup.request_invalid", { field: "file" }, "file", "Check the backup file."],
     ["setup.request_invalid", { field: "masterKey" }, "masterKey", "Check the master key."],
     [
       "promotion.break_glass_invalid",
@@ -5040,12 +5054,16 @@ describe("restoring a backup file whose old server may still be running", () => 
       })
       .mockResolvedValueOnce({ restoreStaged: true, restarting: true });
     const el = await mountSetupApp(
-      stubApi({ restore, previewRestore: vi.fn(async () => structuredClone(REVIEWED_PREVIEW)) }),
+      stubApi({
+        restore,
+        previewRestore: vi.fn(async () => structuredClone(REVIEWED_PREVIEW)),
+        listRestoreDrives: fakeDriveList(DRIVE_BACKUP),
+      }),
     );
     goto(el, "restore");
     await flush(el);
     const first = (await screenHost(el, "restore")) as SetupRestoreScreen;
-    chooseFiles(first.shadowRoot!.querySelector("[data-test=artifact]")!, backup.artifact);
+    chooseDriveFile(first, backup.file);
     await typeMasterKey(first, fileKey);
     const ack = first.shadowRoot!.querySelector<HTMLInputElement>("[data-test=acknowledge]")!;
     ack.checked = true;
@@ -5188,13 +5206,47 @@ describe("restoring a backup file whose old server may still be running", () => 
     const el = await mountSetupApp(stubApi({ restore }));
     restoreRequest(el, backup);
     await flush(el);
-    restoreRequest(el, { ...backup, artifact: new File(["other"], "other.wbk") });
+    restoreRequest(el, { ...backup, file: driveChoice(OLDER_DRIVE_BACKUP) });
     await flush(el);
     const screen = (await screenHost(el, "restore")) as SetupRestoreScreen;
     expect({ liveSince: screen.liveSince, liveUnknown: screen.liveUnknown }).toEqual({
       liveSince: undefined,
       liveUnknown: false,
     });
+  });
+
+  it("keeps the old-server question for the same drive file sent again as a new object", async () => {
+    const restore = vi
+      .fn()
+      .mockRejectedValueOnce({
+        code: "restore.stream_source_live",
+        params: { lastChangeAt: "2026-09-23T11:58:00.000Z" },
+      })
+      .mockRejectedValueOnce({ code: "server.internal" });
+    const el = await mountSetupApp(stubApi({ restore }));
+    restoreRequest(el, backup);
+    await flush(el);
+    restoreRequest(el, { ...backup, file: driveChoice(backup.file) });
+    await flush(el);
+    const screen = (await screenHost(el, "restore")) as SetupRestoreScreen;
+    expect(screen.liveSince).toBe("2026-09-23T11:58:00.000Z");
+  });
+
+  it("a refused restore keeps the chosen drive file", async () => {
+    const el = await mountSetupApp(
+      stubApi({
+        restore: vi.fn().mockRejectedValue({ code: "server.internal", status: 500 }),
+        listRestoreDrives: fakeDriveList(DRIVE_BACKUP, OLDER_DRIVE_BACKUP),
+      }),
+    );
+    restoreRequest(el, { ...backup, file: driveChoice(OLDER_DRIVE_BACKUP) });
+    await flush(el);
+    const screen = (await screenHost(el, "restore")) as SetupRestoreScreen;
+    expect(screen.request?.file).toEqual(driveChoice(OLDER_DRIVE_BACKUP));
+    const list = screen.shadowRoot!.querySelector<HTMLElement & { file?: DriveFileChoice }>(
+      "[data-test=file]",
+    )!;
+    expect(list.file).toEqual(driveChoice(OLDER_DRIVE_BACKUP));
   });
 
   it("shows only the latest old-server refusal on the archive path", async () => {
@@ -5900,7 +5952,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
 
 describe("an answer that arrives after the element is detached", () => {
   const backup = {
-    artifact: new File(["encrypted"], "waitron.backup"),
+    file: driveChoice(DRIVE_BACKUP),
     masterKey: "recovery-key",
     environment: "production" as const,
   };
@@ -6422,7 +6474,7 @@ describe("first setup owner refusals", () => {
           "restore",
           (el: SetupApp) =>
             restoreRequest(el, {
-              artifact: new File([Uint8Array.from([1])], "b.wbk"),
+              file: driveChoice(DRIVE_BACKUP),
               masterKey: "k",
               environment: "production",
             }),
@@ -6678,7 +6730,7 @@ describe("a recovery request refused because another setup holds the server", ()
     }
     const host = (await screenHost(el, screen)) as HTMLElement & Record<string, unknown>;
     if (source === "archive") {
-      host.artifact = new File(["encrypted selected copy"], "backup.waitron");
+      host.file = driveChoice(DRIVE_BACKUP);
       host.masterKey = "archive password";
     } else if (source === "bucket") enterBucket(host);
     await (host as unknown as LitElement).updateComplete;
@@ -7122,7 +7174,7 @@ describe("a finish refused while a clock step's note is unsaved", () => {
     async (refusal, sentence) => {
       const el = await mountSetupApp(stubApi({ restore: vi.fn().mockRejectedValue(refusal) }));
       restoreRequest(el, {
-        artifact: new File(["encrypted"], "waitron.backup"),
+        file: driveChoice(DRIVE_BACKUP),
         masterKey: "recovery-key",
         environment: "production",
       });

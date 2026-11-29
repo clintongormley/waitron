@@ -41,8 +41,21 @@ export const restoreEn = {
     "Use cold recovery only when no other box is still running with newer restaurant data.",
   "restore.backup_file": "Backup file",
   "restore.backup_file_help_label": "Help with backup file",
-  "restore.backup_file_help": "Choose the encrypted backup from the box you are recovering.",
+  "restore.backup_file_help":
+    "The list shows the backup files on USB sticks or drives plugged into this box. Choose the backup from the box you are recovering.",
   "restore.backup_file_missing": "Choose a backup file.",
+  "restore.drive.look_again": "Look again",
+  "restore.drive.looking": "Looking for backup files…",
+  "restore.drive.none_found":
+    "No backup files found. Plug the USB stick or drive with the backup into this box, then press Look again.",
+  "restore.drive.none_found_spare":
+    "No backup files found. Plug the USB stick or drive with the backup into this spare, then press Look again.",
+  "restore.drive.busy": "This box is busy with another request. Press Look again in a moment.",
+  "restore.drive.unavailable":
+    "This box cannot read USB drives right now. Restart the box, then open this page again.",
+  "restore.drive.failed":
+    "The box could not read its USB drives. Unplug the stick, plug it in again, then press Look again.",
+  "restore.drive.list_failed": "The box could not look for backup files. Press Look again.",
   "restore.master_key_missing": "Enter the master key.",
   "restore.environment": "Backup environment",
   "restore.environment_help_label": "Help with backup environment",
@@ -237,8 +250,22 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.backup_file": "Archivo de copia de seguridad",
   "restore.backup_file_help_label": "Ayuda sobre el archivo de copia de seguridad",
   "restore.backup_file_help":
-    "Elige la copia de seguridad cifrada del servidor que estás recuperando.",
+    "La lista muestra los archivos de copia de seguridad de las memorias USB o discos conectados a este servidor. Elige la copia del servidor que estás recuperando.",
   "restore.backup_file_missing": "Elige un archivo de copia de seguridad.",
+  "restore.drive.look_again": "Buscar de nuevo",
+  "restore.drive.looking": "Buscando archivos de copia…",
+  "restore.drive.none_found":
+    "No se ha encontrado ningún archivo de copia. Conecta a este servidor la memoria USB o el disco con la copia y pulsa Buscar de nuevo.",
+  "restore.drive.none_found_spare":
+    "No se ha encontrado ningún archivo de copia. Conecta a este servidor de reserva la memoria USB o el disco con la copia y pulsa Buscar de nuevo.",
+  "restore.drive.busy":
+    "Este servidor está atendiendo otra petición. Pulsa Buscar de nuevo dentro de un momento.",
+  "restore.drive.unavailable":
+    "Este servidor no puede leer unidades USB ahora. Reinícialo y vuelve a abrir esta página.",
+  "restore.drive.failed":
+    "El servidor no ha podido leer las memorias USB. Desconecta la memoria, vuelve a conectarla y pulsa Buscar de nuevo.",
+  "restore.drive.list_failed":
+    "El servidor no ha podido buscar archivos de copia. Pulsa Buscar de nuevo.",
   "restore.master_key_missing": "Escribe la clave maestra.",
   "restore.environment": "Entorno de la copia",
   "restore.environment_help_label": "Ayuda sobre el entorno de la copia",

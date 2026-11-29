@@ -117,9 +117,11 @@ export const shellEn = {
     "There is no half-finished join to reset on this box. Reload to start setup again.",
 
   "shell.restore.upload_interrupted":
-    "The backup upload did not finish. Connect this device by cable or to the venue’s network, then try again.",
+    "The connection to the box dropped before it finished. Keep this page open, then try again.",
   "shell.restore.archive_resource_limit":
-    "The box cannot receive or open this backup within its size and temporary-space limits, or could not measure its free space. Choose a smaller backup or free disk space on this box and try again.",
+    "The box cannot copy or open this backup within its size and free-space limits, or could not measure its free space. Free disk space on this box or choose a smaller backup, then try again.",
+  "shell.restore.drive_file_unreadable":
+    "The backup file could not be read. Check that the USB stick or drive is still plugged into this box, then press Look again.",
   "shell.restore.staging_failed":
     "The backup could not be staged. Check the connection and try again. If an earlier restore choice is still saved, it will run when the box starts. Choose another restore to replace it.",
   "shell.restore.staging_failed_code":
@@ -336,9 +338,11 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "No hay ninguna unión a medias que restablecer en este servidor. Recarga para volver a empezar la configuración.",
 
   "shell.restore.upload_interrupted":
-    "La carga de la copia de seguridad no ha terminado. Conecta este dispositivo por cable o a la red del local y vuelve a intentarlo.",
+    "Se ha perdido la conexión con el servidor antes de terminar. Mantén esta página abierta y vuelve a intentarlo.",
   "shell.restore.archive_resource_limit":
-    "El servidor no puede recibir o abrir esta copia dentro de sus límites de tamaño y espacio temporal, o no ha podido medir el espacio libre. Elige una copia más pequeña o libera espacio en el disco de este servidor y vuelve a intentarlo.",
+    "El servidor no puede copiar o abrir este archivo de copia dentro de sus límites de tamaño y espacio libre, o no ha podido medir el espacio libre. Libera espacio en el disco de este servidor o elige una copia más pequeña y vuelve a intentarlo.",
+  "shell.restore.drive_file_unreadable":
+    "No se ha podido leer el archivo de copia. Comprueba que la memoria USB o el disco sigue conectado a este servidor y pulsa Buscar de nuevo.",
   "shell.restore.staging_failed":
     "No se ha podido preparar la copia de seguridad. Comprueba la conexión e inténtalo de nuevo. Si sigue guardada una restauración anterior, se ejecutará cuando arranque el servidor. Elige otra restauración para sustituirla.",
   "shell.restore.staging_failed_code":

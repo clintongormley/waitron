@@ -115,7 +115,8 @@ de reserva](servers.md#hand-over) e [Iniciar aquí si ha fallado el servidor pri
 Un servidor nuevo no puede unirse a un principal que ya no está: en ese caso, elige una opción de
 restauración.
 
-Para un archivo de copia, elígelo en **Archivo de copia de seguridad**, escribe su clave maestra en
+Para un archivo de copia, conecta al servidor la memoria USB o el disco que lo contiene y elígelo
+en **Archivo de copia de seguridad**, escribe su clave maestra en
 **Clave maestra** o elige el paquete de recuperación que la contiene. Elige su **Entorno de la copia**.
 
 Para tu bucket, introduce el nombre, la región, la carpeta y las dos claves de acceso que te indica
@@ -138,9 +139,9 @@ aprobación** cuando haya una disponible.
 Elige un servidor con espacio libre suficiente para la base de datos recuperada y las copias
 temporales necesarias para abrir la copia de seguridad.
 
-Para una copia grande, conecta el dispositivo por cable o a la red del local antes de cargarla.
-Elige un archivo de hasta 4 GiB. Una carga lenta puede tardar hasta 12 horas.
-Si la carga no termina, conserva el archivo seleccionado, mejora la conexión y vuelve a intentarlo.
+Cuando restauras un archivo de copia, mantén esta página abierta mientras el servidor lo copia de la
+memoria. Si la página se cierra antes de que termine la copia, el servidor deja de copiar y no
+restaura nada: abre la página y vuelve a restaurar.
 
 Después elige **Revisar copia**. La página muestra la copia elegida: su origen, el negocio, el
 local, la fecha, el nodo y la clave maestra. Compruébalos antes de continuar.

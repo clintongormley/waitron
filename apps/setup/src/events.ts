@@ -1,4 +1,8 @@
-import type { BucketRestoreBody, RecoveryRestoreCredentials } from "./api/client.js";
+import type {
+  BucketRestoreBody,
+  DriveFileChoice,
+  RecoveryRestoreCredentials,
+} from "./api/client.js";
 import type { DeepPartial, Screen } from "./setup-app.js";
 import type { ProvisionBody } from "./api/client.js";
 
@@ -49,7 +53,7 @@ export function dispatchResetRequested(el: EventTarget): void {
 }
 
 export interface RestoreRequestDetail extends RecoveryRestoreCredentials {
-  artifact: File;
+  file: DriveFileChoice;
   masterKey: string;
   environment: "production" | "preproduction";
   /** The owner answered the old-server question (#646). */

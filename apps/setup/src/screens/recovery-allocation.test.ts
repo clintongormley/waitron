@@ -1,8 +1,11 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { LitElement } from "lit";
 import { SetupApi, type RecoveryRestoreCredentials } from "../api/client.js";
-import { chooseFiles } from "@waitron/ui/src/test-helpers.js";
 import {
+  DRIVE_BACKUP,
+  OLDER_DRIVE_BACKUP,
+  chooseDriveFile,
+  stubRestoreDrives,
   REVIEWED_CREDENTIALS,
   REVIEWED_PREVIEW,
   REVIEWED_BUCKET,
@@ -26,6 +29,9 @@ const nodeKey = REVIEWED_CREDENTIALS.nodeRecoverySecret;
 type Entry = LitElement & {
   readCredentials(): RecoveryRestoreCredentials | null;
 };
+beforeEach(() => {
+  stubRestoreDrives();
+});
 afterEach(() => {
   cleanupWidgets();
   setLocale("en-GB");
@@ -39,10 +45,7 @@ async function selected(extra: Record<string, unknown> = {}, kind: "file" | "buc
       ? await mountWidget<SetupRestoreScreen>("setup-restore-screen", { api })
       : await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", { api });
   if (kind === "file") {
-    chooseFiles(
-      el.shadowRoot!.querySelector("[data-test=artifact]")!,
-      new File(["encrypted"], "selected.backup"),
-    );
+    chooseDriveFile(el, DRIVE_BACKUP);
     await typeMasterKey(el, nodeKey);
   } else enterBucket(el);
   await el.updateComplete;
@@ -188,10 +191,7 @@ it("refuses an old allocation even when Restore follows a new file before render
   acknowledged.dispatchEvent(new Event("change"));
   const listener = vi.fn();
   el.addEventListener("restore-requested", listener);
-  chooseFiles(
-    el.shadowRoot!.querySelector("[data-test=artifact]")!,
-    new File(["different"], "different.backup"),
-  );
+  chooseDriveFile(el, OLDER_DRIVE_BACKUP);
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
   expect(listener).not.toHaveBeenCalled();
 });

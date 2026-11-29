@@ -66,6 +66,7 @@ import { PREVIEW_NULLABLE_VENUE_FIELDS, type VenueNameState } from "./api/client
 import { setupCloudAddressProvider } from "./api/cloud-address-provider.js";
 import { dispatchSetupGoto } from "./events.js";
 import { serversPageOf } from "./servers-page.js";
+import { fileRefusal, sameDriveFile } from "./api/client.js";
 import type {
   BucketRestoreRequestDetail,
   CloudRestoreActionDetail,
@@ -515,14 +516,16 @@ function recoveryCredentials({
 
 const RESTORE_FIELD_CODES: Record<string, RestoreField> = {
   "promotion.break_glass_invalid": "nodeRecoverySecret",
-  "recovery.passphrase_invalid": "artifact",
+  "recovery.passphrase_invalid": "file",
+  "restore.drive_file_unreadable": "file",
   "restore.environment_mismatch": "environment",
 };
 
 const RESTORE_FIELD_PATHS: Record<string, RestoreField> = {
   recoveryOperation: "recoveryOperation",
   nodeRecoverySecret: "nodeRecoverySecret",
-  artifact: "artifact",
+  artifact: "file",
+  file: "file",
   masterKey: "masterKey",
   environment: "environment",
 };
@@ -571,7 +574,7 @@ const CLOUD_FIELD_PATHS: Record<string, CloudField> = {
 const RESTORE_FIELD_CHECKS: Record<RestoreField, StringKey> = {
   recoveryOperation: "restore.allocation_invalid",
   nodeRecoverySecret: "restore.allocation_key_missing",
-  artifact: "restore.check.backup_file",
+  file: "restore.check.backup_file",
   masterKey: "restore.check.master_key",
   environment: "restore.check.environment",
 };
@@ -2413,13 +2416,13 @@ export class SetupApp extends LitElement {
     this.screen = "provisioning";
     const request = event.detail.request;
     // The server answered the old-server question for the file it was sent, not for another.
-    if (request.artifact !== this.restoreRequest?.artifact) {
+    if (!sameDriveFile(request.file, this.restoreRequest?.file)) {
       this.restoreLiveSince = undefined;
       this.restoreLiveUnknown = false;
     }
     try {
       await this.api.restore(
-        request.artifact,
+        request.file,
         request.masterKey,
         request.environment,
         request.oldBoxGone,
@@ -2463,17 +2466,19 @@ export class SetupApp extends LitElement {
               ? say("shell.restore.administrator_password_missing")
               : code === "restore.upload_interrupted"
                 ? say("shell.restore.upload_interrupted")
-                : code === "restore.archive_resource_limit"
-                  ? say("shell.restore.archive_resource_limit")
-                  : code === "restore.environment_mismatch"
-                    ? say("shell.restore.environment_mismatch")
-                    : code === "restore.schema_too_new" || code === "provisioning.database_ahead"
-                      ? say("shell.restore.other_version")
-                      : this.restoreInvalidField !== undefined
-                        ? say(RESTORE_FIELD_CHECKS[this.restoreInvalidField])
-                        : typeof code === "string"
-                          ? sayWith("shell.restore.staging_failed_code", { code })
-                          : say("shell.restore.staging_failed"));
+                : fileRefusal(error) === "unreadable"
+                  ? say("shell.restore.drive_file_unreadable")
+                  : code === "restore.archive_resource_limit"
+                    ? say("shell.restore.archive_resource_limit")
+                    : code === "restore.environment_mismatch"
+                      ? say("shell.restore.environment_mismatch")
+                      : code === "restore.schema_too_new" || code === "provisioning.database_ahead"
+                        ? say("shell.restore.other_version")
+                        : this.restoreInvalidField !== undefined
+                          ? say(RESTORE_FIELD_CHECKS[this.restoreInvalidField])
+                          : typeof code === "string"
+                            ? sayWith("shell.restore.staging_failed_code", { code })
+                            : say("shell.restore.staging_failed"));
       }
       this.screen = "restore";
     }

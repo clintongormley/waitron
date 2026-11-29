@@ -79,7 +79,7 @@ test("dispatchTaxpayerChosen fires a composed, bubbling taxpayer-chosen carrying
 
 test("dispatchRestoreRequested fires a composed, bubbling restore-requested wrapping the request", () => {
   const request = {
-    artifact: new File(["archive"], "venue.waitron-backup"),
+    file: { drive: "sdb1", path: "venue.waitron-backup" },
     masterKey: "recovery key",
     environment: "production" as const,
     oldBoxGone: true,

@@ -1,8 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { chooseFiles } from "@waitron/ui/src/test-helpers.js";
 import { SetupApi } from "../api/client.js";
 import { setLocale } from "../i18n/t.js";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
+import {
+  DRIVE_BACKUP,
+  cleanupWidgets,
+  expectNoA11yViolations,
+  fakeDriveList,
+  mountWidget,
+} from "../widgets/test-helpers.js";
 import { SetupHandoverScreen } from "./handover-screen.js";
 afterEach(() => {
   cleanupWidgets();
@@ -111,6 +116,8 @@ describe.each(["en-GB", "es-ES"])("emergency handover %s", (locale) => {
                 : new Response(JSON.stringify({ error: { code: "handover.chain_broken" } }), {
                     status: 409,
                   });
+            if (String(input).endsWith("/emergency/drives"))
+              return new Response(JSON.stringify(await fakeDriveList(DRIVE_BACKUP)()));
             if (String(input).endsWith("/emergency/backup"))
               return new Response(
                 JSON.stringify({
@@ -224,23 +231,17 @@ describe.each(["en-GB", "es-ES"])("emergency handover %s", (locale) => {
             );
           if (stage === "different-copy" || stage === "older-backup") {
             await vi.waitFor(() =>
-              expect(el.shadowRoot!.querySelector("[data-test=upload-backup]")).not.toBeNull(),
+              expect(el.shadowRoot!.querySelector("[data-test=use-backup-file]")).not.toBeNull(),
             );
             await el.updateComplete;
             await expectNoA11yViolations(host);
-            el.shadowRoot!.querySelector<HTMLElement>("[data-test=upload-backup]")!.click();
+            el.shadowRoot!.querySelector<HTMLElement>("[data-test=use-backup-file]")!.click();
+            // The list chooses the newest file, which offers Use this backup.
             await vi.waitFor(() =>
-              expect(
-                el.shadowRoot!.querySelector('wt-file-input[name="handover-backup"]'),
-              ).not.toBeNull(),
+              expect(el.shadowRoot!.querySelector("[data-test=emergency-backup]")).not.toBeNull(),
             );
           }
           if (stage === "older-backup") {
-            chooseFiles(
-              el.shadowRoot!.querySelector('wt-file-input[name="handover-backup"]')!,
-              new File(["archive"], "venue.enc"),
-            );
-            await el.updateComplete;
             el.shadowRoot!.querySelector<HTMLElement>("[data-test=emergency-backup]")!.click();
             await vi.waitFor(() =>
               expect(el.shadowRoot!.querySelector("wt-master-key-input")).not.toBeNull(),
@@ -379,7 +380,7 @@ describe.each(["en-GB", "es-ES"])("emergency switch pages %s", (locale) => {
         await el.updateComplete;
         await expectNoA11yViolations(host);
         await shoot("06-done");
-        expect(root.querySelector("[data-test=upload-backup]")).toBeNull();
+        expect(root.querySelector("[data-test=use-backup-file]")).toBeNull();
         root.querySelector<HTMLElement>("[data-test=proceed]")!.click();
         await vi.waitFor(() =>
           expect(root.querySelector("[data-test=emergency-ready]")).not.toBeNull(),

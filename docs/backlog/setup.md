@@ -206,8 +206,8 @@ Detail: A1127's design, "Open, not measured".
 
 ## Stream the remaining recovery archive uploads
 
-The unused archive branch of `/recovery/preparation` and emergency handover buffer archive uploads
-within 256 MiB.
+The unused archive branch of `/recovery/preparation` and the emergency handover's upload, which no
+page sends since PR 4e-1, buffer archive uploads within 256 MiB. PR 4e-2 deletes both.
 
 ## Qualify year-sized Cloud backups and revisit incremental copies with venue measurements
 
