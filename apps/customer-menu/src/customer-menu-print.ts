@@ -706,7 +706,9 @@ export async function renderPrintMenu(
       );
     const split = blocks
       .slice(1)
-      .filter((block) => !setMenuParts.has(block))
+      .filter((block) =>
+        standaloneSet ? block.querySelector(".set-course") !== null : !setMenuParts.has(block),
+      )
       .sort((a, b) => distance(a) - distance(b))[0];
     if (!split) return;
     const oldLeft = [...left.childNodes];

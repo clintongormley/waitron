@@ -127,7 +127,7 @@ it.each([
   ["two-columns", true],
 ] as const)("paginates a set menu in %s (standalone: %s)", async (layout, standalone) => {
   const doc = printDocument();
-  const count = await renderPrintMenu(doc, {
+  const options: Parameters<typeof renderPrintMenu>[1] = {
     menuId: "lunch",
     standaloneSet: standalone,
     menu: {
@@ -172,7 +172,8 @@ it.each([
       orientation: "landscape",
     },
     defaultLanguage: "en",
-  });
+  };
+  const count = await renderPrintMenu(doc, options);
   const pages = [...doc.querySelectorAll(".sheet")];
   expect(count).toBe(pages.length);
   expect(pages.length).toBeGreaterThan(1);
@@ -210,6 +211,22 @@ it.each([
       expect(parseFloat(css(total).fontSize)).toBeGreaterThan(parseFloat(css(title).fontSize));
   }
   expect(doc.body.textContent).not.toContain("€0.00");
+
+  if (standalone && layout === "two-columns") {
+    const set = options.menu.members.find((member) => member.kind === "set_menu")!;
+    const lines = set.lines.map((line) => ({ ...line, choices: line.choices.slice(0, 4) }));
+    expect(
+      await renderPrintMenu(doc, {
+        ...options,
+        menu: { ...options.menu, members: [{ ...set, lines }] },
+      }),
+    ).toBe(1);
+    expect(
+      [...doc.querySelectorAll(".column")].map(
+        (column) => column.querySelector(".set-course")?.textContent,
+      ),
+    ).toEqual(["Starters", "Mains"]);
+  }
 });
 
 it("starts a set menu on a fresh sheet when the whole menu fits there", async () => {
