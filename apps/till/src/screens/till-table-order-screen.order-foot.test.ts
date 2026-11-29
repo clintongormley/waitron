@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { decimal, formatMoney } from "@waitron/shared";
-import { footPayAmount, tableStillToPay } from "../state/foot-amounts.js";
+import { footPayAmount } from "../state/foot-amounts.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -232,7 +232,7 @@ describe("the order foot's Pay", () => {
     el.party = { ...footerParty, outstanding: "15.00", billCount: 2 };
     el.bills = [footerBill, second];
     await el.updateComplete;
-    expect(still(el)).toBe(shown(tableStillToPay(el.party, draftStore.lines)));
+    expect(still(el)).toBe("€21.50");
   });
 
   it("counts a colleague's draft on Pay and Still to pay, this device's locked copy left out", async () => {
