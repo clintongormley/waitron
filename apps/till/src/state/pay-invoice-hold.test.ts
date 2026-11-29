@@ -40,7 +40,7 @@ function heldReads() {
 }
 
 describe("PayInvoiceHold", () => {
-  it("lets only the latest write's end release Pay", async () => {
+  it("keeps Pay held until the last of its overlapping writes ends", async () => {
     const { shown, host } = hostOf(async () => true);
     const hold = new PayInvoiceHold(host);
     const first = hold.start(1);

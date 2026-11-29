@@ -1100,6 +1100,62 @@ describe("The Counter's own payment buttons on an order whose invoice choice cou
   const counterScreen = (el: TillApp) => el.shadowRoot!.querySelector("till-counter-screen")!;
   const alertText = (el: TillApp) => el.shadowRoot!.querySelector('[role="alert"]')?.textContent;
 
+  it("lets Find bill pay an order no screen shows once the box answers a read of it", async () => {
+    let attempted = false;
+    const collectOrder = vi.fn().mockRejectedValue({ code: "bill.payments_received", status: 409 });
+    const getFindBill = vi.fn(async () => ({
+      ...billRow({ workingOrderId: "wo-1", orderStatus: "placed", partyId: null }),
+      edit: null,
+    }));
+    const { el, api } = await retrievedCounterOrder(null, {
+      ...counterPayApi(),
+      collectOrder,
+      getFindBill,
+      setOrderInvoiceChoice: vi.fn(async () => {
+        attempted = true;
+        throw lostReply();
+      }),
+    });
+    const retrieve = vi.mocked(api.retrieveWorkingOrder);
+    const stored = retrieve.getMockImplementation()!;
+    retrieve.mockImplementation(async (...args) => {
+      if (attempted) throw lostReply();
+      return stored(...args);
+    });
+    await openCounterPay(el);
+    const screen = await openPayInvoice(el);
+    await fill(screen, { ...SPANISH_CUSTOMER, delivery: "a4" });
+    await useFullInvoice(el, screen);
+    await userEvent.click(invoiceBack(invoiceScreen(el)!));
+    await discardUnsavedLeave(el);
+    await expect.poll(() => payMessage(el)).toBe(t("bill_pay.invoice_unread"));
+    inDialog(el, "[data-quiet-pay] wt-top-bar")!.dispatchEvent(
+      new CustomEvent("wt-back", { bubbles: true, composed: true }),
+    );
+    await vi.waitFor(() => expect(dialog(el)).toBeNull());
+    emit(counterScreen(el), "new-sale");
+    await flush(el);
+    if (el.shadowRoot!.querySelector("wt-unsaved-changes")?.open) await discardUnsavedLeave(el);
+
+    const findBillPay = async () => {
+      emit(counterScreen(el), "find-bill-pay", {
+        workingOrderId: "wo-1",
+        invoiced: false,
+        tender: { method: "cash", amount: "30.00" },
+      });
+      await flush(el);
+    };
+    await findBillPay();
+    expect(collectOrder).not.toHaveBeenCalled();
+    expect((el as unknown as { findBillError?: unknown }).findBillError).toBe(
+      "sale.invoice_unread",
+    );
+    await vi.waitFor(() => expect(getFindBill).toHaveBeenCalledWith("wo-1"));
+    await flush(el);
+    await findBillPay();
+    await vi.waitFor(() => expect(collectOrder).toHaveBeenCalledOnce());
+  });
+
   it("takes no card payment, and reads the order again, until the read answers", async () => {
     let attempted = false;
     let readFails = true;

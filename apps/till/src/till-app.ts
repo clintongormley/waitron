@@ -3502,9 +3502,9 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** What a new payment, or a document issued, on `billId` outside Pay is refused with while a
-   * bill payment holds it (the button named to reopen that payment is the one this device draws on
-   * the bill) or while Pay holds its invoice choice, which a failed read then reads again. */
+  /** What a new payment or issued document on `billId` outside Pay is refused with while a bill
+   * payment holds it (naming the button this device draws to reopen that payment) or while Pay
+   * holds its invoice choice; a press on a bill whose read failed starts the read again. */
   #holdRefusal(billId: string): StringKey | null {
     if (!this.#billPaymentHeld(billId)) {
       const invoice = this.#payHold.held(billId);
@@ -11431,7 +11431,8 @@ export class TillApp extends LitElement {
     else if (bill !== undefined) this.#chooseBillInvoice(bill.workingOrderId, bill.revision);
   }
 
-  /** Through the Pay window open on the bill or, with none, the table or Counter showing it. */
+  /** Through the Pay window open on the bill or, with none, the table or Counter showing it;
+   * shown nowhere, the box's answer for the bill is all there is to show. */
   async #readPayInvoiceOrder(billId: string): Promise<boolean> {
     const open = this.billPaying?.billId === billId ? this.billPaying : null;
     const table =
@@ -11443,7 +11444,10 @@ export class TillApp extends LitElement {
       return (
         (await this.#reloadCounterOrder(billId, open?.visit ?? this.#operatorSession)) === "read"
       );
-    if (table === false) return false;
+    if (table === false) {
+      const read = this.api.getFindBill(billId).catch(() => undefined);
+      return (await payHold.withinLimit(read, TABLE_REQUEST_LIMIT_MS))?.workingOrderId === billId;
+    }
     for (let tries = 0; tries < 2; tries++) {
       const answer = await payHold.withinLimit(this.#loadPartyBills(), TABLE_REQUEST_LIMIT_MS);
       if (answer?.bills == null) return false;
