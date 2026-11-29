@@ -10,41 +10,31 @@ import { holds, readPersonAuthority } from "@waitron/identity";
 import {
   AppError,
   centsToDecimal,
-  compareDecimal,
   decimal,
   decimalToCents,
   isUuid,
-  MONEY_SCALE,
   thousandthsToDecimal,
-  toScale,
 } from "@waitron/shared";
 import { eq, inArray, or, type SQL } from "drizzle-orm";
-import { invalid } from "./bill-allocation.js";
+import { invalid, MONEY } from "./bill-allocation.js";
 import { perDishExtraPicks } from "./order-line-quantities.js";
 import "./errors.js";
 
 /** A save's answer for a held amount off a dish whose price it changes, naming the discount by its
- * first row; an edit's amount is a decimal string at money scale. */
+ * first row; an edit's new total is in whole cents. */
 export type ChangedDishDiscountAnswer =
   | { discountId: string; choice: "keep" }
   | { discountId: string; choice: "remove" }
-  | { discountId: string; choice: "edit"; amount: string };
+  | { discountId: string; choice: "edit"; cents: number };
 
 const CHOICES: readonly string[] = ["keep", "remove", "edit"];
 
-/** An edit's amount as whole cents' literal, more than nothing. */
-function editAmount(value: unknown): string {
-  if (typeof value !== "string") throw invalid("changedDishDiscounts");
-  let cents: number;
-  try {
-    const amount = decimal(value);
-    if (compareDecimal(toScale(amount, MONEY_SCALE), amount) !== 0) throw new RangeError(value);
-    cents = decimalToCents(amount);
-  } catch {
-    throw invalid("changedDishDiscounts");
-  }
+/** An edit's amount, a request's money string, in whole cents, more than nothing. */
+function editCents(value: unknown): number {
+  if (typeof value !== "string" || !MONEY.test(value)) throw invalid("changedDishDiscounts");
+  const cents = decimalToCents(decimal(value));
   if (cents <= 0) throw invalid("changedDishDiscounts");
-  return centsToDecimal(cents);
+  return cents;
 }
 
 /** `changedDishDiscounts` from a body, or undefined when it is absent, in discount id order: a
@@ -71,7 +61,7 @@ export function parseChangedDishDiscounts(value: unknown): ChangedDishDiscountAn
     const id = discountId.toLowerCase();
     const answer: ChangedDishDiscountAnswer =
       choice === "edit"
-        ? { discountId: id, choice, amount: editAmount(amount) }
+        ? { discountId: id, choice, cents: editCents(amount) }
         : { discountId: id, choice: choice as "keep" | "remove" };
     const seen = answers.get(id);
     if (seen !== undefined && JSON.stringify(seen) !== JSON.stringify(answer))
@@ -315,10 +305,10 @@ export async function carryChangedDishDiscounts(
         moves.push(...groupMoves);
         if (answer.choice === "keep") continue;
         lowers = true;
-        const cents = decimalToCents(decimal(answer.amount));
+        const { cents } = answer;
         if (cents > total) {
           throw new AppError("adjustment.exceeds_amount", {
-            requested: answer.amount,
+            requested: centsToDecimal(cents),
             available: centsToDecimal(total),
           });
         }

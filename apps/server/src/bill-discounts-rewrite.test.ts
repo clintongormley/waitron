@@ -372,7 +372,7 @@ it("takes 1.50 off the Half burger a Burger with 2.00 off is changed to when the
   const { billId, dishId, twoOff } = await twoOffBurger();
 
   await saveAs(billId, dishId, burger.half, {
-    changedDishDiscounts: [{ discountId: twoOff, choice: "edit", amount: "1.50" }],
+    changedDishDiscounts: [{ discountId: twoOff, choice: "edit", cents: 150 }],
   });
 
   const half = await dishLineOf(billId);
@@ -408,7 +408,7 @@ it("refuses an edit raising a changed Burger's 2.00 off to 2.01 as more than the
 
   await expect(
     saveAs(billId, dishId, burger.half, {
-      changedDishDiscounts: [{ discountId: twoOff, choice: "edit", amount: "2.01" }],
+      changedDishDiscounts: [{ discountId: twoOff, choice: "edit", cents: 201 }],
     }),
   ).rejects.toMatchObject(refusal);
   expect(
@@ -559,7 +559,7 @@ it("shares an edited 1.00 over the two Burger portions of a 2.00 off given toget
   const { billId, first, second, onFirst, onSecond, discountId } = await twoPortionsTwoOff();
 
   await saveTwo(billId, first, second, burger.half, {
-    changedDishDiscounts: [{ discountId, choice: "edit", amount: "1.00" }],
+    changedDishDiscounts: [{ discountId, choice: "edit", cents: 100 }],
   });
 
   const half = (await rowsOf(venue, billId)).find(
@@ -689,14 +689,14 @@ it("reads the answers from a request body: absent is none, and anything but a li
     ]),
   ).toEqual([
     { discountId: id, choice: "remove" },
-    { discountId: other, choice: "edit", amount: "1.50" },
+    { discountId: other, choice: "edit", cents: 150 },
   ]);
   expect(
     parseChangedDishDiscounts([
       { discountId: id, choice: "edit", amount: "1.50" },
       { discountId: id, choice: "edit", amount: "1.5" },
     ]),
-  ).toEqual([{ discountId: id, choice: "edit", amount: "1.50" }]);
+  ).toEqual([{ discountId: id, choice: "edit", cents: 150 }]);
   for (const value of [
     null,
     "keep",
@@ -715,6 +715,8 @@ it("reads the answers from a request body: absent is none, and anything but a li
     [{ discountId: id, choice: "edit", amount: "0.00" }],
     [{ discountId: id, choice: "edit", amount: "-1.00" }],
     [{ discountId: id, choice: "edit", amount: "1.505" }],
+    [{ discountId: id, choice: "edit", amount: "1.500" }],
+    [{ discountId: id, choice: "edit", amount: "01.50" }],
     [{ discountId: id, choice: "edit", amount: "one" }],
     [{ discountId: id, choice: "edit", amount: "" }],
     [
@@ -1033,7 +1035,7 @@ it("refuses a counter basket changing a Burger with 2.00 off to a Half burger wi
   ]);
 });
 
-it("pays a counter basket changing a Burger with 2.00 off to a Half burger when it edits the amount to 1.50, and answers its retry as the same payment whichever order it lists its answers in", async () => {
+it("pays a counter basket changing a Burger with 2.00 off to a Half burger when it edits the amount to 1.50, and answers its retry as the same payment whichever order it lists its answers in and however it spells the amount", async () => {
   const { billId, twoOff, oneOff, body } = await payCounterAsHalf(true);
   const answers = [
     { discountId: twoOff, choice: "edit", amount: "1.50" },
@@ -1047,6 +1049,10 @@ it("pays a counter basket changing a Burger with 2.00 off to a Half burger when 
   const paid = await postPayment(billId, paying(answers));
   const again = await postPayment(billId, paying(answers));
   const reordered = await postPayment(billId, paying([...answers].reverse()));
+  const respelled = await postPayment(
+    billId,
+    paying([{ ...answers[0]!, amount: "1.5" }, answers[1]!]),
+  );
 
   expect(paid, JSON.stringify(paid.json)).toMatchObject({
     status: 200,
@@ -1054,6 +1060,7 @@ it("pays a counter basket changing a Burger with 2.00 off to a Half burger when 
   });
   expect(again).toEqual(paid);
   expect(reordered).toEqual(paid);
+  expect(respelled).toEqual(paid);
   expect(
     await inTx(venue, (tx) =>
       tx.select().from(billPayments).where(eq(billPayments.workingOrderId, billId)),
@@ -1122,7 +1129,7 @@ it("asks through the single-dish edit route about a Burger's 2.00 off when it ga
 
 it("asks about only the rows of a 2.00 off given together that a save keeps, when it changes one Burger portion and removes the other, and keeps or edits exactly what it quoted", async () => {
   for (const firstRowGoes of [false, true]) {
-    for (const answer of [{ choice: "keep" }, { choice: "edit", amount: "0.25" }] as const) {
+    for (const answer of [{ choice: "keep" }, { choice: "edit", cents: 25 }] as const) {
       const { billId, first, second, onFirst, onSecond, discountId } = await twoPortionsTwoOff();
       const rowOn = new Map([
         [first, { id: onFirst, amount: 150 }],
@@ -1393,7 +1400,7 @@ it("refuses a save's Remove or Edit of a changed Burger's 2.00 off from someone 
   await withoutApply(async () => {
     const { billId, dishId, twoOff } = await twoOffBurger();
     const heldBefore = await heldOn(billId);
-    for (const answer of [{ choice: "remove" }, { choice: "edit", amount: "1.50" }] as const) {
+    for (const answer of [{ choice: "remove" }, { choice: "edit", cents: 150 }] as const) {
       await expect(
         saveAs(billId, dishId, burger.half, {
           changedDishDiscounts: [{ discountId: twoOff, ...answer }],
