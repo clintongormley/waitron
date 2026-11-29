@@ -150,26 +150,26 @@ customer to pay a second time.
 ## Issue a full invoice {#full-invoice}
 
 When a table customer needs an invoice in their name, choose **Full invoice** for the bill and
-enter their identifier, legal name and complete address before the bill is printed or takes its final payment. The
-saved choice lets the bill grow above the simplified-invoice limit. Paying the table bill in full
+enter their identifier, legal name and complete address, then choose **Use full invoice**, before the bill is printed
+or takes its final payment. The saved choice lets the bill grow above the simplified-invoice limit. Paying the table bill in full
 or printing it with **Print the bill** issues the invoice; recording an unpaid departure also issues
 it, leaving the amount unpaid. A bill still open when the business day ends is issued then.
 
 Open **Full invoice** from the payment area below the order or from **⋮** beside the bill switcher.
-Both open the same form for the bill on screen until you collect full payment or issue its invoice.
+Both open the same screen for the bill until you collect full payment or issue its invoice.
 Turning a paid bill into a full invoice would correct an invoice already issued, and Waitron does
 not offer that correction yet. Once a customer is chosen, their name and identifier show under
 the payment area's **Full invoice**. Merging bills, or moving every dish to another bill, asks
 before a full invoice's customer would change.
 
-Saved a full invoice by mistake? Open **Full invoice** again and choose **Simplified invoice
+Saved a full invoice by mistake? Open **Full invoice** again and choose **Receipt
 instead**. Once the bill is printed or has taken a payment, it stays a full invoice.
 
 Choose **Spanish tax ID** for a NIF, NIE or CIF. For a passport or another accepted document,
 choose its actual **Identifier type**, **Issuing country** and **Document number**. Enter the
 number as written. A passport is accepted with a Spanish address too; the issuing country
-belongs to the document, independently of where the customer lives. A full invoice needs an
-identifier. **Cancel** returns without saving.
+belongs to the document, independently of where the customer lives. **Back** at the top leaves
+without saving.
 
 Choose the address country and enter the street and number and city. A Spanish address also
 needs a valid five-digit postcode and province; those fields are optional for other countries.
@@ -185,13 +185,13 @@ you choose to Google Maps.
 At the counter, choose **Full invoice** before **Pay**. Paying the order in full issues the
 invoice. Placing a counter order alone does not issue an invoice.
 
-For a new full invoice, **Delivery** starts on A4 if your till has an A4 invoice printer. Choose
-**Receipt printer** if you need the invoice on receipt paper.
+Under **Send the invoice**, choose **Print it** or **Email it**. For a new full invoice,
+**Printer** starts on your A4 invoice printer if your till has one; choose **Receipt printer** if
+you need the invoice on receipt paper. **Email it** asks for the customer's email.
 
-When the form shows **Delivery**, **A4 on {printer}** or **Email** sends the original by itself
-once the invoice is issued. With **Receipt printer**, the invoice prints when you choose **Print
-the bill**; otherwise it prints when you close the window after payment.
-If the form says **Email** isn't offered, add a contact email on the department's **Receipts** tab
+An A4 printer or an email sends the original by itself once the invoice is issued. With **Receipt
+printer**, the invoice prints when you choose **Print the bill**; otherwise it prints when you
+close the window after payment. If the screen says email isn't offered, add a contact email on the department's **Receipts** tab
 in **Departments and zones**, in the dashboard.
 
 Every full invoice prints your business's registered address. If it is wrong or incomplete,

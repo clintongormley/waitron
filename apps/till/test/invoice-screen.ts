@@ -17,7 +17,7 @@ export function invoiceMessage(screen: Element): string {
     .join(" ");
 }
 
-/** The top bar's Back, which leaves as the window's Cancel did. */
+/** The top bar's Back. */
 export function invoiceBack(screen: Element): HTMLElement {
   return panelBackButton(screen.shadowRoot!.querySelector<HTMLElement>("wt-top-bar")!);
 }
@@ -33,8 +33,8 @@ function change(control: Element, value: string): void {
   );
 }
 
-/** Picks what the window's one Delivery dropdown offered (`receipt`, `a4`, `email` or `saved`):
- * Email it on the switch, or Print it and then that printer. */
+/** Picks `email` (Email it on the switch) or a printer (`receipt`, `a4` or `saved`), choosing
+ * Print it first when the switch shows the email field. */
 export async function chooseInvoiceDelivery(screen: Element, value: string): Promise<void> {
   const root = screen.shadowRoot!;
   const by = root.querySelector("[name=delivery]");
@@ -51,7 +51,7 @@ export async function chooseInvoiceDelivery(screen: Element, value: string): Pro
   await settle(screen);
 }
 
-/** What the window's one Delivery dropdown would show: `email` for Email it, else the printer. */
+/** `email` for Email it, else the chosen printer. */
 export function invoiceDeliveryShown(screen: Element): string | undefined {
   const root = screen.shadowRoot!;
   const value = (name: string) =>

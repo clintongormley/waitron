@@ -112,7 +112,7 @@ it("requires an explicit identifier and explains how to return without saving", 
   await el.updateComplete;
   const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=taxId]")!;
   expect(field.error).toBe(t("invoice.identifier_required"));
-  expect(field.error).toContain("Cancel");
+  expect(field.error).toContain("To leave without saving, use the arrow at the top.");
 });
 it("keeps submitted country and document metadata in completion comparisons", async () => {
   const el = await mount();

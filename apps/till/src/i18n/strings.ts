@@ -754,7 +754,7 @@ export const en = {
   "invoice.identifier_country": "Issuing country",
   "invoice.document_number": "Document number",
   "invoice.identifier_required":
-    "A full invoice needs an identifier. Enter a Spanish tax ID, or choose a document type and issuing country and enter its number. Cancel returns without saving.",
+    "A full invoice needs an identifier. Enter a Spanish tax ID, or choose a document type and issuing country and enter its number. To leave without saving, use the arrow at the top.",
   "invoice.document_number_invalid":
     "Enter the document number as written, using at most 20 characters.",
   "invoice.document_type_invalid":
@@ -803,7 +803,7 @@ export const en = {
   "invoice.email": "Customer email",
   "invoice.email_invalid": "Enter an email address such as name@example.com.",
   "invoice.delivery_printer_changed":
-    "That printer is no longer the invoice printer. Check Delivery and save again.",
+    "That printer is no longer the invoice printer. Choose another printer, then Use full invoice again.",
   "tender.card_ref": "Operation number (optional)",
   "tender.operation_number": "Operation number",
   "tender.outside_source": "Card taken on (optional)",
@@ -1940,7 +1940,7 @@ export const en = {
   "sale.error": "Could not complete the sale, try again",
   "sale.payment_in_flight": "A card payment for this order is in progress. Wait for it to finish.",
   "sale.email_unavailable_print":
-    "To finish this sale now, open Full invoice and, under Delivery, choose Receipt printer.",
+    "To finish this sale now, open Full invoice and, under Send the invoice, choose Print it if shown, then Receipt printer.",
   // A PERMANENT refusal, unlike `sale.error`: retrying cannot work. It must never say nothing was
   // charged, because a settle path can reach it after a card was already charged on a terminal.
   "sale.refused":
@@ -3484,7 +3484,7 @@ export const es: Record<StringKey, string> = {
   "invoice.identifier_country": "País emisor",
   "invoice.document_number": "Número de documento",
   "invoice.identifier_required":
-    "La factura completa necesita un identificador. Introduce un NIF español o elige el tipo de documento y el país emisor e introduce su número. Cancelar vuelve sin guardar.",
+    "La factura completa necesita un identificador. Introduce un NIF español o elige el tipo de documento y el país emisor e introduce su número. Para salir sin guardar, usa la flecha de arriba.",
   "invoice.document_number_invalid":
     "Introduce el número tal como aparece en el documento, con un máximo de 20 caracteres.",
   "invoice.document_type_invalid":
@@ -3533,7 +3533,7 @@ export const es: Record<StringKey, string> = {
   "invoice.email": "Correo electrónico del cliente",
   "invoice.email_invalid": "Introduce un correo electrónico como nombre@ejemplo.com.",
   "invoice.delivery_printer_changed":
-    "Esa impresora ya no es la de facturas. Revisa la entrega y vuelve a guardar.",
+    "Esa impresora ya no es la de facturas. Elige otra impresora y pulsa de nuevo Usar factura completa.",
   "tender.card_ref": "Número de operación (opcional)",
   "tender.operation_number": "Número de operación",
   "tender.outside_source": "Tarjeta cobrada en (opcional)",
@@ -4638,7 +4638,7 @@ export const es: Record<StringKey, string> = {
   "sale.error": "No se pudo completar la venta, inténtalo de nuevo",
   "sale.payment_in_flight": "Se está cobrando este pedido con tarjeta. Espera a que termine.",
   "sale.email_unavailable_print":
-    "Para terminar esta venta ahora, abre Factura completa y, en Entrega, elige Impresora de tickets.",
+    "Para terminar esta venta ahora, abre Factura completa y, en Enviar la factura, elige Imprimirla si aparece y después Impresora de tickets.",
   "sale.refused":
     "Esta venta no se puede registrar en Hacienda. La caja no ha registrado nada y reintentar no servirá de nada: hay que corregir los datos de facturación del local, así que avisa a quien configuró este servidor. Si ya has cobrado con tarjeta en el datáfono, devuelve el importe ahí.",
   "sale.disk_full":
