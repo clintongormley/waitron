@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, it } from "vitest";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  mountWidget,
+  pickerCancel,
+} from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -63,7 +68,7 @@ describe.each(["light", "dark"] as const)(
       const picker = await openDraftLine(el, 0);
       mustShow(el, '[data-flag-remove="0"]');
       await expectNoA11yViolations(host);
-      picker.shadowRoot!.querySelector<HTMLElement>(".cancel")!.click();
+      pickerCancel(picker).click();
       await settled(el);
       await openDraftLine(el, 1);
       mustShow(el, '[data-flag-keep="1"]');
@@ -79,7 +84,7 @@ describe.each(["light", "dark"] as const)(
       await settled(el);
       mustShow(el, "[data-flag-kept]");
       await expectNoA11yViolations(host);
-      picker.shadowRoot!.querySelector<HTMLElement>(".cancel")!.click();
+      pickerCancel(picker).click();
       await settled(el);
       await openDraftLine(el, 1);
       mustShow(el, '[data-flag-remove="1"]');

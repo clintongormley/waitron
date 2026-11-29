@@ -36,7 +36,12 @@ async function tapButtons(root: ShadowRoot) {
     const native = button.shadowRoot!.querySelector("button")!;
     if (!native.checkVisibility()) continue;
     const box = native.getBoundingClientRect();
-    const minimum = parseFloat(getComputedStyle(button).getPropertyValue("--wt-tap-min"));
+    // A foot button's tap size is a calc(), which only layout resolves.
+    const probe = document.createElement("div");
+    probe.style.cssText = "position: absolute; inline-size: var(--wt-tap-min)";
+    button.shadowRoot!.append(probe);
+    const minimum = probe.getBoundingClientRect().width;
+    probe.remove();
     expect(
       box.width,
       native.getAttribute("aria-label") ?? native.textContent!,
@@ -358,7 +363,7 @@ for (const kind of ["counter", "table"] as const)
             "till-modifier-picker",
           ) as HTMLElementTagNameMap["till-modifier-picker"];
           await picker.updateComplete;
-          const modal = picker.shadowRoot!.querySelector("wt-modal")!;
+          const modal = picker.shadowRoot!.querySelector("wt-dialog")!;
           await modal.updateComplete;
           expect(modal.open).toBe(true);
           expect(picker.shadowRoot!.textContent).toContain("Mature farmhouse sheep cheese");

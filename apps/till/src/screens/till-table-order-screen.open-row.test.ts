@@ -4,9 +4,10 @@ import type { WtStepper } from "@waitron/ui";
 import { DraftStore, DraftSync } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
 import type { TillModifierPicker } from "../widgets/modifier-picker.js";
-import { cleanupWidgets, draftServer } from "../widgets/test-helpers.js";
+import { cleanupWidgets, draftServer, pickerCancel } from "../widgets/test-helpers.js";
 import { en, es } from "../i18n/strings.js";
-import { fill, setLocale } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
+import { formatMoney } from "@waitron/shared";
 import {
   beer,
   burger,
@@ -304,15 +305,27 @@ it("Options opens the dish's details, and Note opens them with focus in the note
   let details = picker(el, 0)!;
   expect(details).not.toBeNull();
   await details.updateComplete;
-  expect(details.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Beer");
-  expect(details.shadowRoot!.activeElement?.localName).not.toBe("wt-textarea");
-  await userEvent.click(details.shadowRoot!.querySelector<HTMLElement>(".cancel")!);
+  const dialog = details.shadowRoot!.querySelector("wt-dialog")!;
+  expect(dialog.fullScreen).toBe(true);
+  expect(details.shadowRoot!.querySelector("wt-modal")).toBeNull();
+  expect(dialog.querySelector("wt-top-bar")!.heading).toBe("Beer");
+  expect(details.shadowRoot!.querySelector(".confirm")!.textContent!.trim()).toBe(
+    fill(t("modifier.save_amount"), { amount: formatMoney("6.00", currentLocale()) }),
+  );
+  const noteField = details.shadowRoot!.querySelector('wt-input[data-test="line-note"]');
+  expect(noteField).not.toBeNull();
+  expect(details.shadowRoot!.activeElement).not.toBe(noteField);
+  await userEvent.click(pickerCancel(details));
   await settled(el);
   expect(picker(el, 0)).toBeNull();
   await userEvent.click(note(el, 0));
   await settled(el);
   details = picker(el, 0)!;
-  await vi.waitFor(() => expect(details.shadowRoot!.activeElement?.localName).toBe("wt-textarea"));
+  await vi.waitFor(() =>
+    expect(details.shadowRoot!.activeElement).toBe(
+      details.shadowRoot!.querySelector('wt-input[data-test="line-note"]'),
+    ),
+  );
 });
 
 it.each(["sending", "locked", "in flight"] as const)(
@@ -388,7 +401,7 @@ it("holding a row opens its details without opening it in place", async () => {
   const details = picker(el, 0)!;
   expect(details).not.toBeNull();
   await details.updateComplete;
-  expect(details.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Beer");
+  expect(details.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Beer");
   expect(controls(el, 0)).toBeNull();
 });
 

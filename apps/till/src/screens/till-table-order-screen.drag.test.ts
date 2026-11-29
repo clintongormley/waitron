@@ -396,7 +396,7 @@ it("a stationary hold opens the existing line editor and does not select or move
   const picker = basket.shadowRoot!.querySelector<HTMLElement>("till-modifier-picker")!;
   expect(picker).not.toBeNull();
   await (picker as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-  expect(picker.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Beer");
+  expect(picker.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Beer");
   target.click();
   await el.updateComplete;
   expect(target.getAttribute("aria-checked")).toBe("false");

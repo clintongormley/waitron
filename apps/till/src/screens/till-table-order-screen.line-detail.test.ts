@@ -5,7 +5,7 @@ import type { TillModifierPicker } from "../widgets/modifier-picker.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { DraftStore } from "../state/draft-sync.js";
 import type { TillDeadEndsSection } from "../widgets/dead-ends-section.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, pickerCancel } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import {
   beer,
@@ -101,8 +101,8 @@ it("opens an unsent dish's existing editor with a staged Course and Close, witho
   let sends = 0;
   el.addEventListener("submit-draft", () => sends++);
   const picker = await open(el);
-  expect(picker.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Beer");
-  expect(picker.shadowRoot!.querySelector(".cancel")!.textContent!.trim()).toBe(
+  expect(picker.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Beer");
+  expect(picker.shadowRoot!.querySelector("wt-top-bar")!.closeLabel).toBe(
     t("table.submitted_close"),
   );
   expect(save(picker).disabled).toBe(true);
@@ -126,7 +126,7 @@ it("closing an unsaved course leaves the dish and its arrangement unchanged", as
   const { el } = await holding();
   const picker = await open(el);
   await course(picker, "dessert");
-  await userEvent.click(picker.shadowRoot!.querySelector<HTMLElement>(".cancel")!);
+  await userEvent.click(pickerCancel(picker));
   await el.updateComplete;
   expect(store(el).lines[0]!.courseId).toBeUndefined();
   expect(store(el).lines[0]!.place).toEqual({ kind: "fire" });

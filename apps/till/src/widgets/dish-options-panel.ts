@@ -92,8 +92,9 @@ export const dishOptionsPanelStyles = [
       margin-inline: var(--wt-space-3);
     }
 
+    /* The note's own side margins, so the row's tools line up with it. */
     .dish-options-details {
-      padding: 0 var(--wt-space-4) var(--wt-space-4);
+      padding: 0 var(--wt-space-3) var(--wt-space-4);
     }
 
     .dish-options-error {

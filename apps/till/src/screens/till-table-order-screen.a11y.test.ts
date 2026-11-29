@@ -343,7 +343,7 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
       const picker = await openDraftLine(el, 0);
       expect(picker.shadowRoot!.querySelector("#label-list-cooked-label-rare")).not.toBeNull();
       expect(
-        picker.shadowRoot!.querySelector('[data-test="pick-list-extras-p-cheese-count"]'),
+        picker.shadowRoot!.querySelector("#pick-list-extras-p-cheese wt-stepper"),
       ).not.toBeNull();
       await settle(el);
       await expectNoA11yViolations(host);
