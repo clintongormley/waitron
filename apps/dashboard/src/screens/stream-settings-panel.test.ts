@@ -697,9 +697,9 @@ describe("stream-settings-panel: once set up", () => {
   });
 
   it.each([
-    ["pointer_changed", "Save and turn on"],
+    ["pointer_changed", "“Change bucket” in Backups only if"],
     ["pointer_newer_term", "Restarting this box will not resume it"],
-  ])("explains the effect of restarting after %s", async (reason, hint) => {
+  ])("gives the matching guidance after %s", async (reason, hint) => {
     const { el } = await mount(stubApi({}, withStatus({ ...STREAMING, state: "refused", reason })));
     expect(text(el, "[data-test=stream-state]")).toContain(hint);
     expect(q(el, "[data-test=stream-lag]")).not.toBeNull();
@@ -1306,8 +1306,8 @@ describe("stream-settings-panel: Start the copy again", () => {
     await press(el, "restart");
     expect(text(el, "[data-test=refusal]")).toBe(codeMessage("backup.stream_held_by_another_box"));
     expect(text(el, "[data-test=refusal]")).toContain("Another box may be writing");
-    expect(text(el, "[data-test=refusal]")).toContain("Save and turn on");
-    expect(text(el, "[data-test=refusal]")).toContain("until you know this is the box serving");
+    expect(text(el, "[data-test=refusal]")).toContain("“Change bucket” in Backups only if");
+    expect(text(el, "[data-test=refusal]")).toContain("you know this box is serving the venue");
     expect(codeMessage("backup.stream_held_by_another_box")).not.toMatch(/support/i);
     expect(codeMessage("backup.stream_held_by_another_box")).toMatch(
       /If another box replaced this one, switch this box off\.$/,

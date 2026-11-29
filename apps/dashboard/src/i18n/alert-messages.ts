@@ -639,8 +639,8 @@ export const ALERT_WORDS: Readonly<
   bucket_copy_refusal: {
     words: {
       pointer_changed: {
-        en: "Another box may be writing this venue's copy to the same bucket. Leave “Save and turn on” and “Restart the box” alone until you know this box is serving the venue. Either starts a new copy attempt.",
-        es: "Puede que otro servidor esté guardando la copia de este local en el mismo bucket. Evita «Guardar y activar» y «Reiniciar el servidor» hasta saber que este servidor atiende al local. Ambas opciones hacen que vuelva a intentar la copia.",
+        en: "Another box may be writing this venue's copy to the same bucket. Use “Change bucket” in Backups only if you know this box is serving the venue.",
+        es: "Puede que otro servidor esté guardando la copia de este local en el mismo bucket. Usa «Cambiar de bucket» en Copias de seguridad solo si sabes que este servidor atiende al local.",
       },
       pointer_newer_term: {
         en: `${COPY_NEWER_CLAIM.en} Choose a new folder under “Change bucket” only if you know this box is serving the venue.`,

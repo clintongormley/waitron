@@ -447,7 +447,12 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
   });
 
   it.each([
-    ["backup.stream_refused", "pointer_changed", "Save and turn on", "Guardar y activar"],
+    [
+      "backup.stream_refused",
+      "pointer_changed",
+      "“Change bucket” in Backups only if",
+      "«Cambiar de bucket» en Copias de seguridad solo si",
+    ],
     [
       "backup.stream_refused",
       "pointer_newer_term",
@@ -1029,7 +1034,22 @@ describe("refusals that name a way out the product already has", () => {
     "tells %s readers of a bucket copy another box holds to switch this box off if that box replaced it, and sends nobody elsewhere",
     (lang, locale, elsewhere, switchOff) => {
       const refusal = codeMessage("backup.stream_held_by_another_box", locale);
-      expect(refusal).toContain(lang === "en" ? "“Save and turn on”" : "«Guardar y activar»");
+      const hiddenActions =
+        lang === "en"
+          ? /Save and turn on|Restart the box/
+          : /Guardar y activar|Reiniciar el servidor/;
+      const disputedBucket = alertMessage(
+        "backup.stream_refused",
+        { reason: "pointer_changed" },
+        lang,
+      );
+      expect(disputedBucket).not.toMatch(hiddenActions);
+      expect(refusal).not.toMatch(hiddenActions);
+      expect(refusal).toContain(
+        lang === "en"
+          ? "“Change bucket” in Backups only if"
+          : "«Cambiar de bucket» en Copias de seguridad solo si",
+      );
       for (const text of [alertMessage("backup.stream_refused", {}, lang), refusal]) {
         expect(text.endsWith(switchOff)).toBe(true);
         expect(text).not.toMatch(elsewhere);

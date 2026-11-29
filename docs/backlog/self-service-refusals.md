@@ -799,8 +799,8 @@ limit. Add authenticated diagnosis and the applicable correction separately; do 
 or existing backup files.
 
 **A disputed bucket copy needs an ownership decision.** Establish which box may resume the copy.
-Save and a box restart start a fresh attempt over a changed marker, as the dashboard guidance
-warns. Start the copy again refuses both a changed marker and a newer claim.
+Saving bucket settings and restarting the box can start a fresh attempt over a changed marker.
+Start the copy again refuses both a changed marker and a newer claim.
 
 ### backup-state
 

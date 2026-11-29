@@ -48,4 +48,4 @@ Use **Change bucket** to update the connection. If you need to restore the copy 
 
 If the copy stops, read the reason beside **Bucket copy**. When **Start the copy again** is offered, it retries with the saved settings. If the folder holds a copy Waitron cannot use, choose an unused folder under **Change bucket**.
 
-If the bucket suggests another box may be writing the copy, leave **Save and turn on** and **Restart the box** alone until you know this box is serving the venue. Either starts a fresh copy attempt. If the bucket shows that another box may have taken over the copy, restarting this box will not resume it. Choose a new folder only if you know this box is serving the venue. If another box replaced this one, switch this box off.
+If the bucket suggests another box may be writing the copy, use **Change bucket** only if you know this box is serving the venue. If the bucket shows that another box may have taken over the copy, restarting this box will not resume it. Choose a new folder only if you know this box is serving the venue. If another box replaced this one, switch this box off.
