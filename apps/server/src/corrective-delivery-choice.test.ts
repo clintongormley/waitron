@@ -27,6 +27,7 @@ import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { invoiceMail } from "./invoice-mail.js";
 import { createPageTestPages } from "./page-test-pages.js";
 import { deletePrinter } from "./printer-delete.js";
+import type { GiveBackRequest } from "./give-back-plan.js";
 import { runMailPass } from "./mail-sender.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
 import { printedLines } from "./testing/decode-ticket.js";
@@ -1452,6 +1453,52 @@ describe("the way staff chose is kept on the correction, and a corrective filed 
       expect(await deliveriesOf(r1)).toEqual(before);
     },
   );
+
+  it("keeps the way, kept mark included, on the rest a reader's pending extra leaves, and the rest's press files the R1 that way", async () => {
+    const billId = await tabWith(venue, "Steak", "House salad");
+    await fixture.chooseFullInvoice(venue, billId);
+    await fixture.payPart(venue, billId, { reader: "40.00" }, { applied: "37.00", tip: "3.00" });
+    const saleId = await fixture.saleOf(venue, billId);
+    const way = fixture.tenderOf(venue, saleId, "card");
+    const kept = { medium: "print" as const, printerId: officeId, byDefault: true as const };
+    const body = await pressBody(saleId, { extra: "3.00", way, correctiveDelivery: kept });
+    venue.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "network" } });
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({
+      parts: [
+        { kind: "extra", state: "pending" },
+        { kind: "correction", state: "not_started" },
+      ],
+    });
+    const rest = (answer.json as { rest: GiveBackRequest }).rest;
+    expect(rest).toEqual({
+      purpose: "goodwill",
+      amount: "10.00",
+      extra: "0.00",
+      way,
+      correctiveDelivery: { medium: "print", printerId: officeId, byDefault: true },
+    });
+
+    const extraId = (answer.json as { parts: { refundId: string }[] }).parts[0]!.refundId;
+    const retried = await send(
+      mailApp,
+      adminCookie,
+      "POST",
+      `/api/tender-refunds/${extraId}/retry`,
+      {},
+    );
+    expect(retried.json, JSON.stringify(retried.json)).toMatchObject({ state: "completed" });
+    const finished = await give(
+      saleId,
+      await fixture.giveBackBody(venue, adminCookie, saleId, rest, reasonId, mailApp),
+    );
+    expect(finished.status, JSON.stringify(finished.json)).toBe(200);
+    expect(await storedChoiceOf(saleId)).toEqual([kept]);
+    expect(await deliveriesOf(await filedR1(finished))).toEqual([
+      { medium: "a4", recipient: null, printerId: officeId },
+    ]);
+  });
 });
 
 describe("Find a bill retries a failed print of a corrective that went the way the window showed, staff choosing none", () => {
