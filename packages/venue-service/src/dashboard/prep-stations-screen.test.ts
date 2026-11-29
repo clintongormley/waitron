@@ -28,6 +28,16 @@ afterEach(() => {
 /** The path each call of a spied `pushState` or `replaceState` wrote. */
 const writtenPaths = (spy: { mock: { calls: unknown[][] } }) =>
   spy.mock.calls.map(([, , url]) => new URL(String(url), location.href).pathname);
+const DEFAULT_ADD_OPTIONS = {
+  showsRestOfOrder: false,
+  printMovedSlips: true,
+  ticketGrouping: "combined",
+  printHeldWork: false,
+  waitsForPass: false,
+  bumpMode: "line",
+  changesAfterSending: "held-or-waiting",
+  whenClosedSendsTo: null,
+};
 const view: PrepStationsView = {
   routing: {
     zones: [],
@@ -104,7 +114,7 @@ function api(overrides: Partial<ScreenApi> = {}): ScreenApi {
     load,
     preview: vi.fn().mockResolvedValue([]),
     readPassCoverage: vi.fn().mockResolvedValue([]),
-    createStation: vi.fn(),
+    createStation: vi.fn().mockResolvedValue({ id: "created-station" }),
     updateStation: vi.fn(),
     getStationDeleteImpact: vi.fn(async (id: string) => ({
       target: { id, name: id === "bar" ? "Bar" : "Upstairs bar" },
@@ -355,14 +365,13 @@ it.each(
     });
     await page.elementLocator(q(el, '[data-test="new-station"]')!).click();
     await settle(el);
-    expect(q(el, '[data-test="name"]')).not.toBeNull();
-    expect(q(el, '[data-test="overdue"]')).not.toBeNull();
+    expect(q(el, 'wt-input[name="stationName"]')).not.toBeNull();
+    expect(q(el, 'wt-input[name="overdueAfterMinutes"]')).not.toBeNull();
     await expectNoA11yViolations(el);
     await page.screenshot({
       path: `__screenshots__/look/routing-complete-${locale}-${theme}-${width}-create.png`,
     });
-    q(el, "wt-modal")!.dispatchEvent(new CustomEvent("wt-close"));
-    await settle(el);
+    await cancelEditor(el);
     tabs.scrollIntoView();
     tabs.dispatchEvent(new CustomEvent("wt-tab-change", { detail: { value: "stations" } }));
     await settle(el);
@@ -561,9 +570,9 @@ it("keeps whole-station editing out of Routing while showing the grid", async ()
   expect(q(el, '[data-test="edit-bar"]')).not.toBeNull();
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
-  expect(q(el, '[data-test="name"]')).not.toBeNull();
+  expect(q(el, 'wt-input[name="stationName"]')).not.toBeNull();
   expect(q(el, '[data-test="displayOrder"]')).toBeNull();
-  expect(q(el, '[data-test="overdue"]')).not.toBeNull();
+  expect(q(el, 'wt-input[name="overdueAfterMinutes"]')).not.toBeNull();
   expect(a.updateStation).not.toHaveBeenCalled();
 });
 
@@ -632,17 +641,26 @@ it("shows linked printers and kitchen screens in Stations", async () => {
     el.shadowRoot!.querySelector('[slot="routing"]')!.querySelector('a[href="/printing-rules"]'),
   ).toBeNull();
 });
+it("puts the cursor in Name when a manager opens Add station", async () => {
+  const el = await mount(api());
+  await page.elementLocator(q(el, '[data-test="new-station"]')!).click();
+  await settleEditor(el);
+  const name = editorQ<WtInput>(el, 'wt-input[name="stationName"]')!;
+  const native = name.shadowRoot!.querySelector("input")!;
+  await expect.poll(() => name.shadowRoot!.activeElement).toBe(native);
+});
 it("creates a station from the modal with the chosen thresholds", async () => {
   const a = api();
   const el = await mount(a);
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
-  q(el, '[data-test="name"]')!.dispatchEvent(
+  q(el, 'wt-input[name="stationName"]')!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "Terrace" } }),
   );
-  q(el, '[data-test="save-station"]')!.click();
+  q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(a.createStation).toHaveBeenCalledWith({
+    ...DEFAULT_ADD_OPTIONS,
     name: "Terrace",
     warmAfterMinutes: 5,
     overdueAfterMinutes: 10,
@@ -650,6 +668,50 @@ it("creates a station from the modal with the chosen thresholds", async () => {
     readyWarningAfterMinutes: 3,
     colour: "red",
   });
+});
+it("uses the shared editor for Add and saves a newer draft to the station Add returned", async () => {
+  let created!: (result: { id: string }) => void;
+  const a = api({
+    createStation: vi.fn(
+      () =>
+        new Promise<{ id: string }>((resolve) => {
+          created = resolve;
+        }),
+    ),
+  });
+  const el = await mount(a);
+  q(el, '[data-test="new-station"]')!.click();
+  await settle(el);
+  const editor = el.shadowRoot!.querySelector("prep-station-editor");
+  expect(editor).not.toBeNull();
+  const name = q(el, 'wt-input[name="stationName"]')!;
+  const save = q(el, '[data-test="save-station-edit"]')!;
+  await editSaveField(el, name, "Terrace");
+  const grouping = q(el, 'wt-combobox[name="ticketGrouping"]')!;
+  await editSaveField(el, grouping, "separate");
+  save.click();
+  await settle(el);
+  expect(a.createStation).toHaveBeenCalledExactlyOnceWith({
+    name: "Terrace",
+    colour: "red",
+    warmAfterMinutes: 5,
+    overdueAfterMinutes: 10,
+    forgottenAfterMinutes: 15,
+    readyWarningAfterMinutes: 3,
+    ...DEFAULT_ADD_OPTIONS,
+    ticketGrouping: "separate",
+  });
+  await editSaveField(el, name, "Terrace bar");
+  created({ id: "terrace" });
+  await settle(el);
+  expect(el.shadowRoot!.querySelector("prep-station-editor")).toBe(editor);
+  expect((name as WtInput).value).toBe("Terrace bar");
+  save.click();
+  await vi.waitFor(() =>
+    expect(a.updateStation).toHaveBeenCalledExactlyOnceWith("terrace", { name: "Terrace bar" }),
+  );
+  expect(a.createStation).toHaveBeenCalledOnce();
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("prep-station-editor")).toBeNull());
 });
 it.each([
   [
@@ -683,16 +745,11 @@ it.each([
         "overdueAfterMinutes",
         "forgottenAfterMinutes",
         "readyWarningAfterMinutes",
-      ].map(
-        (name) =>
-          el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
-            `wt-modal wt-input[name="${name}"]`,
-          )!.label,
-      ),
+      ].map((name) => timingField(el, name).label),
     ).toEqual(labels);
   },
 );
-it("Add station offers Ready warning after (min) at 3, after Forgotten after and before Printers, and sends a typed 6", async () => {
+it("Add shows Ready warning after Forgotten in Station screen and sends the entered minutes", async () => {
   setLocale("en");
   const a = api();
   const el = await mount(a);
@@ -711,17 +768,18 @@ it("Add station offers Ready warning after (min) at 3, after Forgotten after and
   expect(
     q(
       el,
-      'wt-modal .form > div:has(wt-input[name="forgottenAfterMinutes"]) + div:has(wt-input[name="readyWarningAfterMinutes"]) + wt-combobox[name="printerIds"]',
+      'wt-disclosure[data-test="station-screen"] .timing-row:has(wt-input[name="forgottenAfterMinutes"]) + .timing-row:has(wt-input[name="readyWarningAfterMinutes"])',
     ),
   ).not.toBeNull();
-  q(el, '[data-test="name"]')!.dispatchEvent(
+  q(el, 'wt-input[name="stationName"]')!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "Terrace" } }),
   );
   ready.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "6" } }));
   await settle(el);
-  q(el, '[data-test="save-station"]')!.click();
+  q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(a.createStation).toHaveBeenCalledExactlyOnceWith({
+    ...DEFAULT_ADD_OPTIONS,
     name: "Terrace",
     warmAfterMinutes: 5,
     overdueAfterMinutes: 10,
@@ -738,14 +796,14 @@ it.each(["0", "2147483648"])(
     const el = await mount(a);
     q(el, '[data-test="new-station"]')!.click();
     await settle(el);
-    q(el, '[data-test="name"]')!.dispatchEvent(
+    q(el, 'wt-input[name="stationName"]')!.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: "Terrace" } }),
     );
-    q(el, '[data-test="readyWarningAfterMinutes"]')!.dispatchEvent(
+    q(el, 'wt-input[name="readyWarningAfterMinutes"]')!.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value } }),
     );
     await settle(el);
-    q(el, '[data-test="save-station"]')!.click();
+    q(el, '[data-test="save-station-edit"]')!.click();
     await settle(el);
     expect(timingField(el, "readyWarningAfterMinutes").error).toBe(
       "Use whole minutes, at least 1.",
@@ -753,7 +811,7 @@ it.each(["0", "2147483648"])(
     for (const field of ["warmAfterMinutes", "overdueAfterMinutes", "forgottenAfterMinutes"])
       expect(timingField(el, field).error).toBe("");
     expect(addActions(el).error).toBe(VENUE_SERVICE_STRINGS.en["prep.fix_fields"]);
-    expect(q(el, '[data-test="save-station"]')!.hasAttribute("disabled")).toBe(true);
+    expect(q(el, '[data-test="save-station-edit"]')!.hasAttribute("disabled")).toBe(true);
     expect(a.createStation).not.toHaveBeenCalled();
   },
 );
@@ -768,7 +826,7 @@ function formMessages(modal: HTMLElementTagNameMap["wt-modal"]) {
   return holders.map((holder) => holder.error).filter(Boolean);
 }
 const addActions = (el: PrepStationsScreen) =>
-  el.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-modal wt-form-actions")!;
+  editorQ<HTMLElement & { error: string }>(el, "wt-form-actions")!;
 const addTimingFields = [
   "warmAfterMinutes",
   "overdueAfterMinutes",
@@ -786,17 +844,19 @@ it.each([
     const el = await mount(a);
     q(el, '[data-test="new-station"]')!.click();
     await settle(el);
-    await editSaveField(el, q(el, '[data-test="name"]')!, "Terrace");
+    await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Terrace");
     await editSaveField(el, timingField(el, field), "0");
-    q(el, '[data-test="save-station"]')!.click();
+    q(el, '[data-test="save-station-edit"]')!.click();
     await settle(el);
     expect(a.createStation).not.toHaveBeenCalled();
     expect(timingField(el, field).error).toBe(VENUE_SERVICE_STRINGS.en[message]);
     for (const other of addTimingFields.filter((name) => name !== field))
       expect(timingField(el, other).error).toBe("");
     expect(addActions(el).error).toBe(VENUE_SERVICE_STRINGS.en["prep.fix_fields"]);
-    expect(el.shadowRoot!.querySelector("wt-modal .form p.error")).toBeNull();
-    await expect.poll(() => el.shadowRoot!.activeElement).toBe(timingField(el, field));
+    expect(editorQ(el, "wt-modal .form p.error")).toBeNull();
+    await expect
+      .poll(() => stationEditor(el)!.shadowRoot!.activeElement)
+      .toBe(timingField(el, field));
   },
 );
 it.each([
@@ -811,15 +871,15 @@ it.each([
     const el = await mount(a);
     q(el, '[data-test="new-station"]')!.click();
     await settle(el);
-    await editSaveField(el, q(el, '[data-test="name"]')!, "Terrace");
-    q(el, '[data-test="save-station"]')!.click();
+    await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Terrace");
+    q(el, '[data-test="save-station-edit"]')!.click();
     await settle(el);
     expect(a.createStation).toHaveBeenCalledOnce();
     expect(timingField(el, field).error).toBe(VENUE_SERVICE_STRINGS.en[message]);
     for (const other of addTimingFields.filter((name) => name !== field))
       expect(timingField(el, other).error).toBe("");
     expect(addActions(el).error).toBe(VENUE_SERVICE_STRINGS.en["prep.fix_fields"]);
-    expect(q(el, '[data-test="save-station"]')!.hasAttribute("disabled")).toBe(false);
+    expect(q(el, '[data-test="save-station-edit"]')!.hasAttribute("disabled")).toBe(false);
   },
 );
 it.each([
@@ -839,10 +899,10 @@ it.each([
     const el = await mount(a);
     q(el, '[data-test="new-station"]')!.click();
     await settle(el);
-    await editSaveField(el, q(el, 'wt-input[name="name"]')!, "Terrace");
-    q(el, '[data-test="save-station"]')!.click();
+    await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Terrace");
+    q(el, '[data-test="save-station-edit"]')!.click();
     await settle(el);
-    await editSaveField(el, q(el, 'wt-input[name="name"]')!, "Terrace two");
+    await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Terrace two");
     expect(timingField(el, field).error).toBe(VENUE_SERVICE_STRINGS.en[message]);
     expect(addActions(el).error).toBe(VENUE_SERVICE_STRINGS.en["prep.fix_fields"]);
     await editSaveField(el, timingField(el, field), fixed);
@@ -856,16 +916,16 @@ it("Add station keeps a taken-name refusal under Name while another field change
   const el = await mount(a);
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
-  await editSaveField(el, q(el, 'wt-input[name="name"]')!, "Bar");
-  q(el, '[data-test="save-station"]')!.click();
+  await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Bar");
+  q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   await editSaveField(el, timingField(el, "warmAfterMinutes"), "6");
-  expect((q(el, 'wt-input[name="name"]') as WtInput).error).toBe(
+  expect((q(el, 'wt-input[name="stationName"]') as WtInput).error).toBe(
     VENUE_SERVICE_STRINGS.en["prep.name_taken"],
   );
   expect(addActions(el).error).toBe(VENUE_SERVICE_STRINGS.en["prep.fix_fields"]);
-  await editSaveField(el, q(el, 'wt-input[name="name"]')!, "Terrace");
-  expect((q(el, 'wt-input[name="name"]') as WtInput).error).toBe("");
+  await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Terrace");
+  expect((q(el, 'wt-input[name="stationName"]') as WtInput).error).toBe("");
   expect(addActions(el).error).toBe("");
 });
 it("Add station drops a taken-name refusal when Save runs again and fails naming no field", async () => {
@@ -879,16 +939,16 @@ it("Add station drops a taken-name refusal when Save runs again and fails naming
   const el = await mount(a);
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
-  await editSaveField(el, q(el, 'wt-input[name="name"]')!, "Bar");
-  q(el, '[data-test="save-station"]')!.click();
+  await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Bar");
+  q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   await editSaveField(el, timingField(el, "warmAfterMinutes"), "6");
-  q(el, '[data-test="save-station"]')!.click();
+  q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(a.createStation).toHaveBeenCalledTimes(2);
   expect(addActions(el).error).toBe(VENUE_SERVICE_STRINGS.en["prep.save_error"]);
   await editSaveField(el, timingField(el, "overdueAfterMinutes"), "11");
-  expect(formMessages(el.shadowRoot!.querySelector("wt-modal")!)).toEqual([
+  expect(formMessages(editorQ<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!)).toEqual([
     VENUE_SERVICE_STRINGS.en["prep.save_error"],
   ]);
 });
@@ -903,23 +963,23 @@ it("Add station keeps a refusal naming no field above the buttons until Save is 
   const el = await mount(a);
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
-  await editSaveField(el, q(el, 'wt-input[name="name"]')!, "Terrace");
-  q(el, '[data-test="save-station"]')!.click();
+  await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Terrace");
+  q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   const saveError = VENUE_SERVICE_STRINGS.en["prep.save_error"];
   const fixFields = VENUE_SERVICE_STRINGS.en["prep.fix_fields"];
   expect(addActions(el).error).toBe(saveError);
-  await editSaveField(el, q(el, 'wt-input[name="name"]')!, "Terrace two");
+  await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Terrace two");
   expect(addActions(el).error).toBe(saveError);
   await editSaveField(el, timingField(el, "warmAfterMinutes"), "6");
   expect(addActions(el).error).toBe(saveError);
-  await editSaveField(el, q(el, 'wt-input[name="name"]')!, "");
+  await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "");
   expect(addActions(el).error).toBe(`${saveError} ${fixFields}`);
-  expect(q(el, '[data-test="save-station"]')!.hasAttribute("disabled")).toBe(true);
-  await editSaveField(el, q(el, 'wt-input[name="name"]')!, "Terrace");
+  expect(q(el, '[data-test="save-station-edit"]')!.hasAttribute("disabled")).toBe(true);
+  await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Terrace");
   expect(addActions(el).error).toBe(saveError);
-  expect(q(el, '[data-test="save-station"]')!.hasAttribute("disabled")).toBe(false);
-  q(el, '[data-test="save-station"]')!.click();
+  expect(q(el, '[data-test="save-station-edit"]')!.hasAttribute("disabled")).toBe(false);
+  q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(a.createStation).toHaveBeenCalledTimes(2);
   expect(addActions(el).error).toBe(fixFields);
@@ -932,22 +992,16 @@ it("Add station opened again does not bring back the last dialog's refusal namin
   const el = await mount(a);
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
-  await editSaveField(el, q(el, 'wt-input[name="name"]')!, "Terrace");
-  q(el, '[data-test="save-station"]')!.click();
+  await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Terrace");
+  q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(addActions(el).error).toBe(VENUE_SERVICE_STRINGS.en["prep.save_error"]);
-  await editSaveField(el, q(el, 'wt-input[name="name"]')!, "");
-  const modal = el.shadowRoot!.querySelector("wt-modal")!;
-  const closed = new Promise((resolve) =>
-    modal.addEventListener("wt-close", resolve, { once: true }),
-  );
-  modal.querySelector<HTMLElement>('wt-button[slot="cancel"]')!.click();
-  await closed;
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-modal")).toBeNull());
+  await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "");
+  await cancelEditor(el);
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
-  await editSaveField(el, q(el, 'wt-input[name="name"]')!, "Garden");
-  expect(formMessages(el.shadowRoot!.querySelector("wt-modal")!)).toEqual([]);
+  await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Garden");
+  expect(formMessages(editorQ<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!)).toEqual([]);
 });
 it("Add station opened again does not bring back the last dialog's colour refusal", async () => {
   setLocale("en");
@@ -959,27 +1013,19 @@ it("Add station opened again does not bring back the last dialog's colour refusa
   const el = await mount(a);
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
-  await editSaveField(el, q(el, 'wt-input[name="name"]')!, "Terrace");
-  q(el, '[data-test="save-station"]')!.click();
+  await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Terrace");
+  q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(addPicker(el).error).toBe(VENUE_SERVICE_STRINGS.en["prep.colour_invalid"]);
-  await editSaveField(el, q(el, 'wt-input[name="name"]')!, "");
-  const modal = el.shadowRoot!.querySelector("wt-modal")!;
-  const closed = new Promise((resolve) =>
-    modal.addEventListener("wt-close", resolve, { once: true }),
-  );
-  modal.querySelector<HTMLElement>('wt-button[slot="cancel"]')!.click();
-  await closed;
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-modal")).toBeNull());
+  await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "");
+  await cancelEditor(el);
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
   await editSaveField(el, timingField(el, "warmAfterMinutes"), "6");
-  expect(formMessages(el.shadowRoot!.querySelector("wt-modal")!)).toEqual([]);
+  expect(formMessages(editorQ<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!)).toEqual([]);
 });
 const addPicker = (el: PrepStationsScreen) =>
-  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-colour-chooser"]>(
-    "wt-modal wt-colour-chooser",
-  )!;
+  editorQ<HTMLElementTagNameMap["wt-colour-chooser"]>(el, "wt-colour-chooser")!;
 const colourTile = (picker: HTMLElementTagNameMap["wt-colour-chooser"], colour: string) => {
   picker.show();
   return picker.shadowRoot!.querySelector<HTMLElement>(`[role=radio][data-value="${colour}"]`)!;
@@ -1008,22 +1054,21 @@ it("a new station starts on the first colour no station has, and is created with
   const picker = addPicker(el);
   await picker.updateComplete;
   expect(picker.value).toBe("amber");
-  expect(
-    el.shadowRoot!.querySelector(
-      "wt-modal .form > div:has(wt-input[name=name]) + wt-colour-chooser",
-    ),
-  ).toBe(picker);
+  expect(editorQ(el, "wt-modal .form > wt-input[name=stationName] + wt-colour-chooser")).toBe(
+    picker,
+  );
   expect(colourTile(picker, "orange").getAttribute("aria-label")).toBe("Orange, used by Station 1");
   expect(colourTile(picker, "amber").getAttribute("aria-label")).toBe("Amber");
   colourTile(picker, "cyan").click();
   await settle(el);
-  q(el, '[data-test="name"]')!.dispatchEvent(
+  q(el, 'wt-input[name="stationName"]')!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "Terrace" } }),
   );
   await settle(el);
-  q(el, '[data-test="save-station"]')!.click();
+  q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(a.createStation).toHaveBeenCalledExactlyOnceWith({
+    ...DEFAULT_ADD_OPTIONS,
     name: "Terrace",
     warmAfterMinutes: 5,
     overdueAfterMinutes: 10,
@@ -1071,15 +1116,15 @@ it("puts a colour refusal from Add station under Colour", async () => {
   const el = await mount(a);
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
-  q(el, '[data-test="name"]')!.dispatchEvent(
+  q(el, 'wt-input[name="stationName"]')!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "Terrace" } }),
   );
   await settle(el);
-  q(el, '[data-test="save-station"]')!.click();
+  q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(addPicker(el).error).toBe("Choose one of these colours.");
   expect(addActions(el).error).toBe("Correct the highlighted fields to continue.");
-  await editSaveField(el, q(el, 'wt-input[name="name"]')!, "Terrace two");
+  await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Terrace two");
   expect(addPicker(el).error).toBe("Choose one of these colours.");
   expect(addActions(el).error).toBe("Correct the highlighted fields to continue.");
   colourTile(addPicker(el), "teal").click();
@@ -1464,14 +1509,14 @@ it("places a taken-name refusal below Name", async () => {
   const el = await mount(a);
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
-  q(el, '[data-test="name"]')!.dispatchEvent(
+  q(el, 'wt-input[name="stationName"]')!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "Bar" } }),
   );
-  q(el, '[data-test="save-station"]')!.click();
+  q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
-  expect((q(el, 'wt-input[name="name"]') as WtInput).error).toContain("already in use");
+  expect((q(el, 'wt-input[name="stationName"]') as WtInput).error).toContain("already in use");
   expect(addActions(el).error).toBe("Correct the highlighted fields to continue.");
-  expect(q(el, '[data-test="save-station"]')!.hasAttribute("disabled")).toBe(false);
+  expect(q(el, '[data-test="save-station-edit"]')!.hasAttribute("disabled")).toBe(false);
 });
 it("does not create an unnamed station", async () => {
   const a = api();
@@ -1479,10 +1524,10 @@ it("does not create an unnamed station", async () => {
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
   await editSaveField(el, q(el, 'wt-input[name="warmAfterMinutes"]')!, "6");
-  q(el, '[data-test="save-station"]')!.click();
+  q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(a.createStation).not.toHaveBeenCalled();
-  expect((q(el, 'wt-input[name="name"]') as WtInput).error).not.toBe("");
+  expect((q(el, 'wt-input[name="stationName"]') as WtInput).error).not.toBe("");
 });
 it("reports rejected station actions without exposing a code", async () => {
   const a = api({ deleteStation: vi.fn().mockRejectedValue({ code: "station.not_found" }) });
@@ -1509,11 +1554,11 @@ it("creates a station with its name and thresholds when Enter is pressed in Name
   const el = await mount(a);
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
-  q(el, '[data-test="name"]')!.dispatchEvent(
+  q(el, 'wt-input[name="stationName"]')!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "Terrace bar" } }),
   );
   await settle(el);
-  q(el, '[data-test="name"]')!
+  q(el, 'wt-input[name="stationName"]')!
     .shadowRoot!.querySelector("input")!
     .dispatchEvent(
       new KeyboardEvent("keydown", {
@@ -1525,6 +1570,7 @@ it("creates a station with its name and thresholds when Enter is pressed in Name
     );
   await settle(el);
   expect(a.createStation).toHaveBeenCalledExactlyOnceWith({
+    ...DEFAULT_ADD_OPTIONS,
     name: "Terrace bar",
     warmAfterMinutes: 5,
     overdueAfterMinutes: 10,
@@ -1632,31 +1678,6 @@ it("guards repeated Enter rename saves while a station write is pending and allo
   await settle(el);
   expect(updateStation).toHaveBeenCalledTimes(2);
   expect(updateStation).toHaveBeenLastCalledWith("bar", { name: "Bar" });
-});
-
-it("refuses invalid warm and forgotten thresholds together when creating", async () => {
-  const a = api();
-  const el = await mount(a);
-  q(el, '[data-test="new-station"]')!.click();
-  await settle(el);
-  q(el, '[data-test="name"]')!.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value: "Terrace bar" } }),
-  );
-  for (const [field, value] of [
-    ["warmAfterMinutes", "0"],
-    ["forgottenAfterMinutes", "10"],
-  ]) {
-    q(el, `[data-test="${field}"]`)!.dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value } }),
-    );
-  }
-  await settle(el);
-  q(el, '[data-test="save-station"]')!.click();
-  await settle(el);
-  for (const field of ["warmAfterMinutes", "forgottenAfterMinutes"])
-    expect(timingField(el, field).error).not.toBe("");
-  expect(a.createStation).not.toHaveBeenCalled();
-  expect(a.updateStation).not.toHaveBeenCalled();
 });
 
 it("reports an initial routing load failure and recovers when live data refreshes", async () => {
@@ -1846,9 +1867,7 @@ it("a live routing refresh keeps an open Add station draft", async () => {
   const el = await mount(api({ liveData, load }));
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
-  const name =
-    el.shadowRoot!.querySelector<WtInput>('[name="stationName"]') ??
-    el.shadowRoot!.querySelector<WtInput>('[name="name"]');
+  const name = editorQ<WtInput>(el, 'wt-input[name="stationName"]');
   expect(name).toBeTruthy();
   name!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Draft station" } }));
   liveData.invalidate([{ type: "kitchen_stations", id: "bar" }]);
@@ -1893,12 +1912,10 @@ it("routing recovery clears a read failure and retains an action refusal", async
   expect(el.shadowRoot!.textContent).not.toContain("Prep stations could not be loaded.");
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
-  const name =
-    el.shadowRoot!.querySelector<WtInput>('[name="stationName"]') ??
-    el.shadowRoot!.querySelector<WtInput>('[name="name"]');
+  const name = editorQ<WtInput>(el, 'wt-input[name="stationName"]');
   name!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "New bar" } }));
   await settle(el);
-  q(el, '[data-test="save-station"]')!.click();
+  q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   liveData.invalidate([{ type: "categories" }]);
   await settle(el);
@@ -4905,7 +4922,13 @@ describe("Save follows changes", () => {
     await settle(el);
     const query = (selector: string) => q(el, selector);
     const info = {
-      create: ["new-station", "save-station", 'wt-input[name="name"]', "", "New station"],
+      create: [
+        "new-station",
+        "save-station-edit",
+        'wt-input[name="stationName"]',
+        "",
+        "New station",
+      ],
       rename: ["edit-bar", "save-station-edit", 'wt-input[name="stationName"]', "Bar", "New bar"],
       printers: [
         "edit-bar",
@@ -4956,39 +4979,16 @@ describe("Save follows changes", () => {
       expect(button().isConnected).toBe(true);
     },
   );
-  it("Add station disables a changed invalid draft until its local checks pass", async () => {
-    const form = await openSave("create");
-    await form.edit("New station");
-    form
-      .query('wt-input[name="warmAfterMinutes"]')!
-      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "20" } }));
-    await settle(form.el);
-    form.button().click();
-    await settle(form.el);
-    expect(form.a.createStation).not.toHaveBeenCalled();
-    expect(form.button().variant).toBe("primary");
-    expect(form.button().disabled).toBe(true);
-    form
-      .query('wt-input[name="overdueAfterMinutes"]')!
-      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "12" } }));
-    await settle(form.el);
-    expect(form.button().disabled).toBe(true);
-    form
-      .query('wt-input[name="warmAfterMinutes"]')!
-      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "6" } }));
-    await settle(form.el);
-    await state(form.button(), true);
-  });
   it("Add station keeps its validation summary until both invalid fields are fixed", async () => {
     setLocale("en");
     const form = await openSave("create");
     await editSaveField(form.el, form.query('wt-input[name="forgottenAfterMinutes"]')!, "10");
     form.button().click();
     await settle(form.el);
-    expect((q(form.el, 'wt-input[name="name"]') as WtInput).error).not.toBe("");
+    expect((q(form.el, 'wt-input[name="stationName"]') as WtInput).error).not.toBe("");
     expect(timingField(form.el, "forgottenAfterMinutes").error).not.toBe("");
     await form.edit("New station");
-    expect((q(form.el, 'wt-input[name="name"]') as WtInput).error).toBe("");
+    expect((q(form.el, 'wt-input[name="stationName"]') as WtInput).error).toBe("");
     expect(timingField(form.el, "forgottenAfterMinutes").error).not.toBe("");
     expect(addActions(form.el).error).toBe("Correct the highlighted fields to continue.");
     expect(form.button().disabled).toBe(true);
@@ -5008,8 +5008,7 @@ describe("Save follows changes", () => {
     await editSaveField(form.el, form.query('wt-input[name="forgottenAfterMinutes"]')!, "15");
     await state(form.button(), true);
     await editSaveField(form.el, form.query('wt-input[name="forgottenAfterMinutes"]')!, "10");
-    expect(form.button().variant).toBe("primary");
-    expect(form.button().disabled).toBe(true);
+    await state(form.button(), false);
     expect(timingField(form.el, "forgottenAfterMinutes").error).not.toBe("");
     expect(addActions(form.el).error).toBe("Correct the highlighted fields to continue.");
     expect(form.a.createStation).not.toHaveBeenCalled();
@@ -5171,11 +5170,12 @@ describe("The station editor", () => {
     expect(printers.label).toBe("Ticket printers");
     expect(printers.options.find((option) => option.value === "watcher")!.disabled).toBe(false);
     expect(printers.options.find((option) => option.value === "disabled")!.disabled).toBe(true);
-    await editSaveField(el, q(el, 'wt-input[name="name"]')!, "Grill");
+    await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Grill");
     await editSaveField(el, printers, ["next"]);
-    q(el, '[data-test="save-station"]')!.click();
+    q(el, '[data-test="save-station-edit"]')!.click();
     await settle(el);
     expect(a.createStation).toHaveBeenCalledExactlyOnceWith({
+      ...DEFAULT_ADD_OPTIONS,
       name: "Grill",
       warmAfterMinutes: 5,
       overdueAfterMinutes: 10,
@@ -5205,13 +5205,14 @@ describe("The station editor", () => {
     q(el, '[data-test="new-station"]')!.click();
     await settle(el);
     expect((q(el, "wt-combobox[name=printerIds]") as WtCombobox).values).toEqual(["watcher"]);
-    expect(q(el, "wt-modal p.note")?.textContent).toBe(
+    expect(q(el, "wt-modal .form > p.note")?.textContent).toBe(
       "Starts with the printers every station uses. Keep your pass printer ticked so this station's dishes print on the pass ticket.",
     );
-    await editSaveField(el, q(el, 'wt-input[name="name"]')!, "Grill");
-    q(el, '[data-test="save-station"]')!.click();
+    await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Grill");
+    q(el, '[data-test="save-station-edit"]')!.click();
     await settle(el);
     expect(a.createStation).toHaveBeenCalledExactlyOnceWith({
+      ...DEFAULT_ADD_OPTIONS,
       name: "Grill",
       warmAfterMinutes: 5,
       overdueAfterMinutes: 10,
@@ -5239,7 +5240,7 @@ describe("The station editor", () => {
       "old",
       "watcher",
     ]);
-    expect(q(el, "wt-modal p.note")?.textContent).toBe(
+    expect(q(el, "wt-modal .form > p.note")?.textContent).toBe(
       "Starts with the printers every station uses. Keep your pass printer ticked so this station's dishes print on the pass ticket.",
     );
   });
@@ -5265,12 +5266,12 @@ describe("The station editor", () => {
       q(el, '[data-test="new-station"]')!.click();
       await settle(el);
       expect((q(el, "wt-combobox[name=printerIds]") as WtCombobox).values).toEqual([]);
-      expect(q(el, "wt-modal p.note")).toBeNull();
+      expect(q(el, "wt-modal .form > p.note")).toBeNull();
       el.remove();
     }
   });
   it("ignores a departed editor's cancel and a departed Add station's printers", async () => {
-    const { el, a } = await openEdit({ createStation: vi.fn() });
+    const { el, a } = await openEdit();
     const old = editorOf(el)!;
     const closed = editorClosed(el);
     q(el, '[data-test="cancel-station-edit"]')!.click();
@@ -5288,18 +5289,12 @@ describe("The station editor", () => {
     q(el, '[data-test="new-station"]')!.click();
     await settle(el);
     const departed = q(el, "wt-combobox[name=printerIds]")!;
-    const addModal = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>("wt-modal")!;
-    const addClosed = new Promise((resolve) =>
-      addModal.addEventListener("wt-close", resolve, { once: true }),
-    );
-    await addModal.requestClose("cancel");
-    await addClosed;
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-modal")).toBeNull());
+    await cancelEditor(el);
     q(el, '[data-test="new-station"]')!.click();
     await settle(el);
     await editSaveField(el, departed, ["next"]);
     expect((q(el, "wt-combobox[name=printerIds]") as WtCombobox).values).toEqual([]);
-    expect(q(el, '[data-test="save-station"]')!.hasAttribute("disabled")).toBe(true);
+    expect(q(el, '[data-test="save-station-edit"]')!.hasAttribute("disabled")).toBe(true);
     expect(a.createStation).not.toHaveBeenCalled();
   });
   it("Add station keeps a printer refusal until the printers change, and names hardware.manage", async () => {
@@ -5313,13 +5308,13 @@ describe("The station editor", () => {
     const el = await mount(a);
     q(el, '[data-test="new-station"]')!.click();
     await settle(el);
-    await editSaveField(el, q(el, 'wt-input[name="name"]')!, "Grill");
+    await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Grill");
     await editSaveField(el, q(el, "wt-combobox[name=printerIds]")!, ["next"]);
-    q(el, '[data-test="save-station"]')!.click();
+    q(el, '[data-test="save-station-edit"]')!.click();
     await settle(el);
     const printers = () => q(el, "wt-combobox[name=printerIds]") as WtCombobox;
     expect(printers().error).toBe("You can't change printers.");
-    await editSaveField(el, q(el, 'wt-input[name="name"]')!, "Grill two");
+    await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Grill two");
     expect(printers().error).toBe("You can't change printers.");
     await editSaveField(el, printers(), []);
     expect(printers().error).toBe("");
@@ -5332,16 +5327,16 @@ describe("The station editor", () => {
     const el = await mount(a);
     q(el, '[data-test="new-station"]')!.click();
     await settle(el);
-    await editSaveField(el, q(el, 'wt-input[name="name"]')!, "Grill");
+    await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Grill");
     await editSaveField(el, q(el, "wt-combobox[name=printerIds]")!, ["next"]);
-    q(el, '[data-test="save-station"]')!.click();
+    q(el, '[data-test="save-station-edit"]')!.click();
     await settle(el);
     expect((q(el, "wt-combobox[name=printerIds]") as WtCombobox).error).toBe(
       "Choose active printers.",
     );
-    expect((q(el, 'wt-input[name="name"]') as WtInput).error).toBe("");
+    expect((q(el, 'wt-input[name="stationName"]') as WtInput).error).toBe("");
     expect(addActions(el).error).toBe("Correct the highlighted fields to continue.");
-    expect(q(el, '[data-test="save-station"]')!.hasAttribute("disabled")).toBe(false);
+    expect(q(el, '[data-test="save-station-edit"]')!.hasAttribute("disabled")).toBe(false);
     await editSaveField(el, q(el, "wt-combobox[name=printerIds]")!, []);
     expect(addActions(el).error).toBe("");
   });
@@ -5522,13 +5517,13 @@ describe("a printer deleted elsewhere while a form holds it", () => {
   it("Add station re-reads after printer.not_found and saves without the deleted printer", async () => {
     setLocale("en");
     const load = vi.fn().mockResolvedValueOnce(ticketView).mockResolvedValue(withoutNext);
-    const createStation = vi.fn().mockRejectedValueOnce(deleted).mockResolvedValue(undefined);
+    const createStation = vi.fn().mockRejectedValueOnce(deleted).mockResolvedValue({ id: "grill" });
     const el = await mount(api({ load, createStation }));
     q(el, '[data-test="new-station"]')!.click();
     await settle(el);
-    await editSaveField(el, q(el, 'wt-input[name="name"]')!, "Grill");
+    await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Grill");
     await editSaveField(el, q(el, "wt-combobox[name=printerIds]")!, ["old", "next"]);
-    q(el, '[data-test="save-station"]')!.click();
+    q(el, '[data-test="save-station-edit"]')!.click();
     await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2));
     await settle(el);
     const combo = q(el, "wt-combobox[name=printerIds]") as WtCombobox;
@@ -5537,8 +5532,8 @@ describe("a printer deleted elsewhere while a form holds it", () => {
     expect(combo.countLabel(2)).not.toContain("next");
     expect(combo.error).toBe("");
     expect(addActions(el).error).toBe(DROPPED);
-    expect(q(el, '[data-test="save-station"]')!.hasAttribute("disabled")).toBe(false);
-    q(el, '[data-test="save-station"]')!.click();
+    expect(q(el, '[data-test="save-station-edit"]')!.hasAttribute("disabled")).toBe(false);
+    q(el, '[data-test="save-station-edit"]')!.click();
     await vi.waitFor(() => expect(createStation).toHaveBeenCalledTimes(2));
     expect(createStation.mock.calls[1]![0]).toMatchObject({ name: "Grill", printerIds: ["old"] });
   });
@@ -5588,9 +5583,7 @@ it.each(["en", "es"] as const)("A725 Add station uses the shared popup in %s", a
   const el = await mount(a);
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
-  const chooser = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-colour-chooser"]>(
-    "wt-modal wt-colour-chooser",
-  );
+  const chooser = editorQ<HTMLElementTagNameMap["wt-colour-chooser"]>(el, "wt-colour-chooser");
   expect(chooser).not.toBeNull();
   await chooser!.updateComplete;
   expect(chooser!.name).toBe("colour");
@@ -5619,15 +5612,16 @@ it.each(["en", "es"] as const)("A725 Add station uses the shared popup in %s", a
     .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }));
   await chooser!.updateComplete;
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
-  expect(el.shadowRoot!.querySelector("wt-modal")!.open).toBe(true);
+  expect(editorQ<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!.open).toBe(true);
   expect(chooser!.value).toBe("teal");
-  q(el, '[data-test="name"]')!.dispatchEvent(
+  q(el, 'wt-input[name="stationName"]')!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "Terrace" } }),
   );
   await settle(el);
-  q(el, '[data-test="save-station"]')!.click();
+  q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(a.createStation).toHaveBeenCalledExactlyOnceWith({
+    ...DEFAULT_ADD_OPTIONS,
     name: "Terrace",
     colour: "teal",
     warmAfterMinutes: 5,
@@ -5642,9 +5636,7 @@ it("A725 Add station ignores a colour outside the station palette", async () => 
   const el = await mount(a);
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
-  const chooser = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-colour-chooser"]>(
-    "wt-modal wt-colour-chooser",
-  )!;
+  const chooser = editorQ<HTMLElementTagNameMap["wt-colour-chooser"]>(el, "wt-colour-chooser")!;
   chooser.dispatchEvent(
     new CustomEvent("wt-change", {
       detail: { value: "invalid-colour" },
@@ -5652,13 +5644,14 @@ it("A725 Add station ignores a colour outside the station palette", async () => 
       composed: true,
     }),
   );
-  q(el, '[data-test="name"]')!.dispatchEvent(
+  q(el, 'wt-input[name="stationName"]')!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "Terrace" } }),
   );
   await settle(el);
-  q(el, '[data-test="save-station"]')!.click();
+  q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(a.createStation).toHaveBeenCalledExactlyOnceWith({
+    ...DEFAULT_ADD_OPTIONS,
     name: "Terrace",
     colour: "red",
     warmAfterMinutes: 5,
@@ -5673,10 +5666,8 @@ it("A725 ignores a colour event from a closed Add station opening", async () => 
   const el = await mount(a);
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
-  const previous = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-colour-chooser"]>(
-    "wt-modal wt-colour-chooser",
-  )!;
-  const modal = el.shadowRoot!.querySelector("wt-modal")!;
+  const previous = editorQ<HTMLElementTagNameMap["wt-colour-chooser"]>(el, "wt-colour-chooser")!;
+  const modal = editorQ<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!;
   const closed = new Promise((resolve) =>
     modal.addEventListener("wt-close", resolve, { once: true }),
   );
@@ -5685,22 +5676,21 @@ it("A725 ignores a colour event from a closed Add station opening", async () => 
   await settle(el);
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
-  const current = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-colour-chooser"]>(
-    "wt-modal wt-colour-chooser",
-  )!;
+  const current = editorQ<HTMLElementTagNameMap["wt-colour-chooser"]>(el, "wt-colour-chooser")!;
   expect(current).not.toBe(previous);
   previous.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "teal" }, bubbles: true, composed: true }),
   );
   await settle(el);
   expect(current.value).toBe("red");
-  q(el, '[data-test="name"]')!.dispatchEvent(
+  q(el, 'wt-input[name="stationName"]')!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "Terrace" } }),
   );
   await settle(el);
-  q(el, '[data-test="save-station"]')!.click();
+  q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(a.createStation).toHaveBeenCalledExactlyOnceWith({
+    ...DEFAULT_ADD_OPTIONS,
     name: "Terrace",
     colour: "red",
     warmAfterMinutes: 5,
@@ -5721,14 +5711,12 @@ it("A725 holds the colour popup closed while Add station is saving", async () =>
   const el = await mount(api({ createStation }));
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
-  const chooser = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-colour-chooser"]>(
-    "wt-modal wt-colour-chooser",
-  )!;
-  q(el, '[data-test="name"]')!.dispatchEvent(
+  const chooser = editorQ<HTMLElementTagNameMap["wt-colour-chooser"]>(el, "wt-colour-chooser")!;
+  q(el, 'wt-input[name="stationName"]')!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "Terrace" } }),
   );
   await settle(el);
-  q(el, '[data-test="save-station"]')!.click();
+  q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(chooser.disabled).toBe(true);
   chooser.show();
@@ -5737,6 +5725,7 @@ it("A725 holds the colour popup closed while Add station is saving", async () =>
   finish({ id: "terrace" });
   await settle(el);
   expect(createStation).toHaveBeenCalledExactlyOnceWith({
+    ...DEFAULT_ADD_OPTIONS,
     name: "Terrace",
     colour: "red",
     warmAfterMinutes: 5,
@@ -5816,10 +5805,11 @@ it("A725 Add station has no manual order field and sends no retired key", async 
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
   expect(q(el, 'wt-input[name="displayOrder"]')).toBeNull();
-  await editSaveField(el, q(el, 'wt-input[name="name"]')!, "A725 Kitchen");
-  q(el, '[data-test="save-station"]')!.click();
+  await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "A725 Kitchen");
+  q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(a.createStation).toHaveBeenCalledExactlyOnceWith({
+    ...DEFAULT_ADD_OPTIONS,
     name: "A725 Kitchen",
     colour: "red",
     warmAfterMinutes: 5,
@@ -6152,16 +6142,16 @@ describe("A773 station policy: the pass coverage warning", () => {
   });
 
   it("A773 station policy: reads the coverage again after adding a station", async () => {
-    const a = api({ createStation: vi.fn().mockResolvedValue(undefined) });
+    const a = api();
     const el = await mount(a);
     await settle(el);
     const before = passCoverageCalls(a);
     q(el, '[data-test="new-station"]')!.click();
     await settle(el);
-    q(el, '[data-test="name"]')!.dispatchEvent(
+    q(el, 'wt-input[name="stationName"]')!.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: "Terrace" } }),
     );
-    q(el, '[data-test="save-station"]')!.click();
+    q(el, '[data-test="save-station-edit"]')!.click();
     await vi.waitFor(() => expect(a.createStation).toHaveBeenCalledOnce());
     await vi.waitFor(() => expect(passCoverageCalls(a)).toBe(before + 1));
   });

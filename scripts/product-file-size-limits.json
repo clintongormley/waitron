@@ -62,7 +62,7 @@
   "packages/ui/src/components/wt-floor-plan-canvas.ts": 1500,
   "packages/venue-service/src/dashboard/department-settings.ts": 1250,
   "packages/venue-service/src/dashboard/opening-hours-screen.ts": 1750,
-  "packages/venue-service/src/dashboard/prep-stations-screen.ts": 1750,
+  "packages/venue-service/src/dashboard/prep-stations-screen.ts": 1500,
   "packages/venue-service/src/dashboard/routing-grid.ts": 1250,
   "packages/venue-service/src/dashboard/special-day-painter.ts": 2000,
   "packages/venue-service/src/operations.ts": 1750,

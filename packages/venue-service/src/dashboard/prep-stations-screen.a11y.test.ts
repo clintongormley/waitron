@@ -231,11 +231,14 @@ describe.each(["light", "dark"] as const)("prep stations accessibility (%s)", (t
       }
     }
     if (state === "invalid") {
-      el.shadowRoot!.querySelector<HTMLElement>('[data-test="overdue"]')!.dispatchEvent(
-        new CustomEvent("wt-change", { detail: { value: "5" } }),
-      );
-      el.shadowRoot!.querySelector<HTMLElement>('[data-test="save-station"]')!.click();
-      await el.updateComplete;
+      const editor = el.shadowRoot!.querySelector("prep-station-editor")!;
+      await editor.updateComplete;
+      const overdue = editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+        'wt-input[name="overdueAfterMinutes"]',
+      )!;
+      overdue.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "5" } }));
+      await editor.updateComplete;
+      expect(overdue.error).toBeTruthy();
     }
     expect(el.shadowRoot!.querySelector("h1")).not.toBeNull();
     await expectNoA11yViolations(host);
@@ -497,9 +500,9 @@ describe.each(["light", "dark"] as const)("A725 Add station popup (%s)", (theme)
         );
         el.shadowRoot!.querySelector<HTMLElement>('[data-test="new-station"]')!.click();
         await el.updateComplete;
-        const chooser = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-colour-chooser"]>(
-          "wt-modal wt-colour-chooser",
-        )!;
+        const editor = el.shadowRoot!.querySelector("prep-station-editor")!;
+        await editor.updateComplete;
+        const chooser = editor.shadowRoot!.querySelector("wt-colour-chooser")!;
         await chooser.updateComplete;
         expect(chooser.value).toBe("red");
         expect(chooser.choices.every(({ usedBy }) => usedBy!.length === 1)).toBe(true);
@@ -567,11 +570,12 @@ describe.each(["light", "dark"] as const)("A725 Add station popup (%s)", (theme)
         await userEvent.click(panel.querySelector('[data-value="teal"]')!);
         await el.updateComplete;
         expect(chooser.value).toBe("teal");
-        el.shadowRoot!.querySelector('wt-input[name="name"]')!.dispatchEvent(
-          new CustomEvent("wt-change", { detail: { value: "Terrace" } }),
-        );
+        editor
+          .shadowRoot!.querySelector('wt-input[name="stationName"]')!
+          .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Terrace" } }));
         await el.updateComplete;
-        el.shadowRoot!.querySelector<HTMLElement>('[data-test="save-station"]')!.click();
+        await editor.updateComplete;
+        editor.shadowRoot!.querySelector<HTMLElement>('[data-test="save-station-edit"]')!.click();
         await vi.waitFor(() =>
           expect(chooser.error).toBe(
             locale === "en" ? "Choose one of these colours." : "Elige uno de estos colores.",
@@ -579,8 +583,8 @@ describe.each(["light", "dark"] as const)("A725 Add station popup (%s)", (theme)
         );
         expect(chooser.value).toBe("teal");
         expect(
-          el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-            '[data-test="save-station"]',
+          editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+            '[data-test="save-station-edit"]',
           )!.disabled,
         ).toBe(false);
         await expectNoA11yViolations(host);

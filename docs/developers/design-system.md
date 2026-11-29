@@ -3812,7 +3812,7 @@ their existing validation and retry behavior. See the
 for each provider call path.
 
 Preparation stations' Save editors follow the rule too (A331 batch 4d; A366 slice 4 for the
-station and routing cell editors): Add station, the station editor and the routing cell editor.
+station and routing cell editors): the shared Add and Edit station form and the routing cell editor.
 Rest-of-order, MOVED slips, identical dishes, held printing, waiting for the pass, a station's three late-flag minutes and its ready warning time, its bump mode, its changes after sending and where Close for today starts are edited in the station editor. Routing
 Confirm and station service operations remain actions.
 
@@ -5876,9 +5876,9 @@ a read-out for a person without `hardware.manage`, which the screen cannot yet s
 required `wt-colour-chooser`: its closed field shows the chosen colour's square and name,
 and its popup offers the shared calendar palette, naming the other active stations that use each.
 The editor's own station is excluded from those names. Each Stations row also shows its colour
-square beside its name; both squares use the station dot colour. Add station uses the same colour
-field and sets Printers. It starts on the first colour no active station has, or Red when all palette colours
-are taken. Edit and Delete belong to the Stations row menu, in an Actions column pinned to the end;
+square beside its name; both squares use the station dot colour. On Add, the shared form starts with
+any ticket printers every active station uses and the first colour no active station has, or Red
+when all palette colours are taken. Edit and Delete belong to the Stations row menu, in an Actions column pinned to the end;
 stations appear in Spanish alphabetical order without drag grips. Add a station is the primary action.
 Routes starts with "Dishes with no route go to", an active-station combobox that saves through `setDefaultStation`.
 It shows the missing-default repair wording or a read-only name/note as appropriate to `canMakeDefault`.

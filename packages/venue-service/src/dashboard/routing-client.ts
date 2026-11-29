@@ -60,14 +60,23 @@ export interface PrepStationsView {
     active: boolean;
   }[];
 }
-export type StationInput = {
-  name: string;
-  warmAfterMinutes: number;
-  overdueAfterMinutes: number;
-  forgottenAfterMinutes: number;
-  readyWarningAfterMinutes: number;
-  colour: StationColour;
+type StationOptions = Pick<
+  PrepStation,
+  | "showsRestOfOrder"
+  | "printMovedSlips"
+  | "ticketGrouping"
+  | "printHeldWork"
+  | "waitsForPass"
+  | "bumpMode"
+  | "changesAfterSending"
+  | "whenClosedSendsTo"
+> & {
+  /** Needs `hardware.manage` as well, and an active station. */
+  printerIds: readonly string[];
 };
+export type StationInput = Pick<PrepStation, "name" | "colour"> &
+  StationTiming &
+  Partial<StationOptions>;
 export class PrepStationsApi {
   constructor(
     private readonly request: DashboardRequest,
@@ -118,32 +127,10 @@ export class PrepStationsApi {
     );
   }
   /** `printerIds` needs `hardware.manage` as well. */
-  async createStation(
-    input: StationInput & { printerIds?: readonly string[] },
-  ): Promise<{ id: string }> {
+  async createStation(input: StationInput): Promise<{ id: string }> {
     return this.request<{ id: string }>("/management-api/stations", "POST", input);
   }
-  updateStation(
-    id: string,
-    input: Partial<
-      Pick<StationInput, "name" | "colour"> &
-        Pick<
-          PrepStation,
-          | "showsRestOfOrder"
-          | "printMovedSlips"
-          | "ticketGrouping"
-          | "printHeldWork"
-          | "waitsForPass"
-          | "bumpMode"
-          | "changesAfterSending"
-          | "whenClosedSendsTo"
-        > &
-        StationTiming & {
-          /** Needs `hardware.manage` as well, and an active station. */
-          printerIds: readonly string[];
-        }
-    >,
-  ): Promise<void> {
+  updateStation(id: string, input: Partial<StationInput>): Promise<void> {
     return this.request(`/management-api/stations/${id}`, "PATCH", input);
   }
   getStationDeleteImpact(id: string): Promise<DeleteImpact> {

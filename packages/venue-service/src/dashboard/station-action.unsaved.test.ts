@@ -150,19 +150,20 @@ it("reviewing Delete leaves an unrelated Add station draft protected", async () 
   const { screen, api } = await mount({ createStation: vi.fn() });
   screen.shadowRoot!.querySelector<HTMLElement>('[data-test="new-station"]')!.click();
   await screen.updateComplete;
-  screen
-    .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>('wt-input[name="name"]')!
-    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "New grill" } }));
-  await screen.updateComplete;
+  const editor = screen.shadowRoot!.querySelector("prep-station-editor")!;
+  await editor.updateComplete;
+  const name = editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+    'wt-input[name="stationName"]',
+  )!;
+  name.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "New grill" } }));
+  await editor.updateComplete;
   expect(unload()).toBe(true);
   const dialog = await openDelete(screen);
   await expect.poll(() => dialog.loading).toBe(false);
   dialog.shadowRoot!.querySelector<HTMLElement>('[data-test="delete-cancel"]')!.click();
   await screen.updateComplete;
-  expect(
-    screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>('wt-input[name="name"]')!
-      .value,
-  ).toBe("New grill");
+  expect(screen.shadowRoot!.querySelector("prep-station-editor")).toBe(editor);
+  expect(name.value).toBe("New grill");
   expect(unload()).toBe(true);
   expect(api.createStation).not.toHaveBeenCalled();
 });

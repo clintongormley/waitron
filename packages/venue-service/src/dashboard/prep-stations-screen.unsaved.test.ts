@@ -113,6 +113,7 @@ async function mount(
     createStation: async (body: unknown) => {
       writes.push(body);
       await write;
+      return { id: "created-station" };
     },
     updateStation: async (id: string, body: unknown) => {
       writes.push({ id, body });
@@ -142,30 +143,31 @@ async function open(screen: PrepStationsScreen, rename: boolean) {
     .not.toBeNull();
   root.querySelector<HTMLElement>(`[data-test=${rename ? "edit-bar" : "new-station"}]`)!.click();
   await screen.updateComplete;
+  await screen.shadowRoot!.querySelector("prep-station-editor")!.updateComplete;
   const modal = modalIn(screen)!;
   await modal.updateComplete;
   return modal;
 }
-/** The open station form: Add station is drawn by the screen, Edit by its station editor. */
 function modalIn(screen: PrepStationsScreen) {
   return (
-    screen.shadowRoot!.querySelector("wt-modal") ??
     screen
       .shadowRoot!.querySelector("prep-station-editor")
-      ?.shadowRoot?.querySelector("wt-modal") ??
-    null
+      ?.shadowRoot?.querySelector("wt-modal") ?? null
   );
 }
 /** The form's `wt-close`; take it before the click that closes it. */
 function closeOf(modal: HTMLElementTagNameMap["wt-modal"]) {
   return new Promise((resolve) => modal.addEventListener("wt-close", resolve, { once: true }));
 }
-async function field(modal: HTMLElementTagNameMap["wt-modal"], value: string, name = "name") {
-  const input = modal.querySelector<HTMLElementTagNameMap["wt-input"]>(
-    `wt-input[name=${modal.hasAttribute("data-test") ? "stationName" : name}]`,
-  )!;
+async function field(
+  modal: HTMLElementTagNameMap["wt-modal"],
+  value: string,
+  name = "stationName",
+) {
+  const input = modal.querySelector<HTMLElementTagNameMap["wt-input"]>(`wt-input[name=${name}]`)!;
   input.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
-  await ((modal.getRootNode() as ShadowRoot).host as PrepStationsScreen).updateComplete;
+  await ((modal.getRootNode() as ShadowRoot).host as HTMLElementTagNameMap["prep-station-editor"])
+    .updateComplete;
   await modal.updateComplete;
 }
 /** Every message the form shows: each field's own, then the line above the buttons. */
@@ -210,7 +212,7 @@ it("Add with the printers every station lists already chosen is clean and closes
   expect(modal.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox")!.values).toEqual([
     "pass",
   ]);
-  expect(modal.querySelector("[data-test=save-station]")!.hasAttribute("disabled")).toBe(true);
+  expect(modal.querySelector("[data-test=save-station-edit]")!.hasAttribute("disabled")).toBe(true);
   expect(unload()).toBe(false);
   const closed = closeOf(modal);
   modal.querySelector<HTMLElement>("[slot=cancel]")!.click();
@@ -258,7 +260,9 @@ it("Add keeps a typed name as an edit when its chosen printer is deleted elsewhe
     .poll(() => modal.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox")!.values)
     .toEqual([]);
   expect(unload()).toBe(true);
-  expect(modal.querySelector("[data-test=save-station]")!.hasAttribute("disabled")).toBe(false);
+  expect(modal.querySelector("[data-test=save-station-edit]")!.hasAttribute("disabled")).toBe(
+    false,
+  );
 });
 for (const rename of [false, true]) {
   const label = rename ? "Edit" : "Add";
@@ -301,9 +305,7 @@ for (const rename of [false, true]) {
     const { screen, writes } = await mount(undefined, true);
     const modal = await open(screen, rename);
     await field(modal, "Kitchen");
-    modal
-      .querySelector<HTMLElement>(`[data-test=${rename ? "save-station-edit" : "save-station"}]`)!
-      .click();
+    modal.querySelector<HTMLElement>("[data-test=save-station-edit]")!.click();
     await expect.poll(() => modalIn(screen)).toBeNull();
     expect(writes).toEqual(
       rename
@@ -311,6 +313,14 @@ for (const rename of [false, true]) {
         : [
             {
               name: "Kitchen",
+              showsRestOfOrder: false,
+              printMovedSlips: true,
+              ticketGrouping: "combined",
+              printHeldWork: false,
+              waitsForPass: false,
+              bumpMode: "line",
+              changesAfterSending: "held-or-waiting",
+              whenClosedSendsTo: null,
               warmAfterMinutes: 5,
               overdueAfterMinutes: 10,
               forgottenAfterMinutes: 15,
@@ -326,17 +336,11 @@ for (const rename of [false, true]) {
     const { screen } = await mount(write.promise);
     const modal = await open(screen, rename);
     await field(modal, "Kitchen");
-    modal
-      .querySelector<HTMLElement>(`[data-test=${rename ? "save-station-edit" : "save-station"}]`)!
-      .click();
+    modal.querySelector<HTMLElement>("[data-test=save-station-edit]")!.click();
     write.reject({ code: "station.name_taken" });
     await expect
       .poll(() =>
-        modal
-          .querySelector<HTMLElement>(
-            `[data-test=${rename ? "save-station-edit" : "save-station"}]`,
-          )!
-          .hasAttribute("disabled"),
+        modal.querySelector<HTMLElement>("[data-test=save-station-edit]")!.hasAttribute("disabled"),
       )
       .toBe(false);
     expect(unload()).toBe(true);
@@ -349,9 +353,7 @@ for (const rename of [false, true]) {
     const { screen } = await mount(write.promise);
     const modal = await open(screen, rename);
     await field(modal, "Kitchen");
-    modal
-      .querySelector<HTMLElement>(`[data-test=${rename ? "save-station-edit" : "save-station"}]`)!
-      .click();
+    modal.querySelector<HTMLElement>("[data-test=save-station-edit]")!.click();
     await screen.updateComplete;
     expect(await modal.requestClose("escape")).toBe(false);
     expect((await question()).open).toBe(false);
@@ -359,11 +361,7 @@ for (const rename of [false, true]) {
     write.resolve();
     await expect
       .poll(() =>
-        modal
-          .querySelector<HTMLElement>(
-            `[data-test=${rename ? "save-station-edit" : "save-station"}]`,
-          )!
-          .hasAttribute("disabled"),
+        modal.querySelector<HTMLElement>("[data-test=save-station-edit]")!.hasAttribute("disabled"),
       )
       .toBe(false);
     expect(modal.isConnected).toBe(true);
@@ -391,9 +389,7 @@ for (const rename of [false, true])
       const { screen } = await mount(write.promise);
       const old = await open(screen, rename);
       await field(old, "Kitchen");
-      old
-        .querySelector<HTMLElement>(`[data-test=${rename ? "save-station-edit" : "save-station"}]`)!
-        .click();
+      old.querySelector<HTMLElement>("[data-test=save-station-edit]")!.click();
       await screen.updateComplete;
       screen.remove();
       app.shadowRoot!.append(screen);
@@ -408,11 +404,9 @@ for (const rename of [false, true])
       await new Promise((resolve) => setTimeout(resolve, 0));
       await screen.updateComplete;
       expect(next.isConnected).toBe(true);
-      expect(
-        next
-          .querySelector(`[data-test=${rename ? "save-station-edit" : "save-station"}]`)!
-          .hasAttribute("disabled"),
-      ).toBe(false);
+      expect(next.querySelector("[data-test=save-station-edit]")!.hasAttribute("disabled")).toBe(
+        false,
+      );
       expect(next.querySelector("wt-input")!.value).toBe("New station draft");
       expect(unload()).toBe(true);
       expect(shownErrors(next)).toEqual([]);
@@ -442,14 +436,14 @@ for (const rename of [false, true]) {
     const before = await open(screen, rename);
     screen.remove();
     await screen.updateComplete;
-    if (!rename) expect(modalIn(screen)).toBeNull();
+    expect(before.isConnected).toBe(false);
     app.shadowRoot!.append(screen);
     await screen.updateComplete;
     const modal = modalIn(screen)!;
     // The station editor keeps its own draft while away, but draws a new dialog on its return.
-    if (rename) expect(modal).not.toBe(before);
+    expect(modal).not.toBe(before);
     const save = modal.querySelector<HTMLElementTagNameMap["wt-button"]>(
-      `[data-test=${rename ? "save-station-edit" : "save-station"}]`,
+      "[data-test=save-station-edit]",
     )!;
     await save.updateComplete;
     expect(save.variant).toBe("secondary");
@@ -486,7 +480,7 @@ for (const rename of [false, true]) {
     await screen.updateComplete;
     const modal = modalIn(screen)!;
     const save = modal.querySelector<HTMLElementTagNameMap["wt-button"]>(
-      `[data-test=${rename ? "save-station-edit" : "save-station"}]`,
+      "[data-test=save-station-edit]",
     )!;
     await save.updateComplete;
     expect(modal.querySelector("wt-input")!.value).toBe("Retained edit");
@@ -503,6 +497,55 @@ for (const rename of [false, true]) {
     expect(writes).toEqual([]);
   });
 }
+
+it("Add edits the saved station when its write finishes while the screen is detached", async () => {
+  const pending = deferred();
+  const { screen, writes } = await mount(pending.promise);
+  const adding = await open(screen, false);
+  await field(adding, "Kitchen");
+  adding.querySelector<HTMLElement>("[data-test=save-station-edit]")!.click();
+  expect(writes).toHaveLength(1);
+  screen.remove();
+  await screen.updateComplete;
+  pending.resolve();
+  await pending.promise;
+  await screen.updateComplete;
+  app.shadowRoot!.append(screen);
+  await screen.updateComplete;
+  const modal = modalIn(screen)!;
+  expect(modal.heading).toBe("Edit station");
+  expect(modal.querySelector("wt-input")!.value).toBe("Kitchen");
+  await field(modal, "Hot kitchen");
+  modal.querySelector<HTMLElement>("[data-test=save-station-edit]")!.click();
+  await expect
+    .poll(() => writes[1])
+    .toEqual({ id: "created-station", body: { name: "Hot kitchen" } });
+});
+
+it("Add cannot send another create when the screen returns during the first write", async () => {
+  const pending = deferred();
+  const { screen, writes } = await mount(pending.promise);
+  const adding = await open(screen, false);
+  await field(adding, "Kitchen");
+  adding.querySelector<HTMLElement>("[data-test=save-station-edit]")!.click();
+  expect(writes).toHaveLength(1);
+  screen.remove();
+  await screen.updateComplete;
+  app.shadowRoot!.append(screen);
+  await screen.updateComplete;
+  const modal = modalIn(screen)!;
+  await field(modal, "Hot kitchen");
+  modal.querySelector<HTMLElement>("[data-test=save-station-edit]")!.click();
+  expect(writes).toHaveLength(1);
+  pending.resolve();
+  await expect.poll(() => modalIn(screen)?.heading).toBe("Edit station");
+  expect(modal.querySelector("wt-input")!.value).toBe("Hot kitchen");
+  expect(writes).toHaveLength(1);
+  modal.querySelector<HTMLElement>("[data-test=save-station-edit]")!.click();
+  await expect
+    .poll(() => writes[1])
+    .toEqual({ id: "created-station", body: { name: "Hot kitchen" } });
+});
 
 for (const outcome of ["written", "refused"] as const) {
   it(`Edit ignores a save ${outcome} after reconnect once a newer save is sent`, async () => {
@@ -629,7 +672,7 @@ it("Add station with only its colour changed counts as unsaved, asks before clos
   await choose("keep");
   expect(modalIn(screen)).not.toBeNull();
   await field(modal, "Grill");
-  modal.querySelector<HTMLElement>("[data-test=save-station]")!.click();
+  modal.querySelector<HTMLElement>("[data-test=save-station-edit]")!.click();
   await expect.poll(() => writes.length).toBe(1);
   expect((writes[0] as { colour: unknown }).colour).toBe("teal");
 });
