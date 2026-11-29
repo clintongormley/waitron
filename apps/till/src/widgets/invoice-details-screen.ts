@@ -44,9 +44,12 @@ export class TillInvoiceDetailsScreen extends LitElement {
     invoiceDetailsFieldsStyles,
     css`
       .invoice-body {
-        margin: var(--wt-space-4);
+        margin: var(--wt-space-3);
         width: var(--wt-form-max-width);
-        max-width: calc(100% - 2 * var(--wt-space-4));
+        max-width: calc(100% - 2 * var(--wt-space-3));
+      }
+      wt-foot-button-bar {
+        --wt-foot-padding-inline: var(--wt-space-3);
       }
     `,
   ];

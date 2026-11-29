@@ -248,6 +248,24 @@ describe("till-invoice-details-screen layout and refusals", () => {
     },
   );
 
+  it("sets its fields and its foot button 12 px in on a phone, and its fields 12 px under the top bar", async () => {
+    await page.viewport(390, 900);
+    try {
+      const el = await mount({ deliveryOptions: officeAndEmail });
+      const dialog = innerDialog(el).getBoundingClientRect();
+      const topBar = root(el).querySelector("wt-top-bar")!.getBoundingClientRect();
+      const fields = root(el).querySelector("till-invoice-details-fields")!.getBoundingClientRect();
+      const save = saveButton(el).getBoundingClientRect();
+
+      expect(dialog.width).toBe(390);
+      expect([fields.left - dialog.left, dialog.right - fields.right]).toEqual([12, 12]);
+      expect(fields.top - topBar.bottom).toBe(12);
+      expect([save.left - dialog.left, save.width]).toEqual([12, 366]);
+    } finally {
+      await resetPage();
+    }
+  });
+
   it("holds its fields to the form width on a wide display", async () => {
     await page.viewport(1280, 800);
     try {
