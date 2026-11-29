@@ -28,7 +28,7 @@ export const menuPrintStyles = css`
   .print-layout-options wt-choice-tile::part(button) {
     align-items: start;
     block-size: 100%;
-    padding: var(--wt-space-2) var(--wt-space-1);
+    padding: var(--wt-space-2) 0;
     font-size: var(--wt-font-size-sm);
     text-align: center;
   }
@@ -70,6 +70,12 @@ export const menuPrintStyles = css`
     background-clip: content-box;
     padding-block-end: var(--wt-space-1);
   }
+  [data-layout="price-list"] .layout-diagram span {
+    inline-size: 24%;
+  }
+  [data-layout="price-list"] .layout-diagram span:first-child {
+    inline-size: 40%;
+  }
 `;
 
 export function renderMenuPrintEditor(
@@ -100,10 +106,11 @@ export function renderMenuPrintEditor(
                 <span class="layout-diagram" slot="detail" aria-hidden="true">
                   <span></span>
                   ${
-                    layout === "two-columns" || layout === "side-panel"
+                    layout === "two-columns" || layout === "side-panel" || layout === "price-list"
                       ? html`<span></span>`
                       : nothing
                   }
+                  ${layout === "price-list" ? html`<span></span>` : nothing}
                 </span>
               </wt-choice-tile>`,
           )}

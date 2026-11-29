@@ -461,6 +461,7 @@ o **Grandes** para ver cómo quedan las fotos y pulsa **Guardar**. En el móvil,
 Elige **Cambiar…** en **Estilo** para probar un estilo en la vista previa. Para aplicarlo,
 pulsa **Usar estilo** y luego **Guardar** en la pestaña. Elige **Usar el estilo predeterminado
 del local** para seguir el estilo del local.
+Elige **Papel** en la ventana de estilo para comprobar cómo queda con los ajustes de impresión actuales.
 
 En **Logotipo**, pulsa **Añadir un logotipo** para mostrar una imagen de la biblioteca en lugar
 del nombre de la carta. En **Nombres de los platos** y **Líneas** puedes probar las mayúsculas
@@ -504,10 +505,11 @@ impresos que usaban la dirección anterior.
 
 ## Imprime una carta publicada {#customer-menu-print}
 
-Abre **Carta para clientes** y elige **Impresión**. En **Diseño**, elige **Una columna**,
-**Dos columnas**, **Panel lateral** o **Tarjeta**. Para poner las bebidas junto a los platos,
-elige **Panel lateral** y marca **Panel lateral** en la fila de bebidas en **Secciones**.
-Elige **Tarjeta** para una carta corta o un menú cerrado.
+Abre **Carta para clientes** y elige **Impresión**. Para poner las bebidas junto a los platos,
+elige **Panel lateral** en **Diseño** y marca **Panel lateral** en la fila de bebidas en **Secciones**.
+Elige **Tarjeta** para una carta corta o un menú cerrado. Elige **Lista de precios** para mostrar
+variantes como Copa y Botella en columnas propias. Elige y ordena las secciones para decidir qué
+columnas de variantes aparecen y en qué orden.
 
 Elige el papel, la orientación, las fotos, los alérgenos y el color de la página.
 En **Secciones**, arrastra las filas para cambiar el orden o

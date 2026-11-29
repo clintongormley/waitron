@@ -1,6 +1,11 @@
 import { published } from "@waitron/customer-menu/testing";
 import { registerIcons } from "@waitron/ui";
-import type { CustomerMenuAppearance, CustomerMenuStyle } from "@waitron/shared";
+import {
+  DEFAULT_CUSTOMER_MENU_PRINT,
+  type CustomerMenuAppearance,
+  type CustomerMenuStyle,
+  type CustomerMenuStyleAppearance,
+} from "@waitron/shared";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { MenuApi } from "../api/menu-api.js";
@@ -27,7 +32,7 @@ function gate<T>() {
 
 const defaultStyleId = "default-style";
 const stored = (
-  appearance: CustomerMenuAppearance = { pageColor: "#fbf7ef", textColor: "#222222" },
+  appearance: CustomerMenuStyleAppearance = { pageColor: "#fbf7ef", textColor: "#222222" },
   affectedMenus = [{ id: "dinner", name: "Dinner" }],
 ): CustomerMenuStyle => ({
   id: defaultStyleId,
@@ -42,6 +47,7 @@ async function mount(
     getCustomerStyle?: (id: string) => Promise<CustomerMenuStyle>;
     getCustomerPreview?: MenuApi["getCustomerPreview"];
     saveCustomerStyle?: MenuApi["saveCustomerStyle"];
+    print?: typeof DEFAULT_CUSTOMER_MENU_PRINT;
   } = {},
 ) {
   const getCustomerStyle = vi.fn(options.getCustomerStyle ?? (async () => stored()));
@@ -67,6 +73,7 @@ async function mount(
         getCustomerPreview: options.getCustomerPreview ?? (async () => ({ state: "unpublished" })),
       },
       menuId: "menu",
+      print: options.print,
     },
   );
   const saved = vi.fn();
@@ -135,6 +142,92 @@ it("previews and saves the selected logo and clears a removed draft logo", async
   await expect.element(saveButton(), { timeout: 1000 }).toBeEnabled();
   await saveButton().click();
   await expect.poll(() => saveCustomerStyle.mock.calls[0]?.[2]).toEqual({ logoImage });
+});
+
+it("previews the printed sheets while editing a style in the selected language", async () => {
+  await page.viewport(1280, 800);
+  const logoImage = `${"ab".repeat(32)}.webp`;
+  const image = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+  const { el } = await mount({
+    print: { ...DEFAULT_CUSTOMER_MENU_PRINT, paper: "a5" },
+    getCustomerStyle: async () => stored({ pageColor: "#fbf7ef", logoImage }, []),
+    getCustomerPreview: async (_id, language, mode, logo) => {
+      const preview = published(language || "en");
+      return {
+        ...preview,
+        menu: { ...preview.menu, members: Array(35).fill(preview.menu.members[0]) },
+        printPhotos:
+          mode === "print" && logo
+            ? {
+                [logo]: { display: image, square: image },
+              }
+            : undefined,
+      };
+    },
+  });
+  await openEditor();
+  const preview = () => el.shadowRoot!.querySelector("dashboard-menu-online-preview")?.shadowRoot;
+  const frame = () => preview()?.querySelector("iframe");
+  const first = () => frame()?.contentDocument?.querySelector<HTMLElement>(".sheet");
+  const language = () => preview()?.querySelector("wt-combobox");
+  const paper = page.getByRole("radio", { name: "Paper", exact: true });
+  await expect.element(paper).toBeVisible();
+  language()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "es" } }));
+  await expect.poll(() => language()?.value).toBe("es");
+  await paper.click();
+  await expect.poll(() => Boolean(first()?.querySelector("header img"))).toBe(true);
+  expect(frame()!.contentDocument!.documentElement.lang).toBe("es");
+  await expect
+    .element(page.getByRole("button", { name: "Print or save as PDF" }))
+    .not.toBeInTheDocument();
+  const tray = preview()!.querySelector(".paper-tray")!;
+  expect(frame()!.getBoundingClientRect().width).toBeLessThan(tray.getBoundingClientRect().width);
+  await page.getByRole("radio", { name: "Phone", exact: true }).click();
+  await expect.poll(() => Boolean(preview()?.querySelector("customer-menu-page.phone"))).toBe(true);
+  await expect.poll(() => language()?.value).toBe("es");
+  await page.getByRole("radio", { name: "Computer", exact: true }).click();
+  await expect
+    .poll(() => Boolean(preview()?.querySelector("customer-menu-page.computer")))
+    .toBe(true);
+  await paper.click();
+
+  await colourField("Page colour").fill("#ffffff");
+  await expect
+    .poll(
+      () =>
+        first() && first()!.ownerDocument.defaultView!.getComputedStyle(first()!).backgroundColor,
+    )
+    .toBe("rgb(255, 255, 255)");
+  const upload = el.shadowRoot!.querySelector("dashboard-image-upload")!;
+  upload.dispatchEvent(
+    new CustomEvent("image-changed", {
+      detail: { image: null },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  await expect.poll(() => first()?.querySelector("header img")).toBeNull();
+
+  const next = page.getByRole("button", { name: "Next page", exact: true });
+  await expect.element(next).toBeEnabled();
+  const savedFirst = first();
+  const total = frame()!.contentDocument!.querySelectorAll(".sheet").length;
+  await next.click();
+  const second = page.getByText(`Page 2 of ${total}`, { exact: true });
+  await expect.element(second).toBeInTheDocument();
+  await page.getByRole("button", { name: "Save as new style…", exact: true }).click();
+  const name = page.getByRole("textbox", { name: "Style name", exact: true });
+  await expect.element(name).toBeVisible();
+  expect(first() === savedFirst).toBe(true);
+  await next.click();
+  await expect.element(second).toBeInTheDocument();
+  const input = name.element() as HTMLInputElement;
+  input.value = "Garden";
+  input.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true }));
+  await el.updateComplete;
+  await expect.element(name).toHaveValue("Garden");
+  await expect.element(second).toBeInTheDocument();
+  expect(first() === savedFirst).toBe(true);
 });
 
 it("focuses the logo control when a style save refuses its image", async () => {

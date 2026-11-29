@@ -28,6 +28,11 @@ import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
 const previewPhoto = (image: string, use: "list" | "detail" | "logo") =>
   liveMediaImage(image, use === "list" ? "square" : use === "detail" ? "till" : "display");
 
+type PreviewSize = "phone" | "computer" | "paper";
+type PaperBounds = (
+  preview: HTMLElement,
+) => { editor: HTMLElement; actions: HTMLElement } | undefined;
+
 function editionOf(status: MenuStatus): number | null {
   return status.state === "unpublished" ? null : status.version;
 }
@@ -132,7 +137,7 @@ export class MenuOnlinePreview extends LitElement {
         padding: var(--wt-space-2);
       }
       @container online-editor (inline-size > 760px) {
-        .paper-tray {
+        .paper-tray[data-desk] {
           --print-sheet-at-a-time: 1;
           block-size: max(calc(3 * var(--wt-tap-min)), var(--print-tray-height, 0px));
           background: light-dark(var(--wt-color-surface-sunken), var(--wt-color-surface-raised));
@@ -168,6 +173,7 @@ export class MenuOnlinePreview extends LitElement {
   @property({ attribute: false }) status: MenuStatus | null = null;
   @property({ attribute: false }) defaultLanguage = "en";
   @property({ attribute: false }) print?: CustomerMenuPrintPreferences;
+  @property({ attribute: false }) paperBounds?: PaperBounds;
   @property({ attribute: false }) printAppearance?: CustomerMenuStyleAppearance;
   @property({ attribute: false }) photos: CustomerMenuPhotoSize = "large";
   @property({ attribute: false }) waitingForSettings = false;
@@ -180,7 +186,7 @@ export class MenuOnlinePreview extends LitElement {
   @state() private failed = false;
   @state() private languages: string[] = [];
   @state() private language = "";
-  @state() private size: "phone" | "computer" = matchMedia("(max-width: 760px)").matches
+  @state() private size: PreviewSize = matchMedia("(max-width: 760px)").matches
     ? "phone"
     : "computer";
   @state() private pageCount: number | null | undefined;
@@ -211,11 +217,12 @@ export class MenuOnlinePreview extends LitElement {
     this.#printRequest++;
   }
 
+  get showingPaper() {
+    return this.print !== undefined && (this.paperBounds !== undefined || this.size === "paper");
+  }
+
   protected override willUpdate(changed: PropertyValues<this> & Map<string, unknown>): void {
-    if (
-      this.print &&
-      (changed.has("print") || changed.has("printAppearance") || changed.has("answer"))
-    ) {
+    if (this.showingPaper && this.#paperChanged(changed)) {
       this.pageCount = undefined;
       this.pageIndex = 0;
     }
@@ -227,10 +234,14 @@ export class MenuOnlinePreview extends LitElement {
     }
     const previous = changed.get("status");
     const modeChanged =
-      changed.has("print") && Boolean(changed.get("print")) !== Boolean(this.print);
+      changed.has("paperBounds") ||
+      (this.size === "paper" &&
+        changed.has("print") &&
+        Boolean(changed.get("print")) !== Boolean(this.print)) ||
+      (changed.has("size") && (this.size === "paper" || changed.get("size") === "paper"));
     if (
       modeChanged ||
-      (this.print &&
+      (this.showingPaper &&
         changed.has("printAppearance") &&
         changed.get("printAppearance")?.logoImage !== this.printAppearance?.logoImage) ||
       changed.get("savedStyleId") !== undefined ||
@@ -239,12 +250,12 @@ export class MenuOnlinePreview extends LitElement {
       void this.reload();
   }
 
+  #paperChanged(changed: Map<string, unknown>) {
+    return changed.has("print") || changed.has("printAppearance") || changed.has("answer");
+  }
+
   protected override updated(changed: PropertyValues<this> & Map<string, unknown>): void {
-    if (
-      this.print &&
-      (changed.has("print") || changed.has("printAppearance") || changed.has("answer"))
-    )
-      void this.#showPaper();
+    if (this.showingPaper && this.#paperChanged(changed)) void this.#showPaper();
   }
 
   #scrollBox() {
@@ -255,15 +266,19 @@ export class MenuOnlinePreview extends LitElement {
   }
 
   #fitPaper(): void {
-    if (!this.print) return;
-    const editor = this.closest<HTMLElement>(".customer-menu-editor")!;
-    const actions = editor.querySelector("wt-form-actions")!;
+    if (!this.showingPaper) return;
+    const bounds = this.paperBounds?.(this);
     const scroller = this.#scrollBox();
     const bottom = scroller?.getBoundingClientRect().bottom ?? window.innerHeight;
     const scrollTop = scroller?.scrollTop ?? window.scrollY;
-    const editorTop = editor.getBoundingClientRect().top + scrollTop;
-    editor.style.setProperty("--print-editor-min-height", `${Math.max(0, bottom - editorTop)}px`);
-    this.#resize.observe(actions);
+    if (bounds) {
+      const editorTop = bounds.editor.getBoundingClientRect().top + scrollTop;
+      bounds.editor.style.setProperty(
+        "--print-editor-min-height",
+        `${Math.max(0, bottom - editorTop)}px`,
+      );
+      this.#resize.observe(bounds.actions);
+    }
 
     const tray = this.renderRoot.querySelector<HTMLElement>(".paper-tray");
     const viewport = tray?.querySelector<HTMLElement>(".paper-viewport");
@@ -275,12 +290,15 @@ export class MenuOnlinePreview extends LitElement {
     const styles = getComputedStyle(tray);
     const insets = 2 * parseFloat(styles.paddingInlineStart);
     const availableWidth = tray.clientWidth - insets;
-    const oneSheet = styles.getPropertyValue("--print-sheet-at-a-time") !== "";
+    const oneSheet = bounds && styles.getPropertyValue("--print-sheet-at-a-time") !== "";
     if (oneSheet) {
       // The column can be held by sticky positioning while the settings scroll.
       const travel = tray.getBoundingClientRect().top - this.getBoundingClientRect().top;
       const deskTop = this.parentElement!.getBoundingClientRect().top + travel + scrollTop;
-      this.style.setProperty("--print-tray-height", `${bottom - deskTop - actions.offsetHeight}px`);
+      this.style.setProperty(
+        "--print-tray-height",
+        `${bottom - deskTop - bounds.actions.offsetHeight}px`,
+      );
     }
     const height = oneSheet ? sheet.offsetHeight : paper.offsetHeight;
     const heightScale = oneSheet ? (tray.clientHeight - insets) / height : 1;
@@ -295,7 +313,7 @@ export class MenuOnlinePreview extends LitElement {
   }
 
   readonly #followPaper = (): void => {
-    if (!this.print || typeof this.pageCount !== "number") return;
+    if (!this.showingPaper || typeof this.pageCount !== "number") return;
     const tray = this.renderRoot.querySelector<HTMLElement>(".paper-tray");
     const frame = tray?.querySelector("iframe");
     if (!tray || !frame || getComputedStyle(tray).getPropertyValue("--print-sheet-at-a-time"))
@@ -352,7 +370,13 @@ export class MenuOnlinePreview extends LitElement {
   async #showPaper(): Promise<void> {
     const doc = this.renderRoot.querySelector("iframe")?.contentDocument;
     const request = ++this.#printRequest;
-    if (doc?.readyState !== "complete" || this.answer?.state !== "published" || !this.print) return;
+    if (
+      doc?.readyState !== "complete" ||
+      this.answer?.state !== "published" ||
+      !this.showingPaper ||
+      !this.print
+    )
+      return;
     const photos = this.answer.printPhotos;
     const pages = await renderPrintMenu(doc, {
       menu: this.answer.menu,
@@ -380,12 +404,12 @@ export class MenuOnlinePreview extends LitElement {
       const answer = await this.api.getCustomerPreview(
         this.menuId,
         this.language,
-        this.print ? "print" : "online",
+        this.showingPaper ? "print" : "online",
         this.printAppearance?.logoImage,
       );
       if (!this.isConnected || request !== this.#request) return;
       this.answer = answer;
-      if (this.print) {
+      if (this.paperBounds) {
         const sections: PrintSection[] =
           answer.state === "published"
             ? answer.menu.members.flatMap((member) =>
@@ -431,9 +455,9 @@ export class MenuOnlinePreview extends LitElement {
         void this.reload();
       }}
     ></wt-combobox>`;
-    return html`<div class=${this.print ? "toolbar print-toolbar" : "toolbar"}>
+    return html`<div class=${this.paperBounds ? "toolbar print-toolbar" : "toolbar"}>
       ${
-        this.print
+        this.paperBounds
           ? this.#paperPaging()
           : html`<wt-segmented-control
               name="customer-preview-size"
@@ -442,16 +466,17 @@ export class MenuOnlinePreview extends LitElement {
               .options=${[
                 { value: "phone", label: t("customer_menu.phone") },
                 { value: "computer", label: t("customer_menu.computer") },
+                ...(this.print ? [{ value: "paper", label: t("customer_menu.print_paper") }] : []),
               ]}
               .value=${this.size}
-              @wt-change=${(event: CustomEvent<{ value: "phone" | "computer" }>) => {
+              @wt-change=${(event: CustomEvent<{ value: PreviewSize }>) => {
                 event.stopPropagation();
                 this.size = event.detail.value;
               }}
             ></wt-segmented-control>`
       }
       ${
-        this.print
+        this.paperBounds
           ? html`<div class="print-tools">
               ${language}
               <wt-button
@@ -507,10 +532,12 @@ export class MenuOnlinePreview extends LitElement {
           >${t("customer_menu.go_to_preview")}</a
         >
       </div>`;
-    if (this.print)
-      return html` ${this.pageCount === null ? html`<p role="alert">${t("customer_menu.print_too_large")}</p>` : nothing}
+    if (this.showingPaper)
+      return html` ${this.paperBounds ? nothing : this.#paperPaging()}
+        ${this.pageCount === null ? html`<p role="alert">${t("customer_menu.print_too_large")}</p>` : nothing}
         <div
           class="paper-tray"
+          ?data-desk=${Boolean(this.paperBounds)}
           role="region"
           aria-label=${t("customer_menu.print_preview")}
           tabindex="0"

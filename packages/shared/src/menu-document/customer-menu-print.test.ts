@@ -24,9 +24,14 @@ it("keeps every valid saved print choice", () => {
   };
   expect(checkedCustomerMenuPrint(saved)).toEqual(saved);
 });
-it.each(["two-columns", "side-panel", "card"])("accepts print layout %s", (layout) => {
-  expect(checkedCustomerMenuPrint({ ...DEFAULT_CUSTOMER_MENU_PRINT, layout })?.layout).toBe(layout);
-});
+it.each(["two-columns", "side-panel", "card", "price-list"])(
+  "accepts print layout %s",
+  (layout) => {
+    expect(checkedCustomerMenuPrint({ ...DEFAULT_CUSTOMER_MENU_PRINT, layout })?.layout).toBe(
+      layout,
+    );
+  },
+);
 
 it.each([
   { paper: "letter" },
@@ -34,7 +39,7 @@ it.each([
   { photos: ["small"] },
   { allergens: "none" },
   { pageColor: null },
-  { layout: "price-list" },
+  { layout: "poster" },
   { sections: [{}] },
   { sections: "[]" },
   { sections: [first, first] },

@@ -2,6 +2,7 @@ import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
 import {
   isStoredColor,
   type CustomerMenuStyleAppearance,
+  type CustomerMenuPrintPreferences,
   type CustomerMenuPhotoSize,
   type CustomerMenuStyle,
   type CustomerMenuStyleCommand,
@@ -23,7 +24,7 @@ import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import { contrastRatio } from "@waitron/ui-core/theme";
 import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import type { MenuApi } from "../api/menu-api.js";
@@ -101,6 +102,9 @@ export class MenuCustomerStyleDialog extends LitElement {
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-medium);
       }
+      .fields[hidden] {
+        display: none;
+      }
       .fields p:not(.warning) {
         margin: 0;
       }
@@ -145,6 +149,7 @@ export class MenuCustomerStyleDialog extends LitElement {
   @property({ attribute: false }) savedStyleId: string | null = null;
   @property({ attribute: false }) disabled = false;
   @property({ attribute: false }) defaultLanguage = "en";
+  @property({ attribute: false }) print?: CustomerMenuPrintPreferences;
   @property({ attribute: false }) photos: CustomerMenuPhotoSize = "large";
   @property({ attribute: false }) previewHref = "";
   @property({ attribute: false }) openPreview?: (event: MouseEvent) => void;
@@ -160,6 +165,12 @@ export class MenuCustomerStyleDialog extends LitElement {
   @state() private refusal?: unknown;
   readonly #feedback = new FormFeedback(this);
   #scope?: DraftScope<{ appearance: Draft; name: string }>;
+  #previewDraft?: { source: Draft; appearance: Draft };
+  #namingWithPaper = false;
+
+  get #showingPaper() {
+    return this.renderRoot.querySelector("dashboard-menu-online-preview")?.showingPaper === true;
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -267,6 +278,7 @@ export class MenuCustomerStyleDialog extends LitElement {
   async #startCopy(): Promise<void> {
     if (this.busy || !(await this.#checkColours())) return;
     this.refusal = undefined;
+    this.#namingWithPaper = this.#showingPaper;
     this.copyName = "";
     await this.updateComplete;
     this.renderRoot.querySelector<HTMLElement>('[name="name"]')?.focus();
@@ -281,6 +293,7 @@ export class MenuCustomerStyleDialog extends LitElement {
       return;
     }
     const proceed = () => {
+      this.#namingWithPaper = action === "rename" && this.#showingPaper;
       this.managing = action;
       this.copyName = action === "rename" ? style.name : null;
       this.refusal = undefined;
@@ -478,7 +491,11 @@ export class MenuCustomerStyleDialog extends LitElement {
     ></wt-segmented-control>`;
   }
 
-  #content(errors: Partial<Record<Color, string>>, logoError: string) {
+  #content(
+    errors: Partial<Record<Color, string>>,
+    logoError: string,
+    nameField: TemplateResult | typeof nothing,
+  ) {
     const selected = this.#selected;
     if (!selected) {
       return this.styles !== undefined
@@ -488,8 +505,12 @@ export class MenuCustomerStyleDialog extends LitElement {
             >`
         : html`<p role="status">${t("menus.loading")}</p>`;
     }
-    const valid = { ...this.draft };
-    for (const key of colors) if (this.#invalid(key)) delete valid[key];
+    if (this.#previewDraft?.source !== this.draft) {
+      const appearance = { ...this.draft };
+      for (const key of colors) if (this.#invalid(key)) delete appearance[key];
+      this.#previewDraft = { source: this.draft, appearance };
+    }
+    const valid = this.#previewDraft.appearance;
     const prepared = prepareMenuAppearance(WAITRON_DEFAULTS, valid)!;
     const tokens = prepared.tokens;
     const page = tokens["--wt-color-bg"]!;
@@ -498,7 +519,7 @@ export class MenuCustomerStyleDialog extends LitElement {
     const affected = selected.affectedMenus.map(({ name }) => name);
     const names = formatNames(affected);
     return html`<div class="layout">
-      <div class="fields">
+      <div class="fields" ?hidden=${nameField !== nothing}>
         <div>
           <wt-combobox
             name="customer-menu-style"
@@ -563,12 +584,15 @@ export class MenuCustomerStyleDialog extends LitElement {
         ${this.#displayChoice("uppercaseNames", t("customer_menu.style.plain"), t("customer_menu.style.capitals"))}
         ${this.#displayChoice("dishLines", t("customer_menu.style.no_lines"), t("customer_menu.style.between_dishes"))}
       </div>
+      ${nameField}
       <dashboard-menu-online-preview
         class="preview"
         .api=${this.readApi}
         .menuId=${this.menuId}
         .defaultLanguage=${this.defaultLanguage}
         .photos=${this.photos}
+        .print=${this.print}
+        .printAppearance=${valid}
         .previewHref=${this.previewHref}
         .openPreview=${this.openPreview}
         .draftAppearance=${prepared}
@@ -687,9 +711,25 @@ export class MenuCustomerStyleDialog extends LitElement {
         : confirming || use || (naming && !renaming && name)
           ? "primary"
           : action.variant;
+    const nameField = naming
+      ? html`<wt-input
+          name="name"
+          label=${t("customer_menu.style.name")}
+          required
+          .value=${this.copyName ?? ""}
+          .error=${nameError}
+          ?disabled=${this.busy}
+          @wt-change=${(event: CustomEvent<{ value: string }>) => {
+            event.stopPropagation();
+            this.copyName = event.detail.value;
+            this.#feedback.dismiss("name", "_form");
+            this.#scope?.changed();
+          }}
+        ></wt-input>`
+      : nothing;
     return html`<wt-modal
       open
-      size=${this.managing ? "compact" : nothing}
+      size=${this.managing && !(renaming && this.#namingWithPaper) ? "compact" : nothing}
       heading=${t("customer_menu.style.heading")}
       .beforeClose=${this.#beforeClose}
       .dismissible=${!this.busy}
@@ -703,24 +743,11 @@ export class MenuCustomerStyleDialog extends LitElement {
       }}
     >
       ${
-        naming
-          ? html`<wt-input
-              name="name"
-              label=${t("customer_menu.style.name")}
-              required
-              .value=${this.copyName ?? ""}
-              .error=${nameError}
-              ?disabled=${this.busy}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                event.stopPropagation();
-                this.copyName = event.detail.value;
-                this.#feedback.dismiss("name", "_form");
-                this.#scope?.changed();
-              }}
-            ></wt-input>`
-          : confirming
-            ? html`<p role="status">${this.#managementMessage()}</p>`
-            : this.#content(errors, logoFieldError)
+        confirming
+          ? html`<p role="status">${this.#managementMessage()}</p>`
+          : naming && !this.#namingWithPaper
+            ? nameField
+            : this.#content(errors, logoFieldError, nameField)
       }
       <wt-form-actions slot="footer" .error=${error}>
         <wt-button

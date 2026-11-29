@@ -119,7 +119,8 @@ it("places every dish and its price on the same printed sheet, with the heading 
   expect(printed[0]).toContain("Starters");
 });
 
-it.each(["one-column", "card"] as const)("paginates a set menu in %s", async (layout) => {
+const setMenuLayouts = ["one-column", "card", "price-list"] as const;
+it.each(setMenuLayouts)("paginates a set menu in %s", async (layout) => {
   const doc = printDocument();
   const count = await renderPrintMenu(doc, {
     menuId: "lunch",
@@ -188,6 +189,7 @@ it.each(["one-column", "card"] as const)("paginates a set menu in %s", async (la
   )!;
   expect(parseFloat(css(title).fontSize)).toBeGreaterThan(parseFloat(css(course).fontSize));
   expect(parseFloat(css(total).fontSize)).toBeGreaterThan(parseFloat(css(lastChoice).fontSize));
+  if (layout === "price-list") expect(doc.querySelector(".price-labels")).toBeNull();
   if (layout === "card") {
     expect(parseFloat(css(pages[0]!).paddingInlineStart)).toBeGreaterThan(100);
     expect(parseFloat(css(total).fontSize)).toBeGreaterThan(parseFloat(css(title).fontSize));
@@ -254,6 +256,131 @@ it("starts a set menu on a fresh sheet when the whole menu fits there", async ()
   expect(second!.querySelector(".set-title")!.textContent).toBe("Set lunch");
   expect(second!.querySelectorAll(".set-choice")).toHaveLength(7);
   expect(second!.querySelector(".set-total")!.textContent).toBe("€18.00");
+});
+
+it("prints price columns for selected variants and repeats only their dishes on later sheets", async () => {
+  const choice = (
+    name: string,
+    price: string,
+    allergens: typeof pepper.allergens = pepper.allergens,
+  ) => ({
+    name,
+    price,
+    allergens,
+    dietary: pepper.dietary,
+    unit: "",
+  });
+  const doc = printDocument();
+  const count = await renderPrintMenu(doc, {
+    menuId: "lunch",
+    menu: {
+      name: "Lunch",
+      language: "en",
+      languages: ["en"],
+      members: [
+        {
+          kind: "section",
+          printSectionId: "specials",
+          name: "Specials",
+          members: [
+            { ...pepper, name: "Cider", image: null, variants: [choice("Carafe", "12.00")] },
+          ],
+        },
+        {
+          kind: "section",
+          printSectionId: "wine",
+          name: "Wine",
+          members: [
+            {
+              ...pepper,
+              name: "Rioja",
+              description: "Dry red from Spain",
+              image: null,
+              variants: [
+                choice("Glass", "5.00", { ...pepper.allergens, eggs: {} }),
+                choice("Glass", "5.00", { ...pepper.allergens, fish: {} }),
+                choice("Bottle", "22.00"),
+                choice("", "8.00", { ...pepper.allergens, soybeans: {} }),
+              ],
+            },
+            { ...pepper, name: "Olives", image: null },
+            {
+              ...pepper,
+              name: "Verdejo",
+              image: null,
+              variants: [
+                choice("Glass", "6.00"),
+                choice("Flight", "18.00"),
+                choice("Magnum", "38.00"),
+              ],
+            },
+          ],
+        },
+        {
+          kind: "section",
+          printSectionId: "excluded",
+          name: "Hidden",
+          members: [{ ...pepper, name: "Hidden cider", variants: [choice("Jug", "12.00")] }],
+        },
+      ],
+    },
+    defaults: WAITRON_DEFAULTS,
+    defaultLanguage: "en",
+    preferences: {
+      ...DEFAULT_CUSTOMER_MENU_PRINT,
+      layout: "price-list",
+      paper: "a5",
+      sections: ["wine", "specials", "excluded"],
+      excludedSections: ["excluded"],
+      pageBreakSections: ["specials"],
+    },
+  });
+  const sheets = [...doc.querySelectorAll(".sheet")];
+  expect(count).toBe(4);
+  expect(
+    sheets.map((sheet) =>
+      [...sheet.querySelectorAll(".price-labels")]
+        .filter((row) => row.getClientRects().length)
+        .map((row) => [...row.children].slice(1).map((cell) => cell.textContent)),
+    ),
+  ).toEqual([
+    [["Glass", "Bottle", "Flight"]],
+    [["Glass", "Bottle", "Flight"]],
+    [["Magnum", "Carafe"]],
+    [["Magnum", "Carafe"]],
+  ]);
+  const dish = (sheet: number, index: number) => sheets[sheet]!.querySelectorAll(".dish")[index]!;
+  const rioja = dish(0, 0);
+  const prices = rioja.querySelectorAll(".price-cell .price");
+  expect([...prices].map((price) => price.textContent)).toEqual(["€5.00", "€5.00", "€22.00"]);
+  expect(prices[0]!.parentElement!.querySelector("svg")?.getAttribute("aria-label")).toBe("Eggs");
+  expect(prices[1]!.parentElement!.querySelector("svg")?.getAttribute("aria-label")).toBe("Fish");
+  expect(rioja.textContent).toContain("€8.00");
+  expect(rioja.querySelector(".price-cell:last-child")?.textContent?.trim()).toBe("–");
+  const olives = dish(0, 1);
+  expect(olives.textContent).toMatch(/Olives[\s\S]*€5\.00/);
+  const ordinaryPrice = olives.querySelector(".price")!.getBoundingClientRect();
+  const oliveName = olives.querySelector("strong")!.getBoundingClientRect();
+  expect(Math.abs(ordinaryPrice.top - oliveName.top)).toBeLessThan(4);
+  expect(ordinaryPrice.left).toBeGreaterThan(oliveName.right);
+  expect(
+    [...dish(0, 1).querySelectorAll(".price-cell")].every((cell) => !cell.textContent?.trim()),
+  ).toBe(true);
+  expect(dish(0, 2).getBoundingClientRect().left).toBeCloseTo(rioja.getBoundingClientRect().left);
+  expect(sheets[2]!.textContent).toContain("Wine");
+  expect(sheets[2]!.textContent).not.toContain("Glass");
+  expect(doc.querySelectorAll("footer")).toHaveLength(1);
+  const key = sheets[3]!.querySelector("footer")!;
+  expect(key.getBoundingClientRect().width).toBeCloseTo(dish(3, 0).getBoundingClientRect().width);
+  expect(key.textContent).toContain("Soybeans");
+  const printed = await commands.printMenuPdf(`<!doctype html>${doc.documentElement.outerHTML}`);
+  expect(printed.map((sheet) => sheet.match(/Rioja|Olives|Verdejo|Cider/g))).toEqual([
+    ["Rioja", "Olives", "Verdejo"],
+    ["Cider"],
+    ["Verdejo"],
+    ["Cider"],
+  ]);
+  expect(printed[3]).toContain("Allergen key");
 });
 
 it.each([false, true])(
