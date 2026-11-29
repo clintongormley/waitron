@@ -94,3 +94,20 @@ it("the variable is ignored outside development mode, and an empty one counts as
   expect(devDrivesHost(true, { WAITRON_DEV_DRIVES_DIR: "" }, real)).toBe(real);
   expect(devDrivesHost(true, {}, real)).toBe(real);
 });
+
+it("a folder that does not exist answers that the drives are unavailable, as the real host does", async () => {
+  const { root } = await folder();
+  const missing = join(root, "not-there");
+  const drives = devDrivesHost(true, { WAITRON_DEV_DRIVES_DIR: missing }, realHost());
+  expect(await drives.requests.storageList({ source: "server" })).toEqual({
+    available: false,
+    reason: "missing",
+    detail: "ENOENT",
+  });
+  const app = new Hono();
+  mountSetup(app, { environment: "preproduction", drives }, () => {});
+  const listed = await app.request("/setup-api/recovery/drives", LIST, tls());
+  expect(await listed.json()).toEqual({
+    error: { code: "box_host.unavailable", params: { reason: "missing", detail: "ENOENT" } },
+  });
+});

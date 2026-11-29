@@ -18,7 +18,16 @@ export function devDrivesHost(
     root,
     requests: {
       storageList: async () => {
-        const entries = await readdir(root, { withFileTypes: true });
+        let entries;
+        try {
+          entries = await readdir(root, { withFileTypes: true });
+        } catch (error) {
+          return {
+            available: false,
+            reason: "missing",
+            detail: String((error as NodeJS.ErrnoException).code),
+          };
+        }
         const drives: StorageDrive[] = entries
           .filter((entry) => entry.isDirectory() && STORAGE_DRIVE_NAME.test(entry.name))
           .map((entry): StorageDrive => ({
