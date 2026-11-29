@@ -433,7 +433,8 @@ export class DepartmentSettings extends LitElement {
     });
   }
   protected override willUpdate() {
-    if (!this.offeredTabs.includes(this.tab)) this.tab = "details";
+    const offered = this.offeredTabs;
+    if (!offered.includes(this.tab)) this.tab = "details";
     const row = this.department;
     if (!row || !row.active) {
       this.scope?.dispose();
@@ -534,6 +535,7 @@ export class DepartmentSettings extends LitElement {
     if (this.scope && !this.busy) {
       const draft = copy(this.draft!),
         baseline = copy(this.baseline!);
+      const tablesHidden = !offered.includes("tables");
       for (const field of [
         "name",
         "tradingName",
@@ -554,7 +556,7 @@ export class DepartmentSettings extends LitElement {
             : field === "name" || field === "tradingName"
               ? draft[field].trim() === baseline[field].trim()
               : draft[field] === baseline[field];
-        if (untouched) {
+        if (untouched || (tablesHidden && fieldTab[field] === "tables")) {
           Object.assign(draft, { [field]: source[field] });
           Object.assign(baseline, { [field]: source[field] });
         }
