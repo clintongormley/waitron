@@ -838,10 +838,10 @@ export class TillModifierPicker extends LitElement {
     const [plain, withAmount] = adding
       ? (["action.add", "modifier.add_amount"] as const)
       : (["modifier.save", "modifier.save_amount"] as const);
-    const price = adding ? productTilePrice(this.product) : rowUnitPrice(this.product);
+    const price = adding ? productTilePrice(this.product) : rowUnitPrice(this.#selectedProduct);
     return renderDishOptionsPanel({
       open: this.active,
-      heading: adding ? productName(this.product) : lineProductName(this.product),
+      heading: adding ? productName(this.product) : lineProductName(this.#selectedProduct),
       subtitle: this.setMenuDish
         ? setMenuDishSubtitle(this.product)
         : this.setMenuRowPrice !== undefined

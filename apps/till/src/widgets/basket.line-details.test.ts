@@ -573,6 +573,7 @@ it("reopens an unsent line on its variant and saves a changed one into the line"
   expect(topLine(picker)).toEqual(["Staff soup (Cup)", formatMoney("5.00", currentLocale())]);
   await userEvent.click(sizeTile(picker, "v-bowl"));
   await picker.updateComplete;
+  expect(topLine(picker)).toEqual(["Staff soup (Bowl)", formatMoney("8.00", currentLocale())]);
   await userEvent.click(picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!);
   await el.updateComplete;
   expect(pickerOf(el)).toBeNull();

@@ -1463,8 +1463,10 @@ an 8 px gap, with no top bar or foot. On a phone that window is the screen width
 (`widgets/dish-details-window-styles.ts`, through `--wt-dialog-max-width` and the window's `body` part).
 The panel is a `wt-dialog full-screen` holding a `wt-full-screen-panel`. Its `wt-top-bar` sets
 `close-label` (“Close”), so the × sits at the start, with the dish's name as the heading and its
-menu price as the subtitle; an opened row is headed by its name as the order row writes it (“Staff
-soup (Cup)”) over its own price; a set menu's dish shows the folder's price instead (“Included” or
+menu price as the subtitle; an opened row is headed by the size now picked, named as the order row
+writes it (“Staff soup (Cup)”, then “Staff soup (Bowl)” once Bowl is tapped), over the price of one
+portion of that size, or, for a dish not sold by the unit, over the row's amount as saved and then
+the price per unit (“0.350 kg · €16.50/kg”); a set menu's dish shows the folder's price instead (“Included” or
 “+€5.00”). The groups follow one under another. Each is a `role="group"` named “Doneness, Choose
 one”, headed by its name (`lg`, bold) at the start and its rule (`sm`, muted) at the end, from
 `choiceRule` (`apps/till/src/state/choice-rule.ts`): Choose one for an options list, the sizes or an
