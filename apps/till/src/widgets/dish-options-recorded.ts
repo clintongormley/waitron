@@ -25,7 +25,9 @@ export const dishOptionsRecordedStyles = css`
   }
 
   /* Where a tile's name starts: the tiles' side padding, then the tile's own. */
-  .recorded-value {
+  .recorded-value,
+  .dish-facts.recorded .dish-facts-text,
+  .dish-facts.recorded .dish-facts-chips {
     padding-inline: calc(var(--wt-space-3) + var(--wt-space-4) - var(--wt-field-line-width));
     overflow-wrap: break-word;
   }
@@ -123,10 +125,12 @@ export function renderRecordedGroups(
 export function renderPanelNutrition(
   nutrition: LineNutrition | null | undefined,
   recordedWhenSent: boolean,
+  { recorded = false }: { recorded?: boolean } = {},
 ) {
+  const facts = recorded ? "dish-facts recorded" : "dish-facts";
   if (nutrition == null)
     return recordedWhenSent
-      ? html`<section class="dish-facts" data-line-nutrition>
+      ? html`<section class=${facts} data-line-nutrition>
           <p class="dish-facts-text">${t("allergens.sent_not_recorded")}</p>
         </section>`
       : nothing;
@@ -139,7 +143,7 @@ export function renderPanelNutrition(
     html`<p class="extra-allergens dish-facts-chips">
       ${names.map((name) => html`<span class="allergen-chip">${name}</span>`)}
     </p>`;
-  return html`<section class="dish-facts" data-line-nutrition>
+  return html`<section class=${facts} data-line-nutrition>
     ${
       allergens === null
         ? html`<p class="dish-facts-text">${t("product_info.not_reviewed")}</p>`

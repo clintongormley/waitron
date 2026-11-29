@@ -887,7 +887,11 @@ export class TillModifierPicker extends LitElement {
           : html`${this.#editsQuantity && !this.#stepsPortions ? this.#renderQuantityField() : nothing}
               ${this.#renderCourse()}<slot name="line-details"></slot>${this.#renderStale(stale)}
               ${this.#renderRetainedExtras()}`,
-      facts: adding ? undefined : renderPanelNutrition(this.nutrition, this.recordedWhenSent),
+      facts: adding
+        ? undefined
+        : renderPanelNutrition(this.nutrition, this.recordedWhenSent, {
+            recorded: this.readOnly,
+          }),
       beforeAdd: this.#stepsPortions
         ? renderPortionStepper({
             value: Number(this.editedQuantity),

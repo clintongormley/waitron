@@ -445,6 +445,11 @@ describe("a sent row's read-only panel", () => {
       expect.soft(box(name).left).toBeCloseTo(panelHeading, 0);
     for (const value of root.querySelectorAll(".recorded-value"))
       expect.soft(textRects(value)[0]!.left).toBeCloseTo(tileText, 0);
+    const answer = textRects(root.querySelector(".recorded-value")!)[0]!.left;
+    expect(box(root.querySelector("[data-line-nutrition] .allergen-chip")!).left).toBeCloseTo(
+      answer,
+      0,
+    );
     const bar = box(root.querySelector("wt-top-bar")!);
     const first = box(root.querySelector(".choice-heading-name")!);
     expect(first.top - bar.bottom).toBeCloseTo(12, 0);
@@ -478,6 +483,21 @@ describe("Contains in the panel", () => {
     expect(getComputedStyle(chips[0]!).borderRadius).toBe(getComputedStyle(tileChip).borderRadius);
     expect(box(chips[0]!).height).toBeCloseTo(box(tileChip).height, 0);
     expect(box(chips[0]!).left).toBeCloseTo(group, 0);
+  });
+
+  it("in a sent row's read-only panel, sets the not-reviewed line where the answers above it start", async () => {
+    const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+      ...opened({ allergens: null, dietaryDeclarations: [] }),
+      readOnly: true,
+    });
+    const root = el.shadowRoot!;
+    const line = [...root.querySelectorAll("[data-line-nutrition] p")].find(
+      (p) => p.textContent!.trim() === "Allergens not yet reviewed",
+    )!;
+    expect(textRects(line)[0]!.left).toBeCloseTo(
+      textRects(root.querySelector(".recorded-value")!)[0]!.left,
+      0,
+    );
   });
 
   it("drops the heading for a dish whose allergens are not reviewed, saying so on its own line at the groups' inset", async () => {
