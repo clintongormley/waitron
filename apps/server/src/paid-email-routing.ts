@@ -1,7 +1,11 @@
-import { withTransaction, type Database, type Transaction } from "@waitron/db";
+import type { Database, Transaction } from "@waitron/db";
 import type { KeyRing } from "@waitron/credentials";
 import type { CloudConnection } from "./cloud-client.js";
-import { hasSavedSmtp, resolveMailDeliveryIn } from "./email-delivery.js";
+import {
+  hasSavedSmtp,
+  resolveInvoiceEmailDelivery,
+  resolveMailDeliveryIn,
+} from "./email-delivery.js";
 import type { ServerConfig } from "./config.js";
 
 export function paidEmailRouting(
@@ -21,6 +25,8 @@ export function paidEmailRouting(
   return {
     paidRelayAllowed,
     invoiceEmailAvailableIn,
-    invoiceEmailAvailable: () => withTransaction(db, invoiceEmailAvailableIn),
+    invoiceEmailAvailable: async () =>
+      (await paidRelayAllowed(db)) ||
+      (await resolveInvoiceEmailDelivery(db, ring, config)).mode !== "unconfigured",
   };
 }

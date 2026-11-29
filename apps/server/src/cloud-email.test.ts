@@ -112,6 +112,7 @@ it("remembers paid consent from the paired grant across restart and clears it on
     expect(JSON.parse(await readFile(file, "utf8")).paidEmailRelayEnabled).toBe(true);
     const restarted = createCloudConnection(f.options);
     expect(await restarted.paidEmailRelayEnabled()).toBe(true);
+    expect(await restarted.emailRelayEnabled()).toBe(true);
     f.patch({ emailRelay: { version: 1, grant: authority } });
     await restarted.emailRelay();
     expect(await restarted.paidEmailRelayEnabled()).toBe(false);
@@ -124,9 +125,11 @@ it("remembers paid consent from the paired grant across restart and clears it on
 it("restores SMTP after a confirmed local pairing revoke", async () => {
   const f = await installationFixture(undefined, { emailConfiguration: true });
   try {
-    f.patch({ emailRelay: { version: 1, grant: grant() } });
+    f.patch({ emailRelay: { version: 1, grant: { ...grant(), paid: true } } });
     await f.client.emailRelay();
     await f.client.revoke(async () => {});
+    const saved = JSON.parse(await readFile(join(f.stateDir, "cloud/connection.json"), "utf8"));
+    expect(saved.paidEmailRelayEnabled).toBe(false);
     expect(await createCloudConnection(f.options).emailRelay()).toBeNull();
   } finally {
     await f.close();
@@ -185,10 +188,11 @@ it("reads fresh email authority over configuration and uses only explicit off fo
 it("keeps unpaired installations on SMTP and refuses a revoked paired relay", async () => {
   const f = await installationFixture(undefined, { emailConfiguration: true });
   try {
-    f.patch({ emailRelay: { version: 1, grant: grant() } });
+    f.patch({ emailRelay: { version: 1, grant: { ...grant(), paid: true } } });
     await f.client.emailRelay();
     f.revoke();
     await expect(f.client.emailRelay()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    expect(await f.client.paidEmailRelayEnabled()).toBe(false);
     const unpaired = createCloudConnection({ ...f.options, readVenueId: async () => null });
     expect(await unpaired.emailRelay()).toBeNull();
   } finally {

@@ -166,7 +166,7 @@ export function createCloudClientServices({
     },
     async paidEmailRelayEnabled() {
       const state = await staffEmailPairing();
-      return !state?.lifecycle?.revoked && state?.paidEmailRelayEnabled === true;
+      return state?.paidEmailRelayEnabled === true;
     },
     async staffEmailStatus() {
       const state = await staffEmailPairing();

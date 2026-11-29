@@ -56,7 +56,7 @@ export function rememberPaidEmailConfiguration(state: SavedCloudState, reply: un
     try {
       paid = readCloudEmailGrant(reply.emailRelay)?.paid === true;
     } catch {
-      // Older configuration replies can omit the relay grant.
+      paid = false;
     }
   }
   if (paid || state.paidEmailRelayEnabled !== undefined) state.paidEmailRelayEnabled = paid;
