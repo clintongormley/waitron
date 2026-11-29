@@ -740,7 +740,7 @@ describe("stream-settings-panel: once set up", () => {
       const { el } = await mount(stubApi({}, withStatus(status)));
       expect(text(el, "[data-test=stream-state]")).toBe(
         "reason" in status
-          ? "The bucket copy is stopped. The venue does not recognise this box. Open Diagnostics."
+          ? "The bucket copy is stopped. New changes are not reaching it. Sales continue. The box has no record linking it to this venue. Open Diagnostics."
           : t("stream.state.not_running"),
       );
       expect(q(el, "[data-test=stream-lag]")).toBeNull();
@@ -1135,12 +1135,12 @@ describe("stream-settings-panel: Start the copy again", () => {
   it.each([
     [
       "en-GB",
-      "The bucket copy is stopped. The box could not find or create the copy marker. Try Start the copy again in Backups. If it stops again, open Diagnostics.",
+      "The bucket copy is stopped. New changes are not reaching it. Sales continue. The box could not find or create the copy marker. Try Start the copy again in Backups. If it stops again, open Diagnostics.",
       "Start the copy again",
     ],
     [
       "es-ES",
-      "La copia en el bucket está detenida. El servidor no ha podido encontrar ni crear el marcador de la copia. Prueba Volver a iniciar la copia en Copias de seguridad. Si vuelve a detenerse, abre Diagnóstico.",
+      "La copia en el bucket está detenida. Los cambios nuevos no llegan al bucket. Las ventas continúan. El servidor no ha podido encontrar ni crear el marcador de la copia. Prueba Volver a iniciar la copia en Copias de seguridad. Si vuelve a detenerse, abre Diagnóstico.",
       "Volver a iniciar la copia",
     ],
   ])("explains the missing pointer and offers recovery in %s", async (locale, message, label) => {
@@ -1175,10 +1175,6 @@ describe("stream-settings-panel: Start the copy again", () => {
     [
       "the venue does not recognise this box",
       { state: "off", reason: "no_membership", stateSince: "x" },
-    ],
-    [
-      "the copy needs a backup key",
-      { state: "off", reason: "numbered_key_required", stateSince: "x" },
     ],
     [
       "the copy refused for an unknown reason",
@@ -1219,6 +1215,21 @@ describe("stream-settings-panel: Start the copy again", () => {
   ])("is offered when %s", async (_, status) => {
     const { el } = await mount(stubApi({}, withStatus(status)));
     expect(q(el, "[data-test=restart]")).not.toBeNull();
+  });
+
+  it("points to the Recovery pack when the copy needs a backup key", async () => {
+    const { el } = await mount(
+      stubApi(
+        {},
+        withStatus({
+          state: "off",
+          reason: "numbered_key_required",
+          stateSince: STREAMING.stateSince,
+        }),
+      ),
+    );
+    expect(text(el, "[data-test=stream-state]")).toContain("Change the backup key");
+    expect(q(el, "[data-test=restart]")).toBeNull();
   });
 
   it("is not offered while the Change bucket form is open", async () => {
@@ -1273,6 +1284,8 @@ describe("stream-settings-panel: Start the copy again", () => {
     await press(el, "restart");
     expect(text(el, "[data-test=refusal]")).toBe(codeMessage("backup.stream_held_by_another_box"));
     expect(text(el, "[data-test=refusal]")).toContain("copy marker");
+    expect(text(el, "[data-test=refusal]")).toContain("Save and turn on");
+    expect(text(el, "[data-test=refusal]")).toContain("until you know this is the box serving");
     expect(codeMessage("backup.stream_held_by_another_box")).not.toMatch(/support/i);
     expect(codeMessage("backup.stream_held_by_another_box")).toMatch(
       /If another box replaced this one, switch this box off\.$/,

@@ -22,8 +22,16 @@ const COPY_PROGRAM: Words = {
   es: "El servidor no ha podido ejecutar el programa de copia.",
 };
 const COPY_NO_MEMBERSHIP: Words = {
-  en: "The venue does not recognise this box. Open Diagnostics.",
-  es: "El local no reconoce este servidor. Abre Diagnóstico.",
+  en: "The box has no record linking it to this venue. Open Diagnostics.",
+  es: "Este servidor no tiene un registro que lo vincule a este local. Abre Diagnóstico.",
+};
+const COPY_RECOVERY_DATA: Words = {
+  en: "The box could not prepare the recovery data.",
+  es: "El servidor no ha podido preparar los datos de recuperación.",
+};
+const COPY_MARKER_MISSING: Words = {
+  en: "The box could not find or create the copy marker.",
+  es: "El servidor no ha podido encontrar ni crear el marcador de la copia.",
 };
 const COPY_RETRY_STANDBY: Words = {
   en: "This box tries again each time it starts: when the restaurant is not serving, open Box status and press Restart the box.",
@@ -230,8 +238,8 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.stream_stopped": {
-    en: "The bucket copy is stopped. {reason:bucket_copy_stop}",
-    es: "La copia en el bucket está detenida. {reason:bucket_copy_stop}",
+    en: "The bucket copy is stopped. New changes are not reaching it. Sales continue. {reason:bucket_copy_stop}",
+    es: "La copia en el bucket está detenida. Los cambios nuevos no llegan al bucket. Las ventas continúan. {reason:bucket_copy_stop}",
     variants: {
       numberedKeyRequired: {
         mode: "replace",
@@ -662,20 +670,26 @@ export const ALERT_WORDS: Readonly<
   },
   bucket_copy_stop: {
     words: {
-      supervisor_failed: COPY_FAILED,
-      start_failed: COPY_FAILED,
+      supervisor_failed: {
+        en: `The box stopped copying after an error. ${COPY_FAILED.en}`,
+        es: `El servidor ha dejado de copiar por un error. ${COPY_FAILED.es}`,
+      },
+      start_failed: {
+        en: `The box could not start the copy. ${COPY_FAILED.en}`,
+        es: `El servidor no ha podido iniciar la copia. ${COPY_FAILED.es}`,
+      },
       litestream_unavailable: {
         en: `${COPY_PROGRAM.en} Press Start the copy again in Backups. If it stops again, open Diagnostics.`,
         es: `${COPY_PROGRAM.es} Pulsa Volver a iniciar la copia en Copias de seguridad. Si vuelve a detenerse, abre Diagnóstico.`,
       },
       reseal_required: {
-        en: "The box could not prepare the recovery data. Press Start the copy again in Backups to check again.",
-        es: "El servidor no ha podido preparar los datos de recuperación. Pulsa Volver a iniciar la copia en Copias de seguridad para volver a comprobarlos.",
+        en: `${COPY_RECOVERY_DATA.en} Press Start the copy again in Backups to check again. If it stops again, open Diagnostics.`,
+        es: `${COPY_RECOVERY_DATA.es} Pulsa Volver a iniciar la copia en Copias de seguridad para volver a comprobarlos. Si vuelve a detenerse, abre Diagnóstico.`,
       },
       no_membership: COPY_NO_MEMBERSHIP,
       pointer_missing: {
-        en: "The box could not find or create the copy marker. Try Start the copy again in Backups. If it stops again, open Diagnostics.",
-        es: "El servidor no ha podido encontrar ni crear el marcador de la copia. Prueba Volver a iniciar la copia en Copias de seguridad. Si vuelve a detenerse, abre Diagnóstico.",
+        en: `${COPY_MARKER_MISSING.en} Try Start the copy again in Backups. If it stops again, open Diagnostics.`,
+        es: `${COPY_MARKER_MISSING.es} Prueba Volver a iniciar la copia en Copias de seguridad. Si vuelve a detenerse, abre Diagnóstico.`,
       },
     },
     otherwise: COPY_DIAGNOSTICS,
@@ -689,6 +703,14 @@ export const ALERT_WORDS: Readonly<
         es: `${COPY_PROGRAM.es} ${COPY_RETRY_STANDBY.es} Si vuelve a detenerse, abre Diagnóstico.`,
       },
       no_membership: COPY_NO_MEMBERSHIP,
+      reseal_required: {
+        en: `${COPY_RECOVERY_DATA.en} ${COPY_RETRY_STANDBY.en}`,
+        es: `${COPY_RECOVERY_DATA.es} ${COPY_RETRY_STANDBY.es}`,
+      },
+      pointer_missing: {
+        en: `${COPY_MARKER_MISSING.en} ${COPY_RETRY_STANDBY.en}`,
+        es: `${COPY_MARKER_MISSING.es} ${COPY_RETRY_STANDBY.es}`,
+      },
     },
     otherwise: COPY_DIAGNOSTICS,
   },

@@ -10,7 +10,7 @@ const RETRYABLE_STOPS = new Set([
 ]);
 
 export function canRetryStream(status: StreamStatusView): boolean {
-  if (!("reason" in status) || status.reason === null || status.toSpare === true) return false;
+  if (!("reason" in status) || status.reason === null) return false;
   return status.state === "refused"
     ? status.reason === "pointer_missing"
     : status.state === "off" && RETRYABLE_STOPS.has(status.reason);

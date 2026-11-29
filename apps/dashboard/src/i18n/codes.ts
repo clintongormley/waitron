@@ -1399,8 +1399,8 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
     es: "El servidor todavía está aplicando un cambio anterior. Espera un momento y vuelve a intentarlo.",
   },
   "backup.stream_held_by_another_box": {
-    en: "The copy marker changed or records a newer claim. Open Box status to see why the box refused to restart the copy. If another box replaced this one, switch this box off.",
-    es: "El marcador de la copia ha cambiado o registra una reclamación más reciente. Abre Estado del servidor para ver por qué se ha rechazado el reinicio de la copia. Si otro servidor sustituyó a este, apaga este servidor.",
+    en: "The copy marker changed or records a newer claim. If it changed unexpectedly, Save and turn on or Restart the box can start the copy again. Leave both alone until you know this is the box serving the venue. If another box replaced this one, switch this box off.",
+    es: "El marcador de la copia ha cambiado o registra un intento más reciente. Si cambió sin esperarlo, Guardar y activar o Reiniciar el servidor puede volver a iniciar la copia. Evita ambas opciones hasta saber que este servidor atiende al local. Si otro servidor sustituyó a este, apaga este servidor.",
   },
   "backup.spare_stream_active": {
     en: "This venue has a spare box, listed on the Servers page, that receives the venue's copy or is about to, and a venue copies its data to one place at a time. Nothing was saved. To save the bucket here, choose Remove from venue on its row on the Servers page, then save again.",

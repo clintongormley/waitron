@@ -208,13 +208,10 @@ el bucket sin guardar ajustes; **Guardar y activar** también comprueba que un a
 guardados como estaban. Este formulario no puede diagnosticar un fallo de configuración del propio
 servidor. Conserva las claves de cifrado de copias y las copias existentes si el rechazo persiste.
 
-Si el servidor indica que la copia en el bucket no está en marcha, abre **Copias de seguridad** y pulsa
-**Volver a iniciar la copia**, que la inicia con los ajustes que ya tiene. Si se vuelve a detener,
-elige **Cambiar de bucket** y pulsa **Probar** para comprobar el bucket.
+Si la copia se detiene o se rechaza, abre [Copias de seguridad](backups.md#bucket-copy) para
+ver el motivo y qué puedes hacer.
 
-Si la copia en el bucket indica que otro servidor está escribiendo la copia de este local en el
-mismo bucket y ese servidor sustituyó a este, apaga este servidor: nunca deben vender dos servidores
-para un mismo local.
+Si otro servidor sustituyó a este, mantén apagado este servidor.
 
 ## Crea las nuevas series de facturas {#series}
 

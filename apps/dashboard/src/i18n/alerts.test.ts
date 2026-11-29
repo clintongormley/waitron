@@ -461,8 +461,8 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
     [
       "backup.stream_stopped",
       "no_membership",
-      "does not recognise this box",
-      "no reconoce este servidor",
+      "no record linking it to this venue",
+      "no tiene un registro que lo vincule a este local",
     ],
     [
       "backup.stream_stopped",
@@ -478,7 +478,11 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
 
   it.each([
     ["litestream_unavailable", "copy program", "programa de copia"],
-    ["no_membership", "does not recognise this box", "no reconoce este servidor"],
+    [
+      "no_membership",
+      "no record linking it to this venue",
+      "no tiene un registro que lo vincule a este local",
+    ],
   ])("names %s when copying to a standby box", (reason, en, es) => {
     const params = { reason, toSpare: true };
     const english = alertMessage("backup.stream_stopped", params, "en");
@@ -486,6 +490,56 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
     expect(english).toContain(en);
     expect(spanish).toContain(es);
     for (const message of [english, spanish]) expect(message).not.toMatch(/bucket|internet/i);
+  });
+
+  it.each([
+    [
+      "en",
+      "New changes are not reaching it. Sales continue.",
+      "If it stops again, open Diagnostics.",
+    ],
+    [
+      "es",
+      "Los cambios nuevos no llegan al bucket. Las ventas continúan.",
+      "Si vuelve a detenerse, abre Diagnóstico.",
+    ],
+  ])(
+    "warns what a stopped bucket copy leaves out and gives %s readers a next step after a failed retry",
+    (lang, consequence, nextStep) => {
+      const message = alertMessage("backup.stream_stopped", { reason: "reseal_required" }, lang);
+      expect(message).toContain(consequence);
+      expect(message).toContain(nextStep);
+    },
+  );
+
+  it.each([
+    ["start_failed", "could not start the copy", "no ha podido iniciar la copia"],
+    ["supervisor_failed", "stopped copying after an error", "ha dejado de copiar por un error"],
+  ])("distinguishes %s from a different stop with the same next step", (reason, en, es) => {
+    expect(alertMessage("backup.stream_stopped", { reason }, "en")).toContain(en);
+    expect(alertMessage("backup.stream_stopped", { reason }, "es")).toContain(es);
+  });
+
+  it.each([
+    ["reseal_required", "recovery data", "datos de recuperación"],
+    ["pointer_missing", "find or create the copy marker", "encontrar ni crear el marcador"],
+  ])("explains %s and how to retry a stopped standby copy", (reason, en, es) => {
+    const params = { reason, toSpare: true };
+    const english = alertMessage("backup.stream_stopped", params, "en");
+    const spanish = alertMessage("backup.stream_stopped", params, "es");
+    expect(english).toContain(en);
+    expect(spanish).toContain(es);
+    expect(english).toContain("Restart the box");
+    expect(spanish).toContain("Reiniciar el servidor");
+  });
+
+  it.each([
+    ["pointer_changed", "Leave it alone until you know", "Evita esa opción hasta saber"],
+    ["pointer_newer_term", "even after a restart", "incluso tras reiniciar"],
+  ])("gives the matching standby restart advice for %s", (reason, en, es) => {
+    const params = { reason, toSpare: true };
+    expect(alertMessage("backup.stream_refused", params, "en")).toContain(en);
+    expect(alertMessage("backup.stream_refused", params, "es")).toContain(es);
   });
 
   it("keeps the bucket wording when the copy goes to a bucket", () => {
