@@ -15,7 +15,11 @@ import {
 } from "@waitron/shared";
 import { codeMessage } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
-import { deliveryWords, invoicePrintDestination } from "./ticket-delivery.js";
+import {
+  deliversAsFullInvoice,
+  deliveryWords,
+  invoicePrintDestination,
+} from "./ticket-delivery.js";
 import { tillTicketViewStyles } from "./till-ticket-view-styles.js";
 import { qrSvg } from "../qr.js";
 import "../widgets/invoice-email-dialog.js";
@@ -224,7 +228,7 @@ export class TillTicketView extends LitElement {
   }
 
   protected receiptDesignation(): "original" | "duplicate" | null {
-    if (this.result.invoiceType !== "F1") {
+    if (!deliversAsFullInvoice(this.result)) {
       const attempt = this.deliveries?.current?.status;
       if (attempt === "queued" || attempt === "sending") return null;
       if (this.deliveries?.originalCompleted) return "duplicate";
@@ -275,7 +279,7 @@ export class TillTicketView extends LitElement {
           this.documentPrinterOpen = !this.documentPrinterOpen;
           if (this.documentPrinterOpen) {
             this.printDocument = null;
-            if (this.result.invoiceType !== "F1") this.#documentChoice("receipt");
+            if (!deliversAsFullInvoice(this.result)) this.#documentChoice("receipt");
           } else this.#leaveDocumentChoice();
         }}
         >${t("document.print")}</wt-button
@@ -296,7 +300,7 @@ export class TillTicketView extends LitElement {
                             >`
                           : nothing
                       }
-                      ${this.result.invoiceType === "F1" ? html`<wt-button data-test="document-invoice" variant="secondary" @click=${() => this.#documentChoice("invoice")}>${t("document.invoice")}</wt-button>` : nothing}
+                      ${deliversAsFullInvoice(this.result) ? html`<wt-button data-test="document-invoice" variant="secondary" @click=${() => this.#documentChoice("invoice")}>${t("document.invoice")}</wt-button>` : nothing}
                     `
                   : html`
                       ${receipt || !this.#showBillA4Printer ? this.renderInvoicePrinter() : nothing}
@@ -324,7 +328,7 @@ export class TillTicketView extends LitElement {
                 data-test="document-back"
                 variant="secondary"
                 @click=${() => {
-                  if (this.printDocument === null || this.result.invoiceType !== "F1")
+                  if (this.printDocument === null || !deliversAsFullInvoice(this.result))
                     this.documentPrinterOpen = false;
                   this.#leaveDocumentChoice();
                 }}
@@ -365,7 +369,7 @@ export class TillTicketView extends LitElement {
       ${
         designation === "duplicate"
           ? codeMessage("receipt.no_printer")
-          : this.result.invoiceType === "F1"
+          : deliversAsFullInvoice(this.result)
             ? codeMessage("invoice_delivery.receipt_unavailable")
             : t("document.no_receipt_printer")
       }
@@ -635,7 +639,7 @@ export class TillTicketView extends LitElement {
   }
 
   protected lastInvoiceEmailAttempt(): InvoiceDeliveryAttempt | undefined {
-    if (this.result.invoiceType !== "F1" || !this.canPrintReceipt) return undefined;
+    if (!deliversAsFullInvoice(this.result) || !this.canPrintReceipt) return undefined;
     return this.deliveries?.history.find((attempt) => attempt.medium === "email");
   }
 
@@ -823,11 +827,11 @@ export class TillTicketView extends LitElement {
         this.deliveryRefusal !== undefined);
     const closingPrints =
       notQueued && !this.originalReceiptReadFailed && this.closingQueuesOriginal();
-    if (closingPrints && this.result.invoiceType !== "F1") return this.renderDelivery();
+    if (closingPrints && !deliversAsFullInvoice(this.result)) return this.renderDelivery();
     return html`
       ${
-        (this.result.invoiceType === "F1" && (!this.historical || this.historicalDelivery)) ||
-        (this.result.invoiceType !== "F1" &&
+        (deliversAsFullInvoice(this.result) && (!this.historical || this.historicalDelivery)) ||
+        (!deliversAsFullInvoice(this.result) &&
           (includeRetry || this.historicalDelivery) &&
           (this.deliveries != null ||
             this.deliveriesReadFailed ||
@@ -839,7 +843,7 @@ export class TillTicketView extends LitElement {
               ?data-warning=${warning}
             >
               ${
-                this.result.invoiceType === "F1"
+                deliversAsFullInvoice(this.result)
                   ? html`<p role="status">
                       <strong
                         >${t(this.#handoverConfirmed ? "invoice.handover_confirmed" : delivered ? "invoice.delivered" : uncertain ? "invoice.may_not_be_delivered" : "invoice.not_delivered")}</strong
@@ -862,7 +866,7 @@ export class TillTicketView extends LitElement {
               }
               ${this.renderDelivery()}
               ${
-                this.result.invoiceType === "F1" &&
+                deliversAsFullInvoice(this.result) &&
                 this.originalReceiptPrint?.status === "done" &&
                 !this.originalReceiptPrint.handover
                   ? html`<wt-button
@@ -978,7 +982,7 @@ export class TillTicketView extends LitElement {
                     >${t("action.reprint")}</wt-button
                   >`
                 : (
-                      r.invoiceType === "F1"
+                      deliversAsFullInvoice(r)
                         ? // The server refuses a receipt original beside an active or completed delivery.
                           notQueued &&
                           !this.deliveries?.originalCompleted &&
@@ -994,9 +998,9 @@ export class TillTicketView extends LitElement {
                       ?disabled=${receiptBusy}
                       @click=${() => this.#printReceipt()}
                     >
-                      ${t(r.invoiceType === "F1" ? "invoice.print_original" : "action.print_receipt")}
+                      ${t(deliversAsFullInvoice(r) ? "invoice.print_original" : "action.print_receipt")}
                     </wt-button>`
-                  : r.invoiceType === "F1" &&
+                  : deliversAsFullInvoice(r) &&
                       this.originalReceiptPrint?.status === "failed" &&
                       this.originalReceiptPrint.canRetry &&
                       !this.originalReceiptPrint.printerWithdrawn &&
@@ -1009,7 +1013,7 @@ export class TillTicketView extends LitElement {
                         @click=${() => this.dispatchEvent(new CustomEvent("retry-receipt", { bubbles: true, composed: true }))}
                         >${t("invoice.retry_original")}</wt-button
                       >`
-                    : r.invoiceType !== "F1" || this.originalReceiptPrint?.status === "done"
+                    : !deliversAsFullInvoice(r) || this.originalReceiptPrint?.status === "done"
                       ? html`<wt-button
                           class="reprint"
                           variant="secondary"

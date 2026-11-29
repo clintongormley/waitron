@@ -1473,6 +1473,29 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
       expect(label(el, "email-invoice")).toBe("Enviar a otra dirección");
     });
 
+    it.each([
+      ["R1", true],
+      ["R5", false],
+    ] as const)(
+      "a past %s from Find a bill takes a full invoice's delivery: %s",
+      async (invoiceType, delivered) => {
+        const { el } = await mountF1(
+          {
+            historical: true,
+            historicalDelivery: true,
+            invoicePrintersEnabled: true,
+            deliveries: statusOf(null, { email: emailOffer, print: a4Offer }),
+          },
+          { invoiceType, invoiceNumber: "R/1" },
+        );
+        const title = button(el, "original-delivery")?.querySelector("strong")?.textContent?.trim();
+        expect(title).toBe(delivered ? "Full invoice not delivered" : undefined);
+        if (delivered) expect(label(el, "email-invoice")).toBe("Send by email");
+        await userEvent.click(button(el, "document-print-toggle")!);
+        expect(button(el, "document-invoice") !== null).toBe(delivered);
+      },
+    );
+
     describe("an earlier attempt that was delivered after all", () => {
       const FACT = "A delivery attempt succeeded after all.";
       const CHECK = "Check before trying again: it may already have been delivered.";

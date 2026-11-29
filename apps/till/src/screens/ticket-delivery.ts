@@ -16,6 +16,11 @@ export function invoiceDeliveryRefusalOf(error: unknown) {
   return typeof code !== "string" ? {} : typeof field === "string" ? { code, field } : { code };
 }
 
+/** The till's copy of `deliversAsFullInvoice` in `@waitron/orders-sales`: an F1 or an R1. */
+export function deliversAsFullInvoice(result: Pick<TillSaleResult, "invoiceType"> | undefined) {
+  return result?.invoiceType === "F1" || result?.invoiceType === "R1";
+}
+
 export type TicketDeliveryTarget = { id: string; transaction: boolean };
 
 export function ticketDeliveryTarget(
@@ -27,7 +32,7 @@ export function ticketDeliveryTarget(
   if (
     historical?.kind === "invoice" &&
     historical.workingOrderId === null &&
-    result?.invoiceType === "F1"
+    deliversAsFullInvoice(result)
   )
     return { id: historical.saleId, transaction: true };
   return orderId === undefined ? undefined : { id: orderId, transaction: false };
