@@ -144,8 +144,9 @@ export const dishOptionsPanelStyles = [
 ];
 
 /** The note field holds one line, which would join a saved note's lines; a saved note is kept
- * whole until staff type into it. */
-export const noteOnOneLine = (note: string) => note.replace(/\s*[\r\n]+\s*/g, " / ");
+ * whole until staff type into it. A single "/" never makes the note longer than the server's limit
+ * allowed it to be saved. */
+export const noteOnOneLine = (note: string) => note.replace(/\s*[\r\n]+\s*/g, "/");
 
 /** The note's `maxlength` matches the server's 200-character note limit. */
 export function renderDishOptionsPanel(props: DishOptionsPanelProps) {
