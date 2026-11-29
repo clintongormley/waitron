@@ -508,6 +508,44 @@ describe("a second give-back on the same invoice shows the way the previous corr
     },
   );
 
+  it("shows the printer the corrective filed last went on, though the box's clock moved back before it was filed", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: "old@example.com" });
+    const reading = venue.clock.now();
+    const clock = vi.spyOn(venue.clock, "now");
+    onTestFinished(() => clock.mockRestore());
+    clock.mockReturnValue({ ...reading, instant: new Date(reading.instant.getTime() + 120_000) });
+    const first = await give(
+      saleId,
+      await pressBody(saleId, {
+        correctiveDelivery: { medium: "print", printerId: receiptPrinterId() },
+      }),
+    );
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    clock.mockReturnValue(reading);
+    const second = await give(
+      saleId,
+      await pressBody(saleId, {
+        correctiveDelivery: { medium: "print", printerId: officeId },
+      }),
+    );
+    expect(second.status, JSON.stringify(second.json)).toBe(200);
+    const issuedAt = async (answer: { json: Record<string, unknown> }) =>
+      (
+        await venue.db
+          .select({ issuedAt: sales.issuedAt })
+          .from(sales)
+          .where(eq(sales.id, await filedR1(answer)))
+      )[0]!.issuedAt;
+    expect((await issuedAt(second)) < (await issuedAt(first))).toBe(true);
+    const shown = await preview(saleId, ask("goodwill", "10.00"));
+    expect((shown.json.corrective as { default: unknown }).default).toEqual({
+      medium: "a4",
+      printerId: officeId,
+      printerName: "Office",
+    });
+  });
+
   it.each([
     {
       till: "that A4 printer when it is this till's own",

@@ -1,5 +1,5 @@
 import "./errors.js";
-import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { correctionTargetFor, formatInvoiceNumber } from "@waitron/core";
 import {
   devices,
@@ -74,7 +74,8 @@ async function readPreviousCorrectiveWay(
         eq(invoiceSeries.purpose, "full_corrective"),
       ),
     )
-    .orderBy(desc(sales.issuedAt), desc(sales.invoiceNumber));
+    // Filing order, which neither the box's clock nor a change of invoice series reorders.
+    .orderBy(desc(sql`${sales}.rowid`));
   if (correctives.length === 0) return null;
   const went = await readOriginalWays(
     tx,
