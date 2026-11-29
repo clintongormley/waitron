@@ -1,15 +1,48 @@
 # A1649 slice 2. Extras and Options pages
 
-**PLAN FOR APPROVAL.** The owner said “go” to the design and queue on 2026-11-28 in `waitron-34`. The watcher set this slice’s scope on 2026-11-29 at 04:47. Use the [approved design](../specs/2026-11-28-extras-and-options-pages.md). Start from `main` after slice 1 lands and the watcher clears this plan. Read the landed slice 1 plan for the reused editors.
+The owner said “go” to the design and queue on 2026-11-28 in `waitron-34`. The watcher set
+this slice’s scope on 2026-11-29 at 04:47. Build from main after slice 1 lands and the watcher
+clears this plan. [Design](../specs/2026-11-28-extras-and-options-pages.md).
 
-Managers can open **Extras** and **Options** directly under Products and menus, read when to use each, and follow the link to the other. The tabs and `/modifiers` go. The product editor reads **Extras and options** and the English till reads **Choices**. The first slice supplies the phone cards, price markers, inline option entry and sort controls. The previously cleared Delete and Disable work follows separately. Keep A1649 open in `docs/backlog.md` and retire the 310 px Spanish Options tab issue and its bundle there and in `docs/backlog/menu.md`.
+Managers open **Extras** and **Options** under Products and menus. Each page explains when to use
+it and links to the other. The tabs and `/modifiers` go. The product editor says **Extras and
+options** and the English till says **Choices**. Slice 1 supplies the phone cards, marked prices,
+inline Add, **Done**, the single edit stop per row, **No limit**, the list-level message and the
+sort controls. Delete, Disable and the compact **Used by** window with **Edit list** follow
+separately. Leave A1649 open in `docs/backlog.md` for that work and remove the Spanish tab issue and
+its **Tabs selected visible** bundle from `docs/backlog.md` and `docs/backlog/menu.md`.
 
-Write each new behavior assertion first, watch it fail for the expected reason, then make it pass.
+1. **Pages and navigation.** In `apps/dashboard/src/`, update `dashboard-app.ts`,
+   `navigation.ts` and `nav-destinations.ts`. Mount independent instances of
+   `screens/modifiers-screen.ts` at `/extras` and `/options` with `menu.manage` and ordinary page
+   search. Reuse the Units header and the exact bilingual §3.1 paragraphs. Follow
+   `screens/floor-plan-editor.ts` for real links with guarded ordinary clicks. Use `help-guide.ts`
+   to link the help-mode tooltip to `modifiers#kinds`. Keep view keys and loading, empty and retry
+   states. Read each page’s own lists and content languages, plus products for Extras. Use
+   `encodePathSegment` for the new `/{extras,options}/list/<id>` addresses and the list and option-label
+   links in `widgets/content-translations-window.ts`.
 
-1. **Pages and navigation.** In `apps/dashboard/src/`, update `dashboard-app.ts`, `navigation.ts` and `nav-destinations.ts`. Give `/extras` and `/options` independent instances of `screens/modifiers-screen.ts`, keep `menu.manage` on both, and use normal sidebar page search. Reuse the Units header (`screens/units-screen.ts`) with the title and Add on one row. Put the exact §3.1 paragraph below it, including the underlined link to **Options** or **Opciones** from Extras and **Extras** from Options. Follow `screens/floor-plan-editor.ts` with real links, the dashboard guard for ordinary clicks, and native behavior for modified clicks. Link help-mode tooltips to `modifiers#kinds` through `help-guide.ts`. Keep both saved table view keys and the loading, empty and retry states. Read only the page’s list kind and content languages, plus products for Extras. Use `encodePathSegment` for `/extras/list/<id>` and `/options/list/<id>`, including list and option-label owner links from `widgets/content-translations-window.ts`.
+2. **Route and page checks.** Write each new assertion first and see it fail before the fix.
+   In `dashboard-app.test.ts`, check sidebar and search destinations, direct-route permission and
+   links. Update the existing history and editor assertions in `screens/modifiers-screen.test.ts`
+   and the fixtures in `screens/modifiers-screen.a11y.test.ts`. Check that Options skips Extras and
+   products, and replace the old tab-width matrix with a 310 px Spanish Options header check.
+   Reuse `navigation.test.ts`, `screens/modifier-owners.unsaved.test.ts` and both
+   `widgets/content-translations-dialog{,.fixes}.test.ts` files for path, draft and owner links.
 
-2. **Behavior checks.** Paths here are under `apps/dashboard/src/`. Use `dashboard-app.test.ts` for sidebar order, search, direct-route permission and ordinary and modified clicks. Test browser Back with a changed editor open. Keep retains the draft and address, and Discard leaves. Use `navigation.test.ts` for encoded paths and `widgets/content-translations-dialog.fixes.test.ts` for owner links. In `screens/modifiers-screen.test.ts`, cover per-kind reads and saved views, Add, edit, save and retry, and retain Used by and Delete checks. Adapt its 310/390 px cases to both page headers and links in EN and ES. Keep `screens/modifier-owners.unsaved.test.ts` for drafts and run `widgets/extra-list-form.test.ts` for the reused editor. Open it from `/extras` at 390 px and verify that whole and measured extras make two-line cards with aligned prices and no sideways editor scroll.
+3. **Wording and guides.** Apply §4 in dashboard `i18n/strings.ts` and check the Product editor,
+   Products list and Menus Structure filter in their existing suites. The two source cases in
+   `widgets/menu-preview-changes.ts` describe extras. Update their labels and
+   `widgets/menu-preview.test.ts`. Update `modifier.edit` in till `i18n/strings.ts` and check
+   `widgets/basket.test.ts`. Use **Personalizar** in the Spanish candidate for the pictures and
+   apply the owner’s recorded choice before landing. Update setup `i18n/strings/restore.ts` and its
+   configuration preview test. Update `apps/server/src/i18n/guide-pages.ts`, the EN and ES
+   `modifiers`, `products` and `content-and-images` guides, the matching prose in
+   `docs/developers/{modifiers,products,design-system}.md` and current wording in
+   `docs/backlog/till.md`. Keep guide anchors and run the guide title, content and link checks.
 
-3. **Wording and guides.** Apply §4 in `apps/dashboard/src/i18n/strings.ts` for page states, product group, chooser, filters and permission help. Check the group and filters in `apps/dashboard/src/widgets/{product-editor,product-list}.test.ts`. Both source cases in `apps/dashboard/src/widgets/menu-preview-changes.ts` (portion and maximum quantity) read **changed in Extras** / **cambio en Extras**. Assert both in `apps/dashboard/src/widgets/menu-preview.test.ts`. In `apps/till/src/i18n/strings.ts`, use **Choices** for `modifier.edit`, the control in `apps/till/src/widgets/basket.ts`. Check it in `apps/till/src/widgets/basket.test.ts`. `line.options.button` labels the separate action in `apps/till/src/widgets/draft-row-open.ts`. Update the restore copy in `apps/setup/src/i18n/strings/restore.ts` and assert it in `apps/setup/src/screens/configuration-preview-screen.test.ts`. Update guide titles in `apps/server/src/i18n/guide-pages.ts`, both languages in `apps/server/src/guide/{en,es}/{modifiers,products,content-and-images}.md`, and current prose in `docs/developers/{modifiers,products,design-system}.md` and `docs/backlog/till.md`. Keep guide anchors and check titles, content and links in `apps/server/src/i18n/guide-pages.test.ts`, `apps/server/src/guide-content.test.ts` and `scripts/guide-links.test.ts`.
-
-Estimate 200 code and 250 test lines changed. Allow up to three hours from build start to PR, including focused suites, scoped typechecks and `finish-branch` review. Run CI on the PR head while Lane P compares desktop and phone pictures in both languages and themes with the approved frames. Keep pictures outside Git. Send the proposed Spanish **Personalizar** with the till pictures for the owner’s decision. Land once required checks pass on the current head and the owner gives the screenshot OK.
+Estimate 200 added product lines and 225 added test lines, excluding guides and docs. Allow up to
+three hours to the PR, including focused checks and finish-branch review. Capture both pages and
+the reused phone cards in EN and ES, light and dark, at phone and desktop widths. Send the till
+pictures and proposed Spanish wording through the watcher with Lane P’s comparison. Land after
+the current-head checks pass and the owner gives the screenshot OK.
