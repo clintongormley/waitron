@@ -696,14 +696,18 @@ export function rowPortions(
   });
 }
 /**
- * What every dish of one Sent row must share, as the server checks it: product, offer, note,
- * options answer and extras, by value, so neither key order nor list order tells them apart.
+ * What every dish of one Sent row must share, as the server checks it: product, offer, note, a
+ * custom item's name and price before any comp, options answer and extras, by value, so neither
+ * key order nor list order tells them apart.
  */
 function sameDishKey(dish: EditableParent): string {
   return canonicalJson({
     productId: dish.productId ?? null,
     menuItemId: dish.menuItemId ?? null,
     note: dish.note,
+    ...(dish.custom
+      ? { name: dish.name, unitPriceGross: dish.listUnitPriceGross ?? dish.unitPriceGross }
+      : {}),
     options: dish.optionSnapshots.map(canonicalJson).sort(),
     extras: dish.children
       .map((child) =>

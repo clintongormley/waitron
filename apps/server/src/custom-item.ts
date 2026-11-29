@@ -15,6 +15,7 @@ import {
   centsToDecimal,
   decimal,
   decimalToCents,
+  type Decimal,
   isUuid,
   stringToThousandths,
   type Dining,
@@ -84,6 +85,25 @@ export function isCustomLine<L extends object>(line: L | CustomOrderLine): line 
   return Object.hasOwn(line, "custom");
 }
 
+/**
+ * Marks units added to a stored custom line: priced at its stored product, name and price, and
+ * needing no confirmation, since nothing about it is new. A symbol, so no JSON body can set it.
+ */
+export const STORED_CUSTOM = Symbol("storedCustom");
+
+export interface StoredCustomRise {
+  [STORED_CUSTOM]: { productId: string; name: string; unitPriceGross: Decimal };
+  quantity: string;
+  makeAt: string | null;
+  note: string | null;
+}
+
+export function isStoredCustomRise(line: object): line is StoredCustomRise {
+  return Object.hasOwn(line, STORED_CUSTOM);
+}
+
+const pricedAsCustom = (line: object): boolean => isCustomLine(line) || isStoredCustomRise(line);
+
 /** A stored custom line sent back on a save: only what the till may change on it. */
 export interface StoredCustomOrderLine {
   workingOrderLineId: string;
@@ -115,6 +135,8 @@ interface ScreenedLine {
   makeAt: string | null;
   note: string | null;
   takeawayRateBp: number | null;
+  /** A stored line's own hidden product. */
+  productId?: string;
 }
 
 function screenCustomLine(line: Record<string | symbol, unknown>, dining: Dining): ScreenedLine {
@@ -162,7 +184,7 @@ function screenCustomLine(line: Record<string | symbol, unknown>, dining: Dining
  */
 export async function priceCustomBasket<L extends object>(
   tx: Transaction,
-  basket: readonly (L | CustomOrderLine)[],
+  basket: readonly (L | CustomOrderLine | StoredCustomRise)[],
   customItems: CustomItems | undefined,
   zone: {
     workingOrderId: string;
@@ -173,15 +195,33 @@ export async function priceCustomBasket<L extends object>(
   },
   priceMenu: (menuLines: L[]) => Promise<Priced>,
 ): Promise<Priced | undefined> {
-  if (!basket.some(isCustomLine)) return undefined;
-  if (customItems === undefined) throw invalid("lines");
-  const screened = basket.map((line) =>
-    isCustomLine(line)
-      ? screenCustomLine(line as unknown as Record<string | symbol, unknown>, customItems.dining)
-      : undefined,
-  );
+  if (!basket.some(pricedAsCustom)) return undefined;
+  const fresh = basket.some(isCustomLine);
+  if (fresh && customItems === undefined) throw invalid("lines");
+  const screened = basket.map((line): ScreenedLine | undefined => {
+    if (isCustomLine(line))
+      return screenCustomLine(
+        line as unknown as Record<string | symbol, unknown>,
+        customItems!.dining,
+      );
+    if (!isStoredCustomRise(line)) return undefined;
+    const stored = line[STORED_CUSTOM];
+    return {
+      name: stored.name,
+      cents: decimalToCents(stored.unitPriceGross),
+      quantity: String(stringToThousandths(line.quantity) / 1000),
+      makeAt: line.makeAt,
+      note: line.note,
+      takeawayRateBp: null,
+      productId: stored.productId,
+    };
+  });
   const named = [
-    ...new Set(screened.flatMap((line) => (line?.makeAt == null ? [] : [line.makeAt]))),
+    ...new Set(
+      screened.flatMap((line) =>
+        line?.makeAt == null || line.productId !== undefined ? [] : [line.makeAt],
+      ),
+    ),
   ];
   if (named.length > 0) {
     // Any station that exists is kept, active or not: an inactive one routes the line normally.
@@ -195,14 +235,16 @@ export async function priceCustomBasket<L extends object>(
     throw new AppError("order.service_context_missing", { workingOrderId: zone.workingOrderId });
   const context = await VENUE_SERVICE.resolveZoneContext(tx, zone.zoneId);
   // A new custom item is the Counter's alone, whoever asks (plan Decision 7).
-  if (context.serviceMode === "table_tab") throw invalid("lines");
-  const authorizedBy = await customItems.confirmation.confirm(tx);
+  if (fresh && context.serviceMode === "table_tab") throw invalid("lines");
+  const authorizedBy = fresh ? await customItems!.confirmation.confirm(tx) : null;
   const productOf = new Map<number | null, string>();
   for (const line of screened) {
-    if (line === undefined || productOf.has(line.takeawayRateBp)) continue;
+    if (line === undefined || line.productId !== undefined || productOf.has(line.takeawayRateBp))
+      continue;
     productOf.set(line.takeawayRateBp, await customItemProduct(tx, line.takeawayRateBp));
   }
-  const menuLines = basket.filter((line): line is L => !isCustomLine(line));
+  const productIdOf = (line: ScreenedLine) => line.productId ?? productOf.get(line.takeawayRateBp)!;
+  const menuLines = basket.filter((line): line is L => !pricedAsCustom(line));
   if (menuLines.length === 0 && zone.periodCheck === "added")
     await VENUE_SERVICE.assertZoneTakesNewOrders(
       tx,
@@ -213,7 +255,7 @@ export async function priceCustomBasket<L extends object>(
   const menu = await priceMenu(menuLines);
   const customs = screened.flatMap((line) => (line === undefined ? [] : [line]));
   const invoiceLocales = await readInvoiceLocales(tx);
-  const classification = await loadClassification(tx, [...new Set(productOf.values())]);
+  const classification = await loadClassification(tx, [...new Set(customs.map(productIdOf))]);
   const gross = grossBasketWithOptions(
     customs.map((line) => ({
       product: {
@@ -230,7 +272,7 @@ export async function priceCustomBasket<L extends object>(
   ).lines.map((line) => ({ ...line, unitName: null, unitPrecision: 0 }));
   const parts = customs.map((line, index) => {
     const id = newId();
-    const productId = productOf.get(line.takeawayRateBp)!;
+    const productId = productIdOf(line);
     const lineClassification = classifyLine(classification, productId);
     return {
       gross: gross[index]!,
@@ -266,15 +308,21 @@ export async function priceCustomBasket<L extends object>(
       context: { workingOrderLineId: id, menuItemId: "", custom: true as const },
     };
   });
+  // Only a new custom line is recorded as added: a stored one's units were approved with it.
+  const added = parts.filter((_, index) => customs[index]!.productId === undefined);
   return {
-    ...mergeInBasketOrder(basket.map(isCustomLine), menu, parts),
-    custom: {
-      authorizedBy,
-      lines: parts.map(({ row }) => ({
-        lineId: row.id,
-        unitPriceGross: centsToDecimal(row.unitPriceGross),
-      })),
-    },
+    ...mergeInBasketOrder(basket.map(pricedAsCustom), menu, parts),
+    ...(fresh
+      ? {
+          custom: {
+            authorizedBy,
+            lines: added.map(({ row }) => ({
+              lineId: row.id,
+              unitPriceGross: centsToDecimal(row.unitPriceGross),
+            })),
+          },
+        }
+      : {}),
   };
 }
 

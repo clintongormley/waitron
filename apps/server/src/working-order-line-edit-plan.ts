@@ -18,6 +18,8 @@ import {
   type CustomItems,
   type CustomOrderLine,
   isCustomLine,
+  STORED_CUSTOM,
+  type StoredCustomRise,
 } from "./custom-item.js";
 import { requireMakeAtStation } from "./dead-ends.js";
 import type { VariantSwap } from "./dish-discount-ending.js";
@@ -214,6 +216,12 @@ export async function prepareLineEdits(
 
   const asksModifiers = ({ intent }: (typeof plan.edits)[number]) =>
     intent.options !== null || intent.extras !== null;
+  // A custom line has no lists to answer.
+  for (const { parent, intent } of plan.edits)
+    if (parent.custom && (intent.options !== null || intent.extras !== null))
+      throw new AppError("management.request_invalid", {
+        field: intent.options !== null ? "options" : "extras",
+      });
   const needsModifiers = plan.edits.some(asksModifiers);
   const contentConfig = needsModifiers ? await readContentLanguages(tx, cfg.locale) : undefined;
   const defaultLanguage = contentConfig?.defaultLanguage ?? "";
@@ -288,7 +296,7 @@ export async function prepareLineEdits(
   // Every line priced now, in one offer read: a new dish line, which the kitchen gets as `kitchen`
   // says, the carrier of extras added to a stored line, whose dish row is not kept, or a raised
   // line's check, whose rows are discarded.
-  const pricing: (RequestedLine | CustomOrderLine)[] = [...plan.fresh];
+  const pricing: (RequestedLine | CustomOrderLine | StoredCustomRise)[] = [...plan.fresh];
   const pricedAs: (
     | {
         kind: "line";
@@ -434,11 +442,23 @@ export async function prepareLineEdits(
       [FROZEN_OPTIONS]: optionSnapshots,
       extras: picks,
     });
+    // Never priced again from the till or the menu: units beside a comp or discount are charged at
+    // the price before it.
+    const customRise = (quantity: string): StoredCustomRise => ({
+      [STORED_CUSTOM]: {
+        productId: parent.productId!,
+        name: parent.name,
+        unitPriceGross: parent.listUnitPriceGross ?? parent.unitPriceGross,
+      },
+      quantity,
+      makeAt: inheritMakeAt ? parent.makeAtStationId : (intent.makeAt ?? null),
+      note: intent.note,
+    });
     if (action === "raise" || (action === "change" && rise > 0) || addedApart) {
-      pricing.push({
-        ...asOffered(subtractDecimal(requested, parent.quantity)),
-        courseId: parent.courseId,
-      });
+      const added = subtractDecimal(requested, parent.quantity);
+      pricing.push(
+        parent.custom ? customRise(added) : { ...asOffered(added), courseId: parent.courseId },
+      );
       pricedAs.push(
         addedApart
           ? {
@@ -458,7 +478,9 @@ export async function prepareLineEdits(
             },
       );
     }
-    if (action === "free" && rise > 0 && !addedApart) raised.push(asOffered(requested));
+    // A whole portion's copies carry its stored price; a custom line has no menu offer to check.
+    if (action === "free" && rise > 0 && !addedApart && !parent.custom)
+      raised.push(asOffered(requested));
     if (action === "change") {
       resent.push(parent.productId!, ...extras.kept.map(({ child }) => child.productId!));
     }

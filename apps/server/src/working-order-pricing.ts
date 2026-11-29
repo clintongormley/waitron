@@ -81,6 +81,7 @@ import {
   type CustomItems,
   type CustomLinesAdded,
   type CustomOrderLine,
+  type StoredCustomRise,
   priceCustomBasket,
 } from "./custom-item.js";
 
@@ -296,7 +297,7 @@ export async function priceOrderLines(
   tx: Transaction,
   cfg: TradingContext,
   workingOrderId: string,
-  basket: (RequestedLine | CustomOrderLine)[],
+  basket: (RequestedLine | CustomOrderLine | StoredCustomRise)[],
   zoneId?: string,
   /** The zone's offers, when the caller has already read them with {@link readBasketOffers}. */
   snapshot?: ZoneOffers,

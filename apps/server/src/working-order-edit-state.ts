@@ -29,6 +29,7 @@ import type {
   CustomItemConfirmation,
   CustomOrderLine,
   StoredCustomOrderLine,
+  StoredCustomRise,
 } from "./custom-item.js";
 import { initiatedAt } from "./kitchen-phase.js";
 import { firedQuantity } from "./kitchen-ticket-state.js";
@@ -102,6 +103,7 @@ export interface EditableLine {
   lineNo: number;
   parentLineId: string | null;
   productId: string | null;
+  name: string;
   setMenuRole: (typeof workingOrderLines.$inferSelect)["setMenuRole"];
   setMenuId: string | null;
   menuVersionId: string | null;
@@ -193,7 +195,10 @@ export interface LineIntent {
   options: { set: unknown } | null;
   extras: { set: unknown } | null;
 }
-export type RequestedLine = Exclude<Parameters<typeof priceOrderLines>[3][number], CustomOrderLine>;
+export type RequestedLine = Exclude<
+  Parameters<typeof priceOrderLines>[3][number],
+  CustomOrderLine | StoredCustomRise
+>;
 /**
  * An OPEN order, else `working_order.not_open`, whose revision is `revision`, else
  * `working_order.out_of_date`.
@@ -308,6 +313,7 @@ export async function readEditableOrder(tx: Transaction, orderId: string): Promi
       lineNo: workingOrderLines.lineNo,
       parentLineId: workingOrderLines.parentLineId,
       productId: workingOrderLines.productId,
+      name: workingOrderLines.name,
       setMenuRole: workingOrderLines.setMenuRole,
       setMenuId: workingOrderLines.setMenuId,
       menuVersionId: workingOrderLines.menuVersionId,
@@ -357,6 +363,7 @@ export async function readEditableOrder(tx: Transaction, orderId: string): Promi
     lineNo: row.lineNo,
     parentLineId: row.parentLineId,
     productId: row.productId,
+    name: row.name,
     parentProductId: row.parentProductId,
     setMenuRole: row.setMenuRole,
     setMenuId: row.setMenuId,

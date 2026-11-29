@@ -1,6 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { kitchenStations, products } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
+import { customItemProduct } from "@waitron/menu";
 import { AppError } from "@waitron/shared";
 import { VENUE_SERVICE } from "./modules.js";
 
@@ -38,10 +39,31 @@ export async function availableStations(
   );
 }
 
+export interface DeadEndLine {
+  key: string;
+  productId: string;
+  quantity: string;
+  makeAt: string | null;
+  /** A custom item's typed name, in place of its hidden product's. */
+  name?: string;
+}
+
+/**
+ * A custom line as the kitchen check asks about it: sent Nowhere, it reaches no station and is
+ * left out; otherwise it routes as every hidden product does.
+ */
+export async function customDeadEndLine(
+  tx: Transaction,
+  line: Omit<DeadEndLine, "productId">,
+): Promise<DeadEndLine[]> {
+  if (line.makeAt === null) return [];
+  return [{ ...line, productId: await customItemProduct(tx, null) }];
+}
+
 export async function findDeadEnds(
   tx: Transaction,
   zoneId: string | null,
-  lines: readonly { key: string; productId: string; quantity: string; makeAt: string | null }[],
+  lines: readonly DeadEndLine[],
   at: Date,
 ): Promise<readonly DeadEnd[]> {
   if (lines.length === 0) return [];
@@ -71,7 +93,7 @@ export async function findDeadEnds(
     return [
       {
         key: line.key,
-        name: product?.name ?? "",
+        name: line.name ?? product?.name ?? "",
         quantity: line.quantity,
         stationId: outcome.stationId,
         stationName: station.name,

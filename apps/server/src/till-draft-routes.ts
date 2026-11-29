@@ -1,5 +1,5 @@
 import { withIssuanceTransaction } from "@waitron/core";
-import { workingOrders, parties, withTransaction, workingOrderLines } from "@waitron/db";
+import { workingOrders, parties, withTransaction, workingOrderLines, products } from "@waitron/db";
 import type { PinThrottle } from "@waitron/identity";
 import { readRawJsonBody, readJsonBody, requireUuidParam } from "@waitron/server-kit";
 import { AppError, thousandthsToDecimal } from "@waitron/shared";
@@ -10,7 +10,12 @@ import { readBillEditState, parseBillEditExpected } from "./bill-editing.js";
 import { asObject, submissionIdOf } from "./bill-payments-api.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { readBillBalance } from "./bill-balance.js";
-import { findDeadEnds, availableStations } from "./dead-ends.js";
+import {
+  customDeadEndLine,
+  findDeadEnds,
+  availableStations,
+  type DeadEndLine,
+} from "./dead-ends.js";
 import { parseLateSend, withLateSendCheck } from "./late-send.js";
 import { sendingCfg } from "./made-here.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -378,32 +383,37 @@ export function mountTillDraftRoutes(
           unsent.length === 0
             ? []
             : await tx
-                .select({ id: workingOrderLines.id, makeAt: workingOrderLines.makeAtStationId })
+                .select({
+                  id: workingOrderLines.id,
+                  name: workingOrderLines.name,
+                  makeAt: workingOrderLines.makeAtStationId,
+                  customItemKey: products.customItemKey,
+                })
                 .from(workingOrderLines)
+                .leftJoin(products, eq(products.id, workingOrderLines.productId))
                 .where(
                   inArray(
                     workingOrderLines.id,
                     unsent.map((line) => line.id),
                   ),
                 );
-        const makeAtById = new Map(chosen.map((line) => [line.id, line.makeAt]));
+        const chosenById = new Map(chosen.map((line) => [line.id, line]));
+        const asked: DeadEndLine[] = [];
+        if (sends)
+          for (const line of unsent) {
+            if (line.productId === null) continue;
+            const stored = chosenById.get(line.id);
+            const asLine = {
+              key: line.id,
+              quantity: thousandthsToDecimal(line.quantity),
+              makeAt: stored?.makeAt ?? null,
+            };
+            if (stored?.customItemKey == null) asked.push({ ...asLine, productId: line.productId });
+            else asked.push(...(await customDeadEndLine(tx, { ...asLine, name: stored.name })));
+          }
         return {
           sends,
-          deadEnds: sends
-            ? await findDeadEnds(
-                tx,
-                zoneId,
-                unsent
-                  .filter((line) => line.productId !== null)
-                  .map((line) => ({
-                    key: line.id,
-                    productId: line.productId!,
-                    quantity: thousandthsToDecimal(line.quantity),
-                    makeAt: makeAtById.get(line.id) ?? null,
-                  })),
-                at,
-              )
-            : [],
+          deadEnds: sends ? await findDeadEnds(tx, zoneId, asked, at) : [],
           stations: await availableStations(tx, at),
           revision: order.revision,
         };
