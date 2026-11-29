@@ -210,7 +210,7 @@ Wording: `apps/dashboard/src/i18n/alert-messages.ts:137` and `apps/dashboard/src
 
 Reworded 2026-11-14 (W41s-9 evidence step): the words above no longer end with a support referral; they say the new invoice record was still written, that sales and sending to AEAT carry on, and to keep the box running and note when it appeared. No page shows this alert's evidence (watcher, 2026-11-14 03:20). Current text: `apps/dashboard/src/i18n/alert-messages.ts`, key `chain.verification_failed`.
 
-State: A fiscal backend returned stored-chain integrity issues during issuance. This proves an integrity failure was detected, not that a product bug is the only cause. Receipt: `packages/core/src/record-sale.ts:205`; `packages/core/src/record-correction.ts:240`; `packages/core/src/record-void.ts:55`; `packages/core/src/record-substitution.ts:163`.
+State: A fiscal backend returned stored-chain integrity issues during issuance. This proves an integrity failure was detected, not that a product bug is the only cause. Receipt: `packages/core/src/record-sale.ts:205`; `packages/core/src/record-correction.ts:240`; `packages/core/src/record-void.ts:55`.
 
 Route: Missing: preserve evidence and offer an administrator investigation/recovery route. Do not edit stored records, reset invoice numbers or promise a backup repairs the chain.
 
