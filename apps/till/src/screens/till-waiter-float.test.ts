@@ -294,3 +294,185 @@ it("keeps the Spanish settlement heading clear of Back at phone width", async ()
     await resetPage();
   }
 });
+
+function floatApi(overrides: Record<string, unknown> = {}) {
+  return {
+    withdrawWaiterFloat: vi.fn(),
+    startWaiterFloatCount: vi.fn().mockResolvedValue({ count: null, printerId: "bar" }),
+    saveWaiterFloatCount: vi.fn(),
+    finishWaiterFloat: vi.fn(),
+    ...overrides,
+  };
+}
+
+function mountFloat(
+  api: ReturnType<typeof floatApi>,
+  mode: "withdraw" | "settle",
+  floatId: string | null = null,
+) {
+  return mountWidget<TillWaiterFloat>("till-waiter-float", {
+    api,
+    printerId: "bar",
+    printerName: "Bar drawer",
+    operatorName: "Ana Ruiz",
+    intent:
+      mode === "settle"
+        ? { floatId: "float", mode, opener: null }
+        : { floatId, mode, opener: null },
+  });
+}
+
+it("goes back to the floor from the top bar without taking a float", async () => {
+  setLocale("en-GB");
+  const api = floatApi();
+  const { el } = await mountFloat(api, "withdraw");
+  const closed = vi.fn();
+  el.addEventListener("waiter-float-dismiss", closed);
+  await expect.element(page.getByText("From", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("Bar drawer")).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: "Floor" }));
+  await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
+  expect(api.withdrawWaiterFloat).not.toHaveBeenCalled();
+});
+
+it("sends nothing when staff enter a zero amount and press Enter", async () => {
+  setLocale("en-GB");
+  const api = floatApi();
+  const { el } = await mountFloat(api, "withdraw");
+  await userEvent.keyboard("0");
+  await expect.element(page.getByRole("button", { name: /^Take €0\.00/ })).toBeDisabled();
+  await userEvent.keyboard("{Enter}");
+  await el.updateComplete;
+  expect(api.withdrawWaiterFloat).not.toHaveBeenCalled();
+});
+
+it("locks the amount while a withdrawal is sent and resends the same submission after a refusal", async () => {
+  setLocale("en-GB");
+  let refuse!: (error: unknown) => void;
+  const api = floatApi({
+    withdrawWaiterFloat: vi
+      .fn()
+      .mockImplementationOnce(() => new Promise((_resolve, reject) => (refuse = reject)))
+      .mockRejectedValueOnce({ code: "authorization.not_permitted", status: 403 })
+      .mockResolvedValueOnce({ floatId: "float", printerId: "bar" }),
+  });
+  const { el } = await mountFloat(api, "withdraw");
+  const closed = vi.fn();
+  el.addEventListener("waiter-float-dismiss", closed);
+  const tiles = () => [...el.shadowRoot!.querySelectorAll("wt-choice-tile")];
+  await userEvent.click(page.getByRole("button", { name: "€50" }));
+  expect(tiles().map((tile) => tile.selected)).toEqual([true, false, false]);
+  await userEvent.click(page.getByRole("button", { name: /^Take €50\.00/ }));
+  await vi.waitFor(() => expect(tiles().every((tile) => tile.disabled)).toBe(true));
+  expect(el.shadowRoot!.querySelector("wt-top-bar")!.backDisabled).toBe(true);
+  expect(el.shadowRoot!.querySelector("till-numeric-pad")!.disabled).toBe(true);
+  refuse(new Error("offline"));
+  await expect
+    .element(page.getByText("Could not read or save your float. Try again."))
+    .toBeVisible();
+  expect(tiles().some((tile) => tile.disabled)).toBe(false);
+
+  await userEvent.click(page.getByRole("button", { name: /^Take €50\.00/ }));
+  await expect.element(page.getByRole("button", { name: "Log out" })).toBeVisible();
+  await userEvent.click(page.getByRole("button", { name: /^Take €50\.00/ }));
+  await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
+  const sent = api.withdrawWaiterFloat.mock.calls.map(([body]) => body);
+  expect(sent).toEqual([
+    { printerId: "bar", floatId: null, amount: "50.00", submissionId: expect.any(String) },
+    sent[0],
+    sent[0],
+  ]);
+});
+
+it("says the drawer is opening while the count starts, and offers Retry when it fails", async () => {
+  setLocale("en-GB");
+  let fail!: (error: unknown) => void;
+  const api = floatApi({
+    startWaiterFloatCount: vi
+      .fn()
+      .mockImplementationOnce(() => new Promise((_resolve, reject) => (fail = reject)))
+      .mockResolvedValueOnce({ count: null, printerId: "bar" }),
+  });
+  await mountFloat(api, "settle");
+  await expect.element(page.getByRole("status")).toHaveTextContent("Opening the drawer…");
+  fail({ code: "drawer.assignment_changed", status: 409 });
+  await expect
+    .element(page.getByText("The drawer changed. Go back to More and reopen the float."))
+    .toBeVisible();
+  await expect.element(page.getByRole("status")).not.toBeInTheDocument();
+  await userEvent.click(page.getByRole("button", { name: "Retry read" }));
+  await expect
+    .element(page.getByText("Waitron shows what it expected after you save."))
+    .toBeVisible();
+  const [first, second] = api.startWaiterFloatCount.mock.calls.map(([body]) => body);
+  expect(second).toEqual(first);
+});
+
+it.each([
+  ["0.00", "Float settled. The count matched."],
+  ["2.00", "Float settled. Over by €2.00."],
+])("tells staff the saved result when Finish records %s", async (difference, note) => {
+  setLocale("en-GB");
+  const api = floatApi({
+    startWaiterFloatCount: vi
+      .fn()
+      .mockResolvedValue({ count, summary: initial, printerId: "bar", timeZone: "UTC" }),
+    finishWaiterFloat: vi.fn().mockResolvedValue({ ...count, difference, printerId: "bar" }),
+  });
+  await mountFloat(api, "settle");
+  await userEvent.click(page.getByRole("button", { name: "Finish · float settled" }));
+  await expect.element(page.getByText(note)).toBeVisible();
+});
+
+it("keeps a typed amount to cents and shows nothing to take once it is cleared", async () => {
+  setLocale("en-GB");
+  const api = floatApi();
+  const { el } = await mountFloat(api, "withdraw", "float");
+  expect(el.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Add to float");
+  const amount = () => el.shadowRoot!.querySelector("wt-amount-block")!.textContent;
+  await userEvent.keyboard("5.123");
+  await vi.waitFor(() => expect(amount()).toContain("€5.12"));
+  await expect.element(page.getByRole("button", { name: /^Take €5\.12/ })).toBeEnabled();
+  expect(el.shadowRoot!.querySelector("till-numeric-pad")!.value).toBe("5.12");
+  await userEvent.keyboard("{Backspace}{Backspace}{Backspace}{Backspace}");
+  await expect.element(page.getByRole("button", { name: /^Take €0\.00/ })).toBeDisabled();
+  expect(amount()).toContain("€0.00");
+  await userEvent.keyboard("{Enter}");
+  await el.updateComplete;
+  expect(api.withdrawWaiterFloat).not.toHaveBeenCalled();
+});
+
+it("offers Log out when the signed-in person may not take a float", async () => {
+  setLocale("en-GB");
+  const api = floatApi({
+    withdrawWaiterFloat: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
+  });
+  const { el } = await mountFloat(api, "withdraw");
+  const logout = vi.fn();
+  el.addEventListener("logout", logout);
+  await userEvent.keyboard("{Enter}");
+  await userEvent.click(page.getByRole("button", { name: "Log out" }));
+  expect(logout).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ["0.00", "No difference", ""],
+  ["1.50", "Over by", "€1.50"],
+])("shows a count that differs by %s as %s", async (difference, label, shown) => {
+  setLocale("en-GB");
+  const saved = {
+    count: { ...count, difference },
+    summary: initial,
+    printerId: "bar",
+    timeZone: "UTC",
+  };
+  const { el } = await mountFloat(
+    floatApi({ startWaiterFloatCount: vi.fn().mockResolvedValue(saved) }),
+    "settle",
+  );
+  await expect.element(page.getByText(label, { exact: true })).toBeVisible();
+  const row = page.getByText(label, { exact: true }).element().closest("div")!;
+  expect(row.className).toBe("");
+  expect(row.querySelector("dd")!.textContent).toBe(shown);
+  expect(el.shadowRoot!.querySelector(".short")).toBeNull();
+});
