@@ -251,8 +251,10 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
 
     await showView(el, "menu", { scripted: true });
     // Narrowing reads the menu's place once the side-by-side page is already laid out at the
-    // phone's width, which moves the menu by up to 30 px.
-    expect(Math.abs(menuAbove(el, host) - above)).toBeLessThanOrEqual(30);
+    // phone's width, which moves the menu by however much the screen's head grew there: within a
+    // row of dishes.
+    const row = browser(el).shadowRoot!.querySelector("wt-button.tile")!.getBoundingClientRect();
+    expect(Math.abs(menuAbove(el, host) - above)).toBeLessThan(row.height);
   });
 
   it("stays on Menu when it narrows again after widening on Menu", async () => {

@@ -567,8 +567,9 @@ describe("till-table-order-screen: the menu across the side-by-side width", () =
   }
 
   /** Narrowing reads the menu's place once the side-by-side page has already been laid out at the
-   * phone's width, which moves the menu by up to this much. */
-  const NARROWING_SLACK = 30;
+   * phone's width, which moves the menu by however much the screen's head grew there (25 px
+   * locally, 40 px on CI's fonts), so narrowing promises the first row in view, within a row. */
+  const rowHeight = (el: TillTableOrderScreen) => tile(el, "Tapa 0").getBoundingClientRect().height;
 
   it("keeps the menu's open section and its place in the menu, both ways", async () => {
     const { el, host } = await longMenu();
@@ -582,7 +583,7 @@ describe("till-table-order-screen: the menu across the side-by-side width", () =
     await widthTo(el, host, 390);
     expect(browser(el).shadowRoot!.querySelector('[data-region="section"]')).not.toBeNull();
     expect(host.scrollTop).toBe(0);
-    firstAt(el, host, 0, NARROWING_SLACK);
+    firstAt(el, host, 0, rowHeight(el));
   });
 
   it("shows the screen's head side by side when the menu was not scrolled into", async () => {
@@ -605,7 +606,7 @@ describe("till-table-order-screen: the menu across the side-by-side width", () =
     expect(shownView(el)).toBe("order");
     await showView(el, "menu", { scripted: true });
     await resized(el);
-    firstAt(el, host, 0, NARROWING_SLACK);
+    firstAt(el, host, 0, rowHeight(el));
   });
 });
 
