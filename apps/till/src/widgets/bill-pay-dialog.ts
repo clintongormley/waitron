@@ -1285,7 +1285,7 @@ export class TillBillPayDialog extends LitElement {
   #quietAmount(): Decimal | null {
     const outstanding = this.balance?.outstanding;
     if (this.chosenWay === "contribution") return typedMoney(this.typedAmountValue);
-    if (this.chosenWay === "items") return this.#pickedAmount();
+    if (this.chosenWay === "items") return null;
     if (outstanding === undefined) return null;
     const available = decimal(outstanding);
     if (this.chosenWay !== "share" || !PEOPLE.test(this.people.trim())) return available;
@@ -1582,17 +1582,6 @@ export class TillBillPayDialog extends LitElement {
     return this.lines.filter((line) => this.picks.has(line.lineNo));
   }
 
-  /** The chosen lines' amounts on this bill. Set-menu dishes can come to another amount on a bill of
-   * their own, which the preview answers. */
-  #pickedAmount(): Decimal {
-    return toScale(
-      sumDecimals(
-        this.#picked().map((line) => this.#pickAmount(line, this.picks.get(line.lineNo)!)),
-      ),
-      MONEY_SCALE,
-    );
-  }
-
   #ownBill(): this is { preview: AllocationPreview & { total: string } } {
     return paysOnNewBill(this.preview);
   }
@@ -1627,11 +1616,13 @@ export class TillBillPayDialog extends LitElement {
             return shown === "1" ? line.name : `${line.name} ×${shown}`;
           })
           .join(", ");
-        const total = this.#ownBill() ? this.preview.total : undefined;
-        return fill(t("bill_pay.scope_items"), {
-          items: names,
-          amount: this.#money(total ?? this.#pickedAmount()),
-        });
+        // Only the box's preview prices the chosen items: it takes their share of held discounts.
+        return this.#ownBill()
+          ? fill(t("bill_pay.scope_items"), {
+              items: names,
+              amount: this.#money(this.preview.total),
+            })
+          : fill(t("bill_pay.scope_items_unpriced"), { items: names });
       }
       case "contribution": {
         const amount = typedAmount(this.typedAmountValue);

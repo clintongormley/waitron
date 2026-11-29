@@ -538,7 +538,7 @@ it("confirms matching portions with one counted name", async () => {
   await click(el, "[data-units-more='1']");
   await click(el, "[data-units-more='1']");
   await type(el, "tendered", "20");
-  await previewed(el, cashPreview("18.00", "2.00"));
+  await previewed(el, { ...cashPreview("18.00", "2.00"), total: "18.00" });
   expect(scope(el)).toBe(
     t("bill_pay.scope_items").replace("{items}", "Tiramisu ×3").replace("{amount}", money("18.00")),
   );
@@ -640,14 +640,13 @@ describe("till-bill-pay-dialog: paying for items", () => {
     expect(scope(el)).toContain(`Ham ×${shown}`);
   });
 
-  it("shows what the chosen items come to before anything is asked", async () => {
+  it("names the chosen items, with no figure of its own, before anything is asked", async () => {
     const el = await mount();
     await pick(el, "line", "1");
     await pick(el, "line", "2");
 
-    expect(scope(el)).toContain(money("44.00"));
-    expect(scope(el)).toContain("Paella");
-    expect(scope(el)).toContain("Beer ×3");
+    expect(scope(el)).not.toContain(money("44.00"));
+    expect(scope(el)).toBe(fill(t("bill_pay.scope_items_unpriced"), { items: "Paella, Beer ×3" }));
   });
 
   it("asks for chosen whole lines, and for fewer units of a line by their count", async () => {
@@ -659,7 +658,8 @@ describe("till-bill-pay-dialog: paying for items", () => {
     await type(el, "tendered", "50");
     await click(el, "[data-pay-continue]");
 
-    expect(scope(el)).toContain(money("41.00"));
+    expect(scope(el)).not.toContain(money("41.00"));
+    expect(scope(el)).toBe(fill(t("bill_pay.scope_items_unpriced"), { items: "Paella, Beer ×2" }));
     expect(asked).toEqual([
       {
         choice: {
@@ -1064,14 +1064,14 @@ describe("till-bill-pay-dialog: moving between steps", () => {
     await click(el, '[data-units-more="2"]');
     await pick(el, "line", "1");
 
-    expect(scope(el)).toBe(
-      t("bill_pay.scope_items").replace("{items}", "Beer ×3").replace("{amount}", money("9.00")),
-    );
+    expect(scope(el)).toBe(fill(t("bill_pay.scope_items_unpriced"), { items: "Beer ×3" }));
   });
 
   it("names an item exactly as typed when its name spells the amount's slot", async () => {
     const el = await mount({ lines: [{ ...beers, name: "Beer {amount}" }] });
     await pick(el, "line", "2");
+    await type(el, "tendered", "9");
+    await previewed(el, { ...cashPreview("9.00", "0.00"), total: "9.00" });
 
     expect(scope(el)).toBe(`Paying for Beer {amount} ×3: ${money("9.00")}`);
   });
@@ -4018,6 +4018,42 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
     choice: { kind: "items", picks: [{ lineNo: 1, lineId: "line-1" }] },
     pay: { method: "cash", tendered: "35.00" },
   };
+  // The chosen lines come to 20.00; the box's preview, which takes their share of held
+  // discounts off, says 18.00.
+  const twentyChosen: PayLine[] = [
+    { ...mainDish, total: "12.00" },
+    { ...beers, quantity: "1", total: "8.00", unitTotal: null },
+    tiramisu,
+  ];
+
+  it("shows the preview's figure for the chosen items, and none of its own before it", async () => {
+    const el = await mount({ lines: twentyChosen });
+    await pick(el, "line", "1");
+    await pick(el, "line", "2");
+    expect(scope(el)).not.toContain(money("20.00"));
+    expect(scope(el)).toBe(fill(t("bill_pay.scope_items_unpriced"), { items: "Paella, Beer" }));
+
+    await type(el, "tendered", "20");
+    await previewed(el, ownBill("18.00"));
+    expect(scope(el)).toBe(
+      fill(t("bill_pay.scope_items"), { items: "Paella, Beer", amount: money("18.00") }),
+    );
+  });
+
+  it("shows no Pay amount of its own for the chosen items until the box's check answers", async () => {
+    const el = await mount({ quiet: true, cardReader: "simulator", lines: twentyChosen });
+    await pick(el, "line", "1");
+    await pick(el, "line", "2");
+    const amount = () => text(root(el).querySelector("[data-quiet-pay-amount]"));
+    expect(amount()).not.toContain(money("20.00"));
+    expect(amount()).toBe("");
+
+    await showCardQuote(el, "18.00");
+    const checked = el.checkedQuote!;
+    el.checkedQuote = { ...checked, preview: { ...checked.preview!, total: "18.00" } };
+    await el.updateComplete;
+    expect(amount()).toBe(money("18.00"));
+  });
 
   it.each([
     ["open", "en", ""],
