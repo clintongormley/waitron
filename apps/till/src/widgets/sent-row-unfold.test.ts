@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
-import { decimal } from "@waitron/shared";
+import { decimal, type PendingDiscountView } from "@waitron/shared";
 import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
+import type { BillDiscountsView } from "./bill-discount-row.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import {
@@ -27,6 +28,7 @@ type Panel = LitElement & {
   now: number;
   lines: readonly TabLine[];
   coursePrices: ReadonlyMap<string, CoursePrice> | undefined;
+  discounts: BillDiscountsView | null;
 };
 const burgers = [burgerLine("burger-1", 1), burgerLine("burger-2", 2), burgerLine("burger-3", 3)];
 
@@ -1210,6 +1212,47 @@ it("opens a held or served row of several dishes with its dishes under it, its a
   await tap(el, find(el, "li[data-open] [data-sent-more]")!);
   await tap(el, find(el, "li[data-open] [data-sent-details]")!);
   expect(details).toHaveLength(1);
+});
+
+it("takes a tap on Remove of a discount under an opened served row of several dishes as Remove's, leaving the row open", async () => {
+  const discount: PendingDiscountView = {
+    id: "d-done",
+    target: { kind: "line", lineId: "done" },
+    action: "discount_amount",
+    percentBp: null,
+    amount: "1.00",
+    takes: "1.00",
+    holds: "yes",
+    origin: "given",
+    reasonName: "Regular",
+  };
+  const el = await mount(
+    sentCurrent([
+      sentDish("done", { quantity: "2.000", servedQuantity: "2.000", servedAt: at(50) }),
+    ]),
+    {
+      discounts: {
+        discounts: [discount],
+        nameOf: () => "Done",
+        removing: null,
+        counter: false,
+      },
+    },
+  );
+  const removes = collect(el, "remove-discount");
+  await tap(el, rowButton(el, "done"));
+  const li = find(el, "li[data-open]")!;
+  expect(li.querySelector("[data-sent-open-state]")).not.toBeNull();
+  const row = li.querySelector("till-bill-discount-row")!;
+  const remove = row.shadowRoot!.querySelector<HTMLElement>("[data-discount-remove]")!;
+  const box = remove.getBoundingClientRect();
+  const hit = root(el).elementFromPoint(box.left + box.width / 2, middleOf(box))!;
+  expect(hit.closest("[data-sent-row]")).toBeNull();
+  expect(hit).toBe(row);
+  await tap(el, remove);
+  expect(removes).toEqual([expect.objectContaining({ discountId: "d-done" })]);
+  expect(find(el, "li[data-open]")).toBe(li);
+  expect(expanded(el, "done")).toBe("true");
 });
 
 /** Taps `li` at the page point (`x`, `y`). */

@@ -122,8 +122,10 @@ export class TillBillDiscountRow extends LitElement {
         background: var(--wt-color-surface);
         color: var(--wt-color-text);
       }
-      /* Inside a sent row's grid it spans every column. */
+      /* Inside a sent row's grid it spans every column, positioned so it sits above the opened
+         row's tap layer. */
       :host([form="dish"]) {
+        position: relative;
         grid-column: 1 / -1;
         min-height: calc(var(--wt-tap-min) + var(--wt-space-2));
         padding-inline-start: calc(var(--wt-space-4) * 4);
