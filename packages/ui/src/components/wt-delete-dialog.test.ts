@@ -621,6 +621,9 @@ test("places media beside a wrapping target name without leaving a gap when empt
   expect(thumbnail.getBoundingClientRect().left).toBe(leadingEdge);
   expect(name.getBoundingClientRect().left - thumbnail.getBoundingClientRect().right).toBe(19);
   expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth);
+  expect(name.getBoundingClientRect().right).toBeLessThanOrEqual(
+    nativeDialog(el).getBoundingClientRect().right,
+  );
   expect(detail.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     name.getBoundingClientRect().bottom,
   );
@@ -648,13 +651,15 @@ test.each([false, true])(
     }
 
     const inUseCopy = { ...copy, heading: "Photo in use", cancel: "Close", secondary: "Other" };
-    Object.assign(el, {
-      closeOnly: true,
-      copy: inUseCopy,
-      impact: refusedImpact(),
-      submitting: false,
-    });
+    const guidance = { warning: "", heading: "", guidance: "", confirm: "", cancel: "Stop" };
+    Object.assign(el, { closeOnly: true, copy: { ...inUseCopy, alternative: () => guidance } });
+    el.impact = refusedImpact();
     await settle(el);
+    if (submitting) {
+      expect(inner(el, "cancel").disabled).toBe(true);
+      el.submitting = false;
+      await settle(el);
+    }
     expect(button(el, "confirm")).toBeNull();
     expect(button(el, "secondary")).toBeNull();
     expect(modalOf(el).heading).toBe("Photo in use");
@@ -664,14 +669,16 @@ test.each([false, true])(
     expect(button(el, "cancel").textContent?.trim()).toBe("Close");
     await vi.waitFor(() => expect(deepActiveElement()).toBe(inner(el, "cancel")));
 
+    link.focus();
     el.readError = "Could not load the impact.";
     await settle(el);
+    expect(deepActiveElement()).toBe(link);
     expect(button(el, "retry")).toBeNull();
-    const closed = new Promise((resolve) =>
-      el.addEventListener("wt-close", resolve, { once: true }),
-    );
+    const actions = el.shadowRoot!.querySelector<WtFormActions>("wt-form-actions")!;
+    expect(await formMessageOf(actions)).toBeNull();
+    const closed = record(el, "wt-close");
     await userEvent.click(inner(el, "cancel"));
-    await closed;
+    expect(closed).toHaveLength(1);
     expect(el.open).toBe(false);
   },
 );

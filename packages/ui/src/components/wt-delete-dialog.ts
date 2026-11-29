@@ -153,7 +153,9 @@ export class WtDeleteDialog extends LitElement {
 
   override updated(changed: PropertyValues<this>): void {
     const shown = this.open && this.copy !== undefined;
-    if (shown && (!this.shown || (this.closeOnly && changed.has("closeOnly")))) {
+    const closeBecameAvailable =
+      this.closeOnly && !this.submitting && (changed.has("closeOnly") || changed.has("submitting"));
+    if (shown && (!this.shown || closeBecameAvailable)) {
       void this.focusCancel();
     }
     this.shown = shown;

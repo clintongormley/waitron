@@ -6271,9 +6271,10 @@ empty alt text when the name already identifies it. Set `copy.targetDetail` for 
 the name, such as the number of places that use a photo. The row starts with the name when you
 leave the slot empty.
 
-When a person can only close the dialog, set `closeOnly`, set `copy.cancel` to the Close label
-and put any explanation and links in `blocked-detail`. The footer shows one button at the
-trailing edge. If an open dialog switches to this state, focus moves to Close.
+When you know what prevents deletion, set `closeOnly`, set `copy.cancel` to the Close label
+and put the explanation and links in `blocked-detail`. The footer shows one button at the
+trailing edge. If an open dialog switches to this state, focus moves to Close as soon as the
+button is available.
 
 Delete is `secondary` and disabled with a null `impact`, during `loading`, with a set `readError` or
 with any refusal in the impact. Otherwise it is `danger` and enabled. While its own delete is sent (`submitting`) it stays `danger`, disabled and busy, and
