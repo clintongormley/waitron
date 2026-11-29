@@ -759,6 +759,15 @@ for (const locale of ["en", "es"] as const) {
       online_address: null,
       online_photos: "large",
       customer_menu_style_id: null,
+      customer_print_preferences: {
+        paper: "a4",
+        orientation: "portrait",
+        photos: "none",
+        allergens: "icons",
+        pageColor: "style",
+        layout: "one-column",
+        sections: [],
+      },
     };
     const historicalSeeded = madridWithRenamedTables(canonical.seeded, { menus: "catalogues" });
     delete historicalSeeded.tables.customer_menu_styles;
@@ -768,7 +777,7 @@ for (const locale of ["en", "es"] as const) {
     );
     for (const [name, value] of Object.entries(menuCustomerDefaults)) {
       for (const row of Object.values(historicalMenus.rows)) {
-        expect(row[name], `${String(row.id)}/${name}`).toBe(value);
+        expect(row[name], `${String(row.id)}/${name}`).toEqual(value);
         delete row[name];
       }
     }
@@ -3261,6 +3270,13 @@ for (const locale of ["en", "es"] as const) {
         { name: "online_address", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
         { name: "online_photos", type: "TEXT", notnull: 1, dflt_value: "'large'", pk: 0 },
         { name: "customer_menu_style_id", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+        {
+          name: "customer_print_preferences",
+          type: "TEXT",
+          notnull: 1,
+          dflt_value: `'${JSON.stringify(menuCustomerDefaults.customer_print_preferences)}'`,
+          pk: 0,
+        },
         { name: "kind", type: "TEXT", notnull: 1, dflt_value: "'menu'", pk: 0 },
         { name: "set_price", type: "INTEGER", notnull: 0, dflt_value: null, pk: 0 },
       );
