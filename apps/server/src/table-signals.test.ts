@@ -1596,7 +1596,9 @@ describe("Take the order", () => {
         expectedOtherPartyRevision: await revisionOf(v, into.partyId),
       };
       await inTx(v, (tx) => moveBill(tx, v.cfg, from.tabId, { tableId: table }, moveIn));
-      expect((await floorRow(v, table)).signals).not.toContainEqual(warning);
+      expect((await floorRow(v, table)).signals).not.toContainEqual(
+        expect.objectContaining({ kind: "no_order_yet" }),
+      );
 
       const moveOut = { ...(await commandFor(v, into.partyId)), partyId: into.partyId };
       await inTx(v, (tx) =>
