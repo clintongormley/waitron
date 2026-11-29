@@ -1,4 +1,4 @@
-import { LitElement, type TemplateResult, css, html, nothing } from "lit";
+import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { baseStyles, uniqueId } from "@waitron/ui";
@@ -142,6 +142,7 @@ export class SetupDriveBackups extends LitElement {
   /** The emergency switch: nothing found asks for the drive in "this spare". */
   @property({ type: Boolean }) spare = false;
   @property({ type: Boolean }) required = false;
+  /** Locked, the list never changes the choice: a read under way is dropped, keeping its rows. */
   @property({ type: Boolean }) disabled = false;
   /** The page's sentence for this field: a missing choice, or a refusal that names it. */
   @property() error = "";
@@ -151,6 +152,10 @@ export class SetupDriveBackups extends LitElement {
   @state() private refusal?: unknown;
 
   #read = 0;
+  /** Whether the read under way is the first, which may choose for the page. */
+  #readingFirst = false;
+  /** The first read has not been answered because the list was locked; it runs once unlocked. */
+  #firstWaiting = false;
   /** Set when leaving cut a read short: whether it was the first. */
   #cut?: boolean;
   readonly #errorId = uniqueId("drive-file-error");
@@ -169,12 +174,26 @@ export class SetupDriveBackups extends LitElement {
 
   /** A reply that arrives after the list leaves the page is dropped. */
   override disconnectedCallback(): void {
-    if (this.looking) {
-      this.#read++;
-      this.#cut = this.files === undefined;
-      this.looking = false;
-    }
+    if (this.looking) this.#cut = this.files === undefined;
+    this.#drop();
     super.disconnectedCallback();
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (!changed.has("disabled")) return;
+    if (this.disabled) {
+      if (this.looking && this.#readingFirst) this.#firstWaiting = true;
+      this.#drop();
+    } else if (this.#firstWaiting) {
+      this.#firstWaiting = false;
+      void this.#look(true);
+    }
+  }
+
+  #drop(): void {
+    if (!this.looking) return;
+    this.#read++;
+    this.looking = false;
   }
 
   override focus(options?: FocusOptions): void {
@@ -187,11 +206,13 @@ export class SetupDriveBackups extends LitElement {
   }
 
   protected override firstUpdated(): void {
-    void this.#look(true);
+    if (this.disabled) this.#firstWaiting = true;
+    else void this.#look(true);
   }
 
   async #look(first: boolean): Promise<void> {
     const read = ++this.#read;
+    this.#readingFirst = first;
     this.looking = true;
     try {
       const answer = await this.list!();
@@ -280,7 +301,7 @@ export class SetupDriveBackups extends LitElement {
             </p>`
           : this.refusal !== undefined
             ? html`<p class="error" role="alert" data-test="refusal">${this.#refusalText()}</p>`
-            : files.length === 0
+            : this.files?.length === 0
               ? html`<p data-test="none-found">
                   ${t(this.spare ? "restore.drive.none_found_spare" : "restore.drive.none_found")}
                 </p>`

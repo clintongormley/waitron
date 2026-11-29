@@ -875,6 +875,55 @@ it("while Use this backup is answered the list is disabled, and the key is asked
   });
 });
 
+it("a Look again answered while Use this backup is answered keeps the file, so its master key can be sent", async () => {
+  let answerLook!: () => void;
+  const look = new Promise<void>((resolve) => (answerLook = resolve));
+  let answerBackup!: () => void;
+  const backup = new Promise<void>((resolve) => (answerBackup = resolve));
+  const options: Parameters<typeof mount>[0] = {
+    later: failedAutomaticCopy,
+    olderBackup: true,
+    backupGate: () => backup,
+  };
+  // The first read lists both files; Look again's waits, then finds only the older one.
+  options.driveGate = async () => {
+    options.driveGate = async () => {
+      await look;
+      options.driveFiles = [OLDER_DRIVE_BACKUP];
+    };
+  };
+  const { el, posts, driveReads } = await mount(options);
+  await failAutomaticPreparation(el);
+  await useDifferentCopy(el);
+  await driveRadios(el);
+  chooseDriveFile(el, DRIVE_BACKUP);
+  await el.updateComplete;
+  driveList(el).shadowRoot!.querySelector<HTMLElement>("[data-test=look-again]")!.click();
+  await vi.waitFor(() => expect(driveReads).toHaveLength(2));
+  await userEvent.click(q(el, "[data-test=emergency-backup]"));
+  await vi.waitFor(() => expect(backupPosts(posts)).toHaveLength(1));
+  answerLook();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  answerBackup();
+  await vi.waitFor(() => expect(keyField(el)).not.toBeNull());
+  expect(driveList(el).file).toEqual(driveChoice(DRIVE_BACKUP));
+  await driveList(el).updateComplete;
+  expect((await driveRadios(el)).map((radio) => radio.checked)).toEqual([true, false]);
+  expect(
+    driveList(el).shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
+      "[data-test=look-again]",
+    )!.disabled,
+  ).toBe(false);
+  await typeBackupMasterKey(el, OLDER_MASTER_KEY);
+  q(el, "[data-test=emergency-backup]").click();
+  await vi.waitFor(() => expect(backupPosts(posts)).toHaveLength(2));
+  expect(backupPosts(posts)[1]).toEqual({
+    signIn,
+    masterKey: OLDER_MASTER_KEY,
+    file: driveChoice(DRIVE_BACKUP),
+  });
+});
+
 it("a passkey sign-in lists the drives and uses the backup with the one prompt it opened", async () => {
   const get = stubPasskey();
   const { el, posts, driveReads } = await mount({ proof: newProof(), later: failedAutomaticCopy });

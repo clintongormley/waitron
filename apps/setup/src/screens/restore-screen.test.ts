@@ -277,6 +277,41 @@ describe("SetupRestoreScreen", () => {
     expect(shown()).toBe("Choose a backup file.");
   });
 
+  it("a Look again that finds the file gone while Review backup is answered drops that review", async () => {
+    const list = stubRestoreDrives(DRIVE_BACKUP);
+    const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    const picker = filePicker(el);
+    await vi.waitFor(() => expect(picker.file).toEqual(BACKUP));
+    await fill(el, { masterKey: true, acknowledge: true });
+    const copy = q<SetupRecoveryCopy>(el, "setup-recovery-copy")!;
+    let answerReview!: () => void;
+    const previewRestore = vi
+      .spyOn(copy.api, "previewRestore")
+      .mockImplementation(
+        () =>
+          new Promise(
+            (resolve) => (answerReview = () => resolve(structuredClone(REVIEWED_PREVIEW))),
+          ),
+      );
+    await copy.updateComplete;
+    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    await vi.waitFor(() => expect(previewRestore).toHaveBeenCalledTimes(1));
+    list.mockImplementation(fakeDriveList(OLDER_DRIVE_BACKUP));
+    picker.shadowRoot!.querySelector<HTMLElement>("[data-test=look-again]")!.click();
+    await vi.waitFor(() => expect(picker.file).toBeUndefined());
+    answerReview();
+    await new Promise((resolve) => setTimeout(resolve));
+    await copy.updateComplete;
+    expect(copy.shadowRoot!.querySelector("[data-test=selected-copy]")).toBeNull();
+    const listener = vi.fn();
+    host.addEventListener("restore-requested", listener);
+    q(el, "[data-test=restore]")!.click();
+    await el.updateComplete;
+    await picker.updateComplete;
+    expect(listener).not.toHaveBeenCalled();
+    expect(picker.error).toBe("Choose a backup file.");
+  });
+
   it("Restore sends the chosen drive file", async () => {
     stubRestoreDrives(DRIVE_BACKUP, OLDER_DRIVE_BACKUP);
     const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});

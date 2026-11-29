@@ -273,6 +273,63 @@ describe("setup-drive-backups", () => {
     expect(button.disabled).toBe(false);
   });
 
+  it("a Look again answered after the list is locked changes nothing, and can be pressed again once unlocked", async () => {
+    let answer!: (list: DriveBackupList) => void;
+    const list = vi
+      .fn<() => Promise<DriveBackupList>>()
+      .mockResolvedValueOnce({ drives: DRIVES, files: [NEWEST, OLDER] })
+      .mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+      .mockResolvedValue({ drives: DRIVES, files: [OLDER] });
+    const { el, changes } = await mount({ list });
+    changes.length = 0;
+    root(el).querySelector<HTMLElement>("[data-test=look-again]")!.click();
+    await el.updateComplete;
+    expect(text(el, "looking")).toBe("Looking for backup files…");
+    el.disabled = true;
+    await el.updateComplete;
+    answer({ drives: DRIVES, files: [OLDER] });
+    await new Promise((resolve) => setTimeout(resolve));
+    await el.updateComplete;
+    expect(changes).toEqual([]);
+    expect(radios(el).map((radio) => radio.checked)).toEqual([true, false]);
+    expect(text(el, "looking")).toBeUndefined();
+
+    el.disabled = false;
+    await el.updateComplete;
+    await lookAgain(el);
+    expect(list).toHaveBeenCalledTimes(3);
+    expect(changes).toEqual([{ file: undefined, automatic: false }]);
+  });
+
+  it("a first read cut short by locking the list is read again, as the first, once unlocked", async () => {
+    let answer!: (list: DriveBackupList) => void;
+    const list = vi
+      .fn<() => Promise<DriveBackupList>>()
+      .mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+      .mockResolvedValue({ drives: DRIVES, files: [NEWEST, OLDER] });
+    const changes: DriveFileChange[] = [];
+    const { el } = await mountWidget<SetupDriveBackups>("setup-drive-backups", { list });
+    el.addEventListener("drive-file-change", (event) =>
+      changes.push((event as CustomEvent<DriveFileChange>).detail),
+    );
+    el.disabled = true;
+    await el.updateComplete;
+    answer({ drives: DRIVES, files: [OLDER] });
+    await new Promise((resolve) => setTimeout(resolve));
+    await el.updateComplete;
+    expect(changes).toEqual([]);
+    // Nothing was read, so the list does not say that nothing was found.
+    expect(text(el, "none-found")).toBeUndefined();
+
+    el.disabled = false;
+    await settle(el);
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(rows(el)).toHaveLength(2);
+    expect(changes).toEqual([
+      { file: { drive: NEWEST.drive, path: NEWEST.path }, automatic: true },
+    ]);
+  });
+
   it("tells only its own listeners of a choice: the event does not bubble", async () => {
     const { el, changes } = await mount({ list: lists([NEWEST, OLDER]) });
     const above = vi.fn();
