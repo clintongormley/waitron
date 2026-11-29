@@ -119,4 +119,20 @@ describe("Pay while the box's invoice choice is read again", () => {
     again()!.click();
     expect(asked).toHaveBeenCalledOnce();
   });
+
+  it("keeps Close as deferred payment off while the choice is read again and after that read fails", async () => {
+    const el = await mount({
+      tableName: "Table 4",
+      invoiceChoiceOffered: true,
+      deferredOffered: { state: "offered" },
+    });
+    const deferredClose = () =>
+      el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-pay-deferred]")!;
+    expect(deferredClose().disabled).toBe(false);
+    for (const reread of ["reading", "failed"] as const) {
+      el.invoiceReread = reread;
+      await el.updateComplete;
+      expect(deferredClose().disabled).toBe(true);
+    }
+  });
 });

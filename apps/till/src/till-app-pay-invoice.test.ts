@@ -602,7 +602,7 @@ describe("Pay after an invoice write takes no payment until it shows what the bo
     await payReceiptInstead(el);
     await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).toBeNull());
     expect(payInvoiceLine(el)!.hidden).toBe(false);
-    expect(dialog(el)!.refusal).toEqual({ code: "network" });
+    expect(payMessage(el)).toBe(t("bill_pay.invoice_unanswered"));
   });
 
   it("reads the Counter order again when Use full invoice gets no answer, and shows what it holds", async () => {
@@ -800,7 +800,7 @@ describe("Pay after an invoice write takes no payment until it shows what the bo
     expect(reread(el)).not.toBeNull();
   });
 
-  it("keeps a table Pay opened again held after a failed read until Try again reads the bills", async () => {
+  it("reads the bills again when table Pay is opened again after a failed read", async () => {
     let readFails = true;
     const bills = billsAfterSave(billOf(), [[fullBill({ revision: 9 })]]);
     const read = bills.getPartyBills.getMockImplementation()!;
@@ -825,12 +825,8 @@ describe("Pay after an invoice write takes no payment until it shows what the bo
     );
     await vi.waitFor(() => expect(dialog(el)).toBeNull());
 
-    await openDialog(el, "rest");
-    await expect.poll(() => payMessage(el)).toBe(t("bill_pay.invoice_unread"));
-    expect(charge(el).disabled).toBe(true);
-
     readFails = false;
-    reread(el)!.click();
+    await openDialog(el, "rest");
     await vi.waitFor(() =>
       expect(lineText(el)).toBe("Full invoice · Example Guest / Printed on Office"),
     );

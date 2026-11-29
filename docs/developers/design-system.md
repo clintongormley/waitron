@@ -7459,8 +7459,8 @@ stacked choices with a hint each and a help-mode badge linked to the payment gui
 Cash are large actions. Other card machine is a text action. Below the stacked choices, Pay offers
 Full invoice instead, or shows the saved full invoice's line (`till-pay-invoice-line`); the bill's
 Full invoice button and its ⋮ menu still open the same screen. When Pay cannot read the bill again
-after an invoice change, it shows a message with Try again and keeps Charge, Cash and Other card
-machine off. Back uses the payment draft's leave check.
+after an invoice change, it says so, offers Try again, and keeps Charge, Cash, Other card machine
+and Close as deferred payment off; opening Pay on that bill again reads it again too. Back uses the payment draft's leave check.
 
 On a table, Split equally opens its own full-screen panel (`till-split-equally`): a top bar whose
 back says Pay, the muted question, a round `wt-stepper` for the guests, a `wt-share-list` of every

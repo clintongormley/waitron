@@ -11273,7 +11273,7 @@ export class TillApp extends LitElement {
         .showsRefundAcknowledgment=${this.billRefundAcknowledgment !== null}
         .busy=${hold.busy}
         .invoiceReread=${hold.reread}
-        @bill-pay-invoice-reread=${() => void this.#payHold.reread(open.id)}
+        @bill-pay-invoice-reread=${() => void this.#payHold.reread(open.billId)}
         .confirmationLocked=${pending?.unconfirmed === true || this.#paymentOutElsewhere(open.billId, open.id)}
         .tipsEnabled=${this.tipsEnabled}
         .deferredOffered=${this.#deferredOfferFor(open)}
@@ -11499,7 +11499,9 @@ export class TillApp extends LitElement {
       }
     } catch (error) {
       reached = !payHold.definitelyRefused(error);
-      refusal = refusalOf(error);
+      refusal = reached
+        ? { code: "network", text: t("bill_pay.invoice_unanswered") }
+        : refusalOf(error);
     }
     await this.#payHold.end(open.id, turn, reached);
     const now = this.#billPayingNow(open.id);
@@ -21845,6 +21847,7 @@ export class TillApp extends LitElement {
       ...(out === undefined ? {} : { ...out.shown, busy: true, refusal: { code: "sending" } }),
     });
     this.billPaying = open;
+    if (open.invoiceHold === "failed") void this.#payHold.reread(billId);
     if (open.surface === "table" && this.#draftSync === undefined && this.#splitPanel === undefined)
       this.#scheduleBillDraftRefresh();
     if (this.handheldMode) void this.#readForSheet();

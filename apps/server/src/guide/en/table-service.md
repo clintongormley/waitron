@@ -167,7 +167,7 @@ before a full invoice's customer would change.
 Saved a full invoice by mistake? Open **Full invoice** again and choose **Receipt
 instead**, or choose **Receipt instead** under the customer's name on **Pay**. Once the bill is printed or has taken a payment, it stays a full invoice; a part payment that
 got its own receipt does not count. If Pay says the bill could not be read again, it takes no
-payment until **Try again** reads it.
+payment until the bill is read: choose **Try again**, or close Pay and open it again.
 
 Choose **Spanish tax ID** for a NIF, NIE or CIF. For a passport or another accepted document,
 choose its actual **Identifier type**, **Issuing country** and **Document number**. Enter the

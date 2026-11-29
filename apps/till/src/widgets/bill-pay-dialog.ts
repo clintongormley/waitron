@@ -1811,9 +1811,15 @@ export class TillBillPayDialog extends LitElement {
         variant="secondary"
         data-pay-deferred
         aria-description=${reason ?? nothing}
-        .disabled=${this.busy || reason !== null}
+        .disabled=${this.busy || reason !== null || this.invoiceReread !== null}
         @click=${() => {
-          if (this.isConnected && this.#active && !this.busy && reason === null)
+          if (
+            this.isConnected &&
+            this.#active &&
+            !this.busy &&
+            reason === null &&
+            this.invoiceReread === null
+          )
             this.#emit("bill-pay-deferred");
         }}
       >

@@ -178,7 +178,8 @@ cambiar el cliente de una factura completa.
 ¿Has guardado una factura completa por error? Vuelve a abrir **Factura completa** y elige
 **Ticket en su lugar**, o elige **Ticket en su lugar** debajo del nombre del cliente en **Cobrar**. Cuando la cuenta ya está impresa o tiene un pago, sigue
 siendo factura completa; un pago parcial con su propio ticket no cuenta. Si Cobrar dice que no se
-pudo volver a cargar la cuenta, no cobra nada hasta que **Reintentar** la carga.
+pudo volver a cargar la cuenta, no cobra nada hasta cargarla: elige **Reintentar**, o cierra Cobrar
+y vuelve a abrirlo.
 
 En el mostrador, elige **Factura completa**, o **Factura completa en su lugar** en **Cobrar**. Al cobrar todo el pedido se
 emite la factura. Tramitar un pedido de mostrador por sí solo no emite una factura.

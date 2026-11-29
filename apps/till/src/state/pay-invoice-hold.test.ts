@@ -63,7 +63,7 @@ describe("PayInvoiceHold", () => {
     let answer!: (read: boolean) => void;
     const { shown, host } = hostOf(() => new Promise((yes) => (answer = yes)));
     const hold = new PayInvoiceHold(host);
-    const reading = hold.reread(1);
+    const reading = hold.reread("wo-4");
     hold.start(1);
     answer(true);
     await reading;
@@ -108,10 +108,46 @@ describe("PayInvoiceHold", () => {
     expect(shown()!.invoiceHold).toBe("failed");
 
     read = true;
-    await hold.reread(2);
+    await hold.reread("wo-4");
     expect(shown()!.invoiceHold).toBeUndefined();
     close();
     reopen(hold, 3);
+    expect(shown()!.invoiceHold).toBeUndefined();
+  });
+
+  it("marks the bill failed when Pay closed before an unanswered write ended", async () => {
+    const { shown, close, reopen, host } = hostOf(async () => true);
+    const hold = new PayInvoiceHold(host);
+    const turn = hold.start(1);
+    close();
+    await hold.end(1, turn, true);
+    expect(host.read).not.toHaveBeenCalled();
+    reopen(hold, 2);
+    expect(shown()!.invoiceHold).toBe("failed");
+  });
+
+  it("holds a window opened while a write for its bill runs, and lets it go at the write's end", async () => {
+    const { shown, close, reopen, host } = hostOf(async () => true);
+    const hold = new PayInvoiceHold(host);
+    const turn = hold.start(1);
+    close();
+    reopen(hold, 2);
+    expect(shown()!.invoiceHold).toBe("writing");
+    await hold.end(1, turn, false);
+    expect(shown()!.invoiceHold).toBeUndefined();
+  });
+
+  it("leaves no window reading once the read it waited for answered during a later write", async () => {
+    const reads = heldReads();
+    const { shown, close, reopen, host } = hostOf(reads.read);
+    const hold = new PayInvoiceHold(host);
+    const first = hold.end(1, hold.start(1), true);
+    const turn = hold.start(1);
+    close();
+    reopen(hold, 2);
+    reads.answer(0, true);
+    await first;
+    await hold.end(1, turn, false);
     expect(shown()!.invoiceHold).toBeUndefined();
   });
 });

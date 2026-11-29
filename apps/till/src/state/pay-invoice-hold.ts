@@ -42,14 +42,14 @@ function withHold(open: BillPaying, hold: BillPaying["invoiceHold"]): BillPaying
 }
 
 /**
- * Pay takes no payment from the start of an invoice write made from it until it shows what the box
- * holds: the box issues the type it holds, whatever Pay showed. When writes overlap only the
- * latest one's end lets Pay go, and when reads again of a bill overlap only the latest settles it.
- * A bill whose read again failed holds every Pay window this till opens on it until a read again
- * succeeds.
+ * Pay takes no payment on a bill from the start of an invoice write made from Pay until the till
+ * has read what the box holds for it: the box issues the type it holds, whatever Pay showed. The
+ * hold belongs to the bill, so a Pay window opened on it meanwhile is held too. A bill whose read
+ * again failed, or whose write ended with no Pay open, holds each Pay window this till opens on it
+ * until a read again succeeds.
  */
 export class PayInvoiceHold {
-  #write?: object;
+  #write?: { turn: object; billId: string };
   /** Each bill whose choice Pay has not shown: its latest read again, or null once it failed. */
   readonly #unread = new Map<string, object | null>();
 
@@ -62,52 +62,54 @@ export class PayInvoiceHold {
     },
   ) {}
 
-  /** The hold for bill `billId` with no write running. */
-  #settled(billId: string): BillPaying["invoiceHold"] {
+  #hold(billId: string): BillPaying["invoiceHold"] {
+    if (this.#write?.billId === billId) return "writing";
     if (!this.#unread.has(billId)) return undefined;
     return this.#unread.get(billId) === null ? "failed" : "reading";
   }
 
-  #show(id: number | undefined, hold: (open: BillPaying) => BillPaying["invoiceHold"]): void {
+  #showBill(billId: string): void {
     const now = this.host.current();
-    if (id !== undefined && now?.id === id) this.host.show(withHold(now, hold(now)));
+    if (now?.billId === billId) this.host.show(withHold(now, this.#hold(billId)));
   }
 
-  /** A Pay window opening, held while its bill is unread. */
+  /** A Pay window opening, held while its bill is. */
   opened(open: BillPaying): BillPaying {
-    const hold = this.#settled(open.billId);
+    const hold = this.#hold(open.billId);
     return hold === undefined ? open : withHold(open, hold);
   }
 
-  /** Answers the write's turn, for {@link end}. */
+  /** Holds the bill of Pay window `id`; answers the write's turn, for {@link end}. */
   start(id: number | undefined): object {
     const turn = {};
-    this.#write = turn;
-    this.#show(id, () => "writing");
+    const now = this.host.current();
+    if (id === undefined || now?.id !== id) return turn;
+    this.#write = { turn, billId: now.billId };
+    this.#showBill(now.billId);
     return turn;
   }
 
   /** `reached`: the write may have reached the box, so what it holds is read before Pay goes. */
-  async end(id: number | undefined, turn: object, reached: boolean): Promise<void> {
-    if (this.#write !== turn) return;
+  async end(_id: number | undefined, turn: object, reached: boolean): Promise<void> {
+    const write = this.#write;
+    if (write?.turn !== turn) return;
     this.#write = undefined;
-    if (reached) await this.reread(id);
-    else this.#show(id, (open) => this.#settled(open.billId));
+    if (!reached) return this.#showBill(write.billId);
+    if (this.host.current()?.billId === write.billId) return this.reread(write.billId);
+    this.#unread.set(write.billId, null);
   }
 
-  async reread(id: number | undefined): Promise<void> {
+  /** Reads bill `billId` again through the Pay window open on it. */
+  async reread(billId: string): Promise<void> {
     const open = this.host.current();
-    if (id === undefined || open?.id !== id) return;
-    const { billId } = open;
+    if (open?.billId !== billId) return;
     const turn = {};
     this.#unread.set(billId, turn);
-    if (this.#write === undefined) this.#show(id, () => "reading");
+    this.#showBill(billId);
     const read = await this.host.read(open);
     if (this.#unread.get(billId) !== turn) return;
     if (read) this.#unread.delete(billId);
     else this.#unread.set(billId, null);
-    const now = this.host.current();
-    if (this.#write === undefined && now?.billId === billId)
-      this.host.show(withHold(now, this.#settled(billId)));
+    this.#showBill(billId);
   }
 }
