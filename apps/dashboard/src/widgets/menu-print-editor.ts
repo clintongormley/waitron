@@ -13,6 +13,7 @@ import { t } from "../i18n/t.js";
 
 export function renderMenuPrintEditor(
   print: CustomerMenuPrintPreferences,
+  menuId: string,
   sections: PrintSection[],
   saving: boolean,
   edit: (change: Partial<CustomerMenuPrintPreferences>) => void,
@@ -45,7 +46,11 @@ export function renderMenuPrintEditor(
       sections.length
         ? html`<dashboard-menu-print-sections
             class="online-card"
-            .available=${sections}
+            .available=${sections.map((section) =>
+              section.id === menuId
+                ? { ...section, name: t("customer_menu.print_outside_sections") }
+                : section,
+            )}
             .print=${print}
             .saving=${saving}
             @print-choices=${(event: CustomEvent<Partial<CustomerMenuPrintPreferences>>) => edit(event.detail)}

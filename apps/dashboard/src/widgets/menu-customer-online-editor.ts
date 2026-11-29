@@ -81,6 +81,7 @@ export function renderCustomerOnlineEditor({
         print
           ? renderMenuPrintEditor(
               print,
+              menuId,
               online.printSections,
               online.pendingWrite !== undefined,
               (change) => online.editPrint(change),

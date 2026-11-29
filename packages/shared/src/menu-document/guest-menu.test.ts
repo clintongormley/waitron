@@ -178,7 +178,7 @@ it.each([false, true])("puts loose dishes in a print row (%s)", (included) => {
   ]);
   const print = prepareGuestMenu(doc, config, "en", eachUnitId, "print");
   expect(print.members.map(({ name }) => name)).toEqual(
-    included ? ["Outside sections", "Starters", "Included menu"] : ["Outside sections", "Starters"],
+    included ? ["", "Starters", "Included menu"] : ["", "Starters"],
   );
   expect(print.members[0]).toMatchObject({
     kind: "section",

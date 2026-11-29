@@ -43,7 +43,6 @@ noDishes|No dishes match your search.|Ningún plato coincide con tu búsqueda.|C
 menuSections|Menu sections|Secciones de la carta|Seccions de la carta|Seccións da carta
 unavailable|Menu unavailable|Carta no disponible|Carta no disponible|Carta non dispoñible
 keyLanguage|Key in English|Leyenda en español|Llegenda en català|Lenda en galego
-outsideSections|Outside sections|Fuera de secciones|Fora de les seccions|Fóra das seccións
 key|Allergen key|Leyenda de alérgenos|Llegenda d’al·lèrgens|Lenda de alérxenos
 continued|continued|continuación|continuació|continuación
 diet|Dietary declarations|Declaraciones dietéticas|Declaracions dietètiques|Declaracións dietéticas

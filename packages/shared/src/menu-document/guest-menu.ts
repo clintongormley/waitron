@@ -1,6 +1,5 @@
 import type { ContentLanguages } from "../content-languages.js";
 import { matchLanguage } from "../language-match.js";
-import { guestMenuWords } from "../i18n/guest-menu.js";
 import { ALLERGEN_CODES, type ProductAllergens } from "./allergens.js";
 import { DIETARY_LABELS, type DietaryLabel } from "./dietary-declarations.js";
 import { menuPriceRange, resolveMenuText } from "./customer-menu-presentation.js";
@@ -257,7 +256,7 @@ export function publicGuestMenu(
     if (loose.length) {
       members.unshift({
         kind: "section",
-        name: guestMenuWords(language, config.defaultLanguage).text.outsideSections!,
+        name: "",
         printSectionId: document.menuId,
         direct: true,
         members: loose,

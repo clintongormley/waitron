@@ -218,10 +218,22 @@ it("saves the new print order and keeps the unticked section and its page break 
   const { saveCombined } = await open(undefined, undefined, undefined, undefined, true, undefined, [
     { kind: "section", printSectionId: starters, name: "Starters", members: [] },
     { kind: "section", printSectionId: drinks, name: "Drinks", members: [] },
+    {
+      kind: "section",
+      printSectionId: "menu",
+      name: "Fuera de secciones",
+      direct: true,
+      members: [],
+    },
   ]);
   await page.getByRole("radio", { name: "Print", exact: true }).click();
   const handle = page.getByRole("button", { name: "Reorder: Starters" });
   await expect.element(handle, { timeout: 2000 }).toBeVisible();
+  await expect
+    .element(page.getByRole("checkbox", { name: "Outside sections", exact: true }), {
+      timeout: 2000,
+    })
+    .toBeChecked();
   const grip = handle.element() as HTMLButtonElement;
   grip.focus();
   await userEvent.keyboard("{ArrowDown}");
@@ -238,7 +250,7 @@ it("saves the new print order and keeps the unticked section and its page break 
       online: { enabled: false, address: "lunch", photos: "large" },
       print: {
         ...DEFAULT_CUSTOMER_MENU_PRINT,
-        sections: [drinks, starters],
+        sections: [drinks, starters, "menu"],
         excludedSections: [drinks],
         pageBreakSections: [drinks],
       },
