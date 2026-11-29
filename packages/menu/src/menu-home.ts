@@ -17,6 +17,7 @@ import {
 } from "./section-graph.js";
 import { refColumns, refKey } from "./section-members.js";
 import { menuHome, requireMenuRoot } from "./menu-structure.js";
+import { manageableProduct } from "./variant-fallback.js";
 import "./errors.js";
 
 // A shortcut writes no `menu_items` row: no menu's root reaches a Device Home Page section.
@@ -121,7 +122,7 @@ export async function saveMenuHome(
     for (const row of await tx
       .select({ id: products.id, parentId: products.parentId, active: products.active })
       .from(products)
-      .where(inArray(products.id, ids)))
+      .where(and(inArray(products.id, ids), manageableProduct)))
       catalogue.set(row.id, row);
 
   const seenIds = new Set<string>();

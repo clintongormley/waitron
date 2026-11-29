@@ -22,6 +22,7 @@ import { takeOffMenus, dropMenuPrices } from "./menu-removal.js";
 import { readUpdatedName } from "./product-names.js";
 import { deactivateMenu } from "./operations.js";
 import { detachMenuSections } from "./sections.js";
+import { manageableProduct } from "./variant-fallback.js";
 import "./errors.js";
 
 export async function assertMenuWritable(tx: Transaction, menuId: string): Promise<void> {
@@ -216,7 +217,7 @@ export async function deleteProducts(
           active: products.active,
         })
         .from(products)
-        .where(inArray(products.id, batch))),
+        .where(and(inArray(products.id, batch), manageableProduct))),
     );
   const dishes = named.filter((r) => r.active && r.parentId === null).map((r) => r.id);
   const dishIds = new Set(dishes);

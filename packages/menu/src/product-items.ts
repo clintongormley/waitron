@@ -7,6 +7,7 @@ import { assertCategoryNamesFree } from "./category-names.js";
 import { deleteProducts } from "./delete.js";
 import {
   isTopLevelProduct,
+  manageableProduct,
   parentJoin,
   parentProducts,
   type ProductScope,
@@ -105,7 +106,7 @@ async function readRequiredProductRows(
       .select({ id: products.id, active: products.active, parentActive: parentProducts.active })
       .from(products)
       .leftJoin(parentProducts, parentJoin)
-      .where(and(inArray(products.id, batch), scopeFilter)))
+      .where(and(inArray(products.id, batch), scopeFilter, manageableProduct)))
       found.set(row.id, row);
   return ids.map((id) => {
     const row = found.get(id);

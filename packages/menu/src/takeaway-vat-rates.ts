@@ -20,6 +20,7 @@ import {
   timeZoneOffsetMinutes,
   type DatedRate,
 } from "@waitron/shared";
+import { productWithId } from "./variant-fallback.js";
 import "./errors.js";
 
 /**
@@ -66,7 +67,7 @@ export async function setTakeawayVatRate(
   const [product] = await tx
     .select({ parentId: products.parentId })
     .from(products)
-    .where(eq(products.id, productId));
+    .where(productWithId(productId, "any"));
   if (product === undefined) throw new AppError("product.not_found", { productId });
   if (rate === null) {
     if (product.parentId === null) {

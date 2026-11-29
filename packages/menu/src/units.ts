@@ -19,7 +19,7 @@ import {
 } from "./optional-translations.js";
 import { EACH_UNIT_ID, unitStaffText, validateUnitPrecision } from "./unit-validation.js";
 import { firstNewClash, foldName } from "./name-uniqueness.js";
-import { isTopLevelProduct, productWithId } from "./variant-fallback.js";
+import { isTopLevelProduct, manageableProduct, productWithId } from "./variant-fallback.js";
 export {
   EACH_UNIT_ID,
   MAX_UNIT_PRECISION,
@@ -270,6 +270,7 @@ export async function reassignProductsToUnit(
     eq(products.unitId, sourceUnitId),
     inArray(products.id, productIds),
     isTopLevelProduct,
+    manageableProduct,
   );
   const [deleted] = await tx
     .select({ id: products.id })
