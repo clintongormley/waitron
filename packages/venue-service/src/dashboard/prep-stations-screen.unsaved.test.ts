@@ -536,11 +536,15 @@ it("Add cannot send another create when the screen returns during the first writ
   const modal = modalIn(screen)!;
   await field(modal, "Hot kitchen");
   modal.querySelector<HTMLElement>("[data-test=save-station-edit]")!.click();
-  const createCount = writes.length;
+  expect(writes).toHaveLength(1);
   pending.resolve();
-  await pending.promise;
-  await screen.updateComplete;
-  expect(createCount).toBe(1);
+  await expect.poll(() => modalIn(screen)?.heading).toBe("Edit station");
+  expect(modal.querySelector("wt-input")!.value).toBe("Hot kitchen");
+  expect(writes).toHaveLength(1);
+  modal.querySelector<HTMLElement>("[data-test=save-station-edit]")!.click();
+  await expect
+    .poll(() => writes[1])
+    .toEqual({ id: "created-station", body: { name: "Hot kitchen" } });
 });
 
 for (const outcome of ["written", "refused"] as const) {

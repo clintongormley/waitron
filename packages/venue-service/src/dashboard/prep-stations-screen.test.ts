@@ -698,14 +698,8 @@ it("uses the shared editor for Add and saves a newer draft to the station Add re
     overdueAfterMinutes: 10,
     forgottenAfterMinutes: 15,
     readyWarningAfterMinutes: 3,
-    showsRestOfOrder: false,
-    printMovedSlips: true,
+    ...DEFAULT_ADD_OPTIONS,
     ticketGrouping: "separate",
-    printHeldWork: false,
-    waitsForPass: false,
-    bumpMode: "line",
-    changesAfterSending: "held-or-waiting",
-    whenClosedSendsTo: null,
   });
   await editSaveField(el, name, "Terrace bar");
   created({ id: "terrace" });
