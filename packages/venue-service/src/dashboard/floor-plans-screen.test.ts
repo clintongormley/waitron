@@ -299,7 +299,7 @@ it("speaks Spanish", async () => {
   expect(text(grid(root, "Bar").tBodies[0]!.rows[1]!.cells[1]!)).toBe(
     VENUE_SERVICE_STRINGS.es["floor_plans.no_tables"],
   );
-  expect(section(root, "Deli").textContent).toContain("Todavía no hay conjuntos");
+  expect(text(section(root, "Deli"))).toContain(VENUE_SERVICE_STRINGS.es["floor_plans.no_sets"]);
   expect(root.querySelector("[data-set-id=dinner]")?.getAttribute("label")).toBe(
     "Dinner, Restaurant: Acciones",
   );

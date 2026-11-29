@@ -305,7 +305,6 @@ describe("the lists", () => {
       "packages/venue-service/src/dashboard/departments-list-readiness.a11y.test.ts",
       "packages/venue-service/src/dashboard/floor-plan-set-delete-dialog.test.ts",
       "packages/venue-service/src/dashboard/floor-plan-set-dialog.test.ts",
-      "packages/venue-service/src/dashboard/floor-plans-screen.test.ts",
       "packages/venue-service/src/dashboard/opening-hours-day.test.ts",
       "packages/venue-service/src/dashboard/opening-hours-month.test.ts",
       "packages/venue-service/src/dashboard/opening-hours-screen.test.ts",
