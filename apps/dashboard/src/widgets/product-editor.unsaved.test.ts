@@ -566,8 +566,23 @@ it("equivalent nested Variant prices are clean and invalid raw prices are protec
 it("Product ancestry includes a nested image editor without editing the Product's own fields", async () => {
   await import("@waitron/dashboard-modules");
   const { app, editor } = await mount();
+  const photo = {
+    id: "bread",
+    filename: "bread.png",
+    originalFilename: "loaf.png",
+    sourceFilename: "bread.png",
+    names: { en: "Bread" },
+    createdAt: "2026-09-12T12:00:00Z",
+    framing: { x: 5000, y: 5000, zoom: 100 },
+    revision: 1,
+    width: 1200,
+    height: 900,
+    usageCount: 0,
+  };
   editor.api = {
-    imageLibraryRequest: vi.fn().mockResolvedValue({ images: [], total: 0 }),
+    imageLibraryRequest: vi.fn(async (path: string) =>
+      path.endsWith("/bread") ? { image: photo, uses: [] } : { images: [photo], total: 1 },
+    ),
   } as unknown as DashboardApi;
   await editor.updateComplete;
   editor.shadowRoot!.querySelector("dashboard-product-appearance")!.openPanel();
@@ -579,7 +594,8 @@ it("Product ancestry includes a nested image editor without editing the Product'
   await (picker as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
   const library = picker.shadowRoot!.querySelector("dashboard-image-library")!;
   await library.updateComplete;
-  library.shadowRoot!.querySelector<HTMLElement>("[data-test=upload]")!.click();
+  await expect.poll(() => library.shadowRoot!.querySelector("[data-test=edit-bread]")).toBeTruthy();
+  library.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-bread]")!.click();
   await library.updateComplete;
   const field =
     library.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-modal wt-input")!;

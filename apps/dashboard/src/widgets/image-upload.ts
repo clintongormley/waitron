@@ -239,7 +239,8 @@ export class ImageUpload extends LitElement {
     new ContentLanguageController(this);
   }
   override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("disabled") && this.disabled && this.pickerOpen) this.#setOpen(false);
+    if (changed.has("disabled") && this.disabled && this.pickerOpen && !this.#writeBusy)
+      this.#setOpen(false);
   }
   #setOpen(open: boolean): void {
     if (open && this.disabled) return;
@@ -465,6 +466,7 @@ export class ImageUpload extends LitElement {
         @image-write-state=${(event: CustomEvent<{ busy: boolean }>) => {
           event.stopPropagation();
           this.#writeBusy = event.detail.busy;
+          if (!this.#writeBusy && this.disabled) this.#setOpen(false);
         }}
         .draftParent=${this}
         .request=${this.api?.imageLibraryRequest}

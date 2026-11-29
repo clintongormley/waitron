@@ -141,18 +141,11 @@ text. See [station paper](kitchen-service.md#paper-language).
 
 ## Add a photograph once {#upload}
 
-For several photos, open **Image library** and drop them anywhere on the page, or select
-**Choose photos** at the top of the page. Uploads start immediately. A file named
-`patatas-bravas.jpg` starts as **Patatas bravas** in your main language. The progress line counts uploaded photos;
-a new photo has a **New** badge. If one upload fails, you see its file name and the reason, and
-the other uploads continue.
-
-To check a name before uploading, choose **Upload photos**. In the upload window, drop one photo
-onto **Photo**, or choose a JPEG, PNG or WebP file. You see its preview, file name and size, and
-can use **Choose another** to replace the selection. Its suggested name comes from the file name;
-change it before **Save** if needed. Choosing another file keeps a name you typed yourself.
-The name is required in your main language; names in your other content languages
-are optional.
+Open **Image library** and choose **Upload photos** or drop photos anywhere on the page. Choose
+one or several JPEG, PNG or WebP files. A file named `patatas-bravas.jpg` starts as **Patatas bravas**
+in your main language. A new photo has a **New** badge. If an upload fails, check the file
+name and the reason shown beside it. To change a photo's name or add a translation, open its
+**⋮** menu and choose **Edit**.
 
 Waitron keeps a smaller copy of each photograph rather than the file you chose. A phone photo is
 often several megabytes, and a library of thousands of them would make every backup and every
@@ -162,10 +155,6 @@ also removes the hidden details cameras add, such as where and when the photo wa
 anyone who has a photo's address can open it. Files up to 20 MB are accepted. If a photo is refused
 as too large, has too many pixels or cannot be read, export a smaller copy from your photo app and
 upload that instead.
-
-In the upload window, for the bread photograph, you might enter **Pan de verano** as the Spanish name. Leave the English
-name blank until you have a translation. Choose **Save** to add the photo to the library; cancelling
-before Save leaves it out of the library.
 
 ## Find and reuse an image {#find}
 
@@ -188,15 +177,14 @@ small window or a section's editor, select **Choose image**. Then select **Use i
 photograph you want, and save to keep the association. You can also click the photo to inspect it at full size, then choose **Use image**
 there; **Back** returns to the grid. You can reuse one photograph on several products. Uploading a
 file that a current library photo already uses finds that entry and keeps its names and framing.
-A notice names the reused photo and says its name is unchanged. After a save in the
-**Upload photos** window, the notice also has **Edit photo** to open it. An image-library upgrade
+A notice names the reused photo and says its name is unchanged. An image-library upgrade
 can prepare a different copy, which is stored as a new photo. If an original file belongs to an
 entry whose picture you replaced, and no current photo uses that file, Waitron asks you to edit
 that entry or choose another file.
 
 Open the photograph's **⋮** menu and choose **Edit** to add translations, change its name, frame
-the picture or replace it. The window shows its upload file name; an older photo without a recorded
-file name shows its stored name instead.
+the picture or replace it. You can also open **Edit** from the full-size photo. The editor shows its
+original dimensions, file name if recorded, upload date and links to each place that uses it.
 
 ## Frame or replace a photo {#framing}
 

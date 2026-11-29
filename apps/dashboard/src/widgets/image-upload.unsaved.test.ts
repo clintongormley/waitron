@@ -34,11 +34,10 @@ class ImagePickerLeaveApp extends LitElement {
         this.parentValue = value;
       },
     });
-  request = vi
-    .fn()
-    .mockImplementation(async (_path: string, method: string) =>
-      method === "GET" ? { images: [image], total: 1 } : { image, created: true },
-    );
+  request = vi.fn().mockImplementation(async (path: string, method: string) => {
+    if (method !== "GET") return { image, created: true };
+    return path.endsWith("/one") ? { image, uses: [] } : { images: [image], total: 1 };
+  });
   override render() {
     return html`<dashboard-image-upload
         .draftParent=${this}
@@ -164,6 +163,43 @@ it("picker Cancel cannot interrupt a nested image write in progress", async () =
   await expect.poll(() => library.shadowRoot!.querySelector("wt-modal")).toBeNull();
   upload.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
   await expect.poll(() => upload.shadowRoot!.querySelector("media-image-picker")).toBeNull();
+});
+
+it("keeps the picker mounted until its batch settles when the host is disabled", async () => {
+  const { app, upload, library } = await mount(false);
+  let finish!: (value: unknown) => void;
+  app.request.mockImplementation(async (_path: string, method: string) =>
+    method === "GET"
+      ? { images: [image], total: 1 }
+      : new Promise((resolve) => {
+          finish = resolve;
+        }),
+  );
+  const chooser =
+    library.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-file-input"]>(
+      "wt-file-input[multiple]",
+    );
+  expect(chooser).not.toBeNull();
+  await chooser!.updateComplete;
+  const input = chooser!.shadowRoot!.querySelector("input")!;
+  const files = new DataTransfer();
+  files.items.add(new File(["photo"], "bread.png", { type: "image/png" }));
+  input.files = files.files;
+  input.dispatchEvent(new Event("change"));
+  await expect.poll(() => finish).toBeTypeOf("function");
+  await library.updateComplete;
+  expect(
+    library.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=select-one]")!
+      .disabled,
+  ).toBe(true);
+  const modal = upload.shadowRoot!.querySelector("wt-modal")!;
+  await modal.requestClose("escape");
+  expect(modal.open).toBe(true);
+  upload.disabled = true;
+  await upload.updateComplete;
+  expect(library.isConnected).toBe(true);
+  finish({ image, created: true });
+  await expect.poll(() => library.isConnected).toBe(false);
 });
 
 it("keeps image delete and its chooser open through two delivered Escapes", async () => {

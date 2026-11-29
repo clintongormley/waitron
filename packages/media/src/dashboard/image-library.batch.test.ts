@@ -39,9 +39,9 @@ afterEach(() => {
   setLocale("en");
   setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
 });
-async function mount(picker = false) {
+async function mount(picker = false, images: LibraryImage[] = []) {
   const api = {
-    listImages: vi.fn().mockResolvedValue({ images: [], total: 0 }),
+    listImages: vi.fn().mockResolvedValue({ images, total: images.length }),
     uploadImage:
       vi.fn<
         (
@@ -59,6 +59,9 @@ async function mount(picker = false) {
   document.body.append(el);
   await el.updateComplete;
   await vi.waitFor(() => expect(api.listImages).toHaveBeenCalledOnce());
+  await expect
+    .poll(() => el.shadowRoot!.querySelectorAll("[data-image]").length)
+    .toBe(images.length);
   return api;
 }
 function drag(type: string, files: File[], target: Element = el) {
@@ -129,13 +132,13 @@ it("shows a counted drag overlay across nested enters, ignores text drags and cl
   expect(e.defaultPrevented).toBe(false);
 });
 it("file dragover prevents navigation while an open editor suppresses the page overlay", async () => {
-  const api = await mount();
+  const api = await mount(false, [image("one", "Pan")]);
   const files = [file("bread.png")];
   const ready = drag("dragover", files);
   expect(ready.defaultPrevented).toBe(true);
   expect(api.uploadImage).not.toHaveBeenCalled();
 
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=upload]")!.click();
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-one]")!.click();
   await el.updateComplete;
   const blocked = drag("dragover", files);
   expect(blocked.defaultPrevented).toBe(true);
@@ -166,9 +169,9 @@ it.each(["dragenter", "dragover", "drop"])("ignores %s without transfer data", a
 it.each(["picker", "editor", "viewer", "delete"])(
   "prevents file navigation without a batch through %s",
   async (mode) => {
-    const api = await mount(mode === "picker");
+    const api = await mount(mode === "picker", [image("one", "Pan")]);
     if (mode === "editor") {
-      el.shadowRoot!.querySelector<HTMLElement>("[data-test=upload]")!.click();
+      el.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-one]")!.click();
       await el.updateComplete;
     }
     if (mode === "viewer" || mode === "delete") {
@@ -220,13 +223,15 @@ it("the multiple chooser uploads, accepts another batch after completion, and de
 });
 it("continues all failed uploads and keeps their filenames and errors when a live read recovers", async () => {
   const api = await mount();
-  api.uploadImage.mockRejectedValue({ code: "image.invalid_file" });
+  api.uploadImage.mockRejectedValueOnce({ code: "image.too_large" });
+  api.uploadImage.mockRejectedValueOnce({ code: "image.invalid_file" });
   drag("drop", [file("a.png"), file("b.png")]);
   await vi.waitFor(() => expect(api.uploadImage).toHaveBeenCalledTimes(2));
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelectorAll("[data-upload-error]")).toHaveLength(2),
   );
   expect(text()).toContain("0 of 2 photos uploaded.");
+  expect(text()).toContain("The photo file is too large");
   api.liveData.invalidate([{ type: "media_images" }]);
   await vi.waitFor(() => expect(api.listImages).toHaveBeenCalledTimes(2));
   expect(el.shadowRoot!.querySelectorAll("[data-upload-error]")).toHaveLength(2);
@@ -399,7 +404,7 @@ it.each([
   );
 });
 
-it("keeps the multiple chooser in the header and the drop box only in an empty library", async () => {
+it("offers one Upload photos button backed by a hidden chooser, even in an empty library", async () => {
   const api = await mount();
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector('[data-test="empty-library"]')).not.toBeNull(),
@@ -408,7 +413,12 @@ it("keeps the multiple chooser in the header and the drop box only in an empty l
     "header wt-file-input[multiple]",
   );
   expect(chooser).not.toBeNull();
-  expect(chooser!.copy.choose).toBe("Choose photos");
+  await chooser!.updateComplete;
+  expect(chooser!.querySelector("wt-button[slot=trigger]")?.textContent?.trim()).toBe(
+    "Upload photos",
+  );
+  expect(chooser!.shadowRoot!.querySelector("input")?.hidden).toBe(true);
+  expect(el.shadowRoot!.querySelectorAll("wt-file-input[multiple]")).toHaveLength(1);
   api.listImages.mockResolvedValue({ images: [image("one", "Bread")], total: 1 });
   api.liveData.invalidate([{ type: "media_images" }]);
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector('[data-image="one"]')).not.toBeNull());

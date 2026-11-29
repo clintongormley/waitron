@@ -274,43 +274,7 @@ afterEach(() => {
   el?.remove();
 });
 
-it("requires file and default-language name", async () => {
-  const client = await mount();
-  click("[data-test=upload]");
-  await el.updateComplete;
-  field("name-fr", "Pain");
-  await el.updateComplete;
-  click("[data-test=save]");
-  await el.updateComplete;
-  expect(client.uploadImage).not.toHaveBeenCalled();
-  expect(await bottomOf()).toBe("Correct the highlighted fields to continue.");
-  expect(
-    el.shadowRoot!.querySelector("wt-input[name=name-es]")!.getAttribute("error"),
-  ).toBeTruthy();
-  expect(el.shadowRoot!.querySelector("wt-input[name=name-fr]")!.hasAttribute("required")).toBe(
-    false,
-  );
-  click("wt-modal wt-button[slot=cancel]");
-  await el.updateComplete;
-  click("[data-test=upload]");
-  await el.updateComplete;
-  const transfer = new DataTransfer();
-  transfer.items.add(new File(["photo"], "bread.jpg", { type: "image/jpeg" }));
-  const file = el
-    .shadowRoot!.querySelector("wt-file-input[name=image-file]")!
-    .shadowRoot!.querySelector<HTMLInputElement>("input[name=image-file]")!;
-  file.files = transfer.files;
-  file.dispatchEvent(new Event("change"));
-  field("name-es", "Pan");
-  await el.updateComplete;
-  click("[data-test=save]");
-  await vi.waitFor(() => expect(client.uploadImage).toHaveBeenCalledOnce());
-  expect(client.uploadImage.mock.calls[0]![1]).toEqual({ names: { es: "Pan" } });
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-test=save]")).toBeNull());
-  expect(el.shadowRoot!.querySelector("[data-test=duplicate-upload]")).toBeNull();
-});
-
-it("previews the chosen file when uploading and the stored image when editing", async () => {
+it("previews the stored image when editing", async () => {
   await mount();
   click("[data-test=edit-one]");
   await el.updateComplete;
@@ -325,67 +289,25 @@ it("previews the chosen file when uploading and the stored image when editing", 
       `/media/renditions/v1/${mediaTestReference("one.jpg")}/square/7500-2500-200.webp`,
     ),
   );
-  el.shadowRoot!.querySelector("wt-modal")!.dispatchEvent(
-    new CustomEvent("wt-close", { bubbles: true, composed: true }),
-  );
-  await el.updateComplete;
-  click("[data-test=upload]");
-  await el.updateComplete;
-  expect(
-    el.shadowRoot!.querySelector("[data-test=preview]") ??
-      el
-        .shadowRoot!.querySelector("wt-file-input[name=image-file]")
-        ?.shadowRoot!.querySelector("img") ??
-      null,
-  ).toBeNull();
-  const transfer = new DataTransfer();
-  transfer.items.add(new File(["photo"], "bread.jpg", { type: "image/jpeg" }));
-  const file = el
-    .shadowRoot!.querySelector("wt-file-input[name=image-file]")!
-    .shadowRoot!.querySelector<HTMLInputElement>("input[name=image-file]")!;
-  file.files = transfer.files;
-  file.dispatchEvent(new Event("change"));
-  await el.updateComplete;
-  const preview =
-    el.shadowRoot!.querySelector<HTMLImageElement>("[data-test=preview]") ??
-    el
-      .shadowRoot!.querySelector("wt-file-input[name=image-file]")
-      ?.shadowRoot!.querySelector<HTMLImageElement>("img");
-  expect(preview).not.toBeNull();
-  expect(preview!.src.startsWith("blob:")).toBe(true);
 });
 
-it("explains when a duplicate photo reuses the existing image and keeps its metadata", async () => {
+it("opens Edit from the viewer and links to the photo's uses", async () => {
   const client = api();
-  client.uploadImage.mockResolvedValue({ image, created: false });
+  client.getImage.mockResolvedValue({
+    image,
+    uses: [{ kind: "product", id: "toast", name: "Toast", active: true }],
+  });
   await mount(client);
-  click("[data-test=upload]");
-  await el.updateComplete;
-  const transfer = new DataTransfer();
-  transfer.items.add(new File(["same photo"], "bread.jpg", { type: "image/jpeg" }));
-  const file = el
-    .shadowRoot!.querySelector("wt-file-input[name=image-file]")!
-    .shadowRoot!.querySelector<HTMLInputElement>("input[name=image-file]")!;
-  file.files = transfer.files;
-  file.dispatchEvent(new Event("change"));
-  field("name-es", "Different name");
-  await el.updateComplete;
-  click("[data-test=save]");
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=duplicate-upload]")).not.toBeNull(),
-  );
-  const notice = el.shadowRoot!.querySelector("[data-test=duplicate-upload]")!;
-  expect(notice.getAttribute("role")).toBe("status");
-  expect(notice.textContent).toContain("Pan");
-  expect(notice.textContent).toContain("Its name is unchanged.");
-  expect(client.updateImage).not.toHaveBeenCalled();
-  expect(el.shadowRoot!.querySelectorAll("[data-image=one]")).toHaveLength(1);
-  click("[data-test=edit-duplicate]");
-  await el.updateComplete;
-  expect(
-    (el.shadowRoot!.querySelector("wt-input[name=name-es]") as HTMLElement & { value: string })
-      .value,
-  ).toBe("Pan");
+  thumbnail().click();
+  const viewer = await openedViewer();
+  const edit = viewer.querySelector<HTMLElement>("[data-test=edit-preview]");
+  expect(edit).not.toBeNull();
+  edit!.click();
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-test=save]")).toBeTruthy();
+  expect(el.shadowRoot!.querySelector("[data-test=image-preview]")).toBeNull();
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("wt-modal a")?.getAttribute("href"))
+    .toBe("/products/product/toast");
 });
 
 type SortField = HTMLElement & {
@@ -730,31 +652,6 @@ it("keeps a failed save open, ignores repeated saves while pending and allows re
   await vi.waitFor(() => expect(client.updateImage).toHaveBeenCalledTimes(2));
 });
 
-it("explains a photo the server could not read", async () => {
-  const client = api();
-  client.uploadImage.mockRejectedValueOnce({ code: "image.invalid_file" });
-  await mount(client);
-  click("[data-test=upload]");
-  await el.updateComplete;
-  const transfer = new DataTransfer();
-  transfer.items.add(new File(["photo"], "bread.jpg", { type: "image/jpeg" }));
-  const file = el
-    .shadowRoot!.querySelector("wt-file-input[name=image-file]")!
-    .shadowRoot!.querySelector<HTMLInputElement>("input[name=image-file]")!;
-  file.files = transfer.files;
-  file.dispatchEvent(new Event("change"));
-  field("name-es", "Pan");
-  await el.updateComplete;
-  click("[data-test=save]");
-  await vi.waitFor(() =>
-    expect(
-      el
-        .shadowRoot!.querySelector("wt-file-input[name=image-file]")
-        ?.shadowRoot!.querySelector("[data-error]")?.textContent,
-    ).toContain("The photo could not be read"),
-  );
-});
-
 it.each([
   ["image.too_large", "The photo file is too large", "El archivo de la foto es demasiado grande"],
   ["image.invalid_file", "The photo could not be read", "No se pudo leer la foto"],
@@ -775,7 +672,7 @@ it("deletes unused images only after confirmation", async () => {
   click("[data-test=confirm-delete]");
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-image=one]")).toBeNull());
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("wt-file-input[data-test=empty-library]")).not.toBeNull(),
+    expect(el.shadowRoot!.querySelector("[data-test=empty-library]")).not.toBeNull(),
   );
 });
 
@@ -1144,39 +1041,6 @@ it("saves the image when Enter is pressed in a name field", async () => {
   );
 });
 
-it("drops the preview and asks for a photo again when the chosen file is cleared", async () => {
-  const client = await mount();
-  click("[data-test=upload]");
-  await el.updateComplete;
-  chooseFile([new File(["photo"], "bread.jpg", { type: "image/jpeg" })]);
-  field("name-es", "Pan");
-  await el.updateComplete;
-  expect(
-    el.shadowRoot!.querySelector("[data-test=preview]") ??
-      el
-        .shadowRoot!.querySelector("wt-file-input[name=image-file]")
-        ?.shadowRoot!.querySelector("img") ??
-      null,
-  ).not.toBeNull();
-  chooseFile([]);
-  await el.updateComplete;
-  expect(
-    el.shadowRoot!.querySelector("[data-test=preview]") ??
-      el
-        .shadowRoot!.querySelector("wt-file-input[name=image-file]")
-        ?.shadowRoot!.querySelector("img") ??
-      null,
-  ).toBeNull();
-  click("[data-test=save]");
-  await el.updateComplete;
-  expect(client.uploadImage).not.toHaveBeenCalled();
-  expect(
-    el
-      .shadowRoot!.querySelector("wt-file-input[name=image-file]")
-      ?.shadowRoot!.querySelector("[data-error]")!.textContent,
-  ).toBe("Choose a photo to upload.");
-});
-
 it("offers a retry after the library fails to load, and shows the images it then gets", async () => {
   const client = api();
   client.listImages.mockRejectedValueOnce(new Error("offline"));
@@ -1469,59 +1333,12 @@ const nameInput = (language: string) =>
   el.shadowRoot!.querySelector<HTMLElement & { error: string; value: string }>(
     `wt-input[name=name-${language}]`,
   )!;
-const fileInput = () =>
-  el
-    .shadowRoot!.querySelector("wt-file-input[name=image-file]")!
-    .shadowRoot!.querySelector<HTMLInputElement>("input[name=image-file]")!;
+const replaceButton = () =>
+  el.shadowRoot!.querySelector("wt-file-input[name=image-file] wt-button")!;
 const fileError = () =>
-  el
-    .shadowRoot!.querySelector("wt-file-input[name=image-file]")
-    ?.shadowRoot!.querySelector("[data-error]")
-    ?.textContent?.trim() ?? "";
+  el.shadowRoot!.querySelector("[data-replacement-error]")?.textContent?.trim() ?? "";
 const FIX_FIELDS = "Correct the highlighted fields to continue.";
 const photo = () => new File(["photo"], "bread.jpg", { type: "image/jpeg" });
-
-it("says nothing about errors before the first submission, and Save works", async () => {
-  await mount();
-  click("[data-test=upload]");
-  await el.updateComplete;
-  field("name-fr", "Pain");
-  await el.updateComplete;
-
-  expect(fileError()).toBe("");
-  expect(fileInput().getAttribute("aria-invalid")).toBe("false");
-  expect(nameInput("es").error).toBe("");
-  expect(await bottomOf()).toBe("");
-  expect(saveButton().hasAttribute("disabled")).toBe(false);
-});
-
-it("on an invalid submission shows the field and bottom messages, focuses the photo and disables Save", async () => {
-  const client = await mount();
-  click("[data-test=upload]");
-  await el.updateComplete;
-  field("name-fr", "Pain");
-  await el.updateComplete;
-  click("[data-test=save]");
-  await el.updateComplete;
-
-  expect(client.uploadImage).not.toHaveBeenCalled();
-  expect(fileError()).toBe("Choose a photo to upload.");
-  expect(fileInput().getAttribute("aria-invalid")).toBe("true");
-  expect(nameInput("es").error).toBe("This field is required.");
-  expect(await bottomOf()).toBe(FIX_FIELDS);
-  expect(saveButton().hasAttribute("disabled")).toBe(true);
-  expect(nameInput("fr").value).toBe("Pain");
-  await vi.waitFor(() =>
-    expect(
-      el.shadowRoot!.querySelector("wt-file-input[name=image-file]")!.shadowRoot!.activeElement,
-    ).toBe(fileInput()),
-  );
-  expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
-
-  setLocale("es-ES");
-  await el.updateComplete;
-  expect(await bottomOf()).toBe(ES["image.fix_fields"]);
-});
 
 it("focuses the default-language name when an edit is saved without one", async () => {
   await mount();
@@ -1541,21 +1358,20 @@ it("focuses the default-language name when an edit is saved without one", async 
 
 it("re-checks every change after a failed submission, and Save works again once fixed", async () => {
   await mount();
-  click("[data-test=upload]");
+  click("[data-test=edit-one]");
   await el.updateComplete;
-  field("name-fr", "Pain");
+  field("name-es", " ");
   await el.updateComplete;
   click("[data-test=save]");
   await el.updateComplete;
 
-  chooseFile([photo()]);
   field("name-es", "");
   await el.updateComplete;
   expect(fileError()).toBe("");
   expect(await bottomOf()).toBe(FIX_FIELDS);
   expect(saveButton().hasAttribute("disabled")).toBe(true);
 
-  field("name-es", "Pan");
+  field("name-es", "Toasted bread");
   await el.updateComplete;
   expect(nameInput("es").error).toBe("");
   expect(await bottomOf()).toBe("");
@@ -1577,9 +1393,9 @@ it.each([
   "puts a refused %s under the photo until another photo is chosen, and leaves Save working",
   async (code) => {
     const client = api();
-    client.uploadImage.mockRejectedValueOnce({ code, params: {}, status: 400 });
+    client.updateImage.mockRejectedValueOnce({ code, params: {}, status: 400 });
     await mount(client);
-    click("[data-test=upload]");
+    click("[data-test=edit-one]");
     await el.updateComplete;
     chooseFile([photo()]);
     field("name-es", "Pan");
@@ -1587,14 +1403,10 @@ it.each([
     click("[data-test=save]");
 
     await vi.waitFor(() => expect(fileError()).toBe(codeMessage(code)));
-    expect(fileInput().getAttribute("aria-invalid")).toBe("true");
+    expect(replaceButton().getAttribute("aria-invalid")).toBe("true");
     expect(await bottomOf()).toBe(FIX_FIELDS);
     expect(saveButton().hasAttribute("disabled")).toBe(false);
-    await vi.waitFor(() =>
-      expect(
-        el.shadowRoot!.querySelector("wt-file-input[name=image-file]")!.shadowRoot!.activeElement,
-      ).toBe(fileInput()),
-    );
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(replaceButton()));
 
     field("name-es", "White bread");
     await el.updateComplete;
@@ -1607,7 +1419,7 @@ it.each([
     expect(await bottomOf()).toBe("");
     expect(saveButton().hasAttribute("disabled")).toBe(false);
     click("[data-test=save]");
-    await vi.waitFor(() => expect(client.uploadImage).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(client.updateImage).toHaveBeenCalledTimes(2));
   },
 );
 
@@ -1709,11 +1521,9 @@ it("says a photo refusal beside the replacement field and above Save, leaving re
   await vi.waitFor(async () =>
     expect(await bottomOf()).toBe("Correct the highlighted fields to continue."),
   );
-  expect(
-    el
-      .shadowRoot!.querySelector("wt-file-input[name=image-file]")
-      ?.shadowRoot!.querySelector("[data-error]")?.textContent,
-  ).toBe(codeMessage("image.too_large"));
+  expect(el.shadowRoot!.querySelector("[data-replacement-error]")?.textContent).toBe(
+    codeMessage("image.too_large"),
+  );
   expect(saveButton().hasAttribute("disabled")).toBe(false);
 });
 
@@ -1765,9 +1575,9 @@ it("starts again when reopened: no messages and Save quiet", async () => {
   const client = api();
   client.updateImage.mockRejectedValueOnce({ code: "image.invalid_metadata" });
   await mount(client);
-  click("[data-test=upload]");
+  click("[data-test=edit-one]");
   await el.updateComplete;
-  field("name-fr", "Pain");
+  field("name-es", " ");
   await el.updateComplete;
   click("[data-test=save]");
   await el.updateComplete;
@@ -1775,7 +1585,7 @@ it("starts again when reopened: no messages and Save quiet", async () => {
   click("wt-modal wt-button[slot=cancel]");
   await el.updateComplete;
 
-  click("[data-test=upload]");
+  click("[data-test=edit-one]");
   await el.updateComplete;
   expect(fileError()).toBe("");
   expect(nameInput("es").error).toBe("");

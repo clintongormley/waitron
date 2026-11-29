@@ -150,7 +150,6 @@ export class ImageLibrary extends LitElement {
   #canBatch(): boolean {
     return (
       this.isConnected &&
-      !this.picker &&
       !this.batchRunning &&
       !this.busy &&
       !this.editor &&
@@ -164,7 +163,7 @@ export class ImageLibrary extends LitElement {
   readonly #pageEnter = (event: DragEvent): void => {
     if (!this.#isFileDrag(event)) return;
     event.preventDefault();
-    if (!this.#canBatch()) return;
+    if (this.picker || !this.#canBatch()) return;
     this.#dragDepth++;
     this.dragCount = [...(event.dataTransfer?.items ?? [])].filter(
       (item) => item.kind === "file",
@@ -177,7 +176,8 @@ export class ImageLibrary extends LitElement {
   readonly #pageOver = (event: DragEvent): void => {
     if (!this.#isFileDrag(event)) return;
     event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = this.#canBatch() ? "copy" : "none";
+    if (event.dataTransfer)
+      event.dataTransfer.dropEffect = !this.picker && this.#canBatch() ? "copy" : "none";
   };
   readonly #pageDrop = (event: DragEvent): void => {
     this.#dragDepth = 0;
@@ -185,7 +185,7 @@ export class ImageLibrary extends LitElement {
     if (!this.#isFileDrag(event)) return;
     event.preventDefault();
     event.stopPropagation();
-    void this.#uploadBatch([...(event.dataTransfer?.files ?? [])]);
+    if (!this.picker) void this.#uploadBatch([...(event.dataTransfer?.files ?? [])]);
   };
   async #uploadBatch(files: File[]): Promise<void> {
     if (!files.length || !this.#canBatch()) return;
@@ -196,6 +196,7 @@ export class ImageLibrary extends LitElement {
     const pending = files.map((file) => ({ file, status: "queued" as const }));
     this.batch = pending;
     this.batchRunning = true;
+    this.#reportWriteState();
     try {
       for (let index = 0; index < pending.length; index++) {
         if (!this.isConnected || generation !== this.#batchGeneration) return;
@@ -223,7 +224,10 @@ export class ImageLibrary extends LitElement {
         }
       }
     } finally {
-      if (generation === this.#batchGeneration) this.batchRunning = false;
+      if (generation === this.#batchGeneration) {
+        this.batchRunning = false;
+        this.#reportWriteState();
+      }
     }
   }
   #batchImages(): LibraryImage[] {
@@ -248,23 +252,27 @@ export class ImageLibrary extends LitElement {
       return next;
     });
   }
-  #batchChooser(empty = false) {
+  #batchChooser() {
+    const disabled = !this.#canBatch();
     return html`<wt-file-input
-      class=${empty ? "batch-chooser" : "header-chooser"}
-      data-test=${empty ? "empty-library" : nothing}
       name="image-files"
-      .compact=${!empty}
+      trigger
       multiple
       accept="image/jpeg,image/png,image/webp"
-      .locale=${currentLocale()}
-      .files=${[]}
-      .copy=${{ drop: empty ? t("image.drop_page") : "", choose: t(empty ? "image.choose_files" : "image.choose_photos"), replace: t("image.choose_another"), previewAlt: t("image.preview") }}
-      ?disabled=${!this.#canBatch()}
+      ?disabled=${disabled}
       @wt-change=${(event: CustomEvent<{ files: File[] }>) => {
         event.stopPropagation();
         void this.#uploadBatch(event.detail.files);
       }}
-    ></wt-file-input>`;
+      ><wt-button
+        slot="trigger"
+        data-test="upload"
+        variant=${this.picker ? "secondary" : "primary"}
+        icon="upload"
+        ?disabled=${disabled}
+        >${t("image.upload_many")}</wt-button
+      ></wt-file-input
+    >`;
   }
   #renderBatch() {
     const uploaded = this.batch.filter(
@@ -300,7 +308,7 @@ export class ImageLibrary extends LitElement {
   @state() private offset = 0;
   @state() private loadError = false;
   @state() private editor: {
-    image: LibraryImage | null;
+    image: LibraryImage;
     names: Record<string, string>;
     file: File | null;
     framing: ImageFraming;
@@ -310,12 +318,12 @@ export class ImageLibrary extends LitElement {
   #replacementUrl?: string;
   #baseline?: ImageDraft;
   readonly #feedback = new FormFeedback(this);
-  #suggestion: { language: string; name: string } | null = null;
+  @state() private editorUses: ImageUsage[] | null = null;
+  @state() private editorUsesFailed = false;
   /** The last save's refusal, until Save is pressed again or, for a field's, that field changes. */
   @state() private refusal: { field: string; code: string } | null = null;
   /** Why the last reload failed. Apart from `refusal`, whose conflict a failed read must not replace. */
   @state() private reloadFailure: string | null = null;
-  @state() private duplicateImage: LibraryImage | null = null;
   @state() private deletion: { image: LibraryImage; uses: ImageUsage[] } | null = null;
   @state() private deleteError = false;
   @state() private viewing: {
@@ -324,6 +332,15 @@ export class ImageLibrary extends LitElement {
     failed: boolean;
   } | null = null;
   @state() private busy = false;
+  #reportWriteState(): void {
+    this.dispatchEvent(
+      new CustomEvent("image-write-state", {
+        detail: { busy: this.busy || this.batchRunning },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
   #editorGeneration = 0;
   #scope?: DraftScope<ImageDraft>;
   #leave?: LeaveCoordinator;
@@ -517,26 +534,35 @@ export class ImageLibrary extends LitElement {
       ),
     };
   }
-  #edit(image: LibraryImage | null): void {
+  #edit(image: LibraryImage, uses: ImageUsage[] | null = null): void {
     if (this.batchRunning) return;
     this.#editorGeneration++;
     this.#scope?.dispose();
     this.framingOpen = false;
     this.#releaseReplacement();
 
-    this.#suggestion = null;
     this.editor = {
       image,
-      names: { ...image?.names },
+      names: { ...image.names },
       file: null,
-      framing: { ...(image?.framing ?? DEFAULT_FRAMING) },
+      framing: { ...image.framing },
     };
     this.#feedback.reset();
     this.refusal = null;
     this.reloadFailure = null;
-    this.duplicateImage = null;
+    this.editorUses = uses;
+    this.editorUsesFailed = false;
+    if (uses === null) void this.#loadEditorUses(image.id, this.#editorGeneration);
     this.#baseline = this.#draft();
     this.#registerScope();
+  }
+  async #loadEditorUses(id: string, generation: number): Promise<void> {
+    try {
+      const { uses } = await this.api.getImage(id);
+      if (generation === this.#editorGeneration) this.editorUses = uses;
+    } catch {
+      if (generation === this.#editorGeneration) this.editorUsesFailed = true;
+    }
   }
   #registerScope(): void {
     const draft = draftScopeFor<ImageDraft>(this, {
@@ -570,6 +596,7 @@ export class ImageLibrary extends LitElement {
   }
   #closeEditor(): void {
     if (this.busy) return;
+    this.#editorGeneration++;
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#leave = undefined;
@@ -587,19 +614,10 @@ export class ImageLibrary extends LitElement {
   }
   #file(file: File | null): void {
     if (!this.editor || this.busy || this.framingOpen) return;
-    const language = this.#suggestion?.language ?? currentContentLanguages().defaultLanguage;
-    const names = { ...this.editor.names };
-    const current = names[language] ?? "";
-    if (!this.editor.image && (!current.trim() || current === this.#suggestion?.name)) {
-      const name = file ? imageNameFromFilename(file.name, language, t("image.file")) : "";
-      names[language] = name;
-      this.#suggestion = file ? { language, name } : null;
-    }
     this.editor = {
       ...this.editor,
       file,
-      names,
-      framing: { ...(file ? DEFAULT_FRAMING : (this.editor.image?.framing ?? DEFAULT_FRAMING)) },
+      framing: { ...(file ? DEFAULT_FRAMING : this.editor.image.framing) },
     };
     this.#syncReplacement();
     this.#scope?.changed();
@@ -628,20 +646,20 @@ export class ImageLibrary extends LitElement {
   }
   async #reloadPhoto(): Promise<void> {
     const editor = this.editor;
-    if (!editor?.image || this.busy || this.reloading) return;
+    if (!editor || this.busy || this.reloading) return;
     const generation = this.#editorGeneration;
     this.reloading = true;
     this.reloadFailure = null;
     try {
-      const { image } = await this.api.getImage(editor.image.id);
+      const { image, uses } = await this.api.getImage(editor.image.id);
       if (generation !== this.#editorGeneration || this.editor !== editor) return;
       if (this.#leave)
         await this.#leave.request({
           scopes: [this],
           reason: "navigation",
-          proceed: () => this.#edit(image),
+          proceed: () => this.#edit(image, uses),
         });
-      else this.#edit(image);
+      else this.#edit(image, uses);
     } catch (error) {
       if (generation === this.#editorGeneration) this.reloadFailure = codeOf(error);
     } finally {
@@ -668,7 +686,6 @@ export class ImageLibrary extends LitElement {
       ...this.#languages().map((language) => [`name-${language}`, ""] as const),
     ]);
     if (!this.#feedback.attempted) return errors;
-    if (editor.image === null && editor.file === null) errors.set("file", t("image.file_required"));
     if (!editor.names[config.defaultLanguage]?.trim())
       errors.set(`name-${config.defaultLanguage}`, t("image.required"));
     return errors;
@@ -685,37 +702,23 @@ export class ImageLibrary extends LitElement {
       return;
     }
     this.busy = true;
-    this.dispatchEvent(
-      new CustomEvent("image-write-state", {
-        detail: { busy: true },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    this.#reportWriteState();
     const generation = this.#editorGeneration;
     const submitted = this.#draft();
     const scope = this.#scope;
     const metadata: ImageMetadata = { names: editor.names };
     try {
-      if (editor.image === null) {
-        const result = await this.api.uploadImage(editor.file!, metadata);
-        if (generation !== this.#editorGeneration) return;
-        this.duplicateImage = result.created ? null : result.image;
-        this.#rememberImage(result.image);
-      } else {
-        const edit = {
-          ...metadata,
-          framing: editor.framing,
-          expectedRevision: editor.image.revision,
-        };
-        const result = editor.file
-          ? await this.api.updateImage(editor.image.id, edit, editor.file)
-          : await this.api.updateImage(editor.image.id, edit);
-        if (generation !== this.#editorGeneration) return;
-        this.#rememberImage(result.image);
-        if (this.editor) this.editor.image = result.image;
-      }
+      const edit = {
+        ...metadata,
+        framing: editor.framing,
+        expectedRevision: editor.image.revision,
+      };
+      const result = editor.file
+        ? await this.api.updateImage(editor.image.id, edit, editor.file)
+        : await this.api.updateImage(editor.image.id, edit);
       if (generation !== this.#editorGeneration) return;
+      this.#rememberImage(result.image);
+      if (this.editor) this.editor.image = result.image;
       scope?.commit(submitted);
       this.#baseline = submitted;
       if (this.editor !== editor) return;
@@ -731,13 +734,7 @@ export class ImageLibrary extends LitElement {
       this.refusal = { field: refusalField(error), code: codeOf(error) };
     } finally {
       this.busy = false;
-      this.dispatchEvent(
-        new CustomEvent("image-write-state", {
-          detail: { busy: false },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      this.#reportWriteState();
     }
     if (this.refusal) void this.#feedback.focus(this.shadowRoot!.querySelector("wt-modal")!);
     else await this.#load();
@@ -785,6 +782,7 @@ export class ImageLibrary extends LitElement {
       void this.#closeViewer(id);
   }
   #select(image: LibraryImage): void {
+    if (this.batchRunning) return;
     this.#viewGeneration++;
     this.viewing = null;
     this.dispatchEvent(
@@ -850,7 +848,27 @@ export class ImageLibrary extends LitElement {
           variant="secondary"
           @click=${() => void this.#closeViewer(viewing.image.id)}
           >${t(this.picker ? "image.back" : "image.close")}</wt-button
-        >${this.picker ? html`<wt-button data-test="select-preview" variant="primary" @click=${() => this.#select(viewing.image)}>${t("image.select")}</wt-button>` : nothing}</wt-form-actions
+        >${
+          this.picker
+            ? html`<wt-button
+                data-test="select-preview"
+                variant="primary"
+                ?disabled=${this.batchRunning}
+                @click=${() => this.#select(viewing.image)}
+                >${t("image.select")}</wt-button
+              >`
+            : html`<wt-button
+                data-test="edit-preview"
+                variant="secondary"
+                ?disabled=${this.batchRunning}
+                @click=${() => {
+                  this.#viewGeneration++;
+                  this.viewing = null;
+                  this.#edit(viewing.image, viewing.uses);
+                }}
+                >${t("action.edit")}</wt-button
+              >`
+        }</wt-form-actions
       >
     </wt-modal>`;
   }
@@ -901,11 +919,16 @@ export class ImageLibrary extends LitElement {
         : null,
       marked ? t("image.fix_fields") : null,
     );
-    const preview = editor.image ? liveMediaImage(editor.image.filename, "square") : null;
+    const image = editor.image;
+    const preview = liveMediaImage(image.filename, "square");
+    const sourceName = editor.file?.name ?? image.originalFilename;
+    const uploaded = new Date(image.createdAt).toLocaleDateString(currentLocale(), {
+      dateStyle: "short",
+    });
     return html`<wt-modal
-      size="standard"
+      size="wide"
       open
-      heading=${t(editor.image ? "image.edit" : "image.upload")}
+      heading=${t("image.edit")}
       .beforeClose=${this.#leave ? this.#beforeClose : undefined}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
@@ -917,84 +940,85 @@ export class ImageLibrary extends LitElement {
         submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"));
       }}
     >
-      <div class="fields">
-        ${
-          editor.image === null
-            ? html`<wt-file-input
-                name="image-file"
-                label=${t("image.file")}
-                required
-                accept="image/jpeg,image/png,image/webp"
-                .locale=${currentLocale()}
-                .files=${editor.file ? [editor.file] : []}
-                .copy=${{ drop: t("image.drop_one"), choose: t("image.choose_file"), replace: t("image.choose_another"), previewAlt: t("image.preview") }}
-                hint=${t("image.formats")}
-                error=${fileError}
+      <div class="edit-photo">
+        <div class="photo-summary">
+          ${
+            editor.file || !sameFraming(editor.framing, image.framing)
+              ? html`<media-photo-preview
+                  .source=${this.#source()}
+                  .framing=${editor.framing}
+                  .label=${t("image.preview")}
+                ></media-photo-preview>`
+              : html`<img data-test="preview" src=${preview} alt=${t("image.preview")} />`
+          }
+          <div class="photo-links">
+            <wt-button
+              data-test="adjust-framing"
+              variant="secondary"
+              ?disabled=${this.busy}
+              @click=${() => {
+                this.framingOpen = true;
+              }}
+              >${t("image.adjust_framing")}</wt-button
+            >
+            <wt-file-input
+              name="image-file"
+              trigger
+              accept="image/jpeg,image/png,image/webp"
+              .files=${editor.file ? [editor.file] : []}
+              error=${fileError}
+              ?disabled=${this.busy}
+              @wt-change=${(event: CustomEvent<{ files: File[] }>) => {
+                event.stopPropagation();
+                this.#file(event.detail.files[0] ?? null);
+              }}
+            >
+              <wt-button
+                slot="trigger"
+                variant="secondary"
                 ?disabled=${this.busy}
-                @wt-change=${(event: CustomEvent<{ files: File[] }>) => {
-                  event.stopPropagation();
-                  this.#file(event.detail.files[0] ?? null);
-                }}
-              ></wt-file-input>`
-            : html`<div class="photo-summary">
-                ${
-                  editor.file || !sameFraming(editor.framing, editor.image.framing)
-                    ? html`<media-photo-preview
-                        .source=${this.#source()}
-                        .framing=${editor.framing}
-                        .label=${t("image.preview")}
-                      ></media-photo-preview>`
-                    : html`<img data-test="preview" src=${preview} alt=${t("image.preview")} />`
-                }
-                <div class="photo-details">
-                  <strong data-test="photo-filename"
-                    >${editor.file?.name ?? editor.image.originalFilename ?? editor.image.filename}</strong
-                  >
-                  <div class="photo-links">
-                    <wt-button
-                      data-test="adjust-framing"
-                      variant="ghost"
-                      ?disabled=${this.busy}
-                      @click=${() => {
-                        this.framingOpen = true;
-                      }}
-                      >${t("image.adjust_framing")}</wt-button
-                    >
-                    <wt-file-input
-                      name="image-file"
-                      compact
-                      accept="image/jpeg,image/png,image/webp"
-                      .locale=${currentLocale()}
-                      .files=${editor.file ? [editor.file] : []}
-                      .copy=${{ drop: "", choose: t("image.replace_photo"), replace: t("image.replace_photo"), previewAlt: t("image.preview") }}
-                      error=${fileError}
-                      ?disabled=${this.busy}
-                      @wt-change=${(event: CustomEvent<{ files: File[] }>) => {
-                        event.stopPropagation();
-                        this.#file(event.detail.files[0] ?? null);
-                      }}
-                    ></wt-file-input>
-                  </div>
-                </div>
-              </div>`
-        }
-        ${languages.map(
-          (language) =>
-            html`<fieldset>
-              <legend>
-                ${languageDisplayName(language, currentLocale(), true, installedContentLanguagePresentation())}${language === config.defaultLanguage ? ` (${t("image.default")})` : ""}
-              </legend>
-              <wt-input
-                name=${`name-${language}`}
-                label=${t("image.name")}
-                .value=${editor.names[language] ?? ""}
-                ?required=${language === config.defaultLanguage}
-                ?disabled=${this.busy}
-                error=${errors.get(`name-${language}`)!}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => this.#name(language, event.detail.value)}
-              ></wt-input>
-            </fieldset>`,
-        )}
+                aria-invalid=${fileError ? "true" : nothing}
+                aria-description=${fileError || nothing}
+                >${t("image.replace_photo")}</wt-button
+              >
+            </wt-file-input>
+          </div>
+          ${fileError ? html`<p class="error" data-replacement-error>${fileError}</p>` : nothing}
+          <div class="photo-details">
+            <p>
+              ${editor.file ? nothing : `${image.width} × ${image.height} px`}${
+                sourceName
+                  ? html`${editor.file ? nothing : html` · ${t("image.source_from")} `}<span
+                        data-test="photo-filename"
+                        >${sourceName}</span
+                      >`
+                  : nothing
+              }
+            </p>
+            <p>${t("image.uploaded_on").replace("{date}", uploaded)}</p>
+          </div>
+        </div>
+        <div class="fields">
+          <h3 class="photo-group">${t("image.name")}</h3>
+          ${languages.map(
+            (language) =>
+              html`<fieldset>
+                <legend>
+                  ${languageDisplayName(language, currentLocale(), true, installedContentLanguagePresentation())}${language === config.defaultLanguage ? ` (${t("image.default")})` : ""}
+                </legend>
+                <wt-input
+                  name=${`name-${language}`}
+                  label=${t("image.name")}
+                  .value=${editor.names[language] ?? ""}
+                  ?required=${language === config.defaultLanguage}
+                  ?disabled=${this.busy}
+                  error=${errors.get(`name-${language}`)!}
+                  @wt-change=${(event: CustomEvent<{ value: string }>) => this.#name(language, event.detail.value)}
+                ></wt-input>
+              </fieldset>`,
+          )}
+          ${this.#editorUseList()}
+        </div>
       </div>
       ${
         refusal?.code === "image.changed"
@@ -1045,6 +1069,28 @@ export class ImageLibrary extends LitElement {
           : nothing
       }
     </wt-modal>`;
+  }
+  #editorUseList() {
+    const uses = this.editorUses;
+    if (this.editorUsesFailed)
+      return html`<p role="alert" class="error">${t("image.uses_error")}</p>`;
+    if (uses === null) return html`<p role="status">${t("image.uses_loading")}</p>`;
+    const heading =
+      uses.length === 0
+        ? t("image.show_unused")
+        : t(uses.length === 1 ? "image.used_places_one" : "image.used_places").replace(
+            "{count}",
+            String(uses.length),
+          );
+    return html`<section aria-labelledby="edit-photo-uses">
+      <h3 id="edit-photo-uses" class="photo-group">${heading}</h3>
+      ${uses.length ? this.#usageList(uses) : html`<p>${t("image.nothing_uses")}</p>`}
+    </section>`;
+  }
+  #usageList(uses: ImageUsage[]) {
+    return html`<ul class="photo-use-list">
+      ${uses.map((use) => html`<li>${this.#usage(use)}<span>${t(`image.use_kind_${use.kind}`)}</span></li>`)}
+    </ul>`;
   }
   #photoCount() {
     if (this.answeredSearch === null || this.total === 0) return nothing;
@@ -1132,16 +1178,25 @@ export class ImageLibrary extends LitElement {
       this.total === 0 &&
       images.length === 0;
     return html`<header class=${this.picker ? "picker-header" : nothing}>
-        ${this.picker ? nothing : html`<h1>${t("nav.images")}</h1>`}
+        ${
+          this.picker
+            ? nothing
+            : html`<div>
+                <h1>${t("nav.images")}</h1>
+                <p class="library-subtitle">${t("image.library_subtitle")}</p>
+              </div>`
+        }
         <div class="header-actions">
-          ${this.picker ? nothing : this.#batchChooser()}
-          <wt-button
-            data-test="upload"
-            variant=${this.picker ? "secondary" : "primary"}
-            ?disabled=${this.batchRunning}
-            @click=${() => this.#edit(null)}
-            >${t("image.upload_many")}</wt-button
-          >
+          <div>
+            ${this.#batchChooser()}
+            <wt-help-tooltip
+              mode="help-mode"
+              aria-label=${t("image.upload_many")}
+              guide-href=${`/help/${currentLocale().split("-")[0] === "es" ? "es" : "en"}/content-and-images#upload`}
+              >${t("image.upload_help")}</wt-help-tooltip
+            >
+          </div>
+          ${this.picker ? nothing : html`<p>${t("image.formats")}<span class="library-drop-hint"> ${t("image.upload_drop_hint")}</span></p>`}
         </div>
       </header>
       ${
@@ -1207,23 +1262,6 @@ export class ImageLibrary extends LitElement {
             </div>`
       }
       ${this.#renderBatch()}
-      ${
-        this.duplicateImage
-          ? html`<div role="status" data-test="duplicate-upload">
-              <p>
-                ${t("image.duplicate_reused")}
-                <strong>${this.#text(this.duplicateImage.names)}</strong>.
-                ${t("image.duplicate_metadata_kept")}
-              </p>
-              <wt-button
-                data-test="edit-duplicate"
-                variant="secondary"
-                @click=${() => this.#edit(this.duplicateImage)}
-                >${t("image.edit")}</wt-button
-              >
-            </div>`
-          : nothing
-      }
       ${this.loadError ? html`<p role="alert" class="error">${t("image.load_error")} <wt-button variant="secondary" @click=${() => void this.#load()}>${t("image.retry")}</wt-button></p>` : nothing}
       ${this.deleteError && this.deletion === null ? html`<p role="alert" class="error">${t("image.delete_error")}</p>` : nothing}
       <div class="page-tools">${this.picker ? nothing : this.#photoCount()}${this.#pager()}</div>
@@ -1263,6 +1301,19 @@ export class ImageLibrary extends LitElement {
                   @click=${() => this.#edit(image)}
                   >${t("action.edit")}</wt-button
                 >
+                ${
+                  this.picker
+                    ? nothing
+                    : html`<wt-button
+                        data-test=${`frame-${image.id}`}
+                        ?disabled=${this.batchRunning}
+                        @click=${() => {
+                          this.#edit(image);
+                          if (this.editor) this.framingOpen = true;
+                        }}
+                        >${t("image.adjust_framing")}</wt-button
+                      >`
+                }
                 ${rowActionTail(true, [
                   html`<wt-button
                     icon="menu-delete"
@@ -1276,11 +1327,20 @@ export class ImageLibrary extends LitElement {
                 ])}
               </wt-row-actions>
             </div>
-            ${this.picker ? html`<wt-button class="use" variant="secondary" data-test=${`select-${image.id}`} aria-label=${`${t("image.select")}: ${name}`} @click=${() => this.#select(image)}>${t("image.select")}</wt-button>` : nothing}
+            ${this.picker ? html`<wt-button class="use" variant="secondary" data-test=${`select-${image.id}`} aria-label=${`${t("image.select")}: ${name}`} ?disabled=${this.batchRunning} @click=${() => this.#select(image)}>${t("image.select")}</wt-button>` : nothing}
           </article>`;
         })}
       </div>
-      ${empty ? this.#batchChooser(true) : images.length === 0 ? this.#withoutMatches() : nothing}
+      ${
+        empty
+          ? html`<div class="empty-library" data-test="empty-library">
+              <h2>${t("image.empty_library")}</h2>
+              <p>${t("image.empty_library_help")}</p>
+            </div>`
+          : images.length === 0
+            ? this.#withoutMatches()
+            : nothing
+      }
       ${this.#pager()} ${this.#renderEditor()} ${this.#renderViewer()}
       ${
         this.deletion

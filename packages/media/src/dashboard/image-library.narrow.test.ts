@@ -25,17 +25,11 @@ function measured(element: Element): DOMRect {
 }
 
 for (const theme of ["light", "dark"] as const) {
-  it(`fits the upload dialog's fields inside it on a 320px-wide phone, with nothing to scroll sideways (${theme})`, async () => {
+  it(`fits the photo editor's fields inside it on a 320px-wide phone, with nothing to scroll sideways (${theme})`, async () => {
     await page.viewport(320, 700);
     expect(window.innerWidth).toBe(320);
-    await mountThemed("<div></div>", theme);
-    const library = document.createElement("dashboard-image-library");
-    library.api = {
-      listImages: vi.fn().mockResolvedValue({ images: [], total: 0 }),
-    } as unknown as ImageApi;
-    host.append(library);
-    await library.updateComplete;
-    library.shadowRoot!.querySelector<HTMLElement>("[data-test=upload]")!.click();
+    const library = await mountLibrary(false, theme);
+    library.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-image-1]")!.click();
     await vi.waitFor(() => expect(library.shadowRoot!.querySelector("wt-modal")).not.toBeNull());
     const modal = library.shadowRoot!.querySelector("wt-modal")!;
     await modal.updateComplete;
@@ -67,9 +61,14 @@ for (const theme of ["light", "dark"] as const) {
 
 const card = {
   filename: "one.jpg",
+  sourceFilename: "one.jpg",
+  originalFilename: null,
   names: { es: "Pan de pueblo con semillas", en: "Country bread with seeds" },
   createdAt: "2026-09-12T12:00:00Z",
   updatedAt: "2026-09-12T12:00:00Z",
+  framing: { x: 5000, y: 5000, zoom: 100 },
+  width: 1200,
+  height: 900,
   usageCount: 0,
 };
 
