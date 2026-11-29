@@ -89,7 +89,7 @@ async function submitted(el: TillTableOrderScreen, button: HTMLElement) {
 }
 
 describe("the order foot's Send", () => {
-  it("sends what the New order bar's Send all sends, a held group held", async () => {
+  it("sends every dish of the New order, a held group held", async () => {
     const lines = [
       { product: beer, quantity: "2", place: { kind: "fire" as const } },
       { product: flan, quantity: "1", place: { kind: "new" as const, slot: 1 } },
@@ -102,15 +102,11 @@ describe("the order foot's Send", () => {
       { release: "fire", lineIndexes: [0] },
       { release: "hold", lineIndexes: [1] },
     ]);
-
-    await showView(el, "menu");
-    const fromMenu = (await submitted(
-      el,
-      el.shadowRoot!.querySelector<HTMLElement>("[data-menu-send-all]")!,
-    ))!;
-    expect(fromFoot.detail.lines).toEqual(fromMenu.detail.lines);
-    expect(fromFoot.detail.groups).toEqual(fromMenu.detail.groups);
-    expect(fromFoot.detail.sent).toEqual(fromMenu.detail.sent);
+    expect(fromFoot.detail.sent.map((line: OrderLine) => line.product.id)).toEqual([
+      "beer",
+      "flan",
+    ]);
+    expect(fromFoot.detail.lines).toHaveLength(2);
   });
 
   it("counts only the dishes it will send", async () => {
@@ -288,7 +284,7 @@ describe("the order foot's Pay", () => {
 });
 
 describe("the order foot's Menu", () => {
-  it("opens the menu on a narrow screen, where the switch is drawn only on Menu", async () => {
+  it("opens the menu on a narrow screen, where no Menu/Order switch is drawn and the menu's own foot goes back to Order", async () => {
     const { el } = await inWindow(390, 844, [{ product: beer, quantity: "1" }]);
     expect(el.shadowRoot!.querySelector("[data-view-switch]")).toBeNull();
     expect(words(foot(el, "menu")!)).toBe(t("table.view_menu"));
@@ -297,7 +293,8 @@ describe("the order foot's Menu", () => {
     expect(shownView(el)).toBe("menu");
     expect(el.shadowRoot!.querySelector("[data-browsing]")!.checkVisibility()).toBe(true);
     expect(dockOf(el).checkVisibility()).toBe(false);
-    expect(el.shadowRoot!.querySelector("[data-view=order]")!.checkVisibility()).toBe(true);
+    expect(el.shadowRoot!.querySelector("[data-view-switch]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-menu-foot]")!.checkVisibility()).toBe(true);
   });
 
   it("is absent side by side", async () => {

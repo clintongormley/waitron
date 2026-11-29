@@ -649,7 +649,7 @@ const tabRow = (over: Partial<TabLine> & Pick<TabLine, "id" | "lineNo">): TabLin
   ...over,
 });
 
-it("shows the box's price for an unsent set menu in Courses, Bill, the order total and the menu's Order button", async () => {
+it("shows the box's price for an unsent set menu in Courses, Bill and the menu's Order button, and no Total", async () => {
   const getDraftPreview = vi.fn(async () => {
     const [dish, beer] = screen.draftStore!.lines;
     return {
@@ -705,10 +705,10 @@ it("shows the box's price for an unsent set menu in Courses, Bill, the order tot
       extras: [{ listId: "extras", productId: "sauce", name: "Sauce", quantity: 1, price: "2.00" }],
     },
   );
-  const total = () => screen.shadowRoot!.querySelector("[data-order-total]")?.textContent?.trim();
-  await vi.waitFor(() => expect(total()).toBe("€16.00"), { timeout: 2000 });
   const order = page.elementLocator(screen);
-  await expect.element(order.getByText("+€2.00", { exact: true })).toBeVisible();
+  await expect.element(order.getByText("+€2.00", { exact: true }), { timeout: 2000 }).toBeVisible();
+  // A till's bill with nothing sent pays off the foot; Pay's figure is checked on a bill that owes.
+  expect(screen.shadowRoot!.querySelector("[data-order-total]")).toBeNull();
   await userEvent.click(order.getByRole("button", { name: "Bill", exact: true }));
   const billView = order.getByRole("region", { name: "Bill", exact: true });
   await expect.element(billView.getByText("Daily menu", { exact: true })).toBeVisible();
@@ -809,6 +809,61 @@ it("shows only the count on the menu's Order button until the box has priced the
   await vi.waitFor(() => expect(footText(screen)).toBe("Order 1 new · +€6.00"), {
     timeout: 2000,
   });
+});
+
+const payAmount = (screen: TillTableOrderScreen) =>
+  screen
+    .shadowRoot!.querySelector('[data-order-foot-bar] [data-foot="pay"] .foot-amount')
+    ?.textContent?.trim();
+
+it("starts Pay from the set-menu bill's figure on a bill with set menus sent and another unsent", async () => {
+  const getDraftPreview = vi.fn(async () => {
+    const [dish] = screen.draftStore!.lines;
+    return {
+      billId: "wo-4",
+      billRevision: 1,
+      draftId: screen.billEdit!.draftId,
+      draftRevision: screen.routingRevision,
+      exact: true,
+      total: "61.00",
+      discounts: [],
+      copies: [
+        { setMenuId: daily.menuId, versionId: "lunch", name: daily.name, terms: daily.terms },
+      ],
+      menus: [
+        { key: "projected-menu", setMenuId: daily.menuId, menuVersionId: "lunch", charge: "14.00" },
+      ],
+      lines: [
+        {
+          draftLineId: dish!.draftLineId,
+          portion: 0,
+          quantity: "1.000",
+          charge: "0.00",
+          setMenu: { key: "projected-menu", place: 1 },
+          extras: [],
+        },
+      ],
+    };
+  });
+  const { screen } = await tableWithSetMenus({
+    getDraftPreview,
+    getPartyBills: vi.fn(async () => [
+      partyBillOf("v1", "wo-4", 1, {
+        outstanding: "47.00",
+        setMenus: bill,
+        setMenuCopies: [daily, special],
+      }),
+    ]),
+    getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 1 }),
+  });
+  await vi.waitFor(() => expect(payAmount(screen)).toBe("€47.00"), { timeout: 2000 });
+  screen.draftStore!.addProduct(
+    setMenuProduct({ offer: daily.offers[1]!, setMenuId: daily.menuId, versionId: "lunch" }),
+    "1",
+    { setMenu: { id: daily.menuId } },
+  );
+  await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledOnce(), { timeout: 2000 });
+  await vi.waitFor(() => expect(payAmount(screen)).toBe("€61.00"), { timeout: 2000 });
 });
 
 it("keeps the local total when a quote for the previous saved draft finishes and the new quote is refused", async () => {

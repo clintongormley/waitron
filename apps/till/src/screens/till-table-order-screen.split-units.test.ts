@@ -137,10 +137,10 @@ it("A803: offers no split for a 200 ml line in a measure unit with no decimals",
       (control) => control.dataset.splitDraftLine,
     ),
   ).toEqual(["1"]);
-  await showView(el, "order");
-  expect(el.shadowRoot!.querySelector("[data-view=order]")!.textContent!.trim()).toBe(
-    `${t("table.view_order")} · 3`,
-  );
+  await showView(el, "menu");
+  expect(
+    el.shadowRoot!.querySelector("[data-menu-foot-new]")!.textContent!.replace(/\s+/g, " ").trim(),
+  ).toMatch(/^3 new · /);
 });
 
 it("folds the expanded family's header into one priced line, retaining its saved identity", async () => {

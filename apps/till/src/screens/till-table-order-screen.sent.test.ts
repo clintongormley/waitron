@@ -166,8 +166,10 @@ it("the draft already counts 330 ml as one item while keeping its quantity", asy
   await resized(el);
   el.draftStore!.addProduct(drink, "330");
   await el.updateComplete;
-  await showView(el, "order");
-  expect(find(el, "[data-view=order]").textContent!.trim()).toBe(`${t("table.view_order")} · 1`);
+  await showView(el, "menu");
+  expect(find(el, "[data-menu-foot-new]").textContent!.replace(/\s+/g, " ").trim()).toMatch(
+    /^1 new · /,
+  );
   expect(el.draftStore!.lines[0]!.quantity).toBe("330");
 });
 

@@ -44,8 +44,9 @@ it("shows an unsent dish in Bill and the same included price in Courses while a 
   expect(pane.querySelector("[data-round-controls]")?.checkVisibility()).toBe(false);
   const dock = page.elementLocator(el.shadowRoot!.querySelector("[data-order-dock]")!);
   await expect.element(dock.getByText("€47.00", { exact: true })).toBeVisible();
-  await expect.element(dock.getByRole("button", { name: "Pay", exact: true })).toBeVisible();
-  await expect.element(dock.getByRole("button", { name: "Send all", exact: true })).toBeEnabled();
+  await expect.element(dock.getByRole("button", { name: "Pay €47.00", exact: true })).toBeVisible();
+  await expect.element(dock.getByRole("button", { name: "Send 1", exact: true })).toBeEnabled();
+  expect(el.shadowRoot!.querySelectorAll('[data-draft-action="send-all"]')).toHaveLength(1);
 
   el.orderId = "wo-5";
   el.bills = [...el.bills, partyBill("wo-5", 2, "47.00", { setMenus: bill })];
@@ -107,13 +108,24 @@ it("keeps the balance due below the full Bill total on a till", async () => {
   await userEvent.click(order.getByRole("button", { name: "Bill", exact: true }));
   const listing = order.getByRole("region", { name: "Bill", exact: true });
   await expect.element(listing.getByText("€47.00", { exact: true })).toBeVisible();
-  const amount = el.shadowRoot!.querySelector("[data-party-outstanding]")!;
+  // One bill owes, so Still to pay is not drawn; the bill's own balance due shows in its pay section.
+  expect(el.shadowRoot!.querySelector("[data-party-outstanding]")).toBeNull();
+  const amount = el.shadowRoot!.querySelector("[data-bill-payments] .amount")!;
   const itemisation = el.shadowRoot!.querySelector("till-set-menu-bill-view")!;
-  expect(amount.textContent?.trim()).toBe("€27.00");
+  expect(amount.textContent?.trim()).toBe("€27.00 to pay");
   expect(amount.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     itemisation.getBoundingClientRect().bottom,
   );
   expect(el.shadowRoot!.querySelector("[data-order-total]")).toBeNull();
+
+  el.party = { ...switcherParty, outstanding: "32.00" };
+  el.bills = [...el.bills, partyBill("wo-5", 2, "5.00")];
+  await el.updateComplete;
+  const still = el.shadowRoot!.querySelector("[data-party-outstanding]")!;
+  expect(still.textContent?.trim()).toBe("€32.00");
+  expect(still.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    itemisation.getBoundingClientRect().bottom,
+  );
 });
 
 it("disables the Bill view's Send while the New order is sending or holds nothing it can send", async () => {
@@ -128,17 +140,30 @@ it("disables the Bill view's Send while the New order is sending or holds nothin
   await showView(el, "order", { ifShown: true });
   const order = page.elementLocator(el);
   await userEvent.click(order.getByRole("button", { name: "Bill", exact: true }));
-  const send = order.getByRole("button", { name: "Send 1", exact: true });
-  await expect.element(send).toBeEnabled();
+  // One Send on the Bill view: the order foot's, counting what it sends.
+  const sends = () =>
+    el.shadowRoot!.querySelectorAll<HTMLElement & { disabled: boolean }>(
+      '[data-draft-action="send-all"]',
+    );
+  const send = () =>
+    el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
+      '[data-order-foot-bar] [data-foot="send"]',
+    )!;
+  expect(sends()).toHaveLength(1);
+  expect(send().textContent!.trim()).toBe("Send 1");
+  expect(page.getByRole("button", { name: "Send 1", exact: true }).elements()).toEqual([
+    send().shadowRoot!.querySelector("button"),
+  ]);
+  await expect.poll(() => send().disabled).toBe(false);
 
   draft.sending = true;
-  await expect.element(send).toBeDisabled();
+  await expect.poll(() => send().disabled).toBe(true);
   draft.sending = false;
-  await expect.element(send).toBeEnabled();
+  await expect.poll(() => send().disabled).toBe(false);
 
   draft.removeLine(0);
   draft.appendLines([{ ...seaBass, unavailableOnServer: true }]);
-  await expect.element(send).toBeDisabled();
+  await expect.poll(() => send().disabled).toBe(true);
 });
 
 it("waits for the Bill rows before showing a newer total", async () => {
