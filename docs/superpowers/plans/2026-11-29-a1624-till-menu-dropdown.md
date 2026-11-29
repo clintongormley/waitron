@@ -109,7 +109,7 @@ the same figures: box 207.4–251.4, panel top 259.4, cover top 257.4, search 26
 
 1. **`wt-row-actions` (`packages/ui`)** gains two settings. Lane C builds them, as it built 10-0,
    and `ui`'s mutation floor of 90 applies.
-   - **`fit-trigger`**, a reflected attribute: the anchored popup is exactly its trigger's width.
+   - **`fit-trigger`**, a reflected attribute: the anchored popup is its trigger's width, within the usual `max-width` (the window less 16px).
      `positionPopup` sets that width each time it places the popup
      (`packages/ui/src/components/wt-row-actions.ts:378–431`), and it already places it again when
      the window resizes. It is reflected because a style reads it:
