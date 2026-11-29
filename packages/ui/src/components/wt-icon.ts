@@ -2,11 +2,11 @@ import { registerIcons } from "@waitron/ui-core/components/wt-icon";
 
 export * from "@waitron/ui-core/components/wt-icon";
 
-// Material Symbols, Copyright Google, Apache-2.0 (https://fonts.google.com/icons).
-export const CHECK_ICON_PATH = "M6.37 12L2.57 8.2L3.52 7.25L6.37 10.1L12.48 3.98L13.43 4.93Z";
-
 export const CLOSE_ICON_PATH =
   "M3 4.4 4.4 3 8 6.6 11.6 3 13 4.4 9.4 8 13 11.6 11.6 13 8 9.4 4.4 13 3 11.6 6.6 8Z";
+
+// Material Symbols, Copyright Google, Apache-2.0 (https://fonts.google.com/icons).
+export const CHECK_ICON_PATH = "M6.37 12L2.57 8.2L3.52 7.25L6.37 10.1L12.48 3.98L13.43 4.93Z";
 
 export const MENU_ICONS: Record<string, string> = {
   kebab:
@@ -122,6 +122,7 @@ export const MENU_ICONS: Record<string, string> = {
 registerIcons({
   ...MENU_ICONS,
   check: CHECK_ICON_PATH,
+  close: CLOSE_ICON_PATH,
   // Material Symbols Outlined "home", Copyright Google, Apache-2.0, moved from its 960 grid to the 16 grid.
   home: "M4 12.67h2v-4h4v4h2v-6L8 3.67 4 6.67v6Zm-1.33 1.33v-8l5.33-4 5.33 4v8H8.67v-4H7.33v4H2.67Z",
   // Filled-in copies of the stroke icons in the till redesign's frames (where they are kept: docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md §12), moved from the 24 grid to the 16 grid.
@@ -129,9 +130,9 @@ registerIcons({
     "M12.73 7.33A5.4 5.4 0 1 1 1.93 7.33A5.4 5.4 0 1 1 12.73 7.33ZM11.27 7.33A3.93 3.93 0 1 0 3.4 7.33A3.93 3.93 0 1 0 11.27 7.33ZM11.52 10.48L13.85 12.81A0.73 0.73 0 0 1 12.81 13.85L10.48 11.52A0.73 0.73 0 0 1 11.52 10.48Z",
   card: "M3.33 3.33H12.67A2 2 0 0 1 14.67 5.33V10.67A2 2 0 0 1 12.67 12.67H3.33A2 2 0 0 1 1.33 10.67V5.33A2 2 0 0 1 3.33 3.33ZM3.33 4.67A0.67 0.67 0 0 0 2.67 5.33V10.67A0.67 0.67 0 0 0 3.33 11.33H12.67A0.67 0.67 0 0 0 13.33 10.67V5.33A0.67 0.67 0 0 0 12.67 4.67ZM2 6L14 6A0.67 0.67 0 0 1 14 7.33L2 7.33A0.67 0.67 0 0 1 2 6Z",
   cash: "M3.33 4H12.67A2 2 0 0 1 14.67 6V10A2 2 0 0 1 12.67 12H3.33A2 2 0 0 1 1.33 10V6A2 2 0 0 1 3.33 4ZM3.33 5.33A0.67 0.67 0 0 0 2.67 6V10A0.67 0.67 0 0 0 3.33 10.67H12.67A0.67 0.67 0 0 0 13.33 10V6A0.67 0.67 0 0 0 12.67 5.33ZM10.33 8A2.33 2.33 0 1 1 5.67 8A2.33 2.33 0 1 1 10.33 8ZM9 8A1 1 0 1 0 7 8A1 1 0 1 0 9 8Z",
-  close: CLOSE_ICON_PATH,
-  pencil: MENU_ICONS["menu-edit"]!,
   undo: "M5.48 9.85L2.15 6.52A0.73 0.73 0 0 1 3.19 5.48L6.52 8.81A0.73 0.73 0 0 1 5.48 9.85ZM2.15 5.48L5.48 2.15A0.73 0.73 0 0 1 6.52 3.19L3.19 6.52A0.73 0.73 0 0 1 2.15 5.48ZM2.67 5.27L10 5.27A0.73 0.73 0 0 1 10 6.73L2.67 6.73A0.73 0.73 0 0 1 2.67 5.27ZM10 5.27A4.07 4.07 0 0 1 10 13.4L10 11.93A2.6 2.6 0 0 0 10 6.73ZM10 13.4L8.67 13.4A0.73 0.73 0 0 1 8.67 11.93L10 11.93A0.73 0.73 0 0 1 10 13.4Z",
+  // Material Symbols Outlined "edit", Copyright Google, Apache-2.0: the menus' menu-edit path.
+  pencil: MENU_ICONS["menu-edit"]!,
   // An outline: the outside clockwise, the inside the other way round, so the inside stays empty.
   "menu-section":
     "M1.4 5A1.93 1.93 0 0 1 3.33 3.07H6.25L7.58 4.4H12.67A1.93 1.93 0 0 1 14.6 6.33V11.33A1.93 1.93 0 0 1 12.67 13.27H3.33A1.93 1.93 0 0 1 1.4 11.33ZM2.6 5V11.33A0.73 0.73 0 0 0 3.33 12.07H12.67A0.73 0.73 0 0 0 13.4 11.33V6.33A0.73 0.73 0 0 0 12.67 5.6H7.09L5.75 4.27H3.33A0.73 0.73 0 0 0 2.6 5Z",

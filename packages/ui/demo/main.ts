@@ -66,8 +66,6 @@ registerIcons({
   cart: "M1 2 h3 l2 8 h7 l2 -6 H5",
   plus: "M7.25 2.5H8.75V7.25H13.5V8.75H8.75V13.5H7.25V8.75H2.5V7.25H7.25Z",
   minus: "M2.5 7.25H13.5V8.75H2.5Z",
-  close:
-    "M3.7 2.6 8 6.9l4.3-4.3 1.1 1.1L9.1 8l4.3 4.3-1.1 1.1L8 9.1l-4.3 4.3-1.1-1.1L6.9 8 2.6 3.7Z",
 });
 
 const panel = (theme: "light" | "dark") => `

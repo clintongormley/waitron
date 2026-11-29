@@ -5,11 +5,8 @@ import { cleanup, mount } from "../test-helpers.js";
 import type {} from "../a11y-helpers.js";
 import type { WtModal } from "./wt-modal.js";
 import type { WtToast } from "./wt-toast.js";
-import { registerIcons } from "./wt-icon.js";
 import "./wt-modal.js";
 import "./wt-toast.js";
-
-registerIcons({ close: "M2 2L14 14M14 2L2 14" });
 
 afterEach(async () => {
   vi.useRealTimers();

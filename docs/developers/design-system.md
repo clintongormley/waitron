@@ -986,7 +986,7 @@ for the order buttons. A ghost button in the `link` slot goes below the main act
 Use the `footer` part to remove the top border when the buttons share the sheet's surface.
 Use `wt-choice-tile` for an individual option that can be picked. Supply `label`, optional `hint` and
 `selected`. Put a second line, such as an extra's allergen marks, in the `detail` slot: it sits
-under the label in small text, muted except on a selected pill, inside the button and its name. `check-position="start"` keeps a leading check column for ways to pay. The default check
+under the label in small muted text, inside the button and its name. `variant="pill"` draws a fully rounded tile with no check, filled in the text colour while selected; on a selected pill the detail line and the hint take the pill's own text colour. `check-position="start"` keeps a leading check column for ways to pay. The default check
 is at the end. Tiles expose their own pressed state and native click, so a group can allow one
 choice or several without changing the tile.
 
@@ -2606,7 +2606,7 @@ The `inherit` arrow is built in. Importing `@waitron/ui` also registers the shar
 `packages/ui/src/components/wt-icon.ts`: `MENU_ICONS`, `check`, `home`, `chevron-left`,
 `chevron-right`, `search`, `card`, `cash`, `undo`, `close`, `pencil`, `choice-check`, `padlock`, `menu-section` and `menu-filter`. Register other icons in the consuming app using
 `registerIcons`; a name an app registers again replaces the shared drawing there, as the
-dashboard's `search`, `undo` and `close` do.
+dashboard's `search`, `undo`, `close` and `pencil` do.
 
 ```ts
 import { registerIcons } from "@waitron/ui";
@@ -2865,7 +2865,7 @@ leave in the brand colour. The shared controls use these marks:
 - `wt-input`'s outlined look keeps its border on every side and has no bottom line; an invalid
   field's border is drawn at `--wt-field-line-width-active`, and a focused invalid field's at twice
   that, so it still reads thicker than a focused valid field's; a `dashed` field's border is
-  dashed while it is empty and solid once it holds a value;
+  dashed while it is empty and at rest, and solid once it holds a value;
 - `wt-switch` outlines its track and fills its thumb; ON fills the track in `Highlight` with a
   `HighlightText` thumb at the far end; a disabled switch, label included, is drawn in `GrayText` at
   full strength rather than faded, except that an ON switch's thumb stays `HighlightText`; and a keyboard-focused switch is ringed in
@@ -5428,7 +5428,7 @@ each choice, and open with the active choice checked, in both themes — verifie
 running `packages/ui/src/components/wt-theme-chooser.a11y.test.ts`; the field primitives in the filled
 field box — `wt-input` with its label resting in an empty field, focused, with its label hidden,
 disabled holding a value, invalid with an error message, and with a help button beside it, and in the outlined look at rest,
-focused with a value, invalid and disabled;
+focused with a value, invalid, disabled, and dashed both empty and filled;
 `wt-textarea` resting, floated over a value, with a hint, focused, invalid with and without a
 message, required, disabled holding a value, with its label hidden, and with a help button;
 `wt-price-input` invalid with no message, resting, resting over a hidden currency sign and fixed

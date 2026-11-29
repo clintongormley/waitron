@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { cleanup, host, mountInShadowRoot } from "../test-helpers.js";
 import { mountThemed } from "../a11y-helpers.js";
 import "../index.js";
+import type { WtTopBar } from "./wt-top-bar.js";
 
 afterEach(async () => {
   cleanup();
@@ -114,4 +115,48 @@ test("a close label draws a 44 px icon-only close at the start that sends one wt
   } finally {
     document.removeEventListener("wt-back", listener);
   }
+});
+
+test("removing the close label brings Back back", async () => {
+  const bar = await mountInShadowRoot(
+    '<wt-top-bar heading="Sirloin" back-label="Table 4" close-label="Close"></wt-top-bar>',
+  );
+  bar.removeAttribute("close-label");
+  await (bar as WtTopBar).updateComplete;
+  const buttons = bar.shadowRoot!.querySelectorAll("wt-button");
+  expect(buttons).toHaveLength(1);
+  expect(buttons[0]!.querySelector("wt-icon")!.getAttribute("name")).toBe("chevron-left");
+  expect(page.getByRole("button", { name: "Table 4", exact: true }).query()).toBe(
+    buttons[0]!.shadowRoot!.querySelector("button"),
+  );
+  expect(bar.shadowRoot!.querySelector(".close")).toBeNull();
+});
+
+test("a whitespace-only close label draws Back, not a nameless close", async () => {
+  const bar = await mountInShadowRoot(
+    '<wt-top-bar heading="Sirloin" back-label="Table 4" close-label="  "></wt-top-bar>',
+  );
+  const buttons = bar.shadowRoot!.querySelectorAll("wt-button");
+  expect(buttons).toHaveLength(1);
+  expect(buttons[0]!.querySelector("wt-icon")!.getAttribute("name")).toBe("chevron-left");
+  expect(page.getByRole("button", { name: "Table 4", exact: true }).query()).toBe(
+    buttons[0]!.shadowRoot!.querySelector("button"),
+  );
+  expect(bar.shadowRoot!.querySelector(".close")).toBeNull();
+});
+
+test("removing the Back label leaves no Back button", async () => {
+  const bar = await mountInShadowRoot(
+    '<wt-top-bar heading="Sirloin" back-label="Table 4"></wt-top-bar>',
+  );
+  bar.removeAttribute("back-label");
+  await (bar as WtTopBar).updateComplete;
+  expect(bar.shadowRoot!.querySelector(".back wt-button")).toBeNull();
+});
+
+test("removing the subtitle leaves no subtitle line", async () => {
+  const bar = await mountInShadowRoot('<wt-top-bar heading="Pay" subtitle="Bill 1"></wt-top-bar>');
+  bar.removeAttribute("subtitle");
+  await (bar as WtTopBar).updateComplete;
+  expect(bar.shadowRoot!.querySelector(".subtitle")).toBeNull();
 });

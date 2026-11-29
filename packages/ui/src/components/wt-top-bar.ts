@@ -89,10 +89,10 @@ export class WtTopBar extends LitElement {
   ];
 
   @property() heading = "";
-  @property() subtitle = "";
-  @property({ attribute: "back-label" }) backLabel = "";
+  @property() subtitle: string | null = "";
+  @property({ attribute: "back-label" }) backLabel: string | null = "";
   /** Draws an icon-only close in place of Back, named by this label; it sends the same `wt-back`. */
-  @property({ attribute: "close-label" }) closeLabel = "";
+  @property({ attribute: "close-label" }) closeLabel: string | null = "";
   @property({ type: Boolean, attribute: "back-disabled" }) backDisabled = false;
 
   private back(event: Event): void {
@@ -101,29 +101,32 @@ export class WtTopBar extends LitElement {
   }
 
   override render() {
+    const closeLabel = this.closeLabel?.trim() ?? "";
+    const backLabel = this.backLabel ?? "";
+    const subtitle = this.subtitle ?? "";
     return html`<header>
       <div class="back">
         ${
-          this.closeLabel !== ""
+          closeLabel !== ""
             ? html`<wt-button
                 class="close"
                 variant="ghost"
-                aria-label=${this.closeLabel}
+                aria-label=${closeLabel}
                 .disabled=${this.backDisabled}
                 @click=${this.back}
                 ><wt-icon name="close"></wt-icon
               ></wt-button>`
-            : this.backLabel === ""
+            : backLabel === ""
               ? nothing
               : html`<wt-button variant="ghost" .disabled=${this.backDisabled} @click=${this.back}
                   ><wt-icon name="chevron-left"></wt-icon
-                  ><span class="back-label" part="back-label">${this.backLabel}</span></wt-button
+                  ><span class="back-label" part="back-label">${backLabel}</span></wt-button
                 >`
         }
       </div>
       <h2>
         <span class="title"><slot name="title">${this.heading}</slot></span>
-        ${this.subtitle === "" ? nothing : html`<span class="subtitle">${this.subtitle}</span>`}
+        ${subtitle === "" ? nothing : html`<span class="subtitle">${subtitle}</span>`}
       </h2>
       <div class="action"><slot name="action"></slot></div>
     </header>`;

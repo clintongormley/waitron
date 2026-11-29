@@ -1419,6 +1419,30 @@ test("a dashed outlined field draws a dashed border while empty and at rest, and
   expect(border()[0]).toBe("solid");
 });
 
+test("dashed leaves an empty, resting field of the default variant with exactly the border it has without dashed", async () => {
+  const el = (await mount('<wt-input dashed label="Name"></wt-input>')) as WtInput;
+  setOutlinedTokens();
+  const { field } = parts(el);
+  const border = () =>
+    [getComputedStyle(field), getComputedStyle(field, "::after")].flatMap((style) => [
+      style.borderTopStyle,
+      style.borderRightStyle,
+      style.borderBottomStyle,
+      style.borderLeftStyle,
+      style.borderTopWidth,
+      style.borderBottomWidth,
+    ]);
+  expect(el.variant).toBe("filled");
+  expect(field.hasAttribute("data-empty")).toBe(true);
+  const dashed = border();
+
+  el.dashed = false;
+  await el.updateComplete;
+  expect(el.hasAttribute("dashed")).toBe(false);
+  expect(dashed).toEqual(border());
+  expect(dashed).not.toContain("dashed");
+});
+
 /** Where the input lays out its text: its box less its padding and border. */
 function textArea(input: HTMLInputElement): { left: number; right: number } {
   const box = input.getBoundingClientRect();

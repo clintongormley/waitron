@@ -104,6 +104,7 @@ test("a detail line sits under the label, inside the button and its name, in mut
     '<wt-choice-tile label="Bacon" hint="+€1.50"><span slot="detail">Gluten · Milk</span></wt-choice-tile>',
   );
   host.style.setProperty("--wt-color-text-muted", "rgb(90, 91, 92)");
+  host.style.setProperty("--wt-font-size-sm", "13px");
   const button = tile.shadowRoot!.querySelector("button")!;
   const label = tile.shadowRoot!.querySelector("[part=label]")!.getBoundingClientRect();
   const detail = tile.querySelector("[slot=detail]")!;
@@ -116,6 +117,7 @@ test("a detail line sits under the label, inside the button and its name, in mut
   expect(button.getBoundingClientRect().bottom).toBeGreaterThan(line.bottom);
   expect(getComputedStyle(detail).color).toBe("rgb(90, 91, 92)");
   expect(getComputedStyle(detail).fontWeight).toBe("400");
+  expect(getComputedStyle(detail).fontSize).toBe("13px");
 });
 
 test("a narrow tile with no detail keeps every letter of its label inside the label, clear of the hint", async () => {
