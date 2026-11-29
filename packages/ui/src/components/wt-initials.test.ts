@@ -28,7 +28,7 @@ test("takes the second initial from after a run of spaces", async () => {
   expect(el.shadowRoot?.querySelector("span")?.textContent).toBe("JT");
 });
 
-test("draws no badge, and is the medium size, until it is given a name", async () => {
+test("draws no badge without a name, and defaults to the medium size", async () => {
   const el = await mount("<wt-initials></wt-initials>");
   expect(el.shadowRoot?.querySelector("span")).toBeNull();
   expect(el.getAttribute("size")).toBe("md");

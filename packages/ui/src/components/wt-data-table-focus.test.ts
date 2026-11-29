@@ -4,7 +4,7 @@ import { revealFocusedTableControl } from "./wt-data-table-focus.js";
 
 afterEach(cleanup);
 
-/** A 200px box, 40px from the page's edge, over a 500px row whose last cell is pinned to its end:
+/** A 200px box over a 500px row whose last cell is pinned to its end:
  * cells at 0–150, 150–450 and the pinned one 50px wide, so the pinned cell covers 150–200. */
 async function table(buttonStyle = "outline: none"): Promise<ShadowRoot> {
   const first = await mountInShadowRoot(`<div class="scroll">
@@ -74,7 +74,7 @@ it("ignores a focus that is not inside a table cell", async () => {
   expect(root.querySelector(".scroll")!.scrollLeft).toBe(0);
 });
 
-it("ignores a cell that is not inside a row", async () => {
+it("does not fail for a cell with no parent row", async () => {
   const root = (await mountInShadowRoot("<span></span>")).getRootNode() as ShadowRoot;
   const cell = document.createElement("td");
   const control = cell.appendChild(document.createElement("button"));

@@ -1,7 +1,13 @@
-import { render } from "lit";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { captionMetrics, renderCaption, type CaptionMetrics } from "./floor-map-caption.js";
+import { html, render } from "lit";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  captionMetrics,
+  captionStyles,
+  renderCaption,
+  type CaptionMetrics,
+} from "./floor-map-caption.js";
 import type { FloorMapCue, FloorMapJob } from "./floor-map-fills.js";
+import { applyTokens } from "./tokens/index.js";
 
 /** Name text is 10px a character and job text 8px, so each case can put a width on a boundary. */
 function fakeMetrics(overrides: Partial<CaptionMetrics> = {}): CaptionMetrics {
@@ -177,30 +183,53 @@ describe("renderCaption: which name fits", () => {
 });
 
 describe("renderCaption: the job", () => {
-  it("hands the job's width to the line check, less the job inset", () => {
-    const fitsJob = vi.fn(() => true);
-    renderCaption({ ...base, cue, job, metrics: fakeMetrics({ fitsJob }), width: 100 });
-    expect(fitsJob).toHaveBeenCalledWith("Take order", 88, 3);
+  // This line check fits text, 8px a character, into the lines' whole width: the 33-character
+  // job needs 264px, so three lines of 88px or two of 132px.
+  const longJob: FloorMapJob = { ...job, text: "Take the order for table nine now" };
+  const lineCheck = fakeMetrics({
+    fitsJob: (text, width, maxLines) => text.length * 8 <= width * maxLines,
+  });
+  const shownJob = (view: HTMLElement) => ({
+    job: view.querySelector('[part="job"]')?.textContent ?? null,
+    cue: view.querySelector('[part="cue"]')?.textContent ?? null,
+  });
+  const full = { job: longJob.text, cue: null };
+  const compact = { job: null, cue: "Order 4m" };
+
+  it("fits the job in the width less the job inset", () => {
+    const at = (width: number) =>
+      shownJob(shown(renderCaption({ ...base, cue, job: longJob, metrics: lineCheck, width })));
+    expect(at(100)).toEqual(full);
+    expect(at(99)).toEqual(compact);
   });
 
   it("takes the fill's inset off a merged table's job width too", () => {
-    const fitsJob = vi.fn(() => true);
-    renderCaption({
-      ...base,
-      cue,
-      job,
-      metrics: fakeMetrics({ fitsJob }),
-      width: 100,
-      fill: "seated",
-    });
-    expect(fitsJob).toHaveBeenCalledWith("Take order", 80, 3);
+    const at = (width: number) =>
+      shownJob(
+        shown(
+          renderCaption({
+            ...base,
+            cue,
+            job: longJob,
+            metrics: lineCheck,
+            width,
+            fill: "seated",
+          }),
+        ),
+      );
+    expect(at(108)).toEqual(full);
+    expect(at(107)).toEqual(compact);
   });
 
   it("allows three lines from exactly the three-line height, two below it", () => {
-    const fitsJob = vi.fn(() => true);
-    renderCaption({ ...base, cue, job, metrics: fakeMetrics({ fitsJob }), height: 60 });
-    renderCaption({ ...base, cue, job, metrics: fakeMetrics({ fitsJob }), height: 59 });
-    expect(fitsJob.mock.calls.map((call: unknown[]) => call[2])).toEqual([3, 2]);
+    const at = (height: number) =>
+      shownJob(
+        shown(
+          renderCaption({ ...base, cue, job: longJob, metrics: lineCheck, width: 100, height }),
+        ),
+      );
+    expect(at(60)).toEqual(full);
+    expect(at(59)).toEqual(compact);
   });
 
   it("shows the full job from exactly four name heights", () => {
@@ -421,6 +450,39 @@ describe("captionMetrics", () => {
       cueIconSpace: 16,
       compactHeight: 42,
     });
+    expect(metrics?.threeLineHeight).toBeCloseTo(92.4);
+  });
+
+  it("sizes the caption's measuring elements from its stylesheet and the tokens", () => {
+    const host = attached();
+    applyTokens(host);
+    const root = host.attachShadow({ mode: "open" });
+    root.adoptedStyleSheets = [captionStyles.styleSheet!];
+    render(
+      html`<span class="name-probe" aria-hidden="true"></span>
+        <span class="job-probe" aria-hidden="true"></span>`,
+      root,
+    );
+    const rootSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const length = (token: string) => {
+      const value = getComputedStyle(host).getPropertyValue(token).trim();
+      expect(value, token).toMatch(/^\d+(\.\d+)?(px|rem)$/);
+      return Number.parseFloat(value) * (value.endsWith("rem") ? rootSize : 1);
+    };
+    const nameSize = Number.parseFloat(getComputedStyle(host).fontSize);
+    const small = length("--wt-font-size-sm");
+    const jobSize = (small + length("--wt-font-size-md")) / 2;
+    const metrics = captionMetrics(root)!;
+    expect(metrics.nameSize).toBe(nameSize);
+    expect(metrics.inset).toBe(length("--wt-space-1"));
+    expect(metrics.jobInset).toBe(length("--wt-space-2") + length("--wt-space-1") / 2);
+    expect(metrics.badgeSpace).toBe(length("--wt-space-3"));
+    expect(metrics.cueIconSpace).toBe(small + length("--wt-space-1"));
+    expect(metrics.compactHeight).toBeCloseTo(1.05 * (nameSize + jobSize), 1);
+    expect(metrics.threeLineHeight).toBeCloseTo(1.2 * (nameSize + 3 * jobSize + small));
+    expect(getComputedStyle(root.querySelector(".job-probe")!).fontWeight).toBe(
+      getComputedStyle(host).getPropertyValue("--wt-font-weight-bold").trim(),
+    );
   });
 
   it("counts a spacing the page does not declare as no space", () => {
@@ -433,7 +495,7 @@ describe("captionMetrics", () => {
     expect(metrics?.cueIconSpace).toBe(12);
   });
 
-  it("measures job text in the job font, wider than the name font would", () => {
+  it("measures job text in the job font, not the larger name font", () => {
     const metrics = captionMetrics(probes());
     expect(metrics?.jobWidthOf("Take order")).toBeGreaterThan(0);
     expect(metrics?.widthOf("Take order")).toBeGreaterThan(metrics?.jobWidthOf("Take order") ?? 0);
