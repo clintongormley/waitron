@@ -1,0 +1,21 @@
+# Reorder zones in Departments and zones
+
+[Design](../specs/2026-11-29-departments-and-zones-design.md#4e-the-handle-reorders-dragging-past-a-departments-end-changes-department), §4e. The A1667 queue records the owner saying “yes” to dragging a zone past the last zone into the next department in waitron-55 on 29 November.
+
+Managers can drag a zone to set its order, do the same from the keyboard, or choose Move to department… to put it at the end of another department. Reuse the current table, drag controller, department picker and save/refusal path. This slice changes zone placement only.
+
+## Save the move
+
+- [ ] In `packages/venue-service/src/routes.test.ts`, use the real venue and manager session. Reorder zones with tied ranks, move one before a destination zone and one to the end of an empty department, then read the stored department and order. Keep the relative order of other zones. Check a refused counter move leaves both fields and the other ranks intact, the profile refusal still comes through, and a view-only session cannot write.
+- [ ] Watch the new cases fail. In `routes.ts`, add `PUT /management-api/venue-service/zones/:zoneId/position` with `{ departmentId: string, beforeZoneId: string | null }` and a 204 reply. Use the existing `gated` transaction and add `moveServiceZone` in `operations.ts`. Read active zones in display order, name and id order. Check the named anchor belongs to the active destination. Use `configureZone` for a department change, including its counter, device profile and routing checks. Insert before the anchor or after the destination’s last zone. For an empty destination put the zone at the end of the saved list. Write changed ranks as consecutive integers in the same transaction. A placement already in effect needs no write. Keep the existing assignment request. Run the route and operations files.
+
+## Place it with the handle or menu
+
+- [ ] In `packages/venue-service/src/dashboard/departments-zones-drag.test.ts`, start with a department with multiple zones and a following department. Pin the gap within a department, the boundary into the next one, the exact save request, and the keyboard’s position message, focus and Escape. Keep existing checks for scrolling, pointer cancellation, release clicks and failed saves. In `department-dialogs.test.ts` and `department-dialogs.unsaved.test.ts`, check the move dialog excludes the source, saves at the end, keeps a refused choice open and protects the draft.
+- [ ] Watch those cases fail. In `departments-zones-drag.ts` and `departments-list.ts`, derive placements from visible department and zone rows. Reuse pointer capture, edge scrolling and the lifted row. A zone row’s halves mark the gap before or after it. The next department’s heading starts its first gap and works when it is empty. Keyboard Space picks up, arrows advance a placement without wrapping, Enter saves and Escape clears the preview. Keep focus on the handle and announce each preview position in a polite live region. Refresh the saved order through the existing `zone-moved` event in `venue-departments-shell.ts`. A refused write clears the preview and shows the current refusal wording.
+- [ ] Add `moveZone` to `dashboard/client.ts`. Reuse the existing picker and its draft scope in `department-dialogs.ts` for the row menu’s Move to department… action. Send `beforeZoneId: null` from that action. Keep Add to department for unassigned zones. Put the handle, announcement and menu wording in `packages/venue-service/src/strings.ts`. Run the changed browser files plus `departments-zones-list.test.ts` and `departments-list.a11y.test.ts`.
+
+## Finish
+
+- [ ] Check the order on a till. Add the corresponding instruction to both `apps/server/src/guide/{en,es}/table-service.md` files and remove A1667 from `docs/backlog.md`. Capture Departments and zones, Periods and Floor plans at 1440 and 390 px in each theme. Show the Departments drop line and the Move to department dialog. Send the captures to Lane P and the owner through the watcher.
+- [ ] Allow about 330 added and 140 removed product lines, and 220 added and 90 removed test lines. Changes stay in the existing venue-service module and guides. The slice has no migration or shared table change.
