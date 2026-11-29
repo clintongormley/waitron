@@ -379,6 +379,19 @@ describe("the venue screen's address search", () => {
     expect(lookup(el)!.message).toBe("");
   });
 
+  it("clears a venue-name refusal after choosing a valid street address", async () => {
+    const el = await mount({ addressProvider: providerFor(MADRID) });
+    const name = lookup(el, "name")!;
+    await choose(el, { ...MADRID, countryCode: "PT" }, "name");
+    expect(name.message).toContain("That address is not in Spain");
+    expect(lookup(el)!.message).toBe("");
+    expect(value(el, "addressLine1")).toBe("");
+
+    await choose(el, MADRID);
+    expect(value(el, "addressLine1")).toBe("Calle Mayor 1");
+    expect(name.message).toBe("");
+  });
+
   it("Enter on a suggestion fills the fields and does not press Next", async () => {
     const el = await mount({ addressProvider: providerFor(MADRID) });
     const patches = collect(el);

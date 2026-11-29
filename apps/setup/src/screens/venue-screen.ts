@@ -441,6 +441,7 @@ export class SetupVenueScreen extends LitElement {
 
   /** Which address search last returned an address in a country other than the form's. */
   @state() private foreignAddress?: {
+    readonly which: AddressSearch;
     readonly field: AddressLookupField;
     readonly country: string;
   };
@@ -745,10 +746,10 @@ export class SetupVenueScreen extends LitElement {
     const pack = this.#pack();
     const address = event.detail.address;
     if (pack === undefined || address.countryCode !== pack.countryCode) {
-      this.foreignAddress = { field, country: this.values.country };
+      this.foreignAddress = { which, field, country: this.values.country };
       return;
     }
-    if (this.foreignAddress?.field === field) this.foreignAddress = undefined;
+    if (this.foreignAddress?.which === which) this.foreignAddress = undefined;
     this.addressCredits = { ...this.addressCredits, [which]: address.attribution };
     const area = areaOfChosenAddress(pack, address);
     const [addressLine1 = "", ...later] = address.lines;
