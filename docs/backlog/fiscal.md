@@ -923,14 +923,14 @@ at the one dine-in rate, and no product screen offers an eat-in VAT class (piece
 divided between its dishes, when their rates differ, in proportion to the à la carte prices stored on their lines, each part
 at its dish's takeaway rate, and a takeaway set menu is no longer refused because its dishes' rates differ (owner,
 24 November; piece B's first pull request, [plan](../superpowers/plans/2026-11-24-vat-rates-b.md)).
-The adviser is asked to confirm it ([question 4](../compliance/2026-11-19-adviser-meeting.md)). Left:
+The adviser is asked to confirm it ([question 4](../compliance/2026-11-19-adviser-meeting.md)).
+An edit to a product's takeaway rate is dated from the venue's day it is made, on the box's clock,
+so a meal whose day is before the edit's day keeps its rate and a meal on the edit's day takes the
+new one (the plan's D1); a save that would write a rate is refused while the box waits for its time
+(D14), and a stale editor draft is refused rather than overwriting a dated rate (D2) (piece C's
+first pull request, [plan](../superpowers/plans/2026-11-28-vat-rates-c.md)). Left:
 
-- **Piece C** ([plan](../superpowers/plans/2026-11-28-vat-rates-c.md)): a scheduled change for one
-  product (PR C2) and changing many products at once (PR C3). PR C1 dates an edit from the venue's
-  day it is made, on the box's clock, so a meal whose day is before the edit's day keeps its rate
-  (a meal on the edit's day takes the new one, the plan's D1); refuses every rate edit while the
-  box waits for its time (D14); and refuses a stale editor draft rather than letting it overwrite
-  a dated rate (D2).
+- **Piece C**: a scheduled change for one product (PR C2) and changing many products at once (PR C3).
 
 From M7v, owner rulings
 at landing (2026-09-27): invoice-first issues at placing, so it takes the placing day's rate; a

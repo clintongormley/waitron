@@ -53,8 +53,8 @@ Si tu región grava de otra forma la comida para llevar, **IVA para llevar** gua
 que se cobra este producto cuando se lo llevan. Elígelo de la lista. Un producto nuevo empieza con
 **Los productos nuevos empiezan con (IVA para llevar)**, en la tarjeta **Valores
 predeterminados** de la pestaña **Datos del local**. Una variante puede conservar el tipo de su
-producto. Un cambio se aplica desde hoy a todos los tickets para llevar, también a los pedidos ya
-abiertos; no hace falta publicar la carta.
+producto. Un cambio se aplica desde hoy, también a los pedidos ya abiertos; las comidas de días
+anteriores conservan el tipo que tenían. No hace falta publicar la carta.
 
 ## Decide cómo se vende un producto {#selling}
 
