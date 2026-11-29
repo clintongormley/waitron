@@ -959,9 +959,9 @@ export class TillModifierPicker extends LitElement {
 
   #renderPanel() {
     const { stale, totals, saveAction, satisfied } = this.#checks;
-    const amount = lineGross(this.#previewLine());
     const variants = this.#variants;
     const adding = this.#adding;
+    const amount = !adding && this.#quantityInvalid() ? null : lineGross(this.#previewLine());
     const quantityRefused = this.feedback.attempted && !adding && this.#quantityInvalid();
     const [plain, withAmount] = adding
       ? (["action.add", "modifier.add_amount"] as const)
@@ -973,7 +973,7 @@ export class TillModifierPicker extends LitElement {
         ? setMenuDishSubtitle(this.product)
         : soldByTheUnit(this.product)
           ? productTilePrice(this.product)
-          : `${quantityLabel(this.#previewLine())} · ${productTilePrice(this.product)}`,
+          : `${quantityLabel({ ...this.#previewLine(), quantity: this.quantity })} · ${productTilePrice(this.product)}`,
       beforeClose: this.#leave ? this.#beforeClose : undefined,
       onBack: (event) => this.#cancel(event, "navigation"),
       onClosed: (event) => this.#closed(event),
@@ -1051,7 +1051,7 @@ export class TillModifierPicker extends LitElement {
         : nothing,
       addLabel: this.readOnly
         ? undefined
-        : compareDecimal(amount, decimal("0")) === 0
+        : amount === null || compareDecimal(amount, decimal("0")) === 0
           ? t(plain)
           : fill(t(withAmount), { amount: formatMoney(amount, currentLocale()) }),
       addDisabled:

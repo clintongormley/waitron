@@ -131,7 +131,7 @@ for (const locale of ["en-GB", "es-ES"])
           await el.updateComplete;
           const picker = el.shadowRoot!.querySelector<TillModifierPicker>("till-modifier-picker")!;
           await picker.updateComplete;
-          const modal = picker.shadowRoot!.querySelector("wt-modal")!;
+          const modal = picker.shadowRoot!.querySelector("wt-dialog")!;
           await modal.updateComplete;
           const dialog = modal.shadowRoot!.querySelector("dialog")!;
           const action = picker.querySelector<HTMLElement>("[data-move-station]")!;
@@ -223,7 +223,7 @@ for (const locale of ["en-GB", "es-ES"])
           await el.updateComplete;
           const picker = el.shadowRoot!.querySelector<TillModifierPicker>("till-modifier-picker")!;
           await picker.updateComplete;
-          const modal = picker.shadowRoot!.querySelector("wt-modal")!;
+          const modal = picker.shadowRoot!.querySelector("wt-dialog")!;
           await modal.updateComplete;
           const dialog = modal.shadowRoot!.querySelector("dialog")!;
           expect(dialog.open).toBe(true);

@@ -6,7 +6,13 @@ import { DraftStore } from "../state/draft-sync.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { TillBasket } from "./basket.js";
 import type { TillModifierPicker } from "./modifier-picker.js";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  lineNoteBox,
+  mountWidget,
+  quantityButton,
+} from "./test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 
 const options: OfferedModifier = {
@@ -37,15 +43,13 @@ function storeWith() {
   store.addProduct(product, "1");
   return store;
 }
-async function openPicker(store: WorkingOrderStore, lineDetails = false) {
+async function openPicker(store: WorkingOrderStore) {
   const { el } = await mountWidget<TillBasket>("till-basket", {
     store,
-    lineDetails,
+    lineDetails: true,
     courses: [{ id: "mains", name: "Mains", displayOrder: 1, fireNowZoneIds: [] }],
   });
-  const edit = el.shadowRoot!.querySelector<HTMLElement>(
-    lineDetails ? "[data-line-detail]" : ".edit-modifiers",
-  );
+  const edit = el.shadowRoot!.querySelector<HTMLElement>("[data-line-detail]");
   expect(edit).not.toBeNull();
   await userEvent.click(edit!);
   await el.updateComplete;
@@ -66,10 +70,8 @@ describe("table line windows after editing authority changes", () => {
       note: "Saved note",
       options: [{ listId: "doneness", labelId: "rare" }],
     });
-    const mounted = await openPicker(store, true);
-    const note = mounted.picker
-      .shadowRoot!.querySelector("wt-textarea")!
-      .shadowRoot!.querySelector("textarea")!;
+    const mounted = await openPicker(store);
+    const note = lineNoteBox(mounted.picker);
     await userEvent.fill(note, "Unconfirmed note");
     await mounted.picker.updateComplete;
     return { ...mounted, store };
@@ -80,14 +82,13 @@ describe("table line windows after editing authority changes", () => {
     store.addProduct({ ...product, unitPrice: "7.50" }, "2", {
       options: [{ listId: "doneness", labelId: "rare" }],
     });
-    const { el, picker } = await openPicker(store, true);
-    const field = picker.shadowRoot!.querySelector('[name="quantity"]');
-    expect(field).not.toBeNull();
-    field!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "1" } }));
-    await userEvent.click(picker.shadowRoot!.querySelector<HTMLElement>(".add-note")!);
+    const { el, picker } = await openPicker(store);
+    const stepper = picker.shadowRoot!.querySelector(".dish-options-foot wt-stepper");
+    expect(stepper).not.toBeNull();
+    quantityButton(stepper!, -1).click();
     await picker.updateComplete;
     picker
-      .shadowRoot!.querySelector("wt-textarea")!
+      .shadowRoot!.querySelector('[data-test="line-note"]')!
       .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "No salt" } }));
     await picker.updateComplete;
     const states: unknown[] = [];
@@ -112,19 +113,19 @@ describe("table line windows after editing authority changes", () => {
     expect(store.total).toBe("17.25");
   });
 
-  it("leaves a counter's choice-only window disabled during its temporary read lock", async () => {
+  it("closes a counter line's details during a temporary read lock, and they open again after it", async () => {
     const store = storeWith();
-    const { el, picker } = await openPicker(store);
+    const { el } = await openPicker(store);
     const unlock = store.lockEdits();
     await el.updateComplete;
-    await picker.updateComplete;
-    expect(el.shadowRoot!.querySelector("till-modifier-picker")).toBe(picker);
-    expect(picker.disabled).toBe(true);
+    expect(el.shadowRoot!.querySelector("till-modifier-picker")).toBeNull();
     unlock();
     await el.updateComplete;
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-line-detail]")!);
+    await el.updateComplete;
+    const picker = el.shadowRoot!.querySelector<TillModifierPicker>("till-modifier-picker")!;
     await picker.updateComplete;
     expect(picker.disabled).toBe(false);
-    expect(el.shadowRoot!.querySelector("till-modifier-picker")).toBe(picker);
   });
 
   for (const locale of ["en", "es"] as const)
@@ -141,7 +142,7 @@ describe("table line windows after editing authority changes", () => {
             const { el, store, picker } = await opening();
             el.parentElement!.setAttribute("data-theme", theme);
             el.parentElement!.style.width = "100%";
-            const modal = picker.shadowRoot!.querySelector("wt-modal")!;
+            const modal = picker.shadowRoot!.querySelector("wt-dialog")!;
             await modal.updateComplete;
             const dialog = modal.shadowRoot!.querySelector("dialog")!;
             expect(window.innerWidth).toBe(width);
@@ -202,9 +203,7 @@ describe("table line windows after editing authority changes", () => {
     await el.updateComplete;
     const reopened = el.shadowRoot!.querySelector<TillModifierPicker>("till-modifier-picker")!;
     await reopened.updateComplete;
-    const note = reopened
-      .shadowRoot!.querySelector("wt-textarea")!
-      .shadowRoot!.querySelector("textarea")!;
+    const note = lineNoteBox(reopened);
     expect(note.value).toBe("Saved note");
     await userEvent.fill(note, "Reviewed note");
     await reopened.updateComplete;

@@ -1111,6 +1111,27 @@ export function pickerCancel(picker: HTMLElement): HTMLElement {
   );
 }
 
+/** Steps a modifier picker's portion stepper, in its foot, to `count` with its own − and +. */
+export async function stepPortionsTo(
+  picker: HTMLElement & { updateComplete: Promise<boolean> },
+  count: number,
+): Promise<void> {
+  const stepper = picker.shadowRoot!.querySelector<HTMLElement & { value: number }>(
+    ".dish-options-foot wt-stepper",
+  )!;
+  while (stepper.value !== count) {
+    quantityButton(stepper, stepper.value < count ? 1 : -1).click();
+    await picker.updateComplete;
+  }
+}
+
+/** The box typed into for a modifier picker's line note: the panel's field or the window's text area. */
+export function lineNoteBox(picker: HTMLElement): HTMLInputElement | HTMLTextAreaElement {
+  return picker
+    .shadowRoot!.querySelector('[data-test="line-note"]')!
+    .shadowRoot!.querySelector<HTMLInputElement | HTMLTextAreaElement>("textarea, input")!;
+}
+
 /** A name's text, without the room a counted name starts with. */
 export const nameText = (name: Element) =>
   [...name.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)!;
