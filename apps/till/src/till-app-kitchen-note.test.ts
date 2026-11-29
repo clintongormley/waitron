@@ -1268,7 +1268,7 @@ it.each([false, true])(
       draft.setLineCourse(0, "mains");
       draft.setLineMakeAt(0, "s1");
     }
-    const lines = draft.lines.map((line) => ({ ...line, place: { kind: "new", slot: 1 } }));
+    const lines = draft.lines.map((line) => ({ ...line, place: { kind: "fire" } }));
     await flush(el);
     emit(tableScreen(el), "open-table", { tableId: "table-four", seated: false, guestCount: 2 });
     await flush(el);

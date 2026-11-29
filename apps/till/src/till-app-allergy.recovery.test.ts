@@ -49,6 +49,7 @@ it("uses reminted ids from the final save for both allergy ticks and draft group
   const { el } = await mountApp({ saveDraft: save, previewPartyAllergy: preview });
   await openTable(el);
   await addDish(el);
+  draft(el).setLinePlaces([0], { kind: "new", slot: 1 });
   await userEvent.click(
     tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
   );

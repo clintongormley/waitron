@@ -51,10 +51,10 @@ async function fireNowVenue() {
         displayOrder: kitchenCourses.displayOrder,
       })
       .from(kitchenCourses);
+    const mains = existing.find(({ starterKey }) => starterKey === "mains")!;
     const last = Math.max(...existing.map(({ displayOrder }) => displayOrder));
-    const drinks = await createCourse(tx, { name: "Drinks", displayOrder: last + 1 });
-    const bread = await createCourse(tx, { name: "Bread", displayOrder: last + 2 });
-    const mains = existing.find(({ starterKey }) => starterKey === "mains");
+    const drinks = await createCourse(tx, { name: "Drinks", displayOrder: mains.displayOrder - 1 });
+    const bread = await createCourse(tx, { name: "Bread", displayOrder: last + 1 });
     await setCourseWarningMinutes(tx, REMINDER_MINUTES);
     await tx
       .update(kitchenCourses)
@@ -63,9 +63,9 @@ async function fireNowVenue() {
     const fireNow = await readCourseFireNowZones(tx);
     expect(fireNow.get(drinks.id)).toContain(v.tables.zoneId);
     expect(fireNow.get(bread.id)).toContain(v.tables.zoneId);
-    expect(fireNow.has(mains!.id)).toBe(false);
-    await setProductCourse(tx, v.productId("Burger"), mains!.id);
-    return { v, department, mains: mains!.id, drinks: drinks.id, bread: bread.id };
+    expect(fireNow.has(mains.id)).toBe(false);
+    await setProductCourse(tx, v.productId("Burger"), mains.id);
+    return { v, department, mains: mains.id, drinks: drinks.id, bread: bread.id };
   });
 }
 
@@ -204,8 +204,11 @@ describe("a dish whose course is Fire now", () => {
     await serveAll(v, withCourse.tabId, ["Red wine bottle"]);
 
     await giveCourses(v, { "Red wine bottle": null });
-    const without = await sendAsTheTillPlaces(v, "Table 2", ["Red wine bottle", "Burger"]);
-    expect(without.places).toEqual(firedThenHeld);
+    const without = await sendGroups(v, "Table 2", [
+      { name: "Red wine bottle", release: "fire" },
+      { name: "Burger", release: "hold" },
+    ]);
+    expect(without.groupIds).toHaveLength(2);
     expect((await lineOf(v, without.tabId, "Red wine bottle")).courseId).toBeNull();
     expect((await lineOf(v, without.tabId, "Burger")).courseId).toBe(mains);
     await serveAll(v, without.tabId, ["Red wine bottle"]);

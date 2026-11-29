@@ -160,21 +160,26 @@ const mount = async (over: Partial<TillTableOrderScreen> & {} = {}) => {
     draftStore,
     ...over,
   });
+  // These screen tests start from held groups already arranged in the draft.
+  const earlier = { id: "earlier", name: "Earlier course", displayOrder: -1, fireNowZoneIds: [] };
   draftStore.placer = (courseId, exceptIndex) =>
     placeFor(courseId, {
-      courses: mounted.el.courses,
+      courses: [earlier, ...mounted.el.courses],
       held: heldViews(mounted.el.currentOrders, mounted.el.groups),
       firstOrder: mounted.el.currentOrders?.hasGroups !== true && mounted.el.groups.length === 0,
-      placed: draftStore.lines.flatMap((line, index) =>
-        index === exceptIndex
-          ? []
-          : [
-              {
-                courseId: line.courseId ?? line.product.courseId ?? null,
-                place: line.place ?? { kind: "fire" as const },
-              },
-            ],
-      ),
+      placed: [
+        { courseId: earlier.id, place: { kind: "fire" } },
+        ...draftStore.lines.flatMap((line, index) =>
+          index === exceptIndex
+            ? []
+            : [
+                {
+                  courseId: line.courseId ?? line.product.courseId ?? null,
+                  place: line.place ?? { kind: "fire" as const },
+                },
+              ],
+        ),
+      ],
     });
   return mounted;
 };
