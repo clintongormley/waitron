@@ -596,7 +596,7 @@ export async function sendFiledCorrective(
     });
 }
 
-/** A filed corrective full invoice as a give-back's answer shows it. */
+/** A filed corrective full invoice as a give-back's answer and an invoice correction's view show it. */
 export interface SentCorrective {
   saleId: string;
   invoiceNumber: string;

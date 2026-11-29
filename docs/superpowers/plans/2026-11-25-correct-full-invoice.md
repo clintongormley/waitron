@@ -363,9 +363,9 @@ helper, show an R1 the delivery block and try-again buttons; both guides. **Leav
 
 _2026-11-29, as built (lane L): Task 16 fell away: Pay's dialog was replaced on main and the
 give-back's sheet stores its own shape, so nothing is lost. Task 17's window was mostly built already; this PR
-adds `fiscal.taxpayer_domicile_missing` to `PROVES_NOTHING` and keeps the way for a `rest`. Task 18's
-corrective-receipt line ("A corrective receipt (−{amount}) is printing.") is not built, asked of the
-watcher; today's words stay. Money back under way's end screen reads the box's new
+adds `fiscal.taxpayer_domicile_missing` to `PROVES_NOTHING`, and tests pin that a `rest` keeps the way, which
+main already did. Task 18's corrective-receipt line ("A corrective receipt (−{amount}) is printing.") is not
+built: the till cannot know it is true (the watcher, 2026-11-29 17:31); today's words stay. Money back under way's end screen reads the box's new
 `InvoiceCorrectionView.corrective` field. Task 19: an R1 in Find a bill takes the full invoice's delivery
 block and print choices (`deliversAsFullInvoice` in `screens/ticket-delivery.ts`), email included, in
 place of PR 4a's Reprint, and its block says "Corrective invoice"; the guides, the dashboard's

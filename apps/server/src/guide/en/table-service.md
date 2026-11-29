@@ -248,7 +248,8 @@ asks for its language when more than one is available; cancelling prints nothing
 save, choose **Retry**; use **Refresh** if the list could not load.
 
 For an older full invoice with no bill, or a corrective invoice, open it in **Find a bill** and choose
-**Invoice**. A corrective invoice can also go by email from there: choose **Send by email**.
+**Invoice**. A corrective invoice can also go by email from there: choose **Send by email**, or
+**Send the email again** after a failed one.
 Use **Receipt** for a compact copy once an original has completed. If printing fails, check the
 destination named by **Retry original** or choose the named receipt printer instead.
 

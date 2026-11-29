@@ -326,9 +326,9 @@ the existing recipient checks and F1 series selection remain in place.
 manual-remedy confirmation and current business-invoice delivery qualification as separate work.
 Future structured B2B integration has its own entry above. F3 conversion is decided against
 (2026-11-28, [design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md), D6): a full invoice for a past ticket credits the ticket with a negative
-F2 and issues an F1, in the design's lane A plan. F1's correction path is CORRECT-FULL-INVOICE ([plan](../superpowers/plans/2026-11-25-correct-full-invoice.md)): PR 1, PR 2a, PR 2b
-(a cancelled dish's money goes on the corrective) and PR 3 (a line given back in part prints with no quantity and no
-unit price) are built. The corrective goes out once, when it is filed, and the give-back form's
+F2 and issues an F1, in the design's lane A plan. F1's correction path is CORRECT-FULL-INVOICE ([plan](../superpowers/plans/2026-11-25-correct-full-invoice.md)): it is built in full,
+PR 5 (the till) the last: among its parts, a cancelled dish's money goes on the corrective (PR 2b), and a line given
+back in part prints with no quantity and no unit price (PR 3). The corrective goes out once, when it is filed, and the give-back form's
 way is worked out on the till that pressed Give back from the previous way. That is found by going
 back through the earlier correctives of the same invoice, the one filed last first: a corrective's
 way is the last attempt to deliver it that went out, copies such as a reprint left out, else the
