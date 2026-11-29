@@ -32,7 +32,7 @@ import { ALL_MODULES } from "./modules.js";
 import {
   createSealedStateRefresher,
   readSealedStateRow,
-  sealingKeyNamedBy,
+  readSealingKeyFrom,
   unsealNodeState,
   type SealedStateRefresher,
 } from "./sealed-state.js";
@@ -598,7 +598,7 @@ describe("this box's sealed row after a new master key", () => {
       modules: ALL_MODULES,
       resolvers: {},
       environment: "preproduction",
-      readSealingKey: async () => sealingKeyNamedBy(suite.db, await loadBoxEnv({}, stateDir)),
+      readSealingKey: () => readSealingKeyFrom(suite.db, stateDir, {}),
       now: () => new Date(MADE_AT),
       log: () => {},
       status: { failedSince: null, errorCode: null },

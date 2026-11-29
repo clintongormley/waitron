@@ -10,14 +10,15 @@ import {
   type SealingPublicKey,
 } from "@waitron/credentials";
 import {
-  masterKeys,
   nodeSealedState,
+  readMasterKeyPublicKeys,
   withTransaction,
   type Database,
   type NodeDatabase,
   type Transaction,
 } from "@waitron/db";
 import type { WaitronModule } from "@waitron/module";
+import "@waitron/provisioning";
 import { codeOf } from "@waitron/server-kit";
 import { AppError, isAppError } from "@waitron/shared";
 import {
@@ -29,9 +30,17 @@ import { packArchive, unpackArchive, type ArchiveEntry } from "./backup-archive.
 import { loadNumberedBackupKey } from "./backup-config.js";
 import { buildManifest, type BackupManifest } from "./backup-manifest.js";
 import { startFailureCode } from "./boot-failure.js";
+import { loadBoxEnv } from "./box-env.js";
 import type { DeploymentEnvironment } from "./config.js";
 import { errnoOf } from "./errno.js";
+import "./errors.js";
 import type { Logger } from "./logger.js";
+
+const SEALED_PACKET_REFUSALS: ReadonlySet<string> = new Set([
+  "sealed_packet.malformed",
+  "sealed_packet.other_master_key",
+  "sealed_packet.unopenable",
+]);
 
 /** The archive's entries without the database copy, in the archive's order. */
 export async function collectSealedEntries(deps: {
@@ -56,7 +65,7 @@ export function unsealNodeState(sealed: Uint8Array, masterKey: Uint8Array): Arch
   try {
     packed = openPacket(masterKey, sealed);
   } catch (error) {
-    if (isAppError(error) && error.code.startsWith("sealed_packet.")) {
+    if (isAppError(error) && SEALED_PACKET_REFUSALS.has(error.code)) {
       throw new AppError("backup.artifact_invalid", { reason: error.code });
     }
     throw error;
@@ -65,16 +74,18 @@ export function unsealNodeState(sealed: Uint8Array, masterKey: Uint8Array): Arch
 }
 
 /** The `master_keys` row's key that `backup.env` names, the one the bucket copy's marker names;
- * null when the file names none or no row has that id. */
-export async function sealingKeyNamedBy(
+ * null when the file names none or no row has that id. Reads the box's files afresh each call. */
+export async function readSealingKeyFrom(
   db: Database,
-  env: Record<string, string | undefined>,
+  stateDir: string,
+  base: NodeJS.ProcessEnv,
 ): Promise<SealingPublicKey | null> {
-  const named = loadNumberedBackupKey(env)?.masterKeyId;
+  const named = loadNumberedBackupKey(await loadBoxEnv(base, stateDir))?.masterKeyId;
   if (named === undefined) return null;
-  const rows = await db.select({ publicKey: masterKeys.publicKey }).from(masterKeys);
-  const row = rows.find((r) => masterKeyId(r.publicKey).toString("hex") === named);
-  return row === undefined ? null : sealingPublicKeyFrom(row.publicKey);
+  const publicKey = (await readMasterKeyPublicKeys(db)).find(
+    (key) => masterKeyId(key).toString("hex") === named,
+  );
+  return publicKey === undefined ? null : sealingPublicKeyFrom(publicKey);
 }
 
 export async function writeSealedStateRow(

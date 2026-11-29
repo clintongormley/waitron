@@ -7,6 +7,7 @@ import {
   nextMasterKeyNumber,
   readCurrentMasterKey,
   readCurrentMasterKeyCheck,
+  readMasterKeyPublicKeys,
 } from "./master-keys.js";
 import { CORE_MIGRATIONS } from "./migrations.js";
 import { masterKeys } from "./schema/master-keys.js";
@@ -70,6 +71,18 @@ describe("master keys", () => {
       name: key(1).name,
       checkValue: key(1).checkValue,
     });
+  });
+
+  it("reads every key's public key, lowest number first, or none before the first", async () => {
+    expect(await readMasterKeyPublicKeys(suite.db)).toEqual([]);
+    await insert(key(1));
+    await insert(key(2));
+    await insert(key(3));
+    expect(await withTransaction(suite.db, (tx) => readMasterKeyPublicKeys(tx))).toEqual([
+      key(1).publicKey,
+      key(2).publicKey,
+      key(3).publicKey,
+    ]);
   });
 
   it("refuses a maker who is not a person on this venue", async () => {
