@@ -579,16 +579,21 @@ export class VenueLanguagesPanel extends LitElement {
         }
         ${draft.languages
           .filter((code) => !opening.content.languages.includes(code))
-          .map(
-            (code) =>
-              html`<li>
-                <b>${contentName(code)}</b>
-                ${fill(code === main ? "venue_languages.added_main" : "venue_languages.added", {
-                  language: contentName(code, false),
-                  main: contentName(main, false),
-                })}
-              </li>`,
-          )}
+          .map((code) => {
+            const language = contentName(code, false);
+            const [before, after] = t("venue_languages.added_offer").split("{language}");
+            return html`<li>
+              ${before}<b>${language}</b>${after}
+              ${
+                code === main
+                  ? nothing
+                  : fill("venue_languages.added_fallback", {
+                      language,
+                      main: contentName(main, false),
+                    })
+              }
+            </li>`;
+          })}
         ${opening.content.languages
           .filter((code) => !draft.languages.includes(code))
           .map(

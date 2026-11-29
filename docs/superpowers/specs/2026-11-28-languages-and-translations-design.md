@@ -165,6 +165,8 @@ dashboard dialog holding staged input. Top to bottom:
     {old}."
   - **{Language}** (added): "Customers can choose {language} on the online menu. Every name starts
     blank in {language} and shows in {main} until it is translated."
+    Wording cleared by the watcher on 29 November 2026: "Customers can choose {language} on the
+    online menu. Names without a {language} translation show in {main} until translated."
   - **{Language}** (removed): "is no longer offered to customers. Its {n} names are kept if you add
     it back." {n} is the count of names holding text in that language. Leave the number out if the
     page has no such count to hand.

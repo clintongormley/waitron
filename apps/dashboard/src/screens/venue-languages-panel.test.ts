@@ -87,6 +87,10 @@ it("previews kitchen fallback and saves the staged new main language once", asyn
   find(el, "[data-test=add-language]").click();
   await el.updateComplete;
   await change(el, "language", "de");
+  const offered = () => find(el, "[data-test=language-effects]").textContent?.replace(/\s+/g, " ");
+  expect(offered()).toContain(
+    "Customers can choose German on the online menu. Names without a German translation show in Spanish until translated.",
+  );
   await change(el, "defaultLanguage", "de");
   const [requiredRow, optionalRow] = find(el, ".language-list").children;
   expect(requiredRow?.textContent).toContain("Required in Spain");
@@ -98,8 +102,8 @@ it("previews kitchen fallback and saves the staged new main language once", asyn
   const effects = find(el, "[data-test=language-effects]").textContent?.replace(/\s+/g, " ");
   expect(effects).toContain("Kitchen tickets print in English");
   expect(effects).toContain("New receipts show dish names in German");
-  expect(effects).toContain("German is offered on the online menu");
-  expect(effects).not.toContain("Names that are blank in German");
+  expect(effects).toContain("Customers can choose German on the online menu.");
+  expect(effects).not.toContain("Names without a German translation");
   expect(api.putVenueLanguages).not.toHaveBeenCalled();
 
   find(el, "[data-test=save]").click();

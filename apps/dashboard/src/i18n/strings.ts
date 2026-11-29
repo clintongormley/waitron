@@ -982,9 +982,9 @@ export const en = {
   "venue_languages.undo": "Undo",
   "venue_languages.regional_version": "Regional version (optional)",
   "venue_languages.no_version": "None",
-  "venue_languages.added":
-    "is offered on the online menu. Names that are blank in {language} show in {main} until translated.",
-  "venue_languages.added_main": "is offered on the online menu.",
+  "venue_languages.added_offer": "Customers can choose {language} on the online menu.",
+  "venue_languages.added_fallback":
+    "Names without a {language} translation show in {main} until translated.",
   "venue_languages.removed":
     "is no longer offered to customers. Its names are kept if you add it back.",
   "venue_languages.title": "Languages",
@@ -6027,9 +6027,9 @@ export const es: Record<StringKey, string> = {
   "venue_languages.undo": "Deshacer",
   "venue_languages.regional_version": "Variante regional (opcional)",
   "venue_languages.no_version": "Ninguna",
-  "venue_languages.added":
-    "se puede elegir en la carta en línea. Si faltan nombres en {language}, se muestran en {main} hasta que los traduzcas.",
-  "venue_languages.added_main": "se puede elegir en la carta en línea.",
+  "venue_languages.added_offer": "Los clientes pueden elegir {language} en la carta en línea.",
+  "venue_languages.added_fallback":
+    "Los nombres sin traducción al {language} se muestran en {main} hasta que los traduzcas.",
   "venue_languages.removed":
     "deja de ofrecerse a los clientes. Si vuelves a añadirlo, se conservan sus nombres.",
   "venue_languages.title": "Idiomas",
