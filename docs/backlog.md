@@ -544,12 +544,10 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   [Design](superpowers/specs/2026-11-24-last-orders-per-station-design.md)
 
 - **A1625. Calendar redesign: today, now, clear colours, one way around (owner, 29 November
-  2026).** Today is marked and the Year opens on it; a Now line names the running period; holidays
-  become red-letter days with names under each month and a key; automatic colours start at blue and
-  the Month's bars show periods; one Year | Month | Week switch replaces the tabs, with season chips
-  on all three; Staffing and Rota move to Team › Rota with setup steps; zones show in the editors
-  and pop-up; Select days on every view; keyboard painting. Seven slices for lane D, the chips after
-  A1669 slice 1. The till's side of "which period is on" is A1624.
+  2026).** Move Staffing and Rota to Team › Rota with setup steps. Add one Year | Month | Week switch,
+  put the season chips on all three views after A1669 slice 1, and name the running period on the Now
+  line. Show zones in the editors and day pop-up. Add Select days on every view, keyboard painting,
+  and the remaining phone layout and editor changes. The till's side of "which period is on" is A1624.
   [Design](superpowers/specs/2026-11-29-calendar-redesign-design.md)
 
 - **Try the Calendar's long press on real Android and iOS phones (A720).**

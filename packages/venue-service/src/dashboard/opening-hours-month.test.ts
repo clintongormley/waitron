@@ -276,7 +276,7 @@ describe("Opening hours month", () => {
     expect(tracks.map((track) => track.dataset.row)).toEqual(["rest", "bar"]);
     const segments = [...tracks[0]!.querySelectorAll<HTMLElement>(".segment")];
     expect(segments.map((s) => s.title)).toEqual(["08:00–11:00", "13:00–16:00", "20:00–23:00"]);
-    expect(segments.map((s) => s.dataset.colour)).toEqual([undefined, undefined, undefined]);
+    expect(segments.map((s) => s.dataset.colour)).toEqual(["amber", "green", "red"]);
     // 13:00 is 7 hours after the 06:00 changeover.
     expect(percent(segments[1]!.style.left)).toBeCloseTo((7 / 24) * 100, 3);
     expect(percent(segments[1]!.style.width)).toBeCloseTo((3 / 24) * 100, 3);
@@ -314,164 +314,40 @@ describe("Opening hours month", () => {
     expect(percent(late.style.width)).toBeCloseTo((9 / 25) * 100, 3);
   });
 
-  it("with one department chosen, draws it and a bar per zone with the zone's closed time as a gap", async () => {
-    const el = await mount(monthModel(), { departmentId: "rest" });
-    const tracks = [...cell(el, "2026-12-01").querySelectorAll<HTMLElement>(".track")];
-    expect(tracks.map((track) => track.dataset.row)).toEqual(["rest", "terrace"]);
-    const gaps = [...tracks[1]!.querySelectorAll<HTMLElement>('[data-test="gap"]')];
-    expect(gaps).toHaveLength(0);
-    expect(tracks[1]!.querySelectorAll(".segment")).toHaveLength(3);
-    expect(cell(el, "2026-12-02").querySelectorAll('[data-test="gap"]')).toHaveLength(0);
-  });
-
-  it("leaves zone closures as the bare track in both themes", async () => {
-    const page = document.documentElement;
-    const before = {
-      root: page.getAttribute("data-wt-theme-root"),
-      theme: page.getAttribute("data-theme"),
-    };
-    applyTokens(page);
-    try {
-      const el = await mount(monthModel(), { departmentId: "rest" });
-      const terrace = cell(el, "2026-12-01").querySelector<HTMLElement>('[data-row="terrace"]')!;
-      expect(terrace.querySelector('[data-test="gap"]')).toBeNull();
-      const seen: string[] = [];
-      for (const theme of ["light", "dark"] as const) {
-        page.setAttribute("data-theme", theme);
-        const track = getComputedStyle(terrace).backgroundColor;
-        expect(getComputedStyle(terrace).backgroundImage).toBe("none");
-        seen.push(track);
-      }
-      expect(new Set(seen).size).toBe(2);
-    } finally {
-      for (const [name, value] of [
-        ["data-wt-theme-root", before.root],
-        ["data-theme", before.theme],
-      ] as const)
-        if (value === null) page.removeAttribute(name);
-        else page.setAttribute(name, value);
-    }
-  });
-
-  it("draws a zone's blocks with the zone's own times", async () => {
-    const el = await mount(monthModel(), { departmentId: "rest" });
-    const terrace = cell(el, "2026-12-01").querySelector<HTMLElement>('[data-row="terrace"]')!;
-    const segments = [...terrace.querySelectorAll<HTMLElement>(".segment")];
-    expect(segments.map((segment) => segment.title)).toEqual([
-      "08:00–11:00",
-      "13:00–16:00",
-      "22:00–23:00",
-    ]);
-    expect(percent(segments[2]!.style.left)).toBeCloseTo((16 / 24) * 100, 3);
-  });
-
-  it("places a zone's piece that starts past the changeover at the end of a 25-hour day", async () => {
+  it("paints touching periods separately, leaves gaps, and keeps the merged hours readable", async () => {
     const model = monthModel();
-    const days = model.days.map((day) =>
-      day.date === "2026-12-09"
-        ? {
-            ...day,
-            endMinute: 1500,
-            departments: day.departments.map((d) =>
-              d.departmentId === "rest"
-                ? {
-                    ...d,
-                    ranges: [{ periodId: "dinner", startsAt: "22:00", endsAt: "07:00" }],
-                    zones: [
-                      { zoneId: "terrace", closed: [{ startsAt: "05:00", endsAt: "06:00" }] },
-                    ],
-                  }
-                : d,
-            ),
-          }
-        : day,
-    );
-    const el = await mount({ ...model, days }, { departmentId: "rest" });
-    const terrace = cell(el, "2026-12-09").querySelector<HTMLElement>('[data-row="terrace"]')!;
-    const segments = [...terrace.querySelectorAll<HTMLElement>(".segment")];
-    expect(segments.map((segment) => segment.title)).toEqual(["22:00–05:00", "06:00–07:00"]);
-    // 06:00 tomorrow is 24 hours into the 25-hour day.
-    expect(percent(segments[1]!.style.left)).toBeCloseTo((24 / 25) * 100, 3);
-    expect(percent(segments[1]!.style.width)).toBeCloseTo((1 / 25) * 100, 3);
-    expect(terrace.querySelector('[data-test="gap"]')).toBeNull();
-    expect(percent(segments[0]!.style.left) + percent(segments[0]!.style.width)).toBeCloseTo(
-      (23 / 25) * 100,
-      3,
-    );
-  });
-
-  /** The Terrace on 2 December is closed 22:00–03:00, past the Restaurant's 23:00 close. */
-  function lateClosureModel(): OpeningHoursMonth {
-    const model = monthModel();
-    return {
-      ...model,
-      days: model.days.map((day) =>
-        day.date === "2026-12-02"
-          ? {
-              ...day,
-              departments: day.departments.map((d) =>
-                d.departmentId === "rest"
-                  ? {
-                      ...d,
-                      zones: [
-                        { zoneId: "terrace", closed: [{ startsAt: "22:00", endsAt: "03:00" }] },
-                      ],
-                    }
-                  : d,
-              ),
-            }
-          : day,
+    const day = model.days.find(({ date }) => date === "2026-12-01")!;
+    day.departments[0]!.ranges[0]!.endsAt = "13:00";
+    const departments = DEPARTMENTS.map((department) => ({
+      ...department,
+      periods: department.periods.map((period) =>
+        period.id === "lunch" ? { ...period, colour: "teal" as const } : period,
       ),
-    };
-  }
-
-  it("draws a closure only where the department is open", async () => {
-    const el = await mount(lateClosureModel(), { departmentId: "rest" });
-    const terrace = cell(el, "2026-12-02").querySelector<HTMLElement>('[data-row="terrace"]')!;
-    const gaps = [...terrace.querySelectorAll<HTMLElement>('[data-test="gap"]')];
-    expect(gaps).toHaveLength(0);
-    expect(terrace.querySelectorAll(".segment")).toHaveLength(3);
-    const dinner = [...terrace.querySelectorAll<HTMLElement>(".segment")][2]!;
-    expect(dinner.title).toBe("20:00–22:00");
-    expect(percent(dinner.style.left) + percent(dinner.style.width)).toBeCloseTo(
-      (16 / 24) * 100,
-      3,
+    }));
+    const el = await mount(model, { departmentId: "rest", departments });
+    applyTokens(el);
+    const tracks = [...cell(el, day.date).querySelectorAll<HTMLElement>(".track")];
+    expect(tracks.map((track) => track.dataset.row)).toEqual(["rest"]);
+    const [breakfast, lunch, dinner] = tracks[0]!.querySelectorAll<HTMLElement>(".segment");
+    expect([breakfast?.dataset.colour, lunch?.dataset.colour, dinner?.dataset.colour]).toEqual([
+      "amber",
+      "teal",
+      "red",
+    ]);
+    expect(percent(lunch!.style.left) + percent(lunch!.style.width)).toBeLessThan(
+      percent(dinner!.style.left),
     );
-  });
-
-  it("a zone closed for its department's whole day is an empty grey bar, spoken closed", async () => {
-    const model = monthModel();
-    const days = model.days.map((day) =>
-      day.date === "2026-12-02"
-        ? {
-            ...day,
-            departments: day.departments.map((d) =>
-              d.departmentId === "rest"
-                ? {
-                    ...d,
-                    zones: [
-                      { zoneId: "terrace", closed: [{ startsAt: "07:00", endsAt: "05:00" }] },
-                    ],
-                  }
-                : d,
-            ),
-          }
-        : day,
+    const probe = document.createElement("span");
+    root(el).append(probe);
+    probe.style.background = "var(--wt-color-palette-teal)";
+    expect(getComputedStyle(lunch!).backgroundColor).toBe(getComputedStyle(probe).backgroundColor);
+    await named(dayButton(el, day.date)).toHaveAccessibleName(
+      containing("08:00–16:00, 20:00–23:00"),
     );
-    const el = await mount({ ...model, days }, { departmentId: "rest" });
-    const terrace = cell(el, "2026-12-02").querySelector<HTMLElement>('[data-row="terrace"]');
-    expect(terrace).not.toBeNull();
-    expect(terrace!.querySelectorAll(".segment")).toHaveLength(0);
-    expect(terrace!.querySelectorAll('[data-test="gap"]')).toHaveLength(0);
-    await named(dayButton(el, "2026-12-02")).toHaveAccessibleName(/Terrace closed(,|$)/);
-    await named(dayButton(el, "2026-12-02")).not.toHaveAccessibleName(/Terrace closed \d/);
-  });
-
-  it("says a zone's own hours to a screen reader", async () => {
-    const el = await mount(lateClosureModel(), { departmentId: "rest" });
-    await named(dayButton(el, "2026-12-02")).toHaveAccessibleName(
-      containing("Terrace: 08:00–11:00, 13:00–16:00, 20:00–22:00"),
-    );
+    day.departments[0]!.ranges[2]!.periodId = "retired";
+    el.model = { ...model };
+    await el.updateComplete;
+    expect(getComputedStyle(dinner!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
   });
 
   it("offers All departments and each department, and sends the choice", async () => {
@@ -874,7 +750,7 @@ describe("Opening hours month", () => {
     expect(whole(holidayName)).toBe(true);
     el.departmentId = "rest";
     await el.updateComplete;
-    expect(emptyRows()).toEqual(["rest", "terrace"]);
+    expect(emptyRows()).toEqual(["rest"]);
   });
 
   it("keeps every date of a row the same height", async () => {
@@ -1083,7 +959,7 @@ describe("Opening hours month", () => {
   });
 
   it("keeps a date's hidden words off the screen and its bars out of its name", async () => {
-    const el = await mount(lateClosureModel(), { departmentId: "rest" });
+    const el = await mount(monthModel(), { departmentId: "rest" });
     const hidden = [...root(el).querySelectorAll<HTMLElement>("button.day .visually-hidden")];
     expect(hidden.length).toBeGreaterThan(0);
     for (const span of hidden) expect(span.getBoundingClientRect().width).toBeLessThanOrEqual(1);
@@ -1290,41 +1166,19 @@ describe("Opening hours month, a station shown", () => {
   });
 });
 
-it("draws merged opening spans with time-only descriptions", async () => {
+it("shows midnight as 00:00 in the period bar and the full opening span", async () => {
   const model = monthModel();
   const day = model.days.find((d) => d.date === "2026-12-01")!;
   day.departments[0]!.ranges = [
     { periodId: "lunch", startsAt: "09:00", endsAt: "23:15" },
     { periodId: "dinner", startsAt: "23:15", endsAt: "00:00" },
   ];
-  day.departments[0]!.zones[0]!.closed = [{ startsAt: "23:00", endsAt: "00:00" }];
   const el = await mount(model, { departmentId: "rest" });
   const spans = [...cell(el, day.date).querySelectorAll<HTMLElement>(".segment")];
-  expect(spans.map((span) => span.title)).toEqual(["09:00–00:00", "09:00–23:00"]);
+  expect(spans.map((span) => span.title)).toEqual(["09:00–23:15", "23:15–00:00"]);
   expect(percent(spans[0]!.style.left)).toBeCloseTo(12.5);
-  expect(percent(spans[0]!.style.width)).toBeCloseTo(62.5);
-  expect(percent(spans[1]!.style.width)).toBeCloseTo(58.333);
-  expect(getComputedStyle(spans[0]!).backgroundColor).toBe(
-    getComputedStyle(spans[1]!).backgroundColor,
-  );
-  expect(cell(el, day.date).querySelector(".gap")).toBeNull();
-  await named(dayButton(el, day.date)).toHaveAccessibleName(
-    containing("Restaurant: 09:00–00:00, Terrace: 09:00–23:00"),
-  );
-  day.departments[0]!.zones[0]!.closed = [];
-  el.model = { ...model };
-  await el.updateComplete;
-  const inherited = [...cell(el, day.date).querySelectorAll<HTMLElement>(".segment")];
-  expect(inherited.map((span) => span.title)).toEqual(["09:00–00:00", "09:00–00:00"]);
-  const brand = document.createElement("span");
-  brand.style.background = "var(--wt-color-primary)";
-  root(el).append(brand);
-  for (const span of inherited)
-    expect(getComputedStyle(span).backgroundColor).toBe(getComputedStyle(brand).backgroundColor);
-  brand.remove();
-  await named(dayButton(el, day.date)).toHaveAccessibleName(
-    containing("Restaurant: 09:00–00:00, Terrace: 09:00–00:00"),
-  );
+  expect(percent(spans[1]!.style.left) + percent(spans[1]!.style.width)).toBeCloseTo(75);
+  await named(dayButton(el, day.date)).toHaveAccessibleName(containing("Restaurant: 09:00–00:00"));
 });
 
 it.each([390, 1280])("names department rows and offers Show all at %s pixels", async (width) => {
@@ -1357,7 +1211,7 @@ it("retains department rows while Show all's station read is loading", async () 
 });
 
 it.each([1280, 390].flatMap((width) => ["light", "dark"].map((theme) => ({ width, theme }))))(
-  "draws dashed special-day runs with separate ids and week ends at $width px in $theme",
+  "draws solid special-day runs with separate ids and week ends at $width px in $theme",
   async ({ width, theme }) => {
     await page.viewport(width, 844);
     const model = monthModel();
@@ -1375,7 +1229,7 @@ it.each([1280, 390].flatMap((width) => ["light", "dark"].map((theme) => ({ width
       cell(el, date).querySelector<HTMLElement>('[data-test="special-run"]')!;
     const mark = run("2026-12-19");
     expect(mark).not.toBeNull();
-    expect(getComputedStyle(mark).borderTopStyle).toBe("dashed");
+    expect(getComputedStyle(mark).borderTopStyle).toBe("solid");
     const surface = document.createElement("span");
     surface.style.background = "var(--wt-color-surface)";
     el.shadowRoot!.append(surface);

@@ -8,6 +8,11 @@ import { readDayPlan, resolveDepartmentsDays } from "./day-resolver.js";
 import { isReadableZone } from "./hours-clock.js";
 import "./errors.js";
 
+export interface SpecialDayClosing {
+  department: string;
+  endsAt: string | null;
+}
+
 /** Each date's special day, public holidays and tone. A date is closed when its special day closes
  *  it all day or no active department has hours on it; a public holiday's tone wins over a special
  *  day's, and an official local holiday's does not. Given `at`, each day's hours are drawn as the
@@ -19,14 +24,19 @@ export async function calendarDays(
   stored?: BusinessDayClock,
   seasons?: readonly Season[],
   at?: Date,
-): Promise<{ days: CalendarDay[]; seasonIdOn: ReadonlyMap<LocalDate, string | null> }> {
+): Promise<{
+  days: CalendarDay[];
+  seasonIdOn: ReadonlyMap<LocalDate, string | null>;
+  closingOn: ReadonlyMap<LocalDate, SpecialDayClosing[]>;
+  activeDepartmentCount: number;
+}> {
   stored ??= await readVenueClock(tx);
   // A business day's cutover never reads the zone (`cutoverAt`, @waitron/shared
   // business-day-clock.ts), so a venue whose zone cannot be read still has its days drawn.
   const clock = isReadableZone(stored.timeZone) ? stored : { ...stored, timeZone: "UTC" };
   const plan = await readDayPlan(tx, dates, seasons);
   const active = await tx
-    .select({ id: departments.id })
+    .select({ id: departments.id, name: departments.name })
     .from(departments)
     .where(eq(departments.active, true));
   const open = new Set<LocalDate>();
@@ -38,8 +48,18 @@ export async function calendarDays(
     plan,
     at === undefined ? undefined : { anchor: calendarCutAnchor(stored, at) },
   );
-  for (const days of resolved.values())
-    for (const [date, day] of days) if (day.ranges.length > 0) open.add(date);
+  const closingOn = new Map<LocalDate, SpecialDayClosing[]>();
+  for (const { id, name } of active) {
+    for (const [date, day] of resolved.get(id) ?? []) {
+      const last = day.ranges.at(-1);
+      if (last) open.add(date);
+      if (!plan.special.get(date)?.paint.has(id)) continue;
+      const closing = { department: name, endsAt: last?.endsAt ?? null };
+      const entries = closingOn.get(date);
+      if (entries) entries.push(closing);
+      else closingOn.set(date, [closing]);
+    }
+  }
   const factsOn = new Map<LocalDate, HolidayFact[]>();
   for (const fact of holidays) factsOn.set(fact.date, [...(factsOn.get(fact.date) ?? []), fact]);
   const days = dates.map((date): CalendarDay => {
@@ -60,7 +80,7 @@ export async function calendarDays(
       closed,
     };
   });
-  return { days, seasonIdOn: plan.seasonIdOn };
+  return { days, seasonIdOn: plan.seasonIdOn, closingOn, activeDepartmentCount: active.length };
 }
 
 /**

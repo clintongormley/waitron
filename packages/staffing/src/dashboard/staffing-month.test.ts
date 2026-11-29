@@ -1417,7 +1417,7 @@ describe("a special day's run", () => {
       const [mark] = runs(el, date);
       expect(runs(el, date)).toHaveLength(1);
       expect(getComputedStyle(mark!).borderTopColor).toBe(purple);
-      expect(getComputedStyle(mark!).borderTopStyle).toBe("dashed");
+      expect(getComputedStyle(mark!).borderTopStyle).toBe("solid");
       expect(getComputedStyle(mark!).backgroundColor).toBe(probe(el, "var(--wt-color-surface)"));
       expect(getComputedStyle(mark!).borderTopColor).not.toBe(
         getComputedStyle(mark!).backgroundColor,
@@ -1445,7 +1445,7 @@ describe("a special day's run", () => {
   }
 
   it.each(["light", "dark"])(
-    "marks a purple season's special-day dates as one dashed run in %s",
+    "marks a purple season's special-day dates as one solid run in %s",
     async (theme) => {
       const { el } = await mount({
         api: withSpecialDays({ "2026-12-15": fair, "2026-12-16": fair, "2026-12-17": fair }, true),

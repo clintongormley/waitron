@@ -7,7 +7,7 @@ import type { CalendarColour, LocalDate } from "../hours-types.js";
 import { addDays } from "../hours-rules.js";
 import type { OpeningHoursMonth } from "../opening-hours-calendar.js";
 import type { ClosedRange, ServiceRange } from "../service-day.js";
-import { joinPlacedRanges, placeOnDay, zoneOwnHours, type Placed } from "../zone-own-hours.js";
+import { joinPlacedRanges, placeOnDay, type Placed } from "../zone-own-hours.js";
 import { addMonths, FIRST_MONTH, LAST_MONTH } from "./calendar-grid.js";
 import {
   chosenDepartment,
@@ -143,7 +143,7 @@ export class OpeningHoursMonthView extends LitElement {
         position: absolute;
         inset-block-start: 0;
         inset-inline: 0;
-        border-block-start: var(--wt-space-1) dashed ${unsafeCSS(SPECIAL_DAY_LINE)};
+        border-block-start: var(--wt-space-1) solid ${unsafeCSS(SPECIAL_DAY_LINE)};
         z-index: 1;
         pointer-events: none;
       }
@@ -282,9 +282,7 @@ export class OpeningHoursMonthView extends LitElement {
       .segment {
         position: absolute;
         inset-block: 0;
-      }
-      .segment {
-        background: var(--period-fill, var(--wt-color-primary));
+        background: var(--period-fill);
       }
       @container month (width < 560px) {
         .special-run[data-joins-next] {
@@ -365,29 +363,20 @@ export class OpeningHoursMonthView extends LitElement {
   #rows(day: Day, chosen: string, names: MonthNames): Row[] {
     const { name } = names;
     const place = placeOnDay(day);
-    const placed = (ranges: readonly ServiceRange[]) => joinPlacedRanges(ranges.map(place));
-    if (!chosen)
-      return day.departments.map((d) => {
-        const station = names.station(d.departmentId);
-        return {
-          key: d.departmentId,
-          name: name(d.departmentId),
-          station,
-          ranges: station ? placedStationRanges(day, d.ranges, d.departmentId) : placed(d.ranges),
-        };
-      });
-    const department = day.departments.find((d) => d.departmentId === chosen)!;
-    return [
-      { key: chosen, name: name(chosen), ranges: placed(department.ranges) },
-      ...department.zones.map((zone) => {
-        const own = zoneOwnHours(department.ranges, zone.closed, day);
-        return {
-          key: zone.zoneId,
-          name: name(zone.zoneId),
-          ranges: joinPlacedRanges(own.ranges),
-        };
-      }),
-    ];
+    const placed = (ranges: readonly ServiceRange[]) =>
+      ranges.map((range) => ({ ...place(range), periodId: range.periodId }));
+    const departments = chosen
+      ? day.departments.filter(({ departmentId }) => departmentId === chosen)
+      : day.departments;
+    return departments.map((d) => {
+      const station = !chosen && names.station(d.departmentId);
+      return {
+        key: d.departmentId,
+        name: name(d.departmentId),
+        station,
+        ranges: station ? placedStationRanges(day, d.ranges, d.departmentId) : placed(d.ranges),
+      };
+    });
   }
 
   #placer({ endMinute }: Day) {
@@ -413,7 +402,8 @@ export class OpeningHoursMonthView extends LitElement {
       const label = row.station ? `${t("opening.prep_station")} ${row.name}` : row.name;
       if (row.station && !row.ranges.length) return `${label}: ${t("month.no_orders")}`;
       if (!row.ranges.length) return format("month.department_closed", { name: row.name });
-      const parts = row.ranges.map(({ startsAt, endsAt }) =>
+      const ranges = row.station ? row.ranges : joinPlacedRanges(row.ranges);
+      const parts = ranges.map(({ startsAt, endsAt }) =>
         format("day.open_range", { start: startsAt, end: endsAt }),
       );
       return `${label}: ${parts.join(", ")}`;

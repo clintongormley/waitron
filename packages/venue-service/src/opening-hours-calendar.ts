@@ -13,7 +13,7 @@ import { holidayReadsAt, readHolidayYear, type HolidayReads } from "./holidays.j
 import { isReadableZone, venueLocalMoment } from "./hours-clock.js";
 import { addDays, rangeDates, weekdayOf } from "./hours-rules.js";
 import type { CalendarTone, HolidayFact, LocalDate } from "./hours-types.js";
-import { calendarDays } from "./hours.js";
+import { calendarDays, type SpecialDayClosing } from "./hours.js";
 import { readActiveDepartments } from "./menu-timetable.js";
 import { holidayAreaSummary } from "./named-days.js";
 import { seasonOn, type Season } from "./season-rules.js";
@@ -25,7 +25,12 @@ import { readServiceZones } from "./zone-closed-times.js";
 export interface OpeningHoursYearDay {
   date: LocalDate;
   seasonId: string | null;
-  specialDay: { id: string; name: string } | null;
+  specialDay: {
+    id: string;
+    name: string;
+    closing?: readonly SpecialDayClosing[];
+    partialDepartmentClosing?: boolean;
+  } | null;
   holidays: readonly HolidayFact[];
   tone: CalendarTone;
   /** The Closed tick, or every active department closed all day. */
@@ -61,7 +66,14 @@ export async function readOpeningHoursYear(
   const status = await readBusinessDayScheduleStatus(tx, clock, at);
   const { read: holidays, area } = await readHolidayYear(tx, year);
   const seasons = await readSeasons(tx);
-  const { days, seasonIdOn } = await calendarDays(tx, dates, holidays.facts, clock, seasons, at);
+  const { days, seasonIdOn, closingOn, activeDepartmentCount } = await calendarDays(
+    tx,
+    dates,
+    holidays.facts,
+    clock,
+    seasons,
+    at,
+  );
   return {
     ...status,
     year,
@@ -71,14 +83,24 @@ export async function readOpeningHoursYear(
       ...season,
       lastDay: lastDayIn(yearText, seasons, season.startsOn),
     })),
-    days: days.map(({ date, specialDay, holidays: facts, tone, closed }) => ({
-      date,
-      seasonId: seasonIdOn.get(date) ?? null,
-      specialDay,
-      holidays: facts,
-      tone,
-      closed,
-    })),
+    days: days.map(({ date, specialDay, holidays: facts, tone, closed }) => {
+      const closing = closingOn.get(date);
+      return {
+        date,
+        seasonId: seasonIdOn.get(date) ?? null,
+        specialDay:
+          specialDay && closing
+            ? {
+                ...specialDay,
+                closing,
+                partialDepartmentClosing: closing.length < activeDepartmentCount,
+              }
+            : specialDay,
+        holidays: facts,
+        tone,
+        closed,
+      };
+    }),
     publicHolidaysAvailable: !holidays.coverage.some(
       (coverage) => coverage.year === year && coverage.nationalRegional === "missing_year",
     ),

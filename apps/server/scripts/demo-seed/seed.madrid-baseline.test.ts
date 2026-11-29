@@ -369,9 +369,9 @@ const periodChange = (
   department: `@departments:${JSON.stringify([department])}`,
   replaced,
   periods: [
-    { name: bar, colour: "red", menu: menus.drinks, staffMenus: [] },
-    { name: lunch, colour: "orange", menu: menus.casa, staffMenus: [menus.lunch] },
-    { name: dinner, colour: "amber", menu: menus.casa, staffMenus: [] },
+    { name: bar, colour: "blue", menu: menus.drinks, staffMenus: [] },
+    { name: lunch, colour: "green", menu: menus.casa, staffMenus: [menus.lunch] },
+    { name: dinner, colour: "purple", menu: menus.casa, staffMenus: [] },
   ],
   week: [
     { period: bar, startsAt: "09:00:00", endsAt: "13:00:00" },
@@ -3025,6 +3025,8 @@ for (const locale of ["en", "es"] as const) {
         for (const period of Object.values(menuPeriods.rows)) period.last_orders = [];
         return semantics;
       }
+      for (const period of Object.values(expected[phase].tables.menu_periods!.rows))
+        period.colour = "blue";
       if (phase === "seeded") {
         const periods = madridWithPeriodChanges(expected.seeded, PERIOD_CHANGES[locale]);
         expected.seeded = periods.semantics;

@@ -77,7 +77,7 @@ it.each([false, true])(
     await state(false, "primary");
     await rename(editing ? "Waiter" : "");
     await state(true, "secondary");
-    const opened = editing ? "green" : "red";
+    const opened = editing ? "green" : "blue";
     await pick("purple");
     await state(false, "primary");
     await pick(opened);

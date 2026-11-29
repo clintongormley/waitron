@@ -86,7 +86,7 @@ export class AddDatesCalendar extends LitElement {
       td[data-taken] button,
       .mark {
         border-color: var(--wt-color-palette-purple);
-        border-style: dashed;
+        border-style: solid;
       }
       td[data-taken] button::after,
       .mark::after {
@@ -132,7 +132,6 @@ export class AddDatesCalendar extends LitElement {
         gap: var(--wt-space-2);
         margin-block-start: var(--wt-space-2);
       }
-      /* A small copy of a held date's dashed outline and dot. */
       .mark {
         position: relative;
         flex: none;

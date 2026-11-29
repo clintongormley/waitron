@@ -1,3 +1,4 @@
+import { firstUnusedCalendarColour } from "@waitron/shared";
 import {
   writeHours,
   sameScheduleRanges,
@@ -448,10 +449,7 @@ async function writeMenuPeriod(
     .select({ colour: menuPeriods.colour })
     .from(menuPeriods)
     .where(eq(menuPeriods.departmentId, departmentId));
-  const colour =
-    period.colour ??
-    CALENDAR_COLOURS.find((value) => !used.some((row) => row.colour === value)) ??
-    CALENDAR_COLOURS[0];
+  const colour = period.colour ?? firstUnusedCalendarColour(used);
   const floorPlanSetId = period.floorPlanSetId ?? null;
   if (floorPlanSetId !== null) {
     const [own] = await tx

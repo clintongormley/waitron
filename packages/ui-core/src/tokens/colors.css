@@ -80,6 +80,8 @@
   --wt-color-day-standard: #dff3e8;
   --wt-color-on-day-standard: #16181d;
   --wt-color-day-closed: #3a3b42;
+  --wt-color-holiday-text: #aa2020;
+  --wt-color-holiday-on-closed: #ff847a;
   --wt-color-on-day-closed: #ffffff;
   /* Prep stations: a fill and a dot for each calendar colour but grey; station-colour-styles.ts
      paints a grey station from --wt-color-palette-grey. */
@@ -223,6 +225,8 @@
     --wt-color-day-standard: #183626;
     --wt-color-on-day-standard: #eceef2;
     --wt-color-day-closed: #d5d7de;
+    --wt-color-holiday-text: #ff847a;
+    --wt-color-holiday-on-closed: #921d1d;
     --wt-color-on-day-closed: #101216;
     --wt-color-station-red: #592222;
     --wt-color-station-red-dot: #e15656;
@@ -362,6 +366,8 @@
   --wt-color-day-standard: #dff3e8;
   --wt-color-on-day-standard: #16181d;
   --wt-color-day-closed: #3a3b42;
+  --wt-color-holiday-text: #aa2020;
+  --wt-color-holiday-on-closed: #ff847a;
   --wt-color-on-day-closed: #ffffff;
   --wt-color-station-red: #fde2e1;
   --wt-color-station-red-dot: #d64545;
@@ -500,6 +506,8 @@
   --wt-color-day-standard: #183626;
   --wt-color-on-day-standard: #eceef2;
   --wt-color-day-closed: #d5d7de;
+  --wt-color-holiday-text: #ff847a;
+  --wt-color-holiday-on-closed: #921d1d;
   --wt-color-on-day-closed: #101216;
   --wt-color-station-red: #592222;
   --wt-color-station-red-dot: #e15656;

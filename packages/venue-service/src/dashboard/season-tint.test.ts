@@ -106,6 +106,26 @@ describe.each(["light", "dark"] as const)("season paints (%s)", (theme) => {
     }
   });
 
+  it("keeps holiday numbers readable on every season tint and on closed days", async () => {
+    await mountThemed("<div></div>", theme);
+    const probe = document.createElement("span");
+    host.append(probe);
+    const readable = (background: string, foreground: string) => {
+      probe.style.backgroundColor = background;
+      probe.style.color = foreground;
+      const painted = getComputedStyle(probe);
+      return contrast(painted.color, painted.backgroundColor);
+    };
+    for (const colour of CALENDAR_COLOURS)
+      expect(
+        readable(SEASON_TINT_TOKENS[colour].tint, "var(--wt-color-holiday-text)"),
+        colour,
+      ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      readable("var(--wt-color-day-closed)", "var(--wt-color-holiday-on-closed)"),
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+
   it("each season's line and the special-day line read on the painter's raised surface", async () => {
     await mountThemed("<div></div>", theme);
     const paint = (property: "color" | "backgroundColor", value: string) => {

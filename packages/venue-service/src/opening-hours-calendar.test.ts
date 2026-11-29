@@ -291,6 +291,34 @@ describe("the Opening hours year read", () => {
     expect(await statementsFor()).toBe(one);
     expect(one).toBeLessThan(40);
   });
+  it("gives the painted department's closing time past midnight and leaves out unchanged departments", async () => {
+    const v = await monthVenue();
+    await run((tx) =>
+      saveSpecialDay(
+        tx,
+        null,
+        {
+          name: "Fair",
+          repeatsYearly: false,
+          dates: [{ date: "2026-12-24", closedAllDay: false }],
+          paint: [
+            {
+              departmentId: v.diningDepartment,
+              date: "2026-12-24",
+              ranges: [{ periodId: v.dinner, startsAt: "22:00", endsAt: "02:00" }],
+            },
+          ],
+        },
+        AT,
+        1,
+      ),
+    );
+    const year = await read(2026);
+    expect(dayOf(year, "2026-12-24")?.specialDay).toMatchObject({
+      closing: [{ department: "Dining", endsAt: "02:00" }],
+      partialDepartmentClosing: true,
+    });
+  });
 });
 
 async function monthVenue() {

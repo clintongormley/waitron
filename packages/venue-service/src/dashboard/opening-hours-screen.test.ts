@@ -209,8 +209,8 @@ it("ignores another screen's department link while Opening hours is mounted", as
 });
 
 it("recovers a failed initial load and ignores model reads that settle after removal", async () => {
-  // Madrid's business day is still 31 December; Kiritimati's is already 1 January.
-  vi.setSystemTime(new Date("2026-12-31T23:30:00Z"));
+  // Madrid's civil date is still 31 December; Kiritimati's is already 1 January.
+  vi.setSystemTime(new Date("2026-12-31T22:30:00Z"));
   let reads = 0;
   let resolve!: (data: OpeningHoursModel) => void;
   const el = document.createElement("dashboard-opening-hours-screen");
@@ -392,7 +392,7 @@ it("restores the Year URL and writes year navigation without a department picker
 });
 
 describe("Year venue year fallback", () => {
-  /** At 2027-01-01T12:00Z the venue's business day is still 2026-12-31; the browser's is 2027. */
+  /** At 2027-01-01T10:00Z the venue's civil date is still 2026-12-31; the browser's year is 2027. */
   function venueModel(readable = true, timeZone = "Pacific/Pago_Pago") {
     return {
       ...model(),
@@ -413,7 +413,7 @@ describe("Year venue year fallback", () => {
     }) as DashboardRequest;
   }
   it("replaces the browser's year with the venue's year when no year is chosen", async () => {
-    vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
+    vi.setSystemTime(new Date("2027-01-01T10:00:00Z"));
     history.replaceState(null, "", "/opening-hours/view/year");
     const years: string[] = [];
     const el = await mount(yearRequest(years, () => venueModel()));
@@ -421,8 +421,16 @@ describe("Year venue year fallback", () => {
     expect(years).toEqual(["2026"]);
     expect(location.pathname).toBe("/opening-hours/view/year");
   });
+  it("opens the venue's civil year before New Year's Day cutover", async () => {
+    vi.setSystemTime(new Date("2026-12-31T23:30:00Z"));
+    history.replaceState(null, "", "/opening-hours");
+    const years: string[] = [];
+    const el = await mount(yearRequest(years, () => venueModel(true, "Europe/Madrid")));
+    await expect.poll(() => yearHeading(el)).toBe("2027");
+    expect(years).toEqual(["2027"]);
+  });
   it("uses the venue's year after an invalid-year popstate", async () => {
-    vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
+    vi.setSystemTime(new Date("2027-01-01T10:00:00Z"));
     history.replaceState(null, "", "/opening-hours/view/year/year/2028");
     const el = await mount(yearRequest([], () => venueModel()));
     await expect.poll(() => yearHeading(el)).toBe("2028");
@@ -431,7 +439,7 @@ describe("Year venue year fallback", () => {
     await expect.poll(() => yearHeading(el)).toBe("2026");
   });
   it("keeps a valid explicit year across later venue-date reads", async () => {
-    vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
+    vi.setSystemTime(new Date("2027-01-01T10:00:00Z"));
     history.replaceState(null, "", "/opening-hours/view/year/year/2028");
     let timeZone = "Pacific/Pago_Pago";
     const years: string[] = [];
@@ -445,7 +453,7 @@ describe("Year venue year fallback", () => {
     expect(new Set(years)).toEqual(new Set(["2028"]));
   });
   it("keeps an operator's year choice when the venue's first readable date arrives", async () => {
-    vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
+    vi.setSystemTime(new Date("2027-01-01T10:00:00Z"));
     history.replaceState(null, "", "/opening-hours/view/year");
     let readable = false;
     const el = await mount(yearRequest([], () => venueModel(readable)));
@@ -933,6 +941,29 @@ describe("Year view", () => {
     };
   }
 
+  it("scrolls to the current month when the Year opens and when Today returns from another year", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+    onTestFinished(() => scroll.mockRestore());
+    const { view, years } = await yearMount("/opening-hours");
+    const october = () => view()?.shadowRoot?.querySelector('[data-month="2026-10"]');
+    const scrolledToOctober = () =>
+      scroll.mock.contexts.filter((context) => context === october()).length;
+    await expect.poll(scrolledToOctober).toBe(1);
+    view()!.shadowRoot!.querySelector<HTMLElement>("[data-test=next-year]")!.click();
+    await expect.poll(() => view()?.model?.year).toBe(2027);
+    view()!.shadowRoot!.querySelector<HTMLElement>("[data-test=year-today]")!.click();
+    await expect.poll(() => years).toEqual(["2026", "2027", "2026"]);
+    await expect.poll(scrolledToOctober).toBeGreaterThan(0);
+    vi.setSystemTime(new Date("2026-10-31T23:30:00Z"));
+    view()!.shadowRoot!.querySelector<HTMLElement>("[data-test=year-today]")!.click();
+    await expect
+      .poll(() => (scroll.mock.contexts.at(-1) as HTMLElement)?.dataset.month)
+      .toBe("2026-11");
+    expect(
+      view()!.shadowRoot!.querySelector("[data-current-month]")?.getAttribute("data-month"),
+    ).toBe("2026-11");
+  });
+
   it("opens on the venue's current year when the address names no view and no week parameter", async () => {
     const { el, view, years } = await yearMount("/opening-hours");
     expect(drawnView(el)).toBe("year");
@@ -1034,7 +1065,7 @@ describe("Year view", () => {
 
   it("a holiday's box names it and Make pre-fills it", async () => {
     const { el, view, writes } = await yearMount("/opening-hours/view/year/year/2026");
-    yearDate(await shownYear(view), "2026-12-08").click();
+    await userEvent.click(yearDate(await shownYear(view), "2026-12-08"));
     await expect.poll(() => dayBox(el)?.name).toBe("Immaculate Conception");
     boxButton(el, "special-add")!.click();
     const form = await specialPainter(el);
@@ -1051,7 +1082,7 @@ describe("Year view", () => {
     const { el, view, held } = await heldMount("/opening-hours/view/year/year/2026", (path) =>
       path.endsWith("/opening-hours/month?month=2026-12"),
     );
-    yearDate(await shownYear(view), "2026-12-10").click();
+    await userEvent.click(yearDate(await shownYear(view), "2026-12-10"));
     await expect.poll(() => boxOpen(el)).toBe(true);
     expect(dayBox(el)!.message).toBe(t("day.loading"));
     expect(dayBox(el)!.line).toBe("");
@@ -1123,7 +1154,7 @@ describe("Year view", () => {
       return path.endsWith("/special-days") ? [] : model();
     }) as DashboardRequest);
     const view = () => el.shadowRoot!.querySelector("opening-hours-year");
-    yearDate(await shownYear(view), "2026-12-10").click();
+    await userEvent.click(yearDate(await shownYear(view), "2026-12-10"));
     await expect.poll(() => dayBox(el)?.error).toBe(t("opening.load_error"));
     el.api.rereadWithSpecialDays();
     await expect.poll(() => dayBox(el)?.line).toBe("Winter standard hours");
@@ -1222,7 +1253,7 @@ describe("Year view", () => {
     const { el, view } = await yearMount("/opening-hours/view/year/year/2026");
     const year = await shownYear(view);
     const log = watchLog(el);
-    yearDate(year, "2026-12-10").click();
+    await userEvent.click(yearDate(year, "2026-12-10"));
     await expect.poll(() => dayBox(el)?.line).toBe("Winter standard hours");
     el.remove();
     expect(log).toContain("-2026-12");
@@ -2009,6 +2040,8 @@ describe("Month view", () => {
     });
 
     it("the year link pressed with the keyboard leaves focus on the shown month's name once the Year has drawn it", async () => {
+      const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+      onTestFinished(() => scroll.mockRestore());
       const { el, view, holdYears } = await monthMount("/opening-hours/view/month/month/2026-03");
       const month = await shown(view, "2026-03");
       const release = holdYears();
@@ -2022,6 +2055,7 @@ describe("Month view", () => {
       release();
       await expect.poll(() => monthName(el, "2026-03")).not.toBeNull();
       await expect.poll(focused).toBe(monthName(el, "2026-03"));
+      expect(scroll).not.toHaveBeenCalled();
     });
 
     it("forgets the month to focus when focus moves elsewhere or the view changes before the Year draws", async () => {

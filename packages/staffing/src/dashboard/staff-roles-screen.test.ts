@@ -402,14 +402,15 @@ describe("the staff roles page", () => {
   });
 
   it("hands a new staff role's dialog the staff roles, so it starts on a colour none uses", async () => {
-    await mount(fakeRequest(() => [waiter, cook, runner]));
+    const roles = [waiter, { ...cook, colour: "blue" as const }, runner];
+    await mount(fakeRequest(() => roles));
     await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=new-staff-role]")!);
     await settle();
-    expect(dialog().staffRoles).toEqual([waiter, cook, runner].map((role) => listed(role)));
+    expect(dialog().staffRoles).toEqual(roles.map((role) => listed(role)));
     const colour = dialog().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-colour-chooser"]>(
       "wt-colour-chooser[name=colour]",
     )!;
-    expect(colour.value).toBe("orange");
+    expect(colour.value).toBe("amber");
   });
 
   it("hands an edited staff role's dialog every staff role, its own included", async () => {
@@ -801,8 +802,8 @@ describe("the staff roles page", () => {
     expect(
       request.mock.calls.filter(([, method]) => method === "POST").map(([, , body]) => body),
     ).toEqual([
-      { name: "Runner", colour: "red" },
-      { name: "Cook", colour: "red" },
+      { name: "Runner", colour: "blue" },
+      { name: "Cook", colour: "blue" },
     ]);
     expect(request.mock.calls.filter(([, method]) => method === "PUT")).toEqual([]);
   });

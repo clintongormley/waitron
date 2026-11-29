@@ -356,6 +356,8 @@ describe("Add-dates calendar", () => {
       setLocale(locale);
       const el = await mount({ taken: new Map([["2026-12-25", "Christmas"]]) });
       expect(text(testId(el, "legend"))).toBe(legend);
+      const held = el.shadowRoot!.querySelector<HTMLElement>("td[data-taken] button")!;
+      expect(getComputedStyle(held).borderTopStyle).toBe("solid");
       expect(text(testId(el, "held"))).toBe("");
       await userEvent.click(day(el, "2026-12-25"));
       expect(text(testId(el, "held"))).toBe(holds);
