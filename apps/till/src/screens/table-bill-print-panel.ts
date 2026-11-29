@@ -27,9 +27,7 @@ export function tableBillPrintPanel(choice: {
     open
     .ariaLabel=${title}
     @wt-back=${(event: Event) => void (event.currentTarget as WtDialog).requestClose("navigation")}
-    @wt-close=${(event: Event) => {
-      if (event.target === event.currentTarget) choice.decline();
-    }}
+    @wt-close=${choice.decline}
   >
     <wt-full-screen-panel data-meal-end-unserved .bodyLabel=${title}>
       <wt-top-bar

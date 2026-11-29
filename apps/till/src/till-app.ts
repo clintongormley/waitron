@@ -24287,7 +24287,6 @@ export class TillApp extends LitElement {
     const attendanceMessage = this.attendancePage ? this.#attendanceMessage(true) : "";
     const { lateSendWindow, lateSendApproval } = this;
     const served = this.#currentServedCommand();
-    const printChoice = this.#mealEndShown();
     const errorLine = (error: CounterError) => {
       const said = errorText(
         error,
@@ -24673,7 +24672,7 @@ export class TillApp extends LitElement {
           close-label=${t("table.submitted_close")}
           @wt-close=${() => (this.submittedNotice = null)}
         ></wt-toast>
-        ${this.#renderServedToast(printChoice !== null && "unserved" in printChoice ? null : served)}
+        ${this.#renderServedToast(served)}
         <till-make-now
           .items=${this.#makeNow.items}
           @dismiss=${this.#makeNow.dismiss}

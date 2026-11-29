@@ -2683,23 +2683,21 @@ export class TillTableOrderScreen extends LitElement {
     this.#menuWindowOpen = open;
   }
 
-  #printChoiceOpen = false;
-  #finishPrintOpener: HTMLElement | null = null;
+  #printChoiceOpener?: HTMLElement | null;
 
   #refocusAfterPrintChoice(): void {
     const root = this.renderRoot as ShadowRoot;
-    const open = root.querySelector("[data-bill-print-panel]") !== null;
-    if (open === this.#printChoiceOpen) return;
-    this.#printChoiceOpen = open;
-    if (open) {
-      this.#finishPrintOpener =
-        root.activeElement?.closest<HTMLElement>("[data-finish-refusal] [data-print-bill]") ?? null;
-    } else {
-      this.#finishPrintOpener?.focus();
-      this.#finishPrintOpener = null;
-      if (root.activeElement === null)
-        root.querySelector<HTMLElement>("[data-table-menu]")?.focus();
+    if (root.querySelector("[data-bill-print-panel]")) {
+      if (this.#printChoiceOpener === undefined)
+        this.#printChoiceOpener =
+          root.activeElement?.closest<HTMLElement>("[data-finish-refusal] [data-print-bill]") ??
+          null;
+      return;
     }
+    if (this.#printChoiceOpener === undefined) return;
+    this.#printChoiceOpener?.focus();
+    this.#printChoiceOpener = undefined;
+    if (root.activeElement === null) root.querySelector<HTMLElement>("[data-table-menu]")?.focus();
   }
 
   #menuWindowOpen = false;

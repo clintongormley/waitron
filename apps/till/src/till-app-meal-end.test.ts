@@ -2223,6 +2223,14 @@ describe("till-app: unsent orders after a refused print", () => {
   });
 });
 
+const handheldPrint = {
+  getTill: async () => ({
+    ...till,
+    formFactor: "phone-portrait",
+    capabilities: ["print-receipt", "hand-over-orders"],
+  }),
+  getDeviceIdentity: async () => ({ deviceId: "floor-meal-end", formFactor: "phone-portrait" }),
+};
 describe("till-app: Print the bill with dishes not served", () => {
   it("opens the full phone panel from one Print tap and Back returns to the bill menu", async () => {
     await pageAt(390, 844);
@@ -2236,9 +2244,8 @@ describe("till-app: Print the bill with dishes not served", () => {
     await flush(el, 6);
 
     expect(endMeal).toHaveBeenCalledOnce();
-    const panel = shadow(el).querySelector<HTMLElement>("[data-bill-print-panel]");
-    expect(panel).not.toBeNull();
-    const native = panel!.shadowRoot!.querySelector("dialog")!;
+    const panel = shadow(el).querySelector<HTMLElement>("[data-bill-print-panel]")!;
+    const native = panel.shadowRoot!.querySelector("dialog")!;
     expect(native.matches(":modal")).toBe(true);
     const { left, top, right, bottom } = native.getBoundingClientRect();
     expect([left, top, right, bottom].map(Math.round)).toEqual([0, 0, 390, 844]);
@@ -2261,9 +2268,8 @@ describe("till-app: Print the bill with dishes not served", () => {
     const finishPrint = await pressPrintFromFinishRefusal(el, true);
 
     expect(endMeal).toHaveBeenCalledOnce();
-    const panel = shadow(el).querySelector<HTMLElement>("[data-bill-print-panel]");
-    expect(panel).not.toBeNull();
-    const native = panel!.shadowRoot!.querySelector("dialog")!;
+    const panel = shadow(el).querySelector<HTMLElement>("[data-bill-print-panel]")!;
+    const native = panel.shadowRoot!.querySelector("dialog")!;
     const left = Math.round(tableOrder(el).orderPaneInset);
     expect(left).toBeGreaterThan(0);
     const bounds = () => {
@@ -2272,9 +2278,8 @@ describe("till-app: Print the bill with dishes not served", () => {
     };
     await expect.poll(bounds).toEqual([left, 0, 1180, 820]);
     expect(shadow(el).querySelector("[data-finish-refusal]")).not.toBeNull();
-    await userEvent.click(panel!.querySelector<HTMLElement>("[data-mark-served]")!);
+    await userEvent.click(panel.querySelector<HTMLElement>("[data-mark-served]")!);
     await expect.poll(() => warning(el)).toBeNull();
-    expect(finishPrint.isConnected).toBe(true);
     expect(shadow(el).activeElement).toBe(finishPrint);
   });
 
@@ -2295,20 +2300,6 @@ describe("till-app: Print the bill with dishes not served", () => {
     expect(shadow(el).activeElement).toBe(finishPrint);
   });
 
-  it("shows a Mark served refusal inside the choice panel and keeps the dishes available", async () => {
-    const { el } = await openBill({
-      endMeal: vi.fn().mockRejectedValue(unservedRefusal),
-      markServed: vi.fn().mockRejectedValue({ code: "group.not_found" }),
-    });
-    await printBill(el);
-    warning(el)!.querySelector<HTMLElement>("[data-mark-served]")!.click();
-
-    await expect
-      .poll(() => text(warning(el)?.querySelector("[data-print-choice-refusal]")))
-      .toContain(codeMessage("group.not_found"));
-    expect(text(warning(el))).toContain("Paella");
-  });
-
   it("an earlier dialog's close cannot decline a newer choice for the same bill", async () => {
     const { el } = await openBill({
       endMeal: vi.fn().mockRejectedValue(unservedRefusal),
@@ -2326,17 +2317,29 @@ describe("till-app: Print the bill with dishes not served", () => {
     expect(text(warning(el))).toContain("Paella");
   });
 
-  it("keeps Undo available in the panel after only some dishes are marked served", async () => {
+  it.each([false, true])("keeps serve recovery available (handheld %s)", async (handheld) => {
     await pageAt(390, 844);
     const unmarkServed = vi.fn().mockResolvedValue({ revision: 5 });
     const { el } = await openBill({
+      ...(handheld ? handheldPrint : {}),
       endMeal: vi.fn().mockRejectedValue(unservedRefusal),
+      markServed: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "group.not_found" })
+        .mockResolvedValue({ revision: 4 }),
       unmarkServed,
     });
     await printBill(el);
+    expect(tableOrder(el).embedded).toBe(handheld);
+    const mark = warning(el)!.querySelector<HTMLElement>("[data-mark-served]")!;
+    mark.click();
+    await expect
+      .poll(() => text(warning(el)?.querySelector("[data-print-choice-refusal]")))
+      .toContain(codeMessage("group.not_found"));
+    expect(text(warning(el))).toContain("Paella");
     const announcement = warning(el)!.querySelector('[data-print-served] [role="status"]');
     expect(announcement?.textContent?.trim()).toBe("");
-    warning(el)!.querySelector<HTMLElement>("[data-mark-served]")!.click();
+    mark.click();
     await expect.poll(() => text(warning(el))).not.toContain("Paella");
     expect(text(warning(el))).toContain("Ribeye");
     expect(announcement!.textContent?.trim()).toBe(t("table.row_served"));
@@ -2435,14 +2438,7 @@ describe("till-app: Print the bill with dishes not served", () => {
       },
     ];
     const { el } = await openBill({
-      getTill: vi.fn().mockResolvedValue({
-        ...till,
-        formFactor: "phone-portrait",
-        capabilities: ["print-receipt", "hand-over-orders"],
-      }),
-      getDeviceIdentity: vi
-        .fn()
-        .mockResolvedValue({ deviceId: "floor-meal-end", formFactor: "phone-portrait" }),
+      ...handheldPrint,
       getTablesState: vi.fn().mockResolvedValue([shown]),
       endMeal: vi.fn().mockRejectedValue(unservedRefusal),
     });
