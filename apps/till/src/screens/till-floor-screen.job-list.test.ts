@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { seated, table, zone } from "../../test/party-app-fixture.js";
+import { held, seated, table, zone } from "../../test/party-app-fixture.js";
 import type { TableSignal } from "@waitron/shared";
 import { mountWidget } from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -95,4 +95,94 @@ it("uses the approved title and strip sizes, and colours clearing and overdue co
   const clear = root.querySelector('[data-job="clearing"]')!;
   expect.soft(getComputedStyle(clear.querySelector(".floor-job-title")!).fontSize).toBe("16px");
   expect(getComputedStyle(clear).borderInlineStartColor).toBe(edge());
+});
+
+it("names every dish a station has ready on its collection row", async () => {
+  const station = (ready as Extract<TableSignal, { kind: "ready" }>).byStation[0]!;
+  const dishes = [
+    { name: "Lager", quantity: "2.000" },
+    { name: "Bravas", quantity: "1.000" },
+    { name: "Olives", quantity: "3.000" },
+  ];
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    tables: [
+      seated({
+        signals: [
+          { kind: "ready", byStation: [{ ...station, collection: { dishes, items: [] } }] },
+        ],
+      }),
+    ],
+    zones: [zone],
+    useFloorFooter: true,
+    now,
+  });
+  const detail = () =>
+    el.shadowRoot!.querySelector('[data-job="ready"] .floor-job-detail')?.textContent;
+  await expect.poll(detail).toBe("2 Lager · 1 Bravas · 3 Olives");
+  expect(
+    el.shadowRoot!.querySelector('[data-job="ready"] .floor-job-detail strong')?.textContent,
+  ).toBe("2 Lager");
+});
+
+it("asks for a clearing table to be marked cleared from its row", async () => {
+  const clearing = table({
+    id: "t6",
+    label: "6",
+    condition: "needs_clearing",
+    signals: [{ kind: "needs_clearing", since: new Date(now - 60_000).toISOString() }],
+  });
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    tables: [clearing],
+    zones: [zone],
+    useFloorFooter: true,
+    now,
+  });
+  const cleared = vi.fn();
+  el.addEventListener("mark-cleared", cleared);
+  await page.getByRole("button", { name: "Cleared · 6", exact: true }).click();
+  expect(cleared).toHaveBeenCalledOnce();
+  expect((cleared.mock.calls[0]![0] as CustomEvent).detail).toEqual({ tableId: "t6" });
+});
+
+it("sends Mark moved from a moved table's row and holds its button while it sends", async () => {
+  const send = held();
+  const movedTable = table({
+    id: "t7",
+    label: "7",
+    today: {
+      placement: { x: 1, y: 1, width: 2, height: 2, shape: "round", rotation: 0 },
+      seats: 4,
+      fixed: false,
+      takenOff: false,
+      joinId: null,
+      joinSeats: null,
+      zoneRevision: 6,
+      needsMoving: true,
+    },
+  });
+  const mount = (canChangeToday: boolean) =>
+    mountWidget<TillFloorScreen>("till-floor-screen", {
+      tables: [movedTable],
+      zones: [{ ...zone, hasPlan: true }],
+      useFloorFooter: true,
+      canChangeToday,
+      api: { markMovedToday: send.call } as unknown as TillFloorScreen["api"],
+      viewMemory: { read: () => "list", remember: () => {} },
+      now,
+    });
+  const button = () => page.getByRole("button", { name: "Mark moved · 7", exact: true });
+
+  const readOnly = await mount(false);
+  await expect
+    .poll(() => readOnly.el.shadowRoot!.querySelector('[data-job="moving"]'))
+    .not.toBeNull();
+  expect(button().query()).toBeNull();
+  readOnly.el.remove();
+
+  await mount(true);
+  await button().click();
+  expect(send.call.mock.calls).toEqual([["t7", 6]]);
+  await expect.element(button()).toBeDisabled();
+  send.answer.settle({ zoneId: "z1", revision: 7 });
+  await expect.element(button()).not.toBeDisabled();
 });
