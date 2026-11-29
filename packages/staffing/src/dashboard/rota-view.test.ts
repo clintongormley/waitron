@@ -1298,8 +1298,9 @@ describe("the Rota's empty weeks", () => {
     setLocale("es");
     el.requestUpdate();
     await el.updateComplete;
+    expect(show(el).options[0]?.label).toBe("Todo el equipo");
     expect(normal(message(el).querySelector("p")!.textContent!)).toMatch(
-      /\. Puedes seguir añadiendo \S+ en Todas las personas\.$/,
+      /\. Puedes seguir añadiendo \S+ en Todo el equipo\.$/,
     );
   });
   it("an area with no paint this week: shifts it already has show beneath, marked not needed", async () => {

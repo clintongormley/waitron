@@ -227,13 +227,13 @@ describe("the slot picker", () => {
       );
     await vi.waitFor(() => expect(nobody()).toBeTruthy());
     const sentence = nobody()!.textContent!;
-    expect(sentence).toContain(STAFFING_STRINGS.es["staffing.rota.show_everyone"]);
+    expect(sentence).toContain("todo el equipo");
     expect(sentence).not.toContain("todo el mundo");
   });
   it("shows the same chooser in Spanish", async () => {
     setLocale("es");
     const el = await mount();
-    expect(el.shadowRoot!.textContent).toContain("Todas las personas");
+    expect(el.shadowRoot!.textContent).toContain("Mostrar a todo el equipo");
     expect(el.shadowRoot!.textContent).toContain(STAFFING_STRINGS.es["staffing.rota.leave"]);
   });
   it("checks the unchanged week once per redraw, then once for each person listed", async () => {

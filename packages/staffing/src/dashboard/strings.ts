@@ -265,8 +265,8 @@ const en = {
 
 const es: Record<keyof typeof en, string> = {
   "staffing.role.access_roles": "Los roles de acceso deciden lo que puede hacer cada persona.",
-  "staffing.rota.everyone": "Todas las personas",
-  "staffing.rota.everyone_search": "Todas las personas",
+  "staffing.rota.everyone": "Todo el equipo",
+  "staffing.rota.everyone_search": "Turnos de todo el equipo",
   "staffing.shift.edit": "Editar turno",
   "staffing.shift.add": "Añadir turno",
   "staffing.shift.personId": "Persona",
@@ -391,14 +391,14 @@ const es: Record<keyof typeof en, string> = {
   "staffing.rota.free": "libre",
   "staffing.rota.leave": "de permiso",
   "staffing.rota.working": "trabajando {times}",
-  "staffing.rota.show_everyone": "Todas las personas",
+  "staffing.rota.show_everyone": "Mostrar a todo el equipo",
   "staffing.rota.week_link": "Turnos de esta semana",
   "staffing.rota.empty": "No hay áreas activas.",
   "staffing.rota.unpainted_title": "No hay personal pintado para {area} esta semana",
   "staffing.rota.unpainted_season":
-    "Los puestos salen del personal que pintas: a quién necesita {area} y cuándo. Pinta una vez la semana estándar de {season} y cada semana de la temporada tendrá sus puestos. Puedes seguir añadiendo turnos en Todas las personas.",
+    "Los puestos salen del personal que pintas: a quién necesita {area} y cuándo. Pinta una vez la semana estándar de {season} y cada semana de la temporada tendrá sus puestos. Puedes seguir añadiendo turnos en Todo el equipo.",
   "staffing.rota.unpainted_plain":
-    "Los puestos salen del personal que pintas: a quién necesita {area} y cuándo. Puedes seguir añadiendo turnos en Todas las personas.",
+    "Los puestos salen del personal que pintas: a quién necesita {area} y cuándo. Puedes seguir añadiendo turnos en Todo el equipo.",
   "staffing.rota.paint_week": "Pintar la semana estándar de {season}",
   "staffing.rota.no_shifts_hint":
     "Todavía no hay turnos esta semana. Haz clic en un día de la fila de alguien para cubrir un puesto o añadir un turno.",
@@ -408,7 +408,7 @@ const es: Record<keyof typeof en, string> = {
   "staffing.rota.needs_attention": "requiere atención",
   "staffing.rota.choose": "Elige una persona",
   "staffing.rota.no_holders":
-    "Nadie tiene este rol de personal. Elige Todas las personas para buscar a alguien más.",
+    "Nadie tiene este rol de personal. Muestra a todo el equipo para elegir a otra persona.",
 
   "nav.staff_roles": "Roles de personal",
   "staffing.role.title": "Roles de personal",
