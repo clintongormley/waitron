@@ -531,11 +531,11 @@ it.each(["0", "1.5", "abc", "2147483648"])(
 it("holds the timings in order against the station's own minutes", async () => {
   const warm = await mount();
   const seen = saves(warm);
-  await setTiming(warm, "warmAfterMinutes", "12");
+  await setTiming(warm, "warmAfterMinutes", "012");
   await save(warm);
   expect(seen).toEqual([]);
   expect(timingField(warm, "warmAfterMinutes").error).toBe("");
-  expect(timingField(warm, "overdueAfterMinutes").error).toBe("Make it longer than Late (12).");
+  expect(timingField(warm, "overdueAfterMinutes").error).toBe("Make it longer than Late (012).");
 
   const forgotten = await mount();
   await setTiming(forgotten, "overdueAfterMinutes", "16");
@@ -552,14 +552,29 @@ it.each([
 ] as const)("puts a %s refusal naming %s under that field", async (code, field) => {
   const el = await mount();
   await setTiming(el, "warmAfterMinutes", "3");
+  const section = fold(el, "station-screen");
+  expect(section.open).toBe(false);
   el.refusal = { code, params: { field } };
   await el.updateComplete;
+  await section.updateComplete;
+  expect(section.open).toBe(true);
   expect(timingField(el, field).error).toBe("Use whole minutes with Late < Overdue < Forgotten.");
   expect(nameField(el).error).toBe("");
   expect(formMessage(el)).toBe("Correct the highlighted fields to continue.");
   expect($<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=save-station-edit]")!.disabled).toBe(
     false,
   );
+});
+
+it("keeps the folded Station screen summary readable while a minute is blank", async () => {
+  const el = await mount();
+  await openFold(el, "station-screen");
+  await setTiming(el, "readyWarningAfterMinutes", "");
+  const section = fold(el, "station-screen");
+  await userEvent.click(section.shadowRoot!.querySelector("button")!);
+  await section.whenSettled();
+  expect(section.open).toBe(false);
+  expect(section.summary).toContain("Ready warning —");
 });
 
 it("puts a connection failure at the bottom only, marking no timing", async () => {
@@ -574,7 +589,7 @@ it("puts a connection failure at the bottom only, marking no timing", async () =
 it("reads the timings in Spanish", async () => {
   const el = await mount(GRILL, { locale: "es" });
   expect(LATE_FLAGS.map((name) => timingField(el, name).label)).toEqual([
-    "Demora a partir de (min)",
+    VENUE_SERVICE_STRINGS.es["prep.warm"],
     VENUE_SERVICE_STRINGS.es["prep.overdue"],
     VENUE_SERVICE_STRINGS.es["prep.forgotten"],
   ]);
@@ -596,7 +611,11 @@ it("explains timings out of order in Spanish beside the field and at the bottom,
   await save(el);
   expect(seen).toEqual([]);
   expect(timingField(el, "warmAfterMinutes").error).toBe("");
-  expect(timingField(el, "overdueAfterMinutes").error).toBe("Pon más minutos que en Demora (10).");
+  expect(timingField(el, "overdueAfterMinutes").error).toBe(
+    VENUE_SERVICE_STRINGS.es["prep.threshold_after"]
+      .replace("{flag}", VENUE_SERVICE_STRINGS.es["prep.health.warm"])
+      .replace("{minutes}", "10"),
+  );
   expect(formMessage(el)).toBe(VENUE_SERVICE_STRINGS.es["prep.fix_fields"]);
   const button = $<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=save-station-edit]")!;
   expect(button.disabled).toBe(true);

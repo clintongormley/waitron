@@ -169,12 +169,12 @@ function timingErrors(
   if (warm !== undefined && overdue !== undefined && overdue <= warm)
     errors.overdueAfterMinutes = format("prep.threshold_after", {
       flag: t("prep.health.warm"),
-      minutes: String(warm),
+      minutes: draft.warmAfterMinutes.trim(),
     });
   if (overdue !== undefined && forgotten !== undefined && forgotten <= overdue)
     errors.forgottenAfterMinutes = format("prep.threshold_after", {
       flag: t("prep.health.overdue"),
-      minutes: String(overdue),
+      minutes: draft.overdueAfterMinutes.trim(),
     });
   return errors;
 }

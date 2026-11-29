@@ -418,7 +418,7 @@ earlier courses are served** for an immediate reminder, or **Hold · no warning*
 ## Make a station wait for the pass {#station-waits}
 
 To have the pass decide when a station's dishes are cooked, edit the station in **Prep stations**
-and switch on **Held at the pass** in **The pass**. The stations table shows **Yes** or **No**
+and switch on **Held at the pass**. The stations table shows **Yes** or **No**
 in its **Held at the pass** column. When the waiter then requests cooking, the station's dishes go
 to the pass's **To fire** column, and they wait on the station's screen until the pass fires them.
 Switching it on or off decides only where dishes requested afterwards go; a dish already requested
@@ -474,7 +474,6 @@ instructions and selects their recorded English or Spanish wording to match its 
 In **Prep stations**, open **Routes** and choose **Dishes with no route go to**.
 This station receives dishes no route places. To delete it, choose another default here first.
 
-On **Stations**, select a row to edit its settings. Follow a name under **Shown on** to edit
-that device. The editor separates **Station**, **When it is closed**, **The pass** and
-**Station screen**. Under **When closed for the day, send its dishes to**, choose the station
-offered first when you close this one for the day, or leave **Ask each time** selected.
+On **Stations**, choose **Edit** from the station's menu. Follow a name under **Shown on** to edit
+that device. For a station other than the default, open **When it is closed**. Choose the station
+to offer first when you close this one for the day, or leave **Ask each time** selected.

@@ -24,12 +24,13 @@ const TIMING_MARKS = {
 } as const;
 
 export function stationTimingSummary(draft: Record<TimingField, string>, done: string) {
+  const shown = (value: string) => value.trim() || "—";
   return format("prep.summary.screen", {
-    late: draft.warmAfterMinutes,
-    overdue: draft.overdueAfterMinutes,
-    forgotten: draft.forgottenAfterMinutes,
-    ready: draft.readyWarningAfterMinutes,
-    done: done,
+    late: shown(draft.warmAfterMinutes),
+    overdue: shown(draft.overdueAfterMinutes),
+    forgotten: shown(draft.forgottenAfterMinutes),
+    ready: shown(draft.readyWarningAfterMinutes),
+    done,
   });
 }
 

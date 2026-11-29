@@ -337,7 +337,7 @@ const en = {
   "prep.mark.overdue": "The whole border of the station card turns red.",
   "prep.mark.forgotten": "The red border of the station card pulses.",
   "prep.mark.ready_warning":
-    "The till's Ready bar turns amber after food has been ready for this long.",
+    "On the wide floor view, the Ready bar turns amber after food has been ready for this long.",
   "prep.summary.moved_print": "Slip when dishes move table",
   "prep.summary.moved_skip": "No slip when dishes move table",
   "prep.summary.combined": "Identical dishes on one line",
@@ -1298,7 +1298,7 @@ const es: Record<keyof typeof en, string> = {
   "prep.mark.overdue": "Todo el borde de la tarjeta de la estación se pone rojo.",
   "prep.mark.forgotten": "El borde rojo de la tarjeta de la estación palpita.",
   "prep.mark.ready_warning":
-    "La barra Listo de la caja se pone ámbar cuando un plato lleva listo este tiempo.",
+    "En la vista ancha de la sala, la barra Listo se pone ámbar cuando un plato lleva listo este tiempo.",
   "prep.summary.moved_print": "Aviso al cambiar de mesa",
   "prep.summary.moved_skip": "Sin aviso al cambiar de mesa",
   "prep.summary.combined": "Platos iguales en una línea",
