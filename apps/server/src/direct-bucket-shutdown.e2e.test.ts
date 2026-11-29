@@ -2,6 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { enabledModules, parseModuleConfig } from "@waitron/module";
+import { decodeMasterKeyCode } from "@waitron/shared";
 import { createS3ObjectStore, readPointer, restoreGeneration } from "@waitron/stream";
 import { expect, it, onTestFinished } from "vitest";
 import { hasShutdownMark } from "./admin-shutdown-hold.js";
@@ -11,7 +12,7 @@ import { ALL_MODULES } from "./modules.js";
 import { deriveStreamKey } from "./stream-key.js";
 import { httpsVia } from "./testing/boot-harness.js";
 import { holdBucketUploads } from "./testing/hold-bucket-uploads.js";
-import { holdRecoveryKey, USABLE_RECOVERY_KEY } from "./testing/recovery-key.js";
+import { heldBackupKey } from "./testing/backup-key.js";
 import {
   retainHttpListener,
   startWithRetainedListeners,
@@ -76,7 +77,7 @@ it(
     const listener = await retainHttpListener();
     cleanup.push(listener.close);
     const origin = `https://127.0.0.1:${listener.port}`;
-    const { streamId, nodeId } = await provisionStreamBox({
+    const { streamId, nodeId, nodeSecret } = await provisionStreamBox({
       dirs,
       advertisedOrigin: origin,
       modulesJson: MODULES_M,
@@ -86,7 +87,6 @@ it(
       },
       streaming: { ...bucket, endpoint: uploads.endpoint },
     });
-    await holdRecoveryKey(dirs.state);
     const env = await loadBoxEnv(
       {
         ...bootEnv(dirs, listener.port, migrations, litestream.bin),
@@ -141,7 +141,7 @@ it(
         bucket,
         generation,
         streamId,
-        streamKey: deriveStreamKey(USABLE_RECOVERY_KEY, streamId),
+        streamKey: deriveStreamKey(heldBackupKey(decodeMasterKeyCode(nodeSecret)).key, streamId),
         litestreamBin: litestream.bin,
         outPath: join(out, "venue.db"),
         ceilingMs: RESTORE_MS,
