@@ -25,6 +25,7 @@ import { setProductVariants } from "./variants.js";
 import { readTakeawayVatSchedules } from "./takeaway-vat-rates.js";
 import { customItemProduct } from "./custom-item-products.js";
 import {
+  countingReadsOf,
   countingSettingsReads,
   plantStoredCategory,
   plantStoredUnit,
@@ -611,6 +612,30 @@ describe("a product's and a variant's takeaway VAT rate", () => {
     await expect(
       save(variantId, { ...(await read(variantId)), takeawayVatRate: "5.00" }),
     ).rejects.toMatchObject({ code: "product.invalid", params: { field: "takeawayVatRate" } });
+  });
+
+  it("reads a variant's and its product's rate rows once when a save changes the variant's rate", async () => {
+    await seedBusinessDay(fx.db);
+    const saved = await saveNew({ ...input, takeawayVatRate: "10.00" });
+    const variantId = saved.variants[0]!.id;
+    for (const takeawayVatRate of ["21.00", null]) {
+      const reads = await withTransaction(fx.db, async (tx) => {
+        const opened = await readProductEditor(tx, variantId, new Date());
+        const counting = countingReadsOf(tx, productTakeawayVatRates);
+        await saveProductEditor(
+          counting.tx,
+          variantId,
+          { ...opened, takeawayVatRate },
+          "en",
+          null,
+          () => Promise.resolve(day),
+          new Date(),
+        );
+        return counting.reads();
+      });
+      // One for the save, one for the value it answers.
+      expect(reads).toBe(2);
+    }
   });
 
   describe("a product stored at a rate the area no longer offers", () => {

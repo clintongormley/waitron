@@ -77,24 +77,15 @@ export async function setTakeawayVatRate(
   if (rate !== null) await insertFirstTakeawayVatRate(tx, productId, rate);
 }
 
-type StoredRate = { startsOn: string | null; rate: number };
-
 /** The rate a list oldest first holds on every day before `day`; undefined for an empty list. */
-function rateBefore(rows: readonly StoredRate[], day: string): number | undefined {
-  return rows.filter((row) => row.startsOn === null || row.startsOn < day).at(-1)?.rate;
+function rateBefore(rows: readonly DatedRate[], day: string): string | undefined {
+  return rows.filter((row) => row.from === null || row.from < day).at(-1)?.rate;
 }
 
-/** The rate a list oldest first holds on `day`; undefined for an empty list. */
-function rateAt(rows: readonly StoredRate[], day: string): number | undefined {
-  return rows.filter((row) => row.startsOn === null || row.startsOn <= day).at(-1)?.rate;
-}
-
-async function storedRatesOf(tx: Transaction, productId: string): Promise<StoredRate[]> {
-  return tx
-    .select({ startsOn: productTakeawayVatRates.startsOn, rate: productTakeawayVatRates.rate })
-    .from(productTakeawayVatRates)
-    .where(eq(productTakeawayVatRates.productId, productId))
-    .orderBy(asc(productTakeawayVatRates.startsOn));
+/** The rate a list oldest first holds on `day`; undefined for an empty list or a day before its
+ * first row. Unlike `rateOn` it does not refuse a list whose first row is dated. */
+function rateAt(rows: readonly DatedRate[], day: string): string | undefined {
+  return rows.filter((row) => row.from === null || row.from <= day).at(-1)?.rate;
 }
 
 /** The table's CHECK takes any `####-##-##`, and a stored impossible day makes every later read of
@@ -110,6 +101,33 @@ async function parentOf(tx: Transaction, productId: string): Promise<string | nu
     .where(eq(products.id, productId));
   if (product === undefined) throw new AppError("product.not_found", { productId });
   return product.parentId;
+}
+
+/** A product's own takeaway rows and, for a variant, its parent's, each oldest first. */
+export type TakeawayVatRows = {
+  productId: string;
+  parentId: string | null;
+  own: readonly DatedRate[];
+  /** Empty for a top-level product. */
+  parent: readonly DatedRate[];
+};
+
+/** Reads {@link TakeawayVatRows} in one query, for a caller that knows the product's parent. */
+export async function readTakeawayVatRows(
+  tx: Transaction,
+  productId: string,
+  parentId: string | null,
+): Promise<TakeawayVatRows> {
+  const schedules = await readOwnTakeawayVatSchedules(
+    tx,
+    parentId === null ? [productId] : [productId, parentId],
+  );
+  return {
+    productId,
+    parentId,
+    own: schedules.get(productId) ?? [],
+    parent: parentId === null ? [] : (schedules.get(parentId) ?? []),
+  };
 }
 
 /**
@@ -131,16 +149,38 @@ export async function setTakeawayVatRateFrom(
   checkStartDay(day);
   const parentId = await parentOf(tx, productId);
   checkPickableTakeawayVatRate(rate, rates ?? (await readVenueVatRates(tx)));
+  await writeRateFrom(tx, await readTakeawayVatRows(tx, productId, parentId), day, rate);
+}
+
+/** {@link setTakeawayVatRateFrom} for a caller that has read `rows` in this transaction and checked
+ * `rate` with {@link checkPickableTakeawayVatRate}. */
+export async function setTakeawayVatRateFromRows(
+  tx: Transaction,
+  rows: TakeawayVatRows,
+  day: string,
+  rate: string,
+): Promise<void> {
+  checkStartDay(day);
+  await writeRateFrom(tx, rows, day, rate);
+}
+
+async function writeRateFrom(
+  tx: Transaction,
+  { productId, parentId, own, parent }: TakeawayVatRows,
+  day: string,
+  rate: string,
+): Promise<void> {
   const basisPoints = stringToBasisPoints(rate);
-  let own = await storedRatesOf(tx, productId);
   if (own.length === 0 && parentId !== null) {
-    const earlier = (await storedRatesOf(tx, parentId)).filter(
-      (row) => row.startsOn === null || row.startsOn < day,
-    );
+    const earlier = parent.filter((row) => row.from === null || row.from < day);
     if (earlier.length > 0) {
-      await tx
-        .insert(productTakeawayVatRates)
-        .values(earlier.map((row) => ({ productId, startsOn: row.startsOn, rate: row.rate })));
+      await tx.insert(productTakeawayVatRates).values(
+        earlier.map((row) => ({
+          productId,
+          startsOn: row.from,
+          rate: stringToBasisPoints(row.rate),
+        })),
+      );
     }
     own = earlier;
   }
@@ -157,7 +197,7 @@ export async function setTakeawayVatRateFrom(
         eq(productTakeawayVatRates.startsOn, day),
       ),
     );
-  if (before !== basisPoints) {
+  if (stringToBasisPoints(before) !== basisPoints) {
     await tx
       .insert(productTakeawayVatRates)
       .values({ productId, startsOn: day, rate: basisPoints });
@@ -179,14 +219,29 @@ export async function followParentTakeawayVatRate(
   checkStartDay(day);
   const parentId = await parentOf(tx, variantId);
   if (parentId === null) throw new AppError("product.invalid", { field: "takeawayVatRate" });
-  const own = await storedRatesOf(tx, variantId);
+  await followParent(tx, await readTakeawayVatRows(tx, variantId, parentId), day);
+}
+
+/** {@link followParentTakeawayVatRate} for a caller that has read `rows` in this transaction. A
+ * top-level product has no parent's rows, so one with rows of its own is refused as one whose parent
+ * has no rate. */
+export async function followParentTakeawayVatRateFromRows(
+  tx: Transaction,
+  rows: TakeawayVatRows,
+  day: string,
+): Promise<void> {
+  checkStartDay(day);
+  await followParent(tx, rows, day);
+}
+
+async function followParent(
+  tx: Transaction,
+  { productId: variantId, own, parent }: TakeawayVatRows,
+  day: string,
+): Promise<void> {
   if (own.length === 0) return;
-  const parent = await storedRatesOf(tx, parentId);
   if (parent.length === 0) throw new AppError("product.invalid", { field: "takeawayVatRate" });
-  const productRate = rateOn(
-    parent.map((row) => ({ from: row.startsOn, rate: basisPointsToDecimal(row.rate) })),
-    day,
-  );
+  const productRate = rateOn(parent, day);
   const refuse = (reason: "own_rate_before_today" | "scheduled_changes") =>
     new AppError("product.takeaway_vat_history", {
       productId: variantId,
@@ -195,13 +250,15 @@ export async function followParentTakeawayVatRate(
       productRate,
     });
   const earlierStarts = [...own, ...parent].flatMap((row) =>
-    row.startsOn !== null && row.startsOn < day ? [row.startsOn] : [],
+    row.from !== null && row.from < day ? [row.from] : [],
   );
+  // Rates read back through `basisPointsToDecimal` are spelled one way, so equal rates are equal
+  // strings.
   const differs =
     own[0]!.rate !== parent[0]!.rate ||
     earlierStarts.some((start) => rateAt(own, start) !== rateAt(parent, start));
   if (differs) throw refuse("own_rate_before_today");
-  if (own.some((row) => row.startsOn !== null && row.startsOn > day)) {
+  if (own.some((row) => row.from !== null && row.from > day)) {
     throw refuse("scheduled_changes");
   }
   await tx.delete(productTakeawayVatRates).where(eq(productTakeawayVatRates.productId, variantId));

@@ -18,10 +18,11 @@ import { notCustomItem } from "./variant-fallback.js";
 import { parseProductEditorInput } from "./product-editor-input.js";
 import {
   checkPickableTakeawayVatRate,
-  followParentTakeawayVatRate,
+  followParentTakeawayVatRateFromRows,
   readOwnTakeawayVatSchedules,
+  readTakeawayVatRows,
   readVenueVatRates,
-  setTakeawayVatRateFrom,
+  setTakeawayVatRateFromRows,
   takeawayVatRatesToday,
   venueDateAt,
 } from "./takeaway-vat-rates.js";
@@ -261,6 +262,7 @@ export async function saveProductEditor(
     await saveTakeawayVatRate(
       tx,
       productId,
+      storedParentId,
       value.takeawayVatRate,
       value.takeawayVatRateWas,
       rateDay,
@@ -294,17 +296,19 @@ export async function saveProductEditor(
 async function saveTakeawayVatRate(
   tx: Transaction,
   productId: string,
+  parentId: string | null,
   sent: string | null,
   was: string | null | undefined,
   rateDay: () => Promise<string>,
   venue: Parameters<typeof readVenueVatRates>[1],
 ): Promise<void> {
   if (sent === was) return;
-  const own = (await readOwnTakeawayVatSchedules(tx, [productId])).get(productId);
+  const rows = await readTakeawayVatRows(tx, productId, parentId);
+  const own = rows.own;
   // Without a dated row every day has the one rate, so no day is needed to know today's.
   let day: string | undefined;
   const today =
-    own === undefined
+    own.length === 0
       ? null
       : own.every((entry) => entry.from === null)
         ? own[0]!.rate
@@ -317,9 +321,8 @@ async function saveTakeawayVatRate(
       rate: today,
     });
   // Checked only here, so a rate that has left the pick list can still be sent back untouched.
-  const rates = sent === null ? undefined : await readVenueVatRates(tx, venue);
-  if (sent !== null) checkPickableTakeawayVatRate(sent, rates!);
+  if (sent !== null) checkPickableTakeawayVatRate(sent, await readVenueVatRates(tx, venue));
   day ??= await rateDay();
-  if (sent === null) await followParentTakeawayVatRate(tx, productId, day);
-  else await setTakeawayVatRateFrom(tx, productId, day, sent, rates);
+  if (sent === null) await followParentTakeawayVatRateFromRows(tx, rows, day);
+  else await setTakeawayVatRateFromRows(tx, rows, day, sent);
 }
