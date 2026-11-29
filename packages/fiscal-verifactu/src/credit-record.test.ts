@@ -332,6 +332,26 @@ describe("refusals write no record and use no invoice number", () => {
 });
 
 describe("recordCredit's own preconditions", () => {
+  it.each(["20-07-2026", "2026-02-30", ""])(
+    "refuses a malformed operation date %j as the record invalid, writing no record and no number",
+    async (operationDate) => {
+      const { saleId } = await file();
+      const credit = await creditOf(saleId, LATER_DAY);
+      const before = written();
+
+      const error = await captureError(() => recordCredit(credit, saleId, operationDate));
+
+      expect(error).toBeInstanceOf(AppError);
+      expect(error).toMatchObject({
+        code: "fiscal.record_invalid",
+        params: { fields: ["FechaOperacion"], codes: ["FECHA_FORMAT"] },
+      });
+      expect(written()).toEqual(before);
+      expect(await storedRecords(credit.saleId)).toEqual([]);
+      expect(numbered(credit)).toBe(0);
+    },
+  );
+
   it("throws a plain error for a credit naming a customer, writing nothing", async () => {
     const { saleId } = await file();
     const credit = await creditOf(saleId, LATER_DAY);
@@ -350,7 +370,6 @@ describe("recordCredit's own preconditions", () => {
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toBeInstanceOf(AppError);
     expect((error as Error).message).toMatch(/^recordCredit: /);
-    expect((error as Error).message).toMatch(/^recordCredit: /);
     expect(written()).toEqual(before);
   });
 
@@ -367,7 +386,6 @@ describe("recordCredit's own preconditions", () => {
 
       expect(error).toBeInstanceOf(Error);
       expect(error).not.toBeInstanceOf(AppError);
-      expect((error as Error).message).toMatch(/^recordCredit: /);
       expect((error as Error).message).toMatch(/^recordCredit: /);
       expect(written()).toEqual(before);
     },

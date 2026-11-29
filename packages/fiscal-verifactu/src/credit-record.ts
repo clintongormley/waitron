@@ -6,6 +6,7 @@ import type { NodeId, SaleId } from "@waitron/shared";
 import { correctionAdmissionFor } from "./correction-admission.js";
 import { currentAltaRefused } from "./refused-current-alta.js";
 import { currentSif } from "./registro-sif.js";
+import { refuseMalformedOperationDate } from "./operation-date.js";
 import { unansweredElsewhere } from "./unanswered-elsewhere.js";
 import "./errors.js";
 
@@ -46,7 +47,7 @@ export async function creditAdmissionFor(
 
 /**
  * Files the credit through `recordSale`, the one filing path for a receipt, once the credited
- * receipt is admitted. Throws a plain `Error` for a credit naming a customer or not negative: the
+ * receipt is admitted. Refuses a malformed `operationDate` as `recordCorrection` does. Throws a plain `Error` for a credit naming a customer or not negative: the
  * caller builds the credit, so either is a programming error.
  */
 export async function recordCredit(
@@ -63,6 +64,7 @@ export async function recordCredit(
   if (compareDecimal(sale.total, decimal("0")) >= 0) {
     throw new Error("recordCredit: a credit's total is negative");
   }
+  refuseMalformedOperationDate(credit.operationDate);
   const admission = await creditAdmissionFor(tx, credit.creditedSaleId, sale.nodeId);
   if (!admission.eligible) {
     throw new AppError("fiscal.credit_not_admitted", {

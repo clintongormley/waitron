@@ -1,6 +1,7 @@
 import { correctionAdmissionFor } from "./correction-admission.js";
 import { creditAdmissionFor, recordCredit } from "./credit-record.js";
 import { unansweredElsewhere } from "./unanswered-elsewhere.js";
+import { refuseMalformedOperationDate } from "./operation-date.js";
 import { correctionRecordType } from "./correction-record-type.js";
 import { hasReturnedInvoices, returnedInvoices } from "./returned-invoices.js";
 import { filedFiguresFor } from "./filed-figures.js";
@@ -578,12 +579,7 @@ export class VerifactuBackend implements FiscalBackend {
     correction: { correctsSaleId: SaleId; replaces?: true; operationDate?: string },
   ): Promise<FiscalRecordRef> {
     const { operationDate } = correction;
-    if (operationDate !== undefined && !isCalendarDate(operationDate)) {
-      throw new AppError("fiscal.record_invalid", {
-        fields: ["FechaOperacion"],
-        codes: ["FECHA_FORMAT"],
-      });
-    }
+    refuseMalformedOperationDate(operationDate);
     const chart = await this.admitIssuance(tx, sale.nodeId);
     const { rows } = await tx.execute<Record<string, unknown>>(sql`
       select id, id_emisor_factura, num_serie_factura, fecha_expedicion_factura, tipo_factura,
