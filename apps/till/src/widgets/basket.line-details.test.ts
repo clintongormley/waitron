@@ -821,6 +821,38 @@ describe("editing a row through the dish options panel", () => {
       .toBe(note.shadowRoot!.querySelector('wt-input[data-test="line-note"]'));
   });
 
+  describe("a note holding a line break", () => {
+    const twoInstructions = "No salt\nSauce separately";
+    const nativeNote = (picker: TillModifierPicker) =>
+      picker
+        .shadowRoot!.querySelector<WtInput>(noteField)!
+        .shadowRoot!.querySelector<HTMLInputElement>("input")!;
+
+    it("keeps its instructions apart when staff type into it and press Save", async () => {
+      const { basket, store } = await editing(steak, "1", { ...answered, note: twoInstructions });
+      const picker = await opened(basket, true);
+      const input = nativeNote(picker);
+      expect(input.value).toBe("No salt / Sauce separately");
+      await userEvent.click(input);
+      input.setSelectionRange(input.value.length, input.value.length);
+      await userEvent.keyboard("!");
+      await picker.updateComplete;
+      await userEvent.click(save(picker)!);
+      await expect.poll(() => pickerOf(basket)).toBeNull();
+      expect(store.lines[0]!.note).toBe("No salt / Sauce separately!");
+    });
+
+    it("is saved unchanged when staff change something else", async () => {
+      const { basket, store } = await editing(steak, "1", { ...answered, note: twoInstructions });
+      const picker = await opened(basket);
+      await userEvent.click(tile(picker, "label-doneness-medium"));
+      await picker.updateComplete;
+      await userEvent.click(save(picker)!);
+      await expect.poll(() => pickerOf(basket)).toBeNull();
+      expect(store.lines[0]!.note).toBe(twoInstructions);
+    });
+  });
+
   it("a whole-portion row gets the foot's stepper, never below its own count, and saves its count", async () => {
     const { basket, store } = await editing(steak, "120");
     const picker = await opened(basket);
