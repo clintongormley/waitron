@@ -1002,9 +1002,12 @@ it("a Look again dropped by Use this backup, whose passkey proof has lapsed, ope
   expect(get).toHaveBeenCalledTimes(1);
   await lookAgainThenUseBackup(el, driveReads, posts);
   const shown = Reflect.get(el, "actionError") as string;
+  const challenges = proof.issued.size;
   answerLook();
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(get).toHaveBeenCalledTimes(1);
+  // Not even a challenge is asked for.
+  expect(proof.issued.size).toBe(challenges);
   expect(Reflect.get(el, "actionError")).toBe(shown);
   // Use this backup was sent while the proof held.
   proof.cookie = true;
@@ -1013,6 +1016,112 @@ it("a Look again dropped by Use this backup, whose passkey proof has lapsed, ope
   expect(get).toHaveBeenCalledTimes(1);
   expect(Reflect.get(el, "actionError")).toBe(shown);
   expect(driveList(el).file).toEqual(driveChoice(DRIVE_BACKUP));
+});
+
+/**
+ * Signs in with the passkey, lists the drives, lets the proof lapse and presses Look again, whose
+ * refused read asks for a challenge; `hold.challenge` and `hold.prompt` hold that challenge's answer
+ * and the prompt it opens.
+ */
+async function lookAgainWithLapsedProof(
+  hold: { challenge?: Promise<void>; prompt?: Promise<void> },
+  extra: Parameters<typeof mount>[0] = {},
+) {
+  const get = stubPasskey();
+  const proof = newProof();
+  let held = false;
+  const asked = { challenges: 0 };
+  const challengeGate = async () => {
+    if (!held) return;
+    asked.challenges++;
+    await hold.challenge;
+  };
+  const mounted = await mount({ proof, later: failedAutomaticCopy, challengeGate, ...extra });
+  const { el, driveReads } = mounted;
+  await choosePasskey(el);
+  await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.copy_unchecked")));
+  await useDifferentCopy(el);
+  await driveRadios(el);
+  expect(driveReads).toEqual([{}]);
+  get.mockImplementationOnce(async (request) => {
+    await hold.prompt;
+    return credentialFor(request);
+  });
+  proof.cookie = false;
+  held = true;
+  driveList(el).shadowRoot!.querySelector<HTMLElement>("[data-test=look-again]")!.click();
+  return { ...mounted, get, asked, proof };
+}
+/** Locks the page as Use this backup does, which drops the list's read. */
+async function lockPage(el: SetupHandoverScreen) {
+  Reflect.set(el, "busy", true);
+  await el.updateComplete;
+  await driveList(el).updateComplete;
+}
+
+it("a Look again dropped while its challenge is fetched opens no passkey prompt", async () => {
+  let answerChallenge!: () => void;
+  const challenge = new Promise<void>((resolve) => (answerChallenge = resolve));
+  const { el, get, asked } = await lookAgainWithLapsedProof({ challenge });
+  await vi.waitFor(() => expect(asked.challenges).toBe(1));
+  const shown = Reflect.get(el, "actionError") as string;
+  await lockPage(el);
+  answerChallenge();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(Reflect.get(el, "actionError")).toBe(shown);
+});
+
+it("a Look again dropped while its passkey prompt is open sends nothing, and keeps the answer for the next step", async () => {
+  let answerPrompt!: () => void;
+  const prompt = new Promise<void>((resolve) => (answerPrompt = resolve));
+  const { el, get, driveReads } = await lookAgainWithLapsedProof({ prompt });
+  await vi.waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+  expect(driveReads).toEqual([{}, {}]);
+  await lockPage(el);
+  answerPrompt();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(driveReads).toEqual([{}, {}]);
+
+  // The next read carries the kept answer, with no prompt of its own.
+  Reflect.set(el, "busy", false);
+  await el.updateComplete;
+  await driveList(el).updateComplete;
+  driveList(el).shadowRoot!.querySelector<HTMLElement>("[data-test=look-again]")!.click();
+  await vi.waitFor(() => expect(driveReads).toHaveLength(3));
+  expect(driveReads[2]).toEqual({ signIn: { passkey: expect.anything() } });
+  expect(get).toHaveBeenCalledTimes(2);
+});
+
+it("a passkey answer a dropped Look again kept outlasts Use this backup's answer, and goes with the next step", async () => {
+  let answerPrompt!: () => void;
+  const prompt = new Promise<void>((resolve) => (answerPrompt = resolve));
+  let answerBackup!: () => void;
+  const backup = new Promise<void>((resolve) => (answerBackup = resolve));
+  const { el, get, driveReads, posts, proof } = await lookAgainWithLapsedProof(
+    { prompt },
+    { olderBackup: true, backupGate: () => backup },
+  );
+  await vi.waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+  expect(driveList(el).file).toEqual(driveChoice(DRIVE_BACKUP));
+  await userEvent.click(q(el, "[data-test=emergency-backup]"));
+  await vi.waitFor(() => expect(backupPosts(posts)).toHaveLength(1));
+  answerPrompt();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(driveReads).toEqual([{}, {}]);
+  // Use this backup went with the proof, and its refusal asks for the master key.
+  proof.cookie = true;
+  answerBackup();
+  await vi.waitFor(() => expect(keyField(el)).not.toBeNull());
+  await typeBackupMasterKey(el, OLDER_MASTER_KEY);
+  q(el, "[data-test=emergency-backup]").click();
+  await vi.waitFor(() => expect(backupPosts(posts)).toHaveLength(2));
+  expect(backupPosts(posts)[1]).toEqual({
+    signIn: { passkey: expect.anything() },
+    masterKey: OLDER_MASTER_KEY,
+    file: driveChoice(DRIVE_BACKUP),
+  });
+  expect(get).toHaveBeenCalledTimes(2);
 });
 
 it("a passkey sign-in lists the drives and uses the backup with the one prompt it opened", async () => {

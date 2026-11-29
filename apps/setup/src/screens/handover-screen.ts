@@ -715,14 +715,18 @@ export class SetupHandoverScreen extends LitElement {
     unlock: Unlock,
     signal?: AbortSignal,
   ): Promise<T> {
+    const sent = this.#assertion;
     try {
       const answer = await send(this.#signIn());
-      if ((answer as Partial<FollowedCopyTake> | undefined)?.state !== "catching-up")
+      if (
+        (answer as Partial<FollowedCopyTake> | undefined)?.state !== "catching-up" &&
+        this.#assertion === sent
+      )
         this.#assertion = undefined;
       return answer;
     } catch (cause) {
       const code = (cause as { code?: unknown } | null)?.code;
-      if (typeof code === "string") this.#assertion = undefined;
+      if (typeof code === "string" && this.#assertion === sent) this.#assertion = undefined;
       if (
         !this.usePasskey ||
         unlock === "none" ||
@@ -748,6 +752,8 @@ export class SetupHandoverScreen extends LitElement {
       if (this.#modalOpen) this.requestUpdate();
       this.#modalOpen = false;
     }
+    // A dropped call leaves the answer for the next step.
+    if (signal?.aborted) throw new PasskeyNotUsed();
     return this.#step(send, "none", signal);
   }
   #valid(): boolean {
