@@ -532,6 +532,12 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   of Venue setup. Builds after A1654 slice 1b.
   [Design](superpowers/specs/2026-11-29-venue-settings-tabs-design.md)
 
+- **A1667. Departments and zones: notes under their row, no empty indent, drag to reorder (owner,
+  29 November 2026).** Notes sit under the name they concern with a link to the fix; a tree that
+  never collapses draws no gap (Periods and Floor plans too); clearer headings; the handle reorders
+  zones and moves them past a department's end into the next. Two slices for lane D.
+  [Design](superpowers/specs/2026-11-29-departments-and-zones-design.md)
+
 
 ### Service periods, opening hours and departments
 
