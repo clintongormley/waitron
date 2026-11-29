@@ -113,7 +113,7 @@ describe.each(["light", "dark"] as const)("till-pay-equipment a11y (%s theme)", 
     const { host } = await mount(theme, {
       open: true,
       readerReason: "Móvil 2 (Marc) se ha llevado Lector 2",
-      readerHint: "Elige el lector que tienes en la mano.",
+      readerHint: "Elige el lector que vas a usar.",
     });
     await expectNoA11yViolations(host);
   });

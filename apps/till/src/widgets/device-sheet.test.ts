@@ -140,6 +140,43 @@ describe("till-device-sheet", () => {
     }
   });
 
+  it("keeps a dialog's width, centred, from 800 px wide, and the full width on an upright phone", async () => {
+    film();
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    try {
+      for (const [width, height] of [
+        [1280, 800],
+        [844, 390],
+        [390, 844],
+      ] as const) {
+        await page.viewport(width, height);
+        const { el } = await mountSheet();
+        await open(el);
+        const panel = sheet(el).shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+        const probe = el.shadowRoot!.appendChild(document.createElement("div"));
+        probe.style.cssText = "position: absolute; inline-size: var(--wt-dialog-max-width)";
+        const cap = probe.getBoundingClientRect().width;
+        probe.remove();
+        const { left, right } = panel.getBoundingClientRect();
+        const clientWidth = document.documentElement.clientWidth;
+        if (width > 800) {
+          expect(right - left, `${width}x${height}`).toBeLessThanOrEqual(cap);
+          expect(right - left, `${width}x${height}`).toBeLessThan(clientWidth);
+          if (clientWidth > cap + 100)
+            expect(right - left, `${width}x${height}`).toBeGreaterThan(cap - 1);
+          expect(Math.abs(left - (clientWidth - right)), `${width}x${height}`).toBeLessThanOrEqual(
+            1,
+          );
+        } else {
+          expect([left, right], `${width}x${height}`).toEqual([0, clientWidth]);
+        }
+        cleanupWidgets();
+      }
+    } finally {
+      await page.viewport(viewport.width, viewport.height);
+    }
+  });
+
   it("announces opening and closing as its own event, keeping the inner menu's inside", async () => {
     const { el } = await mountSheet();
     const heard: string[] = [];
@@ -255,15 +292,15 @@ describe("till-device-sheet", () => {
     const { el } = await mountSheet({
       equipment: equipment(null),
       readerReason: "Reader 2 was taken by Phone 2 (Marc)",
-      readerHint: t("pay_equipment.choose_in_hand"),
+      readerHint: t("pay_equipment.choose_reader_in_use"),
     });
     const placeholder = box(el, "cardReaderId").placeholder;
     expect(placeholder).toBe(t("device_sheet.reader_placeholder"));
     expect(el.shadowRoot!.querySelector("[data-pay-reader-hint]")!.textContent!.trim()).toBe(
-      t("pay_equipment.choose_in_hand"),
+      t("pay_equipment.choose_reader_in_use"),
     );
     expect(placeholder.replace(/\.$/, "")).not.toBe(
-      t("pay_equipment.choose_in_hand").replace(/\.$/, ""),
+      t("pay_equipment.choose_reader_in_use").replace(/\.$/, ""),
     );
   });
 

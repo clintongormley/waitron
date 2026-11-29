@@ -638,8 +638,6 @@ export async function takeBillPaymentFromDialog(el: TillApp): Promise<void> {
  * answer it themselves. */
 export async function press(el: TillApp, selector: string): Promise<void> {
   if (selector === "[data-pay-confirm]") await answerOwnReceipt(el, "no", { ifUnanswered: true });
-  if (selector.startsWith('input[name="reader"]') && inDialog(el, selector) === null)
-    await press(el, "[data-quiet-pay-equipment]");
   const requested = inDialog(el, selector);
   const control =
     requested ??
@@ -648,7 +646,7 @@ export async function press(el: TillApp, selector: string): Promise<void> {
   await flush(el);
 }
 
-/** Pay's device button and sheet on a phone. */
+/** Pay's device button and sheet. */
 export const deviceSheet = (el: TillApp) =>
   inDialog(el, "till-device-sheet") as unknown as TillDeviceSheet | null;
 
@@ -660,7 +658,7 @@ export function deviceSheetOpen(el: TillApp): boolean {
   return trigger?.getAttribute("aria-expanded") === "true";
 }
 
-/** Opens Pay's device sheet on a phone with its button, as a waiter does, and returns it. */
+/** Opens Pay's device sheet with its button, as a waiter does, and returns it. */
 export async function openDeviceSheet(el: TillApp): Promise<TillDeviceSheet> {
   await dialog(el)!.updateComplete;
   const sheet = deviceSheet(el);

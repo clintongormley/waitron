@@ -218,12 +218,10 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
           expect(editBox.top).toBeLessThan(summary.bottom);
           expect(editBox.right).toBeLessThanOrEqual(breakdown.getBoundingClientRect().right);
           const icons = [
-            width <= 844
-              ? root
-                  .querySelector("till-device-sheet")!
-                  .shadowRoot!.querySelector("wt-row-actions")!
-                  .shadowRoot!.querySelector('[part="trigger"] wt-icon')!
-              : root.querySelector("[data-quiet-pay-equipment] wt-icon")!,
+            root
+              .querySelector("till-device-sheet")!
+              .shadowRoot!.querySelector("wt-row-actions")!
+              .shadowRoot!.querySelector('[part="trigger"] wt-icon')!,
             choices[0]!.shadowRoot!.querySelector("[part=check] wt-icon")!,
             root.querySelector("[data-quiet-pay-card]")!.shadowRoot!.querySelector("wt-icon") ??
               root.querySelector("[data-quiet-pay-card] wt-icon")!,
@@ -502,30 +500,6 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
     await pressed(el, 'input[name="method"][value="card"]');
     el.refusal = { code: "bill.tip_not_allowed", chargeable: "30.00" };
     await el.updateComplete;
-    await expectNoA11yViolations(host);
-  });
-
-  it("has no violations choosing a card reader", async () => {
-    const { el, host } = await mount({
-      way: "contribution",
-      cardReader: "stripe_terminal",
-      readers: [
-        {
-          printsOwnSlipAutomatically: false,
-          id: "r-1",
-          name: "Barra",
-          provider: "stripe_terminal",
-        },
-        {
-          printsOwnSlipAutomatically: false,
-          id: "r-2",
-          name: "Terraza",
-          provider: "stripe_terminal",
-        },
-      ],
-      defaultReaderId: "r-1",
-    });
-    await pressed(el, 'input[name="method"][value="card"]');
     await expectNoA11yViolations(host);
   });
 

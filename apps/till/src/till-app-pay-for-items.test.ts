@@ -7,6 +7,7 @@ import {
   dialog,
   flush,
   emit,
+  equipmentItem,
   equipmentWith,
   BAR_PRINTER,
   heldTable,
@@ -651,6 +652,13 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       activeReaders: readers.map((reader) => ({ ...reader, provider })),
       defaultReaderId: readers[0]!.id,
     }),
+    getDeviceEquipment: vi.fn().mockResolvedValue(
+      equipmentWith(
+        equipmentItem(readers[1]!.id, readers[1]!.name, {
+          provider: provider === "sumup_cloud" ? "sumup" : "stripe",
+        }),
+      ),
+    ),
   });
   /** The reader's answer for the new bill `wo-9`, with `wo-9`'s balance. */
   const onWo9 = (
@@ -676,7 +684,6 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
   async function confirmOnReader(el: TillApp): Promise<void> {
     await chooseItems(el, [4, 5]);
     await choosePayMethod(el, "card");
-    await press(el, `input[name="reader"][value="${readers[1]!.id}"]`);
     await takeBillPaymentFromDialog(el);
   }
 
@@ -698,7 +705,6 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     const billReads = vi.mocked(api.getPartyBills).mock.calls.length;
     const balanceReads = vi.mocked(api.getBillBalance).mock.calls.length;
     await choosePayMethod(el, "card");
-    await press(el, `input[name="reader"][value="${readers[1]!.id}"]`);
     await takeBillPaymentFromDialog(el);
     await flush(el);
 
@@ -757,7 +763,6 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     });
     await choosePrintedItems(el, [4, 5]);
     await choosePayMethod(el, "card");
-    await press(el, `input[name="reader"][value="${readers[1]!.id}"]`);
     await takeBillPaymentFromDialog(el);
     await flush(el, 6);
 
@@ -813,7 +818,6 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     });
     await choosePrintedItems(el, [4, 5]);
     await choosePayMethod(el, "card");
-    await press(el, `input[name="reader"][value="${readers[1]!.id}"]`);
     await takeBillPaymentFromDialog(el);
     await flush(el, 6);
 
@@ -861,7 +865,6 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     });
     await choosePrintedItems(el, chosen);
     await choosePayMethod(el, "card");
-    await press(el, `input[name="reader"][value="${readers[1]!.id}"]`);
     await takeBillPaymentFromDialog(el);
     await flush(el, 6);
     expect(tableOrder(el).orderId).toBe("wo-5");
@@ -927,6 +930,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         activeReaders: readers.map((reader) => ({ ...reader, provider: "stripe_terminal" })),
         defaultReaderId: readers[0]!.id,
       }),
+      getDeviceEquipment: withReader().getDeviceEquipment,
       getPartyBills: vi.fn(async () =>
         paid ? [creditedWo4, billOf({ workingOrderId: "wo-5", billNumber: 2 })] : [printedWo4],
       ),
@@ -953,7 +957,6 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(dialog(el)!.deferredOffered).toEqual({ state: "offered" });
     const balanceReads = vi.mocked(api.getBillBalance).mock.calls.length;
     await choosePayMethod(el, "card");
-    await press(el, `input[name="reader"][value="${readers[1]!.id}"]`);
     await takeBillPaymentFromDialog(el);
     await flush(el, 6);
 
@@ -1115,7 +1118,6 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     });
     await choosePrintedItems(el, [4, 5]);
     await choosePayMethod(el, "card");
-    await press(el, `input[name="reader"][value="${readers[1]!.id}"]`);
     await takeBillPaymentFromDialog(el);
     await press(el, "[data-pay-cancel-reader]");
     paid = true;
@@ -1210,7 +1212,6 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     const lineReads = vi.mocked(api.getTabLines).mock.calls.length;
     const balanceReads = vi.mocked(api.getBillBalance).mock.calls.length;
     await choosePayMethod(el, "card");
-    await press(el, `input[name="reader"][value="${readers[1]!.id}"]`);
     await takeBillPaymentFromDialog(el);
     await flush(el);
 

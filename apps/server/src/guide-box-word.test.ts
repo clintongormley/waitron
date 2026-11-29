@@ -35,6 +35,7 @@ const OTHER_EQUIPOS: Record<string, string[]> = {
     "en **Equipo**",
     "equipo que lleva otro dispositivo",
     "qué equipo estás escaneando",
+    "Cobrar abre **Equipo**",
   ],
 };
 

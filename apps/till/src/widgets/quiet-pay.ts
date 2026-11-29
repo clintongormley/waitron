@@ -10,13 +10,8 @@ import type { StringKey } from "../i18n/strings.js";
 import { BILL_PAY_WAYS, type PayChoice } from "../state/bill-payment.js";
 import { helpBadge } from "./help-badge.js";
 
-/** Every file that draws `pay-contactless` registers it, so none relies on another's import. */
-export const PAY_CONTACTLESS_ICON =
-  "M3.5 5a5.5 5.5 0 0 1 0 6l-1.2-.8a4 4 0 0 0 0-4.4l1.2-.8zm3-1.5a8.3 8.3 0 0 1 0 9l-1.2-.8a6.9 6.9 0 0 0 0-7.4l1.2-.8zM9.5 2a11 11 0 0 1 0 12l-1.2-.8a9.6 9.6 0 0 0 0-10.4L9.5 2z";
-
 registerIcons({
   "pay-card": "M2 3h12v10H2V3zm1.5 1.5v2h9v-2h-9zm0 3.5v3.5h9V8h-9z",
-  "pay-contactless": PAY_CONTACTLESS_ICON,
 });
 
 const [contribution, share, items, whole] = BILL_PAY_WAYS;
@@ -90,18 +85,6 @@ export const quietPayStyles = css`
 
   .quiet-pay-footer > wt-form-actions {
     padding-inline: var(--wt-space-4);
-  }
-
-  [data-quiet-pay-equipment] {
-    --wt-action-padding: 0;
-    --wt-action-text: var(--wt-color-primary-text);
-    inline-size: var(--wt-tap-min);
-    margin-inline-end: var(--wt-space-3);
-  }
-
-  [data-quiet-pay-equipment] wt-icon {
-    inline-size: calc(var(--wt-space-4) + var(--wt-space-1));
-    block-size: calc(var(--wt-space-4) + var(--wt-space-1));
   }
 
   [data-quiet-pay-card] wt-icon {
@@ -231,23 +214,6 @@ export function quietTenderActions(
           >`
     }</wt-foot-button-bar
   >`;
-}
-
-export function quietEquipmentButton(
-  expanded: boolean,
-  busy: boolean,
-  toggle: () => void,
-): TemplateResult {
-  return html`<wt-button
-    data-quiet-pay-equipment
-    slot="action"
-    variant="secondary"
-    aria-label=${t("pay_equipment.heading")}
-    aria-expanded=${expanded}
-    .disabled=${busy}
-    @click=${toggle}
-    ><wt-icon name="pay-contactless" size="md"></wt-icon
-  ></wt-button>`;
 }
 
 export function quietWays(

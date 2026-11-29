@@ -358,7 +358,8 @@ Remaining Stripe qualification and maintenance.
   can be stopped from Pay. The original payment confirms whether the guest was charged.
   A796 (#1921) carries the phone's last-chosen reader and receipt printer, folded away on a
   presented bill and wherever Pay shows its full form or confirmation instead of its quick opening
-  view; the folded row has a scan button. On a phone's Pay, the device sheet keeps the camera scanning and lists each
+  view; the folded row has a scan button. On Pay's full-screen view (a table's, or the Counter's
+  Pay panel), on a phone or a till, the device sheet keeps the camera scanning and lists each
   device the payment uses. Background NFC pick-up updates the open form. Tap-to-Pay and the
   physical box-address checks above remain open.
   [A796 design](../superpowers/specs/2026-10-19-a796-handheld-payments-design.md).

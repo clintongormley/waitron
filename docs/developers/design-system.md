@@ -989,14 +989,16 @@ for `choose-invoice` and `receipt-instead` act on the Counter screen and an issu
 element is hidden, not removed, while Pay is busy, while it reads the choice again after an
 invoice change, and after that read fails, so focus can come back to it.
 
-On a phone's Pay, put `till-device-sheet` (`apps/till/src/widgets/device-sheet.ts`) in the top
+On Pay's full-screen view (a table's, or the Counter's Pay panel), on a phone or a till, put
+`till-device-sheet` (`apps/till/src/widgets/device-sheet.ts`) in the top
 bar's `action` slot to choose the reader and printers. Its button opens a bottom sheet with the
 camera on, which keeps scanning device stickers, and one boxed dropdown per device the payment uses:
 the card reader only with `integrated-card-payment`, the drawer only with `open-cash-drawer`, the
 receipt and slip printers only with `print-receipt`. A row with nothing listed still shows while it
 holds a refusal, and the card reader's while a practice payment fixes it.
+From 800 px wide the sheet keeps a dialog's width (`--wt-dialog-max-width`), centred.
 It only shows and asks; the app sends every pick. Set `disabled` while money is moving, which also
-closes an open sheet, and `badge` when the receipt cannot print now. Other screens that choose a
+closes an open sheet, and `badge` when the receipt cannot print now. Other Pay views that choose a
 device still use the folded row, `till-pay-equipment`.
 
 Place your `wt-button` actions in `wt-foot-button-bar`. It stacks them by default. Use `layout="row"`
@@ -4197,7 +4199,8 @@ choices on a sheet, such as the till's device sheet. It is `--wt-field-height` (
 `--wt-field-line-width` border of `--wt-color-border` on every side, `--wt-radius-md` corners and
 `--wt-color-surface` behind it. The label floats over the value in muted `--wt-font-size-sm`, the
 value is `--wt-font-size-lg` at `--wt-font-weight-medium`, and the `chevron-down` sits at the
-trailing end; an empty boxed field rests its label in the middle, as the filled one does.
+trailing end, centred in the box's height; an empty boxed field rests its label in the middle, as
+the filled one does.
 `highlight` draws a `--wt-field-line-width-active` border of `--wt-color-primary` on
 `--wt-color-surface-lifted`, to mark a choice that has just changed. Focus, and an open list
 without a search box, draw that same thicker border in `--wt-color-primary`; an invalid field draws

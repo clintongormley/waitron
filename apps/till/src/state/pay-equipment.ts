@@ -155,8 +155,8 @@ export function readyPayReader(
   return reader.kind === "ready" ? reader : null;
 }
 
-/** Whether a handheld holds a payment for its equipment: a change is out, or a card on the reader
- * has no ready reader. */
+/** Whether a payment waits for its equipment: a change is out, or a card on the reader has no ready
+ * reader. */
 export function heldForEquipment(
   card: boolean,
   state: {
@@ -180,8 +180,8 @@ export function payRowWantsOpen(
   return rowStartsOpen(payReaderOf(equipment), printer);
 }
 
-/** The reader a phone's first payment picks up by itself (design default 18): the one reader its
- * equipment offers, free, to a phone that has had no reader in this page and has none now; else
+/** The reader a device's first payment picks up by itself (design default 18): the one reader its
+ * equipment offers, free, to a device that has had no reader in this page and has none now; else
  * null. */
 export function autoPickReader(
   equipment: DeviceEquipment | null,
@@ -212,7 +212,7 @@ export function takenFrom(before: DeviceEquipment | null, after: DeviceEquipment
   return null;
 }
 
-/** Why the phone no longer has the reader its previous read resolved to: another device carries
+/** Why the device no longer has the reader its previous read resolved to: another device carries
  * it, or it is offered no longer at all. */
 export type ReaderLoss = { kind: "taken"; text: string } | { kind: "gone"; name: string };
 
@@ -242,7 +242,7 @@ export function readerReasonOf(
     return { line: t("equipment.switched_off").replace("{item}", () => reader.name), hint: null };
   if (reader.kind === "ready" || loss === null) return null;
   return loss.kind === "taken"
-    ? { line: loss.text, hint: t("pay_equipment.choose_in_hand") }
+    ? { line: loss.text, hint: t("pay_equipment.choose_reader_in_use") }
     : { line: t("pay_equipment.reader_gone").replace("{item}", () => loss.name), hint: null };
 }
 

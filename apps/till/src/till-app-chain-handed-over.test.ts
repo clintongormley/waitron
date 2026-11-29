@@ -16,6 +16,8 @@ import {
   inDialog,
   choosePayMethod,
   takeBillPaymentFromDialog,
+  equipmentItem,
+  equipmentWith,
 } from "../test/bill-pay-app.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
@@ -244,6 +246,11 @@ it.each(["en-GB", "es-ES"])(
         activeReaders: [{ ...reader, provider: "stripe_terminal" }],
         defaultReaderId: reader.id,
       }),
+      getDeviceEquipment: vi
+        .fn()
+        .mockResolvedValue(
+          equipmentWith(equipmentItem(reader.id, reader.name, { provider: "stripe" })),
+        ),
       previewBillPayment: vi.fn().mockResolvedValue({
         kind: "allocated",
         applied: "40.00",

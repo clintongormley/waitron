@@ -541,11 +541,16 @@ describe("readerReasonOf: the line above the open row", () => {
   const gone: ReaderLoss = { kind: "gone", name: "Lector 2" };
   const none: PayReader = { kind: "none" };
 
-  it("a reader taken says who took it, and to choose the reader in hand", () => {
+  it("a reader taken says who took it, and to choose the reader in use", () => {
     expect(readerReasonOf(none, taken)).toEqual({
       line: "Móvil 2 (Marc) took Lector 2",
-      hint: t("pay_equipment.choose_in_hand"),
+      hint: t("pay_equipment.choose_reader_in_use"),
     });
+  });
+
+  it("asks for the reader in use in words true on a phone and a till", () => {
+    expect(t("pay_equipment.choose_reader_in_use", "en")).toBe("Choose the reader you are using.");
+    expect(t("pay_equipment.choose_reader_in_use", "es")).toBe("Elige el lector que vas a usar.");
   });
 
   it("a reader gone says it is no longer available", () => {
