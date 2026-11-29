@@ -25,6 +25,7 @@ import {
 } from "@waitron/shared";
 import { eq, and, inArray, sql } from "drizzle-orm";
 import type { OrderEditAuthority } from "./bill-editing.js";
+import type { CustomOrderLine } from "./custom-item.js";
 import { initiatedAt } from "./kitchen-phase.js";
 import { firedQuantity } from "./kitchen-ticket-state.js";
 import type { LateSendConfirmation } from "./late-send.js";
@@ -180,7 +181,7 @@ export interface LineIntent {
   options: { set: unknown } | null;
   extras: { set: unknown } | null;
 }
-export type RequestedLine = Parameters<typeof priceOrderLines>[3][number];
+export type RequestedLine = Exclude<Parameters<typeof priceOrderLines>[3][number], CustomOrderLine>;
 /**
  * An OPEN order, else `working_order.not_open`, whose revision is `revision`, else
  * `working_order.out_of_date`.

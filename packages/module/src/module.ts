@@ -736,6 +736,8 @@ export interface PrintedDepartmentReceipt {
 export interface LineContextInput {
   workingOrderLineId: string;
   menuItemId: string;
+  /** A custom item's line, which names no menu item (`menuItemId` is empty): no context columns. */
+  custom?: true;
   /** A set-menu dish and its extras use the full-menu version that supplied the tapped offer. */
   setMenuOffer?: { offer: ZoneMenuOffer; versionId: string };
   /**

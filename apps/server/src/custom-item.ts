@@ -1,0 +1,335 @@
+import type { ClosedZoneConfirmation } from "@waitron/module";
+import { inArray } from "drizzle-orm";
+import { kitchenStations, newId, recordActivity, type Transaction } from "@waitron/db";
+import { holds, readPersonAuthority } from "@waitron/identity";
+import {
+  classifyLine,
+  customItemProduct,
+  grossBasketWithOptions,
+  loadClassification,
+  readInvoiceLocales,
+} from "@waitron/menu";
+import {
+  AppError,
+  addDecimal,
+  centsToDecimal,
+  decimal,
+  decimalToCents,
+  isUuid,
+  stringToThousandths,
+  type Dining,
+} from "@waitron/shared";
+import { invalid, MONEY } from "./bill-allocation.js";
+import { VENUE_SERVICE } from "./modules.js";
+import { screenNote, type priceOrderLines } from "./working-order-pricing.js";
+import "./errors.js";
+
+/** A line for an item not on the menu: the till's typed name, VAT-inclusive price and, taken
+ * away, VAT rate in basis points. `makeAt` absent or null sends it nowhere. */
+export interface CustomOrderLine {
+  custom: { name: string; unitPriceGross: string; takeawayRateBp: number | null };
+  quantity: string;
+  makeAt?: string | null;
+  note?: string;
+}
+
+/** Answers the approver's person id, or null when the operator holds `order.custom_item`. */
+export interface CustomItemConfirmation {
+  confirm(tx: Transaction): Promise<string | null>;
+}
+
+/** What lets {@link priceOrderLines} take a new custom line: the order's own way of selling. */
+export interface CustomItems {
+  dining: Dining;
+  confirmation: CustomItemConfirmation;
+}
+
+/** The custom lines a basket added, by their first portion's id, for the activity log. */
+export interface CustomLinesAdded {
+  authorizedBy: string | null;
+  lines: { lineId: string; unitPriceGross: string }[];
+}
+
+type Priced = Awaited<ReturnType<typeof priceOrderLines>>;
+
+const NAME_LIMIT = 60;
+// Line breaks and other control characters would reach kitchen and receipt printers.
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+const WHOLE_QUANTITY = /^[1-9]\d{0,5}(?:\.0{1,3})?$/;
+const REFUSED_ON_CUSTOM = [
+  "menuItemId",
+  "productId",
+  "extras",
+  "options",
+  "courseId",
+  "variantId",
+  "menuVersionId",
+  "frozenOptions",
+  "frozenExtras",
+];
+
+/** The operator's own permission; Task 5's approver PIN is not accepted here. */
+export function operatorCustomItemConfirmation(personId: string): CustomItemConfirmation {
+  return {
+    async confirm(tx) {
+      if (holds(await readPersonAuthority(tx, personId), "order.custom_item")) return null;
+      throw new AppError("authorization.not_permitted", { permission: "order.custom_item" });
+    },
+  };
+}
+
+function isCustomLine(line: object): boolean {
+  return Object.hasOwn(line, "custom");
+}
+
+interface ScreenedLine {
+  name: string;
+  cents: number;
+  quantity: string;
+  makeAt: string | null;
+  note: string | null;
+  takeawayRateBp: number | null;
+}
+
+function screenCustomLine(line: Record<string | symbol, unknown>, dining: Dining): ScreenedLine {
+  if (REFUSED_ON_CUSTOM.some((key) => Object.hasOwn(line, key))) throw invalid("lines");
+  // A symbol here is a set-menu folder's mark, which a custom line cannot carry.
+  if (Object.getOwnPropertySymbols(line).length > 0) throw invalid("lines");
+  const custom = line.custom;
+  if (typeof custom !== "object" || custom === null || Array.isArray(custom))
+    throw invalid("lines");
+  const { name, unitPriceGross, takeawayRateBp } = custom as Record<string, unknown>;
+  if (typeof name !== "string" || CONTROL.test(name)) throw invalid("name");
+  const collapsed = name.replace(/ {2,}/g, " ").trim();
+  if (collapsed.length === 0 || [...collapsed].length > NAME_LIMIT) throw invalid("name");
+  if (typeof unitPriceGross !== "string" || !MONEY.test(unitPriceGross)) {
+    throw invalid("unitPriceGross");
+  }
+  const cents = decimalToCents(decimal(unitPriceGross));
+  if (cents <= 0) throw invalid("unitPriceGross");
+  if (typeof line.quantity !== "string" || !WHOLE_QUANTITY.test(line.quantity)) {
+    throw invalid("quantity");
+  }
+  const makeAt = line.makeAt ?? null;
+  if (makeAt !== null && (typeof makeAt !== "string" || !isUuid(makeAt))) throw invalid("makeAt");
+  const rateWanted = dining === "takeaway";
+  if (
+    rateWanted
+      ? typeof takeawayRateBp !== "number" || !Number.isInteger(takeawayRateBp)
+      : takeawayRateBp !== null
+  )
+    throw invalid("takeawayRateBp");
+  return {
+    name: collapsed,
+    cents,
+    quantity: String(stringToThousandths(line.quantity) / 1000),
+    makeAt: makeAt === null ? null : makeAt.toLowerCase(),
+    note: screenNote(line.note),
+    takeawayRateBp: takeawayRateBp as number | null,
+  };
+}
+
+/**
+ * Prices a basket holding custom lines: the menu lines through `priceMenu`, each custom line on the
+ * hidden product of its rate, merged back in the order the till sent them. Answers undefined for a
+ * basket with no custom line. Without `customItems`, a custom line is refused `{ field: "lines" }`.
+ */
+export async function priceCustomBasket<L extends object>(
+  tx: Transaction,
+  basket: readonly (L | CustomOrderLine)[],
+  customItems: CustomItems | undefined,
+  zone: {
+    workingOrderId: string;
+    zoneId?: string;
+    at: Date;
+    periodCheck: "added" | "quote" | "none";
+    zoneConfirmation?: ClosedZoneConfirmation;
+  },
+  priceMenu: (menuLines: L[]) => Promise<Priced>,
+): Promise<Priced | undefined> {
+  if (!basket.some(isCustomLine)) return undefined;
+  if (customItems === undefined) throw invalid("lines");
+  const screened = basket.map((line) =>
+    isCustomLine(line)
+      ? screenCustomLine(line as unknown as Record<string | symbol, unknown>, customItems.dining)
+      : undefined,
+  );
+  const named = [
+    ...new Set(screened.flatMap((line) => (line?.makeAt == null ? [] : [line.makeAt]))),
+  ];
+  if (named.length > 0) {
+    // Any station that exists is kept, active or not: an inactive one routes the line normally.
+    const found = await tx
+      .select({ id: kitchenStations.id })
+      .from(kitchenStations)
+      .where(inArray(kitchenStations.id, named));
+    if (found.length < named.length) throw invalid("makeAt");
+  }
+  const authorizedBy = await customItems.confirmation.confirm(tx);
+  const productOf = new Map<number | null, string>();
+  for (const line of screened) {
+    if (line === undefined || productOf.has(line.takeawayRateBp)) continue;
+    productOf.set(line.takeawayRateBp, await customItemProduct(tx, line.takeawayRateBp));
+  }
+  const menuLines = basket.filter((line): line is L => !isCustomLine(line));
+  if (menuLines.length === 0 && zone.periodCheck === "added") {
+    if (zone.zoneId === undefined)
+      throw new AppError("order.service_context_missing", { workingOrderId: zone.workingOrderId });
+    const context = await VENUE_SERVICE.resolveZoneContext(tx, zone.zoneId);
+    await VENUE_SERVICE.assertZoneTakesNewOrders(
+      tx,
+      context.zoneId,
+      zone.at,
+      zone.zoneConfirmation,
+    );
+  }
+  const menu = await priceMenu(menuLines);
+  const customs = screened.flatMap((line) => (line === undefined ? [] : [line]));
+  const invoiceLocales = await readInvoiceLocales(tx);
+  const classification = await loadClassification(tx, [...new Set(productOf.values())]);
+  const gross = grossBasketWithOptions(
+    customs.map((line) => ({
+      product: {
+        name: line.name,
+        descriptions: Object.fromEntries(invoiceLocales.map((locale) => [locale, line.name])),
+        unit: { staffName: "", staffAbbreviation: "", name: {}, precision: 0, abbreviation: {} },
+        unitPrice: centsToDecimal(line.cents),
+        vatRates: [],
+        category: null,
+      },
+      quantity: line.quantity,
+      options: [],
+    })),
+  ).lines.map((line) => ({ ...line, unitName: null, unitPrecision: 0 }));
+  const parts = customs.map((line, index) => {
+    const id = newId();
+    const productId = productOf.get(line.takeawayRateBp)!;
+    const lineClassification = classifyLine(classification, productId);
+    return {
+      gross: gross[index]!,
+      row: {
+        id,
+        workingOrderId: zone.workingOrderId,
+        lineNo: 0,
+        parentLineId: null,
+        productId,
+        name: line.name,
+        descriptions: gross[index]!.descriptions,
+        optionSnapshots: [],
+        unitName: null,
+        unitPrecision: 0,
+        countAsPortions: true,
+        quantity: stringToThousandths(line.quantity),
+        unitPriceGross: line.cents,
+        aLaCarteUnitPrice: line.cents,
+        countsAsCourseId: null,
+        lineTotal: decimalToCents(gross[index]!.lineGross),
+        category: null,
+        courseId: null,
+        note: line.note,
+        makeAtStationId: line.makeAt,
+        extraListId: null,
+        variantName: null,
+        variantDescriptions: null,
+        variantKitchenName: null,
+        kitchenName: null,
+        classification: lineClassification,
+      },
+      identity: { id, productId, classification: lineClassification, listUnitGross: null },
+      context: { workingOrderLineId: id, menuItemId: "", custom: true as const },
+    };
+  });
+  return {
+    ...mergeInBasketOrder(basket.map(isCustomLine), menu, parts),
+    custom: {
+      authorizedBy,
+      lines: parts.map(({ row }) => ({
+        lineId: row.id,
+        unitPriceGross: centsToDecimal(row.unitPriceGross),
+      })),
+    },
+  };
+}
+
+type Part = {
+  gross: Priced["gross"]["lines"][number];
+  row: Priced["lineRows"][number];
+  identity: Priced["identities"][number];
+  context: Priced["lineContexts"][number];
+};
+
+/** The menu lines' rows, each dish with its extras, and the custom rows, in `custom`'s order,
+ * numbered from 1. */
+function mergeInBasketOrder(
+  custom: readonly boolean[],
+  menu: Priced,
+  parts: readonly Part[],
+): Omit<Priced, "custom"> {
+  const dishes: number[][] = [];
+  menu.lineRows.forEach((row, index) => {
+    if (row.parentLineId == null) dishes.push([index]);
+    else dishes.at(-1)!.push(index);
+  });
+  const merged: (Part & { portionable: boolean; menuLineNo?: number })[] = [];
+  let nextDish = 0;
+  let nextPart = 0;
+  for (const isCustom of custom) {
+    if (isCustom) {
+      merged.push({ ...parts[nextPart++]!, portionable: true });
+      continue;
+    }
+    for (const index of dishes[nextDish++]!) {
+      merged.push({
+        gross: menu.gross.lines[index]!,
+        row: menu.lineRows[index]!,
+        identity: menu.identities[index]!,
+        context: menu.lineContexts[index]!,
+        portionable: menu.portionable[index]!,
+        menuLineNo: menu.gross.lines[index]!.lineNo,
+      });
+    }
+  }
+  const renumbered = new Map(
+    merged.flatMap((part, index) =>
+      part.menuLineNo === undefined ? [] : [[part.menuLineNo, index + 1] as const],
+    ),
+  );
+  const lines = merged.map(({ gross }, index) => ({
+    ...gross,
+    lineNo: index + 1,
+    parentLineNo: gross.parentLineNo == null ? null : renumbered.get(gross.parentLineNo)!,
+  }));
+  return {
+    lineRows: merged.map(({ row }, index) => ({ ...row, lineNo: index + 1 })),
+    portionable: merged.map(({ portionable }) => portionable),
+    gross: {
+      lines,
+      total: parts.reduce(
+        (total, part) => addDecimal(total, part.gross.lineGross),
+        menu.gross.total,
+      ),
+    },
+    identities: merged.map(({ identity }) => identity),
+    lineContexts: merged.map(({ context }) => context),
+    offers: menu.offers,
+    setMenuLinks: menu.setMenuLinks,
+  };
+}
+
+/** One activity entry per custom line, the operator as its person; never the typed name. */
+export async function recordCustomLinesAdded(
+  tx: Transaction,
+  workingOrderId: string,
+  operatorId: string | null,
+  added: CustomLinesAdded | undefined,
+): Promise<void> {
+  for (const line of added?.lines ?? []) {
+    await recordActivity(tx, {
+      kind: "order.custom_item_added",
+      subjectId: workingOrderId,
+      personId: operatorId,
+      data: { ...line, authorizedBy: added!.authorizedBy },
+    });
+  }
+}

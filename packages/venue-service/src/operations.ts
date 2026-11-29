@@ -1446,7 +1446,8 @@ export async function lineContextColumns(
     return versionId;
   };
   return new Map(
-    lines.map((line) => {
+    lines.flatMap((line) => {
+      if (line.custom === true) return [];
       const offer = offerOf(line);
       if (offer === undefined) {
         throw new AppError("service_zone.offer_not_allowed", {
@@ -1457,28 +1458,31 @@ export async function lineContextColumns(
       const unitId = line.unit?.id ?? offer.unit.id;
       const sold = offer.variants.find((variant) => variant.id === line.variantId) ?? offer;
       return [
-        line.workingOrderLineId,
-        {
-          menuItemId: offer.id,
-          menuId: offer.menuId,
-          menuVersionId: line.setMenuOffer?.versionId ?? versionOf(offer.menuId),
-          menuName: offer.menuName,
-          offerDepartmentId: context.departmentId,
-          departmentName: department.name,
-          offerCategoryName: sold.category ?? "Uncategorised",
-          unitId,
-          offerUnitName: line.unit?.name ?? offer.unit.name,
-          offerUnitPrecision: line.unit?.precision ?? offer.unit.precision,
-          soldInEach: isEachUnit({
-            id: unitId,
-            seedKey: seedKeyById.get(unitId) ?? null,
-          }),
-          hardwareUnit: line.unit === undefined ? offer.unit.hardwareUnit : line.unit.hardwareUnit,
-          latePeriodId: line.late?.periodId ?? null,
-          lateStationId: line.late?.stationId ?? null,
-          latePeriodName: line.late?.periodName ?? null,
-          lateConfirmedBy: line.late?.confirmedBy ?? null,
-        },
+        [
+          line.workingOrderLineId,
+          {
+            menuItemId: offer.id,
+            menuId: offer.menuId,
+            menuVersionId: line.setMenuOffer?.versionId ?? versionOf(offer.menuId),
+            menuName: offer.menuName,
+            offerDepartmentId: context.departmentId,
+            departmentName: department.name,
+            offerCategoryName: sold.category ?? "Uncategorised",
+            unitId,
+            offerUnitName: line.unit?.name ?? offer.unit.name,
+            offerUnitPrecision: line.unit?.precision ?? offer.unit.precision,
+            soldInEach: isEachUnit({
+              id: unitId,
+              seedKey: seedKeyById.get(unitId) ?? null,
+            }),
+            hardwareUnit:
+              line.unit === undefined ? offer.unit.hardwareUnit : line.unit.hardwareUnit,
+            latePeriodId: line.late?.periodId ?? null,
+            lateStationId: line.late?.stationId ?? null,
+            latePeriodName: line.late?.periodName ?? null,
+            lateConfirmedBy: line.late?.confirmedBy ?? null,
+          },
+        ] as const,
       ];
     }),
   );

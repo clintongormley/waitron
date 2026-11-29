@@ -1,6 +1,6 @@
 import type { ClosedZoneConfirmation } from "@waitron/module";
 import "./errors.js";
-import { workingOrderLines, newId, products, type Transaction, kitchenStations } from "@waitron/db";
+import { workingOrderLines, newId, type Transaction, kitchenStations } from "@waitron/db";
 import {
   type ResolvedExtraList,
   readProductModifiers,
@@ -43,7 +43,8 @@ import {
 } from "@waitron/shared";
 import { setMenuALaCartePrices } from "@waitron/orders-sales/a-la-carte-price.js";
 import { lastOrderDishes, offeredKey, type LastOrdersDecision } from "@waitron/venue-service";
-import { and, inArray, eq, sql } from "drizzle-orm";
+import { and, inArray, eq } from "drizzle-orm";
+import { countsAsCourses } from "./counts-as-courses.js";
 import { requireCourse, requireLiveCourse } from "./kitchen.js";
 import type { LateSendConfirmation } from "./late-send.js";
 import {
@@ -76,6 +77,12 @@ import {
   lateDishesQuestion,
 } from "./working-order-late-send.js";
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
+import {
+  type CustomItems,
+  type CustomLinesAdded,
+  type CustomOrderLine,
+  priceCustomBasket,
+} from "./custom-item.js";
 
 export type WorkingOrderLineInsert = typeof workingOrderLines.$inferInsert;
 /**
@@ -263,6 +270,24 @@ export const FROZEN_OPTIONS = Symbol("frozenOptions");
 export const FROZEN_EXTRAS = Symbol("frozenExtras");
 export const STORED_SET_MENU_OFFER = Symbol("storedSetMenuOffer");
 type StoredSetMenuOffer = NonNullable<ReturnType<SetMenuOfferLookup["offerFor"]>>;
+// `courseId` absent or null = the offer's default course; a string is an override.
+// An ACTIVE options list must be answered even when `options` is absent.
+type RequestedLine = {
+  menuItemId: string;
+  quantity: string;
+  courseId?: string | null;
+  extras?: ExtraSelection[];
+  options?: OptionSelection[];
+  [SET_MENU_DRAFT_LINE]?: SetMenuDraftLine;
+  [STORED_SET_MENU_OFFER]?: StoredSetMenuOffer;
+  [FROZEN_OPTIONS]?: OptionSnapshot[];
+  [FROZEN_EXTRAS]?: ExtraChild[];
+  [ADDED_EXTRAS_ONLY]?: true;
+  [ON_SENT_DISH]?: { stationId: string | null };
+  [STORED_DEPARTMENT]?: string;
+  [STORED_RISE]?: true;
+} & LineExtras &
+  RetainedCourseLine;
 /**
  * Return insertable snapshots and their gross lines together. The gross lines total but carry no
  * rates, so they cannot be rated: an order is filed from its stored lines, rated at issue.
@@ -271,24 +296,7 @@ export async function priceOrderLines(
   tx: Transaction,
   cfg: TradingContext,
   workingOrderId: string,
-  // `courseId` absent or null = the offer's default course; a string is an override.
-  // An ACTIVE options list must be answered even when `options` is absent.
-  requestedLines: ({
-    menuItemId: string;
-    quantity: string;
-    courseId?: string | null;
-    extras?: ExtraSelection[];
-    options?: OptionSelection[];
-    [SET_MENU_DRAFT_LINE]?: SetMenuDraftLine;
-    [STORED_SET_MENU_OFFER]?: StoredSetMenuOffer;
-    [FROZEN_OPTIONS]?: OptionSnapshot[];
-    [FROZEN_EXTRAS]?: ExtraChild[];
-    [ADDED_EXTRAS_ONLY]?: true;
-    [ON_SENT_DISH]?: { stationId: string | null };
-    [STORED_DEPARTMENT]?: string;
-    [STORED_RISE]?: true;
-  } & LineExtras &
-    RetainedCourseLine)[],
+  basket: (RequestedLine | CustomOrderLine)[],
   zoneId?: string,
   /** The zone's offers, when the caller has already read them with {@link readBasketOffers}. */
   snapshot?: ZoneOffers,
@@ -298,6 +306,7 @@ export async function priceOrderLines(
   unwrittenBill?: Parameters<typeof refuseUnlessSetMenuBill>[2],
   routing = routingOnce(tx, new Date()),
   zoneConfirmation?: ClosedZoneConfirmation,
+  customItems?: CustomItems,
 ): Promise<{
   lineRows: WorkingOrderLineInsert[];
   /** Aligned with `lineRows`: a dish sold in whole portions, which may be split one per dish. */
@@ -310,9 +319,29 @@ export async function priceOrderLines(
   offers: ZoneOffers;
   /** For `linkSetMenusFor`, once the rows are written. */
   setMenuLinks: SetMenuLinks;
+  custom?: CustomLinesAdded;
 }> {
   // Pricing and linking share one clock reading, so the menus that sold a dish are the ones it links.
   const { at } = routing;
+  const zone = { workingOrderId, zoneId, at, periodCheck, zoneConfirmation };
+  const withCustom = await priceCustomBasket(tx, basket, customItems, zone, (menu) =>
+    priceOrderLines(
+      tx,
+      cfg,
+      workingOrderId,
+      menu,
+      zoneId,
+      snapshot,
+      invalidMakeAt,
+      periodCheck,
+      lateSend,
+      unwrittenBill,
+      routing,
+      zoneConfirmation,
+    ),
+  );
+  if (withCustom !== undefined) return withCustom;
+  const requestedLines = basket as RequestedLine[];
   if (requestedLines.length === 0) {
     return {
       setMenuLinks: { zoneId, selling: at, dishes: [] },
@@ -931,34 +960,6 @@ export async function priceOrderLines(
   }));
   const portionable = lineMeta.map((meta) => meta.kind === "parent" && meta.portionable);
   return { lineRows, portionable, gross, identities, lineContexts, offers, setMenuLinks };
-}
-/**
- * Each line's product course, a variant's own else its dish's: never the line's `courseId`, which is
- * the waiter's choice, nor a set-menu copy's course.
- */
-async function countsAsCourses(
-  tx: Transaction,
-  lines: readonly { offer: { productId: string }; variantId?: string | null }[],
-): Promise<(string | null)[]> {
-  const ids = [
-    ...new Set(
-      lines.flatMap(({ offer, variantId }) =>
-        variantId == null ? [offer.productId] : [offer.productId, variantId],
-      ),
-    ),
-  ];
-  const rows =
-    ids.length === 0
-      ? []
-      : await tx
-          .select({ id: products.id, courseId: products.courseId })
-          .from(products)
-          .where(inArray(products.id, sql`(select value from json_each(${JSON.stringify(ids)}))`));
-  const course = new Map(rows.map(({ id, courseId }) => [id, courseId]));
-  return lines.map(
-    ({ offer, variantId }) =>
-      (variantId == null ? null : course.get(variantId)) ?? course.get(offer.productId) ?? null,
-  );
 }
 
 /**

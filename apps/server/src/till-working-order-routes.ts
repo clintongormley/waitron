@@ -6,6 +6,7 @@ import type { ExtraSelection, OptionSelection } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
+import { operatorCustomItemConfirmation } from "./custom-item.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { parseLateSend, withLateSendCheck } from "./late-send.js";
 import { sendingCfg } from "./made-here.js";
@@ -98,6 +99,7 @@ export function mountTillWorkingOrderRoutes(
             zoneConfirmation: parseClosedZoneConfirmation(body.closedZoneId, personId),
             lateSend: late,
             dining,
+            customItemConfirmation: operatorCustomItemConfirmation(personId),
           },
           deps.attendance === undefined
             ? undefined

@@ -161,6 +161,14 @@ export interface ActivityKindData {
   };
   /** Who kept as a tip what a bill was paid over its total: the whole amount, and
    * how much each bill payment moved from its applied money to its tip. */
+  /** A line for an item not on the menu, by its first portion's id, its VAT-inclusive unit price
+   * and who approved it (null: the person adding it held the permission). Never its typed name,
+   * which staff may write a guest's name into. */
+  readonly "order.custom_item_added": {
+    readonly lineId: string;
+    readonly unitPriceGross: string;
+    readonly authorizedBy: string | null;
+  };
   readonly "bill.overpaid_kept_as_tip": {
     readonly amount: string;
     readonly payments: readonly { readonly billPaymentId: string; readonly amount: string }[];
@@ -212,6 +220,7 @@ export const ACTIVITY_KINDS = {
   "accountant_export.downloaded": { subject: "report" },
   "tax_office.month_requested": { subject: "report" },
   "bill.overpaid_kept_as_tip": { subject: "working_order" },
+  "order.custom_item_added": { subject: "working_order" },
   "discount.written_as_it_stood": { subject: "working_order" },
 } as const satisfies Record<ActivityKind, ActivityKindRule>;
 export type ActivitySubjectKind = (typeof ACTIVITY_KINDS)[ActivityKind]["subject"];

@@ -28,6 +28,11 @@ import {
 } from "@waitron/shared";
 import { eq, and, sql } from "drizzle-orm";
 import { assertLinesKeptExcess, readBillExcess } from "./bill-payment-rows.js";
+import {
+  type CustomItemConfirmation,
+  type CustomOrderLine,
+  recordCustomLinesAdded,
+} from "./custom-item.js";
 import { checkedInvoiceRecipient, selectOrderInvoice } from "./invoice-selection.js";
 import type { LateSendConfirmation } from "./late-send.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -73,13 +78,18 @@ import {
 export interface ParkOrderRequest {
   id: string;
   kitchenNote?: string | null;
-  lines: ({
-    menuItemId: string;
-    quantity: string;
-    extras?: ExtraSelection[];
-    options?: OptionSelection[];
-    [SET_MENU_DRAFT_LINE]?: SetMenuDraftLine;
-  } & LineExtras)[];
+  lines: (
+    | ({
+        menuItemId: string;
+        quantity: string;
+        extras?: ExtraSelection[];
+        options?: OptionSelection[];
+        [SET_MENU_DRAFT_LINE]?: SetMenuDraftLine;
+      } & LineExtras)
+    | CustomOrderLine
+  )[];
+  /** Lets the lines hold new custom items; absent, a custom line is refused. */
+  customItemConfirmation?: CustomItemConfirmation;
   zoneId?: string;
   label?: string;
   operatorId?: string;
@@ -103,13 +113,7 @@ export async function createOpenOrder(
   tx: Transaction,
   cfg: OriginConfig,
   id: string,
-  lines: ({
-    menuItemId: string;
-    quantity: string;
-    extras?: ExtraSelection[];
-    options?: OptionSelection[];
-    [SET_MENU_DRAFT_LINE]?: SetMenuDraftLine;
-  } & LineExtras)[],
+  lines: ParkOrderRequest["lines"],
   label: string | null,
   // `creditedTo` is the operator creating the order, whose sale its lines count as.
   placement: {
@@ -129,6 +133,7 @@ export async function createOpenOrder(
     dining?: Dining;
     /** The way of the existing order this one takes dishes from, whatever its department says. */
     keepDining?: Dining;
+    customItemConfirmation?: CustomItemConfirmation;
     invoiceChoice?: {
       invoiceType: unknown;
       recipient: unknown;
@@ -211,7 +216,9 @@ export async function createOpenOrder(
     copiedDining ??
     placement.keepDining ??
     (await VENUE_SERVICE.resolveOrderDining(tx, effectiveZoneId, placement.dining));
-  const unwrittenBill = lines.some((line) => line[SET_MENU_DRAFT_LINE] !== undefined)
+  const unwrittenBill = lines.some(
+    (line) => SET_MENU_DRAFT_LINE in line && line[SET_MENU_DRAFT_LINE] !== undefined,
+  )
     ? {
         partyId: placement.partyId ?? null,
         dining,
@@ -231,6 +238,9 @@ export async function createOpenOrder(
     unwrittenBill,
     routing,
     priceWithZone ? placement.zoneConfirmation : undefined,
+    placement.customItemConfirmation === undefined
+      ? undefined
+      : { dining, confirmation: placement.customItemConfirmation },
   );
   const { gross, offers } = pricedLines;
   const expanded = expandPortionRows(
@@ -299,6 +309,7 @@ export async function createOpenOrder(
       };
     }),
   );
+  await recordCustomLinesAdded(tx, id, placement.creditedTo ?? null, pricedLines.custom);
   if (lineRows.length > 0) await recordOrderedPeriods(tx, id, routing);
   await linkSetMenusFor(tx, id, pricedLines.setMenuLinks);
   const regrouped = (await regroupBills(tx, [id])).has(id);
@@ -329,6 +340,7 @@ export async function parkOrder(
         lateSend: req.lateSend,
         zoneConfirmation: req.zoneConfirmation,
         dining: req.dining,
+        customItemConfirmation: req.customItemConfirmation,
       });
       await captureOrderEdit(tx, attendance, req.id, req.operatorId, 0, "park");
       const serviceMode = (await VENUE_SERVICE.findOrderContext(tx, req.id))?.serviceMode ?? null;
