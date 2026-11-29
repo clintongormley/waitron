@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { page } from "vitest/browser";
-import type { WtTextarea } from "@waitron/ui";
+import type { WtInput } from "@waitron/ui";
 import type { TillProduct } from "../api/menu-api.js";
 import { watchKeyboardInsets, type VisibleArea } from "../state/keyboard-inset.js";
 import type { TillModifierPicker } from "./modifier-picker.js";
@@ -40,11 +40,11 @@ it("the line-note field being typed in stays in view when the keyboard shrinks t
     lineDetails: true,
     withNote: true,
   });
-  const modal = el.shadowRoot!.querySelector("wt-modal")!;
+  const modal = el.shadowRoot!.querySelector("wt-dialog")!;
   await modal.updateComplete;
-  const field = el.shadowRoot!.querySelector<WtTextarea>("wt-textarea")!;
+  const field = el.shadowRoot!.querySelector<WtInput>('wt-input[data-test="line-note"]')!;
   await field.updateComplete;
-  const textarea = field.shadowRoot!.querySelector("textarea")!;
+  const textarea = field.shadowRoot!.querySelector("input")!;
   textarea.focus();
 
   const viewport = new FakeViewport();
@@ -53,7 +53,9 @@ it("the line-note field being typed in stays in view when the keyboard shrinks t
   viewport.offsetTop = 87;
   viewport.dispatchEvent(new Event("resize"));
 
-  const body = modal.shadowRoot!.querySelector<HTMLElement>(".body")!;
+  const body = modal
+    .querySelector("wt-full-screen-panel")!
+    .shadowRoot!.querySelector<HTMLElement>(".body")!;
   await expect
     .poll(() => {
       const outer = body.getBoundingClientRect();

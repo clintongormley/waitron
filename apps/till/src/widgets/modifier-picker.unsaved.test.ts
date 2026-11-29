@@ -1,15 +1,17 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
-import type { ComboboxOption, WtCombobox, WtDialog } from "@waitron/ui";
+import type { ComboboxOption, WtCombobox, WtDialog, WtStepper } from "@waitron/ui";
 import { LeaveController } from "@waitron/ui";
 import {
   choiceSelected,
   cleanupWidgets,
   extraCount,
   extraStepButton,
+  lineNoteBox,
   mountWidget,
   pickerCancel,
+  stepPortionsTo,
 } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { TillProduct } from "../api/menu-api.js";
@@ -186,6 +188,8 @@ async function mount(props: Partial<ModifierLeaveApp> = {}) {
   await modal(form).updateComplete;
   return { app, form, host };
 }
+const portions = (form: TillModifierPicker) =>
+  form.shadowRoot!.querySelector<WtStepper>(".dish-options-foot wt-stepper")!;
 function modal(form: TillModifierPicker) {
   return form.shadowRoot!.querySelector<WtDialog>("wt-modal, wt-dialog")!;
 }
@@ -292,12 +296,11 @@ it.each(["Escape", "navigation"])(
         note: "No salt",
       },
     });
-    const quantity = form.shadowRoot!.querySelector("wt-input")!;
-    await userEvent.fill(quantity.shadowRoot!.querySelector("input")!, "3");
+    await stepPortionsTo(form, 3);
     await step(form, "inc");
     await note(form, "No onion");
-    const noteField = form.shadowRoot!.querySelector("wt-textarea")!.shadowRoot!;
-    const editing = noteField.querySelector("textarea")!;
+    const noteField = form.shadowRoot!.querySelector('[data-test="line-note"]')!.shadowRoot!;
+    const editing = lineNoteBox(form);
     expect(noteField.activeElement).toBe(editing);
     expect(modal(form).shadowRoot!.querySelector("dialog")!.matches(":modal")).toBe(true);
     form.remove();
@@ -312,13 +315,13 @@ it.each(["Escape", "navigation"])(
     ).toBe(true);
     expect(noteField.activeElement, "the note field keeps focus after reconnect").toBe(editing);
     const values = () => ({
-      quantity: form.shadowRoot!.querySelector("wt-input")!.value,
+      quantity: portions(form).value,
       note: form.shadowRoot!.querySelector<HTMLElement & { value: string }>(
         '[data-test="line-note"]',
       )!.value,
       cheese: extraCount(form, "pick-extras-cheese"),
     });
-    expect(values()).toEqual({ quantity: "3", note: "No onion", cheese: 2 });
+    expect(values()).toEqual({ quantity: 3, note: "No onion", cheese: 2 });
     expect(unload()).toBe(true);
     const leave = () => {
       if (action === "navigation") {
@@ -336,13 +339,13 @@ it.each(["Escape", "navigation"])(
     expect(q.open).toBe(true);
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
     await expect.poll(() => q.open).toBe(false);
-    expect(values()).toEqual({ quantity: "3", note: "No onion", cheese: 2 });
+    expect(values()).toEqual({ quantity: 3, note: "No onion", cheese: 2 });
     expect(app.closes).toBe(0);
     await leave();
     await expect.poll(() => q.open).toBe(true);
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
     await expect.poll(() => app.closes).toBe(1);
-    expect(values()).toEqual({ quantity: "2", note: "No salt", cheese: 1 });
+    expect(values()).toEqual({ quantity: 2, note: "No salt", cheese: 1 });
     expect(app.submitted).toEqual([]);
     expect(unload()).toBe(false);
   },
@@ -357,23 +360,22 @@ it.each(["Escape"])(
       quantity: "2",
       initialSelections: {},
     });
-    const field = form.shadowRoot!.querySelector("wt-input")!;
+    const field = portions(form);
     expect(field).not.toBeNull();
-    await userEvent.fill(field.shadowRoot!.querySelector("input")!, "3");
-    await form.updateComplete;
+    await stepPortionsTo(form, 3);
     expect(unload()).toBe(true);
     await userEvent.keyboard("{Escape}");
     const q = await question(app);
     expect(q.open).toBe(true);
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
     await expect.poll(() => q.open).toBe(false);
-    expect(field.value).toBe("3");
+    expect(field.value).toBe(3);
     expect(app.closes).toBe(0);
     await userEvent.keyboard("{Escape}");
     await expect.poll(() => q.open).toBe(true);
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
     await expect.poll(() => app.closes).toBe(1);
-    expect(field.value).toBe("2");
+    expect(field.value).toBe(2);
     expect(app.submitted).toEqual([]);
   },
 );
@@ -673,7 +675,7 @@ class ModifierStoreApp extends ModifierLeaveApp {
         .menu=${this.menu}
         .store=${this.store}
       ></till-menu-browser>
-      <till-basket .store=${this.store}></till-basket>
+      <till-basket .store=${this.store} .lineDetails=${true}></till-basket>
       ${this.leave.render({ heading: t("unsaved.heading"), message: t("unsaved.message"), keepLabel: t("unsaved.keep"), discardLabel: t("unsaved.discard") })}`;
   }
 }
@@ -728,7 +730,7 @@ it("the basket's reopened picker keeps stored answers on Discard and commits onl
   });
   const basket = app.shadowRoot!.querySelector("till-basket")!;
   await basket.updateComplete;
-  basket.shadowRoot!.querySelector<HTMLElement>(".edit-modifiers")!.click();
+  basket.shadowRoot!.querySelector<HTMLElement>('[data-line-detail="0"]')!.click();
   await basket.updateComplete;
   let form = basket.shadowRoot!.querySelector("till-modifier-picker")!;
   await form.updateComplete;
@@ -742,7 +744,7 @@ it("the basket's reopened picker keeps stored answers on Discard and commits onl
   await expect.poll(() => basket.shadowRoot!.querySelector("till-modifier-picker")).toBeNull();
   expect(app.store.lines[0]!.options).toEqual([{ listId: "cooked", labelId: "medium" }]);
   expect(app.store.lines[0]!.note).toBe("Existing note");
-  basket.shadowRoot!.querySelector<HTMLElement>(".edit-modifiers")!.click();
+  basket.shadowRoot!.querySelector<HTMLElement>('[data-line-detail="0"]')!.click();
   await basket.updateComplete;
   form = basket.shadowRoot!.querySelector("till-modifier-picker")!;
   await form.updateComplete;

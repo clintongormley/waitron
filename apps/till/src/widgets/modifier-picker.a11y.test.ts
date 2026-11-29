@@ -107,6 +107,7 @@ describe.each(["light", "dark"] as const)("till-modifier-picker a11y (%s theme)"
         "till-modifier-picker",
         {
           product: burger,
+          quantity: "1.5",
           lineDetails: true,
           withNote: true,
           initialSelections: {
@@ -126,7 +127,7 @@ describe.each(["light", "dark"] as const)("till-modifier-picker a11y (%s theme)"
       await expectNoA11yViolations(host);
       el.readOnly = true;
       await el.updateComplete;
-      expect(el.shadowRoot!.querySelector("wt-textarea")).toBeNull();
+      expect(el.shadowRoot!.querySelector('[data-test="line-note"]')).toBeNull();
       expect(el.shadowRoot!.querySelector(".confirm")).toBeNull();
       await expectNoA11yViolations(host);
     } finally {
