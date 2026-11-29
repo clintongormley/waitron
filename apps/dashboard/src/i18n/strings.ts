@@ -6073,9 +6073,9 @@ export const es: Record<StringKey, string> = {
   "receipts.language": "Idioma predeterminado del recibo",
   "receipts.language_invalid": "Elige uno de los idiomas ofrecidos.",
   "receipts.language_orders_open":
-    "{count} pedidos de este local siguen en curso en el idioma actual del recibo, así que todavía no se puede cambiar.",
+    "{count} pedidos de este local siguen en curso en el idioma actual del tique, así que todavía no se puede cambiar.",
   "receipts.language_orders_open_one":
-    "1 pedido de este local sigue en curso en el idioma actual del recibo, así que todavía no se puede cambiar.",
+    "1 pedido de este local sigue en curso en el idioma actual del tique, así que todavía no se puede cambiar.",
   "receipts.language_stored":
     "Por defecto, los tiques se imprimen en {stored} hasta que cambies a {fixed}.",
   "receipt_language.warning":

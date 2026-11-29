@@ -418,10 +418,19 @@ it("lets a manager undo a blocked fixed-language correction and save content alo
     code: "receipt.language_orders_open",
     params: { field: "receiptLanguage", count: 1 },
   });
+  const receiptNotes = (root: ParentNode) =>
+    Array.from(
+      root.querySelectorAll<HTMLElement>("[data-test=stored-differs], [data-test=receipt-copies]"),
+      (note) => note.dataset.test,
+    );
+  expect
+    .soft(receiptNotes(find(el, "[data-test=receipt-language]")))
+    .toEqual(["stored-differs", "receipt-copies"]);
   find(el, "[data-test=edit]").click();
   await el.updateComplete;
   const save = find<WtButton>(el, "[data-test=save]");
   const modal = find(el, "wt-modal");
+  expect.soft(receiptNotes(modal)).toEqual(["stored-differs", "receipt-copies"]);
   const correction = () => find<WtButton>(el, "[data-test=receipt-correction]");
   const storedNote = "By default, receipts print in Spanish until you switch to Catalan.";
   expect

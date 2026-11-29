@@ -877,8 +877,8 @@ export class VenueLanguagesPanel extends LitElement {
                 dataTest: "receipt-language",
                 value: html`${receiptLanguageName(model.receiptLanguage.language)}
                 ${model.receiptLanguage.language === model.receiptLanguage.fixed?.locale ? fixedReceiptNote(model) : nothing}
-                ${receiptCopies(model.receiptLanguage.copies)}
-                ${storedReceiptNote(model.receiptLanguage)}`,
+                ${storedReceiptNote(model.receiptLanguage)}
+                ${receiptCopies(model.receiptLanguage.copies)}`,
               },
             ])}
             ${languageNotice(model)}
