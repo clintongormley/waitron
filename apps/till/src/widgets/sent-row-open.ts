@@ -194,11 +194,15 @@ export function sentOpenControls(view: SentOpenView): TemplateResult {
   const name = row.lead.row.name;
   const serves = sentServes(row);
   const moreOnly = serves.length === 0 && state === undefined;
-  return html`<div class="sent-open" data-sent-open ?data-more-only=${moreOnly}>
+  const stateOnly = serves.length === 0 && state !== undefined;
+  return html`<div
+    class="sent-open"
+    data-sent-open
+    ?data-more-only=${moreOnly}
+    ?data-state-only=${stateOnly}
+  >
     ${
-      serves.length === 0 && state !== undefined
-        ? html`<span class="sent-open-state" data-sent-open-state>${state}</span>`
-        : nothing
+      stateOnly ? html`<span class="sent-open-state" data-sent-open-state>${state}</span>` : nothing
     }${serves.map(
       (each) =>
         html`<wt-button
@@ -278,18 +282,47 @@ export const sentOpenStyles = css`
   .sent-open[data-more-only] {
     align-self: baseline;
   }
-  /* A box with nothing to serve says its state where a closed row's second line sits, with More
-     centred on that line under the arrow. More's square takes no height from the line; the arrow,
-     drawn after it, keeps the taps on the name's line, and the next row those below the box. */
-  .sent-row[data-open]:has(> .sent-open > .sent-open-state) > .sent-row-open {
+  /* A box with nothing to serve says its state on the line under the dish's text, More centred on
+     that line's end, its square taking no height. Taps reach More only on that line, the arrow
+     anywhere in its own box, and the row's button everywhere else from its start to the box's
+     end. */
+  .sent-row[data-open]:has(> .sent-open[data-state-only]) {
+    position: relative;
+  }
+  .sent-row[data-open]:has(> .sent-open[data-state-only]) > .sent-row-open {
     min-height: 0;
     padding-block-end: 0;
   }
-  .sent-open:has(> .sent-open-state) {
-    padding-block-end: var(--wt-space-1);
+  .sent-row[data-open]:has(> .sent-open[data-state-only]) > .sent-row-open::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline: ${OPEN_LEAD} 0;
   }
-  .sent-open:has(> .sent-open-state) > [data-sent-more] {
+  .sent-row[data-open]:has(> .sent-open[data-state-only]) > .sent-row-unfold {
+    position: relative;
+  }
+  .sent-open[data-state-only] {
+    position: relative;
+    padding-block-end: var(--wt-space-1);
+    pointer-events: none;
+  }
+  .sent-open[data-state-only] > [data-sent-more] {
     margin-block: calc(-1 * var(--wt-tap-min));
+  }
+  .sent-open[data-state-only] > [data-sent-more]::part(popup) {
+    pointer-events: auto;
+  }
+  .sent-open[data-state-only] > [data-sent-more]::part(trigger) {
+    position: static;
+  }
+  .sent-open[data-state-only] > [data-sent-more]::part(trigger)::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: var(--wt-tap-min);
+    pointer-events: auto;
   }
   .sent-open > [data-sent-serve] {
     flex: 1 1 0;
@@ -335,7 +368,7 @@ export const sentOpenStyles = css`
   /* A sideways phone's or an upright till's box: Serve 12 in Spanish wraps unless the buttons
      start under the quantity and keep a narrower inline padding. */
   @container (width < 330px) {
-    .sent-open:has(> [data-sent-serve]) {
+    .sent-open:not([data-state-only]) {
       padding-inline-start: 0;
     }
     .sent-open > [data-sent-serve] {

@@ -1042,6 +1042,51 @@ it("draws the arrow as a mark, with no name or focus stop of its own", async () 
   expect(rowButton(el, "bravas").localName).toBe("button");
 });
 
+/** Who a tap at each whole-pixel point of `box` reaches. */
+function hitsIn(el: Panel, box: { left: number; right: number; top: number; bottom: number }) {
+  const hits: Element[] = [];
+  for (let x = Math.ceil(box.left); x < box.right; x += 1)
+    for (let y = Math.ceil(box.top); y < box.bottom; y += 1)
+      hits.push(root(el).elementFromPoint(x, y)!);
+  return hits;
+}
+
+/** An opened held or served row's taps: all of the arrow's box reaches the arrow, none under the
+ * box reaches More, the next row keeps its top, and the row's button takes the name's and the
+ * state's lines left of More, at least a tap's height. */
+function expectStateRowTaps(el: Panel, line: string) {
+  const li = rowOf(el, line);
+  const button = rowButton(el, line);
+  const mark = li.querySelector(`[data-sent-unfold="${line}"]`)!.getBoundingClientRect();
+  const arrowHits = hitsIn(el, mark);
+  expect(arrowHits.filter((hit) => hit.closest("[data-sent-unfold]") === null).length).toBe(0);
+  const more = li.querySelector("[data-sent-more]")!;
+  const { left, right } = more.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+  const edge = li.getBoundingClientRect();
+  const next = portions(el)[0]!;
+  const below = hitsIn(el, { left, right, top: edge.bottom, bottom: edge.bottom + 1 });
+  const nextTop = next.getBoundingClientRect().top;
+  const nextHits = hitsIn(el, { left, right, top: nextTop, bottom: nextTop + 3 });
+  expect([...below, ...nextHits].filter((hit) => hit.closest("[data-sent-more]")).length).toBe(0);
+  expect(nextHits.filter((hit) => hit.closest("li") !== next).length).toBe(0);
+  const said = li.querySelector("[data-sent-open-state]")!.getBoundingClientRect();
+  const name = li.querySelector(".row-name")!.getBoundingClientRect();
+  const at = (x: number, y: number) => root(el).elementFromPoint(x, y)!;
+  expect(at(name.left + 1, middleOf(name)).closest("[data-sent-row]")).toBe(button);
+  expect(at(said.left + 1, middleOf(said)).closest("[data-sent-row]")).toBe(button);
+  expect(at(left - 1, middleOf(said)).closest("[data-sent-row]")).toBe(button);
+  const column = hitsIn(el, {
+    top: edge.top,
+    bottom: edge.bottom,
+    left: name.left + 1,
+    right: name.left + 2,
+  });
+  const tapMin = Number.parseFloat(getComputedStyle(li).getPropertyValue("--wt-tap-min"));
+  expect(
+    column.filter((hit) => hit.closest("[data-sent-row]") === button).length,
+  ).toBeGreaterThanOrEqual(tapMin);
+}
+
 it("opens a held or served row of several dishes with its dishes under it, its arrow turned up and More beside its state on a second line", async () => {
   const el = await mount(
     sentCurrent(
@@ -1109,6 +1154,7 @@ it("opens a held or served row of several dishes with its dishes under it, its a
     expect(hit(icon.getBoundingClientRect())!.closest("[data-sent-unfold]")).not.toBeNull();
     const dots = root(el).elementFromPoint(more.left + more.width / 2, middleOf(said));
     expect(dots!.closest("[data-sent-more]")).not.toBeNull();
+    expectStateRowTaps(el, line);
     await tap(el, rowButton(el, line));
     expect(find(el, "li[data-open]")).toBeNull();
     expect(portions(el)).toEqual([]);
@@ -1120,6 +1166,12 @@ it("opens a held or served row of several dishes with its dishes under it, its a
   const name = find(el, "li[data-open] .row-name")!.getBoundingClientRect();
   const said = find(el, "li[data-open] [data-sent-open-state]")!.getBoundingClientRect();
   expect(Math.abs(said.left - name.left)).toBeLessThan(1);
+  expectStateRowTaps(el, "held");
+  // A tap on More opens its sheet, whose Dish details takes taps.
+  const details = collect(el, "sent-line-info");
+  await tap(el, find(el, "li[data-open] [data-sent-more]")!);
+  await tap(el, find(el, "li[data-open] [data-sent-details]")!);
+  expect(details).toHaveLength(1);
 });
 
 it("reads each dish's own state on an opened held or served row of several dishes, Held included", async () => {
