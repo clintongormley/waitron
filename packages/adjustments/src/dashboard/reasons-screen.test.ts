@@ -312,6 +312,9 @@ describe("the reasons list", () => {
       );
     expect(rowsIn("void")).toEqual(["e", "x"]);
     expect(rowsIn("comp")).toEqual(["c", "s"]);
+    expect(el.shadowRoot!.querySelector('[data-kind="comp"] .hint')?.textContent).toContain(
+      "Past a reason's limits, staff who can't approve discounts need an approver's PIN.",
+    );
 
     await type(el, "search", "complaint");
     expect(rowsIn("void")).toEqual([]);
@@ -331,13 +334,16 @@ describe("the reasons list", () => {
     },
     {
       locale: "es",
-      cancel: "Motivos de cancelación",
-      discount: "Motivos de descuento",
-      name: "Nombre",
-      approval: "Cuándo necesita aprobación",
-      note: "Nota obligatoria",
-      method: "Gratis",
-      limits: ["Hasta 30,00 € por cuenta", "Hasta un 50 % por artículo"],
+      cancel: ES["adjustments.list.void"],
+      discount: ES["adjustments.list.comp"],
+      name: ES["adjustments.column.name"],
+      approval: ES["adjustments.column.approval"],
+      note: ES["adjustments.note_required"],
+      method: actionChoice("comp", "es").split(" (")[0],
+      limits: [
+        ES["adjustments.limit_amount"].replace("{amount}", "30,00\u00a0€"),
+        ES["adjustments.limit_percent"].replace("{percent}", "50"),
+      ],
     },
   ])("draws the two lists with staff names and discount limits in $locale", async (words) => {
     setLocale(words.locale);
@@ -866,6 +872,9 @@ describe("the editor", () => {
     expect(field(el, "kind").value).toBe("comp");
     expect(el.shadowRoot!.querySelector<HTMLInputElement>('input[value="always"]')?.checked).toBe(
       true,
+    );
+    expect(el.shadowRoot!.querySelector("#approval-hint")?.textContent).toBe(
+      "If you can't approve discounts, ask someone who can to enter their PIN.",
     );
     expect(el.shadowRoot!.querySelector('[name="maxAmount"]')).toBeNull();
     expect(

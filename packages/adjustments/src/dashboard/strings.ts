@@ -113,12 +113,12 @@ const en = {
   "adjustments.approval.always": "Always",
   "adjustments.approval.limits": "Only past these limits",
   "adjustments.approval.always_hint":
-    "Someone who can approve discounts enters their PIN every time.",
+    "If you can't approve discounts, ask someone who can to enter their PIN.",
   "adjustments.approval.limits_hint":
     "Leave a limit blank for none. The limit for all discounts on a bill applies too.",
   "adjustments.approval.always_summary": "Always needs approval",
   "adjustments.discount_rule":
-    "Past a reason’s limits, someone who can approve discounts enters their PIN.",
+    "Past a reason's limits, staff who can't approve discounts need an approver's PIN.",
   "adjustments.delete_blocked.title": "Delete “{name}”",
   "adjustments.delete_blocked.heading": "This reason cannot be deleted yet",
   "adjustments.delete_blocked.note":
@@ -309,12 +309,12 @@ const es: Record<keyof typeof en, string> = {
   "adjustments.approval.always": "Siempre",
   "adjustments.approval.limits": "Solo al superar estos límites",
   "adjustments.approval.always_hint":
-    "Alguien que pueda aprobar descuentos introduce su PIN cada vez.",
+    "Si no puedes aprobar descuentos, pide a una persona autorizada que introduzca su PIN.",
   "adjustments.approval.limits_hint":
     "Deja un límite en blanco si no quieres aplicarlo. El límite para todos los descuentos de la cuenta también se aplica.",
   "adjustments.approval.always_summary": "Siempre necesita aprobación",
   "adjustments.discount_rule":
-    "Al superar los límites de un motivo, alguien que pueda aprobar descuentos introduce su PIN.",
+    "Al superar los límites de un motivo, el personal que no puede aprobar descuentos necesita el PIN de una persona autorizada.",
   "adjustments.delete_blocked.title": "Eliminar «{name}»",
   "adjustments.delete_blocked.heading": "Este motivo aún no se puede eliminar",
   "adjustments.delete_blocked.note":
