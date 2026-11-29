@@ -325,6 +325,26 @@ describe("the design review's measurements", () => {
     },
   );
 
+  it("sets a picked priced tile's check in from its top end corner, clear of the price", async () => {
+    const el = await mount();
+    const tile = el.shadowRoot!.querySelector("#pick-sauce-pepper")!;
+    button(tile).click();
+    await settle(el);
+    const inset = Number.parseFloat(token(el, "--wt-space-1"));
+    expect(inset).toBeGreaterThan(0);
+    const frame = box(button(tile));
+    const check = box(part(tile, "check"));
+    expect(check.top - frame.top).toBeGreaterThanOrEqual(inset);
+    expect(frame.right - check.right).toBeGreaterThanOrEqual(inset);
+    const price = box(part(tile, "hint"));
+    const apart =
+      check.right <= price.left ||
+      check.left >= price.right ||
+      check.bottom <= price.top ||
+      check.top >= price.bottom;
+    expect(apart).toBe(true);
+  });
+
   it("draws a tile's name in the medium weight, bold once picked, and its price small", async () => {
     const el = await mount();
     const rare = el.shadowRoot!.querySelector("#label-doneness-rare")!;

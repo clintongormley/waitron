@@ -70,8 +70,8 @@ export const dishChoiceGroupStyles = css`
 
   .choice-tiles wt-choice-tile.priced::part(check) {
     position: absolute;
-    inset-block-start: 0;
-    inset-inline-end: 0;
+    inset-block-start: var(--wt-space-1);
+    inset-inline-end: var(--wt-space-1);
   }
 
   .choice-detail {
