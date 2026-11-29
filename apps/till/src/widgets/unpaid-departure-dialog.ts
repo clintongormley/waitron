@@ -48,10 +48,8 @@ export class TillUnpaidDepartureDialog extends LitElement {
       }
 
       .summary {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-1);
         margin: 0;
+        background: var(--wt-color-surface);
       }
 
       .summary div {
@@ -59,6 +57,7 @@ export class TillUnpaidDepartureDialog extends LitElement {
         justify-content: space-between;
         gap: var(--wt-space-4);
         min-width: 0;
+        padding: var(--wt-space-3) var(--wt-space-4);
       }
 
       .summary dt {
@@ -71,7 +70,6 @@ export class TillUnpaidDepartureDialog extends LitElement {
       }
 
       .summary .total {
-        padding-top: var(--wt-space-1);
         border-top: 1px solid var(--wt-color-border);
         font-weight: var(--wt-font-weight-bold);
       }
@@ -214,6 +212,7 @@ export class TillUnpaidDepartureDialog extends LitElement {
       <wt-full-screen-panel .bodyLabel=${title}>
         <wt-top-bar
           slot="header"
+          wrap-heading
           .heading=${title}
           .backLabel=${t("action.back")}
           .backDisabled=${this.busy}
@@ -234,7 +233,7 @@ export class TillUnpaidDepartureDialog extends LitElement {
               <dd>${this.#money(this.#total())}</dd>
             </div>
           </dl>
-          <p data-departure-scope>${t("departure.scope")}</p>
+          <p class="muted" data-departure-scope>${t("departure.scope")}</p>
           <wt-input
             name="reason"
             autocomplete="off"

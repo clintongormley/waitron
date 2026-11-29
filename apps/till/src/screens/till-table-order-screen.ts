@@ -6124,7 +6124,7 @@ export class TillTableOrderScreen extends LitElement {
     if (naming === null || bill === undefined) return nothing;
     return html`<till-bill-name-dialog
       data-order-panel
-      .bill=${this.#billName(bill)}
+      .bill=${billName(this.tableHeading, bill)}
       .value=${naming.value}
       .savedValue=${bill.billName ?? ""}
       .refusal=${naming.refusal}

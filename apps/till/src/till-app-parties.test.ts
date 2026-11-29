@@ -2479,14 +2479,14 @@ describe("A803 name bill", () => {
     screen.querySelector<HTMLElement>('[data-action="name-bill"]')!.click();
     await flush(el);
     const opened = billWindow(el)!;
-    expect(opened.bill).toBe("4 · Bill 2");
+    expect(opened.bill).toBe("Table 4 · Bill 2");
 
     refuse({ code: "management.request_invalid", field: "name" });
     await flush(el);
 
     expect(billWindow(el)).toBe(opened);
     expect(opened.value).toBe("");
-    expect(opened.bill).toBe("4 · Bill 2");
+    expect(opened.bill).toBe("Table 4 · Bill 2");
   });
 
   it.each([
@@ -10648,7 +10648,7 @@ describe("till-app: recording an unpaid departure", () => {
 
     expect(dialog(el)!.bill).toEqual({
       workingOrderId: "wo-4",
-      name: "4 · Bill 1",
+      name: "Table 4 · Bill 1",
       outstanding: "14.00",
     });
     expect(api.recordUnpaidDeparture).not.toHaveBeenCalled();
@@ -10693,7 +10693,7 @@ describe("till-app: recording an unpaid departure", () => {
 
     expect(dialog(el)!.bill).toEqual({
       workingOrderId: "wo-4",
-      name: "4 · Bill 1",
+      name: "Table 4 · Bill 1",
       outstanding: "14.00",
     });
     expect(confirmText(el)).toBe(
@@ -10711,7 +10711,7 @@ describe("till-app: recording an unpaid departure", () => {
 
     expect(dialog(el)!.bill).toEqual({
       workingOrderId: "wo-4",
-      name: "4 · Bill 1",
+      name: "Table 4 · Bill 1",
       outstanding: "15.58",
     });
     expect(confirmText(el)).toBe(
@@ -10735,7 +10735,7 @@ describe("till-app: recording an unpaid departure", () => {
 
     expect(dialog(el)!.bill).toEqual({
       workingOrderId: "wo-4",
-      name: "4 · Bill 1",
+      name: "Table 4 · Bill 1",
       outstanding: "13.00",
     });
     expect(confirmText(el)).toBe(
@@ -11121,7 +11121,7 @@ describe("till-app: recording an unpaid departure", () => {
 
     expect(dialog(el)!.bill).toEqual({
       workingOrderId: "wo-4",
-      name: "4 · Bill 1 · Clint",
+      name: "Table 4 · Bill 1 · Clint",
       outstanding: "14.00",
     });
   });
@@ -11151,7 +11151,7 @@ describe("till-app: recording an unpaid departure", () => {
 
     expect(dialog(el)!.bill).toEqual({
       workingOrderId: "wo-4",
-      name: "4 · Bill 1",
+      name: "Table 4 · Bill 1",
       outstanding: "14.00",
     });
   });

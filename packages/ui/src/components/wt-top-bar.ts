@@ -69,6 +69,15 @@ export class WtTopBar extends LitElement {
         display: block;
       }
 
+      :host([wrap-heading]) header {
+        column-gap: var(--wt-space-3);
+      }
+
+      :host([wrap-heading]) :is(.title, .subtitle) {
+        overflow-wrap: anywhere;
+        text-wrap: wrap;
+      }
+
       wt-icon {
         color: var(--wt-color-primary-text);
         inline-size: calc(var(--wt-space-4) + var(--wt-space-1));
@@ -94,6 +103,7 @@ export class WtTopBar extends LitElement {
   /** Draws an icon-only close in place of Back, named by this label; it sends the same `wt-back`. */
   @property({ attribute: "close-label" }) closeLabel: string | null = "";
   @property({ type: Boolean, attribute: "back-disabled" }) backDisabled = false;
+  @property({ type: Boolean, attribute: "wrap-heading", reflect: true }) wrapHeading = false;
 
   private back(event: Event): void {
     event.stopPropagation();

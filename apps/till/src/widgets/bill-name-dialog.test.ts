@@ -75,6 +75,12 @@ describe("A803 bill name draft", () => {
         const title = top.shadowRoot!.querySelector<HTMLElement>(".title")!;
         expect(title.textContent).toBe(t("table.action_name_bill"));
         expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth);
+        const titleText = document.createRange();
+        titleText.selectNodeContents(title);
+        const backLabel = top.shadowRoot!.querySelector('[part="back-label"]')!;
+        expect(
+          titleText.getBoundingClientRect().left - backLabel.getBoundingClientRect().right,
+        ).toBeGreaterThanOrEqual(12);
         const bill = top.shadowRoot!.querySelector<HTMLElement>(".subtitle");
         expect(bill?.textContent).toBe("Ana · Bill 2 · Desserts");
         expect(bill!.scrollWidth).toBeLessThanOrEqual(bill!.clientWidth);

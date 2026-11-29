@@ -290,7 +290,7 @@ it.each(["en-GB", "es-ES"])(
       )!;
     button().click();
     await flush(el);
-    expect(editor.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
+    expect(editor.shadowRoot!.querySelector('[role="alert"][data-error]')!.textContent).toBe(
       codeMessage(refusal.code),
     );
     expect(field.value).toBe("Guests left");
