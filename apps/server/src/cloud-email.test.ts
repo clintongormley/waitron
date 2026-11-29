@@ -394,6 +394,8 @@ it("submits a signed 1 MiB invoice PDF and refuses a larger PDF before sending",
 it("sends every row of a daily report larger than the signed body limit", async () => {
   const id = randomUUID();
   const authority = { ...grant(), paid: true };
+  const zero = decimal("0.00");
+  const total = decimal("1200.00");
   const payload = {
     class: "daily_report" as const,
     recipient: "manager@example.test",
@@ -405,32 +407,30 @@ it("sends every row of a daily report larger than the signed body limit", async 
       businessDay: "2026-11-29",
       salesUrl: "https://box.test/sales",
       totals: {
-        received: decimal("1200.00"),
-        deferredPayments: decimal("0.00"),
-        billsClosed: { count: 300, total: decimal("1200.00") },
-        tips: decimal("0.00"),
-        gross: decimal("1200.00"),
+        received: total,
+        deferredPayments: zero,
+        billsClosed: { count: 300, total: total },
+        tips: zero,
+        gross: total,
       },
       counts: { sales: 300, corrections: 0, voids: 0 },
       byOrigin: [
         {
           deviceName: "Bar",
-          byMethod: [{ method: "cash" as const, amount: decimal("1200.00"), tip: decimal("0.00") }],
+          byMethod: [{ method: "cash" as const, amount: total, tip: zero }],
         },
       ],
-      vat: { baseTotal: decimal("1200.00"), taxTotal: decimal("0.00"), byRate: [] },
+      vat: { baseTotal: total, taxTotal: zero, byRate: [] },
       outsidePayments: Array.from({ length: 300 }, (_, i) => ({
         orderNumber: i + 1,
         amount: decimal("4.00"),
-        refunded: decimal("0.00"),
+        refunded: zero,
       })),
-      drawerCloses: [{ name: "Bar", counted: decimal("1200.00"), difference: decimal("0.00") }],
+      drawerCloses: [{ name: "Bar", counted: total, difference: zero }],
       drawerReminders: [{ name: "Terrace", needsTill: true }],
       openFloats: ["Alex"],
       departments: [],
-      topSellers: [
-        { name: "Coffee", quantity: decimal("300.000"), total: decimal("1200.00"), variants: [] },
-      ],
+      topSellers: [{ name: "Coffee", quantity: decimal("300.000"), total: total, variants: [] }],
     },
   };
   const { businessDay, salesUrl, totals, ...details } = payload.facts;
@@ -466,6 +466,21 @@ it("sends every row of a daily report larger than the signed body limit", async 
       report,
     );
     expect(submit.mock.calls[0]![0].facts).toEqual({ businessDay, salesUrl, totals });
+    const oversized = {
+      ...payload,
+      facts: {
+        ...payload.facts,
+        outsidePayments: Array.from({ length: 30_000 }, (_, i) => ({
+          orderNumber: i + 1,
+          amount: total,
+          refunded: zero,
+        })),
+      },
+    };
+    await expect(f.client.sendEmail(authority, randomUUID(), oversized)).resolves.toMatchObject({
+      status: "rejected",
+    });
+    expect(submit).toHaveBeenCalledOnce();
   } finally {
     await f.close();
   }

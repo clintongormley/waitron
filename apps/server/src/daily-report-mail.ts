@@ -50,25 +50,44 @@ interface PreparedReport {
 }
 
 type ReportFigures = PreparedReport["figures"];
+type TenderFacts = Pick<
+  ReportFigures["cash"]["byOrigin"][number]["byMethod"][number],
+  "method" | "amount" | "tip"
+>;
+type SellerFacts = Pick<ReportFigures["topSellers"][number], "name" | "quantity" | "total">;
+
+const tenderFacts = ({ method, amount, tip }: TenderFacts): TenderFacts => ({
+  method,
+  amount,
+  tip,
+});
+const sellerFacts = ({ name, quantity, total }: SellerFacts): SellerFacts => ({
+  name,
+  quantity,
+  total,
+});
 export interface DailyReportFacts {
   businessDay: string;
   salesUrl: string;
   totals: ReportFigures["closureSummary"] & { tips: string; gross: string };
-  counts: ReportFigures["close"]["counts"];
-  byOrigin: Pick<ReportFigures["cash"]["byOrigin"][number], "deviceName" | "byMethod">[];
+  counts: { sales: number; corrections: number; voids: number };
+  byOrigin: { deviceName: string | null; byMethod: TenderFacts[] }[];
   outsidePayments: Pick<
     ReportFigures["outsidePayments"][number],
     "orderNumber" | "amount" | "refunded"
   >[];
-  vat: Omit<ReportFigures["close"]["vat"], "grossTotal">;
+  vat: Pick<ReportFigures["close"]["vat"], "baseTotal" | "taxTotal"> & {
+    byRate: Pick<ReportFigures["close"]["vat"]["byRate"][number], "rate" | "base" | "tax">[];
+  };
   drawerCloses: PreparedReport["drawerCloses"];
   drawerReminders: Pick<PreparedReport["reminders"][number], "name" | "needsTill">[];
   openFloats: string[];
-  departments: Pick<
-    ReportFigures["close"]["departmentTakings"][number],
-    "departmentName" | "byMethod" | "billsClosed"
-  >[];
-  topSellers: ReportFigures["topSellers"];
+  departments: {
+    departmentName: string | null;
+    byMethod: TenderFacts[];
+    billsClosed: { count: number; total: string };
+  }[];
+  topSellers: (SellerFacts & { variants: SellerFacts[] })[];
 }
 
 export function dailyReportMail(deps: {
@@ -168,24 +187,40 @@ export function dailyReportMail(deps: {
           facts: {
             businessDay,
             salesUrl,
-            totals: { ...closureSummary, tips: cash.tipTotal, gross: vat.grossTotal },
-            counts,
-            byOrigin: cash.byOrigin.map(({ deviceName, byMethod }) => ({ deviceName, byMethod })),
+            totals: {
+              received: closureSummary.received,
+              deferredPayments: closureSummary.deferredPayments,
+              billsClosed: closureSummary.billsClosed,
+              tips: cash.tipTotal,
+              gross: vat.grossTotal,
+            },
+            counts: { sales: counts.sales, corrections: counts.corrections, voids: counts.voids },
+            byOrigin: cash.byOrigin.map(({ deviceName, byMethod }) => ({
+              deviceName,
+              byMethod: byMethod.map(tenderFacts),
+            })),
             outsidePayments: outsidePayments.map(({ orderNumber, amount, refunded }) => ({
               orderNumber,
               amount,
               refunded,
             })),
-            vat: { byRate: vat.byRate, baseTotal: vat.baseTotal, taxTotal: vat.taxTotal },
+            vat: {
+              byRate: vat.byRate.map(({ rate, base, tax }) => ({ rate, base, tax })),
+              baseTotal: vat.baseTotal,
+              taxTotal: vat.taxTotal,
+            },
             drawerCloses,
             drawerReminders: reminders.map(({ name, needsTill }) => ({ name, needsTill })),
             openFloats,
             departments: departmentTakings.map(({ departmentName, byMethod, billsClosed }) => ({
               departmentName,
-              byMethod,
-              billsClosed,
+              byMethod: byMethod.map(tenderFacts),
+              billsClosed: { count: billsClosed.count, total: billsClosed.total },
             })),
-            topSellers,
+            topSellers: topSellers.map((row) => ({
+              ...sellerFacts(row),
+              variants: row.variants.map(sellerFacts),
+            })),
           },
         },
         text: [

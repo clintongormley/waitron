@@ -88,6 +88,36 @@ it("queues a report once per day and recipient and rechecks each recipient at se
     [retained!.id, revoked!.id].sort(),
   );
   const { deps, sent } = mailPass(venue.cfg.nodeId);
+  const [owner] = deps.owners;
+  const report = (await queued()).find((mail) => mail.personId === retained!.id)!;
+  const claim = await owner!.claim(suite.db, report, now);
+  if (!claim || !("prepared" in claim)) throw new Error("The report was not claimed");
+  const notice = (await owner!.compose(claim.prepared, report)).staffNotice;
+  if (notice?.class !== "daily_report") throw new Error("Missing Cloud report template");
+  expect(notice.facts).toEqual({
+    businessDay,
+    salesUrl: "https://box.test/sales",
+    totals: {
+      received: "0.00",
+      deferredPayments: "0.00",
+      billsClosed: { count: 0, total: "0.00" },
+      gross: "1.50",
+      tips: "0.00",
+    },
+    counts: { sales: 1, corrections: 0, voids: 0 },
+    vat: {
+      baseTotal: "1.50",
+      taxTotal: "0.00",
+      byRate: [{ rate: "0.00", base: "1.50", tax: "0.00" }],
+    },
+    byOrigin: [],
+    outsidePayments: [],
+    drawerCloses: [],
+    drawerReminders: [],
+    openFloats: [],
+    departments: [],
+    topSellers: [{ name: "Coffee", quantity: "1.500", total: "1.50", variants: [] }],
+  });
   for (let pass = 0; pass < 2; pass++) await runMailPass(deps);
   expect(await runMailPass(deps)).toEqual({ processed: false });
   expect(sent).toEqual([
@@ -106,65 +136,6 @@ it("queues a report once per day and recipient and rechecks each recipient at se
       expect.objectContaining({ personId: revoked!.id, status: "cancelled" }),
     ]),
   );
-});
-
-it("carries the detailed sales report through the paid template", async () => {
-  const venue = await provisionBillVenue(suite.db);
-  await recordSyntheticInvoice(suite.db, venue.cfg.nodeId, {
-    full: false,
-    operationDescription: "Coffee sale",
-    quantity: "1.5",
-  });
-  const [manager] = await seedPersons(suite.db, {
-    displayName: "Manager",
-    email: "manager@example.test",
-    role: "manager",
-  });
-  await withTransaction(suite.db, async (tx) => {
-    await saveSettings(tx, DAILY_REPORT_MAIL_SETTINGS, {
-      doc: { enabled: true, recipientIds: [manager!.id] },
-      expectedRevision: 0,
-      personId: null,
-    });
-    await queueDailyReportMail(tx, businessDay, now);
-  });
-  const { deps } = mailPass(venue.cfg.nodeId);
-  const grant = {
-    id: "paid",
-    revision: 1,
-    enabled: true,
-    paid: true,
-    expiresAt: "2026-10-13T07:00:00Z",
-  };
-  const messages: unknown[] = [];
-  await runMailPass({
-    ...deps,
-    resolveDelivery: async () => ({ mode: "unconfigured" }),
-    paidRelayAllowed: async () => true,
-    resolveAccountRelay: async () => grant,
-    sendCloudEmail: async (_grant, _id, message) => {
-      messages.push(message);
-      return { status: "sent" };
-    },
-  });
-  expect(messages).toEqual([
-    expect.objectContaining({
-      class: "daily_report",
-      recipient: "manager@example.test",
-      facts: expect.objectContaining({
-        businessDay,
-        salesUrl: "https://box.test/sales",
-        totals: expect.objectContaining({
-          received: "0.00",
-          billsClosed: { count: 0, total: "0.00" },
-          gross: "1.50",
-        }),
-        counts: { sales: 1, corrections: 0, voids: 0 },
-        vat: expect.objectContaining({ baseTotal: "1.50", taxTotal: "0.00" }),
-        topSellers: [{ name: "Coffee", quantity: "1.500", total: "1.50", variants: [] }],
-      }),
-    }),
-  ]);
 });
 
 it("emails drawer counts and differences even on a day without sales", async () => {

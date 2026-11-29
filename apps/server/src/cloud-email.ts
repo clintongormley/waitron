@@ -51,13 +51,14 @@ export function readCloudEmailGrant(value: unknown): CloudEmailGrant | null {
 
 export function rememberPaidEmailConfiguration(state: SavedCloudState, reply: unknown): void {
   if (state.environment !== "test") return;
-  let paid = false;
-  if (record(reply) && !state.lifecycle?.revoked) {
-    try {
-      paid = readCloudEmailGrant(reply.emailRelay)?.paid === true;
-    } catch {
-      paid = false;
-    }
+  let paid: boolean;
+  try {
+    paid =
+      record(reply) &&
+      !state.lifecycle?.revoked &&
+      readCloudEmailGrant(reply.emailRelay)?.paid === true;
+  } catch {
+    paid = false;
   }
   if (paid || state.paidEmailRelayEnabled !== undefined) state.paidEmailRelayEnabled = paid;
 }
