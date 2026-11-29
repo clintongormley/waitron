@@ -23,7 +23,7 @@ export const menuPrintStyles = css`
   .print-layout-options {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(var(--wt-tap-min), 1fr));
-    gap: var(--wt-space-2);
+    gap: var(--wt-space-2) var(--wt-space-1);
   }
   .print-layout-options wt-choice-tile::part(button) {
     align-items: start;

@@ -321,13 +321,6 @@ it("saves the layout and keeps the side panel tick across layout changes", async
   expect(diagrams).toHaveLength(5);
   for (const diagram of diagrams)
     expect(diagram.getBoundingClientRect().height).toBeGreaterThan(20);
-  const two = layout.element().querySelector('[data-layout="two-columns"]')!;
-  const label = two.shadowRoot!.querySelector("[part=label]")!;
-  const words = document.createRange();
-  const columns = [...label.childNodes].find((node) => node.textContent?.includes("columns"))!;
-  words.setStart(columns, columns.textContent!.indexOf("columns"));
-  words.setEnd(columns, columns.textContent!.length);
-  expect(words.getClientRects()).toHaveLength(1);
   await side.click();
   await expect.element(saveButton()).toBeEnabled();
   await panel.click();
@@ -364,6 +357,25 @@ it("saves the layout and keeps the side panel tick across layout changes", async
   await expect.element(priceList).toHaveAttribute("aria-pressed", "true");
   await side.click();
   await expect.element(panel).toBeChecked();
+});
+
+it.each([
+  ["en", "Print", "columns"],
+  ["es", "Impresión", "columnas"],
+] as const)("fits whole words in the print layout tiles in %s", async (locale, print, word) => {
+  setLocale(locale);
+  await open();
+  await page.getByRole("radio", { name: print, exact: true }).click();
+  const layouts = page.getByRole("group", { name: t("customer_menu.print_layout"), exact: true });
+  const two = layouts.element().querySelector('[data-layout="two-columns"]')!;
+  const label = two.shadowRoot!.querySelector("[part=label]")!;
+  const range = document.createRange();
+  const text = [...label.childNodes].find((node) => node.textContent?.includes(word))!;
+  range.setStart(text, text.textContent!.indexOf(word));
+  range.setEnd(text, text.textContent!.length);
+  expect(range.getClientRects()).toHaveLength(1);
+  await layouts.getByRole("button", { name: t("customer_menu.print_two-columns") }).click();
+  expect(range.getClientRects()).toHaveLength(1);
 });
 
 it("drops a deleted section's side panel tick when saving another section's page break", async () => {
