@@ -9,6 +9,7 @@ import { dueStepSignal } from "../../test/service-steps.js";
 import {
   MAP_PRECEDENCE,
   TAB_KINDS,
+  fireBadgeWords,
   kindWords,
   mapKinds,
   mapLook,
@@ -204,8 +205,11 @@ describe("mapLook", () => {
 
   it("counts a fire job's age from its due time and schedules its next minute", () => {
     const dueAt = new Date(now - 179_999).toISOString();
-    const row = table({ party: party({ reminder: { groupId: "g2", dueAt } }) });
+    const row = table({
+      party: party({ reminder: { groupId: "g2", dueAt, courseName: "Mains" } }),
+    });
     expect(mapLook([row], now).job?.time).toBe("2 min");
+    expect(fireBadgeWords(row, now)).toBe("Fire the Mains · 2 min");
     expect(nextMapJobMinute(row, now)).toBe(now + 1);
     expect(reminderClock([row], now)).not.toBe(reminderClock([row], now + 1));
   });

@@ -48,6 +48,7 @@ import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/te
 import { planVenue } from "@waitron/provisioning";
 import { nodeId as brandNodeId, seriesId as brandSeriesId } from "@waitron/shared";
 import { createDepartment, createServiceZone } from "@waitron/venue-service";
+import { cancelItemForTest } from "./testing/cancel-line.js";
 import { setCourseWarningMinutes } from "./testing/release-reminder.js";
 import { deploymentEnvironment } from "./config.js";
 import { ALL_MODULES, VENUE_SERVICE } from "./modules.js";
@@ -646,6 +647,37 @@ describe("the reminder on the floor and in Current orders (D11)", () => {
       await tx.update(kitchenCourses).set({ warnMinutes: 0 }).where(eq(kitchenCourses.id, b.id));
     });
     const expected = { groupId: held.id, courseName: "Early course", dueAt: T(30) };
+    expect(await floorReminder(s.tableId)).toEqual(expected);
+    expect((await currentOrders(s.partyId)).reminder).toEqual(expected);
+  });
+
+  it("names the remaining held course after a paid dish is cancelled", async () => {
+    const v = await setupVenue();
+    const s = await seated(v);
+    const starters = await group(v, s.partyId, "fire", [line(v, "croquetas")]);
+    await at(T(5), () => serveGroup(v, s.partyId, starters.id));
+    const [early, late] = await inTx(async (tx) => [
+      await createCourse(tx, { name: "Early course", displayOrder: 20, warnMinutes: 25 }),
+      await createCourse(tx, { name: "Late course", displayOrder: 30, warnMinutes: 10 }),
+    ]);
+    const held = await group(v, s.partyId, "hold", [
+      { ...line(v, "water"), courseId: early.id },
+      { ...line(v, "flan"), courseId: late.id },
+    ]);
+    await paySavedBillInCash(
+      { admission: testTradingAdmission(), db: suite.db, backend, clock },
+      v.cfg,
+      await counterFixtureOperator(suite.db, v.cfg.origin.deviceId),
+      s.tabId,
+      "15.00",
+    );
+    const [water] = (await linesByName(s.partyId)).filter((item) => item.name === "water");
+    await inTx((tx) =>
+      cancelItemForTest(tx, v.cfg, s.tabId, water!.lineNo, undefined, ALEX, undefined, {
+        outcome: "keep_charge",
+      }),
+    );
+    const expected = { groupId: held.id, courseName: "Late course", dueAt: T(15) };
     expect(await floorReminder(s.tableId)).toEqual(expected);
     expect((await currentOrders(s.partyId)).reminder).toEqual(expected);
   });

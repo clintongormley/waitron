@@ -5,14 +5,15 @@ import {
   nextCountdownChange,
   reminderDueAt,
 } from "./release-reminder.js";
+import { es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 
 describe("fireWarningWords", () => {
   it.each([
     ["en", "Mains", "Fire the Mains"],
-    ["es", "Platos principales", "Marchar Platos principales"],
+    ["es", "Platos principales", es["floor.fire_named"].replace("{course}", "Platos principales")],
     ["en", undefined, "Time to fire"],
-    ["es", undefined, "Hora de marchar"],
+    ["es", undefined, es["floor.fire_due"]],
   ])("uses the configured course and the words for %s", (locale, courseName, expected) => {
     const before = currentLocale();
     try {

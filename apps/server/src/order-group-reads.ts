@@ -308,6 +308,10 @@ export async function readReleaseReminders(
         onShownBill(),
       ),
     );
+  const timingFor = groupReminderTiming(
+    lines.filter((line) => line.cancelledQuantity < line.quantity),
+    courses,
+  );
   for (const partyId of new Set(groups.map((group) => group.partyId))) {
     const active = new Set(lines.map((line) => line.groupId));
     const own = groups.filter((group) => group.partyId === partyId && active.has(group.id));
@@ -323,7 +327,7 @@ export async function readReleaseReminders(
             servedAt: serviceCompletedAt(line),
             ...(line.cancelledQuantity >= line.quantity ? { fullyCancelled: true as const } : {}),
           })),
-        groupReminderTiming(lines, courses),
+        timingFor,
       ),
     );
   }
@@ -697,7 +701,10 @@ export async function readCurrentOrders(tx: Transaction, partyId: string): Promi
     };
     (group?.rows ?? ungrouped).push(row);
   }
-  const timingFor = groupReminderTiming(dishes, await readCourseReminderTiming(tx));
+  const timingFor = groupReminderTiming(
+    dishes.filter((dish) => dish.fullyCancelled !== true),
+    await readCourseReminderTiming(tx),
+  );
   return {
     revision: party.revision,
     hasGroups: nextDisplayNumber > 1,

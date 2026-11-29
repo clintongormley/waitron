@@ -568,9 +568,8 @@ repetición: **Hecho** quita la que se ve, y otro pedido vuelve a empezar la cue
 ## Marchar un grupo en espera {#held-course-warning}
 
 Toca **Servir todo** en el encabezado de un grupo enviado cuando hayas servido todos sus platos.
-Cuando toca marchar el siguiente grupo, en Sala ves qué orden de platos es y cuántos minutos
-lleva esperando. Abre el pedido de la mesa y toca **Marchar** para enviarlo a cocina o
-**Posponer 5 min** para volver más tarde.
+Busca **Marchar Platos principales** u otro orden de platos en espera en Sala. Abre el pedido
+de la mesa y toca **Marchar** para enviarlo a cocina o **Posponer 5 min** para volver más tarde.
 
 ## Cada plato es su propia línea {#portions}
 

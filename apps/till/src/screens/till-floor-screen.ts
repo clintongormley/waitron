@@ -129,7 +129,7 @@ import { TABLE_REQUEST_LIMIT_MS, limited } from "../state/draft-sync.js";
 import { delayUntil, nextCountdownChange, reminderDueAt } from "../state/release-reminder.js";
 import {
   MAP_PRECEDENCE,
-  kindWords,
+  fireBadgeWords,
   mapLook,
   nextMapJobMinute,
   readyText,
@@ -2545,7 +2545,7 @@ export class TillFloorScreen extends LitElement {
           toServe: t("floor.to_serve"),
           reserved: t("floor.reserved"),
           unsent: t("floor.unsent_mark"),
-          fireDue: kindWords("fire", [table], this.#drawnAt),
+          fireDue: fireBadgeWords(table, this.#drawnAt),
           forgotten: t("floor.forgotten"),
         }}
       ></wt-table-token>
@@ -3013,7 +3013,7 @@ export class TillFloorScreen extends LitElement {
         kind: "fire",
         mark: html`<span class="badge fire-due" data-fire-due
           ><wt-icon name="floor-fire" size="sm"></wt-icon
-          >${kindWords("fire", [table], this.#drawnAt)}</span
+          >${fireBadgeWords(table, this.#drawnAt)}</span
         >`,
       });
     }

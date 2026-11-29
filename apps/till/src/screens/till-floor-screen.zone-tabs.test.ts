@@ -270,6 +270,18 @@ describe("till-floor-screen: zone tabs", () => {
     expect(style.boxShadow).toBe("rgb(4, 5, 6) 0px -4px 0px 0px inset");
   });
 
+  it("names the due course in another zone's tab", async () => {
+    const { el } = await mount([
+      seated("t1", "z1"),
+      seated("t2", "z2", {
+        party: party("p-t2", {
+          reminder: { groupId: "g2", dueAt: inMinutes(-4), courseName: "Mains" },
+        }),
+      }),
+    ]);
+    expect(buttonOf(el, "z2").getAttribute("aria-label")).toBe("Terrace, Fire the Mains");
+  });
+
   it("keeps the tint and bar while the tab is hovered", async () => {
     const { el, host } = await mount([seated("t1", "z1"), seated("t2", "z2", { readyToServe: 2 })]);
     host.style.setProperty("--wt-color-tab-ready-tint", "rgb(1, 2, 3)");

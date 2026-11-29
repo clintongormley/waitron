@@ -173,13 +173,8 @@ export function kindWords(kind: MapKind, members: readonly TableState[], now: nu
   switch (kind) {
     case "unavailable":
       return t("signal.unavailable").replace("{items}", () => unavailableDishes(members));
-    case "fire": {
-      const reminder = oldestDueReminder(members, now);
-      const words = fireWarningWords(reminder);
-      return reminder?.courseName === undefined
-        ? words
-        : `${words} · ${minuteWords(elapsedMinutes(reminderDueAt(reminder), now))}`;
-    }
+    case "fire":
+      return fireWarningWords(oldestDueReminder(members, now));
     case "ready":
       return readyText(largestReady(members));
     case "step":
@@ -268,6 +263,14 @@ function oldestDueReminder(members: readonly TableState[], now: number) {
     if (dueAt <= now && dueAt < reminderDueAt(earliest)) earliest = party!.reminder;
   }
   return earliest;
+}
+
+export function fireBadgeWords(table: TableState, now: number): string {
+  const reminder = oldestDueReminder([table], now);
+  const words = fireWarningWords(reminder);
+  return reminder?.courseName === undefined
+    ? words
+    : `${words} · ${minuteWords(elapsedMinutes(reminderDueAt(reminder), now))}`;
 }
 
 function oldestSignal(members: readonly TableState[], kind: "bill_requested" | "needs_clearing") {
@@ -497,11 +500,9 @@ export function pinLook(rows: readonly TableState[], now: number): PinLook {
       ? heldChip(soonestHeld(rows, now).member.signals, Number.POSITIVE_INFINITY, now)!.text
       : top === "step"
         ? latestStep(rows, now).name
-        : top === "fire"
-          ? fireWarningWords(oldestDueReminder(rows, now))
-          : top === "ready" && oldestStation(rows) !== undefined
-            ? job!.text
-            : kindWords(top, rows, now);
+        : top === "ready" && oldestStation(rows) !== undefined
+          ? job!.text
+          : kindWords(top, rows, now);
   return { fill, icon: cue?.icon ?? null, text };
 }
 

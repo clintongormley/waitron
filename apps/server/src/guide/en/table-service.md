@@ -533,9 +533,9 @@ repeat: **Done** clears the one on show, and another order starts the count agai
 
 ## Fire a held course {#held-course-warning}
 
-Use **Serve all** on a sent group's heading once you have served all its dishes. When the
-next held course is due, the floor names it and shows how many minutes it has waited. Open
-the table's order and tap **Fire** to send the group or **Snooze 5 min** to come back to it.
+Use **Serve all** on a sent group's heading once you have served all its dishes. Look for
+**Fire the Mains** or another held course on the floor. Open the table's order and tap **Fire**
+to send the group or **Snooze 5 min** to come back to it.
 
 ## Each dish is its own line {#portions}
 

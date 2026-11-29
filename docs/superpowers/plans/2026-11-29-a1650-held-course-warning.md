@@ -1,7 +1,7 @@
 # Name the course that is due to fire (A1650 2a)
 
 Staff see **Fire the {course}** when a held group is due. In Current orders, **Fire** sends the group
-and **Remind me in 5 min** puts the warning off. The held-dishes chip counts down until it is due. This is the
+and **Snooze 5 min** puts the warning off. The held-dishes chip counts down until it is due. This is the
 held-course part of [A1650 §5.3 and §6](../specs/2026-11-28-a1650-table-warnings-design.md).
 No order yet, Quiet table and their priority among table signals are the next part of slice 2.
 Service steps and their editor go in slice 3. Reuse the course settings and `order_groups.remind_at`.
