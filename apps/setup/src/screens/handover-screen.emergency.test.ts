@@ -839,6 +839,19 @@ it("Use this backup sends the chosen file", async () => {
   expect(backupPosts(posts)).toEqual([{ signIn, file: driveChoice(OLDER_DRIVE_BACKUP) }]);
 });
 
+it("a chosen file the spare cannot read says why and keeps the drive list", async () => {
+  setLocale("en-GB");
+  const { el, posts } = await mount({
+    later: failedAutomaticCopy,
+    backupRefusal: "restore.drive_file_unreadable",
+  });
+  await useBackupFile(el, OLDER_DRIVE_BACKUP);
+  await vi.waitFor(() => expect(actions(el)).toContain(t("shell.restore.drive_file_unreadable")));
+  expect(q(el, "[data-test=sign-in-password]")).toBeNull();
+  expect(driveList(el)).not.toBeNull();
+  expect(backupPosts(posts)).toEqual([{ signIn, file: driveChoice(OLDER_DRIVE_BACKUP) }]);
+});
+
 it("an older backup asks for its master key and sends it with the same file", async () => {
   const { el, posts } = await mount({ later: failedAutomaticCopy, olderBackup: true });
   await useBackupFile(el, OLDER_DRIVE_BACKUP);
