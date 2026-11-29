@@ -410,6 +410,16 @@ export class StationEditor extends LitElement {
     if (changed.has("printers")) this.dropUnlistedPrinters();
   }
 
+  protected override updated(changed: PropertyValues<this>): void {
+    if (!this.adding || !this.open || !changed.has("open")) return;
+    const name = this.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+      'wt-input[name="stationName"]',
+    );
+    void name?.updateComplete.then(() => {
+      if (name.isConnected && this.adding && this.open) name.focus({ preventScroll: true });
+    });
+  }
+
   private dropUnlistedPrinters(): void {
     const baseline = this.baseline!;
     const draft = listedPrinterIds(this.draft.printerIds, this.printers);
@@ -535,7 +545,7 @@ export class StationEditor extends LitElement {
     this.submitted = copy(this.draft);
     if (!this.adding)
       this.submitted.printerIds = [...(detail.printerIds ?? this.baseline!.printerIds)];
-    const submission = this.adding ? { create: this.createInput(detail) } : detail;
+    const submission = this.adding ? { create: this.createInput() } : detail;
     this.dispatchEvent(
       new CustomEvent("station-save", {
         detail: submission,
@@ -545,20 +555,18 @@ export class StationEditor extends LitElement {
     );
   }
 
-  private createInput(settings: StationEditorSave): StationInput {
-    const draft = this.draft;
-    const input: StationInput = {
-      ...settings,
-      name: draft.name.trim(),
-      colour: draft.colour,
+  private createInput(): StationInput {
+    const { name, printerIds, whenClosedSendsTo, ...draft } = this.draft;
+    return {
+      ...draft,
+      name: name.trim(),
       warmAfterMinutes: Number(draft.warmAfterMinutes),
       overdueAfterMinutes: Number(draft.overdueAfterMinutes),
       forgottenAfterMinutes: Number(draft.forgottenAfterMinutes),
       readyWarningAfterMinutes: Number(draft.readyWarningAfterMinutes),
+      whenClosedSendsTo: whenClosedSendsTo || null,
+      ...(printerIds.length > 0 ? { printerIds: [...printerIds] } : {}),
     };
-    if (draft.printerIds.length > 0) input.printerIds = [...draft.printerIds];
-    else delete input.printerIds;
-    return input;
   }
 
   private readonly beforeClose = async (reason: LeaveReason): Promise<boolean> => {

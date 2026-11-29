@@ -381,7 +381,8 @@ export class PrepStationsScreen extends LitElement {
     if (this.pending !== undefined || this.cellChoice !== null || this.stationAction !== undefined)
       this.busy = false;
     this.#closeStationAction();
-    this.stationEditBusy = false;
+    // A pending Add owns its opening until the server answers with the station's id.
+    if (this.stationEdit?.station.id !== "") this.stationEditBusy = false;
     this.pending = undefined;
     this.cellChoice = null;
     this.cellRefusal = null;
@@ -744,12 +745,15 @@ export class PrepStationsScreen extends LitElement {
     const edit = this.stationEdit;
     if (!edit || !this.isConnected || edit.token !== token || this.stationEditBusy) return;
     const run = ++this.#stationEditRun;
+    const creating = "create" in detail;
     const current = () =>
-      this.isConnected && this.stationEdit?.token === token && this.#stationEditRun === run;
+      (creating || this.isConnected) &&
+      this.stationEdit?.token === token &&
+      this.#stationEditRun === run;
     this.stationEditBusy = true;
     this.stationEditRefusal = undefined;
     try {
-      if ("create" in detail) {
+      if (creating) {
         const { id } = await this.api.createStation(detail.create);
         if (!current()) return;
         this.stationEdit = {
@@ -774,11 +778,13 @@ export class PrepStationsScreen extends LitElement {
       }
       this.stationEditRefusal = refusalOf(error);
       this.stationEditBusy = false;
-      if (this.stationEditRefusal?.code === "printer.not_found") void this.#load();
+      if (this.isConnected && this.stationEditRefusal?.code === "printer.not_found")
+        void this.#load();
       return;
     }
     if (!current()) return;
     this.stationEditBusy = false;
+    if (!this.isConnected) return;
     await this.updateComplete;
     const shown = this.renderRoot.querySelector("prep-station-editor");
     // A render while the screen was away removes the editor, so its return draws a new one that

@@ -46,6 +46,9 @@ export const stationEditorStyles = [
     wt-disclosure::part(chevron) {
       grid-column: 1;
       grid-row: 1 / span 2;
+      width: var(--wt-font-size-md);
+      height: var(--wt-font-size-md);
+      color: var(--wt-color-text);
       transform: rotate(-90deg);
     }
     wt-disclosure[open]::part(header) {
@@ -84,6 +87,9 @@ export const stationEditorStyles = [
     }
     .switch-setting {
       display: grid;
+    }
+    .form > .note + .switch-setting {
+      margin-block: calc(-1 * var(--wt-space-2)) var(--wt-space-1);
     }
     .switch-setting wt-switch::part(label) {
       font-weight: var(--wt-font-weight-bold);

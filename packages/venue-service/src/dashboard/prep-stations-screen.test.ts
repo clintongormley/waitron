@@ -28,6 +28,16 @@ afterEach(() => {
 /** The path each call of a spied `pushState` or `replaceState` wrote. */
 const writtenPaths = (spy: { mock: { calls: unknown[][] } }) =>
   spy.mock.calls.map(([, , url]) => new URL(String(url), location.href).pathname);
+const DEFAULT_ADD_OPTIONS = {
+  showsRestOfOrder: false,
+  printMovedSlips: true,
+  ticketGrouping: "combined",
+  printHeldWork: false,
+  waitsForPass: false,
+  bumpMode: "line",
+  changesAfterSending: "held-or-waiting",
+  whenClosedSendsTo: null,
+};
 const view: PrepStationsView = {
   routing: {
     zones: [],
@@ -631,6 +641,14 @@ it("shows linked printers and kitchen screens in Stations", async () => {
     el.shadowRoot!.querySelector('[slot="routing"]')!.querySelector('a[href="/printing-rules"]'),
   ).toBeNull();
 });
+it("puts the cursor in Name when a manager opens Add station", async () => {
+  const el = await mount(api());
+  await page.elementLocator(q(el, '[data-test="new-station"]')!).click();
+  await settleEditor(el);
+  const name = editorQ<WtInput>(el, 'wt-input[name="stationName"]')!;
+  const native = name.shadowRoot!.querySelector("input")!;
+  await expect.poll(() => name.shadowRoot!.activeElement).toBe(native);
+});
 it("creates a station from the modal with the chosen thresholds", async () => {
   const a = api();
   const el = await mount(a);
@@ -642,6 +660,7 @@ it("creates a station from the modal with the chosen thresholds", async () => {
   q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(a.createStation).toHaveBeenCalledWith({
+    ...DEFAULT_ADD_OPTIONS,
     name: "Terrace",
     warmAfterMinutes: 5,
     overdueAfterMinutes: 10,
@@ -655,7 +674,7 @@ it("uses the shared editor for Add and saves a newer draft to the station Add re
   const a = api({
     createStation: vi.fn(
       () =>
-        new Promise((resolve) => {
+        new Promise<{ id: string }>((resolve) => {
           created = resolve;
         }),
     ),
@@ -679,7 +698,14 @@ it("uses the shared editor for Add and saves a newer draft to the station Add re
     overdueAfterMinutes: 10,
     forgottenAfterMinutes: 15,
     readyWarningAfterMinutes: 3,
+    showsRestOfOrder: false,
+    printMovedSlips: true,
     ticketGrouping: "separate",
+    printHeldWork: false,
+    waitsForPass: false,
+    bumpMode: "line",
+    changesAfterSending: "held-or-waiting",
+    whenClosedSendsTo: null,
   });
   await editSaveField(el, name, "Terrace bar");
   created({ id: "terrace" });
@@ -759,6 +785,7 @@ it("Add shows Ready warning after Forgotten in Station screen and sends the ente
   q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(a.createStation).toHaveBeenCalledExactlyOnceWith({
+    ...DEFAULT_ADD_OPTIONS,
     name: "Terrace",
     warmAfterMinutes: 5,
     overdueAfterMinutes: 10,
@@ -1047,6 +1074,7 @@ it("a new station starts on the first colour no station has, and is created with
   q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(a.createStation).toHaveBeenCalledExactlyOnceWith({
+    ...DEFAULT_ADD_OPTIONS,
     name: "Terrace",
     warmAfterMinutes: 5,
     overdueAfterMinutes: 10,
@@ -1548,6 +1576,7 @@ it("creates a station with its name and thresholds when Enter is pressed in Name
     );
   await settle(el);
   expect(a.createStation).toHaveBeenCalledExactlyOnceWith({
+    ...DEFAULT_ADD_OPTIONS,
     name: "Terrace bar",
     warmAfterMinutes: 5,
     overdueAfterMinutes: 10,
@@ -5152,6 +5181,7 @@ describe("The station editor", () => {
     q(el, '[data-test="save-station-edit"]')!.click();
     await settle(el);
     expect(a.createStation).toHaveBeenCalledExactlyOnceWith({
+      ...DEFAULT_ADD_OPTIONS,
       name: "Grill",
       warmAfterMinutes: 5,
       overdueAfterMinutes: 10,
@@ -5188,6 +5218,7 @@ describe("The station editor", () => {
     q(el, '[data-test="save-station-edit"]')!.click();
     await settle(el);
     expect(a.createStation).toHaveBeenCalledExactlyOnceWith({
+      ...DEFAULT_ADD_OPTIONS,
       name: "Grill",
       warmAfterMinutes: 5,
       overdueAfterMinutes: 10,
@@ -5596,6 +5627,7 @@ it.each(["en", "es"] as const)("A725 Add station uses the shared popup in %s", a
   q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(a.createStation).toHaveBeenCalledExactlyOnceWith({
+    ...DEFAULT_ADD_OPTIONS,
     name: "Terrace",
     colour: "teal",
     warmAfterMinutes: 5,
@@ -5625,6 +5657,7 @@ it("A725 Add station ignores a colour outside the station palette", async () => 
   q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(a.createStation).toHaveBeenCalledExactlyOnceWith({
+    ...DEFAULT_ADD_OPTIONS,
     name: "Terrace",
     colour: "red",
     warmAfterMinutes: 5,
@@ -5663,6 +5696,7 @@ it("A725 ignores a colour event from a closed Add station opening", async () => 
   q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(a.createStation).toHaveBeenCalledExactlyOnceWith({
+    ...DEFAULT_ADD_OPTIONS,
     name: "Terrace",
     colour: "red",
     warmAfterMinutes: 5,
@@ -5697,6 +5731,7 @@ it("A725 holds the colour popup closed while Add station is saving", async () =>
   finish({ id: "terrace" });
   await settle(el);
   expect(createStation).toHaveBeenCalledExactlyOnceWith({
+    ...DEFAULT_ADD_OPTIONS,
     name: "Terrace",
     colour: "red",
     warmAfterMinutes: 5,
@@ -5780,6 +5815,7 @@ it("A725 Add station has no manual order field and sends no retired key", async 
   q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(a.createStation).toHaveBeenCalledExactlyOnceWith({
+    ...DEFAULT_ADD_OPTIONS,
     name: "A725 Kitchen",
     colour: "red",
     warmAfterMinutes: 5,

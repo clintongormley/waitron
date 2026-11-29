@@ -313,6 +313,14 @@ for (const rename of [false, true]) {
         : [
             {
               name: "Kitchen",
+              showsRestOfOrder: false,
+              printMovedSlips: true,
+              ticketGrouping: "combined",
+              printHeldWork: false,
+              waitsForPass: false,
+              bumpMode: "line",
+              changesAfterSending: "held-or-waiting",
+              whenClosedSendsTo: null,
               warmAfterMinutes: 5,
               overdueAfterMinutes: 10,
               forgottenAfterMinutes: 15,
@@ -489,6 +497,51 @@ for (const rename of [false, true]) {
     expect(writes).toEqual([]);
   });
 }
+
+it("Add edits the saved station when its write finishes while the screen is detached", async () => {
+  const pending = deferred();
+  const { screen, writes } = await mount(pending.promise);
+  const adding = await open(screen, false);
+  await field(adding, "Kitchen");
+  adding.querySelector<HTMLElement>("[data-test=save-station-edit]")!.click();
+  expect(writes).toHaveLength(1);
+  screen.remove();
+  await screen.updateComplete;
+  pending.resolve();
+  await pending.promise;
+  await screen.updateComplete;
+  app.shadowRoot!.append(screen);
+  await screen.updateComplete;
+  const modal = modalIn(screen)!;
+  expect(modal.heading).toBe("Edit station");
+  expect(modal.querySelector("wt-input")!.value).toBe("Kitchen");
+  await field(modal, "Hot kitchen");
+  modal.querySelector<HTMLElement>("[data-test=save-station-edit]")!.click();
+  await expect
+    .poll(() => writes[1])
+    .toEqual({ id: "created-station", body: { name: "Hot kitchen" } });
+});
+
+it("Add cannot send another create when the screen returns during the first write", async () => {
+  const pending = deferred();
+  const { screen, writes } = await mount(pending.promise);
+  const adding = await open(screen, false);
+  await field(adding, "Kitchen");
+  adding.querySelector<HTMLElement>("[data-test=save-station-edit]")!.click();
+  expect(writes).toHaveLength(1);
+  screen.remove();
+  await screen.updateComplete;
+  app.shadowRoot!.append(screen);
+  await screen.updateComplete;
+  const modal = modalIn(screen)!;
+  await field(modal, "Hot kitchen");
+  modal.querySelector<HTMLElement>("[data-test=save-station-edit]")!.click();
+  const createCount = writes.length;
+  pending.resolve();
+  await pending.promise;
+  await screen.updateComplete;
+  expect(createCount).toBe(1);
+});
 
 for (const outcome of ["written", "refused"] as const) {
   it(`Edit ignores a save ${outcome} after reconnect once a newer save is sent`, async () => {

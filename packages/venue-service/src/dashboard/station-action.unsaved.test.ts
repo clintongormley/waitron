@@ -152,7 +152,9 @@ it("reviewing Delete leaves an unrelated Add station draft protected", async () 
   await screen.updateComplete;
   const editor = screen.shadowRoot!.querySelector("prep-station-editor")!;
   await editor.updateComplete;
-  const name = editor.shadowRoot!.querySelector('wt-input[name="stationName"]')!;
+  const name = editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+    'wt-input[name="stationName"]',
+  )!;
   name.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "New grill" } }));
   await editor.updateComplete;
   expect(unload()).toBe(true);

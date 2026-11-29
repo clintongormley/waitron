@@ -233,7 +233,9 @@ describe.each(["light", "dark"] as const)("prep stations accessibility (%s)", (t
     if (state === "invalid") {
       const editor = el.shadowRoot!.querySelector("prep-station-editor")!;
       await editor.updateComplete;
-      const overdue = editor.shadowRoot!.querySelector('wt-input[name="overdueAfterMinutes"]')!;
+      const overdue = editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+        'wt-input[name="overdueAfterMinutes"]',
+      )!;
       overdue.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "5" } }));
       await editor.updateComplete;
       expect(overdue.error).toBeTruthy();
