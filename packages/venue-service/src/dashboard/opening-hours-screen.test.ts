@@ -2325,7 +2325,7 @@ describe("the Calendar's module views", () => {
     el.shadowRoot!.querySelector<HTMLInputElement>("[data-test=calendar-switch] input:checked")
       ?.value;
 
-  it("paints the selected Calendar option with the dashboard's colour pair", async () => {
+  it("paints the selected Calendar option with the supplied colours", async () => {
     const el = await mountCalendar();
     el.style.setProperty("--wt-segmented-selected-fill", "rgb(1, 2, 3)");
     el.style.setProperty("--wt-segmented-selected-ink", "rgb(4, 5, 6)");

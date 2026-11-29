@@ -82,8 +82,8 @@ entre Claro y Oscuro, y después el botón de un producto de una caja y una lín
 dos versiones se dibujan con el tamaño del texto que has elegido. El nombre del producto está en el
 idioma principal del contenido de la carta del local cuando el panel lo tiene y, si no, en el idioma
 del panel. Es una imagen, así que sus botones no hacen nada. El editor se organiza según el ancho de
-la tarjeta, no el de la ventana. En una tarjeta ancha, las dos muestras siguen a la vista al lado
-de las opciones mientras te desplazas por ellas. En una tarjeta estrecha, la vista previa aparece
+la tarjeta, no el de la ventana. En una tarjeta ancha, las dos muestras aparecen al lado de las
+opciones. En una tarjeta estrecha, la vista previa aparece
 primero. Elige **Pantallas claras** o **Pantallas oscuras** para ver la muestra correspondiente.
 
 Nada más en la página, ni ninguna otra pantalla, cambia hasta que guardas. **Usar el aspecto de

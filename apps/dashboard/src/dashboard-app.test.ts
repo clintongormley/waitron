@@ -4186,7 +4186,7 @@ describe("dashboard-app", () => {
     expect(face!.canEdit).toBe(canEdit);
   });
 
-  async function appearanceEditor(width: number) {
+  async function appearanceEditor(width: number, height = 900) {
     history.replaceState(null, "", "/appearance");
     const { el, unmount } = await mountInRealPage(
       stubApi({
@@ -4195,7 +4195,7 @@ describe("dashboard-app", () => {
         listThemes: themesStub(),
       }),
       width,
-      900,
+      height,
     );
     onTestFinished(unmount);
     const main = el.shadowRoot!.querySelector<HTMLElement>(".main")!;
@@ -4236,6 +4236,16 @@ describe("dashboard-app", () => {
     expect(preview.shadowRoot!.querySelector("wt-segmented-control")?.getClientRects().length).toBe(
       0,
     );
+  });
+
+  it("lets the preview scroll clear of the held actions in a short desktop window", async () => {
+    const { main, preview, actions } = await appearanceEditor(1440, 750);
+    main.scrollTop = 185;
+    const before = preview.getBoundingClientRect();
+    main.scrollTop = 320;
+    const after = preview.getBoundingClientRect();
+    expect(after.top).toBeLessThan(before.top - 100);
+    expect(after.bottom).toBeLessThan(actions.getBoundingClientRect().top);
   });
 
   it("puts the phone Appearance preview before Logo and scrolls it and reset with the form", async () => {

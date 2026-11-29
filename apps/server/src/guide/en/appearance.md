@@ -76,7 +76,7 @@ link and a Light and Dark choice, then a till's product button and a bill line. 
 drawn at the text size you have chosen. The product's name is in the venue's main language for
 menu content when the dashboard has one, else in the dashboard's language. It is a picture, so its
 buttons do nothing. The editor arranges itself by the width of the card rather than of the window.
-On a wide card, both samples stay beside the choices while you scroll through them. On a narrow
+On a wide card, both samples sit beside the choices. On a narrow
 card, the preview comes first. Use **Light screens** or **Dark screens** to choose which sample to see.
 
 Nothing else on the page, and no other screen, changes until you save. **Use Waitron's look**

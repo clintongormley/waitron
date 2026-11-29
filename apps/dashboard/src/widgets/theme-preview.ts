@@ -15,6 +15,7 @@ import {
   type ThemeLogo,
 } from "@waitron/ui-core/theme";
 import { currentLocale, t } from "../i18n/t.js";
+import { LocaleChangeController } from "../state/locale-controller.js";
 import { previewProductName } from "./theme-words.js";
 
 /**
@@ -280,6 +281,7 @@ export class ThemePreview extends LitElement {
   constructor() {
     super();
     new ContentLanguageController(this);
+    new LocaleChangeController(this);
   }
 
   override willUpdate(changed: PropertyValues<this>): void {

@@ -1,3 +1,4 @@
+import { TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WtButton, WtDialog, WtInput, WtSwitch } from "@waitron/ui";
@@ -858,6 +859,21 @@ describe("the editor's buttons at phone and desk widths", () => {
     expect(box(el, "save-as-new").top).toBeGreaterThanOrEqual(box(el, "use-waitron").bottom);
     expect(box(el, "save-as-new").top).toBeCloseTo(box(el, "cancel").top, 0);
     expect(box(el, "save").top).toBeGreaterThanOrEqual(box(el, "cancel").bottom);
+  });
+
+  it("keeps reset above the held actions when Spanish labels at 130% need more room", async () => {
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, TEXT_130_SHEET];
+    try {
+      const el = await editor(1440, 750, "es-ES");
+      const actions = q(el, "wt-form-actions")!.getBoundingClientRect();
+      expect(box(el, "use-waitron").bottom).toBeLessThanOrEqual(actions.top);
+      expect(box(el, "save-as-new").top).toBeCloseTo(box(el, "save").top, 0);
+      expect(box(el, "cancel").top).toBeCloseTo(box(el, "save").top, 0);
+    } finally {
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+        (sheet) => sheet !== TEXT_130_SHEET,
+      );
+    }
   });
 
   it("with a message the button row takes the card's full width", async () => {

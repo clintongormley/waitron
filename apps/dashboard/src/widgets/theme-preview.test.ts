@@ -193,6 +193,20 @@ it.each([undefined, "light"] as const)(
   },
 );
 
+it("updates the open preview switch when the dashboard language changes", async () => {
+  setLocale("en-GB");
+  const { el, host } = await mountWithLogo(null);
+  host.style.setProperty("--wt-theme-preview-picker", "block");
+  const group = page.elementLocator(el.shadowRoot!.querySelector("wt-segmented-control")!);
+  await expect
+    .element(group.getByRole("radio", { name: en["appearance.preview_light"] }))
+    .toBeVisible();
+  setLocale("es-ES");
+  await expect
+    .element(group.getByRole("radio", { name: es["appearance.preview_light"] }))
+    .toBeVisible();
+});
+
 it("nothing outside the panels changes", async () => {
   paintPage();
   expect(primary(document.documentElement)).toBe("#9d8a15");

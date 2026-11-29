@@ -5254,13 +5254,14 @@ slice 5), built with `settingsCard` and `settingsRows`, and below it Themes
   code or a code or text size in Advanced fails its check. It opens the name dialog with "{name} (copy)", the switch on exactly when the
   edited theme is in use, and leaves the edited theme as it was saved.
 - **The editor lays out by the form's width.** From 980 px, the 400 px choices column sits
-  beside the preview's two panels. The preview stays at the top of its column as you scroll
-  through the choices. Advanced is below both columns. Below 980 px, the preview comes first
-  in reading and tab order, with a segmented choice for Light screens or Dark screens. It opens
-  in the dashboard's effective mode. Inside each sample, the side menu sits beside the sample
+  beside the preview's two panels. The preview stays at the top of its column when the scroll
+  area is at least 700 px tall, and scrolls with the form in shorter windows. Advanced is below
+  both columns. The preview comes first in reading order. Below 980 px, it also appears first
+  on screen, with a segmented choice for Light screens or Dark screens. That choice starts in
+  the dashboard's effective mode. Inside each sample, the side menu sits beside the sample
   when its content fits and above it when the words need more room.
 - **The Save row spans the form and stays at the bottom of the scrolling area.** Use Waitron's
-  look is in its `start` slot from a 620 px form. On narrower forms it scrolls on its own line
+  look is in its `start` slot from an 880 px form. On narrower forms it scrolls on its own line
   before the held row. The `secondary` slot keeps Save as new theme… and Cancel before Save.
   Below a 300 px form, the buttons use `--wt-space-2` side padding so the Spanish labels
   fit. The form's message is above the action row. This Appearance layout puts Cancel next

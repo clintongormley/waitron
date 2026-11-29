@@ -299,7 +299,7 @@ export class LookCard extends LitElement {
           padding-inline: var(--wt-space-2);
         }
       }
-      @container (min-width: 620px) {
+      @container (min-width: 880px) {
         form > .reset {
           display: none;
         }
@@ -321,8 +321,12 @@ export class LookCard extends LitElement {
           --wt-theme-preview-columns: repeat(2, minmax(0, 1fr));
           grid-column: 2;
           grid-row: 1;
-          position: sticky;
-          inset-block-start: var(--wt-space-4);
+        }
+        @container (min-height: 700px) {
+          dashboard-theme-preview {
+            position: sticky;
+            inset-block-start: var(--wt-space-4);
+          }
         }
       }
     `,
