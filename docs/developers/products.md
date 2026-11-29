@@ -200,11 +200,12 @@ the save, so a meal whose day is before that day keeps its rate** (plan
 [2026-11-28-vat-rates-c.md](../superpowers/plans/2026-11-28-vat-rates-c.md), D1). The route works
 the day out from the clock and zone issue reads (`takeawayVatDay`,
 `apps/server/src/takeaway-vat-day.ts`) and `saveProductEditor` (`packages/menu/src/product-editor.ts`)
-writes through `setTakeawayVatRateFrom` (`packages/menu/src/takeaway-vat-rates.ts`): rows on other
+writes through `setTakeawayVatRateFromRows`, the step `setTakeawayVatRateFrom` runs after its own
+reads (`packages/menu/src/takeaway-vat-rates.ts`): rows on other
 days stay, and a rate equal to the one in force the day before removes that day's row instead of
 writing one. A meal whose day is the save's day takes the new rate, open orders included. A
 variant with no rows of its own first copies its product's rows that start before that day; going
-back to its product's rate (`followParentTakeawayVatRate`) deletes its rows, and is refused
+back to its product's rate (`followParentTakeawayVatRateFromRows`, likewise) deletes its rows, and is refused
 `product.takeaway_vat_history` when its own rate differed on an earlier day (`own_rate_before_today`) or
 it has a row after that day (`scheduled_changes`). The save sends back the rate the editor read
 (`takeawayVatRateWas`, read on updates only), which the editor's read works out from the same
