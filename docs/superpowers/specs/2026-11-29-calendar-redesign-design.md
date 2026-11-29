@@ -198,10 +198,10 @@ addresses expire with this move, under the before-go-live compatibility rule.
 - **Rota lives only under Team** (its sidebar entry stays where it is); it is no longer a Calendar
   view. The highlight stays on Team › Rota.
 - Header: "Rota", a segmented **Week | Month**, then a secondary button **"Staffing needs"**.
-  Toolbar: ‹ "23 – 29 Nov 2026" ›, **Today**, and "Show" (Everyone or an area).
+  Toolbar: ‹ "23 – 29 Nov 2026" ›, **Today**, and "Show" (Everyone or an area). The owner’s 21:31
+  correction centres the date between closer arrows, with one width across dates in both views.
 - **Week** is today's Rota week. **Month** is today's Staffing month (per day, each area's slots
-  needed and "N unfilled"; its day box), moved here; its old address
-  (`/opening-hours/view/staffing…`) goes to it.
+  needed and "N unfilled"; its day box), moved here.
 - **"Staffing needs"** opens the current season's week editor on its **Staffing** side. The season
   and special-day editors keep their **Opening hours | Staffing** switch, so needs can still be
   painted from the Calendar.
@@ -219,8 +219,8 @@ addresses expire with this move, under the before-go-live compatibility rule.
      Paint each season's week once."; button "Set {current season}'s needs" (opens §4.7's editor).
   4. "Fill this week", line "Then put people into the slots and publish the week."; no button.
   The first unfinished step's button is primary (teal); the others secondary.
-- Words: the "Show" choice "Everyone" and the button "Show everyone" become "**All staff**" (Spanish
-  keeps "Todo el equipo"); the Staffing day box's "Week's rota is Draft" → "**This
+- Words: the Show choice and matching actions read **Everyone** (Spanish **Todas las personas**),
+  as corrected by the owner at 21:31. the Staffing day box's "Week's rota is Draft" → "**This
   week's rota: not published yet**" (and "This week's rota: published").
 - The Calendar's Staffing tab, Staffing month and their search destination "Staffing" go from the
   Calendar; "Staffing" in Search pages finds Team › Rota.
@@ -349,11 +349,11 @@ English; the Spanish twin in the same change.
 | Pop-up | A station takes orders while its periods run, plus their last orders. Change last orders in Periods | Un puesto recibe pedidos mientras duran sus periodos, más sus últimos pedidos. Cambiar últimos pedidos en Periodos |
 | Pop-up | Edit {season}'s standard week | Editar la semana estándar de {season} |
 | Select days | Select days · ✓ Selecting days · Done | Seleccionar días · ✓ Seleccionando días · Listo |
-| Rota | Before you can fill a rota · Staffing needs · All staff | Antes de poder hacer los turnos · Personal necesario · Todo el equipo |
+| Rota | Before you can fill a rota · Staffing needs · Everyone | Antes de poder hacer los turnos · Personal necesario · Todas las personas |
 | Rota | This week's rota: not published yet / published | Turnos de esta semana: sin publicar / publicados |
 | Editors | Add period · Add staff role | Añadir periodo · Añadir rol de personal |
 
-The Spanish keeps the translation files' existing terms ("Turnos" for the rota, "Todo el equipo",
+The Spanish keeps the translation files' existing terms ("Turnos" for the rota,
 "Roles de personal", "Crear un día especial", "Hoy"). Every sentence is
 checked against the code that does what it describes before it ships (CLAUDE.md §3, help bubbles).
 

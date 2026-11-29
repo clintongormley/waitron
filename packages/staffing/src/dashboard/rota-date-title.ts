@@ -8,8 +8,11 @@ export const rotaDateTitleStyles = [
   fixedTitleStyles,
   css`
     .fixed-title {
-      justify-items: start;
-      text-align: start;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .fixed-title > h2 {
+      max-inline-size: 100%;
+      text-wrap: balance;
     }
   `,
 ];

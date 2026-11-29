@@ -215,7 +215,7 @@ starting screen, sign out and sign in again to open it.
 
 ## Plan the rota {#rota}
 
-Open **Team** → **Rota**, or search for **Staffing**. **Week** is where you assign people and publish a rota. **Month** shows how many people each area needs. Select a date to see its roles and times, and choose **Rota for this week** to open that week. **Today** returns you to the current week or month.
+Open **Team** → **Rota**, or search for **Staffing**. **Week** is where you assign people and publish a rota. Use **Show** to choose **Everyone** or an area. **Month** shows how many people each area needs. Select a date to see its roles and times, and choose **Rota for this week** to open that week. **Today** returns you to the current week or month.
 
 If you are setting up staffing, follow the steps in **Week**.
 

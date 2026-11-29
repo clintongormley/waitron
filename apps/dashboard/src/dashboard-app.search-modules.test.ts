@@ -229,7 +229,7 @@ const seasonRows = (screen: HTMLElement) =>
   (screen.shadowRoot!.querySelector("wt-data-table")?.rows as { name: string }[] | undefined)
     ?.map((row) => row.name)
     .join(" ") ?? "";
-it("opens Team Rota Month, All staff and the Routes tab from search", async () => {
+it("opens Team Rota Month, Everyone and the Routes tab from search", async () => {
   const { el } = await mount();
   await search(el, "staffing");
   await userEvent.click(result(el, "staffing:month")!);
@@ -242,7 +242,7 @@ it("opens Team Rota Month, All staff and the Routes tab from search", async () =
     ).toContain("2026"),
   );
   expect(location.pathname).toBe("/rota/view/month");
-  await search(el, "all staff");
+  await search(el, "everyone");
   await userEvent.click(result(el, "staffing:everyone")!);
   await vi.waitFor(() =>
     expect(
@@ -331,7 +331,7 @@ it("offers Team Rota to a schedule manager without Calendar access", async () =>
 
 it("rebuilds destinations when modules and permissions change at the next session probe", async () => {
   const { el, session, getMe } = await mount();
-  await search(el, "all staff");
+  await search(el, "everyone");
   expect(result(el, "staffing:everyone")).not.toBeNull();
   await search(el, "rota");
   expect(el.shadowRoot!.querySelector("[data-test=nav-rota]")).not.toBeNull();

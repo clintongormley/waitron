@@ -80,7 +80,7 @@ export class RotaView extends LitElement {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: var(--wt-space-2);
+        gap: var(--wt-space-2) var(--wt-space-1);
         margin-block-end: var(--wt-space-3);
       }
       .head wt-combobox {
@@ -854,7 +854,17 @@ export class RotaView extends LitElement {
           @click=${() => this.#stepWeek(-7)}
           >‹</wt-button
         >
-        ${rotaDateTitle(html`<h2 data-test="week">${this.week ? weekTitleParts(this.week).map(({ text }) => text) : nothing}</h2>`)}
+        ${rotaDateTitle(
+          html`<h2 data-test="week">
+            ${
+              this.week
+                ? weekTitleParts(this.week)
+                    .map(({ text }) => text)
+                    .join("")
+                : nothing
+            }
+          </h2>`,
+        )}
         <wt-button
           variant="secondary"
           data-test="next-week"

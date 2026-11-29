@@ -5943,12 +5943,12 @@ The Rota view (`packages/staffing/src/dashboard/rota-view.ts`) opens for `schedu
 `/rota/view/week/week/<monday>[/area/<area>|/area/everyone]`. Week opens on the day picked in Month,
 or the venue's current week on a fresh visit. An address with a valid Monday opens that
 week. A month-only address or an invalid week opens the first week of the addressed or default
-month. Its bar holds ‹, the week's title, ›, Today and a Show menu (All staff, then every area),
+month. Its bar holds ‹, the week's title, ›, Today and a Show menu (Everyone, then every area),
 then at the end the week's state
 (Draft or Published), "Staff still see the published week" while a published week is being
 changed, what needs attention, the labour count (or a quiet "No labour rules to check against")
 and the one action. With no `area`, or an unknown one, the Rota shows its first area; with no active
-area it shows All staff. The title is the week's date range in plain text and keeps one width from week to week. The counts (unfilled, partly
+area it shows Everyone. The title is the week's date range in plain text, centred between the arrows. Week and Month use the same width across dates to keep Today and Show in place. The counts (unfilled, partly
 uncovered, over; zero counts left out) are buttons: each press moves to the next such slot or
 shift (in Everyone the unfilled count moves to the next day's header, on a phone its strip button),
 wrapping, and scrolls it into view. With none left the bar reads "All slots filled", "No
@@ -5968,7 +5968,7 @@ adjacent-week label. An unfilled slot reads Fill; choosing it opens its picker b
 on its other side, or below it, to stay inside the window), which follows the slot as the grid
 scrolls and closes once the slot scrolls out of view. Staff-role holders come first, with leave or
 overlapping work and their week hours against their contract, and "would go over … h contract" when
-the slot would take them over it. All staff includes the other active people. A choice writes at
+the slot would take them over it. Everyone includes the other active people. A choice writes at
 once, and a refusal stays in the picker for retry; once the picker closes it shows under the bar
 until the next pick, except that a phone sheet's Cancel discards it. The empty part of a cell holds "+ Add shift", its words shown on
 hover or focus, which opens the shift editor with the day, area and staff role chosen. In an area
@@ -5982,7 +5982,7 @@ slots, those in the person's staff roles first and the rest marked outside staff
 "Another shift…" (the shift editor). An area with no staffing painted for the week says so, explains
 that slots come from staffing paint, and offers "Paint {season}'s standard week" (the season of the week's first ordinary day that has
 one, or on a phone the shown day's; with none, the first special day's editor; "Show…" for someone who may only
-read Staffing; no button without Staffing access) and "All staff"; Everyone with no
+read Staffing; no button without Staffing access) and "Everyone"; Everyone with no
 shifts keeps everyone's rows with one line saying how to add one. A draft's shifts open the staffing
 shift editor; Save waits for a changed draft, and Delete asks first. Labour warnings appear while
 you plan, and Publish lets you review them before publishing anyway. Change this week copies a

@@ -48,7 +48,7 @@ export class StaffingMonthView extends LitElement {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: var(--wt-space-2);
+        gap: var(--wt-space-2) var(--wt-space-1);
         margin-block-end: var(--wt-space-2);
       }
       @container staffing-month (max-width: 560px) {

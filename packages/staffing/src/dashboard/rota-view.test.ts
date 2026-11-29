@@ -235,7 +235,7 @@ describe("the Rota by area", () => {
     await el.updateComplete;
     const picker = el.shadowRoot!.querySelector<LitElement>("slot-picker")!;
     await picker.updateComplete;
-    expect(picker.shadowRoot!.textContent).toContain("All staff");
+    expect(picker.shadowRoot!.textContent).toContain("Everyone");
     filled = true;
     picker.shadowRoot!.querySelector<HTMLElement>("[data-person=marc]")!.click();
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("slot-picker")).toBeNull());
@@ -340,7 +340,7 @@ describe("the Rota's Show menu", () => {
       "station:kitchen",
       "department:restaurant",
     ]);
-    expect(menu.options.map((o) => o.label)).toEqual(["All staff", "Kitchen", "Restaurant"]);
+    expect(menu.options.map((o) => o.label)).toEqual(["Everyone", "Kitchen", "Restaurant"]);
     menu.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "everyone" } }));
     expect(el.open).toHaveBeenCalledWith("rota", { week: "2026-11-30", area: "everyone" });
     expect(el.shadowRoot!.querySelector("[data-test=by-area]")).toBeNull();
@@ -1016,7 +1016,7 @@ describe("the Rota's slot picker beside its slot", () => {
     );
     expect(document.activeElement).not.toBe(document.body);
   });
-  it("the picker stays inside the window when All staff lengthens it", async () => {
+  it("the picker stays inside the window when Everyone lengthens it", async () => {
     await useViewport(1280, 900);
     const el = await mount(
       rotaApi(async (week) => {
@@ -1264,13 +1264,13 @@ describe("the Rota's empty weeks", () => {
   }
   const message = (el: View) => q(el, "[data-test=unpainted]")!;
   const paint = (el: View) => q<Button>(el, "[data-test=unpainted] [data-test=paint]");
-  it("an area with no paint this week says why and offers its season's painter and All staff", async () => {
+  it("an area with no paint this week says why and offers its season's painter and Everyone", async () => {
     const el = await mountUnpainted(unpainted());
     expect(normal(message(el).querySelector("h3")!.textContent!)).toBe(
       "No staffing is painted for Kitchen this week",
     );
     expect(normal(message(el).querySelector("p")!.textContent!)).toBe(
-      "Slots come from the staffing you paint: who Kitchen needs, and when. Paint Winter's standard week once and every week of the season gets its slots. You can still add shifts in All staff.",
+      "Slots come from the staffing you paint: who Kitchen needs, and when. Paint Winter's standard week once and every week of the season gets its slots. You can still add shifts in Everyone.",
     );
     expect(q(el, "rota-by-area")).toBeNull();
     const button = paint(el)!;
@@ -1284,7 +1284,7 @@ describe("the Rota's empty weeks", () => {
       season: "winter",
     });
     const everyoneButton = q<Button>(el, "[data-test=unpainted] [data-test=show-everyone]")!;
-    expect(normal(everyoneButton.textContent!)).toBe("All staff");
+    expect(normal(everyoneButton.textContent!)).toBe("Everyone");
     expect(everyoneButton.variant).toBe("secondary");
     everyoneButton.click();
     expect(el.open).toHaveBeenLastCalledWith("rota", { week: "2026-11-30", area: "everyone" });
@@ -1299,7 +1299,7 @@ describe("the Rota's empty weeks", () => {
     el.requestUpdate();
     await el.updateComplete;
     expect(normal(message(el).querySelector("p")!.textContent!)).toMatch(
-      /\. Puedes seguir añadiendo \S+ en Todo el equipo\.$/,
+      /\. Puedes seguir añadiendo \S+ en Todas las personas\.$/,
     );
   });
   it("an area with no paint this week: shifts it already has show beneath, marked not needed", async () => {
@@ -1339,7 +1339,7 @@ describe("the Rota's empty weeks", () => {
     );
     const el = await mountUnpainted(client);
     expect(normal(message(el).querySelector("p")!.textContent!)).toBe(
-      "Slots come from the staffing you paint: who Kitchen needs, and when. You can still add shifts in All staff.",
+      "Slots come from the staffing you paint: who Kitchen needs, and when. You can still add shifts in Everyone.",
     );
     const button = paint(el)!;
     expect(normal(button.textContent!)).toBe("Edit Nadal staffing");
@@ -1408,7 +1408,7 @@ describe("the Rota's empty weeks", () => {
     );
     expect(paint(seasonless)).toBeNull();
     expect(normal(message(seasonless).querySelector("p")!.textContent!)).toBe(
-      "Slots come from the staffing you paint: who Kitchen needs, and when. You can still add shifts in All staff.",
+      "Slots come from the staffing you paint: who Kitchen needs, and when. You can still add shifts in Everyone.",
     );
   });
   it("an area with no paint this week: a person who may only read Staffing gets Show {season}'s standard week", async () => {
@@ -2077,7 +2077,7 @@ describe.each(["light", "dark"] as const)("the Rota's card warnings (%s)", (them
 });
 
 describe("the sheets' foot", () => {
-  it("on a phone the picker's All staff and the open-slots menu's Another shift… are underlined links at the start of the foot, and Cancel sits at its end", async () => {
+  it("on a phone the picker's Everyone and the open-slots menu's Another shift… are underlined links at the start of the foot, and Cancel sits at its end", async () => {
     await useViewport(390, 844);
     const el = await mount(rotaApi().api, "390px", { area: "station:kitchen" });
     await userEvent.click(q(el, "[data-test=strip] [data-day='2026-12-04']")!);

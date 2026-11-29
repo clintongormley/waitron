@@ -11,8 +11,8 @@ import type { CalendarColour } from "../staffing-types.js";
 
 const en = {
   "staffing.role.access_roles": "Access roles decide what people may do.",
-  "staffing.rota.everyone": "All staff",
-  "staffing.rota.everyone_search": "All staff",
+  "staffing.rota.everyone": "Everyone",
+  "staffing.rota.everyone_search": "Everyone",
   "staffing.shift.edit": "Edit shift",
   "staffing.shift.add": "Add shift",
   "staffing.shift.personId": "Person",
@@ -136,14 +136,14 @@ const en = {
   "staffing.rota.free": "free",
   "staffing.rota.leave": "on leave",
   "staffing.rota.working": "working {times}",
-  "staffing.rota.show_everyone": "All staff",
+  "staffing.rota.show_everyone": "Everyone",
   "staffing.rota.week_link": "Rota for this week",
   "staffing.rota.empty": "No active areas.",
   "staffing.rota.unpainted_title": "No staffing is painted for {area} this week",
   "staffing.rota.unpainted_season":
-    "Slots come from the staffing you paint: who {area} needs, and when. Paint {season}'s standard week once and every week of the season gets its slots. You can still add shifts in All staff.",
+    "Slots come from the staffing you paint: who {area} needs, and when. Paint {season}'s standard week once and every week of the season gets its slots. You can still add shifts in Everyone.",
   "staffing.rota.unpainted_plain":
-    "Slots come from the staffing you paint: who {area} needs, and when. You can still add shifts in All staff.",
+    "Slots come from the staffing you paint: who {area} needs, and when. You can still add shifts in Everyone.",
   "staffing.rota.paint_week": "Paint {season}'s standard week",
   "staffing.rota.no_shifts_hint":
     "No shifts this week yet. Click a day in someone's row to fill a slot or add a shift.",
@@ -152,8 +152,7 @@ const en = {
   "staffing.rota.days": "Days",
   "staffing.rota.needs_attention": "needs attention",
   "staffing.rota.choose": "Choose a person",
-  "staffing.rota.no_holders":
-    "Nobody holds this staff role. Choose All staff to find someone else.",
+  "staffing.rota.no_holders": "Nobody holds this staff role. Choose Everyone to find someone else.",
 
   "nav.staff_roles": "Staff roles",
   "staffing.role.title": "Staff roles",
@@ -266,8 +265,8 @@ const en = {
 
 const es: Record<keyof typeof en, string> = {
   "staffing.role.access_roles": "Los roles de acceso deciden lo que puede hacer cada persona.",
-  "staffing.rota.everyone": "Todo el equipo",
-  "staffing.rota.everyone_search": "Todo el equipo",
+  "staffing.rota.everyone": "Todas las personas",
+  "staffing.rota.everyone_search": "Todas las personas",
   "staffing.shift.edit": "Editar turno",
   "staffing.shift.add": "Añadir turno",
   "staffing.shift.personId": "Persona",
@@ -392,14 +391,14 @@ const es: Record<keyof typeof en, string> = {
   "staffing.rota.free": "libre",
   "staffing.rota.leave": "de permiso",
   "staffing.rota.working": "trabajando {times}",
-  "staffing.rota.show_everyone": "Todo el equipo",
+  "staffing.rota.show_everyone": "Todas las personas",
   "staffing.rota.week_link": "Turnos de esta semana",
   "staffing.rota.empty": "No hay áreas activas.",
   "staffing.rota.unpainted_title": "No hay personal pintado para {area} esta semana",
   "staffing.rota.unpainted_season":
-    "Los puestos salen del personal que pintas: a quién necesita {area} y cuándo. Pinta una vez la semana estándar de {season} y cada semana de la temporada tendrá sus puestos. Puedes seguir añadiendo turnos en Todo el equipo.",
+    "Los puestos salen del personal que pintas: a quién necesita {area} y cuándo. Pinta una vez la semana estándar de {season} y cada semana de la temporada tendrá sus puestos. Puedes seguir añadiendo turnos en Todas las personas.",
   "staffing.rota.unpainted_plain":
-    "Los puestos salen del personal que pintas: a quién necesita {area} y cuándo. Puedes seguir añadiendo turnos en Todo el equipo.",
+    "Los puestos salen del personal que pintas: a quién necesita {area} y cuándo. Puedes seguir añadiendo turnos en Todas las personas.",
   "staffing.rota.paint_week": "Pintar la semana estándar de {season}",
   "staffing.rota.no_shifts_hint":
     "Todavía no hay turnos esta semana. Haz clic en un día de la fila de alguien para cubrir un puesto o añadir un turno.",
@@ -409,7 +408,7 @@ const es: Record<keyof typeof en, string> = {
   "staffing.rota.needs_attention": "requiere atención",
   "staffing.rota.choose": "Elige una persona",
   "staffing.rota.no_holders":
-    "Nadie tiene este rol de personal. Muestra a todo el equipo para elegir a otra persona.",
+    "Nadie tiene este rol de personal. Elige Todas las personas para buscar a alguien más.",
 
   "nav.staff_roles": "Roles de personal",
   "staffing.role.title": "Roles de personal",

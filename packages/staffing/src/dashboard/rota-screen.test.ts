@@ -79,19 +79,38 @@ it.each([
 });
 
 it.each([1280, 390])(
-  "keeps the forward arrow in place when switching views at %i px",
+  "centres dates between stable arrows at %i px in Week and Month",
   async (width) => {
-    const { screen } = await mount("/rota/view/week/week/2026-11-23");
+    const { screen } = await mount("/rota/view/week/week/2026-12-21");
     host.style.width = `${width}px`;
-    const grid = width === 390 ? "rota-day" : "rota-by-area";
-    await expect.poll(() => week(screen)?.renderRoot.querySelector(grid)).toBeTruthy();
-    const nextWeek = () => week(screen)?.renderRoot.querySelector("[data-test=next-week]");
-    await expect.poll(nextWeek).toBeTruthy();
-    const left = nextWeek()!.getBoundingClientRect().left;
+    const positions = (root: ParentNode, view: "week" | "month") => {
+      const bounds = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+      const previous = bounds(`[data-test=previous-${view}]`);
+      const next = bounds(`[data-test=next-${view}]`);
+      const title = bounds(`[data-test=${view}]`);
+      expect((title.left + title.right) / 2).toBeCloseTo((previous.right + next.left) / 2, 0);
+      expect(title.left).toBeGreaterThanOrEqual(previous.right);
+      expect(title.right).toBeLessThanOrEqual(next.left);
+      return [next.left, bounds("[data-test=today]").left, bounds("wt-combobox[name=area]").left];
+    };
+
+    const weekRoot = () => week(screen)!.renderRoot;
+    await expect.poll(() => week(screen)?.renderRoot.querySelector("wt-combobox")).toBeTruthy();
+    const weekPositions = positions(weekRoot(), "week");
+    await userEvent.click(weekRoot().querySelector<HTMLElement>("[data-test=next-week]")!);
+    await expect.poll(() => week(screen)?.week).toBe("2026-12-28");
+    await expect.poll(() => weekRoot().querySelector("wt-combobox")).toBeTruthy();
+    expect(positions(weekRoot(), "week")).toEqual(weekPositions);
+
     await choose(screen, "Month");
-    const nextMonth = () => month(screen)?.renderRoot.querySelector("[data-test=next-month]");
-    await expect.poll(nextMonth).toBeTruthy();
-    expect(nextMonth()!.getBoundingClientRect().left).toBeCloseTo(left, 0);
+    const monthRoot = () => month(screen)!.renderRoot;
+    await expect.poll(() => month(screen)?.renderRoot.querySelector("wt-combobox")).toBeTruthy();
+    const monthPositions = positions(monthRoot(), "month");
+    expect(monthPositions[0]).toBeCloseTo(weekPositions[0]!, 0);
+    await userEvent.click(monthRoot().querySelector<HTMLElement>("[data-test=next-month]")!);
+    await expect.poll(() => month(screen)?.month).toBe("2027-01");
+    await expect.poll(() => monthRoot().querySelector("wt-combobox")).toBeTruthy();
+    expect(positions(monthRoot(), "month")).toEqual(monthPositions);
     expect(month(screen)!.scrollWidth).toBeLessThanOrEqual(width);
   },
 );

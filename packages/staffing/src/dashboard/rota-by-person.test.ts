@@ -354,7 +354,7 @@ it("under each name its staff roles and the week's hours, marked when over contr
 it("names its scrolling grid Everyone", async () => {
   const { root } = await mount();
   expect(root.querySelector("[data-test=grid-scroll]")!.getAttribute("aria-label")).toBe(
-    "All staff",
+    "Everyone",
   );
 });
 
