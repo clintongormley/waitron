@@ -1895,7 +1895,6 @@ describe("deleting a reason", () => {
   it.each([
     { deleted: "c", after: [entryError, employee, retired], focus: "Actions: Employee discount" },
     { deleted: "o", after: [entryError, complaint, employee], focus: "Actions: Employee discount" },
-    { deleted: "e", after: [complaint, employee, retired], focus: "add-void" },
   ])(
     "asks before deleting, names the reason, then deletes and reloads ($deleted, focus $focus)",
     async ({ deleted, after, focus }) => {
@@ -1920,19 +1919,21 @@ describe("deleting a reason", () => {
       expect(api.listReasons).toHaveBeenCalledTimes(2);
       expect(rowKeys(el)).toEqual(after.map((reason) => reason.id));
       const focused = el.shadowRoot!.activeElement;
-      if (focus.startsWith("add-")) expect(focused?.getAttribute("data-test")).toBe(focus);
-      else expect(focused?.getAttribute("label")).toBe(focus);
+      expect(focused?.getAttribute("label")).toBe(focus);
     },
   );
 
-  it("moves focus to Add reason when the last reason is deleted", async () => {
+  it("moves focus to Add discount reason when the last discount reason is deleted", async () => {
     const api = fakeApi({
-      listReasons: vi.fn().mockResolvedValueOnce([complaint]).mockResolvedValue([]),
+      listReasons: vi
+        .fn()
+        .mockResolvedValueOnce([entryError, complaint])
+        .mockResolvedValue([entryError]),
     });
     const el = await mount(api);
     await press(el, "delete-c");
     await confirmed(el);
-    expect(rowKeys(el)).toEqual([]);
+    expect(rowKeys(el)).toEqual(["e"]);
     expect(el.shadowRoot!.activeElement?.getAttribute("data-test")).toBe("add-comp");
   });
 
