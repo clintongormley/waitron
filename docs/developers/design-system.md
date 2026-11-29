@@ -3986,9 +3986,8 @@ does not accept a private draft or remove its navigation protection.
 
 In Small and Large, the public menu and its dashboard preview use the saved square crop in
 the list and the saved 4:3 crop on the dish page. On a computer, Small list photos sit beside the
-dish name, description and price, in that order. Large list photos sit above the text, with dish
-names aligned across the row and prices aligned to the photo edge. Descriptions can use the full
-column. On the dish page, **Menu** sits
+text and Large list photos sit above it. Dish names, descriptions, allergen choice notes and prices
+use the full text width in that order. On the dish page, **Menu** sits
 above a Small photo and over a Large photo. Choosing None hides dish photos. The menu logo uses
 the display image in every size.
 

@@ -289,17 +289,13 @@ describe("the customer menu Online preview", () => {
     const bread = page.getByText("House bread", { exact: true }).element();
     expect(bread.getBoundingClientRect().left).toBeGreaterThan(pepper.getBoundingClientRect().left);
     const dish = pepper.closest(".dish")!;
-    const photo = dish.querySelector("img")!;
     const priceLabel = dish.querySelector(".price")!;
     expect(getComputedStyle(priceLabel).fontSize).toBe(getComputedStyle(pepper).fontSize);
     const price = document.createRange();
     price.selectNodeContents(priceLabel);
-    const dishPriceBox = price.getBoundingClientRect();
-    const nameBox = pepper.getBoundingClientRect();
-    expect(dishPriceBox.top).toBeLessThan(nameBox.bottom);
-    expect(dishPriceBox.left).toBeGreaterThan(nameBox.right);
-    expect.soft(bread.getBoundingClientRect().top).toBeCloseTo(nameBox.top, 0);
-    expect.soft(dishPriceBox.right).toBeCloseTo(photo.getBoundingClientRect().right, 0);
+    expect
+      .soft(bread.getBoundingClientRect().top)
+      .toBeCloseTo(pepper.getBoundingClientRect().top, 0);
     await page.getByRole("radio", { name: "Phone" }).click();
     await vi.waitFor(() => {
       expect(bread.getBoundingClientRect().left).toBe(pepper.getBoundingClientRect().left);
@@ -541,13 +537,7 @@ describe("the customer menu Online preview", () => {
     const viewport = [innerWidth, innerHeight] as const;
     try {
       await page.viewport(1280, 800);
-      const answer = published();
-      const section = answer.menu.members[1]!;
-      if (section.kind !== "section") throw new Error("Expected a section");
-      const bread = section.members[1]!;
-      if (bread.kind !== "product") throw new Error("Expected a dish");
-      bread.price = { min: "6.50", max: "6.50" };
-      const { el } = await open(() => Response.json(answer));
+      const { el } = await open(() => Response.json(published()));
       await expect.element(page.getByRole("searchbox", { name: "Search dishes" })).toBeVisible();
       const customer = customerPage(el)!;
       const canvas = customer.parentElement!;
@@ -558,12 +548,6 @@ describe("the customer menu Online preview", () => {
         canvas.getBoundingClientRect().right,
       );
       preview.style.inlineSize = "662px";
-      const dish = page.getByRole("button", { name: "House bread", exact: true }).element();
-      const price = dish.closest(".dish-heading")!.querySelector(".price")!;
-      expect(price.getBoundingClientRect().left).toBeGreaterThan(
-        dish.getBoundingClientRect().right,
-      );
-      expect(price.getBoundingClientRect().top).toBeLessThan(dish.getBoundingClientRect().bottom);
       const searchHost = customer.shadowRoot!.querySelector("wt-input[type=search]")!;
       const input = searchHost.shadowRoot!.querySelector("input")!;
       input.style.fontFamily = "monospace";
@@ -580,7 +564,7 @@ describe("the customer menu Online preview", () => {
     }
   });
 
-  it("keeps a short price beside a long name and wraps a large range in the narrow Computer preview", async () => {
+  it("fits a long dish name and a ranged price with a unit in the narrow Computer preview", async () => {
     await page.viewport(390, 844);
     try {
       const preview = published();
@@ -592,36 +576,20 @@ describe("the customer menu Online preview", () => {
       dish.name = "Wood-roasted peppers with confit garlic";
       dish.price = { min: "1234.50", max: "2345.00" };
       dish.unit = "kg";
-      section.members.push({
-        ...dish,
-        name: "Wood-roasted peppers with olive oil",
-        price: { min: "6.50", max: "6.50" },
-        unit: "",
-        allergens: { milk: {} },
-      });
       await open(() => Response.json(preview));
       await page.getByRole("radio", { name: "Computer" }).click();
       const name = page.getByText(dish.name, { exact: true }).element();
       const card = name.closest(".dish")!;
       expect(card.closest("article")!.getBoundingClientRect().width).toBe(720);
+      const nameText = document.createRange();
+      nameText.selectNodeContents(name);
+      expect(nameText.getClientRects().length).toBeGreaterThan(1);
+      const priceLabel = card.querySelector(".price")!;
+      expect(priceLabel).toHaveTextContent("€1,234.50–€2,345.00/kg");
       const price = document.createRange();
-      price.selectNodeContents(card.querySelector(".price")!);
-      expect(price.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-        name.getBoundingClientRect().bottom,
-      );
-      expect(price.getBoundingClientRect().right).toBeCloseTo(
-        card.querySelector("img")!.getBoundingClientRect().right,
-        0,
-      );
-      const short = page
-        .getByText("Wood-roasted peppers with olive oil", { exact: true })
-        .element();
-      const shortCard = short.closest(".dish")!;
-      price.selectNodeContents(shortCard.querySelector(".price")!);
-      expect(price.getBoundingClientRect().top).toBeLessThan(short.getClientRects()[0]!.bottom);
-      expect(price.getBoundingClientRect().right).toBeCloseTo(
-        shortCard.querySelector("img")!.getBoundingClientRect().right,
-        0,
+      price.selectNodeContents(priceLabel);
+      expect(price.getBoundingClientRect().width).toBeLessThanOrEqual(
+        card.getBoundingClientRect().width,
       );
     } finally {
       await page.viewport(1280, 768);

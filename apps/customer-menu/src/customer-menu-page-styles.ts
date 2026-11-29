@@ -411,10 +411,12 @@ export const customerMenuPageStyles = [
       :host([photos="small"]) .dish:has(> img) {
         grid-template-columns: minmax(0, 1fr) auto;
       }
-      :host([photos="small"]) .dish-heading {
+      :host([photos="small"]) .dish-heading,
+      :host([photos="large"]) .dish-heading {
         display: block;
       }
-      :host([photos="small"]) .dish-heading > .price {
+      :host([photos="small"]) .dish-heading > .price,
+      :host([photos="large"]) .dish-heading > .price {
         margin: var(--wt-space-1) 0 0;
         text-align: start;
       }
@@ -434,17 +436,6 @@ export const customerMenuPageStyles = [
       :host([photos="large"]) .dish img {
         grid-row: 1;
         inline-size: min(100%, var(--desktop-list-photo-max));
-      }
-      :host([photos="large"]) .members:has(> .dish > img) > .dish .dish-heading {
-        column-gap: var(--wt-space-1);
-      }
-      :host([photos="large"]) .members:has(> .dish > img) > .dish .dish-name {
-        flex-basis: 0;
-        min-inline-size: 0;
-      }
-      :host([photos="large"]) .members:has(> .dish > img) > .dish .price {
-        align-self: start;
-        margin-inline-end: max(0px, 100% - var(--desktop-list-photo-max));
       }
     }
   `,
