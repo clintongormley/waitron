@@ -289,6 +289,10 @@ function shownText(picker: TillModifierPicker): string {
   ].join(" ");
 }
 
+/** The amount one pick of the first counted extra supplies, on the small line under its name. */
+const portionShown = (picker: TillModifierPicker) =>
+  picker.shadowRoot!.querySelector(".counted-choice-label .choice-portion")!.textContent!.trim();
+
 /** The line window, where the radio, tick-box and column renderers stay until 11b. */
 async function lineWindow(product: TillProduct) {
   const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
@@ -336,8 +340,9 @@ describe("till-modifier-picker", () => {
       new WorkingOrderStore(),
     );
     expect(picker.shadowRoot!.querySelector(".counted-choice-name")!.textContent!.trim()).toBe(
-      "Ham · 0.050 staff-kg",
+      "Ham",
     );
+    expect(portionShown(picker)).toBe("0.050 staff-kg");
     expect(picker.shadowRoot!.querySelector(".counted-choice-hint")!.textContent!.trim()).toBe(
       `+${formatMoney("5.00", currentLocale())}`,
     );
@@ -370,16 +375,17 @@ describe("till-modifier-picker", () => {
     );
 
     expect(picker.shadowRoot!.querySelector(".counted-choice-name")!.textContent!.trim()).toBe(
-      "Ham · 0.050 kg",
+      "Ham",
     );
+    expect(portionShown(picker)).toBe("0.050 kg");
     expect(picker.shadowRoot!.querySelector(".counted-choice-hint")!.textContent!.trim()).toBe(
       `+${formatMoney("5.00", currentLocale())}`,
     );
   });
 
   for (const [locale, expected] of [
-    ["es-ES", "Ensalada · 1,00 rac"],
-    ["en-GB", "Ensalada · 1.00 srv"],
+    ["es-ES", "1,00 rac"],
+    ["en-GB", "1.00 srv"],
   ] as const)
     it(`writes a portion with the ${locale} decimal mark`, async () => {
       const prior = currentLocale();
@@ -412,8 +418,9 @@ describe("till-modifier-picker", () => {
           new WorkingOrderStore(),
         );
         expect(picker.shadowRoot!.querySelector(".counted-choice-name")!.textContent!.trim()).toBe(
-          expected,
+          "Ensalada",
         );
+        expect(portionShown(picker)).toBe(expected);
       } finally {
         cleanupWidgets();
         setContentLanguages(priorLanguages);
@@ -489,7 +496,7 @@ describe("till-modifier-picker", () => {
   it("blocks Add until a list with minPicks 1 has a pick, and marks it required", async () => {
     const { picker } = await openPicker(sandwich, "Bocadillo", new WorkingOrderStore());
     expect(picker.shadowRoot!.querySelector('[role="group"]')!.getAttribute("aria-label")).toBe(
-      "Bread, Choose 1",
+      "Bread, Choose one",
     );
     expect(addButton(picker).disabled).toBe(true);
     pickBox(picker, "list-bread", "p-white")!.click();
@@ -1627,7 +1634,7 @@ describe("an extra's declared allergens, before it is picked", () => {
     const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", { product });
     const row = pickBox(el, "list-extras", "p-bacon")! as Choice & { label: string; hint: string };
     expect(`${row.label} ${row.hint} ${row.textContent}`.replace(/\s+/g, " ").trim()).toBe(
-      `Bacon · 1 ea +${formatMoney("1.50", currentLocale())}`,
+      `Bacon +${formatMoney("1.50", currentLocale())} 1 ea`,
     );
   });
 

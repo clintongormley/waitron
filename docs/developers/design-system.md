@@ -1422,26 +1422,33 @@ The panel is a `wt-dialog full-screen` holding a `wt-full-screen-panel`. Its `wt
 menu price as the subtitle; a set menu's dish shows the folder's price instead (“Included” or
 “+€5.00”). The groups follow one under another. Each is a `role="group"` named “Doneness, Choose
 one”, headed by its name (`lg`, bold) at the start and its rule (`sm`, muted) at the end, from
-`choiceRule` (`apps/till/src/state/choice-rule.ts`): Choose one for an options list or the sizes;
-Optional, Choose up to n, Choose n, Choose at least n or Choose min to max for an extras list. Its
-choices are `wt-choice-tile`s, 56 tall, two across with an 8 px gap inside 12 px side padding. A
-size's hint is its full price, a paid extra's “+€1.50”, a free extra's nothing, and an extra's
-allergen marks go in the tile's `detail` slot. An extra allowed more than once is a full-width row
-with a `wt-stepper` instead of a tile. Under the groups, the note is a `wt-input` `variant="outlined"
-dashed` with a `pencil` icon, 52 tall, its placeholder “Note for the kitchen”. The foot is a
-`wt-foot-button-bar layout="row"` with its `footer` part's top line removed: a `wt-stepper` from 1
-to `PORTIONS_AT_ONCE` (not on a weighed dish or a set menu's dish), then Add, filling the rest,
-reading “Add · €23.50” (plain “Add” at zero) and secondary and disabled until every group's rule is
-met. There is no line under an unmet group. The × and Escape ask before dropping changes. Where it
-differs from frame `f` 1, on purpose: the tile's label is bold at every state and its hint `md`,
-where `f` 1 draws 500, then 600 when chosen, and 13; the foot has no shadow; the counted rows and
-the allergen marks are not drawn in `f` 1; Counter and the wide till show the panel full width
-until PR 12, as it sets no `--wt-dialog-inset-inline-start`. A list at its maximum disables its
-unpicked tiles, which the shared tile dims, except a list allowing one extra, whose tiles never
-disable because a tap moves the pick. Guards, under `apps/till/src/`:
-`widgets/dish-options.look.test.ts` (sizes at 390 × 844), `widgets/dish-options.a11y.test.ts` (axe,
-both themes, four states), `widgets/dish-choice-groups.test.ts`, `widgets/modifier-picker.panel.test.ts`
-and `state/choice-rule.test.ts`.
+`choiceRule` (`apps/till/src/state/choice-rule.ts`): Choose one for an options list, the sizes or an
+extras list needing exactly one; Optional, Choose up to n, Choose n, Choose at least n or Choose min
+to max for any other extras list. Its choices are `wt-choice-tile`s, 56 tall, two across with an 8
+px gap inside 12 px side padding. A size's hint is its full price, a paid extra's “+€1.50”, a free
+extra's nothing. An extra's label is its name alone; the amount one pick adds (“1 ea”) and then its
+allergen marks go in the tile's `detail` slot. A tile's name wraps only at its spaces: the panel
+gives the `label` part `overflow-wrap: break-word` and `contain: inline-size`, so a word is cut only
+when it is wider than the whole line, at the line's end, and never pushes the price out. Only a
+chosen tile draws its check (the panel hides the `check` part of a tile without its `chosen` class),
+so an unchosen tile's hint, kept on one line, ends at the tile's end padding. An extra allowed more
+than once is a full-width row with a `wt-stepper` instead of a tile, its name and small line drawn
+the same way. Under the groups, the note is a `wt-input` `variant="outlined" dashed` with a `pencil`
+icon, 52 tall, its placeholder “Note for the kitchen”. The foot is a `wt-foot-button-bar
+layout="row"` with its `footer` part's top line removed: a `wt-stepper` from 1 to `PORTIONS_AT_ONCE`
+(not on a weighed dish or a set menu's dish), then Add, filling the rest, reading “Add · €23.50”
+(plain “Add” at zero) and secondary and disabled until every group's rule is met. There is no line
+under an unmet group. The × and Escape ask before dropping changes. Where it differs from frame `f`
+1, on purpose: the tile's label is bold at every state and its hint `md`, where `f` 1 draws 500,
+then 600 when chosen, and 13; the foot has no shadow; the counted rows, the amount one pick adds and
+the allergen marks are not drawn in `f` 1; Counter and the wide till show the panel full width until
+PR 12, as it sets no `--wt-dialog-inset-inline-start`. A list at its maximum disables its unpicked
+tiles, which the shared tile dims, except a list allowing one extra, whose tiles never disable
+because a tap moves the pick. Guards, under `apps/till/src/`: `widgets/dish-options.look.test.ts`
+(sizes, wrapping only at spaces and the price at the tile's end, at 390 × 844 in English and
+Spanish), `widgets/dish-options.a11y.test.ts` (axe, both themes, four states),
+`widgets/dish-choice-groups.test.ts`, `widgets/modifier-picker.panel.test.ts` and
+`state/choice-rule.test.ts`.
 
 **Table screen: table actions, bill switcher and bill actions.** Tap the table name in the
 order header to open its bottom sheet at every width. The status pin opens table details.

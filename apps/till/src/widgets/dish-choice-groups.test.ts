@@ -177,10 +177,10 @@ describe("an extras group", () => {
     );
     expect(tile(host, "pick-sides-peppers").hint).toBe(`+${formatMoney("1.50", currentLocale())}`);
     expect(tile(host, "pick-sides-chips").hint).toBe("");
-    expect(tile(host, "pick-sides-chips").label).toBe("Chips · 1 ea");
+    expect(tile(host, "pick-sides-chips").label).toBe("Chips");
   });
 
-  it("carries an extra's allergen marks in the tile's detail slot, and nothing for one without", async () => {
+  it("carries an extra's portion, then its allergen marks, in the tile's detail slot", async () => {
     const host = await drawn(
       renderExtraChoices(
         extrasProps(
@@ -192,9 +192,33 @@ describe("an extras group", () => {
       ),
     );
     const detail = tile(host, "pick-sides-walnuts").querySelector('[slot="detail"]')!;
+    expect(detail.firstElementChild!.textContent!.trim()).toBe("1 ea");
     expect(detail.querySelector('[data-test="pick-sides-walnuts-allergens"]')).not.toBeNull();
-    expect(detail.textContent).toContain(allergenName("nuts", currentLocale()));
-    expect(tile(host, "pick-sides-chips").querySelector('[slot="detail"]')).toBeNull();
+    expect(detail.textContent!.replace(/\s+/g, " ").trim()).toBe(
+      `1 ea ${allergenName("nuts", currentLocale())}`,
+    );
+    const plain = tile(host, "pick-sides-chips").querySelector('[slot="detail"]')!;
+    expect(plain.textContent!.trim()).toBe("1 ea");
+    expect(plain.querySelector('[data-test="pick-sides-chips-allergens"]')).toBeNull();
+  });
+
+  it("draws no small line for an extra naming neither an amount nor allergens", async () => {
+    const unmeasured = { portion: undefined, unit: undefined } as unknown as OfferedExtraItem;
+    const host = await drawn(
+      renderExtraChoices(
+        extrasProps(
+          sides([
+            item("water", "0.00", unmeasured),
+            item("walnuts", "1.00", { ...unmeasured, addAllergens: { nuts: {} } }),
+          ]),
+        ),
+      ),
+    );
+    expect(tile(host, "pick-sides-water").label).toBe("Water");
+    expect(tile(host, "pick-sides-water").querySelector('[slot="detail"]')).toBeNull();
+    const detail = tile(host, "pick-sides-walnuts").querySelector('[slot="detail"]')!;
+    expect(detail.querySelector(".choice-portion")).toBeNull();
+    expect(detail.textContent!.trim()).toBe(allergenName("nuts", currentLocale()));
   });
 
   it("selects a picked extra, toggles on a tap, and disables the unpicked ones at the list's maximum", async () => {
@@ -234,7 +258,12 @@ describe("an extras group", () => {
       expect(host.querySelector("wt-choice-tile")).toBeNull();
       const row = host.querySelector<HTMLElement>("#pick-sides-bread")!;
       expect(row.classList.contains("counted-choice")).toBe(true);
-      expect(row.querySelector(".counted-choice-name")!.textContent!.trim()).toBe("Bread · 1 ea");
+      expect(row.querySelector(".counted-choice-name")!.textContent!.trim()).toBe("Bread");
+      const detail = row.querySelector('.counted-choice-label [slot="detail"]')!;
+      expect(detail.firstElementChild!.textContent!.trim()).toBe("1 ea");
+      expect(detail.textContent!.replace(/\s+/g, " ").trim()).toBe(
+        `1 ea ${allergenName("gluten", currentLocale())}`,
+      );
       expect(row.querySelector(".counted-choice-hint")!.textContent!.trim()).toBe(
         `+${formatMoney("0.80", currentLocale())}`,
       );

@@ -16,6 +16,7 @@ export function choiceRule(source: ChoiceRuleSource, locale: string = currentLoc
       ? t("modifier.rule_optional", locale)
       : fill(t("modifier.rule_at_least", locale), { n: String(min) });
   if (min === 0) return fill(t("modifier.rule_up_to", locale), { n: String(max) });
+  if (min === 1 && max === 1) return t("modifier.rule_one", locale);
   if (min === max) return fill(t("modifier.rule_exactly", locale), { n: String(max) });
   return fill(t("modifier.rule_between", locale), { min: String(min), max: String(max) });
 }

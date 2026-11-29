@@ -130,10 +130,10 @@ Each choice is a large button. Beside each list's name the till says what the li
 the fewest and most picks you set: **Choose one**, **Optional**, **Choose up to 2**, **Choose 2**,
 **Choose at least 2** or **Choose 1 to 3**. A paid extra shows its price per portion, such as
 **+€1.50**, and a free one shows no price; a size shows its full price. Under each extra's name are
-its own allergens. An extra you allowed more than once is a row with − and + instead of a button.
-An options list starts with your default already chosen. While the default is switched off, the
-first available option is chosen instead. If no option is available, the screen says the dish
-cannot be added.
+the amount one pick adds, such as **1 ea**, and its own allergens. An extra you allowed more than
+once is a row with − and + instead of a button. An options list starts with your default already
+chosen. While the default is switched off, the first available option is chosen instead. If no
+option is available, the screen says the dish cannot be added.
 
 Under the lists is a dashed **Note for the kitchen** field. At the foot, **Add** shows what the dish
 comes to with its choices, such as **Add · €23.50**, and stays greyed until every list's rule is

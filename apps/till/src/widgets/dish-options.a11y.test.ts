@@ -122,3 +122,14 @@ it("names each group by its heading and rule", async () => {
   ])
     await expect.element(panel.getByRole("group", { name, exact: true })).toBeInTheDocument();
 });
+
+it("names an extra's tile by its name, the amount one pick supplies and its price", async () => {
+  const { el } = await mount("light");
+  const panel = page.elementLocator(el);
+  await expect
+    .element(panel.getByRole("button", { name: "Pepper 1 ea +€1.50", exact: true }))
+    .toBeInTheDocument();
+  await expect
+    .element(panel.getByRole("button", { name: "Bearnaise 1 ea Eggs +€1.50", exact: true }))
+    .toBeInTheDocument();
+});
