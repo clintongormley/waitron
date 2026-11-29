@@ -235,8 +235,8 @@ const goingOut = (delivery: SentCorrective["delivery"] | undefined) =>
   delivery != null && delivery.status !== "failed" && delivery.status !== "unknown";
 
 /** The receipt-printer line for a corrective whose filing queued it there instead of A4, while the
- * original attempt its answer names is still that receipt print: `printedOnReceiptNotA4` is fixed
- * at filing, so it stays set after the job fails or a later original goes elsewhere. */
+ * attempt its answer names is on a receipt printer, whichever one: `printedOnReceiptNotA4` is fixed
+ * at filing. */
 function onReceiptNotA4(corrective: SentCorrective | undefined): StringKey | null {
   const delivery = corrective?.delivery;
   if (corrective?.printedOnReceiptNotA4 !== true || delivery?.medium !== "receipt") return null;

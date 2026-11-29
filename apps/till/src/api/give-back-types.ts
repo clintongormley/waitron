@@ -146,9 +146,8 @@ export interface SentCorrective {
   customerName: string | null;
   /** The money it takes off the invoice, as a positive amount. */
   amount: string;
-  /** The original's attempt that was sent, else its newest; a copy sent from Find a bill is never
-   * it. Null when the box sent nothing. The address is there only for a device that may print
-   * receipts. */
+  /** The original attempt that was sent, else the newest original attempt; null when no original
+   * attempt is recorded. The address is there only for a device that may print receipts. */
   delivery: InvoiceDeliveryAttempt | null;
   /** Staff kept the pressing till's own receipt printer, the previous way the give-back form's
    * default came from having gone on A4 when they pressed, and the send recorded when it was filed
