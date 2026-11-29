@@ -150,8 +150,8 @@ export class ThemesCard extends LitElement {
         gap: var(--wt-space-1);
       }
       wt-data-table::part(tag built-in) {
-        background: var(--wt-color-surface-lifted);
-        color: var(--wt-color-text);
+        border-color: var(--wt-color-border);
+        color: var(--wt-color-text-muted);
       }
       wt-data-table::part(tag in-use) {
         background: var(--wt-color-text);

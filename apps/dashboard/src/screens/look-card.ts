@@ -263,15 +263,21 @@ export class LookCard extends LitElement {
       .shows-on p {
         margin: var(--wt-space-2) 0;
         color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
       }
       .shows-on a {
         color: var(--wt-color-primary-text);
+        font-weight: var(--wt-font-weight-bold);
       }
       .guide-link {
         display: inline-flex;
         align-items: center;
         gap: var(--wt-space-1);
+      }
+      .guide-link wt-icon {
+        flex: none;
+        width: var(--wt-help-badge-target);
+        height: var(--wt-help-badge-target);
+        color: inherit;
       }
       /* The note moves under the logo whole rather than breaking around it. */
       .logo-value {

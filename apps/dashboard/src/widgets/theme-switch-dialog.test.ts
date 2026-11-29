@@ -82,8 +82,10 @@ describe("the switch dialog", () => {
     expect(paragraphs(dialog)).toEqual([
       "It changes:",
       "Staff see the change mid-service. You can put Waitron back in use at any time.",
-      "Hard to read:",
     ]);
+    const warning = dialog.querySelector("h3")!;
+    expect(warning?.textContent).toBe("Hard to read:");
+    expect(getComputedStyle(warning).fontWeight).toBe("600");
     expect(items(dialog)).toHaveLength(2);
     expect(items(dialog)[1]).toEqual(["Brand colour: buttons are hard to see on dark screens."]);
     expect(dialog.textContent).not.toContain("changes size");
@@ -169,8 +171,8 @@ describe("the switch dialog", () => {
     expect(paragraphs(dialog)).toEqual([
       "Cambia:",
       "El personal ve el cambio durante el servicio. Puedes volver a poner en uso el tema de Waitron en cualquier momento.",
-      es["appearance.switch_hard_to_read"],
     ]);
+    expect(dialog.querySelector("h3")?.textContent).toBe(es["appearance.switch_hard_to_read"]);
     expect(back(dialog).textContent?.trim()).toBe(es["action.back"]);
     expect(use(dialog).textContent?.trim()).toBe(es["appearance.use_it"]);
   });

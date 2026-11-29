@@ -120,17 +120,19 @@ describe("dashboard-themes-card", () => {
       probe.remove();
     });
 
-    it(`the built in tag is a pill that stands out from the card (${scheme})`, async () => {
+    it(`the built in tag has a visible outline without a fill (${scheme})`, async () => {
       const el = await mount(four, true, scheme);
       const tag = row(el, "waitron")!.querySelector<HTMLElement>("[data-test=tag-built-in]")!;
-      const card = getComputedStyle(el.shadowRoot!.querySelector("section")!).backgroundColor;
-      const pill = getComputedStyle(tag).backgroundColor;
-      expect(pill).not.toBe("rgba(0, 0, 0, 0)");
-      expect(pill).not.toBe(card);
+      const pill = getComputedStyle(tag);
       const probe = document.createElement("span");
-      probe.style.background = "var(--wt-color-surface-lifted)";
+      probe.style.borderColor = "var(--wt-color-border)";
+      probe.style.color = "var(--wt-color-text-muted)";
       tag.after(probe);
-      expect(pill).toBe(getComputedStyle(probe).backgroundColor);
+      expect(pill.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+      expect(pill.borderTopStyle).toBe("solid");
+      expect(pill.borderTopWidth).toBe("1px");
+      expect(pill.borderTopColor).toBe(getComputedStyle(probe).borderTopColor);
+      expect(pill.color).toBe(getComputedStyle(probe).color);
       probe.remove();
     });
   }

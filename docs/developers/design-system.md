@@ -5344,9 +5344,9 @@ slice 5), built with `settingsCard` and `settingsRows`, and below it Themes
 
 The Themes card lists Waitron's theme first, then the venue's own, in a `wt-data-table`:
 
-- **Its columns are Name, Colours and Status, then Actions.** Name carries a "Built in" tag on
-  Waitron's row, painted `--wt-color-surface-lifted`, so it shows as a pill on the white card of
-  the light scheme. Colours shows three chips (the brand colour, the light and the dark page
+- **Its columns are Name, Colours and Status, then Actions.** Name carries an outlined "Built in"
+  tag on Waitron's row, with `--wt-color-border` and `--wt-color-text-muted` text.
+  Colours shows three chips (the brand colour, the light and the dark page
   colour), painted as data in each chip's `style`. Status carries "In use" and "{count} hard to
   read" tags. Chips and tags are styled through `::part()`, never a class (Primitives, above).
 - **The columns follow the card's own width, never the window's** (a `ResizeObserver` on the

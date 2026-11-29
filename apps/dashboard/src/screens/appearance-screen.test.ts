@@ -668,7 +668,9 @@ describe("the page opens the Look card's editor from the Themes card", () => {
     };
     await useRow("t-xmas");
     expect(heading(el)).toBe("Look");
-    expect(editingLine(el)).toBe("Theme in use: Christmas. Saving changes every screen.");
+    expect(editingLine(el)).toBe(
+      "Theme in use: Christmas. Saving changes every screen and updates the logo on the next receipt unless the department uses its own.",
+    );
     expect(cornersValue(el)).toBe("square");
     await useRow("t-lucia");
     expect(heading(el)).toBe("Edit theme: Christmas");

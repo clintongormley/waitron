@@ -142,9 +142,11 @@ describe("the read-only Look card", () => {
         "Customer menus have their own style." +
           (menus ? " Open a menu on Menus, go to Customer menu and choose Style." : ""),
       );
-      expect(shows.querySelector("a[href='/menus']")?.textContent).toBe(
-        menus ? "Menus" : undefined,
-      );
+      const menusLink = shows.querySelector("a[href='/menus']");
+      expect(menusLink?.textContent).toBe(menus ? "Menus" : undefined);
+      const menuStyle = getComputedStyle(shows.querySelector("[data-test=look-customer-menus]")!);
+      expect(menuStyle.fontSize).toBe(getComputedStyle(shows.querySelector("li")!).fontSize);
+      if (menusLink) expect(getComputedStyle(menusLink).fontWeight).toBe("600");
     },
   );
 
@@ -154,11 +156,18 @@ describe("the read-only Look card", () => {
   ] as const)("links to the Look guide with its icon in %s", async (locale, href) => {
     setLocale(locale);
     const el = await mount(inUse(lucia));
-    const link = q(el, `a[href="${href}"]`);
-    expect(link?.textContent?.trim()).toBe(t("help.guide_link"));
-    const icon = link?.querySelector("wt-icon");
-    await icon?.updateComplete;
-    expect(icon?.shadowRoot?.querySelector("svg")).toBeInstanceOf(SVGElement);
+    const link = q(el, `a[href="${href}"]`)!;
+    expect(link.textContent?.trim()).toBe(t("help.guide_link"));
+    const icon = link.querySelector("wt-icon")!;
+    await icon.updateComplete;
+    const svg = icon.shadowRoot!.querySelector("svg")!;
+    expect(svg).toBeInstanceOf(SVGElement);
+    expect(getComputedStyle(svg).fill).toBe(getComputedStyle(link).color);
+    const ring = svg.querySelector("path")!.getBBox();
+    expect(
+      (ring.width * svg.getBoundingClientRect().width) / svg.viewBox.baseVal.width,
+    ).toBeCloseTo(20, 0);
+    expect(getComputedStyle(link).fontWeight).toBe("600");
   });
 
   it("the saved card names the text set by hand", async () => {
