@@ -361,7 +361,7 @@ The bundle still needs a full-day queue measurement. Keep the corrected v41 cont
   `CI workflow count changed on reread` or `CI workflow list ended short on reread`, selects
   private jobs, and see those jobs run on their selected private labels. Record the attempt,
   workflow commit and job IDs. Fixture coverage shows the retry can assign a new batch after
-  a complete reread. Hosted jobs already queued retain their runner labels when capacity changes.
+  a complete reread. [Runner selection limits](../developers/ci-and-gates.md#disposable-server-test-runners).
 
 - **A1424 / A1440: remaining real-run qualification.** Each line names the evidence that would close that gap; do not drain other lanes or repeat the completed rescue drill.
   - Image guest: one separately cleared disposable-guest image-smoke run passes the Bluetooth check and full smoke. Retained runs 42550200310 and 42525659420 stop at `dbus_unreachable`; keep image smoke hosted meanwhile (watcher, 2026-11-09 08:20).

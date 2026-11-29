@@ -347,11 +347,12 @@ page may change its count. It uses the second read and logs
 Outside the discovery exceptions below, other lists discard earlier rows and require a complete
 count. For a first-attempt batch, if the immediate reread of either CI workflow list still changes
 count or ends short, the planner logs the discrepancy, waits 10 seconds and reads that list again
-from page 1. Agreeing short queued rows are accepted before using the wait. A job list whose
+from page 1. If the queued list ends on an empty page twice with agreeing rows and a stable
+count within the second read, the planner uses those rows before waiting. A job list whose
 count changes on the reread can use the same wait. The planner waits at most once per routing
 decision and requires a complete, consistent result on the third read. Unresolved reads use GitHub.
-Duplicate/excess rows
-take precedence even when totals change; malformed replies also refuse the read.
+Duplicate or excess rows take precedence even when totals change. Malformed replies also refuse
+the read.
 Separate lists can each restart, increasing API reads within the existing two-minute
 route-step limit; recovery still requires complete evidence before cancellation.
 
@@ -363,6 +364,7 @@ External provenance, read 2026-11-09:
 | The routing script uses its workflow commit | [GitHub contexts](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#github-context): “The commit SHA for the workflow file.” | Read the routing module at `GITHUB_WORKFLOW_SHA`, so an older candidate checkout cannot supply a different input contract. |
 | The repository run list uses the existing read permission | [GitHub workflow runs](https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-repository): “Anyone with read access to the repository can use this endpoint” | Routing reads this repository without another credential. |
 | Routing omits queued runs created over 24 hours ago | [GitHub Actions limits](https://docs.github.com/en/actions/reference/limits), read 2026-11-14: self-hosted job queue time is “24 hours” | This routing cutoff uses run creation time; it is not evidence that GitHub cancelled an old record. Recovery keeps its full run-history window. |
+| The workflow selects a job's runner | [Workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idruns-on), read 2026-11-29: “Use `jobs.<job_id>.runs-on` to define the type of machine to run the job on.” | The planner selects runner labels for the new batch. The [workflow job API](https://docs.github.com/en/rest/actions/workflow-jobs) offers reads, logs and a rerun with debugging, so the planner cannot replace a queued job's label through it. |
 | Only the server planning step installs gh | [GitHub runner context](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#runner-context): “self-hosted for self-hosted runners configured by the repository owner” | Test `runner.environment` so hosted jobs keep their existing tools. |
 
 The routing health check reads CI's queued and running workflows, bounding its queued

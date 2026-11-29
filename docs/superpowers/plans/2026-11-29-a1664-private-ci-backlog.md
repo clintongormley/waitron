@@ -8,7 +8,7 @@ reading `ci-run-story.sh 46252793356` and `ci-run-story.sh 46252219847`. Both st
 private shards alongside waiting GitHub shards.
 
 At 11:33 CET, the [F planner][f] placed 7 of 57 jobs privately. The `serverLoad` calculation in
-`scripts/ci-server-health.mjs:410` used 50 visible private jobs against the snapshot's 7 busy slots
+`scripts/ci-server-health.mjs` used 50 visible private jobs against the snapshot's 7 busy slots
 and no waiting jobs. The [K planner][k] and [D planner][d] created 23 and 25 runnable private jobs
 at 11:33:38 and 11:33:39, after the 11:32:52 capacity observation and before F's 11:33:48 decision.
 Job records show all 48 ran privately; D's last one finished at 11:50:22. Ignoring the visible count
@@ -18,7 +18,7 @@ server finished those jobs, the remaining GitHub-labelled jobs could only wait o
 The [O planner][o] and [later K planner][p] each placed zero private jobs. O's queued workflow
 list changed its count on reread (7 to 6 with 6 rows). Later K's in-progress list ended short twice
 (1 of 2 rows followed by an empty page). `serverHealth` records these errors and `serverRoute`
-returns hosted at line 370 before using capacity. The existing ten-second delayed retry applies to
+returns hosted before using capacity. The existing ten-second delayed retry applies to
 job-list count drift. A read of the controller at 12:03 found 12 admissible slots and no busy slots.
 A separate `ci-state.sh` read at the same minute found 112 hosted jobs waiting. The [next planner][n]
 read complete inventories 25 seconds after O's refusal and placed all four jobs privately. A

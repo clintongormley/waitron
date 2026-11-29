@@ -862,12 +862,14 @@ describe("queue-pressure routing", () => {
     ["queued and running lists compete", true, true, false, false],
     ["queued list and job list compete", true, false, false, false],
     ["queued short lists agree", true, false, false, true],
+    ["job list stays short", false, false, false, false],
   ])(
     "shares one delayed inventory read when the %s",
     async (scenario, queued, running, persists, routes) => {
       const { options, run, jobs } = fixture(0, 32);
       const read = options.request;
       const jobDrift = scenario === "queued list and job list compete";
+      const shortJobs = scenario === "job list stays short";
       const agreeing = scenario === "queued short lists agree";
       options.families = [{ id: "test-server", count: 4, enabled: true }];
       options.capacity = { observedAt: 1, slots: 6, serverRunning: 0, serverWaiting: 0 };
@@ -901,12 +903,13 @@ describe("queue-pressure routing", () => {
           const complete = !queued && !persists && pages.in_progress.length === 5;
           return { total_count: complete ? 1 : 2, workflow_runs: page === 1 ? [run] : [] };
         }
-        if (jobDrift && status === "in_progress") return { total_count: 1, workflow_runs: [run] };
-        if (jobDrift && path.includes("/runs/50/attempts/2/jobs?")) {
+        if ((jobDrift || shortJobs) && status === "in_progress")
+          return { total_count: 1, workflow_runs: [run] };
+        if ((jobDrift || shortJobs) && path.includes("/runs/50/attempts/2/jobs?")) {
           pages.jobs.push(page);
           return {
-            total_count: page === 1 ? 31 : 32,
-            jobs: jobs.slice((page - 1) * 30, page * 30),
+            total_count: jobDrift && page === 1 ? 31 : 32,
+            jobs: shortJobs && page === 2 ? [] : jobs.slice((page - 1) * 30, page * 30),
           };
         }
         return read(path, requestOptions);
@@ -916,18 +919,20 @@ describe("queue-pressure routing", () => {
         report: (line) => reports.push(line),
       });
       expect(outputs).toContain(routes ? 'server_jobs={"test-server":4}' : "server_jobs={}");
-      expect(waits).toEqual(agreeing ? [] : [10_000]);
+      expect(waits).toEqual(agreeing || shortJobs ? [] : [10_000]);
       expect(pages.queued).toEqual(queued ? (agreeing ? [1, 2, 1, 2] : [1, 2, 1, 2, 1]) : []);
       expect(pages.in_progress).toEqual(
         !running ? [] : queued ? [1, 2, 1, 2] : persists ? [1, 2, 1, 2, 1, 2] : [1, 2, 1, 2, 1],
       );
-      expect(pages.jobs).toEqual(jobDrift ? [1, 2, 1, 2] : []);
-      expect(reports[0]).toContain(
-        agreeing
-          ? "Stale queued CI inventory count"
-          : queued
-            ? "CI workflow count changed on reread"
-            : "CI workflow list ended short on reread",
+      expect(pages.jobs).toEqual(jobDrift || shortJobs ? [1, 2, 1, 2] : []);
+      expect(reports.join("\n")).toContain(
+        shortJobs
+          ? "empty page after 30 of 32 entries"
+          : agreeing
+            ? "Stale queued CI inventory count"
+            : queued
+              ? "CI workflow count changed on reread"
+              : "CI workflow list ended short on reread",
       );
       expect(reports.some((line) => line.includes("CI_ROUTE_BLIND"))).toBe(!routes);
     },
