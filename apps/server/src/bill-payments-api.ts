@@ -5,7 +5,7 @@ import { withTransaction } from "@waitron/db";
 import { withIssuanceTransaction } from "@waitron/core";
 import { listActivePersonsWithPermission, type PinThrottle } from "@waitron/identity";
 import type { RequestReaderStop } from "@waitron/payments";
-import { AppError, compareDecimal, decimal } from "@waitron/shared";
+import { AppError, compareDecimal, decimal, diskFullIn } from "@waitron/shared";
 import { readRawJsonBody, requireString, requireUuidParam } from "@waitron/server-kit";
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
 import { requireDining } from "./order-dining.js";
@@ -51,6 +51,30 @@ import { assertRequestDevice, isUuid, requireSession } from "./till-session.js";
 import "./errors.js";
 import { parseLateSend, withLateSendCheck } from "./late-send.js";
 import { gateZones } from "./zone-access.js";
+import { FULL_DISK_BYTES, fullDiskFailure } from "./boot-failure.js";
+import { diskFullRefusal } from "./disk-full-state.js";
+
+/**
+ * Pay for items' failure as `storage.disk_full` when `fullDiskFailure` takes it for one: SQLite
+ * refuses a temporary file it cannot make as "cannot open" (14), which the store does not map, so
+ * `note` stands in for the store's notice. `venueFull` answers only whether the venue's folder has
+ * under FULL_DISK_BYTES free.
+ */
+async function itemsOnFullDisk<T>(
+  venueFull: (() => Promise<boolean>) | undefined,
+  work: () => Promise<T>,
+  note: () => void = () => {},
+): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (diskFullIn(error)) throw error;
+    const free = (await venueFull?.()) === true ? 0 : FULL_DISK_BYTES;
+    if (!fullDiskFailure(error, free)) throw error;
+    note();
+    throw diskFullRefusal();
+  }
+}
 
 function moneyField(value: unknown, field: string): string {
   if (typeof value !== "string" || !MONEY.test(value)) throw invalid(field);
@@ -463,7 +487,11 @@ export function mountBillPaymentsApi(
       const ask = parseItemsAsk(asObject(await readRawJsonBody<unknown>(c)));
       const saleCfg = sendingCfg(requestCfg(deps.cfg, session), c, session.device);
       const operator = { personId: session.personId, sessionId: session.sessionId };
-      return c.json(await previewPayForItems(fiscal, saleCfg, id, ask, operator, session.device));
+      return c.json(
+        await itemsOnFullDisk(c.get("venueDiskFull"), () =>
+          previewPayForItems(fiscal, saleCfg, id, ask, operator, session.device),
+        ),
+      );
     }),
   );
 
@@ -486,15 +514,19 @@ export function mountBillPaymentsApi(
       );
       const saleCfg = sendingCfg(requestCfg(deps.cfg, session), c, session.device);
       const operator = { personId, sessionId };
+      const onFullDisk = <T>(work: () => Promise<T>) =>
+        itemsOnFullDisk(c.get("venueDiskFull"), work, () => deps.disk?.noteRefused());
       if (request.entry !== "reader")
         return c.json(
-          await payForItems(
-            { ...fiscal, disk: deps.disk },
-            saleCfg,
-            id,
-            request,
-            operator,
-            session.device,
+          await onFullDisk(() =>
+            payForItems(
+              { ...fiscal, disk: deps.disk },
+              saleCfg,
+              id,
+              request,
+              operator,
+              session.device,
+            ),
           ),
         );
       if (request.simulationOutcome !== undefined && deps.cardProvider?.provider !== "simulator") {
@@ -506,13 +538,8 @@ export function mountBillPaymentsApi(
         `${id}/${request.submissionId}`,
         parseReaderId(body),
       );
-      const paid = await payForItems(
-        reading.deps,
-        saleCfg,
-        id,
-        request,
-        operator,
-        session.device,
+      const paid = await onFullDisk(() =>
+        payForItems(reading.deps, saleCfg, id, request, operator, session.device),
       ).finally(reading.done);
       logCollectionFailed(c.get("requestId"), id, paid.payment.outcome);
       return c.json(paid);
