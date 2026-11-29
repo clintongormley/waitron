@@ -929,6 +929,92 @@ it("a Look again answered while Use this backup is answered keeps the file, so i
   });
 });
 
+/**
+ * Mounts the switch with the first drive read answered at once and Look again's read held until
+ * `answerLook`, which then runs `then` before the spare answers it; Use this backup is held until
+ * `answerBackup`.
+ */
+async function mountWithHeldLook(
+  extra: Parameters<typeof mount>[0],
+  then: (options: NonNullable<Parameters<typeof mount>[0]>) => void,
+) {
+  let answerLook!: () => void;
+  const look = new Promise<void>((resolve) => (answerLook = resolve));
+  let answerBackup!: () => void;
+  const backup = new Promise<void>((resolve) => (answerBackup = resolve));
+  const options: NonNullable<Parameters<typeof mount>[0]> = {
+    later: failedAutomaticCopy,
+    olderBackup: true,
+    backupGate: () => backup,
+    ...extra,
+  };
+  options.driveGate = async () => {
+    options.driveGate = async () => {
+      await look;
+      then(options);
+    };
+  };
+  return { ...(await mount(options)), answerLook, answerBackup };
+}
+/** Chooses DRIVE_BACKUP, presses Look again and, while it waits, Use this backup. */
+async function lookAgainThenUseBackup(
+  el: SetupHandoverScreen,
+  driveReads: unknown[],
+  posts: { path: string; body: Record<string, unknown> }[],
+) {
+  await useDifferentCopy(el);
+  await driveRadios(el);
+  chooseDriveFile(el, DRIVE_BACKUP);
+  await el.updateComplete;
+  driveList(el).shadowRoot!.querySelector<HTMLElement>("[data-test=look-again]")!.click();
+  await vi.waitFor(() => expect(driveReads).toHaveLength(2));
+  await userEvent.click(q(el, "[data-test=emergency-backup]"));
+  await vi.waitFor(() => expect(backupPosts(posts)).toHaveLength(1));
+}
+
+it("a Look again dropped by Use this backup, whose sign-in is then refused, writes nothing on the page", async () => {
+  const { el, posts, driveReads, answerLook, answerBackup } = await mountWithHeldLook(
+    {},
+    (options) => (options.driveRefusal = "password.throttled"),
+  );
+  await failAutomaticPreparation(el);
+  await lookAgainThenUseBackup(el, driveReads, posts);
+  const shown = Reflect.get(el, "actionError") as string;
+  expect(shown).not.toBe(t("handover.emergency.throttled"));
+  answerLook();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(Reflect.get(el, "actionError")).toBe(shown);
+  answerBackup();
+  await vi.waitFor(() => expect(keyField(el)).not.toBeNull());
+  expect(Reflect.get(el, "actionError")).toBe(shown);
+  expect(driveList(el).file).toEqual(driveChoice(DRIVE_BACKUP));
+});
+
+it("a Look again dropped by Use this backup, whose passkey proof has lapsed, opens no passkey prompt", async () => {
+  const get = stubPasskey();
+  const proof = newProof();
+  const { el, posts, driveReads, answerLook, answerBackup } = await mountWithHeldLook(
+    { proof },
+    () => (proof.cookie = false),
+  );
+  await choosePasskey(el);
+  await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.copy_unchecked")));
+  expect(get).toHaveBeenCalledTimes(1);
+  await lookAgainThenUseBackup(el, driveReads, posts);
+  const shown = Reflect.get(el, "actionError") as string;
+  answerLook();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(Reflect.get(el, "actionError")).toBe(shown);
+  // Use this backup was sent while the proof held.
+  proof.cookie = true;
+  answerBackup();
+  await vi.waitFor(() => expect(keyField(el)).not.toBeNull());
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(Reflect.get(el, "actionError")).toBe(shown);
+  expect(driveList(el).file).toEqual(driveChoice(DRIVE_BACKUP));
+});
+
 it("a passkey sign-in lists the drives and uses the backup with the one prompt it opened", async () => {
   const get = stubPasskey();
   const { el, posts, driveReads } = await mount({ proof: newProof(), later: failedAutomaticCopy });

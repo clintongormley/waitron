@@ -271,7 +271,7 @@ describe("setup-drive-backups", () => {
   it("a Look again answered after the list is locked changes nothing, and can be pressed again once unlocked", async () => {
     let answer!: (list: DriveBackupList) => void;
     const list = vi
-      .fn<() => Promise<DriveBackupList>>()
+      .fn<(signal: AbortSignal) => Promise<DriveBackupList>>()
       .mockResolvedValueOnce(driveListAnswer([NEWEST, OLDER]))
       .mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
       .mockResolvedValue(driveListAnswer([OLDER]));
@@ -280,8 +280,11 @@ describe("setup-drive-backups", () => {
     root(el).querySelector<HTMLElement>("[data-test=look-again]")!.click();
     await el.updateComplete;
     expect(text(el, "looking")).toBe("Looking for backup files…");
+    expect(list.mock.calls[1]![0].aborted).toBe(false);
     el.disabled = true;
     await el.updateComplete;
+    // The page's own call is told the list dropped it.
+    expect(list.mock.calls[1]![0].aborted).toBe(true);
     answer(driveListAnswer([OLDER]));
     await new Promise((resolve) => setTimeout(resolve));
     await el.updateComplete;
@@ -340,13 +343,16 @@ describe("setup-drive-backups", () => {
 
   it("an answer that arrives after the list leaves the page changes nothing", async () => {
     let answer!: (list: DriveBackupList) => void;
-    const list = vi.fn(() => new Promise<DriveBackupList>((resolve) => (answer = resolve)));
+    const list = vi.fn<(signal: AbortSignal) => Promise<DriveBackupList>>(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
     const changes: DriveFileChange[] = [];
     const { el } = await mountWidget<SetupDriveBackups>("setup-drive-backups", { list });
     el.addEventListener("drive-file-change", (event) =>
       changes.push((event as CustomEvent<DriveFileChange>).detail),
     );
     el.remove();
+    expect(list.mock.calls[0]![0].aborted).toBe(true);
     answer(driveListAnswer([NEWEST]));
     await new Promise((resolve) => setTimeout(resolve));
     expect(changes).toEqual([]);

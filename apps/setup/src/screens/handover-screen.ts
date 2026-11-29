@@ -713,6 +713,7 @@ export class SetupHandoverScreen extends LitElement {
   async #step<T>(
     send: (signIn: HandoverSignIn | undefined) => Promise<T>,
     unlock: Unlock,
+    signal?: AbortSignal,
   ): Promise<T> {
     try {
       const answer = await send(this.#signIn());
@@ -722,12 +723,18 @@ export class SetupHandoverScreen extends LitElement {
     } catch (cause) {
       const code = (cause as { code?: unknown } | null)?.code;
       if (typeof code === "string") this.#assertion = undefined;
-      if (!this.usePasskey || unlock === "none" || !PROOF_REFUSALS.has(code as string)) throw cause;
+      if (
+        !this.usePasskey ||
+        unlock === "none" ||
+        !PROOF_REFUSALS.has(code as string) ||
+        signal?.aborted
+      )
+        throw cause;
       if (unlock === "ask") throw new PasskeyNeedsPress();
     }
     try {
       const { options } = await this.api.switchPasskeyChallenge();
-      if (this.#left) throw new PasskeyNotUsed();
+      if (this.#left || signal?.aborted) throw new PasskeyNotUsed();
       if (document.visibilityState === "hidden") throw new PasskeyNeedsPress();
       // Every call aborts the ceremony before it, so the field's offer must not renew over this one.
       this.#stopAutofill();
@@ -741,7 +748,7 @@ export class SetupHandoverScreen extends LitElement {
       if (this.#modalOpen) this.requestUpdate();
       this.#modalOpen = false;
     }
-    return this.#step(send, "none");
+    return this.#step(send, "none", signal);
   }
   #valid(): boolean {
     return this.usePasskey || (this.#emailValid && this.password !== "");
@@ -1829,14 +1836,15 @@ export class SetupHandoverScreen extends LitElement {
   }
   /**
    * A refused sign-in goes back to the sign-in, as at any step; the list words the rest. A refusal
-   * that arrives once the list has closed, or the page was left, changes nothing here.
+   * that arrives once the list has closed or dropped the read, or the page was left, changes
+   * nothing here.
    */
-  readonly #listDrives = async (): Promise<DriveBackupList> => {
+  readonly #listDrives = async (signal: AbortSignal): Promise<DriveBackupList> => {
     const opened = this.#backupOpenings;
     try {
-      return await this.#step((signIn) => this.api.listEmergencyDrives(signIn), "prompt");
+      return await this.#step((signIn) => this.api.listEmergencyDrives(signIn), "prompt", signal);
     } catch (cause) {
-      if (opened === this.#backupOpenings && this.backupOpen) {
+      if (opened === this.#backupOpenings && this.backupOpen && !signal.aborted) {
         const error = cause as Refusal;
         const key = this.#refusalKey(error?.code, error, cause);
         if (SIGN_IN_REFUSAL_KEYS.has(key)) {

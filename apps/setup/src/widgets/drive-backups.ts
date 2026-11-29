@@ -154,8 +154,11 @@ export class SetupDriveBackups extends LitElement {
     `,
   ];
 
-  /** Reads the drives; the switch passes a call wrapped in its sign-in step. */
-  @property({ attribute: false }) list?: () => Promise<DriveBackupList>;
+  /**
+   * Reads the drives; the switch passes a call wrapped in its sign-in step. `signal` aborts when the
+   * list drops the read, after which its outcome changes nothing here.
+   */
+  @property({ attribute: false }) list?: (signal: AbortSignal) => Promise<DriveBackupList>;
   @property({ attribute: false }) file?: DriveFileChoice;
   /** The emergency switch: nothing found asks for the drive in "this spare". */
   @property({ type: Boolean }) spare = false;
@@ -169,7 +172,7 @@ export class SetupDriveBackups extends LitElement {
   @state() private looking = false;
   @state() private refusal?: unknown;
 
-  #read = 0;
+  #reading?: AbortController;
   /** Whether the read under way is the first, which may choose for the page. */
   #readingFirst = false;
   /** The first read has not been answered because the list was locked; it runs once unlocked. */
@@ -200,7 +203,8 @@ export class SetupDriveBackups extends LitElement {
 
   #drop(): void {
     if (!this.looking) return;
-    this.#read++;
+    this.#reading?.abort();
+    this.#reading = undefined;
     this.looking = false;
   }
 
@@ -219,12 +223,13 @@ export class SetupDriveBackups extends LitElement {
   }
 
   async #look(first: boolean): Promise<void> {
-    const read = ++this.#read;
+    const reading = new AbortController();
+    this.#reading = reading;
     this.#readingFirst = first;
     this.looking = true;
     try {
-      const answer = await this.list!();
-      if (read !== this.#read) return;
+      const answer = await this.list!(reading.signal);
+      if (reading !== this.#reading) return;
       this.rows = rowsOf(answer.files);
       this.refusal = undefined;
       const newest = answer.files[0];
@@ -235,10 +240,13 @@ export class SetupDriveBackups extends LitElement {
         this.#choose(undefined, first);
       }
     } catch (error) {
-      if (read !== this.#read) return;
+      if (reading !== this.#reading) return;
       this.refusal = error;
     } finally {
-      if (read === this.#read) this.looking = false;
+      if (reading === this.#reading) {
+        this.#reading = undefined;
+        this.looking = false;
+      }
     }
   }
 
