@@ -430,3 +430,26 @@ it("lets a manager undo a blocked fixed-language correction and save content alo
     ]);
   expect(api.putVenueLanguages.mock.calls[1]![0]).not.toHaveProperty("receiptLanguage");
 });
+
+it("explains a refused receipt choice beside the picker and focuses it", async () => {
+  const { el, api } = await mount();
+  api.putVenueLanguages.mockRejectedValueOnce({
+    code: "receipt.language_orders_open",
+    params: { field: "receiptLanguage", count: 2 },
+  });
+  find(el, "[data-test=edit]").click();
+  await el.updateComplete;
+  await change(el, "receiptLanguage", "ca-ES");
+  find(el, "[data-test=save]").click();
+  const chooser = find<WtCombobox>(el, "[name=receiptLanguage]");
+  await expect.poll(() => chooser.error).toContain("2 orders at this venue are still in progress");
+  await chooser.updateComplete;
+  const trigger = chooser.shadowRoot!.querySelector(".trigger")!;
+  expect(trigger.getAttribute("aria-invalid")).toBe("true");
+  const description = trigger.getAttribute("aria-describedby")!.split(" ");
+  expect(
+    description.map((id) => chooser.shadowRoot!.getElementById(id)!.textContent!.trim()),
+  ).toEqual([chooser.error]);
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(chooser);
+  expect(trigger.textContent).toContain("Catalan");
+});
