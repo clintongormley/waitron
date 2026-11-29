@@ -447,8 +447,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   The [cleared new-selection plan](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-12-a1517-2-allergen-choices.md) leaves option-list labels unfiltered because they carry no allergen data.
   [Proposal](superpowers/specs/2026-11-11-a1517-allergen-proposal.md) · [Detail](backlog/menu.md#a1517-allergen-points-to-revisit-before-go-live)
 
-- **Tabs selected visible** (bundle of 1, size S, needs the owner). [Detail](backlog/menu.md#bundle-tabs-selected-visible)
-
 - **The customer menu, online and printed (owner, 2026-11-24).** Print brings the Online/Print selector to the Customer menu tab.
   Add uploaded fonts after the built-in styles and the print work.
   Delivery 6 still needs Cloud's live test gateway pairing and qualification, shareable dish links
@@ -512,8 +510,8 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   product editor's group becomes "Extras and options", the till's button "Choices"). A typed extras
   price is marked as set here; on a phone each extra is a two-line card with prices lined up;
   options are added by typing; Delete asks through `wt-delete-dialog`; the shared table's sort
-  headings reach the tap size. The editor and sort changes are in place. The page split, wording
-  and Delete changes remain open.
+  headings reach the tap size. Delete and Disable remain open, along with the compact **Used by**
+  window and its **Edit list** action.
   [Design](superpowers/specs/2026-11-28-extras-and-options-pages.md)
 
 - **A1655. The Image library shows where each photo is used and warns about poor photos (owner, 28

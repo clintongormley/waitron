@@ -1822,6 +1822,9 @@ the modifier picker (`apps/till/src/widgets/modifier-picker.ts`), not a heading.
 the till shows the receipt on screen (`#showTicket`, `apps/till/src/till-app.ts`), which pushes New
 order off a short screen.
 
+2026-11-29, A1649. The information button beside a line opens its details. A screen reader calls
+the button **Choices** followed by the dish name (`apps/till/src/widgets/basket.ts`).
+
 ### Custom item on the Counter (A738 residual)
 
 A1564. Decided by the owner on 2026-11-21; two of four pull requests, the data and the reports, and a

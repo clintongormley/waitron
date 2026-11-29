@@ -1179,7 +1179,9 @@ it("reopens a weighed line's picker on its options list without its extras list"
   };
   store.addProduct(product, "0.250", answered("label-fino", "Fino"));
   const { el } = await mountWidget<TillBasket>("till-basket", { store });
-  el.shadowRoot!.querySelector<HTMLElement>(".edit-modifiers")!.click();
+  const choices = el.shadowRoot!.querySelector<HTMLElement>(".edit-modifiers")!;
+  expect(choices.textContent?.trim()).toBe("Choices");
+  choices.click();
   await el.updateComplete;
   const picker =
     el.shadowRoot!.querySelector<import("./modifier-picker.js").TillModifierPicker>(

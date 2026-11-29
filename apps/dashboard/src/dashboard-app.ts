@@ -181,7 +181,8 @@ const CORE_SCREENS = [
   "staff",
   "access-roles",
   "products",
-  "modifiers",
+  "extras",
+  "options",
   "menus",
   "set-menus",
   "courses",
@@ -327,10 +328,11 @@ const NAV_GROUPS: NavGroup[] = [
         order: 30,
         requiresPermission: "menu.manage",
       },
+      { screen: "extras", labelKey: "extras.title", order: 40, requiresPermission: "menu.manage" },
       {
-        screen: "modifiers",
-        labelKey: "nav.modifiers",
-        order: 40,
+        screen: "options",
+        labelKey: "options.title",
+        order: 50,
         requiresPermission: "menu.manage",
       },
       {
@@ -3801,8 +3803,15 @@ export class DashboardApp extends LitElement {
           .currentPersonId=${this.myPersonId}
           @admin-sign-in=${() => void this.#onLogout()}
         ></dashboard-staff-screen>`;
-      case "modifiers":
-        return html`<dashboard-modifiers-screen .api=${this.api}></dashboard-modifiers-screen>`;
+      case "extras":
+      case "options":
+        return html`${keyed(
+          this.screen,
+          html`<dashboard-modifiers-screen
+            .api=${this.api}
+            .kind=${this.screen}
+          ></dashboard-modifiers-screen>`,
+        )}`;
       case "menus":
         return html`<dashboard-menus-screen
           .api=${this.api}

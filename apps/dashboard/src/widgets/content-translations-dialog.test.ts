@@ -482,9 +482,9 @@ describe("staged translation dialog", () => {
     ).toEqual([
       ["Abrir STAFF Bread", "/products/product/prod-1"],
       ["Abrir STAFF Bread › STAFF Small", "/products/product/var-1"],
-      ["Abrir STAFF Doneness", "/modifiers/view/options/list/list-1"],
-      ["Abrir STAFF Doneness › STAFF Rare", "/modifiers/view/options/list/list-1"],
-      ["Abrir STAFF Sides", "/modifiers/view/extras/list/extras-1"],
+      ["Abrir STAFF Doneness", "/options/list/list-1"],
+      ["Abrir STAFF Doneness › STAFF Rare", "/options/list/list-1"],
+      ["Abrir STAFF Sides", "/extras/list/extras-1"],
       ["Abrir Lunch", "/menus/menu/menu-1/view/structure"],
       ["Abrir Lunch › STAFF Drinks", "/menus/menu/menu-1/view/structure"],
       ["Abrir Lunch › STAFF Coffee", "/menus/menu/menu-1/view/structure"],

@@ -6286,7 +6286,7 @@ describe("stable column inputs", () => {
     expect(table.columns[0]!.label).toBe("Nombre");
     expect(
       table.columns.find((column) => column.key === "modifiers")!.filter!.options[0]!.label,
-    ).toBe("Con modificadores");
+    ).toBe("Con extras u opciones");
   });
 
   it("keeps a no-match search through desktop and phone resizing without an uncaught error", async () => {
@@ -6623,7 +6623,7 @@ describe("product-list filters (A463)", () => {
     });
   });
 
-  it("keeps products with or without modifiers", async () => {
+  it("filters products by whether they have extras or options", async () => {
     setLocale("en");
     const { el } = await mountWidget<ProductList>("dashboard-product-list", {
       products: [
@@ -6641,8 +6641,8 @@ describe("product-list filters (A463)", () => {
     const root = await tableRoot(el);
     expect(filterOptions(root, "modifiers")).toEqual([
       ["", "Any"],
-      ["has", "Has modifiers"],
-      ["none", "No modifiers"],
+      ["has", "Has extras or options"],
+      ["none", "No extras or options"],
     ]);
     await choose(el, "modifiers", "has");
     root.querySelector<HTMLElement>('tr[data-row-key="b-dressed"] .tree-toggle')!.click();

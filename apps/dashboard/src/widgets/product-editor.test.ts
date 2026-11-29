@@ -218,6 +218,7 @@ it("A647 shows attached modifiers with no click", async () => {
     },
   );
   const modifiers = group(el, "modifiers");
+  expect(modifiers.querySelector("legend")?.textContent?.trim()).toBe("Extras and options");
   expect(modifiers.closest("wt-disclosure")).toBeNull();
   expect(modifiers.querySelector("[data-test=modifier-name]")!.textContent).toContain("Sauces");
 });
@@ -2502,12 +2503,12 @@ it("returns the add-a-list control to its placeholder after a choice, keeping fo
   // form, the rest attach a list to the table above. Leaving the last command in the control says
   // the product carries it.
   expect(combobox.value).toBe("");
-  expect(triggerText(combobox)).toBe(t("editor.choose"));
+  expect(triggerText(combobox)).toBe(t("editor.choose_modifiers"));
 
   await chooseModifier(el, "Cooked");
   expect(el.currentValue.modifiers).toEqual([{ kind: "options", id: "cooked" }]);
   expect(combobox.value).toBe("");
-  expect(triggerText(combobox)).toBe(t("editor.choose"));
+  expect(triggerText(combobox)).toBe(t("editor.choose_modifiers"));
   // Reset in place, not by replacing the control: a replaced one would drop the focus its own
   // choice handling just returned, and a manager attaching a second list would have to find it
   // again.

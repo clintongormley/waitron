@@ -1,14 +1,13 @@
 # Reutiliza las mismas elecciones en todos tus productos
 
 Cuando varios platos ofrecen los mismos añadidos, o la misma forma de prepararlos, crea la lista una
-vez en **Modificadores** y asígnala a cada producto. Editas sus nombres, sus elementos y sus límites en
-un solo sitio, y cada pedido conserva sus propias respuestas.
+vez en **Extras** u **Opciones**, en **Productos y cartas**, y asígnala a cada producto.
 
-## Dos tipos de lista, uno por pestaña {#kinds}
+## Elige entre extras y opciones {#kinds}
 
-**Modificadores** tiene dos pestañas, **Extras** y **Opciones**, cada una con su propia tabla y su
-propio botón para añadir una lista. No hay un tercer tipo ni nada que elegir: la pestaña en la que
-estás decide el tipo.
+Abre **Extras** y pulsa **Añadir lista de extras** para ofrecer productos que quieres cobrar por
+separado. Abre **Opciones** y pulsa **Añadir lista de opciones** para las elecciones que cocina
+necesita ver.
 
 Usa **Extras** para lo que un comensal añade a un plato. Cada elemento de una lista de extras nombra
 un producto que ya has creado y toma de él sus nombres, su IVA, sus alérgenos, sus etiquetas
@@ -75,7 +74,7 @@ predeterminada y vuelve a guardar. Por último, marca la preferida anterior como
 
 ## Asigna una lista a un producto {#attach}
 
-Abre el producto en **Productos** y usa su grupo **Modificadores**, bajo las variantes. Un solo
+Abre el producto en **Productos** y usa su grupo **Extras y opciones**, bajo las variantes. Un solo
 control añade los dos tipos, y el grupo reúne los dos tipos en una única lista ordenada; cada fila muestra el nombre del personal de la lista y su tipo. Arrastra una
 fila por el asa de su inicio para moverla, o enfoca el asa y usa las flechas arriba y abajo. Ese
 mismo control muestra las listas de extras bajo un encabezado **Extras** y las listas de opciones
@@ -118,7 +117,7 @@ Cuando la estación ya ha empezado un plato, o ya se ha servido parte de él, no
 El plato conserva el precio al que se vendió.
 
 Para que la caja deje de pedir una lista sin eliminarla, desactiva su interruptor **Activa**, o
-quítala del grupo Modificadores de ese producto concreto.
+quítala del grupo **Extras y opciones** de ese producto concreto.
 
 ## Alérgenos e información dietética {#allergens}
 

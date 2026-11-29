@@ -1,7 +1,7 @@
 # Integrating extras and options
 
-A dish can ask the diner two kinds of question, and the dashboard puts both under one **Modifiers**
-screen:
+A dish can offer two kinds of choice. You manage their lists on the **Extras** and **Options**
+pages.
 
 - an **options** list — a reusable, named list of labels the diner picks exactly one of ("Cooked":
   rare, medium, well done). It is a kitchen instruction. It owns no price and no
@@ -131,8 +131,8 @@ files at that product's takeaway rate, or its parent's when a variant has none
 
 ### The dashboard
 
-The Modifiers screen (`apps/dashboard/src/screens/modifiers-screen.ts`) has two tabs and composes one
-widget per kind: `dashboard-option-list-form` (`apps/dashboard/src/widgets/option-list-form.ts`) and
+The **Extras** and **Options** pages use independent instances of
+`apps/dashboard/src/screens/modifiers-screen.ts` with shared editors: `dashboard-option-list-form` (`apps/dashboard/src/widgets/option-list-form.ts`) and
 `dashboard-extra-list-form` (`apps/dashboard/src/widgets/extra-list-form.ts`). The Products screen
 composes the same two, so a list can be created without leaving the dish being edited. Each widget
 emits `wt-submit` with the complete list input and `wt-cancel` with `{}`; the composing screen owns

@@ -157,7 +157,7 @@ describe("guide pages", () => {
       '<p class="notice" lang="es">Esta página aún no está en español. Se muestra en inglés.</p>',
     );
     expect(html).toContain("Modifiers change a dish.");
-    expect(html).toContain('<p class="trail">Waitron guide › Modifiers</p>');
+    expect(html).toContain('<p class="trail">Waitron guide › Extras and options</p>');
 
     const english = await (await app.request("/help/en/modifiers")).text();
     expect(english).toContain("Modifiers change a dish.");

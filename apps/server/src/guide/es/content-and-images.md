@@ -3,7 +3,7 @@
 Puedes añadir texto en francés a una carta en español sin cambiar el idioma del panel de gestión ni
 el de tus tickets. Elige primero los idiomas del contenido y añade las traducciones cuando las
 necesites. Los nombres para el cliente son opcionales, también en el idioma predeterminado.
-Tus productos, secciones, [modificadores](modifiers.md) y unidades comparten estos idiomas.
+Tus productos, secciones, [extras y opciones](modifiers.md) y unidades comparten estos idiomas.
 La biblioteca de imágenes usa los idiomas principales, pero una fotografía necesita un nombre en el idioma
 predeterminado al subirla o editarla.
 

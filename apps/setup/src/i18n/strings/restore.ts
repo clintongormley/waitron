@@ -156,7 +156,7 @@ export const restoreEn = {
   "config_preview.no_reconnect": "No hardware reconnection is listed.",
   "config_preview.module.core":
     "Menus, products, courses, prep stations, floor plans, printers, device profiles and appearance",
-  "config_preview.module.menu": "Sections, modifiers and units",
+  "config_preview.module.menu": "Sections, extras, options and units",
   "config_preview.module.venue-service": "Departments and zones, calendar and menu timetable",
   "config_preview.module.media": "Image library",
   "config_preview.module.identity": "Users, access roles and staff roles",
@@ -357,7 +357,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "config_preview.no_reconnect": "No hay ningún hardware que reconectar.",
   "config_preview.module.core":
     "Cartas, productos, orden de platos, estaciones de preparación, planos de sala, impresoras, perfiles de dispositivo y apariencia",
-  "config_preview.module.menu": "Secciones, modificadores y unidades",
+  "config_preview.module.menu": "Secciones, extras, opciones y unidades",
   "config_preview.module.venue-service": "Departamentos y zonas, calendario y horario de cartas",
   "config_preview.module.media": "Biblioteca de imágenes",
   "config_preview.module.identity": "Usuarios, roles de acceso y roles de personal",

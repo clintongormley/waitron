@@ -46,7 +46,7 @@ export const en = {
   "permission.workforce.self_approve.help":
     "Approve your own finished days and changes to your hours. You also need Correct working time.",
   "permission.menu.manage.help":
-    "Edit products, menus, modifiers and product images. Publish menus.",
+    "Edit products, menus, extras, options and product images. Publish menus.",
   "permission.venue.view.help":
     "View venue settings, courses, appearance, job roles and staffing calendars. Changing those settings needs their editing permission.",
   "permission.venue.configure.help":
@@ -838,13 +838,9 @@ export const en = {
   "editor.color_none": "No colour",
   "editor.color_custom": "Custom",
 
-  "nav.modifiers": "Modifiers",
-  "modifiers.title": "Modifiers",
   "modifiers.name": "Name",
   "modifiers.type": "Type",
   "modifiers.actions": "Actions",
-  "modifiers.loading": "Loading modifiers…",
-  "modifiers.load_error": "Modifiers could not be loaded. Try again.",
   "modifiers.allergens": "Allergens",
   "modifiers.none_specified": "None specified",
   "modifiers.edit_named": "{label}: {value}, edit",
@@ -869,6 +865,12 @@ export const en = {
   // deliberately different things: `name` is what staff see, `customer_name` is what the diner is
   // shown, `kitchen_name` is what the ticket prints (CLAUDE.md §3).
   "options.title": "Options",
+  "options.description":
+    "A choice the customer makes about a dish, such as how a steak is cooked or which milk. It goes to the kitchen with the dish and adds nothing to the bill. To charge for a choice, use",
+  "options.loading": "Loading options…",
+  "options.load_error": "Options could not be loaded. Try again.",
+  "options.help": "Use options for choices the kitchen needs to see that do not change the price.",
+  "options.help_label": "About options",
   "options.add": "Add options list",
   "options.search": "Search options lists",
   "options.empty": "No options lists yet.",
@@ -899,6 +901,12 @@ export const en = {
   // The three names mean the same three things as in the options block above. A blank price is
   // not zero: the item charges the product's own.
   "extras.title": "Extras",
+  "extras.description":
+    "Products a customer can add to a dish, such as a side of chips or an extra shot. Each one goes on the bill as its own line, with its own price and VAT. For a free choice, such as how a steak is cooked, use",
+  "extras.loading": "Loading extras…",
+  "extras.load_error": "Extras could not be loaded. Try again.",
+  "extras.help": "Use extras to offer products that go on the bill with their own price and VAT.",
+  "extras.help_label": "About extras",
   "extras.add": "Add extras list",
   "extras.search": "Search extras lists",
   "extras.empty": "No extras lists yet.",
@@ -2988,7 +2996,7 @@ export const en = {
   "editor.price_unit": "Price per {unit}",
   "editor.available": "Available",
   "editor.add_variant": "Add variant",
-  "editor.modifiers": "Modifiers",
+  "editor.modifiers": "Extras and options",
   "editor.modifier_kind": "Type",
   "editor.modifier_actions": "List actions",
   "editor.reorder_modifier": "Drag to reorder",
@@ -3010,7 +3018,7 @@ export const en = {
   "editor.add_unit": "Add unit",
   "editor.pricing_unit": "Pricing unit",
   "editor.change_pricing_unit": "Change pricing unit ({unit})",
-  "editor.choose_modifiers": "Choose modifiers",
+  "editor.choose_modifiers": "Choose extras or options",
   "editor.search_choices": "Search",
   "editor.missing_choice": "Unavailable selection",
   "editor.allergens": "Allergens",
@@ -3077,8 +3085,8 @@ export const en = {
   "product.filter_no_course": "No course",
   "product.has_variants": "Has variants",
   "product.no_variants": "No variants",
-  "product.has_modifiers": "Has modifiers",
-  "product.no_modifiers": "No modifiers",
+  "product.has_modifiers": "Has extras or options",
+  "product.no_modifiers": "No extras or options",
   "product.dietary_has": "Has",
   "product.dietary_none": "None",
   "diet.section": "Dietary override",
@@ -4150,7 +4158,7 @@ export const en = {
   "menu_preview.pane_count": "Changes ({count})",
   "menu_preview.pane_menu": "Menu",
   "menu_preview.changed_in_products": "changed in Products",
-  "menu_preview.changed_in_modifiers": "changed in Modifiers",
+  "menu_preview.changed_in_modifiers": "changed in Extras",
   "menu_preview.override_set": "{name} price set on this menu",
   "menu_preview.override_cleared": "{name} price no longer set on this menu",
   "menu_preview.allergens_count_one": "1 product with allergens not yet reviewed",
@@ -5066,7 +5074,7 @@ export const es: Record<StringKey, string> = {
   "permission.workforce.self_approve.help":
     "Aprueba tus propios días terminados y los cambios en tus horas. También necesitas Corregir horas trabajadas.",
   "permission.menu.manage.help":
-    "Edita productos, cartas, modificadores e imágenes de productos. Publica cartas.",
+    "Edita productos, cartas, extras, opciones e imágenes de productos. Publica cartas.",
   "permission.venue.view.help":
     "Consulta la configuración del local, órdenes de plato, apariencia, puestos y calendarios de personal. Para cambiarlos necesitas el permiso de edición correspondiente.",
   "permission.venue.configure.help":
@@ -5876,13 +5884,9 @@ export const es: Record<StringKey, string> = {
   "editor.color_none": "Sin color",
   "editor.color_custom": "Personalizado",
 
-  "nav.modifiers": "Modificadores",
-  "modifiers.title": "Modificadores",
   "modifiers.name": "Nombre",
   "modifiers.type": "Tipo",
   "modifiers.actions": "Acciones",
-  "modifiers.loading": "Cargando modificadores…",
-  "modifiers.load_error": "No se pudieron cargar los modificadores. Inténtalo de nuevo.",
   "modifiers.allergens": "Alérgenos",
   "modifiers.none_specified": "Sin especificar",
   "modifiers.edit_named": "{label}: {value}, editar",
@@ -5906,6 +5910,13 @@ export const es: Record<StringKey, string> = {
   "modifiers.affected_products": "Productos afectados",
   // Ver el bloque en `en` para qué significa cada uno de los tres nombres.
   "options.title": "Opciones",
+  "options.description":
+    "Una elección que el cliente hace sobre un plato, como el punto de la carne o qué leche quiere. Va a cocina con el plato y no añade nada a la cuenta. Para cobrar por una elección, usa",
+  "options.loading": "Cargando opciones…",
+  "options.load_error": "No se pudieron cargar las opciones. Inténtalo de nuevo.",
+  "options.help":
+    "Usa opciones para las elecciones que cocina necesita ver y que no cambian el precio.",
+  "options.help_label": "Acerca de las opciones",
   "options.add": "Añadir lista de opciones",
   "options.search": "Buscar listas de opciones",
   "options.empty": "Todavía no hay listas de opciones.",
@@ -5935,6 +5946,13 @@ export const es: Record<StringKey, string> = {
 
   // Ver el bloque en `en` para qué significa cada uno de los tres nombres y el precio en blanco.
   "extras.title": "Extras",
+  "extras.description":
+    "Productos que el cliente puede añadir a un plato, como una ración de patatas o una carga extra de café. Cada uno va en la cuenta como una línea propia, con su precio y su IVA. Para una elección sin coste, como el punto de la carne, usa",
+  "extras.loading": "Cargando extras…",
+  "extras.load_error": "No se pudieron cargar los extras. Inténtalo de nuevo.",
+  "extras.help":
+    "Usa extras para ofrecer productos que van en la cuenta con su propio precio y su IVA.",
+  "extras.help_label": "Acerca de los extras",
   "extras.add": "Añadir lista de extras",
   "extras.search": "Buscar listas de extras",
   "extras.empty": "Todavía no hay listas de extras.",
@@ -8078,7 +8096,7 @@ export const es: Record<StringKey, string> = {
   "editor.price_unit": "Precio por {unit}",
   "editor.available": "Disponible",
   "editor.add_variant": "Añadir variante",
-  "editor.modifiers": "Modificadores",
+  "editor.modifiers": "Extras y opciones",
   "editor.modifier_kind": "Tipo",
   "editor.modifier_actions": "Acciones de la lista",
   "editor.reorder_modifier": "Arrastrar para reordenar",
@@ -8101,7 +8119,7 @@ export const es: Record<StringKey, string> = {
   "editor.add_unit": "Añadir unidad",
   "editor.pricing_unit": "Unidad de precio",
   "editor.change_pricing_unit": "Cambiar unidad de precio ({unit})",
-  "editor.choose_modifiers": "Elegir modificadores",
+  "editor.choose_modifiers": "Elegir extras u opciones",
   "editor.search_choices": "Buscar",
   "editor.missing_choice": "Selección no disponible",
   "editor.allergens": "Alérgenos",
@@ -8168,8 +8186,8 @@ export const es: Record<StringKey, string> = {
   "product.filter_no_course": "Sin orden de plato",
   "product.has_variants": "Con variantes",
   "product.no_variants": "Sin variantes",
-  "product.has_modifiers": "Con modificadores",
-  "product.no_modifiers": "Sin modificadores",
+  "product.has_modifiers": "Con extras u opciones",
+  "product.no_modifiers": "Sin extras ni opciones",
   "product.dietary_has": "Sí",
   "product.dietary_none": "No",
   "diet.section": "Anulación dietética",
@@ -9248,7 +9266,7 @@ export const es: Record<StringKey, string> = {
   "menu_preview.pane_count": "Cambios ({count})",
   "menu_preview.pane_menu": "Carta",
   "menu_preview.changed_in_products": "cambio en Productos",
-  "menu_preview.changed_in_modifiers": "cambio en Modificadores",
+  "menu_preview.changed_in_modifiers": "cambio en Extras",
   "menu_preview.override_set": "{name}: precio propio en esta carta",
   "menu_preview.override_cleared": "{name}: ya no tiene precio propio en esta carta",
   "menu_preview.allergens_count_one": "1 producto con alérgenos sin revisar",

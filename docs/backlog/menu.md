@@ -220,25 +220,6 @@ Settled by [A668](../superpowers/specs/2026-10-14-a668-allergen-info-editor-and-
 - **Replacing a measured set-menu dish in a draft.** `DraftStore.addProduct` drops the line to
   replace, and the amount picker also needs that line before it can save the new choice in place.
 
-## Modifiers' Spanish "Opciones" tab is cut at a 310 px screen on CI's Linux fonts
-
-**Modifiers' Spanish "Opciones" tab is cut at a 310 px screen on CI's Linux fonts.** First seen
-in A424 (#1452). Reproduced on 2026-11-14 by #3155's CI run 43560080952 (job `test-dashboard (4)`),
-with the Modifiers width test made strict for that run: the selected tab is 104.44 px wide in an
-88 px strip. English at 310 px, and both languages at 390 px, fit. 88 px is `wt-tabs`'s floor for
-the strip (twice `--wt-tap-min`), so the "Añadir lista de opciones" button beside it already has all
-the room the component allows. On the Mac the tab is 95.67 px in a 106.42 px strip. The owner has
-not ruled on Modifiers; the watcher (2026-11-14 06:27) left this for their review of that screen.
-Choices, all in `wt-tabs`, the screen otherwise unchanged:
-
-- (a) the strip never narrower than the selected tab; the button's area gives way and scrolls
-  inside itself (about 16 px of the button's end cut at 310 px on Linux) — recommended;
-- (b) the button moves to its own line under the tabs when they cannot share the row, reversing
-  A424's rule that a tab's action stays on the tab row's line at every width;
-- (c) keep today's behaviour (the tab shows its start under the fade, and scrolls) and record it as
-  accepted;
-- (d) leave it until the owner reviews the Modifiers screen.
-
 ## Category authoring serialises across the whole database, and nobody has measured what that costs
 
 `withTransaction` admits one write transaction per venue file
@@ -276,16 +257,6 @@ The remaining storage, input-validation and shared-form limits.
   grid sizing, arrangement, trails and indexing are shared. Extracting presentation needs adapters for till
   ordering and dashboard shortcut editing.
   [Detail](menu.md#each-menu-has-one-device-home-page-w93-1287-left-open)
-
-## Bundle: Tabs selected visible
-
-1 entry, size S. The other entry, a selected tab that grows, was fixed by #3155.
-
-- **Modifiers' Spanish "Opciones" tab is cut at a 310 px screen on CI's Linux fonts** (104.44 px
-  tab in an 88 px strip). Needs the owner's choice; recommended: the strip never narrower than the
-  selected tab.
-  [Detail](menu.md#modifiers-spanish-opciones-tab-is-cut-at-a-310-px-screen-on-cis-linux-fonts)
-
 
 ## Bundle: Each unit literal
 

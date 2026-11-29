@@ -69,14 +69,7 @@ async function settle(el: ModifiersScreen): Promise<void> {
   });
 }
 
-async function selectTab(el: ModifiersScreen, key: string): Promise<void> {
-  const tabs = el.shadowRoot!.querySelector("wt-tabs")!;
-  await tabs.updateComplete;
-  tabs.shadowRoot!.querySelector<HTMLElement>(`[role="tab"][data-key="${key}"]`)!.click();
-  await el.updateComplete;
-}
-
-/** Click a control inside one tab's table (its cells live in the table's shadow root). */
+/** Click a control inside one page's table (its cells live in the table's shadow root). */
 async function clickInTable(el: ModifiersScreen, testId: string, control: string): Promise<void> {
   const found = el.shadowRoot!.querySelector(`[data-test="${testId}"]`) as unknown as {
     updateComplete: Promise<unknown>;
@@ -87,7 +80,7 @@ async function clickInTable(el: ModifiersScreen, testId: string, control: string
   await el.updateComplete;
 }
 
-describe.each(["light", "dark"] as const)("modifiers screen (%s)", (theme) => {
+describe.each(["light", "dark"] as const)("Extras and Options pages (%s)", (theme) => {
   it.each(["empty", "populated", "failed"] as const)("accessible %s state", async (state) => {
     const { el, host } = await mountWidget<ModifiersScreen>(
       "dashboard-modifiers-screen",
@@ -98,28 +91,26 @@ describe.each(["light", "dark"] as const)("modifiers screen (%s)", (theme) => {
     await expectNoA11yViolations(host);
   });
 
-  it("accessible Options tab", async () => {
+  it("accessible Options page", async () => {
     const { el, host } = await mountWidget<ModifiersScreen>(
       "dashboard-modifiers-screen",
-      { api: api("populated") },
+      { api: api("populated"), kind: "options" },
       theme,
     );
     await settle(el);
-    await selectTab(el, "options");
     await expectNoA11yViolations(host);
   });
 
   it.each([
     ["extras", "extra-lists", "used-by-extra-e1"],
     ["options", "option-lists", "used-by-option-o1"],
-  ] as const)("accessible %s detail modal", async (tab, testId, control) => {
+  ] as const)("accessible %s detail modal", async (kind, testId, control) => {
     const { el, host } = await mountWidget<ModifiersScreen>(
       "dashboard-modifiers-screen",
-      { api: api("populated") },
+      { api: api("populated"), kind },
       theme,
     );
     await settle(el);
-    if (tab === "options") await selectTab(el, "options");
     await clickInTable(el, testId, control);
     const modal = el.shadowRoot!.querySelector('wt-modal[data-test="detail-modal"]')!;
     await vi.waitFor(() => expect(modal.querySelector('[data-test="list-usage"]')).not.toBeNull());
@@ -131,14 +122,13 @@ describe.each(["light", "dark"] as const)("modifiers screen (%s)", (theme) => {
     ["options", "option-lists", "delete-option-o1"],
   ] as const)(
     "accessible %s delete dialog with a dependants preview",
-    async (tab, testId, control) => {
+    async (kind, testId, control) => {
       const { el, host } = await mountWidget<ModifiersScreen>(
         "dashboard-modifiers-screen",
-        { api: api("populated") },
+        { api: api("populated"), kind },
         theme,
       );
       await settle(el);
-      if (tab === "options") await selectTab(el, "options");
       await clickInTable(el, testId, control);
       const dialog = el.shadowRoot!.querySelector('wt-modal[data-test="delete-dialog"]')!;
       await vi.waitFor(() =>
@@ -151,14 +141,13 @@ describe.each(["light", "dark"] as const)("modifiers screen (%s)", (theme) => {
   it.each([
     ["extras", "add-extra-list", "dashboard-extra-list-form"],
     ["options", "add-option-list", "dashboard-option-list-form"],
-  ] as const)("accessible %s editor", async (tab, control, formTag) => {
+  ] as const)("accessible %s editor", async (kind, control, formTag) => {
     const { el, host } = await mountWidget<ModifiersScreen>(
       "dashboard-modifiers-screen",
-      { api: api("populated") },
+      { api: api("populated"), kind },
       theme,
     );
     await settle(el);
-    if (tab === "options") await selectTab(el, "options");
     el.shadowRoot!.querySelector<HTMLElement>(`[data-test="${control}"]`)!.click();
     await el.updateComplete;
     const form = el.shadowRoot!.querySelector(formTag)!;

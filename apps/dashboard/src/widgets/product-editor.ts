@@ -110,7 +110,7 @@ const CREATE_OPTION_LIST = "create-options";
 
 const EDIT_COURSES = "edit-courses";
 
-/** The word for each kind, taken from the Modifiers screen's own tab labels so a list is called the
+/** Keep the kind labels consistent with the Extras and Options pages so a list is called the
  * same thing wherever it is named. */
 const KIND_TITLE = { extras: "extras.title", options: "options.title" } as const;
 
@@ -164,7 +164,7 @@ export function productEditorField(field: string, defaultLanguage: string): stri
   const variant = /^variants\.(\d+)\.(name|unitPrice|active)$/.exec(field);
   if (variant) return `variant-${variant[1]}-${variant[2] === "unitPrice" ? "price" : variant[2]}`;
   // A refused attachment (`modifiers.<n>.id`, thrown by packages/menu/src/product-modifiers.ts
-  // when a list was deleted or is named twice) points at the Modifiers section's one control,
+  // when a list was deleted or is named twice) points at the Extras and options group's one control,
   // whatever position it names: the attached rows are a table with no input of their own.
   if (/^modifiers\.\d+\.id$/.test(field)) return "modifier";
   const mapped = SERVER_FIELDS[field];
@@ -1814,7 +1814,7 @@ export class ProductEditor extends LitElement {
           name="modifier"
           data-test="add-modifier"
           label=${t("editor.add_modifier")}
-          placeholder=${t("editor.choose")}
+          placeholder=${t("editor.choose_modifiers")}
           searchPlaceholder=${t("editor.search_choices")}
           noResultsLabel=${t("editor.no_modifiers")}
           .disabled=${this.suspended}

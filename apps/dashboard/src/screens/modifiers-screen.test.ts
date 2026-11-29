@@ -33,19 +33,17 @@ import { codeMessage } from "../i18n/codes.js";
 
 afterEach(cleanupWidgets);
 afterEach(() => setLocale("es-ES"));
-// Each tab's table remembers its sort and its status filter in sessionStorage under its own
+// Each page's table remembers its sort and its status filter in sessionStorage under its own
 // `viewKey`, so a filter one test chooses would otherwise be restored into every later mount.
 beforeEach(() => sessionStorage.clear());
-// The column chooser remembers each tab's chosen columns in localStorage, which outlives a test.
+// The column chooser remembers each page's chosen columns in localStorage, which outlives a test.
 const columnKeys = [
   "waitron.modifiers.extras.table:columns",
   "waitron.modifiers.options.table:columns",
 ];
 beforeEach(() => columnKeys.forEach((key) => localStorage.removeItem(key)));
 afterEach(() => columnKeys.forEach((key) => localStorage.removeItem(key)));
-// The screen reads and writes the chosen tab in the path, so every test starts from the screen's own
-// route rather than from wherever the previous file left the browser.
-beforeEach(() => history.replaceState(null, "", "/modifiers"));
+beforeEach(() => history.replaceState(null, "", "/extras"));
 
 const BREAD = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
 const RYE = "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb";
@@ -172,11 +170,16 @@ function api(overrides: Partial<DashboardApi> = {}) {
   } as unknown as DashboardApi;
 }
 
-async function mount(client = api()) {
-  const { el } = await mountWidget<ModifiersScreen>("dashboard-modifiers-screen", { api: client });
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector('[data-test="extra-lists"]')).not.toBeNull(),
-  );
+async function mount(
+  client = api(),
+  kind: "extras" | "options" = location.pathname.split("/")[1] === "options" ? "options" : "extras",
+) {
+  const { el } = await mountWidget<ModifiersScreen>("dashboard-modifiers-screen", {
+    api: client,
+    kind,
+  });
+  const testId = kind === "extras" ? "extra-lists" : "option-lists";
+  await vi.waitFor(() => expect(table(el, testId)).not.toBeNull());
   return el;
 }
 
@@ -204,13 +207,6 @@ type Table = HTMLElement & {
 
 function table(el: ModifiersScreen, testId: string): Table {
   return el.shadowRoot!.querySelector(`[data-test="${testId}"]`) as unknown as Table;
-}
-
-async function selectTab(el: ModifiersScreen, key: string): Promise<void> {
-  const tabs = el.shadowRoot!.querySelector("wt-tabs")!;
-  await tabs.updateComplete;
-  tabs.shadowRoot!.querySelector<HTMLElement>(`[role="tab"][data-key="${key}"]`)!.click();
-  await el.updateComplete;
 }
 
 async function clickInTable(el: ModifiersScreen, testId: string, control: string): Promise<void> {
@@ -251,163 +247,54 @@ async function bottomOf(form: OptionListForm | ExtraListForm) {
 }
 
 // ---------------------------------------------------------------------------
-// The two tabs
+// The two pages
 
-it("shows an Extras tab and an Options tab, Extras first", async () => {
-  const el = await mount();
-  const tabs = el.shadowRoot!.querySelector("wt-tabs")!;
-  await tabs.updateComplete;
-  const strip = [...tabs.shadowRoot!.querySelectorAll('[role="tab"]')];
-  expect(strip).toHaveLength(2);
-  await expect.element(page.elementLocator(strip[0]!)).toHaveAccessibleName(t("extras.title"));
-  await expect.element(page.elementLocator(strip[1]!)).toHaveAccessibleName(t("options.title"));
-  expect(
-    tabs
-      .shadowRoot!.querySelector('[role="tab"][data-key="extras"]')!
-      .getAttribute("aria-selected"),
-  ).toBe("true");
+it("reads Options and content languages without loading Extras or products", async () => {
+  history.replaceState(null, "", "/options");
+  const client = api();
+  const { el } = await mountWidget<ModifiersScreen>("dashboard-modifiers-screen", {
+    api: client,
+    kind: "options",
+  });
+  await vi.waitFor(() => expect(table(el, "option-lists")?.rows).toEqual([optionList]));
+  expect(client.getContentLanguages).toHaveBeenCalledOnce();
+  expect(client.listExtraLists).not.toHaveBeenCalled();
+  expect(client.listProducts).not.toHaveBeenCalled();
 });
 
-it("puts only the active tab's Add action beside the tablist", async () => {
-  const el = await mount();
-  const tabs = el.shadowRoot!.querySelector("wt-tabs")!;
-  await tabs.updateComplete;
-  expect(tabs.querySelector('[slot="actions"] [data-test="add-extra-list"]')).not.toBeNull();
-  expect(tabs.querySelector<HTMLElement>('[data-test="add-extra-list"]')!.checkVisibility()).toBe(
-    true,
-  );
-  expect(tabs.querySelector('[slot="actions"] [data-test="add-option-list"]')).toBeNull();
-  expect(tabs.querySelector('[slot="extras"] [data-test="add-extra-list"]')).toBeNull();
-  await selectTab(el, "options");
-  expect(tabs.querySelector('[slot="actions"] [data-test="add-option-list"]')).not.toBeNull();
-  expect(tabs.querySelector<HTMLElement>('[data-test="add-option-list"]')!.checkVisibility()).toBe(
-    true,
-  );
-  expect(tabs.querySelector('[slot="actions"] [data-test="add-extra-list"]')).toBeNull();
-  expect(tabs.querySelector('[slot="options"] [data-test="add-option-list"]')).toBeNull();
-});
-
-it.each(
-  ["en-GB", "es-ES"].flatMap((locale) =>
-    [310, 390].flatMap((width) =>
-      [
-        { tab: "extras", add: "add-extra-list" },
-        { tab: "options", add: "add-option-list" },
-      ].map(({ tab, add }) => ({ locale, width, tab, add })),
-    ),
-  ),
-)(
-  "keeps the $tab tab level with its Add button on a $width px screen, its start in view and all of it in view where it fits ($locale)",
-  async ({ locale, width, tab, add }) => {
-    const before = currentLocale();
-    try {
-      setLocale(locale);
-      const el = await mount();
-      el.parentElement!.style.width = `${width}px`;
-      await selectTab(el, tab);
-      const tabs = el.shadowRoot!.querySelector("wt-tabs")!;
-      await tabs.updateComplete;
-      await new Promise(requestAnimationFrame);
-      await new Promise(requestAnimationFrame);
-      const strip = tabs.shadowRoot!.querySelector("[role=tablist]")!.getBoundingClientRect();
-      const selected = tabs
-        .shadowRoot!.querySelector('[aria-selected="true"]')!
-        .getBoundingClientRect();
-      const action = tabs
-        .querySelector(`[slot="actions"] [data-test="${add}"]`)!
-        .getBoundingClientRect();
-      expect(selected.left).toBeGreaterThanOrEqual(strip.left - 1);
-      // A tab wider than its strip can only show its start; how wide either is depends on fonts.
-      if (selected.width <= strip.width)
-        expect(selected.right).toBeLessThanOrEqual(strip.right + 1);
-      expect(
-        Math.abs(action.top + action.height / 2 - (selected.top + selected.height / 2)),
-      ).toBeLessThanOrEqual(1);
-    } finally {
-      setLocale(before);
-    }
-  },
-);
-
-it("switches to the Options tab and lists options lists there", async () => {
-  const el = await mount();
-  await selectTab(el, "options");
-  const tabs = el.shadowRoot!.querySelector("wt-tabs")!;
-  expect(
-    tabs
-      .shadowRoot!.querySelector('[role="tab"][data-key="options"]')!
-      .getAttribute("aria-selected"),
-  ).toBe("true");
-  const options = table(el, "option-lists");
-  expect(options.rows).toEqual([optionList]);
-});
-
-it("does not change tab when a control inside a panel announces a change", async () => {
-  const el = await mount();
-  await selectTab(el, "options");
-  table(el, "option-lists").dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value: "extras" }, bubbles: true, composed: true }),
-  );
-  await el.updateComplete;
-  const tabs = el.shadowRoot!.querySelector("wt-tabs")!;
-  expect(
-    tabs
-      .shadowRoot!.querySelector('[role="tab"][data-key="options"]')!
-      .getAttribute("aria-selected"),
-  ).toBe("true");
-});
-
-it("keeps the Extras tab and its path when a control inside it announces a change", async () => {
-  const el = await mount();
-  el.shadowRoot!.querySelector('[slot="extras"]')!.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value: "options" }, bubbles: true, composed: true }),
-  );
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("wt-tabs")!.value).toBe("extras");
-  expect(location.pathname).toBe("/modifiers/view/extras");
-});
-
-it("records the chosen tab in the path and walks back to the previous one", async () => {
-  const el = await mount();
-  expect(location.pathname).toBe("/modifiers/view/extras");
-
-  await selectTab(el, "options");
-  expect(location.pathname).toBe("/modifiers/view/options");
-
-  history.back();
-  await vi.waitFor(() => expect(location.pathname).toBe("/modifiers/view/extras"));
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-tabs")!.value).toBe("extras"));
-});
-
-it("opens on the tab the path names", async () => {
-  history.replaceState(null, "", "/modifiers/view/options");
-  const el = await mount();
-  expect(el.shadowRoot!.querySelector("wt-tabs")!.value).toBe("options");
-  expect(table(el, "option-lists").rows).toEqual([optionList]);
-});
-
-it("falls back to Extras for an unknown tab without adding a history entry", async () => {
-  history.replaceState(null, "", "/modifiers/view/bogus");
-  const push = vi.spyOn(history, "pushState");
-  onTestFinished(() => push.mockRestore());
-  const el = await mount();
-  expect(el.shadowRoot!.querySelector("wt-tabs")!.value).toBe("extras");
-  expect(location.pathname).toBe("/modifiers/view/extras");
-  expect(push).not.toHaveBeenCalled();
+it("keeps the Spanish Options heading and Add button visible at 310 px", async () => {
+  const viewport: [number, number] = [window.innerWidth, window.innerHeight];
+  onTestFinished(() => page.viewport(...viewport));
+  await page.viewport(310, 800);
+  history.replaceState(null, "", "/options");
+  const { el } = await mountWidget<ModifiersScreen>("dashboard-modifiers-screen", {
+    api: api(),
+    kind: "options",
+  });
+  const heading = el.shadowRoot!.querySelector("h1")!;
+  expect(heading.textContent).toBe("Opciones");
+  const addButton = () => el.shadowRoot!.querySelector('[data-test="add-option-list"]');
+  await vi.waitFor(() => expect(addButton()).not.toBeNull());
+  const add = addButton()!;
+  expect(add.textContent?.trim()).toBe("Añadir lista de opciones");
+  const bounds = el.getBoundingClientRect();
+  for (const item of [heading, add]) {
+    expect(item.checkVisibility()).toBe(true);
+    expect(item.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
+  }
 });
 
 describe("a path naming one list", () => {
-  it("opens the options list the path names in its editor, on the Options tab", async () => {
-    history.replaceState(null, "", "/modifiers/view/options/list/o1");
+  it("opens the options list the path names in its editor, on the Options page", async () => {
+    history.replaceState(null, "", "/options/list/o1");
     const el = await mount();
     await vi.waitFor(() => expect(optionForm(el).open).toBe(true));
     expect(optionForm(el).value).toEqual(optionList);
-    expect(el.shadowRoot!.querySelector("wt-tabs")!.value).toBe("options");
     expect(extraForm(el).open).toBe(false);
   });
 
   it("opens the extras list the path names in its editor", async () => {
-    history.replaceState(null, "", "/modifiers/view/extras/list/e1");
+    history.replaceState(null, "", "/extras/list/e1");
     const el = await mount();
     await vi.waitFor(() => expect(extraForm(el).open).toBe(true));
     expect(extraForm(el).value).toEqual(extraList);
@@ -415,17 +302,17 @@ describe("a path naming one list", () => {
   });
 
   it("opens nothing for a list it does not hold, and drops it from the path without a history entry", async () => {
-    history.replaceState(null, "", "/modifiers/view/options/list/gone");
+    history.replaceState(null, "", "/options/list/gone");
     const push = vi.spyOn(history, "pushState");
     onTestFinished(() => push.mockRestore());
     const el = await mount();
-    await vi.waitFor(() => expect(location.pathname).toBe("/modifiers/view/options"));
+    await vi.waitFor(() => expect(location.pathname).toBe("/options"));
     expect(optionForm(el).open).toBe(false);
     expect(push).not.toHaveBeenCalled();
   });
 
   it("drops the list from the path, without a history entry, when its editor closes", async () => {
-    history.replaceState(null, "", "/modifiers/view/options/list/o1");
+    history.replaceState(null, "", "/options/list/o1");
     const push = vi.spyOn(history, "pushState");
     onTestFinished(() => push.mockRestore());
     const el = await mount();
@@ -433,12 +320,12 @@ describe("a path naming one list", () => {
     optionForm(el).dispatchEvent(new CustomEvent("wt-cancel", { bubbles: true, composed: true }));
     await el.updateComplete;
     expect(optionForm(el).open).toBe(false);
-    expect(location.pathname).toBe("/modifiers/view/options");
+    expect(location.pathname).toBe("/options");
     expect(push).not.toHaveBeenCalled();
   });
 
   it("drops the list from the path once its editor saves", async () => {
-    history.replaceState(null, "", "/modifiers/view/extras/list/e1");
+    history.replaceState(null, "", "/extras/list/e1");
     const el = await mount();
     await vi.waitFor(() => expect(extraForm(el).open).toBe(true));
     extraForm(el).dispatchEvent(
@@ -449,11 +336,11 @@ describe("a path naming one list", () => {
       }),
     );
     await vi.waitFor(() => expect(extraForm(el).open).toBe(false));
-    expect(location.pathname).toBe("/modifiers/view/extras");
+    expect(location.pathname).toBe("/extras");
   });
 
   it("leaves the path alone when a row opens an editor", async () => {
-    history.replaceState(null, "", "/modifiers/view/options");
+    history.replaceState(null, "", "/options");
     const push = vi.spyOn(history, "pushState");
     onTestFinished(() => push.mockRestore());
     const el = await mount();
@@ -465,12 +352,12 @@ describe("a path naming one list", () => {
     });
     await el.updateComplete;
     expect(optionForm(el).open).toBe(true);
-    expect(location.pathname).toBe("/modifiers/view/options");
+    expect(location.pathname).toBe("/options");
     expect(push).not.toHaveBeenCalled();
   });
 
   it("keeps the editor and its shown refusal when the address comes back naming the same list", async () => {
-    history.replaceState(null, "", "/modifiers/view/extras/list/e1");
+    history.replaceState(null, "", "/extras/list/e1");
     const el = await mount(
       api({
         updateExtraList: vi
@@ -490,35 +377,24 @@ describe("a path naming one list", () => {
     await vi.waitFor(() => expect(extraForm(el).fieldErrors.name).toBe(message));
     history.replaceState(null, "", "/profile");
     window.dispatchEvent(new PopStateEvent("popstate"));
-    history.replaceState(null, "", "/modifiers/view/extras/list/e1");
+    history.replaceState(null, "", "/extras/list/e1");
     window.dispatchEvent(new PopStateEvent("popstate"));
     await el.updateComplete;
     expect(extraForm(el).open).toBe(true);
     expect(extraForm(el).fieldErrors.name).toBe(message);
-  });
-
-  it("drops the list from the path when the tab changes, still as a history entry", async () => {
-    history.replaceState(null, "", "/modifiers/view/extras");
-    history.pushState(null, "", "/modifiers/view/options/list/o1");
-    const el = await mount();
-    await vi.waitFor(() => expect(optionForm(el).open).toBe(true));
-    await selectTab(el, "extras");
-    expect(location.pathname).toBe("/modifiers/view/extras");
-    history.back();
-    await vi.waitFor(() => expect(location.pathname).toBe("/modifiers/view/options/list/o1"));
   });
 });
 
 it("lists each kind in its own table", async () => {
   const el = await mount();
   expect(table(el, "extra-lists").rows).toEqual([extraList]);
-  expect(table(el, "option-lists").rows).toEqual([optionList]);
+  expect(table(await mount(api(), "options"), "option-lists").rows).toEqual([optionList]);
 });
 
-it("gives each tab its own remembered view key and defaults to Name ascending", async () => {
+it("gives each page its own remembered view key and defaults to Name ascending", async () => {
   const el = await mount();
   const extras = table(el, "extra-lists");
-  const options = table(el, "option-lists");
+  const options = table(await mount(api(), "options"), "option-lists");
   expect(extras.viewKey).toBe("waitron.modifiers.extras.table");
   expect(options.viewKey).toBe("waitron.modifiers.options.table");
   expect(extras.viewKey).not.toBe(options.viewKey);
@@ -528,15 +404,14 @@ it("gives each tab its own remembered view key and defaults to Name ascending", 
   }
 });
 
-it("makes each tab's table searchable with a status filter", async () => {
-  const el = await mount();
-  for (const [testId, label] of [
-    ["extra-lists", t("extras.search")],
-    ["option-lists", t("options.search")],
+it("makes each page's table searchable with a status filter", async () => {
+  for (const [kind, testId] of [
+    ["extras", "extra-lists"],
+    ["options", "option-lists"],
   ] as const) {
-    const found = table(el, testId);
+    const found = table(await mount(api(), kind), testId);
     expect(found.searchable).toBe(true);
-    expect(found.searchLabel).toBe(label);
+    expect(found.searchLabel).toBe(t(`${kind}.search`));
     expect(found.columns.find((column) => column.key === "status")?.filter).toBeTruthy();
     expect([found.filterSearchPlaceholder, found.filterNoResultsLabel]).toEqual([
       "Buscar",
@@ -565,7 +440,7 @@ it("filters an extras list out by its status", async () => {
 it("shows each list by its STAFF name, never the customer-facing or kitchen one", async () => {
   const el = await mount();
   const extras = table(el, "extra-lists");
-  const options = table(el, "option-lists");
+  const options = table(await mount(api(), "options"), "option-lists");
   await extras.updateComplete;
   await options.updateComplete;
   await vi.waitFor(() => expect(extras.shadowRoot.textContent).toContain("Breads"));
@@ -578,7 +453,7 @@ it("shows each list by its STAFF name, never the customer-facing or kitchen one"
 
 it("lists an options list's labels and an extras list's products by their staff names", async () => {
   const el = await mount();
-  const options = table(el, "option-lists");
+  const options = table(await mount(api(), "options"), "option-lists");
   await options.updateComplete;
   const labels = options.columns.find((column) => column.key === "labels")!;
   expect(labels.searchValue!(optionList as never)).toBe("Rare, Well done");
@@ -627,8 +502,7 @@ it.each([
   ["es-ES", "Opciones"],
 ])("heads the options column %s as %s", async (locale, heading) => {
   setLocale(locale as "en-GB" | "es-ES");
-  const el = await mount();
-  const options = table(el, "option-lists");
+  const options = table(await mount(api(), "options"), "option-lists");
   await options.updateComplete;
   expect(options.columns.find((column) => column.key === "labels")?.label).toBe(heading);
 });
@@ -664,7 +538,7 @@ describe("the column chooser", () => {
     ["option-lists", "options", "labels", "options.labels"],
   ] as const) {
     it(`offers every ${kind} column but the name and the actions, and remembers a hidden one`, async () => {
-      const el = await mount();
+      const el = await mount(api(), kind);
       const found = table(el, testId);
       await vi.waitFor(() => expect(found.shadowRoot.querySelector("tbody tr")).not.toBeNull());
       const root = found.shadowRoot;
@@ -712,7 +586,9 @@ describe("in English", () => {
       ["extra-lists", "extras"],
       ["option-lists", "options"],
     ] as const) {
-      const status = table(el, testId).columns.find((column) => column.key === "status")!;
+      const status = table(kind === "extras" ? el : await mount(api(), kind), testId).columns.find(
+        (column) => column.key === "status",
+      )!;
       expect(status.filter).toMatchObject({
         options: [
           { value: "active", label: t(`${kind}.active`) },
@@ -730,25 +606,25 @@ describe("in English", () => {
   });
 
   it("says how many products carry each list, and Not used at zero", async () => {
-    const el = await mount(
-      api({
-        listExtraLists: vi
-          .fn()
-          .mockResolvedValue([
-            extraList,
-            { ...extraList, id: "e2", name: "Sauces", usage: { products: 1 } },
-            { ...extraList, id: "e3", name: "Toppings", usage: { products: 0 } },
-            { ...extraList, id: "e4", name: "Dips", usage: { products: 0 } },
-          ]),
-        listOptionLists: vi
-          .fn()
-          .mockResolvedValue([
-            optionList,
-            { ...optionList, id: "o2", name: "Milk", usage: { products: 1 } },
-            { ...optionList, id: "o3", name: "Size", usage: { products: 0 } },
-          ]),
-      }),
-    );
+    const client = api({
+      listExtraLists: vi
+        .fn()
+        .mockResolvedValue([
+          extraList,
+          { ...extraList, id: "e2", name: "Sauces", usage: { products: 1 } },
+          { ...extraList, id: "e3", name: "Toppings", usage: { products: 0 } },
+          { ...extraList, id: "e4", name: "Dips", usage: { products: 0 } },
+        ]),
+      listOptionLists: vi
+        .fn()
+        .mockResolvedValue([
+          optionList,
+          { ...optionList, id: "o2", name: "Milk", usage: { products: 1 } },
+          { ...optionList, id: "o3", name: "Size", usage: { products: 0 } },
+        ]),
+    });
+    const el = await mount(client);
+    const options = await mount(client, "options");
     await vi.waitFor(() =>
       expect(table(el, "extra-lists").shadowRoot.textContent).toContain("Toppings"),
     );
@@ -756,22 +632,24 @@ describe("in English", () => {
     expect(await usedByText(el, "extra-lists", "Sauces")).toBe("1 product");
     expect(await usedByText(el, "extra-lists", "Toppings")).toBe("Not used");
     expect(await usedByText(el, "extra-lists", "Dips")).toBe("Not used");
-    expect(await usedByText(el, "option-lists", "Doneness")).toBe("2 products");
-    expect(await usedByText(el, "option-lists", "Milk")).toBe("1 product");
-    expect(await usedByText(el, "option-lists", "Size")).toBe("Not used");
+    expect(await usedByText(options, "option-lists", "Doneness")).toBe("2 products");
+    expect(await usedByText(options, "option-lists", "Milk")).toBe("1 product");
+    expect(await usedByText(options, "option-lists", "Size")).toBe("Not used");
     // Nothing to list, so nothing to open.
     expect(
       table(el, "extra-lists").shadowRoot.querySelector('[data-test="used-by-extra-e4"]'),
     ).toBeNull();
     expect(
-      table(el, "option-lists").shadowRoot.querySelector('[data-test="used-by-option-o3"]'),
+      table(options, "option-lists").shadowRoot.querySelector('[data-test="used-by-option-o3"]'),
     ).toBeNull();
   });
 
   it("sorts the Used by column by what it counts, and does not search it", async () => {
     const el = await mount();
     const extras = table(el, "extra-lists").columns.find((column) => column.key === "usedBy")!;
-    const options = table(el, "option-lists").columns.find((column) => column.key === "usedBy")!;
+    const options = table(await mount(api(), "options"), "option-lists").columns.find(
+      (column) => column.key === "usedBy",
+    )!;
     expect(extras.label).toBe(t("modifiers.used_by"));
 
     expect(extras.sortValue!(extraList as never)).toBe(2);
@@ -871,13 +749,13 @@ describe("in English", () => {
     ["options", "product_modifiers", "option-lists", "listOptionLists", "3 products"],
   ] as const)(
     "refreshes the %s Used by count when only %s changes",
-    async (_kind, type, testId, read, expected) => {
+    async (kind, type, testId, read, expected) => {
       const background = api({
         listExtraLists: vi.fn().mockResolvedValue([{ ...extraList, usage: { products: 3 } }]),
         listOptionLists: vi.fn().mockResolvedValue([{ ...optionList, usage: { products: 3 } }]),
       });
       const liveData = new LiveData();
-      const el = await mount(api({ background, liveData }));
+      const el = await mount(api({ background, liveData }), kind);
       const name = testId === "extra-lists" ? "Breads" : "Doneness";
       await vi.waitFor(async () =>
         expect(await usedByText(el, testId, name)).toMatch(/^2 products/),
@@ -923,8 +801,7 @@ it("counts in Spanish, with the singular forms", async () => {
 // Add and Edit
 
 it("opens an options editor from its row while Used by opens only the products popup", async () => {
-  const el = await mount();
-  await selectTab(el, "options");
+  const el = await mount(api(), "options");
   const options = table(el, "option-lists");
   await options.updateComplete;
   const row = options.shadowRoot.querySelector<HTMLElement>('tbody tr[data-row-key="o1"]')!;
@@ -953,8 +830,8 @@ it("keeps an unused options list's Used by cell outside row activation", async (
     api({
       listOptionLists: vi.fn().mockResolvedValue([{ ...optionList, usage: { products: 0 } }]),
     }),
+    "options",
   );
-  await selectTab(el, "options");
   const options = table(el, "option-lists");
   await options.updateComplete;
   const usedBy = options.shadowRoot.querySelector<HTMLElement>(
@@ -1024,7 +901,6 @@ describe.each([
   ["options", "option-lists", "o1", "option", optionForm, optionList],
 ] as const)("a %s row", (tab, tableId, id, row, formOf, list) => {
   async function rowOf(el: ModifiersScreen): Promise<{ found: Table; row: HTMLElement }> {
-    await selectTab(el, tab);
     const found = table(el, tableId);
     await found.updateComplete;
     return {
@@ -1034,7 +910,7 @@ describe.each([
   }
 
   it.each(["{Enter}", " "])("opens its editor from the keyboard (%s)", async (key) => {
-    const el = await mount();
+    const el = await mount(api(), tab);
     const { row: tr } = await rowOf(el);
     const activator = tr.querySelector<HTMLElement>(".row-activate")!;
     expect(activator.getAttribute("aria-label")).toBe(`${t("action.edit")}: ${list.name}`);
@@ -1046,7 +922,7 @@ describe.each([
   });
 
   it("hands focus back to its row after its editor is cancelled", async () => {
-    const el = await mount();
+    const el = await mount(api(), tab);
     const { found, row: tr } = await rowOf(el);
     const activator = tr.querySelector<HTMLElement>(".row-activate")!;
     activator.focus();
@@ -1061,7 +937,7 @@ describe.each([
   });
 
   it("keeps its row menu's own actions: the menu and Delete open no editor", async () => {
-    const el = await mount();
+    const el = await mount(api(), tab);
     const { row: tr } = await rowOf(el);
     const menu = tr.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
       "wt-row-actions",
@@ -1077,7 +953,7 @@ describe.each([
   });
 
   it("keeps its row menu's Edit opening the editor once", async () => {
-    const el = await mount();
+    const el = await mount(api(), tab);
     const { row: tr } = await rowOf(el);
     const menu = tr.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
       "wt-row-actions",
@@ -1101,8 +977,7 @@ it("marks both Extras and Options Delete as dangerous", async () => {
       '[data-test="delete-extra-e1"]',
     )!.variant,
   ).toBe("danger");
-  await selectTab(el, "options");
-  const options = table(el, "option-lists");
+  const options = table(await mount(api(), "options"), "option-lists");
   await options.updateComplete;
   expect(
     options.shadowRoot
@@ -1111,7 +986,7 @@ it("marks both Extras and Options Delete as dangerous", async () => {
   ).toBe("danger");
 });
 
-it("opens the extras form from the Extras tab's Add button", async () => {
+it("opens the extras form from the Extras page's Add button", async () => {
   const el = await mount();
   const button = el.shadowRoot!.querySelector<HTMLElement>('[data-test="add-extra-list"]')!;
   expect(button.textContent).toContain(t("extras.add"));
@@ -1122,9 +997,8 @@ it("opens the extras form from the Extras tab's Add button", async () => {
   expect(optionForm(el).open).toBe(false);
 });
 
-it("opens the options form from the Options tab's Add button", async () => {
-  const el = await mount();
-  await selectTab(el, "options");
+it("opens the options form from the Options page's Add button", async () => {
+  const el = await mount(api(), "options");
   const button = el.shadowRoot!.querySelector<HTMLElement>('[data-test="add-option-list"]')!;
   expect(button.textContent).toContain(t("options.add"));
   button.click();
@@ -1134,7 +1008,7 @@ it("opens the options form from the Options tab's Add button", async () => {
   expect(extraForm(el).open).toBe(false);
 });
 
-it("puts the Extras tab's Add button under its empty table's sentence, opening the same form", async () => {
+it("puts the Extras page's Add button under its empty table's sentence, opening the same form", async () => {
   const el = await mount(api({ listExtraLists: vi.fn().mockResolvedValue([]) }));
   const table = el.shadowRoot!.querySelector('[data-test="extra-lists"]')!;
   const button = table.querySelector<HTMLElement>(":scope > [slot=empty-action]")!;
@@ -1147,9 +1021,8 @@ it("puts the Extras tab's Add button under its empty table's sentence, opening t
   expect(optionForm(el).open).toBe(false);
 });
 
-it("puts the Options tab's Add button under its empty table's sentence, opening the same form", async () => {
-  const el = await mount(api({ listOptionLists: vi.fn().mockResolvedValue([]) }));
-  await selectTab(el, "options");
+it("puts the Options page's Add button under its empty table's sentence, opening the same form", async () => {
+  const el = await mount(api({ listOptionLists: vi.fn().mockResolvedValue([]) }), "options");
   const table = el.shadowRoot!.querySelector('[data-test="option-lists"]')!;
   const button = table.querySelector<HTMLElement>(":scope > [slot=empty-action]")!;
   expect(button.assignedSlot).not.toBeNull();
@@ -1162,11 +1035,13 @@ it("puts the Options tab's Add button under its empty table's sentence, opening 
 });
 
 it("draws no Add button in a modifier table that has lists", async () => {
-  const el = await mount();
-  for (const id of ["extra-lists", "option-lists"])
-    expect(
-      el.shadowRoot!.querySelector(`[data-test="${id}"]`)!.querySelector("[slot=empty-action]"),
-    ).toBeNull();
+  for (const [kind, id] of [
+    ["extras", "extra-lists"],
+    ["options", "option-lists"],
+  ] as const) {
+    const el = await mount(api(), kind);
+    expect(table(el, id).querySelector("[slot=empty-action]")).toBeNull();
+  }
 });
 
 it("opens a row's own list in the matching editor", async () => {
@@ -1174,10 +1049,10 @@ it("opens a row's own list in the matching editor", async () => {
   await clickInTable(el, "extra-lists", "edit-extra-e1");
   expect(extraForm(el).open).toBe(true);
   expect(extraForm(el).value).toEqual(extraList);
-  await selectTab(el, "options");
-  await clickInTable(el, "option-lists", "edit-option-o1");
-  expect(optionForm(el).open).toBe(true);
-  expect(optionForm(el).value).toEqual(optionList);
+  const options = await mount(api(), "options");
+  await clickInTable(options, "option-lists", "edit-option-o1");
+  expect(optionForm(options).open).toBe(true);
+  expect(optionForm(options).value).toEqual(optionList);
 });
 
 it("hands the extras form the products the screen loaded", async () => {
@@ -1216,8 +1091,7 @@ it("creates an extras list, closes the editor and reloads", async () => {
 
 it("updates the options list with its save body and commits the full draft", async () => {
   const client = api();
-  const el = await mount(client);
-  await selectTab(el, "options");
+  const el = await mount(client, "options");
   await clickInTable(el, "option-lists", "edit-option-o1");
   const form = optionForm(el);
   const closeSaved = vi.spyOn(form, "closeSaved");
@@ -1326,8 +1200,7 @@ it("shows a field-less refusal in the options form's bottom message and keeps it
   const client = api({
     createOptionList: vi.fn().mockRejectedValue({ code: "options.not_found" }),
   });
-  const el = await mount(client);
-  await selectTab(el, "options");
+  const el = await mount(client, "options");
   el.shadowRoot!.querySelector<HTMLElement>('[data-test="add-option-list"]')!.click();
   await el.updateComplete;
   const form = optionForm(el);
@@ -1367,6 +1240,7 @@ it("shows a failed initial load and retries", async () => {
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector('[data-test="load-error"]')).not.toBeNull(),
   );
+  expect(el.shadowRoot!.querySelector('[data-test="add-extra-list"]')).toBeNull();
   el.shadowRoot!.querySelector<HTMLElement>('[data-test="retry"]')!.click();
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector('[data-test="extra-lists"]')).not.toBeNull(),
@@ -1381,7 +1255,10 @@ describe("after a retry, while the content languages are still being read", () =
 
   /** Fails the first languages read, presses Retry and holds the second one open. Returns the
    * Retry button's fill as the screen's known quiet fill. */
-  async function retryWithLanguagesHeld(theme: "light" | "dark") {
+  async function retryWithLanguagesHeld(
+    theme: "light" | "dark",
+    kind: "extras" | "options" = "extras",
+  ) {
     let arrive!: (value: unknown) => void;
     const client = api({
       getContentLanguages: vi
@@ -1391,7 +1268,7 @@ describe("after a retry, while the content languages are still being read", () =
     });
     const { el } = await mountWidget<ModifiersScreen>(
       "dashboard-modifiers-screen",
-      { api: client },
+      { api: client, kind },
       theme,
     );
     await vi.waitFor(() =>
@@ -1402,39 +1279,32 @@ describe("after a retry, while the content languages are still being read", () =
     const quietFill = fill(retry);
     retry.click();
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector('[data-test="extra-lists"]')).not.toBeNull(),
+      expect(table(el, kind === "extras" ? "extra-lists" : "option-lists")).not.toBeNull(),
     );
     expect(client.getContentLanguages).toHaveBeenCalledTimes(2);
     const languages = () => arrive({ defaultLanguage: "es", languages: ["es", "en"] });
     return { el, quietFill, languages };
   }
 
-  it.each(["light", "dark"] as const)(
-    "draws each tab's Add quiet like Retry until the languages arrive, then blue (%s theme)",
-    async (theme) => {
-      const { el, quietFill, languages } = await retryWithLanguagesHeld(theme);
-      const addExtra = button(el.shadowRoot!, "add-extra-list");
-      await addExtra.updateComplete;
-      expect(addExtra.disabled).toBe(true);
-      expect(addExtra.variant).toBe("secondary");
-      expect(fill(addExtra)).toBe(quietFill);
-      await selectTab(el, "options");
-      const addOption = button(el.shadowRoot!, "add-option-list");
-      await addOption.updateComplete;
-      expect(addOption.disabled).toBe(true);
-      expect(addOption.variant).toBe("secondary");
-      expect(fill(addOption)).toBe(quietFill);
+  it.each([
+    ["extras", "add-extra-list", "light"],
+    ["extras", "add-extra-list", "dark"],
+    ["options", "add-option-list", "light"],
+    ["options", "add-option-list", "dark"],
+  ] as const)(
+    "draws %s Add quiet like Retry until the languages arrive (%s, %s)",
+    async (kind, testId, theme) => {
+      const { el, quietFill, languages } = await retryWithLanguagesHeld(theme, kind);
+      const add = button(el.shadowRoot!, testId);
+      await add.updateComplete;
+      expect(add.disabled).toBe(true);
+      expect(add.variant).toBe("secondary");
+      expect(fill(add)).toBe(quietFill);
       languages();
-      await vi.waitFor(() => expect(addOption.disabled).toBe(false));
-      expect(addOption.variant).toBe("primary");
-      await addOption.updateComplete;
-      expect(fill(addOption)).not.toBe(quietFill);
-      await selectTab(el, "extras");
-      const addExtraAgain = button(el.shadowRoot!, "add-extra-list");
-      await addExtraAgain.updateComplete;
-      expect(addExtraAgain.disabled).toBe(false);
-      expect(addExtraAgain.variant).toBe("primary");
-      expect(fill(addExtraAgain)).not.toBe(quietFill);
+      await vi.waitFor(() => expect(add.disabled).toBe(false));
+      expect(add.variant).toBe("primary");
+      await add.updateComplete;
+      expect(fill(add)).not.toBe(quietFill);
     },
   );
 
@@ -1507,12 +1377,13 @@ describe("after the server comes back", () => {
   });
 
   it("opens the list the path names once a failed first load recovers", async () => {
-    history.replaceState(null, "", "/modifiers/view/options/list/o1");
+    history.replaceState(null, "", "/options/list/o1");
     const client = Object.assign(api({ listOptionLists: vi.fn().mockRejectedValue(down) }), {
       liveData: new LiveData(),
     });
     const { el } = await mountWidget<ModifiersScreen>("dashboard-modifiers-screen", {
       api: client,
+      kind: "options",
     });
     await vi.waitFor(() => expect(loadError(el)).not.toBeNull());
     vi.mocked(client.listOptionLists).mockResolvedValue([optionList]);
@@ -1577,8 +1448,7 @@ it("lists only products in an options list's Used by table, with no Type column"
       ],
     }),
   });
-  const el = await mount(client);
-  await selectTab(el, "options");
+  const el = await mount(client, "options");
   await clickInTable(el, "option-lists", "used-by-option-o1");
   const modal = detailModal(el);
   const heading = t("modifiers.used_by_named").replace("{name}", "Doneness");
@@ -1708,8 +1578,7 @@ it("previews only the products a deleted options list would touch, and NO order 
       products: [{ id: "p1", name: "Tenderloin" }],
     }),
   });
-  const el = await mount(client);
-  await selectTab(el, "options");
+  const el = await mount(client, "options");
   await clickInTable(el, "option-lists", "delete-option-o1");
   const dialog = deleteDialog(el);
   await vi.waitFor(() =>
@@ -1731,8 +1600,7 @@ it("keeps Delete disabled behind a spinner until the preview resolves", async ()
       .fn()
       .mockReturnValue(new Promise<OptionListDependants>((r) => (resolve = r))),
   });
-  const el = await mount(client);
-  await selectTab(el, "options");
+  const el = await mount(client, "options");
   await clickInTable(el, "option-lists", "delete-option-o1");
   const dialog = deleteDialog(el);
   expect(dialog.querySelector("wt-spinner")).not.toBeNull();
@@ -1798,10 +1666,9 @@ it("keeps a refused delete in the dialog with its reason, then closes and reload
   await vi.waitFor(() => expect(client.listExtraLists).toHaveBeenCalledTimes(2));
 });
 
-it("deletes the options list the Options tab's row named", async () => {
+it("deletes the options list the Options page's row named", async () => {
   const client = api();
-  const el = await mount(client);
-  await selectTab(el, "options");
+  const el = await mount(client, "options");
   await clickInTable(el, "option-lists", "delete-option-o1");
   await vi.waitFor(() => expect(confirmDelete(el).disabled).toBe(false));
   confirmDelete(el).click();
@@ -2040,11 +1907,10 @@ async function searchToNothing(found: Table, text = "zzz-nothing"): Promise<stri
 it.each([
   ["extras", "extra-lists"],
   ["options", "option-lists"],
-])(
+] as const)(
   "says the dashboard's one no-matches sentence when a search hides every %s list",
   async (kind, testId) => {
-    const el = await mount();
-    await selectTab(el, kind);
+    const el = await mount(api(), kind);
     expect(await searchToNothing(table(el, testId))).toBe(tableNoMatches());
   },
 );
@@ -2060,14 +1926,6 @@ it("says the dashboard's one no-matches sentence when a search hides every produ
   const usage = table(el, "list-usage");
   await vi.waitFor(() => expect(usage.shadowRoot.textContent).toContain("Burger"));
   expect(await searchToNothing(usage)).toBe(tableNoMatches());
-});
-
-it("switches back to the Extras tab from Options", async () => {
-  const el = await mount();
-  await selectTab(el, "options");
-  await selectTab(el, "extras");
-  expect(el.shadowRoot!.querySelector("wt-tabs")!.value).toBe("extras");
-  expect(location.pathname).toBe("/modifiers/view/extras");
 });
 
 // ---------------------------------------------------------------------------
@@ -2122,7 +1980,7 @@ it("sends one save when two submissions arrive before the first answers", async 
 
 it("ignores a submission when no editor is open", async () => {
   const client = api();
-  const el = await mount(client);
+  const el = await mount(client, "options");
   submitFrom(optionForm(el), { ...optionList, labels: [] });
   await el.updateComplete;
   expect(client.createOptionList).not.toHaveBeenCalled();
@@ -2142,11 +2000,10 @@ it.each([
   ["extras", "extra-lists", "add-extra-list", extraForm, "listExtraLists", extraList],
   ["options", "option-lists", "add-option-list", optionForm, "listOptionLists", optionList],
 ] as const)(
-  "returns focus to the %s tab's Add button after the first list is made from the empty table",
+  "returns focus to the %s page's Add button after the first list is made from the empty table",
   async (tab, tableId, addButton, formOf, list, made) => {
     const client = api({ [list]: vi.fn().mockResolvedValueOnce([]).mockResolvedValue([made]) });
-    const el = await mount(client);
-    await selectTab(el, tab);
+    const el = await mount(client, tab);
     const button = el
       .shadowRoot!.querySelector(`[data-test="${tableId}"]`)!
       .querySelector<HTMLElement>(":scope > [slot=empty-action]")!;
@@ -2159,7 +2016,7 @@ it.each([
     await vi.waitFor(() => expect(button.isConnected).toBe(false));
     await afterDialogCloses(el);
     expect(el.shadowRoot!.activeElement).toBe(
-      el.shadowRoot!.querySelector(`[slot="actions"] [data-test="${addButton}"]`),
+      el.shadowRoot!.querySelector(`.heading [data-test="${addButton}"]`),
     );
   },
 );
@@ -2170,8 +2027,7 @@ it.each([
 ] as const)(
   "returns focus to the %s empty table's Add button after Cancel",
   async (tab, tableId, formOf, list) => {
-    const el = await mount(api({ [list]: vi.fn().mockResolvedValue([]) }));
-    await selectTab(el, tab);
+    const el = await mount(api({ [list]: vi.fn().mockResolvedValue([]) }), tab);
     const button = el
       .shadowRoot!.querySelector(`[data-test="${tableId}"]`)!
       .querySelector<HTMLElement>(":scope > [slot=empty-action]")!;
@@ -2196,8 +2052,7 @@ it.each([
     const client = api({
       [create]: vi.fn().mockImplementation(() => new Promise((done) => (resolve = done))),
     });
-    const el = await mount(client);
-    await selectTab(el, tab);
+    const el = await mount(client, tab);
     el.shadowRoot!.querySelector<HTMLElement>(`[data-test="${addButton}"]`)!.click();
     await el.updateComplete;
     const form = formOf(el);
@@ -2319,10 +2174,12 @@ describe("the modifier list tables at phone width", () => {
     });
   it.each(
     ["en-GB", "es-ES"].flatMap((locale) =>
-      [
-        { tab: "extras", testId: "extra-lists" },
-        { tab: "options", testId: "option-lists" },
-      ].map(({ tab, testId }) => ({ locale, tab, testId })),
+      (
+        [
+          { tab: "extras", testId: "extra-lists" },
+          { tab: "options", testId: "option-lists" },
+        ] as const
+      ).map(({ tab, testId }) => ({ locale, tab, testId })),
     ),
   )(
     "keeps every $tab row's menu on screen and uncovered at 390 px while the other columns scroll sideways ($locale)",
@@ -2334,8 +2191,7 @@ describe("the modifier list tables at phone width", () => {
         setLocale(locale);
         await page.viewport(390, 844);
         expect(window.innerWidth).toBe(390);
-        const el = await mount(phoneApi());
-        await selectTab(el, tab);
+        const el = await mount(phoneApi(), tab);
         const found = table(el, testId);
         await found.updateComplete;
         expectRowMenusOnScreen(found, 2);
@@ -2350,12 +2206,11 @@ describe("the modifier list tables at phone width", () => {
 it.each([
   ["extras", "extra-lists"],
   ["options", "option-lists"],
-])(
+] as const)(
   "puts the %s table's Filters before its search, beside the rows on a wide screen",
   async (tab, testId) => {
     await expectFiltersFirst(async () => {
-      const el = await mount();
-      await selectTab(el, tab);
+      const el = await mount(api(), tab);
       await vi.waitFor(() => expect(table(el, testId)).not.toBeNull());
       await table(el, testId).updateComplete;
       return table(el, testId);
@@ -2534,8 +2389,7 @@ it.each([
     const client = api(
       kind === "extras" ? { deleteExtraList: write } : { deleteOptionList: write },
     );
-    const el = await mount(client);
-    if (kind === "options") await selectTab(el, "options");
+    const el = await mount(client, kind);
     await clickInTable(
       el,
       kind === "extras" ? "extra-lists" : "option-lists",
