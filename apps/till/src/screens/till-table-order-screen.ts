@@ -1949,10 +1949,12 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #stopCoveredReturns?: () => void;
-  #onWeighing = (event: Event) =>
-    (this.weigher = (event as CustomEvent<{ weighing: boolean }>).detail.weighing
-      ? (event.composedPath()[0] as Element)
-      : null);
+  /** The order's pay keypad also says it is not weighing, which must not end the menu's entry. */
+  #onWeighing = (event: Event) => {
+    const sender = event.composedPath()[0] as Element;
+    if ((event as CustomEvent<{ weighing: boolean }>).detail.weighing) this.weigher = sender;
+    else if (sender === this.weigher) this.weigher = null;
+  };
 
   /** A keypad removed mid-entry, with the menu or inside it, sends no end of weighing. The menu's
    * own removal of it comes in the menu's update, after this screen's. */

@@ -17,7 +17,8 @@ import {
 } from "../widgets/test-helpers.js";
 import "../widgets/till-shell.js";
 import type { TillShell } from "../widgets/till-shell.js";
-import type { PrintProblem } from "../api/kitchen-api.js";
+import type { PartyBill } from "../api/floor-api.js";
+import type { PrintProblem, TabLine } from "../api/kitchen-api.js";
 import type { TillTenderPay } from "../widgets/tender-pay.js";
 import {
   DRAFT_SIDE_BY_SIDE_MIN_WIDTH,
@@ -442,6 +443,47 @@ const croquettes = dish("croquettes", "Croquettes");
 const pork = dish("pork", "Pork shoulder");
 const dishes = [croquettes, pork];
 
+/** A sent dish on a zero-total open bill: the order pane draws its own pay keypad for it. */
+const zeroLine: TabLine = {
+  changesAfterSending: "held-or-waiting",
+  stationId: null,
+  movable: false,
+  id: "line-1",
+  groupId: null,
+  lineNo: 1,
+  productId: "cafe",
+  quantity: "1.000",
+  unitPrecision: 0,
+  unitPriceGross: "0.00",
+  servedAt: null,
+  courseId: null,
+  sentAt: "2026-08-20T09:59:00.000Z",
+  firedAt: "2026-08-20T09:59:00.000Z",
+  state: "queued",
+  note: null,
+  listId: null,
+  menuItemId: null,
+  parentProductId: null,
+};
+const zeroBill: PartyBill = {
+  dining: "eat_in",
+  diningChoice: "none",
+  discounts: [],
+  workingOrderId: "wo-4",
+  revision: 0,
+  invoiceType: "F2",
+  recipient: null,
+  partyId: "v1",
+  label: null,
+  billNumber: 1,
+  billName: null,
+  status: "open",
+  total: "0.00",
+  outstanding: "0.00",
+  hasPayments: false,
+  receiptAvailable: false,
+};
+
 const foot = (el: TillTableOrderScreen) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-menu-foot]");
 const footText = (el: TillTableOrderScreen) => foot(el)!.textContent!.replace(/\s+/g, " ").trim();
@@ -541,6 +583,29 @@ describe("till-table-order-screen: the menu sheet's Order foot", () => {
       expect(shownView(el)).toBe("order");
     },
   );
+
+  it("keeps the foot hidden when the order's pay keypad appears mid-entry, and gives it back on Cancel", async () => {
+    const offered = [croquettes, ham];
+    const { el } = await phone({}, offered);
+    await tap(el, ham.name);
+    const pad = browser(el).shadowRoot!.querySelector<TillTenderPay>("till-tender-pay")!;
+    await pad.updateComplete;
+    await el.updateComplete;
+    expect(shown(foot(el))).toBe(false);
+
+    el.bills = [zeroBill];
+    el.lines = [zeroLine];
+    await el.updateComplete;
+    const pay = el.shadowRoot!.querySelector<TillTenderPay>("section.pay till-tender-pay")!;
+    await pay.updateComplete;
+    await el.updateComplete;
+    expect(pad.isConnected).toBe(true);
+    expect(shown(foot(el))).toBe(false);
+
+    await userEvent.click(pad.shadowRoot!.querySelector<HTMLElement>(".cancel")!);
+    await expect.poll(() => shown(foot(el))).toBe(true);
+    expect(pad.isConnected).toBe(true);
+  });
 
   it("a tap shows Order once, focus on the switch's Order", async () => {
     const { el } = await phone();
