@@ -65,10 +65,6 @@ export class WtTopBar extends LitElement {
         text-wrap: nowrap;
       }
 
-      .back-label {
-        white-space: nowrap;
-      }
-
       .title {
         display: block;
       }
