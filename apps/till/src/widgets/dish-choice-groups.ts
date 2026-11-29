@@ -68,6 +68,10 @@ export const dishChoiceGroupStyles = css`
     gap: var(--wt-space-1) var(--wt-space-2);
   }
 
+  .choice-detail .allergen-chip {
+    white-space: nowrap;
+  }
+
   .choice-refusal {
     grid-column: 1 / -1;
     margin: 0;

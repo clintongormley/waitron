@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { offeredExtra, sauce, sirloin } from "../../test/dish-options.js";
+import { cheese, offeredExtra, sauce, sirloin } from "../../test/dish-options.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillModifierPicker } from "./modifier-picker.js";
@@ -184,6 +184,41 @@ describe.each(["en", "es-ES"])("the tiles at 390 px in %s", (locale) => {
       }
       expect(box(part(tile, "hint")).right).toBeLessThanOrEqual(tileBox.right);
       expect(textLines(part(tile, "hint"))).toBe(1);
+    } finally {
+      document.fonts.delete(face);
+    }
+  });
+
+  it("keeps a counted row's allergen mark on one line, inside the row's padding", async () => {
+    const bread = offeredExtra("bread", "Bread", "1.00", {
+      maxQuantity: 3,
+      addAllergens: { gluten: {} },
+    });
+    const { el, face } = await mountOnPhone({
+      ...sirloin,
+      offeredModifiers: [{ ...cheese, items: [bread] }],
+    });
+    try {
+      const row = el.shadowRoot!.querySelector<HTMLElement>(".counted-choice")!;
+      const chip = row.querySelector<HTMLElement>(".allergen-chip")!;
+      expect(textLines(chip)).toBe(1);
+      const drawn = getComputedStyle(chip);
+      const lineBox =
+        textRects(textIn(chip))[0]!.height +
+        parseFloat(drawn.paddingBlockStart) +
+        parseFloat(drawn.paddingBlockEnd) +
+        parseFloat(drawn.borderBlockStartWidth) +
+        parseFloat(drawn.borderBlockEndWidth);
+      expect(box(chip).height).toBeCloseTo(lineBox, 0);
+      const frame = getComputedStyle(row);
+      const rowBox = box(row);
+      const inset = (side: "Left" | "Right" | "Top" | "Bottom") =>
+        parseFloat(frame.getPropertyValue(`padding-${side.toLowerCase()}`)) +
+        parseFloat(frame.getPropertyValue(`border-${side.toLowerCase()}-width`));
+      expect(box(chip).left).toBeGreaterThanOrEqual(rowBox.left + inset("Left"));
+      expect(box(chip).right).toBeLessThanOrEqual(rowBox.right - inset("Right"));
+      expect(box(chip).top).toBeGreaterThanOrEqual(rowBox.top + inset("Top"));
+      expect(box(chip).bottom).toBeLessThanOrEqual(rowBox.bottom - inset("Bottom"));
     } finally {
       document.fonts.delete(face);
     }
