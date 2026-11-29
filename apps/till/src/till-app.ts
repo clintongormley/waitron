@@ -32,17 +32,20 @@ import {
 import type { BillUnsent, Tender } from "./api/payments-api.js";
 import type { BillEditExpected, BillEditState } from "./api/order-types.js";
 import { billHasUnsent, billUnsentText } from "./state/bill-unsent.js";
-import type { CounterError, ExcessCause } from "./state/counter-error.js";
+import type { CounterError } from "./state/counter-error.js";
 import {
+  billWriteError,
   counterError,
   discardError,
   draftRefusalError,
   HAND_OVER_REFUSALS,
   isGroupGone,
+  isPartyOutOfDate,
   lineWriteError,
   lostNothing,
   overLimitOf,
   profileZoneRefusal,
+  refusedBillIn,
   settleRefusalOf,
   tableWarningError,
   tableWriteError,
@@ -894,20 +897,6 @@ function selectedBills(selection: SplitSelection): string[] {
   return [...selection.wholeBillIds, ...selection.loose.map((source) => source.billId)];
 }
 
-function refusedBillIn(error: unknown): { billId?: string } {
-  const billId = (error as { workingOrderId?: unknown }).workingOrderId;
-  return typeof billId === "string" ? { billId } : {};
-}
-
-/** A table refusal as said: one that would leave the bill owing less than it has received names
- * by how much, with the offer to give that back first. */
-function billWriteError(error: unknown, cause: ExcessCause = "move"): CounterError {
-  const refused = error as { code?: unknown; excess?: unknown } | undefined;
-  return refused?.code === "bill.received_exceeds_total" && typeof refused.excess === "string"
-    ? { excess: refused.excess, ...(cause === "move" ? {} : { cause }) }
-    : tableWriteError(error);
-}
-
 /** After an earlier send of the same sale or refund that got no answer, a refusal given before any
  * route ran leaves its outcome unknown. */
 function unknownAfterRefusalBeforeRoute(error: unknown, earlierUnanswered: boolean): boolean {
@@ -959,10 +948,6 @@ function guestField(count: number | null): string {
 function heldOrderLoadRefusal(error: unknown): CounterError {
   if (isOrderGone(error)) return "held.stale";
   return profileZoneRefusal(error) ?? "held.open_failed";
-}
-
-function isPartyOutOfDate(error: unknown): boolean {
-  return (error as { code?: string } | undefined)?.code === "party.out_of_date";
 }
 
 /** A refused seating of a Counter order, which can issue its invoice and so be refused as one. */

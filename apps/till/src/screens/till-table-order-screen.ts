@@ -252,6 +252,8 @@ import {
   pickGroups,
   pickRows,
   pickedLineIds,
+  sameBillPicks,
+  samePicks,
   tidyPicks,
   type PickGroups,
   type PickRow,
@@ -428,20 +430,6 @@ interface DraftMoveOpening {
   api: TillApi | undefined;
   epoch: number;
   selected: readonly OrderLine[];
-}
-
-function samePicks(a: Picks, b: Picks): boolean {
-  return a.size === b.size && [...a].every((id) => b.has(id));
-}
-
-function sameBillPicks(a: ReadonlyMap<string, Picks>, b: ReadonlyMap<string, Picks>): boolean {
-  return (
-    a.size === b.size &&
-    [...a].every(([id, picks]) => {
-      const other = b.get(id);
-      return other !== undefined && samePicks(picks, other);
-    })
-  );
 }
 
 function sameActionDraft(a: ActionDraft, b: ActionDraft): boolean {

@@ -824,14 +824,11 @@ export class TillSentOrders extends LitElement {
                 (event) => this.#clickRow(row, event),
               ),
               expanded: unfolds(row) ? unfolded : undefined,
-              under:
-                this.discounts === null
-                  ? nothing
-                  : discountsUnder(
-                      this.discounts,
-                      row.slices.map((slice) => slice.row.lineId),
-                      true,
-                    ),
+              under: discountsUnder(
+                this.discounts,
+                row.slices.map((slice) => slice.row.lineId),
+                true,
+              ),
             })}${unfolded ? this.#portions(section, linesById, row, opening, now) : nothing}`;
           },
         )}

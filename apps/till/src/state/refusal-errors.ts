@@ -3,7 +3,7 @@ import type { StringKey } from "../i18n/strings.js";
 import { recoveryRefusalOf } from "../widgets/recovery-refusal.js";
 import { isPaymentsReceived } from "./bill-payment.js";
 import { billUnsentOf } from "./bill-unsent.js";
-import type { CounterError } from "./counter-error.js";
+import type { CounterError, ExcessCause } from "./counter-error.js";
 import { DRAFT_REFUSALS, type DraftRefused, type DraftSaveOutcome } from "./draft-sync.js";
 import { TABLE_REFUSALS } from "./table-refusals.js";
 
@@ -259,4 +259,22 @@ export function discardError(error: unknown): CounterError {
     code === "draft.out_of_date"
     ? { code }
     : "held.stale";
+}
+
+export function refusedBillIn(error: unknown): { billId?: string } {
+  const billId = (error as { workingOrderId?: unknown }).workingOrderId;
+  return typeof billId === "string" ? { billId } : {};
+}
+
+/** A table refusal as said: one that would leave the bill owing less than it has received names
+ * by how much, with the offer to give that back first. */
+export function billWriteError(error: unknown, cause: ExcessCause = "move"): CounterError {
+  const refused = error as { code?: unknown; excess?: unknown } | undefined;
+  return refused?.code === "bill.received_exceeds_total" && typeof refused.excess === "string"
+    ? { excess: refused.excess, ...(cause === "move" ? {} : { cause }) }
+    : tableWriteError(error);
+}
+
+export function isPartyOutOfDate(error: unknown): boolean {
+  return (error as { code?: string } | undefined)?.code === "party.out_of_date";
 }

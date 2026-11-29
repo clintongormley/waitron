@@ -1087,7 +1087,7 @@ export class TillBasket extends LitElement {
               </div>
               <slot class="entry-end" name=${`end-${index}`}></slot>
             </div>
-            ${this.discounts === null ? nothing : discountsUnder(this.discounts, line.portionLineIds ?? [line.workingOrderLineId ?? ""], sent)}
+            ${discountsUnder(this.discounts, line.portionLineIds ?? [line.workingOrderLineId ?? ""], sent)}
           `;
         })}
       </div>

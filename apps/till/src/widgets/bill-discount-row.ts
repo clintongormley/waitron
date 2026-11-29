@@ -80,10 +80,11 @@ export function discountFoot(view: BillDiscountsView): TemplateResult | typeof n
 
 /** The discounts on one of the dishes `lineIds` names, each drawn under that dish. */
 export function discountsUnder(
-  view: BillDiscountsView,
+  view: BillDiscountsView | null,
   lineIds: readonly string[],
   quiet: boolean,
 ): TemplateResult | typeof nothing {
+  if (view === null) return nothing;
   const shown = view.discounts.filter(
     (discount) => discount.target.kind === "line" && lineIds.includes(discount.target.lineId),
   );

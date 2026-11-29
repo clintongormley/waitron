@@ -33,6 +33,23 @@ export interface PickRow {
 
 export type Picks = ReadonlySet<string>;
 
+export function samePicks(a: Picks, b: Picks): boolean {
+  return a.size === b.size && [...a].every((id) => b.has(id));
+}
+
+export function sameBillPicks(
+  a: ReadonlyMap<string, Picks>,
+  b: ReadonlyMap<string, Picks>,
+): boolean {
+  return (
+    a.size === b.size &&
+    [...a].every(([id, picks]) => {
+      const other = b.get(id);
+      return other !== undefined && samePicks(picks, other);
+    })
+  );
+}
+
 const times = (each: Decimal, count: number) => multiplyDecimal(each, decimal(String(count)));
 
 /** One group of {@link PickGroups}: what its row is drawn from whatever the picks. */
