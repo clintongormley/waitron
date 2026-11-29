@@ -21,18 +21,30 @@ const headingsByDepth = [literal`h2`, literal`h3`, literal`h4`, literal`h5`] as 
 const fontUrl = new URL("./assets/menu-noto-sans.woff2", import.meta.url).href;
 const printStyles = `
   @font-face { font-family: "Waitron Menu Noto Sans"; src: url("${fontUrl}") format("woff2"); font-weight: 100 900; }
+  :root { --print-clearance: 15mm; --panel-start: 67%; }
   body { margin: 0; }
   main { display: flow-root; font-family: var(--wt-font-family); font-size: calc(11pt * var(--paper-type));
     line-height: 1.35; font-variant-ligatures: none; }
   .sheet { box-sizing: border-box; inline-size: calc(var(--paper-width) - 2mm);
-    block-size: calc(var(--paper-height) - 15mm); padding: 10mm calc(var(--paper-width) * .075);
+    block-size: calc(var(--paper-height) - var(--print-clearance)); padding: 10mm calc(var(--paper-width) * .075);
     color: var(--wt-color-text); background: var(--wt-color-bg);
     display: flex; flex-direction: column; overflow-wrap: anywhere;
     -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .sheet + .sheet { break-before: page; }
   @media print {
-    html, body { background: var(--paper-color); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .sheet { margin-inline: 1mm; }
+    html, body { background: var(--paper-background, var(--paper-color)); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .sheet { margin-inline: 1mm; position: relative; }
+    /* Shadows paint the clearance without adding pages and overlap the sheet to cover rounding at the seam. */
+    .sheet::before, .sheet[data-panel]::after {
+      content: ""; position: absolute; inset-block-end: .5mm; inset-inline-start: -1mm;
+      block-size: calc(var(--print-clearance) + .5mm); inline-size: calc(100% + 2mm);
+      box-shadow: 0 var(--print-clearance) var(--paper-color);
+    }
+    .sheet[data-panel]::before { inline-size: calc(var(--panel-start) + 1mm); }
+    .sheet[data-panel]::after {
+      inset-inline-start: var(--panel-start); inline-size: calc(100% - var(--panel-start) + 1mm);
+      box-shadow: 0 var(--print-clearance) var(--panel-fill);
+    }
   }
   header { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4mm; margin-block-end: 6mm; text-align: center; }
   header img { inline-size: 24mm; block-size: 11mm; object-fit: contain; }
@@ -50,6 +62,52 @@ const printStyles = `
   .running { color: var(--wt-color-text-muted); margin-block-end: 3mm; }
   h2.continued { margin-block-end: 3mm; }
   .column { flex: 1; min-block-size: 0; text-align: center; }
+  [data-layout="two-columns"] .sheet, .sheet[data-panel] {
+    display: grid; grid-template-rows: auto minmax(0, 1fr);
+  }
+  [data-layout="two-columns"] .sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 11mm; }
+  [data-layout="two-columns"] header { grid-area: 1 / 1 / 2 / -1; }
+  [data-layout="two-columns"] .column { grid-row: 2; }
+  [data-layout="two-columns"] .column:first-of-type { grid-column: 1; }
+  [data-layout="two-columns"] .column + .column { grid-column: 2; }
+  [data-layout="two-columns"] .sheet > footer {
+    grid-area: 2 / 1 / 3 / -1; align-self: end; padding-block-start: 4mm;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0 2mm;
+  }
+  [data-layout="two-columns"] footer h2 { margin: 0; }
+  [data-layout="two-columns"] .sheet:not(:has(.column > *)) > footer { align-self: start; }
+  .sheet[data-panel] {
+    grid-template-columns: var(--panel-start) minmax(0, 1fr);
+    padding-inline: 0; background-image: var(--paper-background);
+  }
+  .sheet[data-panel] header, .sheet[data-panel] .column:not(.panel) {
+    padding-inline: max(8mm, calc((100% - 128mm) / 2));
+  }
+  .sheet[data-panel] header { grid-area: 1 / 1; align-items: start; text-align: start; }
+  .sheet[data-panel] .column:not(.panel), .sheet[data-panel] > footer { grid-area: 2 / 1; }
+  .sheet[data-panel] > footer { align-self: end; margin-inline: 8mm; padding-block-start: 8mm; }
+  .sheet[data-panel] .panel {
+    grid-column: 2; grid-row: 1 / span 2; padding-inline: 5mm;
+    --wt-color-text: var(--panel-ink);
+    --wt-color-text-muted: var(--panel-ink);
+    --wt-menu-heading-color: var(--panel-ink);
+    --wt-menu-dish-line: var(--panel-ink);
+    color: var(--panel-ink);
+  }
+  [data-layout="two-columns"] .column, [data-panel] .column { text-align: start; }
+  :is([data-layout="two-columns"], [data-panel]) .dish > div {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline; column-gap: 2mm;
+  }
+  :is([data-layout="two-columns"], [data-panel]) .dish > div > .price {
+    grid-column: 2; grid-row: 1; margin: 0; text-align: end;
+  }
+  :is([data-layout="two-columns"], [data-panel]) .dish :is(.description, .variant-prices) { grid-column: 1 / -1; }
+  :is([data-layout="two-columns"], [data-panel]) .variant-prices { justify-content: start; }
+  [data-layout="card"] .sheet { padding-inline: calc(var(--paper-width) * .14); padding-block-start: 15mm; }
+  [data-layout="card"] .set-total {
+    font-size: calc(28pt * var(--paper-type)); margin-block-start: 7mm;
+  }
   .block { break-inside: avoid; display: flow-root; position: relative; }
   .block + .block[data-opening="dish"] { padding-block-start: 4mm; }
   .block + .block[data-opening="section"],
@@ -78,11 +136,12 @@ const printStyles = `
   .declarations > span { margin-inline-start: 1.5mm; }
   .declarations > span:has(svg) { vertical-align: middle; }
   .block + footer { padding-block-start: 14mm; }
+  [data-layout="card"] .block + footer { padding-block-start: 6mm; }
   footer h2 { margin-block-end: 2mm; }
   .legend-row { margin-inline: 1.5mm; }
   svg { inline-size: 6.5mm; block-size: 6.5mm; fill: currentColor; flex: none; }
   @media screen {
-    .sheet { block-size: var(--paper-height); padding-block-end: 25mm;
+    .sheet { block-size: var(--paper-height); padding-block-end: calc(10mm + var(--print-clearance));
       box-shadow: inset 0 0 0 .2mm var(--wt-color-border); }
     .sheet + .sheet { margin-block-start: 5mm; }
   }
@@ -272,7 +331,11 @@ function printAppearance({ defaults, appearance, preferences }: PrintMenuOptions
     ...appearance,
     pageColor: "#ffffff",
     textColor: onWhite(appearance?.textColor),
-    headingColor: onWhite(appearance?.headingColor),
+    headingColor:
+      onWhite(appearance?.headingColor) ??
+      (preferences.layout === "side-panel"
+        ? (onWhite(appearance?.textColor) ?? onWhite(appearance?.pageColor))
+        : undefined),
   })!;
 }
 
@@ -281,6 +344,7 @@ export async function renderPrintMenu(
   options: PrintMenuOptions,
 ): Promise<number | null> {
   const { menu, menuId, preferences } = options;
+  const twoColumns = preferences.layout === "two-columns";
   const { tokens, logoImage, uppercaseNames, dishLines } = printAppearance(options);
   const [short, long] = paperSize[preferences.paper];
   const [width, height] = preferences.orientation === "portrait" ? [short, long] : [long, short];
@@ -302,6 +366,7 @@ export async function renderPrintMenu(
   root.toggleAttribute("data-capitals", uppercaseNames === true);
   root.toggleAttribute("data-lines", dishLines === true);
   root.dataset.photos = preferences.photos;
+  root.dataset.layout = preferences.layout;
   root.style.setProperty("--photo-small", preferences.paper === "a3" ? "40mm" : "30mm");
   const logo = logoImage ? options.photoSource?.(logoImage, "logo") : undefined;
   const header = doc.createElement("header");
@@ -310,20 +375,6 @@ export async function renderPrintMenu(
       <h1>${menu.name}</h1>`,
     header,
   );
-  function addSheet() {
-    const page = doc.createElement("section");
-    page.className = "sheet";
-    const column = doc.createElement("div");
-    column.className = "column";
-    const title = header.cloneNode(true) as HTMLElement;
-    if (root.childElementCount) {
-      title.className = "running";
-      title.textContent = menu.name;
-    }
-    page.append(title, column);
-    root.append(page);
-    return column;
-  }
   const words = guestMenuWords(menu.language, options.defaultLanguage);
   const key = new Set<string>();
   const continuation = new Map<HTMLElement, string>();
@@ -366,17 +417,61 @@ export async function renderPrintMenu(
       if (item.dish.kind === "set_menu" && group.length > 1) setMenus.set(group[0]!, group);
       return group;
     });
-  const blocks = blocksFor(loose);
-  const pageBreaks = new Set<HTMLElement>();
+  const panelIds = new Set(
+    preferences.layout === "side-panel" ? preferences.sidePanelSections : [],
+  );
+  let band: [HTMLElement[], HTMLElement[]] = [blocksFor(loose), []];
+  const bands = [band];
   for (const section of sections) {
     if (!section.included) continue;
     const member = selectable.get(section.id)!;
     const group = blocksFor(section.id === menuId ? member.members : [member]);
-    if (section.newPage && group[0]) pageBreaks.add(group[0]);
-    blocks.push(...group);
+    if (!group.length) continue;
+    if (section.newPage && (band[0].length || band[1].length)) {
+      band = [[], []];
+      bands.push(band);
+    }
+    band[panelIds.has(section.id) ? 1 : 0].push(...group);
   }
+  const sidePanel = bands.some(([, panel]) => panel.length > 0);
+  const fill = options.appearance?.headingColor ?? tokens["--wt-color-primary-text"]!;
+  if (sidePanel) {
+    root.style.setProperty(
+      "--panel-ink",
+      contrastRatio(fill, "#ffffff") >= 4.5 ? "#ffffff" : "#000000",
+    );
+    doc.documentElement.style.setProperty(
+      "--paper-background",
+      "linear-gradient(to right, var(--paper-color) var(--panel-start), var(--panel-fill) var(--panel-start))",
+    );
+    doc.documentElement.style.setProperty("--panel-fill", fill);
+  } else {
+    doc.documentElement.style.removeProperty("--paper-background");
+    doc.documentElement.style.removeProperty("--panel-fill");
+  }
+
+  function addSheet(): [HTMLElement, HTMLElement] {
+    const page = doc.createElement("section");
+    page.className = "sheet";
+    page.toggleAttribute("data-panel", sidePanel);
+    const main = doc.createElement("div");
+    const secondary = doc.createElement("div");
+    main.className = secondary.className = "column";
+    if (sidePanel) secondary.classList.add("panel");
+    const title = header.cloneNode(true) as HTMLElement;
+    if (root.childElementCount) {
+      title.className = "running";
+      title.textContent = menu.name;
+    }
+    page.append(title, main);
+    if (twoColumns || sidePanel) page.append(secondary);
+    root.append(page);
+    return [main, secondary];
+  }
+
+  let legend: HTMLElement | undefined;
   if (preferences.allergens === "icons" && key.size > 0) {
-    const legend = doc.createElement("footer");
+    legend = doc.createElement("footer");
     render(
       html`<h2 lang=${words.language}>${words.text.key}</h2>
         ${[...key].map(
@@ -387,10 +482,13 @@ export async function renderPrintMenu(
         )}`,
       legend,
     );
-    blocks.push(legend);
   }
-  let column = addSheet();
-  column.append(...blocks);
+  const first = addSheet();
+  for (const [main, panel] of bands) {
+    first[0].append(...main);
+    first[1].append(...panel);
+  }
+  if (legend) first[0].append(legend);
   await Promise.allSettled(
     [...root.querySelectorAll("img")].map(async (img) => {
       try {
@@ -404,8 +502,7 @@ export async function renderPrintMenu(
   // Resolve used fonts before measuring, including glyphs that only occur on later pages.
   root.getBoundingClientRect();
   await doc.fonts.ready;
-  function continueOnSheet(block: HTMLElement) {
-    const column = addSheet();
+  function continueIn(column: HTMLElement, block: HTMLElement) {
     const name = continuation.get(block);
     if (name) {
       const heading = doc.createElement("h2");
@@ -413,31 +510,128 @@ export async function renderPrintMenu(
       heading.textContent = `${name} (${words.text.continued})`;
       column.append(heading);
     }
-    return column;
   }
-  column.replaceChildren();
-  for (const block of blocks) {
-    if (block.parentElement === column) continue;
-    if (pageBreaks.has(block) && column.childElementCount > 0) column = addSheet();
-    const setMenu = setMenus.get(block);
-    if (setMenu && column.childElementCount) {
-      const last = setMenu.at(-1)!;
-      column.append(...setMenu);
-      if (last.getBoundingClientRect().bottom <= column.getBoundingClientRect().bottom) continue;
-      const next = continueOnSheet(block);
-      next.append(...setMenu);
-      if (last.getBoundingClientRect().bottom <= next.getBoundingClientRect().bottom) {
-        column = next;
-        continue;
+  const fits = (column: HTMLElement, block: Element) =>
+    block.getBoundingClientRect().bottom <= column.getBoundingClientRect().bottom;
+  const filledTo = (column: HTMLElement) =>
+    column.lastElementChild?.getBoundingClientRect().bottom ?? column.getBoundingClientRect().top;
+  function flow(blocks: HTMLElement[], columnAt: (index: number) => HTMLElement) {
+    let index = 0;
+    let column = columnAt(index);
+    for (const block of blocks) {
+      if (block.parentElement === column) continue;
+      const setMenu = setMenus.get(block);
+      if (setMenu && column.childElementCount) {
+        const last = setMenu.at(-1)!;
+        column.append(...setMenu);
+        if (fits(column, last)) continue;
+        const next = columnAt(index + 1);
+        continueIn(next, block);
+        next.append(...setMenu);
+        if (fits(next, last)) {
+          index++;
+          column = next;
+          continue;
+        }
+        next.replaceChildren();
       }
-      next.parentElement!.remove();
+      column.append(block);
+      if (fits(column, block)) continue;
+      if (column.childElementCount === 1) return false;
+      column = columnAt(++index);
+      continueIn(column, block);
+      column.append(block);
+      if (!fits(column, block)) return false;
     }
-    column.append(block);
-    if (block.getBoundingClientRect().bottom <= column.getBoundingClientRect().bottom) continue;
-    if (column.childElementCount === 1) return null;
-    column = continueOnSheet(block);
-    column.append(block);
-    if (block.getBoundingClientRect().bottom > column.getBoundingClientRect().bottom) return null;
+    return true;
+  }
+  function balance([left, right]: [HTMLElement, HTMLElement], keyTop?: number) {
+    if (keyTop === undefined && right.childElementCount) return;
+    const leftBlocks = [...left.querySelectorAll<HTMLElement>(":scope > .block")];
+    const rightBlocks = [...right.querySelectorAll<HTMLElement>(":scope > .block")];
+    const first = leftBlocks[0];
+    if (!first) return;
+    const blocks = [...leftBlocks, ...rightBlocks];
+    const leftTop = first.getBoundingClientRect().top;
+    const rightTop = rightBlocks[0]?.getBoundingClientRect().top ?? filledTo(right);
+    const leftHeight = filledTo(left) - leftTop;
+    const middle = (leftHeight + filledTo(right) - rightTop) / 2;
+    const setMenuParts = new Set([...setMenus.values()].flatMap((group) => group.slice(1)));
+    const distance = (block: HTMLElement) =>
+      Math.abs(
+        block.getBoundingClientRect().top +
+          (block.parentElement === left ? -leftTop : leftHeight - rightTop) -
+          middle,
+      );
+    const split = blocks
+      .slice(1)
+      .filter((block) => !setMenuParts.has(block))
+      .sort((a, b) => distance(a) - distance(b))[0];
+    if (!split) return;
+    const oldLeft = [...left.childNodes];
+    const oldRight = [...right.childNodes];
+    const index = blocks.indexOf(split);
+    left.replaceChildren(
+      ...oldLeft.filter((node) => node === first.previousSibling),
+      ...blocks.slice(0, index),
+    );
+    right.replaceChildren();
+    continueIn(right, split);
+    right.append(...blocks.slice(index));
+    const bottom = keyTop ?? right.getBoundingClientRect().bottom;
+    if (Math.max(filledTo(left), filledTo(right)) > bottom) {
+      left.replaceChildren(...oldLeft);
+      right.replaceChildren(...oldRight);
+    }
+  }
+
+  first.forEach((column) => column.replaceChildren());
+  let last = first;
+  for (const [batch, [main, panel]] of bands.entries()) {
+    const sheets = [batch === 0 ? first : addSheet()];
+    const sheetAt = (index: number): [HTMLElement, HTMLElement] => (sheets[index] ??= addSheet());
+    if (
+      !flow(main, (index) =>
+        twoColumns ? sheetAt(Math.floor(index / 2))[index % 2]! : sheetAt(index)[0],
+      ) ||
+      (sidePanel && !flow(panel, (index) => sheetAt(index)[1]))
+    )
+      return null;
+    last = sheets.at(-1)!;
+    if (twoColumns) balance(last);
+  }
+  if (legend && twoColumns) {
+    const [left, right] = last;
+    left.parentElement!.append(legend);
+    const top = legend.getBoundingClientRect().top;
+    if (top < Math.max(filledTo(left), filledTo(right))) balance(last, top);
+    if (top < Math.max(filledTo(left), filledTo(right)) || !fits(left, legend)) {
+      const [next] = addSheet();
+      next.parentElement!.append(legend);
+      if (!fits(next, legend)) return null;
+    }
+  } else if (legend) {
+    const column = last[1].childElementCount ? last[1] : last[0];
+    column.append(legend);
+    if (!fits(column, legend)) {
+      if (sidePanel && column === last[1]) {
+        const main = last[0];
+        main.parentElement!.append(legend);
+        if (legend.getBoundingClientRect().top >= filledTo(main) && fits(main, legend))
+          return root.childElementCount;
+      }
+      const [next] = addSheet();
+      const lastBlock = column.querySelector<HTMLElement>(":scope > .block:last-of-type");
+      if (preferences.layout === "card" && lastBlock?.previousElementSibling?.matches(".block")) {
+        continueIn(next, lastBlock);
+        next.append(lastBlock, legend);
+        if (fits(next, legend)) return root.childElementCount;
+        column.append(lastBlock);
+        next.replaceChildren();
+      }
+      next.append(legend);
+      if (!fits(next, legend)) return null;
+    }
   }
   return root.childElementCount;
 }

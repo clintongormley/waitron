@@ -448,8 +448,8 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   The [cleared new-selection plan](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-12-a1517-2-allergen-choices.md) leaves option-list labels unfiltered because they carry no allergen data.
   [Proposal](superpowers/specs/2026-11-11-a1517-allergen-proposal.md) · [Detail](backlog/menu.md#a1517-allergen-points-to-revisit-before-go-live)
 
-- **The customer menu, online and printed (owner, 2026-11-24).** The Customer menu tab prints a published menu in one column, with section selection, order and page breaks. Outside sections controls loose dishes and set menus.
-  Remaining print work covers four more layouts and printing from a set menu’s own page.
+- **The customer menu, online and printed (owner, 2026-11-24).** The Customer menu tab prints a published menu in One column, Two columns, Side panel or Card, with section selection, order and page breaks. Outside sections controls loose dishes and set menus.
+  Remaining print work covers Price list, Paper preview when editing a style, and printing from a set menu’s own page.
   Add uploaded fonts after the built-in styles and the print work.
   Delivery 6 still needs Cloud's live test gateway pairing and qualification, shareable dish links
   and production sharing. [Box pairing contract](developers/cloud-connection.md#pair-a-test-gateway-with-the-customer-menu)

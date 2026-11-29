@@ -310,6 +310,7 @@ it("moves print section order and flags to the new venue and drops a removed sec
           sections: [second, removed, id, first],
           excludedSections: [removed, id, first],
           pageBreakSections: [second],
+          sidePanelSections: [removed, id, first],
         },
       })
       .where(eq(menus.id, id));
@@ -346,5 +347,6 @@ it("moves print section order and flags to the new venue and drops a removed sec
     sections: [drinks, menu!.id, starters],
     excludedSections: [menu!.id, starters],
     pageBreakSections: [drinks],
+    sidePanelSections: [menu!.id, starters],
   });
 });

@@ -504,8 +504,13 @@ impresos que usaban la dirección anterior.
 
 ## Imprime una carta publicada {#customer-menu-print}
 
-Abre **Carta para clientes** y elige **Impresión**. Elige el papel, la orientación, las fotos,
-los alérgenos y el color de la página. En **Secciones**, arrastra las filas para cambiar el orden o
+Abre **Carta para clientes** y elige **Impresión**. En **Diseño**, elige **Una columna**,
+**Dos columnas**, **Panel lateral** o **Tarjeta**. Para poner las bebidas junto a los platos,
+elige **Panel lateral** y marca **Panel lateral** en la fila de bebidas en **Secciones**.
+Elige **Tarjeta** para una carta corta o un menú cerrado.
+
+Elige el papel, la orientación, las fotos, los alérgenos y el color de la página.
+En **Secciones**, arrastra las filas para cambiar el orden o
 selecciona un asa con el teclado y pulsa la flecha arriba o abajo. Desmarca las secciones que quieras
 omitir. Marca **Nueva página** en una sección incluida para empezar en otra hoja.
 Usa **Fuera de secciones** para mover u omitir los platos sueltos y los menús. Pulsa **Guardar** para conservar los ajustes.

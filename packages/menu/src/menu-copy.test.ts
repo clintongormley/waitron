@@ -235,6 +235,7 @@ describe("duplicateMenu", () => {
             sections: [f.dessertsRoot, f.lunch, starters, soup],
             excludedSections: [f.lunch, starters],
             pageBreakSections: [f.dessertsRoot],
+            sidePanelSections: [f.dessertsRoot, f.lunch, starters, soup],
           },
         })
         .where(eq(menus.id, f.lunch));
@@ -251,6 +252,7 @@ describe("duplicateMenu", () => {
         sections: [f.dessertsRoot, copy.id, copied!.id],
         excludedSections: [copy.id, copied!.id],
         pageBreakSections: [f.dessertsRoot],
+        sidePanelSections: [f.dessertsRoot, copy.id, copied!.id],
       });
     });
   });

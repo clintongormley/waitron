@@ -20,22 +20,30 @@ it("keeps every valid saved print choice", () => {
     sections: [second, first],
     excludedSections: [second],
     pageBreakSections: [first],
+    sidePanelSections: [second],
   };
   expect(checkedCustomerMenuPrint(saved)).toEqual(saved);
 });
+it.each(["two-columns", "side-panel", "card"])("accepts print layout %s", (layout) => {
+  expect(checkedCustomerMenuPrint({ ...DEFAULT_CUSTOMER_MENU_PRINT, layout })?.layout).toBe(layout);
+});
+
 it.each([
   { paper: "letter" },
   { orientation: "sideways" },
   { photos: ["small"] },
   { allergens: "none" },
   { pageColor: null },
-  { layout: "card" },
+  { layout: "price-list" },
   { sections: [{}] },
   { sections: "[]" },
   { sections: [first, first] },
   { sections: ["invalid"] },
   { sections: [first], excludedSections: [second] },
   { sections: [first], pageBreakSections: [null] },
+  { sections: [first], sidePanelSections: [second] },
+  { sections: [first], sidePanelSections: [first, first] },
+  { sections: [first], sidePanelSections: null },
 ])("refuses %j even if every other saved choice is valid", (change) => {
   expect(checkedCustomerMenuPrint({ ...DEFAULT_CUSTOMER_MENU_PRINT, ...change })).toBeNull();
 });

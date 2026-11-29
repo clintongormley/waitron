@@ -1,15 +1,76 @@
 import {
   CUSTOMER_MENU_PRINT_CHOICES,
+  CUSTOMER_MENU_PRINT_LAYOUTS,
   DEFAULT_CUSTOMER_MENU_PRINT,
   printSectionsFor,
   type CustomerMenuPrintPreferences,
   type PrintSection,
 } from "@waitron/shared";
 import { baseStyles, disabledStyles, ReorderController, reorder } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-choice-tile.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { t } from "../i18n/t.js";
+
+export const menuPrintStyles = css`
+  .print-layout {
+    display: grid;
+    gap: var(--wt-space-2);
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-md);
+  }
+  .print-layout-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(var(--wt-tap-min), 1fr));
+    gap: var(--wt-space-2);
+  }
+  .print-layout-options wt-choice-tile::part(button) {
+    align-items: start;
+    block-size: 100%;
+    padding: var(--wt-space-2) var(--wt-space-1);
+    font-size: var(--wt-font-size-sm);
+    text-align: center;
+  }
+  .print-layout-options wt-choice-tile::part(label) {
+    order: 1;
+  }
+  .print-layout-options wt-choice-tile::part(check) {
+    display: none;
+  }
+  .layout-diagram {
+    display: flex;
+    justify-content: center;
+    gap: var(--wt-space-1);
+    block-size: var(--wt-space-6);
+    margin-block-end: var(--wt-space-2);
+  }
+  .layout-diagram span {
+    inline-size: 65%;
+    color: var(--wt-color-text-muted);
+    background: repeating-linear-gradient(
+      to bottom,
+      currentColor 0 var(--wt-field-line-width),
+      transparent var(--wt-field-line-width) var(--wt-space-1)
+    );
+  }
+  [data-layout="two-columns"] .layout-diagram span {
+    inline-size: 39%;
+  }
+  [data-layout="side-panel"] .layout-diagram span:last-child {
+    inline-size: 27%;
+    background: var(--wt-color-text-muted);
+  }
+  [data-layout="card"] .layout-diagram span {
+    inline-size: 60%;
+    background-size: 65% 100%;
+    background-repeat: no-repeat;
+    background-position: center;
+    border-block-end: var(--wt-space-1) solid currentColor;
+    background-clip: content-box;
+    padding-block-end: var(--wt-space-1);
+  }
+`;
 
 export function renderMenuPrintEditor(
   print: CustomerMenuPrintPreferences,
@@ -20,6 +81,34 @@ export function renderMenuPrintEditor(
 ) {
   return html`<div class="online-settings">
     <div class="online-appearance print-settings">
+      <div class="print-layout">
+        <span aria-hidden="true">${t("customer_menu.print_layout")}</span>
+        <div
+          class="print-layout-options"
+          role="group"
+          aria-label=${t("customer_menu.print_layout")}
+        >
+          ${CUSTOMER_MENU_PRINT_LAYOUTS.map(
+            (layout) =>
+              html`<wt-choice-tile
+                data-layout=${layout}
+                .label=${t(`customer_menu.print_${layout}`)}
+                .selected=${print.layout === layout}
+                .disabled=${saving}
+                @click=${() => edit({ layout })}
+              >
+                <span class="layout-diagram" slot="detail" aria-hidden="true">
+                  <span></span>
+                  ${
+                    layout === "two-columns" || layout === "side-panel"
+                      ? html`<span></span>`
+                      : nothing
+                  }
+                </span>
+              </wt-choice-tile>`,
+          )}
+        </div>
+      </div>
       ${Object.entries(CUSTOMER_MENU_PRINT_CHOICES).map(([choice, values]) => {
         const key = choice as keyof typeof CUSTOMER_MENU_PRINT_CHOICES;
         return html`<wt-segmented-control
@@ -87,6 +176,9 @@ export class MenuPrintSections extends LitElement {
       td {
         overflow-wrap: anywhere;
       }
+      [data-side-panel] td:nth-child(-n + 2) {
+        vertical-align: top;
+      }
       td:first-child {
         padding: 0;
       }
@@ -153,17 +245,25 @@ export class MenuPrintSections extends LitElement {
 
   #edit(change: Partial<CustomerMenuPrintPreferences>) {
     const rows = this.#rows;
+    const panel = this.print.sidePanelSections;
     const detail = {
       sections: rows.map(({ id }) => id),
       excludedSections: rows.filter(({ included }) => !included).map(({ id }) => id),
       pageBreakSections: rows.filter(({ newPage }) => newPage).map(({ id }) => id),
+      ...(panel && {
+        sidePanelSections: rows.map(({ id }) => id).filter((id) => panel.includes(id)),
+      }),
       ...change,
     };
     this.print = { ...this.print, ...detail };
     this.dispatchEvent(new CustomEvent("print-choices", { detail }));
   }
 
-  #toggle(key: "excludedSections" | "pageBreakSections", id: string, on: boolean) {
+  #toggle(
+    key: "excludedSections" | "pageBreakSections" | "sidePanelSections",
+    id: string,
+    on: boolean,
+  ) {
     const selected = new Set(this.print[key]);
     if (on) selected.add(id);
     else selected.delete(id);
@@ -173,7 +273,7 @@ export class MenuPrintSections extends LitElement {
   protected override render() {
     if (this.available.length === 0) return nothing;
     const rows = new Map(this.#rows.map((row) => [row.id, row]));
-    return html`<table>
+    return html`<table ?data-side-panel=${this.print.layout === "side-panel"}>
         <caption>
           ${t("customer_menu.print_sections")}
         </caption>
@@ -206,6 +306,29 @@ export class MenuPrintSections extends LitElement {
                       @change=${(event: Event) => this.#toggle("pageBreakSections", id, (event.target as HTMLInputElement).checked)}
                     />${t("customer_menu.print_new_page")}</label
                   >
+                  ${
+                    this.print.layout === "side-panel"
+                      ? html`<label
+                          class="page-break"
+                          @mousedown=${(event: MouseEvent) => {
+                            const input = (event.currentTarget as HTMLLabelElement).querySelector(
+                              "input",
+                            )!;
+                            if (event.button !== 0 || input.disabled) return;
+                            // Moving focus to the tabs above can scroll this row away before mouseup.
+                            event.preventDefault();
+                            input.focus({ preventScroll: true });
+                          }}
+                          ><input
+                            type="checkbox"
+                            .checked=${this.print.sidePanelSections?.includes(id) ?? false}
+                            ?disabled=${this.saving || !row.included}
+                            aria-label=${`${t("customer_menu.print_side-panel")}: ${row.name}`}
+                            @change=${(event: Event) => this.#toggle("sidePanelSections", id, (event.target as HTMLInputElement).checked)}
+                          />${t("customer_menu.print_side-panel")}</label
+                        >`
+                      : nothing
+                  }
                 </td>
               </tr>`;
             },

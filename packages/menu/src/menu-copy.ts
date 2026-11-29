@@ -74,6 +74,7 @@ export async function duplicateMenu(
     sections: printSections,
     excludedSections,
     pageBreakSections,
+    sidePanelSections,
     ...print
   } = details.customerPrintPreferences;
   await tx
@@ -86,6 +87,7 @@ export async function duplicateMenu(
         sections: remap(printSections),
         ...(excludedSections && { excludedSections: remap(excludedSections) }),
         ...(pageBreakSections && { pageBreakSections: remap(pageBreakSections) }),
+        ...(sidePanelSections && { sidePanelSections: remap(sidePanelSections) }),
       },
       customerMenuStyleId: details.customerMenuStyleId,
     })
