@@ -128,17 +128,14 @@ it("without live data, a write's reread holds back every watch, whatever its typ
   expect(apply.mock.calls).toEqual([["after the write"]]);
 });
 
-it("rereads a connected floor plan watch after a failure without applying the held-back read", async () => {
+it("a held-back read after a failure does not count as the recovery", async () => {
   const live = new LiveData();
-  live.setConnected(true);
   const watches = new ModelWatches(live);
   const { reads, load } = heldLoad<string>();
   const apply = vi.fn();
   const failed = vi.fn();
   const recovered = vi.fn();
-  detaches.push(
-    watches.watch("venue-service:floor-plan-sets", ["t"], load, apply, failed, recovered),
-  );
+  detaches.push(watches.watch("k", ["t"], load, apply, failed, recovered));
   await expect.poll(() => reads.length).toBe(1);
   reads[0]!.reject(new Error("down"));
   await expect.poll(() => failed.mock.calls.length).toBe(1);
@@ -151,6 +148,27 @@ it("rereads a connected floor plan watch after a failure without applying the he
   expect(recovered).not.toHaveBeenCalled();
   reads[2]!.resolve("after the write");
   await expect.poll(() => apply.mock.calls).toEqual([["after the write"]]);
+  expect(recovered).toHaveBeenCalledTimes(1);
+});
+
+it("rereads a connected floor plan watch after a failed read", async () => {
+  const live = new LiveData();
+  live.setConnected(true);
+  const watches = new ModelWatches(live);
+  const { reads, load } = heldLoad<string>();
+  const apply = vi.fn();
+  const failed = vi.fn();
+  const recovered = vi.fn();
+  detaches.push(
+    watches.watch("venue-service:floor-plan-sets", ["rows"], load, apply, failed, recovered),
+  );
+  await expect.poll(() => reads.length).toBe(1);
+  reads[0]!.reject(new Error("down"));
+  await expect.poll(() => failed.mock.calls.length).toBe(1);
+  watches.reread(["rows"]);
+  await expect.poll(() => reads.length).toBe(2);
+  reads[1]!.resolve("fresh");
+  await expect.poll(() => apply.mock.calls).toEqual([["fresh"]]);
   expect(recovered).toHaveBeenCalledTimes(1);
 });
 

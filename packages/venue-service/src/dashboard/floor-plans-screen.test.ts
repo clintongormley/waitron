@@ -81,6 +81,12 @@ it("compares each set in a column with zone and period row headers", async () =>
       text(heading.querySelector(".set-title") ?? heading),
     ),
   ).toEqual(["Zone", "Standard Default", "Dinner", "Private party"]);
+  expect(page.getByRole("columnheader", { name: "Dinner", exact: true }).elements()).toHaveLength(
+    1,
+  );
+  expect(
+    page.getByRole("button", { name: "Dinner, Restaurant: Actions", exact: true }).elements(),
+  ).toHaveLength(1);
   const rows = [...grid(root).tBodies[0]!.rows];
   expect(rows.map((row) => text(row.querySelector("th[scope=row]")!))).toEqual([
     "Periods",

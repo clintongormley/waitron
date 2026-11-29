@@ -476,9 +476,11 @@ export class FloorPlansScreen extends LitElement {
               sets,
               (set) => set.id,
               (set) =>
-                html`<th scope="col">
+                html`<th scope="col" aria-labelledby=${`floor-plan-set-${set.id}`}>
                   <div class="set-heading">
-                    <span class="set-title">${this.setName(set)}</span>
+                    <span class="set-title" id=${`floor-plan-set-${set.id}`}
+                      >${this.setName(set)}</span
+                    >
                     ${this.actions(department, set)}
                   </div>
                 </th>`,
