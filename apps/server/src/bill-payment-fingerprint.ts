@@ -35,6 +35,7 @@ export function billPaymentFingerprint(req: BillPaymentRequest, basket?: Counter
         : {
             ...basket,
             lateSend: undefined,
+            customItemConfirmation: undefined,
             closedZoneId: undefined,
           },
   });
