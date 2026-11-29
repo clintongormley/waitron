@@ -393,7 +393,10 @@ export type SplitRefusal = {
   staying: string;
   leaving: string;
   prompt?: object;
-} & ({ field: SplitSide; message: string } | { field?: undefined; message: string | null });
+} & (
+  | { field: SplitSide; message: string }
+  | { field?: undefined; message: string | TemplateResult | null }
+);
 
 /** `split-refusal-declined`: the panel did not reopen because the waiter has other work open, so
  * nothing on screen has said the refusal and the app says it on its banner. */
@@ -1646,9 +1649,9 @@ export class TillTableOrderScreen extends LitElement {
   /** A refusal naming one count, until that count changes or Split is pressed. */
   @state() private splitCountRefusal: { field: SplitSide; message: string } | null = null;
   /** A refusal naming no count, until Split is pressed. */
-  @state() private splitMessage: string | null = null;
+  @state() private splitMessage: string | TemplateResult | null = null;
   /** Its own field: a refused take-over leaves a bill held, and a held bill clears {@link splitMessage}. */
-  @state() private splitTakeOverMessage: string | null = null;
+  @state() private splitTakeOverMessage: string | TemplateResult | null = null;
   /** Split was pressed with nothing left to stay, so the panel asks what to do. */
   @state() private splitAsking = false;
   #splitPrompt?: object;
@@ -1798,7 +1801,7 @@ export class TillTableOrderScreen extends LitElement {
   /** {@link takeOversAnswered} when a take-over was sent; unset while none is out. */
   @state() private takeOverSent: number | null = null;
   /** Why the app refused a take-over the panel asked for, read when {@link takeOversAnswered} moves. */
-  @property({ attribute: false }) splitTakeOverRefusal: string | null = null;
+  @property({ attribute: false }) splitTakeOverRefusal: string | TemplateResult | null = null;
   /** The bill a quiet Pay was tapped on, while it still has unsent dishes. */
   @state() private payUnsentFor: { billId: string | undefined } | null = null;
 
