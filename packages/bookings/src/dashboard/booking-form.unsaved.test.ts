@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController, applyTokens } from "@waitron/ui";
 import { codeMessage, setLocale } from "@waitron/dashboard-kit";
@@ -99,7 +99,7 @@ async function open(screen: HTMLElementTagNameMap["dashboard-bookings-screen"], 
   return form;
 }
 function dialog(form: BookingForm) {
-  return form.shadowRoot!.querySelector("wt-dialog")!;
+  return form.shadowRoot!.querySelector("wt-modal")!;
 }
 function dialogClosed(form: BookingForm): Promise<unknown> {
   return new Promise((resolve) =>
@@ -212,6 +212,24 @@ it("closes clean or normalized reverted edits without asking", async () => {
   expect((await question()).open).toBe(false);
 });
 
+it("cancels an Edit draft without asking or writing the booking", async () => {
+  const { screen, writes } = await mount({ bookings: [{ ...booked, notes: "Window" }] });
+  const form = await open(screen);
+  await field(form, "notes", "High chair");
+  expect(unload()).toBe(true);
+
+  const cancel = page.elementLocator(form).getByRole("button", { name: "Cancel", exact: true });
+  await expect.element(cancel, { timeout: 750 }).toBeVisible();
+  const closed = dialogClosed(form);
+  await cancel.click();
+  await closed;
+  await form.updateComplete;
+
+  expect(input(form, "notes").value).toBe("Window");
+  expect((await question()).open).toBe(false);
+  expect(writes).toEqual([]);
+});
+
 it("keeps a same-id refreshed booking from replacing the opening values and dirty baseline", async () => {
   const { screen } = await mount();
   const form = await open(screen);
@@ -261,6 +279,8 @@ it("blocks dismissal during a pending write and retains a refused draft", async 
   await field(form, "notes", "High chair");
   await save(form);
   await expect.poll(() => form.busy).toBe(true);
+  const cancel = page.elementLocator(form).getByRole("button", { name: "Cancel", exact: true });
+  await expect.element(cancel, { timeout: 750 }).toBeDisabled();
   await userEvent.keyboard("{Escape}");
   expect(native(form).open).toBe(true);
   expect((await question()).open).toBe(false);

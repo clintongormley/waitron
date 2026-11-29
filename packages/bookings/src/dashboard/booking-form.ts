@@ -10,7 +10,7 @@ import {
 } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import { keyed } from "lit/directives/keyed.js";
-import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -161,7 +161,7 @@ export class BookingForm extends LitElement {
           if (scope?.isDirty()) return false;
         }
         this.#disposeDraft();
-        this.shadowRoot!.querySelector("wt-dialog")!.closeAfter("saved");
+        this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
         this.open = false;
         return true;
       },
@@ -328,7 +328,8 @@ export class BookingForm extends LitElement {
     return html`${keyed(
       opening,
       html`
-        <wt-dialog
+        <wt-modal
+          size="standard"
           @keydown=${(e: KeyboardEvent) => {
             if (opening === this.#opening && this.isConnected && this.open)
               submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm]"));
@@ -425,6 +426,16 @@ export class BookingForm extends LitElement {
             )}
           >
             <wt-button
+              slot="cancel"
+              variant="secondary"
+              ?disabled=${this.busy}
+              @click=${(event: Event) => {
+                const button = event.currentTarget as HTMLElement;
+                void button.closest("wt-modal")!.requestClose("cancel");
+              }}
+              >${t("action.cancel")}</wt-button
+            >
+            <wt-button
               variant=${save.variant}
               data-test="confirm"
               ?disabled=${save.unchanged || this.busy || invalid}
@@ -432,7 +443,7 @@ export class BookingForm extends LitElement {
               >${t("action.save")}</wt-button
             >
           </wt-form-actions>
-        </wt-dialog>
+        </wt-modal>
       `,
     )}`;
   }

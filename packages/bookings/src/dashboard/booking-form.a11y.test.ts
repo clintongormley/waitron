@@ -41,7 +41,7 @@ describe.each(["light", "dark"] as const)("booking Save accessibility (%s)", (th
           createdAt: "2026-10-08T10:00:00Z",
         };
       await el.updateComplete;
-      await el.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+      await el.shadowRoot!.querySelector("wt-modal")!.updateComplete;
       await expectNoA11yViolations(host);
       el.shadowRoot!.querySelector("[data-test=contact-name]")!.dispatchEvent(
         new CustomEvent("wt-change", { detail: { value: "Edited name" } }),
@@ -66,7 +66,7 @@ describe.each(["light", "dark"] as const)("booking Save accessibility (%s)", (th
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm]")!.click();
     await el.updateComplete;
-    await el.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+    await el.shadowRoot!.querySelector("wt-modal")!.updateComplete;
     const name = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
       "[data-test=contact-name]",
     )!;

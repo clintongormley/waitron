@@ -31,7 +31,8 @@ async function save(el: BookingForm) {
 }
 
 async function expectDisabled(el: BookingForm, disabled: boolean) {
-  const button = el.shadowRoot!.querySelector("wt-button")!;
+  const button =
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=confirm]")!;
   await button.updateComplete;
   expect(button.shadowRoot!.querySelector("button")!.disabled).toBe(disabled);
 }
@@ -78,7 +79,7 @@ describe.each([
       el.tableRefusal = "table.not_found";
       await el.updateComplete;
       const phone = field(el, "contact-phone");
-      await el.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+      await el.shadowRoot!.querySelector("wt-modal")!.updateComplete;
       await phone.updateComplete;
       phone.focus();
       expect(el.shadowRoot!.activeElement).toBe(phone);
@@ -110,7 +111,7 @@ describe.each([
       expect(await bottom(el)).toBe("");
       await change(el, "booking-date", "");
       const phone = field(el, "contact-phone");
-      await el.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+      await el.shadowRoot!.querySelector("wt-modal")!.updateComplete;
       await phone.updateComplete;
       phone.focus();
       expect(el.shadowRoot!.activeElement).toBe(phone);

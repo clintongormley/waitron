@@ -30,7 +30,8 @@ async function change(el: BookingForm, value: string) {
 }
 
 async function buttonState(el: BookingForm, disabled: boolean, variant: string) {
-  const button = el.shadowRoot!.querySelector("wt-button")!;
+  const button =
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=confirm]")!;
   await button.updateComplete;
   expect(button.disabled).toBe(disabled);
   expect(button.shadowRoot!.querySelector("button")!.disabled).toBe(disabled);
@@ -100,7 +101,7 @@ describe("booking Save follows its draft", () => {
     el.open = true;
     await el.updateComplete;
     await buttonState(el, true, "secondary");
-    const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+    const dialog = el.shadowRoot!.querySelector("wt-modal")!;
     const closed = new Promise((resolve) =>
       dialog.addEventListener("wt-close", resolve, { once: true }),
     );

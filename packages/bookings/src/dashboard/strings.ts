@@ -40,6 +40,7 @@ const en = {
   "booking.date_required": "Enter a date",
   "booking.time_required": "Enter a time",
   "booking.name_required": "Enter a name",
+  "action.cancel": "Cancel",
   "action.save": "Save",
   "action.edit": "Edit",
 } as const;
@@ -74,6 +75,7 @@ const es: Record<keyof typeof en, string> = {
   "booking.date_required": "Introduce una fecha",
   "booking.time_required": "Introduce una hora",
   "booking.name_required": "Introduce un nombre",
+  "action.cancel": "Cancelar",
   "action.save": "Guardar",
   "action.edit": "Editar",
 };

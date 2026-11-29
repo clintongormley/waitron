@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { codeMessage, currentLocale, setLocale } from "@waitron/dashboard-kit";
@@ -78,10 +79,27 @@ const EDIT_BOOKING: Booking = {
 };
 
 describe("booking-form", () => {
+  it("opens Edit at the standard desktop width", async () => {
+    await page.viewport(1024, 768);
+    try {
+      const { el } = await mountWidget<BookingForm>(
+        "dashboard-booking-form",
+        baseProps({ booking: EDIT_BOOKING }),
+      );
+      const window = el.shadowRoot!.querySelector("wt-modal")!;
+      await window.updateComplete;
+      const dialog = window.shadowRoot!.querySelector("dialog")!;
+      expect(dialog.open).toBe(true);
+      expect(dialog.getBoundingClientRect().width).toBe(672);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
   it("heads a create with Add booking and confirms it with Save", async () => {
     const { el } = await mountWidget<BookingForm>("dashboard-booking-form", baseProps());
     expect([
-      el.shadowRoot!.querySelector("wt-dialog")!.getAttribute("heading"),
+      el.shadowRoot!.querySelector("wt-modal")!.getAttribute("heading"),
       el.shadowRoot!.querySelector("[data-test=confirm]")!.textContent!.trim(),
     ]).toEqual([BOOKINGS_STRINGS.es["booking.new"], BOOKINGS_STRINGS.es["action.save"]]);
   });

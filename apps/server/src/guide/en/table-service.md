@@ -685,6 +685,7 @@ table of a joined table, separate the tables before the booking starts.
 
 If **Bookings** says a table is off the floor plan for your booking time, choose another table or
 change the date or time. You can also choose **No table** and assign one later.
+In **Edit booking**, choose **Cancel** to leave without saving your edits and keep the booking.
 
 ## Switch bills {#bill-switcher}
 
