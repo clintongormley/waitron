@@ -572,6 +572,16 @@ it.each(["live", "one-off"] as const)(
 );
 it("an older live copy cannot undo a saved warning timing", async () => {
   const initial = model();
+  initial.zones = [
+    {
+      id: "room",
+      name: "Dining room",
+      departmentId: "d1",
+      departmentName: "Restaurant",
+      serviceMode: "table_tab",
+      active: true,
+    },
+  ];
   initial.warningMinutesByDepartment = { d1: { noOrderWarnMinutes: 5, quietWarnMinutes: 20 } };
   const { shell, request, liveData, value, deferRead, readFailure } = await mount(
     "/venue-operations/department/d1/view/service",

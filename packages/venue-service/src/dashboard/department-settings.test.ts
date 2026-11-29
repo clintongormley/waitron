@@ -236,6 +236,9 @@ it("saves the Details draft without hidden warning edits after the last table zo
   await chooseOption(field(el, "noOrderWarnMinutes"), "off");
   await chooseOption(field(el, "quietWarnMinutes"), "off");
   await toggleNeedsClearing(el, true);
+  expect(field(el, "noOrderWarnMinutes").value).toBe("off");
+  expect(field(el, "quietWarnMinutes").value).toBe("off");
+  expect(needsClearing(el).checked).toBe(true);
   el.model = {
     ...el.model!,
     zones: el.model!.zones.filter(
