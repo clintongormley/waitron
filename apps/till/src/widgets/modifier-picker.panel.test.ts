@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { DEFAULT_HOME_ORDER, formatMoney, PORTIONS_AT_ONCE } from "@waitron/shared";
-import { LeaveController, type WtChoiceTile, type WtStepper } from "@waitron/ui";
+import { LeaveController, WtDialog, type WtChoiceTile, type WtStepper } from "@waitron/ui";
 import type { OfferedModifier } from "../api/client.js";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
@@ -179,6 +179,10 @@ async function question(host: PanelHost) {
 describe("the dish options panel while adding", () => {
   it("draws a full-screen window with the dish's name, its tile price and a close at the start", async () => {
     const { picker, dialog } = await mount();
+    const openWindows = [...picker.shadowRoot!.querySelectorAll("*")].filter(
+      (node) => node instanceof WtDialog && node.open,
+    );
+    expect(openWindows).toEqual([dialog]);
     expect(dialog.fullScreen).toBe(true);
     const bar = dialog.querySelector("wt-top-bar")!;
     expect(bar.heading).toBe("Sirloin");
