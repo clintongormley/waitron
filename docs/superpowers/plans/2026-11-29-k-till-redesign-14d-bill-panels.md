@@ -40,7 +40,7 @@ in `apps/till/src/widgets/`.
    unsaved suites. Keep preview, approval, focus and issuance.
 3. **Print** (~130 code / 140 test lines). The watcher decided on 29 November at 01:44
    that Print stays one tap and only the unserved-dishes choice opens with Back. Claude
-   recommends one panel after either Print button. That awaits the watcher’s clearance.
+   recommended one panel after either Print button. The watcher cleared it at 03:44.
    Finish table's unpaid notice stays inline. Follow i 3 for the menu and h 3 for the panel.
    In `screens/till-table-order-screen.ts`, replace the inline unserved list and its scroll-to
    with `screens/table-bill-print-panel.ts`, using the shared dialog, top bar, scrolling body,
