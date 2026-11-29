@@ -38,7 +38,7 @@ export type ReceiptDeliveryRequest = {
   personId: string | null;
   medium: "receipt";
   printJobId: string;
-  /** A print request chose the job's printer, rather than the device's receipt role. */
+  /** A print request chose the job's printer, rather than the receipt role. */
   printerChosen?: boolean;
 };
 
@@ -176,6 +176,44 @@ export async function reserveInvoiceDelivery(
     await queueInvoiceEmail(tx, delivery!.id, new Date(delivery!.createdAt), 1);
   }
   return delivery!;
+}
+
+/**
+ * Records that the invoice `saleId`, which has no delivery attempt yet, was not sent the way
+ * `input` names when it was filed: a failed first original, so it shows as undelivered and can be
+ * sent again. `failureCode` is null when no coded cause fits.
+ */
+export async function recordUnsentInvoiceDelivery(
+  tx: Transaction,
+  saleId: string,
+  input: {
+    requestKey: string;
+    personId: string;
+    failureCode: "transport_failed" | "printer_disabled" | null;
+  } & (
+    | { medium: "email"; recipient: string }
+    | { medium: "a4"; pagePrinterId: string }
+    | { medium: "receipt" }
+  ),
+): Promise<void> {
+  const now = new Date().toISOString();
+  await tx.insert(invoiceDeliveries).values({
+    saleId,
+    requestKey: input.requestKey,
+    personId: input.personId,
+    medium: input.medium,
+    designation: "original",
+    generation: 1,
+    status: "failed",
+    failureCode: input.failureCode,
+    createdAt: now,
+    reportedAt: now,
+    ...(input.medium === "email"
+      ? { recipient: input.recipient }
+      : input.medium === "a4"
+        ? { printerId: input.pagePrinterId }
+        : {}),
+  });
 }
 
 /** Whether the sale's original went out: a printed receipt original or a sent original delivery. */

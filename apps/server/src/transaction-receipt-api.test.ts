@@ -27,9 +27,10 @@ import {
 import { payments } from "@waitron/payments";
 import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
 import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
+import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { setProfileServiceAccess, writeKitchenNote } from "@waitron/venue-service";
+import { departments, setProfileServiceAccess, writeKitchenNote } from "@waitron/venue-service";
 import { setTakeawayVatRate } from "@waitron/menu";
 import { inTx, send } from "./testing/bill-venue.js";
 import {
@@ -339,6 +340,113 @@ it("offers the device's Invoice printer for an orderless historical full invoice
   expect(await snapshot()).toEqual(before);
   expect(await jobs()).toEqual(printed);
 });
+it("offers no email for an orderless full invoice, which Find a bill cannot email yet, even when the box can send it", async () => {
+  const sale = await projectionInvoice({
+    counterpartyTaxId: "B00000000",
+    counterpartyLegalName: "Stored recipient",
+  });
+  for (const department of await inTx(venue, (tx) => tx.select().from(departments)))
+    await seedDepartmentReceipt(store.db, department.id, {
+      operationDescription: "Restaurante",
+      email: "dining@example.test",
+    });
+  const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+  const answer = await send(app, venue.cookie, "GET", `/api/transactions/${sale.id}/deliveries`);
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  expect(answer.json).toMatchObject({ actions: { email: null, retryOriginal: null } });
+});
+it("refuses to email, or email again, an orderless full invoice that is not a corrective, writing nothing", async () => {
+  const sale = await projectionInvoice({
+    counterpartyTaxId: "B00000000",
+    counterpartyLegalName: "Stored recipient",
+  });
+  for (const department of await inTx(venue, (tx) => tx.select().from(departments)))
+    await seedDepartmentReceipt(store.db, department.id, {
+      operationDescription: "Restaurante",
+      email: "dining@example.test",
+    });
+  const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+  const earlier = await inTx(venue, async (tx) => {
+    const delivery = await reserveInvoiceDelivery(tx, sale.id, {
+      medium: "email",
+      requestKey: randomUUID(),
+      personId: venue.operatorId,
+      recipient: "customer@example.test",
+    });
+    await startInvoiceEmail(tx, delivery.id);
+    await abandonInvoiceEmail(tx, delivery.id, new Date());
+    return delivery;
+  });
+  const rows = () =>
+    inTx(venue, (tx) =>
+      tx.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, sale.id)),
+    );
+  const before = await rows();
+  const path = `/api/transactions/${sale.id}/deliveries`;
+  const refused = { status: 409, json: { code: "invoice_delivery.corrective_only", params: {} } };
+  expect(
+    await send(app, venue.cookie, "POST", path, {
+      medium: "email",
+      recipient: "ana@example.com",
+      requestKey: randomUUID(),
+    }),
+  ).toMatchObject(refused);
+  expect(
+    await send(app, venue.cookie, "POST", `${path}/${earlier.id}/retry`, {
+      requestKey: randomUUID(),
+    }),
+  ).toMatchObject(refused);
+  expect(await rows()).toEqual(before);
+});
+/**
+ * A corrective full invoice whose department has an email contact, and an app whose mail-settings
+ * read answers `mail.read()`.
+ */
+async function emailableCorrective() {
+  const recipient = { counterpartyTaxId: "B00000000", counterpartyLegalName: "Stored recipient" };
+  const original = await projectionInvoice(recipient);
+  const corrective = await correctiveOf(original.id, false, recipient);
+  for (const department of await inTx(venue, (tx) => tx.select().from(departments)))
+    await seedDepartmentReceipt(store.db, department.id, {
+      operationDescription: "Restaurante",
+      email: "dining@example.test",
+    });
+  const mail = { read: (): Promise<boolean> => Promise.resolve(true) };
+  const app = venue.appWith({ invoiceEmailAvailable: () => mail.read() });
+  return { sale: corrective, mail, app };
+}
+it("answers a repeated Find a bill email and email retry with their attempts while the mail settings cannot be read", async () => {
+  const { sale, mail, app } = await emailableCorrective();
+  const path = `/api/transactions/${sale.id}/deliveries`;
+  const email = { medium: "email", recipient: "ana@example.com", requestKey: randomUUID() };
+  const first = await send(app, venue.cookie, "POST", path, email);
+  expect(first.status, JSON.stringify(first.json)).toBe(200);
+  const firstId = first.json.id as string;
+  await inTx(venue, async (tx) => {
+    await startInvoiceEmail(tx, firstId);
+    await abandonInvoiceEmail(tx, firstId, new Date());
+  });
+  const again = { requestKey: randomUUID() };
+  const retried = await send(app, venue.cookie, "POST", `${path}/${firstId}/retry`, again);
+  expect(retried.status, JSON.stringify(retried.json)).toBe(200);
+  const rows = () =>
+    inTx(venue, (tx) =>
+      tx.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, sale.id)),
+    );
+  const written = await rows();
+  expect(written).toHaveLength(2);
+
+  mail.read = () => Promise.reject(new Error("sealed mail settings cannot be opened"));
+  expect(await send(app, venue.cookie, "POST", path, email)).toMatchObject({
+    status: 200,
+    json: { id: firstId },
+  });
+  expect(await send(app, venue.cookie, "POST", `${path}/${firstId}/retry`, again)).toMatchObject({
+    status: 200,
+    json: { id: retried.json.id },
+  });
+  expect(await rows()).toEqual(written);
+});
 it("keeps the original Invoice destination through status, retry and handover", async () => {
   const sale = await projectionInvoice({
     counterpartyTaxId: "B00000000",
@@ -548,18 +656,22 @@ it("the new delivery paths refuse order-linked sales and simplified invoices wit
   const simplified = await billlessSale(venue);
   const before = await snapshot(),
     printed = await jobs();
-  for (const [method, suffix] of [
+  for (const [method, suffix, email] of [
     ["GET", "deliveries"],
     ["POST", "deliveries"],
+    ["POST", "deliveries", true],
     ["POST", `deliveries/${randomUUID()}/to-receipt`],
+    ["POST", `deliveries/${randomUUID()}/retry`],
     ["GET", "receipt-print"],
     ["POST", "receipt-print/retry"],
     ["POST", "receipt-print/handover"],
   ] as const) {
     const body =
-      method === "POST"
-        ? { medium: "print", printerId: venue.printerId, requestKey: randomUUID() }
-        : undefined;
+      method === "GET"
+        ? undefined
+        : email === true
+          ? { medium: "email", recipient: "ana@example.com", requestKey: randomUUID() }
+          : { medium: "print", printerId: venue.printerId, requestKey: randomUUID() };
     const denied = await send(
       venue.app,
       venue.cookie,
@@ -594,6 +706,7 @@ it("orderless writes require device proof while reads and handover need no print
   for (const suffix of [
     "deliveries",
     `deliveries/${randomUUID()}/to-receipt`,
+    `deliveries/${randomUUID()}/retry`,
     "receipt-print/retry",
     "receipt-print/handover",
   ]) {
@@ -672,10 +785,12 @@ it("orderless delivery checks its corrected invoice's zone before any status or 
   });
   await serveZones([venue.zoneId]);
   const before = await jobs();
-  for (const [method, suffix] of [
+  for (const [method, suffix, email] of [
     ["GET", "deliveries"],
     ["POST", "deliveries"],
+    ["POST", "deliveries", true],
     ["POST", `deliveries/${randomUUID()}/to-receipt`],
+    ["POST", `deliveries/${randomUUID()}/retry`],
     ["GET", "receipt-print"],
     ["POST", "receipt-print/retry"],
     ["POST", "receipt-print/handover"],
@@ -687,7 +802,9 @@ it("orderless delivery checks its corrected invoice's zone before any status or 
       `/api/transactions/${own.id}/${suffix}`,
       method === "GET"
         ? undefined
-        : { medium: "print", printerId: venue.printerId, requestKey: randomUUID() },
+        : email === true
+          ? { medium: "email", recipient: "ana@example.com", requestKey: randomUUID() }
+          : { medium: "print", printerId: venue.printerId, requestKey: randomUUID() },
     );
     expect(answer, suffix).toMatchObject({
       status: 403,

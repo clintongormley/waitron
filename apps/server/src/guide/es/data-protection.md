@@ -348,7 +348,7 @@ datos, y Waitron puede enviarle la factura por correo.
 
 - Finalidad: emitir la factura, enviarla y cumplir las obligaciones fiscales que conlleva.
 - Interesados: los clientes con factura que son personas, también los autónomos.
-- Datos: nombre, NIF, dirección y país, y la dirección de correo a la que se envió una factura.
+- Datos: nombre, NIF, dirección y país, y la dirección de correo a la que se envió o se iba a enviar una factura.
 - Destinatarios: la Agencia Tributaria, que recibe con cada registro de factura el nombre y el NIF
   del cliente, pero no su dirección. Cuando las sugerencias de dirección están activadas, Waitron
   Cloud envía a Google Maps el texto que busca y la sugerencia que elija el personal, si elige alguna.

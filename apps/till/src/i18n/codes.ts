@@ -429,6 +429,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "Only a full invoice can be sent this way.",
     es: "Solo una factura completa se puede enviar así.",
   },
+  "invoice_delivery.corrective_only": {
+    en: "Find a bill cannot email this invoice.",
+    es: "Buscar cuenta no puede enviar esta factura por correo.",
+  },
   "invoice_delivery.receipt_unavailable": {
     en: "This device has no receipt printer switched on to print the invoice on. Choose one in Equipment, then try again.",
     es: "Este dispositivo no tiene ninguna impresora de tickets activada para imprimir la factura. Elige una en Equipo e inténtalo de nuevo.",

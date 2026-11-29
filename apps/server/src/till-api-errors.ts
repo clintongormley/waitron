@@ -108,6 +108,7 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "invoice_delivery.email_unavailable": 409,
   "invoice_delivery.printer_invalid": 409,
   "invoice_delivery.full_invoice_required": 409,
+  "invoice_delivery.corrective_only": 409,
   "invoice_delivery.receipt_unavailable": 409,
   "invoice_delivery.not_found": 404,
   "sale.voided": 409,

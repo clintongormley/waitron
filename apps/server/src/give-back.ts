@@ -17,7 +17,7 @@ import {
 } from "@waitron/identity";
 import { AppError, centsToDecimal, type SaleId } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
-import { checkCorrectiveDelivery } from "./corrective-delivery.js";
+import { sameCorrectiveDelivery } from "./corrective-delivery.js";
 import type { DeviceBinding } from "./device-session.js";
 import {
   cents,
@@ -135,6 +135,8 @@ async function checkResend(
     reused,
   );
   const kinds = new Set(ask.expected.map((part) => part.kind));
+  if (ask.request.correctiveDelivery !== undefined && !kinds.has("correction"))
+    throw invalid("correctiveDelivery");
   if (
     (stored.refund.length > 0 &&
       !ask.expected.some(
@@ -187,7 +189,8 @@ async function checkResend(
       const row = stored.correction!;
       if (
         row.gross !== part.amount ||
-        JSON.stringify([...(row.lineIds ?? [])].sort()) !== JSON.stringify(part.lineIds ?? [])
+        JSON.stringify([...(row.lineIds ?? [])].sort()) !== JSON.stringify(part.lineIds ?? []) ||
+        !sameCorrectiveDelivery(row.delivery, ask.request.correctiveDelivery)
       )
         throw new AppError("submission.id_reused", { submissionId: ask.ids.correction });
       continue;
@@ -366,12 +369,6 @@ export async function giveBack(
     await authorizeRights(tx, who, rights, manualFor(manual));
     await checkResend(tx, deps, cfg, reading, saleId, ask, earlier, legs, who.personId);
     const fileAfter = manual && earlier.correction?.state === "open" ? earlier.correction.id : null;
-    const chosen = ask.request.correctiveDelivery;
-    // The caller files with this resend's way, so it is checked as a first press's is.
-    if (fileAfter !== null && chosen !== undefined) {
-      if (who.device === null) throw invalid("correctiveDelivery");
-      await checkCorrectiveDelivery(tx, deps, who.device, saleId, chosen);
-    }
     return {
       outcome: await outcomeOf(tx, deps, cfg, earlier, ask, legs, null, pressRunning(deps.db, ask)),
       fileAfter,
@@ -553,9 +550,6 @@ export async function giveBack(
         {
           submissionId: ask.ids.leg,
           amount: centsToDecimal(leg),
-          ...(ask.request.correctiveDelivery === undefined
-            ? {}
-            : { correctiveDelivery: ask.request.correctiveDelivery }),
         },
         {
           personId: who.personId,

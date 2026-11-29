@@ -20,6 +20,7 @@ import {
   refundsOn,
   sentCorrective,
 } from "./give-back-dialog.test-helpers.js";
+import { chosenDelivery, withCorrective } from "./corrective-choice.js";
 import "./give-back-dialog.js";
 import type { TillGiveBackDialog } from "./give-back-dialog.js";
 
@@ -74,6 +75,8 @@ const inSheet = <T extends Element = HTMLElement>(el: TillGiveBackDialog, select
 const bottom = (el: TillGiveBackDialog) => root(el).querySelector("wt-form-actions")!.error;
 const asked = (api: ReturnType<typeof fakeGiveBackApi>) =>
   api.giveBack.mock.calls.map(([, body]) => body.request);
+/** What a press sends when staff keep {@link A4}'s way. */
+const KEPT_OFFICE = { medium: "print", printerId: "office", byDefault: true };
 
 /** Opens the goodwill form for €5.00 with a reason, and waits for the preview's summary. */
 async function mount(api = answering(A4)) {
@@ -137,6 +140,56 @@ async function press(el: TillGiveBackDialog, api: ReturnType<typeof fakeGiveBack
   root(el).querySelector<HTMLElement>("[data-submit]")!.click();
   await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalled());
 }
+
+describe("what a press sends for the corrective invoice's way", () => {
+  const REQUEST = { purpose: "goodwill", amount: "5.00", extra: "0.00", way: "cash" } as const;
+  const HIDDEN: CorrectiveChoice = {
+    default: { medium: "email", recipient: null },
+    printers: [],
+    emailAvailable: false,
+    emailNeedsReceiptContact: false,
+  };
+
+  it.each([
+    ["the A4 printer", A4, { medium: "print", printerId: "office", byDefault: true }],
+    [
+      "the receipt printer",
+      { ...A4, default: { medium: "receipt", printerId: "bar", printerName: "Bar" } },
+      { medium: "print", printerId: "bar", byDefault: true },
+    ],
+    ["the address", EMAILED, { medium: "email", recipient: "ana@example.com", byDefault: true }],
+  ] as const)("sends %s the form shows, marked as kept, when staff keep it", (_, choice, kept) => {
+    expect(withCorrective(REQUEST, choice, null)).toEqual({ ...REQUEST, correctiveDelivery: kept });
+    const same =
+      kept.medium === "print"
+        ? { medium: "print" as const, printerId: kept.printerId }
+        : { medium: "email" as const, recipient: kept.recipient };
+    expect(chosenDelivery(choice, same)).toBeUndefined();
+    expect(withCorrective(REQUEST, choice, same)).toEqual({
+      ...REQUEST,
+      correctiveDelivery: kept,
+    });
+  });
+
+  it("sends another way staff chose as it is, not marked as kept", () => {
+    const chosen = { medium: "print" as const, printerId: "bar" };
+    expect(chosenDelivery(A4, chosen)).toEqual(chosen);
+    expect(withCorrective(REQUEST, A4, chosen)).toEqual({ ...REQUEST, correctiveDelivery: chosen });
+    const typed = { medium: "email" as const, recipient: "luis@example.com" };
+    expect(withCorrective(REQUEST, EMAILED, typed)).toEqual({
+      ...REQUEST,
+      correctiveDelivery: typed,
+    });
+  });
+
+  it.each([
+    ["the form shows no way", { ...A4, default: null }],
+    ["the form hides the address", HIDDEN],
+    ["the give-back files no corrective full invoice", undefined],
+  ] as const)("sends no way when %s and staff choose none", (_, choice) => {
+    expect(withCorrective(REQUEST, choice, null)).toEqual(REQUEST);
+  });
+});
 
 describe("the corrective invoice's way on the form", () => {
   it("says it is printed on the A4 printer it goes to", async () => {
@@ -207,10 +260,10 @@ describe("the corrective invoice's way on the form", () => {
 });
 
 describe("Change", () => {
-  it("sends nothing extra when the way is left as it is", async () => {
+  it("sends the way it shows, marked as kept, when the way is left as it is", async () => {
     const { el, api } = await mount();
     await press(el, api);
-    expect(asked(api)[0]).not.toHaveProperty("correctiveDelivery");
+    expect(asked(api)[0]!.correctiveDelivery).toEqual(KEPT_OFFICE);
     expect(
       api.previewGiveBack.mock.calls.every(([, request]) => !("correctiveDelivery" in request)),
     ).toBe(true);
@@ -269,7 +322,7 @@ describe("Change", () => {
     expect(asked(api)[0]!.correctiveDelivery).toEqual({ medium: "print", printerId: "terrace" });
   });
 
-  it("choosing the way it already goes sends nothing extra", async () => {
+  it("choosing the way it already goes sends it marked as kept", async () => {
     const { el, api } = await mount();
     await openSheet(el);
     await chooseWay(el, "print:bar");
@@ -280,7 +333,7 @@ describe("Change", () => {
     done(el).click();
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
     await press(el, api);
-    expect(asked(api)[0]).not.toHaveProperty("correctiveDelivery");
+    expect(asked(api)[0]!.correctiveDelivery).toEqual(KEPT_OFFICE);
   });
 
   it("says nothing about an address while it is typed, and Done works, until Done is pressed", async () => {
@@ -428,7 +481,7 @@ describe("Change", () => {
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
     expect(line(el)).toBe("Corrective invoice: printed on A4 · Office");
     await press(el, api);
-    expect(asked(api)[0]).not.toHaveProperty("correctiveDelivery");
+    expect(asked(api)[0]!.correctiveDelivery).toEqual(KEPT_OFFICE);
   });
 });
 
@@ -548,7 +601,7 @@ describe("a refusal of the chosen way", () => {
     expect(lineError(el)).toBe("");
     root(el).querySelector<HTMLElement>("[data-submit]")!.click();
     await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledTimes(2));
-    expect(asked(api)[1]).not.toHaveProperty("correctiveDelivery");
+    expect(asked(api)[1]!.correctiveDelivery).toEqual(KEPT_OFFICE);
   });
 
   it("words email that cannot be sent now", async () => {
@@ -707,7 +760,7 @@ describe("a chosen printer a later preview no longer offers", () => {
     expect(lineError(el)).toBe("");
     expect(line(el)).toBe("Corrective invoice: printed on A4 · Office");
     await press(el, api);
-    expect(asked(api)[0]).not.toHaveProperty("correctiveDelivery");
+    expect(asked(api)[0]!.correctiveDelivery).toEqual(KEPT_OFFICE);
   });
 });
 

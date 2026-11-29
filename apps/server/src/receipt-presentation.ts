@@ -4,6 +4,11 @@ import { payments } from "@waitron/payments";
 import { readReceiptLanguage } from "@waitron/menu";
 import { resolveReceiptTrim, type ReceiptPresentation } from "@waitron/shared";
 import { VENUE_SERVICE } from "./modules.js";
+import {
+  readSaleLetterhead,
+  type SaleLetterhead,
+  type SaleLetterheadRow,
+} from "./sale-letterhead.js";
 import { readVenueAddressAndLine } from "./venue-address.js";
 import { readPresentations } from "@waitron/media";
 import { readVenueLogoName } from "./receipt-venue-logo.js";
@@ -29,19 +34,21 @@ export async function readSimulatedCardPayment(
   return charge.rows.length === 1 && charge.rows[0]!.provider === "simulator";
 }
 
+/** `sale` is the sale's id, or its row when the caller has read it already. */
 export async function readReceiptPresentation(
   tx: Transaction,
-  saleId: string,
+  sale: string | (SaleLetterheadRow & { id: string }),
   printedLanguage: string,
   practiceMode: boolean,
 ): Promise<
   ReceiptPresentation & {
     simulatedCardPayment: boolean;
-    receiptHeader?: { tradingName: string; printTradingName: boolean };
+    receiptHeader?: SaleLetterhead & { departmentId: string };
     venueAddressLine: string;
   }
 > {
-  const header = await VENUE_SERVICE.readSaleReceiptHeader(tx, saleId);
+  const saleId = typeof sale === "string" ? sale : sale.id;
+  const header = await readSaleLetterhead(tx, sale);
   const current = await readReceiptLanguage(tx);
   const diagnostic = (event: { operation: string; code: string; departmentId?: string }) =>
     console.warn("receipt.optional_read_failed", event);
@@ -79,7 +86,8 @@ export async function readReceiptPresentation(
   }
   return {
     simulatedCardPayment: await readSimulatedCardPayment(tx, saleId, practiceMode),
-    receiptHeader: header?.departmentId == null ? undefined : header,
+    receiptHeader:
+      header?.departmentId == null ? undefined : { ...header, departmentId: header.departmentId },
     receiptTrim,
     ...address,
     receiptSettings: { printAddress: department?.receipt.printAddress === true },

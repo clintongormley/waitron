@@ -228,12 +228,12 @@ describe("a corrective's contact", () => {
     ).toEqual({ email: "dining@example.com" });
   });
 
-  it("keeps an R4 replacement on the designated fallback", async () => {
+  it("reads an R4 replacement's contact from the department of the invoice it replaces", async () => {
     const f = await fixture();
     await authored(f.primary, { email: "dining@example.com" });
     await authored(f.fallback, { email: "fallback@example.com" });
     expect(await read({ kind: "sale", saleId: await corrective(f, true) })).toEqual({
-      email: "fallback@example.com",
+      email: "dining@example.com",
     });
   });
 });

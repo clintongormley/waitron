@@ -308,7 +308,12 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
         const transport = await deps.invoiceEmailAvailable();
         const attempt = await withTransaction(deps.db, async (tx) => {
           const { saleId, personId } = await exportableSale(tx, sessionId, id);
-          return requestEmailDelivery(tx, saleId, { requestKey, personId, recipient, transport });
+          return requestEmailDelivery(tx, saleId, {
+            requestKey,
+            personId,
+            recipient,
+            transport: () => Promise.resolve(transport),
+          });
         });
         return c.json(attempt);
       }
@@ -353,7 +358,7 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
         return retryEmailDelivery(tx, saleId, c.req.param("deliveryId"), {
           requestKey,
           personId,
-          transport,
+          transport: () => Promise.resolve(transport),
         });
       });
       return c.json(attempt);

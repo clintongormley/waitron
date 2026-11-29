@@ -123,6 +123,13 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     lines: 1,
     reason: "nets corrective lines against the invoice line they name; a replacement's name none",
   },
+  {
+    file: "apps/server/src/corrective-delivery.ts",
+    fragment: "eq(sales.correctsSaleId, targetId),",
+    lines: 1,
+    reason:
+      "lists an invoice's corrective full invoices, its replacement left out, to read how the last one went; it sums nothing",
+  },
 ];
 
 function sourceFilesIn(dir: string): string[] {

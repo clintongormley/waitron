@@ -16,7 +16,11 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { trackDialog } from "./track-dialog.js";
 import { t } from "../i18n/t.js";
-import type { CorrectiveChoice, CorrectiveDelivery } from "../api/give-back-types.js";
+import type {
+  CorrectiveChoice,
+  CorrectiveDelivery,
+  PressedCorrectiveDelivery,
+} from "../api/give-back-types.js";
 
 /** The way the default stands for, as staff would choose it; null when it is not one to choose. */
 function defaultDelivery(choice: CorrectiveChoice): CorrectiveDelivery | null {
@@ -42,8 +46,8 @@ export interface CorrectiveMemory {
 }
 export const correctiveMemory = (): CorrectiveMemory => ({ printers: new Map(), email: null });
 
-/** What a press sends for staff's choice: nothing when it is the way the invoice goes anyway. A way
- * the latest preview no longer offers is still sent, so the box's refusal is shown. */
+/** Staff's choice when it is not the way the invoice goes anyway. A way the latest preview no
+ * longer offers is still answered, so the press sends it and the box's refusal is shown. */
 export function chosenDelivery(
   choice: CorrectiveChoice | undefined,
   chosen: CorrectiveDelivery | null,
@@ -53,13 +57,18 @@ export function chosenDelivery(
   return chosen;
 }
 
-/** `request` with staff's choice of way for its corrective full invoice, when they made one. */
+/** `request` with the way for its corrective full invoice: staff's choice, or the way the form
+ * shows marked `byDefault` when they kept it. Nothing when the form shows no way, or hides its
+ * address. */
 export function withCorrective<T extends object>(
   request: T,
   choice: CorrectiveChoice | undefined,
   chosen: CorrectiveDelivery | null,
-): T & { correctiveDelivery?: CorrectiveDelivery } {
-  const correctiveDelivery = chosenDelivery(choice, chosen);
+): T & { correctiveDelivery?: PressedCorrectiveDelivery } {
+  const kept = choice === undefined ? null : defaultDelivery(choice);
+  const correctiveDelivery =
+    chosenDelivery(choice, chosen) ??
+    (kept === null ? undefined : { ...kept, byDefault: true as const });
   return correctiveDelivery === undefined ? request : { ...request, correctiveDelivery };
 }
 

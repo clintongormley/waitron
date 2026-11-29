@@ -215,6 +215,56 @@ it("names the undelivered full invoice, and says how to hand an unclaimed one to
   expect(es).toContain("Un responsable puede abrir Añadir impresora");
 });
 
+it("sends staff to Find a bill on a till with a receipt printer for a corrective invoice, which has no order", () => {
+  const params = { invoice: "R1A/3", corrective: true };
+  expect(alertMessage("invoice_delivery.failed", params, "en")).toBe(
+    "Corrective invoice R1A/3 has not reached its customer: the last attempt to send or print it failed. Print it again with Reprint in Find a bill on a till with its receipt printer switched on.",
+  );
+  expect(alertMessage("invoice_delivery.failed", params, "es")).toBe(
+    "La factura rectificativa R1A/3 no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado. Vuelve a imprimirla con Reimprimir en Buscar cuenta en un TPV con su impresora de tickets encendida.",
+  );
+  const held = { ...params, printer: "Back office", hold: "paper_out" };
+  for (const code of ["invoice_delivery.uncertain_held", "invoice_delivery.queued_behind_hold"]) {
+    const en = alertMessage(code, held, "en");
+    const es = alertMessage(code, held, "es");
+    expect(en, code).toContain("Corrective invoice R1A/3");
+    if (code === "invoice_delivery.uncertain_held") {
+      expect(en, code).toContain("Find a bill on a till with its receipt printer switched on");
+      expect(es, code).toContain("Buscar cuenta en un TPV con su impresora de tickets encendida");
+    }
+    expect(en, code).not.toMatch(/order|Orders/);
+    expect(es, code).toContain("factura rectificativa R1A/3");
+    expect(es, code).not.toMatch(/pedido|Pedidos/);
+    for (const text of [en, es]) expect(text, code).not.toMatch(/[{}]/);
+  }
+});
+
+it("calls a corrective invoice one in every state of its delivery alert", () => {
+  const params = { invoice: "R1A/3", corrective: true, printer: "Back office", hold: "paper_out" };
+  expect(alertMessage("invoice_delivery.uncertain", params, "en")).toBe(
+    "Corrective invoice R1A/3 may not have reached its customer. Check before sending it again.",
+  );
+  expect(alertMessage("invoice_delivery.uncertain", params, "es")).toBe(
+    "Puede que la factura rectificativa R1A/3 no haya llegado a su cliente. Compruébalo antes de volver a enviarla.",
+  );
+  for (const code of [
+    "invoice_delivery.failed",
+    "invoice_delivery.uncertain",
+    "invoice_delivery.office_printer_unclaimed",
+    "invoice_delivery.held",
+    "invoice_delivery.uncertain_held",
+    "invoice_delivery.queued_behind_hold",
+  ]) {
+    const en = alertMessage(code, params, "en");
+    const es = alertMessage(code, params, "es");
+    expect(en, code).toMatch(/^Corrective invoice R1A\/3 /);
+    expect(en, code).not.toContain("full invoice");
+    expect(es, code).toContain("factura rectificativa R1A/3 ");
+    expect(es, code).not.toContain("completa");
+    for (const text of [en, es]) expect(text, code).not.toMatch(/[{}]/);
+  }
+});
+
 it("says an uncertain invoice may not have arrived in two short sentences", () => {
   const params = { invoice: "F1A/7" };
   expect(alertMessage("invoice_delivery.uncertain", params, "en")).toBe(

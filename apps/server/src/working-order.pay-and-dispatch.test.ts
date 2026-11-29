@@ -62,7 +62,8 @@ import { listOutstandingSales } from "@waitron/core";
 import { addDecimal, decimal, nodeId as brandNodeId, rawCentsToDecimal } from "@waitron/shared";
 import type { Decimal } from "@waitron/shared";
 import { deploymentEnvironment } from "./config.js";
-import { ALL_MODULES, VENUE_SERVICE } from "./modules.js";
+import { ALL_MODULES } from "./modules.js";
+import { readSaleLetterhead } from "./sale-letterhead.js";
 import type { OrderFlow } from "./testing/bill-payment-fixture.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { getHeldOrder, listHeldOrders } from "./working-order-held-read.js";
@@ -1894,9 +1895,7 @@ describe("prepare & collect — zone payment timing", () => {
     expect(sale).toBeDefined();
     await suite.db.execute(sql`update departments set trading_name = 'Renamed After Filing' `);
 
-    const header = await withTransaction(suite.db, (tx) =>
-      VENUE_SERVICE.readSaleReceiptHeader(tx, sale!.id),
-    );
+    const header = await withTransaction(suite.db, (tx) => readSaleLetterhead(tx, sale!.id));
     expect(header?.tradingName).toBe("Deli Before Payment");
     expect(header?.printTradingName).toBe(true);
   });

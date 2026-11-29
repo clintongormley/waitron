@@ -325,7 +325,7 @@ details, and Waitron can email them the invoice.
 
 - Purpose: issue the invoice, send it, and meet the tax duties that come with it.
 - Whose data: invoice customers who are people, including sole traders.
-- What data: name, tax number, address and country, and the email address an invoice was sent to.
+- What data: name, tax number, address and country, and the email address an invoice was sent to, or was to be sent to.
 - Who receives it: the Tax Agency, which receives the customer's name and tax number, but not the
   address, with each invoice record. When address suggestions are on, Waitron Cloud sends Google
   Maps the street text it searches for and any suggestion staff choose. Your email provider handles

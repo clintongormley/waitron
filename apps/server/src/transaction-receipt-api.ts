@@ -21,8 +21,15 @@ import {
   invoiceDeliveryClaimsDue,
   reserveInvoiceDelivery,
 } from "./invoice-delivery.js";
-import { requestPrintDelivery, switchToReceipt } from "./invoice-delivery-actions.js";
+import {
+  requestEmailDelivery,
+  requestPrintDelivery,
+  retryEmailDelivery,
+  switchToReceipt,
+} from "./invoice-delivery-actions.js";
 import { readInvoiceDeliveryState } from "./invoice-delivery-status.js";
+import { canEmailInvoice } from "./invoice-email-contact.js";
+import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { resendInvoicePrintJob } from "./invoice-print.js";
 import {
   confirmReceiptHandover,
@@ -34,14 +41,21 @@ import {
   saleReceiptLayout,
 } from "./receipt-print.js";
 import { requestCfg } from "./request-config.js";
+import { requireRecipient } from "./till-request-fields.js";
 import type { Run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
-import { assertRequestDevice, requireSession } from "./till-session.js";
+import { assertRequestDevice, mayDeliverInvoice, requireSession } from "./till-session.js";
 import { tillReceiptPreview } from "./till-receipt-preview.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
+/**
+ * Find a bill emails only a corrective: the till reads its delivery status for an orderless F1 but
+ * cannot email one. The status and both email writes ask this.
+ */
+const emailsFromFindABill = (sale: { correctsSaleId: string | null }) =>
+  sale.correctsSaleId !== null;
 function parsedId(value: string): string {
   if (!isUuid(value)) throw new AppError("sale.not_found", { saleId: value });
   return value.toLowerCase();
@@ -51,6 +65,7 @@ export function mountTransactionReceiptApi(
   deps: TillApiDeps,
   log: Logger,
   run: Run,
+  readEmailTransport: (tx: Transaction) => Promise<boolean>,
 ): void {
   async function orderlessSale(
     tx: Transaction,
@@ -59,7 +74,13 @@ export function mountTransactionReceiptApi(
   ) {
     const scope = await resolveTransactionScope(tx, id);
     const [sale] = await tx
-      .select({ id: sales.id, workingOrderId: sales.workingOrderId })
+      .select({
+        id: sales.id,
+        workingOrderId: sales.workingOrderId,
+        counterpartyTaxId: sales.counterpartyTaxId,
+        correctsSaleId: sales.correctsSaleId,
+        replacesOriginal: sales.replacesOriginal,
+      })
       .from(sales)
       .where(eq(sales.id, id));
     if (sale === undefined || sale.workingOrderId !== null)
@@ -72,6 +93,19 @@ export function mountTransactionReceiptApi(
     return sale;
   }
 
+  /** Email may also carry a simplified invoice, so its routes here check the document first. */
+  async function emailableSale(
+    tx: Transaction,
+    session: Parameters<typeof checkZones>[1],
+    id: string,
+  ): Promise<string> {
+    const sale = await orderlessSale(tx, session, id);
+    if (!deliversAsFullInvoice(sale))
+      throw new AppError("invoice_delivery.full_invoice_required", {});
+    if (!emailsFromFindABill(sale)) throw new AppError("invoice_delivery.corrective_only", {});
+    return id;
+  }
+
   async function invoiceState(
     tx: Transaction,
     session: Parameters<typeof checkZones>[1] & { deviceId: string },
@@ -79,12 +113,22 @@ export function mountTransactionReceiptApi(
   ) {
     await orderlessSale(tx, session, id);
     await expireInvoiceDeliveryClaims(tx);
-    return readState(tx, session, id);
+    return readState(tx, session, id, { withEmail: false });
   }
 
-  async function readState(tx: Transaction, session: { deviceId: string }, id: string) {
+  /** With `withEmail`, the state offers email where this box can send the invoice now. */
+  async function readState(
+    tx: Transaction,
+    session: { deviceId: string },
+    id: string,
+    options: { withEmail: boolean; includeInvoiceRecipientEmail?: boolean },
+  ) {
     const state = await readInvoiceDeliveryState(tx, id, {
-      emailAvailable: false,
+      emailAvailable: options.withEmail
+        ? async (sale) =>
+            canEmailInvoice(tx, { kind: "sale", saleId: sale.id }, await readEmailTransport(tx))
+        : false,
+      includeInvoiceRecipientEmail: options.includeInvoiceRecipientEmail,
       testPages: deps.testPages,
       printers: async () => {
         const printer = await resolveInvoicePrinter(tx, requestCfg(deps.cfg, session).origin);
@@ -93,6 +137,23 @@ export function mountTransactionReceiptApi(
     });
     if (state === null) throw new AppError("invoice_delivery.full_invoice_required", {});
     return state;
+  }
+
+  /**
+   * The delivery status Find a bill shows. Recipient addresses are shown only when
+   * `canDeliverInvoice`, as `GET /api/sales/:id/deliveries` shows them.
+   */
+  async function deliveryStatus(
+    tx: Transaction,
+    session: { deviceId: string },
+    sale: { id: string; correctsSaleId: string | null },
+    canDeliverInvoice: boolean,
+  ) {
+    const state = await readState(tx, session, sale.id, {
+      withEmail: emailsFromFindABill(sale),
+      includeInvoiceRecipientEmail: canDeliverInvoice,
+    });
+    return state.status;
   }
 
   app.get("/api/transactions/:saleId/receipt-print", (c) =>
@@ -160,17 +221,19 @@ export function mountTransactionReceiptApi(
     run(c, log, async () => {
       const session = await requireSession(deps, c);
       const id = parsedId(c.req.param("saleId"));
+      const canDeliverInvoice = await mayDeliverInvoice(deps, c, session);
       // Only claim expiry needs the draining transaction; an ordinary status read leaves changes waiting.
       const current = await deps.db.withWriteLock(async () => {
-        await orderlessSale(deps.db, session, id);
+        const sale = await orderlessSale(deps.db, session, id);
         if (await invoiceDeliveryClaimsDue(deps.db, new Date())) return null;
-        return { status: (await readState(deps.db, session, id)).status };
+        return { status: await deliveryStatus(deps.db, session, sale, canDeliverInvoice) };
       });
       const status =
         current === null
           ? await withTransaction(deps.db, async (tx) => {
-              const state = await invoiceState(tx, session, id);
-              return state.status;
+              const sale = await orderlessSale(tx, session, id);
+              await expireInvoiceDeliveryClaims(tx);
+              return deliveryStatus(tx, session, sale, canDeliverInvoice);
             })
           : current.status;
       return c.json(status);
@@ -239,10 +302,23 @@ export function mountTransactionReceiptApi(
         medium?: unknown;
         requestKey?: unknown;
         printerId?: unknown;
+        recipient?: unknown;
       }>(c);
-      if (body.medium !== "print")
+      if (body.medium !== "print" && body.medium !== "email")
         throw new AppError("management.request_invalid", { field: "medium" });
       const requestKey = requireBodyUuid(body.requestKey, "requestKey");
+      if (body.medium === "email") {
+        const recipient = requireRecipient(body.recipient);
+        const attempt = await withTransaction(deps.db, async (tx) =>
+          requestEmailDelivery(tx, await emailableSale(tx, session, id), {
+            requestKey,
+            personId: session.personId,
+            recipient,
+            transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
+          }),
+        );
+        return c.json(attempt);
+      }
       const printerId = requireBodyUuid(body.printerId, "printerId");
       const cfg = requestCfg(deps.cfg, session);
       const attempt = await withTransaction(deps.db, async (tx) => {
@@ -264,6 +340,30 @@ export function mountTransactionReceiptApi(
           { requestKey, printerId, personId: session.personId },
         );
       });
+      return c.json(attempt);
+    }),
+  );
+  app.post("/api/transactions/:saleId/deliveries/:deliveryId/retry", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c);
+      await assertDeviceCapability(
+        deps,
+        c,
+        "print-receipt",
+        "invoice_delivery_retry",
+        session.device,
+      );
+      await assertRequestDevice(deps, c, session);
+      const id = parsedId(c.req.param("saleId"));
+      const body = await readJsonBody<{ requestKey?: unknown }>(c);
+      const requestKey = requireBodyUuid(body.requestKey, "requestKey");
+      const attempt = await withTransaction(deps.db, async (tx) =>
+        retryEmailDelivery(tx, await emailableSale(tx, session, id), c.req.param("deliveryId"), {
+          requestKey,
+          personId: session.personId,
+          transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
+        }),
+      );
       return c.json(attempt);
     }),
   );

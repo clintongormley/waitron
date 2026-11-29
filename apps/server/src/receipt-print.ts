@@ -297,8 +297,7 @@ async function buildReceiptBytes(
   printer: EscSetting,
   language?: string,
 ): Promise<Uint8Array | undefined> {
-  const header = await VENUE_SERVICE.readSaleReceiptHeader(tx, saleId);
-  const departmentId = header?.departmentId ?? null;
+  const departmentId = ticket.receiptHeader?.departmentId ?? null;
   const invoiceLocale = language ?? ticket.locale;
   const venue = await readPrintedVenue(tx, cfg, departmentId, printer, invoiceLocale);
   /* v8 ignore start */
@@ -306,14 +305,13 @@ async function buildReceiptBytes(
     return undefined;
   }
   /* v8 ignore stop */
-  const receiptHeader = departmentId === null ? undefined : (header ?? undefined);
   const guests = await readPrintedGuests(tx, saleId);
   const deferredPayment = await readDeferredPayment(tx, saleId);
   return formatReceipt({
     result: ticket,
     ...venue,
     issuer: ticket.issuer ?? venue.issuer,
-    receiptHeader,
+    receiptHeader: ticket.receiptHeader,
     invoiceLocale,
     namesLocale: ticket.namesLocale ?? ticket.locale,
     printer,
@@ -746,7 +744,7 @@ export async function enqueueOriginalReceipt(
     personId?: string | null;
     requestKey?: string;
     language?: string;
-    /** `printers` names the printer a person chose, rather than the device's receipt role. */
+    /** `printers` names the printer a person chose, rather than the receipt role. */
     printerChosen?: boolean;
   } = {},
 ): Promise<"exists" | "not_queued" | { jobId: string; receiptCopy: boolean }> {

@@ -583,26 +583,68 @@ export const ALERT_MESSAGES: Readonly<
   "invoice_delivery.failed": {
     en: "Full invoice {invoice} has not reached its customer: the last attempt to send or print it failed. Send it again from the order, on the till or on the Orders page.",
     es: "La factura completa {invoice} no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado. Vuelve a enviarla desde el pedido, en el TPV o en la página de Pedidos.",
+    variants: {
+      corrective: {
+        mode: "replace",
+        en: "Corrective invoice {invoice} has not reached its customer: the last attempt to send or print it failed. Print it again with Reprint in Find a bill on a till with its receipt printer switched on.",
+        es: "La factura rectificativa {invoice} no ha llegado a su cliente: el último intento de enviarla o imprimirla ha fallado. Vuelve a imprimirla con Reimprimir en Buscar cuenta en un TPV con su impresora de tickets encendida.",
+      },
+    },
   },
   "invoice_delivery.uncertain": {
     en: "Full invoice {invoice} may not have reached its customer. Check before sending it again.",
     es: "Puede que la factura completa {invoice} no haya llegado a su cliente. Compruébalo antes de volver a enviarla.",
+    variants: {
+      corrective: {
+        mode: "replace",
+        en: "Corrective invoice {invoice} may not have reached its customer. Check before sending it again.",
+        es: "Puede que la factura rectificativa {invoice} no haya llegado a su cliente. Compruébalo antes de volver a enviarla.",
+      },
+    },
   },
   "invoice_delivery.office_printer_unclaimed": {
     en: "Full invoice {invoice} is waiting for office printer “{printer}”, and no print agent has taken it. A manager can open Add a printer on the Printers page and choose “Use this agent” on the office printer's row.",
     es: "La factura completa {invoice} está esperando a la impresora de oficina «{printer}» y ningún agente de impresión la ha recogido. Un responsable puede abrir Añadir impresora en la página de Impresoras y elegir «Usar este agente» en la fila de la impresora de oficina.",
+    variants: {
+      corrective: {
+        mode: "replace",
+        en: "Corrective invoice {invoice} is waiting for office printer “{printer}”, and no print agent has taken it. A manager can open Add a printer on the Printers page and choose “Use this agent” on the office printer's row.",
+        es: "La factura rectificativa {invoice} está esperando a la impresora de oficina «{printer}» y ningún agente de impresión la ha recogido. Un responsable puede abrir Añadir impresora en la página de Impresoras y elegir «Usar este agente» en la fila de la impresora de oficina.",
+      },
+    },
   },
   "invoice_delivery.held": {
     en: "Full invoice {invoice} is waiting at office printer “{printer}”. {hold:printer_hold} The invoice will then print by itself: do not print it again.",
     es: "La factura completa {invoice} está esperando en la impresora de oficina «{printer}». {hold:printer_hold} Después la factura se imprimirá sola: no la vuelvas a imprimir.",
+    variants: {
+      corrective: {
+        mode: "replace",
+        en: "Corrective invoice {invoice} is waiting at office printer “{printer}”. {hold:printer_hold} The invoice will then print by itself: do not print it again.",
+        es: "La factura rectificativa {invoice} está esperando en la impresora de oficina «{printer}». {hold:printer_hold} Después la factura se imprimirá sola: no la vuelvas a imprimir.",
+      },
+    },
   },
   "invoice_delivery.uncertain_held": {
     en: "Full invoice {invoice} may still print on office printer “{printer}”: the printer was holding it when Waitron lost track of it. Check the printer first. If it did not print, check that the customer does not already have it before sending it again from the order, on the till or on the Orders page.",
     es: "Puede que la factura completa {invoice} aún se imprima en la impresora de oficina «{printer}»: la impresora la tenía retenida cuando Waitron perdió su rastro. Comprueba primero la impresora. Si no se ha imprimido, comprueba que el cliente no la tenga ya antes de volver a enviarla desde el pedido, en el TPV o en la página de Pedidos.",
+    variants: {
+      corrective: {
+        mode: "replace",
+        en: "Corrective invoice {invoice} may still print on office printer “{printer}”: the printer was holding it when Waitron lost track of it. Check the printer first. If it did not print, check that the customer does not already have it before printing it again with Reprint in Find a bill on a till with its receipt printer switched on.",
+        es: "Puede que la factura rectificativa {invoice} aún se imprima en la impresora de oficina «{printer}»: la impresora la tenía retenida cuando Waitron perdió su rastro. Comprueba primero la impresora. Si no se ha imprimido, comprueba que el cliente no la tenga ya antes de volver a imprimirla con Reimprimir en Buscar cuenta en un TPV con su impresora de tickets encendida.",
+      },
+    },
   },
   "invoice_delivery.queued_behind_hold": {
     en: "Full invoice {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open the order on the till.",
     es: "La factura completa {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, abre el pedido en el TPV.",
+    variants: {
+      corrective: {
+        mode: "replace",
+        en: "Corrective invoice {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it.",
+        es: "La factura rectificativa {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él.",
+      },
+    },
   },
   "device.battery_low": {
     en: "Device “{device}” battery is low ({percent}%). Charge it.",

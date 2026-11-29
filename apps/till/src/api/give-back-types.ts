@@ -66,17 +66,21 @@ export interface GiveBackRequest {
   way: string;
   /** The cancels the window was opened filled in with. */
   fromCancel?: string[];
-  /** Where staff chose to send the corrective full invoice. */
-  correctiveDelivery?: CorrectiveDelivery;
+  /** Where the corrective full invoice goes. */
+  correctiveDelivery?: PressedCorrectiveDelivery;
 }
 
 /** A way staff may choose for a corrective full invoice. */
 export type CorrectiveDelivery =
   { medium: "print"; printerId: string } | { medium: "email"; recipient: string };
 
+/** The way a press sends: staff's choice, or, with `byDefault`, the way the form showed when they
+ * kept it. */
+export type PressedCorrectiveDelivery = CorrectiveDelivery & { byDefault?: true };
+
 /** Where a give-back's corrective full invoice goes, and what staff may choose instead. */
 export interface CorrectiveChoice {
-  /** The way it goes unless staff choose another; null when it is not sent at all. */
+  /** The way it goes unless staff choose another; null when the form has none to show. */
   default:
     | { medium: "email"; recipient: string | null }
     | { medium: "a4" | "receipt"; printerId: string; printerName: string }
@@ -145,8 +149,9 @@ export interface SentCorrective {
   /** Null when the box sent nothing. The address is there only for a device that may print
    * receipts. */
   delivery: InvoiceDeliveryAttempt | null;
-  /** The invoice it corrects went on A4, and the send recorded when it was filed put it on the
-   * till's receipt printer without staff choosing that printer. */
+  /** Staff kept the pressing till's own receipt printer, the previous way the give-back form's
+   * default came from having gone on A4 when they pressed, and the send recorded when it was filed
+   * queued it there. */
   printedOnReceiptNotA4: boolean;
 }
 

@@ -141,7 +141,14 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
   mountFloorTodayApi(app, deps, log, run);
   mountInvoiceLookupApi(app, deps, log, run);
   mountFindBillApi(app, deps, log, run);
-  mountTransactionReceiptApi(app, deps, log, run);
+  /** For a read: a failed check reads as no mail. */
+  const readEmailTransport = async (tx: Transaction): Promise<boolean> =>
+    (await deps.invoiceEmailAvailable?.(tx).catch((error: unknown) => {
+      log("warn", "invoice_delivery.email_check_failed", { errorCode: codeOf(error) });
+      return false;
+    })) === true;
+
+  mountTransactionReceiptApi(app, deps, log, run, readEmailTransport);
   mountTenderRefundApi(app, deps, log, pinThrottle);
   mountInvoiceCorrectionApi(app, deps, log, pinThrottle);
   mountGiveBackApi(app, deps, log, pinThrottle);
@@ -151,13 +158,6 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
   mountTillSessionRoutes(app, deps, log, pinThrottle);
 
   mountTillMenuRoutes(app, deps, log);
-
-  /** For a read: a failed check reads as no mail. */
-  const readEmailTransport = async (tx: Transaction): Promise<boolean> =>
-    (await deps.invoiceEmailAvailable?.(tx).catch((error: unknown) => {
-      log("warn", "invoice_delivery.email_check_failed", { errorCode: codeOf(error) });
-      return false;
-    })) === true;
 
   mountTillWorkingOrderRoutes(app, deps, log, pinThrottle, fiscal, readEmailTransport);
 

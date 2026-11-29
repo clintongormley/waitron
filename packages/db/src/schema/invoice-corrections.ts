@@ -5,6 +5,7 @@ import {
   enumType,
   flag,
   id,
+  json,
   label,
   labelList,
   money,
@@ -18,6 +19,16 @@ import { persons } from "./identity/persons.js";
 import { nodes } from "./nodes.js";
 import { originChecks, saleSourceColumn } from "./origin.js";
 import { sales } from "./sales.js";
+
+/** Where the corrective full invoice goes: the way staff chose, or, with `byDefault`, the way the
+ * give-back window showed when they kept it, or the way the box worked out at the press when the
+ * till named none. `ownReceiptPrinter` and `previousWayA4` are set by the box, never taken from
+ * the till: the kept printer was the pressing device's own receipt printer at the press, and, with
+ * `previousWayA4`, the previous way the window's default came from went on A4 then. */
+export type InvoiceCorrectionDelivery = (
+  | { medium: "print"; printerId: string; ownReceiptPrinter?: true; previousWayA4?: true }
+  | { medium: "email"; recipient: string }
+) & { byDefault?: true };
 
 export const invoiceCorrectionState = enumType(["open", "filed", "discarded", "closed"]);
 
@@ -43,6 +54,9 @@ export const invoiceCorrections = table(
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
     endedAt: tsString("ended_at"),
     endedBy: id("ended_by"),
+    // Null: no way was there at the press, so nothing is sent.
+    // The printer id has no foreign key: filing records a failed delivery when that printer is gone.
+    delivery: json<InvoiceCorrectionDelivery>("delivery"),
   },
   (t) => [
     foreignKey({

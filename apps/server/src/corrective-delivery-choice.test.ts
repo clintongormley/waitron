@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import {
@@ -7,6 +7,7 @@ import {
   devices,
   invoiceCorrections,
   invoiceDeliveries,
+  outgoingMail,
   printers,
   printJobs,
   refunds,
@@ -17,13 +18,23 @@ import { insertA4Printer, setPrinterListsForTest } from "@waitron/db/testing/pri
 import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
+import { columnsFor, createPrinter, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { departments } from "@waitron/venue-service";
 import type { Hono } from "hono";
+import { invoiceDeliveryAlertSource } from "./alert-sources.js";
+import { refundProvidersOf } from "./bill-refunds.js";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
+import { invoiceMail } from "./invoice-mail.js";
+import { createPageTestPages } from "./page-test-pages.js";
+import { deletePrinter } from "./printer-delete.js";
+import { runMailPass } from "./mail-sender.js";
+import type { ReceiptDocumentInput } from "./receipt-document.js";
+import { printedLines } from "./testing/decode-ticket.js";
 import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { ask } from "./testing/full-invoice-give-back.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 
 let venue: BillVenue;
 let reasonId: string;
@@ -52,6 +63,48 @@ vi.mock("./invoice-correction-alerts.js", async (importOriginal) => {
       automaticFiling.refuseOnce = false;
       return Promise.reject(new Error("automatic filing refused"));
     },
+  };
+});
+
+/** The next send of a corrective of `on`'s kind throws: reserving an email or A4 delivery, or
+ * reading a receipt print's document. */
+const sendFault = vi.hoisted(() => ({ on: null as "reserve" | "receipt" | null }));
+const injectedFault = (kind: "reserve" | "receipt") => {
+  if (sendFault.on !== kind) return false;
+  sendFault.on = null;
+  return true;
+};
+vi.mock("./invoice-delivery.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./invoice-delivery.js")>();
+  return {
+    ...real,
+    reserveInvoiceDelivery: (...args: Parameters<typeof real.reserveInvoiceDelivery>) =>
+      args[2].requestKey.startsWith("corrective:") && injectedFault("reserve")
+        ? Promise.reject(new Error("injected send fault"))
+        : real.reserveInvoiceDelivery(...args),
+  };
+});
+vi.mock("./transaction-receipt.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./transaction-receipt.js")>();
+  return {
+    ...real,
+    readTransactionReceipt: (...args: Parameters<typeof real.readTransactionReceipt>) =>
+      injectedFault("receipt")
+        ? Promise.reject(new Error("injected document fault"))
+        : real.readTransactionReceipt(...args),
+  };
+});
+
+/** While `on`, every read of whether an invoice has an email contact throws. */
+const contactFault = vi.hoisted(() => ({ on: false }));
+vi.mock("./invoice-email-contact.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./invoice-email-contact.js")>();
+  return {
+    ...real,
+    canEmailInvoice: (...args: Parameters<typeof real.canEmailInvoice>) =>
+      contactFault.on
+        ? Promise.reject(new Error("injected contact fault"))
+        : real.canEmailInvoice(...args),
   };
 });
 
@@ -111,6 +164,14 @@ async function pressBody(saleId: string, more: Parameters<typeof ask>[2] = {}, a
   );
 }
 
+/** The refusal of a resend of `body` whose correction differs from what was stored. */
+const reusedCorrection = (body: unknown) => ({
+  code: "submission.id_reused",
+  params: {
+    submissionId: (body as { submissionIds: { correction: string } }).submissionIds.correction,
+  },
+});
+
 const give = (saleId: string, body: unknown, app: Hono = mailApp) =>
   send(app, adminCookie, "POST", `/api/transactions/${saleId}/give-back`, body);
 
@@ -153,11 +214,32 @@ const deliveriesOf = (saleId: string) =>
     .from(invoiceDeliveries)
     .where(eq(invoiceDeliveries.saleId, saleId));
 
+async function onlyDeliveryOf(saleId: string) {
+  const [only, ...more] = await venue.db
+    .select({ id: invoiceDeliveries.id })
+    .from(invoiceDeliveries)
+    .where(eq(invoiceDeliveries.saleId, saleId));
+  expect(more).toEqual([]);
+  return only!.id;
+}
+
 const jobsOf = (saleId: string) =>
   venue.db
     .select({ printerId: printJobs.printerId, kind: printJobs.kind })
     .from(printJobs)
     .where(eq(printJobs.saleId, saleId));
+
+/** `saleId`'s delivery attempts that failed, and why. */
+const failedOf = (saleId: string) =>
+  venue.db
+    .select({
+      medium: invoiceDeliveries.medium,
+      recipient: invoiceDeliveries.recipient,
+      printerId: invoiceDeliveries.printerId,
+      failureCode: invoiceDeliveries.failureCode,
+    })
+    .from(invoiceDeliveries)
+    .where(and(eq(invoiceDeliveries.saleId, saleId), eq(invoiceDeliveries.status, "failed")));
 
 /** What a refused press left on `saleId`: its correctives, refunds and corrections. */
 async function writtenOn(saleId: string) {
@@ -206,6 +288,7 @@ describe("the give-back preview shows where the corrective full invoice will go"
     const shown = await preview(saleId, ask("goodwill", "10.00"));
     expect(shown.status, JSON.stringify(shown.json)).toBe(200);
     expect(shown.json.corrective).toEqual({
+      customerName: "Harbour Foods",
       default: { medium: "email", recipient: "accounts@harbour.example" },
       printers: offers(),
       emailAvailable: true,
@@ -236,6 +319,7 @@ describe("the give-back preview shows where the corrective full invoice will go"
     await useOwnA4();
     const shown = await preview(saleId, ask("goodwill", "10.00"), venue.app);
     expect(shown.json.corrective).toEqual({
+      customerName: "Harbour Foods",
       default: { medium: "a4", printerId: officeId, printerName: "Office" },
       printers: [
         { id: officeId, name: "Office", kind: "a4" },
@@ -246,11 +330,23 @@ describe("the give-back preview shows where the corrective full invoice will go"
     });
   });
 
+  it("shows the A4 printer the original went on when this till is offered it but has no A4 printer of its own", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "a4", pagePrinterId: officeId });
+    const shown = await preview(saleId, ask("goodwill", "10.00"), venue.app);
+    expect((shown.json.corrective as { default: unknown }).default).toEqual({
+      medium: "a4",
+      printerId: officeId,
+      printerName: "Office",
+    });
+  });
+
   it("shows this till's receipt printer when nothing of the original was sent", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     const shown = await preview(saleId, ask("goodwill", "10.00"));
     const receipt = receiptPrinterId();
     expect(shown.json.corrective).toEqual({
+      customerName: "Harbour Foods",
       default: { medium: "receipt", printerId: receipt, printerName: printerName(receipt) },
       printers: [
         { id: receipt, name: printerName(receipt), kind: "receipt" },
@@ -269,6 +365,481 @@ describe("the give-back preview shows where the corrective full invoice will go"
     expect(shown.status, JSON.stringify(shown.json)).toBe(200);
     expect(shown.json).not.toHaveProperty("corrective");
   });
+});
+
+describe("a second give-back on the same invoice shows the way an earlier corrective went, else the invoice's own", () => {
+  /** A first give-back on an emailed full invoice choosing `chosen`, filed; its R1. */
+  async function firstCorrective(
+    saleId: string,
+    chosen: { medium: "email"; recipient: string } | { medium: "print"; printerId: string },
+  ) {
+    await delivered(saleId, { medium: "email", recipient: "old@example.com" });
+    const answer = await give(saleId, await pressBody(saleId, { correctiveDelivery: chosen }));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    return filedR1(answer);
+  }
+
+  it("shows the address staff typed for the first corrective, and a press keeping it emails the second there", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const first = await firstCorrective(saleId, { medium: "email", recipient: "new@example.com" });
+    expect(await mailUntilEnded(await onlyDeliveryOf(first), "sent")).toBe("sent");
+    const shown = await preview(saleId, ask("goodwill", "10.00"));
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    expect(shown.json.corrective).toMatchObject({
+      default: { medium: "email", recipient: "new@example.com" },
+    });
+    const answer = await give(saleId, await pressBody(saleId));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const second = await filedR1(answer);
+    expect(await storedChoiceOf(saleId)).toContainEqual({
+      medium: "email",
+      recipient: "new@example.com",
+      byDefault: true,
+    });
+    expect(await deliveriesOf(second)).toEqual([
+      { medium: "email", recipient: "new@example.com", printerId: null },
+    ]);
+    expect(await mailUntilEnded(await onlyDeliveryOf(second), "sent")).toBe("sent");
+  });
+
+  it("shows the invoice's email when the first corrective stored no way and so was sent nothing", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    const mayPrintAgain = await tillsMayNotPrint();
+    const answer = await give(saleId, await pressBody(saleId, {}, venue.app), venue.app);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await storedChoiceOf(saleId)).toEqual([null]);
+    expect(await failedOf(await filedR1(answer))).toEqual([
+      { medium: "receipt", recipient: null, printerId: null, failureCode: null },
+    ]);
+    await mayPrintAgain();
+    const shown = await preview(saleId, ask("goodwill", "10.00"));
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    expect((shown.json.corrective as { default: unknown }).default).toEqual({
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
+  });
+
+  it("shows the address a first corrective that stored no way was emailed to afterwards", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    const mayPrintAgain = await tillsMayNotPrint();
+    const answer = await give(saleId, await pressBody(saleId, {}, venue.app), venue.app);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const first = await filedR1(answer);
+    await delivered(first, { medium: "email", recipient: "new@example.com" });
+    await mayPrintAgain();
+    const shown = await preview(saleId, ask("goodwill", "10.00"));
+    expect((shown.json.corrective as { default: unknown }).default).toEqual({
+      medium: "email",
+      recipient: "new@example.com",
+    });
+  });
+
+  /** Ends the send the filing of the corrective `saleId` made as failed. */
+  async function failFilingSend(saleId: string) {
+    const [row] = await deliveriesOf(saleId);
+    if (row!.medium === "email") {
+      expect(await mailUntilEnded(await onlyDeliveryOf(saleId), "failed")).toBe("failed");
+      return;
+    }
+    await venue.db
+      .update(printJobs)
+      .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
+      .where(eq(printJobs.saleId, saleId));
+    await venue.db
+      .update(invoiceDeliveries)
+      .set({
+        status: "failed",
+        failureCode: "transport_failed",
+        reportedAt: new Date().toISOString(),
+      })
+      .where(eq(invoiceDeliveries.saleId, saleId));
+  }
+
+  it("passes over an earlier corrective that went no way, showing the address the one before it was emailed to", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: "original@example.com" });
+    const first = await give(
+      saleId,
+      await pressBody(saleId, {
+        correctiveDelivery: { medium: "email", recipient: "latest@example.com" },
+      }),
+    );
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const mayPrintAgain = await tillsMayNotPrint();
+    const second = await give(saleId, await pressBody(saleId, {}, venue.app), venue.app);
+    expect(second.status, JSON.stringify(second.json)).toBe(200);
+    expect(await failedOf(await filedR1(second))).toEqual([
+      { medium: "receipt", recipient: null, printerId: null, failureCode: null },
+    ]);
+    await mayPrintAgain();
+    const shown = await preview(saleId, ask("goodwill", "10.00"));
+    expect((shown.json.corrective as { default: unknown }).default).toEqual({
+      medium: "email",
+      recipient: "latest@example.com",
+    });
+  });
+
+  it.each([
+    {
+      sent: "emailed from Find a bill",
+      chosen: () => ({ medium: "print" as const, printerId: receiptPrinterId() }),
+      later: () => ({ medium: "email" as const, recipient: "later@example.com" }),
+      shown: () => ({ medium: "email", recipient: "later@example.com" }),
+    },
+    {
+      sent: "printed on A4 from Find a bill",
+      chosen: () => ({ medium: "email" as const, recipient: "new@example.com" }),
+      later: () => ({ medium: "a4" as const, pagePrinterId: officeId }),
+      shown: () => ({ medium: "a4", printerId: officeId, printerName: "Office" }),
+    },
+  ])(
+    "shows the way a first corrective was $sent after its filing's send failed, not the way its correction stored",
+    async ({ chosen, later, shown }) => {
+      const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+      const first = await firstCorrective(saleId, chosen());
+      await failFilingSend(first);
+      await delivered(first, later());
+      const previewed = await preview(saleId, ask("goodwill", "10.00"));
+      expect(previewed.status, JSON.stringify(previewed.json)).toBe(200);
+      expect((previewed.json.corrective as { default: unknown }).default).toEqual(shown());
+    },
+  );
+
+  it("shows the address Find a bill attempted to email a first corrective to after its filing's print failed, though that print then printed", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const first = await firstCorrective(saleId, { medium: "print", printerId: receiptPrinterId() });
+    await failFilingSend(first);
+    const emailed = await inTx(venue, (tx) =>
+      reserveInvoiceDelivery(tx, first, {
+        requestKey: randomUUID(),
+        personId: venue.adminId,
+        medium: "email",
+        recipient: "latest@example.com",
+      }),
+    );
+    expect(emailed.designation).toBe("original");
+    expect(await mailUntilEnded(emailed.id, "failed")).toBe("failed");
+    // Set by hand: the filing's print reported as printed after the email was tried.
+    await venue.db
+      .update(printJobs)
+      .set({ status: "done", deliveredAt: new Date().toISOString() })
+      .where(eq(printJobs.saleId, first));
+    const previewed = await preview(saleId, ask("goodwill", "10.00"));
+    expect(previewed.status, JSON.stringify(previewed.json)).toBe(200);
+    expect((previewed.json.corrective as { default: unknown }).default).toEqual({
+      medium: "email",
+      recipient: "latest@example.com",
+    });
+  });
+
+  /** Whether a second give-back on `saleId`, through `app` and keeping the window's way, says it
+   * printed on the receipt printer rather than A4; it checks the R1 went on the receipt printer. */
+  async function secondSaysReceiptNotA4(saleId: string, app: Hono) {
+    const answer = await give(saleId, await pressBody(saleId, {}, app), app);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const r1 = await filedR1(answer);
+    expect(await jobsOf(r1)).toEqual([{ printerId: receiptPrinterId(), kind: "document" }]);
+    const part = (answer.json as { parts: { corrective?: Record<string, unknown> }[] }).parts[0]!;
+    return part.corrective?.printedOnReceiptNotA4;
+  }
+
+  it("says the second printed on the receipt printer, not A4, when the first went on A4, though the invoice was emailed", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await firstCorrective(saleId, { medium: "print", printerId: officeId });
+    await officeOffTheList();
+    expect(await secondSaysReceiptNotA4(saleId, mailApp)).toBe(true);
+  });
+
+  it("still says the second printed on the receipt printer, not A4, when it is sent again after the first was emailed from Find a bill", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const first = await firstCorrective(saleId, { medium: "print", printerId: officeId });
+    await failFilingSend(first);
+    await officeOffTheList();
+    const body = await pressBody(saleId);
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const r1 = await filedR1(answer);
+    const part = (answer.json as { parts: { corrective?: Record<string, unknown> }[] }).parts[0]!;
+    expect(part.corrective?.printedOnReceiptNotA4).toBe(true);
+    await delivered(first, { medium: "email", recipient: "later@example.com" });
+    const again = await give(saleId, body);
+    expect(again.status, JSON.stringify(again.json)).toBe(200);
+    const resent = (again.json as { parts: { corrective?: Record<string, unknown> }[] }).parts[0]!;
+    expect(resent.corrective?.saleId).toBe(r1);
+    expect(resent.corrective?.printedOnReceiptNotA4).toBe(true);
+  });
+
+  it("does not take a till's claim that the way before went on A4", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: "old@example.com" });
+    const answer = await give(saleId, {
+      ...(await pressBody(saleId)),
+      correctiveDelivery: {
+        medium: "print",
+        printerId: receiptPrinterId(),
+        byDefault: true,
+        previousWayA4: true,
+      },
+    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const part = (answer.json as { parts: { corrective?: Record<string, unknown> }[] }).parts[0]!;
+    expect(part.corrective?.printedOnReceiptNotA4).toBe(false);
+    expect(await storedChoiceOf(saleId)).toEqual([
+      { medium: "print", printerId: receiptPrinterId(), byDefault: true, ownReceiptPrinter: true },
+    ]);
+  });
+
+  it("does not say the second printed on the receipt printer, not A4, when the first was emailed, though the invoice went on A4", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "a4", pagePrinterId: officeId });
+    const first = await give(
+      saleId,
+      await pressBody(saleId, {
+        correctiveDelivery: { medium: "email", recipient: "new@example.com" },
+      }),
+    );
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    expect(await mailUntilEnded(await onlyDeliveryOf(await filedR1(first)), "sent")).toBe("sent");
+    expect(await secondSaysReceiptNotA4(saleId, venue.app)).toBe(false);
+  });
+
+  it("shows the printer the corrective filed last went on, though the box's clock moved back before it was filed", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: "old@example.com" });
+    const reading = venue.clock.now();
+    const clock = vi.spyOn(venue.clock, "now");
+    onTestFinished(() => clock.mockRestore());
+    clock.mockReturnValue({ ...reading, instant: new Date(reading.instant.getTime() + 120_000) });
+    const first = await give(
+      saleId,
+      await pressBody(saleId, {
+        correctiveDelivery: { medium: "print", printerId: receiptPrinterId() },
+      }),
+    );
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    clock.mockReturnValue(reading);
+    const second = await give(
+      saleId,
+      await pressBody(saleId, {
+        correctiveDelivery: { medium: "print", printerId: officeId },
+      }),
+    );
+    expect(second.status, JSON.stringify(second.json)).toBe(200);
+    const issuedAt = async (answer: { json: Record<string, unknown> }) =>
+      (
+        await venue.db
+          .select({ issuedAt: sales.issuedAt })
+          .from(sales)
+          .where(eq(sales.id, await filedR1(answer)))
+      )[0]!.issuedAt;
+    expect((await issuedAt(second)) < (await issuedAt(first))).toBe(true);
+    const shown = await preview(saleId, ask("goodwill", "10.00"));
+    expect((shown.json.corrective as { default: unknown }).default).toEqual({
+      medium: "a4",
+      printerId: officeId,
+      printerName: "Office",
+    });
+  });
+
+  it.each([
+    {
+      till: "that A4 printer when it is this till's own",
+      ownA4: true,
+      offered: true,
+      shown: () => ({ medium: "a4", printerId: officeId, printerName: "Office" }),
+    },
+    {
+      till: "that A4 printer when this till is offered it but has no A4 printer of its own",
+      ownA4: false,
+      offered: true,
+      shown: () => ({ medium: "a4", printerId: officeId, printerName: "Office" }),
+    },
+    {
+      till: "this till's receipt printer when it is no longer offered that A4 printer and has none of its own",
+      ownA4: false,
+      offered: false,
+      shown: () => ({
+        medium: "receipt",
+        printerId: receiptPrinterId(),
+        printerName: printerName(receiptPrinterId()),
+      }),
+    },
+  ])(
+    "shows $till when the first corrective went on A4 and the original was emailed",
+    async ({ ownA4, offered, shown }) => {
+      if (ownA4) await useOwnA4();
+      const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+      await firstCorrective(saleId, { medium: "print", printerId: officeId });
+      if (!offered) await officeOffTheList();
+      const previewed = await preview(saleId, ask("goodwill", "10.00"));
+      expect(previewed.status, JSON.stringify(previewed.json)).toBe(200);
+      expect((previewed.json.corrective as { default: unknown }).default).toEqual(shown());
+    },
+  );
+});
+
+/** Gives the second till (`till`: the first) a receipt printer of its own until the test ends;
+ * its id. */
+async function secondTillOwnReceiptPrinter(till = venue.device2Id) {
+  const shared = receiptPrinterId();
+  const own = await inTx(venue, (tx) =>
+    createPrinter(tx, {
+      name: "Terrace receipt",
+      transport: "cloud_poll",
+      pollId: `poll-${randomUUID()}`,
+    }),
+  );
+  await venue.db.update(devices).set({ receiptPrinterId: own.id }).where(eq(devices.id, till));
+  onTestFinished(async () => {
+    await venue.db.update(devices).set({ receiptPrinterId: shared }).where(eq(devices.id, till));
+    await venue.db.update(printers).set({ active: false }).where(eq(printers.id, own.id));
+  });
+  return own.id;
+}
+
+/** Whether the delivery row of the print job `jobId` marks its printer as one staff chose. */
+const chosenMark = async (jobId: string) =>
+  (
+    await venue.db
+      .select({ printerChosen: invoiceDeliveries.printerChosen })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.printJobId, jobId))
+  )[0]!.printerChosen;
+
+describe("a previous way on a receipt printer suggests that printer while this till is offered it, else this till's own", () => {
+  it.each([
+    {
+      shown:
+        "the receipt printer the first corrective went on, though it has its own, while it is offered it",
+      offered: true,
+      expected: (_own: string, shared: string) => ({
+        medium: "receipt",
+        printerId: shared,
+        printerName: printerName(shared),
+      }),
+    },
+    {
+      shown:
+        "its own receipt printer once it is no longer offered the one the first corrective went on",
+      offered: false,
+      expected: (own: string) => ({
+        medium: "receipt",
+        printerId: own,
+        printerName: "Terrace receipt",
+      }),
+    },
+  ])("shows the second till $shown", async ({ offered, expected }) => {
+    const own = await secondTillOwnReceiptPrinter();
+    const shared = receiptPrinterId();
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const first = await give(
+      saleId,
+      await pressBody(saleId, {
+        correctiveDelivery: { medium: "print", printerId: shared },
+      }),
+    );
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    if (!offered) await receiptOffTheList();
+    const secondTill = await inTx(venue, (tx) => fixture.adminTillCookie(tx, venue, true));
+    const shown = await send(
+      mailApp,
+      secondTill,
+      "POST",
+      `/api/transactions/${saleId}/give-back/preview`,
+      ask("goodwill", "10.00"),
+    );
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    const corrective = shown.json.corrective as {
+      default: unknown;
+      printers: { id: string }[];
+    };
+    expect(corrective.printers.some((printer) => printer.id === shared)).toBe(offered);
+    expect(corrective.default).toEqual(expected(own, shared));
+  });
+
+  it.each([
+    { kept: "kept by hand", earlier: false, claim: {} },
+    {
+      kept: "kept by hand, claimed as its own",
+      earlier: false,
+      claim: { ownReceiptPrinter: true },
+    },
+    { kept: "kept as the window showed it", earlier: true, claim: {} },
+  ])(
+    "refuses Find a bill's retry of a receipt print on another till's receipt printer, $kept, once this till is no longer offered it",
+    async ({ earlier, claim }) => {
+      await secondTillOwnReceiptPrinter();
+      const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+      const secondTill = await inTx(venue, (tx) => fixture.adminTillCookie(tx, venue, true));
+      const shared = receiptPrinterId();
+      if (earlier) {
+        const first = await give(
+          saleId,
+          await pressBody(saleId, { correctiveDelivery: { medium: "print", printerId: shared } }),
+        );
+        expect(first.status, JSON.stringify(first.json)).toBe(200);
+      }
+      const body = await fixture.giveBackBody(
+        venue,
+        secondTill,
+        saleId,
+        ask("goodwill", "10.00"),
+        reasonId,
+        mailApp,
+      );
+      const answer = await send(
+        mailApp,
+        secondTill,
+        "POST",
+        `/api/transactions/${saleId}/give-back`,
+        earlier
+          ? body
+          : {
+              ...body,
+              correctiveDelivery: { medium: "print", printerId: shared, byDefault: true, ...claim },
+            },
+      );
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      const r1 = await filedR1(answer);
+      const [job] = await venue.db
+        .select({ id: printJobs.id, printerId: printJobs.printerId })
+        .from(printJobs)
+        .where(eq(printJobs.saleId, r1));
+      expect(job!.printerId).toBe(shared);
+      expect(await storedChoiceOf(saleId)).not.toContainEqual(
+        expect.objectContaining({ ownReceiptPrinter: true }),
+      );
+      expect(await chosenMark(job!.id)).toBe(true);
+      await venue.db
+        .update(printJobs)
+        .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
+        .where(eq(printJobs.id, job!.id));
+      await venue.db
+        .update(invoiceDeliveries)
+        .set({
+          status: "failed",
+          failureCode: "transport_failed",
+          reportedAt: new Date().toISOString(),
+        })
+        .where(eq(invoiceDeliveries.printJobId, job!.id));
+      await receiptOffTheList();
+      const retried = await send(
+        mailApp,
+        secondTill,
+        "POST",
+        `/api/transactions/${r1}/receipt-print/retry`,
+        {},
+      );
+      expect(retried).toMatchObject({
+        status: 409,
+        json: { code: "invoice_delivery.printer_invalid" },
+      });
+      expect(await jobsOf(r1)).toHaveLength(1);
+    },
+  );
 });
 
 describe("a give-back sends the corrective full invoice the way staff chose", () => {
@@ -323,6 +894,48 @@ describe("a give-back sends the corrective full invoice the way staff chose", ()
     const resent = (again.json as { parts: { corrective?: Record<string, unknown> }[] }).parts[0]!;
     expect(resent.corrective?.printedOnReceiptNotA4).toBe(false);
     expect(await jobsOf(r1)).toHaveLength(1);
+  });
+
+  it("lays it out for the paper of the receipt printer staff chose", async () => {
+    const narrow = await inTx(venue, (tx) =>
+      createPrinter(tx, {
+        name: "Narrow receipt",
+        transport: "cloud_poll",
+        pollId: `poll-${randomUUID()}`,
+      }),
+    );
+    await venue.db.update(printers).set({ paperWidth: "58mm" }).where(eq(printers.id, narrow.id));
+    const [device] = await venue.db
+      .select({ profileId: devices.deviceProfileId })
+      .from(devices)
+      .where(eq(devices.id, venue.deviceId));
+    await inTx(venue, (tx) =>
+      setPrinterListsForTest(tx, device!.profileId, {
+        invoice: { ids: [officeId, receiptPrinterId(), narrow.id], defaultId: null },
+      }),
+    );
+    onTestFinished(async () => {
+      await inTx(venue, (tx) =>
+        setPrinterListsForTest(tx, device!.profileId, {
+          invoice: { ids: [officeId, receiptPrinterId()], defaultId: null },
+        }),
+      );
+      await inTx(venue, (tx) => deletePrinter(tx, narrow.id));
+    });
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const body = await pressBody(saleId, {
+      correctiveDelivery: { medium: "print", printerId: narrow.id },
+    });
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const r1 = await filedR1(answer);
+    const [job] = await venue.db
+      .select({ printerId: printJobs.printerId, payload: printJobs.payload })
+      .from(printJobs)
+      .where(eq(printJobs.saleId, r1));
+    expect(job!.printerId).toBe(narrow.id);
+    const widest = Math.max(...printedLines(job!.payload).map((line) => line.trimEnd().length));
+    expect(widest).toBeLessThanOrEqual(columnsFor("58mm"));
   });
 
   it("lets Find a bill retry a failed chosen receipt print of the corrective only on the till's own invoice printer, as for any print request", async () => {
@@ -393,7 +1006,7 @@ describe("a give-back sends the corrective full invoice the way staff chose", ()
     ]);
   });
 
-  it("still says it did not fall back from A4 when the same press is sent again without the choice", async () => {
+  it("refuses the same press sent again without the choice, and still says it did not fall back from A4 when it is sent again with it", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     await delivered(saleId, { medium: "a4", pagePrinterId: officeId });
     await useOwnA4();
@@ -405,26 +1018,33 @@ describe("a give-back sends the corrective full invoice the way staff chose", ()
     const r1 = await filedR1(answer);
     const bare: Record<string, unknown> = { ...body };
     delete bare.correctiveDelivery;
-    const again = await give(saleId, bare);
+    const refused = await give(saleId, bare);
+    expect(refused.status, JSON.stringify(refused.json)).toBe(409);
+    expect(refused.json).toEqual(reusedCorrection(body));
+    const again = await give(saleId, body);
     expect(again.status, JSON.stringify(again.json)).toBe(200);
     const resent = (again.json as { parts: { corrective?: Record<string, unknown> }[] }).parts[0]!;
     expect(resent.corrective?.printedOnReceiptNotA4).toBe(false);
     expect(await jobsOf(r1)).toHaveLength(1);
   });
 
-  it("still says it fell back from A4 when the same press is sent again naming the receipt printer", async () => {
+  it("refuses the same press sent again naming the receipt printer, and still says it fell back from A4 when it is sent again as it was", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     await delivered(saleId, { medium: "a4", pagePrinterId: officeId });
+    await officeOffTheList();
     const body = await pressBody(saleId);
     const answer = await give(saleId, body);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const r1 = await filedR1(answer);
     const part = (answer.json as { parts: { corrective?: Record<string, unknown> }[] }).parts[0]!;
     expect(part.corrective?.printedOnReceiptNotA4).toBe(true);
-    const again = await give(saleId, {
+    const refused = await give(saleId, {
       ...body,
       correctiveDelivery: { medium: "print", printerId: receiptPrinterId() },
     });
+    expect(refused.status, JSON.stringify(refused.json)).toBe(409);
+    expect(refused.json).toEqual(reusedCorrection(body));
+    const again = await give(saleId, body);
     expect(again.status, JSON.stringify(again.json)).toBe(200);
     const resent = (again.json as { parts: { corrective?: Record<string, unknown> }[] }).parts[0]!;
     expect(resent.corrective?.printedOnReceiptNotA4).toBe(true);
@@ -462,6 +1082,453 @@ describe("a give-back sends the corrective full invoice the way staff chose", ()
     const r1 = await filedR1(answer);
     expect(await deliveriesOf(r1)).toEqual([
       { medium: "a4", recipient: null, printerId: officeId },
+    ]);
+  });
+});
+
+const storedChoiceOf = async (saleId: string) =>
+  (
+    await venue.db
+      .select({ delivery: invoiceCorrections.delivery })
+      .from(invoiceCorrections)
+      .where(eq(invoiceCorrections.originalSaleId, saleId))
+  ).map((row) => row.delivery);
+
+const correctionsOf = (saleId: string) =>
+  venue.db
+    .select({
+      state: invoiceCorrections.state,
+      correctiveSaleId: invoiceCorrections.correctiveSaleId,
+    })
+    .from(invoiceCorrections)
+    .where(eq(invoiceCorrections.originalSaleId, saleId));
+
+/** A hand-keyed card press choosing `chosen` (null: nothing) whose automatic filing is refused
+ * once, leaving its correction open; answers the press's body. */
+async function leftOpen(
+  saleId: string,
+  chosen: { medium: "print"; printerId: string } | { medium: "email"; recipient: string } | null = {
+    medium: "print",
+    printerId: officeId,
+  },
+) {
+  const way = fixture.tenderOf(venue, saleId, "card");
+  const body = await pressBody(saleId, {
+    way,
+    ...(chosen === null ? {} : { correctiveDelivery: chosen }),
+  });
+  const full = {
+    ...body,
+    manualConfirmed: true,
+    override: { personId: venue.adminId, pin: "1234" },
+  };
+  automaticFiling.refuseOnce = true;
+  onTestFinished(() => {
+    automaticFiling.refuseOnce = false;
+  });
+  const first = await give(saleId, full);
+  expect(first.status, JSON.stringify(first.json)).toBe(200);
+  expect(await correctionsOf(saleId)).toEqual([{ state: "open", correctiveSaleId: null }]);
+  return full;
+}
+
+/** Files the open correction on `saleId` with File now on the second till; its R1. */
+async function filedOnSecondTill(saleId: string) {
+  const [correction] = await venue.db
+    .select({ id: invoiceCorrections.id })
+    .from(invoiceCorrections)
+    .where(eq(invoiceCorrections.originalSaleId, saleId));
+  const otherTill = await inTx(venue, (tx) => fixture.adminTillCookie(tx, venue, true));
+  const read = await send(mailApp, otherTill, "GET", `/api/invoice-corrections/${correction!.id}`);
+  const filed = await send(
+    mailApp,
+    otherTill,
+    "POST",
+    `/api/invoice-corrections/${correction!.id}/file`,
+    { expectedSplit: (read.json as { fileNow: { vatBreakdown: unknown } }).fileNow.vatBreakdown },
+  );
+  expect(filed.status, JSON.stringify(filed.json)).toBe(200);
+  return (filed.json as { correctiveSaleId: string }).correctiveSaleId;
+}
+
+/** Takes the shared till profile's `print-receipt` away until the test ends; answers what gives
+ * it back sooner. */
+async function tillsMayNotPrint() {
+  const [profile] = await venue.db
+    .select({ id: deviceProfiles.id, capabilities: deviceProfiles.capabilities })
+    .from(deviceProfiles)
+    .innerJoin(devices, eq(devices.deviceProfileId, deviceProfiles.id))
+    .where(eq(devices.id, venue.device2Id));
+  const capabilities = profile!.capabilities as string[];
+  await venue.db
+    .update(deviceProfiles)
+    .set({ capabilities: capabilities.filter((action) => action !== "print-receipt") })
+    .where(eq(deviceProfiles.id, profile!.id));
+  const giveBack = async () => {
+    await venue.db
+      .update(deviceProfiles)
+      .set({ capabilities })
+      .where(eq(deviceProfiles.id, profile!.id));
+  };
+  onTestFinished(giveBack);
+  return giveBack;
+}
+
+/** Takes the first till's receipt printer off its profile's invoice list until the test ends. */
+async function receiptOffTheList() {
+  const [device] = await venue.db
+    .select({ profileId: devices.deviceProfileId })
+    .from(devices)
+    .where(eq(devices.id, venue.deviceId));
+  await inTx(venue, (tx) =>
+    setPrinterListsForTest(tx, device!.profileId, {
+      invoice: { ids: [officeId], defaultId: null },
+    }),
+  );
+  onTestFinished(async () => {
+    await inTx(venue, (tx) =>
+      setPrinterListsForTest(tx, device!.profileId, {
+        invoice: { ids: [officeId, receiptPrinterId()], defaultId: null },
+      }),
+    );
+  });
+}
+
+/** Takes Office off the till profile's invoice list until the test ends. */
+async function officeOffTheList() {
+  const [device] = await venue.db
+    .select({ profileId: devices.deviceProfileId })
+    .from(devices)
+    .where(eq(devices.id, venue.deviceId));
+  await inTx(venue, (tx) =>
+    setPrinterListsForTest(tx, device!.profileId, {
+      invoice: { ids: [receiptPrinterId()], defaultId: null },
+    }),
+  );
+  onTestFinished(async () => {
+    await inTx(venue, (tx) =>
+      setPrinterListsForTest(tx, device!.profileId, {
+        invoice: { ids: [officeId, receiptPrinterId()], defaultId: null },
+      }),
+    );
+  });
+}
+
+describe("the way staff chose is kept on the correction, and a corrective filed later goes that way", () => {
+  it("sends a late card answer's R1 the way staff chose, not the way the original went", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { reader: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    const way = fixture.tenderOf(venue, saleId, "card");
+    venue.card.scriptNextRefund({
+      made: "completed",
+      answer: { kind: "uncertain", reason: "network" },
+    });
+    const answer = await give(
+      saleId,
+      await pressBody(saleId, {
+        way,
+        correctiveDelivery: { medium: "print", printerId: officeId },
+      }),
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({ parts: [{ kind: "correction", state: "pending" }] });
+    expect(await storedChoiceOf(saleId)).toEqual([{ medium: "print", printerId: officeId }]);
+    await recoverTenderRefunds({
+      db: venue.db,
+      backend: venue.backend,
+      clock: venue.clock,
+      admission: testTradingAdmission(),
+      cfg: venue.cfg,
+      refundProviderFor: refundProvidersOf({ pool: venue.pool }),
+      invoiceEmailAvailable: () => Promise.resolve(true),
+    });
+    const r1 = await filedR1(answer);
+    expect(await deliveriesOf(r1)).toEqual([
+      { medium: "a4", recipient: null, printerId: officeId },
+    ]);
+  });
+
+  it("sends the R1 the way staff chose when another till files the correction the press left open", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
+    await leftOpen(saleId, { medium: "email", recipient: "ana@example.com" });
+    const r1 = await filedOnSecondTill(saleId);
+    expect(await deliveriesOf(r1)).toEqual([
+      { medium: "email", recipient: "ana@example.com", printerId: null },
+    ]);
+    expect(await jobsOf(r1)).toEqual([]);
+  });
+
+  it("emails the R1 to the address staff chose when a till that may not print files it", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await leftOpen(saleId, { medium: "email", recipient: "ana@example.com" });
+    await tillsMayNotPrint();
+    const r1 = await filedOnSecondTill(saleId);
+    expect(await deliveriesOf(r1)).toEqual([
+      { medium: "email", recipient: "ana@example.com", printerId: null },
+    ]);
+  });
+
+  it("prints the R1 on the printer staff chose when a till not offered it files it", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
+    await leftOpen(saleId, { medium: "print", printerId: officeId });
+    await officeOffTheList();
+    const r1 = await filedOnSecondTill(saleId);
+    expect(await deliveriesOf(r1)).toEqual([
+      { medium: "a4", recipient: null, printerId: officeId },
+    ]);
+  });
+
+  it("prints a reader's R1 on the printer staff chose though it left this till's list after the press", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { reader: "37.00" });
+    const way = fixture.tenderOf(venue, saleId, "card");
+    const body = await pressBody(saleId, {
+      way,
+      correctiveDelivery: { medium: "print", printerId: officeId },
+    });
+    automaticFiling.before = officeOffTheList;
+    onTestFinished(() => {
+      automaticFiling.before = null;
+    });
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(automaticFiling.before).toBeNull();
+    const r1 = await filedR1(answer);
+    expect(await deliveriesOf(r1)).toEqual([
+      { medium: "a4", recipient: null, printerId: officeId },
+    ]);
+  });
+
+  it("keeps the way the window showed when staff chose none, and answers the same press sent again", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const body = await pressBody(saleId);
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const shown = {
+      medium: "print",
+      printerId: receiptPrinterId(),
+      byDefault: true,
+      ownReceiptPrinter: true,
+    };
+    expect(await storedChoiceOf(saleId)).toEqual([shown]);
+    const r1 = await filedR1(answer);
+    const before = await deliveriesOf(r1);
+    const again = await give(saleId, body);
+    expect(again.status, JSON.stringify(again.json)).toBe(200);
+    expect(await storedChoiceOf(saleId)).toEqual([shown]);
+    expect(await deliveriesOf(r1)).toEqual(before);
+    expect(await jobsOf(r1)).toHaveLength(1);
+  });
+
+  it("refuses a resend naming the way the window showed when the press chose none, writing nothing", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const body = await pressBody(saleId);
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const r1 = await filedR1(answer);
+    const before = { written: await writtenOn(saleId), deliveries: await deliveriesOf(r1) };
+    const refused = await give(saleId, {
+      ...body,
+      correctiveDelivery: { medium: "print", printerId: receiptPrinterId() },
+    });
+    expect(refused.status, JSON.stringify(refused.json)).toBe(409);
+    expect(refused.json).toEqual(reusedCorrection(body));
+    expect({ written: await writtenOn(saleId), deliveries: await deliveriesOf(r1) }).toEqual(
+      before,
+    );
+    expect(await jobsOf(r1)).toHaveLength(1);
+  });
+
+  it("prints the R1 on the receipt printer the pressing till showed when nobody chose and another till files it", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
+    await leftOpen(saleId, null);
+    const pressed = receiptPrinterId();
+    expect(await storedChoiceOf(saleId)).toEqual([
+      { medium: "print", printerId: pressed, byDefault: true, ownReceiptPrinter: true },
+    ]);
+    const own = await inTx(venue, (tx) =>
+      createPrinter(tx, {
+        name: "Second till receipt",
+        transport: "cloud_poll",
+        pollId: `poll-${randomUUID()}`,
+      }),
+    );
+    const [second] = await venue.db
+      .select({ receipt: devices.receiptPrinterId })
+      .from(devices)
+      .where(eq(devices.id, venue.device2Id));
+    await venue.db
+      .update(devices)
+      .set({ receiptPrinterId: own.id })
+      .where(eq(devices.id, venue.device2Id));
+    onTestFinished(async () => {
+      await venue.db
+        .update(devices)
+        .set({ receiptPrinterId: second!.receipt })
+        .where(eq(devices.id, venue.device2Id));
+    });
+    const r1 = await filedOnSecondTill(saleId);
+    expect(await jobsOf(r1)).toEqual([{ printerId: pressed, kind: "document" }]);
+  });
+
+  it("still says it printed on the receipt printer, not A4, when nobody chose, the original went on A4 and the till has no A4", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
+    await delivered(saleId, { medium: "a4", pagePrinterId: officeId });
+    await officeOffTheList();
+    const resend = await give(saleId, await leftOpen(saleId, null));
+    expect(resend.status, JSON.stringify(resend.json)).toBe(200);
+    expect(await storedChoiceOf(saleId)).toEqual([
+      {
+        medium: "print",
+        printerId: receiptPrinterId(),
+        byDefault: true,
+        ownReceiptPrinter: true,
+        previousWayA4: true,
+      },
+    ]);
+    const part = (resend.json as { parts: { corrective?: Record<string, unknown> }[] }).parts[0]!;
+    expect(part.corrective?.printedOnReceiptNotA4).toBe(true);
+  });
+
+  it("answers a resend carrying the same choice, its fields in another order, sending nothing more", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const body = await pressBody(saleId, {
+      correctiveDelivery: { medium: "print", printerId: officeId },
+    });
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const r1 = await filedR1(answer);
+    const again = await give(saleId, {
+      ...body,
+      correctiveDelivery: { printerId: officeId.toUpperCase(), medium: "print" },
+    });
+    expect(again.status, JSON.stringify(again.json)).toBe(200);
+    expect(await deliveriesOf(r1)).toEqual([
+      { medium: "a4", recipient: null, printerId: officeId },
+    ]);
+  });
+
+  const choiceNamed = (name: "office" | "email" | "email2" | "none") =>
+    name === "office"
+      ? { medium: "print" as const, printerId: officeId }
+      : name === "email" || name === "email2"
+        ? {
+            medium: "email" as const,
+            recipient: name === "email" ? "ana@example.com" : "bea@example.com",
+          }
+        : undefined;
+
+  it.each([
+    ["another choice", "office", "email"],
+    ["no choice", "office", "none"],
+    ["a choice where none was made", "none", "office"],
+    ["another address", "email", "email2"],
+  ] as const)(
+    "refuses a resend carrying %s as a reused submission, keeping the stored choice",
+    async (_, first, resent) => {
+      const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+      const firstChoice = choiceNamed(first);
+      const body: Record<string, unknown> = await pressBody(
+        saleId,
+        firstChoice === undefined ? {} : { correctiveDelivery: firstChoice },
+      );
+      const answer = await give(saleId, body);
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      const r1 = await filedR1(answer);
+      const before = await deliveriesOf(r1);
+      const again: Record<string, unknown> = { ...body, correctiveDelivery: choiceNamed(resent) };
+      if (again.correctiveDelivery === undefined) delete again.correctiveDelivery;
+      const refused = await give(saleId, again);
+      expect(refused.status, JSON.stringify(refused.json)).toBe(409);
+      expect(refused.json).toEqual(reusedCorrection(body));
+      expect(await storedChoiceOf(saleId)).toEqual([
+        firstChoice ?? {
+          medium: "print",
+          printerId: receiptPrinterId(),
+          byDefault: true,
+          ownReceiptPrinter: true,
+        },
+      ]);
+      expect(await deliveriesOf(r1)).toEqual(before);
+    },
+  );
+});
+
+describe("Find a bill retries a failed print of a corrective that went the way the window showed, staff choosing none", () => {
+  it.each([
+    {
+      where: "on the till that pressed, whose invoice printer is the A4 one",
+      filed: async () => {
+        await useOwnA4();
+        const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+        const answer = await give(saleId, await pressBody(saleId));
+        expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+        return { r1: await filedR1(answer), viewer: adminCookie };
+      },
+    },
+    {
+      where: "on the till that pressed, which has no invoice printer",
+      filed: async () => {
+        const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+        const answer = await give(saleId, await pressBody(saleId));
+        expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+        return { r1: await filedR1(answer), viewer: adminCookie };
+      },
+    },
+    {
+      where: "on another till that filed it with File now",
+      filed: async () => {
+        const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
+        await leftOpen(saleId, null);
+        const r1 = await filedOnSecondTill(saleId);
+        return { r1, viewer: await inTx(venue, (tx) => fixture.adminTillCookie(tx, venue, true)) };
+      },
+    },
+    {
+      where:
+        "on another till that filed it with File now after the pressing till's receipt printer changed",
+      filed: async () => {
+        const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
+        await leftOpen(saleId, null);
+        await secondTillOwnReceiptPrinter(venue.deviceId);
+        const r1 = await filedOnSecondTill(saleId);
+        return { r1, viewer: await inTx(venue, (tx) => fixture.adminTillCookie(tx, venue, true)) };
+      },
+    },
+  ])("sends it again on the same receipt printer $where", async ({ filed }) => {
+    const pressed = receiptPrinterId();
+    const { r1, viewer } = await filed();
+    const [job] = await venue.db
+      .select({ id: printJobs.id })
+      .from(printJobs)
+      .where(eq(printJobs.saleId, r1));
+    expect(await chosenMark(job!.id)).toBe(false);
+    await venue.db
+      .update(printJobs)
+      .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
+      .where(eq(printJobs.id, job!.id));
+    await venue.db
+      .update(invoiceDeliveries)
+      .set({
+        status: "failed",
+        failureCode: "transport_failed",
+        reportedAt: new Date().toISOString(),
+      })
+      .where(eq(invoiceDeliveries.printJobId, job!.id));
+    const findABill = (method: string, path: string, body?: unknown) =>
+      send(mailApp, viewer, method, `/api/transactions/${r1}${path}`, body);
+
+    const status = (await findABill("GET", "/receipt-print")).json;
+    expect(status).toMatchObject({ status: "failed", jobId: job!.id, canRetry: true });
+    expect(status).not.toHaveProperty("printerWithdrawn");
+    expect((await findABill("GET", "/deliveries")).json).toMatchObject({
+      actions: { retryOriginal: { medium: "receipt" } },
+    });
+    const retried = await findABill("POST", "/receipt-print/retry", {});
+    expect(retried.status, JSON.stringify(retried.json)).toBe(200);
+    expect(await jobsOf(r1)).toEqual([
+      { printerId: pressed, kind: "document" },
+      { printerId: pressed, kind: "document" },
     ]);
   });
 });
@@ -532,21 +1599,317 @@ describe("a give-back refuses a corrective way that is no longer there, before a
     });
     expect(await writtenOn(saleId)).toEqual(NOTHING);
   });
+
+  it("refuses a way on a resend of a press that filed a corrective simplified invoice, writing nothing more", async () => {
+    const billId = await tabWith(venue, "Steak");
+    await fixture.payPart(venue, billId, { cash: "25.00" });
+    const saleId = await fixture.saleOf(venue, billId);
+    const body = await pressBody(saleId);
+    expect((await give(saleId, body)).status).toBe(200);
+    const before = await writtenOn(saleId);
+    const answer = await give(saleId, {
+      ...body,
+      correctiveDelivery: { medium: "print", printerId: officeId },
+    });
+    expect(answer.status).toBe(409);
+    expect(answer.json).toEqual(reusedCorrection(body));
+    expect(await writtenOn(saleId)).toEqual(before);
+  });
+
+  it("refuses a way on a resend of a press that gives back only an extra, writing nothing more", async () => {
+    const billId = await tabWith(venue, "Steak", "House salad");
+    await fixture.chooseFullInvoice(venue, billId);
+    await fixture.payPart(
+      venue,
+      billId,
+      { cash: "37.00" },
+      { tendered: "39.00", addedTip: "2.00", tip: "2.00" },
+    );
+    const saleId = await fixture.saleOf(venue, billId);
+    const body = await fixture.giveBackBody(
+      venue,
+      adminCookie,
+      saleId,
+      ask("extra", "2.00"),
+      reasonId,
+      mailApp,
+    );
+    expect((await give(saleId, body)).status).toBe(200);
+    const before = await writtenOn(saleId);
+    const answer = await give(saleId, {
+      ...body,
+      correctiveDelivery: { medium: "print", printerId: officeId },
+    });
+    expect(answer.status).toBe(400);
+    expect(answer.json).toEqual({
+      code: "management.request_invalid",
+      params: { field: "correctiveDelivery" },
+    });
+    expect(await writtenOn(saleId)).toEqual(before);
+  });
 });
 
-describe("a way chosen at the press that is gone when a reader's refund is filed sends nothing, keeping the money and the filing", () => {
+describe("a press keeping the way the window showed is refused before anything is written once that way cannot be used here, or with a kept mark that is not true", () => {
+  const ORIGINAL = "accounts@harbour.example";
+
+  it("refuses the shown email once this box can no longer send it, though the press names it", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: ORIGINAL });
+    const shown = await preview(saleId, ask("goodwill", "10.00"));
+    expect((shown.json.corrective as { default: unknown }).default).toEqual({
+      medium: "email",
+      recipient: ORIGINAL,
+    });
+    const body = await pressBody(saleId, {
+      correctiveDelivery: { medium: "email", recipient: ORIGINAL, byDefault: true },
+    });
+    const answer = await give(saleId, body, venue.app);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(409);
+    expect(answer.json).toEqual({
+      code: "invoice_delivery.email_unavailable",
+      params: { field: "correctiveDelivery.recipient" },
+    });
+    expect(await writtenOn(saleId)).toEqual(NOTHING);
+  });
+
+  it("refuses the shown receipt printer once it is switched off", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const receipt = receiptPrinterId();
+    const body = await pressBody(saleId, {
+      correctiveDelivery: { medium: "print", printerId: receipt, byDefault: true },
+    });
+    await venue.db.update(printers).set({ active: false }).where(eq(printers.id, receipt));
+    onTestFinished(async () => {
+      await venue.db.update(printers).set({ active: true }).where(eq(printers.id, receipt));
+    });
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(409);
+    expect(answer.json).toEqual({
+      code: "invoice_delivery.printer_invalid",
+      params: { field: "correctiveDelivery.printerId" },
+    });
+    expect(await writtenOn(saleId)).toEqual(NOTHING);
+  });
+
+  it("refuses the shown email on a till that may not print receipts, as it refuses a chosen email there", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: ORIGINAL });
+    const body = await pressBody(saleId);
+    await tillsMayNotPrint();
+    const answer = await give(saleId, {
+      ...body,
+      correctiveDelivery: { medium: "email", recipient: ORIGINAL, byDefault: true },
+    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(409);
+    expect(answer.json).toEqual({
+      code: "invoice_delivery.email_unavailable",
+      params: { field: "correctiveDelivery.recipient" },
+    });
+    expect(await writtenOn(saleId)).toEqual(NOTHING);
+  });
+
+  it.each([false, "yes", null])("refuses a kept mark of %s under its field", async (byDefault) => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const body = await pressBody(saleId);
+    const answer = await give(saleId, {
+      ...body,
+      correctiveDelivery: { medium: "print", printerId: receiptPrinterId(), byDefault },
+    });
+    expect(answer.status).toBe(400);
+    expect(answer.json).toEqual({
+      code: "management.request_invalid",
+      params: { field: "correctiveDelivery.byDefault" },
+    });
+    expect(await writtenOn(saleId)).toEqual(NOTHING);
+  });
+});
+
+describe("a press keeping a way stores and sends it while this till is offered that way or the window would still show it", () => {
+  const ORIGINAL = "accounts@harbour.example";
+
+  it("emails it to the shown address, stores it as kept, and answers the same press sent again", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: ORIGINAL });
+    const kept = { medium: "email" as const, recipient: ORIGINAL, byDefault: true as const };
+    const body = await pressBody(saleId, { correctiveDelivery: kept });
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await storedChoiceOf(saleId)).toEqual([kept]);
+    const r1 = await filedR1(answer);
+    expect(await deliveriesOf(r1)).toEqual([
+      { medium: "email", recipient: ORIGINAL, printerId: null },
+    ]);
+    const before = await writtenOn(saleId);
+    const again = await give(saleId, body);
+    expect(again.status, JSON.stringify(again.json)).toBe(200);
+    expect(await writtenOn(saleId)).toEqual(before);
+    expect(await storedChoiceOf(saleId)).toEqual([kept]);
+    expect(await deliveriesOf(r1)).toEqual([
+      { medium: "email", recipient: ORIGINAL, printerId: null },
+    ]);
+    expect(await mailUntilEnded(await onlyDeliveryOf(r1), "sent")).toBe("sent");
+  });
+
+  it("prints it on the shown receipt printer, as kept, not as a printer staff chose", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const kept = {
+      medium: "print" as const,
+      printerId: receiptPrinterId(),
+      byDefault: true as const,
+    };
+    const answer = await give(saleId, await pressBody(saleId, { correctiveDelivery: kept }));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await storedChoiceOf(saleId)).toEqual([{ ...kept, ownReceiptPrinter: true }]);
+    const r1 = await filedR1(answer);
+    expect(await jobsOf(r1)).toEqual([{ printerId: receiptPrinterId(), kind: "document" }]);
+  });
+
+  it.each([
+    ["the same way chosen", { byDefault: undefined }],
+    ["another address kept", { recipient: "ana@example.com" }],
+  ] as const)(
+    "refuses a resend carrying %s as a reused submission, keeping the stored way",
+    async (_, change) => {
+      const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+      await delivered(saleId, { medium: "email", recipient: ORIGINAL });
+      const kept = { medium: "email" as const, recipient: ORIGINAL, byDefault: true as const };
+      const body: Record<string, unknown> = await pressBody(saleId, { correctiveDelivery: kept });
+      const answer = await give(saleId, body);
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      const r1 = await filedR1(answer);
+      const before = await deliveriesOf(r1);
+      const refused = await give(saleId, {
+        ...body,
+        correctiveDelivery: JSON.parse(JSON.stringify({ ...kept, ...change })) as unknown,
+      });
+      expect(refused.status, JSON.stringify(refused.json)).toBe(409);
+      expect(refused.json).toEqual(reusedCorrection(body));
+      expect(await storedChoiceOf(saleId)).toEqual([kept]);
+      expect(await deliveriesOf(r1)).toEqual(before);
+      expect(await mailUntilEnded(await onlyDeliveryOf(r1), "sent")).toBe("sent");
+    },
+  );
+
+  it("prints it on an offered printer marked as kept though the window would now show another", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const kept = { medium: "print" as const, printerId: officeId, byDefault: true as const };
+    const answer = await give(saleId, await pressBody(saleId, { correctiveDelivery: kept }));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await storedChoiceOf(saleId)).toEqual([kept]);
+    expect(await deliveriesOf(await filedR1(answer))).toEqual([
+      { medium: "a4", recipient: null, printerId: officeId },
+    ]);
+  });
+
+  it("emails it to an address marked as kept though the window would now show another", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: ORIGINAL });
+    const kept = {
+      medium: "email" as const,
+      recipient: "ana@example.com",
+      byDefault: true as const,
+    };
+    const answer = await give(saleId, await pressBody(saleId, { correctiveDelivery: kept }));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await storedChoiceOf(saleId)).toEqual([kept]);
+    expect(await deliveriesOf(await filedR1(answer))).toEqual([
+      { medium: "email", recipient: "ana@example.com", printerId: null },
+    ]);
+  });
+
+  it("prints it on the shown receipt printer when the window could not read email and the press can", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: ORIGINAL });
+    const brokenMail = venue.appWith({
+      invoiceEmailAvailable: () => Promise.reject(new Error("email settings unreadable")),
+    });
+    const shown = await preview(saleId, ask("goodwill", "10.00"), brokenMail);
+    expect((shown.json.corrective as { default: unknown }).default).toMatchObject({
+      medium: "receipt",
+      printerId: receiptPrinterId(),
+    });
+    const kept = {
+      medium: "print" as const,
+      printerId: receiptPrinterId(),
+      byDefault: true as const,
+    };
+    const answer = await give(saleId, await pressBody(saleId, { correctiveDelivery: kept }));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await storedChoiceOf(saleId)).toEqual([{ ...kept, ownReceiptPrinter: true }]);
+    expect(await jobsOf(await filedR1(answer))).toEqual([
+      { printerId: receiptPrinterId(), kind: "document" },
+    ]);
+  });
+
+  it("prints it on the shown receipt printer though this till's invoice list leaves it out", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await receiptOffTheList();
+    const kept = {
+      medium: "print" as const,
+      printerId: receiptPrinterId(),
+      byDefault: true as const,
+    };
+    const answer = await give(saleId, await pressBody(saleId, { correctiveDelivery: kept }));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await jobsOf(await filedR1(answer))).toEqual([
+      { printerId: receiptPrinterId(), kind: "document" },
+    ]);
+  });
+
+  it("refuses a resend keeping the shown way when the press chose that way, as a reused submission", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const chosen = { medium: "print" as const, printerId: receiptPrinterId() };
+    const body = await pressBody(saleId, { correctiveDelivery: chosen });
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const refused = await give(saleId, {
+      ...body,
+      correctiveDelivery: { ...chosen, byDefault: true },
+    });
+    expect(refused.status, JSON.stringify(refused.json)).toBe(409);
+    expect(refused.json).toEqual(reusedCorrection(body));
+    expect(await storedChoiceOf(saleId)).toEqual([chosen]);
+  });
+});
+
+/** The dashboard's undelivered-invoice alert for `saleId`, sending staff to Find a bill. */
+async function undeliveredAlert(saleId: string) {
+  const now = new Date();
+  const alerts = await inTx(venue, (tx) =>
+    invoiceDeliveryAlertSource({
+      testPages: createPageTestPages(() => now.getTime()),
+    }).read({ tx, now }),
+  );
+  return alerts.find((one) => one.key === `invoice_delivery.undelivered:${saleId}`);
+}
+
+const FAILED_ALERT = {
+  code: "invoice_delivery.failed",
+  params: { invoice: expect.stringMatching(/\S/), corrective: true },
+  severity: "error",
+  since: expect.any(String),
+};
+
+describe("a way chosen at the press that is gone when a reader's refund is filed sends nothing and says so, keeping the money and the filing", () => {
   /** Gives back on a reader-paid full invoice choosing `chosen`, running `meanwhile` after the
    * reader refunded and before the R1 is filed; checks the send was refused with the press check's
-   * `code`, and answers the filed R1. */
+   * `code`, and answers the filed R1 and the answer's corrective part. `original` runs on the
+   * invoice before the press. */
   async function readerPress(
-    chosen: object,
+    chosen: object | undefined,
     code: string,
     meanwhile: () => Promise<void>,
     app: Hono = mailApp,
+    original: (saleId: string) => Promise<void> = () => Promise.resolve(),
   ) {
     const { saleId } = await fixture.fullInvoice(venue, { reader: "37.00" });
+    await original(saleId);
     const way = fixture.tenderOf(venue, saleId, "card");
-    const body = await pressBody(saleId, { way, correctiveDelivery: chosen as never }, app);
+    const body = await pressBody(
+      saleId,
+      { way, ...(chosen === undefined ? {} : { correctiveDelivery: chosen as never }) },
+      app,
+    );
     automaticFiling.before = meanwhile;
     onTestFinished(() => {
       automaticFiling.before = null;
@@ -568,39 +1931,152 @@ describe("a way chosen at the press that is gone when a reader's refund is filed
         .from(refunds)
         .where(eq(refunds.saleId, saleId)),
     ).toEqual([{ state: "completed" }]);
-    return r1;
+    const part = (answer.json as { parts: { corrective?: Record<string, unknown> }[] }).parts[0]!;
+    return { r1, corrective: part.corrective };
   }
 
-  it("sends nothing to a printer taken off this till's list meanwhile, though it is still on", async () => {
+  it("sends nothing to a receipt printer deleted meanwhile", async () => {
+    const spare = await inTx(venue, (tx) =>
+      createPrinter(tx, {
+        name: "Spare receipt",
+        transport: "cloud_poll",
+        pollId: `poll-${randomUUID()}`,
+      }),
+    );
     const [device] = await venue.db
       .select({ profileId: devices.deviceProfileId })
       .from(devices)
       .where(eq(devices.id, venue.deviceId));
-    const r1 = await readerPress(
-      { medium: "print", printerId: officeId },
+    await inTx(venue, (tx) =>
+      setPrinterListsForTest(tx, device!.profileId, {
+        invoice: { ids: [officeId, receiptPrinterId(), spare.id], defaultId: null },
+      }),
+    );
+    onTestFinished(async () => {
+      await inTx(venue, (tx) =>
+        setPrinterListsForTest(tx, device!.profileId, {
+          invoice: { ids: [officeId, receiptPrinterId()], defaultId: null },
+        }),
+      );
+    });
+    const { r1 } = await readerPress(
+      { medium: "print", printerId: spare.id },
       "invoice_delivery.printer_invalid",
       async () => {
-        await inTx(venue, (tx) =>
-          setPrinterListsForTest(tx, device!.profileId, {
-            invoice: { ids: [receiptPrinterId()], defaultId: null },
-          }),
-        );
-        onTestFinished(async () => {
-          await inTx(venue, (tx) =>
-            setPrinterListsForTest(tx, device!.profileId, {
-              invoice: { ids: [officeId, receiptPrinterId()], defaultId: null },
-            }),
-          );
-        });
+        await inTx(venue, (tx) => deletePrinter(tx, spare.id));
       },
     );
-    expect(await deliveriesOf(r1)).toEqual([]);
+    expect(await failedOf(r1)).toEqual([
+      { medium: "receipt", recipient: null, printerId: null, failureCode: "printer_disabled" },
+    ]);
     expect(await jobsOf(r1)).toEqual([]);
+    expect(await undeliveredAlert(r1)).toMatchObject(FAILED_ALERT);
   });
 
-  it("sends nothing to a receipt printer switched off meanwhile", async () => {
+  it.each([
+    {
+      kind: "receipt",
+      printer: receiptPrinterId,
+      failed: () => ({ medium: "receipt", printerId: null }),
+    },
+    {
+      kind: "A4",
+      printer: () => officeId,
+      failed: () => ({ medium: "a4", printerId: officeId }),
+    },
+  ])(
+    "records the $kind printer staff chose, switched off meanwhile, as not printed, sending nothing",
+    async ({ printer, failed }) => {
+      const chosen = printer();
+      const { r1 } = await readerPress(
+        { medium: "print", printerId: chosen },
+        "invoice_delivery.printer_invalid",
+        async () => {
+          await venue.db.update(printers).set({ active: false }).where(eq(printers.id, chosen));
+          onTestFinished(async () => {
+            await venue.db.update(printers).set({ active: true }).where(eq(printers.id, chosen));
+          });
+        },
+      );
+      expect(await failedOf(r1)).toEqual([
+        { ...failed(), recipient: null, failureCode: "printer_disabled" },
+      ]);
+      expect(await jobsOf(r1)).toEqual([]);
+      expect(await undeliveredAlert(r1)).toMatchObject(FAILED_ALERT);
+    },
+  );
+
+  it("sends nothing when nobody chose, the window showed email and this box stopped being able to send it meanwhile", async () => {
+    let mailUp = true;
+    const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(mailUp) });
+    const { r1 } = await readerPress(
+      undefined,
+      "invoice_delivery.email_unavailable",
+      () => {
+        mailUp = false;
+        return Promise.resolve();
+      },
+      app,
+      (saleId) => delivered(saleId, { medium: "email", recipient: "accounts@harbour.example" }),
+    );
+    expect(await failedOf(r1)).toEqual([
+      {
+        medium: "email",
+        recipient: "accounts@harbour.example",
+        printerId: null,
+        failureCode: "transport_failed",
+      },
+    ]);
+    expect(await deliveriesOf(r1)).toHaveLength(1);
+    expect(await jobsOf(r1)).toEqual([]);
+    expect(await undeliveredAlert(r1)).toMatchObject(FAILED_ALERT);
+  });
+
+  it.each([
+    {
+      gone: "deleted",
+      take: (id: string) => inTx(venue, (tx) => deletePrinter(tx, id)),
+    },
+    {
+      gone: "switched off",
+      take: (id: string) =>
+        venue.db.update(printers).set({ active: false }).where(eq(printers.id, id)),
+    },
+  ])(
+    "sends nothing to the receipt printer the window showed, $gone meanwhile, though the filing till has another",
+    async ({ take }) => {
+      const spare = await inTx(venue, (tx) =>
+        createPrinter(tx, {
+          name: "Spare receipt",
+          transport: "cloud_poll",
+          pollId: `poll-${randomUUID()}`,
+        }),
+      );
+      const own = receiptPrinterId();
+      const ownReceipt = (id: string) =>
+        venue.db
+          .update(devices)
+          .set({ receiptPrinterId: id })
+          .where(eq(devices.id, venue.deviceId));
+      await ownReceipt(spare.id);
+      onTestFinished(async () => {
+        await ownReceipt(own);
+      });
+      const { r1 } = await readerPress(undefined, "invoice_delivery.printer_invalid", async () => {
+        await ownReceipt(own);
+        await take(spare.id);
+      });
+      expect(await failedOf(r1)).toEqual([
+        { medium: "receipt", recipient: null, printerId: null, failureCode: "printer_disabled" },
+      ]);
+      expect(await jobsOf(r1)).toEqual([]);
+      expect(await undeliveredAlert(r1)).toMatchObject(FAILED_ALERT);
+    },
+  );
+
+  it("does not say it prints on the receipt printer when the original went on A4 and the receipt printer staff chose was switched off meanwhile", async () => {
     const receipt = receiptPrinterId();
-    const r1 = await readerPress(
+    const { r1, corrective } = await readerPress(
       { medium: "print", printerId: receipt },
       "invoice_delivery.printer_invalid",
       async () => {
@@ -609,15 +2085,41 @@ describe("a way chosen at the press that is gone when a reader's refund is filed
           await venue.db.update(printers).set({ active: true }).where(eq(printers.id, receipt));
         });
       },
+      mailApp,
+      (saleId) => delivered(saleId, { medium: "a4", pagePrinterId: officeId }),
     );
-    expect(await deliveriesOf(r1)).toEqual([]);
+    expect(await failedOf(r1)).toEqual([
+      { medium: "receipt", recipient: null, printerId: null, failureCode: "printer_disabled" },
+    ]);
     expect(await jobsOf(r1)).toEqual([]);
+    expect(corrective?.printedOnReceiptNotA4).toBe(false);
+  });
+
+  it("files it and records it as not printed when reporting the unsent way throws", async () => {
+    const { r1 } = await readerPress(
+      { medium: "print", printerId: officeId },
+      "invoice_delivery.printer_invalid",
+      async () => {
+        await venue.db.update(printers).set({ active: false }).where(eq(printers.id, officeId));
+        onTestFinished(async () => {
+          await venue.db.update(printers).set({ active: true }).where(eq(printers.id, officeId));
+        });
+        vi.mocked(console.warn).mockImplementation((event: unknown) => {
+          if (event === "receipt.optional_document_failed") throw new Error("log down");
+        });
+      },
+    );
+    expect(await failedOf(r1)).toEqual([
+      { medium: "a4", recipient: null, printerId: officeId, failureCode: "printer_disabled" },
+    ]);
+    expect(await jobsOf(r1)).toEqual([]);
+    expect(await undeliveredAlert(r1)).toMatchObject(FAILED_ALERT);
   });
 
   it("sends nothing by email when this box stopped being able to send it meanwhile", async () => {
     let mailUp = true;
     const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(mailUp) });
-    const r1 = await readerPress(
+    const { r1 } = await readerPress(
       { medium: "email", recipient: "ana@example.com" },
       "invoice_delivery.email_unavailable",
       () => {
@@ -626,8 +2128,151 @@ describe("a way chosen at the press that is gone when a reader's refund is filed
       },
       app,
     );
-    expect(await deliveriesOf(r1)).toEqual([]);
+    expect(await failedOf(r1)).toEqual([
+      {
+        medium: "email",
+        recipient: "ana@example.com",
+        printerId: null,
+        failureCode: "transport_failed",
+      },
+    ]);
     expect(await jobsOf(r1)).toEqual([]);
+    const [attempt] = await venue.db
+      .select({ id: invoiceDeliveries.id })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.saleId, r1));
+    expect(
+      await venue.db
+        .select({ id: outgoingMail.id })
+        .from(outgoingMail)
+        .where(eq(outgoingMail.dedupeKey, `invoice:${attempt!.id}`)),
+    ).toEqual([]);
+    expect(await undeliveredAlert(r1)).toMatchObject(FAILED_ALERT);
+    // Once email works again, Find a bill sends it again to the address staff chose.
+    mailUp = true;
+    const retried = await send(
+      app,
+      adminCookie,
+      "POST",
+      `/api/transactions/${r1}/deliveries/${attempt!.id}/retry`,
+      { requestKey: randomUUID() },
+    );
+    expect(retried.status, JSON.stringify(retried.json)).toBe(200);
+    expect(
+      await venue.db
+        .select({ recipient: invoiceDeliveries.recipient, status: invoiceDeliveries.status })
+        .from(invoiceDeliveries)
+        .where(eq(invoiceDeliveries.id, (retried.json as { id: string }).id)),
+    ).toEqual([{ recipient: "ana@example.com", status: "queued" }]);
+  });
+});
+
+describe("a filed corrective full invoice that sends nothing raises the undelivered alert, keeping the filing", () => {
+  it.each([
+    {
+      way: "email",
+      fault: "reserve" as const,
+      chosen: () => ({ medium: "email" as const, recipient: "ana@example.com" }),
+      failed: () => ({ medium: "email", recipient: "ana@example.com", printerId: null }),
+    },
+    {
+      way: "A4",
+      fault: "reserve" as const,
+      chosen: () => ({ medium: "print" as const, printerId: officeId }),
+      failed: () => ({ medium: "a4", recipient: null, printerId: officeId }),
+    },
+    {
+      way: "receipt",
+      fault: "receipt" as const,
+      chosen: () => ({ medium: "print" as const, printerId: receiptPrinterId() }),
+      failed: () => ({ medium: "receipt", recipient: null, printerId: null }),
+    },
+  ])(
+    "records one failed $way attempt when sending it throws, and a resend records no other",
+    async ({ fault, chosen, failed }) => {
+      const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+      const body = await pressBody(saleId, { correctiveDelivery: chosen() });
+      const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      onTestFinished(() => warned.mockRestore());
+      sendFault.on = fault;
+      onTestFinished(() => {
+        sendFault.on = null;
+      });
+      const answer = await give(saleId, body);
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      expect(sendFault.on).toBeNull();
+      const r1 = await filedR1(answer);
+      expect(warned).toHaveBeenCalledWith("receipt.optional_document_failed", {
+        operation: "sendFiledCorrective",
+        saleId: r1,
+        code: "receipt.document_failed",
+      });
+      expect(await failedOf(r1)).toEqual([{ ...failed(), failureCode: null }]);
+      expect(await jobsOf(r1)).toEqual([]);
+      expect(await undeliveredAlert(r1)).toMatchObject(FAILED_ALERT);
+      const again = await give(saleId, body);
+      expect(again.status, JSON.stringify(again.json)).toBe(200);
+      expect(await deliveriesOf(r1)).toHaveLength(1);
+    },
+  );
+
+  it("keeps the filing when recording the failed send throws too", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const body = await pressBody(saleId, {
+      correctiveDelivery: { medium: "email", recipient: "ana@example.com" },
+    });
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    onTestFinished(() => warned.mockRestore());
+    await venue.db
+      .run(sql`create temp trigger refuse_failed_delivery before insert on invoice_deliveries
+      when new.status = 'failed' begin select raise(abort, 'recording refused'); end`);
+    onTestFinished(() => {
+      venue.db.run(sql`drop trigger if exists temp.refuse_failed_delivery`);
+    });
+    sendFault.on = "reserve";
+    onTestFinished(() => {
+      sendFault.on = null;
+    });
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const r1 = await filedR1(answer);
+    expect(await deliveriesOf(r1)).toEqual([]);
+    expect(
+      warned.mock.calls.filter(
+        ([event, detail]) =>
+          event === "receipt.optional_document_failed" &&
+          (detail as { saleId?: string }).saleId === r1,
+      ),
+    ).toEqual([
+      [
+        "receipt.optional_document_failed",
+        { operation: "sendFiledCorrective", saleId: r1, code: "receipt.document_failed" },
+      ],
+      [
+        "receipt.optional_document_failed",
+        { operation: "sendFiledCorrective", saleId: r1, code: "receipt.document_failed" },
+      ],
+    ]);
+  });
+
+  it("records one failed attempt for a corrective filed later whose window showed no way, and Find a bill's Reprint prints it", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
+    const mayPrintAgain = await tillsMayNotPrint();
+    const body = await leftOpen(saleId, null);
+    expect(await storedChoiceOf(saleId)).toEqual([null]);
+    const r1 = await filedOnSecondTill(saleId);
+    expect(await failedOf(r1)).toEqual([
+      { medium: "receipt", recipient: null, printerId: null, failureCode: null },
+    ]);
+    expect(await jobsOf(r1)).toEqual([]);
+    expect(await undeliveredAlert(r1)).toMatchObject(FAILED_ALERT);
+    const again = await give(saleId, body);
+    expect(again.status, JSON.stringify(again.json)).toBe(200);
+    expect(await deliveriesOf(r1)).toHaveLength(1);
+    await mayPrintAgain();
+    const printed = await send(mailApp, adminCookie, "POST", `/api/transactions/${r1}/reprint`, {});
+    expect(printed.status, JSON.stringify(printed.json)).toBe(200);
+    expect(await jobsOf(r1)).toEqual([{ printerId: receiptPrinterId(), kind: "document" }]);
   });
 });
 
@@ -666,6 +2311,49 @@ describe("a box that cannot read whether it can send email offers no email", () 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(await deliveriesOf(await filedR1(answer))).toEqual([
       { medium: "a4", recipient: null, printerId: officeId },
+    ]);
+  });
+});
+
+describe("a print press does not read the invoice's email contact", () => {
+  /** `give` with every email contact read failing. */
+  async function giveWhileContactFails(saleId: string, body: unknown) {
+    contactFault.on = true;
+    onTestFinished(() => {
+      contactFault.on = false;
+    });
+    const answer = await give(saleId, body);
+    contactFault.on = false;
+    return answer;
+  }
+
+  it.each([
+    ["chosen", {}],
+    ["kept", { byDefault: true as const }],
+  ])("prints it on a %s offered receipt printer though that read fails", async (_, kept) => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const body = await pressBody(saleId, {
+      correctiveDelivery: { medium: "print", printerId: receiptPrinterId(), ...kept },
+    });
+    const answer = await giveWhileContactFails(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await jobsOf(await filedR1(answer))).toEqual([
+      { printerId: receiptPrinterId(), kind: "document" },
+    ]);
+  });
+
+  it("prints it on the kept receipt printer this till's invoice list leaves out, the invoice having been emailed, though that read fails", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await receiptOffTheList();
+    const body = {
+      ...(await pressBody(saleId)),
+      correctiveDelivery: { medium: "print", printerId: receiptPrinterId(), byDefault: true },
+    };
+    const answer = await giveWhileContactFails(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await jobsOf(await filedR1(answer))).toEqual([
+      { printerId: receiptPrinterId(), kind: "document" },
     ]);
   });
 });
@@ -727,39 +2415,8 @@ describe("a box that can send email but has no receipt contact address offers no
   });
 });
 
-describe("a resend that files the correction its first press left open checks the way it carries first", () => {
-  const correctionsOf = (saleId: string) =>
-    venue.db
-      .select({
-        state: invoiceCorrections.state,
-        correctiveSaleId: invoiceCorrections.correctiveSaleId,
-      })
-      .from(invoiceCorrections)
-      .where(eq(invoiceCorrections.originalSaleId, saleId));
-
-  /** A hand-keyed card press choosing Office whose automatic filing is refused once. */
-  async function leftOpen(saleId: string) {
-    const way = fixture.tenderOf(venue, saleId, "card");
-    const body = await pressBody(saleId, {
-      way,
-      correctiveDelivery: { medium: "print", printerId: officeId },
-    });
-    const full = {
-      ...body,
-      manualConfirmed: true,
-      override: { personId: venue.adminId, pin: "1234" },
-    };
-    automaticFiling.refuseOnce = true;
-    onTestFinished(() => {
-      automaticFiling.refuseOnce = false;
-    });
-    const first = await give(saleId, full);
-    expect(first.status, JSON.stringify(first.json)).toBe(200);
-    expect(await correctionsOf(saleId)).toEqual([{ state: "open", correctiveSaleId: null }]);
-    return full;
-  }
-
-  it("refuses a printer this till is not offered, filing nothing", async () => {
+describe("a resend that files the correction its first press left open files it the way the press chose", () => {
+  it("refuses another printer, one this till is not offered, as a reused submission, filing nothing", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
     const full = await leftOpen(saleId);
     const before = await writtenOn(saleId);
@@ -768,15 +2425,12 @@ describe("a resend that files the correction its first press left open checks th
       correctiveDelivery: { medium: "print", printerId: backOfficeId },
     });
     expect(resend.status, JSON.stringify(resend.json)).toBe(409);
-    expect(resend.json).toEqual({
-      code: "invoice_delivery.printer_invalid",
-      params: { field: "correctiveDelivery.printerId" },
-    });
+    expect(resend.json).toEqual(reusedCorrection(full));
     expect(await correctionsOf(saleId)).toEqual([{ state: "open", correctiveSaleId: null }]);
     expect(await writtenOn(saleId)).toEqual(before);
   });
 
-  it("refuses email on a box that cannot send it, filing nothing", async () => {
+  it("refuses email, on a box that cannot send it, as a reused submission, filing nothing", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
     const full = await leftOpen(saleId);
     const before = await writtenOn(saleId);
@@ -786,33 +2440,43 @@ describe("a resend that files the correction its first press left open checks th
       venue.app,
     );
     expect(resend.status, JSON.stringify(resend.json)).toBe(409);
-    expect(resend.json).toEqual({
-      code: "invoice_delivery.email_unavailable",
-      params: { field: "correctiveDelivery.recipient" },
-    });
+    expect(resend.json).toEqual(reusedCorrection(full));
     expect(await correctionsOf(saleId)).toEqual([{ state: "open", correctiveSaleId: null }]);
     expect(await writtenOn(saleId)).toEqual(before);
   });
 
-  it("files it the way a resend's offered choice names", async () => {
+  it("refuses an offered choice other than the press's as a reused submission, filing nothing", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
     const full = await leftOpen(saleId);
+    const before = await writtenOn(saleId);
     const resend = await give(saleId, {
       ...full,
       correctiveDelivery: { medium: "email", recipient: "ana@example.com" },
     });
-    expect(resend.status, JSON.stringify(resend.json)).toBe(200);
-    const [row] = await correctionsOf(saleId);
-    expect(row!.state).toBe("filed");
-    expect(await deliveriesOf(row!.correctiveSaleId!)).toEqual([
-      { medium: "email", recipient: "ana@example.com", printerId: null },
-    ]);
+    expect(resend.status, JSON.stringify(resend.json)).toBe(409);
+    expect(resend.json).toEqual(reusedCorrection(full));
+    expect(await correctionsOf(saleId)).toEqual([{ state: "open", correctiveSaleId: null }]);
+    expect(await writtenOn(saleId)).toEqual(before);
   });
 
-  it("files it the default way when the resend carries no choice", async () => {
+  it("refuses the resend carrying no choice as a reused submission, filing nothing", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
     const full: Record<string, unknown> = { ...(await leftOpen(saleId)) };
     delete full.correctiveDelivery;
+    const before = await writtenOn(saleId);
+    const resend = await give(saleId, full);
+    expect(resend.status, JSON.stringify(resend.json)).toBe(409);
+    expect(resend.json).toEqual(reusedCorrection(full));
+    expect(await correctionsOf(saleId)).toEqual([{ state: "open", correctiveSaleId: null }]);
+    expect(await writtenOn(saleId)).toEqual(before);
+  });
+
+  it("files it the way the window showed when the press chose nothing and is sent again", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
+    const full = await leftOpen(saleId, null);
+    expect(await storedChoiceOf(saleId)).toEqual([
+      { medium: "print", printerId: receiptPrinterId(), byDefault: true, ownReceiptPrinter: true },
+    ]);
     const resend = await give(saleId, full);
     expect(resend.status, JSON.stringify(resend.json)).toBe(200);
     const [row] = await correctionsOf(saleId);
@@ -823,5 +2487,292 @@ describe("a resend that files the correction its first press left open checks th
     expect(await deliveriesOf(row!.correctiveSaleId!)).toEqual([
       { medium: "receipt", recipient: null, printerId: null },
     ]);
+  });
+
+  it("files it the way the press chose when the same press is sent again", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
+    const resend = await give(saleId, await leftOpen(saleId));
+    expect(resend.status, JSON.stringify(resend.json)).toBe(200);
+    const [row] = await correctionsOf(saleId);
+    expect(row!.state).toBe("filed");
+    expect(await deliveriesOf(row!.correctiveSaleId!)).toEqual([
+      { medium: "a4", recipient: null, printerId: officeId },
+    ]);
+  });
+});
+
+/** Mail job passes, the transport answering `outcome`, until `deliveryId` leaves `queued`. */
+async function mailUntilEnded(deliveryId: string, outcome: "sent" | "failed") {
+  if (outcome === "failed")
+    // The worker queues automatic retries until its fifth attempt; this one is the fifth.
+    await venue.db
+      .update(outgoingMail)
+      .set({ params: { attempt: 5 } })
+      .where(eq(outgoingMail.dedupeKey, `invoice:${deliveryId}`));
+  for (let pass = 0; pass < 20; pass++) {
+    const [row] = await venue.db
+      .select({ status: invoiceDeliveries.status })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.id, deliveryId));
+    if (row!.status !== "queued") return row!.status;
+    await runMailPass({
+      db: venue.db,
+      owners: [
+        invoiceMail({
+          db: venue.db,
+          readDocument: async () => ({}) as ReceiptDocumentInput,
+          render: async () => ({ subject: "Invoice", text: "Invoice attached" }),
+        }),
+      ],
+      now: () => new Date(),
+      isPrimary: () => true,
+      signal: new AbortController().signal,
+      resolveDelivery: async () => ({
+        mode: "smtp",
+        smtp: { url: "smtp://mail.example.test", from: "sender@example.test" },
+      }),
+      log: () => {},
+      send: () =>
+        Promise.resolve(
+          outcome === "sent"
+            ? { status: "sent" as const }
+            : {
+                status: "rejected" as const,
+                reason: "email.test_refused" as const,
+                serverRefused: true,
+              },
+        ),
+    });
+  }
+  throw new Error(`delivery ${deliveryId} stayed queued`);
+}
+
+describe("Find a bill emails a corrective full invoice and emails it again", () => {
+  const findABill = (r1: string, path: string, body?: unknown, app: Hono = mailApp) =>
+    send(app, adminCookie, "POST", `/api/transactions/${r1}${path}`, body);
+
+  async function printedR1() {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const answer = await give(saleId, await pressBody(saleId));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    return filedR1(answer);
+  }
+
+  /** Ends the corrective's receipt print as failed for good, so its original is still owed. */
+  async function printFailed(r1: string) {
+    await venue.db
+      .update(printJobs)
+      .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
+      .where(eq(printJobs.saleId, r1));
+    await venue.db
+      .update(invoiceDeliveries)
+      .set({
+        status: "failed",
+        failureCode: "transport_failed",
+        reportedAt: new Date().toISOString(),
+      })
+      .where(eq(invoiceDeliveries.saleId, r1));
+  }
+
+  const statusOf = async (r1: string, app: Hono) => {
+    const read = await send(app, adminCookie, "GET", `/api/transactions/${r1}/deliveries`);
+    expect(read.status, JSON.stringify(read.json)).toBe(200);
+    return read.json as {
+      actions: { email: unknown; retryOriginal: { medium: string } | null };
+    };
+  };
+
+  it("offers email for the corrective once its print failed, only on a box that can send it", async () => {
+    const r1 = await printedR1();
+    await printFailed(r1);
+    expect((await statusOf(r1, mailApp)).actions.email).not.toBeNull();
+    expect((await statusOf(r1, venue.app)).actions.email).toBeNull();
+  });
+
+  it("shows the corrective's email address only to a proven till that may print receipts, as for an order's invoice", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const r1 = await filedR1(
+      await give(
+        saleId,
+        await pressBody(saleId, {
+          correctiveDelivery: { medium: "email", recipient: "ana@example.com" },
+        }),
+      ),
+    );
+    const read = async (cookie: string) => {
+      const answer = await send(mailApp, cookie, "GET", `/api/transactions/${r1}/deliveries`);
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      return answer.json as { current: { invoiceRecipientEmail?: string }; history: unknown[] };
+    };
+    const shown = await read(adminCookie);
+    expect(shown.current.invoiceRecipientEmail).toBe("ana@example.com");
+    expect(shown.history).toEqual([
+      expect.objectContaining({ invoiceRecipientEmail: "ana@example.com" }),
+    ]);
+    const [session] = adminCookie.split("; ");
+    expect(JSON.stringify(await read(session!))).not.toContain("ana@example.com");
+    await tillsMayNotPrint();
+    expect(JSON.stringify(await read(adminCookie))).not.toContain("ana@example.com");
+  });
+
+  it("offers a failed email of the corrective again, only on a box that can send it", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const answer = await give(
+      saleId,
+      await pressBody(saleId, {
+        correctiveDelivery: { medium: "email", recipient: "ana@example.com" },
+      }),
+    );
+    const r1 = await filedR1(answer);
+    const [first] = await venue.db
+      .select({ id: invoiceDeliveries.id })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.saleId, r1));
+    expect(await mailUntilEnded(first!.id, "failed")).toBe("failed");
+    expect((await statusOf(r1, mailApp)).actions.retryOriginal).toEqual({ medium: "email" });
+    expect((await statusOf(r1, venue.app)).actions.retryOriginal).not.toEqual({
+      medium: "email",
+    });
+  });
+
+  it("queues an email of the corrective to the address staff typed once its print failed, and the mail job sends it", async () => {
+    const r1 = await printedR1();
+    await printFailed(r1);
+    const answer = await findABill(r1, "/deliveries", {
+      medium: "email",
+      recipient: " ana@example.com ",
+      requestKey: randomUUID(),
+    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({ medium: "email", status: "queued" });
+    const id = (answer.json as { id: string }).id;
+    expect(await deliveriesOf(r1)).toContainEqual({
+      medium: "email",
+      recipient: "ana@example.com",
+      printerId: null,
+    });
+    expect(await mailUntilEnded(id, "sent")).toBe("sent");
+  });
+
+  it("emails a failed email of the corrective again, to the same address", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const answer = await give(
+      saleId,
+      await pressBody(saleId, {
+        correctiveDelivery: { medium: "email", recipient: "ana@example.com" },
+      }),
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const r1 = await filedR1(answer);
+    const [first] = await venue.db
+      .select({ id: invoiceDeliveries.id })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.saleId, r1));
+    expect(await mailUntilEnded(first!.id, "failed")).toBe("failed");
+    const retried = await findABill(r1, `/deliveries/${first!.id}/retry`, {
+      requestKey: randomUUID(),
+    });
+    expect(retried.status, JSON.stringify(retried.json)).toBe(200);
+    const rows = await venue.db
+      .select({
+        id: invoiceDeliveries.id,
+        recipient: invoiceDeliveries.recipient,
+        generation: invoiceDeliveries.generation,
+        status: invoiceDeliveries.status,
+      })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.saleId, r1))
+      .orderBy(invoiceDeliveries.generation);
+    expect(rows).toEqual([
+      { id: first!.id, recipient: "ana@example.com", generation: 1, status: "failed" },
+      {
+        id: (retried.json as { id: string }).id,
+        recipient: "ana@example.com",
+        generation: 2,
+        status: "queued",
+      },
+    ]);
+    expect(await mailUntilEnded(rows[1]!.id, "sent")).toBe("sent");
+  });
+
+  it("raises an alert for a failed corrective that names it as a corrective and points at no order", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const answer = await give(
+      saleId,
+      await pressBody(saleId, {
+        correctiveDelivery: { medium: "email", recipient: "ana@example.com" },
+      }),
+    );
+    const r1 = await filedR1(answer);
+    const [first] = await venue.db
+      .select({ id: invoiceDeliveries.id })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.saleId, r1));
+    expect(await mailUntilEnded(first!.id, "failed")).toBe("failed");
+    const now = new Date();
+    const alerts = await inTx(venue, (tx) =>
+      invoiceDeliveryAlertSource({
+        testPages: createPageTestPages(() => now.getTime()),
+      }).read({ tx, now }),
+    );
+    const alert = alerts.find((one) => one.key === `invoice_delivery.undelivered:${r1}`);
+    expect(alert).toEqual({
+      key: `invoice_delivery.undelivered:${r1}`,
+      code: "invoice_delivery.failed",
+      params: { invoice: expect.stringMatching(/\S/), corrective: true },
+      severity: "error",
+      since: expect.any(String),
+    });
+  });
+
+  it("refuses an address that is not one, writing nothing", async () => {
+    const r1 = await printedR1();
+    const before = await deliveriesOf(r1);
+    expect(
+      await findABill(r1, "/deliveries", {
+        medium: "email",
+        recipient: "ana@",
+        requestKey: randomUUID(),
+      }),
+    ).toMatchObject({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "recipient" } },
+    });
+    expect(await deliveriesOf(r1)).toEqual(before);
+  });
+
+  it("refuses email and its retry on a box that cannot send email, writing nothing", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const answer = await give(
+      saleId,
+      await pressBody(saleId, {
+        correctiveDelivery: { medium: "email", recipient: "ana@example.com" },
+      }),
+    );
+    const r1 = await filedR1(answer);
+    const [first] = await venue.db
+      .select({ id: invoiceDeliveries.id })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.saleId, r1));
+    expect(await mailUntilEnded(first!.id, "failed")).toBe("failed");
+    const before = await deliveriesOf(r1);
+    const unavailable = { status: 409, json: { code: "invoice_delivery.email_unavailable" } };
+    expect(
+      await findABill(
+        r1,
+        "/deliveries",
+        { medium: "email", recipient: "ana@example.com", requestKey: randomUUID() },
+        venue.app,
+      ),
+    ).toMatchObject(unavailable);
+    expect(
+      await findABill(
+        r1,
+        `/deliveries/${first!.id}/retry`,
+        { requestKey: randomUUID() },
+        venue.app,
+      ),
+    ).toMatchObject(unavailable);
+    expect(await deliveriesOf(r1)).toEqual(before);
   });
 });

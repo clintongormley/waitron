@@ -191,11 +191,24 @@ export async function readOriginalWay(
   tx: Transaction,
   saleId: string,
 ): Promise<OriginalWay | null> {
-  const states = await readStates(tx, [saleId], {
+  return (await readOriginalWays(tx, [saleId])).get(saleId) ?? null;
+}
+
+/**
+ * {@link readOriginalWay} for each of `saleIds`, in a fixed number of queries, leaving out the
+ * attempts made under any of `exceptRequestKeys` and the receipt jobs they queued.
+ */
+export async function readOriginalWays(
+  tx: Transaction,
+  saleIds: readonly string[],
+  exceptRequestKeys: ReadonlySet<string> = new Set(),
+): Promise<Map<string, OriginalWay | null>> {
+  const states = await readStates(tx, saleIds, {
     emailAvailable: false,
     includeSimplifiedEmail: true,
+    exceptRequestKeys,
   });
-  return states.get(saleId)?.original ?? null;
+  return new Map([...states].map(([id, state]) => [id, state?.original ?? null]));
 }
 
 /**
@@ -232,6 +245,9 @@ async function readStates(
   options: InvoiceDeliverySaleReadOptions & {
     includeSimplifiedEmail?: boolean;
     includePageHolds?: boolean;
+    /** Request keys whose attempts, and the receipt jobs they queued,
+     * {@link InvoiceDeliveryState.original} leaves out. */
+    exceptRequestKeys?: ReadonlySet<string>;
   },
 ): Promise<Map<string, InvoiceDeliveryState | null>> {
   const {
@@ -239,6 +255,7 @@ async function readStates(
     printers: offer = async () => [],
     includeSimplifiedEmail,
     includePageHolds,
+    exceptRequestKeys,
   } = options;
   const ids = [...saleIds];
   const found = await tx
@@ -303,7 +320,13 @@ async function readStates(
     const saleRows = rowsOf.get(sale.id) ?? [];
     const saleJobs = jobsOf.get(sale.id) ?? [];
     const withdrawn = receiptPrinterWithdrawn(saleRows, saleJobs, receipt, printers);
-    const original = originalWent(saleRows, saleJobs, receipt);
+    const original = originalWent(
+      exceptRequestKeys === undefined
+        ? saleRows
+        : saleRows.filter((row) => !exceptRequestKeys.has(row.requestKey)),
+      saleJobs,
+      untrackedReceiptOriginal(saleRows, saleJobs, receipt),
+    );
     const status = deliveryStatus(
       saleRows,
       saleJobs,
@@ -356,10 +379,10 @@ type OriginalJob = {
 };
 
 /**
- * A print request, and a give-back's chosen printer for its corrective, mark the delivery row of
- * each job they queue (`printerChosen`), and a resend's own row is unmarked, so the chain's first
- * row decides, wherever in the chain a resend that took it over moved it; the device's receipt role
- * marks none, and its original is resent wherever it went.
+ * A print request, and a corrective's print unless staff kept the pressing device's own receipt
+ * printer, mark the delivery row of each job they queue (`printerChosen`), and a resend's own row is
+ * unmarked, so the chain's first row decides, wherever in the chain a resend that took it over
+ * moved it; any other receipt print marks none, and its original is resent wherever it went.
  */
 function receiptPrinterWithdrawn(
   rows: InvoiceDelivery[],
@@ -392,13 +415,14 @@ function untrackedReceiptOriginal(
 }
 
 /**
- * The original attempt that was sent, else the newest original attempt; an untracked receipt
- * original counts as the oldest attempt, sent once printed. A duplicate never counts.
+ * The original attempt that was sent, else the newest original attempt; the `untracked` receipt
+ * original ({@link untrackedReceiptOriginal}) counts as the oldest attempt, sent once printed. A
+ * duplicate never counts.
  */
 function originalWent(
   rows: readonly InvoiceDelivery[],
   jobs: readonly OriginalJob[],
-  receipt: OriginalReceiptPrint,
+  untracked: OriginalJob | undefined,
 ): OriginalWay | null {
   const jobPrinter = (jobId: string | null) =>
     jobs.find((candidate) => candidate.id === jobId)?.printerId ?? null;
@@ -415,10 +439,9 @@ function originalWent(
             ? jobPrinter(row.printJobId)
             : null,
     }));
-  const untracked = untrackedReceiptOriginal(rows, jobs, receipt);
   if (untracked !== undefined)
     originals.push({
-      sent: receipt.status === "done",
+      sent: untracked.status === "done",
       medium: "receipt",
       recipient: null,
       printerId: untracked.printerId,

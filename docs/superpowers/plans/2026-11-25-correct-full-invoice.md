@@ -1,7 +1,7 @@
 # CORRECT-FULL-INVOICE: giving money back on a full invoice files a corrective full invoice
 
 Status: cleared by the watcher 2026-11-25 15:52 with changes, all made here (last section). Give money
-back's PR 3 landed as #4344 (`c19dad836f`); PR 0 landed as #4363 and PR 1 as #4391; PR 2a landed as #4448 (`059f606cd9`); PR 3 landed as #4496 (`8e8349ba4d`); PR 2b landed as #4483 (`30fc335b78`); PR 4a is built on `feat/correct-full-invoice-goes-out`, and PR 4a-choice (staff choose the way on the give-back form, not stored; the owner's ask of 2026-11-28 05:53, cleared by the watcher 06:02) on `feat/correct-full-invoice-choose-way`. Design:
+back's PR 3 landed as #4344 (`c19dad836f`); PR 0 landed as #4363 and PR 1 as #4391; PR 2a landed as #4448 (`059f606cd9`); PR 3 landed as #4496 (`8e8349ba4d`); PR 2b landed as #4483 (`30fc335b78`); PR 4a landed as #4560 (`9eae032090`) and PR 4a-choice as #4572 (`036b5781ef`); PR 4b is on `feat/correct-full-invoice-stored-choice` (#4628). Design:
 [2026-11-25-correct-full-invoice-design.md](../specs/2026-11-25-correct-full-invoice-design.md), with the
 owner's answers at the end of its section 6. FISCAL: the owner lands every pull request.
 
@@ -33,9 +33,11 @@ accountant issues it by hand outside Waitron's numbering and record chain, which
 | D3 | A cancelled dish's money goes on the corrective (owner) and waits with it (D2). **The cancel is paid by no more than the corrective takes off its dish:** 18.50 of goodwill on a cancelled paella and a steak, 18.50 each, prints −9.25 and −9.25, pays 9.25 of the paella's cancel and leaves 9.25 of it owed, as the paper says (section 5) |
 | D4 | So it needs **both rights**, money back and corrective: the cancel's own approval no longer covers it, and the window opened after **Cancel and refund** asks a PIN when the person lacks either. A receipt's asks none, as today |
 | D5 | A plain refund of payment money that could be corrected is refused (`tender.refund_needs_correction`) on every route, cancelled-dish money included. The extra still goes back plain |
-| D6 | **Staff's choice is stored with the give-back:** one column, `invoice_corrections.delivery` (the JSON type `working_orders.invoice_delivery` uses, `orders.ts:47-50`), written when the give-back opens and never changed after. Whatever files it, a late card answer or Finish on another till included, sends it as staff chose; null means nobody chose, and it goes the way the original went. Core's starting migration is rebuilt and every box reset (PR 4b) |
+| D6 | **Staff's choice is stored with the give-back:** one column, `invoice_corrections.delivery` (the JSON type `working_orders.invoice_delivery` uses, `orders.ts:47-50`), written when the give-back opens and never changed after. Whatever files it, a late card answer or Finish on another till included, sends it as staff chose; null means nobody chose, and it goes the way the original went (2026-11-29, owner: superseded; a press that keeps the form's way stores that way, null means no way was there: nothing is sent and the box tries to record a failed attempt, which raises the dashboard's alert; PR 4b's as-built note). Core's starting migration is rebuilt and every box reset (PR 4b) |
 | D7 | Whatever files it sends it, under the person who opened it. On paper it prints where the person filing it is (Finish on another till prints there); with nobody asking, at the device that opened it, and with no receipt printer there, nothing prints and it stays in Find a bill |
+|    | _2026-11-29: where it prints is superseded by PR 4b's stored way (as-built note): a corrective filed later goes the way stored at the press, wherever it is filed, while that way is still there; it is still sent under the person who opened it_ |
 | D8 | Preset, and what null sends when it files: the original's delivered attempt, else its newest. Email and A4 are offered only where this device can use them now; otherwise the receipt printer |
+|    | _2026-11-29: what null sends when it files is superseded by the owner's rule in the PR 4b as-built note; the preset stands, taken from the earlier correctives when one has a way_ |
 | D9 | "is being emailed to …" until the mail server has taken it, then "has been emailed to …" (the watcher's wording of the owner's answer 3) |
 | D10 | Dropped (section 6) |
 | D11 | The tax-office list keeps R4 for replacements, reworded, and gains R1; Find a bill gains **Corrective invoice** beside **Corrective receipt** |
@@ -292,7 +294,8 @@ stands); no receipt printer on the opening device (nothing queued, filing stands
 _2026-11-28, as built: when the original went on A4, the corrective goes on the filing till's own
 active A4 printer, and otherwise on its receipt printer with no alert, as D8 says (lane L's reading;
 Task 13's list said "alert" for an A4 printer switched off since); the answer's field is
-`invoiceNumber`._
+`invoiceNumber`. 2026-11-29: superseded by PR 4b's as-built note: the way is worked out at the press
+from the previous way and stored._
 
 ## PR 4b — staff's choice is stored, and try again (server)
 
@@ -305,7 +308,7 @@ by `checkedInvoiceChoiceDelivery` with the original as source, after the ids are
 is written; refused where the press files no full-invoice corrective. `openInvoiceCorrection` stores it and puts
 it in its fingerprint when present; `fileCorrectionIn` reads it from the row, so `/cash`, `/file`, a later leg
 and the sweep take no choice of their own. **Absent means null means the preset, worked out when it files, never
-copied at the press.** A resend must match the row: absent only a null column, a choice only an equal one (the
+copied at the press.** _2026-11-29: superseded by the owner's rule in the PR 4b as-built note_. A resend must match the row: absent only a null column, a choice only an equal one (as built: absent also matches a kept way, and a way the till names matches only the same way with the same `byDefault` mark; the
 person aside), else `submission.id_reused`, beside the amount and lines check (`give-back.ts:185-191`); it never
 changes the stored choice. The read gains `invoice` where a corrective can be filed (customer name, preset,
 options as `/api/invoice-delivery-options` works them out, the address only where
@@ -318,13 +321,25 @@ as the original; the same for Finish on another till; the trigger refuses a chan
 (`till-sale-receipt-routes.ts:249-345`); the dashboard's `invoice_delivery.*` alerts name Find a bill for a
 corrective. Failing first: email, retry, each refused where an F1's button is. **Leaves:** the server takes both;
 no till screen sends them until PR 5.
+_2026-11-29, as built: at filing, a stored choice is checked against the box (email can be sent; the chosen
+printer is still on and not deleted), not against the filing till's own offers; the press still checks it against
+the pressing till, with `checkCorrectiveDelivery` (PR 4a-choice's check) rather than `checkedInvoiceChoiceDelivery`.
+When the chosen way has gone, nothing is sent, the filing stands and the box tries to record a failed delivery;
+once one is recorded, the dashboard's alert sends staff to Find a bill; nothing falls back to the original's way. A press that keeps the
+form's way stores that way (`byDefault`), so a later filing uses it (owner, 2026-11-29: "Always offer a choice of
+destination for the invoice in the moment if sending, using the previous value as the default"; "We don't need to
+remember the original way, just the previous way. So if it is issued in an automated fashion when nobody is there
+and the previous way is no longer available, then create an alert"). The form's way starts from the previous way: going back through the earlier correctives of the same invoice in the order they were filed, last first, a corrective's way is the last attempt to deliver it that went out, copies such as a reprint left out, else the last one tried, leaving out the attempt its filing made and the receipt job it queued (`corrective:<id>`); else the way its correction stored (`invoice_corrections.delivery`); one with neither is passed over; with none, how the invoice itself went (`readWayOf`, `readPreviousCorrectiveWay`). From it: email to that address when the previous way was email and this box can email now; that way's printer, A4 or receipt, when this till may print receipts and is offered it now; for an A4 way, else this till's own A4 printer; otherwise this till's receipt printer, and otherwise no way, when the till may not print receipts or has no receipt printer (`defaultCorrectiveWay`). The till's press names the way the form showed, marked `byDefault`; the box takes it when this till is offered it now, or, for a printer, when it is still the way the form would show, and otherwise refuses it before any money moves (`checkCorrectiveDelivery`). So what is stored is what staff saw, except when the form showed no way or showed email with the address hidden: the till then names none, and the box stores the way it works out at the press, which can be one the form did not show. A kept printer that is the pressing till's own receipt printer at the press is marked so in the stored way (`ownReceiptPrinter`, set by the box, never taken from the till), and also marked `previousWayA4` when the previous way the form's default came from went on A4 then, the mark the give-back's answer reads, with the filing's queued receipt job, to say the corrective is printing on the receipt printer, not on A4; Find a bill retries a failed print of it wherever it went, and any other print only while the retrying till is offered that printer. Whenever a filed corrective full invoice sends nothing because its way has gone, sending it threw or no way was stored, `sendFiledCorrective` tries to record one failed attempt, keeping the filing if that fails, and records none for a receipt print the receipt path does not queue (`"exists"`, `"not_queued"`); once one is recorded, the alert sends staff to Find a bill, whose Reprint needs a till with its receipt printer switched on; Find a bill emails only corrective invoices (`invoice_delivery.corrective_only`). Beyond the tasks: a corrective's and a replacement's
+documents carry the letterhead of the invoice they stand for (`readSaleLetterhead`), and the venue service's
+`readSaleReceiptHeader` is gone._
 
 ## PR 5 — staff can change it (till)
 
-_2026-11-28 (PR 4a-choice), built ahead of this section: the give-back form's line "Corrective invoice: …" with **Change** (`widgets/corrective-choice.ts`), and Task 18's three corrective-invoice lines on the end screen. The press field is `correctiveDelivery` (`{ medium: "print", printerId }` or `{ medium: "email", recipient }`), checked by `checkCorrectiveDelivery`, not Pay's `delivery` and `checkedInvoiceChoiceDelivery`: Pay's shape has no slot for a receipt printer chosen by id, so Task 14 stores one of the two shapes and Task 16 reconciles the sheet's Delivery field with the recipient dialog's. Its refusals are forgotten on a first send only (`refusesChosenWay` in `state/give-back.ts`), so Task 17 adds neither `invoice_delivery` code to `PROVES_NOTHING`; `fiscal.taxpayer_domicile_missing` is still Task 17's. Not stored: until PR 4b only a corrective filed during a Give back press goes the chosen way._
+_2026-11-28 (PR 4a-choice), built ahead of this section: the give-back form's line "Corrective invoice: …" with **Change** (`widgets/corrective-choice.ts`), and Task 18's three corrective-invoice lines on the end screen. The press field is `correctiveDelivery` (`{ medium: "print", printerId }` or `{ medium: "email", recipient }`), checked by `checkCorrectiveDelivery`, not Pay's `delivery` and `checkedInvoiceChoiceDelivery`: Pay's shape has no slot for a receipt printer chosen by id, so Task 14 stores one of the two shapes and Task 16 reconciles the sheet's Delivery field with the recipient dialog's. Its refusals are forgotten on a first send only (`refusesChosenWay` in `state/give-back.ts`), so Task 17 adds neither `invoice_delivery` code to `PROVES_NOTHING`; `fiscal.taxpayer_domicile_missing` is still Task 17's. Not stored: until PR 4b only a corrective filed during a Give back press goes the chosen way._ _2026-11-29: PR 4b stores it (its as-built note)._
 
 **Task 16.** The Delivery field and email box move from `invoice-recipient-dialog.ts` to
 `widgets/invoice-delivery-choice.ts`; that dialog's tests pass unedited.
+_2026-11-29: main has since replaced `invoice-recipient-dialog.ts` with `widgets/invoice-details-screen.ts`, which has no Delivery field; re-map this task before building it._
 
 **Task 17, the window.** `give-back-dialog.ts` is at 1,000 of 1,000 lines and `till-app.ts` at 25,731 of 25,750:
 move code out first. A dish or Goodwill on a full invoice shows **How the invoice goes to {customer}**, on the

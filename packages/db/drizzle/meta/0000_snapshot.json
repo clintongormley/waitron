@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "f4ff784b-ba9f-499a-aaef-40d0ceabecd7",
+  "id": "79a9af20-09fb-4be6-a042-f159aed5f470",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -6670,6 +6670,13 @@
         },
         "ended_by": {
           "name": "ended_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "delivery": {
+          "name": "delivery",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

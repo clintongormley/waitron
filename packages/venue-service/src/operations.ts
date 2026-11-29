@@ -22,7 +22,6 @@ import {
   refusalOn,
   routingCellPeriods,
   routingCells,
-  sales,
   UNIQUE_VIOLATION,
   kitchenStations,
   workingOrderLines,
@@ -550,20 +549,6 @@ export async function saleReceiptHeader(tx: Transaction, zoneId: string | null) 
     tradingName: policy?.tradingName ?? "",
     printsTradingName: policy?.printTradingName ?? false,
   };
-}
-
-export async function readSaleReceiptHeader(tx: Transaction, saleId: string) {
-  const [row] = await tx
-    .select({
-      departmentId: sales.receiptDepartmentId,
-      tradingName: sql<string>`${sales.receiptTradingName}`,
-      printTradingName: sql<boolean>`${sales.receiptPrintsTradingName}`.mapWith(
-        sales.receiptPrintsTradingName,
-      ),
-    })
-    .from(sales)
-    .where(and(eq(sales.id, saleId), isNotNull(sales.receiptTradingName)));
-  return row ?? null;
 }
 
 type DepartmentPolicyField = Pick<

@@ -66,7 +66,9 @@ useVenueDb({
   },
 });
 
-/** An R1: €10.00 of goodwill given back in cash on a full invoice; the corrective's sale. */
+/** An R1: €10.00 of goodwill given back in cash on a full invoice; the corrective's sale. The
+ * till may not print receipts and the box cannot email, so the press shows no way and the filing
+ * records {@link UNSENT_WHEN_FILED}. */
 async function filedR1(): Promise<string> {
   const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
   const answer = await send(
@@ -89,9 +91,13 @@ async function filedR1(): Promise<string> {
     (part) => part.correctionId !== undefined,
   )!.correctionId!;
   const [row] = await venue.db
-    .select({ corrective: invoiceCorrections.correctiveSaleId })
+    .select({
+      corrective: invoiceCorrections.correctiveSaleId,
+      delivery: invoiceCorrections.delivery,
+    })
     .from(invoiceCorrections)
     .where(eq(invoiceCorrections.id, correctionId));
+  expect(row!.delivery).toBeNull();
   return row!.corrective!;
 }
 
@@ -137,6 +143,9 @@ function originalJobOf(saleId: string): string {
         and receipt_copy = 0 and resend_of is null`,
   )[0]!.id;
 }
+
+/** The failed attempt {@link filedR1}'s filing records, having sent nothing. */
+const UNSENT_WHEN_FILED = { medium: "receipt", designation: "original", status: "failed" };
 
 const deliveriesOf = (saleId: string) =>
   venue.db
@@ -282,6 +291,7 @@ describe("a corrective full invoice (R1) is delivered as a full invoice; a repla
         ),
       );
     expect(await deliveriesOf(r1)).toEqual([
+      UNSENT_WHEN_FILED,
       { medium: "receipt", designation: "original", status: "queued" },
     ]);
     expect(await deliveriesOf(r4)).toEqual([]);
@@ -325,6 +335,7 @@ describe("a corrective full invoice (R1) is delivered as a full invoice; a repla
         ),
       );
     expect(await deliveriesOf(r1)).toEqual([
+      UNSENT_WHEN_FILED,
       { medium: "receipt", designation: "duplicate", status: "queued" },
     ]);
     expect(await deliveriesOf(r4)).toEqual([]);
@@ -358,6 +369,7 @@ describe("a corrective full invoice (R1) is delivered as a full invoice; a repla
         );
       });
     expect(await deliveriesOf(r1)).toEqual([
+      UNSENT_WHEN_FILED,
       { medium: "receipt", designation: "duplicate", status: "queued" },
     ]);
     expect(await deliveriesOf(r4)).toEqual([]);
@@ -427,6 +439,7 @@ describe("a corrective full invoice (R1) is delivered as a full invoice; a repla
       { id: expect.any(String), receiptCopy: false, status: "queued" },
     ]);
     expect(await deliveriesOf(r1)).toEqual([
+      UNSENT_WHEN_FILED,
       { medium: "receipt", designation: "original", status: "queued" },
     ]);
     expect(await reprintsOf(r1)).toEqual([]);
@@ -445,6 +458,7 @@ describe("a corrective full invoice (R1) is delivered as a full invoice; a repla
       { id: expect.any(String), receiptCopy: false, status: "queued" },
     ]);
     expect(await deliveriesOf(r1)).toEqual([
+      UNSENT_WHEN_FILED,
       { medium: "receipt", designation: "original", status: "queued" },
     ]);
     expect(await reprintsOf(r1)).toEqual([]);
@@ -462,6 +476,7 @@ describe("a corrective full invoice (R1) is delivered as a full invoice; a repla
     const copies = (await printsOf(r1)).filter((job) => job.id !== printed);
     expect(copies).toEqual([{ id: expect.any(String), receiptCopy: true, status: "queued" }]);
     expect(await deliveriesOf(r1)).toEqual([
+      UNSENT_WHEN_FILED,
       { medium: "receipt", designation: "duplicate", status: "queued" },
     ]);
     expect(await reprintsOf(r1)).toEqual([{ printJobId: copies[0]!.id }]);

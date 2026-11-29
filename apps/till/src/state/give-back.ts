@@ -77,8 +77,7 @@ export const PROVES_NOTHING = new Set([
   "sif.allocation_invalid",
 ]);
 /** A refusal of the corrective invoice's chosen way proves nothing on a first send, where the
- * server checks the way before it writes; a resend of a press that left its correction open is
- * checked after its first send wrote (`giveBack` in apps/server/src/give-back.ts). */
+ * server checks the way before it writes. */
 const refusesChosenWay = (refusal: { code: string; params: Record<string, unknown> } | null) =>
   refusal !== null &&
   (refusal.code === "invoice_delivery.printer_invalid" ||

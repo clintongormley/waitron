@@ -25,8 +25,16 @@ import { enqueuePrintJob } from "@waitron/printing";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import { departments } from "@waitron/venue-service";
 import type { Hono } from "hono";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { refundProvidersOf } from "./bill-refunds.js";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
+import { readReceiptEmailDocument } from "./invoice-document.js";
+import { composeInvoiceEmail, readInvoiceEmailPrivacy } from "./invoice-email.js";
+import { invoiceMail } from "./invoice-mail.js";
+import { runMailPass } from "./mail-sender.js";
+import { requireReceiptBytes } from "./receipt-print.js";
+import { printedLines } from "./testing/decode-ticket.js";
+import { readTransactionReceipt } from "./transaction-receipt.js";
 import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { ask, type Part } from "./testing/full-invoice-give-back.js";
@@ -372,7 +380,7 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
     expect(await jobsOf(r1)).toEqual([]);
   });
 
-  it("prints the R1 on this till's receipt printer when the original went on an A4 printer that is not this till's own", async () => {
+  it("prints the R1 on this till's receipt printer when the original went on an A4 printer now switched off, this till having no A4 printer of its own", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
     await deliveredOriginal(saleId, { medium: "a4", pagePrinterId: officeId });
     await venue.db.update(printers).set({ active: false }).where(eq(printers.id, officeId));
@@ -655,7 +663,7 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
     expect(given!.total).toBe(1000);
   });
 
-  it("queues nothing and keeps the filing when the till that opened it has no receipt printer", async () => {
+  it("queues nothing, keeps the filing and records it as not delivered when the till that opened it has no receipt printer", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
     const printerId = receiptPrinterId();
     await venue.db
@@ -674,9 +682,16 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
     expect(correction.state).toBe("filed");
     const r1 = correction.correctiveSaleId!;
     expect(await jobsOf(r1)).toEqual([]);
-    expect(await deliveriesOf(r1)).toEqual([]);
+    expect(await deliveriesOf(r1)).toEqual([
+      expect.objectContaining({ medium: "receipt", status: "failed", printerId: null }),
+    ]);
     expect(answer.json).toMatchObject({
-      parts: [{ kind: "correction", corrective: { saleId: r1, delivery: null } }],
+      parts: [
+        {
+          kind: "correction",
+          corrective: { saleId: r1, delivery: { medium: "receipt", status: "failed" } },
+        },
+      ],
     });
   });
 
@@ -697,7 +712,10 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
     const body = await giveBody(saleId, "10.00");
     const first = await give(saleId, body);
     expect(first.status, JSON.stringify(first.json)).toBe(200);
-    expect(correctivePart(first)).toMatchObject({ delivery: null, printedOnReceiptNotA4: false });
+    expect(correctivePart(first)).toMatchObject({
+      delivery: { medium: "receipt", status: "failed" },
+      printedOnReceiptNotA4: false,
+    });
     const r1 = (await correctionOf(first)).correctiveSaleId!;
     await venue.db
       .update(devices)
@@ -705,7 +723,10 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
       .where(eq(devices.id, venue.deviceId));
     const printed = await send(mailApp, adminCookie, "POST", `/api/transactions/${r1}/reprint`, {});
     expect(printed.status, JSON.stringify(printed.json)).toBe(200);
-    expect(await deliveriesOf(r1)).toEqual([expect.objectContaining({ medium: "receipt" })]);
+    expect(await deliveriesOf(r1)).toEqual([
+      expect.objectContaining({ medium: "receipt", status: "failed" }),
+      expect.objectContaining({ medium: "receipt", status: "queued" }),
+    ]);
     const again = await give(saleId, body);
     expect(again.status, JSON.stringify(again.json)).toBe(200);
     expect(correctivePart(again)?.printedOnReceiptNotA4).toBe(false);
@@ -728,5 +749,163 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
         .from(printJobs)
         .where(and(eq(printJobs.saleId, r1), eq(printJobs.receiptCopy, true))),
     ).toEqual([]);
+  });
+});
+
+async function pdfText(bytes: Uint8Array): Promise<string> {
+  const loading = getDocument({ data: Uint8Array.from(bytes), useSystemFonts: false });
+  try {
+    const page = await (await loading.promise).getPage(1);
+    const content = await page.getTextContent();
+    return content.items.flatMap((item) => ("str" in item ? [item.str] : [])).join(" ");
+  } finally {
+    await loading.destroy();
+  }
+}
+
+/** The text of the PDF the invoice mail job, built as the box builds it, sends to `recipient` for
+ * the corrective `r1`, the job running until it has sent it. */
+async function mailedPdfText(r1: string, recipient: string): Promise<string> {
+  const sent: { to: unknown; content: Uint8Array }[] = [];
+  const pass = () =>
+    runMailPass({
+      db: venue.db,
+      owners: [
+        invoiceMail({
+          db: venue.db,
+          readDocument: (tx, delivery) =>
+            readReceiptEmailDocument(venue.backend, tx, venue.cfg, delivery.saleId),
+          readPrivacy: (tx, delivery) =>
+            readInvoiceEmailPrivacy(venue.backend, tx, delivery.saleId),
+        }),
+      ],
+      now: () => new Date(),
+      isPrimary: () => true,
+      signal: new AbortController().signal,
+      resolveDelivery: async () => ({
+        mode: "smtp",
+        smtp: { url: "smtp://mail.example.test", from: "sender@example.test" },
+      }),
+      log: () => {},
+      send: async (_smtp, message) => {
+        const [attachment] = message.attachments ?? [];
+        sent.push({ to: message.to, content: attachment!.content as Uint8Array });
+        return { status: "sent" };
+      },
+    });
+  for (let passes = 0; (await deliveriesOf(r1))[0]!.status === "queued"; passes++) {
+    if (passes === 50) throw new Error(`the corrective ${r1} stayed queued`);
+    await pass();
+  }
+  const mine = sent.filter((message) => message.to === recipient);
+  expect(mine).toHaveLength(1);
+  return (await pdfText(mine[0]!.content)).replace(/\s+/g, " ");
+}
+
+describe("a corrective full invoice carries the letterhead of the invoice it corrects", () => {
+  /** Every department prints the trading name "Sala Mar" on the sales made from here on. */
+  async function tradingNamePrinted() {
+    const before = await venue.db
+      .select({
+        id: departments.id,
+        tradingName: departments.tradingName,
+        printTradingName: departments.printTradingName,
+      })
+      .from(departments);
+    await venue.db.update(departments).set({ tradingName: "Sala Mar", printTradingName: true });
+    onTestFinished(async () => {
+      for (const { id, ...was } of before)
+        await venue.db.update(departments).set(was).where(eq(departments.id, id));
+    });
+  }
+
+  const originalPdfText = async (saleId: string) => {
+    const message = await inTx(venue, async (tx) =>
+      composeInvoiceEmail({
+        document: await readReceiptEmailDocument(venue.backend, tx, venue.cfg, saleId),
+      }),
+    );
+    return (await pdfText(message.attachments![0]!.content as Uint8Array)).replace(/\s+/g, " ");
+  };
+
+  it("shows the department's trading name and email address on the R1's PDF, as on the invoice's", async () => {
+    await tradingNamePrinted();
+    const saleId = await fullInvoice({ cash: "37.00" });
+    const recipient = `${randomUUID()}@harbour.example`;
+    await deliveredOriginal(saleId, { medium: "email", recipient });
+    const original = await originalPdfText(saleId);
+    expect(original).toContain("Sala Mar");
+    expect(original).toContain("dining@example.test");
+    const { r1 } = await givenBackInCash(saleId);
+    const text = await mailedPdfText(r1, recipient);
+    expect(text).toContain("Sala Mar");
+    expect(text).toContain("dining@example.test");
+  });
+
+  it("shows the replaced invoice's trading name and email address on the R1's PDF when the invoice given back on was replaced", async () => {
+    await tradingNamePrinted();
+    const saleId = await fullInvoice({ cash: "37.00" });
+    const r4 = await replacedByR4(saleId);
+    const recipient = `${randomUUID()}@harbour.example`;
+    await deliveredOriginal(r4, { medium: "email", recipient });
+    const { r1 } = await givenBackInCash(saleId);
+    const [filed] = await venue.db
+      .select({ corrects: sales.correctsSaleId })
+      .from(sales)
+      .where(eq(sales.id, r1));
+    expect(filed!.corrects).toBe(r4);
+    const text = await mailedPdfText(r1, recipient);
+    expect(text).toContain("Sala Mar");
+    expect(text).toContain("dining@example.test");
+  });
+
+  it("prints the department's trading name and email address on the R1's receipt", async () => {
+    await tradingNamePrinted();
+    const saleId = await fullInvoice({ cash: "37.00" });
+    const { r1 } = await givenBackInCash(saleId);
+    const [job] = await venue.db
+      .select({ payload: printJobs.payload })
+      .from(printJobs)
+      .where(eq(printJobs.saleId, r1));
+    const lines = printedLines(job!.payload).map((line) => line.trim());
+    expect(lines).toContain("Sala Mar");
+    expect(lines).toContain("dining@example.test");
+  });
+
+  it("gives Find a bill the department's trading name and email address for the R1's receipt", async () => {
+    await tradingNamePrinted();
+    const saleId = await fullInvoice({ cash: "37.00" });
+    const { r1 } = await givenBackInCash(saleId);
+    const shown = await inTx(venue, (tx) =>
+      readTransactionReceipt(venue.backend, tx, venue.cfg, r1),
+    );
+    expect(shown.receiptHeader?.tradingName).toBe("Sala Mar");
+    expect(shown.receiptTrim?.email).toBe("dining@example.test");
+  });
+
+  it("shows the replaced invoice's trading name and email address on its replacement's PDF", async () => {
+    await tradingNamePrinted();
+    const r4 = await replacedByR4(await fullInvoice({ cash: "37.00" }));
+    const text = await originalPdfText(r4);
+    expect(text).toContain("Sala Mar");
+    expect(text).toContain("dining@example.test");
+  });
+
+  it("prints the replaced invoice's trading name and email address on its replacement's receipt, and gives them to Find a bill", async () => {
+    await tradingNamePrinted();
+    const r4 = await replacedByR4(await fullInvoice({ cash: "37.00" }));
+    const { shown, bytes } = await inTx(venue, async (tx) => {
+      const shown = await readTransactionReceipt(venue.backend, tx, venue.cfg, r4);
+      const printer = { paperWidth: "80mm", resolution: "203dpi" } as const;
+      return {
+        shown,
+        bytes: await requireReceiptBytes(tx, venue.cfg, shown, r4, true, printer, null),
+      };
+    });
+    expect(shown.receiptHeader?.tradingName).toBe("Sala Mar");
+    expect(shown.receiptTrim?.email).toBe("dining@example.test");
+    const lines = printedLines(bytes).map((line) => line.trim());
+    expect(lines).toContain("Sala Mar");
+    expect(lines).toContain("dining@example.test");
   });
 });

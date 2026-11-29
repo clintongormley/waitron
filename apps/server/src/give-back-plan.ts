@@ -50,7 +50,8 @@ export interface GiveBackRequest {
   way: string;
   /** The cancels the window filled in after Cancel and refund or Finish table was opened with. */
   fromCancel?: string[];
-  /** Where staff chose to send the corrective full invoice; only for a give-back that files one. */
+  /** Where the corrective full invoice goes, as staff chose it or, `byDefault`, kept the form's;
+   * only for a give-back that files one. */
   correctiveDelivery?: CorrectiveDelivery;
 }
 
@@ -302,10 +303,10 @@ export async function planWithRights(
   if (correction !== undefined) parts.push(correction);
 
   const filesFullCorrective = correction !== undefined && facts.fullInvoice;
-  // Checked before anything is written: a way no longer offered refuses the press.
+  // Checked before anything is written.
   if (request.correctiveDelivery !== undefined) {
     if (!filesFullCorrective || device === null) throw invalid("correctiveDelivery");
-    await checkCorrectiveDelivery(tx, deps, device, saleId, request.correctiveDelivery);
+    await checkCorrectiveDelivery(tx, deps, cfg, device, saleId, request.correctiveDelivery);
   }
   const rights = rightsFor({
     refund: refund > 0,

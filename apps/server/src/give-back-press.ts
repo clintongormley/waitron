@@ -262,7 +262,7 @@ export async function outcomeOf(
         correctiveSaleId === null
           ? null
           : await optionalDocument(tx, "readSentCorrective", correctiveSaleId, () =>
-              readSentCorrective(tx, cfg, row.id, correctiveSaleId),
+              readSentCorrective(tx, cfg, row, correctiveSaleId),
             );
       answer.push({
         kind: "correction",
@@ -341,6 +341,9 @@ export async function openCorrectionPart(
       reasonId: ask.reasonId,
       note: ask.note,
       expectedSplit: split.vatBreakdown.map(({ rate, base, tax }) => ({ rate, base, tax })),
+      ...(ask.request.correctiveDelivery === undefined
+        ? {}
+        : { delivery: ask.request.correctiveDelivery }),
     },
     actor,
   );

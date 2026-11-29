@@ -668,6 +668,7 @@ async function undeliveredCandidates(tx: Transaction) {
   const invoice = {
     id: sales.id,
     workingOrderId: sales.workingOrderId,
+    correctsSaleId: sales.correctsSaleId,
     code: invoiceSeries.code,
     number: sales.invoiceNumber,
   };
@@ -734,7 +735,8 @@ export async function readUndeliveredInvoices(
   });
 }
 
-/** The alert names the invoice number and its Orders destination without including customer details. */
+/** The alert names the invoice number and its Orders destination, or for a corrective that it is
+ * one, without including customer details. */
 export function invoiceDeliveryAlertSource(deps: {
   testPages: Pick<PageTestPages, "holdOn">;
 }): AlertSource {
@@ -744,15 +746,17 @@ export function invoiceDeliveryAlertSource(deps: {
     async read({ tx, now }): Promise<readonly OngoingAlert[]> {
       const alerts: OngoingAlert[] = [];
       for (const { sale, found } of await readUndeliveredInvoices(tx, now, deps.testPages)) {
-        const params = {
-          invoice: formatInvoiceNumber(sale.code, sale.number),
-          orderId: sale.workingOrderId ?? sale.id,
-        };
+        const invoice = formatInvoiceNumber(sale.code, sale.number);
+        // A corrective has no order of its own, so its alert names no screen.
+        const corrective = sale.correctsSaleId !== null;
+        const params = corrective
+          ? { invoice, corrective: true }
+          : { invoice, orderId: sale.workingOrderId ?? sale.id };
         const alert = {
           key: `invoice_delivery.undelivered:${sale.id}`,
           severity: "error",
           since: found.since,
-          screen: "orders",
+          ...(corrective ? {} : { screen: "orders" }),
         } as const;
         switch (found.kind) {
           case "failed":
