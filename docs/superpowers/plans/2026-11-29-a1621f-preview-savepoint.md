@@ -1,6 +1,6 @@
 # A1621-F — Pay for items' preview runs the real move and undoes it: plan
 
-Status: revised after a fresh read (lane B, 2026-11-29); for the watcher to clear. Fiscal-adjacent
+Status: cleared by the watcher, 2026-11-29 12:41 (lane B questions.md, "A1621-F plan: CLEARED"): whole rollback, no savepoint; the payment's errcode-14 fix stays in this PR, only through `fullDiskFailure` (Task 5). Fiscal-adjacent
 (it decides the figure charged before an invoice; on a printed bill it runs the credit note's code
 in a change that is always undone): **the owner lands it.** One pull request,
 `feat/service-a1621f-preview-savepoint`.
@@ -140,4 +140,6 @@ timing, and the adjustment preview's own working-out (`totalAfterAdjusting`).
    temporary files on it): at 0 bytes free, the large and printed bills' previews answer their
    figure or `storage.disk_full` and note nothing; the payment refuses `storage.disk_full`, the
    printed one included (its errcode 14 classified as in the preview, and noted as errcode 13 is).
+   Failing tests first, for both the preview and the payment (watcher, 12:41): errcode 14 with under
+   16 MiB free answers `storage.disk_full`; errcode 14 with room (a missing folder) does not.
    The PR carries a `Sale-path read changed:` line.
