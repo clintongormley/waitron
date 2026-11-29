@@ -327,6 +327,8 @@ describe("booking-form", () => {
       "[data-test=booking-table]",
     )!;
     expect(field.error).toBe(codeMessage("table.not_found"));
+    await setInput(el, "booking-time", "21:45");
+    expect(field.error).toBe(codeMessage("table.not_found"));
     await setSelect(el, "booking-table", "t-2");
     expect(field.error).toBe("");
   });

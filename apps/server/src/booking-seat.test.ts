@@ -1,7 +1,12 @@
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import type { TradingContext } from "./trading-context.js";
 import { createZone } from "./testing/service-zone.js";
-import { createDepartment, createServiceZone } from "@waitron/venue-service";
+import {
+  createDepartment,
+  createServiceZone,
+  readBusinessDayScheduleRevision,
+  replaceMenuWeek,
+} from "@waitron/venue-service";
 
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
@@ -510,13 +515,13 @@ describe("booking writes check the floor plan due at the booked time", () => {
     };
     return {
       floor,
-      create: (bookingTime: string, tableId = draft.tableId) =>
-        post(app, endpoint, v.managerCookie, { ...draft, bookingTime, tableId }),
-      edit: (id: string, bookingTime: string) =>
+      create: (bookingTime: string, tableId = draft.tableId, bookingDate = draft.bookingDate) =>
+        post(app, endpoint, v.managerCookie, { ...draft, bookingTime, tableId, bookingDate }),
+      edit: (id: string, patch: Record<string, string>) =>
         app.request(`${endpoint}/${id}`, {
           method: "PATCH",
           headers: { cookie: v.managerCookie, "content-type": "application/json" },
-          body: JSON.stringify({ bookingTime }),
+          body: JSON.stringify(patch),
         }),
       seat: (id: string) => post(app, `${endpoint}/${id}/seat`, v.managerCookie),
     };
@@ -543,11 +548,61 @@ describe("booking writes check the floor plan due at the booked time", () => {
     expect(noon.status, await noon.clone().text()).toBe(201);
     const { id } = (await noon.json()) as { id: string };
 
-    await expectDinnerRefusal(await edit(id, "21:30"));
+    await expectDinnerRefusal(await edit(id, { bookingTime: "21:30" }));
     const saved = await db.execute<{ booking_time: string }>(
       sql`select booking_time from bookings where id = ${id}`,
     );
     expect(saved.rows[0]?.booking_time).toBe("13:00:00");
+  });
+
+  it("checks an edit that changes only the booking date", async () => {
+    const { create, edit, floor } = await bookingInService();
+    const { departmentId, lunchPeriod, dinnerPeriod } = floor.d;
+    const lunch = { periodId: lunchPeriod, startsAt: "12:00", endsAt: "15:00" };
+    const dinner = { periodId: dinnerPeriod, startsAt: "20:00", endsAt: "23:00" };
+    await withTransaction(db, async (tx) =>
+      replaceMenuWeek(
+        tx,
+        departmentId,
+        [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+          weekday,
+          slots: weekday === 6 ? [lunch] : [lunch, dinner],
+        })),
+        new Date("2026-10-09T06:00:00Z"),
+        await readBusinessDayScheduleRevision(tx),
+      ),
+    );
+    const saturday = await create("21:30", undefined, "2026-10-10");
+    expect(saturday.status, await saturday.clone().text()).toBe(201);
+    const { id } = (await saturday.json()) as { id: string };
+
+    await expectDinnerRefusal(await edit(id, { bookingDate: "2026-10-09" }));
+  });
+
+  it("checks an edit that changes only the assigned table", async () => {
+    const { create, edit, floor } = await bookingInService();
+    const saved = await create("21:30", floor.live("seven"));
+    expect(saved.status, await saved.clone().text()).toBe(201);
+    const { id } = (await saved.json()) as { id: string };
+
+    await expectDinnerRefusal(await edit(id, { tableId: floor.live("six") }));
+  });
+
+  it("lets staff correct a name when the original slot no longer passes the layout check", async () => {
+    const { create, edit, floor } = await bookingInService();
+    const saved = await create("13:00");
+    expect(saved.status, await saved.clone().text()).toBe(201);
+    const { id } = (await saved.json()) as { id: string };
+
+    await floor.update(floor.d.dinner);
+    await expectDinnerRefusal(await create("13:00"));
+    const response = await edit(id, {
+      contactName: "Alex Morgan",
+      bookingDate: "2026-10-09",
+      bookingTime: "13:00",
+      tableId: floor.live("six"),
+    });
+    expect(response.status, await response.clone().text()).toBe(204);
   });
 
   it("accepts a placed join member at Dinner", async () => {
@@ -600,7 +655,7 @@ describe("booking writes check the floor plan due at the booked time", () => {
     const seated = await seat(id);
     expect(seated.status, await seated.clone().text()).toBe(200);
 
-    const response = await edit(id, "21:30");
+    const response = await edit(id, { bookingTime: "21:30" });
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ error: { code: "booking.invalid_transition" } });
   });

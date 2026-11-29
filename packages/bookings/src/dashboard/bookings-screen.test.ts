@@ -535,12 +535,14 @@ describe("bookings-screen", () => {
     "keeps a draft after a layout refusal and lets staff retry (%s)",
     async (locale, layoutName, message) => {
       setLocale(locale);
+      const refusal = {
+        code: "booking.table_off_layout",
+        params: { field: "tableId", layoutName },
+      };
       const updateBooking = vi
         .fn()
-        .mockRejectedValueOnce({
-          code: "booking.table_off_layout",
-          params: { field: "tableId", layoutName },
-        })
+        .mockRejectedValueOnce(refusal)
+        .mockRejectedValueOnce(refusal)
         .mockResolvedValueOnce(undefined);
       const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
         api: stubApi({
@@ -565,13 +567,25 @@ describe("bookings-screen", () => {
       emitFromChild(name, "wt-change", { value: "Taylor Morgan" });
       emitFromChild(time, "wt-change", { value: "21:30" });
       await editor.updateComplete;
+      save.shadowRoot!.querySelector("button")!.focus();
+      expect(editor.shadowRoot!.activeElement).toBe(save);
       save.click();
       await flush(el);
 
       expect(editor.open).toBe(true);
       expect(name.value).toBe("Taylor Morgan");
       expect(table.error).toBe(message);
+      await expect
+        .poll(() => table.shadowRoot!.activeElement)
+        .toBe(table.shadowRoot!.querySelector('[role="combobox"]'));
       expect(save.disabled).toBe(false);
+
+      emitFromChild(time, "wt-change", { value: "21:45" });
+      await editor.updateComplete;
+      expect(table.error).toBe("");
+      save.click();
+      await flush(el);
+      expect(table.error).toBe(message);
 
       emitFromChild(time, "wt-change", { value: "13:30" });
       await editor.updateComplete;
