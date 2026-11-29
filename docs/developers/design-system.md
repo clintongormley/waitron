@@ -4933,7 +4933,7 @@ modal sizes itself independently; and there's no more "why doesn't the current p
 the sidebar while editing" confusion, since the page never stopped being the page. See "Card action
 buttons" below for the button styling this pairs with, and the `wt-modal` entry under "Primitives"
 above for the close-event race a shared, reused modal needs to guard against. The Languages card
-on Venue settings opens one window. Its main language, offered languages and regional versions
+on Venue settings opens one window. Its main language, offered languages, regional versions and receipt language
 stay in the draft until Save. The effects box shows what the draft changes. A required language
 carries its area's name and a help-mode reason. A1654 retires the C111 instant-save exception.
 
@@ -6450,14 +6450,11 @@ at `/venue-operations`. A department opens at
 Old top-level tab addresses are replaced with the list URL. Venue settings
 (`/venue-settings`) starts with `venue-details`, followed by `kitchen`; a tab
 appears only when a panel on it is visible to the session, and an address naming a hidden tab
-opens the first visible tab. Venue details holds five cards — Business, Venue, Business day,
-Defaults and Privacy — and, with the Veri\*Factu module, a sixth: the AEAT certificate, which needs
-`fiscal.view` to read and `system.manage` to install or replace. The other five cards need
-`venue.view`, and editing them needs `venue.configure`. The Defaults card — the default
-receipt language and, where the venue charges takeaway
-VAT, the "New products start at (VAT when taken away)" default — is shown with `venue.view`, and is
-editable with `venue.configure` and read-only without it. So is the Privacy card — the address of
-the venue's privacy notice web page and its privacy email. Venue settings has no Kitchen tab:
+opens the first visible tab. On Venue details, Business, Venue, Languages, Business day, Defaults
+and Privacy need `venue.view` to read and `venue.configure` to edit. Defaults appears where the venue
+charges takeaway VAT and holds the rate new products start at. The Languages card holds the default
+receipt language. The Veri\*Factu module adds the AEAT certificate card, which needs `fiscal.view`
+to read and `system.manage` to replace. Venue settings has no Kitchen tab:
 the `kitchen` key names no panel since A756 PR 8 (2026-10-24), so its address opens Venue details. Voids and comps
 (`/adjustment-reasons`) sits under Service. The dashboard preserves module-owned
 `view` segments while the module validates its keys. The Menus screen (`/menus`) puts the menu's id before

@@ -456,9 +456,10 @@ happened on the server.
 
 ## Content languages per region
 
-Choose the main and offered languages in **Venue settings → Languages**. The window previews
+Choose the main, offered and default receipt languages in **Venue settings → Languages**. The window previews
 the effects on kitchen ticket wording, new receipt names and missing translations. Its one Save
-uses `PUT /management-api/venue-languages` with the language choices the window opened on.
+uses `PUT /management-api/venue-languages` with the opening values of the fields you changed. The
+card lists the receipt copies the till can offer.
 If another session changed those choices, close and reopen the window to review the latest values.
 Content languages in Products and menus keeps the counts and translation editor.
 

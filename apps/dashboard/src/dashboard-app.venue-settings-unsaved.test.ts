@@ -15,7 +15,6 @@ import type { VenueDefaults } from "./api/venue-api.js";
 import { venueDetailsFixture } from "./testing/venue-details-fixture.js";
 import { DashboardApp } from "./dashboard-app.js";
 import { setLocale, t } from "./i18n/t.js";
-import { receiptLanguageName } from "./widgets/receipt-language.js";
 import {
   mountReceiptEditor,
   receiptApi,
@@ -90,6 +89,13 @@ async function mount(
         getVenueDetails: async () => venueDetailsFixture(),
         getVenueLanguages: async () => ({
           content: { defaultLanguage: "es", languages: ["es", "en"] },
+          contentSaved: true,
+          receiptLanguage: {
+            language: "es-ES",
+            choices: ["es-ES", "ca-ES"],
+            fixed: null,
+            copies: [],
+          },
           contentRules: { required: ["es"], official: ["es"] },
           requiredNote: null,
           kitchenLanguage: "es",
@@ -105,11 +111,7 @@ async function mount(
           warningLanguages: [],
           venueAddress: [],
         }),
-        getReceiptLanguage: async () => ({ language: "es-ES", choices: ["es-ES"], fixed: null }),
         getVenueDefaults: async () => ({
-          receiptLanguage: "es-ES",
-          receiptLanguageChoices: ["es-ES"],
-          fixedReceiptLanguage: null,
           defaultTakeawayVatRate: "10.00",
           takeawayVat: false,
           vatRates: ["0.00", "4.00", "10.00", "21.00"],
@@ -1020,31 +1022,32 @@ async function readyDefaults(app: DashboardApp) {
 }
 async function editDefaults(panel: DefaultsPanel) {
   panel.shadowRoot!.querySelector<HTMLElement>("[data-test=edit]")!.click();
-  await expect.poll(() => panel.shadowRoot!.querySelector("[name=receiptLanguage]")).toBeTruthy();
+  await expect
+    .poll(() => panel.shadowRoot!.querySelector("[name=defaultTakeawayVatRate]"))
+    .toBeTruthy();
 }
-function languageField(panel: DefaultsPanel) {
+function vatField(panel: DefaultsPanel) {
   return panel.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-    "[name=receiptLanguage]",
+    "[name=defaultTakeawayVatRate]",
   )!;
 }
 function defaultsSave(panel: DefaultsPanel) {
   return panel.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=save]")!;
 }
-function savedLanguage(panel: DefaultsPanel) {
-  return panel.shadowRoot!.querySelector("[data-test=saved-receiptLanguage]")?.textContent?.trim();
+function savedVat(panel: DefaultsPanel) {
+  return panel
+    .shadowRoot!.querySelector("[data-test=saved-defaultTakeawayVatRate]")
+    ?.textContent?.trim();
 }
-async function pickLanguage(panel: DefaultsPanel, value: string) {
-  languageField(panel).dispatchEvent(
+async function pickVat(panel: DefaultsPanel, value: string) {
+  vatField(panel).dispatchEvent(
     new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
   );
   await panel.updateComplete;
 }
 const defaultsModel: VenueDefaults = {
-  receiptLanguage: "es-ES",
-  receiptLanguageChoices: ["es-ES", "ca-ES"],
-  fixedReceiptLanguage: null,
   defaultTakeawayVatRate: "10.00",
-  takeawayVat: false,
+  takeawayVat: true,
   vatRates: ["0.00", "4.00", "10.00", "21.00"],
 };
 function storedDefaults() {
@@ -1071,12 +1074,12 @@ it("Venue details hosts the Defaults card, whose Save stays quiet until the draf
   const save = defaultsSave(panel);
   expect(save.disabled).toBe(true);
   expect(save.variant).toBe("secondary");
-  await pickLanguage(panel, "ca-ES");
+  await pickVat(panel, "4.00");
   expect(save.disabled).toBe(false);
   await save.updateComplete;
   await userEvent.click(page.elementLocator(save.shadowRoot!.querySelector("button")!));
-  await expect.poll(() => put.mock.calls).toEqual([[{ receiptLanguage: "ca-ES" }]]);
-  await expect.poll(() => savedLanguage(panel)).toBe(receiptLanguageName("ca-ES"));
+  await expect.poll(() => put.mock.calls).toEqual([[{ defaultTakeawayVatRate: "4.00" }]]);
+  await expect.poll(() => savedVat(panel)).toBe("4%");
 });
 
 it.each([["venue.view"], ["venue.configure"], ["booking.manage"]])(
@@ -1110,10 +1113,10 @@ it("saving the Defaults card preserves a separate venue-details draft", async ()
     "Draft venue",
   );
   await editDefaults(panel);
-  await pickLanguage(panel, "ca-ES");
+  await pickVat(panel, "4.00");
   defaultsSave(panel).click();
-  await expect.poll(() => put.mock.calls).toEqual([[{ receiptLanguage: "ca-ES" }]]);
-  await expect.poll(() => savedLanguage(panel)).toBe(receiptLanguageName("ca-ES"));
+  await expect.poll(() => put.mock.calls).toEqual([[{ defaultTakeawayVatRate: "4.00" }]]);
+  await expect.poll(() => savedVat(panel)).toBe("4%");
   expect(name.value).toBe("Draft venue");
   expect(detailsWrite).not.toHaveBeenCalled();
   app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
@@ -1132,11 +1135,11 @@ it("the hosted Defaults card protects sidebar navigation through Keep and Discar
   });
   const panel = await readyDefaults(app);
   await editDefaults(panel);
-  await pickLanguage(panel, "ca-ES");
+  await pickVat(panel, "4.00");
   app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
   await choose(app, "keep");
   expect(panel.checkVisibility()).toBe(true);
-  expect(languageField(panel).value).toBe("ca-ES");
+  expect(vatField(panel).value).toBe("4.00");
   expect(location.pathname).toBe("/venue-settings/view/venue-details");
   app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
   await choose(app, "discard");
@@ -1174,42 +1177,66 @@ it("leaving Venue settings with a changed Privacy draft asks, and Discard leaves
   expect(unload.defaultPrevented).toBe(false);
 });
 
-it("keeps a Languages draft through Keep and discards it without a write", async () => {
-  const put = vi.fn<DashboardApi["putVenueLanguages"]>();
-  const { app } = await mount("/venue-settings/view/venue-details", "en-GB", "light", {
-    putVenueLanguages: put,
-  });
-  const details = settings(app).shadowRoot!.querySelector("dashboard-venue-details-panel")!;
-  const panel = details.querySelector("dashboard-venue-languages-panel")!;
-  const editLanguage = () => panel.shadowRoot!.querySelector<HTMLElement>("[data-test=edit]");
-  await expect.poll(editLanguage).toBeTruthy();
-  const initialMain = panel.shadowRoot!.querySelector("[data-test=main-language]")!.textContent;
-  await userEvent.click(page.elementLocator(editLanguage()!));
-  const field =
-    panel.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-      "[name=defaultLanguage]",
-    )!;
-  field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "en" } }));
-  await panel.updateComplete;
+it.each(["main language", "fixed receipt correction"] as const)(
+  "keeps a Languages draft for %s through Keep and discards it without a write",
+  async (change) => {
+    const put = vi.fn<DashboardApi["putVenueLanguages"]>();
+    const { app } = await mount("/venue-settings/view/venue-details", "en-GB", "light", {
+      putVenueLanguages: put,
+      ...(change === "fixed receipt correction" && {
+        getVenueLanguages: async () => ({
+          content: { defaultLanguage: "es", languages: ["es", "en"] },
+          contentSaved: true,
+          contentRules: { required: ["es"], official: ["es"] },
+          requiredNote: null,
+          kitchenLanguage: "es",
+          kitchenLanguages: ["en", "es"],
+          receiptLanguage: {
+            language: "es-ES",
+            choices: ["es-ES", "ca-ES"],
+            fixed: { locale: "ca-ES", reason: {} },
+            copies: [],
+          },
+        }),
+      }),
+    });
+    const details = settings(app).shadowRoot!.querySelector("dashboard-venue-details-panel")!;
+    const panel = details.querySelector("dashboard-venue-languages-panel")!;
+    const editLanguage = () => panel.shadowRoot!.querySelector<HTMLElement>("[data-test=edit]");
+    await expect.poll(editLanguage).toBeTruthy();
+    const initialMain = panel.shadowRoot!.querySelector("[data-test=main-language]")!.textContent;
+    await userEvent.click(page.elementLocator(editLanguage()!));
+    const field =
+      panel.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+        "[name=defaultLanguage]",
+      )!;
+    if (change === "main language")
+      field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "en" } }));
+    await panel.updateComplete;
 
-  const proceed = vi.fn();
-  const leave = () =>
-    leaveCoordinatorFor(panel)!.request({ scopes: "all", reason: "navigation", proceed });
-  let request = leave();
-  await choose(app, "keep");
-  expect(await request).toBe("kept");
-  expect(field.value).toBe("en");
-  expect(proceed).not.toHaveBeenCalled();
-  request = leave();
-  await choose(app, "discard");
-  expect(await request).toBe("proceeded");
-  expect(proceed).toHaveBeenCalledOnce();
-  await expect.poll(() => panel.shadowRoot!.querySelector("wt-modal")).toBeNull();
-  await expect
-    .poll(() => panel.shadowRoot!.querySelector("[data-test=main-language]")?.textContent)
-    .toBe(initialMain);
-  expect(put).not.toHaveBeenCalled();
-});
+    const proceed = vi.fn();
+    const leave = () =>
+      leaveCoordinatorFor(panel)!.request({ scopes: "all", reason: "navigation", proceed });
+    let request = leave();
+    await choose(app, "keep");
+    expect(await request).toBe("kept");
+    if (change === "main language") expect(field.value).toBe("en");
+    else
+      expect(
+        panel.shadowRoot!.querySelector("[data-test=receipt-correction]")?.textContent,
+      ).toContain("Undo");
+    expect(proceed).not.toHaveBeenCalled();
+    request = leave();
+    await choose(app, "discard");
+    expect(await request).toBe("proceeded");
+    expect(proceed).toHaveBeenCalledOnce();
+    await expect.poll(() => panel.shadowRoot!.querySelector("wt-modal")).toBeNull();
+    await expect
+      .poll(() => panel.shadowRoot!.querySelector("[data-test=main-language]")?.textContent)
+      .toBe(initialMain);
+    expect(put).not.toHaveBeenCalled();
+  },
+);
 
 it.each([false, true])(
   "places and spaces the six Venue details cards with edit and menu access %s",
@@ -1296,7 +1323,7 @@ for (const locale of ["en-GB", "es-ES"]) {
           path: `__screenshots__/look/a755-defaults-${locale}-${theme}-${width}-saved.png`,
         });
         await editDefaults(panel);
-        await pickLanguage(panel, "ca-ES");
+        await pickVat(panel, "4.00");
         await expectNoA11yViolations(screen);
         expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
         await page.screenshot({

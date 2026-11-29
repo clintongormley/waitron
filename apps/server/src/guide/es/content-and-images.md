@@ -114,17 +114,15 @@ principal, elige otro primero. Revisa los cambios y guárdalos juntos.
 Durante la configuración, las opciones del idioma del ticket y el resumen muestran sus nombres
 en el idioma de la pantalla. Cambiar el idioma de la pantalla conserva el idioma del ticket elegido.
 
-Los idiomas de los tickets son independientes. Cada ticket se imprime en un idioma. El
-predeterminado del local se elige en **Valores predeterminados**, en **Datos del local**, y se fija
-al catalán en Cataluña. El personal puede elegir otro idioma para una venta o una copia en la caja.
-La caja ofrece el idioma del ticket del local y, en España, el español, el catalán, el gallego y el
-euskera que estén entre los idiomas del contenido. Añadir inglés al contenido no añade un ticket en
-inglés.
+En **Ajustes del local**, abre **Idiomas** y pulsa **Editar**. Elige el idioma
+predeterminado en **Los recibos se imprimen en**. Puedes revisar y guardar esa elección junto
+con los demás cambios de idioma. La tarjeta muestra los idiomas que el personal puede elegir en
+el TPV para una venta o una copia.
 
 El idioma del ticket elige sus encabezados. Los nombres de los platos, las unidades y las respuestas
 proceden del pedido guardado. Editar traducciones o cambiar el predeterminado no cambia los nombres
-de un ticket ya emitido. Si el idioma del ticket no está entre los idiomas del contenido, esta
-página y la tarjeta de valores predeterminados muestran un aviso.
+de un ticket ya emitido. Si el idioma del ticket no está entre los idiomas del contenido, la
+tarjeta Idiomas muestra un aviso.
 
 Las pantallas de estación, los pedidos recuperados y los informes conservan sus nombres registrados,
 aunque elimines ese idioma del contenido. El idioma de los botones y pantallas sigue siendo una

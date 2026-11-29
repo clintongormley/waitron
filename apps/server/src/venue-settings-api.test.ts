@@ -20,7 +20,6 @@ import type { TrustedClock } from "@waitron/fiscal";
 import { payFreshCounterInCash } from "./testing/bill-payment-fixture.js";
 import type { FiscalContribution } from "@waitron/fiscal";
 import { AppError } from "@waitron/shared";
-import { getCountryPack } from "@waitron/country-packs";
 import { counterFixtureOperator, deviceRequestCfg } from "./testing/session-device.js";
 
 // The full manifest, because the first case files a real fiscal record through a counter cash payment.
@@ -335,209 +334,7 @@ describe("department invoice settings", () => {
   });
 });
 
-describe("receipt language", () => {
-  const SPAIN_RECEIPT = ["es-ES", "ca-ES", "gl-ES", "eu-ES"];
-  const CATALONIA = getCountryPack("ES")!.administrativeAreas.find(({ code }) => code === "08")!;
-  const PATH = "/management-api/receipt-language";
-  const WRITE_PATH = "/management-api/venue-defaults";
-
-  const read = (cookie = venue.managerCookie) => app().request(PATH, { headers: { cookie } });
-  const write = (body: unknown, cookie = venue.managerCookie) =>
-    app().request(WRITE_PATH, {
-      method: "PUT",
-      headers: { cookie, "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-  const stored = async (): Promise<string[]> => {
-    const { rows } = await suite.db.execute<{ invoice_locales: string }>(
-      sql`select json_extract(doc, '$.invoiceLocales') as invoice_locales from settings where module = 'venue'`,
-    );
-    return JSON.parse(rows[0]!.invoice_locales) as string[];
-  };
-
-  async function at(province: string, invoiceLocales: string[], fn: () => Promise<void>) {
-    await seedVenueSettings(suite.db, { province });
-    await suite.db.execute(
-      sql`update settings set doc = json_set(doc, '$.invoiceLocales', json(${JSON.stringify(invoiceLocales)})) where module = 'venue'`,
-    );
-    try {
-      await fn();
-    } finally {
-      await seedVenueSettings(suite.db, { province: "Madrid" });
-      await suite.db.execute(
-        sql`update settings set doc = json_set(doc, '$.invoiceLocales', json('["es-ES"]')) where module = 'venue'`,
-      );
-    }
-  }
-
-  it("answers Barcelona's language, the pack's choices and why it is fixed", async () => {
-    expect(CATALONIA.fixedReceiptLocale?.locale).toBe("ca-ES");
-    await at("Barcelona", ["ca-ES"], async () => {
-      const response = await read();
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({
-        language: "ca-ES",
-        choices: SPAIN_RECEIPT,
-        fixed: { locale: "ca-ES", reason: CATALONIA.fixedReceiptLocale!.reason },
-      });
-    });
-  });
-
-  it("no longer serves a write: the venue-defaults route saves the receipt language", async () => {
-    const response = await app().request(PATH, {
-      method: "PUT",
-      headers: { cookie: venue.managerCookie, "content-type": "application/json" },
-      body: JSON.stringify({ language: "gl-ES" }),
-    });
-    expect(response.status).toBe(404);
-    expect(await stored()).toEqual(["es-ES"]);
-    expect((await read()).status).toBe(200);
-  });
-
-  it("answers no fixed language for Madrid", async () => {
-    expect(await (await read()).json()).toEqual({
-      language: "es-ES",
-      choices: SPAIN_RECEIPT,
-      fixed: null,
-    });
-  });
-
-  it("refuses another language in Barcelona, naming the fixed one, and leaves the row alone", async () => {
-    await at("Barcelona", ["ca-ES"], async () => {
-      const response = await write({ receiptLanguage: "gl-ES" });
-      expect(response.status).toBe(400);
-      expect(await response.json()).toEqual({
-        error: {
-          code: "receipt.language_fixed",
-          params: { field: "receiptLanguage", language: "ca-ES" },
-        },
-      });
-      expect(await stored()).toEqual(["ca-ES"]);
-    });
-  });
-
-  it("saves Galician for Madrid as the venue's one language", async () => {
-    try {
-      const saved = await write({ receiptLanguage: "gl-ES" });
-      expect(saved.status).toBe(200);
-      expect((await saved.json()).receiptLanguage).toBe("gl-ES");
-      expect((await (await read()).json()).language).toBe("gl-ES");
-      expect(await stored()).toEqual(["gl-ES"]);
-    } finally {
-      await suite.db.execute(
-        sql`update settings set doc = json_set(doc, '$.invoiceLocales', json('["es-ES"]')) where module = 'venue'`,
-      );
-    }
-  });
-
-  it("writes one language over a two-language row", async () => {
-    await at("Madrid", ["es-ES", "ca-ES"], async () => {
-      const saved = await write({ receiptLanguage: "es-ES" });
-      expect(saved.status).toBe(200);
-      expect((await saved.json()).receiptLanguage).toBe("es-ES");
-      expect(await stored()).toEqual(["es-ES"]);
-    });
-  });
-
-  it.each([
-    ["a language the pack does not offer", { receiptLanguage: "en-GB" }],
-    ["an empty language", { receiptLanguage: "" }],
-    ["a number", { receiptLanguage: 12 }],
-    ["a list", { receiptLanguage: ["gl-ES"] }],
-  ])("refuses %s without writing", async (_label, body) => {
-    const response = await write(body);
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({
-      error: { code: "management.request_invalid", params: { field: "receiptLanguage" } },
-    });
-    expect(await stored()).toEqual(["es-ES"]);
-  });
-
-  it("refuses English in Barcelona as a language the pack does not offer", async () => {
-    await at("Barcelona", ["ca-ES"], async () => {
-      const response = await write({ receiptLanguage: "en-GB" });
-      expect(response.status).toBe(400);
-      expect((await response.json()).error.code).toBe("management.request_invalid");
-    });
-  });
-
-  it("answers a Barcelona row stored in Spanish as it is, and accepts only Catalan over it", async () => {
-    await at("Barcelona", ["es-ES"], async () => {
-      expect(await (await read()).json()).toEqual({
-        language: "es-ES",
-        choices: SPAIN_RECEIPT,
-        fixed: { locale: "ca-ES", reason: CATALONIA.fixedReceiptLocale!.reason },
-      });
-      const refused = await write({ receiptLanguage: "gl-ES" });
-      expect(refused.status).toBe(400);
-      expect((await refused.json()).error.code).toBe("receipt.language_fixed");
-      expect(await stored()).toEqual(["es-ES"]);
-      const saved = await write({ receiptLanguage: "ca-ES" });
-      expect(saved.status).toBe(200);
-      expect((await saved.json()).receiptLanguage).toBe("ca-ES");
-      expect(await stored()).toEqual(["ca-ES"]);
-    });
-  });
-
-  it("answers a stored language outside the choices as it is", async () => {
-    await at("Madrid", ["en-GB"], async () => {
-      expect((await (await read()).json()).language).toBe("en-GB");
-    });
-  });
-
-  it("reads and writes in one transaction per request", async () => {
-    let opened = 0;
-    const counting = new Proxy(suite.db, {
-      get(target, key) {
-        if (key === "withWriteLock")
-          return (fn: Parameters<typeof target.withWriteLock>[0]) => {
-            opened += 1;
-            return target.withWriteLock(fn);
-          };
-        const value: unknown = Reflect.get(target, key, target);
-        return typeof value === "function" ? (value as () => unknown).bind(target) : value;
-      },
-    });
-    const counted = new Hono();
-    mountVenueSettingsApi(counted, { db: counting, fiscal: realFiscal() }, () => {});
-    const answers = [];
-    for (const [path, init] of [
-      [PATH, { headers: { cookie: venue.managerCookie } }],
-      [
-        WRITE_PATH,
-        {
-          method: "PUT",
-          headers: { cookie: venue.managerCookie, "content-type": "application/json" },
-          body: JSON.stringify({ receiptLanguage: "es-ES" }),
-        },
-      ],
-    ] as const) {
-      opened = 0;
-      const response = await counted.request(path, init);
-      answers.push([response.status, opened]);
-    }
-    expect(answers).toEqual([
-      [200, 1],
-      [200, 1],
-    ]);
-  });
-
-  it("requires a session and configuration permission for reads and writes", async () => {
-    expect((await app().request(PATH)).status).toBe(401);
-    expect((await read(venue.staffCookie)).status).toBe(403);
-    const anonymous = await app().request(WRITE_PATH, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ receiptLanguage: "gl-ES" }),
-    });
-    expect(anonymous.status).toBe(401);
-    expect((await write({ receiptLanguage: "gl-ES" }, venue.staffCookie)).status).toBe(403);
-    expect(await stored()).toEqual(["es-ES"]);
-  });
-});
-
 describe("venue defaults", () => {
-  const SPAIN_RECEIPT = ["es-ES", "ca-ES", "gl-ES", "eu-ES"];
   const PATH = "/management-api/venue-defaults";
 
   const read = (cookie = venue.managerCookie) => app().request(PATH, { headers: { cookie } });
@@ -573,60 +370,20 @@ describe("venue defaults", () => {
     }
   }
 
-  it("answers Barcelona's fixed language, the pack's choices and the takeaway rates", async () => {
-    await at("Barcelona", ["ca-ES"], async () => {
-      const response = await read();
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({
-        receiptLanguage: "ca-ES",
-        receiptLanguageChoices: SPAIN_RECEIPT,
-        fixedReceiptLanguage: "ca-ES",
-        defaultTakeawayVatRate: "10.00",
-        takeawayVat: true,
-        vatRates: ["0.00", "4.00", "10.00", "21.00"],
-      });
-    });
-  });
-
-  it("answers no fixed language for Madrid", async () => {
-    await at("Madrid", ["es-ES"], async () => {
-      expect(await (await read()).json()).toEqual({
-        receiptLanguage: "es-ES",
-        receiptLanguageChoices: SPAIN_RECEIPT,
-        fixedReceiptLanguage: null,
-        defaultTakeawayVatRate: "10.00",
-        takeawayVat: true,
-        vatRates: ["0.00", "4.00", "10.00", "21.00"],
-      });
-    });
-  });
-
-  it("answers a stored language outside the choices as it is", async () => {
-    await at("Madrid", ["en-GB"], async () => {
-      expect((await (await read()).json()).receiptLanguage).toBe("en-GB");
-    });
-  });
-
-  it("saves the receipt language alone", async () => {
-    await at("Madrid", ["es-ES"], async () => {
-      const response = await write({ receiptLanguage: "gl-ES" });
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({
-        receiptLanguage: "gl-ES",
-        receiptLanguageChoices: SPAIN_RECEIPT,
-        fixedReceiptLanguage: null,
-        defaultTakeawayVatRate: "10.00",
-        takeawayVat: true,
-        vatRates: ["0.00", "4.00", "10.00", "21.00"],
-      });
-      expect(await stored()).toEqual({ languages: ["gl-ES"] });
+  it("answers the takeaway defaults and the area's pickable rates", async () => {
+    const response = await read();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      defaultTakeawayVatRate: "10.00",
+      takeawayVat: true,
+      vatRates: ["0.00", "4.00", "10.00", "21.00"],
     });
   });
 
   it.each([
     ["alone", { defaultProductVatClass: "zero" }],
     ["of null", { defaultProductVatClass: null }],
-    ["beside a language", { receiptLanguage: "gl-ES", defaultProductVatClass: "zero" }],
+    ["beside a rate", { defaultTakeawayVatRate: "4.00", defaultProductVatClass: "zero" }],
   ])(
     "refuses the retired defaultProductVatClass %s as an invalid body without writing",
     async (_label, body) => {
@@ -646,9 +403,6 @@ describe("venue defaults", () => {
       const response = await write({ defaultTakeawayVatRate: "4.00" });
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({
-        receiptLanguage: "es-ES",
-        receiptLanguageChoices: SPAIN_RECEIPT,
-        fixedReceiptLanguage: null,
         defaultTakeawayVatRate: "4.00",
         takeawayVat: true,
         vatRates: ["0.00", "4.00", "10.00", "21.00"],
@@ -658,51 +412,11 @@ describe("venue defaults", () => {
     });
   });
 
-  it.each(["5.00", "3.00"])(
-    "takes back the language it wrote when the takeaway rate %s is refused",
-    async (defaultTakeawayVatRate) => {
-      await at("Madrid", ["es-ES"], async () => {
-        const response = await write({ receiptLanguage: "gl-ES", defaultTakeawayVatRate });
-        expect(response.status).toBe(400);
-        expect(await response.json()).toEqual({
-          error: { code: "product.invalid", params: { field: "defaultTakeawayVatRate" } },
-        });
-        expect(await stored()).toEqual(untouched());
-        expect((await (await read()).json()).defaultTakeawayVatRate).toBe("10.00");
-      });
-    },
-  );
-
-  it("refuses a non-Catalan language in Barcelona and writes no takeaway rate", async () => {
-    await at("Barcelona", ["ca-ES"], async () => {
-      const response = await write({ receiptLanguage: "es-ES", defaultTakeawayVatRate: "4.00" });
-      expect(response.status).toBe(400);
-      expect(await response.json()).toEqual({
-        error: {
-          code: "receipt.language_fixed",
-          params: { field: "receiptLanguage", language: "ca-ES" },
-        },
-      });
-      expect(await stored()).toEqual({ languages: ["ca-ES"] });
-      expect((await (await read()).json()).defaultTakeawayVatRate).toBe("10.00");
-    });
-  });
-
-  it.each([
-    ["receiptLanguage", null, "management.request_invalid"],
-    ["receiptLanguage", [], "management.request_invalid"],
-    ["receiptLanguage", 10, "management.request_invalid"],
-  ])("refuses %s of %j as %s without writing", async (field, value, code) => {
-    const response = await write({ [field]: value });
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: { code, params: { field } } });
-    expect(await stored()).toEqual(untouched());
-  });
-
   it.each([
     ["an empty body", {}],
     ["another key", { other: 1 }],
     ["another key beside a valid one", { defaultTakeawayVatRate: "4.00", other: 1 }],
+    ["the moved receipt language", { receiptLanguage: "gl-ES" }],
     ["a list", ["gl-ES"]],
     ["null", null],
     ["a bare string", "gl-ES"],
@@ -750,7 +464,7 @@ describe("venue defaults", () => {
         {
           method: "PUT",
           headers: { cookie: venue.managerCookie, "content-type": "application/json" },
-          body: JSON.stringify({ receiptLanguage: "es-ES", defaultTakeawayVatRate: "4.00" }),
+          body: JSON.stringify({ defaultTakeawayVatRate: "4.00" }),
         },
       ]) {
         opened = 0;
@@ -769,7 +483,7 @@ describe("no venue row", () => {
   it.each([
     "/management-api/venue-details",
     "/management-api/venue-defaults",
-    "/management-api/receipt-language",
+    "/management-api/venue-languages",
   ])("%s answers 409 venue.not_found", async (path) => {
     const [venueRow] = await suite.db.select().from(settings).where(eq(settings.module, "venue"));
     await suite.db.execute(sql`pragma foreign_keys = off`);

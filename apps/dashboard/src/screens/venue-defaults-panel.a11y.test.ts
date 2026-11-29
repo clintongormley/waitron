@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { page } from "vitest/browser";
 import type { WtCombobox } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import type { VenueDefaults } from "../api/venue-api.js";
@@ -9,17 +9,9 @@ import type { VenueDefaultsPanel } from "./venue-defaults-panel.js";
 import "./venue-defaults-panel.js";
 
 const MADRID: VenueDefaults = {
-  receiptLanguage: "es-ES",
-  receiptLanguageChoices: ["es-ES", "ca-ES", "gl-ES", "eu-ES"],
-  fixedReceiptLanguage: null,
   defaultTakeawayVatRate: "10.00",
   takeawayVat: true,
   vatRates: ["0.00", "4.00", "10.00", "21.00"],
-};
-const BARCELONA: VenueDefaults = {
-  ...MADRID,
-  receiptLanguageChoices: ["ca-ES"],
-  fixedReceiptLanguage: "ca-ES",
 };
 const cases = ["light", "dark"].flatMap((theme) =>
   ["en-GB", "es-ES"].map((locale) => ({ theme: theme as "light" | "dark", locale })),
@@ -31,20 +23,12 @@ afterEach(() => {
 
 it.each(cases)("Defaults card: $locale / $theme", async ({ theme, locale }) => {
   setLocale(locale);
-  for (const state of [
-    "view",
-    "edit",
-    "changed",
-    "saving",
-    "field-error",
-    "barcelona-open",
-  ] as const) {
+  for (const state of ["view", "edit", "changed", "saving", "field-error"] as const) {
     const api = {
-      getVenueDefaults: async () => (state === "barcelona-open" ? BARCELONA : MADRID),
-      getContentLanguages: async () => ({ defaultLanguage: "es", languages: ["es", "ca"] }),
+      getVenueDefaults: async () => MADRID,
       putVenueDefaults: async () => {
         if (state === "saving") return new Promise(() => {});
-        throw { code: "receipt.language_orders_open" };
+        throw { code: "product.invalid", params: { field: "defaultTakeawayVatRate" } };
       },
     } as unknown as DashboardApi;
     const { el, host } = await mountWidget<VenueDefaultsPanel>(
@@ -56,9 +40,11 @@ it.each(cases)("Defaults card: $locale / $theme", async ({ theme, locale }) => {
     await expect.poll(() => root.querySelector("[data-test=edit]")).toBeTruthy();
     if (state !== "view") {
       root.querySelector<HTMLElement>("[data-test=edit]")!.click();
-      await expect.poll(() => root.querySelector("wt-combobox[name=receiptLanguage]")).toBeTruthy();
+      await expect
+        .poll(() => root.querySelector("wt-combobox[name=defaultTakeawayVatRate]"))
+        .toBeTruthy();
     }
-    const language = root.querySelector<WtCombobox>("wt-combobox[name=receiptLanguage]");
+    const rate = root.querySelector<WtCombobox>("wt-combobox[name=defaultTakeawayVatRate]");
     if (state === "changed" || state === "saving") {
       root.querySelector("wt-combobox[name=defaultTakeawayVatRate]")!.dispatchEvent(
         new CustomEvent("wt-change", {
@@ -76,19 +62,12 @@ it.each(cases)("Defaults card: $locale / $theme", async ({ theme, locale }) => {
       }
     }
     if (state === "field-error") {
-      language!.dispatchEvent(
-        new CustomEvent("wt-change", { detail: { value: "ca-ES" }, bubbles: true, composed: true }),
+      rate!.dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value: "4.00" }, bubbles: true, composed: true }),
       );
       await el.updateComplete;
       root.querySelector<HTMLElement>("[data-test=save]")!.click();
-      await expect.poll(() => language!.error).not.toBe("");
-    }
-    if (state === "barcelona-open") {
-      await language!.updateComplete;
-      await userEvent.click(page.elementLocator(language!.shadowRoot!.querySelector(".trigger")!));
-      await expect
-        .poll(() => language!.shadowRoot!.querySelector("[popover]")!.matches(":popover-open"))
-        .toBe(true);
+      await expect.poll(() => rate!.error).not.toBe("");
     }
     await expectNoA11yViolations(host);
     await page.screenshot({
@@ -100,38 +79,24 @@ it.each(cases)("Defaults card: $locale / $theme", async ({ theme, locale }) => {
 });
 
 it.each(cases)(
-  "Defaults card notes and read failure at phone width: $locale / $theme",
+  "Defaults card read failure at phone width: $locale / $theme",
   async ({ theme, locale }) => {
     setLocale(locale);
     await page.viewport(390, 900);
     try {
-      for (const state of ["warning", "stored-differs", "read-error"] as const) {
-        const api = {
-          getVenueDefaults: async () => {
-            if (state === "read-error") throw { code: "management.failed" };
-            return state === "warning" ? { ...MADRID, receiptLanguage: "eu-ES" } : BARCELONA;
-          },
-          getContentLanguages: async () => ({ defaultLanguage: "es", languages: ["es", "ca"] }),
-        } as unknown as DashboardApi;
-        const { el, host } = await mountWidget<VenueDefaultsPanel>(
-          "dashboard-venue-defaults-panel",
-          { api },
-          theme,
-        );
-        const marker = {
-          warning: "[data-test=receipt-language-warning]",
-          "stored-differs": "[data-test=stored-differs]",
-          "read-error": "[data-test=read-error]",
-        }[state];
-        await expect.poll(() => el.shadowRoot!.querySelector(marker)).toBeTruthy();
-        await expectNoA11yViolations(host);
-        expect(el.scrollWidth).toBeLessThanOrEqual(390);
-        await page.screenshot({
-          element: host,
-          path: `__screenshots__/look/a755-defaults-${locale}-${theme}-390-${state}.png`,
-        });
-        host.remove();
-      }
+      const api = {
+        getVenueDefaults: async () => {
+          throw { code: "management.failed" };
+        },
+      } as unknown as DashboardApi;
+      const { el, host } = await mountWidget<VenueDefaultsPanel>(
+        "dashboard-venue-defaults-panel",
+        { api },
+        theme,
+      );
+      await expect.poll(() => el.shadowRoot!.querySelector("[data-test=read-error]")).toBeTruthy();
+      await expectNoA11yViolations(host);
+      expect(el.scrollWidth).toBeLessThanOrEqual(390);
     } finally {
       await page.viewport(1280, 900);
     }

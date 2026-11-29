@@ -25,7 +25,6 @@ import type { DashboardApi, LanguageTranslationGapCount } from "../api/client.js
 import { DashboardQueries } from "../api/query-controller.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import "../widgets/content-translations-dialog.js";
-import { receiptLanguageWarning } from "../widgets/receipt-language.js";
 
 @customElement("dashboard-content-languages-screen")
 export class ContentLanguagesScreen extends LitElement {
@@ -56,14 +55,6 @@ export class ContentLanguagesScreen extends LitElement {
         color: var(--wt-color-text-muted);
         white-space: normal;
       }
-      .warning {
-        max-width: 60ch;
-        margin: var(--wt-space-4) 0 0;
-        padding: var(--wt-space-2) var(--wt-space-3);
-        border-inline-start: var(--wt-space-1) solid var(--wt-color-warning);
-        background: var(--wt-color-surface);
-        color: var(--wt-color-text);
-      }
     `,
   ];
   @property({ attribute: false }) api!: DashboardApi;
@@ -74,7 +65,6 @@ export class ContentLanguagesScreen extends LitElement {
   @state() private translationLanguage = "";
   @state() private gaps: LanguageTranslationGapCount[] | null = null;
   @state() private gapsFailed = false;
-  @state() private receiptLanguage: string | null = null;
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
@@ -94,30 +84,10 @@ export class ContentLanguagesScreen extends LitElement {
       this.gapsFailed = true;
     },
   );
-  /** Only for the receipt-language warning, so a failed read hides the warning and nothing else. */
-  readonly #receiptQueries = new DashboardQueries(
-    this,
-    () => this.api,
-    () => {
-      this.receiptLanguage = null;
-    },
-  );
-
   override connectedCallback(): void {
     super.connectedCallback();
     void this.#load();
     void this.#loadGaps();
-    void this.#loadReceiptLanguage();
-  }
-
-  async #loadReceiptLanguage(): Promise<void> {
-    try {
-      await this.#receiptQueries.watch("getReceiptLanguage", [], (value) => {
-        this.receiptLanguage = value.language;
-      });
-    } catch {
-      this.receiptLanguage = null;
-    }
   }
 
   async #loadGaps(): Promise<void> {
@@ -159,28 +129,27 @@ export class ContentLanguagesScreen extends LitElement {
       .filter((code) => code !== config.defaultLanguage)
       .map((code) => ({ code, name: name(code) }))
       .sort((a, b) => collator.compare(a.name, b.name));
-    return html`${this.receiptLanguage === null ? nothing : receiptLanguageWarning(this.receiptLanguage, config)}
-      <wt-card>
-        <wt-data-table
-          data-test="languages"
-          wrap-to-fit
-          aria-label=${t("content_languages.enabled")}
-          .rows=${[config.defaultLanguage, ...others.map(({ code }) => code)]}
-          .columns=${this.#languageColumns(config, rules)}
-          .rowKey=${(code: string) => code}
-        ></wt-data-table>
-        ${
-          this.gapsFailed
-            ? html`<p role="alert" data-test="gaps-error">${t("content_gaps.load_error")}</p>
-                <wt-button
-                  data-test="gaps-retry"
-                  variant="secondary"
-                  @click=${() => void this.#loadGaps()}
-                  >${t("content_languages.retry")}</wt-button
-                >`
-            : nothing
-        }
-      </wt-card>`;
+    return html`<wt-card>
+      <wt-data-table
+        data-test="languages"
+        wrap-to-fit
+        aria-label=${t("content_languages.enabled")}
+        .rows=${[config.defaultLanguage, ...others.map(({ code }) => code)]}
+        .columns=${this.#languageColumns(config, rules)}
+        .rowKey=${(code: string) => code}
+      ></wt-data-table>
+      ${
+        this.gapsFailed
+          ? html`<p role="alert" data-test="gaps-error">${t("content_gaps.load_error")}</p>
+              <wt-button
+                data-test="gaps-retry"
+                variant="secondary"
+                @click=${() => void this.#loadGaps()}
+                >${t("content_languages.retry")}</wt-button
+              >`
+          : nothing
+      }
+    </wt-card>`;
   }
 
   #languageColumns(

@@ -512,9 +512,8 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   Adjust framing or Try again. Show both live crops in Adjust framing.
   [Design](superpowers/specs/2026-11-28-image-library-design.md)
 
-- **A1654. Languages and Translations (owner, 28 November 2026).** The Languages card and
-  staged main and offered languages are in Venue settings. Move the receipt language there
-  from Defaults and save it in the same request as any other language changes (slice 1b).
+- **A1654. Languages and Translations (owner, 28 November 2026).** The Languages card in Venue settings
+  saves the main, offered and default receipt languages together (slices 1a and 1b).
   Rename Content languages to Translations and open the editor from each missing count.
   Then cover image names, courses, set-menu wording and Voids and comps reasons through the
   modules' `contentTranslations` seat and Cloud's Translate all.

@@ -234,6 +234,13 @@ describe("DashboardApi routes", () => {
     const config = { defaultLanguage: "es", languages: ["es", "en"] };
     const answer = {
       content: config,
+      contentSaved: true,
+      receiptLanguage: {
+        language: "ca-ES",
+        choices: ["es-ES", "ca-ES"],
+        fixed: null,
+        copies: ["es-ES"],
+      },
       contentRules: { required: ["es"], official: ["es"] },
       requiredNote: null,
       kitchenLanguage: "es",
@@ -241,6 +248,7 @@ describe("DashboardApi routes", () => {
     };
     const change = {
       content: { expected: { defaultLanguage: "es", languages: ["es"] }, value: config },
+      receiptLanguage: { expected: "es-ES", value: "ca-ES" },
     };
     const fetchImpl = vi
       .fn()
@@ -562,25 +570,8 @@ describe("DashboardApi routes", () => {
     expect(callsOf(fetchImpl)).toEqual([["/management-api/receipt-preview", "POST", draft]]);
   });
 
-  it("reads the venue's receipt language", async () => {
-    const answer = {
-      language: "ca-ES",
-      choices: ["es-ES", "ca-ES", "gl-ES", "eu-ES"],
-      fixed: { locale: "ca-ES", reason: { en: "Because.", es: "Porque." } },
-    };
-    const fetchImpl = vi.fn().mockResolvedValueOnce(jsonResponse(answer));
-    const api = new DashboardApi("", fetchImpl);
-
-    await expect(api.getReceiptLanguage()).resolves.toEqual(answer);
-
-    expect(callsOf(fetchImpl)).toEqual([["/management-api/receipt-language", "GET", undefined]]);
-  });
-
   it("reads and saves the venue defaults through one route, sending only the changed fields", async () => {
     const answer = {
-      receiptLanguage: "es-ES",
-      receiptLanguageChoices: ["es-ES", "ca-ES"],
-      fixedReceiptLanguage: null,
       defaultTakeawayVatRate: "4.00",
       takeawayVat: true,
       vatRates: ["0.00", "4.00", "10.00", "21.00"],
@@ -589,12 +580,10 @@ describe("DashboardApi routes", () => {
     const api = new DashboardApi("", fetchImpl);
 
     await expect(api.getVenueDefaults()).resolves.toEqual(answer);
-    await expect(api.putVenueDefaults({ receiptLanguage: "ca-ES" })).resolves.toEqual(answer);
     await expect(api.putVenueDefaults({ defaultTakeawayVatRate: "4.00" })).resolves.toEqual(answer);
 
     expect(callsOf(fetchImpl)).toEqual([
       ["/management-api/venue-defaults", "GET", undefined],
-      ["/management-api/venue-defaults", "PUT", { receiptLanguage: "ca-ES" }],
       ["/management-api/venue-defaults", "PUT", { defaultTakeawayVatRate: "4.00" }],
     ]);
   });

@@ -30,11 +30,8 @@ class ReceiptBoundaryHost extends LitElement {
 customElements.define("receipt-boundary-test-host", ReceiptBoundaryHost);
 type Card = HTMLElementTagNameMap["dashboard-venue-defaults-panel"];
 const stored: VenueDefaults = {
-  receiptLanguage: "es-ES",
-  receiptLanguageChoices: ["es-ES", "ca-ES", "gl-ES", "eu-ES"],
-  fixedReceiptLanguage: null,
   defaultTakeawayVatRate: "10.00",
-  takeawayVat: false,
+  takeawayVat: true,
   vatRates: ["0.00", "4.00", "10.00", "21.00"],
 };
 beforeEach(() => setLocale("en-GB"));
@@ -42,11 +39,11 @@ afterEach(() => {
   cleanupWidgets();
   setLocale("en-GB");
 });
-const languageField = (card: Card) =>
-  card.shadowRoot!.querySelector<WtCombobox>("wt-combobox[name=receiptLanguage]");
+const vatField = (card: Card) =>
+  card.shadowRoot!.querySelector<WtCombobox>("wt-combobox[name=defaultTakeawayVatRate]");
 const cardSave = (card: Card) => card.shadowRoot!.querySelector<WtButton>("[data-test=save]");
 async function pick(card: Card, language: string) {
-  languageField(card)!.dispatchEvent(
+  vatField(card)!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: language }, bubbles: true, composed: true }),
   );
   await card.updateComplete;
@@ -62,18 +59,17 @@ function unload() {
 }
 async function mount() {
   const receipt = receiptApi();
-  const languageWrite = deferred<void>();
-  const languageWrites: Partial<VenueDefaults>[] = [];
-  let languageReadCount = 0;
+  const vatWrite = deferred<void>();
+  const vatWrites: Partial<VenueDefaults>[] = [];
+  let vatReadCount = 0;
   const api = Object.assign(receipt, {
     getVenueDefaults: async () => {
-      languageReadCount++;
+      vatReadCount++;
       return structuredClone(stored);
     },
-    getContentLanguages: async () => ({ defaultLanguage: "es", languages: ["es", "ca"] }),
     putVenueDefaults: async (changes: Partial<VenueDefaults>) => {
-      languageWrites.push(changes);
-      await languageWrite.promise;
+      vatWrites.push(changes);
+      await vatWrite.promise;
       return { ...stored, ...changes };
     },
   });
@@ -84,7 +80,7 @@ async function mount() {
   const el = app.shadowRoot!.querySelector("dashboard-department-receipt-editor")!;
   await expect.poll(() => language.shadowRoot!.querySelector("[data-test=edit]")).toBeTruthy();
   language.shadowRoot!.querySelector<HTMLElement>("[data-test=edit]")!.click();
-  await expect.poll(() => languageField(language)).toBeTruthy();
+  await expect.poll(() => vatField(language)).toBeTruthy();
   async function openReceipt() {
     el.subject = { id: "bar", name: "Bar" };
     await expect.poll(() => receiptRoot(el).querySelector("[name=email]")).toBeTruthy();
@@ -94,37 +90,37 @@ async function mount() {
     language,
     el,
     receipt,
-    languageWrite,
-    languageWrites,
+    vatWrite,
+    vatWrites,
     openReceipt,
-    languageReadCount: () => languageReadCount,
+    vatReadCount: () => vatReadCount,
   };
 }
 it.each(["success", "refusal"] as const)(
   "a Defaults %s settles only its draft while a separate receipt is edited",
   async (answer) => {
-    const { language, el, receipt, languageWrite, languageWrites, openReceipt } = await mount();
-    await pick(language, "ca-ES");
+    const { language, el, receipt, vatWrite, vatWrites, openReceipt } = await mount();
+    await pick(language, "4.00");
     await clickSave(language);
     await openReceipt();
     await editReceipt(el, "email", "bar@example.com");
-    if (answer === "success") languageWrite.resolve();
-    else languageWrite.reject({ code: "receipt.language_orders_open" });
+    if (answer === "success") vatWrite.resolve();
+    else vatWrite.reject({ code: "product.invalid", params: { field: "defaultTakeawayVatRate" } });
     if (answer === "success")
       await expect.poll(() => language.shadowRoot!.querySelector("[data-test=edit]")).toBeTruthy();
     else await expect.poll(() => cardSave(language)?.loading).toBe(false);
     expect(receiptField(el, "email").value).toBe("bar@example.com");
     expect(receiptSave(el).disabled).toBe(false);
     expect(unload()).toBe(true);
-    expect(languageWrites).toEqual([{ receiptLanguage: "ca-ES" }]);
+    expect(vatWrites).toEqual([{ defaultTakeawayVatRate: "4.00" }]);
     expect(receipt.putDepartmentReceipt).not.toHaveBeenCalled();
     await editReceipt(el, "email", "");
     expect(unload()).toBe(answer === "refusal");
   },
 );
 it("a receipt save commits only its authored draft and leaves a staged Defaults draft protected", async () => {
-  const { language, el, receipt, languageWrites, openReceipt } = await mount();
-  await pick(language, "ca-ES");
+  const { language, el, receipt, vatWrites, openReceipt } = await mount();
+  await pick(language, "4.00");
   await openReceipt();
   await editReceipt(el, "email", "bar@example.com");
   const saved = new Promise((resolve) =>
@@ -133,14 +129,14 @@ it("a receipt save commits only its authored draft and leaves a staged Defaults 
   await clickReceiptSave(el);
   await saved;
   expect(receipt.putDepartmentReceipt).toHaveBeenCalledTimes(1);
-  expect(languageWrites).toEqual([]);
+  expect(vatWrites).toEqual([]);
   expect(unload()).toBe(true);
-  await pick(language, "es-ES");
+  await pick(language, "10.00");
   expect(unload()).toBe(false);
 });
 it("a successful Defaults write retires an old leave choice without cleaning a receipt draft", async () => {
-  const { app, language, el, languageWrite, openReceipt } = await mount();
-  await pick(language, "ca-ES");
+  const { app, language, el, vatWrite, openReceipt } = await mount();
+  await pick(language, "4.00");
   await clickSave(language);
   await openReceipt();
   await editReceipt(el, "email", "bar@example.com");
@@ -156,7 +152,7 @@ it("a successful Defaults write retires an old leave choice without cleaning a r
   await expect.poll(() => question.open).toBe(true);
   await question.updateComplete;
   const stale = question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!;
-  languageWrite.resolve();
+  vatWrite.resolve();
   expect(await pending).toBe("stale");
   stale.click();
   await el.updateComplete;
@@ -168,7 +164,7 @@ it("a successful Defaults write retires an old leave choice without cleaning a r
 });
 it("an unchanged receipt read keeps the outstanding Defaults leave choice current", async () => {
   const { app, language, receipt, openReceipt } = await mount();
-  await pick(language, "ca-ES");
+  await pick(language, "4.00");
   await openReceipt();
   const pending = app.leave.coordinator.request({
     scopes: "all",
@@ -186,12 +182,12 @@ it("an unchanged receipt read keeps the outstanding Defaults leave choice curren
     page.elementLocator(question.shadowRoot!.querySelector("[data-choice=keep]")!),
   );
   expect(await pending).toBe("kept");
-  expect(languageField(language)!.value).toBe("ca-ES");
+  expect(vatField(language)!.value).toBe("4.00");
   expect(language.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
 });
 
 it("an unchanged Defaults read leaves an outstanding receipt leave choice current", async () => {
-  const { app, el, receipt, openReceipt, languageReadCount } = await mount();
+  const { app, el, receipt, openReceipt, vatReadCount } = await mount();
   await openReceipt();
   await editReceipt(el, "email", "bar@example.com");
   const pending = app.leave.coordinator.request({
@@ -202,7 +198,7 @@ it("an unchanged Defaults read leaves an outstanding receipt leave choice curren
   const question = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
   await expect.poll(() => question.open).toBe(true);
   receipt.liveData.invalidate([{ type: "settings.business_day" }]);
-  await expect.poll(languageReadCount).toBe(2);
+  await expect.poll(vatReadCount).toBe(2);
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   expect(question.open).toBe(true);
   await question.updateComplete;

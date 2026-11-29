@@ -12,6 +12,7 @@ import {
   languageDisplayName,
   isRegionalContentLanguage,
   mainContentLanguages,
+  offeredReceiptLanguages,
   resolveContentText,
   sameContentLanguages,
   wordingLanguage,
@@ -20,6 +21,7 @@ import {
 import {
   baseStyles,
   draftScopeFor,
+  focusFirstInvalid,
   saveActionState,
   submitOnEnter,
   UrlStateController,
@@ -37,10 +39,10 @@ import type { DashboardApi } from "../api/client.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import type { VenueLanguages } from "../api/venue-api.js";
 import { guideHref } from "../help-guide.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { dashboardPath, leftToBrowser } from "../navigation.js";
-import { receiptLanguageName } from "../widgets/receipt-language.js";
+import { receiptLanguageName, receiptLanguageWarning } from "../widgets/receipt-language.js";
 import { settingsCard, settingsCardStyles, settingsRows } from "../widgets/settings-card.js";
 
 type Addition = { id: number; language: string; version: string };
@@ -85,6 +87,51 @@ function requiredLanguage(model: VenueLanguages, code: string) {
       >${resolveContentText(note.reason, locale, "en")}</wt-help-tooltip
     >
   </span>`;
+}
+
+type LanguageDraft = ContentLanguages & { receiptLanguage: string };
+
+function receiptCopies(copies: string[]) {
+  if (copies.length === 0) return nothing;
+  const languages = new Intl.ListFormat(currentLocale()).format(
+    copies.map((code) => receiptLanguageName(code, false)),
+  );
+  return html`<p class="hint" data-test="receipt-copies">
+    ${fill("venue_languages.receipt_copies", { languages })}
+  </p>`;
+}
+
+function fixedReceiptNote(model: VenueLanguages) {
+  const fixed = model.receiptLanguage.fixed;
+  if (!fixed) return nothing;
+  const locale = currentLocale();
+  const label = model.requiredNote
+    ? fill("venue_languages.required_in", {
+        area: resolveContentText(model.requiredNote.area, locale, "en"),
+      })
+    : t("venue_languages.receipt_required");
+  return html`<span class="required">
+    ${label}
+    <wt-help-tooltip
+      mode="help-mode"
+      aria-label=${label}
+      guide-href=${guideHref("content.languages")}
+      guide-label=${t("venue_languages.guide")}
+    >
+      ${resolveContentText(fixed.reason, locale, "en")}
+    </wt-help-tooltip>
+  </span>`;
+}
+
+function storedReceiptNote({ language, fixed }: VenueLanguages["receiptLanguage"]) {
+  return fixed && fixed.locale !== language
+    ? html`<p class="warning" role="note" data-test="stored-differs">
+        ${fill("receipts.language_stored", {
+          stored: receiptLanguageName(language, false),
+          fixed: receiptLanguageName(fixed.locale, false),
+        })}
+      </p>`
+    : nothing;
 }
 
 function languageNotice(model: VenueLanguages) {
@@ -182,6 +229,18 @@ export class VenueLanguagesPanel extends LitElement {
       .editor {
         --wt-modal-medium-height: fit-content;
       }
+      .fixed-receipt {
+        border: 1px dashed var(--wt-color-border);
+        border-radius: var(--wt-radius-sm);
+        padding: var(--wt-space-2) var(--wt-space-3);
+      }
+      .fixed-receipt .hint {
+        margin-block-start: 0;
+      }
+      .receipt-error {
+        color: var(--wt-color-danger);
+        margin-block-start: var(--wt-space-1);
+      }
       .main-choice wt-combobox {
         --wt-field-max-width: none;
       }
@@ -225,16 +284,17 @@ export class VenueLanguagesPanel extends LitElement {
   @property({ type: Boolean }) readOnly = false;
   @property({ type: Boolean }) canTranslate = false;
   @state() private model?: VenueLanguages;
-  @state() private draft?: ContentLanguages;
+  @state() private draft?: LanguageDraft;
   @state() private busy = false;
   @state() private readError = "";
   @state() private saveError = "";
+  @state() private receiptError = "";
   @state() private missing = 0;
   #removed = new Set<string>();
   #additions: Addition[] = [];
   #nextAddition = 0;
   #opening?: VenueLanguages;
-  #scope?: DraftScope<ContentLanguages>;
+  #scope?: DraftScope<LanguageDraft>;
   #leave?: LeaveCoordinator;
   #place = 0;
   #shownPlace = 0;
@@ -303,22 +363,28 @@ export class VenueLanguagesPanel extends LitElement {
     if (!this.model || this.draft || this.readOnly) return;
     this.#opening = this.model;
     const opening = this.#opening;
-    this.draft = opening.content;
-    const { scope, coordinator } = draftScopeFor<ContentLanguages>(this, {
+    const stored = { ...opening.content, receiptLanguage: opening.receiptLanguage.language };
+    this.draft = stored;
+    const { scope, coordinator } = draftScopeFor<LanguageDraft>(this, {
       id: this,
       current: () => this.draft!,
       snapshot: (selection) => selection,
-      equal: sameContentLanguages,
+      equal: (a, b) => a.receiptLanguage === b.receiptLanguage && sameContentLanguages(a, b),
       restore: () => this.#close(),
     });
     this.#scope = scope;
     this.#leave = coordinator;
-    scope.commit(opening.content);
-    this.#replace({ ...opening.content, languages: originalLanguages(opening) });
+    scope.commit(stored);
+    this.#replace({
+      ...stored,
+      languages: originalLanguages(opening),
+      receiptLanguage: opening.receiptLanguage.fixed?.locale ?? stored.receiptLanguage,
+    });
   }
 
-  #replace(selection: ContentLanguages): void {
+  #replace(selection: LanguageDraft): void {
     if (!this.draft || this.busy) return;
+    if (this.draft.receiptLanguage !== selection.receiptLanguage) this.receiptError = "";
     this.draft = selection;
     this.saveError = "";
     this.#scope?.changed();
@@ -332,6 +398,7 @@ export class VenueLanguagesPanel extends LitElement {
     this.draft = undefined;
     this.busy = false;
     this.saveError = "";
+    this.receiptError = "";
     this.#removed.clear();
     this.#additions = [];
   }
@@ -356,6 +423,7 @@ export class VenueLanguagesPanel extends LitElement {
       : opening.content.defaultLanguage;
     enabled.add(main);
     this.#replace({
+      ...draft,
       defaultLanguage: main,
       languages: [main, ...[...enabled].filter((code) => code !== main)],
     });
@@ -519,9 +587,17 @@ export class VenueLanguagesPanel extends LitElement {
     if (!draft || !opening || this.busy || saveActionState(this.#scope).unchanged) return;
     this.busy = true;
     this.saveError = "";
+    this.receiptError = "";
+    const { receiptLanguage, ...content } = draft;
+    const storedReceipt = opening.receiptLanguage.language;
     try {
       const answer = await this.api.putVenueLanguages({
-        content: { expected: opening.content, value: draft },
+        ...(!sameContentLanguages(opening.content, content) && {
+          content: { expected: opening.content, value: content },
+        }),
+        ...(receiptLanguage !== storedReceipt && {
+          receiptLanguage: { expected: storedReceipt, value: receiptLanguage },
+        }),
       });
       if (!this.isConnected) return;
       this.#shownPlace = ++this.#place;
@@ -536,14 +612,25 @@ export class VenueLanguagesPanel extends LitElement {
       if (opening !== this.#opening) return;
       this.busy = false;
       const code = codeOf(error);
-      if (code === "venue.detail_changed") {
-        this.saveError = t("venue_details.changed");
+      const params = paramsOf(error);
+      const message =
+        code === "venue.detail_changed"
+          ? t("venue_details.changed")
+          : codeMessage(code, undefined, params);
+      if (params?.field === "receiptLanguage") {
+        this.receiptError =
+          code === "management.request_invalid" ? t("receipts.language_invalid") : message;
+        await this.updateComplete;
+        const fixedError = this.renderRoot.querySelector<HTMLElement>("[data-test=receipt-error]");
+        if (fixedError) fixedError.focus();
+        else await focusFirstInvalid(this.renderRoot.querySelector("form")!);
+      } else this.saveError = message;
+      if (code === "venue.detail_changed")
         this.api.liveData?.invalidate([{ type: "settings.venue" }]);
-      } else this.saveError = codeMessage(code);
     }
   }
 
-  #effects(opening: VenueLanguages, draft: ContentLanguages) {
+  #effects(opening: VenueLanguages, draft: LanguageDraft) {
     const main = draft.defaultLanguage;
     const oldMain = opening.content.defaultLanguage;
     const kitchen = wordingLanguage(opening.kitchenLanguages, main, "en");
@@ -599,11 +686,70 @@ export class VenueLanguagesPanel extends LitElement {
           .map(
             (code) => html`<li><b>${contentName(code)}</b> ${t("venue_languages.removed")}</li>`,
           )}
+        ${
+          draft.receiptLanguage !== opening.receiptLanguage.language
+            ? html`<li>
+                <b>${t("venue_languages.receipts")}</b> ${fill("venue_languages.receipt_default", {
+                  language: receiptLanguageName(draft.receiptLanguage, false),
+                })}
+              </li>`
+            : nothing
+        }
       </ul>
     </div>`;
   }
 
-  #editor(opening: VenueLanguages, draft: ContentLanguages) {
+  #receiptChoice(opening: VenueLanguages, draft: LanguageDraft) {
+    const { fixed, choices, language } = opening.receiptLanguage;
+    const selected = draft.receiptLanguage;
+    const staged = selected !== language;
+    const copies = offeredReceiptLanguages(
+      selected,
+      choices,
+      opening.contentSaved || !sameContentLanguages(opening.content, draft) ? draft.languages : [],
+    ).slice(1);
+    return html`<div class="main-choice">
+      ${
+        fixed
+          ? html`
+              <div class="fixed-receipt">
+                <p class="hint">${t("venue_languages.receipt")}</p>
+                <p>
+                  ${receiptLanguageName(selected)}
+                  ${selected === fixed.locale ? fixedReceiptNote(opening) : nothing}
+                </p>
+              </div>
+              ${
+                language !== fixed.locale
+                  ? html`<wt-button
+                      variant="ghost"
+                      data-test="receipt-correction"
+                      icon=${staged ? "undo" : nothing}
+                      ?disabled=${this.busy}
+                      @click=${() => this.#replace({ ...draft, receiptLanguage: staged ? language : fixed.locale })}
+                      >${staged ? t("venue_languages.undo") : fill("venue_languages.use_receipt_language", { language: receiptLanguageName(fixed.locale, false) })}</wt-button
+                    >`
+                  : nothing
+              }
+              ${this.receiptError ? html`<p class="receipt-error" data-test="receipt-error" role="alert" tabindex="-1">${this.receiptError}</p>` : nothing}
+            `
+          : html`<wt-combobox
+              name="receiptLanguage"
+              label=${t("venue_languages.receipt")}
+              required
+              search="never"
+              .options=${[...new Set([...choices, language])].map((value) => ({ value, label: receiptLanguageName(value) }))}
+              .value=${selected}
+              .error=${this.receiptError}
+              ?disabled=${this.busy}
+              @wt-change=${(event: CustomEvent<{ value: string }>) => this.#replace({ ...draft, receiptLanguage: event.detail.value })}
+            ></wt-combobox>`
+      }
+      ${receiptCopies(copies)} ${receiptLanguageWarning(selected, draft)}
+    </div>`;
+  }
+
+  #editor(opening: VenueLanguages, draft: LanguageDraft) {
     const action = saveActionState(this.#scope);
     return html`<wt-modal
       class="editor"
@@ -638,6 +784,7 @@ export class VenueLanguagesPanel extends LitElement {
             @wt-change=${(event: CustomEvent<{ value: string }>) => {
               const defaultLanguage = event.detail.value;
               this.#replace({
+                ...draft,
                 defaultLanguage,
                 languages: [
                   defaultLanguage,
@@ -648,7 +795,7 @@ export class VenueLanguagesPanel extends LitElement {
           ></wt-combobox>
           <p class="hint" data-test="main-language-hint">${t("venue_languages.main_hint")}</p>
         </div>
-        ${this.#customerChoices(opening, draft)}
+        ${this.#customerChoices(opening, draft)} ${this.#receiptChoice(opening, draft)}
         ${action.unchanged ? nothing : this.#effects(opening, draft)}
       </form>
       <wt-form-actions slot="footer" .error=${this.saveError}>
@@ -698,8 +845,17 @@ export class VenueLanguagesPanel extends LitElement {
                 dataTest: "customer-languages",
                 value: html` ${otherLanguages(model.content.languages, model.content.defaultLanguage).map((code) => html`<p>${contentName(code)} ${requiredLanguage(model, code)}</p>`)}`,
               },
+              {
+                label: t("venue_languages.receipt"),
+                dataTest: "receipt-language",
+                value: html`${receiptLanguageName(model.receiptLanguage.language)}
+                ${model.receiptLanguage.language === model.receiptLanguage.fixed?.locale ? fixedReceiptNote(model) : nothing}
+                ${receiptCopies(model.receiptLanguage.copies)}
+                ${storedReceiptNote(model.receiptLanguage)}`,
+              },
             ])}
             ${languageNotice(model)}
+            ${receiptLanguageWarning(model.receiptLanguage.language, model.content)}
             ${
               this.canTranslate
                 ? html`<a

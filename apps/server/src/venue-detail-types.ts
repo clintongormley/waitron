@@ -41,11 +41,6 @@ export interface VenueDetailWrite {
   expected: VenueDetailValues;
 }
 export interface VenueDefaults {
-  /** As stored, even when outside the choices. */
-  receiptLanguage: string;
-  receiptLanguageChoices: string[];
-  /** The one language the law gives the venue's region, if any. */
-  fixedReceiptLanguage: string | null;
   /** The rate a new product's takeaway VAT starts at. */
   defaultTakeawayVatRate: string;
   /** Whether the venue's region charges takeaway VAT at its own rate. */

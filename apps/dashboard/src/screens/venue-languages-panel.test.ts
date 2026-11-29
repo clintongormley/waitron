@@ -22,6 +22,13 @@ type Panel = HTMLElement & {
 const saved: VenueLanguages = {
   content: { defaultLanguage: "es", languages: ["es", "ca", "fr"] },
   contentRules: { required: ["es"], official: ["es", "ca", "gl", "eu"] },
+  contentSaved: true,
+  receiptLanguage: {
+    language: "es-ES",
+    choices: ["es-ES", "ca-ES", "gl-ES"],
+    fixed: null,
+    copies: ["ca-ES"],
+  },
   kitchenLanguage: "es",
   kitchenLanguages: ["en", "es"],
   requiredNote: resolveInstalledContentLanguageNote({ country: "ES", area: "Madrid" }),
@@ -40,7 +47,14 @@ afterEach(() => {
 async function mount(readOnly = false, canTranslate = true, theme?: Theme, model = saved) {
   const state = { model: structuredClone(model) };
   const putVenueLanguages = vi.fn(async (request: VenueLanguagesChange) => {
-    state.model = { ...state.model, content: request.content.value };
+    state.model = {
+      ...state.model,
+      content: request.content?.value ?? state.model.content,
+      receiptLanguage: {
+        ...state.model.receiptLanguage,
+        language: request.receiptLanguage?.value ?? state.model.receiptLanguage.language,
+      },
+    };
     return structuredClone(state.model);
   });
   const api = {
@@ -241,7 +255,7 @@ it("refreshes the card after a save whose answer predates a later write", async 
   await el.updateComplete;
   await change(el, "defaultLanguage", "ca");
   api.putVenueLanguages.mockImplementationOnce(async ({ content }) => {
-    const answer = { ...saved, content: content.value };
+    const answer = { ...saved, content: content!.value };
     state.model = {
       ...answer,
       content: { ...answer.content, languages: [...answer.content.languages, "it"] },
@@ -291,3 +305,128 @@ it.each(["light", "dark"] as const)(
     await expectNoA11yViolations(host);
   },
 );
+
+it("updates the till copy line and saves a receipt and content change in one request", async () => {
+  const { el, api } = await mount();
+  expect(find(el, "[data-test=receipt-copies]").textContent).toContain("Catalan");
+  find(el, "[data-test=edit]").click();
+  await el.updateComplete;
+  await change(el, "receiptLanguage", "ca-ES");
+  expect(find(el, "wt-modal [data-test=receipt-copies]").textContent).toContain("Spanish");
+  await change(el, "defaultLanguage", "ca");
+  expect(find(el, "[data-test=language-effects]").textContent).toMatch(
+    /print in Catalan by default/i,
+  );
+  find<WtButton>(el, "[data-test=save]").click();
+  await expect
+    .poll(() => api.putVenueLanguages.mock.calls)
+    .toEqual([
+      [
+        {
+          content: {
+            expected: saved.content,
+            value: { defaultLanguage: "ca", languages: ["ca", "es", "fr"] },
+          },
+          receiptLanguage: { expected: "es-ES", value: "ca-ES" },
+        },
+      ],
+    ]);
+});
+
+it.each([
+  ["en-GB", "es-ES", "ca-ES", "By default, receipts print in Spanish until you switch to Catalan."],
+  [
+    "es-ES",
+    "es-ES",
+    "ca-ES",
+    "Por defecto, los recibos se imprimen en español hasta que cambies a catalán.",
+  ],
+  [
+    "en-GB",
+    "A $& {fixed}",
+    "B $& {stored}",
+    "By default, receipts print in A $& {fixed} until you switch to B $& {stored}.",
+  ],
+  [
+    "es-ES",
+    "A $& {fixed}",
+    "B $& {stored}",
+    "Por defecto, los recibos se imprimen en A $& {fixed} hasta que cambies a B $& {stored}.",
+  ],
+])(
+  "shows the stored-language note to a person who can only view in %s (%s)",
+  async (locale, language, fixed, sentence) => {
+    setLocale(locale);
+    const { el } = await mount(true, false, undefined, {
+      ...saved,
+      receiptLanguage: {
+        ...saved.receiptLanguage,
+        language,
+        fixed: { locale: fixed, reason: { en: "Required in Catalonia" } },
+      },
+    });
+    expect(find(el, "[data-test=stored-differs]").textContent?.trim()).toBe(sentence);
+    expect(el.shadowRoot!.querySelector("[data-test=edit]")).toBeNull();
+  },
+);
+
+it("updates the receipt language warning as saved and staged languages change", async () => {
+  const { el, api, state } = await mount();
+  const warning = (root: ParentNode = el.shadowRoot!) =>
+    root.querySelector("[data-test=receipt-language-warning]");
+  expect(warning()).toBeNull();
+  state.model.receiptLanguage.language = "gl-ES";
+  api.liveData.invalidate([{ type: "settings.venue" }]);
+  await expect
+    .poll(() => warning()?.textContent?.trim())
+    .toBe(
+      "By default, receipts print in Galician, which is not one of your content languages. Product names on them print in Spanish, the default language.",
+    );
+  expect(warning()?.getAttribute("role")).toBe("note");
+  find(el, "[data-test=edit]").click();
+  await el.updateComplete;
+  const modal = find(el, "wt-modal");
+  expect(warning(modal)?.textContent).toContain("Galician");
+  find(el, "[data-test=add-language]").click();
+  await el.updateComplete;
+  await change(el, "language", "gl");
+  expect(warning(modal)).toBeNull();
+});
+
+it("lets a manager undo a blocked fixed-language correction and save content alone", async () => {
+  const { el, api } = await mount(false, false, undefined, {
+    ...saved,
+    receiptLanguage: {
+      ...saved.receiptLanguage,
+      fixed: { locale: "ca-ES", reason: { en: "Required in Catalonia" } },
+    },
+  });
+  api.putVenueLanguages.mockRejectedValueOnce({
+    code: "receipt.language_orders_open",
+    params: { field: "receiptLanguage", count: 1 },
+  });
+  find(el, "[data-test=edit]").click();
+  await el.updateComplete;
+  const save = find<WtButton>(el, "[data-test=save]");
+  const correction = () => find(el, "[data-test=receipt-correction]");
+  expect(save.disabled).toBe(false);
+  expect(correction().textContent).toContain("Undo");
+  save.click();
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("[data-test=receipt-error]")?.textContent)
+    .toContain("1 order at this venue is still in progress");
+  expect(save.disabled).toBe(false);
+  correction().click();
+  await el.updateComplete;
+  expect(save.disabled).toBe(true);
+  expect(correction().textContent).toContain("Use Catalan");
+  await change(el, "defaultLanguage", "ca");
+  save.click();
+  await expect
+    .poll(() => api.putVenueLanguages.mock.calls)
+    .toMatchObject([
+      [{ receiptLanguage: { expected: "es-ES", value: "ca-ES" } }],
+      [{ content: { value: { defaultLanguage: "ca" } } }],
+    ]);
+  expect(api.putVenueLanguages.mock.calls[1]![0]).not.toHaveProperty("receiptLanguage");
+});

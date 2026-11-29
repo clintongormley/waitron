@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { beforeEach, expect, it } from "vitest";
 import { readVenueSettings, saveVenueFields, withTransaction } from "@waitron/db";
+import { getCountryPack } from "@waitron/country-packs";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { venueFiscalSelection } from "@waitron/provisioning";
@@ -55,7 +56,7 @@ function write(body: unknown, cookie = venue.managerCookie) {
 const change = { content: { expected: spanish, value: english } };
 const stored = () => withTransaction(suite.db, readVenueSettings);
 
-it("reads area wording and saves the main and offered languages in one revision", async () => {
+it("reads area wording and saves content and receipt languages in one revision", async () => {
   const before = await stored();
   const initial = await read();
   expect(initial.status).toBe(200);
@@ -66,14 +67,17 @@ it("reads area wording and saves the main and offered languages in one revision"
     kitchenLanguages: ["en", "es"],
   });
 
-  const saved = await write(change);
+  const saved = await write({ ...change, receiptLanguage: { expected: "es-ES", value: "gl-ES" } });
   expect(saved.status).toBe(200);
-  expect((await saved.json()).content).toEqual(english);
+  expect(await saved.json()).toMatchObject({
+    content: english,
+    receiptLanguage: { language: "gl-ES", copies: ["es-ES"] },
+  });
   const after = await stored();
   expect(after.revision).toBe(before.revision + 1);
   expect(after.doc.defaultContentLanguage).toBe("en");
   expect(after.doc.contentLanguages).toEqual(["en", "es", "gl"]);
-  expect(after.doc.invoiceLocales).toEqual(["es-ES"]);
+  expect(after.doc.invoiceLocales).toEqual(["gl-ES"]);
 });
 
 it("refuses a stale draft without overwriting the language choices saved elsewhere", async () => {
@@ -82,6 +86,17 @@ it("refuses a stale draft without overwriting the language choices saved elsewhe
   const stale = await write({ content: { expected: spanish, value: spanish } });
   expect(stale.status).toBe(409);
   expect((await stale.json()).error.code).toBe("venue.detail_changed");
+  expect(await stored()).toEqual(before);
+});
+
+it("refuses a stale receipt language without saving the content draft", async () => {
+  await withTransaction(suite.db, (tx) => saveVenueFields(tx, { invoiceLocales: ["gl-ES"] }, null));
+  const before = await stored();
+  const stale = await write({ ...change, receiptLanguage: { expected: "es-ES", value: "eu-ES" } });
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toEqual({
+    error: { code: "venue.detail_changed", params: { field: "receiptLanguage" } },
+  });
   expect(await stored()).toEqual(before);
 });
 
@@ -157,3 +172,87 @@ it("requires venue.view to read and venue.configure to write", async () => {
   });
   expect(await stored()).toEqual(before);
 });
+
+const spainChoices = ["es-ES", "ca-ES", "gl-ES", "eu-ES"];
+const catalonia = getCountryPack("ES")!.administrativeAreas.find(({ code }) => code === "08")!;
+const writeReceipt = (value: unknown, expected = "es-ES") =>
+  write({ receiptLanguage: { expected, value } });
+
+it("answers the stored language and fixed requirement in Barcelona and saves only the fixed choice", async () => {
+  await withTransaction(suite.db, (tx) => saveVenueFields(tx, { province: "Barcelona" }, null));
+  const initial = await read();
+  expect(initial.status).toBe(200);
+  expect((await initial.json()).receiptLanguage).toEqual({
+    language: "es-ES",
+    choices: spainChoices,
+    fixed: { locale: "ca-ES", reason: catalonia.fixedReceiptLocale!.reason },
+    copies: [],
+  });
+  const before = await stored();
+  const refused = await writeReceipt("gl-ES");
+  expect(refused.status).toBe(400);
+  expect(await refused.json()).toEqual({
+    error: {
+      code: "receipt.language_fixed",
+      params: { field: "receiptLanguage", language: "ca-ES" },
+    },
+  });
+  expect(await stored()).toEqual(before);
+
+  const saved = await writeReceipt("ca-ES");
+  expect(saved.status).toBe(200);
+  expect((await saved.json()).receiptLanguage.language).toBe("ca-ES");
+  expect((await stored()).doc).toMatchObject({
+    invoiceLocales: ["ca-ES"],
+    defaultContentLanguage: "es",
+    contentLanguages: ["es", "en"],
+  });
+});
+
+it("uses the stored receipt language when there are no saved content languages", async () => {
+  await withTransaction(suite.db, (tx) =>
+    saveVenueFields(
+      tx,
+      {
+        invoiceLocales: ["gl-ES"],
+        defaultContentLanguage: null,
+        contentLanguages: null,
+      },
+      null,
+    ),
+  );
+  const response = await read();
+  expect(response.status).toBe(200);
+  expect((await response.json()).receiptLanguage).toEqual({
+    language: "gl-ES",
+    choices: spainChoices,
+    fixed: null,
+    copies: [],
+  });
+});
+
+it("answers a stored language outside the pack choices as it is", async () => {
+  await withTransaction(suite.db, (tx) => saveVenueFields(tx, { invoiceLocales: ["en-GB"] }, null));
+  expect((await (await read()).json()).receiptLanguage.language).toBe("en-GB");
+});
+
+it("writes one language over a two-language setting", async () => {
+  await withTransaction(suite.db, (tx) =>
+    saveVenueFields(tx, { invoiceLocales: ["es-ES", "ca-ES"] }, null),
+  );
+  expect((await writeReceipt("es-ES")).status).toBe(200);
+  expect((await stored()).doc.invoiceLocales).toEqual(["es-ES"]);
+});
+
+it.each(["en-GB", "", 12, ["gl-ES"], null])(
+  "refuses receipt language %j without writing",
+  async (value) => {
+    const before = await stored();
+    const response = await writeReceipt(value);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: { code: "management.request_invalid", params: { field: "receiptLanguage" } },
+    });
+    expect(await stored()).toEqual(before);
+  },
+);

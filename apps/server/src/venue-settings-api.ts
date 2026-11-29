@@ -9,14 +9,12 @@ import {
   savedContentLanguagesIn,
 } from "@waitron/menu";
 import {
-  readVenue,
   readVenueSettings,
   saveVenueFields,
   taxpayer,
   withTransaction,
   type Database,
   type Transaction,
-  type Venue,
 } from "@waitron/db";
 import type { ReceiptLanguageRules, RequiredContentLanguageNote } from "@waitron/country";
 import { getCountryPack } from "@waitron/country-packs";
@@ -35,6 +33,7 @@ import {
   hasCode,
   isAppError,
   normalizeIban,
+  offeredReceiptLanguages,
   sameContentLanguages,
   timeZoneOffsetMinutes,
   type ContentLanguageRules,
@@ -99,25 +98,12 @@ async function ordersBlockingReceiptLanguage(tx: Transaction): Promise<number> {
   return rows[0]!.count;
 }
 
-interface ReceiptLanguageState {
-  venue: Venue;
-  rules: ReceiptLanguageRules;
-}
-
-async function readReceiptLanguageState(tx: Transaction): Promise<ReceiptLanguageState> {
-  const venue = await readVenue(tx);
-  return { venue, rules: await readVenueReceiptLanguageRules(tx, venue) };
-}
-
-/** Saves `language` as the venue's one receipt language, under the pack's and the region's rules,
- * and answers the state as saved. */
-async function writeReceiptLanguage(
+async function receiptLanguageChanges(
   tx: Transaction,
-  state: ReceiptLanguageState,
+  stored: string[],
+  rules: ReceiptLanguageRules,
   language: string,
-  personId: string,
-): Promise<ReceiptLanguageState> {
-  const { venue, rules } = state;
+): Promise<boolean> {
   if (!rules.choices.includes(language)) {
     throw new AppError("management.request_invalid", { field: "receiptLanguage" });
   }
@@ -127,16 +113,12 @@ async function writeReceiptLanguage(
       language: rules.fixed.locale,
     });
   }
-  const stored = venue.invoiceLocales;
-  // Saving the list the venue already holds changes no line's key.
-  if (stored.length === 1 && stored[0] === language) return state;
+  if (stored.length === 1 && stored[0] === language) return false;
   const count = await ordersBlockingReceiptLanguage(tx);
   if (count > 0) {
     throw new AppError("receipt.language_orders_open", { field: "receiptLanguage", count });
   }
-  const invoiceLocales = [language];
-  await saveVenueFields(tx, { invoiceLocales }, personId);
-  return { rules, venue: { ...venue, invoiceLocales } };
+  return true;
 }
 
 function objectIn(value: unknown): Record<string, unknown> {
@@ -156,35 +138,21 @@ function contentLanguageRequest(input: unknown): ContentLanguages {
   return { defaultLanguage, languages };
 }
 
-async function readVenueDefaults(
-  tx: Transaction,
-  { venue, rules }: ReceiptLanguageState,
-): Promise<VenueDefaults> {
+async function readVenueDefaults(tx: Transaction): Promise<VenueDefaults> {
   const rates = await readVenueVatRates(tx);
   const { defaultTakeawayVatRate } = await readMenuSettings(tx, rates);
   return {
-    receiptLanguage: venue.invoiceLocales[0]!,
-    receiptLanguageChoices: [...rules.choices],
-    fixedReceiptLanguage: rules.fixed?.locale ?? null,
     defaultTakeawayVatRate,
     takeawayVat: await VENUE_SERVICE.venueChargesTakeawayVat(tx),
     vatRates: [...rates.pickable],
   };
 }
 
-interface VenueDefaultsRequest {
-  receiptLanguage?: unknown;
-  defaultTakeawayVatRate?: unknown;
-}
-
-const VENUE_DEFAULTS_KEYS = ["receiptLanguage", "defaultTakeawayVatRate"];
-
-function venueDefaultsRequest(body: unknown): VenueDefaultsRequest {
-  const keys =
-    typeof body === "object" && body !== null && !Array.isArray(body) ? Object.keys(body) : [];
-  if (keys.length === 0 || keys.some((key) => !VENUE_DEFAULTS_KEYS.includes(key)))
+function venueDefaultTakeawayRate(input: unknown): unknown {
+  const body = objectIn(input);
+  if (Object.keys(body).length !== 1 || !("defaultTakeawayVatRate" in body))
     throw new AppError("management.request_invalid", { field: "body" });
-  return body as VenueDefaultsRequest;
+  return body.defaultTakeawayVatRate;
 }
 
 interface StoredTaxpayerFields {
@@ -281,18 +249,37 @@ export function mountVenueSettingsApi(
   const contentRules = deps.contentLanguageRules ?? { required: [], official: [] };
   const contentFor = (configured: ContentLanguages | undefined) =>
     contentLanguagesOr(configured, deps.venueLocale ?? FALLBACK_LOCALE);
-  const languageAnswer = (configured: ContentLanguages | undefined) => ({
+  const languageAnswer = (
+    configured: ContentLanguages | undefined,
+    language: string,
+    rules: ReceiptLanguageRules,
+  ) => ({
     content: contentFor(configured),
+    contentSaved: configured !== undefined,
     contentRules,
     requiredNote: deps.contentLanguageNote ?? null,
     kitchenLanguage: configuredKitchenLanguage(configured),
     kitchenLanguages: Object.keys(KITCHEN_TICKET_WORDS),
+    receiptLanguage: {
+      language,
+      choices: rules.choices,
+      fixed: rules.fixed ?? null,
+      copies: offeredReceiptLanguages(
+        language,
+        rules.choices,
+        contentLanguagesOr(configured, language).languages,
+      ).slice(1),
+    },
   });
   app.get("/management-api/venue-languages", (c) =>
     run(c, log, async () => {
       const answer = await gated(
         requireManagementSession(c),
-        async (tx) => languageAnswer(savedContentLanguagesIn((await readVenueSettings(tx)).doc)),
+        async (tx) => {
+          const { doc } = await readVenueSettings(tx);
+          const rules = await readVenueReceiptLanguageRules(tx, doc);
+          return languageAnswer(savedContentLanguagesIn(doc), doc.invoiceLocales[0]!, rules);
+        },
         "venue.view",
       );
       return c.json(answer);
@@ -303,24 +290,49 @@ export function mountVenueSettingsApi(
       const sessionId = requireManagementSession(c);
       const body = objectIn(await readJsonBody<unknown>(c));
       const answer = await gated(sessionId, async (tx, personId) => {
-        if (Object.keys(body).length !== 1 || !("content" in body))
+        const keys = Object.keys(body);
+        if (keys.length === 0 || keys.some((key) => key !== "content" && key !== "receiptLanguage"))
           throw new AppError("management.request_invalid", { field: "body" });
-        const request = objectIn(body.content);
-        const expected = contentLanguageRequest(request.expected);
-        const requested = contentLanguageRequest(request.value);
         const { doc } = await readVenueSettings(tx);
-        if (!sameContentLanguages(contentFor(savedContentLanguagesIn(doc)), expected))
-          throw new AppError("venue.detail_changed", { field: "languages" });
-        const content = checkedContentLanguages(requested, contentRules.required);
-        await saveVenueFields(
-          tx,
-          {
-            defaultContentLanguage: content.defaultLanguage,
-            contentLanguages: content.languages,
-          },
-          personId,
-        );
-        return languageAnswer(content);
+        const rules = await readVenueReceiptLanguageRules(tx, doc);
+        let configured = savedContentLanguagesIn(doc);
+        let language = doc.invoiceLocales[0]!;
+        let content: ContentLanguages | undefined;
+        let invoiceLocales: string[] | undefined;
+        if ("content" in body) {
+          const request = objectIn(body.content);
+          const expected = contentLanguageRequest(request.expected);
+          const requested = contentLanguageRequest(request.value);
+          if (!sameContentLanguages(contentFor(configured), expected))
+            throw new AppError("venue.detail_changed", { field: "languages" });
+          content = checkedContentLanguages(requested, contentRules.required);
+          configured = content;
+        }
+        if ("receiptLanguage" in body) {
+          const { expected, value } = objectIn(body.receiptLanguage);
+          if (typeof expected !== "string" || typeof value !== "string")
+            throw new AppError("management.request_invalid", { field: "receiptLanguage" });
+          if (expected !== language)
+            throw new AppError("venue.detail_changed", { field: "receiptLanguage" });
+          if (await receiptLanguageChanges(tx, doc.invoiceLocales, rules, value)) {
+            invoiceLocales = [value];
+            language = value;
+          }
+        }
+        if (content || invoiceLocales) {
+          await saveVenueFields(
+            tx,
+            {
+              ...(content && {
+                defaultContentLanguage: content.defaultLanguage,
+                contentLanguages: content.languages,
+              }),
+              ...(invoiceLocales && { invoiceLocales }),
+            },
+            personId,
+          );
+        }
+        return languageAnswer(configured, language, rules);
       });
       return c.json(answer);
     }),
@@ -520,20 +532,6 @@ export function mountVenueSettingsApi(
       return c.json(result);
     }),
   );
-  app.get("/management-api/receipt-language", (c) =>
-    run(c, log, async () => {
-      const sessionId = requireManagementSession(c);
-      const answer = await gated(sessionId, async (tx) => {
-        const { venue, rules } = await readReceiptLanguageState(tx);
-        return {
-          language: venue.invoiceLocales[0],
-          choices: rules.choices,
-          fixed: rules.fixed ?? null,
-        };
-      });
-      return c.json(answer);
-    }),
-  );
   app.get("/management-api/venue-privacy", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
@@ -559,13 +557,7 @@ export function mountVenueSettingsApi(
   app.get("/management-api/venue-defaults", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      return c.json(
-        await gated(
-          sessionId,
-          async (tx) => readVenueDefaults(tx, await readReceiptLanguageState(tx)),
-          "venue.view",
-        ),
-      );
+      return c.json(await gated(sessionId, readVenueDefaults, "venue.view"));
     }),
   );
   app.put("/management-api/venue-defaults", (c) =>
@@ -573,21 +565,8 @@ export function mountVenueSettingsApi(
       const sessionId = requireManagementSession(c);
       const body = await readJsonBody<unknown>(c);
       const answer = await gated(sessionId, async (tx, personId) => {
-        const request = venueDefaultsRequest(body);
-        let state: ReceiptLanguageState | undefined;
-        if ("receiptLanguage" in request) {
-          if (typeof request.receiptLanguage !== "string")
-            throw new AppError("management.request_invalid", { field: "receiptLanguage" });
-          state = await writeReceiptLanguage(
-            tx,
-            await readReceiptLanguageState(tx),
-            request.receiptLanguage,
-            personId,
-          );
-        }
-        if ("defaultTakeawayVatRate" in request)
-          await saveMenuDefaultTakeawayVatRate(tx, request.defaultTakeawayVatRate, personId);
-        return readVenueDefaults(tx, state ?? (await readReceiptLanguageState(tx)));
+        await saveMenuDefaultTakeawayVatRate(tx, venueDefaultTakeawayRate(body), personId);
+        return readVenueDefaults(tx);
       });
       return c.json(answer);
     }),

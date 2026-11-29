@@ -144,6 +144,7 @@ export {
 export type { SupportedLocale } from "./locales.js";
 export {
   contentLanguageCode,
+  offeredReceiptLanguages,
   contentLanguageTag,
   normalizeOptionalTranslations,
   contentLanguageDisplayName,
