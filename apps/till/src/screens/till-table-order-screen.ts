@@ -6124,7 +6124,7 @@ export class TillTableOrderScreen extends LitElement {
     if (naming === null || bill === undefined) return nothing;
     return html`<till-bill-name-dialog
       data-order-panel
-      .bill=${billName(this.tableHeading, bill)}
+      .bill=${billName(this.billPanelPartyName, bill)}
       .value=${naming.value}
       .savedValue=${bill.billName ?? ""}
       .refusal=${naming.refusal}
@@ -6995,6 +6995,10 @@ export class TillTableOrderScreen extends LitElement {
       action.style.setProperty("--wt-dialog-inset-inline-start", `${inset}px`);
     sheet?.style.setProperty("--wt-table-action-sheet-left", `${inset}px`);
     for (const panel of panels) panel.panelInset = inset;
+  }
+
+  get billPanelPartyName(): string {
+    return this.party?.name ?? this.tableHeading;
   }
 
   get tableHeading(): string {

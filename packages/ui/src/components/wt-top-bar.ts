@@ -70,7 +70,14 @@ export class WtTopBar extends LitElement {
       }
 
       :host([wrap-heading]) header {
+        grid-template-columns: minmax(0, 1fr) minmax(0, max-content) minmax(0, 1fr);
         column-gap: var(--wt-space-3);
+      }
+
+      :host([wrap-heading]) h2 {
+        max-inline-size: calc(
+          100cqi - 2 * (var(--wt-tap-min) + var(--wt-space-6) + var(--wt-space-3))
+        );
       }
 
       :host([wrap-heading]) :is(.title, .subtitle) {

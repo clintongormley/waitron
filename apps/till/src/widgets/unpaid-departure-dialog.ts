@@ -49,6 +49,7 @@ export class TillUnpaidDepartureDialog extends LitElement {
 
       .summary {
         margin: 0;
+        margin-inline: calc(0px - var(--wt-space-3));
         background: var(--wt-color-surface);
       }
 

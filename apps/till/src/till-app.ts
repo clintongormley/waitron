@@ -19820,7 +19820,7 @@ export class TillApp extends LitElement {
       bill: {
         workingOrderId,
         name: billName(
-          this.renderRoot.querySelector("till-table-order-screen")?.tableHeading ??
+          this.renderRoot.querySelector("till-table-order-screen")?.billPanelPartyName ??
             party.displayName,
           bill,
         ),

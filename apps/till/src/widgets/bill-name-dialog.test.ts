@@ -105,6 +105,12 @@ describe("A803 bill name draft", () => {
       const top = el.shadowRoot!.querySelector("wt-top-bar")!;
       await top.updateComplete;
       const subtitle = top.shadowRoot!.querySelector<HTMLElement>(".subtitle")!;
+      const title = document.createRange();
+      title.selectNodeContents(top.shadowRoot!.querySelector(".title")!);
+      const titleBounds = title.getBoundingClientRect();
+      expect(Math.abs((titleBounds.left + titleBounds.right) / 2 - 195)).toBeLessThanOrEqual(2);
+      const backLabel = top.shadowRoot!.querySelector('[part="back-label"]')!;
+      expect(backLabel.scrollWidth).toBeLessThanOrEqual(backLabel.clientWidth);
       expect(subtitle.textContent).toBe(bill);
       expect(subtitle.scrollWidth).toBeLessThanOrEqual(subtitle.clientWidth);
       const label = document.createRange();

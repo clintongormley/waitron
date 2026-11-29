@@ -10627,6 +10627,9 @@ describe("till-app: recording an unpaid departure", () => {
 
       await page.viewport(390, 844);
       await expect.poll(bounds).toEqual([0, 0, 390, 844]);
+      const amounts = editor.shadowRoot!.querySelector("[data-departure-bill]")!.closest("dl")!;
+      const { left, right } = amounts.getBoundingClientRect();
+      expect([left, right].map(Math.round)).toEqual([0, 390]);
       const back = panelBackButton(editor.shadowRoot!.querySelector("wt-top-bar")!);
       await expect.element(back).toHaveAccessibleName("Back");
       const closed = new Promise<void>((resolve) =>
