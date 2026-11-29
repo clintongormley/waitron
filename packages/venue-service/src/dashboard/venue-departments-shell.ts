@@ -132,7 +132,7 @@ export class VenueDepartmentsShell extends LitElement {
     });
     return {
       receiptEditor,
-      tabs: offeredDepartmentTabs(this.model, offersReceiptEditor(receiptEditor)),
+      tabs: offeredDepartmentTabs(this.model, department.id, offersReceiptEditor(receiptEditor)),
     };
   }
   #openDepartment() {

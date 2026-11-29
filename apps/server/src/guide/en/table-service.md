@@ -509,7 +509,8 @@ Open the table to take the order, or tap **Snooze 5 min** on its card or in its 
 need more time. Send the order to clear the warning, including when you hold dishes for later.
 
 To change when this warning appears, set **No order yet** on the department's **Tables** tab in the
-dashboard. Choose **Off** to turn the warning off there, then select **Save**.
+dashboard. Look for **Tables** in departments that take orders at tables. Choose **Off** to turn
+the warning off there, then select **Save**.
 
 ## Check the table {#quiet-table}
 

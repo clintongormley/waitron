@@ -37,12 +37,22 @@ import type {
 import { t } from "./strings.js";
 import { counterZoneRefusal } from "./refusal.js";
 export type DepartmentTab = "details" | "service" | "tables" | "receipt" | "transfers";
-export function offeredDepartmentTabs(model?: VenueServiceView, receipts = false): DepartmentTab[] {
+export function offeredDepartmentTabs(
+  model: VenueServiceView | undefined,
+  departmentId: string,
+  receipts = false,
+): DepartmentTab[] {
+  const tables = model?.zones.some(
+    (zone) =>
+      zone.departmentId === departmentId &&
+      zone.active !== false &&
+      zone.serviceMode === "table_tab",
+  );
   const transfers = (model?.departments.filter((d) => d.active).length ?? 0) >= 2;
   return [
     "details",
     "service",
-    "tables",
+    ...(tables ? (["tables"] as const) : []),
     ...(receipts ? (["receipt"] as const) : []),
     ...(transfers ? (["transfers"] as const) : []),
   ];
@@ -306,10 +316,14 @@ export class DepartmentSettings extends LitElement {
     return this.model?.departments.find((d) => d.id === this.departmentId);
   }
   private get showsTransfers() {
-    return offeredDepartmentTabs(this.model).includes("transfers");
+    return this.offeredTabs.includes("transfers");
   }
   get offeredTabs(): DepartmentTab[] {
-    return offeredDepartmentTabs(this.model, offersReceiptEditor(this.receiptEditor));
+    return offeredDepartmentTabs(
+      this.model,
+      this.departmentId,
+      offersReceiptEditor(this.receiptEditor),
+    );
   }
   private get receiptPanel() {
     return this.shadowRoot?.querySelector<HTMLElement>("[slot=receipt]") ?? null;

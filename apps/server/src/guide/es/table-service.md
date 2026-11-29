@@ -538,7 +538,8 @@ para tomar nota o toca **Posponer 5 min** en su tarjeta o en sus detalles si los
 más tiempo. Envía el pedido para quitar el aviso, incluso si dejas platos para después.
 
 Para cambiar cuándo aparece el aviso, ajusta **Sin pedido** en la pestaña **Mesas** del departamento
-en el panel. Elige **Desactivado** para quitar el aviso allí y pulsa **Guardar**.
+en el panel. Busca **Mesas** en los departamentos que toman pedidos en mesa. Elige
+**Desactivado** para quitar el aviso allí y pulsa **Guardar**.
 
 ## Pasar por la mesa {#quiet-table}
 

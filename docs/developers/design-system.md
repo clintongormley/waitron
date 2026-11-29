@@ -7646,7 +7646,7 @@ receipt request the Receipts tab uses, with the saved receipt and not the Receip
 after the department's settings; if that request is refused, the field shows the refusal and stays
 unsaved while the settings stand. Service holds “Orders and payment”, with the service settings
 and the zones that differ, and “Courses and stations”, with the manager's
-PIN switch for sending after a period ends. Tables follows Service. Its No order yet and Quiet table fields set when the corresponding floor warnings appear. Each can be turned off. Needs clearing controls whether the till marks the table for clearing when the party leaves. These settings join the department’s shared Save. Courses keeps the venue’s course names, order, Fire now / Hold for later choice and each held course’s reminder delay. Receipts, between Tables and Transfers,
+PIN switch for sending after a period ends. Tables follows Service when the department has an active zone that takes orders at tables. Its No order yet and Quiet table fields set when the corresponding floor warnings appear. Each can be turned off. Needs clearing controls whether the till marks the table for clearing when the party leaves. These settings join the department’s shared Save. Courses keeps the venue’s course names, order, Fire now / Hold for later choice and each held course’s reminder delay. Receipts, between Tables and Transfers,
 holds the department's receipt
 editor, and is offered only to someone with `venue.configure`. Transfers holds the allowed
 destinations and the receiving desk profile, and is offered only while two or more departments are
