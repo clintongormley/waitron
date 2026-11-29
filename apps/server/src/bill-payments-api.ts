@@ -51,7 +51,7 @@ import { assertRequestDevice, isUuid, requireSession } from "./till-session.js";
 import "./errors.js";
 import { parseLateSend, withLateSendCheck } from "./late-send.js";
 import { gateZones } from "./zone-access.js";
-import { FULL_DISK_BYTES, fullDiskFailure } from "./boot-failure.js";
+import { fullDiskShaped } from "./boot-failure.js";
 import { diskFullRefusal } from "./disk-full-state.js";
 
 /**
@@ -69,8 +69,7 @@ async function itemsOnFullDisk<T>(
     return await work();
   } catch (error) {
     if (diskFullIn(error)) throw error;
-    const free = (await venueFull?.()) === true ? 0 : FULL_DISK_BYTES;
-    if (!fullDiskFailure(error, free)) throw error;
+    if (!fullDiskShaped(error) || (await venueFull?.()) !== true) throw error;
     note();
     throw diskFullRefusal();
   }

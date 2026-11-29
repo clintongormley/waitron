@@ -60,6 +60,14 @@ const FULL_DISK_PRIMARY = new Set(FULL_DISK_PRIMARY_CODES);
 export function fullDiskFailure(error: unknown, freeBytes: number | null): boolean {
   if (diskFullIn(error)) return true;
   if (freeBytes === null || freeBytes >= FULL_DISK_BYTES) return false;
+  return fullDiskShaped(error);
+}
+
+/**
+ * Whether `error` is one {@link fullDiskFailure} takes for a full disk only below
+ * {@link FULL_DISK_BYTES}: the engine's "cannot open" or I/O family, or ENOSPC.
+ */
+export function fullDiskShaped(error: unknown): boolean {
   const failure = sqliteFailureOf(error);
   if (failure !== null && FULL_DISK_PRIMARY.has(failure.errcode & 0xff)) return true;
   return firstCodeInCauseChain(error, (code) => code === "ENOSPC") !== null;
