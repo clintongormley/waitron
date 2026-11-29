@@ -92,20 +92,17 @@ it("shows both February dates and a new season's source week", async () => {
   );
   winter.remove();
   const added = await mount("");
+  const preview = () => root(added).querySelector("[data-test=season-preview]")?.textContent;
   await change(added, "month", "01");
   expect(root(added).querySelector("[data-test=season-preview]")).toBeNull();
   await change(added, "day", "15");
-  expect(root(added).querySelector("[data-test=season-preview]")?.textContent).toContain(
-    "It starts with a copy of Winter’s hours.",
-  );
-  expect(root(added).querySelector("[data-test=season-preview]")?.textContent).toContain(
-    "follow Season’s hours.",
-  );
+  expect(preview()).toContain("It starts with a copy of Winter’s hours.");
+  expect(preview()).toContain("follow Season’s hours.");
   await change(added, "name", "Feria");
   await change(added, "month", "02");
-  expect(root(added).querySelector("[data-test=season-preview]")?.textContent).toContain(
-    "15–28 Feb (29 Feb in leap years) follow Feria’s hours.",
-  );
+  expect(preview()).toContain("15–28 Feb (29 Feb in leap years) follow Feria’s hours.");
+  await change(added, "day", "28");
+  expect(preview()).toContain("28 Feb (and 29 Feb in leap years) follow Feria’s hours.");
 });
 
 it("starts a new season blank in the first unused colour, and creates only it", async () => {

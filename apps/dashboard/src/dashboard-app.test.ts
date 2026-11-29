@@ -5478,7 +5478,7 @@ describe("dashboard URL navigation", () => {
     ["manager", [], [], "/overview", "/seasons"],
   ] as const)(
     "replaces a retired bookmark with a permitted destination (%s, %s)",
-    async (role, permissions, modules, destination, bookmark = "/printing-rules") => {
+    async (role, permissions, modules, destination, bookmark: string = "/printing-rules") => {
       history.replaceState(null, "", "/staff");
       history.pushState(null, "", bookmark);
       const push = vi.spyOn(history, "pushState");

@@ -5,7 +5,6 @@ import { setLocale } from "@waitron/dashboard-kit";
 import type { SeasonChips, SeasonChip } from "./season-chips.js";
 import { SEASON_TINT_TOKENS } from "./season-tint.js";
 import "./season-chips.js";
-import { t } from "./strings.js";
 
 const winter: SeasonChip = {
   id: "w",
@@ -177,7 +176,7 @@ it("names the chip's options in Spanish, starting with what it shows", async () 
   const { trigger } = await openMenu(3);
   const shown = chips()[3]!.querySelector('[slot="trigger"]')!.textContent!.trim();
   expect(shown).toMatch(/^Winter · /);
-  expect(trigger.getAttribute("aria-label")).toBe(t("season.options").replace("{label}", shown));
+  expect(trigger.getAttribute("aria-label")).toBe(`${shown}, opciones`);
 });
 
 it("read-only, a chip's name still asks for its week, named as showing it", async () => {

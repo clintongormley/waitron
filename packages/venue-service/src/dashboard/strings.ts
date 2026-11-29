@@ -145,6 +145,7 @@ const en = {
   "season.preview_next": "It ends when {name} starts.",
   "season.preview_source": "It starts with a copy of {name}’s hours.",
   "season.preview_february": "{common} ({leap} in leap years)",
+  "season.preview_single_february": "{common} (and {leap} in leap years)",
   "season.preview_keeps":
     "{name} will end on {newEnd} instead of {oldEnd}, so {dates} keep {owner}’s hours.",
   "season.preview_changes":
@@ -1142,6 +1143,7 @@ const es: Record<keyof typeof en, string> = {
   "season.preview_next": "Termina cuando empieza {name}.",
   "season.preview_source": "Empieza con una copia del horario de {name}.",
   "season.preview_february": "{common} ({leap} en años bisiestos)",
+  "season.preview_single_february": "{common} (y {leap} en años bisiestos)",
   "season.preview_keeps":
     "{name} terminará el {newEnd} en vez del {oldEnd}. Los días {dates} mantienen el horario de {owner}.",
   "season.preview_changes":

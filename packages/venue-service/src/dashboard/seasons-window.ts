@@ -359,9 +359,9 @@ export class SeasonsWindow extends LitElement {
     const preview = seasonPreview(row, this.draft!, this.baseline!);
     if (!preview) return nothing;
     const name = row.name.trim() || t("season.column_name");
-    const formatEnd = (end: string) =>
+    const formatEnd = (end: string, singleDay = false) =>
       end === "02-28"
-        ? format("season.preview_february", {
+        ? format(singleDay ? "season.preview_single_february" : "season.preview_february", {
             common: formatMonthDay(end),
             leap: formatMonthDay("02-29"),
           })
@@ -396,7 +396,7 @@ export class SeasonsWindow extends LitElement {
               newEnd: formatEnd(change.newEnd),
               dates:
                 change.from === change.to
-                  ? formatEnd(change.to)
+                  ? formatEnd(change.to, true)
                   : change.from.slice(0, 2) === change.to.slice(0, 2)
                     ? `${Number(change.from.slice(3))}–${formatEnd(change.to)}`
                     : `${formatMonthDay(change.from)} – ${formatEnd(change.to)}`,
