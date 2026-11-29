@@ -34,6 +34,7 @@ import { isValidEmail } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-address-lookup.js";
+import "@waitron/ui/src/components/wt-segmented-control.js";
 import { currentLocale, t } from "../i18n/t.js";
 
 export type InvoiceRecipient = RecipientIdentifier & {

@@ -8,7 +8,6 @@ import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
-import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import "./invoice-details-fields.js";
 import {
