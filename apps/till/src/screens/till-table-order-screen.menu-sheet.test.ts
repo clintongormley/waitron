@@ -531,7 +531,18 @@ describe("till-table-order-screen: the menu sheet's Order foot", () => {
     expect(foot(el)).toBeNull();
   });
 
-  it("counts the new dishes, a measured line as one, and sums them with a set-menu dish at its placed price", async () => {
+  it("counts the new dishes, a measured line as one, and sums them at once where no set menu can reprice them", async () => {
+    const draft = new DraftStore();
+    draft.appendLines([
+      { product: beer, quantity: "2" },
+      { product: flan, quantity: "1" },
+      { product: ham, quantity: "0.375" },
+    ]);
+    const { el } = await phone({ products, menus: menuOf(products), draftStore: draft });
+    expect(footText(el)).toBe("Order 4 new · +€16.50");
+  });
+
+  it("shows only the count while set menus could reprice the New order and the box has not priced it", async () => {
     const offer = daily.offers[1]!;
     const draft = new DraftStore();
     draft.appendLines([
@@ -557,7 +568,8 @@ describe("till-table-order-screen: the menu sheet's Order foot", () => {
       draftStore: draft,
       setMenuCopies: [{ copy: daily, versionId: "lunch" }],
     });
-    await vi.waitFor(() => expect(footText(el)).toBe("Order 5 new · +€36.50"));
+    await vi.waitFor(() => expect(footText(el)).toBe("Order 5 new"));
+    expect(foot(el)!.textContent).not.toContain("€");
   });
 
   it("says 1 new for one dish", async () => {

@@ -1810,6 +1810,8 @@ export class TillTableOrderScreen extends LitElement {
 
   @state() private setMenuBillView = false;
   #setMenuDisplay?: TableSetMenuBill;
+  /** False while set menus could reprice the New order and the box's price for it is not in. */
+  #risePriced = true;
   #savedSetMenuBill?: { bill: PartyBill; lines: readonly TabLine[] };
   readonly #draftPreview = new TableDraftPreview(() => this.requestUpdate());
 
@@ -1844,6 +1846,7 @@ export class TillTableOrderScreen extends LitElement {
     else if (bill.revision === this.revision) this.#savedSetMenuBill = { bill, lines: this.lines };
     const saved = this.#savedSetMenuBill;
     const quote = this.#draftPreview.quote;
+    this.#risePriced = !possible || quote !== undefined;
     this.#setMenuDisplay =
       saved !== undefined && (saved.bill.setMenus !== undefined || quote !== undefined)
         ? tableSetMenuBill(saved.bill, saved.lines, draft, quote, kinds, (line) =>
@@ -4304,7 +4307,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #menuFoot(store: WorkingOrderStore): TemplateResult {
-    const rise = newOrderRise(store.lines, this.#setMenuDisplay);
+    const rise = this.#risePriced ? newOrderRise(store.lines, this.#setMenuDisplay) : decimal("0");
     const amount = compareDecimal(rise, decimal("0")) > 0 ? this.#money(rise) : null;
     return menuSheetFoot(newOrderItems(store.lines), amount, () => void this.#showOrder());
   }
