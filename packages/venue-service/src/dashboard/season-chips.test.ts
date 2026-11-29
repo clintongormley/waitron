@@ -235,7 +235,7 @@ it("lays out Add season and the slotted control after the chips when there is ro
   el.seasons = [spring, winter];
   const extra = document.createElement("button");
   extra.textContent = "Periods…";
-  el.style.inlineSize = "680px";
+  el.style.inlineSize = "max-content";
   el.append(extra);
   applyTokens(el);
   document.body.append(el);
