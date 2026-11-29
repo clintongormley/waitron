@@ -1131,7 +1131,13 @@ export class WtCombobox extends LitElement {
                 @click=${this.onLabelClick}
                 ><span class="field-label-text">${this.label}</span>${
                   this.required
-                    ? html`<span class="required" data-required aria-hidden="true">*</span>`
+                    ? html`<span
+                        class="required"
+                        part="required-mark"
+                        data-required
+                        aria-hidden="true"
+                        >*</span
+                      >`
                     : nothing
                 }</label
               >`

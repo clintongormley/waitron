@@ -8,6 +8,8 @@ import {
   saveActionState,
   submitOnEnter,
   type DraftScope,
+  type LeaveCoordinator,
+  type LeaveReason,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -15,11 +17,12 @@ import "@waitron/ui/src/components/wt-colour-chooser.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-modal.js";
 import type { CalendarColour } from "../hours-types.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import { MONTHS } from "./calendar-grid.js";
 import { rememberedColourChoices, type ColourUser } from "./calendar-colours.js";
-import { format, formatMonthName } from "./hours-view.js";
+import { format, formatMonthDay, formatMonthName } from "./hours-view.js";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
 import {
   addRow,
@@ -30,6 +33,7 @@ import {
   rowErrors,
   sameDraft,
   seasonChange,
+  seasonPreview,
   type SeasonDraft,
   type SeasonRow,
   type SeasonRowErrors,
@@ -73,6 +77,38 @@ export class SeasonsWindow extends LitElement {
         display: block;
         min-width: 0;
       }
+      wt-modal {
+        --wt-modal-compact-width: calc(13 * var(--wt-tap-min) - var(--wt-space-3));
+        --wt-modal-inline-margin: var(--wt-space-4);
+      }
+      wt-colour-chooser::part(swatch) {
+        inline-size: var(--wt-font-size-xl);
+        block-size: var(--wt-font-size-xl);
+      }
+      .start-label {
+        display: block;
+        margin-block-end: var(--wt-space-2);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      .start-label [aria-hidden="true"] {
+        color: var(--wt-color-danger);
+      }
+      .start wt-combobox::part(required-mark) {
+        display: none;
+      }
+      .preview {
+        padding: var(--wt-space-3);
+        border: var(--wt-field-line-width) solid var(--wt-color-border);
+        border-radius: var(--wt-radius-md);
+        background: var(--wt-color-surface);
+      }
+      .preview p {
+        margin: 0;
+      }
+      .preview p + p {
+        margin-block-start: var(--wt-space-2);
+        color: var(--wt-color-text-muted);
+      }
       .form {
         display: grid;
         gap: var(--wt-space-4);
@@ -105,6 +141,15 @@ export class SeasonsWindow extends LitElement {
   /** The opening a Save in flight was sent from. */
   @state() private saving?: object;
   private scope?: DraftScope<SeasonDraft>;
+  private leave?: LeaveCoordinator;
+  private readonly beforeClose = async (reason: LeaveReason) =>
+    !this.busy &&
+    (!this.leave ||
+      (await this.leave.request({
+        scopes: [this],
+        reason: reason === "cancel" ? "navigation" : reason,
+        proceed() {},
+      })) === "proceeded");
   private blank?: SeasonRow;
   private get targetKey() {
     return this.seasonId || this.blank?.key;
@@ -142,8 +187,8 @@ export class SeasonsWindow extends LitElement {
       this.follow(this.seasons);
     }
     if (this.isConnected && !this.scope) {
-      const { scope } = draftScopeFor<SeasonDraft>(this, {
-        id: {},
+      const { scope, coordinator } = draftScopeFor<SeasonDraft>(this, {
+        id: this,
         parent: this.draftParent,
         current: () => this.draft!,
         snapshot: (draft) => draft,
@@ -157,6 +202,7 @@ export class SeasonsWindow extends LitElement {
       });
       scope.commit(this.scopeBaseline);
       this.scope = scope;
+      this.leave = coordinator;
       if (!scope.isDirty()) this.revision = this.clockRevision;
     } else if ((changed.has("clockRevision") || changed.has("seasons")) && !this.scope?.isDirty()) {
       this.revision = this.clockRevision;
@@ -297,7 +343,7 @@ export class SeasonsWindow extends LitElement {
     if (!choices) {
       choices = rememberedColourChoices(
         (colour) => t(`hours.colour.${colour}`),
-        (colour) => SEASON_TINT_TOKENS[colour].tint,
+        (colour) => SEASON_TINT_TOKENS[colour].line,
       );
       this.colourChoices.set(key, choices);
     }
@@ -305,10 +351,62 @@ export class SeasonsWindow extends LitElement {
   }
   private readonly usedByLabel = (colour: string, names: string) =>
     format("hours.colour_used_by", { colour, names });
-  requestClose(): void {
-    if (this.busy) return;
-    this.dispatchEvent(new CustomEvent("season-cancel", { bubbles: true, composed: true }));
+  requestClose() {
+    return this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
   }
+
+  private preview(row: SeasonRow) {
+    const preview = seasonPreview(row, this.draft!, this.baseline!);
+    if (!preview) return nothing;
+    const name = row.name.trim() || t("season.column_name");
+    const formatEnd = (end: string, singleDay = false) =>
+      end === "02-28"
+        ? format(singleDay ? "season.preview_single_february" : "season.preview_february", {
+            common: formatMonthDay(end),
+            leap: formatMonthDay("02-29"),
+          })
+        : formatMonthDay(end);
+    return html`<div class="preview" data-test="season-preview">
+      <p>
+        <strong
+          >${
+            preview.next
+              ? format("season.preview_range", {
+                  name,
+                  from: formatMonthDay(preview.start),
+                  to: formatEnd(preview.end),
+                })
+              : format("season.preview_year", { name })
+          }</strong
+        >
+        ${
+          preview.source
+            ? format("season.preview_source", { name: preview.source })
+            : preview.next
+              ? format("season.preview_next", { name: preview.next })
+              : nothing
+        }
+      </p>
+      ${preview.neighbours.map(
+        (change) =>
+          html`<p>
+            ${format(change.longer ? "season.preview_keeps" : "season.preview_changes", {
+              name: change.name,
+              oldEnd: formatEnd(change.oldEnd),
+              newEnd: formatEnd(change.newEnd),
+              dates:
+                change.from === change.to
+                  ? formatEnd(change.to, true)
+                  : change.from.slice(0, 2) === change.to.slice(0, 2)
+                    ? `${Number(change.from.slice(3))}–${formatEnd(change.to)}`
+                    : `${formatMonthDay(change.from)} – ${formatEnd(change.to)}`,
+              owner: change.owner.trim() || name,
+            })}
+          </p>`,
+      )}
+    </div>`;
+  }
+
   private dayOptions(month: string) {
     return Array.from({ length: month ? daysIn(month) : 31 }, (_, index) => ({
       value: String(index + 1),
@@ -356,9 +454,12 @@ export class SeasonsWindow extends LitElement {
       ></wt-colour-chooser>
       <div
         role="group"
-        aria-label=${t("season.starts")}
+        aria-labelledby="season-start-label"
         aria-describedby=${startError ? startErrorId : nothing}
       >
+        <span id="season-start-label" class="start-label"
+          >${t("season.starts")} <span aria-hidden="true">*</span></span
+        >
         <div class="start">
           <wt-combobox
             preserve-order
@@ -389,6 +490,7 @@ export class SeasonsWindow extends LitElement {
         </div>
         ${startError ? html`<p class="error" id=${startErrorId} data-error="startsOn">${startError}</p>` : nothing}
       </div>
+      ${this.preview(row)}
     </div>`;
   }
   private footer({ own, refused, gone }: Marks) {
@@ -405,6 +507,7 @@ export class SeasonsWindow extends LitElement {
         : (clockChangeConflictText(this.refusal.refusal) ??
           seasonRefusalText(this.refusal.refusal));
     return html`<wt-form-actions
+      slot="footer"
       .error=${bottomMessage(refusal, marked ? t("prep.fix_fields") : "")}
     >
       <wt-button
@@ -428,11 +531,24 @@ export class SeasonsWindow extends LitElement {
   override render() {
     const marks: Marks = { own: this.ownErrors(), refused: this.refused(), gone: this.gone() };
     const row = this.rows.find((row) => row.key === this.targetKey);
-    return html`<div
+    const saved = this.seasons.find((season) => season.id === this.seasonId);
+    const title = saved
+      ? format("season.edit_heading", { name: saved.name })
+      : t(this.seasonId ? "season.not_found" : "season.add");
+    return html`<wt-modal
+      open
+      size="compact"
+      .heading=${title}
+      .dismissible=${!this.busy}
+      .beforeClose=${this.beforeClose}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        this.dispatchEvent(new CustomEvent("season-cancel", { bubbles: true, composed: true }));
+      }}
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector("[data-test=save-seasons]"))}
     >
       ${row ? this.editableRow(row, marks) : nothing}${this.footer(marks)}
-    </div>`;
+    </wt-modal>`;
   }
 }
 

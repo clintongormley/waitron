@@ -24,6 +24,15 @@ export const venueLanguagesAddress = {
   card: "languages",
 } as const;
 
+export function movedDashboardPage(screen: string | null) {
+  switch (screen) {
+    case "printing-rules":
+      return { screen: "prep-stations", view: "stations" };
+    case "seasons":
+      return { screen: "opening-hours", view: "year" };
+  }
+}
+
 export const dashboardPath: UrlPathConfig = {
   basePath: "",
   primary: "dashboard",

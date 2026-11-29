@@ -395,7 +395,8 @@ fill as its tint, the station dot as its line, and `--wt-color-text` as its text
 names no calendar colour as grey. The season chips (`season-chips.ts`), the Year's days, the chips of both season painters
 (`season-painter.ts`, `staffing-season-painter.ts`), the period dialog's and the Periods page's
 season chips (the Periods page's through `::part(tint-<colour>)` rules over `SEASON_TINT_TOKENS`,
-`periods-list.ts`), and the swatches of a viewer's Seasons page take the tint, and the Month's and the Staffing month's days
+`periods-list.ts`) take the tint. The season dialog's colour chooser uses the line for its swatches.
+The Month's and the Staffing month's days
 take the line as their top border. The band along the top of both season painters' bars takes the
 line too (`band` on `painter-frame.ts`). A special day stores no colour: the band of both
 special-day painters and the runs both months draw over special dates use solid
@@ -3682,7 +3683,7 @@ and nothing guards it across screens:
   payment's Record;
 - batch 4a: adjustment reason create/edit and the bill's comp limit; booking create/edit; image
   upload and names edit;
-- Opening hours: the season painter, the special-day painter, the period dialog and the Seasons page.
+- Opening hours: the season painter, the special-day painter, the period dialog and the season dialog.
   A366 slice 4 retires the separate Station hours page and its draft editors;
 - Departments: Add and Rename department, Add and Rename zone, Move and Add to department,
   the Settings form (including transfers) and the selected zone's settings. Their sibling
@@ -6023,8 +6024,8 @@ Opening hours' Year.
   week rows and a band listing its holidays and special days in date order.
   ‹ › step years, a month's name, drawn as a link ending in ›, opens that
   month (below), and when the year cannot be read the Year lists the twelve month names, each
-  opening its month. "Seasons" after the season chips opens the Seasons page, where seasons are
-  renamed, recoloured, moved, added and deleted, and a chip's name opens the season painter.
+  opening its month. The season chips offer Set hours, Edit and Delete for managers. A viewer
+  opens the read-only week directly.
   The Year keeps the address's year across refreshes and offers one keyboard Tab stop in its
   grid. On a special day that is also a public holiday, the day's accessible
   name gives the holiday's name beside the special day's; the grid itself shows only the marks,
@@ -6145,12 +6146,10 @@ Opening hours' Year.
   returns to the date heading. Escape and
   outside clicks close it; focus returns to the date if it was inside. A special day is deleted
   from its painter, which asks first.
-- **Seasons.** The Year's season chips (`season-chips.ts`) are a key: in start order, each is
-  written as its season's name and first and last day, in the season's stored colour. A chip's name
-  opens the season painter on that season's week, read-only on a read-only page.
-  Seasons and Periods are available in the sidebar. Seasons are named, coloured, moved, added and deleted in the Seasons
-  page (below, "Seasons page"). A new season starts with a copy of the department and zone
-  weeks of the season that held its start before the Save.
+- **Seasons.** The Year's chips (`season-chips.ts`) show each season's name and date range in its
+  colour, in start order. Managers choose Set hours, Edit name, colour and dates or Delete from
+  each chip's menu. Add season follows the chips. See [Seasons on the Calendar](#seasons-on-the-calendar)
+  for the dialogs and the read-only view.
 - **Local holidays.** Public holidays come only from the country's shipped calendar; add your
   town's holidays as special days. There is no separate Local holidays editor. Above its months
   the Year gives a coverage sentence only when the shown year's official list is not complete:
@@ -7856,40 +7855,27 @@ is a confirmation's choice, not staged input.
 Cases: the `periods-list*.test.ts`, `period-dialog*.test.ts` and `period-delete-dialog*.test.ts`
 files.
 
-### Seasons page
+### Seasons on the Calendar
 
-Seasons is a module-contributed page at `/seasons`, under Venue setup beside Calendar
-and Periods. The menu, page search and the Year's Seasons link open it. `seasons-screen.ts` follows
-passive opening-hours reads and renders a list or the selected `seasons-window.ts` form with an h1.
+In the Opening hours Year, a manager's tinted season chip opens a `wt-row-actions` menu. Set hours
+opens that season's standard week. Edit name, colour and dates opens `seasons-window.ts` in a
+`wt-modal`. Add season opens the same window with a blank name and start date. The only season's
+Delete shows why the venue needs to keep it and stays focusable. A viewer's chip opens the
+read-only week. The help badge beside Seasons links to `opening-hours#seasons`. Old Seasons
+addresses and the Seasons search result open Calendar Year, subject to Calendar permission.
 
-The page lists seasons in January-first order (`draftOf`), with a tinted name swatch, Starts on,
-Runs until and pinned `wt-row-actions` offering Edit and Delete. Each swatch names its colour
-for assistive technology and on hover. The only season’s Delete is
-disabled. Viewers see no editing actions. Add opens `/seasons/view/new`; a row or Edit
-opens `/seasons/season/<id>`, with “Seasons ›” above its h1. The selected-season form
-(`seasons-window.ts`) shows Name, Colour, Day and Month, visibly required. It retains the full
-season draft for duplicate checks, date clamping, colour choices and live merges, but sends only
-the selected entry through the existing batch API. A missing edited season stays marked and
-unsaveable. Unknown or viewer-only edit addresses return to the list after loading.
+The season dialog shows Name, Colour and a visible Starts on label over Day and Month. It previews
+the date range, the days that change hours and the source week for a new season. It keeps the full
+draft for duplicate checks and live updates and sends the selected entry through `saveSeasons`.
+A season removed by another manager stays marked in the editor. Save closes the dialog before
+refreshing and returns focus to the chip or Add season. Cancel and Escape use the same draft
+coordinator as dashboard navigation.
 
-Save returns to the list and refreshes it; a failed refresh is a list load error. Cancel and the parent link ask before discarding,
-as do the sidebar and browser history through the dashboard’s navigation guard. The form uses
-`FormFeedback`, `draftScopeFor`, `saveActionState` and `wt-form-actions`; own validation disables
-Save after an attempt, while request refusals permit retry. The draft keeps its clean clock
-revision while edited. Field refusals map the one submitted entry; clock and waiting-change
-refusals keep their existing wording.
-
-Delete opens a confirmation naming the season, the season receiving its days (`seasonReceivers`)
-and the departments losing hours, read through `readSeasonDeleteImpact`. Loading and failed reads
-say so; a failed read still permits deletion. Confirmation sends only that id and the clock
-revision captured on opening. A clock-change refusal refreshes the confirmation’s revision,
-receiving season and loss read, and asks for confirmation again; other refusals permit retry.
-Cancel and reopen also capture a fresh revision. A missing-season refusal uses the existing wording and rereads
-the list. After a confirmed deletion, focus goes to Add season. Delete is a confirmation without a draft scope.
-
-Tests live in `seasons-screen*.test.ts`, `seasons-window*.test.ts`, `season-draft.test.ts`
-and the real shell’s
-`dashboard-app.search-modules.test.ts`.
+Delete opens a compact confirmation (`season-delete-dialog.ts`) with the receiving season, a
+statement that special days keep their hours and the departments losing hours. Confirm waits for
+the impact read. If the read fails, the dialog says what is unknown and offers the same choice.
+An outdated business-day start causes a new read and asks for confirmation again. A confirmed
+deletion refreshes the Year and puts focus on Add season.
 
 ### Permanent department and zone Delete
 

@@ -1,6 +1,8 @@
 # Seasons move onto the Calendar, and Periods show their hours
 
-Status: approved by the owner on 2026-11-29, from the mock-ups below. Backlog entry A1669.
+Status: On 2026-11-29 the owner chose Calendar placement (B), approved the Periods frames P1–P5
+with the four season chips kept in P1, and kept the name Periods. At 14:54 the owner also approved
+the season edit and delete windows shown in B2 and B3. Backlog entry A1669.
 
 ## 1. Why
 

@@ -1,6 +1,10 @@
 import { LitElement, css, html, nothing } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-row-actions.js";
+import "@waitron/ui/src/components/wt-help-tooltip.js";
+import { guideHref } from "./help-guide.js";
 import { format, formatMonthDay } from "./hours-view.js";
 import { byStart, type Season } from "../season-rules.js";
 import { seasonTints, seasonTintStyles } from "./season-tint.js";
@@ -8,8 +12,6 @@ import { t } from "./strings.js";
 
 export type SeasonChip = Season & { lastDay: string };
 
-/** The venue's seasons as tinted chips. A chip's name asks for its week (`season-week-open`), also
- *  when read-only, but not as a key only. */
 @customElement("season-chips")
 export class SeasonChips extends LitElement {
   static override styles = [
@@ -26,19 +28,54 @@ export class SeasonChips extends LitElement {
         gap: var(--wt-space-2);
       }
       .label {
+        position: relative;
         color: var(--wt-color-text-muted);
       }
-      .chip {
+      .chip,
+      .add {
         display: inline-flex;
+        box-sizing: border-box;
         align-items: center;
-        gap: var(--wt-space-1);
+        min-inline-size: 0;
+        max-inline-size: 100%;
+        min-block-size: var(--wt-space-6);
         padding: var(--wt-space-1) var(--wt-space-3);
-        border: 1px solid;
+        border: var(--wt-field-line-width) solid;
         border-radius: var(--wt-radius-full);
         font: inherit;
         overflow-wrap: anywhere;
       }
-      .chip button {
+      .chip.managed {
+        padding: 0;
+      }
+      wt-row-actions {
+        --wt-row-actions-offset: var(--wt-space-2);
+        --wt-row-menu-min-width: calc(6 * var(--wt-tap-min));
+        min-inline-size: 0;
+      }
+      wt-row-actions::part(trigger) {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-1);
+        max-inline-size: 100%;
+        min-block-size: calc(var(--wt-space-6) - 2 * var(--wt-field-line-width));
+        padding: var(--wt-space-1) var(--wt-space-3);
+        color: inherit;
+        border-radius: var(--wt-radius-full);
+        text-align: start;
+      }
+      wt-row-actions::part(trigger):focus-visible,
+      .chip:has(wt-row-actions[data-open]) {
+        outline: var(--wt-focus-ring);
+        outline-offset: var(--wt-focus-offset);
+      }
+      .chip-text {
+        min-inline-size: 0;
+      }
+      .caret::after {
+        content: "▾" / "";
+      }
+      .read-week {
         padding: 0;
         border: 0;
         background: transparent;
@@ -47,13 +84,31 @@ export class SeasonChips extends LitElement {
         overflow-wrap: anywhere;
         cursor: pointer;
       }
-      .chip button:focus-visible {
-        outline: var(--wt-field-line-width-active) solid var(--wt-color-focus);
+      .read-week:focus-visible,
+      .add:focus-visible {
+        outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
       .chip[aria-current="true"] {
         outline: var(--wt-field-line-width-active) solid var(--season-tint-line);
         outline-offset: var(--wt-field-line-width-active);
+      }
+      .add {
+        border-style: dashed;
+        border-color: var(--wt-color-field-line);
+        background: var(--wt-color-surface);
+        color: var(--wt-color-text);
+        font-weight: var(--wt-font-weight-bold);
+        cursor: pointer;
+      }
+      .delete:not([aria-disabled="true"]) {
+        color: var(--wt-color-danger);
+      }
+      .delete-reason {
+        margin: 0;
+        padding: 0 var(--wt-space-3) var(--wt-space-2);
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
       }
       .chip[data-tint] {
         background: var(--season-tint);
@@ -69,49 +124,124 @@ export class SeasonChips extends LitElement {
   /** Draws the chips as a key to the tints alone, with no week to ask for. */
   @property({ type: Boolean }) keyOnly = false;
 
-  private openWeek(season: SeasonChip) {
+  private choose(type: string, seasonId = "") {
     this.dispatchEvent(
-      new CustomEvent<{ seasonId: string }>("season-week-open", {
-        detail: { seasonId: season.id },
-        bubbles: true,
-        composed: true,
-      }),
+      new CustomEvent(type, { detail: { seasonId }, bubbles: true, composed: true }),
     );
   }
+
+  focusSeason(seasonId: string) {
+    const trigger = seasonId
+      ? this.shadowRoot!.querySelector<HTMLElement>(
+          `[data-season="${CSS.escape(seasonId)}"] wt-row-actions`,
+        )
+      : this.shadowRoot!.querySelector<HTMLElement>("[data-test=add-season]");
+    (trigger ?? this.shadowRoot!.querySelector<HTMLElement>("[data-test=add-season]"))?.focus();
+  }
+
+  private actions(season: SeasonChip, label: string) {
+    const last = this.seasons.length === 1;
+    return html`<wt-row-actions
+      opens-below
+      label=${format("season.options", { label })}
+      @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) =>
+        (event.currentTarget as HTMLElement).toggleAttribute("data-open", event.detail.open)}
+    >
+      <span class="chip-text" slot="trigger">${label}</span
+      ><span class="caret" slot="trigger" aria-hidden="true"></span>
+      <button
+        type="button"
+        data-test="season-week"
+        @click=${() => this.choose("season-week-open", season.id)}
+      >
+        ${t("season.set_hours")}
+      </button>
+      <button
+        type="button"
+        data-test="season-edit"
+        @click=${() => this.choose("season-edit", season.id)}
+      >
+        ${t("season.edit_fields")}
+      </button>
+      <hr />
+      <button
+        type="button"
+        class="delete"
+        data-test="season-delete"
+        aria-disabled=${last ? "true" : nothing}
+        aria-describedby=${last ? "last-season-reason" : nothing}
+        @click=${() => {
+          if (!last) this.choose("season-delete", season.id);
+        }}
+      >
+        ${format("season.delete_option", { name: season.name })}
+      </button>
+      ${last ? html`<p class="delete-reason" id="last-season-reason">${t("season.delete_last")}</p>` : nothing}
+    </wt-row-actions>`;
+  }
+
   override render() {
     const tints = seasonTints(this.seasons);
+    const manages = !this.keyOnly && !this.readOnly;
     return html`<div class="row">
-      <span class="label">${t("season.seasons")}</span>
-      ${byStart(this.seasons).map((season) => {
-        const range = {
-          from: formatMonthDay(season.startsOn),
-          to: formatMonthDay(season.lastDay),
-        };
-        const label = format("season.chip", { name: season.name, ...range });
-        const tint = tints.get(season.id);
-        if (this.keyOnly)
-          return html`<span class="chip" data-season=${season.id} data-tint=${tint}
-            >${label}</span
-          >`;
-        const week = html`<button
-          type="button"
-          data-test="season-week"
-          aria-label=${format(this.readOnly ? "season.week_shown" : "season.week_named", {
-            name: season.name,
-            ...range,
-          })}
-          @click=${() => this.openWeek(season)}
-        >
-          ${label}
-        </button>`;
-        return html`<span
-          class="chip"
-          data-season=${season.id}
-          data-tint=${tint}
-          aria-current=${season.id === this.currentSeason ? "true" : nothing}
-          >${week}</span
-        >`;
-      })}
+      <span class="label"
+        >${t("season.seasons")}${
+          manages
+            ? html`<wt-help-tooltip
+                mode="help-mode"
+                aria-label=${t("season.help_label")}
+                guide-href=${guideHref("seasons")}
+                guide-label=${t("season.guide")}
+                >${t("season.help")}</wt-help-tooltip
+              >`
+            : nothing
+        }</span
+      >
+      ${repeat(
+        byStart(this.seasons),
+        (season) => season.id,
+        (season) => {
+          const range = {
+            from: formatMonthDay(season.startsOn),
+            to: formatMonthDay(season.lastDay),
+          };
+          const label = format("season.chip", { name: season.name, ...range });
+          return html`<span
+            class=${manages ? "chip managed" : "chip"}
+            data-season=${season.id}
+            data-tint=${tints.get(season.id)}
+            aria-current=${!this.keyOnly && season.id === this.currentSeason ? "true" : nothing}
+          >
+            ${
+              this.keyOnly
+                ? label
+                : manages
+                  ? this.actions(season, label)
+                  : html`<button
+                      type="button"
+                      class="read-week"
+                      data-test="season-week"
+                      aria-label=${format("season.week_shown", { name: season.name, ...range })}
+                      @click=${() => this.choose("season-week-open", season.id)}
+                    >
+                      ${label}
+                    </button>`
+            }
+          </span>`;
+        },
+      )}
+      ${
+        manages
+          ? html`<button
+              type="button"
+              class="add"
+              data-test="add-season"
+              @click=${() => this.choose("season-edit")}
+            >
+              + ${t("season.add")}
+            </button>`
+          : nothing
+      }
       <slot></slot>
     </div>`;
   }

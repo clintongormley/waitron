@@ -6,7 +6,7 @@ import type { VenueOperationsScreen } from "./venue-operations-screen.js";
 import type { PrepStationsScreen } from "./prep-stations-screen.js";
 import type { OpeningHoursScreen } from "./opening-hours-screen.js";
 import type { PeriodsList } from "./periods-list.js";
-import { painterModel, withBar } from "../testing/season-painter-fixture.js";
+import { withBar } from "../testing/season-painter-fixture.js";
 
 const containers: HTMLElement[] = [];
 const originalUrl = location.href;
@@ -328,59 +328,6 @@ it("registers Floor plans in Operations, configured with venue.configure and rea
   expect(new Headers(init.headers).get("x-waitron-live")).toBe("1");
 });
 
-it("opens the Seasons page on a passive watch with viewer and manager controls", async () => {
-  const model = painterModel();
-  let failed = true;
-  const fetchImpl = vi.fn(() =>
-    failed
-      ? Promise.reject(new Error("offline"))
-      : Promise.resolve({
-          ok: true,
-          status: 200,
-          text: async () => JSON.stringify(model),
-        } as Response),
-  );
-  const entry = VENUE_SERVICE_DASHBOARD.moreScreens!.find((x) => x.screen.id === "seasons")!;
-  expect(entry, "module contributes the Seasons page").toBeDefined();
-  expect(entry.screen.requiresPermission).toBe("venue.configure");
-  expect(entry.screen.readPermission).toBe("venue.view");
-  const handle = entry.create({
-    request: createRequest({ fetchImpl: fetchImpl as unknown as typeof fetch }),
-    liveData: new LiveData(),
-  });
-  const container = document.createElement("div");
-  document.body.append(container);
-  containers.push(container);
-  render(handle.render(true), container);
-  const screen = container.querySelector("dashboard-seasons-screen")!;
-  await vi.waitFor(() =>
-    expect(screen.shadowRoot?.querySelector("h1")?.textContent?.trim()).toBe("Seasons"),
-  );
-  await vi.waitFor(() =>
-    expect(screen.shadowRoot!.querySelector("[data-test=read-error]")).not.toBeNull(),
-  );
-  failed = false;
-  screen.api.rereadWatches();
-  const table = () => screen.shadowRoot!.querySelector("wt-data-table")!;
-  await vi.waitFor(() => expect(table()).not.toBeNull());
-  await table().updateComplete;
-  expect(screen.shadowRoot!.querySelector("[data-test=add-season]")).toBeNull();
-  expect(table().columns.some((column) => column.key === "actions")).toBe(false);
-  render(handle.render(false), container);
-  await vi.waitFor(() =>
-    expect(screen.shadowRoot!.querySelector("[data-test=add-season]")).not.toBeNull(),
-  );
-  model.seasons[0]!.name = "Renamed winter";
-  screen.api.rereadWatches();
-  await vi.waitFor(() =>
-    expect((table().rows as { name: string }[]).map((row) => row.name)).toContain("Renamed winter"),
-  );
-  expect(screen.shadowRoot!.querySelector("[data-test=read-error]")).toBeNull();
-  const [path, init] = (fetchImpl.mock.calls as unknown as [string, RequestInit][])[0]!;
-  expect(path).toBe("/management-api/venue-service/opening-hours");
-  expect(new Headers(init.headers).get("x-waitron-live")).toBe("1");
-});
-
 it("the Periods page is read-only for a viewer and editable for a manager", async () => {
   const model = {
     dayCutover: "06:00",
@@ -439,7 +386,6 @@ it("registers Opening hours without a separate Station hours page", () => {
     "prep-stations",
     "floor-plans",
     "opening-hours",
-    "seasons",
     "periods",
   ]);
   expect(customElements.get("dashboard-hours-screen")).toBeUndefined();
@@ -486,14 +432,15 @@ it("opens each declared prep-station search destination on its named tab", async
   }
 });
 
-it("declares the Calendar's Week as a search destination", async () => {
+it("declares Seasons and the Calendar’s Year, Month and Week as search destinations", async () => {
   const destinations = VENUE_SERVICE_DASHBOARD.searchDestinations
     ?.filter((x) => x.kind !== "setting")
     .filter((x) => x.screen === "opening-hours");
-  expect(destinations?.map((x) => x.path)).toEqual([
-    "/opening-hours/view/year",
-    "/opening-hours/view/month",
-    "/opening-hours/view/week",
+  expect(destinations?.map(({ labelKey, path }) => [labelKey, path])).toEqual([
+    ["opening.view.year", "/opening-hours/view/year"],
+    ["season.seasons", "/opening-hours/view/year"],
+    ["opening.view.month", "/opening-hours/view/month"],
+    ["opening.view.week", "/opening-hours/view/week"],
   ]);
   const model = {
     dayCutover: "06:00",
@@ -532,7 +479,6 @@ it("places Calendar and its scheduling pages before Prep stations and Floor plan
   expect(screens.map(({ id }) => id)).toEqual([
     "venue-operations",
     "opening-hours",
-    "seasons",
     "periods",
     "prep-stations",
     "floor-plans",

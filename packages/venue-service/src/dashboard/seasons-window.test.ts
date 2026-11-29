@@ -59,7 +59,7 @@ it("edits only the addressed season and sends only its changed entry", async () 
   expect(root(el).querySelectorAll("wt-input")).toHaveLength(1);
   expect(field(el, "name").value).toBe("Summer");
   expect(
-    root(el).querySelectorAll("wt-modal, table, [data-test=delete-season], [data-test=add-season]"),
+    root(el).querySelectorAll("table, [data-test=delete-season], [data-test=add-season]"),
   ).toHaveLength(0);
   await change(el, "name", "High summer");
   await press(el);
@@ -71,6 +71,40 @@ it("edits only the addressed season and sends only its changed entry", async () 
     3,
   );
 });
+it("shows how a later start changes the season and its neighbour in the edit dialog", async () => {
+  const el = await mount();
+  const modal = root(el).querySelector("wt-modal");
+  expect(modal?.heading).toBe("Edit Summer");
+  expect(root(el).querySelector("#season-start-label")!.textContent).toContain("Starts on");
+  await change(el, "day", "15");
+  const preview = root(el).querySelector("[data-test=season-preview]")!.textContent;
+  expect(preview).toContain("Summer runs 15 Jun – 31 Aug.");
+  expect(preview).toContain("It ends when Autumn starts.");
+  expect(preview).toContain(
+    "Spring will end on 14 Jun instead of 31 May, so 1–14 Jun keep Spring’s hours.",
+  );
+});
+
+it("shows both February dates and a new season's source week", async () => {
+  const winter = await mount("winter");
+  expect(root(winter).querySelector("[data-test=season-preview]")?.textContent).toContain(
+    "Winter runs 1 Dec – 28 Feb (29 Feb in leap years).",
+  );
+  winter.remove();
+  const added = await mount("");
+  const preview = () => root(added).querySelector("[data-test=season-preview]")?.textContent;
+  await change(added, "month", "01");
+  expect(root(added).querySelector("[data-test=season-preview]")).toBeNull();
+  await change(added, "day", "15");
+  expect(preview()).toContain("It starts with a copy of Winter’s hours.");
+  expect(preview()).toContain("follow Season’s hours.");
+  await change(added, "name", "Feria");
+  await change(added, "month", "02");
+  expect(preview()).toContain("15–28 Feb (29 Feb in leap years) follow Feria’s hours.");
+  await change(added, "day", "28");
+  expect(preview()).toContain("28 Feb (and 29 Feb in leap years) follow Feria’s hours.");
+});
+
 it("starts a new season blank in the first unused colour, and creates only it", async () => {
   const saved = [
     ...seasons,
@@ -99,6 +133,13 @@ it("marks required fields visibly and clamps a late day when the month becomes s
     expect(field(el, name).required).toBe(true);
     expect(field(el, name).hasAttribute("hide-label")).toBe(false);
   }
+  const groupMark = root(el).querySelector("#season-start-label span")!;
+  const nameMark = field(el, "name").shadowRoot!.querySelector("[data-required]")!;
+  expect(getComputedStyle(groupMark).color).toBe(getComputedStyle(nameMark).color);
+  for (const name of ["day", "month"]) {
+    const mark = field(el, name).shadowRoot!.querySelector("[data-required]")!;
+    expect(mark.checkVisibility()).toBe(false);
+  }
   await change(el, "day", "31");
   await change(el, "month", "04");
   expect(field(el, "day").value).toBe("30");
@@ -124,13 +165,13 @@ it.each(["en", "es"] as const)(
     }
   },
 );
-it("marks the colours used by other named seasons and paints with pale tints", async () => {
+it("marks the colours used by other named seasons and paints with the chip border colour", async () => {
   const el = await mount();
   const chooser = root(el).querySelector("wt-colour-chooser")!;
   expect(chooser.choices.find((c) => c.value === "blue")?.usedBy).toEqual(["Winter"]);
   expect(chooser.choices.find((c) => c.value === "amber")?.usedBy).toEqual([]);
   expect(chooser.choices.find((c) => c.value === "blue")?.fill).toBe(
-    "var(--wt-color-station-blue)",
+    "var(--wt-color-station-blue-dot)",
   );
 });
 it("Save stays quiet until changed, and undoing the edit makes it quiet again", async () => {

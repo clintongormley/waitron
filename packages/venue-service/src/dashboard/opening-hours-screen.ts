@@ -23,6 +23,7 @@ import "@waitron/ui/src/components/wt-dialog.js";
 import "./season-painter.js";
 import type { PainterNavigation } from "./season-painter.js";
 import "./opening-hours-year.js";
+import { seasonDialogTemplate, type SeasonDialog } from "./season-dialog-template.js";
 import "./opening-hours-month.js";
 import type { CalendarDayOpen, CalendarDaysOpen } from "./opening-hours-month.js";
 import "./opening-hours-week.js";
@@ -206,6 +207,8 @@ export class OpeningHoursScreen extends LitElement {
   /** What a box button does once the box has closed. */
   private afterDayBox?: () => unknown;
   @state() private readError = "";
+  @state() private seasonDialog?: SeasonDialog;
+  @state() private seasonActionError = "";
   @state() private specialReadError = "";
   private detach?: () => void;
   private generation = {};
@@ -248,6 +251,8 @@ export class OpeningHoursScreen extends LitElement {
     const current = new URL(navigationGuardFor(window)?.href ?? location.href);
     if (current.href !== this.followedHref) {
       this.followedHref = current.href;
+      this.seasonDialog = undefined;
+      this.seasonActionError = "";
       this.navigations++;
       if (this.focusHandOff?.navigation !== this.navigations) this.endFocusHandOff();
     }
@@ -576,6 +581,7 @@ export class OpeningHoursScreen extends LitElement {
     if (this.weekFocus) void this.focusPendingWeekDay();
   }
   protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has("readOnly") && this.readOnly) this.seasonDialog = undefined;
     // A new list without the shown view returns to Opening hours, replacing the address naming it.
     if (changed.has("calendar") && this.moduleView && !this.calendarView(this.moduleView.id)) {
       const { params } = this.moduleView;
@@ -1201,6 +1207,32 @@ export class OpeningHoursScreen extends LitElement {
     if (!this.isConnected || this.painter) return;
     void this.openPainter(event.detail.seasonId);
   }
+  private openSeasonDialog(event: CustomEvent<{ seasonId: string }>) {
+    event.stopPropagation();
+    const { seasonId } = event.detail;
+    if (this.readOnly || this.overlaid() || this.seasonDialog || !this.model) return;
+    const season = this.yearModel?.seasons.find((entry) => entry.id === seasonId);
+    if (seasonId && (!season || !this.model.seasons.some(({ id }) => id === seasonId))) return;
+    if (event.type === "season-delete") {
+      if (!season || this.model.seasons.length < 2) return;
+      this.seasonDialog = { delete: season };
+    } else this.seasonDialog = { edit: seasonId };
+    this.seasonActionError = "";
+  }
+  private async closeSeasonDialog(event: Event) {
+    event.stopPropagation();
+    const dialog = this.seasonDialog;
+    if (!dialog) return;
+    const deleted = event.type === "season-deleted" || event.type === "season-delete-missing";
+    if (event.type === "season-delete-missing")
+      this.seasonActionError = (event as CustomEvent<{ message: string }>).detail.message;
+    this.seasonDialog = undefined;
+    await this.updateComplete;
+    if (deleted || event.type === "seasons-saved") this.api.rereadWatches();
+    this.shadowRoot!.querySelector("opening-hours-year")?.focusSeason(
+      "edit" in dialog ? dialog.edit : deleted ? "" : dialog.delete.id,
+    );
+  }
   private openDays(event: CustomEvent<CalendarDaysOpen>) {
     event.stopPropagation();
     const { date, dates } = event.detail;
@@ -1670,6 +1702,8 @@ export class OpeningHoursScreen extends LitElement {
                   @calendar-day-open=${this.openDayBox}
                   @calendar-days-open=${this.openDays}
                   @season-week-open=${this.openSeasonWeek}
+                  @season-edit=${this.openSeasonDialog}
+                  @season-delete=${this.openSeasonDialog}
                   @year-change=${(event: CustomEvent<{ year: number }>) => {
                     event.stopPropagation();
                     void Promise.resolve(
@@ -1693,7 +1727,9 @@ export class OpeningHoursScreen extends LitElement {
     }
     ${this.dayBoxTemplate()}
     ${this.specialReadError ? html`<p role="alert" data-test="special-read-error">${this.specialReadError}</p>` : nothing}
-    ${this.seasonPainter()} ${this.specialPainter()} `;
+    ${this.seasonActionError ? html`<p role="alert">${this.seasonActionError}</p>` : nothing}
+    ${this.seasonPainter()} ${this.specialPainter()}
+    ${seasonDialogTemplate(this.seasonDialog, this.model, this.api, this.closeSeasonDialog)}`;
   }
 }
 declare global {

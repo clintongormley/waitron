@@ -59,7 +59,11 @@ Revisa los festivos después de cambiar la ciudad del local. Si eliges otra zona
 
 ## Edita las temporadas {#seasons}
 
-Abre **Temporadas** en **Configuración del local**. Elige una fila para cambiar su nombre, color o fecha de inicio, o **Añadir temporada** para crear una. Cada temporada dura hasta que empieza la siguiente. Usa el menú **⋯** de la fila para editar o eliminar una temporada; revisa qué horarios se perderán antes de confirmar la eliminación.
+En **Calendario**, abre **Año** en **Horario de apertura**. Pulsa una temporada y elige **Poner horario** para editar su semana estándar. Elige **Editar nombre, color y fechas** para cambiar cuándo empieza. Antes de guardar, comprueba en la vista previa qué días seguirán otro horario.
+
+Elige **+ Añadir temporada** para empezar una temporada con una copia del horario que ya se aplica en su fecha de inicio. Para quitar una temporada, elige **Eliminar** en su menú y comprueba qué horarios se perderán antes de confirmar.
+
+## Planifica la dotación y abre el cuadrante {#staffing}
 
 Elige **Personal** en el editor de una temporada o un día especial para indicar cuántas personas necesitas. [Planifica los turnos](staff.md#rota).
 
