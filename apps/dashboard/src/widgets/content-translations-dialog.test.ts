@@ -724,10 +724,13 @@ describe("staged translation dialog", () => {
     });
   });
   it("keeps Kind choices unavailable while the first page is pending", async () => {
-    const response = Promise.withResolvers<TranslationItemPage>();
+    let resolvePage!: (value: TranslationItemPage) => void;
+    const response = new Promise<TranslationItemPage>((resolve) => {
+      resolvePage = resolve;
+    });
     const api = {
       getContentSuggestions: vi.fn(async () => suggestions()),
-      getContentTranslationTargets: vi.fn(() => response.promise),
+      getContentTranslationTargets: vi.fn(() => response),
     } as unknown as DashboardApi;
     const { el } = await mountWidget<ContentTranslationsDialog>(
       "dashboard-content-translations-dialog",
@@ -738,7 +741,7 @@ describe("staged translation dialog", () => {
       const filter = q<HTMLElementTagNameMap["wt-combobox"]>(el, "[name=kind]")!;
       expect(filter.options.map(({ value }) => value)).toEqual([""]);
     } finally {
-      response.resolve({ ...result([target()]), kinds: ["product"] });
+      resolvePage({ ...result([target()]), kinds: ["product"] });
     }
     await vi.waitFor(() =>
       expect(
