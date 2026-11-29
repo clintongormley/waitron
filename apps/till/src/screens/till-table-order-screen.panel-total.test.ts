@@ -120,13 +120,18 @@ describe("an open bill's total is the box's figure", () => {
   const tenderOf = (el: HTMLElement) =>
     el.shadowRoot!.querySelector<TillTenderPay>("till-tender-pay");
 
-  it("charges the box's figure in the embedded tender", async () => {
+  it("charges the box's zero in the embedded tender", async () => {
     const { el } = await mountFooter({ revision: 7, bills: [zeroBill] });
-    const tender = tenderOf(el)!;
-    expect(tender.store.total).toBe("0.00");
-    el.revision = 8;
+    expect(tenderOf(el)!.store.total).toBe("0.00");
+  });
+
+  it("offers the Pay sheet, not a tender charging the lines, while a zero bill's revision differs", async () => {
+    const { el } = await mountFooter({ revision: 8, bills: [zeroBill] });
+    expect(tenderOf(el)).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-pay-sheet]")).not.toBeNull();
+    el.revision = 7;
     await el.updateComplete;
-    expect(tender.store.total).toBe("10.00");
+    expect(tenderOf(el)!.store.total).toBe("0.00");
   });
 
   it("keeps the tender's guest count through a bills read that changes nothing it charges", async () => {

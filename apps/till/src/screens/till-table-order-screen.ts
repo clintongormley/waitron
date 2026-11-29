@@ -5273,11 +5273,15 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   /** A retained whole payment keeps its existing confirmation. Zero-total completion uses the
-   * whole-sale path rather than creating a bill payment with no money. */
+   * whole-sale path rather than creating a bill payment with no money, and only while the tender
+   * would charge that zero too: it charges the lines' sum while the two reads disagree. */
   #paysOnSheet(shown: PartyBill | undefined): boolean {
+    const zero = decimal("0");
     if (
       shown !== undefined &&
-      ((!this.handheld && compareDecimal(decimal(shown.total), decimal("0")) === 0) ||
+      ((!this.handheld &&
+        compareDecimal(decimal(shown.total), zero) === 0 &&
+        compareDecimal(this.#payStore!.total, zero) === 0) ||
         canCloseRefundedZeroBill(shown, this.#balanceShown()))
     )
       return false;
