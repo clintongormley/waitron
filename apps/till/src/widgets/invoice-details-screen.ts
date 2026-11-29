@@ -13,7 +13,6 @@ import "@waitron/ui/src/components/wt-top-bar.js";
 import "./invoice-details-fields.js";
 import {
   invoiceDetailsFieldsStyles,
-  refusesAField,
   type InvoicePrinterOption,
   type InvoiceRecipient,
   type InvoiceSend,
@@ -282,9 +281,9 @@ export class TillInvoiceDetailsScreen extends LitElement {
     return { variant: action.variant, disabled: action.unchanged || fields?.failed === true };
   }
 
-  /** The one message shown above the buttons. */
+  /** The one message shown above the buttons; a refusal stands here when its field is not drawn. */
   #bottomMessage(): string {
-    const fieldRefused = refusesAField(this.refusal, this.refusalField);
+    const fieldRefused = this.#fields()?.showsRefusal(this.refusal, this.refusalField) === true;
     const messages: string[] = [];
     if (this.#fields()?.failed === true || fieldRefused) messages.push(t("form.fix_fields"));
     if (this.refusal !== "" && !fieldRefused) messages.push(this.refusal);

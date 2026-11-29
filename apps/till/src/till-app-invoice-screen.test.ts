@@ -16,7 +16,7 @@ import {
   openCounterSaleInvoice,
   useFullInvoice,
 } from "../test/invoice-choice-requests-app.js";
-import { invoiceScreen } from "../test/invoice-screen.js";
+import { chooseInvoiceDelivery, invoiceMessage, invoiceScreen } from "../test/invoice-screen.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { setLocale, t } from "./i18n/t.js";
 import type { TillApp } from "./till-app.js";
@@ -116,6 +116,35 @@ describe("the till opens the full invoice as a full screen", () => {
     expect(
       (printer as unknown as { options: { label: string }[] }).options.map((o) => o.label),
     ).toContain(t("invoice.printer_a4").replace("{printer}", "Bar"));
+  });
+  it("names a changed printer above the foot when Email it was chosen while the save was sent", async () => {
+    let refuse!: (error: unknown) => void;
+    const getInvoiceDeliveryOptions = vi.fn().mockResolvedValue({
+      invoicePrinter: OFFICE,
+      emailAvailable: true,
+      emailNeedsReceiptContact: false,
+    });
+    const { el, order } = await openTableWith({
+      getInvoiceDeliveryOptions,
+      setOrderInvoiceChoice: vi.fn(
+        () =>
+          new Promise((_, reject) => {
+            refuse = reject;
+          }),
+      ),
+    });
+    const screen = await openFrom(el, order, "button");
+    await fill(screen, SPANISH_CUSTOMER);
+    await useFullInvoice(el, screen);
+    await chooseInvoiceDelivery(screen, "email");
+    await fill(screen, { email: "guest@example.com" });
+
+    refuse({ code: "invoice_delivery.printer_invalid" });
+    await vi.waitFor(() => expect(getInvoiceDeliveryOptions).toHaveBeenCalledTimes(2));
+    await flush(el);
+
+    expect(screen.shadowRoot!.querySelector("[name=printer]")).toBeNull();
+    expect(invoiceMessage(screen)).toBe(t("invoice.delivery_printer_changed"));
   });
 });
 

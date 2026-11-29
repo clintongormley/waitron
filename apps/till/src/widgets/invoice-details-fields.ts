@@ -85,22 +85,16 @@ const SEARCH_FILLS: ReadonlySet<string> = new Set([
   "province",
 ]);
 
-/** Whether a refusal names one of these fields, so it shows under that field. */
-export function refusesAField(refusal: string, refusalField: string): boolean {
-  return (
-    refusal !== "" &&
-    [
-      "taxId",
-      "identifierType",
-      "identifierCountryCode",
-      "countryCode",
-      "legalName",
-      "address",
-      "email",
-      "printer",
-    ].includes(refusalField)
-  );
-}
+const REFUSABLE_FIELDS: ReadonlySet<string> = new Set([
+  "taxId",
+  "identifierType",
+  "identifierCountryCode",
+  "countryCode",
+  "legalName",
+  "address",
+  "email",
+  "printer",
+]);
 
 /** The server splits a Spanish address on commas (`completeSpanishPostalAddress`), so a name such
  * as "Balears, Illes" is written by its first comma-free name. */
@@ -252,6 +246,15 @@ export class TillInvoiceDetailsFields extends LitElement {
   /** For the screen's `beforeClose`; absent with no application to ask. */
   get beforeLeave(): ((reason: LeaveReason) => Promise<boolean>) | undefined {
     return this.#leave ? this.#beforeLeave : undefined;
+  }
+
+  /** Whether a refusal naming `refusalField` shows under that field as the block is drawn now. */
+  showsRefusal(refusal: string, refusalField: string): boolean {
+    if (refusal === "" || !REFUSABLE_FIELDS.has(refusalField)) return false;
+    if (refusalField === "identifierCountryCode") return this.identifierType !== "tax-number";
+    if (refusalField === "email" || refusalField === "printer")
+      return this.#offered().length > 0 && (this.medium === "email") === (refusalField === "email");
+    return true;
   }
 
   get changed(): boolean {
