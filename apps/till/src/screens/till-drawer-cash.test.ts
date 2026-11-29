@@ -214,7 +214,7 @@ const logout = (el: HTMLElement) =>
 it("shows the server's amount refusal under the amount, not as a request failure", async () => {
   const saveDrawerEntry = vi
     .fn<TillApi["saveDrawerEntry"]>()
-    .mockRejectedValue({ code: "drawer.entry_invalid_field", params: { field: "amount" } });
+    .mockRejectedValue({ code: "drawer.entry_invalid_field", field: "amount" });
   const el = await mountFilled(saveDrawerEntry);
   await userEvent.click(action(el, "save"));
   await expect
@@ -230,7 +230,7 @@ it("shows the server's amount refusal under the amount, not as a request failure
 it("shows the server's reason refusal on the reason field", async () => {
   const saveDrawerEntry = vi
     .fn<TillApi["saveDrawerEntry"]>()
-    .mockRejectedValue({ code: "drawer.entry_invalid_field", params: { field: "reason" } });
+    .mockRejectedValue({ code: "drawer.entry_invalid_field", field: "reason" });
   const el = await mountFilled(saveDrawerEntry);
   await userEvent.click(action(el, "save"));
   const reason =
@@ -240,19 +240,49 @@ it("shows the server's reason refusal on the reason field", async () => {
 });
 
 it.each([
+  ["amount", "drawer_entry.amount_error"],
+  ["reason", "drawer_entry.reason_error"],
+] as const)(
+  "marks the %s field when the real client relays the server's refusal of it",
+  async (field, message) => {
+    const api = new TillApi("", async () =>
+      Response.json(
+        { error: { code: "drawer.entry_invalid_field", params: { field } } },
+        { status: 400 },
+      ),
+    );
+    const el = await mountFilled(api.saveDrawerEntry.bind(api));
+    await userEvent.click(action(el, "save"));
+    const reason =
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=reason]")!;
+    await expect
+      .poll(() =>
+        field === "amount"
+          ? el.shadowRoot!.querySelector("#amount-error")?.textContent
+          : reason.error,
+      )
+      .toBe(en[message]);
+    expect(feedback(el)).not.toContain(en["drawer_entry.failed"]);
+  },
+);
+
+it.each([
   ["drawer.assignment_changed", "drawer_entry.reopen"],
   ["drawer.no_printer", "drawer_entry.reopen"],
   ["submission.id_reused", "drawer_entry.reused"],
   ["drawer.entry_invalid_field", "drawer_entry.failed"],
-] as const)("explains a %s refusal with %s and offers no Log out", async (code, message) => {
-  const saveDrawerEntry = vi
-    .fn<TillApi["saveDrawerEntry"]>()
-    .mockRejectedValue({ code, params: { field: "other" } });
-  const el = await mountFilled(saveDrawerEntry);
-  await userEvent.click(action(el, "save"));
-  await expect.poll(() => feedback(el)).toContain(en[message]);
-  expect(logout(el)).toBeUndefined();
-});
+] as const)(
+  "explains a %s refusal naming neither field with %s and offers no Log out",
+  async (code, message) => {
+    const saveDrawerEntry = vi
+      .fn<TillApi["saveDrawerEntry"]>()
+      .mockRejectedValue({ code, field: "other" });
+    const el = await mountFilled(saveDrawerEntry);
+    await userEvent.click(action(el, "save"));
+    await expect.poll(() => feedback(el)).toContain(en[message]);
+    expect(logout(el)).toBeUndefined();
+  },
+);
 
 it("offers Log out after a permission refusal, and drops it once a retry fails otherwise", async () => {
   const saveDrawerEntry = vi
@@ -303,7 +333,7 @@ it("ignores a third decimal place typed on the pad", async () => {
   await expect.poll(() => saveDrawerEntry.mock.calls[0]?.[0].amount).toBe("3.25");
 });
 
-it("goes back to the floor from an untouched form", async () => {
+it("dismisses an untouched form when Floor is pressed", async () => {
   setLocale("en-GB");
   const { el } = await mountWidget<HTMLElementTagNameMap["till-drawer-cash"]>("till-drawer-cash", {
     api: { saveDrawerEntry: vi.fn() },
@@ -311,6 +341,6 @@ it("goes back to the floor from an untouched form", async () => {
   });
   const dismissed = vi.fn();
   el.addEventListener("drawer-cash-dismiss", dismissed);
-  await page.getByRole("button", { name: en["tab.floor"] }).click();
+  await page.getByRole("button", { name: en["tab.floor"], exact: true }).click();
   await expect.poll(() => dismissed.mock.calls.length).toBe(1);
 });

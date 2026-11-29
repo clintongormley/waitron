@@ -8,6 +8,8 @@ import type {
 } from "@waitron/workforce/attendance-contract";
 import { attendanceEntry, attendanceItem } from "../test/attendance-fixtures.js";
 import { clockApp, clockState, deferred, shellAction, signIn, working } from "../test/clock-app.js";
+import { TillApi } from "./api/client.js";
+import { en } from "./i18n/strings.js";
 import type { TillApp } from "./till-app.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import {
@@ -418,7 +420,7 @@ it("keeps an unfinished clock-in with the requested clock-out and explains a sta
   });
   f.sendAttendanceManagerCommand.mockRejectedValueOnce({
     code: "correction.invalid",
-    params: { reason: "target_scope" },
+    reason: "target_scope",
   });
   await open(f.el);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
@@ -444,6 +446,64 @@ it("keeps an unfinished clock-in with the requested clock-out and explains a sta
   );
   expect(reason.value).toBe("Manual clock-out");
   await expect.element(send).toBeEnabled();
+});
+
+it("marks the reason when the real client relays the server's refusal of it", async () => {
+  const f = await manager({ items: [], finishedDays: [{ ...other, times: [...times] }] });
+  const api = new TillApi("", async () =>
+    Response.json(
+      { error: { code: "management.request_invalid", params: { field: "reason" } } },
+      { status: 400 },
+    ),
+  );
+  f.sendAttendanceManagerCommand.mockImplementationOnce((command) =>
+    api.sendAttendanceManagerCommand(command),
+  );
+  await open(f.el);
+  await page.getByRole("button", { name: /Edit.*Javier/ }).click();
+  await expect.element(page.getByRole("heading", { name: /Javier/ })).toBeVisible();
+  const root = screen(f.el)!.shadowRoot!.querySelector(
+    "till-attendance-correction-dialog",
+  )!.shadowRoot!;
+  const out = root.querySelectorAll('wt-input[type="time"]')[1]!;
+  const reason = root.querySelector("wt-textarea")!;
+  for (const [control, value] of [
+    [out, "18:00"],
+    [reason, "Manual clock-out"],
+  ] as const) {
+    control.dispatchEvent(new CustomEvent("wt-change", { detail: { value }, bubbles: true }));
+  }
+  await page.getByRole("button", { name: "Save and send to Javier" }).click();
+  await expect.poll(() => reason.error).toBe(en["attendance.check_reason"]);
+  expect(f.sendAttendanceManagerCommand).toHaveBeenCalledOnce();
+});
+
+it("explains a refused shift grouping the real client relays as a shift refusal", async () => {
+  const f = await manager({ items: [], finishedDays: [{ ...other, times: [...times] }] });
+  const api = new TillApi("", async () =>
+    Response.json(
+      { error: { code: "correction.invalid", params: { reason: "invalid_group" } } },
+      { status: 400 },
+    ),
+  );
+  f.sendAttendanceManagerCommand.mockImplementationOnce((command) =>
+    api.sendAttendanceManagerCommand(command),
+  );
+  await open(f.el);
+  await page.getByRole("button", { name: /Edit.*Javier/ }).click();
+  await expect.element(page.getByRole("heading", { name: /Javier/ })).toBeVisible();
+  const root = screen(f.el)!.shadowRoot!.querySelector(
+    "till-attendance-correction-dialog",
+  )!.shadowRoot!;
+  for (const [control, value] of [
+    [root.querySelectorAll('wt-input[type="time"]')[1]!, "18:00"],
+    [root.querySelector("wt-textarea")!, "Manual clock-out"],
+  ] as const) {
+    control.dispatchEvent(new CustomEvent("wt-change", { detail: { value }, bubbles: true }));
+  }
+  await page.getByRole("button", { name: "Save and send to Javier" }).click();
+  await expect.poll(() => root.textContent).toContain(en["hours.shift_refused"]);
+  expect(root.textContent).not.toContain(en["hours.shift_reopen"]);
 });
 
 it("shows an invalid date in the manager’s time row", async () => {

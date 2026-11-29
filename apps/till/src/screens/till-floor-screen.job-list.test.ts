@@ -144,7 +144,7 @@ it("asks for a clearing table to be marked cleared from its row", async () => {
   expect((cleared.mock.calls[0]![0] as CustomEvent).detail).toEqual({ tableId: "t6" });
 });
 
-it("sends Mark moved from a moved table's row and holds its button while it sends", async () => {
+it("sends Mark moved from the row of a table that needs moving and holds its button while it sends", async () => {
   const send = held();
   const movedTable = table({
     id: "t7",

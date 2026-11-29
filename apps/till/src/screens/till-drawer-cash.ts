@@ -161,12 +161,8 @@ export class TillDrawerCash extends LitElement {
   }
 
   #showRefusal(error: unknown): void {
-    const { code, params } = (error ?? {}) as { code?: string; params?: { field?: string } };
-    if (
-      code === "drawer.entry_invalid_field" &&
-      (params?.field === "amount" || params?.field === "reason")
-    ) {
-      const { field } = params;
+    const { code, field } = (error ?? {}) as { code?: string; field?: unknown };
+    if (code === "drawer.entry_invalid_field" && (field === "amount" || field === "reason")) {
       this.refusals = {
         [field]: t(field === "amount" ? "drawer_entry.amount_error" : "drawer_entry.reason_error"),
       };
