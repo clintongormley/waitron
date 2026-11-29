@@ -11,6 +11,7 @@ import {
   type CustomerMenuOnlineSettings,
   type CustomerMenuSettings,
   type CustomerMenuStyle,
+  type GuestMember,
 } from "@waitron/shared";
 import type { DashboardApi } from "../api/client.js";
 import type { MenuReadPart } from "../api/menu-api.js";
@@ -70,6 +71,8 @@ async function open(
   liveData?: LiveData,
   canOpenCloudServices = true,
   tag = "online-settings-leave-app",
+  printMembers?: GuestMember[],
+  menuId = "menu",
 ) {
   let stored = typeof saved === "function" ? initial : saved;
   const styles: CustomerMenuStyle[] = [
@@ -100,7 +103,7 @@ async function open(
     return combined(stored);
   });
   const api = {
-    listMenus: async () => [{ id: "menu", name: "Lunch menu", active: true }],
+    listMenus: async () => [{ id: menuId, name: "Lunch menu", active: true }],
     listLibraryProducts: async () => [],
     listCategories: async () => [],
     getMenuSettings: async () => ({ defaultColor: null }),
@@ -126,7 +129,7 @@ async function open(
         style.isDefault
           ? {
               ...style,
-              defaultMenus: stored.styleId === null ? [{ id: "menu", name: "Lunch menu" }] : [],
+              defaultMenus: stored.styleId === null ? [{ id: menuId, name: "Lunch menu" }] : [],
             }
           : style,
       ),
@@ -163,7 +166,8 @@ async function open(
         languages: ["en"],
         members:
           mode === "print"
-            ? Array.from({ length: 40 }, (_, index) => ({
+            ? (printMembers ??
+              Array.from({ length: 40 }, (_, index) => ({
                 kind: "product" as const,
                 name: `Dish ${index + 1}`,
                 description: "",
@@ -174,12 +178,12 @@ async function open(
                 modifiers: [],
                 allergens: null,
                 dietary: [],
-              }))
+              })))
             : [],
       },
     }),
   } as unknown as DashboardApi;
-  history.replaceState(null, "", "/menus/menu/menu/view/customer-menu");
+  history.replaceState(null, "", `/menus/menu/${menuId}/view/customer-menu`);
   const { el: app, host } = await mountWidget<OnlineSettingsLeaveApp>(tag, {
     api,
     canOpenCloudServices,
@@ -208,6 +212,89 @@ function canvasColor(root: ShadowRoot) {
     ?.shadowRoot?.querySelector("article");
   return canvas && getComputedStyle(canvas).backgroundColor;
 }
+
+it("saves the new print order and keeps the unticked section and its page break after reopening", async () => {
+  const starters = "00000000-0000-4000-8000-000000000001";
+  const drinks = "00000000-0000-4000-8000-000000000002";
+  const printMenu = "00000000-0000-4000-8000-000000000003";
+  const { saveCombined } = await open(
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    true,
+    undefined,
+    [
+      { kind: "section", printSectionId: starters, name: "Starters", members: [] },
+      { kind: "section", printSectionId: drinks, name: "Drinks", members: [] },
+      {
+        kind: "section",
+        printSectionId: printMenu,
+        name: "Fuera de secciones",
+        members: [],
+      },
+    ],
+    printMenu,
+  );
+  await page.getByRole("radio", { name: "Print", exact: true }).click();
+  const handle = page.getByRole("button", { name: "Reorder: Starters" });
+  await expect.element(handle, { timeout: 2000 }).toBeVisible();
+  await expect
+    .element(page.getByRole("checkbox", { name: "Outside sections", exact: true }), {
+      timeout: 2000,
+    })
+    .toBeChecked();
+  const grip = handle.element() as HTMLButtonElement;
+  grip.focus();
+  await userEvent.keyboard("{ArrowDown}");
+  await vi.waitFor(() => expect((grip.getRootNode() as ShadowRoot).activeElement).toBe(grip));
+  const includeDrinks = page.getByRole("checkbox", { name: "Drinks", exact: true });
+  const breakBeforeDrinks = page.getByRole("checkbox", { name: "New page: Drinks" });
+  await breakBeforeDrinks.click();
+  await includeDrinks.click();
+  await expect.element(breakBeforeDrinks).toBeDisabled();
+  await saveButton().click();
+  await vi.waitFor(() =>
+    expect(saveCombined).toHaveBeenCalledExactlyOnceWith(printMenu, {
+      styleId: null,
+      online: { enabled: false, address: "lunch", photos: "large" },
+      print: {
+        ...DEFAULT_CUSTOMER_MENU_PRINT,
+        sections: [printMenu, drinks, starters],
+        excludedSections: [drinks],
+        pageBreakSections: [drinks],
+      },
+    }),
+  );
+  await expect.element(saveButton()).toBeDisabled();
+  await page.getByRole("radio", { name: "Online", exact: true }).click();
+  await page.getByRole("radio", { name: "Print", exact: true }).click();
+  await expect.element(includeDrinks).not.toBeChecked();
+  await expect.element(breakBeforeDrinks).toBeDisabled();
+  await expect.element(breakBeforeDrinks).toBeChecked();
+  await includeDrinks.click();
+  await expect.element(breakBeforeDrinks).toBeEnabled();
+  await expect.element(breakBeforeDrinks).toBeChecked();
+});
+
+it("disables Save when the manager restores the original print selection", async () => {
+  await open(undefined, undefined, undefined, undefined, true, undefined, [
+    {
+      kind: "section",
+      printSectionId: "00000000-0000-4000-8000-000000000001",
+      name: "Drinks",
+      members: [],
+    },
+  ]);
+  await page.getByRole("radio", { name: "Print", exact: true }).click();
+  const include = page.getByRole("checkbox", { name: "Drinks", exact: true });
+  await expect.element(include).toBeChecked();
+  await expect.element(saveButton()).toBeDisabled();
+  await include.click();
+  await expect.element(saveButton()).toBeEnabled();
+  await include.click();
+  await expect.element(saveButton()).toBeDisabled();
+});
 
 it("keeps the Print and Online drafts through a switch and saves them together", async () => {
   const { app, saveCombined } = await open();

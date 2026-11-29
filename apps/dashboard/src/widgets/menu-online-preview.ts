@@ -9,6 +9,7 @@ import {
   type CustomerMenuPreview,
   type CustomerMenuPhotoSize,
   type MenuStatus,
+  type PrintSection,
 } from "@waitron/shared";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -355,6 +356,7 @@ export class MenuOnlinePreview extends LitElement {
     const photos = this.answer.printPhotos;
     const pages = await renderPrintMenu(doc, {
       menu: this.answer.menu,
+      menuId: this.menuId,
       preferences: this.print,
       defaults: WAITRON_DEFAULTS,
       appearance: this.printAppearance ?? this.answer.appearance,
@@ -383,6 +385,23 @@ export class MenuOnlinePreview extends LitElement {
       );
       if (!this.isConnected || request !== this.#request) return;
       this.answer = answer;
+      if (this.print) {
+        const sections: PrintSection[] =
+          answer.state === "published"
+            ? answer.menu.members.flatMap((member) =>
+                member.kind === "section" && member.printSectionId !== undefined
+                  ? [{ id: member.printSectionId, name: member.name }]
+                  : [],
+              )
+            : [];
+        this.dispatchEvent(
+          new CustomEvent("customer-print-sections", {
+            detail: sections,
+            bubbles: true,
+            composed: true,
+          }),
+        );
+      }
       if (answer.state === "published") {
         this.languages = answer.menu.languages;
         this.language = answer.menu.language;

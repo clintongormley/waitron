@@ -505,8 +505,10 @@ impresos que usaban la dirección anterior.
 ## Imprime una carta publicada {#customer-menu-print}
 
 Abre **Carta para clientes** y elige **Impresión**. Elige el papel, la orientación, las fotos,
-los alérgenos y el color de la página. Los platos sueltos y los menús aparecen primero, seguidos
-por las secciones en el orden de la carta. Pulsa **Guardar** para conservar los ajustes.
+los alérgenos y el color de la página. En **Secciones**, arrastra las filas para cambiar el orden o
+selecciona un asa con el teclado y pulsa la flecha arriba o abajo. Desmarca las secciones que quieras
+omitir. Marca **Nueva página** en una sección incluida para empezar en otra hoja.
+Usa **Fuera de secciones** para mover u omitir los platos sueltos y los menús. Pulsa **Guardar** para conservar los ajustes.
 
 Elige el **Idioma** encima de la vista previa y usa las flechas para revisar cada página. En el móvil,
 cambia entre **Ajustes** y **Vista previa** y desplázate para ver las páginas en orden. Pulsa **Imprimir

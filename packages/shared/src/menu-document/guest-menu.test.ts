@@ -142,10 +142,11 @@ it("uses the published customer title, shows set-menu cards and leaves hidden st
   });
 });
 
-it.each([false, true])("prints loose dishes before sections (direct include %s)", (included) => {
+it.each([false, true])("puts loose dishes in a print row (%s)", (included) => {
   const doc = document();
   const [dish] = doc.root.members;
   doc.offers.sectionItem = { ...offer, customerName: { en: "Toast" } };
+  doc.offers.looseItem = { ...offer, customerName: { en: "Nuts" } };
   doc.root.members = [
     {
       kind: "section",
@@ -168,14 +169,33 @@ it.each([false, true])("prints loose dishes before sections (direct include %s)"
           members: [dish!],
         }
       : dish!,
+    { kind: "product", productId: "nuts", menuItemId: "looseItem" },
   ];
   expect(publicGuestMenu(doc, config, "en").members.map(({ name }) => name)).toEqual([
     "Starters",
     "Soup",
+    "Nuts",
   ]);
-  expect(
-    prepareGuestMenu(doc, config, "en", eachUnitId, "print").members.map(({ name }) => name),
-  ).toEqual(["Soup", "Starters"]);
+  const print = prepareGuestMenu(doc, config, "en", eachUnitId, "print");
+  expect(print.members.map(({ name }) => name)).toEqual(
+    included ? ["", "Starters", "Included menu"] : ["", "Starters"],
+  );
+  expect(print.members[0]).toMatchObject({
+    kind: "section",
+    printSectionId: doc.menuId,
+    members: (included ? ["Nuts"] : ["Soup", "Nuts"]).map((name) => ({ name })),
+  });
+  expect(print.members.find(({ name }) => name === "Starters")).toMatchObject({
+    printSectionId: "first",
+  });
+  if (included) {
+    const include = print.members.at(-1);
+    expect(include).toMatchObject({
+      printSectionId: "include",
+      members: [{ name: "Soup" }],
+    });
+    expect(include).not.toHaveProperty("direct");
+  }
 });
 
 it("projects set-menu choices from their published courses, supplements and declarations", () => {

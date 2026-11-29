@@ -62,12 +62,31 @@ export async function duplicateMenu(
       })),
     );
   for (const batch of batches(copiedMembers)) await tx.insert(sectionMembers).values(batch);
+  const rootId = owned.find((section) => section.role === "menu_root")?.id;
+  const topLevel = new Set(
+    members.filter((member) => member.sectionId === rootId).map((member) => member.childSectionId),
+  );
+  const remap = (ids: string[]) =>
+    ids
+      .filter((id) => id === sourceMenuId || topLevel.has(id))
+      .map((id) => (id === sourceMenuId ? copy.id : (sectionIds.get(id) ?? id)));
+  const {
+    sections: printSections,
+    excludedSections,
+    pageBreakSections,
+    ...print
+  } = details.customerPrintPreferences;
   await tx
     .update(menus)
     .set({
       homeOrder: details.homeOrder,
       onlinePhotos: details.onlinePhotos,
-      customerPrintPreferences: details.customerPrintPreferences,
+      customerPrintPreferences: {
+        ...print,
+        sections: remap(printSections),
+        ...(excludedSections && { excludedSections: remap(excludedSections) }),
+        ...(pageBreakSections && { pageBreakSections: remap(pageBreakSections) }),
+      },
       customerMenuStyleId: details.customerMenuStyleId,
     })
     .where(eq(menus.id, copy.id));

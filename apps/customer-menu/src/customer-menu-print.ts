@@ -1,6 +1,7 @@
 import {
   formatMoney,
   guestMenuWords,
+  printSectionsFor,
   type CustomerMenuPrintPreferences,
   type CustomerMenuStyleAppearance,
   type GuestDeclarations,
@@ -91,6 +92,7 @@ type Dish = Exclude<GuestMember, { kind: "section" }>;
 type Words = ReturnType<typeof guestMenuWords>;
 export interface PrintMenuOptions {
   menu: PublicGuestMenu;
+  menuId: string;
   defaults: WaitronDefaults;
   preferences: CustomerMenuPrintPreferences;
   appearance?: CustomerMenuStyleAppearance;
@@ -278,7 +280,7 @@ export async function renderPrintMenu(
   doc: Document,
   options: PrintMenuOptions,
 ): Promise<number | null> {
-  const { menu, preferences } = options;
+  const { menu, menuId, preferences } = options;
   const { tokens, logoImage, uppercaseNames, dishLines } = printAppearance(options);
   const [short, long] = paperSize[preferences.paper];
   const [width, height] = preferences.orientation === "portrait" ? [short, long] : [long, short];
@@ -325,32 +327,54 @@ export async function renderPrintMenu(
   const words = guestMenuWords(menu.language, options.defaultLanguage);
   const key = new Set<string>();
   const continuation = new Map<HTMLElement, string>();
+  const selectable = new Map<string, Section>();
+  const loose: GuestMember[] = [];
+  for (const member of menu.members) {
+    if (member.kind === "section" && member.printSectionId !== undefined)
+      selectable.set(member.printSectionId, member);
+    else loose.push(member);
+  }
+  const sections = printSectionsFor(
+    [...selectable].map(([id, { name }]) => ({ id, name })),
+    preferences,
+    menuId,
+  );
   const setMenus = new Map<HTMLElement, HTMLElement[]>();
-  const blocks: HTMLElement[] = [...dishBlocks(menu.members)].flatMap((item) => {
-    const parts = dishContent(item, options, words, key);
-    const group = parts.map((content, index) => {
-      const block = doc.createElement("div");
-      block.className = "block";
-      block.toggleAttribute(
-        "data-set-end",
-        item.dish.kind === "set_menu" && index === parts.length - 1,
-      );
-      if (index === 0) {
-        block.dataset.opening =
-          item.dish.kind === "set_menu" || item.headings.some(({ nested }) => !nested)
-            ? "group"
-            : item.headings.length
-              ? "section"
-              : "dish";
-      }
-      render(content, block);
-      const name = index === 0 ? item.section : item.dish.name;
-      if (name) continuation.set(block, name);
-      return block;
+  const blocksFor = (members: GuestMember[]): HTMLElement[] =>
+    [...dishBlocks(members)].flatMap((item) => {
+      const parts = dishContent(item, options, words, key);
+      const group = parts.map((content, index) => {
+        const block = doc.createElement("div");
+        block.className = "block";
+        block.toggleAttribute(
+          "data-set-end",
+          item.dish.kind === "set_menu" && index === parts.length - 1,
+        );
+        if (index === 0) {
+          block.dataset.opening =
+            item.dish.kind === "set_menu" || item.headings.some(({ nested }) => !nested)
+              ? "group"
+              : item.headings.length
+                ? "section"
+                : "dish";
+        }
+        render(content, block);
+        const name = index === 0 ? item.section : item.dish.name;
+        if (name) continuation.set(block, name);
+        return block;
+      });
+      if (item.dish.kind === "set_menu" && group.length > 1) setMenus.set(group[0]!, group);
+      return group;
     });
-    if (item.dish.kind === "set_menu" && group.length > 1) setMenus.set(group[0]!, group);
-    return group;
-  });
+  const blocks = blocksFor(loose);
+  const pageBreaks = new Set<HTMLElement>();
+  for (const section of sections) {
+    if (!section.included) continue;
+    const member = selectable.get(section.id)!;
+    const group = blocksFor(section.id === menuId ? member.members : [member]);
+    if (section.newPage && group[0]) pageBreaks.add(group[0]);
+    blocks.push(...group);
+  }
   if (preferences.allergens === "icons" && key.size > 0) {
     const legend = doc.createElement("footer");
     render(
@@ -394,6 +418,7 @@ export async function renderPrintMenu(
   column.replaceChildren();
   for (const block of blocks) {
     if (block.parentElement === column) continue;
+    if (pageBreaks.has(block) && column.childElementCount > 0) column = addSheet();
     const setMenu = setMenus.get(block);
     if (setMenu && column.childElementCount) {
       const last = setMenu.at(-1)!;

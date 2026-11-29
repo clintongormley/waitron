@@ -1,6 +1,6 @@
 # Customer menu Print, Delivery 5
 
-A manager prints a published menu from its Customer menu tab. Each slice ships a working print flow. Per the spec’s Status line, the owner approved it in conversation on 24 November. The owner’s words are not separately recorded. [Design, sections 1, 4 and 5](../specs/2026-11-24-customer-menu-design.md#5-print).
+A manager prints a published menu from its Customer menu tab. Each slice ships a working print flow. Claude reviewed the plan, and the watcher cleared it on 29 November 2026. [Design, sections 1, 4 and 5](../specs/2026-11-24-customer-menu-design.md#5-print).
 
 **Trial.** Chrome 159, Firefox 160 and the macOS WebKit print harness matched all five layouts on A4 portrait, A5 landscape and A3 landscape, using 42 Casa Delgado and deli dishes or 47 with the set lunch. The first WebKit run had alternating blank pages at 2 mm of vertical room. At 15 mm, all 45 comparisons passed. The watcher’s 02:22 instruction clears the Safari trial as a build prerequisite. Before landing, check Safari’s own print window from an embedded frame and bring any difference to the watcher. Receipts and trial pages are under `receipts/customer-menu-print/trial/` in Lane H.
 
@@ -14,7 +14,7 @@ A manager prints a published menu from its Customer menu tab. Each slice ships a
 
 ## 5A2. Choose what goes on the pages
 
-Add section rows with a drag handle, include tick and New page. Store published top-level section and include ids with each row. An included menu stays in a single row, including a direct include. Keep loose dishes and set menus first. Test section reconciliation and copy remapping once in `packages/menu`, import validation and remapping in configuration transfer, and Save preserving a reordered list in the dashboard. Extend print coverage for New page. This slice uses the field shipped in 5A1. Estimate 180–250 product and 90–120 test lines.
+Add section rows with a drag handle, include tick and New page. Store published top-level section and include ids with each row. An included menu stays in a single row and prints under that row's name, including a direct include. Give loose dishes and set menus one row, first until moved. Append a newly published section after the saved order. Test section reconciliation and copy remapping once in `packages/menu`, import validation and remapping in configuration transfer, and Save preserving a reordered list in the dashboard. Extend print coverage for New page. This slice uses the field shipped in 5A1. Estimate 180–250 product and 90–120 test lines.
 
 ## 5B. Finish the layout choices
 
@@ -27,3 +27,9 @@ After 5B, add Print in `set-menus-screen.ts` with its own style and Card default
 Print shows currency throughout. The optional off switch waits for a country pack cleared to omit it. Uploaded fonts follow in Delivery 7. [Spain, consumer law art. 60](https://www.boe.es/buscar/act.php?id=BOE-A-2007-20555#a60), [Valencian trade law art. 28](https://www.boe.es/buscar/act.php?id=BOE-A-2011-6875#a28).
 
 For each slice, qualify its layouts from the real dashboard in Chrome, Safari and Firefox. Cover all six paper/orientation pairs across a small set with varied photos, allergens and both page colours. Check page colours with browser background preferences left at their default. Update both Products guides, design system and backlog. Explain that loose dishes and set menus print first, and include a menu with loose dishes in the captures. Run changed tests, unchanged menu and fiscal gates, and the normal merge checks. Give the watcher 1440, 1280 and 390 px captures across EN/ES, both dashboard themes, light and dark styles and photos on/off, plus saved PDFs for the shipped layouts.
+
+**29 November print review.** The watcher cleared Lane P's corrections at 11:31. Centre photos
+above dish text, set menu prices at the foot of their cards, variant prices on a centred line,
+widen the heading gaps and keep the running title and key secondary in 5A1. In 5A2, the
+**Outside sections** row gives loose dishes and set menus the same order, inclusion and page
+break choices as other rows. It starts first and has no heading on paper.

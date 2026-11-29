@@ -465,7 +465,9 @@ used the old address.
 ## Print a published menu {#customer-menu-print}
 
 Open **Customer menu**, then **Print**. Choose the paper, orientation, photos, allergen display
-and page colour. Loose dishes and set menus appear first, followed by the sections in menu order.
+and page colour. Under **Sections**, drag the rows into print order or focus a handle and press
+Up or Down. Untick the sections you want to leave out. Tick **New page** on an included section
+where you want a page break. Use **Outside sections** to move or leave out loose dishes and set menus.
 Choose **Save** to keep those settings with the menu.
 
 Choose **Language** above the preview and use the page arrows to check each sheet. On a phone,

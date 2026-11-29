@@ -618,6 +618,8 @@ export {
   CUSTOMER_MENU_PRINT_CHOICES,
   DEFAULT_CUSTOMER_MENU_PRINT,
   type CustomerMenuPrintPreferences,
+  printSectionsFor,
+  type PrintSection,
   type CustomerMenuSettings,
 } from "./menu-document/customer-menu-print.js";
 export { guestMenuWords } from "./i18n/guest-menu.js";

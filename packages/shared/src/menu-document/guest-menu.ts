@@ -27,7 +27,12 @@ export type GuestModifier =
     }
   | { kind: "options"; name: string; labels: string[] };
 export type GuestMember =
-  | { kind: "section"; name: string; members: GuestMember[] }
+  | {
+      kind: "section";
+      name: string;
+      members: GuestMember[];
+      printSectionId?: string;
+    }
   | {
       kind: "set_menu";
       name: string;
@@ -173,13 +178,25 @@ export function publicGuestMenu(
       })),
     };
   };
-  const walk = (members: DocumentMember[]): GuestMember[] =>
+  const walk = (members: DocumentMember[], root = false): GuestMember[] =>
     members.flatMap((member): GuestMember[] => {
       if (member.kind === "section") {
         const children = walk(member.members);
-        return member.direct || children.length === 0
-          ? children
-          : [{ kind: "section", name: text(member.names, member.internalName), members: children }];
+        const selectable = mode === "print" && root;
+        if ((member.direct && !selectable) || children.length === 0) return children;
+        return [
+          {
+            kind: "section",
+            name: text(
+              member.names,
+              member.direct
+                ? (member.includedMenu?.name ?? member.internalName)
+                : member.internalName,
+            ),
+            members: children,
+            ...(selectable && { printSectionId: member.sectionId }),
+          },
+        ];
       }
       if (member.kind === "set_menu") {
         const set = document.setMenus?.[member.menuId];
@@ -230,17 +247,23 @@ export function publicGuestMenu(
         },
       ];
     });
-  const members = walk(document.root.members);
+  let members = walk(document.root.members, true);
+  if (mode === "print") {
+    const loose = members.filter((member) => member.kind !== "section");
+    members = members.filter((member) => member.kind === "section");
+    if (loose.length) {
+      members.unshift({
+        kind: "section",
+        name: "",
+        printSectionId: document.menuId,
+        members: loose,
+      });
+    }
+  }
   return {
     name: text(document.menuNames, document.menuName),
     language,
     languages: [...config.languages],
-    members:
-      mode === "print"
-        ? [
-            ...members.filter((member) => member.kind !== "section"),
-            ...members.filter((member) => member.kind === "section"),
-          ]
-        : members,
+    members,
   };
 }

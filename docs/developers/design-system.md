@@ -6480,8 +6480,11 @@ with the buttons in the toolbar or the arrow keys while the desk has focus. On a
 **Settings** or **Preview**. The Preview view shows the sheets in a stack, and both views keep the
 save bar in reach. Language, page position and **Print or save as PDF** sit above the sheets.
 The preview frame prints its own pages with explicit breaks. Use the tab’s single Save for Online, Print and the
-selected style. The first Print layout shows one column in published menu order, after loose
-items.
+selected style. In the **Sections** card, drag a handle or press Up or Down on it to change the
+print order. The first tick controls which sections print. **New page** starts an included section
+on a fresh sheet. An included menu occupies one row and prints under that row's name.
+**Outside sections** starts at the top and controls loose dishes and set menus together. Its
+label appears only in the editor. The menu's own id identifies this row in the saved choices.
 
 Phone uses the narrower canvas. The language picker changes the content and
 its price formatting. Search matches displayed dish and set-menu names. Top-level section links
