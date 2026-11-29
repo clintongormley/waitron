@@ -329,17 +329,22 @@ Future structured B2B integration has its own entry above. F3 conversion is deci
 F2 and issues an F1, in the design's lane A plan. F1's correction path is CORRECT-FULL-INVOICE ([plan](../superpowers/plans/2026-11-25-correct-full-invoice.md)): PR 1, PR 2a, PR 2b
 (a cancelled dish's money goes on the corrective) and PR 3 (a line given back in part prints with no quantity and no
 unit price) are built. The corrective goes out once, when it is filed, and the give-back form's
-way is worked out on the till that pressed Give back from the previous way (the way the newest
-earlier correction of the same invoice stored, else that corrective's attempts, else how the
-invoice went): that printer when the till may print receipts and is offered it; email when the box
-can email; the till's A4 printer for an A4 way; else its receipt printer. Since PR 4a-choice, staff can choose another printer or email address on the give-back form,
+way is worked out on the till that pressed Give back from the previous way. That is found by going
+back through the earlier correctives of the same invoice, the one filed last first: a corrective's
+way is the last send of it that arrived, else the last one tried, leaving out the send its filing
+made; else the way its correction stored; one with neither is passed over. With none, it is how the
+invoice went. From it: email to that address when the previous way was email and the box can email
+now; for an A4 way, that A4 printer when the till may print receipts and is offered it, else the
+till's own A4 printer; otherwise the till's receipt printer, and otherwise not at all (the till may
+not print receipts or has no receipt printer). Since PR 4a-choice, staff can choose another printer or email address on the give-back form,
 and since PR 4b the way is stored on the correction at the press: the one staff chose, or, when they
 keep the form's way, that way, so a later filing uses it whichever till files the corrective and
 whenever (a late card answer, the background check, a refund finished from Find a bill's Refunds
 under way, File now), while the box can still send email or that printer is still on and not
-deleted; otherwise nothing is sent, the attempt is recorded as failed and the dashboard shows the
-corrective as not delivered. A failed attempt is also recorded when sending threw or no way was
-stored. Nothing falls back at filing to the way the original invoice went (owner,
+deleted; otherwise nothing is sent, the box tries to record a failed attempt (keeping the filing
+if that fails too) and the dashboard shows the corrective as not delivered. It also tries to when
+sending threw or no way was stored, but records none for a receipt print the receipt path does not
+queue (`"exists"`, `"not_queued"`). Nothing falls back at filing to the way the original invoice went (owner,
 2026-11-29: "Always offer a choice of destination for the invoice in the moment if sending, using
 the previous value as the default"; "We don't need to remember the original way, just the previous
 way. So if it is issued in an automated fashion when nobody is there and the previous way is no

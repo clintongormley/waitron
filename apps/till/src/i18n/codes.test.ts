@@ -740,12 +740,12 @@ it("says invoice email is unavailable and names no paper choice, which the email
   );
 });
 
-it("says Find a bill emails only corrective invoices and to print this one, in both languages", () => {
+it("says Find a bill emails only corrective invoices, in both languages", () => {
   expect(codeMessage("invoice_delivery.corrective_only", "en")).toBe(
-    "Find a bill emails only corrective invoices. Print this invoice instead.",
+    "Find a bill emails only corrective invoices.",
   );
   expect(codeMessage("invoice_delivery.corrective_only", "es")).toBe(
-    "Buscar cuenta solo envía por correo facturas rectificativas. Imprime esta factura.",
+    "Buscar cuenta solo envía por correo facturas rectificativas.",
   );
 });
 

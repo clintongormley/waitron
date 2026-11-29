@@ -434,8 +434,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Solo una factura completa se puede enviar así.",
   },
   "invoice_delivery.corrective_only": {
-    en: "Find a bill emails only corrective invoices. Print this invoice instead.",
-    es: "Buscar cuenta solo envía por correo facturas rectificativas. Imprime esta factura.",
+    en: "Find a bill emails only corrective invoices.",
+    es: "Buscar cuenta solo envía por correo facturas rectificativas.",
   },
   "invoice_delivery.receipt_unavailable": {
     en: "This device has no receipt printer switched on to print the invoice on. Choose one in Equipment, then try again.",

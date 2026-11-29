@@ -481,8 +481,9 @@ type UnsentWay =
  * under the person who opened the correction: the way `chosen` at the press while this box can
  * still email it, or its printer is still on and not deleted, whichever till files it, since the
  * device that pressed was checked then. When that way is gone, sending it threw, or there is no
- * way, it records a failed attempt, so the invoice shows as undelivered; a receipt print the
- * receipt path does not queue (`"exists"`, `"not_queued"`) records none.
+ * way, it tries to record a failed attempt, so the invoice shows as undelivered, keeping the
+ * filing if that fails; a receipt print the receipt path does not queue (`"exists"`,
+ * `"not_queued"`) records none.
  */
 export async function sendFiledCorrective(
   tx: Transaction,

@@ -380,7 +380,7 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
     expect(await jobsOf(r1)).toEqual([]);
   });
 
-  it("prints the R1 on this till's receipt printer when the original went on an A4 printer that is not this till's own", async () => {
+  it("prints the R1 on this till's receipt printer when the original went on an A4 printer now switched off, this till having no A4 printer of its own", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
     await deliveredOriginal(saleId, { medium: "a4", pagePrinterId: officeId });
     await venue.db.update(printers).set({ active: false }).where(eq(printers.id, officeId));

@@ -367,7 +367,7 @@ describe("the give-back preview shows where the corrective full invoice will go"
   });
 });
 
-describe("a second give-back on the same invoice shows the way the previous corrective went, not the original's", () => {
+describe("a second give-back on the same invoice shows the way an earlier corrective went, else the invoice's own", () => {
   /** A first give-back on an emailed full invoice choosing `chosen`, filed; its R1. */
   async function firstCorrective(
     saleId: string,
@@ -1476,7 +1476,7 @@ describe("a give-back refuses a corrective way that is no longer there, before a
   });
 });
 
-describe("a press keeping the way the window showed is refused when this till is no longer offered it, before anything is written", () => {
+describe("a press keeping the way the window showed is refused before anything is written once that way cannot be used here, or with a kept mark that is not true", () => {
   const ORIGINAL = "accounts@harbour.example";
 
   it("refuses the shown email once this box can no longer send it, though the press names it", async () => {
@@ -1551,7 +1551,7 @@ describe("a press keeping the way the window showed is refused when this till is
   });
 });
 
-describe("a press keeping the way the window showed, while this till is still offered it, stores and sends it", () => {
+describe("a press keeping a way stores and sends it while this till is offered that way or the window would still show it", () => {
   const ORIGINAL = "accounts@harbour.example";
 
   it("emails it to the shown address, stores it as kept, and answers the same press sent again", async () => {
