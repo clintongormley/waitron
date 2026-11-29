@@ -1447,12 +1447,14 @@ line: ⚠, the badge the order row shows, then, for a sold-out dish, “Bravas s
 added.”, and “Remove takes it off this order; Keep leaves it on until it can be sent.”; Remove's text
 is `--wt-color-danger`. The foot's stepper never tops out below the row's
 own count, and its button reads “Save · €21.50” (plain “Save” at zero, while the amount cannot be
-read, or on a row the box prices inside a set menu), disabled until something changes. On that
-set-menu row the subtitle is what the row adds to the bill, as the order row shows it (“+€5.00”), or
+read, or on a row the box prices wholly or partly inside a set menu), disabled until something
+changes. On that set-menu row the subtitle is what the row adds to the bill, as the order row shows
+it (“+€5.00”, or “€23.00” for a row with one portion in a set menu and one charged on its own), or
 nothing when it adds nothing. A row that can no longer change (sent, or read-only) shows
 what it holds under × alone, with no note field, no tiles and no foot: “Quantity” as a group heading
 (12 px under the top bar) over its count (a weighed amount with its unit), then each answered group
-in the menu's order, its heading over the chosen answers as plain text where a tile's name starts (a
+in the menu's order, its heading (the list's name as recorded with the answer, when it was) over
+the chosen answers as plain text where a tile's name starts (a
 single pick without “×1”), then the note under “Note”, then the declarations. Saving with a field to
 correct shows “Correct the highlighted fields to continue.” 8 px above the foot. A sent dish's change
 window holds the picker `inline`: the same groups, flush with its count field, two tiles across with
@@ -1461,7 +1463,8 @@ an 8 px gap, with no top bar or foot. On a phone that window is the screen width
 (`widgets/dish-details-window-styles.ts`, through `--wt-dialog-max-width` and the window's `body` part).
 The panel is a `wt-dialog full-screen` holding a `wt-full-screen-panel`. Its `wt-top-bar` sets
 `close-label` (“Close”), so the × sits at the start, with the dish's name as the heading and its
-menu price as the subtitle; a set menu's dish shows the folder's price instead (“Included” or
+menu price as the subtitle; an opened row is headed by its name as the order row writes it (“Staff
+soup (Cup)”) over its own price; a set menu's dish shows the folder's price instead (“Included” or
 “+€5.00”). The groups follow one under another. Each is a `role="group"` named “Doneness, Choose
 one”, headed by its name (`lg`, bold) at the start and its rule (`sm`, muted) at the end, from
 `choiceRule` (`apps/till/src/state/choice-rule.ts`): Choose one for an options list, the sizes or an
