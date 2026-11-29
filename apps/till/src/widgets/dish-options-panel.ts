@@ -136,7 +136,7 @@ export const dishOptionsPanelStyles = [
     }
 
     .dish-options-error .form-message {
-      margin: var(--wt-space-2) 0 0;
+      margin: var(--wt-space-2) 0;
     }
   `,
 ];

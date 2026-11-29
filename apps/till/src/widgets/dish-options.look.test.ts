@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cheese, offeredExtra, sauce, sirloin } from "../../test/dish-options.js";
 import type { LineNutrition } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import type { TillModifierPicker } from "./modifier-picker.js";
 import {
   cleanupWidgets,
@@ -497,4 +497,25 @@ describe("Contains in the panel", () => {
       0,
     );
   });
+});
+
+it("keeps the line asking to correct the fields 8 px clear of the foot", async () => {
+  const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+    product: { ...sirloin, offeredModifiers: [sauce] },
+    quantity: "1.5",
+    lineDetails: true,
+    withNote: true,
+    initialSelections: {},
+  });
+  el.shadowRoot!.querySelector('[name="quantity"]')!.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "0" } }),
+  );
+  await el.updateComplete;
+  el.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
+  await el.updateComplete;
+  const message = el.shadowRoot!.querySelector(".dish-options-error .form-message")!;
+  expect(message.textContent!.trim()).toBe(t("form.fix_fields"));
+  const foot = el.shadowRoot!.querySelector(".dish-options-foot")!;
+  const bar = foot.shadowRoot!.querySelector('[part="footer"]')!;
+  expect(box(bar).top - box(message).bottom).toBeCloseTo(8, 0);
 });
