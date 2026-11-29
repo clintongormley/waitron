@@ -37,6 +37,9 @@ export interface BillPaying extends PayingOrder {
   /** The printed bill this window paid from was credited and reopened as the bill it is now on. */
   credited?: BillNotice;
   busy: boolean;
+  /** An invoice write from this window is running, or what the box holds is being read again
+   * after it, or that read failed: no payment starts until the box's choice is shown. */
+  invoiceHold?: "writing" | "reading" | "failed";
 }
 
 export interface TablePayQuoteRequest {
@@ -59,7 +62,14 @@ export function tablePayContext(
   edit: BillEditExpected | null | undefined,
   revisions: BillRevisions,
   unsent: boolean,
-  counterVisit?: readonly [session: number, visit: number, revision: number],
+  {
+    counterVisit,
+    invoiceType,
+  }: {
+    counterVisit?: readonly [session: number, visit: number, revision: number];
+    /** A table bill's invoice type: a change of it from Pay reads the amount again. */
+    invoiceType?: "F1" | "F2";
+  } = {},
 ): string {
   return JSON.stringify([
     id,
@@ -70,6 +80,7 @@ export function tablePayContext(
     revisions,
     unsent,
     counterVisit,
+    invoiceType,
   ]);
 }
 

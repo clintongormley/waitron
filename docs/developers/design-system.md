@@ -979,6 +979,23 @@ icon in the text colour, named by the label, and it sends the same `wt-back`. Se
 slot holds a named icon button. Put the formatted amount in the default slot of `wt-amount-block`.
 Give it a `label` and, when needed, a `breakdown` with the amount and any tip or adjustment.
 
+Pay's invoice choice is `till-pay-invoice-line` (`apps/till/src/widgets/pay-invoice-line.ts`),
+placed under Pay's ways to pay. With no full invoice saved it is one centred ghost `wt-button`,
+"Full invoice instead", in `--wt-color-primary-text`, bold, at `--wt-font-size-md`. Once one is
+saved it is a box with a 1 px `--wt-color-border` edge, `--wt-radius-md` corners and the
+`--wt-color-surface` fill. It reads "Full invoice · {name}", with Full invoice bold in
+`--wt-color-text` and the rest in `--wt-color-text-muted`, the delivery ("Printed on {printer}",
+"Printed on A4" or "Emailed to {address}") on the line under it, and a ghost Change at its end
+with a 44 px tap area. A ghost "Receipt instead" sits centred under the box while the bill can
+still become a receipt: at or under the simplified-invoice limit, and before any payment other
+than an advance. The link and Change raise `pay-choose-invoice`, and the till opens the full
+invoice screen with Back reading Pay; for a table's bill, that screen's own Receipt instead
+follows the same two conditions. Receipt instead raises `pay-receipt-instead`, and the till saves
+the receipt choice without leaving Pay. The names are Pay's own because the till's outer handlers
+for `choose-invoice` and `receipt-instead` act on the Counter screen and an issued document. The
+element is hidden, not removed, while Pay is busy, while it reads the choice again after an
+invoice change, and after that read fails, so focus can come back to it.
+
 On a phone's Pay, put `till-device-sheet` (`apps/till/src/widgets/device-sheet.ts`) in the top
 bar's `action` slot to choose the reader and printers. Its button opens a bottom sheet with the
 camera on, which keeps scanning device stickers, and one boxed dropdown per device the payment uses:
@@ -7545,8 +7562,11 @@ action while sending. The server queues one original for the payment. Use Print 
 Table bills open a full-screen Pay panel from the foot. To pay leads with the amount, with the bill
 and tip shown separately. Whole bill starts selected. Split equally, Items and An amount are
 stacked choices with a hint each and a help-mode badge linked to the payment guide. Charge and
-Cash are large actions. Other card machine is a text action. Pay has no Full invoice choice: the
-bill's Full invoice button and its ⋮ menu open the full invoice's own screen. Back uses the payment draft's leave check.
+Cash are large actions. Other card machine is a text action. Below the stacked choices, Pay offers
+Full invoice instead, or shows the saved full invoice's line (`till-pay-invoice-line`); the bill's
+Full invoice button and its ⋮ menu still open the same screen. When Pay cannot read the bill again
+after an invoice change, it says so, offers Try again, and keeps Charge, Cash, Other card machine
+and Close as deferred payment off; opening Pay on that bill again reads it again too. Back uses the payment draft's leave check.
 
 On a table, Split equally opens its own full-screen panel (`till-split-equally`): a top bar whose
 back says Pay, the muted question, a round `wt-stepper` for the guests, a `wt-share-list` of every

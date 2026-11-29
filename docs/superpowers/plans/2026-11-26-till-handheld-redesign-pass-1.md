@@ -58,7 +58,7 @@ Claude reads the plan before the watcher clears a slice to build. Aim for three 
 | D · 14a–d Panels | Open each choice with Back, full-screen on narrow and in the order column on wide. **14a** Guests, party name, allergies, Bill requested. **14b** Move, Join, Split and Finish table (A1359). **14c** Move dishes, Merge and Move this bill, with quantities and a named destination. **14d** Print, invoice, Name, Comp and unpaid departure (A1290 across the panels). | 13a or 13b. Use today's invoice form until O 17 supplies the shared one. |
 | I · 15a Shared till panels | Use the full-screen panel, amount block, top bar, foot button bar and choice tile in the till redesign. | [Component plan](2026-11-26-i-till-pay-primitives.md) |
 | I · 15 Table Pay | Open q1 full screen with stacked choices from the table bill and from Pay in parts. Keep the existing allocation confirmation. | 15a and existing payment paths |
-| I · Pay with a saved invoice | Add q2's invoice summary and choices, and bring the presented bill's whole-payment entry into Pay. | 15 |
+| I · Pay with a saved invoice | Add q2's invoice summary and choices, and bring the presented bill's whole-payment entry into Pay. (2026-11-29: lane O's O5b builds q2's summary and choices, the watcher's note of 28 November 04:17; lane I keeps the whole-payment entry.) | 15 |
 | I · 15b Counter Pay | Open the same checked Pay panel full-screen at Counter. | 15 and 15c |
 | Wide Pay placement | Dock Pay in the wide order column. Reuse the inset from 14a (#4479). | 15b and PR 12's wide order shell |
 | I · 15c Direct Pay | Show the checked amount and receipt questions, then start Charge and Cash directly. | 15 |

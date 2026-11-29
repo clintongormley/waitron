@@ -7,9 +7,13 @@ import {
   openBillInvoice,
   openCounterPay,
   openCounterSaleInvoice,
+  openPayInvoice,
   openRetrievedCounterInvoice,
+  openTablePay,
   payCash,
+  payReceiptInstead,
   receiptInstead,
+  retrievedCounterOrder,
   useFullInvoice,
 } from "../test/invoice-choice-requests-app.js";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
@@ -394,6 +398,84 @@ describe("the Counter's choice", () => {
           expectedEdit: { billId: "wo-1", editorVersion: 2, draftId: null, draftRevision: null },
         },
       ],
+    ]);
+  });
+});
+
+describe("Pay's invoice choice", () => {
+  const expectedEdit = { billId: "wo-1", editorVersion: 2, draftId: null, draftRevision: null };
+
+  it("a table's Use full invoice from Pay", async () => {
+    const { el, api } = await openTablePay(options({ invoicePrinter: OFFICE }));
+    const form = await openPayInvoice(el);
+    await fill(form, { ...SPANISH_CUSTOMER, delivery: "a4" });
+    await useFullInvoice(el, form);
+    expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls).toEqual([
+      [
+        "wo-4",
+        {
+          expectedEdit: { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
+          revision: 0,
+          invoiceType: "F1",
+          recipient: {
+            taxId: "12345678Z",
+            legalName: "Example Guest",
+            address: "1 Main Street, 28013 Madrid, Madrid",
+            countryCode: "ES",
+          },
+          delivery: { medium: "a4", pagePrinterId: "pp-office" },
+        },
+      ],
+    ]);
+  });
+
+  it("a table's Receipt instead from Pay", async () => {
+    const { el, api } = await openTablePay({
+      ...options(),
+      ...savedBill({ medium: "receipt" }),
+    });
+    await payReceiptInstead(el);
+    expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls).toEqual([
+      [
+        "wo-4",
+        {
+          expectedEdit: { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
+          revision: 7,
+          invoiceType: "F2",
+          recipient: null,
+        },
+      ],
+    ]);
+  });
+
+  it("the Counter's Use full invoice from Pay, saved at once, then Receipt instead", async () => {
+    const { el, api } = await retrievedCounterOrder(
+      expectedEdit,
+      options({ invoicePrinter: OFFICE }),
+    );
+    await openCounterPay(el);
+    const form = await openPayInvoice(el);
+    await fill(form, { ...SPANISH_CUSTOMER, delivery: "receipt" });
+    await useFullInvoice(el, form);
+    vi.mocked(api.setOrderInvoiceChoice).mockResolvedValue({ revision: 5 });
+    await payReceiptInstead(el);
+    expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls).toEqual([
+      [
+        "wo-1",
+        {
+          revision: 3,
+          invoiceType: "F1",
+          recipient: {
+            taxId: "12345678Z",
+            legalName: "Example Guest",
+            address: "1 Main Street, 28013 Madrid, Madrid",
+            countryCode: "ES",
+          },
+          delivery: { medium: "receipt" },
+          expectedEdit,
+        },
+      ],
+      ["wo-1", { revision: 4, invoiceType: "F2", recipient: null, expectedEdit }],
     ]);
   });
 });
