@@ -242,6 +242,23 @@ it("toggles chips with native Enter and Space without emitting inner control eve
   expect(inner).toEqual([]);
 });
 
+it("draws no line beside an allergen's kinds and keeps them indented", async () => {
+  const { el } = await mount({
+    allergens: { gluten: {}, nuts: {} },
+    dietaryDeclarations: [],
+  });
+  for (const code of ["gluten", "nuts"]) {
+    const row = el.shadowRoot!.querySelector<HTMLElement>(`[data-field="allergens-${code}"]`)!;
+    const style = getComputedStyle(row);
+    expect(style.borderInlineStartStyle, code).toBe("none");
+    expect(style.borderInlineStartWidth, code).toBe("0px");
+    const firstKind = row.querySelector<HTMLButtonElement>("[data-choice]")!;
+    expect(firstKind.getBoundingClientRect().left, code).toBeGreaterThan(
+      chip(el, "allergen-gluten").getBoundingClientRect().left,
+    );
+  }
+});
+
 it("places each kind row directly beneath its allergen before the next allergen", async () => {
   const { el } = await mount({
     allergens: { gluten: { kinds: ["wheat"] }, nuts: { kinds: ["walnuts"] } },
