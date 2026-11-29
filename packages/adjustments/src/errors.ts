@@ -53,8 +53,9 @@ declare module "@waitron/shared" {
       }[];
     };
     /** Held amounts off dishes whose price a save changes, which the save must say to keep, edit
-     * or remove: each the whole discount, under its first row's id, with its rows' amounts
-     * together; the names are the dish's before and after. Amounts are decimal strings. */
+     * or remove: each the whole discount as the save leaves it, under the id of the first of the
+     * rows it keeps, with those rows' amounts together; the names are the dish's before and
+     * after. Amounts are decimal strings. */
     "adjustment.amount_on_changed_dish": {
       workingOrderId: string;
       discounts: {

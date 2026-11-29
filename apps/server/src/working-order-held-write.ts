@@ -73,11 +73,10 @@ export async function setWorkingOrderLabel(
 /**
  * Save an edited copy of an OPEN order, from any node of the venue, by the rules
  * {@link applyLineEdits} states. A line of the basket naming a stored line by id, through the same
- * offer and variant, edits it; a line naming a different offer or variant replaces it with a new
- * item priced now; a line naming none is new; a dish line the basket leaves out is removed. A
- * dish that is served, started or fired, or was sent with no kitchen record, is refused rather than
- * replaced, left out or lowered. An absent label clears it: the whole request is the new state. A
- * save given `issue` may issue the bill's invoice, so it must name who saves.
+ * offer and variant, edits it; any other line is new; a stored dish line no basket line edits is
+ * removed. A dish that is served, started or fired, or was sent with no kitchen record, is refused
+ * rather than replaced, left out or lowered. An absent label clears it: the whole request is the
+ * new state. A save given `issue` may issue the bill's invoice, so it must name who saves.
  */
 export async function updateHeldOrder(
   deps: WorkingOrderDeps & { admission: TradingAdmission },

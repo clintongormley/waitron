@@ -165,10 +165,10 @@ async function correctKitchenBeforeLineEdits(
  *   price. A kept extra is matched by list, product and quantity.
  * - A line with no ticket item, or a held one, is changed in place, except that units added to one
  *   a comp or a discount repriced, or holding a discount (its own or a share of a whole-bill one),
- *   go on a new line, priced now
- *   (ruling R12), and any other whole portion rises by copies of itself in its cohort (a measured
- *   one rises in place). A held one whose group has a queued HOLD ticket also prints HOLD
- *   corrections for its change or its removal ({@link planHeldCorrections}).
+ *   go on a new line, priced now (ruling R12), and any other whole portion rises by copies of
+ *   itself in its cohort (a measured one rises in place). A held one whose group has a queued
+ *   HOLD ticket also prints HOLD corrections for its change or its removal
+ *   ({@link planHeldCorrections}).
  * - A change to a dish the kitchen has ends its old work with a RECALLED notice and slip,
  *   then sends the replacement. Sent-dish removal belongs to Cancel item.
  *
