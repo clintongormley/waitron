@@ -50,8 +50,14 @@ export const tableMenuSheetStyles = css`
     display: none;
   }
 
-  .menu-sheet-header {
+  /* The sheet, its Last added strip and its foot bar reach the screen's edges; the menu does not. */
+  .menu-sheet-header,
+  .menu-sheet::part(body) {
     padding-inline: var(--wt-space-3);
+  }
+
+  .browsing-header .service-period {
+    margin-block-end: var(--wt-space-2);
   }
 
   .menu-sheet-service p {
@@ -142,7 +148,10 @@ export function tableMenuSheet(parts: {
       tabindex=${wide ? nothing : "-1"}
       ?hidden=${parts.hidden}
     >
-      <div slot=${wide ? nothing : "header"} class=${wide ? "" : "menu-sheet-header"}>
+      <div
+        slot=${wide ? nothing : "header"}
+        class=${wide ? "browsing-header" : "menu-sheet-header"}
+      >
         ${parts.header}
       </div>
       ${parts.body}

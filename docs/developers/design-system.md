@@ -1348,7 +1348,9 @@ sheet over the order (`[data-menu-sheet]`, a rising `wt-full-screen-panel` from
 hidden, never removed. Side by side the same element is laid out as a plain column, so the menu
 inside keeps its state when the width crosses. The sheet reaches the screen's left, right and
 bottom edges: the shell's drill box extends over the page's padding (`--wt-page-padding`) and pads
-its content back, and an embedded screen's sheet reaches past the region by that padding. Between
+its content back, and an embedded screen's sheet reaches past the region by that padding. Its
+header and menu keep `--wt-space-3` each side; Last added's strip and the foot's bar run edge to
+edge. Between
 the top bar and the sheet, a strip of the order behind shows under `--wt-color-scrim`
 (`[data-menu-sheet-scrim]`). While the sheet is up it draws the printing problem and the bill
 notice (`[data-print-problem]`, `[data-bill-gone]`) in its header, in place of the covered screen
@@ -1359,7 +1361,9 @@ picker (`till-menu-switcher`) is a boxed `wt-combobox` with `hide-label`: 44 px,
 menu's name bold, at every width. The till's menu search field fills with `--wt-color-surface`
 rather than the outlined `wt-input`'s page colour. Last added's label and name sit together in a
 44 px tap area, the name at `--wt-font-size-lg` bold, and the foot's bar pads 10 12 22 so Order
-spans it. Showing Order scrolls the New order's last row clear of the fixed dock. A weighed dish's
+spans it. Showing Order scrolls the New order's last row clear of the bar stuck at the foot (a handheld's
+dock, otherwise the draft bar), as far as the switch can rise to the top. Side by side, the service
+lines keep `--wt-space-2` above the menu picker. A weighed dish's
 row sits just above its keypad, so the keypad's top falls between rows. Only Order draws the Menu / Order switch (`[data-view-switch]`, a group
 named "Menu or order" of two `aria-pressed` buttons); Order's button carries the New order's item
 count after a " · " hidden from screen readers. The sheet's foot holds Last added above an Order

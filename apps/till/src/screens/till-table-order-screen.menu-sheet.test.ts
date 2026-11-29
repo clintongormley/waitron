@@ -177,9 +177,29 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
       .shadowRoot!.querySelector("wt-input")!
       .shadowRoot!.querySelector(".field")!;
     expect(getComputedStyle(search).backgroundColor).toBe("rgb(4, 5, 6)");
+    // The frame's 12 px each side for the picker, the search row and the tiles; not Last added's strip.
+    const [start, end] = [page.left + token("--wt-space-3"), page.right - token("--wt-space-3")];
+    const inner = browser(el).shadowRoot!;
+    const row = inner.querySelector('[data-region="search"]')!.getBoundingClientRect();
+    const tiles = [...inner.querySelectorAll("wt-button.tile")].map((t) =>
+      t.getBoundingClientRect(),
+    );
+    const pickerBox = picker.getBoundingClientRect();
+    expect([pickerBox.left, pickerBox.right, row.left, row.right]).toEqual([
+      start,
+      end,
+      start,
+      end,
+    ]);
+    expect(Math.min(...tiles.map((t) => t.left))).toBe(start);
+    // The tile grid keeps a count's overhang inside it, at its end.
+    const short = end - Math.max(...tiles.map((t) => t.right));
+    expect(short).toBeGreaterThanOrEqual(0);
+    expect(short).toBeLessThanOrEqual(token("--wt-space-2"));
 
     const last = sheet(el)!.querySelector("till-last-added")!.shadowRoot!;
     const strip = last.querySelector("[data-last-added]")!.getBoundingClientRect();
+    expect([strip.left, strip.right]).toEqual([page.left, page.right]);
     expect(strip.height).toBe(2 * token("--wt-space-2") + token("--wt-tap-min"));
     const kicker = last.querySelector("[data-last-added-kicker]")!.getBoundingClientRect();
     const name = last.querySelector<HTMLElement>(".last-added-name")!;
@@ -249,22 +269,28 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     expect(el.shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!.inert).toBe(false);
   });
 
-  it("Order from the sheet's foot leaves the order's last new row clear of the dock", async () => {
-    const tapas = Array.from({ length: 5 }, (_, n) => dish(`tapa-${n}`, `Tapa ${n}`));
-    const { el } = await inShell(tapas);
-    el.handheld = true;
-    for (const tapa of tapas) await tap(el, tapa.name);
-    await showView(el, "order");
-    await resized(el);
-    const entries = [...el.shadowRoot!.querySelectorAll("[data-draft-pane] till-basket")].flatMap(
-      (basket) => [...basket.shadowRoot!.querySelectorAll<HTMLElement>("[part~=entry]")],
-    );
-    expect(entries.length).toBe(tapas.length);
-    const dock = el.shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!;
-    expect(entries.at(-1)!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      dock.getBoundingClientRect().top + 1,
-    );
-  });
+  it.each([true, false])(
+    "Order from the sheet's foot leaves the order's last new row clear of the bar at its foot, handheld %s",
+    async (handheld) => {
+      const tapas = Array.from({ length: 5 }, (_, n) => dish(`tapa-${n}`, `Tapa ${n}`));
+      const { el } = await inShell(tapas);
+      el.handheld = handheld;
+      for (const tapa of tapas) await tap(el, tapa.name);
+      await showView(el, "order");
+      await resized(el);
+      const entries = [...el.shadowRoot!.querySelectorAll("[data-draft-pane] till-basket")].flatMap(
+        (basket) => [...basket.shadowRoot!.querySelectorAll<HTMLElement>("[part~=entry]")],
+      );
+      expect(entries.length).toBe(tapas.length);
+      const bar = el.shadowRoot!.querySelector<HTMLElement>(
+        handheld ? "[data-order-dock]" : ".draft-bar",
+      )!;
+      expect(getComputedStyle(bar).position).toBe("sticky");
+      expect(entries.at(-1)!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        bar.getBoundingClientRect().top + 1,
+      );
+    },
+  );
 
   it("Menu focuses the sheet, not Search, and Order returns focus to the Order button", async () => {
     const { el } = await inShell();
@@ -546,9 +572,16 @@ describe("till-table-order-screen: the menu sheet's header", () => {
     );
 
     el.service = open;
-    host.style.width = "1280px";
+    el.menus = [...el.menus, { ...el.menus[0]!, id: "menu-late", name: "Late", isDefault: false }];
+    host.style.width = "800px";
     await resized(el);
     for (const line of lines) expect(shown(found(el, line)), line).toBe(true);
+    // Side by side, the lines keep the usual gap above the menu picker.
+    const picker = browser(el).querySelector("till-menu-switcher")!.getBoundingClientRect();
+    const gap = picker.top - found(el, ".service-period")!.getBoundingClientRect().bottom;
+    expect(gap).toBeGreaterThanOrEqual(
+      parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2")),
+    );
   });
 });
 

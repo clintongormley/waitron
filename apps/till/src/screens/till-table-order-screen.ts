@@ -4389,10 +4389,13 @@ export class TillTableOrderScreen extends LitElement {
     scroller.scrollTop += toggle.getBoundingClientRect().top - areaTop(scroller);
   }
 
-  /** Order opens on the dishes just added: the New order's last row is scrolled clear of the dock,
-   * as far as the switch can rise to the top of the scroll area and no further. */
+  /** Order opens on the dishes just added: the New order's last row is scrolled clear of the bar
+   * stuck at the foot (a handheld's dock, otherwise the draft bar), as far as the switch can rise to
+   * the top of the scroll area and no further. */
   #revealLastNewRow(): void {
-    const dock = this.renderRoot.querySelector("[data-order-dock]");
+    const dock =
+      this.renderRoot.querySelector("[data-order-dock]") ??
+      this.renderRoot.querySelector("[data-draft-pane] .draft-bar");
     const toggle = this.renderRoot.querySelector("[data-view-switch]");
     const baskets = this.renderRoot.querySelectorAll("[data-draft-pane] till-basket");
     const entries = baskets[baskets.length - 1]?.shadowRoot?.querySelectorAll("[part~=entry]");
