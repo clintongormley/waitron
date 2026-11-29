@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 import { and, eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
@@ -352,6 +353,32 @@ describe("a supervisor's PIN for a custom item", () => {
     expect(await activities(v)).toHaveLength(1);
     const asked = await approve(v, v.supervisor);
     expect([asked.status, asked.json.code]).toEqual([429, "pin.throttled"]);
+  });
+
+  it("a Counter payment looks for a recorded payment before its transaction only when it carries an approval", async () => {
+    const v = await staffCounter();
+    const submissionReads = async (basket: Record<string, unknown>) => {
+      const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
+      try {
+        const paid = await payWalkUp(v, randomUUID(), randomUUID(), basket);
+        expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+        return prepare.mock.calls.filter(
+          ([text]) =>
+            text.includes('from "refunds" inner join "bill_payments"') &&
+            text.includes('"refunds"."submission_id" = ?'),
+        ).length;
+      } finally {
+        prepare.mockRestore();
+      }
+    };
+    const dish = { menuItemId: v.tarta, quantity: "1" };
+    const withApproval = await submissionReads({
+      lines: [dish, custom()],
+      customItemApproval: approval(v.supervisor),
+    });
+    const without = await submissionReads({ lines: [dish] });
+    expect(without).toBeGreaterThan(0);
+    expect(withApproval).toBe(without + 1);
   });
 
   it("a recorded payment's confirmation refuses if a write asks it", async () => {

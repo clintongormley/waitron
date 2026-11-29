@@ -556,6 +556,89 @@ describe("a custom item parked on the Counter", () => {
     expect(await linesOf(v, id)).toHaveLength(2);
   });
 
+  it("raising an unsent custom line is refused while the Counter is closed, as raising a menu dish is", async () => {
+    const { v, closeNow } = await closingCounter();
+    // Two of one custom item park as two portion rows.
+    const parked = async () => {
+      const { id, answer } = await park(v, [
+        { menuItemId: v.tarta, quantity: "1" },
+        custom({}, { quantity: "2" }),
+      ]);
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      const [tarta, first, second] = await linesOf(v, id);
+      return { id, tarta: tarta!, first: first!, second: second! };
+    };
+    type Parked = Awaited<ReturnType<typeof parked>>;
+    const withExtra = (tarta: { id: string }) => ({
+      ...keepTarta(tarta, v),
+      extras: [
+        { listId: v.garnish.listId, picks: [{ productId: v.garnish.productId, quantity: 1 }] },
+      ],
+    });
+    const shapes: Record<string, (o: Parked) => unknown[]> = {
+      customRaised: (o) => [
+        keepTarta(o.tarta, v),
+        resent(o.first, { quantity: "2" }),
+        resent(o.second),
+      ],
+      extrasAndCustomRaised: (o) => [
+        withExtra(o.tarta),
+        resent(o.first, { quantity: "2" }),
+        resent(o.second),
+      ],
+      dishRaised: (o) => [
+        { ...keepTarta(o.tarta, v), quantity: "2" },
+        resent(o.first),
+        resent(o.second),
+      ],
+    };
+    const raising = new Map<string, Parked>();
+    for (const name of Object.keys(shapes)) raising.set(name, await parked());
+    const lowered = await parked();
+    const extrasOnly = await parked();
+    closeNow();
+
+    const answers: Record<string, unknown[]> = {};
+    for (const [name, shape] of Object.entries(shapes)) {
+      const order = raising.get(name)!;
+      const before = await linesOf(v, order.id);
+      const seen: unknown[] = [];
+      for (const closedZoneId of [undefined, v.venue.zoneId, v.counter.zoneId]) {
+        const answer = await save(
+          v,
+          order.id,
+          shape(order),
+          "eat_in",
+          closedZoneId === undefined ? {} : { closedZoneId },
+        );
+        const unchanged = JSON.stringify(await linesOf(v, order.id)) === JSON.stringify(before);
+        seen.push([answer.status, answer.json.code ?? null, unchanged]);
+      }
+      answers[name] = seen;
+    }
+    const expected = [
+      [409, "service_zone.closed", true],
+      [409, "service_zone.closed", true],
+      [200, null, false],
+    ];
+    expect(answers).toEqual({
+      customRaised: expected,
+      extrasAndCustomRaised: expected,
+      dishRaised: expected,
+    });
+
+    const lower = await save(v, lowered.id, [keepTarta(lowered.tarta, v), resent(lowered.first)]);
+    expect(lower.status, JSON.stringify(lower.json)).toBe(200);
+    expect(await linesOf(v, lowered.id)).toHaveLength(2);
+    const extras = await save(v, extrasOnly.id, [
+      withExtra(extrasOnly.tarta),
+      resent(extrasOnly.first),
+      resent(extrasOnly.second),
+    ]);
+    expect(extras.status, JSON.stringify(extras.json)).toBe(200);
+    expect(await linesOf(v, extrasOnly.id)).toHaveLength(4);
+  });
+
   it("staff without the permission refuses", async () => {
     const v = await counterVenue("staff");
     const before = orderCount(v);
@@ -691,7 +774,13 @@ describe("a custom item parked on the Counter", () => {
 /** The custom line's default typed name. */
 const bottle = custom().custom.name;
 
-async function save(v: CounterVenue, orderId: string, lines: unknown[], dining: Dining = "eat_in") {
+async function save(
+  v: CounterVenue,
+  orderId: string,
+  lines: unknown[],
+  dining: Dining = "eat_in",
+  body: Record<string, unknown> = {},
+) {
   const [order] = await v.venue.db
     .select({ revision: workingOrders.revision })
     .from(workingOrders)
@@ -701,6 +790,7 @@ async function save(v: CounterVenue, orderId: string, lines: unknown[], dining: 
     revision: order!.revision,
     expectedEdit: await inTx(v.venue, (tx) => readBillEditState(tx, orderId)),
     lines,
+    ...body,
   });
 }
 

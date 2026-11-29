@@ -471,9 +471,12 @@ export function mountBillPaymentsApi(
       }
       let customItemConfirmation: CustomItemConfirmation | undefined;
       if (basket !== undefined) {
-        const recorded = (await findSubmission(deps.db, id, request.submissionId)).payment;
+        // Without an approval a recorded payment's retry is answered before any confirmation runs.
+        const recorded =
+          approval !== undefined &&
+          (await findSubmission(deps.db, id, request.submissionId)).payment !== undefined;
         customItemConfirmation = await (
-          recorded === undefined ? checkCustomItemApproval : recordedCustomItemApproval
+          recorded ? recordedCustomItemApproval : checkCustomItemApproval
         )(deps.db, session, pinThrottle, approval);
       }
       if (request.entry !== "reader") {

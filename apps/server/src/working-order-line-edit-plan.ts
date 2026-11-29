@@ -317,7 +317,7 @@ export async function prepareLineEdits(
     kitchen: order.newWork,
     expand: true,
   }));
-  const raised: RequestedLine[] = [];
+  const raised: (RequestedLine | StoredCustomRise)[] = [];
   const extrasChangedIds: string[] = [];
   const resent: string[] = [];
   let chargesUnchanged = plan.removed.length === 0 && plan.fresh.length === 0;
@@ -479,9 +479,8 @@ export async function prepareLineEdits(
             },
       );
     }
-    // A whole portion's copies carry its stored price; a custom line has no menu offer to check.
-    if (action === "free" && rise > 0 && !addedApart && !parent.custom)
-      raised.push(asOffered(requested));
+    if (action === "free" && rise > 0 && !addedApart)
+      raised.push(parent.custom ? customRise(requested) : asOffered(requested));
     if (action === "change") {
       resent.push(parent.productId!, ...extras.kept.map(({ child }) => child.productId!));
     }
@@ -537,7 +536,8 @@ export async function prepareLineEdits(
   await assertProductsSellable(tx, resent);
 
   // Raising a line the kitchen does not have sells more of it at its stored price, so the dish and
-  // its extras must still be offered and sellable: priced with the rest, and the price discarded.
+  // its extras must still be offered and sellable, and the zone must take new service: priced with
+  // the rest, and the price discarded.
   // Append these checks so they do not shift the added-extras groups that `addedAt` points to.
   for (const line of raised) {
     pricing.push(line);
