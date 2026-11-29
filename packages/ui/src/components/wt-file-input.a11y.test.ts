@@ -38,6 +38,16 @@ describe.each(["light", "dark"] as const)("file field accessibility (%s)", (them
     await expectNoA11yViolations(host);
   });
 
+  test.each([false, true])("with a button trigger (disabled=%s)", async (disabled) => {
+    await mountThemed(
+      `<wt-file-input trigger ${disabled ? "disabled" : ""}>
+        <wt-button slot="trigger" variant="primary" ${disabled ? "disabled" : ""}>Upload photos</wt-button>
+      </wt-file-input>`,
+      theme,
+    );
+    await expectNoA11yViolations(host, { enable: ["target-size"] });
+  });
+
   test("with a help-mode badge, help off", async () => {
     await mountThemed(
       '<wt-file-input name="photo" label="Photo"><wt-help-tooltip slot="help" mode="help-mode" aria-label="Help: Photo">Shown on the menu.</wt-help-tooltip></wt-file-input>',

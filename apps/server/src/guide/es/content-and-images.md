@@ -177,11 +177,14 @@ busca mientras escribes: la palabra que aún estás escribiendo puede ser cualqu
 palabra, así que **rano** encuentra **Pan de verano**. En cuanto escribes un espacio tras una
 palabra, solo coincide esa palabra entera. Los acentos y las mayúsculas no cuentan, así que **cafe**
 encuentra **Café con leche**. Todas las palabras tienen que estar en el nombre en un mismo idioma.
-Elige **Relevancia** para ver primero lo que más se parece, **Fecha** para repasar las subidas o
-**Nombre** para recorrer los nombres. Fecha empieza por las subidas más recientes; cambia a **Más
-antiguas primero** cuando necesites las primeras. Nombre empieza por **A–Z** y también ofrece
-**Z–A**. Usa los controles de página cuando coinciden más fotografías de las que caben en la página
-actual.
+Usa **Ordenar por** para ver primero las subidas más recientes, las más antiguas o los nombres.
+Elige **Relevancia** para ver primero las coincidencias más cercanas.
+
+Usa **Mostrar** para encontrar fotos que puedes eliminar o reemplazar. **Sin usar** muestra las
+fotos que no se usan en ningún sitio. **Baja resolución** muestra las fotos que pueden verse
+borrosas en la carta para clientes. Para volver a la biblioteca completa después de buscar y
+filtrar, selecciona **Borrar búsqueda y filtro**. Si sigues el enlace a un sitio que usa la foto,
+el botón Atrás del navegador recupera la búsqueda, el orden, el filtro y la página que dejaste.
 
 En la página propia de un producto o de una variante, selecciona el cuadrado junto al nombre y
 después **Elegir imagen** en el panel que se abre, para abrir la misma biblioteca. Sin foto, el

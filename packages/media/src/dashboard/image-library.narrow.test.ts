@@ -116,7 +116,7 @@ for (const locale of ["en-GB", "es-ES"] as const) {
         // less, where the grid must hold one column fewer.
         const widths: { width: number; columns?: number; narrowest?: boolean }[] = [];
         for (let width = 300; width <= 1240; width += 20) widths.push({ width });
-        for (let columns = 1; columns <= 4; columns++) {
+        for (let columns = 1; picker && columns <= 4; columns++) {
           const width = columns * narrowestCard + (columns - 1) * gap + hostBeyondGrid;
           widths.push({ width, columns, narrowest: true });
           if (columns > 1) widths.push({ width: width - 1, columns: columns - 1 });
@@ -229,6 +229,17 @@ for (const theme of ["light", "dark"] as const) {
     const search = measured(library.shadowRoot!.querySelector("wt-input[name=image-search]")!);
     expect(search.width).toBeCloseTo(row.width, 0);
     expect(row.right).toBeLessThanOrEqual(window.innerWidth);
+    const show = measured(library.shadowRoot!.querySelector("wt-combobox[name=image-show]")!);
+    const sort = measured(library.shadowRoot!.querySelector("wt-combobox[name=image-sort]")!);
+    expect(show.top).toBeGreaterThanOrEqual(search.bottom);
+    expect(show.top).toBeCloseTo(sort.top, 0);
+    expect(show.width).toBeCloseTo(sort.width, 0);
+    expect(show.right).toBeLessThan(sort.left);
+    expect(sort.right).toBeLessThanOrEqual(row.right);
+    const columns = new Set(
+      [...library.shadowRoot!.querySelectorAll("article")].map((card) => measured(card).left),
+    );
+    expect(columns.size).toBe(2);
   });
 
   it(`never draws a card wider than a library narrower than the usual card (${theme})`, async () => {

@@ -95,6 +95,7 @@ export class WtFileInput extends LitElement {
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property({ type: Boolean, reflect: true }) multiple = false;
   @property({ type: Boolean, reflect: true }) compact = false;
+  @property({ type: Boolean, reflect: true }) trigger = false;
   @property({ attribute: false }) files: File[] = [];
   @property({ attribute: false }) copy: FileInputCopy = {
     drop: "Drop a file here",
@@ -121,14 +122,14 @@ export class WtFileInput extends LitElement {
     super.disconnectedCallback();
   }
   override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("files") && this.isConnected) {
+    if ((changed.has("files") || changed.has("trigger")) && this.isConnected) {
       for (const [file, url] of this.#previews) {
-        if (!this.files.includes(file)) {
+        if (this.trigger || !this.files.includes(file)) {
           URL.revokeObjectURL(url);
           this.#previews.delete(file);
         }
       }
-      for (const file of this.files) {
+      for (const file of this.trigger ? [] : this.files) {
         if (file.type.startsWith("image/") && !this.#previews.has(file))
           this.#previews.set(file, URL.createObjectURL(file));
       }
@@ -184,6 +185,37 @@ export class WtFileInput extends LitElement {
     const described = [this.hint ? this.#hintId : "", this.error ? this.#errorId : ""]
       .filter(Boolean)
       .join(" ");
+    const control = html`<input
+      class=${this.trigger ? nothing : "field-control"}
+      ?hidden=${this.trigger}
+      id=${id}
+      name=${this.name || nothing}
+      type="file"
+      accept=${this.accept || nothing}
+      ?multiple=${this.multiple}
+      ?required=${this.required && !this.trigger}
+      ?disabled=${this.disabled}
+      aria-label=${this.label ? nothing : this.copy.choose}
+      aria-invalid=${this.invalid || Boolean(this.error)}
+      aria-describedby=${described || nothing}
+      @input=${(event: Event) => event.stopPropagation()}
+      @cancel=${(event: Event) => event.stopPropagation()}
+      @change=${(event: Event) => {
+        const input = event.target as HTMLInputElement;
+        const files = [...(input.files ?? [])];
+        input.value = "";
+        this.#change(event, files);
+      }}
+    />`;
+    if (this.trigger) {
+      return html`<slot
+          name="trigger"
+          @click=${() => {
+            if (!this.disabled) this.renderRoot.querySelector<HTMLInputElement>("input")!.click();
+          }}
+        ></slot
+        >${control}`;
+    }
     return html`<div class="row">
         <div
           class="field"
@@ -217,27 +249,7 @@ export class WtFileInput extends LitElement {
             }
             ${this.hint ? html`<div class="guidance" id=${this.#hintId}>${this.hint}</div>` : nothing}
           </div>
-          <input
-            class="field-control"
-            id=${id}
-            name=${this.name || nothing}
-            type="file"
-            accept=${this.accept || nothing}
-            ?multiple=${this.multiple}
-            ?required=${this.required}
-            ?disabled=${this.disabled}
-            aria-label=${this.label ? nothing : this.copy.choose}
-            aria-invalid=${this.invalid || Boolean(this.error)}
-            aria-describedby=${described || nothing}
-            @input=${(event: Event) => event.stopPropagation()}
-            @cancel=${(event: Event) => event.stopPropagation()}
-            @change=${(event: Event) => {
-              const input = event.target as HTMLInputElement;
-              const files = [...(input.files ?? [])];
-              input.value = "";
-              this.#change(event, files);
-            }}
-          />
+          ${control}
         </div>
         <slot name="help"></slot>
       </div>

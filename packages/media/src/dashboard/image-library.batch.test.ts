@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { applyTokens, setContentLanguages } from "@waitron/ui";
 import { LiveData, setLocale } from "@waitron/dashboard-kit";
+import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import type { ImageApi, LibraryImage } from "./client.js";
 import type { ImageLibrary } from "./image-library.js";
 import "./image-library.js";
@@ -414,34 +415,46 @@ it("keeps the multiple chooser in the header and the drop box only in an empty l
   expect(el.shadowRoot!.querySelector('[data-test="empty-library"]')).toBeNull();
   expect(el.shadowRoot!.querySelectorAll("wt-file-input[multiple]")).toHaveLength(1);
 });
-it("shows the empty-library box only after the unfiltered search answers, never for a pending or failed search", async () => {
+it("keeps the filters for a searched and filtered miss, and clears both together", async () => {
+  const api = await mount();
+  api.listImages.mockResolvedValue({ images: [image("bread", "Bread")], total: 1, unusedTotal: 1 });
+  api.liveData.invalidate([{ type: "media_images" }]);
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-image=bread]")).toBeTruthy();
+  const show = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+    "wt-combobox[name=image-show]",
+  )!;
+  await chooseOption(show, "unused");
+  const miss = deferred<{ images: LibraryImage[]; total: number; unusedTotal: number }>();
+  api.listImages.mockReturnValueOnce(miss.promise);
+  el.shadowRoot!.querySelector('[name="image-search"]')!.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "octopus" }, bubbles: true, composed: true }),
+  );
+  await expect
+    .poll(() => api.listImages.mock.lastCall?.[0])
+    .toMatchObject({ search: "octopus", show: "unused" });
+  expect(text()).not.toContain('No unused photos match "octopus".');
+  miss.resolve({ images: [], total: 0, unusedTotal: 0 });
+  await expect.poll(text).toContain('No unused photos match "octopus".');
+  expect(el.shadowRoot!.querySelector('[data-test="empty-library"]')).toBeNull();
+  const clear = el.shadowRoot!.querySelector<HTMLElement>("[data-test=clear-image-filters]")!;
+  expect(clear.textContent?.trim()).toBe("Clear search and filter");
+  clear.click();
+  await expect
+    .poll(() => api.listImages.mock.lastCall?.[0])
+    .toMatchObject({ search: "", offset: 0 });
+  expect(show.value).toBe("all");
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-image=bread]")).toBeTruthy();
+});
+
+it("draws no empty-library prompt until a successful All photos response", async () => {
   const api = await mount();
   const empty = () => el.shadowRoot!.querySelector('[data-test="empty-library"]');
-  await vi.waitFor(() => expect(empty()).not.toBeNull());
-  const search = (value: string) =>
-    el
-      .shadowRoot!.querySelector('[name="image-search"]')!
-      .dispatchEvent(
-        new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
-      );
-  const miss = deferred<{ images: LibraryImage[]; total: number }>();
-  api.listImages.mockReturnValueOnce(miss.promise);
-  search("missing");
-  await vi.waitFor(() => expect(api.listImages).toHaveBeenCalledTimes(2));
-  expect(empty()).toBeNull();
-  expect(text()).not.toContain("No images found.");
-  miss.resolve({ images: [], total: 0 });
-  await vi.waitFor(() => expect(text()).toContain("No images found."));
-  expect(empty()).toBeNull();
-  const cleared = deferred<{ images: LibraryImage[]; total: number }>();
-  api.listImages.mockReturnValueOnce(cleared.promise);
-  search("");
-  await el.updateComplete;
-  expect(empty()).toBeNull();
-  await vi.waitFor(() => expect(api.listImages).toHaveBeenCalledTimes(3));
-  expect(empty()).toBeNull();
-  expect(text()).not.toContain("No images found.");
-  cleared.reject(new Error("offline"));
-  await vi.waitFor(() => expect(text()).toContain("The image library could not be loaded."));
+  await expect.poll(empty).not.toBeNull();
+  const request = deferred<{ images: LibraryImage[]; total: number; unusedTotal: number }>();
+  api.listImages.mockReturnValueOnce(request.promise);
+  api.liveData.invalidate([{ type: "media_images" }]);
+  await expect.poll(() => api.listImages).toHaveBeenCalledTimes(2);
+  request.reject(new Error("offline"));
+  await expect.poll(text).toContain("The image library could not be loaded.");
   expect(empty()).toBeNull();
 });

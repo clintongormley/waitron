@@ -86,7 +86,10 @@ describe.each(["light", "dark"] as const)("image library accessibility (%s)", (t
   );
   it("labels search, filters, direction and image actions in the populated library", async () => {
     const library = await mount(theme);
-    await chooseOption(library.shadowRoot!.querySelector("wt-combobox[name=image-sort]")!, "date");
+    await chooseOption(
+      library.shadowRoot!.querySelector("wt-combobox[name=image-sort]")!,
+      "date-desc",
+    );
     await library.updateComplete;
     await expectNoA11yViolations(host);
   });

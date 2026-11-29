@@ -173,9 +173,13 @@ before Save leaves it out of the library.
 type: the word you are still typing can be any part of a word, so **read** finds **Summer bread**.
 Once you type a space after a word, it matches only that whole word. Accents and capitals make no
 difference, so **cafe** finds **Café con leche**. Every word has to be in the name in one
-language. Choose **Relevance** to list the closest matches first, **Date** to browse uploads or
-**Name** to scan names. Date starts with the newest uploads; switch to **Oldest first** when you
-need the earliest ones. Name starts with **A–Z** and also offers **Z–A**. Use the page controls when more photographs match than fit on the current page.
+language. Use **Sort by** to put the newest uploads, oldest uploads or names first. Choose
+**Relevance** to put the closest matches first.
+
+Use **Show** to find photos you can delete or replace. **Not used** lists photos that nothing uses.
+**Low resolution** lists photos that can look blurry on the customer menu. To return to the full
+library after a search and filter, select **Clear search and filter**. If you follow a photo's use
+link, your browser's Back button restores the search, sort, filter and page you left.
 
 On a product's or a variant's own page, select the square beside the name, then **Choose image** in
 the panel that opens, to open the same library. With no photo, a product's square shows its colour

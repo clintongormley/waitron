@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { cleanup, host, mount } from "../test-helpers.js";
 import "../index.js";
 
@@ -67,6 +68,38 @@ test("chooser emits one composed file change, consumes the native event, and per
   input(el).dispatchEvent(new Event("cancel", { bubbles: true }));
   expect(changes).toHaveBeenCalledTimes(2);
 });
+test("the trigger opens the hidden multiple chooser and receives its selections", async () => {
+  const el = (await mount(`
+    <wt-file-input name="photos" trigger multiple accept="image/png">
+      <wt-button slot="trigger" variant="primary">Upload photos</wt-button>
+    </wt-file-input>
+  `)) as Field;
+  const native = input(el);
+  expect(native.hidden).toBe(true);
+  host.style.setProperty("--wt-color-primary", "rgb(10, 20, 30)");
+  const button = el.querySelector("wt-button")!.shadowRoot!.querySelector("button")!;
+  expect(getComputedStyle(button).backgroundColor).toBe("rgb(10, 20, 30)");
+  expect(native.multiple).toBe(true);
+  expect(native.accept).toBe("image/png");
+  const click = vi.spyOn(native, "click").mockImplementation(() => {});
+  const changes = vi.fn();
+  el.addEventListener("wt-change", changes);
+  const trigger = page.getByRole("button", { name: "Upload photos" });
+  await trigger.click();
+  expect(click).toHaveBeenCalledOnce();
+  await userEvent.keyboard("{Enter}");
+  expect(click).toHaveBeenCalledTimes(2);
+  const files = [photo(), photo("second.png")];
+  choose(el, files);
+  expect(changes).toHaveBeenCalledOnce();
+  expect(changes.mock.calls[0]![0].detail.files).toEqual(files);
+  el.disabled = true;
+  await el.updateComplete;
+  el.querySelector<HTMLElement>("[slot=trigger]")!.click();
+  expect(click).toHaveBeenCalledTimes(2);
+  expect(native.disabled).toBe(true);
+});
+
 test.each([false, true])(
   "drop keeps the permitted number of files (multiple=%s) and prevents navigation",
   async (multiple) => {

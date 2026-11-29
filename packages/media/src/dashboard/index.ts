@@ -2,7 +2,7 @@ import { html } from "lit";
 import type { DashboardContribution, DashboardFurtherScreen } from "@waitron/dashboard-kit";
 import { ImageApi } from "./client.js";
 import { MEDIA_STRINGS } from "./strings.js";
-import "./image-library.js";
+import { IMAGE_VIEW_QUERY } from "./image-library.js";
 import "./image-picker.js";
 
 export { ImageApi } from "./client.js";
@@ -15,6 +15,7 @@ export const MEDIA_DASHBOARD: DashboardContribution & DashboardFurtherScreen = {
     group: "menu",
     order: 50,
     requiresPermission: "menu.manage",
+    viewQueryKeys: Object.values(IMAGE_VIEW_QUERY),
   },
   strings: MEDIA_STRINGS,
   create(ctx) {

@@ -87,7 +87,7 @@ it("offers no label filter, no labels field and no alt-text field", async () => 
     [...el.shadowRoot!.querySelectorAll(".filters wt-combobox, .filters select")].map((field) =>
       field.getAttribute("name"),
     ),
-  ).toEqual(["image-sort"]);
+  ).toEqual(["image-show", "image-sort"]);
   click("[data-test=edit-one]");
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("wt-input[name=name-es]")).not.toBeNull();
@@ -150,13 +150,46 @@ it("asks the server to sort names in the displayed content language", async () =
   el.api = new ImageApi(request as DashboardRequest);
   document.body.append(el);
   await el.updateComplete;
-  await chooseOption(el.shadowRoot!.querySelector("wt-combobox[name=image-sort]")!, "name");
+  await chooseOption(el.shadowRoot!.querySelector("wt-combobox[name=image-sort]")!, "name-asc");
   await vi.waitFor(() => expect(el.shadowRoot!.querySelectorAll("article")).toHaveLength(2));
   expect(
     [...el.shadowRoot!.querySelectorAll("article h2")].map((heading) => heading.textContent),
   ).toEqual(["Apple", "Zebra"]);
   const query = new URL(request.mock.calls.at(-1)![0], location.origin);
   expect(query.searchParams.get("language")).toBe("en-GB");
+});
+
+it("shows use and resolution per photo and resets paging for the Show filter", async () => {
+  const client = api();
+  const small = { ...image, id: "small", names: { es: "Toast" }, width: 799, usageCount: 2 };
+  client.listImages.mockImplementation(async ({ show }: { show?: string }) =>
+    show === "low_resolution"
+      ? { images: [small], total: 1, unusedTotal: 6 }
+      : { images: [image, small], total: 59, unusedTotal: 6 },
+  );
+  await mount(client);
+  expect(el.shadowRoot!.querySelector("[data-image=one]")!.textContent).toContain("Not used");
+  expect(el.shadowRoot!.querySelector("[data-image=small]")!.textContent).toContain("Used in 2");
+  expect(el.shadowRoot!.querySelector("[data-image=small]")!.textContent).toContain(
+    "Low resolution",
+  );
+  expect(el.shadowRoot!.textContent).toMatch(/59 photos\s*·\s*6 not used/);
+  [...el.shadowRoot!.querySelectorAll<HTMLElement>("nav wt-button")].at(-1)!.click();
+  await vi.waitFor(() =>
+    expect(client.listImages).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 24 })),
+  );
+  await chooseOption(
+    el.shadowRoot!.querySelector("wt-combobox[name=image-show]")!,
+    "low_resolution",
+  );
+  await vi.waitFor(() =>
+    expect(client.listImages).toHaveBeenLastCalledWith(
+      expect.objectContaining({ show: "low_resolution", offset: 0 }),
+    ),
+  );
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-image=one]")).toBeNull();
+  expect(el.shadowRoot!.textContent).toContain("1 photo with low resolution");
+  expect(el.shadowRoot!.querySelector("nav")).toBeNull();
 });
 
 it("reloads a mounted library's first page passively on an interface-language change", async () => {
@@ -364,67 +397,45 @@ type SortField = HTMLElement & {
 
 const ES = MEDIA_STRINGS.es;
 it.each([
-  {
-    locale: "en-GB",
-    sortLabel: "Sort by",
-    sorts: ["Relevance", "Date", "Name"],
-    orderLabel: "Order",
-    dates: ["Oldest first", "Newest first"],
-    names: ["A–Z", "Z–A"],
-  },
+  { locale: "en-GB", label: "Sort by", options: ["Newest", "Oldest", "A–Z", "Z–A", "Relevance"] },
   {
     locale: "es",
-    sortLabel: ES["image.sort"],
-    sorts: [ES["image.relevance"], ES["image.date"], ES["image.name_sort"]],
-    orderLabel: ES["image.direction"],
-    dates: [ES["image.oldest_first"], ES["image.newest_first"]],
-    names: [ES["image.name_ascending"], ES["image.name_descending"]],
+    label: ES["image.sort"],
+    options: [
+      ES["image.newest_first"],
+      ES["image.oldest_first"],
+      ES["image.name_ascending"],
+      ES["image.name_descending"],
+      ES["image.relevance"],
+    ],
   },
 ])(
-  "draws the sort and its order as the shared dropdown, each showing the current choice ($locale)",
-  async ({ locale, sortLabel, sorts, orderLabel, dates, names }) => {
+  "offers all five orders in one shared dropdown ($locale)",
+  async ({ locale, label, options }) => {
     setLocale(locale);
     await mount();
     const sort = el.shadowRoot!.querySelector<SortField>("wt-combobox[name=image-sort]")!;
-    expect(sort).not.toBeNull();
-    expect(sort.label).toBe(sortLabel);
+    expect(sort.label).toBe(label);
     expect(sort.search).toBe("auto");
-    expect(sort.options).toEqual([
-      { value: "relevance", label: sorts[0] },
-      { value: "date", label: sorts[1] },
-      { value: "name", label: sorts[2] },
-    ]);
+    expect(sort.options).toEqual(
+      ["date-desc", "date-asc", "name-asc", "name-desc", "relevance"].map((value, at) => ({
+        value,
+        label: options[at],
+      })),
+    );
     expect(sort.value).toBe("relevance");
-    await chooseOption(sort, "date");
-    await el.updateComplete;
-    const order = el.shadowRoot!.querySelector<SortField>("wt-combobox[name=image-direction]")!;
-    expect(order.label).toBe(orderLabel);
-    expect(order.search).toBe("auto");
-    expect(order.options).toEqual([
-      { value: "asc", label: dates[0] },
-      { value: "desc", label: dates[1] },
-    ]);
-    expect(order.value).toBe("desc");
-    await chooseOption(sort, "name");
-    await el.updateComplete;
-    expect(order.options.map((option) => option.label)).toEqual(names);
-    expect(order.value).toBe("asc");
+    const heard = vi.fn();
+    document.addEventListener("wt-change", heard);
+    try {
+      await chooseOption(sort, "date-asc");
+      expect(sort.value).toBe("date-asc");
+      expect(el.shadowRoot!.querySelector("[name=image-direction]")).toBeNull();
+      expect(heard).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener("wt-change", heard);
+    }
   },
 );
-
-it("keeps a sort or order change inside the library", async () => {
-  await mount();
-  const heard = vi.fn();
-  document.addEventListener("wt-change", heard);
-  try {
-    await chooseOption(el.shadowRoot!.querySelector("wt-combobox[name=image-sort]")!, "date");
-    await el.updateComplete;
-    await chooseOption(el.shadowRoot!.querySelector("wt-combobox[name=image-direction]")!, "asc");
-  } finally {
-    document.removeEventListener("wt-change", heard);
-  }
-  expect(heard).not.toHaveBeenCalled();
-});
 
 /** Opens a dropdown's list and clicks the row it already shows, as a person can, and returns
  * how many `wt-change` events the dropdown sent. */
@@ -440,13 +451,10 @@ async function clickChosenRow(box: HTMLElement): Promise<number> {
   return sent.mock.calls.length;
 }
 
-it("asks the server nothing, and keeps the order, when the sort already shown is chosen again", async () => {
+it("asks the server nothing when the sort already shown is chosen again", async () => {
   const client = await mount();
   const sort = el.shadowRoot!.querySelector<SortField>("wt-combobox[name=image-sort]")!;
-  await chooseOption(sort, "date");
-  await el.updateComplete;
-  const order = el.shadowRoot!.querySelector<SortField>("wt-combobox[name=image-direction]")!;
-  await chooseOption(order, "asc");
+  await chooseOption(sort, "date-asc");
   await vi.waitFor(() =>
     expect(client.listImages).toHaveBeenLastCalledWith(
       expect.objectContaining({ sort: "date", direction: "asc" }),
@@ -457,31 +465,14 @@ it("asks the server nothing, and keeps the order, when the sort already shown is
   await el.updateComplete;
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(client.listImages).toHaveBeenCalledTimes(before);
-  expect(order.value).toBe("asc");
-});
-
-it("asks the server nothing when the order already shown is chosen again", async () => {
-  const client = await mount();
-  await chooseOption(el.shadowRoot!.querySelector("wt-combobox[name=image-sort]")!, "date");
-  await el.updateComplete;
-  await vi.waitFor(() =>
-    expect(client.listImages).toHaveBeenLastCalledWith(
-      expect.objectContaining({ sort: "date", direction: "desc" }),
-    ),
-  );
-  const before = client.listImages.mock.calls.length;
-  const order = el.shadowRoot!.querySelector<SortField>("wt-combobox[name=image-direction]")!;
-  expect(await clickChosenRow(order)).toBe(1);
-  await el.updateComplete;
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(client.listImages).toHaveBeenCalledTimes(before);
+  expect(sort.value).toBe("date-asc");
 });
 
 it("sends search and sort to the server", async () => {
   const client = await mount();
   field("image-search", "summer bread");
   await el.updateComplete;
-  await chooseOption(el.shadowRoot!.querySelector("wt-combobox[name=image-sort]")!, "name");
+  await chooseOption(el.shadowRoot!.querySelector("wt-combobox[name=image-sort]")!, "name-asc");
   await vi.waitFor(() =>
     expect(client.listImages).toHaveBeenLastCalledWith({
       search: "summer bread",
@@ -523,7 +514,7 @@ it("changes the sort at once, with text typed but not yet searched, and does not
   vi.useFakeTimers();
   try {
     field("image-search", "chi");
-    await chooseOption(el.shadowRoot!.querySelector("wt-combobox[name=image-sort]")!, "name");
+    await chooseOption(el.shadowRoot!.querySelector("wt-combobox[name=image-sort]")!, "name-asc");
     await vi.advanceTimersByTimeAsync(0);
     expect(client.listImages).toHaveBeenCalledTimes(before + 1);
     expect(client.listImages).toHaveBeenLastCalledWith(
@@ -587,24 +578,14 @@ it.each([
     const client = await mount(api(), picker);
     expect(el.shadowRoot!.querySelector("[name=image-direction]")).toBeNull();
     const sorting = el.shadowRoot!.querySelector<HTMLElement>("wt-combobox[name=image-sort]")!;
-    await chooseOption(sorting, sort);
-    await el.updateComplete;
-    const direction = el.shadowRoot!.querySelector<HTMLElement & { value: string }>(
-      "wt-combobox[name=image-direction]",
-    )!;
-    expect(direction).not.toBeNull();
-    expect(direction.value).toBe(initial);
-    await vi.waitFor(() =>
-      expect(client.listImages).toHaveBeenLastCalledWith(
-        expect.objectContaining({ sort, direction: initial, offset: 0 }),
-      ),
-    );
-    await chooseOption(direction, reverse);
-    await vi.waitFor(() =>
-      expect(client.listImages).toHaveBeenLastCalledWith(
-        expect.objectContaining({ sort, direction: reverse, offset: 0 }),
-      ),
-    );
+    for (const direction of [initial, reverse]) {
+      await chooseOption(sorting, `${sort}-${direction}`);
+      await vi.waitFor(() =>
+        expect(client.listImages).toHaveBeenLastCalledWith(
+          expect.objectContaining({ sort, direction, offset: 0 }),
+        ),
+      );
+    }
     await chooseOption(sorting, "relevance");
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[name=image-direction]")).toBeNull();
@@ -1221,13 +1202,13 @@ it("steps back to the previous page of results", async () => {
   next!.click();
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("nav span")!.textContent!.replace(/\s+/g, " ")).toBe(
-      "25–25 / 25",
+      "25–25 of 25",
     ),
   );
   previous!.click();
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("nav span")!.textContent!.replace(/\s+/g, " ")).toBe(
-      "1–24 / 25",
+      "1–24 of 25",
     ),
   );
   expect(client.listImages).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 0 }));
