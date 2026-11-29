@@ -711,7 +711,8 @@ which draw at 12px, 14px, 18px and 22px with the normal 16px browser root. The o
 15 November 2026 “Both now” choice supersedes A179's fixed-pixel scale and sub-16px typed fields.
 Shared fields and their dropdown searches use `--wt-text-control-font-size`. With a fine primary
 pointer the field stylesheet uses `--wt-field-text-font-size-fine`, which starts at 14px at the
-normal root. The default starts at 16px. Both honour larger inherited or venue text. Price boxes
+normal root. The default starts at 16px. Both honour larger inherited or venue text. The data
+table's search box uses the 16px default with either pointer. Price boxes
 use 6.25rem and number
 steppers 5.5rem, so enlarged typing text has room. Standalone server pages and connection-bootstrap
 keep their independent styling. The copied tokens that hold rem lengths match the shared rem defaults; every server page that
