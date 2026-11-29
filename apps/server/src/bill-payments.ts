@@ -420,6 +420,53 @@ async function saveCounterBasket(
 }
 
 /**
+ * The shared checks of a bill payment and its preview come in three steps, because the payment
+ * runs its own steps between them and each refusal keeps its precedence: the counter basket is
+ * saved after the first; the time check, the disk stop, the invoice choice and the allocation come
+ * between the second and the third. This first step refuses while trading is stopped, at `reading`.
+ */
+export async function checkTradingFor(
+  tx: Transaction,
+  deps: Pick<BillPaymentDeps, "admission" | "backend">,
+  cfg: DeviceRequestConfig,
+  reading: TrustedReading,
+): Promise<void> {
+  deps.admission.require();
+  if (!Number.isFinite(reading.instant.getTime()))
+    throw new AppError("venue.time_zone_conversion_failed", { reason: "invalid_instant" });
+  await deps.backend.refuseUntilRecordable(tx, reading);
+  await deps.backend.refuseNewIssuance(tx, cfg.nodeId);
+}
+
+/** The second step of {@link checkTradingFor}'s three: the bill is payable now, and its figures. */
+export async function checkBillPayable(
+  tx: Transaction,
+  workingOrderId: string,
+  operator: { personId: string },
+  req: BillPaymentRequest,
+): Promise<{ payable: PayableBill; figures: BillFigures } & HeldMoney> {
+  const payable = await requirePayableBill(tx, workingOrderId);
+  await requireReadyForPayment(tx, workingOrderId, payable, operator, req);
+  if (req.ownReceipt === true && !payable.invoiced)
+    await refuseFullInvoiceAdvance(tx, workingOrderId);
+  const { held, advances } = payable.held ?? (await readHeld(tx, [workingOrderId]));
+  const figures = await readBillFigures(tx, workingOrderId, advances);
+  return { payable, held, advances, figures };
+}
+
+/** The third step of {@link checkTradingFor}'s three, for a payment that covers the bill. */
+export async function checkCoveringPayment(
+  tx: Transaction,
+  workingOrderId: string,
+  advances: HeldMoney["advances"],
+  figures: BillFigures,
+): Promise<void> {
+  if (advances.credits.has(workingOrderId))
+    await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
+  await refuseDiscountsNotHolding(tx, workingOrderId, figures.discounts);
+}
+
+/**
  * The start every payment of a bill shares, in the caller's transaction: the operator must still
  * be signed in on the requesting device ({@link assertStillSignedIn}); a retry finds its first row;
  * otherwise the bill must be payable (`requirePayableBill`) with no payment of the whole order in
@@ -484,12 +531,8 @@ export async function beginBillPayment(
       };
     }
   }
-  deps.admission.require();
   const reading = read();
-  if (!Number.isFinite(reading.instant.getTime()))
-    throw new AppError("venue.time_zone_conversion_failed", { reason: "invalid_instant" });
-  await deps.backend.refuseUntilRecordable(tx, reading);
-  await deps.backend.refuseNewIssuance(tx, cfg.nodeId);
+  await checkTradingFor(tx, deps, cfg, reading);
 
   if (basket !== undefined) {
     if (refusals.diskFull()) refuseForDiskStop(refusals.log, workingOrderId);
@@ -505,12 +548,12 @@ export async function beginBillPayment(
       counterStatus,
     );
   }
-  const payable = await requirePayableBill(tx, workingOrderId);
-  await requireReadyForPayment(tx, workingOrderId, payable, operator, req);
-  if (req.ownReceipt === true && !payable.invoiced)
-    await refuseFullInvoiceAdvance(tx, workingOrderId);
-  const { held, advances } = payable.held ?? (await readHeld(tx, [workingOrderId]));
-  const figures = await readBillFigures(tx, workingOrderId, advances);
+  const { payable, held, advances, figures } = await checkBillPayable(
+    tx,
+    workingOrderId,
+    operator,
+    req,
+  );
   const total = figures.meal;
   if (basket !== undefined && held.some(({ row }) => HOLDING_STATES.includes(row.state))) {
     if (
@@ -570,9 +613,7 @@ export async function beginBillPayment(
     !payable.invoiced &&
     compareDecimal(sumDecimals([funds.received, funds.reserved, allocation.applied]), total) === 0;
   // Refused before any card is charged: the payment would issue the bill's invoice.
-  if (coversBill && advances.credits.has(workingOrderId))
-    await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
-  if (coversBill) await refuseDiscountsNotHolding(tx, workingOrderId, figures.discounts);
+  if (coversBill) await checkCoveringPayment(tx, workingOrderId, advances, figures);
   // A reserved card may finish on recovery, so save the language once the bill is covered.
   if (req.receiptLanguage !== undefined && coversBill)
     await storeSentReceiptLanguage(tx, workingOrderId, payable, req.receiptLanguage);
