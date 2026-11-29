@@ -143,14 +143,6 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     reason: SPANISH_SCREEN_WORDING,
     findings: 1,
   },
-  "packages/venue-service/src/dashboard/departments-list.test.ts": {
-    reason: SPANISH_SCREEN_WORDING,
-    findings: 2,
-  },
-  "packages/venue-service/src/dashboard/departments-zones-list.test.ts": {
-    reason: SPANISH_SCREEN_WORDING,
-    findings: 3,
-  },
   "packages/venue-service/src/dashboard/floor-plan-set-delete-dialog.test.ts": {
     reason: SPANISH_SCREEN_WORDING,
     findings: 1,

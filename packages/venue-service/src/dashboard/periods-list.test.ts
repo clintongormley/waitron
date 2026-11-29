@@ -154,6 +154,7 @@ it("groups each active department's periods under it in one table, and leaves ou
   expect(grid.rowParent!(grid.rows[1]!)).toBe("department:restaurant");
   expect(grid.rowParent!(grid.rows[0]!)).toBeNull();
   expect(grid.rowCollapsible!(grid.rows[0]!)).toBe(false);
+  expect(grid.shadowRoot!.querySelector(".tree-spacer")).toBeNull();
 });
 
 it("M3: department rows are group headings, bold on a shaded band across every cell, and an empty department says No periods", async () => {

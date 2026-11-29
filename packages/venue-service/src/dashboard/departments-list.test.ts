@@ -1,11 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { commands, page, userEvent } from "vitest/browser";
 import { setLocale } from "@waitron/dashboard-kit";
 import {
   mount,
   mountInShadowRoot,
   cleanup,
   expectRowMenusOnScreen,
+  host,
 } from "@waitron/ui/src/test-helpers.js";
 import type { WtDataTable } from "@waitron/ui/src/components/wt-data-table.js";
 import { VenueServiceApi, type VenueServiceView } from "./client.js";
@@ -171,10 +172,11 @@ describe("department list", () => {
     const el = await setup();
     const list = table(el);
     expect(list.viewKey).toBe("waitron.venue.departments-zones");
+    expect(list.shadowRoot!.querySelector(".tree-spacer")).toBeNull();
     expect(list.columns.map(({ key, label }) => [key, label])).toEqual([
       ["name", "Name"],
-      ["orderStart", "How orders start"],
-      ["paidWhen", "When counter service is used"],
+      ["orderStart", "Service"],
+      ["paidWhen", "Counter payment"],
       ["actions", "Actions"],
     ]);
     expect(list.columns.at(-1)).toMatchObject({ key: "actions", pinned: "end" });
@@ -186,40 +188,133 @@ describe("department list", () => {
       ["Restaurant and bar", "Counter service", "Paid before preparation"],
       ["Deli", "Counter service", "Paid before preparation"],
     ]);
-    expect(list.shadowRoot!.querySelector('[part="disabled-note"]')).toBeNull();
   });
-  it("puts the department and its zone problems only in that department's name cell", async () => {
+  it("aligns a zone's row controls with the name", async () => {
+    const el = await setup();
+    const row = find(el, '[data-row-key="zone:z1"]')!;
+    const middle = (control: Element) => {
+      const box = control.getBoundingClientRect();
+      return box.top + box.height / 2;
+    };
+    const name = middle(row.querySelector('[part~="name-link"]')!);
+    for (const control of [
+      row.querySelector('wt-icon[name="grip"]')!,
+      row.querySelector('[part="inherited"]')!,
+      row.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!,
+    ]) {
+      expect(Math.abs(middle(control) - name)).toBeLessThanOrEqual(3);
+    }
+  });
+  it("keeps the department band and highlights every clickable cell on hover", async () => {
+    const el = await setup();
+    const departmentCells = [...rows(el)[0]!.querySelectorAll("td")];
+    const zone = find(el, '[data-row-key="zone:z1"] td')!;
+    const backgrounds = () => departmentCells.map((cell) => getComputedStyle(cell).backgroundColor);
+    await commands.parkPointer();
+    onTestFinished(() => commands.parkPointer());
+    const rest = backgrounds();
+    expect(new Set(rest).size).toBe(1);
+    await userEvent.hover(zone);
+    const active = getComputedStyle(zone).backgroundColor;
+    expect(rest[0]).not.toBe(active);
+    await userEvent.hover(departmentCells[0]!);
+    expect(backgrounds()).toEqual(departmentCells.map(() => active));
+    await commands.parkPointer();
+    await userEvent.keyboard("{Tab}");
+    departmentCells[0]!.querySelector<HTMLButtonElement>(".row-activate")!.focus();
+    expect(backgrounds()).toEqual(departmentCells.map(() => active));
+  });
+  it("keeps each setup note and its fix in the row it concerns", async () => {
     const el = await setup({
       ...model,
       readiness: [
         { code: "department.no_periods", departmentId: "d1", departmentName: "Restaurant and bar" },
         { code: "zone.menu_unpublished", zoneId: "z1", zoneName: "Dining room" },
-        { code: "zone.menu_empty", zoneId: "z2", zoneName: "Bar", menuId: "m1", menuName: "Lunch" },
+        {
+          code: "zone.menu_empty",
+          zoneId: "z2",
+          zoneName: "Bar",
+          menuId: "m~1",
+          menuName: "Lunch",
+        },
+        {
+          code: "zone.menu_empty",
+          zoneId: "z2",
+          zoneName: "Bar",
+          menuId: "m2",
+          menuName: "Dinner",
+        },
       ],
     });
-    const cells = rows(el).map((row) => row.querySelectorAll("td")[0]!);
-    expect(cells[0]!.textContent).toContain("Restaurant and bar has no opening periods.");
-    expect(cells[0]!.querySelector('[part="setup-issue"] a')!.getAttribute("href")).toBe(
-      "/periods",
-    );
-    expect(cells[0]!.querySelector('[part="setup-issue"] a')!.textContent).toBe("Set up periods");
-    expect(cells[0]!.textContent).toContain("Dining room needs an active, published menu.");
-    expect(cells[0]!.textContent).toContain("Bar: Lunch has no products for Bar.");
-    expect(cells[1]!.querySelectorAll('[part="setup-issue"]')).toHaveLength(0);
+    const notes = (key: string) =>
+      [
+        ...table(el).shadowRoot!.querySelectorAll(`[data-row-key="${key}"] [part="setup-issue"]`),
+      ].map((note) => [
+        note.textContent!.replace(/\s+/g, " ").trim(),
+        note.querySelector("a")?.getAttribute("href"),
+      ]);
+    expect(notes("department:d1")).toEqual([
+      ["No opening periods yet. Set up periods", "/periods"],
+    ]);
+    expect(notes("department:d2")).toEqual([]);
+    expect(notes("zone:z1")).toEqual([["No published menu yet. Publish a menu", "/menus"]]);
+    expect(notes("zone:z2")).toEqual([
+      ["Lunch has no products yet. Add products", "/menus/menu/m%7E1/view/structure"],
+      ["Dinner has no products yet. Add products", "/menus/menu/m2/view/structure"],
+    ]);
   });
-  it("keeps another department's zone issues out of a ready department", async () => {
-    const el = await setup({
-      ...model,
-      departments: model.departments.map((department) => ({ ...department, active: true })),
-      readiness: [{ code: "zone.menu_unpublished", zoneId: "z1", zoneName: "Dining room" }],
-    });
-    expect(rows(el)[0]!.querySelectorAll("td")[0]!.textContent).toContain(
-      "Dining room needs an active, published menu.",
-    );
-    expect(
-      rows(el)[1]!.querySelectorAll("td")[0]!.querySelectorAll('[part="setup-issue"]'),
-    ).toHaveLength(0);
-  });
+  it.each(["en", "es"])(
+    "keeps stacked notes and Service visible on a phone (%s)",
+    async (locale) => {
+      setLocale(locale);
+      const previous = [window.innerWidth, window.innerHeight] as const;
+      try {
+        await page.viewport(390, 844);
+        const el = await setup({
+          ...model,
+          readiness: [
+            {
+              code: "zone.menu_empty",
+              zoneId: "z2",
+              zoneName: "Bar",
+              menuId: "m1",
+              menuName: "Lunch",
+            },
+            {
+              code: "zone.menu_empty",
+              zoneId: "z2",
+              zoneName: "Bar",
+              menuId: "m2",
+              menuName: "A long seasonal dinner menu",
+            },
+          ],
+        });
+        host.style.width = "calc(100vw - 32px)";
+        if (locale === "es") host.style.setProperty("--wt-font-family", 'Verdana, "DejaVu Sans"');
+        await vi.waitFor(() => expect(table(el).hasAttribute("narrow")).toBe(true));
+        const row = find(el, '[data-row-key="zone:z2"]')!;
+        const name = row.querySelector('[data-test="open-zone-name-z2"]')!.getBoundingClientRect();
+        const notes = [...row.querySelectorAll('[part="setup-issue"]')];
+        expect(notes).toHaveLength(2);
+        const menuLeft = row.querySelector('td[data-pinned="end"]')!.getBoundingClientRect().left;
+        const service = find(el, 'th[part="column-orderStart"]')!.getBoundingClientRect();
+        expect(service.right).toBeLessThanOrEqual(menuLeft + 1);
+        let previousBottom = name.bottom;
+        for (const note of notes) {
+          const bounds = note.getBoundingClientRect();
+          expect(bounds.left).toBeCloseTo(name.left, 0);
+          expect(bounds.right).toBeLessThanOrEqual(service.left);
+          expect(bounds.top).toBeGreaterThanOrEqual(previousBottom);
+          const link = note.querySelector("a")!;
+          expect(link.getClientRects()).toHaveLength(1);
+          expect(link.getBoundingClientRect().right).toBeLessThanOrEqual(service.left);
+          previousBottom = bounds.bottom;
+        }
+      } finally {
+        await page.viewport(...previous);
+      }
+    },
+  );
   it("draws no public-holiday warning for a readiness code it does not know", async () => {
     const el = await setup({
       ...model,
@@ -260,6 +355,15 @@ describe("department list", () => {
     };
     const el = await setup(clash);
     const warning = find(el, '[data-test="date-shared"]')!;
+    expect(
+      [...warning.querySelectorAll("a")].map((link) => [
+        link.textContent,
+        link.getAttribute("href"),
+      ]),
+    ).toEqual([
+      ["Good Friday", "/opening-hours/view/special-day/special-day/sd1"],
+      ["Town fair", "/opening-hours/view/special-day/special-day/sd2"],
+    ]);
     expect(warning.textContent!.trim()).toBe(
       "Good Friday and Town fair both fall on Sun, 26 Sept 2027. Town fair applies; change one to choose.",
     );
@@ -291,7 +395,7 @@ describe("department list", () => {
       find(el, '[data-test="default-station-missing"]')!.querySelector("a")!.getAttribute("href"),
     ).toBe("/prep-stations");
     expect(find(el, '[data-test="no-enabled-department"]')!.textContent).toContain(
-      "No department is available: add one to take orders",
+      "No department is available: add one to take orders.",
     );
     expect(find(el, '[data-test="unassigned-zones"]')!.textContent).toContain(
       "Zones in no department: Patio",
@@ -335,7 +439,10 @@ describe("department list", () => {
     });
     expect(table(el).shadowRoot!.textContent).toContain("No departments yet.");
     expect(find(el, '[data-test="no-enabled-department"]')).toBeNull();
-    expect(find(el, '[data-test="add-department"]')!.textContent!.trim()).toBe("+ Add department");
+    const add = find(el, '[data-test="add-department"]')!;
+    expect(add.textContent!.trim()).toBe("Add department");
+    expect(add.getAttribute("icon")).toBe("menu-add");
+    expect(add.getAttribute("variant")).toBe("primary");
   });
   it.each([
     ["add-department", "add-department", null],
@@ -383,8 +490,8 @@ describe("department list", () => {
     });
     expect(table(el).columns.map(({ label }) => label)).toEqual([
       VENUE_SERVICE_STRINGS.es["venue.list_name"],
-      VENUE_SERVICE_STRINGS.es["venue.order_start"],
-      VENUE_SERVICE_STRINGS.es["venue.counter_paid_when"],
+      VENUE_SERVICE_STRINGS.es["venue.list_service"],
+      VENUE_SERVICE_STRINGS.es["venue.list_counter_payment"],
       VENUE_SERVICE_STRINGS.es["venue.actions"],
     ]);
     expect(rows(el)[1]!.textContent).toContain(VENUE_SERVICE_STRINGS.es["venue.counter_service"]);
@@ -393,7 +500,7 @@ describe("department list", () => {
       VENUE_SERVICE_STRINGS.es["venue.delete_dialog"],
     );
     expect(find(el, '[data-test="no-enabled-department"]')!.textContent).toContain(
-      "No hay ningún departamento disponible: añade uno para aceptar pedidos",
+      VENUE_SERVICE_STRINGS.es["venue.no_enabled_department"],
     );
   });
   it.each(["en", "es"])(
@@ -466,15 +573,19 @@ it("retains alphabetical department sorting without changing the supplied displa
   expect(el.model.departments.map((row) => row.name)).toEqual(["Restaurant and bar", "Deli"]);
 });
 
-it("retains the Spanish published-menu refusal in the owning department's name cell", async () => {
+it("shows a Spanish published-menu note on the zone's own row", async () => {
   setLocale("es");
   const el = await setup({
     ...model,
     readiness: [{ code: "zone.menu_unpublished", zoneId: "z1", zoneName: "Terrace" }],
   });
-  const cells = rows(el).map((row) => row.querySelectorAll("td")[0]!);
-  expect(cells[0]!.textContent).toContain("Terrace necesita una carta activa y publicada.");
-  expect(cells[1]!.textContent).not.toContain("Terrace");
+  const row = find(el, '[data-row-key="zone:z1"]')!;
+  expect(row.textContent).toContain(
+    VENUE_SERVICE_STRINGS.es["venue.readiness.zone_menu_unpublished"],
+  );
+  expect(row.querySelector('a[href="/menus"]')?.textContent).toBe(
+    VENUE_SERVICE_STRINGS.es["venue.readiness.publish_menu"],
+  );
 });
 
 it("offers no column chooser", async () => {

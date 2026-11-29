@@ -468,6 +468,7 @@ export class PeriodsList extends LitElement {
                   .rows=${rows}
                   .rowKey=${(row: PeriodRow) => `${row.kind}:${row.id}`}
                   .rowParent=${(row: PeriodRow) => (row.kind === "period" ? `department:${row.departmentId}` : null)}
+                  hide-tree-spacer
                   .rowCollapsible=${() => false}
                   .rowCellParts=${(row: PeriodRow) => (row.kind === "department" ? "department-cell" : "")}
                   .rowClick=${this.readOnly ? undefined : (row: PeriodRow) => this.edit(row)}

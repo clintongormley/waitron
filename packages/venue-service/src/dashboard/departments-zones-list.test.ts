@@ -63,19 +63,25 @@ function policyCells(table: Element) {
     ]),
   );
 }
-it("shows explicit equal zone choices and leaves inheritance and inapplicable timing blank", async () => {
+it("shows explicit equal zone choices and shows a dash for inheritance and leaves inapplicable payment blank", async () => {
   const { table } = await setup();
   expect(policyCells(table)).toEqual({
     "department:d1": ["Table service", "Paid before preparation"],
-    "zone:z1": ["Counter service", ""],
-    "zone:z2": ["", ""],
+    "zone:z1": ["Counter service", "—"],
+    "zone:z2": ["—", ""],
     "zone:z3": ["Table service", ""],
     "department:d2": ["Counter service", "Paid before preparation"],
-    "zone:z4": ["", ""],
+    "zone:z4": ["—", "—"],
   });
-  expect(table.shadowRoot!.querySelectorAll("[part~=inherited]")).toHaveLength(0);
   for (const policy of table.shadowRoot!.querySelectorAll("[part~=policy]"))
     expect(getComputedStyle(policy).fontStyle).toBe("normal");
+});
+it("paints the drag grip in the same muted colour as an inherited setting", async () => {
+  const { table } = await setup();
+  const row = table.shadowRoot!.querySelector('[data-row-key="zone:z1"]')!;
+  const grip = row.querySelector('wt-icon[name="grip"]')!;
+  const inherited = row.querySelector('[part="inherited"]')!;
+  expect(getComputedStyle(grip).color).toBe(getComputedStyle(inherited).color);
 });
 it("shows a counter-service zone's own timing, and leaves a table-service department's blank once no zone uses counter service", async () => {
   const { el, table } = await setup();
@@ -94,7 +100,7 @@ it("shows a counter-service zone's own timing, and leaves a table-service depart
   await el.updateComplete;
   await table.updateComplete;
   expect(policyCells(table)["department:d1"]).toEqual(["Table service", ""]);
-  expect(policyCells(table)["zone:z1"]).toEqual(["", ""]);
+  expect(policyCells(table)["zone:z1"]).toEqual(["—", ""]);
   el.model = {
     ...el.model,
     salePolicies: {
@@ -258,8 +264,10 @@ it("orders the columns as drawn, ignoring an older table's stored order and a st
   localStorage.setItem("waitron.venue.departments-zones:columns", JSON.stringify({ also: true }));
   const { table } = await setup();
   expect(
-    [...table.shadowRoot!.querySelectorAll("thead th")].map((th) => th.textContent!.trim()),
-  ).toEqual(["Name", "How orders start", "When counter service is used", "Actions"]);
+    [...table.shadowRoot!.querySelectorAll<HTMLTableCellElement>("thead th")].map((th) =>
+      th.innerText.trim(),
+    ),
+  ).toEqual(["Name", "Service", "Counter payment", "Actions"]);
   expect(table.shadowRoot!.querySelectorAll('[data-row-key="department:d1"] td')).toHaveLength(4);
 });
 
@@ -268,9 +276,12 @@ it("has no Also edit column in Spanish either", async () => {
   const { table } = await setup();
   expect(table.columns.map(({ label }) => label)).toEqual([
     VENUE_SERVICE_STRINGS.es["venue.list_name"],
-    "Cómo empiezan los pedidos",
-    VENUE_SERVICE_STRINGS.es["venue.counter_paid_when"],
+    VENUE_SERVICE_STRINGS.es["venue.list_service"],
+    VENUE_SERVICE_STRINGS.es["venue.list_counter_payment"],
     VENUE_SERVICE_STRINGS.es["venue.actions"],
   ]);
-  expect(table.shadowRoot!.textContent).not.toContain("Editar también");
+  expect(table.columns.find(({ key }) => key === "paidWhen")?.help?.text).toBe(
+    VENUE_SERVICE_STRINGS.es["venue.list_counter_payment_help"],
+  );
+  expect(table.shadowRoot!.querySelector('thead th[part="column-also"]')).toBeNull();
 });

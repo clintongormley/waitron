@@ -2129,6 +2129,21 @@ test("the tree toggle points down while a branch is open and right once it is cl
   expect(toggle().textContent!.trim()).toBe("▸");
 });
 
+test("an always-open tree can draw its hierarchy without empty arrow spaces", async () => {
+  const el = await treeTable({ rowCollapsible: () => false, initiallyCollapsed: true });
+  el.setAttribute("hide-tree-spacer", "");
+  await el.updateComplete;
+  expect(treeKeys(el)).toEqual(["food", "break", "eggs", "drinks"]);
+  expect(el.shadowRoot!.querySelectorAll(".tree-spacer, .tree-toggle")).toHaveLength(0);
+  const nameInset = (key: string) => {
+    const cell = el.shadowRoot!.querySelector(`[data-row-key="${key}"] .tree-cell`)!;
+    return parseFloat(getComputedStyle(cell).paddingInlineStart);
+  };
+  expect(nameInset("food")).toBe(0);
+  expect(nameInset("break")).toBeGreaterThan(0);
+  expect(nameInset("eggs")).toBe(2 * nameInset("break"));
+});
+
 test("a row with no children keeps a spacer as wide as a toggle, so the labels line up", async () => {
   const el = await treeTable();
   host.style.setProperty("--wt-tap-min", "44px");

@@ -458,7 +458,6 @@ const en = {
   "venue.department_last_active": "You cannot delete the last department.",
   "venue.table_in_use":
     "Table {table} belongs to an open party. Finish the party before deleting this department.",
-  "venue.department_disabled": "Deleted",
   "venue.edit": "Edit",
   "venue.transfers": "Transfers",
   "venue.receiving_profile": "Receiving desk profile",
@@ -480,6 +479,10 @@ const en = {
   "venue.no": "No",
   "venue.edit_department": "Edit department",
   "venue.list_name": "Name",
+  "venue.list_service": "Service",
+  "venue.list_counter_payment": "Counter payment",
+  "venue.list_counter_payment_help_label": "Help: Counter payment",
+  "venue.list_counter_payment_help": "A dash means the zone uses its department's setting.",
 
   "nav.departments_zones": "Departments and zones",
   "venue.add_department": "Add department",
@@ -527,7 +530,7 @@ const en = {
   "venue.enable_department_settings": "This department has been deleted.",
   "venue.department_not_found": "This department no longer exists.",
   "venue.open": "Open",
-  "venue.no_enabled_department": "No department is available: add one to take orders",
+  "venue.no_enabled_department": "No department is available: add one to take orders.",
   "venue.zones_no_department": "Zones in no department",
   "venue.add_to_department": "Add to a department",
   "venue.zone_name": "Zone name",
@@ -606,15 +609,17 @@ const en = {
   "venue.save_error": "The change could not be saved.",
   "venue.move_zone_profile_in_use":
     "Add another allowed zone or change the device profile’s department, then move this zone.",
-  "venue.readiness": "Ready for service",
   "venue.readiness.default_station_missing":
     "No default prep station is active. Items no rule sends anywhere cannot be sent.",
   "venue.readiness.department_description": "Set up the tax-agency description",
-  "venue.readiness.department_no_periods": "has no opening periods.",
+  "venue.readiness.department_no_periods": "No opening periods yet.",
   "venue.readiness.date_shared":
-    "{other} and {name} both fall on {date}. {name} applies; change one to choose.",
-  "venue.readiness.menu_empty": "has no products for",
-  "venue.readiness.zone_menu_unpublished": "needs an active, published menu.",
+    "{otherLink} and {nameLink} both fall on {date}. {name} applies; change one to choose.",
+  "venue.readiness.menu_empty": "{menu} has no products yet.",
+  "venue.readiness.zone_menu_unpublished": "No published menu yet.",
+  "venue.readiness.publish_menu": "Publish a menu",
+  "venue.readiness.add_products": "Add products",
+  "venue.readiness.add_menu_products": "Add products to {menu}",
   "venue.combobox_search": "Search",
   "venue.combobox_no_results": "No results",
   "nav.calendar": "Calendar",
@@ -1420,7 +1425,6 @@ const es: Record<keyof typeof en, string> = {
   "venue.department_last_active": "No puedes eliminar el último departamento.",
   "venue.table_in_use":
     "La mesa {table} pertenece a un grupo con una cuenta abierta. Finaliza el grupo antes de eliminar este departamento.",
-  "venue.department_disabled": "Eliminado",
   "venue.edit": "Editar",
   "venue.transfers": "Traslados",
   "venue.receiving_profile": "Perfil del mostrador receptor",
@@ -1443,6 +1447,11 @@ const es: Record<keyof typeof en, string> = {
   "venue.no": "No",
   "venue.edit_department": "Editar departamento",
   "venue.list_name": "Nombre",
+  "venue.list_service": "Servicio",
+  "venue.list_counter_payment": "Pago en mostrador",
+  "venue.list_counter_payment_help_label": "Ayuda: Pago en mostrador",
+  "venue.list_counter_payment_help":
+    "Un guion indica que la zona usa el ajuste de su departamento.",
 
   "nav.departments_zones": "Departamentos y zonas",
   "venue.add_department": "Añadir departamento",
@@ -1492,7 +1501,7 @@ const es: Record<keyof typeof en, string> = {
   "venue.department_not_found": "Este departamento ya no existe.",
   "venue.open": "Abrir",
   "venue.no_enabled_department":
-    "No hay ningún departamento disponible: añade uno para aceptar pedidos",
+    "No hay ningún departamento disponible: añade uno para aceptar pedidos.",
   "venue.zones_no_department": "Zonas sin departamento",
   "venue.add_to_department": "Añadir a un departamento",
   "venue.zone_name": "Nombre de la zona",
@@ -1573,15 +1582,17 @@ const es: Record<keyof typeof en, string> = {
   "venue.save_error": "No se pudo guardar el cambio.",
   "venue.move_zone_profile_in_use":
     "Añade otra zona permitida o cambia el departamento del perfil de dispositivo y luego mueve esta zona.",
-  "venue.readiness": "Preparado para el servicio",
   "venue.readiness.default_station_missing":
     "Ninguna estación de preparación predeterminada está activa. Los artículos que ninguna regla envía a una estación no se pueden enviar.",
   "venue.readiness.department_description": "Configurar la descripción para Hacienda",
-  "venue.readiness.department_no_periods": "no tiene períodos de apertura.",
+  "venue.readiness.department_no_periods": "Todavía no hay periodos de apertura.",
   "venue.readiness.date_shared":
-    "{other} y {name} caen el {date}. Se aplica {name}; cambia uno para elegir.",
-  "venue.readiness.menu_empty": "no tiene productos para",
-  "venue.readiness.zone_menu_unpublished": "necesita una carta activa y publicada.",
+    "{otherLink} y {nameLink} caen el {date}. Se aplica {name}; cambia uno para elegir.",
+  "venue.readiness.menu_empty": "{menu} todavía no tiene productos.",
+  "venue.readiness.zone_menu_unpublished": "Todavía no hay una carta publicada.",
+  "venue.readiness.publish_menu": "Publica una carta",
+  "venue.readiness.add_products": "Añade productos",
+  "venue.readiness.add_menu_products": "Añade productos a {menu}",
   "venue.combobox_search": "Buscar",
   "venue.combobox_no_results": "Sin resultados",
   "nav.calendar": "Calendario",

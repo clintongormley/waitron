@@ -108,7 +108,7 @@ already is), never a name glued to a fragment:
 
 | Note | Row | Sentence | Link | Goes to |
 | --- | --- | --- | --- | --- |
-| `department.no_periods` | department | No opening periods yet. / Todavía no hay períodos de apertura. | Set up periods / Configura los periodos | the periods page, as today |
+| `department.no_periods` | department | No opening periods yet. / Todavía no hay periodos de apertura. | Set up periods / Configura los periodos | the periods page, as today |
 | `department.operation_description_required` | department | unchanged: the note is itself the button that opens the field | | |
 | `zone.menu_unpublished` | zone | No published menu yet. / Todavía no hay una carta publicada. | Publish a menu / Publica una carta | `/menus` |
 | `zone.menu_empty` | zone | {menu} has no products yet. / {menu} todavía no tiene productos. | Add products / Añade productos | `/menus/menu/{menuId}/view/structure` |
