@@ -151,10 +151,14 @@ describe("the read-only Look card", () => {
   it.each([
     ["en-GB", "/help/en/appearance#look"],
     ["es-ES", "/help/es/appearance#look"],
-  ] as const)("links to the Look guide in %s", async (locale, href) => {
+  ] as const)("links to the Look guide with its icon in %s", async (locale, href) => {
     setLocale(locale);
     const el = await mount(inUse(lucia));
-    expect(q(el, `a[href="${href}"]`)?.textContent?.trim()).toBe(t("help.guide_link"));
+    const link = q(el, `a[href="${href}"]`);
+    expect(link?.textContent?.trim()).toBe(t("help.guide_link"));
+    const icon = link?.querySelector("wt-icon");
+    await icon?.updateComplete;
+    expect(icon?.shadowRoot?.querySelector("svg")).toBeInstanceOf(SVGElement);
   });
 
   it("the saved card names the text set by hand", async () => {
