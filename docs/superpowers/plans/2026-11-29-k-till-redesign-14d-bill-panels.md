@@ -40,18 +40,19 @@ in `apps/till/src/widgets/`.
    unsaved suites. Keep preview, approval, focus and issuance.
 3. **Print** (~130 code / 140 test lines). The watcher decided on 29 November at 01:44
    that Print stays one tap and only the unserved-dishes choice opens with Back. Claude
-   recommended one panel after either Print button. The watcher cleared it at 03:44.
+   recommended one panel after either Print button. The watcher cleared it at 03:49.
    Finish table's unpaid notice stays inline. Follow i 3 for the menu and h 3 for the panel.
    In `screens/till-table-order-screen.ts`, replace the inline unserved list and its scroll-to
    with `screens/table-bill-print-panel.ts`, using the shared dialog, top bar, scrolling body,
-   foot bar and live order inset. The existing Print answer owns the panel. Back and Escape
+   foot bar and live order inset. The existing Print answer owns the panel. Back, Escape and a backdrop tap
    run the same close handler. In `till-app.ts`, decline only if the bill and press in the close
    event still match the answer on screen. Keep any unresolved-print warning inline.
    The panel goes when the answer expires, its last dish is served, or a reply replaces it.
    Return focus to the opener that still exists, or ⋮. Pass an existing Mark served refusal
-   into the open panel in both app layouts, as the payment dialog shows an app refusal.
+   into the open panel in both app layouts, following the payment dialog’s `#saidInDialog`.
+   Capture Undo on a 390 × 844 phone after Mark served leaves dishes in the list.
    Keep the warned revision, request, replay and issuing sequence.
-   `till-app-meal-end.test.ts` checks one-tap success, both entries, Back and Escape,
+   `till-app-meal-end.test.ts` checks one-tap success, both entries, Back, Escape and backdrop,
    uncertainty, a Mark served refusal, and a reply arriving after a table reopen.
    Keep the dish and action assertions in `screens/till-table-order-screen.parties.test.ts`.
    Check phone fill and wide inset. Run `screens/till-table-order-screen.table-menu.test.ts`
