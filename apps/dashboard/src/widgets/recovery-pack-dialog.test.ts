@@ -721,32 +721,24 @@ describe("confirming the new master key", () => {
 });
 
 describe("a made pack", () => {
-  it("marks the pack received, then hands the PDF over and closes", async () => {
-    const { el, api, dialog } = await open({ kind: "master-key" });
-    const order: string[] = [];
-    api.markRecoveryPackReceived.mockImplementation(async () => {
-      order.push("marked");
-    });
-    el.addEventListener("recovery-pack-made", () => order.push("handed"));
+  it("hands the ordinary PDF over unacknowledged and closes", async () => {
+    const { el, api, dialog } = await open();
     const seen = made(el);
     const closeAfter = vi.spyOn(dialog, "closeAfter");
+    await type(el);
     button(el, "make-pack")!.click();
-    await expect.poll(() => seen.length).toBe(1);
-    expect(api.makeRecoveryPack).toHaveBeenCalledWith({
-      locale: "en",
-      newMasterKey: true,
-    });
-    expect(api.markRecoveryPackReceived).toHaveBeenCalledWith(4);
-    expect(order).toEqual(["marked", "handed"]);
-    expect(seen[0]).toEqual({
-      pdf: expect.any(Blob),
-      number: 4,
-      madeAt: "2026-10-30T09:00:00.000Z",
-      received: true,
-    });
+    await expect.poll(() => dialog.open).toBe(false);
+    expect(api.markRecoveryPackReceived).not.toHaveBeenCalled();
+    expect(seen).toEqual([
+      {
+        pdf: expect.any(Blob),
+        number: 4,
+        madeAt: "2026-10-30T09:00:00.000Z",
+        received: false,
+      },
+    ]);
     expect(seen[0]!.pdf.type).toBe("application/pdf");
     expect(closeAfter).toHaveBeenCalledWith("security");
-    await expect.poll(() => dialog.open).toBe(false);
   });
 
   it("sends one make at a time: a second press while it is out sends nothing", async () => {
@@ -773,32 +765,6 @@ describe("a made pack", () => {
     button(el, "make-pack")!.click();
     await expect.poll(() => api.makeRecoveryPack.mock.calls.length).toBe(1);
     expect(api.makeRecoveryPack.mock.calls[0]![0]).toEqual({ locale: "es", masterKey: TYPED });
-  });
-
-  it("tries the mark once more when it fails, and hands the PDF over either way", async () => {
-    const api = stubApi();
-    api.markRecoveryPackReceived
-      .mockRejectedValueOnce({ code: "connection.failed" })
-      .mockRejectedValueOnce({ code: "connection.failed" });
-    const { el } = await open({ api });
-    const seen = made(el);
-    await type(el);
-    button(el, "make-pack")!.click();
-    await expect.poll(() => seen.length).toBe(1);
-    expect(api.markRecoveryPackReceived).toHaveBeenCalledTimes(2);
-    expect(seen[0]!.received).toBe(false);
-  });
-
-  it("is marked received when the second try succeeds", async () => {
-    const api = stubApi();
-    api.markRecoveryPackReceived.mockRejectedValueOnce({ code: "connection.failed" });
-    const { el } = await open({ api });
-    const seen = made(el);
-    await type(el);
-    button(el, "make-pack")!.click();
-    await expect.poll(() => seen.length).toBe(1);
-    expect(api.markRecoveryPackReceived).toHaveBeenCalledTimes(2);
-    expect(seen[0]!.received).toBe(true);
   });
 });
 

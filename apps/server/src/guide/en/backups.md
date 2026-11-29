@@ -22,6 +22,8 @@ For an **S3-compatible bucket**, enter the bucket name, region, access key ID an
 
 Choose the days and time, then set how many backups to keep and how old they may be. Leave **Let the box choose** selected if you want backups after close and the day's reports. Then choose **Turn on backups**.
 
+If your saved settings could not be loaded and **Turn on backups** is available, select it again to retry.
+
 If you can choose **Waitron Cloud**, it uses the box’s Cloud connection. Select **Every day** so Cloud can receive backups on your venue's schedule. Waitron Cloud decides when its old copies expire.
 
 Once backups are on, use **Change destination or schedule** and **Save changes** to adjust them. Check the last backup shown for each destination and act on any failure shown there.

@@ -1130,27 +1130,6 @@ once released. Belongs with A1016.
   cloud primary. Qualify how a future one distinguishes its own device from remote devices
   (design §4.9 h, point 3). Left open by A798-B slice 9 (#2025).
 
-## Bundle: Full disk: the till read that fails, and the words
-
-Remaining work from the 6 November backlog bundle. The four-cut plan is
-[Full disk: reads and words](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-15-full-disk-words.md).
-
-- **The strip draws no tinted background and no coloured words, unlike picture 2.** No token is
-  named for the tints and `color-mix()` is refused; tint tokens with their contrast checks would let
-  it. Left open by A798-B slice 6 (#1977).
-
-## Bundle: What pack part 1's reviews left
-
-3 entries, size S.
-
-- **A1187: the Backups card's receipts.** [Detail](box.md#a1187-part-1-what-its-reviews-left-open)
-- **A1187: the Backups card after a Live setup has not been seen in dark theme or at phone width.**
-- **After a save whose reload fails, Turn on backups stays greyed out until a field changes**, so
-  the only retries are changing a setting or the box's next start. Letting it send the same settings
-  again is an exception to the Forms rule that a save stays quiet until the draft changes (A331);
-  kept by the watcher 2026-11-24, not asked. Found by fix/backups-screen-small's review, by reading `#apply`'s `scope.commit` and
-  `#applyAction`; not run.
-
 ## Bundle: Remaining bucket-copy limits
 
 1 entry, size S, needs a physical box.
@@ -1877,16 +1856,6 @@ Of the two slices from those answers, 9b, the box sets its own clock from a conf
   [Q60](../compliance/asesor-questions.md#q60-sales-dated-later-than-the-real-time-by-a-clock-that-ran-ahead-added-2026-10-24)
   and, from slice 9b,
   [Q61](../compliance/asesor-questions.md#q61-a-system-that-corrects-its-own-clock-from-a-tills-clock-when-it-has-no-internet-added-2026-11-01).
-
-## A1187 part 1: what its reviews left open
-
-Part 1 of the recovery pack (design: [A1187](../superpowers/specs/2026-10-29-a1187-one-recovery-pack-design.md))
-landed in pull requests from #2250 to setup's first pack (PR E). What their reviews left, by the
-pull request that left it:
-
-- **#2274 (the Backups card).** A pack whose receipt the box confirmed after the card left the page, or after the
-  person lost `system.manage`, is counted received though no link to it was offered. So is an older
-  pack whose receipt lands while a newer pack's link is on offer.
 
 ## A1612. Redesign the restore page's review step ("Recovery allocation") so a person can understand it
 

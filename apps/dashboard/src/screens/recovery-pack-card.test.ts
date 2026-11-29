@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { page } from "vitest/browser";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import type { WtDialog, WtMasterKeyInput } from "@waitron/ui";
 import { DashboardApi } from "../api/client.js";
@@ -43,6 +44,47 @@ function status(overrides: Partial<RecoveryPackStatus> = {}): RecoveryPackStatus
     ...overrides,
   };
 }
+
+it("stacks the three full-width card actions in order at 390 pixels", async () => {
+  const [width, height] = [innerWidth, innerHeight];
+  onTestFinished(() => page.viewport(width, height));
+  await page.viewport(390, 800);
+  await expect.poll(() => innerWidth).toBe(390);
+  const el = await mount(stubApi(STATES["up to date"]));
+  const buttons = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".actions wt-button")];
+  expect(buttons.map((button) => button.dataset.test)).toEqual([
+    "change-backup-key",
+    "make-master-key",
+    "make-recovery-pack",
+  ]);
+  const actions = buttons[0]!.parentElement!.getBoundingClientRect();
+  const [change, make, print] = buttons.map((button) => button.getBoundingClientRect());
+  for (const action of [change!, make!, print!]) expect(action.width).toBe(actions.width);
+  expect(change!.bottom).toBeLessThan(make!.top);
+  expect(make!.bottom).toBeLessThan(print!.top);
+  const inner = buttons[1]!.shadowRoot!.querySelector("button")!;
+  expect(getComputedStyle(inner).borderTopColor).not.toBe("rgba(0, 0, 0, 0)");
+});
+
+it("keeps desktop status labels and values side by side at the dashboard card's width", async () => {
+  const [width, height] = [innerWidth, innerHeight];
+  onTestFinished(() => page.viewport(width, height));
+  await page.viewport(1280, 700);
+  await expect.poll(() => innerWidth).toBe(1280);
+  const el = await mount(stubApi(STATES["up to date"]));
+  el.style.maxWidth = getComputedStyle(el).getPropertyValue("--wt-form-max-width");
+  expect(el.getBoundingClientRect().width).toBe(576);
+  const label = el.shadowRoot!.querySelector("dt")!.getBoundingClientRect();
+  const value = el.shadowRoot!.querySelector("dd")!.getBoundingClientRect();
+  expect(label.top).toBe(value.top);
+  expect(label.right).toBeLessThan(value.left);
+  const actions = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".pack-actions wt-button")].map(
+    (button) => button.getBoundingClientRect(),
+  );
+  expect(actions).toHaveLength(3);
+  expect(actions.map((action) => action.top)).toEqual(Array(3).fill(actions[0]!.top));
+  expect(actions.at(-1)!.right).toBe(el.getBoundingClientRect().right);
+});
 
 it.each([
   ["en-GB", ["Last pack", "Master key", "Backup key"], "Box key"],
@@ -1065,23 +1107,37 @@ describe("making a pack", () => {
     },
   );
 
-  describe("a receipt confirmation that completes late", () => {
-    function watchUrls() {
-      const created: string[] = [];
-      const create = URL.createObjectURL.bind(URL);
-      vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
-        const url = create(blob as Blob);
-        created.push(url);
-        return url;
-      });
-      const revoked: string[] = [];
-      const revoke = URL.revokeObjectURL.bind(URL);
-      vi.spyOn(URL, "revokeObjectURL").mockImplementation((url) => {
-        revoked.push(url);
-        revoke(url);
-      });
-      return { created, revoked };
-    }
+  describe("ordinary pack receipts", () => {
+    const download = (el: RecoveryPackCard) =>
+      el.shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=download-pack]");
+
+    it.each([true, false])(
+      "offers both links before the receipt, with one retry (retry succeeds: %s)",
+      async (succeeds) => {
+        const api = stubApi(STATES.none);
+        const el = await mount(api);
+        const offered: Array<[string | undefined, string | undefined]> = [];
+        api.markRecoveryPackReceived.mockImplementation(async () => {
+          offered.push([
+            download(el)?.download,
+            el.shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=print-pack]")?.href,
+          ]);
+          if (offered.length === 1 || !succeeds) throw new Error("Receipt request failed");
+          api.getRecoveryPackStatus.mockResolvedValue(STATES["up to date"]);
+        });
+        const { wt, make } = await openDialog(el);
+        const closed = dialogClosed(wt);
+        make();
+        await closed;
+        await settle(el);
+        expect(api.markRecoveryPackReceived.mock.calls).toEqual([[4], [4]]);
+        expect(offered).toEqual(
+          Array.from({ length: 2 }, () => ["waitron-recovery-pack-4.pdf", download(el)!.href]),
+        );
+        expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(2);
+        expect(line(el).includes("Marta Puig")).toBe(succeeds);
+      },
+    );
 
     it.each([
       ["the card is removed", (el: RecoveryPackCard) => el.remove()],
@@ -1091,89 +1147,70 @@ describe("making a pack", () => {
           el.canManage = false;
         },
       ],
-    ] as const)("makes no link to the pack when %s while it is out", async (_what, change) => {
-      const { created, revoked } = watchUrls();
+    ] as const)("drops the links and skips a retry when %s", async (_what, change) => {
       const api = stubApi(STATES.none);
       const marked = deferred<void>();
       api.markRecoveryPackReceived.mockReturnValue(marked.promise);
       const el = await mount(api);
-      const { make } = await openDialog(el);
-      make();
+      (await openDialog(el)).make();
       await expect.poll(() => api.markRecoveryPackReceived.mock.calls.length).toBe(1);
+      const revoke = vi.spyOn(URL, "revokeObjectURL");
+      const offered = download(el)?.href;
+      expect(offered).toMatch(/^blob:/);
       change(el);
       await settle(el);
-      marked.resolve();
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      marked.reject(new Error("Receipt request failed"));
       await settle(el);
-      expect(created).toEqual([]);
-      expect(revoked).toEqual([]);
+      expect(download(el)).toBeNull();
+      expect(revoke).toHaveBeenCalledWith(offered);
+      expect(api.markRecoveryPackReceived.mock.calls).toEqual([[4]]);
     });
 
-    it("never swaps a newer pack's link for an older one's, but still re-reads the status the older one's receipt changed", async () => {
+    it("only acknowledges the newer pack when the older PDF never appeared", async () => {
       const api = stubApi(STATES.none);
-      api.makeRecoveryPack
-        .mockResolvedValueOnce({ pdf: pdf(), number: 1, madeAt: MADE_AT })
-        .mockResolvedValueOnce({ pdf: pdf(), number: 2, madeAt: MADE_AT });
-      const first = deferred<void>();
-      const second = deferred<void>();
-      api.markRecoveryPackReceived
-        .mockReturnValueOnce(first.promise)
-        .mockReturnValueOnce(second.promise);
       const el = await mount(api);
-      (await openDialog(el)).make();
-      await expect.poll(() => api.markRecoveryPackReceived.mock.calls.length).toBe(1);
-      dialogOf(el).dismiss();
+      for (const number of [2, 1]) {
+        dialogOf(el).dispatchEvent(
+          new CustomEvent("recovery-pack-made", {
+            detail: { pdf: pdf(), number, received: false, madeAt: MADE_AT },
+            bubbles: true,
+            composed: true,
+          }),
+        );
+      }
       await settle(el);
-      (await openDialog(el)).make();
-      await expect.poll(() => api.markRecoveryPackReceived.mock.calls.length).toBe(2);
-      second.resolve();
-      const download = () =>
-        el
-          .shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=download-pack]")
-          ?.getAttribute("download") ?? null;
-      await expect.poll(download).toBe("waitron-recovery-pack-2.pdf");
-      await settle(el);
-      const reads = api.getRecoveryPackStatus.mock.calls.length;
-      first.resolve();
-      await expect.poll(() => api.getRecoveryPackStatus.mock.calls.length).toBeGreaterThan(reads);
-      await settle(el);
-      expect(download()).toBe("waitron-recovery-pack-2.pdf");
-      expect(words(el.shadowRoot!.querySelector("[data-test=pack-ready]"))).toContain("2");
+      expect(download(el)?.download).toBe("waitron-recovery-pack-2.pdf");
+      expect(api.markRecoveryPackReceived.mock.calls).toEqual([[2]]);
     });
 
-    /** Pack 1 is made, its receipt held; the dialog is dismissed; pack 2 is made and received. */
-    const twoMakes = async () => {
-      const api = stubApi(STATES.none);
-      api.makeRecoveryPack
-        .mockResolvedValueOnce({ pdf: pdf(), number: 1, madeAt: MADE_AT })
-        .mockResolvedValueOnce({ pdf: pdf(), number: 2, madeAt: MADE_AT });
-      const first = deferred<void>();
-      api.markRecoveryPackReceived
-        .mockReturnValueOnce(first.promise)
-        .mockResolvedValueOnce(undefined);
-      const el = await mount(api);
-      (await openDialog(el)).make();
-      await expect.poll(() => api.markRecoveryPackReceived.mock.calls.length).toBe(1);
-      dialogOf(el).dismiss();
-      await settle(el);
-      (await openDialog(el)).make();
-      const download = () =>
-        el
-          .shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=download-pack]")
-          ?.getAttribute("download") ?? null;
-      await expect.poll(download).toBe("waitron-recovery-pack-2.pdf");
-      await settle(el);
-      return { api, el, first, download };
-    };
-
-    it("re-reads the status an older pack's late receipt changed, even with an unused dialog open", async () => {
-      const { api, el, first, download } = await twoMakes();
-      await openDialog(el);
-      const reads = api.getRecoveryPackStatus.mock.calls.length;
-      first.resolve();
-      await expect.poll(() => api.getRecoveryPackStatus.mock.calls.length).toBeGreaterThan(reads);
-      expect(download()).toBe("waitron-recovery-pack-2.pdf");
-    });
+    it.each(["succeeds", "fails"] as const)(
+      "re-reads the status when an older offer's receipt %s without disturbing the current links",
+      async (receipt) => {
+        const api = stubApi(STATES.none);
+        api.makeRecoveryPack
+          .mockResolvedValueOnce({ pdf: pdf(), number: 1, madeAt: MADE_AT })
+          .mockResolvedValueOnce({ pdf: pdf(), number: 2, madeAt: MADE_AT });
+        const first = deferred<void>();
+        api.markRecoveryPackReceived.mockReturnValueOnce(first.promise);
+        const el = await mount(api);
+        const opening = await openDialog(el);
+        const closed = dialogClosed(opening.wt);
+        opening.make();
+        await closed;
+        expect(download(el)?.download).toBe("waitron-recovery-pack-1.pdf");
+        (await openDialog(el)).make();
+        await expect.poll(() => download(el)?.download).toBe("waitron-recovery-pack-2.pdf");
+        await settle(el);
+        await openDialog(el);
+        const reads = api.getRecoveryPackStatus.mock.calls.length;
+        if (receipt === "succeeds") first.resolve();
+        else first.reject(new Error("Receipt request failed"));
+        await expect.poll(() => api.getRecoveryPackStatus.mock.calls.length).toBeGreaterThan(reads);
+        expect(download(el)?.download).toBe("waitron-recovery-pack-2.pdf");
+        expect(words(el.shadowRoot!.querySelector("[data-test=pack-ready]"))).toContain("2");
+        expect(api.markRecoveryPackReceived.mock.calls).toEqual([[1], [2]]);
+      },
+    );
   });
 
   it("tells the screen when Make is pressed", async () => {

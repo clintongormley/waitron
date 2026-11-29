@@ -54,6 +54,7 @@ import {
   openingDestinations,
   streamLocation,
   type BucketChoice,
+  type BucketPlace,
   type CustomBucket,
 } from "./backup-destination-model.js";
 
@@ -166,6 +167,10 @@ export class BackupScreen extends LitElement {
       }
       .card {
         max-width: var(--wt-form-max-width);
+      }
+      .recovery-pack {
+        /* The desktop row needs room for the full Spanish action labels. */
+        max-width: calc(var(--wt-form-max-width) * 1.6);
       }
       .status {
         padding: var(--wt-space-3);
@@ -287,8 +292,8 @@ export class BackupScreen extends LitElement {
     reason: string | null;
     sentence?: Parameters<typeof t>[0];
   } | null = null;
-  /** A write stood but the box could not load it; kept until the next write. */
   @state() private reloadErrorCode: string | null = null;
+  #savedBucket: BucketPlace | null = null;
   @state() private evidenceOpen = false;
 
   @state() private daysMode: "daily" | "weekdays" = "daily";
@@ -450,6 +455,8 @@ export class BackupScreen extends LitElement {
     this.submitting = false;
     this.exportingConfiguration = false;
     this.configureAfterApply = false;
+    this.reloadErrorCode = null;
+    this.#savedBucket = null;
     this.streamPermissionRefused = false;
     super.disconnectedCallback();
   }
@@ -474,6 +481,10 @@ export class BackupScreen extends LitElement {
           if (writeAnswers !== this.#writeAnswers) return;
           if (this.#archiveMode === "configure" && this.#archiveScope?.isDirty() && value.enabled)
             this.configureAfterApply = true;
+          if (this.#canRetryReload && value.enabled) {
+            this.reloadErrorCode = null;
+            this.#savedBucket = null;
+          }
           this.status = value;
           if (!value.enabled) this.turnOffArmed = false;
           await this.#openStoredOff(false);
@@ -500,8 +511,12 @@ export class BackupScreen extends LitElement {
     return this.folderOn && this.folder.trim() === "";
   }
 
+  get #heldBucket(): BucketPlace | null {
+    return heldBucket(this.status) ?? (this.#canRetryReload ? this.#savedBucket : null);
+  }
+
   get #secretRequired(): boolean {
-    return this.secretDemanded || !keepsHeldSecret(this.custom, heldBucket(this.status));
+    return this.secretDemanded || !keepsHeldSecret(this.custom, this.#heldBucket);
   }
 
   #customRequired(f: BucketFieldRow): boolean {
@@ -627,11 +642,24 @@ export class BackupScreen extends LitElement {
     };
   }
 
-  #afterApply(status: BackupWriteAnswer): void {
+  #afterApply(status: BackupWriteAnswer, sent: BackupApplyBody): void {
     this.custom = { ...this.custom, secretAccessKey: "" };
     this.secretVisible = false;
     this.secretDemanded = false;
     this.reloadErrorCode = status.reloadErrorCode ?? null;
+    const bucket = sent.destinations.find((d) => d.kind === "custom-s3");
+    // The supervisor can report no destinations when the write stood but its reload failed.
+    if (
+      this.reloadErrorCode !== null &&
+      !status.enabled &&
+      status.loadErrorCode === null &&
+      bucket
+    ) {
+      const { endpoint = "", region, bucket: name, prefix = "", accessKeyId } = bucket;
+      this.#savedBucket = { endpoint, region, bucket: name, prefix, accessKeyId };
+    } else {
+      this.#savedBucket = null;
+    }
   }
 
   async #apply(): Promise<void> {
@@ -648,7 +676,7 @@ export class BackupScreen extends LitElement {
     try {
       const status = await this.api.applyBackup(body);
       if (generation !== this.#generation) return;
-      this.#afterApply(status);
+      this.#afterApply(status, body);
       scope?.commit(submitted);
       this.configureAfterApply = scope?.isDirty() ?? false;
       this.#takeWriteAnswer(status);
@@ -806,7 +834,7 @@ export class BackupScreen extends LitElement {
     try {
       const status = await this.api.applyBackup(body);
       if (generation !== this.#generation) return;
-      this.#afterApply(status);
+      this.#afterApply(status, body);
       this.#takeWriteAnswer(status);
       scope?.commit(submitted);
       this.#policyReplaced = false;
@@ -950,7 +978,7 @@ export class BackupScreen extends LitElement {
     return html`
       <h1 class="title">${t("backup.title")}</h1>
       <p><a class="guide" href=${guideHref("backups.overview")}>${t("backup.guide")}</a></p>
-      ${this.canManage ? html`<div class="card"><dashboard-recovery-pack-card .openRequested=${new URL(location.href).searchParams.get("recovery-pack") === "make"} .api=${this.api} .canManage=${this.canManage} @recovery-pack-make=${() => this.#disarmTurnOff()}></dashboard-recovery-pack-card></div>` : nothing}
+      ${this.canManage ? html`<div class="card recovery-pack"><dashboard-recovery-pack-card .openRequested=${new URL(location.href).searchParams.get("recovery-pack") === "make"} .api=${this.api} .canManage=${this.canManage} @recovery-pack-make=${() => this.#disarmTurnOff()}></dashboard-recovery-pack-card></div>` : nothing}
       ${this.onboardingIntent === "prepare" || this.onboardingIntent === "live" ? this.#renderConfigurationExport() : nothing}
       ${s === undefined ? nothing : this.#renderBody(s)}
       ${alertKey ? html`<p class="error" role="alert">${codeMessage(alertKey)}</p>` : nothing}
@@ -1414,7 +1442,7 @@ export class BackupScreen extends LitElement {
       return t("stream.form.endpoint_invalid");
     if (!this.#feedback.attempted || !this.#customMissing(f)) return "";
     if (f.field === "secretAccessKey")
-      return heldBucket(this.status) === null || this.secretDemanded
+      return this.#heldBucket === null || this.secretDemanded
         ? t("stream.form.secret_access_key_required")
         : t("backup.destination.secret_needed");
     return f.requiredKey === undefined ? "" : t(f.requiredKey);
@@ -1467,11 +1495,18 @@ export class BackupScreen extends LitElement {
     `;
   }
 
-  /** Stored settings that are switched off can be turned back on as they are. */
+  get #canRetryReload(): boolean {
+    return (
+      this.status?.enabled === false &&
+      this.status.loadErrorCode === null &&
+      this.reloadErrorCode !== null
+    );
+  }
+
   #applyAction() {
     const s = this.status;
     return saveActionState(this.#archiveScope, {
-      savableAtOpen: s?.storedDisabled === true && !s.enabled,
+      savableAtOpen: (s?.storedDisabled === true && !s.enabled) || this.#canRetryReload,
     });
   }
 

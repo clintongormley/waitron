@@ -267,18 +267,13 @@ export class RecoveryPackDialog extends LitElement {
       await this.#confirm(api, generation, this.#unconfirmed);
       return;
     }
-    const received = await this.#markReceived(api, made.number);
-    if (!this.#handOver(api, made, received)) return;
+    if (!this.#handOver(api, made, false)) return;
     if (generation !== this.#generation) return;
     this.#dialog()?.closeAfter("security");
-    this.#close();
+    this.#close(false);
   }
 
-  /**
-   * Sent even if the dialog closed meanwhile, for a card still showing; a card that has gone or
-   * lost system.manage drops it, though the box already counts it received. Never sent to a card
-   * that has since moved to another api. False when it was not sent.
-   */
+  /** A change of API invalidates the result, even if Lit has yet to close the dialog. */
   #handOver(api: this["api"], made: MadeRecoveryPack, received: boolean): boolean {
     if (api !== this.api) return false;
     this.dispatchEvent(
@@ -353,19 +348,15 @@ export class RecoveryPackDialog extends LitElement {
     this.renderRoot.querySelector<HTMLElement>("[role=alert]")?.focus();
   }
 
-  /** Two attempts. A plain pack's second failure is left for the card, which names the pack as
-   * never received. */
   async #markReceived(
     api: this["api"],
     number: number,
-    masterKey?: string,
-    signal?: AbortSignal,
+    masterKey: string,
+    signal: AbortSignal,
   ): Promise<boolean> {
-    for (let attempt = 0; attempt < 2 && !signal?.aborted; attempt++) {
+    for (let attempt = 0; attempt < 2 && !signal.aborted; attempt++) {
       try {
-        await (masterKey === undefined
-          ? api.markRecoveryPackReceived(number)
-          : api.markRecoveryPackReceived(number, masterKey, signal));
+        await api.markRecoveryPackReceived(number, masterKey, signal);
         return true;
       } catch {
         // Tried again once; then the caller decides.

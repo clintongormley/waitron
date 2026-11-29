@@ -1048,7 +1048,6 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   Build it beside A1187 and A1188, which change the same restore steps. It changes the fiscal authority check, so the owner lands it.
   [Detail](backlog/box.md#a1323-one-master-key-for-the-venue)
 
-- **The Backups card's receipts, looks and Turn on backups** (bundle of 3, size S). [Detail](backlog/box.md#bundle-what-pack-part-1s-reviews-left)
 
 - **A1089: authenticated server-certificate recovery is missing from the public connection page.**
   [Detail](backlog/box.md#authenticated-server-certificate-recovery)
@@ -1084,7 +1083,6 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   public page offers retry, Check again and Stop; repairing a damaged linked layout remains open.
   [Detail](backlog/box.md#public-tls-repair-refuses-linked-layouts)
 
-- **Full disk: the till read that fails, and the words** (the strip's tint). [Detail](backlog/box.md#bundle-full-disk-the-till-read-that-fails-and-the-words)
 
 - **The Amazon S3 delete and archive rehearsal's open edges (A538-9).** Left open by #1668, in
   `apps/server/src/testing/` (`aws-request-recorder.ts`, `s3-delete-scenario.ts`,

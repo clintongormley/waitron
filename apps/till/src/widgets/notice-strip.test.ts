@@ -241,17 +241,73 @@ describe("till-notice-strip", () => {
   it.each([
     ["error", "--wt-color-danger"],
     ["warning", "--wt-color-warning"],
-    ["notice", "--wt-color-primary"],
-  ] as const)("paints a %s line's edge and icon in %s", async (severity, token) => {
-    const { el, host } = await mountWidget<TillNoticeStrip>("till-notice-strip", {
-      notices: [notice("storage.space_low", severity)],
-    });
-    const line = root(el).querySelector<HTMLElement>("[data-notice-tone]")!;
-    const expected = tokenColour(host, token);
-    expect(getComputedStyle(line).borderInlineStartColor).toBe(expected);
-    expect(getComputedStyle(line.querySelector("wt-icon")!).color).toBe(expected);
-    expect(line.querySelector("wt-icon")!.shadowRoot!.querySelector("path")).not.toBeNull();
-    expect(getComputedStyle(line).color).toBe(tokenColour(host, "--wt-color-text"));
+    ["notice", "--wt-color-notice-info-mark"],
+  ] as const)(
+    "paints a %s line's icon in %s without an extra left bar",
+    async (severity, token) => {
+      const { el, host } = await mountWidget<TillNoticeStrip>("till-notice-strip", {
+        notices: [notice("storage.space_low", severity)],
+      });
+      const line = root(el).querySelector<HTMLElement>("[data-notice-tone]")!;
+      const expected = tokenColour(host, token);
+      expect(getComputedStyle(line).borderInlineStartWidth).toBe("0px");
+      expect(getComputedStyle(line.querySelector("wt-icon")!).color).toBe(expected);
+      expect(line.querySelector("wt-icon")!.shadowRoot!.querySelector("path")).not.toBeNull();
+      expect(getComputedStyle(line).color).toBe(tokenColour(host, "--wt-color-notice-text"));
+    },
+  );
+
+  it.each(["light", "dark"] as const)("paints all three strip tones in %s", async (theme) => {
+    const { el, host } = await mountWidget<TillNoticeStrip>(
+      "till-notice-strip",
+      { notices: [DISK] },
+      theme,
+    );
+    const error = tokenColour(host, "--wt-color-notice-danger-tint");
+    const main = tokenColour(host, "--wt-color-notice-text");
+    const line = root(el).querySelector<HTMLElement>(".line")!;
+    expect(getComputedStyle(line).backgroundColor).toBe(error);
+    expect(getComputedStyle(line.querySelector(".main")!).color).toBe(
+      tokenColour(host, "--wt-color-danger"),
+    );
+
+    el.notices = [DISK, SPACE, UNSENT];
+    await settle(el);
+    expect(getComputedStyle(button(el)!).backgroundColor).toBe(error);
+    await userEvent.click(button(el)!);
+    await settle(el);
+    const [warning, info] = Array.from(list(el)!.querySelectorAll(".line"));
+    expect(getComputedStyle(warning!).backgroundColor).toBe(
+      tokenColour(host, "--wt-color-notice-warning-tint"),
+    );
+    expect(getComputedStyle(info!).backgroundColor).toBe(
+      tokenColour(host, "--wt-color-notice-info-tint"),
+    );
+    expect(getComputedStyle(warning!.querySelector(".main")!).color).toBe(main);
+    expect(getComputedStyle(info!.querySelector(".main")!).color).toBe(main);
+  });
+
+  it("keeps the whole blue notice legible with a custom venue theme", async () => {
+    const { el, host } = await mountWidget<TillNoticeStrip>(
+      "till-notice-strip",
+      {
+        notices: [UNSENT],
+      },
+      "dark",
+    );
+    host.style.setProperty("--wt-color-primary", "#178217");
+    host.style.setProperty("--wt-color-text", "#273546");
+    host.style.setProperty("--wt-color-text-muted", "#273546");
+    const line = root(el).querySelector<HTMLElement>(".line")!;
+    expect(getComputedStyle(line.querySelector("wt-icon")!).color).toBe(
+      tokenColour(host, "--wt-color-notice-info-mark"),
+    );
+    expect(getComputedStyle(line.querySelector(".main")!).color).toBe(
+      tokenColour(host, "--wt-color-notice-text"),
+    );
+    expect(getComputedStyle(line.querySelector(".hint")!).color).toBe(
+      tokenColour(host, "--wt-color-notice-hint"),
+    );
   });
 
   it("draws a severity it does not know in the notice tone", async () => {
@@ -260,8 +316,8 @@ describe("till-notice-strip", () => {
     });
     const line = root(el).querySelector<HTMLElement>("[data-notice-tone]")!;
     expect(line.dataset.noticeTone).toBe("notice");
-    expect(getComputedStyle(line).borderInlineStartColor).toBe(
-      tokenColour(host, "--wt-color-primary"),
+    expect(getComputedStyle(line.querySelector("wt-icon")!).color).toBe(
+      tokenColour(host, "--wt-color-notice-info-mark"),
     );
   });
 

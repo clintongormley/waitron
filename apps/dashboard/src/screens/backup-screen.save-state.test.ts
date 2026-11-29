@@ -4,7 +4,7 @@ import { page, userEvent } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
-import type { BackupStatusView } from "../api/backup-api.js";
+import type { BackupStatusView, BackupWriteAnswer } from "../api/backup-api.js";
 import "./backup-screen.js";
 import type { BackupScreen } from "./backup-screen.js";
 
@@ -311,3 +311,78 @@ describe("turning archives on: Apply", () => {
     await vi.waitFor(() => expect(api.applyBackup).toHaveBeenCalledTimes(2));
   });
 });
+
+it.each(["initial turn-on", "settings editor"] as const)(
+  "retries the saved bucket without retyping its secret after a reload failure from %s",
+  async (source) => {
+    const editing = source === "settings editor";
+    const { el, api } = editing ? await openSettings() : await openConfigure();
+    const saved: BackupWriteAnswer = {
+      ...OFF_WITH_KEY,
+      reloadErrorCode: "backup.reload_in_progress",
+    };
+    vi.mocked(api.applyBackup).mockResolvedValueOnce(saved);
+    if (!editing) await typeInto("destination", "/mnt/usb/waitron")(el);
+    await pick("archive-destination", "custom-s3")(el);
+    await typeInto("archive-bucket-region", "eu-west-3")(el);
+    await typeInto("archive-bucket-name", "my-bucket")(el);
+    await typeInto("archive-bucket-access-key-id", "AKIAMINE")(el);
+    await typeInto("archive-bucket-secret-access-key", "SECRET-1")(el);
+
+    await press(el, editing ? "save-settings" : "apply");
+    await vi.waitFor(() => expect(q(el, "[data-test=reload-failed]")).not.toBeNull());
+    const secret = q<HTMLElementTagNameMap["wt-input"]>(
+      el,
+      "[data-test=archive-bucket-secret-access-key]",
+    )!;
+    expect(secret.value).toBe("");
+    expect(await state(el, "apply")).toEqual(ready);
+    await press(el, "apply");
+
+    const requests = vi.mocked(api.applyBackup).mock.calls.map(([body]) => body);
+    const bucket = {
+      kind: "custom-s3",
+      region: "eu-west-3",
+      bucket: "my-bucket",
+      accessKeyId: "AKIAMINE",
+    };
+    expect(requests).toHaveLength(2);
+    expect(requests[0]!.destinations).toEqual([
+      { kind: "local-fs", dir: "/mnt/usb/waitron" },
+      { ...bucket, secretAccessKey: "SECRET-1" },
+    ]);
+    expect(requests[1]).toEqual({
+      ...requests[0],
+      destinations: [{ kind: "local-fs", dir: "/mnt/usb/waitron" }, bucket],
+    });
+    await vi.waitFor(() => expect(q(el, "[data-test=reload-failed]")).toBeNull());
+    expect(q(el, "[data-test=apply]")).toBeNull();
+  },
+);
+
+it.each(["running", "reopened"] as const)(
+  "withdraws the unchanged backup retry when the screen is %s",
+  async (outcome) => {
+    const { el, api } = await openConfigure();
+    vi.mocked(api.applyBackup).mockResolvedValueOnce({
+      ...OFF_WITH_KEY,
+      reloadErrorCode: "backup.reload_in_progress",
+    });
+    await typeInto("destination", "/mnt/usb/waitron")(el);
+    await press(el, "apply");
+    await vi.waitFor(() => expect(q(el, "[data-test=reload-failed]")).not.toBeNull());
+    expect(await state(el, "apply")).toEqual(ready);
+
+    if (outcome === "running") {
+      vi.mocked(api.getBackupStatus).mockResolvedValue(ENABLED);
+      api.liveData.invalidate([{ type: "backup_status" }]);
+      await vi.waitFor(() => expect(q(el, "[data-test=apply]")).toBeNull());
+    } else {
+      const host = el.parentElement!;
+      el.remove();
+      host.append(el);
+      await vi.waitFor(async () => expect(await state(el, "apply")).toEqual(quiet));
+    }
+    expect(q(el, "[data-test=reload-failed]")).toBeNull();
+  },
+);
