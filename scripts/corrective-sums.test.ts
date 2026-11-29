@@ -34,6 +34,12 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     reason: "the helper itself",
   },
   {
+    file: "packages/db/src/correctives-of.ts",
+    fragment: "on correctives_of_ir.corrects_sale_id = correctives_of_ri.invoice_sale_id",
+    lines: 1,
+    reason: "the helper itself: a full invoice's replacement",
+  },
+  {
     file: "apps/server/src/orders-list.ts",
     fragment: "where (x.id = r.sale_id or x.corrects_sale_id = r.sale_id",
     lines: 1,
@@ -107,7 +113,7 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
   },
   {
     file: "packages/core/src/correction-target.ts",
-    fragment: "eq(sales.correctsSaleId, saleId), eq(sales.replacesOriginal, true)",
+    fragment: "eq(sales.correctsSaleId, invoice), eq(sales.replacesOriginal, true)",
     lines: 1,
     reason: "finds the replacement itself, the invoice a later correction is filed against",
   },

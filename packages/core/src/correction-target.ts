@@ -1,20 +1,35 @@
 import { and, eq, sql } from "drizzle-orm";
-import { correctivesOf, saleLines, sales } from "@waitron/db";
+import { correctivesOf, saleLines, saleReissues, sales } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { saleId as brandSaleId } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
 
 /**
- * The invoice a correction of `saleId` is filed against: its replacement when it has one, since
- * that is the invoice AEAT holds in the sale's place, else the sale itself. A sale has at most one
- * replacement (`sale.replacement_not_first`).
+ * The invoice a correction of `saleId` is filed against. A receipt made a full invoice
+ * (`sale_reissues`), or that receipt's replacement, answers the full invoice, since that is what
+ * AEAT now holds for the sale. That invoice, or any other sale, then answers its replacement when
+ * it has one, since that is the invoice AEAT holds in its place, else itself. A sale has at most
+ * one replacement (`sale.replacement_not_first`). A credit answers itself; correcting it is refused
+ * by `refuseCreditCorrection`.
  */
 export async function correctionTargetFor(tx: Transaction, saleId: SaleId): Promise<SaleId> {
+  const [reissue] = await tx
+    .select({ invoiceSaleId: saleReissues.invoiceSaleId })
+    .from(sales)
+    .innerJoin(
+      saleReissues,
+      eq(
+        saleReissues.originalSaleId,
+        sql`case when ${sales.replacesOriginal} = 1 then ${sales.correctsSaleId} else ${sales.id} end`,
+      ),
+    )
+    .where(eq(sales.id, saleId));
+  const invoice = reissue === undefined ? saleId : brandSaleId(reissue.invoiceSaleId);
   const [replacement] = await tx
     .select({ id: sales.id })
     .from(sales)
-    .where(and(eq(sales.correctsSaleId, saleId), eq(sales.replacesOriginal, true)));
-  return replacement === undefined ? saleId : brandSaleId(replacement.id);
+    .where(and(eq(sales.correctsSaleId, invoice), eq(sales.replacesOriginal, true)));
+  return replacement === undefined ? invoice : brandSaleId(replacement.id);
 }
 
 /** What `earlierCorrectionsOf` reads: the corrections' stored figures and their lines. */

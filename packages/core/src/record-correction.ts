@@ -27,6 +27,7 @@ import { recordIncident } from "./incidents.js";
 import type { IncidentSeverity } from "./incidents.js";
 import { assertSumsTo, atCents, deriveVatBreakdown } from "./record-sale.js";
 import {
+  refuseCreditCorrection,
   requireFullInvoiceCorrection,
   requireFullInvoiceNotWholeCredit,
   requireFullInvoiceOriginal,
@@ -146,6 +147,7 @@ export async function recordCorrection(
   backend: FiscalBackend,
   input: RecordCorrectionInput,
 ): Promise<{ saleId: SaleId; fiscal: FiscalRecordRef }> {
+  await refuseCreditCorrection(tx, input.correctsSaleId);
   requireFullInvoiceNotWholeCredit(
     input.fullInvoice === true,
     input.wholeInvoice === true,

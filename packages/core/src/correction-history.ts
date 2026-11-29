@@ -22,6 +22,7 @@ import {
   remainingLines,
 } from "./correction-allocation.js";
 import {
+  refuseCreditCorrection,
   requireFullInvoiceCorrection,
   requireSupportedCorrection,
   requireTaxpayerDomicile,
@@ -198,6 +199,7 @@ async function admittedHistory(
   issuingNodeId: NodeId,
   kind: FullInvoiceCorrection,
 ) {
+  await refuseCreditCorrection(tx, invoiceId);
   const saleId = await correctionTargetFor(tx, invoiceId);
   const admission = kind.admission ?? (await admissionOf(tx, backend, saleId, issuingNodeId));
   const full = isFullInvoiceCorrection(kind, admission);

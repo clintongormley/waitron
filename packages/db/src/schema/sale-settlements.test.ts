@@ -1,4 +1,5 @@
 import { triggerRaised } from "../constraint-target.js";
+import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "../client.js";
@@ -181,6 +182,85 @@ describe("sale settlements — coverage on the settlement INSERT", () => {
     // (`packages/db/src/sql-state.ts`), and only the text separates the two.
     expect(triggerRaised(error, COVERAGE_REFUSAL)).toBe(true);
     expect(engineErrorMessage(error)).toBe(COVERAGE_REFUSAL);
+  });
+});
+
+describe("sale settlements — coverage of a receipt made a full invoice", () => {
+  const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
+  let invoiceNumber = 0;
+
+  beforeEach(async () => {
+    invoiceNumber = 0;
+    await seed(suite.db);
+  });
+
+  async function insertSale(overrides: Partial<typeof sales.$inferInsert>): Promise<string> {
+    invoiceNumber += 1;
+    const [row] = await suite.db
+      .insert(sales)
+      .values({
+        source: "device",
+        deviceId: deviceA,
+        nodeId: nodeA,
+        seriesId: seriesA,
+        invoiceNumber,
+        issuedAt: AT,
+        issuedOffsetMinutes: 120,
+        total: 0,
+        vatBreakdown: [],
+        locale: "es",
+        invoiceLocales: ["es", "ca"],
+        fiscalBackend: "verifactu",
+        fiscalState: "recorded",
+        ...overrides,
+      })
+      .returning({ id: sales.id });
+    return row!.id;
+  }
+
+  /**
+   * Receipt €9.00 with the given tenders, credited −€9.00 and made a full invoice of €9.00 that a
+   * refund of −€3.00 corrects: the receipt owes €6.00.
+   */
+  async function reissuedReceipt(tendered: number): Promise<string> {
+    const receipt = await insertSale({ total: 900 });
+    await suite.db
+      .insert(tenders)
+      .values({ saleId: receipt, method: "card", amount: tendered, settledAt: AT });
+    const credit = await insertSale({ total: -900, creditsSaleId: receipt });
+    const invoice = await insertSale({
+      total: 900,
+      counterpartyTaxId: "B99999999",
+      counterpartyLegalName: "Acme Corp SL",
+      counterpartyCountryCode: "ES",
+    });
+    await suite.db.run(
+      sql`insert into sale_reissues (id, original_sale_id, credit_sale_id, invoice_sale_id, created_at)
+            values (${randomUUID()}, ${receipt}, ${credit}, ${invoice}, ${AT})`,
+    );
+    await insertSale({ total: -300, correctsSaleId: invoice });
+    return receipt;
+  }
+
+  it("refuses €9.00 of tenders: the full invoice's refund is counted against the receipt", async () => {
+    const receipt = await reissuedReceipt(900);
+    const error = await captureError(() =>
+      suite.db.insert(saleSettlements).values({ saleId: receipt, settledAt: AT }),
+    );
+    expect(triggerRaised(error, COVERAGE_REFUSAL)).toBe(true);
+    expect(engineErrorMessage(error)).toBe(COVERAGE_REFUSAL);
+    expect(
+      await suite.db.select().from(saleSettlements).where(eq(saleSettlements.saleId, receipt)),
+    ).toEqual([]);
+  });
+
+  it("accepts €6.00 of tenders: neither the credit nor the full invoice is counted", async () => {
+    const receipt = await reissuedReceipt(600);
+    const [row] = await suite.db
+      .insert(saleSettlements)
+      .values({ saleId: receipt, settledAt: AT })
+      .returning();
+    expect(row!.saleId).toBe(receipt);
   });
 });
 

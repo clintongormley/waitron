@@ -9,6 +9,7 @@ import {
   driverErrorCode,
   POST_SETTLEMENT_REFUSAL,
   refusalError,
+  saleReissues,
   sales,
   saleSettlements,
   saleVoids,
@@ -42,6 +43,8 @@ async function seedSale(
     invoiceNumber?: number;
     correctsSaleId?: SaleId;
     replacesOriginal?: boolean;
+    creditsSaleId?: SaleId;
+    counterpartyTaxId?: string;
   } = {},
 ): Promise<SaleId> {
   const [row] = await db
@@ -63,6 +66,14 @@ async function seedSale(
       fiscalState: "recorded",
       correctsSaleId: overrides.correctsSaleId,
       replacesOriginal: overrides.replacesOriginal,
+      creditsSaleId: overrides.creditsSaleId,
+      ...(overrides.counterpartyTaxId === undefined
+        ? {}
+        : {
+            counterpartyTaxId: overrides.counterpartyTaxId,
+            counterpartyLegalName: "Acme SL",
+            counterpartyCountryCode: "ES",
+          }),
     })
     .returning({ id: sales.id });
   return brandSaleId(row!.id);
@@ -675,5 +686,49 @@ describe("settleSale on a replaced sale", () => {
       code: "sale.tender_shortfall",
       params: { due: "67.00" },
     });
+  });
+});
+
+describe("settleSale on a receipt made a full invoice", () => {
+  it("is due the receipt's €9.00 less the full invoice's €3.00 refund, never the credit", async () => {
+    const seed = await seedTaxpayer(suite.db);
+    const receipt = await seedSale(suite.db, seed, { total: "9.00", invoiceNumber: 1 });
+    const credit = await seedSale(suite.db, seed, {
+      total: "-9.00",
+      invoiceNumber: 2,
+      creditsSaleId: receipt,
+    });
+    const invoice = await seedSale(suite.db, seed, {
+      total: "9.00",
+      invoiceNumber: 3,
+      counterpartyTaxId: "B99999999",
+    });
+    await suite.db
+      .insert(saleReissues)
+      .values({ originalSaleId: receipt, creditSaleId: credit, invoiceSaleId: invoice });
+    await seedSale(suite.db, seed, {
+      total: "-3.00",
+      invoiceNumber: 4,
+      correctsSaleId: invoice,
+    });
+
+    const pay = (amount: string) =>
+      settle(suite.db, {
+        saleId: receipt,
+        tenders: [{ method: "card", amount, tipAmount: "0.00", settledAt: SETTLED_AT }],
+      });
+    await expect(pay("9.00")).rejects.toMatchObject({
+      code: "sale.tender_shortfall",
+      params: { saleId: receipt, due: "6.00", charged: "9.00" },
+    });
+    expect(await suite.db.select().from(tenders).where(eq(tenders.saleId, receipt))).toEqual([]);
+    expect(
+      await suite.db.select().from(saleSettlements).where(eq(saleSettlements.saleId, receipt)),
+    ).toEqual([]);
+
+    await pay("6.00");
+    expect(
+      await suite.db.select().from(saleSettlements).where(eq(saleSettlements.saleId, receipt)),
+    ).toHaveLength(1);
   });
 });

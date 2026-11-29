@@ -3115,7 +3115,13 @@ BEGIN
            + (SELECT coalesce(sum(total), 0) FROM sales
               WHERE (corrects_sale_id = new.sale_id AND replaces_original = 0)
                  OR corrects_sale_id IN (SELECT id FROM sales
-                   WHERE corrects_sale_id = new.sale_id AND replaces_original = 1))
+                   WHERE corrects_sale_id = new.sale_id AND replaces_original = 1)
+                 OR (corrects_sale_id IN (SELECT invoice_sale_id FROM sale_reissues
+                       WHERE original_sale_id = new.sale_id)
+                     AND replaces_original = 0)
+                 OR corrects_sale_id IN (SELECT r.id FROM sale_reissues ri
+                   JOIN sales r ON r.corrects_sale_id = ri.invoice_sale_id AND r.replaces_original = 1
+                   WHERE ri.original_sale_id = new.sale_id))
            + (SELECT coalesce(sum(tip_amount), 0) FROM tenders WHERE sale_id = new.sale_id);
 END;
 --> statement-breakpoint

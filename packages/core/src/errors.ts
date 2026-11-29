@@ -31,7 +31,9 @@ declare module "@waitron/shared" {
       reason:
         | Extract<CorrectionAdmission, { eligible: false }>["reason"]
         | "filed_figures_unreadable"
-        | "filed_figures_changed";
+        | "filed_figures_changed"
+        | "credit"
+        | "reissued";
     };
     /** A tender still has `settledAt: null`, so `settleSale` settles nothing and the sale stays
      * retryable. `recordSale`'s immediate settlement runs the same `settleSale`. */

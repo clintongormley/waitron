@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { correctivesOf } from "./correctives-of.js";
@@ -20,7 +21,14 @@ async function seller() {
   let next = 0;
   return async (
     total: number,
-    correction: { correctsSaleId?: string; replacesOriginal?: boolean } = {},
+    correction: {
+      correctsSaleId?: string;
+      replacesOriginal?: boolean;
+      creditsSaleId?: string;
+      counterpartyTaxId?: string;
+      counterpartyLegalName?: string;
+      counterpartyCountryCode?: string;
+    } = {},
   ): Promise<string> => {
     next += 1;
     const [row] = await suite.db
@@ -44,6 +52,19 @@ async function seller() {
       .returning({ id: sales.id });
     return row!.id;
   };
+}
+
+const CUSTOMER = {
+  counterpartyTaxId: "B99999999",
+  counterpartyLegalName: "Acme Corp SL",
+  counterpartyCountryCode: "ES",
+};
+
+async function reissue(receipt: string, credit: string, invoice: string): Promise<void> {
+  await suite.db.run(
+    sql`insert into sale_reissues (id, original_sale_id, credit_sale_id, invoice_sale_id, created_at)
+          values (${randomUUID()}, ${receipt}, ${credit}, ${invoice}, '2026-11-02T12:00:00.000Z')`,
+  );
 }
 
 async function correctives(saleId: string): Promise<string[]> {
@@ -93,5 +114,44 @@ describe("correctivesOf", () => {
     const second = await sell(220, { correctsSaleId: original });
 
     expect(await correctives(original)).toEqual([first, second]);
+  });
+
+  it("counts a correction of a reissued receipt's full invoice, but neither the credit nor the full invoice", async () => {
+    const sell = await seller();
+    const receipt = await sell(900);
+    const credit = await sell(-900, { creditsSaleId: receipt });
+    const invoice = await sell(900, CUSTOMER);
+    await reissue(receipt, credit, invoice);
+    const refundOfInvoice = await sell(-300, { correctsSaleId: invoice });
+
+    expect(await correctives(receipt)).toEqual([refundOfInvoice]);
+  });
+
+  it("counts the replacement's correction and the full invoice's when a replaced receipt is reissued", async () => {
+    const sell = await seller();
+    const receipt = await sell(900);
+    const replacement = await sell(900, { correctsSaleId: receipt, replacesOriginal: true });
+    const refundOfReplacement = await sell(-300, { correctsSaleId: replacement });
+    const credit = await sell(-600, { creditsSaleId: receipt });
+    const invoice = await sell(600, CUSTOMER);
+    await reissue(receipt, credit, invoice);
+    const refundOfInvoice = await sell(-300, { correctsSaleId: invoice });
+
+    expect(await correctives(receipt)).toEqual([refundOfReplacement, refundOfInvoice]);
+  });
+
+  it("leaves the full invoice's replacement out and counts that replacement's correction", async () => {
+    const sell = await seller();
+    const receipt = await sell(900);
+    const credit = await sell(-900, { creditsSaleId: receipt });
+    const invoice = await sell(900, CUSTOMER);
+    await reissue(receipt, credit, invoice);
+    const invoiceReplacement = await sell(900, {
+      correctsSaleId: invoice,
+      replacesOriginal: true,
+    });
+    const refundOfInvoiceReplacement = await sell(-300, { correctsSaleId: invoiceReplacement });
+
+    expect(await correctives(receipt)).toEqual([refundOfInvoiceReplacement]);
   });
 });

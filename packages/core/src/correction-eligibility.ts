@@ -1,4 +1,5 @@
-import { taxpayer, type Transaction } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import { sales, taxpayer, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
 import "./errors.js";
@@ -48,4 +49,16 @@ export async function requireTaxpayerDomicile(tx: Transaction): Promise<string> 
   const [row] = await tx.select({ domicile: taxpayer.taxpayerDomicile }).from(taxpayer);
   if (!row?.domicile?.trim()) throw new AppError("fiscal.taxpayer_domicile_missing", {});
   return row.domicile;
+}
+
+/** A credit (`sales.credits_sale_id`) is never corrected or replaced: refused
+ * `sale.correction_not_admitted` with reason `credit`. */
+export async function refuseCreditCorrection(tx: Transaction, saleId: SaleId): Promise<void> {
+  const [row] = await tx
+    .select({ creditsSaleId: sales.creditsSaleId })
+    .from(sales)
+    .where(eq(sales.id, saleId));
+  if (row?.creditsSaleId != null) {
+    throw new AppError("sale.correction_not_admitted", { reason: "credit" });
+  }
 }
