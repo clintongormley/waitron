@@ -318,12 +318,10 @@ export interface SeatedPartyFacts {
   /** Every bill of the party's family, abandoned ones included. */
   bills: readonly FamilyBill[];
   billRequestedAt: string | null;
-  openedAt: string;
 }
 
 /**
- * Each seated party's signals, keyed by party, in {@link TableSignal}'s order; `service_step` and
- * `needs_clearing` are each table's own, added by {@link tableSignals}. Bills and dishes are the
+ * Each seated party's signals, keyed by party, in {@link TableSignal}'s order. Bills and dishes are the
  * party's family's, abandoned bills left out, so a paid bill's dish still waiting shows. Every
  * read batches its facts across all parties.
  */
@@ -414,14 +412,12 @@ export async function readPartySignals(
   return signals;
 }
 
-/** The table's signals: its service step, its party's, then whether it waits to be cleared. */
+/** The table's signals: its party's signals, then whether it waits to be cleared. */
 export function tableSignals(
   partySignals: readonly TableSignal[] | undefined,
-  step: TableSignal | undefined,
   needsClearingSince: string | null,
 ): TableSignal[] {
   return [
-    ...(step === undefined ? [] : [step]),
     ...(partySignals ?? []),
     ...(needsClearingSince === null
       ? []

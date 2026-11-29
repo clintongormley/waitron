@@ -173,12 +173,7 @@ export {
   worstBand,
 } from "./timing.js";
 export type { StationThresholds, StationTiming, TimingBand } from "./timing.js";
-export type {
-  KitchenSignal,
-  ReadyAtStation,
-  ServiceStepDue,
-  TableSignal,
-} from "./table-signals.js";
+export type { KitchenSignal, ReadyAtStation, TableSignal } from "./table-signals.js";
 export {
   NO_ORDER_WARN_MINUTES,
   QUIET_WARN_MINUTES,

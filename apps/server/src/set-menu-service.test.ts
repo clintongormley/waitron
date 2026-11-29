@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { parties, workingOrderLines, workingOrders } from "@waitron/db";
+import { workingOrderLines, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillEditState } from "./bill-editing.js";
@@ -9,7 +9,6 @@ import { createStation } from "./kitchen.js";
 import { groupArrivingDishes } from "./order-group-transfer.js";
 import { readPassCardRows } from "./pass-board.js";
 import { readRestOfOrder } from "./rest-of-order.js";
-import { readStepFacts } from "./service-step-signals.js";
 import { inTx, OPERATOR, revisionOf, seatWithNoAllergies } from "./testing/party-venue.js";
 import { seedBillSetMenu } from "./testing/set-menu-bill-fixture.js";
 import { setMenuBill, setupSetMenuReaders } from "./testing/set-menu-readers-fixture.js";
@@ -46,30 +45,6 @@ it("does not assign a group to a set menu when its bill arrives at a table", asy
   expect(pass.map((row) => row.lineId)).toEqual([dishId]);
   const rest = await inTx(venue, (tx) => readRestOfOrder(tx, [billId]));
   expect(rest.get(billId)?.map((item) => item.workingOrderLineId)).toEqual([dishId]);
-});
-
-it("reckons all served from the set menu's dish", async () => {
-  const { tableId, partyId, billId, menuLineId, dishId } = await setMenuBill(fixture);
-  const { venue, copy } = fixture;
-  const servedAt = "2026-11-19T11:56:00.000Z";
-  const facts = await inTx(venue, async (tx) => {
-    const openedMenuAt = "2026-11-19T11:30:00.000Z";
-    await tx
-      .update(workingOrderLines)
-      .set({ servedAt: openedMenuAt, sentAt: openedMenuAt })
-      .where(eq(workingOrderLines.id, menuLineId));
-    await tx
-      .update(workingOrderLines)
-      .set({ servedAt, servedQuantity: 1000 })
-      .where(eq(workingOrderLines.id, dishId));
-    await seedBillSetMenu(tx, billId, copy, 3);
-    const [{ openedAt }] = await tx
-      .select({ openedAt: parties.openedAt })
-      .from(parties)
-      .where(eq(parties.id, partyId));
-    return readStepFacts(tx, [{ partyId, openedAt, tableIds: [tableId] }]);
-  });
-  expect(facts.get(tableId)?.facts.allServedAt).toBe(Date.parse(servedAt));
 });
 
 it("finishes service even if a settled bill's set-menu heading has no served quantity", async () => {

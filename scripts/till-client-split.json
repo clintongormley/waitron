@@ -417,7 +417,6 @@
             "closeDeferred",
             "getDeferredClosure",
             "markTableCleared",
-            "markServiceStepDone",
             "getPartyBills",
             "readPartyAllergy",
             "previewPartyAllergy",

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { floorZones, kitchenStations, printJobs, workingOrders } from "@waitron/db";
+import { kitchenStations, printJobs, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedWorkingOrder, seedZone } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -21,6 +21,7 @@ import {
 } from "./testing/bill-venue.js";
 import { createTable } from "./testing/live-table.js";
 import { observedMoveBillBody, takeIntoParty } from "./testing/move-bill-fixture.js";
+import { departmentOf } from "./testing/party-venue.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
 import { createPrinter } from "@waitron/printing";
@@ -123,19 +124,9 @@ function moveTo(billId: string, tableId: string) {
   });
 }
 
-async function departmentOf(zoneId: string): Promise<string> {
-  const [zone] = await inTx(venue, (tx) =>
-    tx
-      .select({ departmentId: floorZones.departmentId })
-      .from(floorZones)
-      .where(eq(floorZones.id, zoneId)),
-  );
-  return zone!.departmentId!;
-}
-
 describe("a bill moved within its own department keeps its way", () => {
   it("keeps a pay-first takeaway counter order takeaway when it moves to a seated table, which sends it", async () => {
-    expect(await departmentOf(counterZone)).toBe(await departmentOf(venue.zoneId));
+    expect(await departmentOf(venue, counterZone)).toBe(await departmentOf(venue, venue.zoneId));
     const id = randomUUID();
     await parkOrder({ db: venue.db }, venue.cfg, {
       id,

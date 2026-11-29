@@ -186,7 +186,6 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "tab.portions_too_many": 400,
   "party.not_open": 409,
   "party.not_found": 404,
-  "service_step.not_found": 404,
   "party.out_of_date": 409,
   "tab.cancel_context_changed": 409,
   "tab.free_item_with_dish": 409,

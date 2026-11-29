@@ -28,7 +28,6 @@ import {
   lineServiceCancellations,
   orderGroups,
   parties,
-  partyTables,
   ticketItems,
   workingOrderLines,
   workingOrders,
@@ -36,7 +35,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { createDepartment, createServiceZone, recordStepCompletions } from "@waitron/venue-service";
+import { createDepartment, createServiceZone } from "@waitron/venue-service";
 import { setCourseWarningMinutes } from "./testing/release-reminder.js";
 import { setNeedsClearingInEveryDepartment } from "./testing/needs-clearing.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
@@ -67,13 +66,13 @@ import {
   pay,
   revisionOf,
   seatWithNoAllergies as seat,
+  setOpenedAt,
   setupPartyVenue,
   split,
   type PartyVenue,
 } from "./testing/party-venue.js";
 import { serveLine } from "./testing/serve-line.js";
 import { createTable } from "./testing/live-table.js";
-import { departmentOf, setSteps } from "./testing/service-steps.js";
 import { offerProducts, routeProductTo } from "./testing/zone-offers.js";
 import { listTablesWithState } from "./working-order-table-state.js";
 import { listHeldOrders } from "./working-order-held-read.js";
@@ -368,103 +367,6 @@ describe("the floor's attention signals", () => {
     );
     expect((await floorRow(v, table2)).signals).toEqual([]);
   });
-  it("shows a just-seated party's Take order step until dishes are drafted", async () => {
-    const v = await setupPartyVenue(suite.db);
-    const [takeOrder] = await setSteps(v, await departmentOf(v, v.tables.zoneId), [TAKE_ORDER]);
-    const lucy = await person(v, "Lucy");
-    const quiet = await seat(v, await v.table("Mesa 1"));
-    const drafting = await seat(v, await v.table("Mesa 3"));
-    const takeOrderSignal = {
-      kind: "service_step",
-      steps: [{ stepId: takeOrder, name: "Take order", dueAt: await openedAtOf(v, quiet.partyId) }],
-    };
-
-    expect((await floorRow(v, await tableOf(v, quiet.partyId))).signals).toEqual([takeOrderSignal]);
-
-    await inTx(v, (tx) =>
-      saveDraft(tx, quiet.partyId, lucy, {
-        billId: quiet.tabId,
-        draftId: null,
-        revision: 0,
-        lines: [],
-      }),
-    );
-    await inTx(v, (tx) =>
-      saveDraft(tx, drafting.partyId, lucy, {
-        billId: drafting.tabId,
-        draftId: null,
-        revision: 0,
-        lines: [draftLine(v, "Burger")],
-      }),
-    );
-
-    expect((await floorRow(v, await tableOf(v, quiet.partyId))).signals).toEqual([takeOrderSignal]);
-    expect((await floorRow(v, await tableOf(v, drafting.partyId))).signals).toEqual([
-      { kind: "unsent_draft", ownerNames: ["Lucy"] },
-    ]);
-  });
-
-  it("clears the Take order step once the first order is sent", async () => {
-    const v = await setupPartyVenue(suite.db);
-    await setSteps(v, await departmentOf(v, v.tables.zoneId), [TAKE_ORDER]);
-    const tableId = await v.table("Mesa 1");
-    const { partyId } = await seat(v, tableId);
-    await orderForParty(v, partyId, ["Water"]);
-
-    expect((await floorRow(v, tableId)).signals).toEqual([]);
-  });
-
-  it("puts a due step first among a table's signals", async () => {
-    const v = await setupPartyVenue(suite.db);
-    const bar = await withBar(v);
-    const [takeOrder, bread] = await setSteps(v, await departmentOf(v, v.tables.zoneId), [
-      { ...TAKE_ORDER, key: "order" },
-      { name: "Bread?", start: "after_step", afterStepKey: "order", courseId: null, minutes: 0 },
-    ]);
-    const table2 = await v.table("Mesa 2");
-    const { partyId } = await seat(v, table2);
-    const { tabId } = await orderForParty(v, partyId, ["Caña"]);
-    await makeReady(v, tabId, "Caña");
-    const doneAt = new Date().toISOString();
-    await inTx(v, (tx) =>
-      recordStepCompletions(tx, [{ partyId, stepId: takeOrder!, doneAt, doneBy: OPERATOR }]),
-    );
-
-    expect((await floorRow(v, table2)).signals).toEqual([
-      { kind: "service_step", steps: [{ stepId: bread, name: "Bread?", dueAt: doneAt }] },
-      {
-        kind: "ready",
-        byStation: [
-          {
-            stationId: bar,
-            stationName: "Barra",
-            count: 1,
-            collection: expect.any(Object),
-            oldestReadyAt: await readyAtOf(v, tabId, "Caña"),
-            readyWarningAfterMinutes: 3,
-          },
-        ],
-      },
-    ]);
-  });
-
-  it("a step stops showing when the party leaves", async () => {
-    const v = await setupPartyVenue(suite.db);
-    await setSteps(v, await departmentOf(v, v.tables.zoneId), [TAKE_ORDER]);
-    const table2 = await v.table("Mesa 2");
-    const { partyId } = await seat(v, table2);
-    expect((await floorRow(v, table2)).signals.map((signal) => signal.kind)).toEqual([
-      "service_step",
-    ]);
-
-    const finish = { partyId, ...(await commandFor(v, partyId)) };
-    await inTx(v, (tx) => finishTable(tx, finish));
-    const row = await floorRow(v, table2);
-
-    expect(row.party).toBeNull();
-    expect(row.signals).not.toContainEqual(expect.objectContaining({ kind: "service_step" }));
-  });
-
   it("shows Mesa 2's ready drinks, its due held group and its bill request together; paying clears only the request, serving clears the drinks", async () => {
     const v = await setupPartyVenue(suite.db);
     const bar = await withBar(v);
@@ -1060,10 +962,6 @@ describe("the floor's attention signals", () => {
         }),
       );
     };
-    await setSteps(v, await departmentOf(v, v.tables.zoneId), [
-      TAKE_ORDER,
-      { name: "Water?", start: "seated", courseId: null, minutes: 5 },
-    ]);
     await seatBusyTable("Mesa 1");
     const statements = async () => {
       const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
@@ -1489,12 +1387,7 @@ describe("Take the order", () => {
     const table = await v.table("Mesa 1");
     const { partyId, tabId } = await seat(v, table);
     const lucy = await person(v, "Lucy");
-    await inTx(v, (tx) =>
-      tx
-        .update(parties)
-        .set({ openedAt: "2026-11-28T20:00:00.000Z" })
-        .where(eq(parties.id, partyId)),
-    );
+    await setOpenedAt(v, partyId, "2026-11-28T20:00:00.000Z");
     const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-28T20:04:59.999Z"));
     const warning = { kind: "no_order_yet", dueAt: "2026-11-28T20:05:00.000Z" };
     try {
@@ -1617,12 +1510,7 @@ describe("Take the order", () => {
     const second = await v.table("Mesa 3");
     const into = await seat(v, first);
     const from = await seat(v, second);
-    await inTx(v, (tx) =>
-      tx
-        .update(parties)
-        .set({ openedAt: "2026-11-28T20:00:00.000Z" })
-        .where(eq(parties.id, into.partyId)),
-    );
+    await setOpenedAt(v, into.partyId, "2026-11-28T20:00:00.000Z");
     const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-28T20:08:00.000Z"));
     const warning = { kind: "no_order_yet", dueAt: "2026-11-28T20:05:00.000Z" };
     try {
@@ -1838,23 +1726,11 @@ describe("Check the table", () => {
   });
 });
 
-const TAKE_ORDER = { name: "Take order", start: "seated", courseId: null, minutes: 0 } as const;
-
 async function openedAtOf(v: PartyVenue, partyId: string): Promise<string> {
   const [row] = await inTx(v, (tx) =>
     tx.select({ at: parties.openedAt }).from(parties).where(eq(parties.id, partyId)),
   );
   return row!.at;
-}
-
-async function tableOf(v: PartyVenue, partyId: string): Promise<string> {
-  const [row] = await inTx(v, (tx) =>
-    tx
-      .select({ tableId: partyTables.tableId })
-      .from(partyTables)
-      .where(and(eq(partyTables.partyId, partyId), isNull(partyTables.leftAt))),
-  );
-  return row!.tableId;
 }
 
 async function tableNeedsClearingSince(v: PartyVenue, tableId: string): Promise<string | null> {

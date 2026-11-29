@@ -23,7 +23,6 @@ import { setCourseWarningMinutes } from "./testing/release-reminder.js";
 import { setupSplitExtrasVenue, useSplitExtrasDb } from "./testing/split-extras-venue.js";
 import { readHeldCounts, readReleaseReminders } from "./order-group-reads.js";
 import { startGroup } from "./order-group-records.js";
-import { readStepFacts } from "./service-step-signals.js";
 import { listStationQueues, stationHasWork } from "./working-order-station-queue.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -191,20 +190,12 @@ describe("current service reads with collected history", () => {
       const read = async () => ({
         held: await readHeldCounts(tx, [venue.party.partyId]),
         reminders: await readReleaseReminders(tx, [venue.party.partyId]),
-        steps: await readStepFacts(tx, [
-          {
-            partyId: venue.party.partyId,
-            tableIds: [venue.party.tableId],
-            openedAt: "2026-01-01T12:00:00.000Z",
-          },
-        ]),
       });
       const before = await read();
       expect(before.held).toEqual(new Map([[venue.party.partyId, 1]]));
       expect(before.reminders).toEqual(
         new Map([[venue.party.partyId, { groupId: heldId, dueAt: null }]]),
       );
-      expect(before.steps.has(venue.party.tableId)).toBe(true);
       await history(tx, venue.party.tabId);
       const after = await capture(read);
       expect(after.result).toEqual(before);
@@ -213,7 +204,7 @@ describe("current service reads with collected history", () => {
           plan.sql.includes('from "working_order_lines"') &&
           plan.sql.includes('"parent_line_id" is null'),
       );
-      expect(dishes).toHaveLength(3);
+      expect(dishes).toHaveLength(2);
       for (const plan of dishes) {
         expect.soft(plan.details.join("\n")).not.toContain("working_order_lines_parent_idx");
         expect(plan.details.join("\n")).not.toMatch(/SCAN working_order_lines/);

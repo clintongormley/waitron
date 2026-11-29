@@ -15,6 +15,7 @@ import {
 import {
   billPayments,
   diningTables,
+  floorZones,
   parties,
   partyTables,
   persons,
@@ -408,6 +409,22 @@ export async function revisionOf(v: HasDb, partyId: string): Promise<number> {
     tx.select({ revision: parties.revision }).from(parties).where(eq(parties.id, partyId)),
   );
   return row!.revision;
+}
+
+export async function departmentOf(v: HasDb, zoneId: string): Promise<string> {
+  const [row] = await withTransaction(v.db, (tx) =>
+    tx
+      .select({ departmentId: floorZones.departmentId })
+      .from(floorZones)
+      .where(eq(floorZones.id, zoneId)),
+  );
+  return row!.departmentId;
+}
+
+export async function setOpenedAt(v: HasDb, partyId: string, iso: string): Promise<void> {
+  await withTransaction(v.db, (tx) =>
+    tx.update(parties).set({ openedAt: iso }).where(eq(parties.id, partyId)),
+  );
 }
 
 export async function partyRow(v: HasDb, partyId: string): Promise<typeof parties.$inferSelect> {

@@ -4,22 +4,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { kitchenCourses, products, workingOrderLines } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { addStarterServiceSteps } from "@waitron/venue-service";
 import { createCourse, readCourseFireNowZones, setProductCourse } from "./kitchen.js";
 import { readReleaseReminders } from "./order-group-reads.js";
-import { readTableSteps } from "./service-step-signals.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import {
   inTx,
   OPERATOR,
-  partyRow,
   seatWithNoAllergies as seat,
   setupPartyVenue,
   type PartyVenue,
 } from "./testing/party-venue.js";
 import { setCourseWarningMinutes } from "./testing/release-reminder.js";
 import { serveLine } from "./testing/serve-line.js";
-import { departmentOf } from "./testing/service-steps.js";
 import "./errors.js";
 
 const suite = useVenueDb({
@@ -42,7 +38,6 @@ afterEach(() => {
 
 async function fireNowVenue() {
   const v = await setupPartyVenue(suite.db);
-  const department = await departmentOf(v, v.tables.zoneId);
   return inTx(v, async (tx) => {
     const existing = await tx
       .select({
@@ -68,7 +63,6 @@ async function fireNowVenue() {
     await setProductCourse(tx, v.productId("Burger"), mains.id);
     return {
       v,
-      department,
       mains: mains.id,
       mainsName: mains.name,
       drinks: drinks.id,
@@ -144,14 +138,6 @@ async function sendAsTheTillPlaces(v: PartyVenue, label: string, names: string[]
     })),
   );
   return { ...sent, places };
-}
-
-function sendFiredRegardlessOfCourse(v: PartyVenue, label: string, names: string[]) {
-  return sendGroups(
-    v,
-    label,
-    names.map((name) => ({ name, release: "fire" })),
-  );
 }
 
 async function linesOf(v: PartyVenue, billId: string) {
@@ -235,17 +221,8 @@ describe("a dish whose course is Fire now", () => {
     });
   });
 
-  it("adds no starter service step", async () => {
-    const { v, department, drinks, bread } = await fireNowVenue();
-    await inTx(v, (tx) => addStarterServiceSteps(tx, department, "en"));
-    const stepsOf = async ({ partyId, tableId }: { partyId: string; tableId: string }) => {
-      const { openedAt } = await partyRow(v, partyId);
-      const steps = await inTx(v, (tx) =>
-        readTableSteps(tx, [{ partyId, openedAt, tableIds: [tableId] }], SERVED + 60 * MINUTE),
-      );
-      return steps.get(tableId)!.live.map(({ name, dueAt }) => ({ name, dueAt }));
-    };
-
+  it("fires and serves drinks and bread together whether or not the products name courses", async () => {
+    const { v, drinks, bread } = await fireNowVenue();
     const bothFired = [{ kind: "fire" }, { kind: "fire" }];
     const bothServed = ["Red wine bottle", "Water"].map((name) => ({
       name,
@@ -269,12 +246,5 @@ describe("a dish whose course is Fire now", () => {
     expect((await lineOf(v, without.tabId, "Water")).courseId).toBeNull();
     await serveAll(v, without.tabId, ["Red wine bottle", "Water"]);
     expect(await servingsOf(v, without.tabId)).toEqual(bothServed);
-
-    const mains = await sendFiredRegardlessOfCourse(v, "Table 3", ["Burger"]);
-    await serveAll(v, mains.tabId, ["Burger"]);
-
-    expect(await stepsOf(withCourses)).toEqual([]);
-    expect(await stepsOf(without)).toEqual([]);
-    expect(await stepsOf(mains)).toEqual([{ name: "Dessert?", dueAt: SERVED + 5 * MINUTE }]);
   });
 });
