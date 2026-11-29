@@ -161,6 +161,10 @@ prices, each part at its dish's takeaway rate, and a set menu is no longer refus
 
 ### The dashboard
 
+_2026-11-29: a takeaway rate edit in the product editor takes effect from the venue's day it is
+made, on the box's clock, and is refused while the box waits for its time
+([VAT rates piece C](../plans/2026-11-28-vat-rates-c.md), D1 and D14, PR C1)._
+
 - **Product editor:** one field, "VAT when taken away", a list of percentages. It is shown only
   where the venue's area has `takeawayVat`. Beside it: "Eaten here: 10% (all food and drink)",
   read from the dine-in rate, so nobody looks for an eat-in field. The eat-in field goes.
