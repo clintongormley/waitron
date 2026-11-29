@@ -178,8 +178,8 @@ state, each load of the decoder file the page recorded and each request the refu
 caught, with how its refusal ended. On the next sighting keep the job log and read that message
 before retrying.
 
-**The popover startup test's refused-download case has failed twice on CI the same way (2026-11-24
-and 2026-11-29).** `packages/ui/src/popover-startup.test.ts`, "missing support waits for the
+**The popover startup test's refused-download case has failed three times on CI the same way
+(2026-11-24 and twice on 2026-11-29).** `packages/ui/src/popover-startup.test.ts`, "missing support waits for the
 import; a failed chunk reports then mounts once", saw the popover fallback library load instead of
 being refused (`expected [ 'mounted' ] to deeply equal [ Any<TypeError>, 'mounted' ]`). The first
 sighting was CI run 45323660109; #4205 then changed the refusal's address pattern, a cause it
@@ -193,6 +193,12 @@ job log is kept at `~/waitron-campaign-o/ci-logs/pr4633-job141174316960-test-ui.
 does not show which address the page requested. Since #4633 the failure message names each load
 of the library the page recorded and each request the refusal caught, as #4523 did for the
 scanner; on the next sighting keep the job log and read that message before retrying.
+The third, PR #4656's `test-ui` job `141495505686` (run 46310404060, head `917f20a144`, a branch
+touching none of those files), printed that message: the page loaded the pre-bundled library once,
+from `/node_modules/.vite/vitest/<hash>/deps/@oddbird_popover-polyfill.js`, an address the refusal
+pattern `/@oddbird[/_]popover-polyfill/` matches, answered 200 over the network, while the refusal
+caught no request at all (`refused=[]`). So the request reached the network without passing the
+refusal; it passed on one rerun. Log: `~/waitron-campaign-o/ci-logs/pr4656-job141495505686-test-ui.log`.
 
 ## Server shard 2 stalled once on a hosted runner (PR #2664, 2026-11-09)
 
