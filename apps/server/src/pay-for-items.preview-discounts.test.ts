@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { readPendingDiscounts, type NewPendingDiscount } from "@waitron/adjustments";
 import { workingOrderLines, workingOrders } from "@waitron/db";
 import { SimulatorPaymentProvider } from "@waitron/payments";
@@ -41,7 +41,6 @@ let spec: SpecVenue;
 let venue: PartyVenue;
 let ordinary: Record<SpecDish, string>;
 let complaint: string;
-let lunch: SpecLunch | undefined;
 
 useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -537,10 +536,14 @@ describe("Pay for items' preview for a card reader refuses as the reader's payme
 
 // Last: publishing the Lunch menu groups a Soup and a Hake as a Lunch on every later bill.
 describe("Pay for items' preview moves a share of a bill as the regrouping moves it", () => {
+  let lunch: SpecLunch;
+  beforeAll(async () => {
+    lunch = await addSpecLunch(spec);
+  });
+
   /** A bill holding Water and a Lunch moved onto it from a bill holding `percentBp` off, and so
    * its share of that; and the Lunch's dishes' lines. */
   async function lunchMovedOnto(percentBp: number) {
-    lunch ??= await addSpecLunch(spec);
     const source = await lunchBill(spec, lunch);
     await hold({ workingOrderId: source.tabId, percentBp });
     const bill: Bill = {
@@ -621,9 +624,23 @@ describe("Pay for items' preview moves a share of a bill as the regrouping moves
     const shown = await refusalOf(preview(bill, picks));
     const paid = await refusalOf(pay(bill, picks, "14.00"));
 
+    const menu = await specLineId(spec, bill.tabId, "Lunch menu");
+    expect(share).toMatchObject({ lineId: menu, action: "discount_amount", amount: 560 });
     expect(shown).toEqual({
       code: "adjustment.no_longer_applies",
-      params: { workingOrderId: bill.tabId, discounts: [{ discountId: share!.id, ...notHolding }] },
+      params: {
+        workingOrderId: bill.tabId,
+        discounts: [
+          {
+            discountId: share!.id,
+            why: "cut_down",
+            on: { kind: "dish", targetName: "Lunch menu" },
+            action: "discount_amount",
+            percentBp: null,
+            amount: "5.60",
+          },
+        ],
+      },
     });
     expect(paid).toMatchObject({
       code: "adjustment.no_longer_applies",

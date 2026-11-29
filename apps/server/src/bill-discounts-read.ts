@@ -25,9 +25,11 @@ export interface HeldBill {
   input: BillDiscountInput;
   held: Map<string, PendingDiscount>;
   names: Map<string, { name: string; variantName: string | null }>;
-  /** The held row a row of `held` that no row of the bill holds stands for, by id: a share a
-   * preview re-homes onto a line of its own. */
+  /** By the id of a row of `held` that no stored row has, the id of the stored row it stands for:
+   * a share a preview moves onto a line of its own. */
   heldAs?: ReadonlyMap<string, string>;
+  /** The bill as stored, whose rows `heldAs` names. */
+  stored?: HeldBill;
 }
 
 export function targetOf(row: PendingDiscount): PendingBillDiscount["target"] {

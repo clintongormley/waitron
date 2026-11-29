@@ -676,20 +676,45 @@ describe("A1515 pay for items on the card reader", () => {
     },
   );
 
-  it("the preview refuses a reader entry on cash, as the payment does", async () => {
+  it("on a source the move would leave holding more than it keeps, an open correction of its advance stops the reader but not cash, in the preview as in the payment", async () => {
     const sourceId = await coffeeAndTarta();
-    const { picks } = await tartaByReaderBody(venue, sourceId);
+    const advanceId = await advanceOn(sourceId);
+    await contribute(sourceId, "5.00");
+    await openCorrectionOf(advanceId);
+    const { picks, entry, ...handed } = await tartaByReaderBody(venue, sourceId);
+    const reader = { method: "card", entry };
+    const cash = { method: "cash", tendered: "18.00" };
+    const preview = (pay: object) =>
+      send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${sourceId}/item-payments/preview`,
+        { picks, ...pay },
+      );
 
-    const previewed = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/working-orders/${sourceId}/item-payments/preview`,
-      { picks, method: "cash", tendered: "18.00", entry: "reader" },
-    );
-
-    expect(previewed.status, JSON.stringify(previewed.json)).toBe(400);
-    expect(previewed.json).toMatchObject({ params: { field: "entry" } });
+    const previewed = await preview(reader);
+    expect(previewed).toMatchObject({
+      status: 409,
+      json: {
+        code: "advance.correction_open",
+        params: { workingOrderId: sourceId, saleId: advanceId },
+      },
+    });
+    expect(await sendItemsPayment(sourceId, { ...handed, picks, ...reader })).toEqual(previewed);
+    expect(await preview(cash)).toEqual({
+      status: 200,
+      json: { total: "18.00", applied: "18.00", tip: "0.00", change: "0.00" },
+    });
+    const paid = await sendItemsPayment(sourceId, {
+      ...handed,
+      submissionId: randomUUID(),
+      picks,
+      ...cash,
+    });
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(paid.json).toMatchObject({ payment: { outcome: "received" } });
+    expect((await balance(sourceId)).json).toMatchObject({ overpaid: "5.00" });
   });
 
   it("an open correction on an advance of a source the move leaves owing does not stop the card", async () => {

@@ -740,13 +740,13 @@ export function workOutBillDiscounts(
 export type HeldLineDiscount = Omit<PendingBillDiscount, "target"> & { lineId: string | null };
 
 /** `row` as a discount on line `lineId` holding `amount`, under `id`. */
-export const asLineDiscount = (
+export function asLineDiscount(
   row: HeldLineDiscount,
   lineId: string,
   amount: number | null,
   id = row.id,
-) =>
-  ({
+): PendingBillDiscount {
+  return {
     id,
     target: { kind: "line", lineId },
     action: row.action,
@@ -754,7 +754,8 @@ export const asLineDiscount = (
     amount,
     origin: row.origin,
     position: row.position,
-  }) satisfies PendingBillDiscount;
+  };
+}
 
 /**
  * What each of `held`, the discounts on the lines `partsOf` splits, holds on its line and on each

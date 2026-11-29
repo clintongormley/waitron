@@ -34,11 +34,11 @@ export interface BillAfterMove {
 
 const HOLDS_NONE: BillDiscounts = { bill: undefined, worked: { discounts: [], takes: 0 } };
 
-/** `moved` holding `rows`, as the bill would store them, `names` its lines' names by id. */
+/** `moved` holding `rows`, as the bill would store them, moved from bill `stored`. */
 function holding(
   moved: MovedBill,
   rows: readonly PendingDiscount[],
-  names: HeldBill["names"],
+  stored: HeldBill,
   heldAs: ReadonlyMap<string, string>,
 ): BillAfterMove {
   if (rows.length === 0) return { cents: charges(moved.lines), discounts: HOLDS_NONE };
@@ -56,8 +56,9 @@ function holding(
       })),
     },
     held: new Map(rows.map((row) => [row.id, row])),
-    names: new Map([...names, ...moved.added]),
+    names: new Map([...stored.names, ...moved.added]),
     heldAs,
+    stored,
   };
   const worked = workOutHeldBill(bill);
   return { cents: charges(moved.lines) - worked.takes, discounts: { bill, worked } };
@@ -159,7 +160,8 @@ function asShare(row: PendingDiscount, id: string): PendingDiscount {
  * one whose row stays stays on it; and each whole-bill discount is shared as
  * `shareMovedDiscounts` shares it into a new bill ({@link sharesIntoNewBill}). What the move
  * copies or shares onto the new bill keeps the id of the held row it comes from, so a refusal
- * names `billId`'s own discounts, a share the grouping splits between homes by the row it was.
+ * names `billId`'s own discounts; on either bill, a share the grouping splits between homes is
+ * named by the row it was (`heldAs`).
  */
 export async function owedAfterPayingFor(
   tx: Transaction,
@@ -233,7 +235,7 @@ export async function owedAfterPayingFor(
     amount: cents ?? row.amount,
   }));
   return {
-    own: holding(own, [...onOwn, ...copies], held.names, heldAs),
+    own: holding(own, [...onOwn, ...copies], held, heldAs),
     left: () => {
       if (left !== undefined) return left;
       const lines = leftBill();
@@ -242,12 +244,7 @@ export async function owedAfterPayingFor(
         const amount = cents === null ? row.amount : row.amount! - cents;
         return amount === 0 ? [] : [{ ...row, amount }];
       });
-      return (left = holding(
-        lines,
-        [...rehomed(stays, lines, heldAs), ...kept],
-        held.names,
-        heldAs,
-      ));
+      return (left = holding(lines, [...rehomed(stays, lines, heldAs), ...kept], held, heldAs));
     },
   };
 }

@@ -219,14 +219,14 @@ function pickedThousandths(quantity: string): number | null {
 
 /**
  * What the chosen items come to on a bill of their own, its set menus worked out, after the
- * discounts the move would leave on it ({@link owedAfterPayingFor}). Refused, before a hand-keyed
- * card is charged on its own machine, as the payment would refuse it: `bill.below_advances` when
- * what the bill would keep, after its own discounts, is below what it has taken; when the bill's
- * money would pay off what it keeps, as issuing it refuses ({@link refuseIssuingAsIf}), or, paid
- * by a card `reader`, whose payment holds the bill's invoice, as that payment refuses it
- * ({@link refuseCoveredWhileInvoiceRefused}); and `adjustment.no_longer_applies` when a discount
- * the new bill would hold would not hold, naming `fromBillId` and its held discounts (the payment
- * names the new bill).
+ * discounts the move would leave on it ({@link owedAfterPayingFor}). Refused as the payment would
+ * refuse it, before a hand-keyed card is charged on its own machine or a reader is asked:
+ * `bill.below_advances` when what the bill would keep, after its own discounts, is below what it
+ * has taken; when the bill's money would pay off what it keeps, as issuing it refuses
+ * ({@link refuseIssuingAsIf}), or, paid by a card `reader`, whose payment holds the bill's
+ * invoice, as that payment refuses it ({@link refuseCoveredWhileInvoiceRefused}); and
+ * `adjustment.no_longer_applies` when a discount the new bill would hold would not hold, naming
+ * `fromBillId` and its held discounts (the payment names the new bill).
  */
 export async function priceItemPicks(
   tx: Transaction,
@@ -237,7 +237,7 @@ export async function priceItemPicks(
   const { taken, ending } = await readPicks(tx, fromBillId, picks);
   const { own, left } = await owedAfterPayingFor(tx, fromBillId, taken, ending);
   await refuseBelowAdvances(tx, fromBillId, async () => centsToDecimal(left().cents));
-  // A printed bill is issued as the bill reopened from it, with no invoice.
+  // A printed bill is paid as the bill reopened from it, with no invoice.
   const leftFigures = async (advances: BillAdvances) => {
     const { cents, discounts } = left();
     return { ...unissuedFigures(fromBillId, advances, centsToDecimal(cents)), discounts };

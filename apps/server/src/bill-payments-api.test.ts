@@ -6126,6 +6126,16 @@ describe("A1515 pay for items over HTTP", () => {
         json,
       });
     }
+    for (const body of [
+      { picks: [picked], method: "cash", tendered: "20.00", entry: "reader" },
+      { picks: [picked], method: "card", entry: "manual" },
+      { picks: [picked], method: "card", entry: null },
+    ]) {
+      expect(await request("POST", path, body)).toEqual({
+        status: 400,
+        json: { code: "management.request_invalid", params: { field: "entry" } },
+      });
+    }
     const unknown = randomUUID();
     expect(
       await request("POST", `/api/working-orders/${unknown}/item-payments/preview`, {
