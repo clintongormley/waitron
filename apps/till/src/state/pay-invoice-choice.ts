@@ -8,6 +8,7 @@ import type { PartyBill } from "../api/floor-api.js";
 import type { InvoiceRecipientDetail } from "../widgets/invoice-details-screen.js";
 import type { PayInvoice, PayInvoiceDelivery } from "../widgets/pay-invoice-line.js";
 import type { storedInvoiceOf } from "./bill-state.js";
+import { heldInvoiceOf, type HeldInvoice } from "./held-invoice.js";
 import type { PayingOrder } from "./table-pay-quote.js";
 
 /** A full invoice as Pay's line reads it: the customer's name and how it is sent. */
@@ -91,14 +92,24 @@ export function payInvoiceChoiceFor(
       ? open.counterPayPanel === true && id === facts.counterOrderId
       : facts.partyOpen);
   if (!offered) return { offered, invoice: null };
-  const chosen = facts.chosen?.orderId === id ? facts.chosen.invoice : undefined;
-  const stored = bill ?? (facts.stored?.orderId === id ? facts.stored : undefined);
-  const saved = chosen
-    ? { legalName: chosen.recipient.legalName, delivery: chosen.delivery }
-    : stored?.invoiceType === "F1" && stored.recipient
-      ? { legalName: stored.recipient.legalName, delivery: stored.invoiceDelivery }
-      : null;
+  const held = payHeldInvoice(open, facts);
+  const saved = held && { legalName: held.recipient.legalName, delivery: held.delivery };
   return { offered, invoice: payInvoiceOf(saved, facts.equipment, open.balance, facts.limit) };
+}
+
+/** The choice this till holds for the bill Pay is open on, which Pay draws and its payment names,
+ * also where Pay hides the line. */
+export function payHeldInvoice(
+  open: PayingOrder,
+  facts: Pick<PayInvoiceFacts, "bills" | "chosen" | "stored">,
+): HeldInvoice | null {
+  const id = open.billId;
+  const bill =
+    open.surface === "table" ? facts.bills.find((row) => row.workingOrderId === id) : undefined;
+  const chosen = facts.chosen?.orderId === id ? facts.chosen.invoice : undefined;
+  const stored =
+    bill ?? open.found?.invoice ?? (facts.stored?.orderId === id ? facts.stored : undefined);
+  return heldInvoiceOf(chosen, stored);
 }
 
 export function saveReceiptInstead(

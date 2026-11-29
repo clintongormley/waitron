@@ -22,6 +22,8 @@ export const billRow = (patch: Partial<BillRow> = {}): BillRow => ({
   departedAt: null,
   orderStatus: "open",
   collectionStatus: null,
+  invoiceType: "F2",
+  recipient: null,
   ...patch,
 });
 export const transactionRow = (patch: Partial<TransactionRow> = {}): TransactionRow => ({

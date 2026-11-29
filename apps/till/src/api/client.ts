@@ -13,6 +13,7 @@ import type {
   BillPaymentResult,
   BillBalance,
   TillSaleResult,
+  ShownInvoice,
   Tender,
   PayOutcome,
 } from "./payments-api.js";
@@ -262,6 +263,7 @@ export class TillApi extends FindBillApi {
     guestCount: number | null | undefined,
     expectedEdit: BillEditExpected | null,
     dining: Dining,
+    shownInvoice: ShownInvoice,
     lateSend?: LateSend,
     edit?: CounterPaymentEdit,
     closedZoneId?: string,
@@ -287,6 +289,7 @@ export class TillApi extends FindBillApi {
         dining,
         receiptLanguage,
         guestCount,
+        shownInvoice,
       },
       basket,
     );
@@ -294,7 +297,7 @@ export class TillApi extends FindBillApi {
 
   async closeZeroBillOnReader(
     id: string,
-    bill: Pick<WholeBillTender, "expectedEdit" | "dining" | "guestCount">,
+    bill: Pick<WholeBillTender, "expectedEdit" | "dining" | "guestCount" | "shownInvoice">,
   ): Promise<TillSaleResult> {
     const result = await this.#payWholeBill(
       id,
@@ -316,6 +319,7 @@ export class TillApi extends FindBillApi {
       lines: SaleLine[];
       /** The way the screen showed the order; refused `working_order.out_of_date` when it differs. */
       dining: Dining;
+      shownInvoice: ShownInvoice;
       invoiceType?: "F1" | "F2";
       recipient?: {
         taxId: string;
@@ -451,11 +455,13 @@ export class TillApi extends FindBillApi {
     receiptLanguage: string | undefined,
     guestCount: number | null | undefined,
     expectedEdit: BillEditExpected | null,
+    shownInvoice: ShownInvoice,
   ): Promise<TillSaleResult> {
     return this.#collectWholeBill(id, "placed", tender, {
       expectedEdit,
       receiptLanguage,
       guestCount,
+      shownInvoice,
     });
   }
 
@@ -463,7 +469,10 @@ export class TillApi extends FindBillApi {
     id: string,
     status: "open" | "placed",
     tender: Tender,
-    bill: Pick<WholeBillTender, "expectedEdit" | "receiptLanguage" | "guestCount" | "dining">,
+    bill: Pick<
+      WholeBillTender,
+      "expectedEdit" | "receiptLanguage" | "guestCount" | "dining" | "shownInvoice"
+    >,
     basket?: CounterPaymentBasket,
   ): Promise<TillSaleResult> {
     const { amount, ...details } = tender;
@@ -512,6 +521,7 @@ export class TillApi extends FindBillApi {
       tender.simulationOutcome,
       tender.dining,
       tender.receiptLanguage,
+      tender.shownInvoice,
       basket === undefined ? null : basketFields,
     ]);
     const pending = this.#unansweredWholeBills.get(id);

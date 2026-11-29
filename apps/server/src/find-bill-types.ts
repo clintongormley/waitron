@@ -49,6 +49,14 @@ export interface BillRow {
   departedAt: string | null;
   orderStatus: "open" | "placed" | "settled" | "abandoned";
   collectionStatus: "waiting_for_payment" | "left_without_paying" | null;
+  invoiceType: "F1" | "F2";
+  /** A full invoice's customer; null for a receipt. */
+  recipient: {
+    taxId: string;
+    legalName: string;
+    identifierType?: string;
+    identifierCountryCode?: string;
+  } | null;
 }
 
 export interface TransactionRow {

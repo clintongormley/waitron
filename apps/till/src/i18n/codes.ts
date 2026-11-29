@@ -453,6 +453,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "This bill's invoice type can no longer change: its receipt has been issued, or it is set to a full invoice and has already taken a payment.",
     es: "El tipo de factura de esta cuenta ya no se puede cambiar: ya se emitió su ticket, o tiene factura completa y ya se ha cobrado un pago.",
   },
+  "invoice.choice_changed": {
+    en: "This bill's invoice type has changed, so nothing was taken or printed. Check its invoice type and try again.",
+    es: "El tipo de factura de esta cuenta ha cambiado, así que no se ha cobrado ni impreso nada. Revisa su tipo de factura y vuelve a intentarlo.",
+  },
   "invoice_correction.not_settled": {
     en: "This bill is not fully paid yet, so dishes or goodwill cannot be refunded from its receipt.",
     es: "Esta cuenta aún no está pagada del todo, así que no se puede devolver desde su ticket dinero de platos o por cortesía.",

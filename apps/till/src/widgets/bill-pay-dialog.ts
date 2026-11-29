@@ -1229,7 +1229,7 @@ export class TillBillPayDialog extends LitElement {
                     },
                   )
             }
-            ${sharePay ? nothing : renderPayInvoiceLine(this.invoiceChoiceOffered, this.busy || this.invoiceReread !== null, this.invoice)}
+            ${sharePay ? nothing : this.#invoiceLine()}
             ${this.#wayFields(errors)}
             ${receipt === null ? nothing : this.#itemsReceiptWarning(receipt)}
             ${ownReceipt ? this.#ownReceiptChoice() : nothing}
@@ -2285,6 +2285,18 @@ export class TillBillPayDialog extends LitElement {
       error: error ?? "",
       onChange: (event) => this.#onGuestsChange(event),
     });
+  }
+
+  /** Pay for items puts the items on a bill of their own, which always gets a receipt. */
+  #invoiceLine() {
+    if (this.chosenWay !== "items")
+      return renderPayInvoiceLine(
+        this.invoiceChoiceOffered,
+        this.busy || this.invoiceReread !== null,
+        this.invoice,
+      );
+    if (!this.invoiceChoiceOffered) return nothing;
+    return html`<p data-pay-items-receipt>${t("bill_pay.items_own_receipt")}</p>`;
   }
 
   #itemsReceiptWarning(preview: AllocationPreview): TemplateResult | typeof nothing {

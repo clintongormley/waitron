@@ -83,6 +83,14 @@ describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
     expect(choice(el)!.hidden).toBe(true);
   });
 
+  it("says the items get a receipt of their own in place of the invoice line when paying for items", async () => {
+    const el = await mount({ ...surface, invoiceChoiceOffered: true, invoice: office, way: "items" });
+    expect(choice(el)).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-pay-items-receipt]")?.textContent?.trim()).toBe(
+      "These items get a receipt of their own.",
+    );
+  });
+
   it("draws neither with full invoices off", async () => {
     const el = await mount({ ...surface, invoice: office });
     expect(choice(el)).toBeNull();

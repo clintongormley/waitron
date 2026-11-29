@@ -135,6 +135,7 @@ export function saleRefusalOf(
       return tender.manualCard ? "tender.tip_not_recorded" : undefined;
     case "sale.full_invoice_unavailable":
     case "fiscal.fingerprint_mismatch":
+    case "invoice.choice_changed":
       return { code: refusal.code };
     case "handover.stepping_down":
     case "fiscal.chain_handed_over":

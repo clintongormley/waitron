@@ -172,6 +172,39 @@ describe("Find Bills SQL paging", () => {
     expect(await inTx(venue, (tx) => readFindBill(tx, id))).toMatchObject({ itemCount: 0 });
   });
 
+  it("gives a bill's invoice type and full-invoice customer, as a payment from Find bill names them", async () => {
+    const id = await named("Invoiced");
+    expect(await inTx(venue, (tx) => readFindBill(tx, id))).toMatchObject({
+      invoiceType: "F2",
+      recipient: null,
+    });
+    await inTx(venue, (tx) =>
+      tx
+        .update(workingOrders)
+        .set({
+          invoiceType: "F1",
+          recipientTaxId: "X1234567L",
+          recipientLegalName: "Example Trading SL",
+          recipientAddress: "2 Main Street, 28013 Madrid, Madrid",
+          recipientCountryCode: "ES",
+          recipientIdentifierType: "passport",
+          recipientIdentifierCountryCode: "FR",
+        })
+        .where(eq(workingOrders.id, id)),
+    );
+    const customer = {
+      taxId: "X1234567L",
+      legalName: "Example Trading SL",
+      identifierType: "passport",
+      identifierCountryCode: "FR",
+    };
+    expect(await inTx(venue, (tx) => readFindBill(tx, id))).toMatchObject({
+      invoiceType: "F1",
+      recipient: customer,
+    });
+    expect((await list({ q: "Invoiced" })).rows).toMatchObject([{ recipient: customer }]);
+  });
+
   it.each([
     [false, 150000, 0, 1],
     [true, 3000, 0, 3],

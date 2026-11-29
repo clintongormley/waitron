@@ -19,6 +19,8 @@ import {
   resetBillPayDrafts,
   roleOf,
   shell,
+  showBillFooter,
+  stubApi,
   takeBillPaymentFromDialog,
   tableOrder,
   takenOf,
@@ -41,7 +43,8 @@ import {
 } from "../test/invoice-choice-requests-app.js";
 import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
 import { billOptions, billRow, listPage } from "../test/find-bill-fixtures.js";
-import { cleanupWidgets } from "./widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { refusalText } from "./widgets/pay-refusal.js";
 import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import { setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -106,6 +109,9 @@ function lineText(el: TillApp): string {
   return delivery === "" ? whole : `${whole.slice(0, -delivery.length).trim()} / ${delivery}`;
 }
 
+/** The invoice a payment's request names as the one Pay showed. */
+const shownIn = (call: readonly unknown[]) => (call[1] as { shownInvoice?: unknown }).shownInvoice;
+
 function focusedOn(host: Element): boolean {
   for (let at = document.activeElement; at !== null; at = at.shadowRoot?.activeElement ?? null)
     if (at === host) return true;
@@ -159,6 +165,7 @@ describe("Pay's Full invoice instead on the Counter", () => {
       vi.mocked(api.takeBillPayment).mock.invocationCallOrder[0]!,
     );
     expect(api.setOrderInvoiceChoice).toHaveBeenCalledOnce();
+    expect(shownIn(vi.mocked(api.takeBillPayment).mock.calls[0]!)).toEqual({ taxId: "12345678Z" });
   });
 
   it("keeps a refused save on the screen and Pay on a receipt", async () => {
@@ -249,6 +256,28 @@ describe("Pay's Full invoice instead at a table", () => {
     expect(vi.mocked(api.setOrderInvoiceChoice).mock.invocationCallOrder[0]).toBeLessThan(
       takeBillPayment.mock.invocationCallOrder[0]!,
     );
+    expect(shownIn(takeBillPayment.mock.calls[0]!)).toEqual({ taxId: recipient.taxId });
+  });
+
+  it("names a printed bill's full invoice when it is paid, though Pay draws no invoice line", async () => {
+    const takeBillPayment = vi.fn(async () =>
+      takenOf({ applied: "120.00", tendered: "120.00", change: "0.00" }, { status: "settled" }),
+    );
+    const { el } = await openTablePay({
+      ...options,
+      previewBillPayment: vi.fn().mockResolvedValue(cash("120.00", "0.00")),
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([fullBill({ status: "placed", invoiceNumber: "F-7", receiptAvailable: true })]),
+      takeBillPayment,
+    });
+    await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+    expect(payInvoiceLine(el)).toBeNull();
+    await type(el, "tendered", "120");
+    await press(el, "[data-pay-continue]");
+    await press(el, "[data-pay-confirm]");
+    await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalledOnce());
+    expect(shownIn(takeBillPayment.mock.calls[0]!)).toEqual({ taxId: recipient.taxId });
   });
 
   it("reads a printer the equipment does not list as A4", async () => {
@@ -1373,5 +1402,233 @@ describe("The table screen's own payments on a bill whose invoice choice could n
     await flush(el);
     expect((el as unknown as { departing: unknown }).departing).toBeNull();
     expect(el.shadowRoot!.textContent).toContain(t("sale.invoice_unread"));
+  });
+});
+
+const CHANGED = { code: "invoice.choice_changed", status: 409, workingOrderId: "wo-4" };
+const CHANGED_WORDS = {
+  en: "This bill's invoice type has changed, so nothing was taken or printed. Check its invoice type and try again.",
+  es: "El tipo de factura de esta cuenta ha cambiado, así que no se ha cobrado ni impreso nada. Revisa su tipo de factura y vuelve a intentarlo.",
+} as const;
+
+/** Table 4's bill reads as a full invoice until `refuse` is sent, which another till's Receipt
+ * instead has beaten: the box refuses it, and the bill reads as a receipt from then on. */
+function turnedIntoReceipt(over: Partial<PartyBill> = {}) {
+  let changed = false;
+  return {
+    getPartyBills: vi.fn(async () => [
+      changed ? billOf({ revision: 9, ...over }) : fullBill(over),
+    ]),
+    refuse: vi.fn(async (..._sent: unknown[]): Promise<unknown> => {
+      changed = true;
+      throw CHANGED;
+    }),
+  };
+}
+
+const appError = (el: TillApp) => el.shadowRoot!.querySelector(".error")?.textContent ?? "";
+
+describe.each(["en", "es"] as const)(
+  "A payment or print the box refuses because the bill's invoice type changed elsewhere (%s)",
+  (locale) => {
+    beforeEach(() => setLocale(locale));
+    afterEach(() => setLocale("en"));
+    const words = CHANGED_WORDS[locale];
+    const tillIn = (over: Record<string, unknown> = {}) => ({
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        fullInvoices: true,
+        locale: locale === "es" ? "es-ES" : "en",
+        ...over,
+      }),
+    });
+
+    it("Pay says so and then shows the bill as a receipt", async () => {
+      const bills = turnedIntoReceipt();
+      const { el } = await openTablePay({
+        ...options,
+        ...tillIn(),
+        previewBillPayment: vi.fn().mockResolvedValue(cash("120.00", "0.00")),
+        getPartyBills: bills.getPartyBills,
+        takeBillPayment: bills.refuse,
+      });
+      await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).not.toBeNull());
+      await type(el, "tendered", "120");
+      await press(el, "[data-pay-continue]");
+      await press(el, "[data-pay-confirm]");
+      await vi.waitFor(() => expect(bills.refuse).toHaveBeenCalledOnce());
+      expect(shownIn(bills.refuse.mock.calls[0]!)).toEqual({ taxId: recipient.taxId });
+      await expect.poll(() => payMessage(el)).toBe(words);
+      await vi.waitFor(() => expect(dialog(el)!.invoice).toBeNull());
+    });
+
+    it("the presented bill's sheet says so and reads the bill again", async () => {
+      const bills = turnedIntoReceipt({ status: "placed", receiptAvailable: true });
+      const api = stubApi({
+        ...tillIn(),
+        getPartyBills: bills.getPartyBills,
+        collectOrder: bills.refuse,
+      });
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      const order = await openTable(el);
+      await showBillFooter(order);
+      order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+      await flush(el);
+      const presented = () => el.shadowRoot!.querySelector("till-presented-pay-dialog");
+      emit(presented()!, "presented-pay", { method: "cash", tendered: "120.00", guestCount: 4 });
+      await vi.waitFor(() => expect(bills.refuse).toHaveBeenCalledOnce());
+      expect(bills.refuse.mock.calls[0]![5]).toEqual({ taxId: recipient.taxId });
+      await expect.poll(() => refusalText(presented()!.refusal!)).toBe(words);
+      await vi.waitFor(() => expect(tableOrder(el).bills[0]?.invoiceType).toBe("F2"));
+    });
+
+    it("the table's own whole-bill payment says so, reads the bill again, and then pays a receipt", async () => {
+      const bills = turnedIntoReceipt();
+      const recordSale = vi.fn<(...sent: unknown[]) => Promise<unknown>>(bills.refuse);
+      const api = stubApi({ ...tillIn(), getPartyBills: bills.getPartyBills, recordSale });
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      const order = await openTable(el);
+      const payTab = () =>
+        emit(order, "pay-tab", { method: "cash", amount: "120.00", guestCount: 4 });
+      payTab();
+      await vi.waitFor(() => expect(recordSale).toHaveBeenCalledOnce());
+      expect(recordSale.mock.calls[0]![10]).toEqual({ taxId: recipient.taxId });
+      await expect.poll(() => appError(el)).toContain(words);
+      await vi.waitFor(() => expect(tableOrder(el).bills[0]?.invoiceType).toBe("F2"));
+      recordSale.mockResolvedValue(invoiceOf("120.00"));
+      payTab();
+      await vi.waitFor(() => expect(recordSale).toHaveBeenCalledTimes(2));
+      expect(recordSale.mock.calls[1]![10]).toBeNull();
+    });
+
+    it("Find bill says so, reads the bill again, and then pays a receipt", async () => {
+      let changed = false;
+      const found = (invoice: "F1" | "F2") => ({
+        ...billRow({
+          workingOrderId: "wo-1",
+          orderStatus: "placed",
+          partyId: null,
+          invoiceNumber: "F-7",
+          collectionStatus: "waiting_for_payment",
+          stillOwed: "30.00",
+          invoiceType: invoice,
+          recipient: invoice === "F1" ? recipient : null,
+        }),
+        edit: null,
+      });
+      const getFindBill = vi.fn(async () => found(changed ? "F2" : "F1"));
+      const collectOrder = vi.fn(async (..._sent: unknown[]): Promise<unknown> => {
+        changed = true;
+        throw { ...CHANGED, workingOrderId: "wo-1" };
+      });
+      const api = stubApi({
+        ...tillIn(),
+        collectOrder,
+        getFindBill,
+        findBillOptions: vi.fn().mockResolvedValue(billOptions),
+        listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+        listBills: vi.fn().mockResolvedValue(listPage([found("F1")])),
+      });
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      await openTable(el);
+      emit(shell(el), "find-bill");
+      await flush(el);
+      emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", {
+        row: found("F1"),
+      });
+      await flush(el);
+      const recovery = () => el.shadowRoot!.querySelector("till-find-bill-dialog")!;
+      const pay = () =>
+        emit(recovery(), "find-bill-pay", {
+          workingOrderId: "wo-1",
+          invoiced: true,
+          tender: { method: "cash", amount: "30.00" },
+        });
+      pay();
+      await vi.waitFor(() => expect(collectOrder).toHaveBeenCalledOnce());
+      expect(collectOrder.mock.calls[0]![5]).toEqual({ taxId: recipient.taxId });
+      await expect
+        .poll(() => recovery().shadowRoot!.querySelector("wt-form-actions")?.error)
+        .toBe(words);
+      await vi.waitFor(() => expect(getFindBill).toHaveBeenCalledTimes(2));
+      collectOrder.mockResolvedValue(invoiceOf("30.00"));
+      await flush(el);
+      pay();
+      await vi.waitFor(() => expect(collectOrder).toHaveBeenCalledTimes(2));
+      expect(collectOrder.mock.calls[1]![5]).toBeNull();
+    });
+
+    it("Print the bill says so and reads the bill again", async () => {
+      const bills = turnedIntoReceipt();
+      const api = stubApi({
+        ...tillIn({ capabilities: ["print-receipt", "take-cash"] }),
+        getPartyBills: bills.getPartyBills,
+        endMeal: bills.refuse,
+      });
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      await openTable(el, ["payment.take"]);
+      emit(tableOrder(el), "end-meal", { workingOrderId: "wo-4" });
+      await vi.waitFor(() => expect(bills.refuse).toHaveBeenCalledOnce());
+      expect(shownIn(bills.refuse.mock.calls[0]!)).toEqual({ taxId: recipient.taxId });
+      await expect.poll(() => appError(el)).toContain(words);
+      await vi.waitFor(() => expect(tableOrder(el).bills[0]?.invoiceType).toBe("F2"));
+    });
+
+    it("an unpaid departure says so and reads the bill again", async () => {
+      const bills = turnedIntoReceipt();
+      const api = stubApi({
+        ...tillIn(),
+        getPartyBills: bills.getPartyBills,
+        recordUnpaidDeparture: bills.refuse,
+      });
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      const screen = await openTable(el);
+      emit(screen, "record-unpaid-departure", { workingOrderId: "wo-4" });
+      await flush(el);
+      const editor = el.shadowRoot!.querySelector("till-unpaid-departure-dialog")!;
+      const field = editor
+        .shadowRoot!.querySelector('wt-input[name="reason"]')!
+        .shadowRoot!.querySelector("input")!;
+      field.value = "Guests left";
+      field.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      await flush(el);
+      editor.shadowRoot!.querySelector<HTMLElement>("[data-departure-confirm]")!.click();
+      await vi.waitFor(() => expect(bills.refuse).toHaveBeenCalledOnce());
+      expect(shownIn(bills.refuse.mock.calls[0]!)).toEqual({ taxId: recipient.taxId });
+      await expect
+        .poll(() => editor.shadowRoot!.querySelector('[role="alert"][data-error]')?.textContent)
+        .toBe(words);
+      await vi.waitFor(() => expect(tableOrder(el).bills[0]?.invoiceType).toBe("F2"));
+    });
+  },
+);
+
+describe("A Counter full invoice another till turned back into a receipt", () => {
+  it("refuses the first payment, then pays as a receipt", async () => {
+    const takeBillPayment = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => {
+      throw { ...CHANGED, workingOrderId: "wo-1" };
+    });
+    const { el, api } = await retrievedCounterOrder(null, { ...counterPayApi(), takeBillPayment });
+    await openCounterPay(el);
+    const screen = await openPayInvoice(el);
+    await fill(screen, { ...SPANISH_CUSTOMER, delivery: "a4" });
+    await useFullInvoice(el, screen);
+    await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).not.toBeNull());
+    const pay = async () => {
+      await type(el, "tendered", "30");
+      await press(el, "[data-pay-continue]");
+      await press(el, "[data-pay-confirm]");
+    };
+    await pay();
+    await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalledOnce());
+    expect(shownIn(takeBillPayment.mock.calls[0]!)).toEqual({ taxId: "12345678Z" });
+    await expect.poll(() => payMessage(el)).toBe(codeMessage("invoice.choice_changed"));
+    await vi.waitFor(() => expect(dialog(el)!.invoice).toBeNull());
+
+    takeBillPayment.mockImplementation(counterPayApi().takeBillPayment);
+    await pay();
+    await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalledTimes(2));
+    expect(shownIn(takeBillPayment.mock.calls[1]!)).toBeNull();
+    expect(api.setOrderInvoiceChoice).toHaveBeenCalledOnce();
   });
 });

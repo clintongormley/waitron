@@ -91,6 +91,7 @@ describe("kitchen note client", () => {
       undefined,
       null,
       "eat_in",
+      null,
     );
     await api.pay({
       dining: "eat_in",
@@ -98,6 +99,7 @@ describe("kitchen note client", () => {
       id: "o",
       lines: freshLines,
       kitchenNote: "Together",
+      shownInvoice: null,
     });
     await api.parkOrder({ dining: "eat_in", id: "o", lines: [], kitchenNote: "Together" });
     expect(fetcher.mock.calls.map((call) => call[0])).toEqual([
@@ -107,6 +109,7 @@ describe("kitchen note client", () => {
     ]);
     expect(fetcher.mock.calls.map((call) => JSON.parse(call[1].body))).toEqual([
       {
+        shownInvoice: null,
         basket: { lines: freshLines, kitchenNote: "Together" },
         method: "cash",
         tendered: "5.00",
@@ -117,6 +120,7 @@ describe("kitchen note client", () => {
         submissionId: expect.any(String),
       },
       {
+        shownInvoice: null,
         basket: { lines: freshLines, kitchenNote: "Together" },
         method: "card",
         entry: "reader",

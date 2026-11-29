@@ -44,7 +44,13 @@ export interface ItemPaymentRequest
     OutsideCardDetails,
     Pick<
       BillPaymentRequest,
-      "submissionId" | "applied" | "tip" | "externalRef" | "readerId" | "simulationOutcome"
+      | "submissionId"
+      | "applied"
+      | "tip"
+      | "externalRef"
+      | "readerId"
+      | "simulationOutcome"
+      | "shownInvoice"
     > {
   expectedEdits: BillEditExpected[];
   expectedPartyRevision?: number;

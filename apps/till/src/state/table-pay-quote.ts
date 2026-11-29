@@ -2,6 +2,7 @@ import type { TillApi } from "../api/client.js";
 import type { BillRevisions } from "../api/floor-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
+import type { StoredInvoice } from "./held-invoice.js";
 import type * as PayDialog from "../widgets/bill-pay-dialog.js";
 import { refusalOf } from "./bill-payment.js";
 import { counterItemsEditFor, itemsRefusal, previewEdit, previewPayment } from "./pay-for-items.js";
@@ -17,8 +18,8 @@ export interface PayingOrder {
   printed?: boolean;
   counterPayPanel?: boolean;
   /** A bill Find bill pays without loading it into a screen: the edit state its row was read with,
-   * sent in place of the basket's; undefined when the row carried none. */
-  found?: { expectedEdit: BillEditExpected | null | undefined };
+   * sent in place of the basket's, undefined when the row carried none, and its invoice. */
+  found?: { expectedEdit: BillEditExpected | null | undefined; invoice?: StoredInvoice };
 }
 
 export interface BillPaying extends PayingOrder {

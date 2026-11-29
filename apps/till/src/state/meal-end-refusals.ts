@@ -26,6 +26,7 @@ export const MEAL_END_REFUSALS: ReadonlySet<string> = new Set([
   "bill.nothing_outstanding",
   "bill.overpaid",
   "device.forbidden_action",
+  "invoice.choice_changed",
   "service_zone.not_allowed",
   "handover.stepping_down",
   "draft.out_of_date",

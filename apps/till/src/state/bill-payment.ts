@@ -21,6 +21,7 @@ import type {
   BillPaymentRequest,
   BillPaymentView,
   BillRefundRequest,
+  ShownInvoice,
 } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
@@ -110,7 +111,11 @@ export type CardEntry =
     };
 
 /** A payment as confirmed, before it has a submission id; `items` when it goes to Pay for items. */
-export type Confirmation = Omit<BillPaymentRequest, "submissionId"> & { items?: ItemsPart };
+/** `shownInvoice` is named at the press, by the sender, as Pay drew it. */
+export type Confirmation = Omit<BillPaymentRequest, "submissionId" | "shownInvoice"> & {
+  items?: ItemsPart;
+  shownInvoice?: ShownInvoice;
+};
 
 /**
  * The payment the operator confirmed: the ask with the allocation they were shown, which the server
@@ -132,7 +137,7 @@ interface Sent<Body> {
 }
 
 /** A confirmation as sent, keyed by its bill and its body. */
-export type Submission = Sent<Confirmation> & { billId: string };
+export type Submission<C extends Confirmation = Confirmation> = Sent<C> & { billId: string };
 
 /** The request for `body`, keyed by `key`. Its submission id is the one `unanswered` was sent with
  * when that has the same key, and fresh otherwise. */
@@ -147,12 +152,12 @@ function sentAs<Body extends object>(
   return { key, request: { ...body, submissionId } };
 }
 
-export function submissionFor(
+export function submissionFor<C extends Confirmation>(
   billId: string,
-  confirmation: Confirmation,
-  unanswered: Submission | null,
+  confirmation: C,
+  unanswered: Submission<C> | null,
   mint: () => string = () => crypto.randomUUID(),
-): Submission {
+): Submission<C> {
   const payment: Partial<Confirmation> = { ...confirmation };
   delete payment.expectedEdit;
   delete payment.guestCount;

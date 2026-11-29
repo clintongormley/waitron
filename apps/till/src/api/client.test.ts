@@ -172,12 +172,14 @@ describe("TillApi", () => {
           4,
           expectedEdit,
           "eat_in",
+          null,
         );
-      else await api.collectOrder("wo-4", tender, undefined, 4, expectedEdit);
+      else await api.collectOrder("wo-4", tender, undefined, 4, expectedEdit, null);
 
       const [path, request] = fetchStub.mock.calls[1] ?? fetchStub.mock.calls[0]!;
       expect(path).toBe("/api/working-orders/wo-4/payments");
       expect(JSON.parse(request.body as string)).toEqual({
+        shownInvoice: null,
         kind: "share",
         shareOf: 1,
         method: "cash",
@@ -449,6 +451,7 @@ describe("TillApi", () => {
         undefined,
         null,
         "eat_in",
+        null,
       );
 
     await expect(pay()).rejects.toThrow(TypeError);
@@ -464,6 +467,7 @@ describe("TillApi", () => {
     });
     const [first, retry] = postedBodies(fetchStub);
     expect(first).toEqual({
+      shownInvoice: null,
       kind: "share",
       shareOf: 1,
       submissionId: expect.any(String),
@@ -499,6 +503,7 @@ describe("TillApi", () => {
       undefined,
       null,
       "eat_in",
+      null,
     );
 
     expect(fetchStub.mock.calls.map(([url]) => url)).toEqual(["/api/working-orders/wo1/payments"]);
@@ -525,6 +530,7 @@ describe("TillApi", () => {
           lines: [{ menuItemId: "mi-p", quantity: "2" }],
           expectedEdit: null,
           dining: "eat_in",
+          shownInvoice: null,
         },
         { onSubmission },
       );
@@ -557,11 +563,13 @@ describe("TillApi", () => {
       id: "wo1",
       lines: [{ menuItemId: "mi-cafe", quantity: "2" }],
       tip: "0.50",
+      shownInvoice: null,
     });
 
     expect(fetchStub.mock.calls.map(([url]) => url)).toEqual(["/api/working-orders/wo1/payments"]);
     expect(postedBodies(fetchStub)).toEqual([
       {
+        shownInvoice: null,
         dining: "eat_in",
         expectedEdit: null,
         kind: "share",
@@ -592,6 +600,7 @@ describe("TillApi", () => {
       lines: [{ menuItemId: "mi-cafe", quantity: "2" }],
       invoiceType: "F1",
       recipient,
+      shownInvoice: null,
     });
 
     expect(fetchStub.mock.calls.map(([url]) => url)).toEqual([
@@ -624,11 +633,13 @@ describe("TillApi", () => {
       undefined,
       null,
       "eat_in",
+      null,
     );
-    await api.collectOrder("wo-tip", tender, undefined, undefined, null);
+    await api.collectOrder("wo-tip", tender, undefined, undefined, null, null);
     const bodies = postedBodies(fetchStub);
     expect(bodies).toEqual([
       {
+        shownInvoice: null,
         kind: "share",
         shareOf: 1,
         method: "card",
@@ -641,6 +652,7 @@ describe("TillApi", () => {
         basket: { lines: [] },
       },
       {
+        shownInvoice: null,
         kind: "share",
         shareOf: 1,
         method: "card",
@@ -672,6 +684,7 @@ describe("TillApi", () => {
       undefined,
       null,
       "eat_in",
+      null,
     );
     await api.pay({
       dining: "eat_in",
@@ -679,8 +692,9 @@ describe("TillApi", () => {
       id: "wo2",
       lines,
       receiptLanguage: "es-ES",
+      shownInvoice: null,
     });
-    await api.collectOrder("wo3", tender, "es-ES", undefined, null);
+    await api.collectOrder("wo3", tender, "es-ES", undefined, null, null);
 
     const bodies = postedBodies(fetchStub);
     expect(bodies.map((body) => body.receiptLanguage)).toEqual(["es-ES", "es-ES", "es-ES"]);
@@ -710,6 +724,7 @@ describe("TillApi", () => {
         guestCount,
         null,
         "eat_in",
+        null,
       );
       const body = sentBody(fetchStub);
       if (guestCount === undefined) expect(body).not.toHaveProperty("guestCount");
@@ -724,6 +739,7 @@ describe("TillApi", () => {
         id: "wo2",
         lines,
         guestCount,
+        shownInvoice: null,
       });
       const body = sentBody(fetchStub);
       if (guestCount === undefined) expect(body).not.toHaveProperty("guestCount");
@@ -732,8 +748,17 @@ describe("TillApi", () => {
 
     it("with a collect", async () => {
       const fetchStub = wholeBillReplies("placed", "5.00");
-      await new TillApi("", fetchStub).collectOrder("wo3", tender, undefined, guestCount, null);
-      expect(postedBodies(fetchStub)).toStrictEqual([{ ...wholeCashOfFive, ...sent }]);
+      await new TillApi("", fetchStub).collectOrder(
+        "wo3",
+        tender,
+        undefined,
+        guestCount,
+        null,
+        null,
+      );
+      expect(postedBodies(fetchStub)).toStrictEqual([
+        { shownInvoice: null, ...wholeCashOfFive, ...sent },
+      ]);
     });
 
     it("with a bill payment", async () => {
@@ -746,6 +771,7 @@ describe("TillApi", () => {
         submissionId: "sub-1",
         applied: "5.00",
         tip: "0.00",
+        shownInvoice: null,
       };
       await new TillApi("", fetchStub).takeBillPayment("wo4", { ...billPayment, guestCount });
       expect(sentBody(fetchStub)).toStrictEqual({ ...billPayment, ...sent });
@@ -760,7 +786,13 @@ describe("TillApi", () => {
     const api = new TillApi("", fetchStub);
     const lines = [{ menuItemId: "mi-cafe", quantity: "1" }];
 
-    const out = await api.pay({ dining: "eat_in", expectedEdit: null, id: "wo1", lines });
+    const out = await api.pay({
+      dining: "eat_in",
+      expectedEdit: null,
+      id: "wo1",
+      lines,
+      shownInvoice: null,
+    });
 
     expect(out).toEqual({ outcome: "declined", failureReason: "declined_by_reader" });
   });
@@ -1459,6 +1491,7 @@ describe("TillApi", () => {
       "es-ES",
       4,
       null,
+      null,
     );
 
     expect(fetchStub.mock.calls.map(([url, { method }]) => [method, url])).toEqual([
@@ -1466,6 +1499,7 @@ describe("TillApi", () => {
       ["POST", path],
     ]);
     expect(JSON.parse(fetchStub.mock.calls[1]![1].body as string)).toEqual({
+      shownInvoice: null,
       kind: "share",
       shareOf: 1,
       method: "cash",
@@ -1502,8 +1536,12 @@ describe("TillApi", () => {
       api.namePersonFrom(() => person, vi.fn());
       const tender = { method: "card", amount: "1.50", externalRef: "operator-17" } as const;
 
-      await expect(api.collectOrder("wo1", tender, "es-ES", null, null)).rejects.toThrow(TypeError);
-      await expect(api.collectOrder("wo1", tender, "es-ES", null, null)).resolves.toEqual(ticket);
+      await expect(api.collectOrder("wo1", tender, "es-ES", null, null, null)).rejects.toThrow(
+        TypeError,
+      );
+      await expect(api.collectOrder("wo1", tender, "es-ES", null, null, null)).resolves.toEqual(
+        ticket,
+      );
       expect(fetchStub.mock.calls.map(([url, { method }]) => [method, url])).toEqual([
         ["GET", "/api/working-orders/wo1/payments"],
         ["POST", "/api/working-orders/wo1/payments"],
@@ -1541,12 +1579,14 @@ describe("TillApi", () => {
         undefined,
         null,
         "eat_in",
+        null,
       );
       expect(fetchStub.mock.calls.map(([url]) => url)).toEqual([
         "/api/working-orders/wo1/payments",
       ]);
       expect(postedBodies(fetchStub)).toEqual([
         {
+          shownInvoice: null,
           kind: "share",
           shareOf: 1,
           submissionId: expect.any(String),
@@ -1582,6 +1622,7 @@ describe("TillApi", () => {
         undefined,
         null,
         "eat_in",
+        null,
         zone === undefined ? undefined : { menuIds: ["breakfast"] },
         undefined,
         zone,
@@ -1627,8 +1668,9 @@ describe("TillApi", () => {
               undefined,
               { billId: "wo1", editorVersion: 1, draftId: null, draftRevision: null },
               "eat_in",
+              null,
             )
-          : await api.collectOrder("wo1", tender, undefined, null, null);
+          : await api.collectOrder("wo1", tender, undefined, null, null, null);
       expect(postedBodies(fetchStub)[0]).toMatchObject({ method: "cash", tendered: "2.00" });
       expect(result).toEqual({ ...ticket, slipPrintFailed: true });
     },
@@ -1640,6 +1682,7 @@ describe("TillApi", () => {
       "wo1",
       { method: "card", amount: "1.50", externalProvider: "other" },
       undefined,
+      null,
       null,
       null,
     );
@@ -1655,8 +1698,10 @@ describe("TillApi", () => {
     });
     const api = new TillApi("", fetchStub);
     const cash = { method: "cash", amount: "2.00" } as const;
-    await expect(api.collectOrder("wo1", cash, undefined, null, null)).rejects.toThrow(TypeError);
-    await api.collectOrder("wo1", cash, undefined, null, null);
+    await expect(api.collectOrder("wo1", cash, undefined, null, null, null)).rejects.toThrow(
+      TypeError,
+    );
+    await api.collectOrder("wo1", cash, undefined, null, null, null);
     const [first, resent] = postedBodies(fetchStub);
     expect(resent).toEqual(first);
   });
@@ -1670,11 +1715,11 @@ describe("TillApi", () => {
     );
     const api = new TillApi("", fetchStub);
     const cash = { method: "cash", amount: "2.00" } as const;
-    await expect(api.collectOrder("wo1", cash, undefined, null, null)).rejects.toMatchObject({
+    await expect(api.collectOrder("wo1", cash, undefined, null, null, null)).rejects.toMatchObject({
       code,
       status: 500,
     });
-    await api.collectOrder("wo1", cash, undefined, null, null);
+    await api.collectOrder("wo1", cash, undefined, null, null, null);
     expect(fetchStub.mock.calls.map(([, init]) => init.method)).toEqual(
       resent ? ["GET", "POST", "POST"] : ["GET", "POST", "GET", "POST"],
     );
@@ -1699,6 +1744,7 @@ describe("TillApi", () => {
         undefined,
         null,
         null,
+        null,
       ),
     ).resolves.toEqual(ticket);
     expect(fetchStub.mock.calls.map(([url, { method }]) => [method, url])).toEqual([
@@ -1717,12 +1763,21 @@ describe("TillApi", () => {
       let person = { personId: "first" };
       api.namePersonFrom(() => person, vi.fn());
       const cash = { method: "cash", amount: "2.00" } as const;
-      await expect(api.collectOrder("wo1", cash, undefined, null, null)).rejects.toThrow(TypeError);
+      await expect(api.collectOrder("wo1", cash, undefined, null, null, null)).rejects.toThrow(
+        TypeError,
+      );
 
       if (change === "sign-in") {
         person = { personId: "second" };
-        await api.collectOrder("wo1", cash, undefined, null, null);
-      } else await api.pay({ id: "wo1", lines: [], expectedEdit: null, dining: "eat_in" });
+        await api.collectOrder("wo1", cash, undefined, null, null, null);
+      } else
+        await api.pay({
+          id: "wo1",
+          lines: [],
+          expectedEdit: null,
+          dining: "eat_in",
+          shownInvoice: null,
+        });
       const requests = fetchStub.mock.calls.map(([, init]) => init);
       expect(requests.map(({ method }) => method)).toEqual(["GET", "POST", "GET", "POST"]);
       const [first, next] = postedBodies(fetchStub);
@@ -1743,7 +1798,7 @@ describe("TillApi", () => {
     api.namePersonFrom(() => person, vi.fn());
 
     await expect(
-      api.collectOrder("wo1", { method: "cash", amount: "2.00" }, undefined, null, null),
+      api.collectOrder("wo1", { method: "cash", amount: "2.00" }, undefined, null, null, null),
     ).rejects.toMatchObject({ code: SESSION_PERSON_REFUSAL });
     expect(fetchStub.mock.calls.map(([, init]) => init.method)).toEqual(["GET"]);
   });
@@ -1770,6 +1825,7 @@ describe("TillApi", () => {
       expectedEdit: null,
       dining: "takeaway",
       readerId: "r2",
+      shownInvoice: null,
     });
 
     expect(fetchStub.mock.calls.map(([url, { method }]) => [method, url])).toEqual([
@@ -1777,6 +1833,7 @@ describe("TillApi", () => {
       ["POST", path],
     ]);
     expect(JSON.parse(fetchStub.mock.calls[1]![1].body as string)).toEqual({
+      shownInvoice: null,
       kind: "share",
       shareOf: 1,
       method: "card",
@@ -1813,6 +1870,7 @@ describe("TillApi", () => {
         lines: [],
         expectedEdit: null,
         dining: "eat_in",
+        shownInvoice: null,
       }),
     ).resolves.toEqual(outcome);
   });
@@ -1825,6 +1883,7 @@ describe("TillApi", () => {
         "wo1",
         { method: "cash", amount: "0.00" },
         undefined,
+        null,
         null,
         null,
       ),
@@ -4607,6 +4666,7 @@ describe("TillApi: a seated party", () => {
       expectedPartyRevision: 4,
       reason: "Left without paying",
       override: { personId: "sup-1", pin: "1234" },
+      shownInvoice: null,
     };
     const answer: UnpaidDepartureResult = {
       state: "closed",
@@ -4649,6 +4709,7 @@ describe("TillApi: a seated party", () => {
         expectedEdits: [],
         expectedPartyRevision: 4,
         reason: "Gone",
+        shownInvoice: null,
       }),
     ).rejects.toMatchObject({ code: "unpaid_departure.unfired_dishes", status: 409 });
   });
@@ -4660,6 +4721,7 @@ describe("TillApi: a seated party", () => {
       expectedEdits: [],
       submissionId: "11111111-1111-4111-8111-111111111111",
       printAnyway: true,
+      shownInvoice: null,
     };
     const answer: EndedMeal = {
       revision: 5,
@@ -4698,6 +4760,7 @@ describe("TillApi: a seated party", () => {
         expectedPartyRevision: 4,
         expectedEdits: [],
         submissionId: "11111111-1111-4111-8111-111111111111",
+        shownInvoice: null,
       }),
     ).rejects.toMatchObject({
       code: "meal_end.unserved_dishes",
@@ -6403,6 +6466,7 @@ describe("TillApi: a bill's payments", () => {
       submissionId: "sub-2",
       applied: "10.00",
       tip: "0.00",
+      shownInvoice: null,
     };
     const answer: BillPaymentResult = {
       outcome: "received",
@@ -6476,6 +6540,7 @@ describe("TillApi: a bill's payments", () => {
         submissionId: "sub-3",
         applied: "30.00",
         tip: "0.00",
+        shownInvoice: null,
       }),
     ).rejects.toEqual({
       code: "bill.allocation_changed",
@@ -6599,13 +6664,21 @@ describe("a late-send confirmation on a request", () => {
           undefined,
           null,
           "eat_in",
+          null,
           lateSend,
         ),
     ],
     [
       "pay",
       (api, lateSend) =>
-        api.pay({ dining: "eat_in", expectedEdit: null, id: "wo-1", lines, lateSend }),
+        api.pay({
+          dining: "eat_in",
+          expectedEdit: null,
+          id: "wo-1",
+          lines,
+          lateSend,
+          shownInvoice: null,
+        }),
     ],
     [
       "parkOrder",
@@ -7064,9 +7137,14 @@ describe("the way an order sells on every sale, pay, park and round body (A1522)
           undefined,
           null,
           dining,
+          null,
         ),
     ],
-    ["pay", (api, dining) => api.pay({ expectedEdit: null, id: "wo-1", lines, dining })],
+    [
+      "pay",
+      (api, dining) =>
+        api.pay({ expectedEdit: null, id: "wo-1", lines, dining, shownInvoice: null }),
+    ],
     ["parkOrder", (api, dining) => api.parkOrder({ id: "wo-1", lines, dining })],
     [
       "updateWorkingOrder",
@@ -7132,6 +7210,7 @@ describe("TillApi: collecting a whole bill whose balance has moved on", () => {
         expectedEdit: null,
         dining: "takeaway",
         readerId: "r2",
+        shownInvoice: null,
       }),
     ).resolves.toEqual({ outcome: "captured", ticket });
     expect(fetchStub.mock.calls.map(([url, { method }]) => [method, url])).toEqual([
@@ -7143,7 +7222,7 @@ describe("TillApi: collecting a whole bill whose balance has moved on", () => {
   it("refuses to collect a placed order whose bill is open again", async () => {
     const fetchStub = wholeBillReplies("open", "10.00");
     await expect(
-      new TillApi("", fetchStub).collectOrder("wo1", cash, undefined, null, null),
+      new TillApi("", fetchStub).collectOrder("wo1", cash, undefined, null, null, null),
     ).rejects.toEqual({ code: "working_order.not_placed", workingOrderId: "wo1" });
     expect(postedBodies(fetchStub)).toEqual([]);
   });
@@ -7163,6 +7242,7 @@ describe("TillApi: collecting a whole bill whose balance has moved on", () => {
         undefined,
         expectedEdit,
         "eat_in",
+        null,
       ),
     ).rejects.toEqual({ code: "working_order.not_open", workingOrderId: "wo1" });
     expect(postedBodies(fetchStub)).toEqual([]);
@@ -7178,7 +7258,7 @@ describe("TillApi: collecting a whole bill whose balance has moved on", () => {
       }),
     );
     await expect(
-      new TillApi("", fetchStub).collectOrder("wo1", cash, undefined, null, null),
+      new TillApi("", fetchStub).collectOrder("wo1", cash, undefined, null, null, null),
     ).rejects.toEqual({ code: "order.payment_in_flight", workingOrderId: "wo1" });
     expect(postedBodies(fetchStub)).toEqual([]);
   });
@@ -7186,7 +7266,7 @@ describe("TillApi: collecting a whole bill whose balance has moved on", () => {
   it("refuses cash that does not cover what is still owed", async () => {
     const fetchStub = wholeBillReplies("placed", "12.00");
     await expect(
-      new TillApi("", fetchStub).collectOrder("wo1", cash, undefined, null, null),
+      new TillApi("", fetchStub).collectOrder("wo1", cash, undefined, null, null, null),
     ).rejects.toEqual({ code: "sale.tender_shortfall", workingOrderId: "wo1" });
     expect(postedBodies(fetchStub)).toEqual([]);
   });
@@ -7194,7 +7274,7 @@ describe("TillApi: collecting a whole bill whose balance has moved on", () => {
   it("says payments were received when the payment answers without a ticket", async () => {
     const fetchStub = wholeBillReplies("placed", "10.00", { outcome: "received" });
     await expect(
-      new TillApi("", fetchStub).collectOrder("wo1", cash, undefined, null, null),
+      new TillApi("", fetchStub).collectOrder("wo1", cash, undefined, null, null, null),
     ).rejects.toEqual({ code: "bill.payments_received", workingOrderId: "wo1" });
     expect(postedBodies(fetchStub)).toHaveLength(1);
   });
@@ -7220,6 +7300,7 @@ describe("TillApi: collecting a whole bill whose balance has moved on", () => {
         undefined,
         null,
         "eat_in",
+        null,
       ),
     ).rejects.toEqual({ code: "sale.tender_shortfall", workingOrderId: "wo1" });
   });

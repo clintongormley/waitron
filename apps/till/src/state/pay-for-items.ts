@@ -1,6 +1,11 @@
 import type { TillApi } from "../api/client.js";
 import type { BillRevisions } from "../api/floor-api.js";
-import type { AllocationPreview, BillBalance, BillPaymentResult } from "../api/payments-api.js";
+import type {
+  AllocationPreview,
+  BillBalance,
+  BillPaymentResult,
+  ShownInvoice,
+} from "../api/payments-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { ReadOptions } from "../api/till-request.js";
 import type {
@@ -166,11 +171,12 @@ export function withItems(
 /** The items route's body: the route reads no guest count, own receipt or receipt language, and a
  * hand-keyed card's details only for a hand-keyed card. */
 export function itemsRequestOf(
-  request: Confirmation & { submissionId: string; items: ItemsPart },
+  request: Confirmation & { submissionId: string; items: ItemsPart; shownInvoice: ShownInvoice },
 ): ItemPaymentRequest {
   const { items } = request;
   const body: ItemPaymentRequest = {
     submissionId: request.submissionId,
+    shownInvoice: request.shownInvoice,
     picks: items.picks,
     expectedEdits: items.expectedEdits,
     ...(items.expectedPartyRevision === undefined
@@ -294,7 +300,7 @@ export async function takePayment(
   api: TillApi,
   billId: string,
   choice: PayChoice,
-  request: Confirmation & { submissionId: string },
+  request: Confirmation & { submissionId: string; shownInvoice: ShownInvoice },
   options: ReadOptions,
 ): Promise<BillPaymentResult & { paidOn?: string; sourceBalance?: BillBalance }> {
   const { items } = request;
