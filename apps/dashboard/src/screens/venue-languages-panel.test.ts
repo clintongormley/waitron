@@ -4,7 +4,8 @@ import { setHelpMode, type WtButton, type WtCombobox } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { DashboardApi } from "../api/client.js";
 import type { VenueLanguages, VenueLanguagesChange } from "../api/venue-api.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { en, es } from "../i18n/strings.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import {
   cleanupWidgets,
   expectNoA11yViolations,
@@ -351,7 +352,8 @@ it.each(["en-GB", "es-ES"])(
         },
       });
       const values = { stored: storedName, fixed: fixedName };
-      const sentence = t("receipts.language_stored").replace(
+      const words = locale === "es-ES" ? es : en;
+      const sentence = words["receipts.language_stored"].replace(
         /\{(stored|fixed)\}/g,
         (_match, name: keyof typeof values) => values[name],
       );
@@ -426,6 +428,9 @@ it("lets a manager undo a blocked fixed-language correction and save content alo
   await expect
     .poll(() => el.shadowRoot!.querySelector("[data-test=receipt-error]")?.textContent)
     .toContain("1 order at this venue is still in progress");
+  await expect
+    .poll(() => el.shadowRoot!.activeElement?.matches("[data-test=receipt-error]"))
+    .toBe(true);
   expect(save.disabled).toBe(false);
   correction().click();
   await el.updateComplete;
