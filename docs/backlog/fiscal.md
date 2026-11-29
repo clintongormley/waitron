@@ -351,8 +351,9 @@ the previous value as the default"; "We don't need to remember the original way,
 way. So if it is issued in an automated fashion when nobody is there and the previous way is no
 longer available, then create an alert"). Since PR 5, Find a bill offers a corrective invoice
 the full invoice's delivery block, email included, and Money back under way's end screen says how the
-corrective invoice went. Still open: the end screen's corrective-receipt line ("A corrective receipt
-(−{amount}) is printing.") is not built, a question for the watcher (lane L, 2026-11-29).
+corrective invoice went. The end screen does not say "A corrective receipt (−{amount}) is
+printing.", because the till cannot know it is true; "Its corrective receipt can be printed from
+Find a bill." stays (the watcher, 2026-11-29, on the owner's answer 3).
 
 ## When the business e-invoicing regime starts
 
