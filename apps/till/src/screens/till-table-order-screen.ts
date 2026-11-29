@@ -40,7 +40,7 @@ import type { DiningChoice, ZoneDining } from "../api/menu-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import "../widgets/order-kitchen-note.js";
 import type { SaveKitchenNoteDetail } from "../widgets/order-kitchen-note.js";
-import { servicePeriod, servicePeriodStyles } from "../widgets/service-period.js";
+import { serviceClosed, servicePeriod, servicePeriodStyles } from "../widgets/service-period.js";
 import type { MenuState, TillApi } from "../api/client.js";
 import type { MealEndUnservedDish } from "../api/floor-api.js";
 import { optionAnswers } from "../widgets/option-snapshot.js";
@@ -3214,8 +3214,13 @@ export class TillTableOrderScreen extends LitElement {
       ${tableMenuSheet({
         wide: !separate,
         hidden: onOrder,
-        header: html`${separate && !onOrder ? menuSheetNotices(this.#notices()) : nothing}
-        ${this.#servicePeriod()}`,
+        embedded: this.embedded,
+        header: separate
+          ? html`${onOrder ? nothing : menuSheetNotices(this.#notices())}
+              <div class="menu-sheet-service">
+                ${serviceClosed(this.service, this.departmentName, this.zoneName)}
+              </div>`
+          : this.#servicePeriod(),
         body: this.#gridBody(draft),
         footer: html`${lastAdded} ${separate ? this.#menuFoot(draft) : nothing}`,
         footerHidden: separate ? this.sheetWeighing : lastAdded === nothing,
@@ -4355,6 +4360,7 @@ export class TillTableOrderScreen extends LitElement {
     scroller.scrollTop = 0;
     await this.updateComplete;
     this.#clearOrderTopOfDock();
+    this.#revealLastNewRow();
     // The control that opened Order can be hidden with Menu; focus would then fall to the page.
     if (focused !== null && !focused.checkVisibility())
       this.renderRoot
@@ -4381,6 +4387,21 @@ export class TillTableOrderScreen extends LitElement {
     if (firstBox.getBoundingClientRect().bottom <= dock.getBoundingClientRect().top) return;
     const scroller = scrollAreaOf(this);
     scroller.scrollTop += toggle.getBoundingClientRect().top - areaTop(scroller);
+  }
+
+  /** Order opens on the dishes just added: the New order's last row is scrolled clear of the dock,
+   * as far as the switch can rise to the top of the scroll area and no further. */
+  #revealLastNewRow(): void {
+    const dock = this.renderRoot.querySelector("[data-order-dock]");
+    const toggle = this.renderRoot.querySelector("[data-view-switch]");
+    const baskets = this.renderRoot.querySelectorAll("[data-draft-pane] till-basket");
+    const entries = baskets[baskets.length - 1]?.shadowRoot?.querySelectorAll("[part~=entry]");
+    const last = entries?.[entries.length - 1];
+    if (dock === null || toggle === null || last === undefined) return;
+    const scroller = scrollAreaOf(this);
+    const below = last.getBoundingClientRect().bottom - dock.getBoundingClientRect().top;
+    const room = toggle.getBoundingClientRect().top - areaTop(scroller);
+    if (below > 0 && room > 0) scroller.scrollTop += Math.min(below, room);
   }
 
   async #showMenu(): Promise<void> {

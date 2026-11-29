@@ -1634,9 +1634,10 @@ describe("an open table's order", () => {
         line.product.unitPrice,
       ]),
     ).toEqual([["Tostada", "1", "3.00"]]);
-    expect(
-      tableScreen(el).shadowRoot!.querySelector("[data-service-period]")?.textContent?.trim(),
-    ).toBe("Open");
+    expect(Reflect.get(tableScreen(el), "service")).toEqual(lunch.service);
+    // A narrow table's menu sheet draws no open period.
+    expect(tableScreen(el).shadowRoot!.querySelector("[data-menu-sheet]")).not.toBeNull();
+    expect(tableScreen(el).shadowRoot!.querySelector("[data-service-open]")).toBeNull();
     emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "counter" });
     await flush(el);
     expect(selected(el)).toBe("desayunos");

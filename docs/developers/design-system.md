@@ -1346,9 +1346,21 @@ side by side, and its `view` state says whether Menu or Order is shown. On Menu,
 sheet over the order (`[data-menu-sheet]`, a rising `wt-full-screen-panel` from
 `apps/till/src/screens/table-menu-sheet.ts`), below the till's top bar; on Order the sheet is
 hidden, never removed. Side by side the same element is laid out as a plain column, so the menu
-inside keeps its state when the width crosses. While the sheet is up it draws the printing problem
-and the bill notice (`[data-print-problem]`, `[data-bill-gone]`) in its header, above the
-service-period line, in place of the covered screen head. Only Order draws the Menu / Order switch (`[data-view-switch]`, a group
+inside keeps its state when the width crosses. The sheet reaches the screen's left, right and
+bottom edges: the shell's drill box extends over the page's padding (`--wt-page-padding`) and pads
+its content back, and an embedded screen's sheet reaches past the region by that padding. Between
+the top bar and the sheet, a strip of the order behind shows under `--wt-color-scrim`
+(`[data-menu-sheet-scrim]`). While the sheet is up it draws the printing problem and the bill
+notice (`[data-print-problem]`, `[data-bill-gone]`) in its header, in place of the covered screen
+head. The header draws no open period, zone or receipt printer line (side by side keeps them); only
+a closed zone or department (`[data-zone-closed]`, `[data-service-closed]`) shows there, muted at
+`--wt-font-size-sm`, because each stops or changes ordering and the sheet shows it nowhere else. The menu
+picker (`till-menu-switcher`) is a boxed `wt-combobox` with `hide-label`: 44 px, on the surface, the
+menu's name bold, at every width. The till's menu search field fills with `--wt-color-surface`
+rather than the outlined `wt-input`'s page colour. Last added's label and name sit together in a
+44 px tap area, the name at `--wt-font-size-lg` bold, and the foot's bar pads 10 12 22 so Order
+spans it. Showing Order scrolls the New order's last row clear of the fixed dock. A weighed dish's
+row sits just above its keypad, so the keypad's top falls between rows. Only Order draws the Menu / Order switch (`[data-view-switch]`, a group
 named "Menu or order" of two `aria-pressed` buttons); Order's button carries the New order's item
 count after a " · " hidden from screen readers. The sheet's foot holds Last added above an Order
 button (`[data-menu-foot]`) that reads "Order" alone while the New order is empty and otherwise adds

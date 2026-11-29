@@ -147,6 +147,11 @@ export class TillMenuBrowser extends LitElement {
         flex: 1 0 100%;
       }
 
+      /* On the surface, as the menu picker's box above it is. */
+      [data-region="search"] wt-input::part(field) {
+        --wt-field-box-fill: var(--wt-color-surface);
+      }
+
       [data-region="search"] {
         display: flex;
         flex: 1 1 auto;
@@ -621,15 +626,16 @@ export class TillMenuBrowser extends LitElement {
     );
   }
 
+  /** The weighed dish's row sits just above the keypad stuck at the foot, so the keypad's top
+   * edge falls between rows rather than across one. */
   #keepTileAboveAmount(tile: HTMLElement): void {
-    const panel = this.renderRoot.querySelector("till-tender-pay");
+    const panel = this.renderRoot.querySelector<HTMLElement>("till-tender-pay");
     if (!panel) return;
     requestAnimationFrame(() => {
       if (!tile.isConnected || panel.offsetHeight === 0) return;
-      const tileBox = tile.getBoundingClientRect();
-      const panelBox = panel.getBoundingClientRect();
-      if (tileBox.bottom > panelBox.top && tileBox.top < panelBox.bottom)
-        tile.scrollIntoView({ block: "start" });
+      tile.style.scrollMarginBlockEnd = `${panel.getBoundingClientRect().height}px`;
+      tile.scrollIntoView({ block: "end" });
+      tile.style.removeProperty("scroll-margin-block-end");
     });
   }
 

@@ -38,10 +38,14 @@ export class TillLastAdded extends LitElement {
         padding: var(--wt-space-2) var(--wt-space-3) var(--wt-space-2) var(--wt-space-4);
         background: var(--wt-color-surface-lifted);
       }
+      /* The label and the name sit together, and the whole of both is the button's tap area. */
       .says {
+        position: relative;
         display: flex;
         flex-direction: column;
+        justify-content: center;
         min-width: 0;
+        min-height: var(--wt-tap-min);
       }
       .kicker {
         color: var(--wt-color-text-muted);
@@ -53,9 +57,7 @@ export class TillLastAdded extends LitElement {
       .detail {
         -webkit-user-select: none;
         user-select: none;
-        flex: 1;
         min-width: 0;
-        min-height: var(--wt-tap-min);
         padding: 0;
         border: 0;
         background: transparent;
@@ -65,11 +67,20 @@ export class TillLastAdded extends LitElement {
         overflow-wrap: anywhere;
         cursor: pointer;
       }
+      .detail::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+      }
       .detail:focus-visible {
+        outline: none;
+      }
+      .detail:focus-visible::after {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
       .last-added-name {
+        font-size: var(--wt-font-size-lg);
         font-weight: var(--wt-font-weight-bold);
       }
       .modifier-answer,

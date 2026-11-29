@@ -265,14 +265,19 @@ for (const kind of ["counter", "table"] as const)
             .shadowRoot!.querySelector<HTMLElement>(".body")!
             .scrollTo({ top: 0, behavior: "instant" });
           document.scrollingElement!.scrollTo({ top: 0, behavior: "instant" });
-          await expect
-            .poll(() => {
-              const status = screen
-                .shadowRoot!.querySelector<HTMLElement>(".service-period")!
-                .getBoundingClientRect();
-              return status.top >= 0 && status.bottom <= innerHeight;
-            })
-            .toBe(true);
+          // A narrow table's menu sheet draws no service lines; every other layout shows them.
+          if (kind === "table" && width === 390) {
+            expect(screen.shadowRoot!.querySelector("[data-menu-sheet]")).not.toBeNull();
+            expect(screen.shadowRoot!.querySelector(".service-period")).toBeNull();
+          } else
+            await expect
+              .poll(() => {
+                const status = screen
+                  .shadowRoot!.querySelector<HTMLElement>(".service-period")!
+                  .getBoundingClientRect();
+                return status.top >= 0 && status.bottom <= innerHeight;
+              })
+              .toBe(true);
           const more =
             shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
               '[data-test="more-menu"]',

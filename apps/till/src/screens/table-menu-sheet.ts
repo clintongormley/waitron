@@ -6,18 +6,34 @@ import { countText, t } from "../i18n/t.js";
 
 registerIcons(DROPDOWN_ICONS);
 
-/** Placed against the nearest positioned box above the screen: the shell's drill box, or its
- * region when the screen is embedded. Nothing between the screen and that box may be positioned. */
+/** Placed against the nearest positioned box above the screen: the shell's drill box, whose
+ * padding box reaches the screen's edges, or its region when the screen is embedded, which stops
+ * at the page's padding. Nothing between the screen and that box may be positioned. */
 export const tableMenuSheetStyles = css`
-  .menu-sheet {
-    display: grid;
+  .menu-sheet,
+  .menu-sheet-scrim {
     position: absolute;
     inset: var(--wt-space-3) 0 var(--wt-keyboard-inset) 0;
-    block-size: auto;
     z-index: 2;
   }
 
-  .menu-sheet[hidden] {
+  .menu-sheet {
+    display: grid;
+    block-size: auto;
+  }
+
+  .menu-sheet-scrim {
+    inset-block-start: 0;
+    background: var(--wt-color-scrim);
+  }
+
+  :is(.menu-sheet, .menu-sheet-scrim).embedded {
+    inset-inline: calc(-1 * var(--wt-page-padding, 0px));
+    inset-block-end: calc(var(--wt-keyboard-inset) - var(--wt-page-padding, 0px));
+  }
+
+  .menu-sheet[hidden],
+  .menu-sheet-scrim[hidden] {
     display: none;
   }
 
@@ -38,11 +54,22 @@ export const tableMenuSheetStyles = css`
     padding-inline: var(--wt-space-3);
   }
 
+  .menu-sheet-service p {
+    margin: 0 0 var(--wt-space-2);
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+
   .menu-sheet-notices {
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-2);
     margin-block-end: var(--wt-space-2);
+  }
+
+  .menu-sheet-footer wt-foot-button-bar {
+    --wt-foot-padding-inline: var(--wt-space-3);
+    --wt-foot-padding-bottom: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
   }
 
   .menu-foot {
@@ -85,6 +112,7 @@ export function menuSheetFoot(items: number, amount: string, open: () => void): 
 export function tableMenuSheet(parts: {
   wide: boolean;
   hidden: boolean;
+  embedded: boolean;
   header: unknown;
   body: unknown;
   footer: unknown;
@@ -93,29 +121,39 @@ export function tableMenuSheet(parts: {
   footerHidden: boolean;
 }): TemplateResult {
   const { wide } = parts;
-  return html`<wt-full-screen-panel
-    ?rising=${!wide}
-    class=${wide ? "browsing" : "menu-sheet browsing"}
-    ?data-menu-sheet=${!wide}
-    data-browsing
-    role=${wide ? nothing : "region"}
-    aria-label=${wide ? nothing : t("table.view_menu")}
-    body-label=${t("table.view_menu")}
-    tabindex=${wide ? nothing : "-1"}
-    ?hidden=${parts.hidden}
-  >
-    <div slot=${wide ? nothing : "header"} class=${wide ? "" : "menu-sheet-header"}>
-      ${parts.header}
-    </div>
-    ${parts.body}
-    <div
-      slot="footer"
-      class=${wide ? "bottom-bar" : "menu-sheet-footer"}
-      ?hidden=${parts.footerHidden}
+  const edge = parts.embedded ? " embedded" : "";
+  return html`${
+      wide
+        ? nothing
+        : html`<div
+            class="menu-sheet-scrim${edge}"
+            data-menu-sheet-scrim
+            aria-hidden="true"
+            ?hidden=${parts.hidden}
+          ></div>`
+    }<wt-full-screen-panel
+      ?rising=${!wide}
+      class=${wide ? "browsing" : `menu-sheet browsing${edge}`}
+      ?data-menu-sheet=${!wide}
+      data-browsing
+      role=${wide ? nothing : "region"}
+      aria-label=${wide ? nothing : t("table.view_menu")}
+      body-label=${t("table.view_menu")}
+      tabindex=${wide ? nothing : "-1"}
+      ?hidden=${parts.hidden}
     >
-      ${parts.footer}
-    </div>
-  </wt-full-screen-panel>`;
+      <div slot=${wide ? nothing : "header"} class=${wide ? "" : "menu-sheet-header"}>
+        ${parts.header}
+      </div>
+      ${parts.body}
+      <div
+        slot="footer"
+        class=${wide ? "bottom-bar" : "menu-sheet-footer"}
+        ?hidden=${parts.footerHidden}
+      >
+        ${parts.footer}
+      </div>
+    </wt-full-screen-panel>`;
 }
 
 /** While the sheet covers the screen, focus goes to the sheet, as Menu sends it there, rather than

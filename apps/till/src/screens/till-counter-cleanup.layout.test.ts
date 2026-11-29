@@ -4,6 +4,7 @@ import { currentLocale, setLocale } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
+import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { LitElement } from "lit";
 import { cleanupWidgets, mountWidget, servedMenus } from "../widgets/test-helpers.js";
 import "./till-counter-screen.js";
@@ -163,13 +164,24 @@ for (const kind of ["counter", "table"] as const) {
       zoneName: "Garden",
       departmentName: "Restaurant",
     };
-    const { el } =
+    const { el, host } =
       kind === "counter"
         ? await mountWidget<TillCounterScreen>("till-counter-screen", {
             ...shared,
             store: new WorkingOrderStore(),
           })
         : await (await import("./till-table-order-screen.test-helpers.js")).mount(shared);
+    if (kind === "table") {
+      // The narrow table's menu sheet draws none of these lines; side by side shows them all.
+      const { resized } = await import("./till-table-order-screen.test-helpers.js");
+      host.style.width = "390px";
+      await resized(el as TillTableOrderScreen);
+      expect(el.shadowRoot!.querySelector("[data-menu-sheet]")).not.toBeNull();
+      for (const line of ["[data-service-period]", "[data-service-zone]", "[data-receipt-status]"])
+        expect(el.shadowRoot!.querySelector(line), line).toBeNull();
+      host.style.width = "1280px";
+      await resized(el as TillTableOrderScreen);
+    }
     const status = el.shadowRoot!.querySelector("[data-service-period]")!;
     expect(status.getAttribute("role")).toBe("status");
     expect(status.textContent!.trim()).toBe("Open · until 02:00");

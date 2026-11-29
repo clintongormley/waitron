@@ -70,17 +70,23 @@ for (const locale of ["en-GB", "es-ES"] as const) {
                       );
                 const line = el.shadowRoot!.querySelector<HTMLElement>(
                   state === "closed" ? "[data-service-closed]" : "[data-service-period]",
-                )!;
-                const want =
-                  state === "closed"
-                    ? t("menu.department_closed").replace("{department}", "Restaurant")
-                    : t("service.open_until").replace("{time}", "14:00");
-                expect(line.textContent!.trim()).toBe(want);
+                );
                 expect(el.shadowRoot!.querySelector("till-keep-open")).toBeNull();
-                const bounds = line.getBoundingClientRect();
-                expect(bounds.width).toBeGreaterThan(0);
-                expect(bounds.left).toBeGreaterThanOrEqual(0);
-                expect(bounds.right).toBeLessThanOrEqual(width);
+                // A narrow table's menu sheet draws only a closed state, not the open period.
+                if (kind === "table" && width === 390 && state === "running") {
+                  expect(el.shadowRoot!.querySelector("[data-menu-sheet]")).not.toBeNull();
+                  expect(line).toBeNull();
+                } else {
+                  const want =
+                    state === "closed"
+                      ? t("menu.department_closed").replace("{department}", "Restaurant")
+                      : t("service.open_until").replace("{time}", "14:00");
+                  expect(line!.textContent!.trim()).toBe(want);
+                  const bounds = line!.getBoundingClientRect();
+                  expect(bounds.width).toBeGreaterThan(0);
+                  expect(bounds.left).toBeGreaterThanOrEqual(0);
+                  expect(bounds.right).toBeLessThanOrEqual(width);
+                }
                 expect(store.lines.map((l) => [l.product.id, l.quantity])).toEqual([
                   ["coffee", "2"],
                 ]);
