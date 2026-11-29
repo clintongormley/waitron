@@ -35,12 +35,18 @@ export async function requestBill(
     { partyId, requested, operatorId: args.operatorId },
     async () => {
       const revision = await checkAndBumpParty(tx, partyId, args.expectedPartyRevision, "open");
+      const at = nowIso();
       const [row] = await tx
         .update(parties)
         .set({
-          billRequestedAt: requested
-            ? sql`coalesce(${parties.billRequestedAt}, ${nowIso()})`
-            : null,
+          billRequestedAt: requested ? sql`coalesce(${parties.billRequestedAt}, ${at})` : null,
+          ...(requested
+            ? {
+                quietActivityAt: sql`case when ${parties.billRequestedAt} is null
+                  then max(coalesce(${parties.quietActivityAt}, ${at}), ${at})
+                  else ${parties.quietActivityAt} end`,
+              }
+            : {}),
         })
         .where(eq(parties.id, partyId))
         .returning({ billRequestedAt: parties.billRequestedAt });
@@ -59,6 +65,7 @@ export async function clearBillRequestIfPaid(
   tx: Transaction,
   billId: string,
   log: Logger | undefined,
+  paidAt?: string,
 ): Promise<void> {
   const [bill] = await tx
     .select({ partyId: workingOrders.partyId })
@@ -67,11 +74,19 @@ export async function clearBillRequestIfPaid(
   const partyId = bill?.partyId ?? null;
   if (partyId === null) return;
   const survivor = await survivingParty(tx, partyId);
-  if (survivor.billRequestedAt === null) return;
+  if (survivor.billRequestedAt === null && paidAt === undefined) return;
   const bills = await readFamilyBills(tx, await partyFamily(tx, survivor.id));
   if (bills.some(billOwes)) return;
   try {
-    await tx.update(parties).set({ billRequestedAt: null }).where(eq(parties.id, survivor.id));
+    await tx
+      .update(parties)
+      .set({
+        billRequestedAt: null,
+        ...(paidAt === undefined
+          ? {}
+          : { quietSettledAt: sql`coalesce(${parties.quietSettledAt}, ${paidAt})` }),
+      })
+      .where(eq(parties.id, survivor.id));
   } catch (error) {
     // Deliberately catch every trigger refusal so the payment settles.
     // Refusals must leave the transaction open; RAISE(ROLLBACK) would end it.

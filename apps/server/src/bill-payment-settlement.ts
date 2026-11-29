@@ -314,6 +314,7 @@ async function issueOrSettleWhenFullyPaid(
   const { issued } = figures;
   const zero = compareDecimal(figures.due, ZERO) === 0;
   const holding = held.filter(receivedHoldsMoney);
+  const paid = crediting || holding.some(({ netApplied }) => compareDecimal(netApplied, ZERO) > 0);
   const tendersOfBill: SettleSaleTender[] = [...holding]
     .sort((a, b) => a.row.receivedAt!.localeCompare(b.row.receivedAt!))
     .map(({ row, netApplied, netTip }) => ({
@@ -335,7 +336,7 @@ async function issueOrSettleWhenFullyPaid(
     const settledAt = zero ? deps.clock.now().instant : new Date(lastReceipt!);
     await settleIssuedOrder(
       tx,
-      { workingOrderId, saleId: issued.saleId },
+      { workingOrderId, saleId: issued.saleId, paid },
       tendersOfBill,
       settledAt,
       deps.log,
@@ -419,7 +420,7 @@ async function issueOrSettleWhenFullyPaid(
     .set({ label: receiptOrder.orderLabel, status: "settled", settledAt })
     .where(eq(workingOrders.id, workingOrderId));
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [workingOrderId]);
-  await clearBillRequestIfPaid(tx, workingOrderId, deps.log);
+  await clearBillRequestIfPaid(tx, workingOrderId, deps.log, paid ? settledAt : undefined);
   if (notSent !== null) {
     await raiseDishesNotSent(
       tx,

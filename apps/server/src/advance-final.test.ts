@@ -633,6 +633,8 @@ describe("the rest's invoice takes the advances off", () => {
     });
     expect(filedRecord(rest!.id)).toMatchObject({ total: "90.00", vatTotal: "8.18" });
     expect(departed.json).toMatchObject({ departures: [{ amount: "90.00" }] });
+    const [party] = await venue.db.select().from(parties).where(eq(parties.id, bill.partyId));
+    expect(party?.quietSettledAt).toBeNull();
   });
 
   it("advances equal to the meal issue and print a €0.00 rest's invoice, at one rate", async () => {
@@ -654,6 +656,13 @@ describe("the rest's invoice takes the advances off", () => {
     expect(filedRecord(rest!.id)).toMatchObject({ total: "0.00", vatTotal: "0.00" });
     expect(removed.json).toMatchObject({ invoice: { total: "0.00" } });
     expect(await inTx(venue, (tx) => owesOriginal(tx, rest!.id))).toBe(true);
+    const [party] = await inTx(venue, (tx) =>
+      tx
+        .select({ settledAt: parties.quietSettledAt })
+        .from(parties)
+        .where(eq(parties.id, bill.partyId)),
+    );
+    expect(party?.settledAt).toEqual(expect.any(String));
   });
 
   it("advances equal to the meal issue and print a €0.00 rest's invoice: example 2 with €50 of the wine removed", async () => {

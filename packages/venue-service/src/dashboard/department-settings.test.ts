@@ -220,7 +220,7 @@ it("saves only the changed warning timing and reads Off back on Tables", async (
   expect(shownPanel(el).querySelector('a[href="/courses"]')?.textContent?.trim()).toBe("Courses");
   const noOrder = field(el, "noOrderWarnMinutes");
   expect(noOrder.value).toBe("5");
-  expect(shownPanel(el).querySelector("[name=quietWarnMinutes]")).toBeNull();
+  expect(field(el, "quietWarnMinutes").value).toBe("30");
   await chooseOption(noOrder, "off");
   await el.updateComplete;
   expect(save(el).disabled).toBe(false);
@@ -232,7 +232,18 @@ it("saves only the changed warning timing and reads Off back on Tables", async (
   const reopened = await mount(el.model!);
   await selectDepartmentTab(reopened.el, "tables");
   expect(field(reopened.el, "noOrderWarnMinutes").value).toBe("off");
-  expect(reopened.el.model!.warningMinutesByDepartment.d1!.quietWarnMinutes).toBe(30);
+  const quiet = field(reopened.el, "quietWarnMinutes");
+  expect(quiet.value).toBe("30");
+  await chooseOption(quiet, "off");
+  await reopened.el.updateComplete;
+  save(reopened.el).click();
+  await expect.poll(() => reopened.writes.length).toBe(1);
+  expect(reopened.writes[0]!.body).toMatchObject({ quietWarnMinutes: null });
+  expect(reopened.writes[0]!.body).not.toHaveProperty("noOrderWarnMinutes");
+  await expect.poll(() => save(reopened.el).disabled).toBe(true);
+  const saved = await mount(reopened.el.model!);
+  await selectDepartmentTab(saved.el, "tables");
+  expect(field(saved.el, "quietWarnMinutes").value).toBe("off");
 });
 
 it("replaces the timeline with warnings above Needs clearing", async () => {

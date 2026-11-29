@@ -505,6 +505,14 @@ need more time. Send the order to clear the warning, including when you hold dis
 To change when this warning appears, set **No order yet** on the department's **Tables** tab in the
 dashboard. Choose **Off** to turn the warning off there, then select **Save**.
 
+## Check the table {#quiet-table}
+
+Look for **Check the table** on the floor when a seated party has been quiet. Open the table to
+check on the guests, or tap **Snooze 5 min** on its card or in its details to come back later.
+
+To change how long the table can go quiet, set **Quiet table** on the department's **Tables** tab in
+the dashboard. Choose **Off** to turn the warning off there, then select **Save**.
+
 ## Fire a held course {#held-course-warning}
 
 Use **Serve all** on a sent group's heading once you have served all its dishes. Look for

@@ -190,6 +190,9 @@ export interface ReleaseReminder {
   /** Null while earlier active dishes remain unserved, or when no completion dates it. */
   dueAt: string | null;
 }
+interface ReleaseReminderWithNaturalDue extends ReleaseReminder {
+  naturalDueAt?: string;
+}
 interface ReminderTiming {
   warnMinutes: number | null;
   courseName?: string;
@@ -200,7 +203,8 @@ export function releaseReminder(
   groups: readonly Pick<OrderGroup, "id" | "state" | "remindAt">[],
   lines: readonly { groupId: string | null; servedAt: string | null; fullyCancelled?: true }[],
   timingFor: (groupId: string) => ReminderTiming,
-): ReleaseReminder | null {
+  includeNaturalDue = false,
+): ReleaseReminderWithNaturalDue | null {
   const waiting = groups.findIndex((group) => {
     if (group.state !== "held" || timingFor(group.id).warnMinutes === null) return false;
     const own = lines.filter((line) => line.groupId === group.id);
@@ -225,6 +229,7 @@ export function releaseReminder(
   const naturalDueAt = new Date(latest + warnMinutes! * 60_000).toISOString();
   return {
     ...undated,
+    ...(includeNaturalDue ? { naturalDueAt } : {}),
     dueAt: remindAt === null ? naturalDueAt : latestTime([naturalDueAt, remindAt])!,
   };
 }
@@ -263,8 +268,11 @@ function groupReminderTiming(
 export async function readReleaseReminders(
   tx: Transaction,
   partyIds: readonly string[],
-): Promise<Map<string, ReleaseReminder | null>> {
-  const reminders = new Map<string, ReleaseReminder | null>(partyIds.map((id) => [id, null]));
+  includeNaturalDue = false,
+): Promise<Map<string, ReleaseReminderWithNaturalDue | null>> {
+  const reminders = new Map<string, ReleaseReminderWithNaturalDue | null>(
+    partyIds.map((id) => [id, null]),
+  );
   if (partyIds.length === 0) return reminders;
   const groups = await tx
     .select({
@@ -328,6 +336,7 @@ export async function readReleaseReminders(
             ...(line.cancelledQuantity >= line.quantity ? { fullyCancelled: true as const } : {}),
           })),
         timingFor,
+        includeNaturalDue,
       ),
     );
   }

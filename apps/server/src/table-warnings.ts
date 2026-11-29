@@ -1,10 +1,10 @@
 import { orderEvents, parties, tableInService, type Transaction } from "@waitron/db";
 import type { TableSignal } from "@waitron/shared";
-import { and, eq, inArray, or, sql } from "drizzle-orm";
-import { onShownBill } from "./order-group-reads.js";
+import { and, eq, inArray, or, sql, type SQL } from "drizzle-orm";
+import { onShownBill, readReleaseReminders } from "./order-group-reads.js";
 import { notSetMenuLine } from "./set-menu-bill.js";
 
-type NoOrderWarning = Extract<TableSignal, { kind: "no_order_yet" }>;
+type TableWarning = Extract<TableSignal, { kind: "no_order_yet" | "quiet_table" }>;
 
 export const isOrderArrival = sql<number>`${orderEvents.kind} = 'group.lines_moved'`;
 export const placedOrderEvent = or(
@@ -15,20 +15,23 @@ export const placedOrderEvent = or(
   ),
 )!;
 
-export async function readNoOrderWarnings(
+export async function readTableWarnings(
   tx: Transaction,
   tableIds: readonly string[],
   nowMs: number,
-): Promise<Map<string, NoOrderWarning>> {
-  if (tableIds.length === 0) return new Map();
-  const { rows } = await tx.execute<{ party_id: string; due_ms: number }>(sql`
-    with recursive candidates(party_id, due_ms) as (
-      select distinct parties.id,
-        max(
-          cast(round(unixepoch(parties.opened_at, 'subsec') * 1000) as integer)
-            + departments.no_order_warn_minutes * 60000,
-          coalesce(cast(round(unixepoch(parties.no_order_snoozed_until, 'subsec') * 1000) as integer), 0)
-        )
+  fireDeadlines?: ReadonlyMap<string, { fireDueAt?: string }>,
+): Promise<Map<string, TableWarning>> {
+  const warnings = new Map<string, TableWarning>();
+  if (tableIds.length === 0) return warnings;
+  const { rows } = await tx.execute<{
+    party_id: string;
+    no_order_due_ms: number | null;
+    quiet_due_ms: number | null;
+  }>(sql`
+    with recursive seated as (
+      select distinct parties.id, parties.opened_at, parties.no_order_snoozed_until,
+        parties.quiet_snoozed_until, departments.no_order_warn_minutes,
+        case when parties.quiet_settled_at is null then departments.quiet_warn_minutes end as quiet_minutes
       from party_tables
       join parties on parties.id = party_tables.party_id
       join dining_tables on dining_tables.id = party_tables.table_id
@@ -36,46 +39,96 @@ export async function readNoOrderWarnings(
       join departments on departments.id = floor_zones.department_id
       where party_tables.left_at is null and parties.state = 'open'
         and dining_tables.id in (select value from json_each(${JSON.stringify(tableIds)}))
-        and departments.no_order_warn_minutes is not null
         and ${tableInService(sql`dining_tables.id`)}
+    ), candidates as (
+      select *, max(
+        ${epochMs(sql`opened_at`)} + no_order_warn_minutes * 60000,
+        coalesce(${epochMs(sql`no_order_snoozed_until`)}, 0)
+      ) as no_order_due_ms
+      from seated
     ), family(root, id) as (
-      select party_id, party_id from candidates where due_ms <= ${nowMs}
+      select id, id from candidates
+      where no_order_due_ms <= ${nowMs} or ${epochMs(sql`opened_at`)} + quiet_minutes * 60000 <= ${nowMs}
       union
       select family.root, parties.id from parties join family on parties.merged_into_party_id = family.id
+    ), activity as (
+      select family.root,
+        max(max(parties.opened_at, coalesce(parties.quiet_activity_at, parties.opened_at))) as party_at,
+        (select max(order_events.at)
+         from family members join order_events on order_events.party_id = members.id
+         where members.root = family.root and ${placedOrderEvent}
+           and (not ${isOrderArrival} or exists (
+             select 1 from family bills
+             join working_orders on working_orders.party_id = bills.id
+             join working_order_lines on working_order_lines.working_order_id = working_orders.id
+             where bills.root = family.root and working_order_lines.parent_line_id is null
+               and ${onShownBill()} and ${notSetMenuLine()}
+           ))) as placed_at
+      from family join parties on parties.id = family.id
+      group by family.root
     )
-    select party_id, due_ms from candidates
-    where due_ms <= ${nowMs}
-      and not exists (
-        select 1 from family join order_events on order_events.party_id = family.id
-        where family.root = candidates.party_id and ${placedOrderEvent}
-          and (not ${isOrderArrival} or exists (
-            select 1 from family members
-            join working_orders on working_orders.party_id = members.id
-            join working_order_lines on working_order_lines.working_order_id = working_orders.id
-            where members.root = candidates.party_id and working_order_lines.parent_line_id is null
-              and ${onShownBill()} and ${notSetMenuLine()}
-          ))
-      )
+    select candidates.id as party_id,
+      case when placed_at is null then no_order_due_ms end as no_order_due_ms,
+      case when ${epochMs(sql`candidates.opened_at`)} + quiet_minutes * 60000 <= ${nowMs}
+        and (no_order_warn_minutes is null or placed_at is not null) then max(
+        ${epochMs(sql`max(
+          party_at,
+          coalesce(placed_at, party_at),
+          coalesce((select max(order_events.at) from family
+            join order_events on order_events.party_id = family.id
+            where family.root = candidates.id and order_events.kind = 'group.fired'), party_at),
+          coalesce((select max(bill_payments.received_at) from family
+            join working_orders on working_orders.party_id = family.id
+            join bill_payments on bill_payments.working_order_id = working_orders.id
+            where family.root = candidates.id and bill_payments.state = 'received'), party_at)
+        )`)} + quiet_minutes * 60000,
+        coalesce(${epochMs(sql`quiet_snoozed_until`)}, 0)
+      ) end as quiet_due_ms
+    from candidates join activity on activity.root = candidates.id
   `);
-  return new Map(
-    rows.map(({ party_id, due_ms }) => [
-      party_id,
-      { kind: "no_order_yet", dueAt: new Date(due_ms).toISOString() },
-    ]),
-  );
+  const quiet = rows.filter(({ quiet_due_ms }) => quiet_due_ms !== null && quiet_due_ms <= nowMs);
+  const reminders =
+    fireDeadlines === undefined && quiet.length > 0
+      ? await readReleaseReminders(
+          tx,
+          quiet.map(({ party_id }) => party_id),
+          true,
+        )
+      : undefined;
+  for (const { party_id, no_order_due_ms } of rows) {
+    if (no_order_due_ms !== null && no_order_due_ms <= nowMs) {
+      warnings.set(party_id, {
+        kind: "no_order_yet",
+        dueAt: new Date(no_order_due_ms).toISOString(),
+      });
+    }
+  }
+  for (const { party_id, quiet_due_ms } of quiet) {
+    const fireDueAt =
+      fireDeadlines?.get(party_id)?.fireDueAt ?? reminders?.get(party_id)?.naturalDueAt;
+    if (fireDueAt !== undefined && Date.parse(fireDueAt) <= nowMs) continue;
+    warnings.set(party_id, { kind: "quiet_table", dueAt: new Date(quiet_due_ms!).toISOString() });
+  }
+  return warnings;
 }
 
-export async function snoozeNoOrderWarning(
+function epochMs(time: SQL) {
+  return sql`cast(round(unixepoch(${time}, 'subsec') * 1000) as integer)`;
+}
+
+export async function snoozeTableWarning(
   tx: Transaction,
   tableId: string,
   partyId: string,
+  kind: TableWarning["kind"],
   dueAt: string,
   nowMs: number,
 ): Promise<void> {
-  const warning = (await readNoOrderWarnings(tx, [tableId], nowMs)).get(partyId);
-  if (warning?.dueAt !== dueAt) return;
+  const warning = (await readTableWarnings(tx, [tableId], nowMs)).get(partyId);
+  if (warning?.kind !== kind || warning.dueAt !== dueAt) return;
+  const until = new Date(nowMs + 5 * 60_000).toISOString();
   await tx
     .update(parties)
-    .set({ noOrderSnoozedUntil: new Date(nowMs + 5 * 60_000).toISOString() })
+    .set(kind === "no_order_yet" ? { noOrderSnoozedUntil: until } : { quietSnoozedUntil: until })
     .where(eq(parties.id, partyId));
 }

@@ -1,7 +1,7 @@
 import { css, html, type TemplateResult } from "lit";
 import "@waitron/ui";
 import type { TableState } from "../api/floor-api.js";
-import { warningElapsed, type TableWarning } from "../state/table-signals.js";
+import { warningElapsed, warningLabel, type TableWarning } from "../state/table-signals.js";
 import { t } from "../i18n/t.js";
 
 export interface TableWarningSnooze {
@@ -20,10 +20,10 @@ export function warningChip(
   now: number,
   onSnooze: () => void,
 ): TemplateResult {
+  const label = warningLabel(warning);
   return html`<span class="step-chip" data-chip="table-warning">
     <span class="step-name"
-      ><span class="step-title"
-        ><wt-icon name="floor-timer" size="sm"></wt-icon>${t("floor.take_order")}</span
+      ><span class="step-title"><wt-icon name="floor-timer" size="sm"></wt-icon>${label}</span
       ><span class="step-time"
         ><span class="step-separator" aria-hidden="true"> · </span
         >${warningElapsed(Date.parse(warning.dueAt), now)}</span
@@ -33,7 +33,7 @@ export function warningChip(
       type="button"
       class="step-done"
       data-warning-snooze
-      aria-label=${`${t("floor.snooze_warning")} · ${t("floor.take_order")}`}
+      aria-label=${`${t("floor.snooze_warning")} · ${label}`}
       @click=${(event: Event) => {
         event.stopPropagation();
         onSnooze();

@@ -9,7 +9,7 @@ import { receiptLabelsFor } from "@waitron/country-packs";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { readBillEditState } from "./bill-editing.js";
 import { billRefundFields, observedPaymentBody } from "./testing/bill-payment-fixture.js";
-import { observedGroupSubmitBody } from "./testing/group-submit-fixture.js";
+import { observedGroupSubmitBody, placeGroups } from "./testing/group-submit-fixture.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { randomUUID } from "node:crypto";
 import { loadKeyRing, deleteCredential } from "@waitron/credentials";
@@ -105,7 +105,7 @@ import { mountTillApi } from "./till-api.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { BASIC_ACTIONS, revokedDeviceSessionCookie } from "./testing/session-device.js";
 import "./errors.js";
-import { openPartyTab } from "./testing/serve-line.js";
+import { openPartyTab, serveLine } from "./testing/serve-line.js";
 import { writeGroupedLines } from "./testing/grouped-counter-order.js";
 import { todayLine } from "./testing/adjustment-venue.js";
 import {
@@ -113,6 +113,9 @@ import {
   watchedOrder,
   watchingDerivations,
 } from "./testing/watched-scrypt.js";
+import { floorRow } from "./testing/party-venue.js";
+import { combineParties } from "./testing/table-action-fixture.js";
+import { printOrderForTest } from "./testing/issue-order.js";
 import { disableDevice } from "./device-delete.js";
 
 vi.mock("node:crypto", async (importOriginal) =>
@@ -814,6 +817,107 @@ describe("the balance", () => {
     expect(status).toBe(404);
     expect(json).toEqual({ code: "working_order.not_found", params: { workingOrderId: unknown } });
   });
+});
+
+describe("payments and Check the table", () => {
+  async function seatedCake() {
+    return inTx(async (tx) => {
+      const { id: tableId } = await createTable(tx, {
+        label: `M-${randomUUID().slice(0, 8)}`,
+        zoneId: venue.offers.zoneId,
+      });
+      const { tabId, partyId } = await openPartyTab(tx, venue.cfg, { tableId });
+      await placeGroups(tx, venue.cfg, partyId, {
+        billId: tabId,
+        operatorId: venue.staffId,
+        groups: [{ release: "fire", lines: [{ menuItemId: offer("Cake"), quantity: "1" }] }],
+      });
+      return { tabId, partyId, tableId };
+    });
+  }
+
+  async function quietAt(tableId: string, now: number) {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    try {
+      return (await floorRow({ db: suite.db }, tableId)).signals.find(
+        ({ kind }) => kind === "quiet_table",
+      );
+    } finally {
+      clock.mockRestore();
+    }
+  }
+
+  it("counts a received contribution and permanently stops after the rest is paid without a bill request", async () => {
+    const { tabId, tableId } = await seatedCake();
+
+    expect(await contribute(tabId, "5.00")).toMatchObject({ status: 200 });
+    const [part] = await paymentRows(tabId);
+    const due = Date.parse(part!.receivedAt!) + 20 * 60_000;
+    expect(await quietAt(tableId, due)).toEqual({
+      kind: "quiet_table",
+      dueAt: new Date(due).toISOString(),
+    });
+    expect(await contribute(tabId, "13.00")).toMatchObject({
+      status: 200,
+      json: { balance: { status: "settled" } },
+    });
+    expect(await quietAt(tableId, due + 60 * 60_000)).toBeUndefined();
+  });
+
+  it("keeps Quiet stopped when staff open, print and reopen a later bill for the same party", async () => {
+    const { tabId, partyId, tableId } = await seatedCake();
+    expect(await contribute(tabId, "18.00")).toMatchObject({
+      status: 200,
+      json: { balance: { status: "settled" } },
+    });
+
+    const next = await request("POST", `/api/parties/${partyId}/bills`, {
+      expectedPartyRevision: await partyRevisionOf(tabId),
+    });
+    expect(next.status, JSON.stringify(next.json)).toBe(200);
+    const billId = next.json.billId as string;
+    await inTx((tx) =>
+      placeGroups(tx, venue.cfg, partyId, {
+        billId,
+        operatorId: venue.staffId,
+        groups: [{ release: "fire", lines: [{ menuItemId: offer("Cake"), quantity: "1" }] }],
+      }),
+    );
+    await inTx((tx) => serveLine(tx, venue.cfg, billId, 1));
+    await printOrderForTest(
+      { db: suite.db, backend, clock, admission: testTradingAdmission() },
+      { ...venue.cfg, origin: deviceOrigin(venue.deviceId) },
+      billId,
+      venue.staffId,
+    );
+    const reopened = await request("POST", `/api/working-orders/${billId}/split-after-print`, {});
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    expect(await statusOf(reopened.json.billId as string)).toBe("open");
+    expect(await quietAt(tableId, Date.now() + 60 * 60_000)).toBeUndefined();
+  });
+
+  it.each([false, true])(
+    "keeps the surviving party's stop when it was previously paid: %s",
+    async (survivorPaid) => {
+      const into = await seatedCake();
+      const from = await seatedCake();
+      expect(await contribute((survivorPaid ? into : from).tabId, "18.00")).toMatchObject({
+        status: 200,
+        json: { balance: { status: "settled" } },
+      });
+      await inTx((tx) =>
+        combineParties(tx, venue.cfg, {
+          from: from.partyId,
+          into: into.partyId,
+          tables: "join",
+          operatorId: venue.staffId,
+        }),
+      );
+      const warning = await quietAt(into.tableId, Date.now() + 60 * 60_000);
+      if (survivorPaid) expect(warning).toBeUndefined();
+      else expect(warning?.kind).toBe("quiet_table");
+    },
+  );
 });
 
 describe("payments on a presented table bill", () => {

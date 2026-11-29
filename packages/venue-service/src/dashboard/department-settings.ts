@@ -1,4 +1,4 @@
-import { NO_ORDER_WARN_MINUTES } from "@waitron/shared";
+import { NO_ORDER_WARN_MINUTES, QUIET_WARN_MINUTES } from "@waitron/shared";
 import type { DashboardPanelRenderer } from "@waitron/dashboard-kit";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing } from "lit";
@@ -63,12 +63,12 @@ interface ReceiptEditor {
 }
 /** `operationDescription` is the receipt record's, present while the receipt editor offers it; it
  * is saved through that editor, never with the department's settings. */
-type DepartmentDraft = Omit<
-  DepartmentSettingsInput,
-  "serviceSteps" | "estimatedMargin" | "quietWarnMinutes"
-> &
+type DepartmentDraft = Omit<DepartmentSettingsInput, "serviceSteps" | "estimatedMargin"> &
   Required<
-    Pick<DepartmentSettingsInput, "needsClearing" | "lateSendNeedsManager" | "noOrderWarnMinutes">
+    Pick<
+      DepartmentSettingsInput,
+      "needsClearing" | "lateSendNeedsManager" | "noOrderWarnMinutes" | "quietWarnMinutes"
+    >
   > & {
     operationDescription?: string;
     /** The field's text; `""` is none. */
@@ -107,6 +107,7 @@ const fieldTab: Record<Field, DepartmentTab> = {
   dining: "service",
   diningStartsAs: "service",
   noOrderWarnMinutes: "tables",
+  quietWarnMinutes: "tables",
   needsClearing: "tables",
   lateSendNeedsManager: "service",
   transfers: "transfers",
@@ -126,6 +127,7 @@ export const departmentSettingFields = (
     ["diningStartsAs", "venue.dining_starts_as"],
     ["lateSendNeedsManager", "venue.late_send_needs_manager"],
     ["noOrderWarnMinutes", "venue.no_order_warn"],
+    ["quietWarnMinutes", "venue.quiet_warn"],
     ["needsClearing", "venue.needs_clearing"],
     ["destinationDepartmentIds", "venue.transfer_destinations"],
     ["receivingProfileId", "venue.receiving_profile"],
@@ -160,6 +162,7 @@ const settingsEqual = (a: DepartmentDraft, b: DepartmentDraft) =>
   a.dining === b.dining &&
   (a.dining !== "till_choice" || a.diningStartsAs === b.diningStartsAs) &&
   a.noOrderWarnMinutes === b.noOrderWarnMinutes &&
+  a.quietWarnMinutes === b.quietWarnMinutes &&
   a.needsClearing === b.needsClearing &&
   a.lateSendNeedsManager === b.lateSendNeedsManager &&
   a.transfers?.receivingProfileId === b.transfers?.receivingProfileId &&
@@ -429,6 +432,7 @@ export class DepartmentSettings extends LitElement {
       dining: policy?.dining ?? "eat_in",
       diningStartsAs: policy?.diningStartsAs ?? "eat_in",
       noOrderWarnMinutes: timings === undefined ? 5 : timings.noOrderWarnMinutes,
+      quietWarnMinutes: timings === undefined ? 20 : timings.quietWarnMinutes,
       needsClearing: this.model!.needsClearingDepartmentIds.includes(row.id),
       lateSendNeedsManager: this.model!.lateSendManagerDepartmentIds.includes(row.id),
     };
@@ -513,6 +517,7 @@ export class DepartmentSettings extends LitElement {
         "dining",
         "diningStartsAs",
         "noOrderWarnMinutes",
+        "quietWarnMinutes",
         "needsClearing",
         "lateSendNeedsManager",
       ] as const) {
@@ -649,6 +654,7 @@ export class DepartmentSettings extends LitElement {
       "collectionNumber",
       ...(this.model?.takeawayVat ? DINING_FIELDS : []),
       "noOrderWarnMinutes",
+      "quietWarnMinutes",
       "needsClearing",
       "lateSendNeedsManager",
       ...(this.draft?.transfers
@@ -723,7 +729,12 @@ export class DepartmentSettings extends LitElement {
       operationDescription !== this.baseline!.operationDescription
         ? operationDescription
         : undefined;
-    for (const field of ["noOrderWarnMinutes", "needsClearing", "lateSendNeedsManager"] as const)
+    for (const field of [
+      "noOrderWarnMinutes",
+      "quietWarnMinutes",
+      "needsClearing",
+      "lateSendNeedsManager",
+    ] as const)
       if (kept[field] === this.baseline![field]) delete submitted[field];
     if (settingsEqual({ ...kept, transfers: this.baseline!.transfers }, kept))
       delete submitted.transfers;
@@ -859,10 +870,11 @@ export class DepartmentSettings extends LitElement {
       ></wt-form-actions
     >`;
   }
-  private noOrderWarningTiming(disabled: boolean) {
-    const field = "noOrderWarnMinutes";
-    const name = t("venue.no_order_warn");
-    const hint = t("venue.no_order_warn_hint");
+  private warningTiming(field: "noOrderWarnMinutes" | "quietWarnMinutes", disabled: boolean) {
+    const quiet = field === "quietWarnMinutes";
+    const name = t(quiet ? "venue.quiet_warn" : "venue.no_order_warn");
+    const hint = t(quiet ? "venue.quiet_warn_hint" : "venue.no_order_warn_hint");
+    const choices = quiet ? QUIET_WARN_MINUTES : NO_ORDER_WARN_MINUTES;
     const after = t("venue.warning_after");
     return html`<div class="warning-setting">
       <div>
@@ -878,7 +890,7 @@ export class DepartmentSettings extends LitElement {
           .value=${String(this.draft![field] ?? "off")}
           .options=${[
             { value: "off", label: t("venue.warning_off") },
-            ...NO_ORDER_WARN_MINUTES.map((minutes) => ({
+            ...choices.map((minutes) => ({
               value: String(minutes),
               label: t("venue.warning_minutes").replace("{n}", String(minutes)),
             })),
@@ -1052,7 +1064,8 @@ export class DepartmentSettings extends LitElement {
             <p class="hint">
               ${t("venue.floor_warnings_hint")} <a href="/courses">${t("venue.courses_link")}</a>.
             </p>
-            ${this.noOrderWarningTiming(disabled)}
+            ${this.warningTiming("noOrderWarnMinutes", disabled)}
+            ${this.warningTiming("quietWarnMinutes", disabled)}
           </section>
           <section aria-label=${t("venue.after_party_leaves")}>
             <h3>${t("venue.after_party_leaves")}</h3>

@@ -453,7 +453,7 @@ export class FloorApi extends InvoiceDeliveryApi {
   }
   snoozeTableWarning(
     tableId: string,
-    kind: "no_order_yet",
+    kind: Extract<TableSignal, { kind: "no_order_yet" | "quiet_table" }>["kind"],
     partyId: string,
     dueAt: string,
   ): Promise<void> {

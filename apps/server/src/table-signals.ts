@@ -314,6 +314,7 @@ function groupBy<T>(rows: readonly T[], key: (row: T) => string): Map<string, T[
 
 /** What the floor read already knows of a seated party beyond {@link TableParty}. */
 export interface SeatedPartyFacts {
+  fireDueAt?: string;
   /** Every bill of the party's family, abandoned ones included. */
   bills: readonly FamilyBill[];
   billRequestedAt: string | null;

@@ -4,7 +4,7 @@ import type { TableSignal } from "@waitron/shared";
 import { countText, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { minutesToFire } from "../state/release-reminder.js";
-import { warningWords } from "../state/table-signals.js";
+import { warningLabel, warningWords } from "../state/table-signals.js";
 import type { TableStateKind } from "../state/table-precedence.js";
 
 type WaitBand = Extract<TableSignal, { kind: "long_wait" }>["band"];
@@ -28,13 +28,11 @@ export function signalChips(
   return signals.flatMap((signal): FloorChip[] => {
     switch (signal.kind) {
       case "no_order_yet":
+      case "quiet_table":
         return [
           {
             key: "table-warning",
-            text:
-              now === undefined
-                ? t("floor.take_order")
-                : warningWords(Date.parse(signal.dueAt), now),
+            text: now === undefined ? warningLabel(signal) : warningWords(signal, now),
             tone: "warning",
             icon: "floor-timer",
           },

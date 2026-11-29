@@ -179,36 +179,39 @@ describe("till-floor-screen: a table's order warning", () => {
     expect(opened).toEqual([]);
   });
 
-  it("puts the warning in its precedence place among the marks", async () => {
-    const el = await mount([
-      seated({
-        readyToServe: 2,
-        nextReservation: { time: "21:30" },
-        signals: [
-          noOrderWarning(inMinutes(0)),
-          {
-            kind: "ready",
-            byStation: [
-              {
-                stationId: "bar",
-                stationName: "Bar",
-                count: 2,
-                oldestReadyAt: null,
-                readyWarningAfterMinutes: 3,
-              },
-            ],
-          },
-          { kind: "bill_requested", requestedAt: inMinutes(-1) },
-        ],
-      }),
-    ]);
-    const marks = [...cardOf(el).querySelector(".badges")!.children].map(
-      (mark) =>
-        mark.getAttribute("data-chip") ??
-        mark.getAttributeNames().find((name) => name.startsWith("data-")),
-    );
-    expect(marks).toEqual(["ready", "bill-requested", "table-warning", "data-reserved"]);
-  });
+  it.each(["no_order_yet", "quiet_table"] as const)(
+    "puts %s in its precedence place among the marks",
+    async (kind) => {
+      const el = await mount([
+        seated({
+          readyToServe: 2,
+          nextReservation: { time: "21:30" },
+          signals: [
+            { kind, dueAt: inMinutes(0) },
+            {
+              kind: "ready",
+              byStation: [
+                {
+                  stationId: "bar",
+                  stationName: "Bar",
+                  count: 2,
+                  oldestReadyAt: null,
+                  readyWarningAfterMinutes: 3,
+                },
+              ],
+            },
+            { kind: "bill_requested", requestedAt: inMinutes(-1) },
+          ],
+        }),
+      ]);
+      const marks = [...cardOf(el).querySelector(".badges")!.children].map(
+        (mark) =>
+          mark.getAttribute("data-chip") ??
+          mark.getAttributeNames().find((name) => name.startsWith("data-")),
+      );
+      expect(marks).toEqual(["ready", "bill-requested", "table-warning", "data-reserved"]);
+    },
+  );
 
   it("keeps the Spanish warning and its whole action inside a narrow card", async () => {
     setLocale("es");

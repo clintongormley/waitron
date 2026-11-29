@@ -458,7 +458,7 @@ export async function settleIssuedOwingNothing(
  */
 export async function settleIssuedOrder(
   tx: Transaction,
-  order: { workingOrderId: string; saleId: SaleId; label?: string | null },
+  order: { workingOrderId: string; saleId: SaleId; label?: string | null; paid?: boolean },
   tenders: SettleSaleTender[],
   settledAt: Date,
   log: TillSaleDeps["log"],
@@ -473,7 +473,12 @@ export async function settleIssuedOrder(
     })
     .where(eq(workingOrders.id, order.workingOrderId));
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [order.workingOrderId]);
-  await clearBillRequestIfPaid(tx, order.workingOrderId, log);
+  await clearBillRequestIfPaid(
+    tx,
+    order.workingOrderId,
+    log,
+    order.paid ? settledAt.toISOString() : undefined,
+  );
 }
 
 export async function reprintSale(

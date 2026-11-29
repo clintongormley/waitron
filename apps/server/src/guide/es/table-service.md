@@ -534,6 +534,16 @@ más tiempo. Envía el pedido para quitar el aviso, incluso si dejas platos para
 Para cambiar cuándo aparece el aviso, ajusta **Sin pedido** en la pestaña **Mesas** del departamento
 en el panel. Elige **Desactivado** para quitar el aviso allí y pulsa **Guardar**.
 
+## Pasar por la mesa {#quiet-table}
+
+Busca **Pasar por la mesa** en el plano cuando lleve un rato sin actividad. Abre la mesa para
+atender a los clientes o toca **Posponer 5 min** en su tarjeta o en sus detalles para volver más
+tarde.
+
+Para cambiar cuánto tiempo puede pasar sin actividad, ajusta **Mesa sin actividad** en la pestaña
+**Mesas** del departamento en el panel. Elige **Desactivado** para quitar el aviso y pulsa
+**Guardar**.
+
 ## Marchar un grupo en espera {#held-course-warning}
 
 Toca **Servir todo** en el encabezado de un grupo enviado cuando hayas servido todos sus platos.
