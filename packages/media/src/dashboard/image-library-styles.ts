@@ -158,6 +158,9 @@ export const imageLibraryStyles = css`
     }
   }
   @media (max-width: 48rem) {
+    :host(:not([picker])) {
+      padding-inline: var(--wt-space-2);
+    }
     .library-header {
       align-items: stretch;
       flex-direction: column;
@@ -357,12 +360,6 @@ export const imageLibraryStyles = css`
     display: grid;
     gap: var(--wt-space-3);
   }
-  fieldset {
-    border: 1px solid var(--wt-color-border);
-    padding: var(--wt-space-3);
-    display: grid;
-    gap: var(--wt-space-3);
-  }
   .error {
     color: var(--wt-color-danger);
   }
@@ -414,6 +411,7 @@ export const imageLibraryStyles = css`
     color: var(--wt-color-text-muted);
   }
   .photo-links {
+    --wt-button-padding-inline: var(--wt-space-2);
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: stretch;

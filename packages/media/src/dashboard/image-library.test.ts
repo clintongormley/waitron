@@ -860,8 +860,8 @@ it("links a live menu version using the image to its menu, and blocks the delete
   await mount(client);
   click("[data-test=delete-one]");
   await vi.waitFor(() =>
-    expect(deleteDialog()?.querySelector("li > :first-child")?.textContent).toBe(
-      "Lunch Menu (Published menu)",
+    expect([...deleteDialog()!.querySelectorAll("li > *")].map((part) => part.textContent)).toEqual(
+      ["Lunch Menu", "Published menu"],
     ),
   );
   expect(deleteDialog()!.querySelector("li a")!.getAttribute("href")).toBe("/menus/menu/lunch");
@@ -869,8 +869,8 @@ it("links a live menu version using the image to its menu, and blocks the delete
 });
 
 for (const [locale, label] of [
-  ["en-GB", "Lunch Menu (Scheduled menu)"],
-  ["es-ES", `Lunch Menu (${ES["image.scheduled_menu"]})`],
+  ["en-GB", "Scheduled menu"],
+  ["es-ES", ES["image.use_kind_scheduled_menu_version"]],
 ]) {
   it(`links a queued menu edition using the image to its menu, and blocks the delete (${locale})`, async () => {
     setLocale(locale);
@@ -891,7 +891,9 @@ for (const [locale, label] of [
     await mount(client);
     click("[data-test=delete-one]");
     await vi.waitFor(() =>
-      expect(deleteDialog()?.querySelector("li > :first-child")?.textContent).toBe(label),
+      expect(
+        [...deleteDialog()!.querySelectorAll("li > *")].map((part) => part.textContent),
+      ).toEqual(["Lunch Menu", label]),
     );
     expect(deleteDialog()!.querySelector("li a")!.getAttribute("href")).toBe("/menus/menu/lunch");
     expect(deleteConfirm()).toBeNull();
@@ -1343,7 +1345,7 @@ it("dismisses an idle delete confirmation with Escape, without deleting", async 
 
 const saveButton = () => el.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!;
 const nameInput = (language: string) =>
-  el.shadowRoot!.querySelector<HTMLElement & { error: string; value: string }>(
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
     `wt-input[name=name-${language}]`,
   )!;
 const replaceButton = () =>
@@ -1621,16 +1623,17 @@ it("starts again when reopened: no messages and Save quiet", async () => {
   expect(saveButton().hasAttribute("disabled")).toBe(true);
 });
 
-it("names each language section with a capital letter in Spanish, where the browser's name is lower case", async () => {
+it("labels the name fields by language, with the main language required", async () => {
   setLocale("es-ES");
   await mount();
   click("[data-test=edit-one]");
   await el.updateComplete;
-  const legends = [...el.shadowRoot!.querySelectorAll("wt-modal legend")].map((legend) =>
-    legend.textContent!.trim(),
-  );
   expect(new Intl.DisplayNames(["es-ES"], { type: "language" }).of("fr")).toBe("francés");
-  expect(legends).toEqual([`Español (${ES["image.default"]})`, "Francés"]);
+  expect(nameInput("es").label).toBe(`Español (${ES["image.default"]})`);
+  expect(nameInput("es").required).toBe(true);
+  expect(nameInput("fr").label).toBe("Francés");
+  expect(nameInput("fr").required).toBe(false);
+  expect(el.shadowRoot!.querySelectorAll(".fields > wt-input")).toHaveLength(2);
 });
 
 it("clears a failed load's message once the server answers again", async () => {
@@ -2175,13 +2178,13 @@ it("uses square framed cards and editor previews, with the complete current sour
 it.each([
   ["en-GB", "Valencian"],
   ["es-ES", "Valenciano"],
-])("names the standalone Valencian section in %s", async (locale, name) => {
+])("names the standalone Valencian field in %s", async (locale, name) => {
   setLocale(locale!);
   setContentLanguages({ defaultLanguage: "ca-ES-valencia", languages: ["ca-ES-valencia"] });
   await mount();
   click("[data-test=edit-one]");
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("wt-modal legend")!.textContent).toContain(name);
+  expect(nameInput("ca-ES-valencia").label).toContain(name);
 });
 
 const receivedLocale = currentLocale();

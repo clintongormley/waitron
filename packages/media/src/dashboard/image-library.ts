@@ -68,7 +68,7 @@ function usageHref(use: ImageUsage): string {
   return `/products/product/${encodeURIComponent(use.id)}`;
 }
 
-function usageName(use: ImageUsage): string {
+function usageName(use: ImageUsage, kindShown: boolean): string {
   switch (use.kind) {
     case "department_receipt":
       return t("image.department_receipt_logo").replace("{department}", () => use.name);
@@ -79,9 +79,9 @@ function usageName(use: ImageUsage): string {
         slot === "included" ? use.includedMenuName : use.menuName,
       );
     case "menu_version":
-      return `${use.menuName} (${t("image.published_menu")})`;
+      return kindShown ? use.menuName : `${use.menuName} (${t("image.published_menu")})`;
     case "scheduled_menu_version":
-      return `${use.menuName} (${t("image.scheduled_menu")})`;
+      return kindShown ? use.menuName : `${use.menuName} (${t("image.scheduled_menu")})`;
     case "customer_menu_style":
       return t("image.customer_menu_style_logo").replace("{name}", () => use.name);
     case "theme_logo":
@@ -146,7 +146,7 @@ type ImageSort = keyof typeof SORT_OPTIONS;
 export class ImageLibrary extends LitElement {
   static override styles = [baseStyles, pageTitleStyles, imageLibraryStyles];
   @property({ attribute: false }) api!: ImageApi;
-  @property({ type: Boolean }) picker = false;
+  @property({ type: Boolean, reflect: true }) picker = false;
   @property({ attribute: false }) draftParent?: object;
   @state() private batch: BatchPhoto[] = [];
   @state() private batchRunning = false;
@@ -426,8 +426,8 @@ export class ImageLibrary extends LitElement {
   #text(value: Record<string, string>): string {
     return resolveEnabledContentText(value, currentLocale(), currentContentLanguages());
   }
-  #usage(use: ImageUsage) {
-    const name = usageName(use);
+  #usage(use: ImageUsage, kindShown = false) {
+    const name = usageName(use, kindShown);
     const inactive =
       "active" in use && !use.active
         ? ` (${t(
@@ -1000,7 +1000,9 @@ export class ImageLibrary extends LitElement {
     const preview = liveMediaImage(image.filename, "square");
     const sourceName = editor.file?.name ?? image.originalFilename;
     const uploaded = new Date(image.createdAt).toLocaleDateString(currentLocale(), {
-      dateStyle: "short",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
     });
     return html`<wt-modal
       class="photo-editor"
@@ -1082,20 +1084,15 @@ export class ImageLibrary extends LitElement {
           <h3 class="photo-group">${t("image.name")}</h3>
           ${languages.map(
             (language) =>
-              html`<fieldset>
-                <legend>
-                  ${languageDisplayName(language, currentLocale(), true, installedContentLanguagePresentation())}${language === config.defaultLanguage ? ` (${t("image.default")})` : ""}
-                </legend>
-                <wt-input
-                  name=${`name-${language}`}
-                  label=${t("image.name")}
-                  .value=${editor.names[language] ?? ""}
-                  ?required=${language === config.defaultLanguage}
-                  ?disabled=${this.busy}
-                  error=${errors.get(`name-${language}`)!}
-                  @wt-change=${(event: CustomEvent<{ value: string }>) => this.#name(language, event.detail.value)}
-                ></wt-input>
-              </fieldset>`,
+              html`<wt-input
+                name=${`name-${language}`}
+                label=${languageDisplayName(language, currentLocale(), true, installedContentLanguagePresentation()) + (language === config.defaultLanguage ? ` (${t("image.default")})` : "")}
+                .value=${editor.names[language] ?? ""}
+                ?required=${language === config.defaultLanguage}
+                ?disabled=${this.busy}
+                error=${errors.get(`name-${language}`)!}
+                @wt-change=${(event: CustomEvent<{ value: string }>) => this.#name(language, event.detail.value)}
+              ></wt-input>`,
           )}
           ${this.#editorUseList()}
         </div>
@@ -1169,7 +1166,7 @@ export class ImageLibrary extends LitElement {
   }
   #usageList(uses: ImageUsage[]) {
     return html`<ul class="photo-use-list">
-      ${uses.map((use) => html`<li>${this.#usage(use)}<span>${t(`image.use_kind_${use.kind}`)}</span></li>`)}
+      ${uses.map((use) => html`<li>${this.#usage(use, true)}<span>${t(`image.use_kind_${use.kind}`)}</span></li>`)}
     </ul>`;
   }
   #photoCount() {

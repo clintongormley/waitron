@@ -5957,6 +5957,7 @@ async function mountInRealPage(
   api: DashboardApi,
   width: number,
   height: number,
+  request?: DashboardRequest,
 ): Promise<{ el: DashboardApp; unmount: () => Promise<void> }> {
   const before = { width: window.innerWidth, height: window.innerHeight };
   const style = document.createElement("style");
@@ -5969,6 +5970,7 @@ async function mountInRealPage(
   await page.viewport(width, height);
   const el = document.createElement("dashboard-app") as DashboardApp;
   el.api = api;
+  if (request) el.request = request;
   app.append(el);
   await flush(el);
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -5983,6 +5985,48 @@ async function mountInRealPage(
     },
   };
 }
+
+it("keeps a page gutter around the Image library in the phone dashboard", async () => {
+  history.replaceState(null, "", "/images");
+  const image = {
+    id: "bread",
+    filename: "bread.jpg",
+    sourceFilename: "bread.jpg",
+    originalFilename: "bread.jpg",
+    names: { es: "Pan" },
+    createdAt: "2026-11-28T12:00:00Z",
+    updatedAt: "2026-11-28T12:00:00Z",
+    framing: { x: 5000, y: 5000, zoom: 100 },
+    revision: 1,
+    usageCount: 1,
+    width: 1200,
+    height: 900,
+  };
+  const request: DashboardRequest = async (url, method, body, options) =>
+    url.startsWith("/management-api/images?")
+      ? ({ images: [image], total: 1, unusedTotal: 0 } as never)
+      : stubRequest(url, method, body, options);
+  const { el, unmount } = await mountInRealPage(
+    stubApi({ getMe: async () => ({ ...meResponse, modules: ["media"] }) }),
+    390,
+    844,
+    request,
+  );
+  try {
+    const library = () => el.shadowRoot!.querySelector("dashboard-image-library")?.shadowRoot;
+    await expect.poll(() => library()?.querySelector("article")).toBeTruthy();
+    expect(window.innerWidth).toBe(390);
+    const gutter = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-4"));
+    expect(gutter).toBe(16);
+    for (const selector of ["h1", ".filters", ".grid"]) {
+      const box = library()!.querySelector(selector)!.getBoundingClientRect();
+      expect(box.left, selector).toBeGreaterThanOrEqual(gutter);
+      expect(window.innerWidth - box.right, selector).toBeGreaterThanOrEqual(gutter);
+    }
+  } finally {
+    await unmount();
+  }
+});
 
 it("keeps an overflowing read-only Overview accessible and scrollable by keyboard", async () => {
   history.replaceState(null, "", "/");

@@ -49,10 +49,28 @@ it("fits the desktop photo editor to its contents with the photo and fields side
   const { dialog } = await openEditor(library);
   const box = measured(dialog);
   const photo = measured(library.shadowRoot!.querySelector("[data-test=preview]")!);
-  const names = measured(library.shadowRoot!.querySelector("fieldset")!);
+  const names = measured(library.shadowRoot!.querySelector("wt-input[name=name-es]")!);
   expect(box.width).toBeCloseTo(760, 0);
   expect(box.height).toBeLessThan(650);
   expect(photo.right).toBeLessThan(names.left);
+});
+
+it("fits the Spanish framing action on one line in the desktop editor", async () => {
+  setLocale("es-ES");
+  await page.viewport(1440, 900);
+  const library = await mountLibrary(false, "light");
+  const { modal } = await openEditor(library);
+  const adjust = modal.querySelector("[data-test=adjust-framing]")!;
+  const label = document.createRange();
+  label.selectNodeContents(adjust);
+  expect(label.getClientRects()).toHaveLength(1);
+});
+
+it("shows the full Spanish upload date in Edit photo", async () => {
+  setLocale("es-ES");
+  const library = await mountLibrary(false, "light");
+  const { modal } = await openEditor(library);
+  expect(modal.querySelector(".photo-details")!.textContent).toContain("Subida el 12/09/2026");
 });
 
 for (const theme of ["light", "dark"] as const) {
@@ -75,15 +93,12 @@ for (const theme of ["light", "dark"] as const) {
     expect(fileBox.left).toBeGreaterThanOrEqual(dialog.left);
     expect(fileBox.right).toBeLessThanOrEqual(dialog.right);
 
-    const fieldsets = [...library.shadowRoot!.querySelectorAll("fieldset")];
-    expect(fieldsets).toHaveLength(2);
-    for (const fieldset of fieldsets) {
-      const box = measured(fieldset);
+    const names = [...library.shadowRoot!.querySelectorAll('wt-input[name^="name-"]')];
+    expect(names).toHaveLength(2);
+    for (const name of names) {
+      const box = measured(name);
       expect(box.left).toBeGreaterThanOrEqual(dialog.left);
       expect(box.right).toBeLessThanOrEqual(dialog.right);
-      for (const input of fieldset.querySelectorAll("wt-input")) {
-        expect(measured(input).right).toBeLessThanOrEqual(dialog.right);
-      }
     }
 
     const body = modal.shadowRoot!.querySelector<HTMLElement>(".body")!;
