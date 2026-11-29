@@ -414,7 +414,7 @@ describe("the whole bill's payment preview refuses what the payment refuses", ()
         submissionId: randomUUID(),
         appliedAmount: "5.00",
         tipAmount: "0.00",
-        reason: "El cliente pagó de más",
+        reason: "The customer overpaid",
         override: { personId: venue.adminId, pin: "1234" },
       },
     );
