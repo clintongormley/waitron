@@ -553,6 +553,45 @@ describe("a second give-back on the same invoice shows the way an earlier correc
     expect(await secondSaysReceiptNotA4(saleId, mailApp)).toBe(true);
   });
 
+  it("still says the second printed on the receipt printer, not A4, when it is sent again after the first was emailed from Find a bill", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const first = await firstCorrective(saleId, { medium: "print", printerId: officeId });
+    await failFilingSend(first);
+    await officeOffTheList();
+    const body = await pressBody(saleId);
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const r1 = await filedR1(answer);
+    const part = (answer.json as { parts: { corrective?: Record<string, unknown> }[] }).parts[0]!;
+    expect(part.corrective?.printedOnReceiptNotA4).toBe(true);
+    await delivered(first, { medium: "email", recipient: "later@example.com" });
+    const again = await give(saleId, body);
+    expect(again.status, JSON.stringify(again.json)).toBe(200);
+    const resent = (again.json as { parts: { corrective?: Record<string, unknown> }[] }).parts[0]!;
+    expect(resent.corrective?.saleId).toBe(r1);
+    expect(resent.corrective?.printedOnReceiptNotA4).toBe(true);
+  });
+
+  it("does not take a till's claim that the way before went on A4", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: "old@example.com" });
+    const answer = await give(saleId, {
+      ...(await pressBody(saleId)),
+      correctiveDelivery: {
+        medium: "print",
+        printerId: receiptPrinterId(),
+        byDefault: true,
+        previousWayA4: true,
+      },
+    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const part = (answer.json as { parts: { corrective?: Record<string, unknown> }[] }).parts[0]!;
+    expect(part.corrective?.printedOnReceiptNotA4).toBe(false);
+    expect(await storedChoiceOf(saleId)).toEqual([
+      { medium: "print", printerId: receiptPrinterId(), byDefault: true, ownReceiptPrinter: true },
+    ]);
+  });
+
   it("does not say the second printed on the receipt printer, not A4, when the first was emailed, though the invoice went on A4", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     await delivered(saleId, { medium: "a4", pagePrinterId: officeId });
@@ -1339,7 +1378,13 @@ describe("the way staff chose is kept on the correction, and a corrective filed 
     const resend = await give(saleId, await leftOpen(saleId, null));
     expect(resend.status, JSON.stringify(resend.json)).toBe(200);
     expect(await storedChoiceOf(saleId)).toEqual([
-      { medium: "print", printerId: receiptPrinterId(), byDefault: true, ownReceiptPrinter: true },
+      {
+        medium: "print",
+        printerId: receiptPrinterId(),
+        byDefault: true,
+        ownReceiptPrinter: true,
+        previousWayA4: true,
+      },
     ]);
     const part = (resend.json as { parts: { corrective?: Record<string, unknown> }[] }).parts[0]!;
     expect(part.corrective?.printedOnReceiptNotA4).toBe(true);

@@ -49,18 +49,16 @@ import type { DeviceRequestConfig } from "./trading-context.js";
 const correctiveRequestKey = (correctionId: string) => `corrective:${correctionId}`;
 
 /**
- * The way the newest earlier corrective full invoice of the correction target `targetId` that has
- * a way went, or was meant to go; with `before`, among those filed before that corrective only.
- * Walking them newest first, a corrective's way is how it went under a request other than its
- * filing's own (whose attempt, when it sends nothing, names no way), else the way its correction
- * stored; one with neither is passed over. Null when none has a way.
+ * The way the newest corrective full invoice of the correction target `targetId` that has a way
+ * went, or was meant to go. Walking them newest first, a corrective's way is how it went under a
+ * request other than its filing's own, else the way its correction stored; one with neither is
+ * passed over. Null when none has a way.
  */
 async function readPreviousCorrectiveWay(
   tx: Transaction,
   targetId: string,
-  before?: string,
 ): Promise<OriginalWay | null> {
-  const filed = await tx
+  const correctives = await tx
     .select({
       saleId: sales.id,
       correctionId: invoiceCorrections.id,
@@ -78,7 +76,6 @@ async function readPreviousCorrectiveWay(
     )
     // Filing order, which neither the box's clock nor a change of invoice series reorders.
     .orderBy(desc(sql`${sales}.rowid`));
-  const correctives = filed.slice(filed.findIndex(({ saleId }) => saleId === before) + 1);
   if (correctives.length === 0) return null;
   const went = await readOriginalWays(
     tx,
@@ -124,12 +121,10 @@ async function readPreviousCorrectiveWay(
 
 /** How the invoice `targetId` went (for a replacement that never went out, how the invoice it
  * replaced went), and the customer it names; instead, when one has a way, the way of the
- * corrective full invoices filed against it ({@link readPreviousCorrectiveWay}), with `previous`
- * set to `true`, or to a corrective's sale id for those filed before that one. */
+ * corrective full invoices filed against it ({@link readPreviousCorrectiveWay}). */
 async function readWayOf(
   tx: Transaction,
   targetId: string,
-  previous: true | string,
 ): Promise<{ way: OriginalWay | null; customerName: string | null }> {
   const [target] = await tx
     .select({
@@ -142,24 +137,10 @@ async function readWayOf(
   // A replacement is never itself replaced (packages/core/src/record-replacement.ts), so one
   // step back reaches the invoice it replaced.
   const way =
-    (await readPreviousCorrectiveWay(tx, targetId, previous === true ? undefined : previous)) ??
+    (await readPreviousCorrectiveWay(tx, targetId)) ??
     (await readOriginalWay(tx, targetId)) ??
     (target!.replaces ? await readOriginalWay(tx, target!.corrects!) : null);
   return { way, customerName: target!.customerName };
-}
-
-/** The previous way the give-back form's default for the corrective `correctiveSaleId` was worked
- * out from: that of the correctives of the same invoice filed before it, else the invoice's own
- * ({@link readWayOf}). */
-async function readWayBefore(
-  tx: Transaction,
-  correctiveSaleId: string,
-): Promise<OriginalWay | null> {
-  const [corrective] = await tx
-    .select({ corrects: sales.correctsSaleId })
-    .from(sales)
-    .where(eq(sales.id, correctiveSaleId));
-  return (await readWayOf(tx, corrective!.corrects!, correctiveSaleId)).way;
 }
 
 /** Where a corrective full invoice goes. */
@@ -180,17 +161,23 @@ export type CorrectiveDelivery =
   | { medium: "print"; printerId: string; byDefault?: true }
   | { medium: "email"; recipient: string; byDefault?: true };
 
-/** `delivery` as the correction opened by a press on `cfg`'s device stores it: a kept printer that
- * is that device's own receipt printer now is marked so. */
+/** `delivery` as the correction of `originalSaleId` opened by a press on `cfg`'s device stores it:
+ * a kept printer that is that device's own receipt printer now is marked so, and also marked when
+ * the previous way the give-back form's default came from ({@link readWayOf}) went on A4. */
 export async function storedCorrectiveDelivery(
   tx: Transaction,
   cfg: DeviceRequestConfig,
+  originalSaleId: string,
   delivery: CorrectiveDelivery | null,
 ): Promise<InvoiceCorrectionDelivery | null> {
   if (delivery?.medium !== "print" || delivery.byDefault !== true || cfg.origin.deviceId === null)
     return delivery;
   const own = await resolveReceiptPrinter(tx, cfg.origin);
-  return own?.id === delivery.printerId ? { ...delivery, ownReceiptPrinter: true } : delivery;
+  if (own?.id !== delivery.printerId) return delivery;
+  const { way } = await readWayOf(tx, await correctionTargetFor(tx, brandSaleId(originalSaleId)));
+  return way?.medium === "a4"
+    ? { ...delivery, ownReceiptPrinter: true, previousWayA4: true }
+    : { ...delivery, ownReceiptPrinter: true };
 }
 
 /** The printer `printerId` as `cfg`'s device is offered it for full invoices now, if it is. */
@@ -336,11 +323,7 @@ async function readDefaultWay(
   originalSaleId: string,
   emailable: () => Promise<boolean>,
 ): Promise<{ way: DefaultWay | null; customerName: string | null }> {
-  const target = await readWayOf(
-    tx,
-    await correctionTargetFor(tx, brandSaleId(originalSaleId)),
-    true,
-  );
+  const target = await readWayOf(tx, await correctionTargetFor(tx, brandSaleId(originalSaleId)));
   return {
     way: await defaultCorrectiveWay(tx, cfg, target.way, emailable),
     customerName: target.customerName,
@@ -621,9 +604,9 @@ export interface SentCorrective {
   amount: string;
   /** How it is being sent, in the till's delivery-status shape; null when no attempt is recorded. */
   delivery: InvoiceDeliveryAttempt | null;
-  /** The previous way its give-back form's default was worked out from went on A4
-   * ({@link readWayBefore}), and the send recorded when it was filed queued it on the pressing
-   * till's own receipt printer, staff keeping it. */
+  /** Staff kept the pressing till's own receipt printer, the previous way the give-back form's
+   * default came from having gone on A4 when they pressed, and the send recorded when it was filed
+   * queued it there. */
   printedOnReceiptNotA4: boolean;
 }
 
@@ -653,6 +636,10 @@ export async function readSentCorrective(
     includeInvoiceRecipientEmail: await deviceMayPrintReceipts(tx, cfg.origin.deviceId),
   });
   const delivery = status?.current ?? null;
+  const [correction] = await tx
+    .select({ stored: invoiceCorrections.delivery })
+    .from(invoiceCorrections)
+    .where(eq(invoiceCorrections.id, correctionId));
   const [sentWhenFiled] = await tx
     .select({
       medium: invoiceDeliveries.medium,
@@ -673,12 +660,11 @@ export async function readSentCorrective(
     amount: centsToDecimal(-sale.total),
     delivery,
     printedOnReceiptNotA4:
+      correction?.stored?.medium === "print" &&
+      correction.stored.previousWayA4 === true &&
       sentWhenFiled?.medium === "receipt" &&
       // A receipt attempt recorded as sending nothing has no job.
       sentWhenFiled.printJobId !== null &&
-      // `sendFiledCorrective` leaves the printer unmarked only when staff kept the pressing
-      // till's own receipt printer.
-      !sentWhenFiled.printerChosen &&
-      (await readWayBefore(tx, correctiveSaleId))?.medium === "a4",
+      !sentWhenFiled.printerChosen,
   };
 }

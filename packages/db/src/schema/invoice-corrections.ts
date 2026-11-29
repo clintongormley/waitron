@@ -22,10 +22,11 @@ import { sales } from "./sales.js";
 
 /** Where the corrective full invoice goes: the way staff chose, or, with `byDefault`, the way the
  * give-back window showed when they kept it, or the way the box worked out at the press when the
- * till named none. `ownReceiptPrinter` is set by the box, never taken from the till: the kept
- * printer was the pressing device's own receipt printer at the press. */
+ * till named none. `ownReceiptPrinter` and `previousWayA4` are set by the box, never taken from
+ * the till: the kept printer was the pressing device's own receipt printer at the press, and, with
+ * `previousWayA4`, the previous way the window's default came from went on A4 then. */
 export type InvoiceCorrectionDelivery = (
-  | { medium: "print"; printerId: string; ownReceiptPrinter?: true }
+  | { medium: "print"; printerId: string; ownReceiptPrinter?: true; previousWayA4?: true }
   | { medium: "email"; recipient: string }
 ) & { byDefault?: true };
 

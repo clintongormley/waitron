@@ -366,6 +366,7 @@ export async function openInvoiceCorrection(
       delivery: await storedCorrectiveDelivery(
         tx,
         cfg,
+        saleId,
         ask.delivery ??
           (preview.fullInvoice === true
             ? await readShownCorrectiveDelivery(tx, deps, cfg, saleId)
