@@ -1258,7 +1258,8 @@ lines and lines kept separate. It clears when that id disappears or another orde
 it does not substitute a similar dish. Without a saved id, the existing draft merge rule still
 matches the last tap. `till-table-order-screen.last-added-refresh.test.ts` checks the strip after
 replacing saved lines, the exact line changed by +1, and the first-read and other-order boundaries.
-Its weighed-dish cases cover both languages at 390 and 1280 px. They retain the stored quantity
+Its weighed-dish cases cover both languages at 390 px, and at 1280 px check that the table draws no
+strip while the store still follows the saved line. They retain the stored quantity
 `0.375` while showing `0,375` in Spanish. These are component
 checks, not a server polling or physical-till trial.
 
@@ -1897,11 +1898,6 @@ Board 1 is the target; board 2 the windows.
   rules send it" dropdown on each line. **2026-10-24, A789 slice 2:** the period's "Keep open" is
   gone; the zone's "Keep {zone} open later" stays on its own button. **2026-11-28, A1626 PR 2:**
   Calendar is where you change hours for the day.
-- **The "last added" bar on the counter too.** The table-order screen shows the line the last tap
-  added or grew, with −1 and +1 (`#lastAdded`, `till-table-order-screen.ts`); the counter shares
-  the store (`WorkingOrderStore.lastAdded`) but draws no bar. On both: the bar takes its own space
-  rather than sticking over the last row of product buttons, and a long press on it opens the line
-  window.
 - **Held and Waiting: tapping an order shows its items** (name, quantity, extras, note), and
   tapping again closes it, so staff can check it before Retrieve. Its buttons act at once and do
   not open the row.

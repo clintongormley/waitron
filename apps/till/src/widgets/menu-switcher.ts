@@ -27,6 +27,9 @@ export class TillMenuSwitcher extends LitElement {
         display: block;
         min-inline-size: 0;
       }
+      wt-combobox::part(value) {
+        font-weight: var(--wt-font-weight-bold);
+      }
     `,
   ];
 
@@ -54,6 +57,8 @@ export class TillMenuSwitcher extends LitElement {
     const label = t("menu.switcher");
     return html`<wt-combobox
       name="menu"
+      variant="boxed"
+      hide-label
       .label=${label}
       .placeholder=${label}
       .options=${menus.map(({ id, name }) => ({ value: id, label: name }))}

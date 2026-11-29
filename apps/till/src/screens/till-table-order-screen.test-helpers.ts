@@ -237,8 +237,9 @@ export async function openDraftLine(
 }
 
 /**
- * Taps the narrow screen's Menu or Order switch button and waits for the screen to draw it.
- * `ifShown` skips the tap where no switch is on screen, as side by side. `scripted` clicks in
+ * Taps the narrow screen's Menu or Order switch button and waits for the screen to draw it. The
+ * switch is drawn on Order only, so Order is reached from the menu sheet through its Order foot.
+ * `ifShown` skips the tap where neither is on screen, as side by side. `scripted` clicks in
  * script, which, unlike a real tap, does not scroll the button into view first.
  */
 export async function showView(
@@ -246,7 +247,9 @@ export async function showView(
   view: "menu" | "order",
   { ifShown = false, scripted = false }: { ifShown?: boolean; scripted?: boolean } = {},
 ): Promise<void> {
-  const button = el.shadowRoot!.querySelector<HTMLElement>(`[data-view="${view}"]`);
+  const button =
+    el.shadowRoot!.querySelector<HTMLElement>(`[data-view="${view}"]`) ??
+    (view === "order" ? el.shadowRoot!.querySelector<HTMLElement>("[data-menu-foot]") : null);
   if (ifShown && !button?.checkVisibility()) {
     await el.updateComplete;
     return;
@@ -256,10 +259,50 @@ export async function showView(
   await el.updateComplete;
 }
 
-/** Which of the switch's buttons is pressed, or undefined where no switch is drawn. */
+/** Menu while the menu sheet shows, Order while the switch's Order is pressed, else undefined. */
 export function shownView(el: TillTableOrderScreen): "menu" | "order" | undefined {
+  if (el.shadowRoot!.querySelector("[data-menu-sheet]")?.checkVisibility()) return "menu";
   const pressed = el.shadowRoot!.querySelector<HTMLElement>(
     '[data-view-switch] [data-view][aria-pressed="true"]',
   );
   return (pressed?.dataset.view as "menu" | "order" | undefined) ?? undefined;
+}
+
+/** The shown menu sheet's scroller, or null where no sheet is shown. */
+export function menuSheetBody(el: TillTableOrderScreen): HTMLElement | null {
+  return (
+    el
+      .shadowRoot!.querySelector("[data-menu-sheet]:not([hidden])")
+      ?.shadowRoot?.querySelector<HTMLElement>(".body") ?? null
+  );
+}
+
+/** Goes to Order while the menu sheet covers the screen's head; does nothing elsewhere. */
+export async function leaveMenuSheet(el: TillTableOrderScreen): Promise<void> {
+  if (shownView(el) === "menu") await showView(el, "order");
+}
+
+/** Last added's stepper under `root`: a `till-last-added` inside it, or its own shadow root. */
+export function lastAddedStepper(root: ParentNode): HTMLElement | null {
+  const inner = root.querySelector("till-last-added")?.shadowRoot ?? root;
+  return inner.querySelector<HTMLElement>("wt-stepper[data-last-added-stepper]");
+}
+
+/** Last added's + (`1`) or its − (`-1`), which is the bin at a quantity of 1, once drawn. */
+export async function lastAddedStep(
+  root: ParentNode,
+  by: -1 | 1 | "-1" | "1",
+): Promise<HTMLButtonElement> {
+  const stepper = lastAddedStepper(root) as HTMLElement & { updateComplete: Promise<unknown> };
+  await stepper.updateComplete;
+  return stepper.shadowRoot!.querySelector<HTMLButtonElement>(
+    Number(by) === 1 ? 'button[data-step="1"]' : 'button[data-step="-1"], button[data-remove]',
+  )!;
+}
+
+/** The count Last added's stepper draws, once drawn. */
+export async function lastAddedCount(root: ParentNode): Promise<string> {
+  const stepper = lastAddedStepper(root) as HTMLElement & { updateComplete: Promise<unknown> };
+  await stepper.updateComplete;
+  return stepper.shadowRoot!.querySelector(".count")!.textContent!.trim();
 }

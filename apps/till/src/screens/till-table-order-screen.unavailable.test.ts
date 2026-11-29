@@ -13,6 +13,7 @@ import {
   openDraftLine,
   resized,
   rows,
+  showView,
   store,
 } from "./till-table-order-screen.test-helpers.js";
 
@@ -308,6 +309,7 @@ describe("till-table-order-screen: a dish no longer offered at all", () => {
     await resized(el);
     store(el).loadFrom(store(el).id, [{ product: beer, quantity: "1" }, standIn("2")]);
     await settled(el);
+    await showView(el, "order");
 
     expect(el.shadowRoot!.querySelector("[data-view=order]")!.textContent!.trim()).toBe(
       `${t("table.view_order")} · 3`,

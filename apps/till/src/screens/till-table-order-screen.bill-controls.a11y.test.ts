@@ -8,7 +8,7 @@ import "./till-table-order-screen.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { mountFooter } from "./till-table-order-screen.panel-footer.test-helpers.js";
-import { beer, resized } from "./till-table-order-screen.test-helpers.js";
+import { beer, leaveMenuSheet, resized } from "./till-table-order-screen.test-helpers.js";
 import { DraftStore } from "../state/draft-sync.js";
 
 afterEach(() => {
@@ -185,6 +185,7 @@ describe.each(["light", "dark"] as const)("Bill actions at a phone's height, %s 
         },
         theme,
       );
+      await leaveMenuSheet(el);
       const menu = el.shadowRoot!.querySelector<WtRowActions>("[data-table-menu]")!;
       await userEvent.click(menu.shadowRoot!.querySelector("button")!);
       const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;

@@ -1,6 +1,5 @@
 import { css } from "lit";
 
-/** Browsing and the order: one above the other under a Menu / Order switch, or side by side. */
 export const orderLayoutStyles = css`
   .ordering {
     flex: 1 1 auto;

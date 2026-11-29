@@ -9,6 +9,7 @@ import type {
 import type { CounterWaitingOrder } from "./api/orders-api.js";
 import type { TillApp } from "./till-app.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { leaveMenuSheet } from "./screens/till-table-order-screen.test-helpers.js";
 import {
   emit,
   mountEquipmentApp,
@@ -227,6 +228,7 @@ describe("a poll beside an open order", () => {
         getDeviceIdentity: vi.fn().mockResolvedValue({ ...TILL_IDENTITY, formFactor }),
       });
       const order = await openOrderTable(el);
+      if (formFactor === "phone-portrait") await leaveMenuSheet(order);
       const menu = order.shadowRoot!.querySelector<HTMLElement>(selector)!;
       const trigger = menu.shadowRoot!.querySelector("button")!;
       await userEvent.click(trigger);

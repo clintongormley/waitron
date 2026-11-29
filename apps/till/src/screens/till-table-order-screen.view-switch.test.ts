@@ -15,6 +15,7 @@ import {
   ham,
   menuOf,
   mount,
+  menuSheetBody,
   resized,
   rows,
   shown,
@@ -31,6 +32,15 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     el.shadowRoot!.querySelector<HTMLElement>("[data-draft-pane]");
   const browsing = (el: TillTableOrderScreen) =>
     el.shadowRoot!.querySelector<HTMLElement>("[data-browsing]");
+  /** How far the menu's top sits above the top of what scrolls it: the sheet's body, or the host. */
+  const menuAbove = (el: TillTableOrderScreen, host: HTMLElement) => {
+    const scroller = menuSheetBody(el) ?? host;
+    return (
+      scroller.getBoundingClientRect().top +
+      scroller.clientTop -
+      browser(el).getBoundingClientRect().top
+    );
+  };
 
   const orderButton = (el: TillTableOrderScreen) =>
     el.shadowRoot!.querySelector<HTMLElement>("[data-view=order]");
@@ -46,25 +56,25 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     await tap(el, "Flan");
 
     expect(shownView(el)).toBe("menu");
+    expect(viewSwitch(el)).toBeNull();
+    await showView(el, "order");
     expect(orderButton(el)!.textContent!.trim()).toBe(`${t("table.view_order")} · 3`);
     expect(orderButton(el)!.querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe("·");
     await expect
       .element(page.getByRole("button", { name: "Order 3", exact: true }))
       .toBeInTheDocument();
 
-    await showView(el, "order");
     expect(shownView(el)).toBe("order");
     expect(shown(draftPane(el))).toBe(true);
     expect(shown(browsing(el))).toBe(false);
     expect(el.shadowRoot!.activeElement).toBe(orderButton(el));
 
+    // Where focus goes on Menu, the sheet, is checked in the menu-sheet file.
     await showView(el, "menu");
     expect(shownView(el)).toBe("menu");
     expect(shown(browsing(el))).toBe(true);
     expect(shown(draftPane(el))).toBe(false);
-    expect(el.shadowRoot!.activeElement).toBe(
-      el.shadowRoot!.querySelector<HTMLElement>("[data-view=menu]"),
-    );
+    expect(viewSwitch(el)).toBeNull();
   });
 
   it("the Order count takes whole, weighed and saved fresh lines as items", async () => {
@@ -89,6 +99,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     const { el, host } = await mount({ draftStore: draft, lines: [storedDish, storedExtra] });
     host.style.width = "390px";
     await resized(el);
+    await showView(el, "order", { ifShown: true });
 
     expect(orderButton(el)!.textContent!.trim()).toBe(`${t("table.view_order")} · 6`);
   });
@@ -97,6 +108,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     const { el, host } = await mount();
     host.style.width = "390px";
     await resized(el);
+    await showView(el, "order");
 
     expect(orderButton(el)!.textContent!.trim()).toBe(t("table.view_order"));
     await expect
@@ -104,10 +116,12 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
       .toBeInTheDocument();
   });
 
-  it("the switch only below the width, as a group named Menu or order", async () => {
+  it("the switch only below the width and on Order, as a group named Menu or order", async () => {
     const { el, host } = await mount();
     host.style.width = `${DRAFT_SIDE_BY_SIDE_MIN_WIDTH - 1}px`;
     await resized(el);
+    expect(viewSwitch(el)).toBeNull();
+    await showView(el, "order");
     expect(shown(viewSwitch(el))).toBe(true);
     expect(t("table.view_switch")).toBe("Menu or order");
     await expect
@@ -130,6 +144,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
       await tap(el, "Beer");
       await tap(el, "Beer");
       await tap(el, "Flan");
+      await showView(el, "order");
 
       expect(el.shadowRoot!.querySelector("[data-view=menu]")!.textContent!.trim()).toBe(
         t("table.view_menu"),
@@ -181,8 +196,8 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     section.click();
     await browser(el).updateComplete;
     await tap(el, "Tapa 30");
-    host.scrollTop = 900;
-    const scrolled = host.scrollTop;
+    menuSheetBody(el)!.scrollTop = 900;
+    const scrolled = menuSheetBody(el)!.scrollTop;
     expect(scrolled).toBeGreaterThan(0);
     const before = browser(el);
 
@@ -192,12 +207,12 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
 
     expect(browser(el)).toBe(before);
     expect(browser(el).shadowRoot!.querySelector('[data-region="section"]')).not.toBeNull();
-    expect(host.scrollTop).toBe(scrolled);
+    expect(menuSheetBody(el)!.scrollTop).toBe(scrolled);
     expect(rows(el)).toEqual(["Beer ×1", "Tapa 30 ×1"]);
     expect(shown(browsing(el))).toBe(true);
   });
 
-  it("shows browsing's scroll side by side when it widens on Order, and goes back to Order when it narrows again", async () => {
+  it("shows browsing's place in the menu side by side when it widens on Order, and goes back to Order when it narrows again", async () => {
     const tapas = Array.from({ length: 40 }, (_, n) => ({
       ...beer,
       id: `tapa-${n}`,
@@ -210,19 +225,19 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     host.style.overflowY = "auto";
     await resized(el);
     await tap(el, "Tapa 1");
-    host.scrollTop = 700;
-    const scrolled = host.scrollTop;
-    expect(scrolled).toBeGreaterThan(0);
+    menuSheetBody(el)!.scrollTop = 700;
+    expect(menuAbove(el, host)).toBeGreaterThan(0);
     await showView(el, "order", { scripted: true });
     await resized(el);
 
     host.style.width = "1280px";
     await resized(el);
     await resized(el);
-    // The wider menu is shorter, so the browser holds the offset at the most it can scroll.
-    const most = host.scrollHeight - host.clientHeight;
-    expect(most).toBeGreaterThan(0);
-    expect(host.scrollTop).toBe(Math.min(scrolled, most));
+    // Side by side the screen's head sits above the menu, and the wider menu is shorter, so the
+    // page holds at the most it can scroll.
+    expect(host.scrollTop).toBeGreaterThan(0);
+    expect(host.scrollTop).toBe(host.scrollHeight - host.clientHeight);
+    const above = menuAbove(el, host);
 
     expect(shown(browsing(el))).toBe(true);
     expect(shown(draftPane(el))).toBe(true);
@@ -235,7 +250,11 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     expect(shown(browsing(el))).toBe(false);
 
     await showView(el, "menu", { scripted: true });
-    expect(host.scrollTop).toBe(Math.min(scrolled, most));
+    // Narrowing reads the menu's place once the side-by-side page is already laid out at the
+    // phone's width, which moves the menu by however much the screen's head grew there: within a
+    // row of dishes.
+    const row = browser(el).shadowRoot!.querySelector("wt-button.tile")!.getBoundingClientRect();
+    expect(Math.abs(menuAbove(el, host) - above)).toBeLessThan(row.height);
   });
 
   it("stays on Menu when it narrows again after widening on Menu", async () => {
@@ -280,15 +299,12 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     host.style.width = `${DRAFT_SIDE_BY_SIDE_MIN_WIDTH - 1}px`;
     await resized(el);
 
-    expect(shown(orderButton(el))).toBe(true);
+    expect(shownView(el)).toBe("menu");
+    expect(orderButton(el)).toBeNull();
     expect(shown(draftPane(el))).toBe(false);
   });
 
-  it.each([
-    ["the switch", "[data-view=order]"],
-    ["the Menu bar's words", "[data-new-order-summary]"],
-    ["the Menu bar's Send all", "[data-menu-send-all]"],
-  ])(
+  it.each([["the menu sheet's Order foot", "[data-menu-foot]"]])(
     "showing Order by %s shows its top, with the switch in view, not the dish just added",
     async (_, opener) => {
       const sent = Array.from({ length: 20 }, (_, n) => ({

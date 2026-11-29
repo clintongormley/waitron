@@ -1091,11 +1091,11 @@ describe.each(["light", "dark"] as const)(
       await expectNoA11yViolations(host);
     });
 
-    it("the bar has no violations", async () => {
+    it("the menu sheet's Order foot has no violations", async () => {
       const { el, host } = await phoneDraft();
       await settled(el);
-      if (!el.shadowRoot!.querySelector("[data-new-order-bar]")?.checkVisibility())
-        throw new Error("the scan must include the Menu's New order bar");
+      if (!el.shadowRoot!.querySelector("[data-menu-foot-new]")?.checkVisibility())
+        throw new Error("the scan must include the menu sheet's Order foot and its count");
       await expectNoA11yViolations(host);
     });
 

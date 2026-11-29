@@ -2,7 +2,10 @@ import { afterEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { TillProduct } from "../api/menu-api.js";
 import { WorkingOrderStore } from "../state/working-order.js";
-import { mount as mountTableOrder } from "../screens/till-table-order-screen.test-helpers.js";
+import {
+  menuSheetBody,
+  mount as mountTableOrder,
+} from "../screens/till-table-order-screen.test-helpers.js";
 import "../screens/till-counter-screen.js";
 import type { TillCounterScreen } from "../screens/till-counter-screen.js";
 import {
@@ -112,9 +115,8 @@ it("on a phone, a table's order screen in the shell's drill-in shows the breadcr
   await shell.updateComplete;
   const browser = screen.shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!;
   await browser.updateComplete;
-  const drill = shell.shadowRoot!.querySelector(".drill")!;
 
-  const { crumb, view } = await openLastSection(browser, drill);
+  const { crumb, view } = await openLastSection(browser, menuSheetBody(screen)!);
 
   expect(crumb.top).toBeGreaterThanOrEqual(view.top);
   expect(crumb.bottom).toBeLessThanOrEqual(view.bottom);

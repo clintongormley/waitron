@@ -117,6 +117,14 @@ export class TillMenuBrowser extends LitElement {
         align-content: start;
       }
 
+      /* The menu sheet's own side margin takes a count's overhang, so it sets this to 0px. */
+      .grid {
+        padding-inline-end: var(
+          --menu-grid-end-room,
+          calc(var(--count-outside) + var(--count-ring))
+        );
+      }
+
       [data-menu-head] {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
@@ -145,6 +153,11 @@ export class TillMenuBrowser extends LitElement {
 
       ::slotted([slot="menu-picker"]) {
         flex: 1 0 100%;
+      }
+
+      /* On the surface, as the menu picker's box above it is. */
+      [data-region="search"] wt-input::part(field) {
+        --wt-field-box-fill: var(--wt-color-surface);
       }
 
       [data-region="search"] {
@@ -621,15 +634,16 @@ export class TillMenuBrowser extends LitElement {
     );
   }
 
+  /** The weighed dish's row sits just above the keypad stuck at the foot, so the keypad's top
+   * edge falls between rows rather than across one. */
   #keepTileAboveAmount(tile: HTMLElement): void {
-    const panel = this.renderRoot.querySelector("till-tender-pay");
+    const panel = this.renderRoot.querySelector<HTMLElement>("till-tender-pay");
     if (!panel) return;
     requestAnimationFrame(() => {
       if (!tile.isConnected || panel.offsetHeight === 0) return;
-      const tileBox = tile.getBoundingClientRect();
-      const panelBox = panel.getBoundingClientRect();
-      if (tileBox.bottom > panelBox.top && tileBox.top < panelBox.bottom)
-        tile.scrollIntoView({ block: "start" });
+      tile.style.scrollMarginBlockEnd = `${panel.getBoundingClientRect().height}px`;
+      tile.scrollIntoView({ block: "end" });
+      tile.style.removeProperty("scroll-margin-block-end");
     });
   }
 
@@ -942,6 +956,7 @@ export class TillMenuBrowser extends LitElement {
         this.weighs && !this.#waitingForMenu()
           ? html`<till-tender-pay
               class="weigh"
+              part="weigh"
               weighOnly
               .store=${this.store}
               .products=${this.unfilteredServedProducts ?? this.servedProducts}

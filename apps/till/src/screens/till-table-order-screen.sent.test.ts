@@ -5,7 +5,7 @@ import { setLocale, t } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import type { TabLine } from "../api/kitchen-api.js";
-import { beer, flan, mount, resized } from "./till-table-order-screen.test-helpers.js";
+import { beer, flan, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import {
   current,
   currentGroup,
@@ -166,6 +166,7 @@ it("the draft already counts 330 ml as one item while keeping its quantity", asy
   await resized(el);
   el.draftStore!.addProduct(drink, "330");
   await el.updateComplete;
+  await showView(el, "order");
   expect(find(el, "[data-view=order]").textContent!.trim()).toBe(`${t("table.view_order")} · 1`);
   expect(el.draftStore!.lines[0]!.quantity).toBe("330");
 });
@@ -594,6 +595,17 @@ it("a fired line's information opens the existing partial-serving choice with it
   await userEvent.click(find(el, "[data-serve-confirm]"));
   await el.updateComplete;
   expect(events.map((e) => e.detail)).toEqual([{ items: [{ lineId: "dish", quantity: "2" }] }]);
+});
+
+it("closing a sent dish's window after the screen narrows gives focus to the menu sheet over the dish", async () => {
+  const { el } = await sent();
+  await details(el, "l-salad");
+  el.style.width = "390px";
+  await resized(el);
+  expect(find(el, "[data-draft-pane]").checkVisibility()).toBe(false);
+  await userEvent.click(find(el, "[data-sent-line-close]"));
+  await el.updateComplete;
+  expect(root(el).activeElement).toBe(find(el, "[data-menu-sheet]"));
 });
 
 it("offers Not served for the served slice and reuses its partial quantity choice", async () => {

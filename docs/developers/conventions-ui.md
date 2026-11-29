@@ -1155,6 +1155,19 @@ pass regardless of whether the component actually works. Never suggest introduci
 `happy-dom`, or DOM-mocking test utilities into this package, and never suggest swapping a
 Playwright/Chromium test for a jsdom one "for speed."
 
+## Size a slotted element from the outer tree, not by a container query across the slot
+
+A size `@container` query (`height > 0px`) in a component slotted into another component's shadow
+tree did not match a size container in that tree in WebKit 27.2 (Playwright 1.65.1), while
+Chromium 159 matched it. Measured on 29 November 2026 two ways: a standalone page of three plain
+custom elements, where a 300 px box capped at `calc(100cqb - 50px)` in a 200 px container measured
+150 px in Chromium and 300 px in WebKit, with the container named or unnamed; and the short-phone
+case of `apps/till/src/screens/till-table-order-screen.menu-sheet.test.ts` under a WebKit-only
+Vitest setup, which failed 3 times with the query and passed with `100cqb` on a `::part` styled
+from the outer tree (PR #4631, the menu sheet's weighing keypad). Size such an element from the
+outer tree through `::part` and container units. Nothing guards it: apart from the theme start-up
+check, the till's tests run in Chromium only.
+
 ## A new primitive needs two specific tests, not just "some tests"
 
 A new `wt-*` primitive under `packages/ui/src/components/` is incomplete review-wise without:

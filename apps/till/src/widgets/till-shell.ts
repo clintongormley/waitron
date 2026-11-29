@@ -456,9 +456,12 @@ export class TillShell extends LitElement {
         padding: var(--wt-space-3) var(--wt-space-4);
       }
 
+      /* Its padding box reaches the screen's edges, so a sheet a screen places against it can;
+         the padding keeps the screen itself inside the page's padding. */
       .drill {
         position: absolute;
-        inset: 0;
+        inset: 0 calc(-1 * var(--wt-page-padding, 0px)) calc(-1 * var(--wt-page-padding, 0px));
+        padding: 0 var(--wt-page-padding, 0px) var(--wt-page-padding, 0px);
         overflow: auto;
         background: var(--wt-color-bg);
       }

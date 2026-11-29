@@ -35,6 +35,8 @@ import {
   draftRow,
   draftRowLabel,
   draftRows,
+  lastAddedCount,
+  lastAddedStep,
   openDraftLine,
   resized,
   showView,
@@ -4603,6 +4605,8 @@ describe("till-app: the draft beside browsing, or on its own Order view", () => 
         [...browser(el)!.shadowRoot!.querySelectorAll<HTMLElement>("wt-button")].find(
           (button) => button.querySelector(".name")?.textContent === "Tapa 30",
         )!;
+      const sheet = tableOrder(el)!.shadowRoot!.querySelector("[data-menu-sheet]")!;
+      await Promise.all(sheet.getAnimations({ subtree: true }).map((rise) => rise.finished));
       tile().scrollIntoView({ block: "center" });
       await flush(el);
       const where = tile().getBoundingClientRect().top;
@@ -4613,6 +4617,7 @@ describe("till-app: the draft beside browsing, or on its own Order view", () => 
       await flush(el);
       await showView(tableOrder(el)!, "menu", { scripted: true });
       await flush(el);
+      await Promise.all(sheet.getAnimations({ subtree: true }).map((rise) => rise.finished));
 
       expect(Math.round(tile().getBoundingClientRect().top)).toBe(Math.round(where));
     } finally {
@@ -4685,7 +4690,7 @@ describe("till-app: the last-added bar across a save", () => {
       ?.textContent?.replace(/\s+/g, " ")
       .trim();
 
-  it("still shows the line after the save answers, and +1 on it is saved", async () => {
+  it("still shows the line after the save answers, and + on it is saved", async () => {
     const { el } = await mountApp();
     await openTable(el);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -4694,12 +4699,10 @@ describe("till-app: the last-added bar across a save", () => {
     await vi.advanceTimersByTimeAsync(DRAFT_SAVE_DELAY_MS + 50);
     await flush(el);
     expect(api.saveDraft).toHaveBeenCalledOnce();
-    expect(bar(el)).toContain("Beer ×2");
+    expect(bar(el)).toContain("Beer");
+    expect(await lastAddedCount(tableOrder(el)!.shadowRoot!)).toBe("2");
 
-    tableOrder(el)!
-      .shadowRoot!.querySelector("till-last-added")!
-      .shadowRoot!.querySelector<HTMLElement>('[data-last-added-step="1"]')!
-      .click();
+    (await lastAddedStep(tableOrder(el)!.shadowRoot!, 1)).click();
     await back(el);
 
     expect(savedLines()).toEqual(["offer-beer ×3"]);
@@ -4718,12 +4721,10 @@ describe("till-app: the last-added bar across a save", () => {
     await vi.advanceTimersByTimeAsync(DRAFT_SAVE_DELAY_MS + 50);
     await flush(el);
     expect(rows(el)).toEqual(["Beer ×2"]);
-    expect(bar(el)).toContain("Beer ×2");
+    expect(bar(el)).toContain("Beer");
+    expect(await lastAddedCount(tableOrder(el)!.shadowRoot!)).toBe("2");
 
-    tableOrder(el)!
-      .shadowRoot!.querySelector("till-last-added")!
-      .shadowRoot!.querySelector<HTMLElement>('[data-last-added-step="1"]')!
-      .click();
+    (await lastAddedStep(tableOrder(el)!.shadowRoot!, 1)).click();
     await back(el);
 
     expect(savedLines()).toEqual(["offer-beer ×3"]);
@@ -4919,14 +4920,16 @@ describe("till-app: another device's save arriving while the draft is shown", ()
     });
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     await tap(el, "Steak");
-    expect(bar(el)).toContain("Steak ×1");
+    expect(bar(el)).toContain("Steak");
+    expect(await lastAddedCount(tableOrder(el)!.shadowRoot!)).toBe("1");
 
     await saveWait();
     await flush(el, 6);
 
     expect(banner(el)!.textContent).toContain(t("table.draft_changed_elsewhere"));
     expect(rows(el)).toEqual(["Steak ×2"]);
-    expect(bar(el)).toContain("Steak ×2");
+    expect(bar(el)).toContain("Steak");
+    expect(await lastAddedCount(tableOrder(el)!.shadowRoot!)).toBe("2");
     expect(api.saveDraft).toHaveBeenCalledOnce();
   });
 });
@@ -8326,10 +8329,8 @@ describe("A773 retained bill candidates in the app", () => {
             await flush(el, 6);
             const screen = tableOrder(el)!;
             await resized(screen);
-            const orderButton = screen.shadowRoot!.querySelector<HTMLElement>("[data-view=order]");
             if (width === 390) {
-              expect(orderButton).not.toBeNull();
-              await userEvent.click(orderButton!);
+              await showView(screen, "order");
               await flush(el);
             }
             const panel = candidate(el)!;

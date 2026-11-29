@@ -8,6 +8,7 @@ import { codeMessage } from "./i18n/codes.js";
 import { currentLocale, differentPeopleText, setLocale, t } from "./i18n/t.js";
 import { bill as setMenuBill } from "../test/set-menu-widgets.js";
 import { cleanupWidgets, partyBillOf, quantityButton } from "./widgets/test-helpers.js";
+import { leaveMenuSheet } from "./screens/till-table-order-screen.test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import type { TillPortionPicker } from "./widgets/portion-picker.js";
 import {
@@ -1458,6 +1459,7 @@ describe("A803 move dishes app:", () => {
       const menu = () => shown.shadowRoot!.querySelector<HTMLElement>("[data-table-menu]")!;
       const picker = () =>
         shown.shadowRoot!.querySelector<TillPortionPicker>("till-portion-picker");
+      await leaveMenuSheet(shown);
       await userEvent.click(menu());
       await userEvent.click(menu().querySelector<HTMLElement>('[data-action="move-dishes"]')!);
       await shown.updateComplete;

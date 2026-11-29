@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import type { OrderLine } from "../state/working-order.js";
 import type { OtherDraft, TillTableOrderScreen } from "./till-table-order-screen.js";
 import {
   beer,
   burger,
+  lastAddedStep,
+  lastAddedStepper,
   mount,
   resized,
   shown,
@@ -112,9 +114,10 @@ describe("till-table-order-screen: other people's drafts", () => {
 
     expect(
       panel!.querySelectorAll(
-        "till-basket, input, select, [data-draft-select], [data-draft-action], [data-split-draft-line], [data-last-added-step]",
+        "till-basket, input, select, [data-draft-select], [data-draft-action], [data-split-draft-line]",
       ),
     ).toHaveLength(0);
+    expect(lastAddedStepper(panel!)).toBeNull();
     expect(panel!.querySelectorAll("wt-combobox, wt-textarea, wt-input")).toHaveLength(0);
     expect([...panel!.querySelectorAll("wt-button, button")]).toEqual([takeOverButton(panel!)]);
   });
@@ -346,26 +349,19 @@ describe("till-table-order-screen: Take over draft", () => {
   });
 
   it("names the last-added bar's steps for a dish no longer offered", async () => {
-    const { el } = await wide();
+    const { el } = await mount();
     el.draftStore!.addProduct({ ...beer, id: "gone", menuItemId: "offer-gone", name: "" }, "2");
     await el.updateComplete;
 
     await el.shadowRoot!.querySelector("till-last-added")!.updateComplete;
-    await Promise.all(
-      [
-        ...el
-          .shadowRoot!.querySelector("till-last-added")!
-          .shadowRoot!.querySelectorAll("wt-button"),
-      ].map((button) => button.updateComplete),
+    const steps = await Promise.all(
+      ([-1, 1] as const).map(async (by) =>
+        (await lastAddedStep(el.shadowRoot!, by)).getAttribute("aria-label"),
+      ),
     );
-    const steps = [
-      ...el
-        .shadowRoot!.querySelector("till-last-added")!
-        .shadowRoot!.querySelectorAll("[data-last-added-step]"),
-    ].map((step) => step.shadowRoot!.querySelector("button")!.getAttribute("aria-label"));
     expect(steps).toEqual([
-      `${t("basket.decrease")} −1 · ${t("basket.not_offered")}`,
-      `${t("basket.increase")} +1 · ${t("basket.not_offered")}`,
+      fill(t("action.decrease"), { label: t("basket.not_offered") }),
+      fill(t("action.increase"), { label: t("basket.not_offered") }),
     ]);
   });
 

@@ -71,6 +71,13 @@ export function scrollAreaOf(element: Element): Element {
   return scroller ?? document.scrollingElement ?? document.documentElement;
 }
 
+/** Where what `scroller` shows starts, in the viewport. */
+export function areaTop(scroller: Element): number {
+  return scroller === document.scrollingElement
+    ? 0
+    : scroller.getBoundingClientRect().top + scroller.clientTop;
+}
+
 /** Brings the foot of `aim`, an opened row's box or a part of it, above the bar at the foot of
  * `scroller`, the area the order scrolls in, by the clearance the aim's `scroll-margin-block-end`
  * holds. When a part is aimed at and the whole box fits above that clearance, the box's own foot
@@ -85,7 +92,7 @@ export function revealOpenBox(
   line?: Element,
 ): void {
   const page = scroller === document.scrollingElement;
-  const top = page ? 0 : scroller.getBoundingClientRect().top + scroller.clientTop;
+  const top = areaTop(scroller);
   const foot = page ? innerHeight : top + scroller.clientHeight;
   const limit = foot - Number.parseFloat(getComputedStyle(aim).scrollMarginBlockEnd);
   const whole = box.getBoundingClientRect();

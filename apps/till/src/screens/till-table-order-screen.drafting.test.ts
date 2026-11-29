@@ -12,6 +12,9 @@ import {
   draftRow,
   flan,
   ham,
+  lastAddedCount,
+  lastAddedStep,
+  lastAddedStepper,
   menuOf,
   mount,
   openDraftLine,
@@ -27,7 +30,7 @@ const bar = (el: TillTableOrderScreen) =>
 const barText = (el: TillTableOrderScreen) => bar(el)!.textContent!.replace(/\s+/g, " ").trim();
 
 async function step(el: TillTableOrderScreen, by: "-1" | "1"): Promise<void> {
-  bar(el)!.querySelector<HTMLElement>(`[data-last-added-step="${by}"]`)!.click();
+  (await lastAddedStep(bar(el)!, by)).click();
   await el.updateComplete;
 }
 
@@ -35,17 +38,20 @@ beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 
 describe("till-table-order-screen: the last-added bar", () => {
-  it("shows three taps on Beer as Beer ×3, and +1 makes it 4", async () => {
+  it("shows three taps on Beer as a count of 3, and + makes it 4", async () => {
     const { el } = await mount();
     expect(bar(el)).toBeNull();
     await tap(el, "Beer");
     await tap(el, "Beer");
     await tap(el, "Beer");
-    expect(barText(el)).toContain("Beer ×3");
+    expect(barText(el)).toContain("Beer");
+    expect(await lastAddedCount(bar(el)!)).toBe("3");
 
     await step(el, "1");
 
-    expect(barText(el)).toContain("Beer ×4");
+    expect(barText(el)).toContain("Beer");
+
+    expect(await lastAddedCount(bar(el)!)).toBe("4");
     expect(rows(el)).toEqual(["Beer ×4"]);
   });
 
@@ -53,19 +59,22 @@ describe("till-table-order-screen: the last-added bar", () => {
     const { el } = await mount();
     await tap(el, "Beer");
     await tap(el, "Flan");
-    expect(barText(el)).toContain("Flan ×1");
+    expect(barText(el)).toContain("Flan");
+    expect(await lastAddedCount(bar(el)!)).toBe("1");
     await tap(el, "Beer");
-    expect(barText(el)).toContain("Beer ×2");
+    expect(barText(el)).toContain("Beer");
+    expect(await lastAddedCount(bar(el)!)).toBe("2");
     expect(barText(el)).not.toContain("Flan");
   });
 
-  it("takes one off with −1, and at 1 removes the line and shows nothing", async () => {
+  it("takes one off with −, and at 1 the bin removes the line and shows nothing", async () => {
     const { el } = await mount();
     await tap(el, "Flan");
     await tap(el, "Beer");
     await tap(el, "Beer");
     await step(el, "-1");
-    expect(barText(el)).toContain("Beer ×1");
+    expect(barText(el)).toContain("Beer");
+    expect(await lastAddedCount(bar(el)!)).toBe("1");
     expect(rows(el)).toEqual(["Flan ×1", "Beer ×1"]);
 
     await step(el, "-1");
@@ -74,12 +83,11 @@ describe("till-table-order-screen: the last-added bar", () => {
     expect(bar(el)).toBeNull();
   });
 
-  it("gives its −1 and +1 a tap target of 44 px each way, and names the dish they change", async () => {
+  it("gives its − and + a tap target of 44 px each way, and names the dish they change", async () => {
     const { el } = await mount();
     await tap(el, "Beer");
-    for (const by of ["-1", "1"]) {
-      const control = bar(el)!.querySelector<HTMLElement>(`[data-last-added-step="${by}"]`)!;
-      const inner = control.shadowRoot!.querySelector("button")!;
+    for (const by of ["-1", "1"] as const) {
+      const inner = await lastAddedStep(bar(el)!, by);
       const box = inner.getBoundingClientRect();
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
@@ -98,7 +106,8 @@ describe("till-table-order-screen: the last-added bar", () => {
     await el.updateComplete;
 
     expect(rows(el)).toEqual(["Burger ×1"]);
-    expect(barText(el)).toContain("Burger ×1");
+    expect(barText(el)).toContain("Burger");
+    expect(await lastAddedCount(bar(el)!)).toBe("1");
     expect(barText(el)).toContain("Medium");
     expect(barText(el)).toContain("Bacon");
   });
@@ -133,7 +142,7 @@ describe("till-table-order-screen: the last-added bar", () => {
     const weighed = draftRow(el, 0)!;
     expect(weighed.querySelector(".row-name .product-name")!.textContent).toBe("Jamón");
     expect(weighed.querySelector(".row-qty")!.textContent).toBe("0.250 kg");
-    expect(bar(el)!.querySelector("[data-last-added-step]")).toBeNull();
+    expect(lastAddedStepper(bar(el)!)).toBeNull();
   });
 
   it("takes an integer millilitre amount as one draft line", async () => {
@@ -179,7 +188,7 @@ describe("till-table-order-screen: the last-added bar", () => {
     expect(measured.querySelector(".row-qty")!.textContent).toBe("250 ml");
     expect(el.shadowRoot!.querySelector("[data-split-draft-line]")).toBeNull();
     expect(barText(el)).toContain("Juice 250 ml");
-    expect(bar(el)!.querySelector("[data-last-added-step]")).toBeNull();
+    expect(lastAddedStepper(bar(el)!)).toBeNull();
 
     await userEvent.click(bar(el)!.querySelector<HTMLElement>("[data-last-added-detail]")!);
     const basket = [...el.shadowRoot!.querySelectorAll("till-basket")].find((each) =>
@@ -374,16 +383,14 @@ describe("till-table-order-screen: a note being written while other lines move",
     expect(openNote(el)).toEqual({ dish: "Flan", note: "no cream" });
   });
 
-  it("keeps its dish and note when the last-added bar's −1 takes an earlier line out", async () => {
+  it("keeps its dish and note when the last-added strip's − takes an earlier line out", async () => {
     const el = await writingColasNote();
     await tap(el, "Flan");
     await settle(el);
     expect(openNote(el)).toEqual({ dish: "Cola", note: "no ice" });
 
     for (let press = 0; press < 2; press++) {
-      el.shadowRoot!.querySelector("till-last-added")!
-        .shadowRoot!.querySelector<HTMLElement>('[data-last-added-step="-1"]')!
-        .click();
+      (await lastAddedStep(el.shadowRoot!, -1)).click();
       await settle(el);
     }
 

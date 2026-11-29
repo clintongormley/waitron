@@ -99,12 +99,16 @@ describe("till-menu-switcher", () => {
       const field = picker(el);
       expect(field).not.toBeNull();
       await field.updateComplete;
-      expect(field.shadowRoot!.querySelector("label")!.textContent?.trim()).toBe("Menu");
+      // The box draws no label; its name, hidden, still starts the trigger's accessible name.
+      const name = () =>
+        field.shadowRoot!.querySelector(`[id$="-name"][hidden]`)!.textContent?.trim();
+      expect(field.shadowRoot!.querySelector("label")).toBeNull();
+      expect(name()).toBe("Menu");
       expect(field.shadowRoot!.querySelector("button .value")!.textContent?.trim()).toBe("Food");
       setLocale("es-ES");
       await el.updateComplete;
       await field.updateComplete;
-      expect(field.shadowRoot!.querySelector("label")!.textContent?.trim()).toBe("Carta");
+      expect(name()).toBe("Carta");
     } finally {
       setLocale(previous);
     }

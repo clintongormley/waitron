@@ -1348,29 +1348,56 @@ the flow. Guards: the "fixed foot on a handheld" cases in
 stand-in for the shell's scroll area, not the real `till-shell`, and none checks the action panel's
 margin.
 
-**Table screen below the width: Menu / Order, the Menu bar and tile numbers (A797 slice 10).**
-Below `DRAFT_SIDE_BY_SIDE_MIN_WIDTH` (720 px of the screen's own width) the table screen shows a
-Menu / Order switch (`[data-view-switch]`, a group named "Menu or order" of two `aria-pressed`
-buttons) in place of side by side,
-and its `view` state says which is shown; browsing is hidden, never removed, on Order. Order's
-button carries the New order's item count after a " · " hidden from screen readers. A table opens
+**Table screen below the width: the rising menu, its Order foot and tile numbers (A797 slice 10).**
+Below `DRAFT_SIDE_BY_SIDE_MIN_WIDTH` (720 px of the screen's own width) the table screen is not
+side by side, and its `view` state says whether Menu or Order is shown. On Menu, browsing rises as a
+sheet over the order (`[data-menu-sheet]`, a rising `wt-full-screen-panel` from
+`apps/till/src/screens/table-menu-sheet.ts`), below the till's top bar; on Order the sheet is
+hidden, never removed. Side by side the same element is laid out as a plain column, so the menu
+inside keeps its state when the width crosses. The sheet reaches the screen's left, right and
+bottom edges: the shell's drill box extends over the page's padding (`--wt-page-padding`) and pads
+its content back, and an embedded screen's sheet reaches past the region by that padding. Its
+header and menu keep `--wt-space-3` each side, the tiles reaching that line and a tile's count
+hanging into the margin; Last added's strip and the foot's bar run edge to edge. Between
+the top bar and the sheet, a strip of the order behind shows under `--wt-color-scrim`
+(`[data-menu-sheet-scrim]`). While the sheet is up it draws the printing problem and the bill
+notice (`[data-print-problem]`, `[data-bill-gone]`) in its header, in place of the covered screen
+head. The printing problem is one row at every width, on `--wt-color-tab-warning-tint` in
+`--wt-color-text`: its words wrap within their own column and **Reprint** stays at the row's end. The header draws no open period, zone or receipt printer line (side by side keeps them); only
+a closed zone or department (`[data-zone-closed]`, `[data-service-closed]`) shows there, muted at
+`--wt-font-size-sm`, because each stops or changes ordering and the sheet shows it nowhere else. The menu
+picker (`till-menu-switcher`) is a boxed `wt-combobox` with `hide-label`: 44 px, on the surface, the
+menu's name bold, at every width. The till's menu search field fills with `--wt-color-surface`
+rather than the outlined `wt-input`'s page colour. Last added's label and name sit together in a
+44 px tap area, the name at `--wt-font-size-lg` bold, and the foot's bar pads 10 12 22 so Order
+spans it. Side by side, a table draws no Last added and no bar under the menu; the Counter keeps
+its Last added. Showing Order scrolls the New order's last row clear of the bar stuck at the foot (a handheld's
+dock, otherwise the draft bar), as far as the switch can rise to the top. Side by side, the service
+lines keep `--wt-space-2` above the menu picker. A weighed dish's
+row sits just above its keypad, so the keypad's top falls between rows. On a phone too short for
+that row and the whole keypad, the keypad is shortened to keep the row whole, and scrolls within
+itself. Only Order draws the Menu / Order switch (`[data-view-switch]`, a group
+named "Menu or order" of two `aria-pressed` buttons); Order's button carries the New order's item
+count after a " · " hidden from screen readers. The sheet's foot holds Last added above an Order
+button (`[data-menu-foot]`) that reads "Order" alone while the New order is empty and otherwise adds
+`table.menu_foot_new`, such as **Order 5 new · €36.50**: the item count, and what the New order
+comes to (`newOrderAmount`: each row at the price it shows, plus the charge of each new set menu
+that holds at least one New order row and no other dish, since no row carries it). The
+foot only shows Order; nothing is sent from the sheet. While the weighing keypad is up, the sheet
+hides its foot. A table opens
 on Order when the bill on screen has sent lines and on Menu otherwise; a bill switch shows Menu;
-narrowing back from side by side shows Order if Order was showing before the widening, and Menu otherwise. Showing Order, by the switch or by the Menu bar's words or Send all, shows its
-top with the switch in view: the basket scrolls to a dish only when it is added while Order shows
+narrowing back from side by side shows Order if Order was showing before the widening, and Menu otherwise. Apart from the scroll that showing Order makes (above), the basket scrolls to a dish only when it is added while Order shows
 (`revealAdded`), and one added on Menu counts as seen. When showing Order hides the control that
-showed it, such as the Menu bar's words, focus moves to the switch's Order button. While the New order has a line, Menu ends in a bar (`[data-new-order-bar]`,
-sticky at the window's foot). Its words show Order. A single measured line shows the dish and amount,
-such as **Orange juice 250 ml**. The other summaries start with the New order item count, then list
-counted dishes as **2 × Croquettes** and measured lines as their dish and amount. Send all sends what
-the draft bar's Send all sends and shows Order as the send starts. Both Send all buttons are quiet
-and disabled together. The Menu button keeps its width, so the words beside it are cut first. The menu's tiles take `inOrder`, a map
+showed it, such as the sheet's Order foot, focus moves to the switch's Order button; showing Menu
+focuses the sheet. The menu's tiles take `inOrder`, a map
 from product id to items, every variant and choice of a product counted together, and draw the
 number with the words for screen readers. The screen passes the map at every width, side by side
 too, and the Counter screen passes its basket's counts the same way; there the words say items,
 not unsent, as a placed order's basket holds dishes already sent. The number is a
 `wt-count-badge tone="notice"` set 6 px outside the tile's top and end corner, ringed
 `--wt-menu-count-ring-width` in `--wt-color-bg`; no space is kept above the name for it, and the
-grid keeps room at its top and end for the number and its ring. A tile's name shows at most two
+grid keeps room at its top and end for the number and its ring, except at its end in the narrow
+table screen's menu sheet, whose side margin holds it. A tile's name shows at most two
 lines, cut with "…". On a counted tile the name's first line keeps the number's reach into the
 tile clear on both sides, measured from the number as drawn, so a wider number ("99+") or larger
 text keeps more room. Where that leaves the first line empty or puts a line under the number,
@@ -1379,10 +1406,9 @@ text keeps more room. Where that leaves the first line empty or puts a line unde
 wrap differently once the first one is added, and the tile keeps its height: 76 px below a 720 px
 viewport and 84 px from it, at the default text size.
 Every count comes from `apps/till/src/state/new-order-count.ts`: `newOrderItems` (the switch and
-the bar), `newOrderDishes` (the bar's list, grouped by name for counted dishes, with one entry per
-measured line, in first-appearance order) and `newOrderByProduct` (the tiles). A counted line
+the sheet's Order foot) and `newOrderByProduct` (the tiles). A counted line
 contributes its quantity, and a measured line contributes one item. Guards: `till-table-order-screen.view-switch.test.ts`,
-`till-table-order-screen.new-order-bar.test.ts`, the "a tile's number in the New order" cases in
+`till-table-order-screen.menu-sheet.test.ts`, the "a tile's number in the New order" cases in
 `widgets/menu-browser.test.ts`, `apps/till/src/widgets/menu-tiles.test.ts` and
 `state/new-order-count.test.ts`; weaker than the paragraph:
 the screen cases mount the screen without `till-app`; `till-app-open-table.test.ts`'s handheld
@@ -7363,10 +7389,12 @@ retrieves the order on one tap and has a separate actions menu. Sent orders expa
 dishes and actions. Staff choose another counter to see its orders, and open seated bills on Floor.
 Back to Counter returns from the basket to the chosen counter through the draft prompt when needed.
 
-Counter and table Order share a last-added strip in the layout flow after the menu. It must leave
-the final product row uncovered. Adding a dish while the order is in view, including merging into an
+The Counter and the narrow table screen share a last-added strip after the menu: in the layout flow
+on the Counter, and in the foot of the rising menu (`[data-menu-sheet]`), above Order, on the narrow
+table screen. The strip must leave the final product row uncovered; a side-by-side table screen draws none. Adding a dish while the order is in view, including merging into an
 existing line, reveals that line in the order scroller; unrelated updates preserve the scroll position. The strip's
-quantity steps apply only to whole-unit dishes. Its name opens the matching line window, and a
+quantity stepper is drawn only for a whole-unit dish outside a set menu, and at 1 its bin removes
+the line. Its label and name open the matching line window, and a
 held press does the same. On a narrow table screen, opening it shows Order.
 
 An unsent Counter row shows the name and nutrition marks, quantity steps, amount, information and
@@ -7379,8 +7407,9 @@ window using its separately checked movement facts. Table draft, group, course a
 keep their own placement and permissions. A sent dish leaves its bill through Cancel item;
 Change dish changes its details or increases its count.
 
-The status row above the menu or selected list shows the service, zone and receipt-equipment
-availability. Unknown, unconfigured,
+On the Counter and the side-by-side table screen, the status row above the menu or selected list
+shows the service, zone and receipt-equipment availability; the narrow table screen's rising menu
+shows only a closed zone or department. Unknown, unconfigured,
 unavailable and available receipt equipment are separate states; availability does not claim that
 a physical printer is online or healthy. The existing equipment poll supplies changes.
 

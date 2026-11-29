@@ -2,6 +2,7 @@ import { expect } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+import { leaveMenuSheet } from "./till-table-order-screen.test-helpers.js";
 
 export const switcherParty: TableParty = {
   kitchenNote: { scope: { partyId: "v1" }, note: null, revision: 0, ownerRevision: 4 },
@@ -53,6 +54,7 @@ const tableMenuIsOpen = (el: TillTableOrderScreen) =>
   tableMenu(el).shadowRoot!.querySelector("[popover]")?.matches(":popover-open") ?? false;
 
 async function tapTableMenu(el: TillTableOrderScreen): Promise<void> {
+  await leaveMenuSheet(el);
   await userEvent.click(tableMenu(el).shadowRoot!.querySelector<HTMLElement>("button")!);
   await el.updateComplete;
 }
@@ -74,6 +76,7 @@ export async function closeTableMenu(el: TillTableOrderScreen): Promise<void> {
 const partyMenu = (el: TillTableOrderScreen) => el.shadowRoot!.querySelector("[data-party-menu]")!;
 
 export async function openPartyMenu(el: TillTableOrderScreen): Promise<void> {
+  await leaveMenuSheet(el);
   const menu = partyMenu(el);
   await userEvent.click(menu.shadowRoot!.querySelector("button")!);
   expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
@@ -100,6 +103,7 @@ const billSwitcherIsOpen = (el: TillTableOrderScreen) =>
 /** Opens the bill switcher's list, and fails unless it is open afterwards. */
 export async function openBillSwitcher(el: TillTableOrderScreen): Promise<void> {
   expect(billSwitcherIsOpen(el)).toBe(false);
+  await leaveMenuSheet(el);
   await userEvent.click(billSwitcher(el).shadowRoot!.querySelector<HTMLElement>("button")!);
   await el.updateComplete;
   expect(billSwitcherIsOpen(el)).toBe(true);

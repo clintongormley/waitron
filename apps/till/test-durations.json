@@ -164,7 +164,6 @@
   "src/screens/till-table-order-screen.loading.a11y.test.ts": 0.8,
   "src/screens/till-table-order-screen.loading.test.ts": 0.7,
   "src/screens/till-table-order-screen.move-dishes.test.ts": 11.6,
-  "src/screens/till-table-order-screen.new-order-bar.test.ts": 1.9,
   "src/screens/till-table-order-screen.new-order-quantities.test.ts": 2,
   "src/screens/till-table-order-screen.new-order.a11y.test.ts": 8.9,
   "src/screens/till-table-order-screen.new-order.test.ts": 3.7,

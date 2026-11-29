@@ -7,6 +7,7 @@ import { WorkingOrderStore } from "../state/working-order.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { TillCounterScreen } from "./till-counter-screen.js";
 import { TillTableOrderScreen } from "./till-table-order-screen.js";
+import { resized } from "./till-table-order-screen.test-helpers.js";
 
 const subject = {
   periodId: "lunch",
@@ -36,7 +37,7 @@ for (const kind of ["counter", "table"] as const) {
         }),
       );
       const shared = { api, service, departmentName: "Restaurant" };
-      const { el } =
+      const { el, host } =
         kind === "counter"
           ? await mountWidget<TillCounterScreen>("till-counter-screen", {
               ...shared,
@@ -48,14 +49,14 @@ for (const kind of ["counter", "table"] as const) {
               zoneId: "dining /2",
               draftStore: new WorkingOrderStore(),
             });
-      return { el, calls };
+      return { el, host, calls };
     }
     it.each([
       { language: "en-GB", want: "Open · until 14:00" },
       { language: "es-ES", want: es["service.open_until"].replace("{time}", "14:00") },
     ])("shows the period line as status text: $want", async ({ language, want }) => {
       setLocale(language);
-      const { el } = await mount({
+      const { el, host } = await mount({
         open: true,
         zoneOpen: true,
         periodName: "Lunch",
@@ -63,6 +64,13 @@ for (const kind of ["counter", "table"] as const) {
         closedZoneName: null,
         keepOpen: subject,
       });
+      if (kind === "table") {
+        // A narrow table's menu sheet draws no open period; side by side shows it.
+        expect(el.shadowRoot!.querySelector("[data-menu-sheet]")).not.toBeNull();
+        expect(el.shadowRoot!.querySelector("[data-service-period]")).toBeNull();
+        host.style.width = "1280px";
+        await resized(el as TillTableOrderScreen);
+      }
       const line = el.shadowRoot!.querySelector("[data-service-period]")!;
       expect(line.matches('p[role="status"]')).toBe(true);
       expect(line.textContent!.trim()).toBe(want);

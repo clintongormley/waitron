@@ -14,6 +14,7 @@ import { TillApp } from "./till-app.js";
 import { codeMessage } from "./i18n/codes.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
+import { leaveMenuSheet } from "./screens/till-table-order-screen.test-helpers.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillBasket } from "./widgets/basket.js";
 import type { TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
@@ -992,12 +993,17 @@ async function mountedTable(
   expect(tableScreen(el).party?.id ?? null).toBe(initialParty?.id ?? null);
   return { el, server };
 }
-async function editTable(el: TillApp, text: string) {
+async function openTableNote(el: TillApp) {
+  await leaveMenuSheet(tableScreen(el));
   const h = tableHeading(el);
   await userEvent.click(
     page.elementLocator(h.shadowRoot!.querySelector<HTMLElement>("[data-edit]")!),
   );
   await flush(el);
+  return h;
+}
+async function editTable(el: TillApp, text: string) {
+  const h = await openTableNote(el);
   emit(h.shadowRoot!.querySelector("wt-textarea")!, "wt-change", { value: text });
   await flush(el);
   await userEvent.click(
@@ -1063,11 +1069,7 @@ describe("party kitchen note integration", () => {
   it("adopts a polled note without resetting a dirty editor or the line draft", async () => {
     const { el } = await mountedTable();
     const store = tableScreen(el).draftStore;
-    const h = tableHeading(el);
-    await userEvent.click(
-      page.elementLocator(h.shadowRoot!.querySelector<HTMLElement>("[data-edit]")!),
-    );
-    await flush(el);
+    const h = await openTableNote(el);
     emit(h.shadowRoot!.querySelector("wt-textarea")!, "wt-change", { value: "My draft" });
     await flush(el);
     vi.mocked(api.getTablesState).mockResolvedValue([

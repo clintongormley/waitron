@@ -4,6 +4,13 @@
 (PRs 10–12 moved from lane N, watcher 2026-11-27 11:38 and 11:41). PR 10 of the
 [split](2026-11-26-till-handheld-redesign-pass-1.md): “Browse or search three-column tiles from the
 slide-up menu, with Home, section path, counts and Last added. Keep the sold-out action reachable.”
+
+**2026-11-29 03:15, watcher (lane C `questions.md`):** after lane P's read, the narrow sheet's
+header drops the period, zone and receipt printer lines (side by side keeps them); search is on the
+surface and the strip above the sheet dims the order. This replaces answer (1) above. The build
+keeps one muted line for a closed zone or department; PR #4631 lists it for the owner, without a
+picture yet.
+
 Design: [§5](../specs/2026-11-26-till-handheld-redesign-design.md#5-the-menu-and-dish-options), §8,
 §14.1, §14.2, §14.4 “The menu”. Too big for one three-hour slice, it lands as **10-0**, **10a**,
 **10b**, in order, each alone. Lines are main at `490f233084` unless a PR is named.
@@ -86,9 +93,8 @@ choices. Lane C builds it (question 4).
    `panelTotal("0.00", lines, this.#setMenuPrices(lines))` (`state/draft-layout.ts:182`), the draft
    rows' own sum, set-menu prices included. A tap runs `#showOrder` (`:4335`). It replaces
    `#newOrderBar` (`:4222–4257`) and its styles (`:1234–1272`). The bar's **Send all** goes (`d` 2
-   draws none); the draft bar's stays (`:4947`). `#bottomBar` (`:4215`) keeps only the side-by-side
-   case, Last added under browsing, until PR 12 drops it (§8). The screen ends no longer than it
-   started (7,445 of 7,500; #4535's head is 7,450).
+   draws none); the draft bar's stays (`:4947`). Side by side draws no Last added and no bar
+   under browsing (owner, 2026-11-29); Counter keeps its Last added.
 7. **Scroll and focus.** `#showOrder` and `#showMenu` (`:4387`) save and restore the panel body's
    scroll, not the drill's. Menu focuses the sheet's region, not Search, so no keyboard rises; Order
    returns focus to the switch's Order button (`:4345–4349`).

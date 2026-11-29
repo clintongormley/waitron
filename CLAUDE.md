@@ -291,6 +291,9 @@ Receipts moved on 2026-11-24 are in [conventions-ui](docs/developers/conventions
 - **Normalising a field while typing preserves the native selection.** Guards: the EN/ES caret cases
   in `wt-input.test.ts` and `wt-price-input.test.ts`; see
   [conventions-ui.md](docs/developers/conventions-ui.md).
+- **Size a slotted element from the outer tree through `::part` and container units, never by a
+  size `@container` query across the slot**: WebKit 27.2 did not match it, Chromium did. Nothing
+  guards it. [Receipt](docs/developers/conventions-ui.md#size-a-slotted-element-from-the-outer-tree-not-by-a-container-query-across-the-slot).
 - **A new dashboard dialog or page holding staged input takes a draft scope from `draftScopeFor` and has a `*.unsaved.test.ts`.** Nothing checks it across
   screens. See [design-system.md](docs/developers/design-system.md).
 - **Resolve live content and receipt snapshots separately.** Filtering snapshots by enabled content

@@ -65,6 +65,10 @@ it.each(["counter", "table"] as const)(
         const tileBox = tile.getBoundingClientRect();
         expect(tileBox.top).toBeGreaterThanOrEqual(0);
         expect(tileBox.bottom).toBeLessThanOrEqual(panel.getBoundingClientRect().top);
+        const footer = el.shadowRoot!.querySelector(".menu-sheet-footer")!;
+        expect(footer.checkVisibility()).toBe(false);
+        await userEvent.click(panel.shadowRoot!.querySelector(".cancel")!);
+        await expect.poll(() => footer.checkVisibility()).toBe(true);
       }
     } finally {
       await resetPage();

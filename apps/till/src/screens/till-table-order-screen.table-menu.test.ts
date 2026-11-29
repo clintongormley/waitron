@@ -7,6 +7,7 @@ import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
+import { leaveMenuSheet } from "./till-table-order-screen.test-helpers.js";
 
 const line: TabLine = {
   changesAfterSending: null,
@@ -463,6 +464,7 @@ describe("Table and bill actions", () => {
       await expect.poll(() => sheet.hasAttribute("data-open")).toBe(false);
       await page.viewport(390, 844);
       await expect.poll(() => el.orderPaneInset).toBe(0);
+      await leaveMenuSheet(el);
       await userEvent.click(trigger);
       expect(bounds()[0]).toBe(0);
       await expect.poll(bounds).toEqual([0, 390, 844]);

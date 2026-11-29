@@ -588,13 +588,13 @@ WiFi. Tap **Try again** when it appears.
 
 ## Take an order on a phone {#phone-order}
 
-On a phone, or any table screen narrower than 720 px, **Menu** and **Order** at the top show one or
-the other, and **Order** says how many dishes are in your **New order**, such as **Order · 3**. A
-table opens on **Menu** until something has been sent on the bill on screen, then on **Order**.
+On a phone, or any table screen narrower than 720 px, tap **Menu** at the top of **Order** to bring
+the menu up over the order. A table opens on **Menu** until something has been sent on the bill on
+screen, then on **Order**.
 
-On **Menu**, a number on a dish says how many of it are in your **New order**. While it holds
-anything, a bar at the bottom says what, such as **New order · 3 items — 2 × Croquettes · 1 × Pork
-shoulder**: tap **Send all** to send it and see **Order**, or tap the words to see it on **Order**.
+On **Menu**, a number on a dish says how many of it are in your **New order**. The **Order** button
+at the bottom says how many new dishes you have and what they come to, such as **Order 5 new ·
+€36.50**: tap it to see the order and send it from there.
 
 On a handheld, **Order** keeps **Total**, **Still to pay at this table** and **Pay** at the bottom,
 with **Send all** above them while you have dishes to send. On the first order, Mains on its own
@@ -606,7 +606,7 @@ menu and the order sit side by side.
 On a phone or tablet, to move a dish in **New order**, press its row until the outline appears.
 Keep your finger down, drag to the heading of the group you want, then lift your finger.
 
-Use the **Menu** field above **Search the menu** to switch between the menus available now. Scroll past
+Tap the menu's name above **Search the menu** to switch between the menus available now. Scroll past
 the first block to find **Shortcuts** or **Full menu**, whichever follows. The same menu starts in
 the same order on the counter till and handheld.
 Tap a tile with a folder to open that section. A price range shows what the different variants
@@ -622,6 +622,10 @@ to the start of the menu, or a section's name to go back to that section.
 
 A number on a dish's corner says how many of it are in your **New order** at a table, or in the
 basket at the **Counter**.
+
+**Last added**, at the bottom, shows the dish you added last: at the **Counter**, and at a table
+on a screen narrower than 720 px. For most dishes you can change the number there, or remove it; tap
+its name to change its details. On a wider table screen the order beside the menu shows it instead.
 
 ## Set menus {#set-menus}
 

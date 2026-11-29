@@ -4,6 +4,7 @@ import { currentLocale, setLocale } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
+import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { LitElement } from "lit";
 import { cleanupWidgets, mountWidget, servedMenus } from "../widgets/test-helpers.js";
 import "./till-counter-screen.js";
@@ -49,42 +50,57 @@ it("A738 Counter last-added opens the same line without changing its quantity", 
   expect(store.lines[0]!.quantity).toBe("2");
 });
 
-it.each([390, 1280])(
-  "A738 table last-added opens its matching line from browsing at %s",
-  async (width) => {
-    await page.viewport(width, 844);
-    const {
-      mount,
-      resized,
-      store: draftOf,
-      beer,
-    } = await import("./till-table-order-screen.test-helpers.js");
-    const { el, host } = await mount();
-    host.style.width = "100%";
-    await resized(el);
-    const draft = draftOf(el);
-    draft.addProduct(beer, "2");
-    await el.updateComplete;
-    const strip = el.shadowRoot!.querySelector<LitElement>("till-last-added");
-    expect(strip, "table Order must share the last-added widget").not.toBeNull();
-    await strip!.updateComplete;
-    const before = draft.lines[0]!;
-    await userEvent.click(
-      strip!.shadowRoot!.querySelector<HTMLElement>("[data-last-added-detail]")!,
-      { delay: 650 },
-    );
-    await expect
-      .poll(() =>
-        [...el.shadowRoot!.querySelectorAll<LitElement>("till-basket")].some((basket) =>
-          basket.shadowRoot?.querySelector("till-modifier-picker"),
-        ),
-      )
-      .toBe(true);
-    expect(draft.lines[0]).toBe(before);
-    expect(before.quantity).toBe("2");
-    expect(el.shadowRoot!.querySelector("[data-draft-pane]")?.checkVisibility()).toBe(true);
-  },
-);
+it("A738 table has no last-added beside the menu at 1280", async () => {
+  await page.viewport(1280, 800);
+  const {
+    mount,
+    resized,
+    store: draftOf,
+    beer,
+  } = await import("./till-table-order-screen.test-helpers.js");
+  const { el, host } = await mount();
+  host.style.width = "100%";
+  await resized(el);
+  draftOf(el).addProduct(beer, "2");
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-menu-sheet]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-draft-pane]")?.checkVisibility()).toBe(true);
+  expect(el.shadowRoot!.querySelector("till-last-added")).toBeNull();
+});
+
+it("A738 table last-added opens its matching line from browsing at 390", async () => {
+  await page.viewport(390, 844);
+  const {
+    mount,
+    resized,
+    store: draftOf,
+    beer,
+  } = await import("./till-table-order-screen.test-helpers.js");
+  const { el, host } = await mount();
+  host.style.width = "100%";
+  await resized(el);
+  const draft = draftOf(el);
+  draft.addProduct(beer, "2");
+  await el.updateComplete;
+  const strip = el.shadowRoot!.querySelector<LitElement>("till-last-added");
+  expect(strip, "table Order must share the last-added widget").not.toBeNull();
+  await strip!.updateComplete;
+  const before = draft.lines[0]!;
+  await userEvent.click(
+    strip!.shadowRoot!.querySelector<HTMLElement>("[data-last-added-detail]")!,
+    { delay: 650 },
+  );
+  await expect
+    .poll(() =>
+      [...el.shadowRoot!.querySelectorAll<LitElement>("till-basket")].some((basket) =>
+        basket.shadowRoot?.querySelector("till-modifier-picker"),
+      ),
+    )
+    .toBe(true);
+  expect(draft.lines[0]).toBe(before);
+  expect(before.quantity).toBe("2");
+  expect(el.shadowRoot!.querySelector("[data-draft-pane]")?.checkVisibility()).toBe(true);
+});
 
 it("A738 adding and merging reveal the exact Counter row while unrelated edits preserve scroll", async () => {
   await page.viewport(1280, 800);
@@ -163,13 +179,24 @@ for (const kind of ["counter", "table"] as const) {
       zoneName: "Garden",
       departmentName: "Restaurant",
     };
-    const { el } =
+    const { el, host } =
       kind === "counter"
         ? await mountWidget<TillCounterScreen>("till-counter-screen", {
             ...shared,
             store: new WorkingOrderStore(),
           })
         : await (await import("./till-table-order-screen.test-helpers.js")).mount(shared);
+    if (kind === "table") {
+      // The narrow table's menu sheet draws none of these lines; side by side shows them all.
+      const { resized } = await import("./till-table-order-screen.test-helpers.js");
+      host.style.width = "390px";
+      await resized(el as TillTableOrderScreen);
+      expect(el.shadowRoot!.querySelector("[data-menu-sheet]")).not.toBeNull();
+      for (const line of ["[data-service-period]", "[data-service-zone]", "[data-receipt-status]"])
+        expect(el.shadowRoot!.querySelector(line), line).toBeNull();
+      host.style.width = "1280px";
+      await resized(el as TillTableOrderScreen);
+    }
     const status = el.shadowRoot!.querySelector("[data-service-period]")!;
     expect(status.getAttribute("role")).toBe("status");
     expect(status.textContent!.trim()).toBe("Open · until 02:00");
@@ -206,40 +233,44 @@ for (const kind of ["counter", "table"] as const) {
   });
 }
 
-it.each([390, 1280])(
-  "A738 table last-added occupies flow space after the final product row at %s",
-  async (width) => {
-    await page.viewport(width, width === 390 ? 844 : 800);
-    const {
-      mount,
-      resized,
-      store: draftOf,
-      beer,
-      browser,
-    } = await import("./till-table-order-screen.test-helpers.js");
-    const products = Array.from({ length: 50 }, (_, n) => ({
-      ...beer,
-      id: `dish-${n}`,
-      menuItemId: `mi-${n}`,
-      name: `Long staff dish name ${n}`,
-    }));
-    const { el, host } = await mount({ products });
-    host.style.width = "100%";
-    await resized(el);
-    draftOf(el).addProduct(products[0]!, "1");
-    await el.updateComplete;
-    await browser(el).updateComplete;
-    const strip = el.shadowRoot!.querySelector<LitElement>("till-last-added")!;
-    await strip.updateComplete;
-    const tiles = [...browser(el).shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile")];
-    expect(tiles).toHaveLength(50);
-    const finalRow = tiles.at(-1)!.getBoundingClientRect();
-    expect(
-      finalRow.bottom,
-      "the strip must reserve space after every product button",
-    ).toBeLessThanOrEqual(strip.getBoundingClientRect().top);
-  },
-);
+it("A738 table last-added occupies flow space after the final product row at 390", async () => {
+  await page.viewport(390, 844);
+  const {
+    mount,
+    resized,
+    store: draftOf,
+    beer,
+    browser,
+    menuSheetBody,
+  } = await import("./till-table-order-screen.test-helpers.js");
+  const products = Array.from({ length: 50 }, (_, n) => ({
+    ...beer,
+    id: `dish-${n}`,
+    menuItemId: `mi-${n}`,
+    name: `Long staff dish name ${n}`,
+  }));
+  const { el, host } = await mount({ products });
+  host.style.width = "100%";
+  await resized(el);
+  draftOf(el).addProduct(products[0]!, "1");
+  await el.updateComplete;
+  await browser(el).updateComplete;
+  const strip = el.shadowRoot!.querySelector<LitElement>("till-last-added")!;
+  await strip.updateComplete;
+  const tiles = [...browser(el).shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile")];
+  expect(tiles).toHaveLength(50);
+  const body = menuSheetBody(el)!;
+  expect(body).not.toBeNull();
+  expect(body.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    strip.getBoundingClientRect().top,
+  );
+  body.scrollTop = body.scrollHeight;
+  const finalRow = tiles.at(-1)!.getBoundingClientRect();
+  expect(
+    finalRow.bottom,
+    "the strip must reserve space after every product button",
+  ).toBeLessThanOrEqual(strip.getBoundingClientRect().top);
+});
 
 for (const width of [390, 1280])
   it.each(["light", "dark"] as const)(

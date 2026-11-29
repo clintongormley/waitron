@@ -30,6 +30,7 @@ export interface BillDish {
   unsent: boolean;
   cancelled: boolean;
   place: Place | null;
+  line?: OrderLine;
 }
 
 export interface BillMenu {
@@ -200,6 +201,7 @@ export function tableSetMenuBill(
         place,
         unsent: true,
         cancelled: false,
+        line,
         options: [
           ...optionNames(line.optionSnapshots),
           ...(line.extras ?? []).map(({ name }) => name),
@@ -279,4 +281,26 @@ export function tableSetMenuBill(
     sent: sentPrices,
     draft: draftPrices,
   };
+}
+
+/** What a New order's lines come to: each at the price its row shows, plus the charge of each new
+ * set menu that holds at least one of these lines and no other dish, since no row carries it. */
+export function newOrderAmount(
+  lines: readonly OrderLine[],
+  bill: TableSetMenuBill | undefined,
+): Decimal {
+  const ordered = new Set<OrderLine | undefined>(lines);
+  const own = new Set<string>();
+  const shared = new Set<string>();
+  const menus = bill?.menus ?? [];
+  const dishes = menus.flatMap(({ places }) => places.flatMap(({ dishes }) => dishes));
+  for (const { line, place } of [...dishes, ...(bill?.other ?? [])]) {
+    if (place !== null) (ordered.has(line) ? own : shared).add(place.key);
+  }
+  return sumDecimals([
+    ...lines.map((line) => bill?.draft.get(line)?.amount ?? draftLinePrice(line)),
+    ...menus
+      .filter(({ key, saved }) => !saved && own.has(key) && !shared.has(key))
+      .map(({ amount }) => amount),
+  ]);
 }

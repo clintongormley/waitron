@@ -623,15 +623,13 @@ esté en el WiFi del local. Pulsa **Reintentar** cuando aparezca.
 
 ## Tomar un pedido en un móvil {#phone-order}
 
-En un móvil, o en cualquier pantalla de mesa de menos de 720 px de ancho, **Carta** y **Pedido**,
-arriba, muestran una cosa u otra, y **Pedido** indica cuántos platos hay en tu **Nuevo pedido**,
-como **Pedido · 3**. Una mesa se abre en **Carta** hasta que se ha enviado algo de la cuenta en
-pantalla, y desde entonces en **Pedido**.
+En un móvil, o en cualquier pantalla de mesa de menos de 720 px de ancho, toca **Carta**, arriba
+en **Pedido**, para abrir la carta sobre el pedido. Una mesa se abre en **Carta** hasta que se ha
+enviado algo de la cuenta en pantalla, y desde entonces en **Pedido**.
 
-En **Carta**, un número sobre un plato indica cuántos hay de él en tu **Nuevo pedido**. Mientras
-tenga algo, una barra abajo dice qué, como **Nuevo pedido · 3 artículos — 2 × Croquetas · 1 ×
-Paletilla**: toca **Enviar todo** para enviarlo y ver **Pedido**, o toca el texto para verlo en
-**Pedido**.
+En **Carta**, un número sobre un plato indica cuántos hay de él en tu **Nuevo pedido**. El botón
+**Pedido**, abajo, indica cuántos platos nuevos tienes y cuánto suman, como **Pedido 5 nuevos ·
+36,50 €**: tócalo para ver el pedido y enviarlo desde allí.
 
 En un terminal de camarero, **Pedido** mantiene abajo el **Total**, **Pendiente de pago en la
 mesa** y **Cobrar**, con **Enviar todo** encima mientras tengas platos por enviar. En el primer pedido,
@@ -645,7 +643,7 @@ En un móvil o una tableta, para mover un plato de **Nuevo pedido**, mantén pul
 hasta que aparezca el contorno. Sin levantar el dedo, arrástralo al título del grupo que quieras y
 suéltalo.
 
-Usa el campo **Carta** encima de **Buscar en la carta** para cambiar entre las cartas disponibles. Desplázate
+Toca el nombre de la carta encima de **Buscar en la carta** para cambiar entre las cartas disponibles. Desplázate
 más allá del primer bloque para encontrar **Accesos directos** o **Carta completa**, según cuál
 venga después. La misma carta empieza en el mismo orden en la caja y el dispositivo de mano.
 Toca un botón con una carpeta para abrir esa sección. Un intervalo de precios indica cuánto
@@ -661,6 +659,11 @@ volver al principio de la carta, o el nombre de una sección para volver a ella.
 
 Un número en la esquina de un plato indica cuántos hay de él en tu **Nuevo pedido** en una mesa, o
 en la cesta en el **Mostrador**.
+
+**Lo último añadido**, abajo, muestra el último plato que has añadido: en el **Mostrador**, y en una
+mesa en una pantalla de menos de 720 px de ancho. En la mayoría de platos puedes cambiar ahí la
+cantidad o quitarlo; toca su nombre para cambiar sus detalles. En una pantalla de mesa más ancha lo
+muestra el pedido junto a la carta.
 
 ## Menús {#set-menus}
 

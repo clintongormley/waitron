@@ -38,6 +38,7 @@ import {
   draftRow,
   draftRowLabel,
   draftRows,
+  leaveMenuSheet,
   openDraftLine,
   resized,
   showView,
@@ -6117,6 +6118,7 @@ describe("eaten here or taken away", () => {
       changes.push((event as CustomEvent<{ dining: string }>).detail),
     );
     el.parentElement!.addEventListener("wt-change", (event) => outer.push(event));
+    await leaveMenuSheet(el);
     const control = segmented(el)!;
     await control.updateComplete;
     await userEvent.click(
