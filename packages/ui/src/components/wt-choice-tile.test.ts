@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { cleanup, host, mount } from "../test-helpers.js";
 import "../index.js";
 
@@ -97,4 +97,23 @@ test("an immediate choice names the action without announcing a toggle state", a
   const hint = tile.shadowRoot!.querySelector("[part=hint]")!;
   const inset = action.getBoundingClientRect().right - hint.getBoundingClientRect().right;
   expect(inset).toBeLessThanOrEqual(16);
+});
+
+test("a detail line sits under the label, inside the button and its name, in muted small text", async () => {
+  const tile = await mount(
+    '<wt-choice-tile label="Bacon" hint="+€1.50"><span slot="detail">Gluten · Milk</span></wt-choice-tile>',
+  );
+  host.style.setProperty("--wt-color-text-muted", "rgb(90, 91, 92)");
+  const button = tile.shadowRoot!.querySelector("button")!;
+  const label = tile.shadowRoot!.querySelector("[part=label]")!.getBoundingClientRect();
+  const detail = tile.querySelector("[slot=detail]")!;
+  const line = detail.getBoundingClientRect();
+  expect(page.getByRole("button", { name: "Bacon Gluten · Milk +€1.50" }).query()).toBe(button);
+  expect(line.top).toBeGreaterThanOrEqual(label.bottom);
+  expect(line.left).toBe(label.left);
+  const hint = tile.shadowRoot!.querySelector("[part=hint]")!.getBoundingClientRect();
+  expect(line.right).toBeLessThanOrEqual(hint.left);
+  expect(button.getBoundingClientRect().bottom).toBeGreaterThan(line.bottom);
+  expect(getComputedStyle(detail).color).toBe("rgb(90, 91, 92)");
+  expect(getComputedStyle(detail).fontWeight).toBe("400");
 });

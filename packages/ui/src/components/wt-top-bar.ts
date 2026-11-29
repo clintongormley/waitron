@@ -76,6 +76,12 @@ export class WtTopBar extends LitElement {
         flex: none;
       }
 
+      .close wt-icon {
+        color: var(--wt-color-text);
+        inline-size: var(--wt-font-size-xl);
+        block-size: var(--wt-font-size-xl);
+      }
+
       .action {
         justify-self: end;
       }
@@ -85,6 +91,8 @@ export class WtTopBar extends LitElement {
   @property() heading = "";
   @property() subtitle = "";
   @property({ attribute: "back-label" }) backLabel = "";
+  /** Draws an icon-only close in place of Back, named by this label; it sends the same `wt-back`. */
+  @property({ attribute: "close-label" }) closeLabel = "";
   @property({ type: Boolean, attribute: "back-disabled" }) backDisabled = false;
 
   private back(event: Event): void {
@@ -96,12 +104,21 @@ export class WtTopBar extends LitElement {
     return html`<header>
       <div class="back">
         ${
-          this.backLabel === ""
-            ? nothing
-            : html`<wt-button variant="ghost" .disabled=${this.backDisabled} @click=${this.back}
-                ><wt-icon name="chevron-left"></wt-icon
-                ><span class="back-label" part="back-label">${this.backLabel}</span></wt-button
-              >`
+          this.closeLabel !== ""
+            ? html`<wt-button
+                class="close"
+                variant="ghost"
+                aria-label=${this.closeLabel}
+                .disabled=${this.backDisabled}
+                @click=${this.back}
+                ><wt-icon name="close"></wt-icon
+              ></wt-button>`
+            : this.backLabel === ""
+              ? nothing
+              : html`<wt-button variant="ghost" .disabled=${this.backDisabled} @click=${this.back}
+                  ><wt-icon name="chevron-left"></wt-icon
+                  ><span class="back-label" part="back-label">${this.backLabel}</span></wt-button
+                >`
         }
       </div>
       <h2>

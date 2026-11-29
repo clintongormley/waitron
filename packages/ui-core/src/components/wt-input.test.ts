@@ -1389,6 +1389,36 @@ test("a disabled outlined field keeps a one-line dashed border on the disabled f
   expect(getComputedStyle(input).color).toBe("rgb(43, 44, 45)");
 });
 
+test("a dashed outlined field draws a dashed border while empty and at rest, and a solid one once focused or filled", async () => {
+  const el = (await mount(OUTLINED_SEARCH.replace("<wt-input ", "<wt-input dashed "))) as WtInput;
+  setOutlinedTokens();
+  const { field, input } = parts(el);
+  const border = () => {
+    const style = getComputedStyle(field);
+    return [
+      style.borderTopStyle,
+      style.borderLeftStyle,
+      style.borderTopColor,
+      style.borderTopWidth,
+    ];
+  };
+  expect(el.dashed).toBe(true);
+  expect(border()).toEqual(["dashed", "dashed", "rgb(31, 32, 33)", "1px"]);
+  el.focus();
+  expect(border()).toEqual(["solid", "solid", "rgb(37, 38, 39)", "3px"]);
+  await userEvent.keyboard("No onion");
+  input.blur();
+  expect(el.value).toBe("No onion");
+  await el.updateComplete;
+  expect(border()).toEqual(["solid", "solid", "rgb(31, 32, 33)", "1px"]);
+
+  el.dashed = false;
+  el.value = "";
+  await el.updateComplete;
+  expect(el.hasAttribute("dashed")).toBe(false);
+  expect(border()[0]).toBe("solid");
+});
+
 /** Where the input lays out its text: its box less its padding and border. */
 function textArea(input: HTMLInputElement): { left: number; right: number } {
   const box = input.getBoundingClientRect();

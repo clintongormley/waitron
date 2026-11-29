@@ -56,7 +56,7 @@ import type {
 } from "../api/client.js";
 import type { TicketState } from "../api/kitchen-api.js";
 
-/** A diagonal cross: a void notice here, and the till app's `close` icon. */
+/** A diagonal cross for a void notice; `@waitron/ui`'s shared `close` icon is the same cross. */
 export const CROSS_ICON_PATH =
   "M3 4.4 4.4 3 8 6.6 11.6 3 13 4.4 9.4 8 13 11.6 11.6 13 8 9.4 4.4 13 3 11.6 6.6 8Z";
 

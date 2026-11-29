@@ -81,3 +81,37 @@ test("Back emits one composed event from the bar", async () => {
     document.removeEventListener("click", original);
   }
 });
+
+test("a close label draws a 44 px icon-only close at the start that sends one wt-back", async () => {
+  const bar = await mountThemed(
+    '<wt-top-bar heading="Sirloin" subtitle="€21.50" back-label="Table 4" close-label="Close"></wt-top-bar>',
+    "light",
+  );
+  host.style.setProperty("--wt-color-text", "rgb(25, 35, 45)");
+  const header = bar.shadowRoot!.querySelector("header")!;
+  const buttons = header.querySelectorAll("wt-button");
+  expect(buttons).toHaveLength(1);
+  const close = buttons[0]!;
+  expect(close.getAttribute("variant")).toBe("ghost");
+  expect(bar.shadowRoot!.querySelector(".back-label")).toBeNull();
+  const button = close.shadowRoot!.querySelector("button")!;
+  expect(page.getByRole("button", { name: "Close", exact: true }).query()).toBe(button);
+  const box = button.getBoundingClientRect();
+  expect([box.width, box.height]).toEqual([44, 44]);
+  expect(box.left - header.getBoundingClientRect().left).toBe(4);
+  const icon = close.querySelector("wt-icon")!;
+  expect(icon.getAttribute("name")).toBe("close");
+  expect(icon.shadowRoot!.querySelector("path")?.getAttribute("d")).toMatch(/^M/);
+  expect(getComputedStyle(icon).color).toBe("rgb(25, 35, 45)");
+  expect(icon.getBoundingClientRect().width).toBe(22);
+
+  const listener = vi.fn();
+  document.addEventListener("wt-back", listener);
+  try {
+    await userEvent.click(button);
+    expect(listener).toHaveBeenCalledOnce();
+    expect(listener.mock.calls[0]![0]).toMatchObject({ bubbles: true, composed: true, detail: {} });
+  } finally {
+    document.removeEventListener("wt-back", listener);
+  }
+});

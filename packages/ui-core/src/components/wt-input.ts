@@ -145,6 +145,10 @@ export class WtInput extends LitElement {
         inset-inline-end: calc(var(--wt-space-1) - var(--wt-field-box-line));
       }
 
+      :host([dashed]) .field[data-boxed][data-empty]:not(:focus-within) {
+        border-style: dashed;
+      }
+
       /* In the flow, so the inherited arrow follows the start icon instead of sitting on it. */
       :host([variant="outlined"]) .field > .inherit-cue {
         position: static;
@@ -202,6 +206,8 @@ export class WtInput extends LitElement {
   /** Outlined is the search field look: it never draws its label, which still names the input, and
    * shows a `start` slot before the text. */
   @property({ reflect: true }) variant: WtInputVariant = "filled";
+  /** Outlined only: the border is dashed while the field is empty and unfocused, as an invitation. */
+  @property({ type: Boolean, reflect: true }) dashed = false;
   /** Localized action and announcement text opts a password field into the fallback end action. */
   @property({ attribute: false }) passwordVisibility?: PasswordVisibilityText;
   @state() protected hasEnd = false;
@@ -380,6 +386,7 @@ export class WtInput extends LitElement {
           ?data-disabled=${this.disabled}
           ?data-compact=${!showLabel}
           ?data-boxed=${this.variant === "outlined"}
+          ?data-empty=${this.value === ""}
         >
           ${outlined ? html`<slot name="start"></slot>` : nothing}${this.renderFieldContents(label, input, end)}
         </div>

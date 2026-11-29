@@ -64,10 +64,23 @@ export class WtChoiceTile extends LitElement {
         color: var(--wt-color-surface);
       }
 
-      [part="label"] {
+      .text {
+        display: flex;
         flex: 1;
+        flex-direction: column;
+        min-inline-size: 0;
+      }
+
+      [part="label"] {
         font-weight: var(--wt-font-weight-bold);
         overflow-wrap: anywhere;
+      }
+
+      [part="detail"] {
+        display: block;
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-normal);
       }
 
       [part="hint"] {
@@ -110,7 +123,9 @@ export class WtChoiceTile extends LitElement {
       aria-pressed=${this.variant === "tile" && checkPosition === "none" ? nothing : String(this.selected)}
     >
       ${checkPosition === "start" ? check : nothing}
-      <span part="label">${this.label}</span>
+      <span class="text"
+        ><span part="label">${this.label}</span><slot name="detail" part="detail"></slot
+      ></span>
       ${this.hint === "" ? nothing : html`<span part="hint">${this.hint}</span>`}
       ${checkPosition === "end" ? check : nothing}
     </button>`;

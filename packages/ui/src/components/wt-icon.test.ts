@@ -72,10 +72,13 @@ it.each(ICONS)("registers %s", async (name) => {
   expect(path!.getAttribute("d") ?? "").not.toBe("");
 });
 
-it.each(["search", "card", "cash", "undo"])("registers the shared %s icon", async (name) => {
-  const icon = await mount(`<wt-icon name="${name}"></wt-icon>`);
-  expect(icon.shadowRoot!.querySelector("svg path")?.getAttribute("d")).toMatch(/^M/);
-});
+it.each(["search", "card", "cash", "undo", "close", "pencil"])(
+  "registers the shared %s icon",
+  async (name) => {
+    const icon = await mount(`<wt-icon name="${name}"></wt-icon>`);
+    expect(icon.shadowRoot!.querySelector("svg path")?.getAttribute("d")).toMatch(/^M/);
+  },
+);
 
 it.each([
   ["menu-section", "a folder outline, its outside and its inside", 2],
@@ -100,6 +103,44 @@ it("draws the home icon: walls and roof inked, the door left open", async () => 
   expect(alphaAt(3.3, 10)).toBeGreaterThan(127);
   expect(alphaAt(8, 2.8)).toBeGreaterThan(127);
   expect(alphaAt(8, 12)).toBeLessThan(128);
+});
+
+it.each([
+  [
+    "close",
+    "a cross: its middle and corners inked, the middle of each side empty",
+    [
+      [8, 8],
+      [4, 4],
+      [12, 12],
+    ],
+    [
+      [8, 3],
+      [3, 8],
+    ],
+  ],
+  [
+    "pencil",
+    "a pencil from its tip at the bottom left, hollow along its shaft",
+    [
+      [2.5, 13.5],
+      [12.5, 3.5],
+    ],
+    [
+      [6.5, 9.3],
+      [13.5, 13.5],
+    ],
+  ],
+] as const)("draws %s as %s", async (name, _shape, inked, empty) => {
+  const icon = await mount(`<wt-icon name="${name}"></wt-icon>`);
+  const d = icon.shadowRoot!.querySelector("svg path")!.getAttribute("d")!;
+  const ink = await inkAt48(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="48" height="48"><path d="${d}"/></svg>`,
+  );
+  const alphaAt = (x: number, y: number) =>
+    ink[(Math.round(y * 3) * 48 + Math.round(x * 3)) * 4 + 3]!;
+  for (const [x, y] of inked) expect(alphaAt(x, y), `${x},${y}`).toBeGreaterThan(127);
+  for (const [x, y] of empty) expect(alphaAt(x, y), `${x},${y}`).toBeLessThan(128);
 });
 
 // The stroke icons in the till redesign's frames (docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md §12),
