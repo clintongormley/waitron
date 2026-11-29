@@ -47,10 +47,6 @@ export const tableMenuSheetStyles = css`
     overflow: visible;
   }
 
-  .bottom-bar[hidden] {
-    display: none;
-  }
-
   /* The sheet, its Last added strip and its foot bar reach the screen's edges; the menu does not. */
   .menu-sheet-header,
   .menu-sheet::part(body) {
@@ -144,7 +140,7 @@ export function tableMenuSheet(parts: {
   header: unknown;
   body: unknown;
   footer: unknown;
-  /** Narrow, the weighing keypad takes the footer's place as an on-screen keyboard would. */
+  /** The weighing keypad takes the footer's place as an on-screen keyboard would. */
   footerHidden: boolean;
 }): TemplateResult {
   const { wide } = parts;
@@ -176,13 +172,13 @@ export function tableMenuSheet(parts: {
         ${parts.header}
       </div>
       ${parts.body}
-      <div
-        slot="footer"
-        class=${wide ? "bottom-bar" : "menu-sheet-footer"}
-        ?hidden=${parts.footerHidden}
-      >
-        ${parts.footer}
-      </div>
+      ${
+        wide
+          ? nothing
+          : html`<div slot="footer" class="menu-sheet-footer" ?hidden=${parts.footerHidden}>
+              ${parts.footer}
+            </div>`
+      }
     </wt-full-screen-panel>`;
 }
 

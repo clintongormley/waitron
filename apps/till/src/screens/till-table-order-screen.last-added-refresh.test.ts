@@ -162,7 +162,7 @@ describe("till-table-order-screen: last-added saved-line identity", () => {
   });
 });
 
-describe("till-table-order-screen: the bottom bar's width", () => {
+describe("till-table-order-screen: where Last added is drawn", () => {
   it("the last-added line reaches the menu sheet footer's end at 390px", async () => {
     const { el } = await mounted(390);
     await tap(el, beer.name);
@@ -177,6 +177,6 @@ describe("till-table-order-screen: the bottom bar's width", () => {
     const { el } = await mounted(1280);
     await tap(el, beer.name);
     expect(el.shadowRoot!.querySelector("till-last-added")).toBeNull();
-    expect(el.shadowRoot!.querySelector<HTMLElement>(".bottom-bar")!.checkVisibility()).toBe(false);
+    expect(el.shadowRoot!.querySelector('[data-browsing] > [slot="footer"]')).toBeNull();
   });
 });

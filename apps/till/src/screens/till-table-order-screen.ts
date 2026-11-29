@@ -845,7 +845,6 @@ export class TillTableOrderScreen extends LitElement {
         margin: 0;
         padding: var(--wt-space-2) var(--wt-space-3);
       }
-      /* One row, Reprint at its end: the words wrap within their own column. */
       .print-problem {
         display: flex;
         align-items: center;
@@ -1371,7 +1370,8 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) retryMenuRead?: () => void;
   @property({ type: Boolean }) menuReadOnPhone = false;
   @state() private orderRead: FirstReadView = "quiet";
-  @state() private sheetWeighing = false;
+  /** The keypad that last said it is weighing, held only while it is still drawn. */
+  @state() private weigher: Element | null = null;
   #stopOrderRead?: () => void;
 
   #watchOrderRead(): void {
@@ -1950,7 +1950,18 @@ export class TillTableOrderScreen extends LitElement {
 
   #stopCoveredReturns?: () => void;
   #onWeighing = (event: Event) =>
-    (this.sheetWeighing = (event as CustomEvent<{ weighing: boolean }>).detail.weighing);
+    (this.weigher = (event as CustomEvent<{ weighing: boolean }>).detail.weighing
+      ? (event.composedPath()[0] as Element)
+      : null);
+
+  /** A keypad removed mid-entry, with the menu or inside it, sends no end of weighing. The menu's
+   * own removal of it comes in the menu's update, after this screen's. */
+  async #dropRemovedWeigher(): Promise<void> {
+    const weigher = this.weigher;
+    if (weigher === null) return;
+    await this.renderRoot.querySelector("till-menu-browser")?.updateComplete;
+    if (this.weigher === weigher && this.isConnected && !weigher.isConnected) this.weigher = null;
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -2622,6 +2633,7 @@ export class TillTableOrderScreen extends LitElement {
     }
     this.#observeSplit();
     this.#tellSplitDeclined();
+    void this.#dropRemovedWeigher();
   }
 
   /** Return focus to the menu that opened the naming or guests window. */
@@ -3219,7 +3231,7 @@ export class TillTableOrderScreen extends LitElement {
           : this.#servicePeriod(),
         body: this.#gridBody(draft),
         footer: separate ? html`${this.#lastAdded(draft)} ${this.#menuFoot(draft)}` : nothing,
-        footerHidden: separate ? this.sheetWeighing : true,
+        footerHidden: this.weigher !== null,
       })}
       <section
         class="draft-pane"
@@ -4289,7 +4301,7 @@ export class TillTableOrderScreen extends LitElement {
     )
       return;
     const generation = store.loadGeneration;
-    if (!this.wide && this.view !== "order") await this.#showOrder();
+    if (this.view !== "order") await this.#showOrder();
     await this.updateComplete;
     if (
       store !== this.#draftStore ||

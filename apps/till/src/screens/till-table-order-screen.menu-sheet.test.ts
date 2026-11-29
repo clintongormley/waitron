@@ -502,6 +502,46 @@ describe("till-table-order-screen: the menu sheet's Order foot", () => {
     expect(footText(el)).toBe("Order 1 new · €0.75");
   });
 
+  const ends: [string, Partial<TillTableOrderScreen>, (el: TillTableOrderScreen) => void][] = [
+    [
+      "service closes",
+      {},
+      (el) => {
+        el.service = { ...el.service!, open: false };
+      },
+    ],
+    [
+      "the chosen menu stops being chosen",
+      { menuSelectionRequired: true, selectedMenuId: "menu-table" },
+      (el) => {
+        el.selectedMenuId = "";
+      },
+    ],
+  ];
+  it.each(ends)(
+    "gives the foot back when the weighing keypad goes because %s, and Order opens",
+    async (_, over, end) => {
+      const offered = [croquettes, ham];
+      const menus = menuOf(offered);
+      const late = { ...menus[0]!, id: "menu-late", name: "Late", isDefault: false };
+      const { el } = await phone({ ...over, menus: [...menus, late] }, offered);
+      await tap(el, ham.name);
+      const pad = browser(el).shadowRoot!.querySelector<TillTenderPay>("till-tender-pay")!;
+      await pad.updateComplete;
+      await el.updateComplete;
+      expect(shown(foot(el))).toBe(false);
+
+      end(el);
+      await el.updateComplete;
+      await browser(el)?.updateComplete;
+      expect(pad.isConnected).toBe(false);
+      await expect.poll(() => shown(foot(el))).toBe(true);
+      await userEvent.click(foot(el)!);
+      await el.updateComplete;
+      expect(shownView(el)).toBe("order");
+    },
+  );
+
   it("a tap shows Order once, focus on the switch's Order", async () => {
     const { el } = await phone();
     await tap(el, "Croquettes");
@@ -754,12 +794,12 @@ describe("till-table-order-screen: the menu across the side-by-side width", () =
     const { el, host } = await mount({ products: dishes, menus: menuOf(dishes) });
     host.style.width = "1280px";
     await resized(el);
-    const bar = () => el.shadowRoot!.querySelector<HTMLElement>("[data-browsing] .bottom-bar");
-    expect(shown(bar())).toBe(false);
+    const bar = () => el.shadowRoot!.querySelector('[data-browsing] > [slot="footer"]');
+    expect(bar()).toBeNull();
 
     await tap(el, "Croquettes");
     expect(rows(el)).toEqual(["Croquettes ×1"]);
-    expect(shown(bar())).toBe(false);
+    expect(bar()).toBeNull();
     expect(el.shadowRoot!.querySelector("till-last-added")).toBeNull();
 
     host.style.width = "390px";
