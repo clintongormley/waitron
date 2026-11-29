@@ -15,6 +15,7 @@ import { ham } from "../screens/till-table-order-screen.test-helpers.js";
 import {
   choiceSelected,
   cleanupWidgets,
+  expectButtonsNamed,
   extraCount,
   mountWidget,
   pickerCancel,
@@ -146,7 +147,15 @@ it("A738 extra and note removal stage the same panel without changing the line",
     ] as TillBasket["makeAtStations"],
   });
   expect(el.shadowRoot!.querySelector("[data-make-at]")).toBeNull();
-  expect(el.shadowRoot!.querySelector(".edit-modifiers")).toBeNull();
+  expectButtonsNamed(el.shadowRoot!.querySelector(".entry")!, [
+    `${t("basket.decrease")} Staff soup`,
+    `${t("basket.increase")} Staff soup`,
+    `${t("line.options.button")} · Staff soup`,
+    `${t("action.remove")} Staff soup`,
+    "No salt",
+    `${t("action.remove")} ${t("line.note.label")}`,
+    `${t("action.remove")} Staff cheese`,
+  ]);
   expect(el.shadowRoot!.querySelector(".note-toggle")).toBeNull();
   const remove = el.shadowRoot!.querySelector<HTMLElement>("[data-remove-extra]");
   expect(remove).not.toBeNull();
@@ -980,7 +989,11 @@ describe("editing a row through the dish options panel", () => {
     const store = new WorkingOrderStore();
     store.loadFrom("draft", [{ product: steak, quantity: "1", ...answered }]);
     const { el } = await mountWidget<TillBasket>("till-basket", { store });
-    expect(el.shadowRoot!.querySelector(".line")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector(".edit-modifiers")).toBeNull();
+    expectButtonsNamed(el.shadowRoot!.querySelector(".entry")!, [
+      `${t("basket.decrease")} Steak`,
+      `${t("basket.increase")} Steak`,
+      `${t("line.note.button")} Steak`,
+      `${t("action.remove")} Steak`,
+    ]);
   });
 });

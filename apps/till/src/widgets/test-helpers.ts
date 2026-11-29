@@ -1157,3 +1157,17 @@ export function recordedGroups(picker: HTMLElement): string[][] {
     ),
   );
 }
+
+/** Fails unless `row` offers exactly these buttons, by the names the browser's role engine reads,
+ * and none is named like the basket's removed Choices button. */
+export function expectButtonsNamed(row: Element, names: readonly string[]): void {
+  const within = page.elementLocator(row);
+  expect(
+    within.getByRole("button", { name: /Choices|Personalizar|Modifiers/i }).query(),
+  ).toBeNull();
+  expect(within.getByRole("button").elements(), "buttons in the row").toHaveLength(names.length);
+  for (const name of new Set(names))
+    expect(within.getByRole("button", { name, exact: true }).elements(), name).toHaveLength(
+      names.filter((each) => each === name).length,
+    );
+}

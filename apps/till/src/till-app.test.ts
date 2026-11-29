@@ -33,6 +33,7 @@ import {
   cleanupWidgets,
   expectNoA11yViolations,
   draftServer,
+  expectButtonsNamed,
   mountWidget,
   pageAt,
   resetPage,
@@ -7998,7 +7999,12 @@ describe("till-app", () => {
     expect(counter.store.lines[0]!.product.offeredModifiers).toEqual([]);
     const basket = counterBody(el)!.shadowRoot!.querySelector("till-basket")!;
     expect(basket.shadowRoot!.textContent).toContain("Café");
-    expect(basket.shadowRoot!.querySelector(".edit-modifiers")).toBeNull();
+    expectButtonsNamed(basket.shadowRoot!.querySelector(".entry")!, [
+      `${t("basket.decrease")} Café`,
+      `${t("basket.increase")} Café`,
+      `${t("line.options.button")} · Café`,
+      `${t("action.remove")} Café`,
+    ]);
   });
 
   it("shows the saved unit of a reopened measured line", async () => {
