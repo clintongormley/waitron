@@ -9,6 +9,7 @@ import {
   classifyBootFailure,
   classifyStartFailure,
   fullDiskFailure,
+  fullDiskShaped,
   startFailureCode,
 } from "./boot-failure.js";
 
@@ -241,6 +242,23 @@ describe("fullDiskFailure", () => {
     const looped = new Error("loop");
     (looped as { cause?: unknown }).cause = looped;
     expect(fullDiskFailure(looped, 0)).toBe(false);
+  });
+});
+
+describe("fullDiskShaped", () => {
+  it("matches 14 and ENOSPC, which a full disk raises with other causes", () => {
+    expect(fullDiskShaped(missingFolderError())).toBe(true);
+    const enospc = new Error("open", {
+      cause: Object.assign(new Error("ENOSPC: no space left on device, open"), { code: "ENOSPC" }),
+    });
+    expect(fullDiskShaped(enospc)).toBe(true);
+  });
+
+  it("leaves 13 to diskFullIn and matches no plain refusal", () => {
+    expect(fullDiskShaped(engineError(13, "database or disk is full"))).toBe(false);
+    expect(fullDiskShaped(new AppError("storage.disk_full", {}))).toBe(false);
+    expect(fullDiskShaped(new AppError("tab.not_open", { tabId: "bill" }))).toBe(false);
+    expect(fullDiskShaped(engineError(5, "database is locked"))).toBe(false);
   });
 });
 

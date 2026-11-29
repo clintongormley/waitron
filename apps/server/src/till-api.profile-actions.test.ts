@@ -737,7 +737,7 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
     proof: "session device (source)",
     actions: [],
     basis:
-      "Session reads/authorizer lists and non-writing previews; not ordering, payment, printing or drawer actions. Handler source, not universal request-device qualification.",
+      "Session reads/authorizer lists and previews whose writes are always undone; not ordering, payment, printing or drawer actions. Handler source, not universal request-device qualification.",
     routes: [
       "GET /api/adjustment-approvers",
       "GET /api/adjustment-reasons",

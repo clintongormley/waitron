@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readPendingDiscounts, type NewPendingDiscount } from "@waitron/adjustments";
-import { workingOrderLines, workingOrders } from "@waitron/db";
+import { departments, workingOrderLines, workingOrders } from "@waitron/db";
 import { SimulatorPaymentProvider } from "@waitron/payments";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { AppError } from "@waitron/shared";
+import { discountViewsOf } from "./bill-discounts-list.js";
+import { readHeldBillDiscounts } from "./bill-discounts-read.js";
 import { insertPartyBill } from "./parties.js";
 import {
   payForItems,
@@ -14,7 +16,10 @@ import {
   type ItemPick,
   type PayForItemsAsk,
 } from "./pay-for-items.js";
+import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
+import { startClockState } from "./start-clock-check.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
+import { TradingAdmission } from "./trading-admission.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
@@ -32,6 +37,8 @@ import {
   addSpecLunch,
   lunchBill,
   makeSpecRowOfTwo,
+  printSpecBill,
+  serveSpecBill,
   setupSetMenuSpecVenue,
   specDeps,
   specLineId,
@@ -107,6 +114,7 @@ async function preview(
     venue.cfg,
     bill.tabId,
     { picks, ...pay },
+    venue.operator,
     null,
   );
   return total;
@@ -540,6 +548,298 @@ describe("Pay for items' preview for a card reader refuses as the reader's payme
     expect(await preview(bill, picks, { method: "card" })).toBe("8.00");
     expect(await preview(bill, picks)).toBe("8.00");
     expect(await totalOf(await pay(bill, picks, "8.00"))).toBe("8.00");
+  });
+});
+
+describe("A1621-F Pay for items' preview runs the payment's own move and undoes all of it", () => {
+  /** Every row of every table, so a preview that leaves anything behind shows. */
+  async function everyRow(): Promise<Record<string, unknown[]>> {
+    const tables = await venue.db.all<{ name: string }>(
+      sql`select name from sqlite_master where type = 'table' order by name`,
+    );
+    const rows: Record<string, unknown[]> = {};
+    for (const { name } of tables)
+      rows[name] = await venue.db.all(sql`select * from ${sql.identifier(name)}`);
+    return rows;
+  }
+
+  /** A 50.00 bill holding 10.00 off, the 28.00 that stays paid ahead, so the Tarta's move issues
+   * the bill it leaves (or, for a reader card, holds its invoice). */
+  async function staysPaidAhead() {
+    const bill = await billWith([
+      [venue.item("Red wine bottle"), "1"],
+      [venue.item("Tarta"), "1"],
+      [venue.item("Flan"), "1"],
+    ]);
+    await holdOffBill(bill, tenEuros);
+    await advance(bill, "28.00");
+    return { bill, picks: [{ lineId: await specLineId(spec, bill.tabId, "Tarta") }] };
+  }
+
+  /** A printed bill of a Daily (a Soup and a Hake), a Flan and a beer, holding 5.00 off. */
+  async function printedDailyHolding5Off() {
+    const bill = await billWith([
+      [ordinary.Soup, "1"],
+      [ordinary.Hake, "1"],
+      [venue.item("Flan"), "1"],
+      [venue.item(BEER), "1"],
+    ]);
+    await holdOffBill(bill, { ...tenEuros, amount: 500 });
+    await serveSpecBill(spec, bill.partyId, bill.tabId);
+    await printSpecBill(spec, bill.partyId, bill.tabId);
+    const picks = [
+      { lineId: await specLineId(spec, bill.tabId, "Hake") },
+      { lineId: await specLineId(spec, bill.tabId, "Flan") },
+    ];
+    return { bill, picks };
+  }
+
+  const reader = { method: "card", entry: "reader" } as const;
+
+  it.each([
+    ["cash", { method: "cash", tendered: "20.00" }],
+    ["a reader card", reader],
+  ] as const)("leaves every table as it was for %s", async (_, ask) => {
+    const { bill, picks } = await staysPaidAhead();
+    const before = await everyRow();
+
+    expect(await preview(bill, picks, ask)).toBe("12.00");
+
+    expect(await everyRow()).toEqual(before);
+  });
+
+  it("leaves every table as it was on a printed bill, whose reopen files a credit note", async () => {
+    const { bill, picks } = await printedDailyHolding5Off();
+    const before = await everyRow();
+
+    await preview(bill, picks);
+
+    expect(await everyRow()).toEqual(before);
+  });
+
+  it("charges a printed bill holding a discount and a Daily what its preview showed", async () => {
+    const { bill, picks } = await printedDailyHolding5Off();
+
+    const shown = await preview(bill, picks);
+    const newBill = await pay(bill, picks, shown);
+
+    expect(await totalOf(newBill)).toBe(shown);
+  });
+
+  it("charges a reader card what its preview showed", async () => {
+    const { bill, picks } = await staysPaidAhead();
+
+    const shown = await preview(bill, picks, reader);
+    const paid = await payForItems(
+      { ...specDeps(spec), provider: new SimulatorPaymentProvider(venue.db) },
+      venue.cfg,
+      bill.tabId,
+      await specPayRequest(spec, bill, picks, { ...reader, applied: shown }),
+      venue.operator,
+      null,
+    );
+
+    expect(paid.payment.outcome).toBe("received");
+    expect(await totalOf(paid.billId)).toBe(shown);
+  });
+
+  it("names the source bill's row for the part of a dish's discount a split copies, where it no longer holds", async () => {
+    const bill = await billWith([
+      [ordinary.Soup, "1"],
+      [venue.item("Water"), "1"],
+    ]);
+    const soup = await specLineId(spec, bill.tabId, "Soup");
+    await makeSpecRowOfTwo(spec, soup, 1200);
+    // 6.50 of it goes with the Soup the split takes, which costs 6.00.
+    const held = await hold({
+      lineId: soup,
+      action: "discount_amount",
+      percentBp: null,
+      amount: 1300,
+    });
+    const picks = [
+      { lineId: soup, quantity: "1" },
+      { lineId: await specLineId(spec, bill.tabId, "Water") },
+    ];
+
+    const shown = await refusalOf(preview(bill, picks));
+    const paid = await refusalOf(pay(bill, picks, "2.00"));
+
+    expect(shown).toMatchObject({
+      code: "adjustment.no_longer_applies",
+      params: { workingOrderId: bill.tabId, discounts: [{ discountId: held, why: "cut_down" }] },
+    });
+    const [copy] = (paid.params as { discounts: { discountId: string }[] }).discounts;
+    expect(paid).toMatchObject({ code: "adjustment.no_longer_applies" });
+    expect(copy!.discountId).not.toBe(held);
+  });
+
+  it.each([
+    [
+      "the start's time is not confirmed",
+      () => ({
+        ...specDeps(spec),
+        backend: gateSeatOnStartClock(
+          venue.backend,
+          startClockGateHolds(
+            startClockState(),
+            () => true,
+            () => false,
+          ),
+        ),
+      }),
+      "clock.unconfirmed",
+    ],
+    [
+      "trading is stopped",
+      () => ({ ...specDeps(spec), admission: new TradingAdmission() }),
+      "venue.time_zone_not_ready",
+    ],
+  ] as const)("refuses as the payment does while %s", async (_, depsOf, code) => {
+    const { bill, picks } = await staysPaidAhead();
+    const deps = depsOf();
+
+    const shown = await refusalOf(
+      previewPayForItems(
+        deps,
+        venue.cfg,
+        bill.tabId,
+        { picks, method: "cash", tendered: "20.00" },
+        venue.operator,
+        null,
+      ),
+    );
+    const paid = await refusalOf(
+      payForItems(
+        deps,
+        venue.cfg,
+        bill.tabId,
+        await specPayRequest(spec, bill, picks, {
+          method: "cash",
+          applied: "12.00",
+          tendered: "12.00",
+        }),
+        venue.operator,
+        null,
+      ),
+    );
+
+    expect(shown.code).toBe(code);
+    expect(shown).toEqual(paid);
+  });
+});
+
+describe("Pay for items' preview refuses what the payment refuses, in the payment's order", () => {
+  const readerDeps = () => ({
+    ...specDeps(spec),
+    provider: new SimulatorPaymentProvider(venue.db),
+  });
+
+  it("refuses cash short of the figure before a discount that no longer holds", async () => {
+    const { bill, soup } = await soupHoldingMoreThanItCosts();
+    const picks = [{ lineId: soup }, { lineId: await specLineId(spec, bill.tabId, BEER) }];
+    const short = { code: "management.request_invalid", params: { field: "tendered" } };
+
+    const shown = await refusalOf(preview(bill, picks, { method: "cash", tendered: "0.00" }));
+    const paid = await refusalOf(
+      payForItems(
+        specDeps(spec),
+        venue.cfg,
+        bill.tabId,
+        await specPayRequest(spec, bill, picks, {
+          method: "cash",
+          applied: "3.00",
+          tendered: "0.00",
+        }),
+        venue.operator,
+        null,
+      ),
+    );
+
+    expect(shown).toEqual(short);
+    expect(paid).toEqual(short);
+  });
+
+  it.each([
+    ["cash", { method: "cash", tendered: "15.00" }],
+    ["a hand-keyed card", { method: "card" }],
+    ["a reader card", { method: "card", entry: "reader" }],
+  ] as const)("refuses %s while the department has no operation description", async (_, ask) => {
+    const bill = await billWith([
+      [venue.item("Red wine bottle"), "1"],
+      [venue.item("Tarta"), "1"],
+    ]);
+    const picks = [{ lineId: await specLineId(spec, bill.tabId, "Tarta") }];
+    const request = await specPayRequest(spec, bill, picks, { ...ask, applied: "15.00" });
+    const held = await venue.db
+      .select({ id: departments.id, operationDescription: departments.operationDescription })
+      .from(departments);
+    await venue.db.update(departments).set({ operationDescription: null });
+    try {
+      const shown = await refusalOf(preview(bill, picks, ask));
+      const paid = await refusalOf(
+        payForItems(readerDeps(), venue.cfg, bill.tabId, request, venue.operator, null),
+      );
+
+      expect(shown.code).toBe("department.operation_description_required");
+      expect(paid).toEqual(shown);
+    } finally {
+      for (const { id, operationDescription } of held)
+        await venue.db
+          .update(departments)
+          .set({ operationDescription })
+          .where(eq(departments.id, id));
+    }
+  });
+
+  it("names a discount held as two rows by the row the bill's list shows, when only its second row's dish is chosen", async () => {
+    const bill = await billWith([
+      [ordinary.Soup, "1", "with bread"],
+      [venue.item(BEER), "1"],
+      [venue.item("Flan"), "1"],
+    ]);
+    const soup = await specLineId(spec, bill.tabId, "Soup");
+    const together = {
+      action: "discount_amount",
+      percentBp: null,
+      givenTogether: randomUUID(),
+    } as const;
+    const first = await hold({
+      ...together,
+      lineId: await specLineId(spec, bill.tabId, "Flan"),
+      amount: 100,
+    });
+    await hold({ ...together, lineId: soup, amount: 700 });
+    // 7.00 of the 8.00 is the Soup's, which costs 6.00 once its Bread is cancelled.
+    await inTx(venue, async (tx) => {
+      const [bread] = await tx
+        .select({ lineNo: workingOrderLines.lineNo })
+        .from(workingOrderLines)
+        .where(eq(workingOrderLines.parentLineId, soup));
+      await cancelLine(
+        tx,
+        venue.cfg,
+        bill.tabId,
+        bread!.lineNo,
+        undefined,
+        venue.operator.personId,
+      );
+    });
+    const listed = await inTx(venue, async (tx) => {
+      const { bill: held, worked } = await readHeldBillDiscounts(tx, bill.tabId);
+      return discountViewsOf(held!, worked);
+    });
+    const picks = [{ lineId: soup }, { lineId: await specLineId(spec, bill.tabId, BEER) }];
+
+    const shown = await refusalOf(preview(bill, picks));
+    const paid = await refusalOf(pay(bill, picks, "3.00"));
+
+    expect(listed).toMatchObject([{ id: first, amount: "8.00", holds: "cut_down" }]);
+    expect(shown).toMatchObject({
+      code: "adjustment.no_longer_applies",
+      params: { workingOrderId: bill.tabId, discounts: [{ discountId: first, amount: "8.00" }] },
+    });
+    expect(paid.code).toBe("adjustment.no_longer_applies");
   });
 });
 

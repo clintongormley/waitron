@@ -998,6 +998,10 @@ would discount the items twice), and no row is left on the abandoned bill.
 
 ## PR 4b — Pay for items takes its share, and a declined card gives it back (`feat/a1621-4b-pay-for-items`)
 
+_2026-11-29: A1621-F replaced the preview's own working-out: it now runs the payment's move and
+undoes it, so `priceItemPicks` and the working-out below are gone
+([plan](2026-11-29-a1621f-preview-savepoint.md))._
+
 **What lands.** Pay for items' new bill and its preview carry the chosen items' discounts; a declined
 card gives them back through 4a's undo mode. Dormant. Owner lands (an invoice path).
 

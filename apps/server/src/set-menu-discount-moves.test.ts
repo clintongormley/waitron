@@ -318,6 +318,7 @@ async function preview(bill: Bill, lineIds: string[]) {
     venue.cfg,
     bill.tabId,
     { picks: lineIds.map((lineId) => ({ lineId })), method: "cash", tendered: "100.00" },
+    venue.operator,
     null,
   );
   expect({ rows: await specRows(spec, bill.tabId), endings: await everyEnding() }).toEqual(before);

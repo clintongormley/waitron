@@ -262,6 +262,7 @@ it("previews and pays for both dishes of a Daily whose 10% fell only on the Sirl
     venue.cfg,
     bill.tabId,
     { picks, method: "cash", tendered: "100.00" },
+    venue.operator,
     null,
   );
   expect({ rows: await specRows(spec, bill.tabId), endings: await everyEnding() }).toEqual(before);

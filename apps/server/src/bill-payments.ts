@@ -160,37 +160,45 @@ async function requirePayableBill(tx: Transaction, workingOrderId: string): Prom
   throw new AppError("working_order.not_open", { workingOrderId });
 }
 
-/** Design §3.6: what a payment of the bill would be, writing nothing. */
+/** Design §3.6: what a payment of the bill would be, writing nothing, through the payment's checks
+ * from its trading check to its covering checks, but for the own-receipt check its ask does not
+ * carry, in the payment's order. */
 export async function previewBillPayment(
-  deps: TillSaleDeps,
+  deps: BillPaymentDeps,
+  cfg: DeviceRequestConfig,
   workingOrderId: string,
   ask: BillPaymentAsk,
   operatorId: string | undefined,
 ): Promise<AllocationPreview> {
+  const pending = diskFullBeforePayment(deps);
+  const preRead = pending !== false && (await pending);
+  const diskFull = () => preRead || (deps.disk?.noted() ?? false);
   return withTransaction(deps.db, async (tx) => {
-    const payable = await requirePayableBill(tx, workingOrderId);
-    refuseOtherDining(workingOrderId, payable, ask.dining);
-    await requireOrderBillEditor(tx, workingOrderId, {
-      operatorId,
-      expectedEdit: ask.expectedEdit,
-    });
-    await assertBillHasNoUnsent(tx, workingOrderId);
-    const { held, advances } = payable.held ?? (await readHeld(tx, [workingOrderId]));
-    const figures = await readBillFigures(tx, workingOrderId, advances);
-    const funds = fundsOf(workingOrderId, figures.meal, held);
+    const reading = deps.clock.now();
+    await checkTradingFor(tx, deps, cfg, reading);
+    const { payable, held, advances, figures } = await checkBillPayable(
+      tx,
+      workingOrderId,
+      { personId: operatorId },
+      ask,
+    );
+    const total = figures.meal;
     const { doc } = await readPaymentsSettings(tx);
+    await checkIssuable(
+      tx,
+      deps,
+      cfg,
+      workingOrderId,
+      { payable, total, reading },
+      { diskFull, log: deps.log },
+    );
+    const funds = fundsOf(workingOrderId, total, held);
     const preview = previewAllocation(funds, allocationRequestFor(ask), {
       tipsEnabled: doc.tipsEnabled,
     });
     // A hand-keyed card is charged before its payment is sent, so this is where it is asked.
-    if (
-      !payable.invoiced &&
-      compareDecimal(
-        sumDecimals([funds.received, funds.reserved, preview.applied]),
-        funds.total,
-      ) === 0
-    )
-      await refuseDiscountsNotHolding(tx, workingOrderId, figures.discounts);
+    if (coversBill(payable, funds, preview.applied))
+      await checkCoveringPayment(tx, workingOrderId, advances, figures);
     return preview;
   });
 }
@@ -254,8 +262,8 @@ async function requireReadyForPayment(
   tx: Transaction,
   workingOrderId: string,
   payable: PayableBill,
-  operator: { personId: string },
-  req: BillPaymentRequest,
+  operator: { personId: string | undefined },
+  req: Pick<BillPaymentRequest, "dining" | "expectedEdit">,
 ): Promise<void> {
   refuseOtherDining(workingOrderId, payable, req.dining);
   await requireOrderBillEditor(tx, workingOrderId, {
@@ -420,6 +428,85 @@ async function saveCounterBasket(
 }
 
 /**
+ * The shared checks of a bill payment and its preview come in four steps, because the payment
+ * runs its own steps between them and each refusal keeps its precedence: the counter basket is
+ * saved after the first, a counter basket's bill already paid or costing nothing is closed after the
+ * second, and the allocation comes between the third and the fourth. This first
+ * step refuses while trading is stopped, at `reading`.
+ */
+export async function checkTradingFor(
+  tx: Transaction,
+  deps: Pick<BillPaymentDeps, "admission" | "backend">,
+  cfg: DeviceRequestConfig,
+  reading: TrustedReading,
+): Promise<void> {
+  deps.admission.require();
+  if (!Number.isFinite(reading.instant.getTime()))
+    throw new AppError("venue.time_zone_conversion_failed", { reason: "invalid_instant" });
+  await deps.backend.refuseUntilRecordable(tx, reading);
+  await deps.backend.refuseNewIssuance(tx, cfg.nodeId);
+}
+
+/** The second step of {@link checkTradingFor}'s four: the bill is payable now, and its figures. */
+export async function checkBillPayable(
+  tx: Transaction,
+  workingOrderId: string,
+  operator: { personId: string | undefined },
+  req: Pick<BillPaymentRequest, "dining" | "expectedEdit" | "ownReceipt">,
+): Promise<{ payable: PayableBill; figures: BillFigures } & HeldMoney> {
+  const payable = await requirePayableBill(tx, workingOrderId);
+  await requireReadyForPayment(tx, workingOrderId, payable, operator, req);
+  if (req.ownReceipt === true && !payable.invoiced)
+    await refuseFullInvoiceAdvance(tx, workingOrderId);
+  const { held, advances } = payable.held ?? (await readHeld(tx, [workingOrderId]));
+  const figures = await readBillFigures(tx, workingOrderId, advances);
+  return { payable, held, advances, figures };
+}
+
+/** The third step of {@link checkTradingFor}'s four: the time check, the full-disk stop, and, for a
+ * bill with no invoice yet, the invoice the payment would issue and its department's operation
+ * description. */
+export async function checkIssuable(
+  tx: Transaction,
+  deps: Pick<BillPaymentDeps, "backend">,
+  cfg: DeviceRequestConfig,
+  workingOrderId: string,
+  bill: { payable: { invoiced?: true }; total: Decimal; reading: TrustedReading },
+  refusals: { diskFull: () => boolean; log?: Logger },
+): Promise<void> {
+  deps.backend.assertRecordableAt(bill.reading);
+  if (refusals.diskFull()) refuseForDiskStop(refusals.log, workingOrderId);
+  if (!bill.payable.invoiced) {
+    await selectOrderInvoice(tx, deps.backend, cfg, workingOrderId, bill.total);
+    await readSaleOperationDescription(tx, cfg, { kind: "order", orderId: workingOrderId });
+  }
+}
+
+/** Whether paying `applied` leaves a bill with no invoice yet paid in full, so issues its invoice. */
+export function coversBill(
+  payable: { invoiced?: true },
+  funds: { total: Decimal; received: Decimal; reserved: Decimal },
+  applied: Decimal,
+): boolean {
+  return (
+    !payable.invoiced &&
+    compareDecimal(sumDecimals([funds.received, funds.reserved, applied]), funds.total) === 0
+  );
+}
+
+/** The fourth step of {@link checkTradingFor}'s four, for a payment that covers the bill. */
+export async function checkCoveringPayment(
+  tx: Transaction,
+  workingOrderId: string,
+  advances: HeldMoney["advances"],
+  figures: BillFigures,
+): Promise<void> {
+  if (advances.credits.has(workingOrderId))
+    await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
+  await refuseDiscountsNotHolding(tx, workingOrderId, figures.discounts);
+}
+
+/**
  * The start every payment of a bill shares, in the caller's transaction: the operator must still
  * be signed in on the requesting device ({@link assertStillSignedIn}); a retry finds its first row;
  * otherwise the bill must be payable (`requirePayableBill`) with no payment of the whole order in
@@ -484,12 +571,8 @@ export async function beginBillPayment(
       };
     }
   }
-  deps.admission.require();
   const reading = read();
-  if (!Number.isFinite(reading.instant.getTime()))
-    throw new AppError("venue.time_zone_conversion_failed", { reason: "invalid_instant" });
-  await deps.backend.refuseUntilRecordable(tx, reading);
-  await deps.backend.refuseNewIssuance(tx, cfg.nodeId);
+  await checkTradingFor(tx, deps, cfg, reading);
 
   if (basket !== undefined) {
     if (refusals.diskFull()) refuseForDiskStop(refusals.log, workingOrderId);
@@ -505,12 +588,12 @@ export async function beginBillPayment(
       counterStatus,
     );
   }
-  const payable = await requirePayableBill(tx, workingOrderId);
-  await requireReadyForPayment(tx, workingOrderId, payable, operator, req);
-  if (req.ownReceipt === true && !payable.invoiced)
-    await refuseFullInvoiceAdvance(tx, workingOrderId);
-  const { held, advances } = payable.held ?? (await readHeld(tx, [workingOrderId]));
-  const figures = await readBillFigures(tx, workingOrderId, advances);
+  const { payable, held, advances, figures } = await checkBillPayable(
+    tx,
+    workingOrderId,
+    operator,
+    req,
+  );
   const total = figures.meal;
   if (basket !== undefined && held.some(({ row }) => HOLDING_STATES.includes(row.state))) {
     if (
@@ -550,12 +633,7 @@ export async function beginBillPayment(
   const { tipsEnabled } = (await readPaymentsSettings(tx)).doc;
   const addedTip =
     basket !== undefined && req.entry === "reader" && !tipsEnabled ? ZERO : req.addedTip;
-  deps.backend.assertRecordableAt(reading);
-  if (refusals.diskFull()) refuseForDiskStop(refusals.log, workingOrderId);
-  if (!payable.invoiced) {
-    await selectOrderInvoice(tx, deps.backend, cfg, workingOrderId, total);
-    await readSaleOperationDescription(tx, cfg, { kind: "order", orderId: workingOrderId });
-  }
+  await checkIssuable(tx, deps, cfg, workingOrderId, { payable, total, reading }, refusals);
   const funds = fundsOf(workingOrderId, total, held);
   const allocation = confirmAllocation(
     funds,
@@ -566,15 +644,11 @@ export async function beginBillPayment(
       tip: decimal(basket === undefined ? req.tip : (addedTip ?? ZERO)),
     },
   );
-  const coversBill =
-    !payable.invoiced &&
-    compareDecimal(sumDecimals([funds.received, funds.reserved, allocation.applied]), total) === 0;
+  const covers = coversBill(payable, funds, allocation.applied);
   // Refused before any card is charged: the payment would issue the bill's invoice.
-  if (coversBill && advances.credits.has(workingOrderId))
-    await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
-  if (coversBill) await refuseDiscountsNotHolding(tx, workingOrderId, figures.discounts);
+  if (covers) await checkCoveringPayment(tx, workingOrderId, advances, figures);
   // A reserved card may finish on recovery, so save the language once the bill is covered.
-  if (req.receiptLanguage !== undefined && coversBill)
+  if (req.receiptLanguage !== undefined && covers)
     await storeSentReceiptLanguage(tx, workingOrderId, payable, req.receiptLanguage);
 
   await requireEconomicWrite(tx, cfg, deps.admission);

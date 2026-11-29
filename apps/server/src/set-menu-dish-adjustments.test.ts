@@ -13,7 +13,7 @@ import { readRows } from "./adjustment-rows.js";
 import { applyAdjustment, previewAdjustment, type CheckedApprover } from "./adjustments-apply.js";
 import { readBillEditState } from "./bill-editing.js";
 import { insertPartyBill } from "./parties.js";
-import { payForItems, priceItemPicks } from "./pay-for-items.js";
+import { payForItems, previewPayForItems } from "./pay-for-items.js";
 import { buildReceiptDocument } from "./receipt-document.js";
 import { splitAfterPrint } from "./split-after-print.js";
 import { readSettledTicket } from "./till-sale.js";
@@ -926,7 +926,15 @@ it("splits a table taking a discounted Hake and another bill's Soup: the new bil
 it("pays for a discounted Hake on its own at 14.40, in the preview as in the payment", async () => {
   const source = await discountedHakeBill();
   const picks = [{ lineId: source.hake }];
-  expect(await inTx(venue, (tx) => priceItemPicks(tx, source.tabId, picks))).toBe("14.40");
+  const shown = await previewPayForItems(
+    specDeps(spec),
+    venue.cfg,
+    source.tabId,
+    { picks, method: "cash", tendered: "14.40" },
+    venue.operator,
+    null,
+  );
+  expect(shown.total).toBe("14.40");
 
   const paid = await payForItems(
     {

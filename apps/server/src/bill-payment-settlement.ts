@@ -18,12 +18,9 @@ import {
 } from "@waitron/shared";
 import { inArray, eq, and } from "drizzle-orm";
 import type { AdvanceCredit } from "./advance-deduction.js";
-import { issueAdvance, advanceWithOpenCorrection, type BillAdvances } from "./bill-advances.js";
+import { issueAdvance, advanceWithOpenCorrection } from "./bill-advances.js";
 import { ZERO, money } from "./bill-allocation.js";
-import {
-  crystalliseBillDiscounts,
-  refuseDiscountsNotHolding,
-} from "./bill-discounts-crystallise.js";
+import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import {
   type PaymentMoney,
   type PaymentRow,
@@ -213,14 +210,12 @@ interface ReadyBill {
 /**
  * Whether {@link issueOrSettleWhenFullyPaid} would go on to issue or settle `workingOrderId`, and
  * what it read of it: `outcome` when it would do neither. Refuses `advance.correction_open` as
- * issuing refuses it. Unless `options.figures` are given, `figuresOf` answers the bill's figures,
- * from its advances, once its payments could pay it off.
+ * issuing refuses it.
  */
 async function readyToIssue(
   tx: Transaction,
   workingOrderId: string,
-  options: Pick<IssueOptions, "moneyMoved" | "closeZero" | "figures">,
-  figuresOf: (advances: BillAdvances) => Promise<BillFigures>,
+  options: Pick<IssueOptions, "moneyMoved" | "closeZero" | "figures" | "pricedMeal">,
 ): Promise<{ ready: ReadyBill } | { outcome: IssueOutcome }> {
   const notYet = { outcome: { invoice: null, figures: options.figures } };
   const [order] = await tx
@@ -256,7 +251,8 @@ async function readyToIssue(
   const held = moneyOf(rows, refunds, advances.payments).filter(
     ({ row }) => !advancePayments.has(row.id),
   );
-  const figures = options.figures ?? (await figuresOf(advances));
+  const figures =
+    options.figures ?? (await readBillFigures(tx, workingOrderId, advances, options.pricedMeal));
   const { issued, due } = figures;
   const zero = compareDecimal(due, ZERO) === 0;
   const advancesPaidAll = zero && issued === undefined && crediting;
@@ -278,22 +274,6 @@ async function readyToIssue(
   };
 }
 
-/**
- * Refuses as {@link issueIfFullyPaid} refuses issuing `workingOrderId`, writing nothing, were
- * `figuresOf` the figures of the bill with no invoice: `advance.correction_open`, and
- * `adjustment.no_longer_applies` when a discount the figures hold would not hold. What issuing
- * refuses once it prices the invoice is not asked.
- */
-export async function refuseIssuingAsIf(
-  tx: Transaction,
-  workingOrderId: string,
-  figuresOf: (advances: BillAdvances) => Promise<BillFigures>,
-): Promise<void> {
-  const found = await readyToIssue(tx, workingOrderId, {}, figuresOf);
-  if ("ready" in found) {
-    await refuseDiscountsNotHolding(tx, workingOrderId, found.ready.figures.discounts);
-  }
-}
 /** {@link issueIfFullyPaid}, answering also the bill's figures when it knows them. A `null`
  * invoice means it issued and settled nothing. `datedByLatestAcceptance` is for a bill completed
  * after its payments were taken: the moment the last of those still holding money was accepted is
@@ -307,9 +287,7 @@ async function issueOrSettleWhenFullyPaid(
   options: IssueOptions,
 ): Promise<IssueOutcome> {
   await requireEconomicWrite(tx, cfg, deps.admission);
-  const found = await readyToIssue(tx, workingOrderId, options, (advances) =>
-    readBillFigures(tx, workingOrderId, advances, options.pricedMeal),
-  );
+  const found = await readyToIssue(tx, workingOrderId, options);
   if (!("ready" in found)) return found.outcome;
   const { order, received, advancePayments, credits, crediting, ownReceived, held, figures } =
     found.ready;

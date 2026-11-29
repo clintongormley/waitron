@@ -18,6 +18,37 @@ import { and, eq, inArray } from "drizzle-orm";
 import { readBillDiscountLines, targetOf } from "./bill-discounts-read.js";
 import { refusalOrderName } from "./current-order-label.js";
 
+// Only while `renamingByOrigin` runs on a transaction: each discount row a move made on it,
+// and the row it stands for. Keyed by the transaction, as the rows are made deep inside the move.
+const origins = new WeakMap<Transaction, Map<string, string>>();
+
+/** Notes on `tx` that discount row `id` was made to stand for row `from`. */
+export function noteDiscountOrigin(tx: Transaction, id: string, from: string): void {
+  origins.get(tx)?.set(id, from);
+}
+
+/** Runs `run` on `tx`; what it throws goes through `named` first, told the row each discount row
+ * made while it ran stands for, through every copy or share of one, on whichever bill it was made. */
+export async function renamingByOrigin<T>(
+  tx: Transaction,
+  run: () => Promise<T>,
+  named: (error: unknown, standsFor: (id: string) => string) => unknown,
+): Promise<T> {
+  const made = new Map<string, string>();
+  origins.set(tx, made);
+  const standsFor = (id: string): string => {
+    const from = made.get(id);
+    return from === undefined ? id : standsFor(from);
+  };
+  try {
+    return await run();
+  } catch (error) {
+    throw named(error, standsFor);
+  } finally {
+    origins.delete(tx);
+  }
+}
+
 /**
  * How a move carries the whole-bill discounts of the bills it takes dishes from (spec 6.4):
  * `into_new` to a bill made for the move, `into_existing` to one that was already there, `undo`
@@ -157,7 +188,7 @@ async function placeArriving(
 
 /** The row of set menu `setMenuId` that `lines` place every one of `dishIds` in, `menuRows` each
  * set-menu row's set menu; null when there is none. */
-export function rowHoldingEvery(
+function rowHoldingEvery(
   lines: readonly BillDiscountLine[],
   menuRows: ReadonlyMap<string, string>,
   setMenuId: string,
@@ -197,7 +228,7 @@ function sharingLines(
 }
 
 /** What `lines` charge before any discount, in cents. */
-export const charges = (lines: readonly BillDiscountLine[]) =>
+const charges = (lines: readonly BillDiscountLine[]) =>
   lines.reduce((sum, { lineTotal }) => sum + lineTotal, 0);
 
 /** What each discount of `worked` takes off each line it moved, by discount, then by line. */
@@ -241,7 +272,7 @@ export interface IntoNewBillShare {
  * the cent left over staying on the source, as far as the new bill, holding `onDestination`
  * too, can take it. An amount the new bill takes nothing of is left out.
  */
-export function sharesIntoNewBill(
+function sharesIntoNewBill(
   held: readonly PendingDiscount[],
   left: readonly BillDiscountLine[],
   destination: readonly BillDiscountLine[],
@@ -311,9 +342,15 @@ export async function shareMovedDiscounts(
     );
     for (const { row, cents } of shares) {
       const copy = { ...keptOf(row), workingOrderId: toBillId };
-      if (cents === null) {
-        await insertPendingDiscount(tx, { ...copy, action: row.action, percentBp: row.percentBp });
-      } else await moveShare(tx, row.id, cents, copy);
+      const id =
+        cents === null
+          ? await insertPendingDiscount(tx, {
+              ...copy,
+              action: row.action,
+              percentBp: row.percentBp,
+            })
+          : await moveShare(tx, row.id, cents, copy);
+      noteDiscountOrigin(tx, id, row.id);
     }
     return;
   }

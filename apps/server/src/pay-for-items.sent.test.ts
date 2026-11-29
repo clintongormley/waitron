@@ -568,7 +568,7 @@ describe("Pay for items on a sent Counter order", () => {
     expect((await billOf(orderId)).status).toBe("placed");
   });
 
-  it("the preview prices a sent Counter order's chosen dishes, writing nothing", async () => {
+  it("the preview prices a sent Counter order's chosen dishes, leaving nothing behind", async () => {
     const orderId = await sentOrder("Burger", "Paella");
     const before = await rowsOf(orderId);
 
@@ -578,6 +578,7 @@ describe("Pay for items on a sent Counter order", () => {
         v.cfg,
         orderId,
         { picks: [{ lineId: await lineOf(orderId, "Burger") }], method: "cash", tendered: "20.00" },
+        v.operator,
         null,
       ),
     ).toEqual({ total: "12.00", applied: "12.00", tip: "0.00", change: "8.00" });
@@ -635,6 +636,7 @@ describe("Pay for items on a sent Counter order", () => {
           v.cfg,
           orderId,
           { picks, method: "cash", tendered: "12.00" },
+          v.operator,
           null,
         ),
       );

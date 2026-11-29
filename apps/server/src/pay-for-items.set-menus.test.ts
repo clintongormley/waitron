@@ -131,6 +131,7 @@ async function preview(bill: Bill, picks: ItemPick[]): Promise<string> {
     venue.cfg,
     bill.tabId,
     { picks, method: "cash", tendered: "100.00" },
+    venue.operator,
     null,
   );
   return total;

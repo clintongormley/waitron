@@ -34,12 +34,7 @@ import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import { splitLinesWithinOrder } from "./working-order-transfer.js";
 import { type TabRoundLine } from "./working-order-open.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
-import {
-  moveItemsToNewBill,
-  previewPayForItems,
-  priceItemPicks,
-  type ItemPick,
-} from "./pay-for-items.js";
+import { moveItemsToNewBill, previewPayForItems, type ItemPick } from "./pay-for-items.js";
 import "./errors.js";
 
 let v: PartyVenue;
@@ -227,8 +222,15 @@ async function payFor(partyId: string | null, billId: string, picks: ItemPick[])
 }
 
 async function preview(billId: string, picks: ItemPick[]): Promise<string> {
-  const deps = { db: v.db, admission: testTradingAdmission(), backend: v.backend };
-  const { total } = await previewPayForItems(deps, v.cfg, billId, { picks, method: "card" }, null);
+  const deps = { db: v.db, admission: testTradingAdmission(), backend: v.backend, clock: v.clock };
+  const { total } = await previewPayForItems(
+    deps,
+    v.cfg,
+    billId,
+    { picks, method: "card" },
+    v.operator,
+    null,
+  );
   return total;
 }
 
@@ -275,7 +277,7 @@ describe("A1515 pay for items: moving the chosen items to a new bill", () => {
     const beer = await lineOf(billId, "beer");
     const picks = [{ lineId: beer, quantity: "1" }];
 
-    expect(await inTx(v, (tx) => priceItemPicks(tx, billId, picks))).toBe("2.50");
+    expect(await preview(billId, picks)).toBe("2.50");
     const moved = await payFor(partyId, billId, picks);
 
     expect(await dishesOf(moved.billId)).toEqual([["beer", "1.000", "2.50"]]);
@@ -289,7 +291,7 @@ describe("A1515 pay for items: moving the chosen items to a new bill", () => {
     );
     const picks = [{ lineId: await lineOf(billId, "ham"), quantity: "0.020" }];
 
-    expect(await inTx(v, (tx) => priceItemPicks(tx, billId, picks))).toBe("0.40");
+    expect(await preview(billId, picks)).toBe("0.40");
     const moved = await payFor(partyId, billId, picks);
 
     expect(await dishesOf(moved.billId)).toEqual([["ham", "0.020", "0.40"]]);
@@ -460,11 +462,9 @@ describe("A1515 pay for items: moving the chosen items to a new bill", () => {
     ]);
     const picks = [{ lineId: menuLineId }, { lineId: await lineOf(billId, "beer"), quantity: "1" }];
 
-    expect(await inTx(v, (tx) => priceItemPicks(tx, billId, picks))).toBe("18.50");
+    expect(await preview(billId, picks)).toBe("18.50");
     // The Flan chosen as well is in the set menu's price already.
-    expect(await inTx(v, (tx) => priceItemPicks(tx, billId, [...picks, { lineId: dishId }]))).toBe(
-      "18.50",
-    );
+    expect(await preview(billId, [...picks, { lineId: dishId }])).toBe("18.50");
     const moved = await payFor(partyId, billId, picks);
 
     const ids = (await rowsOf(moved.billId)).map((row) => row.id);
@@ -481,7 +481,7 @@ describe("A1515 pay for items: moving the chosen items to a new bill", () => {
     await place({ partyId, tabId: billId }, [{ product: "soup" }]);
     const picks = [{ lineId: dishId }];
 
-    expect(await inTx(v, (tx) => priceItemPicks(tx, billId, picks))).toBe("16.00");
+    expect(await preview(billId, picks)).toBe("16.00");
     const moved = await payFor(partyId, billId, picks);
 
     expect(await billsNaming(billId)).toEqual([{ id: moved.billId }]);

@@ -39,7 +39,7 @@ import {
 } from "./set-menu-bill.js";
 import { frozenLineIdSources } from "./set-menu-freeze.js";
 import { readBillDiscountLines, targetOf } from "./bill-discounts-read.js";
-import { keptOf } from "./bill-discounts-moves.js";
+import { keptOf, noteDiscountOrigin } from "./bill-discounts-moves.js";
 
 type Calculate = (input: SetMenuGroupingInput) => SetMenuGrouping;
 
@@ -245,7 +245,11 @@ async function keepSharesOfRegroupedLines(
   for (const { share, homes } of homesOfShares(held, lines, dishesOf)) {
     const [[keeper], ...rest] = homes;
     for (const [lineId, amount] of rest) {
-      await moveShare(tx, share.id, amount, { ...keptOf(share), lineId });
+      noteDiscountOrigin(
+        tx,
+        await moveShare(tx, share.id, amount, { ...keptOf(share), lineId }),
+        share.id,
+      );
     }
     await placeLineDiscount(tx, share.id, keeper!);
   }
@@ -441,33 +445,12 @@ export async function regroupDropAfter(
   return planDrop(tx, lines, bill.copies, ending);
 }
 
-/** A bill's rows taken to a bill of their own: whole with their extras, or at a new size. */
-export interface TakenRows {
-  ids: ReadonlySet<string>;
-  resized: ReadonlyMap<string, { quantity: number; lineTotal: number }>;
-}
-
-/** A line of a bill as a move would leave it ({@link MovedBill}), and the set menu it is when it
- * is a set-menu row. */
-export type AdjustedLine = BillDiscountLine & { setMenuOfRow: string | null };
-
 /**
- * A bill as a move would leave it, writing nothing: its lines once {@link regroupBills} had
- * grouped them; what the grouping is about to delete or put in a set menu, by the line, as
- * {@link homesOfShares} takes it; and the name of each set-menu row it adds.
+ * A bill read for {@link totalAfterAdjusting}: its rows once `ending` had ended, the set-menu
+ * copies it is grouped over, and, when it has a set menu to group, what freezes its rows by name,
+ * which is a fact of each row alone.
  */
-export interface MovedBill {
-  lines: AdjustedLine[];
-  regrouped: Map<string, string[]>;
-  added: Map<string, { name: string; variantName: null }>;
-}
-
-/**
- * A bill read once for working out what a move of some of its rows leaves on each bill: its rows
- * once `ending` had ended, the set-menu copies it is grouped over, and, when it has a set menu to
- * group, what freezes its rows by name, which is a fact of each row alone.
- */
-export interface BillMoveReading {
+interface BillMoveReading {
   lines: GroupingLine[];
   copies: GroupingCopy[];
   frozen: FrozenLineSources | null;
@@ -497,7 +480,7 @@ async function readBillGrouping(
 }
 
 /** `billId`'s {@link BillMoveReading} once `ending` had ended. */
-export async function readBillForMove(
+async function readBillForMove(
   tx: Transaction,
   billId: string,
   ending?: Ending,
@@ -532,137 +515,6 @@ function planAfter(
   };
 }
 
-/**
- * The line number of each part a split of `taken` cuts off `lines`, a bill's every line in line
- * order: after the bill's last line, in the order the parts are chosen, each dish's extras after
- * it, as the split numbers them.
- */
-export function numberParts(
-  lines: readonly { id: string; lineNo: number; parentLineId: string | null }[],
-  taken: TakenRows,
-): Map<string, number> {
-  let next = lines.reduce((last, { lineNo }) => Math.max(last, lineNo), 0);
-  const chosen = new Map([...taken.resized.keys()].map((id, at) => [id, at]));
-  const numbers = new Map<string, number>();
-  for (const line of lines
-    .filter(({ id, parentLineId }) => parentLineId === null && chosen.has(id))
-    .sort((a, b) => chosen.get(a.id)! - chosen.get(b.id)!)) {
-    numbers.set(line.id, ++next);
-    for (const extra of lines.filter(
-      ({ id, parentLineId }) => parentLineId === line.id && chosen.has(id),
-    )) {
-      numbers.set(extra.id, ++next);
-    }
-  }
-  return numbers;
-}
-
-/** The rows a new bill holding only `taken` would hold, each part numbered as
- * {@link numberParts} numbers it. */
-function rowsOnOwnBill(reading: BillMoveReading, taken: TakenRows) {
-  const numbers = numberParts(reading.lines, taken);
-  return (line: GroupingLine): GroupingLine[] => {
-    if (!taken.ids.has(line.id)) return [];
-    const lineNo = numbers.get(line.id);
-    return [
-      { ...line, ...taken.resized.get(line.id), ...(lineNo === undefined ? {} : { lineNo }) },
-    ];
-  };
-}
-
-/** The rows `reading`'s bill would keep once `taken` had left it. */
-function rowsLeftBehind(taken: TakenRows) {
-  return (line: GroupingLine): GroupingLine[] => {
-    const part = taken.resized.get(line.id);
-    if (part === undefined) return taken.ids.has(line.id) ? [] : [line];
-    const { quantity, lineTotal } = line;
-    return [{ ...line, quantity: quantity - part.quantity, lineTotal: lineTotal - part.lineTotal }];
-  };
-}
-
-/**
- * The bill `rowsAfter` and the grouping would leave of `reading`'s rows, `stored` each of them as
- * `workOutBillDiscounts` takes it, by id. A part a split cuts (`parted`) belongs to no portion,
- * as the split stores it.
- */
-function movedBill(
-  reading: BillMoveReading,
-  stored: ReadonlyMap<string, BillDiscountLine>,
-  rowsAfter: (line: GroupingLine) => readonly GroupingLine[],
-  parted: ReadonlySet<string> = new Set(),
-): MovedBill {
-  const { lines, plan } = planAfter(reading, rowsAfter);
-  const deleted = new Set(plan.deletes);
-  const dishes = new Map(plan.dishUpdates.map((update) => [update.id, update]));
-  const menus = new Map(plan.menuUpdates.map(({ id, priceCents }) => [id, priceCents]));
-  const menuOf = new Map(
-    lines.flatMap(({ id, setMenuRole, setMenuId }): [string, string | null][] =>
-      setMenuRole === "set_menu" ? [[id, setMenuId]] : [],
-    ),
-  );
-  const kept = lines.flatMap((line): AdjustedLine[] => {
-    if (deleted.has(line.id)) return [];
-    const dish = dishes.get(line.id);
-    const price = dish?.lineTotal ?? menus.get(line.id);
-    return [
-      {
-        ...stored.get(line.id)!,
-        lineNo: line.lineNo,
-        quantity: line.quantity,
-        unit: dish?.unitPriceGross ?? menus.get(line.id) ?? line.unitPriceGross,
-        lineTotal: price ?? line.lineTotal,
-        setMenuLineId: dish === undefined ? line.setMenuLineId : dish.setMenuLineId,
-        ...(parted.has(line.id) ? { portion: null } : {}),
-        setMenuOfRow: menuOf.get(line.id) ?? null,
-      },
-    ];
-  });
-  const added = plan.inserts.map(({ id, lineNo, copy, priceCents }): AdjustedLine => ({
-    id,
-    lineNo,
-    parentLineId: null,
-    setMenuLineId: null,
-    quantity: 1000,
-    priceQuantity: 1000,
-    unit: priceCents,
-    unitPrecision: 0,
-    lineTotal: priceCents,
-    portion: null,
-    setMenuOfRow: copy.copy.menuId,
-  }));
-  return {
-    lines: [...kept, ...added],
-    regrouped: regroupedDishes(lines, plan),
-    added: new Map(
-      plan.inserts.map(({ id, copy }) => [id, { name: copy.copy.name, variantName: null }]),
-    ),
-  };
-}
-
-/**
- * A new bill holding only `taken` of `reading`'s bill, once {@link regroupBills} had grouped it
- * over the set menus that bill records, writing nothing; `stored` is each of that bill's rows as
- * `workOutBillDiscounts` takes it. The payment refuses `bill.allocation_changed` where the bill
- * turns out otherwise.
- */
-export function linesOnOwnBill(
-  reading: BillMoveReading,
-  stored: ReadonlyMap<string, BillDiscountLine>,
-  taken: TakenRows,
-): MovedBill {
-  return movedBill(reading, stored, rowsOnOwnBill(reading, taken), new Set(taken.resized.keys()));
-}
-
-/** `reading`'s bill once `taken` had left it and {@link regroupBills} had grouped what stays,
- * writing nothing, as {@link linesOnOwnBill} reads `stored`. */
-export function linesLeftBehind(
-  reading: BillMoveReading,
-  stored: ReadonlyMap<string, BillDiscountLine>,
-  taken: TakenRows,
-): MovedBill {
-  return movedBill(reading, stored, rowsLeftBehind(taken));
-}
-
 /** What `reading`'s rows would come to, in cents, before any discount, each as `rowsAfter`
  * answers it and grouped as {@link regroupBills} groups them, writing nothing. */
 function chargedAfter(
@@ -671,16 +523,6 @@ function chargedAfter(
 ): number {
   const { lines, plan } = planAfter(reading, rowsAfter);
   return sum(lines.map(({ lineTotal }) => lineTotal)) - dropOf(lines, plan);
-}
-
-/** What {@link linesOnOwnBill}'s bill would come to, in cents, before any discount. */
-export function chargedOnOwnBill(reading: BillMoveReading, taken: TakenRows): number {
-  return chargedAfter(reading, rowsOnOwnBill(reading, taken));
-}
-
-/** What {@link linesLeftBehind}'s bill would come to, in cents, before any discount. */
-export function chargedLeftBehind(reading: BillMoveReading, taken: TakenRows): number {
-  return chargedAfter(reading, rowsLeftBehind(taken));
 }
 
 /**

@@ -747,7 +747,7 @@ describe("Pay for items on a printed bill with an advance", () => {
 });
 
 describe("previewing Pay for items on a printed bill", () => {
-  it("prices the printed bill's own dishes, writing nothing", async () => {
+  it("prices the printed bill's own dishes, leaving nothing behind", async () => {
     const party = await printed(await seated("soup", "hake"));
     const before = fixture.written(venue);
 
@@ -780,7 +780,7 @@ describe("previewing Pay for items on a printed bill", () => {
     );
   });
 
-  it("the preview prices a ticket AEAT refused, writing nothing", async () => {
+  it("the preview prices a ticket AEAT refused, leaving nothing behind", async () => {
     const party = await printed(await seated("soup", "hake"));
     const original = await fixture.invoiceOf(venue, party.tabId);
     await inTx(venue, (tx) => refusedByAeat(tx, original.id));

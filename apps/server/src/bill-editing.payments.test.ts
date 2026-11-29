@@ -1,6 +1,6 @@
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { createOpenOrder } from "./working-order-open.js";
-import { deviceId } from "@waitron/shared";
+import { AppError, decimal, deviceId } from "@waitron/shared";
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -12,11 +12,15 @@ import { previewBillPayment, takeBillPayment } from "./bill-payments.js";
 import { takeReaderBillPayment } from "./bill-reader-payment.js";
 import { type BillPaymentAsk, type BillPaymentRequest } from "./bill-payment-types.js";
 import { saveDraft, type BillEditExpected } from "./order-drafts.js";
+import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
+import { startClockState } from "./start-clock-check.js";
+import { TradingAdmission } from "./trading-admission.js";
 import {
   inTx,
   paymentRows,
   provisionBillVenue,
   seatedWith,
+  send,
   type BillVenue,
 } from "./testing/bill-venue.js";
 
@@ -70,6 +74,11 @@ function frozen(http = false) {
   );
 }
 type Mode = "preview" | "cash" | "manual" | "reader";
+/** What a case changes about the payment's dependencies or configuration. */
+interface Over {
+  deps?: Partial<Parameters<typeof takeBillPayment>[0]>;
+  cfg?: Partial<Parameters<typeof takeBillPayment>[1]>;
+}
 function ask(mode: Mode, expectedEdit: BillEditExpected | null | undefined) {
   return {
     expectedEdit: expectedEdit!,
@@ -87,16 +96,22 @@ async function direct(
   billId: string,
   expectedEdit: BillEditExpected | null | undefined,
   request = ask(mode, expectedEdit),
+  over: Over = {},
 ) {
   const [session] = await venue.db
     .select()
     .from(tillSessions)
     .where(and(eq(tillSessions.deviceId, venue.deviceId), isNull(tillSessions.endedAt)));
   const operator = { personId: venue.operatorId, sessionId: session!.id };
-  const cfg = { ...venue.cfg, origin: { ...venue.cfg.origin, deviceId: deviceId(venue.deviceId) } };
+  const cfg = {
+    ...venue.cfg,
+    origin: { ...venue.cfg.origin, deviceId: deviceId(venue.deviceId) },
+    ...over.cfg,
+  };
   if (mode === "preview")
     return previewBillPayment(
-      { ...deps(), admission: testTradingAdmission() },
+      { ...deps(), admission: testTradingAdmission(), ...over.deps },
+      cfg,
       billId,
       request as BillPaymentAsk,
       operator.personId,
@@ -110,7 +125,7 @@ async function direct(
       operator,
     );
   return takeBillPayment(
-    { ...deps(), admission: testTradingAdmission() },
+    { ...deps(), admission: testTradingAdmission(), ...over.deps },
     cfg,
     billId,
     request as BillPaymentRequest,
@@ -346,6 +361,7 @@ describe("payment preview actor", () => {
     await expect(
       previewBillPayment(
         { ...deps(), admission: testTradingAdmission() },
+        { ...venue.cfg, origin: { ...venue.cfg.origin, deviceId: deviceId(venue.deviceId) } },
         p.tabId,
         ask("preview", await edit(p.tabId)),
         undefined,
@@ -355,5 +371,98 @@ describe("payment preview actor", () => {
       params: { field: "operatorId" },
     });
     expect(frozen()).toEqual(before);
+  });
+});
+
+describe("the whole bill's payment preview refuses what the payment refuses", () => {
+  async function refusalOf(attempt: Promise<unknown>) {
+    const error = await attempt.then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    );
+    expect(error).toBeInstanceOf(AppError);
+    const { code, params } = error as AppError;
+    return { code, params };
+  }
+
+  /** A €20.00 card payment of the bill and a €5.00 refund of it whose send timed out: pending. */
+  async function pendingRefundOn(billId: string): Promise<Over> {
+    const card = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${billId}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount: "20.00",
+        method: "card",
+        entry: "reader",
+        applied: "20.00",
+        tip: "0.00",
+      },
+    );
+    expect(card.status).toBe(200);
+    const paymentId = (card.json.payment as { id: string }).id;
+    venue.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "timeout" } });
+    const refund = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${billId}/payments/${paymentId}/refunds`,
+      {
+        submissionId: randomUUID(),
+        appliedAmount: "5.00",
+        tipAmount: "0.00",
+        reason: "The customer overpaid",
+        override: { personId: venue.adminId, pin: "1234" },
+      },
+    );
+    expect(refund.json).toMatchObject({ refund: { state: "pending" } });
+    return {};
+  }
+
+  it.each([
+    [
+      "the start's time is not confirmed",
+      async (): Promise<Over> => ({
+        deps: {
+          backend: gateSeatOnStartClock(
+            venue.backend,
+            startClockGateHolds(
+              startClockState(),
+              () => true,
+              () => false,
+            ),
+          ),
+        },
+      }),
+      "clock.unconfirmed",
+    ],
+    [
+      "trading is stopped",
+      async (): Promise<Over> => ({ deps: { admission: new TradingAdmission() } }),
+      "venue.time_zone_not_ready",
+    ],
+    ["a card refund of the bill is pending", pendingRefundOn, "bill.refund_in_progress"],
+    [
+      "the bill is over the simplified-invoice limit",
+      async (): Promise<Over> => ({ cfg: { simplifiedInvoiceLimit: decimal("1.00") } }),
+      "sale.total_exceeds_simplified_limit",
+    ],
+  ] as const)("refuses as the payment does while %s", async (_, arrange, code) => {
+    const p = await seatedWith(venue, "Seafood rice");
+    const over = await arrange(p.tabId);
+    const expectedEdit = await edit(p.tabId);
+
+    const shown = await refusalOf(
+      direct("preview", p.tabId, expectedEdit, ask("preview", expectedEdit), over),
+    );
+    const paid = await refusalOf(
+      direct("cash", p.tabId, expectedEdit, ask("cash", expectedEdit), over),
+    );
+
+    expect(shown.code).toBe(code);
+    expect(shown).toEqual(paid);
   });
 });

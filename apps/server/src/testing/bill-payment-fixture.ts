@@ -70,6 +70,7 @@ export async function observedPaymentBody(
 }
 export async function previewBillPayment(
   deps: Parameters<typeof preview>[0],
+  cfg: Parameters<typeof preview>[1],
   billId: string,
   ask: BillPaymentAsk,
   operatorId?: string,
@@ -78,6 +79,7 @@ export async function previewBillPayment(
   const current = await withTransaction(deps.db, (tx) => readBillEditState(tx, billId));
   return preview(
     deps,
+    cfg,
     billId,
     request,
     operatorId ?? current.editorId ?? "cccccccc-0000-4000-8000-0000000000f1",

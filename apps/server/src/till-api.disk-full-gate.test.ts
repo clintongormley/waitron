@@ -288,6 +288,61 @@ describe("the full-disk gate on the till's routes", () => {
     expect(counts()).toEqual(after);
   });
 
+  it("refuses Pay for items' preview while the stop holds, and answers once nothing is noted", async () => {
+    const party = await seatedWith(venue, "Croquettes", "Croquettes");
+    const billId = party.tabId;
+    const [first] = venue.db.all<{ id: string }>(
+      sql`select id from working_order_lines where working_order_id = ${billId} order by line_no`,
+    );
+    const ask = { picks: [{ lineId: first!.id }], method: "cash", tendered: "10.00" };
+    const previewItems = (disk: DiskFullState) =>
+      send(
+        venue.appWith({ disk }),
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${billId}/item-payments/preview`,
+        ask,
+      );
+
+    const refused = await previewItems(notedState());
+    expect({ status: refused.status, json: refused.json }).toEqual(REFUSED);
+
+    const shown = await previewItems(diskState({ bytes: 0 }));
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+  });
+
+  it("refuses the whole bill's payment preview while the stop holds, as it refuses a new payment", async () => {
+    const party = await seatedWith(venue, "Croquettes");
+    const billId = party.tabId;
+    const ask = async () => ({
+      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+      kind: "share",
+      shareOf: 1,
+      method: "cash",
+      tendered: "50.00",
+    });
+    const onBill = async (disk: DiskFullState, path: string, body: unknown) => {
+      const answer = await send(venue.appWith({ disk }), venue.cookie, "POST", path, body);
+      return { status: answer.status, json: answer.json };
+    };
+    const preview = `/api/working-orders/${billId}/payments/preview`;
+
+    const shown = await onBill(diskState({ bytes: 0 }), preview, await ask());
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    const { applied, tip } = shown.json as { applied: string; tip: string };
+
+    expect(await onBill(notedState(), preview, await ask())).toEqual(REFUSED);
+    expect(
+      await onBill(notedState(), `/api/working-orders/${billId}/payments`, {
+        ...(await ask()),
+        submissionId: randomUUID(),
+        applied,
+        tip,
+      }),
+    ).toEqual(REFUSED);
+    expect(count("bill_payments", sql`working_order_id = ${billId}`)).toBe(0);
+  });
+
   it("logs each refusal it gives, naming the route", async () => {
     const lines: { level: string; event: string; fields?: Record<string, unknown> }[] = [];
     const app = venue.appWith({
