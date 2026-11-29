@@ -104,7 +104,7 @@ it("never copies postal country into a newly chosen document's issuer", async ()
   await edit(el, "identifierCountryCode", "FR");
   expect(issuer.error).toBe("");
 });
-it("requires an explicit identifier and explains how to return without saving", async () => {
+it("requires an explicit identifier and says only how to give one", async () => {
   const el = await mount();
   await address(el);
   await edit(el, "countryCode", "FR");
@@ -112,7 +112,9 @@ it("requires an explicit identifier and explains how to return without saving", 
   await el.updateComplete;
   const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=taxId]")!;
   expect(field.error).toBe(t("invoice.identifier_required"));
-  expect(field.error).toContain("To leave without saving, use the arrow at the top.");
+  expect(field.error).toBe(
+    "A full invoice needs an identifier. Enter a Spanish tax ID, or choose a document type and issuing country and enter its number.",
+  );
 });
 it("keeps submitted country and document metadata in completion comparisons", async () => {
   const el = await mount();

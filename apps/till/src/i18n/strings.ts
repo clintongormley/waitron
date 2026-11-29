@@ -754,7 +754,7 @@ export const en = {
   "invoice.identifier_country": "Issuing country",
   "invoice.document_number": "Document number",
   "invoice.identifier_required":
-    "A full invoice needs an identifier. Enter a Spanish tax ID, or choose a document type and issuing country and enter its number. To leave without saving, use the arrow at the top.",
+    "A full invoice needs an identifier. Enter a Spanish tax ID, or choose a document type and issuing country and enter its number.",
   "invoice.document_number_invalid":
     "Enter the document number as written, using at most 20 characters.",
   "invoice.document_type_invalid":
@@ -3484,7 +3484,7 @@ export const es: Record<StringKey, string> = {
   "invoice.identifier_country": "País emisor",
   "invoice.document_number": "Número de documento",
   "invoice.identifier_required":
-    "La factura completa necesita un identificador. Introduce un NIF español o elige el tipo de documento y el país emisor e introduce su número. Para salir sin guardar, usa la flecha de arriba.",
+    "La factura completa necesita un identificador. Introduce un NIF español o elige el tipo de documento y el país emisor e introduce su número.",
   "invoice.document_number_invalid":
     "Introduce el número tal como aparece en el documento, con un máximo de 20 caracteres.",
   "invoice.document_type_invalid":
