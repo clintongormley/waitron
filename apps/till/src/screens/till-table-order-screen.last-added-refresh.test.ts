@@ -173,7 +173,7 @@ describe("till-table-order-screen: where Last added is drawn", () => {
     expect(getComputedStyle(strip).paddingInlineEnd).toBe("0px");
   });
 
-  it("side by side at 1280px there is no last-added line and no bottom bar", async () => {
+  it("side by side at 1280px there is no last-added line and no bar under the menu", async () => {
     const { el } = await mounted(1280);
     await tap(el, beer.name);
     expect(el.shadowRoot!.querySelector("till-last-added")).toBeNull();

@@ -7381,7 +7381,7 @@ Back to Counter returns from the basket to the chosen counter through the draft 
 
 The Counter and the narrow table screen share a last-added strip after the menu: in the layout flow
 on the Counter, and in the foot of the rising menu (`[data-menu-sheet]`), above Order, on the narrow
-table screen. A side-by-side table screen draws none. It must leave the final product row uncovered. Adding a dish while the order is in view, including merging into an
+table screen. The strip must leave the final product row uncovered; a side-by-side table screen draws none. Adding a dish while the order is in view, including merging into an
 existing line, reveals that line in the order scroller; unrelated updates preserve the scroll position. The strip's
 quantity stepper is drawn only for a whole-unit dish outside a set menu, and at 1 its bin removes
 the line. Its label and name open the matching line window, and a
