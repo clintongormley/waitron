@@ -3,6 +3,7 @@ import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
 import { tableOrderLoading, tableOrderLoadingStyles } from "./table-order-loading.js";
 import { TableDraftPreview, draftPreviewAuthority } from "../state/table-draft-preview.js";
 import {
+  newOrderAmount,
   setMenuOrder,
   tableSetMenuBill,
   type TableSetMenuBill,
@@ -22,6 +23,13 @@ import {
   tableMenuSheet,
   tableMenuSheetStyles,
 } from "./table-menu-sheet.js";
+import {
+  carryBrowsingScroll,
+  clearOrderTopOfDock,
+  menuAbove,
+  revealLastNewRow,
+  sheetBody,
+} from "./table-view-scroll.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import {
   allergyGuestId,
@@ -127,7 +135,7 @@ import {
   splitDraftLine,
 } from "../widgets/draft-portions.js";
 import { OpenDraftRow, draftSlotStyles } from "../widgets/draft-row-open.js";
-import { areaTop, scrollAreaOf } from "../widgets/row-text.js";
+import { scrollAreaOf } from "../widgets/row-text.js";
 import "../widgets/last-added.js";
 import "../widgets/menu-browser.js";
 import "../widgets/tender-pay.js";
@@ -2046,7 +2054,9 @@ export class TillTableOrderScreen extends LitElement {
   #measure(width: number): void {
     const wide = width >= DRAFT_SIDE_BY_SIDE_MIN_WIDTH;
     const crossed = wide !== this.wide;
-    const above = crossed ? this.#menuAbove(this.#sheetBody() ?? scrollAreaOf(this)) : undefined;
+    const above = crossed
+      ? menuAbove(this.renderRoot, sheetBody(this.renderRoot) ?? scrollAreaOf(this))
+      : undefined;
     const carried =
       crossed && this.view === "menu" ? { above, from: scrollAreaOf(this) } : undefined;
     this.wide = wide;
@@ -2054,7 +2064,8 @@ export class TillTableOrderScreen extends LitElement {
     this.#orderBeforeWide = this.wide && (this.#orderBeforeWide || this.view === "order");
     void (this.wide ? this.#showMenu() : reopen && this.#showOrder(above));
     void this.updateComplete.then(() => {
-      if (carried !== undefined && this.view === "menu") this.#carryBrowsingScroll(carried);
+      if (carried !== undefined && this.view === "menu")
+        carryBrowsingScroll(this, this.renderRoot, carried);
       this.#placeOrderPanels();
       this.#dispatch("order-pane-resized", {});
       void this.#revealOpenRowAgain();
@@ -3305,8 +3316,10 @@ export class TillTableOrderScreen extends LitElement {
   #setMenuSend(draft: WorkingOrderStore | null) {
     return draft === null
       ? nothing
-      : setMenuSend(newOrderItems(draft.lines), this.#sendAllDisabled(draft), () =>
-          this.#submitArrangement(draft, false),
+      : setMenuSend(
+          newOrderItems(draft.lines),
+          this.#draftActionsBusy(draft) || !draft.lines.some((line) => this.#draftSendable(line)),
+          () => this.#submitArrangement(draft, false),
         );
   }
 
@@ -4280,9 +4293,8 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #menuFoot(store: WorkingOrderStore): TemplateResult {
-    const lines = store.lines;
-    const amount = this.#money(panelTotal("0.00", lines, this.#setMenuPrices(lines)));
-    return menuSheetFoot(newOrderItems(lines), amount, () => void this.#showOrder());
+    const amount = this.#money(newOrderAmount(store.lines, this.#setMenuDisplay));
+    return menuSheetFoot(newOrderItems(store.lines), amount, () => void this.#showOrder());
   }
 
   #lastAdded(store: WorkingOrderStore): TemplateResult | typeof nothing {
@@ -4364,13 +4376,14 @@ export class TillTableOrderScreen extends LitElement {
   async #showOrder(above?: number): Promise<void> {
     if (this.view === "order") return;
     const scroller = scrollAreaOf(this);
-    this.#browsingAbove = above ?? this.#menuAbove(this.#sheetBody() ?? scroller);
+    this.#browsingAbove =
+      above ?? menuAbove(this.renderRoot, sheetBody(this.renderRoot) ?? scroller);
     const focused = (this.renderRoot as ShadowRoot).activeElement;
     this.view = "order";
     scroller.scrollTop = 0;
     await this.updateComplete;
-    this.#clearOrderTopOfDock();
-    this.#revealLastNewRow();
+    clearOrderTopOfDock(this, this.renderRoot);
+    revealLastNewRow(this, this.renderRoot);
     // The control that opened Order can be hidden with Menu; focus would then fall to the page.
     if (focused !== null && !focused.checkVisibility())
       this.renderRoot
@@ -4383,38 +4396,7 @@ export class TillTableOrderScreen extends LitElement {
   /** The sent rows draw after the screen does, and only then have their height. */
   async #clearOrderTopOnceDrawn(): Promise<void> {
     await this.renderRoot.querySelector<LitElement>("till-sent-orders")?.updateComplete;
-    if (this.view === "order") this.#clearOrderTopOfDock();
-  }
-
-  /** Where the dock would cover the order's first row, Order opens with the switch at the top of
-   * the scroll area rather than at the screen's top. */
-  #clearOrderTopOfDock(): void {
-    const dock = this.renderRoot.querySelector("[data-order-dock]");
-    const first = this.renderRoot.querySelector("[data-draft-pane]")?.firstElementChild;
-    const firstBox = first?.matches(".set-menu-courses") ? first.firstElementChild : first;
-    const toggle = this.renderRoot.querySelector("[data-view-switch]");
-    if (dock === null || firstBox == null || toggle === null) return;
-    if (firstBox.getBoundingClientRect().bottom <= dock.getBoundingClientRect().top) return;
-    const scroller = scrollAreaOf(this);
-    scroller.scrollTop += toggle.getBoundingClientRect().top - areaTop(scroller);
-  }
-
-  /** Order opens on the dishes just added: the New order's last row is scrolled clear of the bar
-   * stuck at the foot (a handheld's dock, otherwise the draft bar), as far as the switch can rise to
-   * the top of the scroll area and no further. */
-  #revealLastNewRow(): void {
-    const dock =
-      this.renderRoot.querySelector("[data-order-dock]") ??
-      this.renderRoot.querySelector("[data-draft-pane] .draft-bar");
-    const toggle = this.renderRoot.querySelector("[data-view-switch]");
-    const baskets = this.renderRoot.querySelectorAll("[data-draft-pane] till-basket");
-    const entries = baskets[baskets.length - 1]?.shadowRoot?.querySelectorAll("[part~=entry]");
-    const last = entries?.[entries.length - 1];
-    if (dock === null || toggle === null || last === undefined) return;
-    const scroller = scrollAreaOf(this);
-    const below = last.getBoundingClientRect().bottom - dock.getBoundingClientRect().top;
-    const room = toggle.getBoundingClientRect().top - areaTop(scroller);
-    if (below > 0 && room > 0) scroller.scrollTop += Math.min(below, room);
+    if (this.view === "order") clearOrderTopOfDock(this, this.renderRoot);
   }
 
   async #showMenu(): Promise<void> {
@@ -4424,34 +4406,10 @@ export class TillTableOrderScreen extends LitElement {
     const from = scrollAreaOf(this);
     this.view = "menu";
     await this.updateComplete;
-    if (this.#carryBrowsingScroll({ above, from }))
+    if (carryBrowsingScroll(this, this.renderRoot, { above, from }))
       this.renderRoot
         .querySelector<HTMLElement>("[data-menu-sheet]")
         ?.focus({ preventScroll: true });
-  }
-
-  /** Narrow, the sheet's body scrolls the menu; side by side, the page does, with the screen's head
-   * above the menu. Puts the menu's top `above` over the top of what now scrolls it, or the scroll
-   * at its start when the menu's top was below it. Returns whether the sheet scrolls it. */
-  #carryBrowsingScroll({ above, from }: { above?: number; from: Element }): boolean {
-    const body = this.#sheetBody();
-    if (body !== undefined) from.scrollTop = 0;
-    const scroller = body ?? scrollAreaOf(this);
-    const now = this.#menuAbove(scroller);
-    if (above !== undefined && now !== undefined)
-      scroller.scrollTop = above <= 0 ? 0 : Math.max(0, scroller.scrollTop + above - now);
-    return body !== undefined;
-  }
-
-  /** How far the menu's top sits above the top of what `scroller` shows. */
-  #menuAbove(scroller: Element): number | undefined {
-    const menu = this.renderRoot.querySelector("till-menu-browser");
-    return menu === null ? undefined : areaTop(scroller) - menu.getBoundingClientRect().top;
-  }
-
-  #sheetBody(): HTMLElement | undefined {
-    const sheet = this.renderRoot.querySelector("[data-menu-sheet]:not([hidden])");
-    return sheet?.shadowRoot?.querySelector<HTMLElement>(".body") ?? undefined;
   }
 
   #servicePeriod() {

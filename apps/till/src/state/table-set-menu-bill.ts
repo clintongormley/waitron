@@ -280,3 +280,17 @@ export function tableSetMenuBill(
     draft: draftPrices,
   };
 }
+
+/** What a New order's lines come to: each at the price its row shows, and, when the bill's unsent
+ * dishes are all among them, any set menu the box's quote forms from them, whose charge no dish row
+ * carries. */
+export function newOrderAmount(
+  lines: readonly OrderLine[],
+  bill: TableSetMenuBill | undefined,
+): Decimal {
+  const own = bill !== undefined && [...bill.draft.keys()].every((line) => lines.includes(line));
+  return sumDecimals([
+    ...lines.map((line) => bill?.draft.get(line)?.amount ?? draftLinePrice(line)),
+    ...(own ? bill.menus.filter(({ saved }) => !saved).map(({ amount }) => amount) : []),
+  ]);
+}

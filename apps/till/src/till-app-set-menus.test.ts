@@ -648,7 +648,7 @@ const tabRow = (over: Partial<TabLine> & Pick<TabLine, "id" | "lineNo">): TabLin
   ...over,
 });
 
-it("shows the box's price for an unsent set menu in Courses, Bill and the order total", async () => {
+it("shows the box's price for an unsent set menu in Courses, Bill, the order total and the menu's Order button", async () => {
   const getDraftPreview = vi.fn(async () => {
     const [dish, beer] = screen.draftStore!.lines;
     return {
@@ -721,6 +721,10 @@ it("shows the box's price for an unsent set menu in Courses, Bill and the order 
     .element(order.getByRole("button", { name: "Bill", exact: true }), { timeout: 1000 })
     .toHaveAttribute("aria-pressed", "true");
   await expect.element(billView.getByText("€21.00", { exact: true })).toBeVisible();
+
+  await showView(screen, "menu", { scripted: true });
+  const foot = screen.shadowRoot!.querySelector("[data-menu-foot]")!;
+  expect(foot.textContent!.replace(/\s+/g, " ").trim()).toBe("Order 2 new · €21.00");
 });
 
 it("keeps the local total when a quote for the previous saved draft finishes and the new quote is refused", async () => {

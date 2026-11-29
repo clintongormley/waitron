@@ -3,7 +3,7 @@ import { sumDecimals } from "@waitron/shared";
 import { daily, seaBass } from "../../test/set-menu-widgets.js";
 import type { DraftPreview } from "../api/drafts-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
-import { tableSetMenuBill } from "./table-set-menu-bill.js";
+import { newOrderAmount, tableSetMenuBill } from "./table-set-menu-bill.js";
 
 it("joins the box's portions to their own draft lines and counts each charged extra once", () => {
   const bass = {
@@ -118,4 +118,33 @@ it("assigns the charged cancellation to its own portions and share of the Bill t
     ["Bravas", 3, 9, false],
     ["Bravas", 1, 3, true],
   ]);
+});
+
+it("sums a New order as its rows show it, with a set menu the quote forms only from those rows", () => {
+  const soup = { ...seaBass, draftLineId: "soup", product: { ...seaBass.product, name: "Soup" } };
+  const quote: DraftPreview = {
+    billId: "bill",
+    billRevision: 5,
+    draftId: "draft",
+    draftRevision: 4,
+    exact: true,
+    total: "17.00",
+    menus: [{ key: "menu-1", setMenuId: daily.menuId, menuVersionId: "lunch", charge: "14.00" }],
+    copies: [{ setMenuId: daily.menuId, versionId: "lunch", name: daily.name, terms: daily.terms }],
+    lines: [
+      {
+        draftLineId: seaBass.draftLineId!,
+        portion: 0,
+        quantity: "1.000",
+        charge: "3.00",
+        setMenu: { key: "menu-1", place: 1 },
+        extras: [],
+      },
+    ],
+  };
+  const display = tableSetMenuBill({ total: "0.00" }, [], [seaBass], quote, [], () => "");
+  const bread = { ...soup, setMenuId: undefined, product: { ...soup.product, unitPrice: "2.50" } };
+  expect(Number(newOrderAmount([seaBass, bread], display))).toBe(19.5);
+  expect(Number(newOrderAmount([bread], display))).toBe(2.5);
+  expect(Number(newOrderAmount([seaBass, bread], undefined))).toBe(2.5);
 });
