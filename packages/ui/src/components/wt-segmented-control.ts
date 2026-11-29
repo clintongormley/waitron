@@ -93,8 +93,8 @@ export class WtSegmentedControl extends LitElement {
         border-end-end-radius: var(--wt-radius-md);
       }
       button[aria-checked="true"] {
-        background: var(--wt-color-primary);
-        color: var(--wt-color-on-primary);
+        background: var(--wt-segmented-selected-fill, var(--wt-color-primary));
+        color: var(--wt-segmented-selected-ink, var(--wt-color-on-primary));
       }
       :host([variant="dark"]) button {
         font-size: var(--wt-font-size-md);

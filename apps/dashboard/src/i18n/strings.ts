@@ -4611,8 +4611,8 @@ export const en = {
   "appearance.preview": "Preview",
   "appearance.preview_hint":
     "Each screen shows one version, as its own Theme setting says: Light, Dark or Follow device.",
-  "appearance.preview_light": "Light version",
-  "appearance.preview_dark": "Dark version",
+  "appearance.preview_light": "Light screens",
+  "appearance.preview_dark": "Dark screens",
   "appearance.use_waitron": "Use Waitron's look",
   "appearance.brand_warning_light": "Buttons in this colour are hard to see on light screens.",
   "appearance.brand_warning_dark": "Buttons in this colour are hard to see on dark screens.",
@@ -9773,8 +9773,8 @@ export const es: Record<StringKey, string> = {
   "appearance.preview": "Vista previa",
   "appearance.preview_hint":
     "Cada pantalla muestra una versión, según su propio ajuste de Tema: Claro, Oscuro o Según el dispositivo.",
-  "appearance.preview_light": "Versión clara",
-  "appearance.preview_dark": "Versión oscura",
+  "appearance.preview_light": "Pantallas claras",
+  "appearance.preview_dark": "Pantallas oscuras",
   "appearance.use_waitron": "Usar el aspecto de Waitron",
   "appearance.brand_warning_light": "Los botones de este color se ven mal en pantallas claras.",
   "appearance.brand_warning_dark": "Los botones de este color se ven mal en pantallas oscuras.",

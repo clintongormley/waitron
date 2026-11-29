@@ -26,6 +26,7 @@ import {
   dialogClosed,
   dotOf,
   mountWidget,
+  lookCardButton as button,
 } from "../widgets/test-helpers.js";
 import { TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
 // Registers the media module's code messages, image.changed among them.
@@ -491,8 +492,6 @@ async function mountEditing(list: ThemeList) {
   return { el, saveTheme: rig.api.saveTheme, getThemeLogoPrint: rig.api.getThemeLogoPrint };
 }
 
-const button = (el: Card, name: string) =>
-  q(el, `[data-test=${name}]`) as HTMLElementTagNameMap["wt-button"];
 const segmented = (el: Card, name: string) =>
   q(el, `wt-segmented-control[name=${name}]`) as HTMLElementTagNameMap["wt-segmented-control"];
 const codeField = (el: Card) =>
@@ -721,16 +720,15 @@ describe("editing the Look card in place", () => {
       const { el } = await mountEditing(inUse(lucia));
       el.parentElement!.style.width = "700px";
       await new Promise((resolve) => requestAnimationFrame(resolve));
-      const panels = [...preview(el).shadowRoot!.querySelectorAll<HTMLElement>(".panel")];
-      const measured = panels.map((panel) => `${panel.clientWidth}/${panel.scrollWidth}`);
-      expect(
-        measured.every((pair) => Number(pair.split("/")[0]) >= Number(pair.split("/")[1])),
-        measured.join(" "),
-      ).toBe(true);
+      const panels = [...preview(el).shadowRoot!.querySelectorAll<HTMLElement>(".panel")].filter(
+        (panel) => panel.getClientRects().length > 0,
+      );
+      expect(panels).toHaveLength(1);
+      expect(panels[0]!.scrollWidth).toBeLessThanOrEqual(panels[0]!.clientWidth);
       const choices = q(el, ".choices") as HTMLElement;
       expect(choices.scrollWidth).toBeLessThanOrEqual(choices.clientWidth);
-      expect(preview(el).getBoundingClientRect().top).toBeGreaterThanOrEqual(
-        choices.getBoundingClientRect().bottom,
+      expect(preview(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        choices.getBoundingClientRect().top,
       );
     } finally {
       await page.viewport(width, height);
@@ -1729,11 +1727,9 @@ describe("the editor's spacing and wrapping at phone and desk widths", () => {
         for (const mode of ["light", "dark"] as const) {
           const { el } = await fixedLine(mode);
           await resize(el, cardWidth);
-          const found = dotOf(
-            el.shadowRoot!,
-            q(el, `[data-test=brand-fixed-${mode}]`)!,
-            button(el, `brand-undo-${mode}`),
-          );
+          const words = q(el, `[data-test=brand-fixed-${mode}]`)!;
+          words.scrollIntoView({ block: "center" });
+          const found = dotOf(el.shadowRoot!, words, button(el, `brand-undo-${mode}`));
           const label = `${mode} ${JSON.stringify(found)}`;
           expect(found.drawn, label).toBe(found.undoOnColourLine);
           if (found.drawn) expect(found.dotOnColourLine, label).toBe(true);
@@ -2099,9 +2095,10 @@ describe("the Text size slider", () => {
     setLocale("en-GB");
     const before = { width: innerWidth, height: innerHeight };
     const sizeOf = (node: Element) => getComputedStyle(node).fontSize;
-    const inPreview = (el: Card, selector: string) => [
-      ...preview(el).shadowRoot!.querySelectorAll(selector),
-    ];
+    const inPreview = (el: Card, selector: string) =>
+      [...preview(el).shadowRoot!.querySelectorAll(selector)].filter(
+        (node) => node.getClientRects().length > 0,
+      );
     /** Names each control not drawn wholly inside the card. */
     function outsideCard(el: Card): string[] {
       const card = q(el, "section.settings-card")!.getBoundingClientRect();
@@ -2117,7 +2114,7 @@ describe("the Text size slider", () => {
           (name) => [name, button(el, name)] as const,
         ),
       ];
-      expect(parts.filter(([name]) => name.startsWith("bill line"))).toHaveLength(2);
+      expect(parts.filter(([name]) => name.startsWith("bill line"))).toHaveLength(1);
       return parts
         .map(([name, node]) => [name, node.getBoundingClientRect()] as const)
         .filter(
@@ -2155,16 +2152,26 @@ describe("the Text size slider", () => {
       await new Promise((resolve) => requestAnimationFrame(resolve));
       await preview(el).updateComplete;
     }
+    async function checkBothPanels(el: Card, fontSize: string) {
+      const picker = preview(el).shadowRoot!.querySelector("wt-segmented-control")!;
+      for (const mode of ["light", "dark"] as const) {
+        await page
+          .elementLocator(picker)
+          .getByRole("radio", {
+            name: t(`appearance.preview_${mode}`),
+          })
+          .click();
+        expect(inPreview(el, ".bill-name").map(sizeOf), mode).toEqual([fontSize]);
+        expect(outsideCard(el), mode).toEqual([]);
+      }
+      expect(button(el, "save").disabled).toBe(true);
+    }
     try {
       await page.viewport(390, 844);
       const plain = (await mountEditing(inUse(lucia))).el;
       await settled(plain);
       expect(sizeOf(q(plain, "[data-test=text-sizes]")!), "the line of sizes at 100%").toBe("12px");
-      expect(inPreview(plain, ".bill-name").map(sizeOf), "the preview at 100%").toEqual([
-        "14px",
-        "14px",
-      ]);
-      expect(outsideCard(plain), "at 100%").toEqual([]);
+      await checkBothPanels(plain, "14px");
       cleanupWidgets();
 
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, TEXT_130_SHEET];
@@ -2172,11 +2179,7 @@ describe("the Text size slider", () => {
       const { el } = await mountEditing(inUse(big));
       await settled(el);
       expect(sizeOf(q(el, "[data-test=text-sizes]")!), "the line of sizes at 130%").toBe("16px");
-      expect(inPreview(el, ".bill-name").map(sizeOf), "the preview at 130%").toEqual([
-        "18px",
-        "18px",
-      ]);
-      expect(outsideCard(el), "at 130%").toEqual([]);
+      await checkBothPanels(el, "18px");
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
       expect(choicesOutsideCard(el), "the choices at 130%").toEqual([]);
       cleanupWidgets();
@@ -2194,7 +2197,7 @@ describe("the Text size slider", () => {
         segmented(spanish, "corners").options.map((option) => option.label),
         "the corners read in Spanish",
       ).toEqual(["Rectas", "Estándar", "Redondeadas"]);
-      expect(outsideCard(spanish), "in Spanish at 130%").toEqual([]);
+      await checkBothPanels(spanish, "18px");
       expect(choicesOutsideCard(spanish), "the choices in Spanish at 130%").toEqual([]);
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
     } finally {
@@ -2212,9 +2215,11 @@ describe("the editor's Save row in a short scroller", () => {
     const scroller = el.parentElement!;
     scroller.style.height = "300px";
     scroller.style.overflow = "auto";
-    scroller.scrollTop = 0;
+    const logo = q(el, "dashboard-theme-logo-field")!;
+    logo.scrollIntoView({ block: "start" });
     const view = scroller.getBoundingClientRect();
-    const firstField = q(el, "dashboard-theme-logo-field")!.getBoundingClientRect();
+    const firstField = logo.getBoundingClientRect();
+    expect(firstField.top).toBeGreaterThanOrEqual(view.top - 0.5);
     expect(firstField.top).toBeLessThan(view.bottom);
     expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
     const row = q(el, "wt-form-actions")!.getBoundingClientRect();

@@ -154,8 +154,8 @@ export class ThemesCard extends LitElement {
         color: var(--wt-color-text);
       }
       wt-data-table::part(tag in-use) {
-        background: var(--wt-color-primary);
-        color: var(--wt-color-on-primary);
+        background: var(--wt-color-text);
+        color: var(--wt-color-surface);
         font-weight: var(--wt-font-weight-bold);
       }
       wt-data-table::part(tag hard-to-read) {

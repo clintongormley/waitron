@@ -512,9 +512,9 @@ export class DashboardApp extends LitElement {
     accountMenuStyles,
     sidebarHeadingStyles,
     css`
-      /* Fills the page's content box (index.html sizes it to the window), so the page's own padding
-         stays inside the window rather than below it. */
       :host {
+        --wt-segmented-selected-fill: var(--wt-color-text);
+        --wt-segmented-selected-ink: var(--wt-color-surface);
         display: block;
         height: 100%;
         --dashboard-sidebar-width: 34ch;

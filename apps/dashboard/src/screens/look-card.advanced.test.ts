@@ -19,6 +19,7 @@ import {
   mountWidget,
   openDisclosure,
   openFoldsAround,
+  lookCardButton as button,
 } from "../widgets/test-helpers.js";
 import { advancedSummary, handNames, keptNote } from "../widgets/theme-words.js";
 import "./look-card.js";
@@ -111,8 +112,6 @@ const picker = (el: Card, mode: string, key: string) =>
   advanced(el).shadowRoot!.querySelector(
     `input[type=color][name="handSetPicker.${mode}.${key}"]`,
   ) as HTMLInputElement;
-const button = (el: Card, name: string) =>
-  q(el, `[data-test=${name}]`) as HTMLElementTagNameMap["wt-button"];
 const workedOut = (el: Card, mode: string, key: string) =>
   advanced(el).shadowRoot!.querySelector(
     `[data-test=hand-worked-out-${mode}-${key}]`,

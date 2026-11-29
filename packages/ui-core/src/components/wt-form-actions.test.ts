@@ -18,6 +18,16 @@ test("places cancel at the left and the primary action at the right", async () =
   expect(primary.getBoundingClientRect().right).toBe(row.getBoundingClientRect().right);
 });
 
+test("shows a lone start action at the leading edge", async () => {
+  const el = await mount(
+    '<wt-form-actions><wt-button slot="start">Reset</wt-button></wt-form-actions>',
+  );
+  const row = el.getBoundingClientRect();
+  const start = el.querySelector("wt-button")!.getBoundingClientRect();
+  expect(start.width).toBeGreaterThan(0);
+  expect(start.left).toBe(row.left);
+});
+
 test("keeps a lone primary action on the right", async () => {
   const el = await mount(
     '<wt-form-actions><wt-button variant="primary">Continue</wt-button></wt-form-actions>',

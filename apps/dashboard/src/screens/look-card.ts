@@ -265,22 +265,14 @@ export class LookCard extends LitElement {
         margin: 0 0 var(--wt-space-4);
         color: var(--wt-color-text-muted);
       }
-      /* The Save row is a child of the form, so it is held while any of the form scrolls. */
       form {
         container-type: inline-size;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: last baseline;
-        gap: var(--wt-space-2);
       }
       .fields {
-        flex: 0 0 100%;
-        min-width: 0;
-        margin-bottom: calc(var(--wt-space-4) - var(--wt-space-2));
+        margin-block-end: var(--wt-space-4);
       }
       .editor {
         display: grid;
-        grid-template-columns: minmax(0, 1fr);
         gap: var(--wt-space-5);
         align-items: start;
       }
@@ -289,12 +281,16 @@ export class LookCard extends LitElement {
         gap: var(--wt-space-4);
         min-width: 0;
       }
-      form > wt-form-actions {
-        flex: 1 1 auto;
-        width: auto;
+      dashboard-theme-preview {
+        --wt-theme-preview-picker: block;
+        --wt-theme-preview-other: none;
+        --wt-theme-preview-columns: minmax(0, 1fr);
       }
-      form > wt-form-actions.with-message {
-        flex-basis: 100%;
+      form > .reset {
+        margin-block-end: var(--wt-space-2);
+      }
+      wt-form-actions > .reset {
+        display: none;
       }
       /* Room on a phone for fonts wider than macOS's system font, such as Linux's DejaVu Sans. */
       @container (width < 300px) {
@@ -303,9 +299,34 @@ export class LookCard extends LitElement {
           padding-inline: var(--wt-space-2);
         }
       }
-      @container (min-width: 900px) {
+      @container (min-width: 880px) {
+        form > .reset {
+          display: none;
+        }
+        wt-form-actions > .reset {
+          display: inline-block;
+        }
+      }
+      @container (min-width: 980px) {
         .editor {
-          grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+          grid-template-columns: calc(8 * var(--wt-tap-min) + 2 * var(--wt-space-5)) minmax(0, 1fr);
+        }
+        .choices {
+          grid-column: 1;
+          grid-row: 1;
+        }
+        dashboard-theme-preview {
+          --wt-theme-preview-picker: none;
+          --wt-theme-preview-other: block;
+          --wt-theme-preview-columns: repeat(2, minmax(0, 1fr));
+          grid-column: 2;
+          grid-row: 1;
+        }
+        @container (min-height: 700px) {
+          dashboard-theme-preview {
+            position: sticky;
+            inset-block-start: var(--wt-space-4);
+          }
         }
       }
     `,
@@ -956,6 +977,17 @@ export class LookCard extends LitElement {
       @hard-to-read-fix-and-save=${() => this.#fixAndSave()}
     ></dashboard-hard-to-read-dialog>`;
   }
+  #resetButton(draft: LookDraft, busy: boolean, slot?: "start") {
+    return html`<wt-button
+      class="reset"
+      slot=${slot ?? nothing}
+      data-test="use-waitron"
+      variant="secondary"
+      ?disabled=${busy || isWaitronLook(draft)}
+      @click=${() => this.#useWaitronLook()}
+      >${t("appearance.use_waitron")}</wt-button
+    >`;
+  }
   #form(draft: LookDraft): TemplateResult {
     const editing = this.#editing!;
     const inUse = this.#inUse(editing);
@@ -992,6 +1024,12 @@ export class LookCard extends LitElement {
       >
         <div class="fields">
           <div class="editor">
+            <dashboard-theme-preview
+              .theme=${this.#derived!}
+              .name=${name}
+              .logo=${draft.choices.logo}
+              .legalName=${this.legalName}
+            ></dashboard-theme-preview>
             <div class="choices">
               <dashboard-theme-logo-field
                 .api=${this.api}
@@ -1078,12 +1116,6 @@ export class LookCard extends LitElement {
               ></wt-slider>
               <p class="sizes" data-test="text-sizes">${textSizesLine(this.#derived!)}</p>
             </div>
-            <dashboard-theme-preview
-              .theme=${this.#derived!}
-              .name=${name}
-              .logo=${draft.choices.logo}
-              .legalName=${this.legalName}
-            ></dashboard-theme-preview>
           </div>
           ${keyed(
             this.#session,
@@ -1107,14 +1139,9 @@ export class LookCard extends LitElement {
           )}
           ${this.#fixAllLine(busy)}
         </div>
-        <wt-button
-          data-test="use-waitron"
-          variant="secondary"
-          ?disabled=${busy || isWaitronLook(draft)}
-          @click=${() => this.#useWaitronLook()}
-          >${t("appearance.use_waitron")}</wt-button
-        >
-        <wt-form-actions class=${message ? "with-message" : ""} .error=${message}>
+        ${this.#resetButton(draft, busy)}
+        <wt-form-actions .error=${message}>
+          ${this.#resetButton(draft, busy, "start")}
           ${
             editing.id === null
               ? nothing

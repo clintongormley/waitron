@@ -1,3 +1,4 @@
+import { TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WtButton, WtDialog, WtInput, WtSwitch } from "@waitron/ui";
@@ -7,7 +8,12 @@ import { deriveTheme } from "@waitron/ui-core/theme/waitron";
 import type { DashboardApi } from "../api/client.js";
 import type { ThemeList, ThemeView } from "../api/email-theme-api.js";
 import { setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  dialogClosed,
+  mountWidget,
+  lookCardButton as button,
+} from "../widgets/test-helpers.js";
 import type { ThemesChanged } from "./themes-card.js";
 import "./look-card.js";
 
@@ -73,7 +79,6 @@ async function mount(list: ThemeList, canEdit = true) {
   return { el, changes, editing, ...stub };
 }
 
-const button = (el: Card, name: string) => q(el, `[data-test=${name}]`) as WtButton;
 const heading = (el: Card) => text(q(el, "section.settings-card header > h2"));
 const line = (el: Card) => text(q(el, "[data-test=editing-line]"));
 const isEditing = (el: Card) => q(el, "section.settings-card")!.hasAttribute("data-editing");
@@ -856,6 +861,21 @@ describe("the editor's buttons at phone and desk widths", () => {
     expect(box(el, "save").top).toBeGreaterThanOrEqual(box(el, "cancel").bottom);
   });
 
+  it("keeps reset above the held actions when Spanish labels at 130% need more room", async () => {
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, TEXT_130_SHEET];
+    try {
+      const el = await editor(1440, 750, "es-ES");
+      const actions = q(el, "wt-form-actions")!.getBoundingClientRect();
+      expect(box(el, "use-waitron").bottom).toBeLessThanOrEqual(actions.top);
+      expect(box(el, "save-as-new").top).toBeCloseTo(box(el, "save").top, 0);
+      expect(box(el, "cancel").top).toBeCloseTo(box(el, "save").top, 0);
+    } finally {
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+        (sheet) => sheet !== TEXT_130_SHEET,
+      );
+    }
+  });
+
   it("with a message the button row takes the card's full width", async () => {
     const el = await editor(1280, 1000, "en-GB");
     await typeInCode(el, "#12");
@@ -865,6 +885,11 @@ describe("the editor's buttons at phone and desk widths", () => {
     const actions = q(el, "wt-form-actions")!.getBoundingClientRect();
     const row = q(el, "form")!.getBoundingClientRect();
     expect(actions.width).toBeCloseTo(row.width, 0);
-    expect(actions.top).toBeGreaterThanOrEqual(box(el, "use-waitron").bottom);
+    const bar = q(el, "wt-form-actions")!;
+    const message = bar.shadowRoot!.querySelector("[data-error]")!.getBoundingClientRect();
+    const reset = box(el, "use-waitron");
+    expect(message.left).toBeCloseTo(row.left, 0);
+    expect(message.bottom).toBeLessThan(reset.top);
+    expect(reset.top).toBeCloseTo(box(el, "save").top, 0);
   });
 });

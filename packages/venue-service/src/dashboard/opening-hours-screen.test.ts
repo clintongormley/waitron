@@ -2325,6 +2325,16 @@ describe("the Calendar's module views", () => {
     el.shadowRoot!.querySelector<HTMLInputElement>("[data-test=calendar-switch] input:checked")
       ?.value;
 
+  it("paints the selected Calendar option with the supplied colours", async () => {
+    const el = await mountCalendar();
+    el.style.setProperty("--wt-segmented-selected-fill", "rgb(1, 2, 3)");
+    el.style.setProperty("--wt-segmented-selected-ink", "rgb(4, 5, 6)");
+    const style = getComputedStyle(
+      el.shadowRoot!.querySelector("[data-test=calendar-switch] input:checked + span")!,
+    );
+    expect([style.backgroundColor, style.color]).toEqual(["rgb(1, 2, 3)", "rgb(4, 5, 6)"]);
+  });
+
   it("draws Staffing with the browser month when the hours read fails at a month-less address", async () => {
     vi.setSystemTime(new Date("2027-03-05T12:00:00Z"));
     history.replaceState(null, "", "/opening-hours/view/staffing");

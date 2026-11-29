@@ -69,16 +69,15 @@ the code box of **Main buttons** on dark screens. Once that colour is set, the l
 dark screens: #5fa77a, set by hand", and **Use the brand colour** beside it takes the colour away
 again, so dark screens work their buttons out from the brand colour once more.
 
-Beside or below the choices, the **Preview** paints a small sample of the dashboard in the look you
-are building: a **Light version** and a **Dark version**, each headed by a strip with the logo and
+The **Preview** paints a small sample of the dashboard in the look you are building. You can see it
+for **Light screens** and **Dark screens**. Each sample starts with a strip with the logo and
 the venue's legal name, then a selected menu item, a field, Save and Cancel buttons, a switch, a
 link and a Light and Dark choice, then a till's product button and a bill line. Both versions are
 drawn at the text size you have chosen. The product's name is in the venue's main language for
 menu content when the dashboard has one, else in the dashboard's language. It is a picture, so its
 buttons do nothing. The editor arranges itself by the width of the card rather than of the window.
-On a wide card the preview sits beside the choices, and on a narrow one below them. When the
-preview has room, the two versions sit side by side; otherwise the light version sits above the
-dark one.
+On a wide card, both samples sit beside the choices. On a narrow
+card, the preview comes first. Use **Light screens** or **Dark screens** to choose which sample to see.
 
 Nothing else on the page, and no other screen, changes until you save. **Use Waitron's look**
 removes the logo and sets every choice back to Waitron's: Waitron's brand colour, Neutral, Standard
