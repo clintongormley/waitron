@@ -92,6 +92,8 @@ not part of the screen. The hours in the frames are made up; the built screen re
 - **Read-only** (no `venue.configure`): chips keep today's behaviour (open the week to view, no
   caret, no menu) and "+ Add season" is not drawn.
 - Chips stay where they are today: the Opening hours tab's year view only.
+  (2026-11-29: A1625's design later puts the same chips row on Month and Week too, after this
+  slice; see `2026-11-29-calendar-redesign-design.md` §4.6.)
 
 ### 4.2 The season dialog (`b2`)
 
@@ -250,6 +252,8 @@ Every sentence above is checked against the code that does what it describes bef
   `{#seasons}` for the chip menu (and drop "Open Seasons under Venue setup"); move its Staffing and
   Rota paragraphs under a staffing section of their own; rewrite `{#periods}` to say the hours
   column, "Open in", "Set hours", and that a new period opens its week. Keep the `{#…}` ids.
+  (2026-11-29: A1625's design moves Staffing and Rota to Team › Rota and their guide text to
+  `staff.md`; whichever lands first moves the paragraphs, the other follows.)
 
 ## 7. Accessibility checks
 

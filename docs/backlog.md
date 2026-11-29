@@ -561,11 +561,14 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   Ship the form's note about which tables can order alongside the till's ended-menu restriction.
   [Design](superpowers/specs/2026-11-24-last-orders-per-station-design.md)
 
-- **A1625. Calendar redesign session: the problems to solve (owner, 27 November 2026).** Held for
-  the full calendar redesign session; not to be built before it. In the calendar it is hard to see
-  which day is today, and nothing shows which period is running now: the owner extended Lunch's
-  hours and could not tell from the calendar that the pre-lunch Bar period was still on. The till's
-  side of the same problem is A1624.
+- **A1625. Calendar redesign: today, now, clear colours, one way around (owner, 29 November
+  2026).** Today is marked and the Year opens on it; a Now line names the running period; holidays
+  become red-letter days with names under each month and a key; automatic colours start at blue and
+  the Month's bars show periods; one Year | Month | Week switch replaces the tabs, with season chips
+  on all three; Staffing and Rota move to Team › Rota with setup steps; zones show in the editors
+  and pop-up; Select days on every view; keyboard painting. Seven slices for lane D, the chips after
+  A1669 slice 1. The till's side of "which period is on" is A1624.
+  [Design](superpowers/specs/2026-11-29-calendar-redesign-design.md)
 
 - **Try the Calendar's long press on real Android and iOS phones (A720).**
   [Detail](backlog/service-periods.md#loose-ends-left-by-a720)
