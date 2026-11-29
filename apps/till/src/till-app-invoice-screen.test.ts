@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   billOf,
+  emit,
   flush,
+  invoiceOf,
+  lock,
   openTable,
   resetBillPayDrafts,
   showBillFooter,
@@ -16,10 +19,17 @@ import {
   openCounterSaleInvoice,
   useFullInvoice,
 } from "../test/invoice-choice-requests-app.js";
-import { chooseInvoiceDelivery, invoiceMessage, invoiceScreen } from "../test/invoice-screen.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import {
+  chooseInvoiceDelivery,
+  invoiceBack,
+  invoiceMessage,
+  invoiceScreen,
+} from "../test/invoice-screen.js";
+import { cleanupWidgets, mountWidget, startCounterBasket } from "./widgets/test-helpers.js";
 import { setLocale, t } from "./i18n/t.js";
 import type { TillApp } from "./till-app.js";
+import type { TillCounterScreen } from "./screens/till-counter-screen.js";
+import type { TillProduct } from "./api/menu-api.js";
 import { billLabel } from "./state/bill-state.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import { openTableMenu } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
@@ -145,6 +155,73 @@ describe("the till opens the full invoice as a full screen", () => {
 
     expect(screen.shadowRoot!.querySelector("[name=printer]")).toBeNull();
     expect(invoiceMessage(screen)).toBe(t("invoice.delivery_printer_changed"));
+  });
+});
+
+describe("the Counter's Full invoice gets focus back", () => {
+  const meal: TillProduct = {
+    id: "meal",
+    menuItemId: "offer-meal",
+    menuId: "cat-default",
+    name: "Lunch",
+    pricingUnit: "each",
+    unitPrice: "30.00",
+    category: null,
+    allergens: null,
+  };
+
+  function focusedOn(host: Element): boolean {
+    for (let at = document.activeElement; at !== null; at = at.shadowRoot?.activeElement ?? null)
+      if (at === host) return true;
+    return false;
+  }
+
+  /** Taps the Counter's Full invoice as staff do; the delivery read answers a task later, so the
+   * button is disabled meanwhile. */
+  async function openCounterInvoice() {
+    const api = stubApi({
+      getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }),
+      recordSale: vi.fn().mockResolvedValue(invoiceOf("30.00")),
+      getInvoiceDeliveryOptions: vi.fn(
+        () => new Promise((resolve) => setTimeout(() => resolve({ invoicePrinter: null }), 50)),
+      ),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await flush(el);
+    emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+    await flush(el);
+    await startCounterBasket(el);
+    const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+    counter.store.addProduct(meal, "1");
+    await flush(el);
+    const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
+    await tender.updateComplete;
+    const opener = tender.shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!;
+    await userEvent.click(opener);
+    await vi.waitFor(() => expect(invoiceScreen(el)).not.toBeNull());
+    await flush(el);
+    return { el, screen: invoiceScreen(el)!, opener };
+  }
+
+  it("after Back", async () => {
+    const { el, screen, opener } = await openCounterInvoice();
+
+    await userEvent.click(invoiceBack(screen));
+    await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
+    await flush(el);
+
+    expect(focusedOn(opener)).toBe(true);
+  });
+
+  it("after Use full invoice", async () => {
+    const { el, screen, opener } = await openCounterInvoice();
+
+    await fill(screen, SPANISH_CUSTOMER);
+    await useFullInvoice(el, screen);
+    await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
+    await flush(el);
+
+    expect(focusedOn(opener)).toBe(true);
   });
 });
 

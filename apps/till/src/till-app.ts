@@ -3903,6 +3903,8 @@ export class TillApp extends LitElement {
   private invoiceRecipientSaving = false;
   #invoiceRecipientLifetime = {};
   #invoiceRecipientAsk = {};
+  /** The Counter's Pay panel whose Full invoice opened the screen, absent when Pay asked. */
+  #counterInvoiceOpener?: { tender: HTMLElement; session: number };
   /** Null after a failed or timed-out read. */
   @state() private invoiceRecipientOptions: InvoiceDeliveryOptions | null = null;
   @state() private invoiceRecipientSaved?: InvoiceDeliveryChoice;
@@ -6931,10 +6933,11 @@ export class TillApp extends LitElement {
     return true;
   }
 
-  #askInvoiceRecipientForOrder(): void {
+  #askInvoiceRecipientForOrder(tender?: HTMLElement): void {
     if (!this.fullInvoices) return;
     const orderId = this.#store.id;
     const session = this.#operatorSession;
+    this.#counterInvoiceOpener = tender === undefined ? undefined : { tender, session };
     this.invoiceRecipientOrderId = orderId;
     this.invoiceRecipientBill = undefined;
     void this.#openInvoiceRecipient(
@@ -20971,10 +20974,12 @@ export class TillApp extends LitElement {
         }
         this.invoiceRecipientOpen = false;
         this.invoiceRecipientOrderId = undefined;
+        this.#returnCounterInvoiceFocus();
       },
       left: () => {
         if (this.invoiceRecipientBill !== undefined)
           this.#returnInvoiceFocus(this.invoiceRecipientBill);
+        else this.#returnCounterInvoiceFocus();
         this.invoiceRecipientOpen = false;
         this.invoiceRecipientOrderId = undefined;
         this.invoiceRecipientBill = undefined;
@@ -20996,6 +21001,22 @@ export class TillApp extends LitElement {
       if (opener === undefined || root.activeElement !== opener)
         root.querySelector<HTMLElement>("[data-table-menu]")?.focus();
     });
+  }
+
+  /** Full invoice is disabled while the delivery read runs, so the browser has nothing to hand
+   * focus back to. */
+  #returnCounterInvoiceFocus(): void {
+    const opener = this.#counterInvoiceOpener;
+    this.#counterInvoiceOpener = undefined;
+    if (opener === undefined) return;
+    const { tender, session } = opener;
+    void this.updateComplete
+      .then(() => this.renderRoot.querySelector<LitElement>("till-counter-screen")?.updateComplete)
+      .then(() => (tender as LitElement).updateComplete)
+      .then(() => {
+        if (session !== this.#operatorSession || !tender.isConnected) return;
+        tender.shadowRoot?.querySelector<HTMLElement>("[data-full-invoice]")?.focus();
+      });
   }
 
   async #onReprintBill(event: Event): Promise<void> {
@@ -24293,7 +24314,15 @@ export class TillApp extends LitElement {
             this.#counterKitchenNoteSave = undefined;
         }}
         @confirm-payment=${(event: Event) => void this.#onConfirmPayment(event)}
-        @choose-invoice=${() => this.#askInvoiceRecipientForOrder()}
+        @choose-invoice=${(event: Event) =>
+          this.#askInvoiceRecipientForOrder(
+            event
+              .composedPath()
+              .find(
+                (node): node is HTMLElement =>
+                  node instanceof HTMLElement && node.localName === "till-tender-pay",
+              ),
+          )}
         @choose-receipt-language=${() => {
           this.receiptLanguageAsking = { orderId: this.#store.id };
         }}
