@@ -120,6 +120,34 @@ describe("Pay while the box's invoice choice is read again", () => {
     expect(asked).toHaveBeenCalledOnce();
   });
 
+  it("keeps the confirm step's Take payment off while the choice is read again and after that read fails", async () => {
+    const el = await mount({ quiet: false, tableName: "Table 4", invoiceChoiceOffered: true });
+    const asked: unknown[] = [];
+    el.addEventListener("bill-pay-preview", (event) => asked.push((event as CustomEvent).detail));
+    el.shadowRoot!.querySelector<HTMLInputElement>('input[name="method"][value="card"]')!.click();
+    await el.updateComplete;
+    el.shadowRoot!.querySelector<HTMLElement>("[data-pay-continue]")!.click();
+    await el.updateComplete;
+    el.asked = asked.at(-1) as TillBillPayDialog["asked"];
+    el.preview = {
+      kind: "allocated",
+      applied: "120.00",
+      tip: "0.00",
+      change: null,
+      charged: "120.00",
+    };
+    await el.updateComplete;
+    const take = () =>
+      el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-pay-confirm]")!;
+    expect(take().textContent!.trim()).toBe(t("bill_pay.take"));
+    expect(take().disabled).toBe(false);
+    for (const reread of ["reading", "failed"] as const) {
+      el.invoiceReread = reread;
+      await el.updateComplete;
+      expect(take().disabled).toBe(true);
+    }
+  });
+
   it("keeps Close as deferred payment off while the choice is read again and after that read fails", async () => {
     const el = await mount({
       tableName: "Table 4",

@@ -2416,7 +2416,7 @@ export const en = {
   "bill_pay.invoice_unread":
     "The bill could not be read again after the invoice change, so no payment can start. Close Pay and open it again to read it.",
   "bill_pay.invoice_unanswered":
-    "The box did not answer the invoice change, so Pay shows what the box holds.",
+    "The box did not answer, so Pay read the bill again. Check the invoice line before you take payment.",
   "bill_pay.retry": "Try again",
   "bill_pay.paid": "Paid",
   "bill_pay.paid_part": "{paid} of {quantity} paid",
@@ -2638,6 +2638,8 @@ export const en = {
   "update.reload": "Reload",
   "sale.unconfirmed":
     "The box did not answer. Check whether the sale went through before trying again.",
+  "sale.invoice_unread":
+    "The order's invoice choice is still being saved or read again, so no payment started. Try again in a moment.",
   "disk_stop.heading": "Disk full",
   "disk_stop.description": "Waitron cannot operate.",
   "staff_notice.storage.disk_full": "Nothing can be saved: the box is out of space",
@@ -5132,7 +5134,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.invoice_unread":
     "No se pudo volver a cargar la cuenta tras el cambio de factura, así que no se puede cobrar. Cierra Cobrar y vuelve a abrirlo para cargarla.",
   "bill_pay.invoice_unanswered":
-    "El servidor no respondió al cambio de factura, así que Cobrar muestra lo que tiene el servidor.",
+    "El servidor no respondió, así que Cobrar ha vuelto a cargar la cuenta. Comprueba la línea de factura antes de cobrar.",
   "bill_pay.retry": "Reintentar",
   "bill_pay.paid": "Pagado",
   "bill_pay.paid_part": "{paid} de {quantity} pagados",
@@ -5351,6 +5353,8 @@ export const es: Record<StringKey, string> = {
   "update.reload": "Recargar",
   "sale.unconfirmed":
     "El servidor no respondió. Comprueba si la venta se registró antes de reintentar.",
+  "sale.invoice_unread":
+    "La elección de factura del pedido aún se está guardando o volviendo a cargar, así que no se ha iniciado ningún cobro. Vuelve a intentarlo en un momento.",
   "disk_stop.heading": "Disco lleno",
   "disk_stop.description": "Waitron no puede funcionar.",
   "staff_notice.storage.disk_full": "No se puede guardar nada: el servidor no tiene espacio",

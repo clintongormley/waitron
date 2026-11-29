@@ -13,6 +13,7 @@ import {
   inDialog,
   invoiceOf,
   openDialog,
+  openTable,
   press,
   readyBillCharge,
   resetBillPayDrafts,
@@ -828,6 +829,16 @@ describe("Pay after an invoice write takes no payment until it shows what the bo
     );
     await vi.waitFor(() => expect(dialog(el)).toBeNull());
 
+    const reads = bills.getPartyBills.mock.calls.length;
+    await openDialog(el, "rest");
+    await vi.waitFor(() => expect(bills.getPartyBills.mock.calls.length).toBeGreaterThan(reads));
+    await expect.poll(() => payMessage(el)).toBe(t("bill_pay.invoice_unread"));
+    expect(charge(el).disabled).toBe(true);
+    inDialog(el, "[data-quiet-pay] wt-top-bar")!.dispatchEvent(
+      new CustomEvent("wt-back", { bubbles: true, composed: true }),
+    );
+    await vi.waitFor(() => expect(dialog(el)).toBeNull());
+
     readFails = false;
     await openDialog(el, "rest");
     await vi.waitFor(() =>
@@ -1014,5 +1025,178 @@ describe("Pay's other layouts on a bill whose invoice choice could not be read a
     await press(el, "[data-pay-confirm]");
     await vi.waitFor(() => expect(card.takeBillPayment).toHaveBeenCalledTimes(2));
     expect(card.takeBillPayment.mock.calls[1]).toEqual(card.takeBillPayment.mock.calls[0]);
+  });
+});
+
+describe("Pay's invoice hold across a sign-out", () => {
+  async function signOutAndBackIn(el: TillApp) {
+    emit(shell(el), "logout");
+    await flush(el);
+    if (el.shadowRoot!.querySelector("wt-unsaved-changes")?.open) await discardUnsavedLeave(el);
+    await vi.waitFor(() => expect(dialog(el)).toBeNull());
+    await openTable(el, [], "p2");
+  }
+
+  function receiptInsteadUntilAnswered() {
+    const save = deferred<{ revision: number }>();
+    let saved = false;
+    return {
+      save,
+      api: {
+        ...options,
+        ...cardTill(),
+        getPartyBills: vi.fn(async () => [saved ? billOf({ revision: 9 }) : fullBill()]),
+        setOrderInvoiceChoice: vi.fn(() => {
+          saved = true;
+          return save.promise;
+        }),
+      },
+    };
+  }
+
+  it("lets a Pay window opened while another window's Receipt instead is unanswered close, with payments off", async () => {
+    const { api: stubs } = receiptInsteadUntilAnswered();
+    const { el, api } = await openTablePay(stubs);
+    await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).not.toBeNull());
+    await payReceiptInstead(el);
+    expect(dialog(el)!.busy).toBe(true);
+    await signOutAndBackIn(el);
+
+    await openDialog(el, "rest");
+    expect(dialog(el)!.busy).toBe(false);
+    expect(charge(el).disabled).toBe(true);
+    charge(el).click();
+    await flush(el);
+    expect(api.takeBillPayment).not.toHaveBeenCalled();
+    inDialog(el, "[data-quiet-pay] wt-top-bar")!.dispatchEvent(
+      new CustomEvent("wt-back", { bubbles: true, composed: true }),
+    );
+    await flush(el);
+    if (el.shadowRoot!.querySelector("wt-unsaved-changes")?.open) await discardUnsavedLeave(el);
+    await vi.waitFor(() => expect(dialog(el)).toBeNull());
+  });
+
+  it("reads the bill when Pay opens after a Receipt instead answered once its window was closed by a sign-out", async () => {
+    const { save, api: stubs } = receiptInsteadUntilAnswered();
+    const { el, api } = await openTablePay(stubs);
+    await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).not.toBeNull());
+    await payReceiptInstead(el);
+    await signOutAndBackIn(el);
+    save.resolve({ revision: 9 });
+    await flush(el);
+
+    const reads = vi.mocked(api.getPartyBills).mock.calls.length;
+    await openDialog(el, "rest");
+    expect(dialog(el)!.busy).toBe(false);
+    await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).toBeNull());
+    expect(vi.mocked(api.getPartyBills).mock.calls.length).toBeGreaterThan(reads);
+    await userEvent.click(await readyBillCharge(el));
+    await vi.waitFor(() => expect(api.takeBillPayment).toHaveBeenCalledOnce());
+  });
+});
+
+describe("The Counter's own payment buttons on an order whose invoice choice could not be read again", () => {
+  const counterScreen = (el: TillApp) => el.shadowRoot!.querySelector("till-counter-screen")!;
+  const alertText = (el: TillApp) => el.shadowRoot!.querySelector('[role="alert"]')?.textContent;
+
+  it("takes no card payment, and reads the order again, until the read answers", async () => {
+    let attempted = false;
+    let readFails = true;
+    let gate: Promise<unknown> = Promise.resolve();
+    const pay = vi.fn().mockRejectedValue({ code: "bill.payments_received", status: 409 });
+    const { el, api } = await retrievedCounterOrder(null, {
+      ...counterPayApi(),
+      pay,
+      setOrderInvoiceChoice: vi.fn(async () => {
+        attempted = true;
+        throw lostReply();
+      }),
+    });
+    const retrieve = vi.mocked(api.retrieveWorkingOrder);
+    const stored = retrieve.getMockImplementation()!;
+    retrieve.mockImplementation(async (...args) => {
+      await gate;
+      if (attempted && readFails) throw lostReply();
+      const order = await stored(...args);
+      return attempted
+        ? {
+            ...order,
+            revision: 4,
+            invoiceType: "F1",
+            recipient,
+            invoiceDelivery: { medium: "a4", pagePrinterId: OFFICE.id },
+          }
+        : order;
+    });
+    await openCounterPay(el);
+    const screen = await openPayInvoice(el);
+    await fill(screen, { ...SPANISH_CUSTOMER, delivery: "a4" });
+    await useFullInvoice(el, screen);
+    await userEvent.click(invoiceBack(invoiceScreen(el)!));
+    await discardUnsavedLeave(el);
+    await expect.poll(() => payMessage(el)).toBe(t("bill_pay.invoice_unread"));
+    inDialog(el, "[data-quiet-pay] wt-top-bar")!.dispatchEvent(
+      new CustomEvent("wt-back", { bubbles: true, composed: true }),
+    );
+    await vi.waitFor(() => expect(dialog(el)).toBeNull());
+
+    const reads = retrieve.mock.calls.length;
+    const answer = deferred<void>();
+    gate = answer.promise;
+    emit(counterScreen(el), "collect-card", {});
+    await flush(el);
+    expect(pay).not.toHaveBeenCalled();
+    expect(alertText(el)).toContain(t("sale.invoice_unread"));
+    expect(retrieve.mock.calls.length).toBeGreaterThan(reads);
+    emit(counterScreen(el), "collect-card", {});
+    await flush(el);
+    expect(pay).not.toHaveBeenCalled();
+    answer.resolve();
+    await expect.poll(() => alertText(el)).toContain(t("held.reread_failed"));
+
+    readFails = false;
+    emit(counterScreen(el), "collect-card", {});
+    await vi.waitFor(() => expect(retrieve.mock.calls.length).toBeGreaterThan(reads + 1));
+    await flush(el);
+    expect(pay).not.toHaveBeenCalled();
+
+    emit(counterScreen(el), "collect-card", {});
+    await vi.waitFor(() => expect(pay).toHaveBeenCalledOnce());
+  });
+});
+
+describe("Close as deferred payment on a bill Pay holds", () => {
+  it("opens no deferred close while Receipt instead is unanswered, even when asked past the dialog", async () => {
+    const save = deferred<{ revision: number }>();
+    const { el, api } = await openTablePay({
+      ...options,
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        fullInvoices: true,
+        capabilities: [...till.capabilities, "close-deferred"],
+      }),
+      readCurrentOrders: vi.fn().mockResolvedValue({
+        revision: 3,
+        hasGroups: false,
+        nextDisplayNumber: 1,
+        retainedCourses: [],
+        reminder: null,
+        groups: [],
+        ungrouped: [],
+      }),
+      closeDeferred: vi.fn(),
+      getPartyBills: vi.fn().mockResolvedValue([fullBill()]),
+      setOrderInvoiceChoice: vi.fn(() => save.promise),
+    });
+    await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).not.toBeNull());
+    await vi.waitFor(() => expect(inDialog(el, "[data-pay-deferred]")?.disabled).toBe(false));
+    await payReceiptInstead(el);
+    expect(dialog(el)!.busy).toBe(true);
+
+    emit(dialog(el)!, "bill-pay-deferred");
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("till-deferred-close-dialog")?.open ?? false).toBe(false);
+    expect(dialog(el)).not.toBeNull();
+    expect(api.closeDeferred).not.toHaveBeenCalled();
   });
 });
