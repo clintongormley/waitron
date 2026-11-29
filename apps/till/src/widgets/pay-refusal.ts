@@ -5,6 +5,7 @@ import { clockReadingOf, clockUnusableText, currentLocale, t } from "../i18n/t.j
 import { codeMessage } from "../i18n/codes.js";
 import { isTakePaymentRefusal } from "../state/bill-payment.js";
 import { recoveryRefusalText } from "./recovery-refusal.js";
+import type { ListedDiscount } from "../state/discount-check-words.js";
 
 export interface PayRefusal {
   code: string;
@@ -46,6 +47,8 @@ export interface PayRefusal {
   manualCard?: true;
   /** Only the card reader's payment was refused: Cash takes the same payment. */
   cashTakes?: true;
+  /** An `adjustment.no_longer_applies`'s discounts, which the Check the discount sheet asks about. */
+  discounts?: ListedDiscount[];
 }
 
 function chargeableText(amount: string): string {

@@ -88,7 +88,7 @@ export class WtFullScreenPanel extends LitElement {
   }
 
   override render() {
-    return html`${this.rising ? html`<div class="handle" data-handle aria-hidden="true"></div>` : nothing}
+    return html`${this.rising ? html`<div class="handle" part="handle" data-handle aria-hidden="true"></div>` : nothing}
       <slot name="header"></slot>
       <div class="body" part="body">
         <div class="content"><slot></slot></div>

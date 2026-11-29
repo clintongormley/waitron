@@ -349,6 +349,15 @@ it("words the bill-would-owe-less refusal so it fits a comp or discount as well 
   );
 });
 
+it("words a refusal because a discount on the bill no longer applies, in both languages", () => {
+  expect(codeMessage("adjustment.no_longer_applies", "en")).toBe(
+    "A discount on this bill no longer applies. Remove it or give a different discount on the bill, then try again",
+  );
+  expect(codeMessage("adjustment.no_longer_applies", "es")).toBe(
+    "Un descuento de esta cuenta ya no se aplica. Quítalo o da otro descuento en la cuenta e inténtalo de nuevo",
+  );
+});
+
 it("explains each refusal of an unsent order, in both languages", () => {
   expect(
     ["draft.taken_over", "draft.already_submitted", "draft.out_of_date", "draft.not_found"].map(

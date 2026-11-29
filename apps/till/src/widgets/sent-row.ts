@@ -36,6 +36,8 @@ export interface SentRowView {
   stateInBox?: boolean;
   /** Set on an unfolded row's portion: its id. */
   portion?: string;
+  /** The discounts on the row's dish, drawn under it. */
+  under?: TemplateResult | typeof nothing;
 }
 
 const STATE_WORDS: Partial<Record<SentRowState, StringKey>> = {
@@ -149,7 +151,7 @@ export function sentRow(view: SentRowView): TemplateResult {
     >
       ${contents}
     </button>
-    ${view.opened} ${view.end ?? nothing}
+    ${view.under ?? nothing} ${view.opened} ${view.end ?? nothing}
   </li>`;
 }
 

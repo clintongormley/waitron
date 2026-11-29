@@ -1,4 +1,5 @@
 import { refreshProductDeclarations } from "../state/menu-refresh.js";
+import { type BillDiscountsView, discountFoot, discountsUnder } from "./bill-discount-row.js";
 import "./modifier-picker.js";
 import "./order-kitchen-note.js";
 import type { SaveKitchenNoteDetail } from "./order-kitchen-note.js";
@@ -462,6 +463,8 @@ export class TillBasket extends LitElement {
 
   /** A pay, place or hold of the basket's order is out, so no adjustment is offered. */
   @property({ type: Boolean }) orderInFlight = false;
+  /** The stored order's pending discounts; kept while the basket is read only (D23). */
+  @property({ attribute: false }) discounts: BillDiscountsView | null = null;
 
   /** Built when {@link storedLines} changes, not searched for line by line on every render. */
   #listedById = new Map<string, TabLine>();
@@ -1084,9 +1087,11 @@ export class TillBasket extends LitElement {
               </div>
               <slot class="entry-end" name=${`end-${index}`}></slot>
             </div>
+            ${discountsUnder(this.discounts, line.portionLineIds ?? [line.workingOrderLineId ?? ""], sent)}
           `;
         })}
       </div>
+      ${this.discounts === null ? nothing : discountFoot(this.discounts)}
       ${adjustable === null ? nothing : this.#billAdjust()}
       ${
         this.modifierLine && this.#modifierSelection

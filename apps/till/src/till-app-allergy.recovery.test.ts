@@ -19,6 +19,7 @@ import {
   table,
   tableOrder,
 } from "../test/allergy-app-fixture.js";
+import { menuGone, refused, sentences, sheet } from "./till-app-discounts.test-helpers.js";
 
 const originalLocale = currentLocale();
 beforeEach(() => {
@@ -286,4 +287,25 @@ it("reconsiders dishes after a menu refusal instead of replaying their old ticks
   expect(second.draftRevision).toBeGreaterThan(first.draftRevision);
   expect(second.groups[0]!.lineIds).toEqual(newTarget.lineIds);
   expect(second.allergy!.ticks).toEqual([]);
+});
+
+it("a Send answered through the allergy question and refused because a discount no longer applies closes the question and asks Check the discount", async () => {
+  const submit = vi.fn(server.submitDraft).mockRejectedValueOnce(refused(menuGone));
+  const { el } = await mountApp({ submitDraft: submit });
+  await openTable(el);
+  await addDish(el);
+  await userEvent.click(
+    tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
+  );
+  await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+  await userEvent.click(dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-none]")!);
+
+  await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+  await sheet(el)!.updateComplete;
+  expect(dialog(el), "the allergy question closes for the sheet").toBeNull();
+  expect(submit).toHaveBeenCalledOnce();
+  expect(sentences(el)).toEqual([
+    "The 50% off the Set lunch no longer applies: that set menu is no longer on the bill.",
+  ]);
+  expect(el.shadowRoot!.querySelector(".error"), "the sheet alone says what went wrong").toBeNull();
 });

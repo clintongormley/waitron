@@ -1,4 +1,5 @@
 import { servicePeriod, servicePeriodStyles } from "../widgets/service-period.js";
+import type { BillDiscountsView } from "../widgets/bill-discount-row.js";
 import type { MenuState } from "../api/client.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { billMoneyNoticeStyles, overpaidNotice } from "./bill-money-notice.js";
@@ -241,6 +242,8 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) zones: FloorZone[] = [];
   @property() orderFlow: OrderFlow = "prepay";
   @property() stage: "order" | "collect" = "order";
+  /** The stored order's pending discounts, drawn in the basket. */
+  @property({ attribute: false }) discounts: BillDiscountsView | null = null;
   @property({ type: Boolean }) paymentWindow = false;
   @property() invoiceLocale = "es-ES";
 
@@ -439,6 +442,7 @@ export class TillCounterScreen extends LitElement {
             .stationMoveLines=${this.stationMoveLines}
             .makeAtStations=${this.makeAtStations}
             .orderInFlight=${this.orderInFlight}
+            .discounts=${this.discounts}
           ></till-basket>
         </div>
         <div class="total-cell">

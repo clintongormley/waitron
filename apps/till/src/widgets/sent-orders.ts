@@ -1,4 +1,5 @@
 import type { PartyAllergySnapshot } from "@waitron/module";
+import { type BillDiscountsView, discountsUnder } from "./bill-discount-row.js";
 import { allergyMark } from "./party-allergy-mark.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -116,6 +117,8 @@ export class TillSentOrders extends LitElement {
   @property() billId = "";
   @property({ attribute: false }) snapshot: SentOrdersSnapshot | null = null;
   @property({ attribute: false }) billLabels: ReadonlyMap<string, string> = new Map();
+  /** The bill's pending discounts; one on a dish is drawn under its row. */
+  @property({ attribute: false }) discounts: BillDiscountsView | null = null;
   @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) now?: number;
   #opening = "";
@@ -821,6 +824,11 @@ export class TillSentOrders extends LitElement {
                 (event) => this.#clickRow(row, event),
               ),
               expanded: unfolds(row) ? unfolded : undefined,
+              under: discountsUnder(
+                this.discounts,
+                row.slices.map((slice) => slice.row.lineId),
+                true,
+              ),
             })}${unfolded ? this.#portions(section, linesById, row, opening, now) : nothing}`;
           },
         )}
@@ -860,6 +868,7 @@ export class TillSentOrders extends LitElement {
     now: number,
     view: {
       end?: TemplateResult | typeof nothing;
+      under?: TemplateResult | typeof nothing;
       portion?: string;
       expanded?: boolean;
       price: string;

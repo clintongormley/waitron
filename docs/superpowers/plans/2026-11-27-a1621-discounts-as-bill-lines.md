@@ -55,7 +55,8 @@ Taken in:
   `seed.madrid-baseline.test.ts:465-466` (ran `rg`).
 - **M-3** `till-app.ts` (at its cap) is listed in 6b with "move a block out first".
 - **M-4** requests other than Pay, Print, Pay for items, the counter, unpaid departure and the deferred
-  close show the refusal's own wording, not the dialog (6b).
+  close show the refusal's own wording, not the dialog (6b). _(2026-11-29: reversed by the owner's
+  cleared frames; see PR 6b.)_
 - **M-5** the payment preview refuses only a payment that would complete the bill.
 - **M-6** Remove's set-menu claim moved to 7c, where it can fail; D16 gains a control; 2b names the
   test that no edit can make a discount stop holding between the check and the invoice.
@@ -259,7 +260,8 @@ Recommendations, each with why. None changes what the owner decided, except wher
   for a payment that would complete the bill only (a part payment is never asked); 6b pins by test
   that the till previews before a hand-keyed card. Requests other than Pay, Print the bill, Pay for
   items, the counter, unpaid departure and the deferred close (a cancel, a move, a comp to zero) show
-  the refusal's own wording with the discounts named, not the dialog.
+  the refusal's own wording with the discounts named, not the dialog. _(2026-11-29: reversed by the
+  owner's cleared frames; see PR 6b.)_
 - **D7. The refusal code is `adjustment.no_longer_applies`**, in the adjustments registry
   (`packages/adjustments/src/errors.ts`), its details listing each discount: its id, `why`
   (`set_menu_gone` or `cut_down`), what it was given on (dish, extra or set-menu name, or the bill),
@@ -277,7 +279,8 @@ Recommendations, each with why. None changes what the owner decided, except wher
   discount does, spec 6.7), never replaces a set menu's own discount (spec 6.7's one-per-set-menu
   rule), is crystallised after the set menus' step and before the whole bill's, where the move
   worked it out (review of PR 4a, 2026-11-28: in the dishes' step a moved set menu's own 10% came
-  after its share), and shows on the till as "Share of Table 4's 10%". When a regrouping deletes
+  after its share), and shows on the till as "Share of Table 4's 10%" _(2026-11-29: 6b draws it under its dish reading
+"Discount"; the owner called "Share of a discount on the burger" cryptic; see PR 6b)_. When a regrouping deletes
   the set-menu row a share is on, the share is spread over the lines now holding that row's dishes
   (the set-menu row holding one, or a dish in none), dearest first, each taking only what it can
   still take as the shown total works the bill's discounts out, so a cancel never raises the bill
@@ -337,7 +340,8 @@ Recommendations, each with why. None changes what the owner decided, except wher
   `bill.received_exceeds_total` (`refuseExcess`, `bill-payments.ts:475-477`). So the waiter can get
   past it, that refusal lists the bill's pending discounts in its details whenever the bill holds any
   (each one's id, what it was given on, its action and percentage or amount), the till's wording names
-  them (6b), and removing the 5.00 lets the same cancel through (the bill then comes to 8.00 with
+  them (6b; _2026-11-29: built as the problem stated in the Cancel item window and one "Remove the
+  €5.00 off" per listed discount_), and removing the 5.00 lets the same cancel through (the bill then comes to 8.00 with
   5.00 paid). Built and tested in 7a; when OVERPAID-BILLS lifts the refusal, the list goes with it.
 - **D13. Totals computed in SQL** (the floor's tab total, the held-orders list, the counter's waiting
   list, the party bills, the orders list, Find bill, which also sorts and pages by total in SQL,
@@ -1187,6 +1191,35 @@ Counter order waiting for payment (the counter's collect stage) keeps **Remove**
 them in its wording, so the waiter knows which to remove. Nothing shows until 7a. Built to the
 frames the owner approves (D21); needs nothing from lanes N or E.
 
+_2026-11-29: the owner's cleared frames (desk record `desk/done/20261129-0715-B-a1621-6b-frames.md`)
+change this PR: a moved dish's share is drawn under its dish, reading "Discount", not at the foot;
+a request refused with `adjustment.no_longer_applies` gets the sheet (which requests: the as-built
+note below), its heading first saying
+what was not done ("Not moved: check the discount", Back to Move dishes), which reverses M-4; the
+part-paid cancel states the problem in the Cancel item window and offers "Remove the €5.00 off"
+there, one per listed discount; Remove has no Undo, only a bar saying what went; a discount bigger
+than what it is on gets an outlined Remove it._
+
+_2026-11-29, as built after the finish review: the sheet opens from Pay, a hand-keyed card's
+preview, Pay for items, the counter's Pay, Print the bill, unpaid departure, the deferred close, a
+move, a cancel, a comp, a sent dish's change, saving a table bill's unsent dishes, a table's Send
+and saving a retrieved counter order. A table split, a draft discard, moving a whole bill and Keep
+as tip can also be refused with the code (each reaches `issueIfFullyPaid`) but show the code's own
+words (`i18n/codes.ts`, new here), not the sheet (the Counter's Keep as tip shows its general "Could
+not complete the sale, try again", since `counterError` does not list the code): the split needs its panel brought back as Move
+dishes is, a discard's refusal reaches the till through `asRefusal` (`state/draft-sync.ts`),
+which drops the discounts list, and moving a whole bill and Keep as tip are not yet hooked; 7a hooks
+all four. This departs from the frames' choice 3 ("Every request refused because a discount no
+longer applies gets the sheet"); no owner decision on it is recorded. The till's hooks are more than the two the plan named: one
+`BillDiscountsController.ask` call per request. On a placed Counter order the sheet offers Remove it
+only, since the comp window cannot open while the basket is read only. After Remove in the Cancel
+item window, staff choose the outcome and reason again before cancelling, because the window clears
+a choice made against an older bill revision. Remove goes through the till's resend of unanswered
+writes, so 7a's Remove route (`DELETE /api/working-orders/:id/discounts/:discountId`, body
+`{ expectedRevision, expectedEdit }`) must answer a repeated Remove of a discount already removed
+as done. A cancel refused with the code shows the sheet, not its wording, and a moved dish's share is
+tested under its dish, not at the foot._
+
 **Today (read).** A comp shows only as a struck-through old price (`widgets/price-was.ts:18-26`;
 `#sentPrice`, `till-table-order-screen.ts:3884-3899`; basket `#dishTotal`, `basket.ts:1277-1289`);
 nothing reads `discountNotices` (declared at `api/floor-api.ts:137`, `api/orders-api.ts:161`). The
@@ -1218,7 +1251,11 @@ completes the bill before asking for the outside machine (D6); axe tests in both
   naming that 5.00 discount (the assertion that fails if the till ignores the list); without a list,
   today's wording.
 
-**Changed test checks.** None.
+**Changed test checks.** `apps/till/src/i18n/strings.test.ts`: five keys that say "menú"
+(`bill_discount.set_menu`, `discount_check.cut_set_menu`, `discount_check.gone_other`,
+`discount_check.gone_set_menu`, `discount_check.target_set_menu`) join the allowed list, every
+existing entry unchanged; the "no invitar" comp check also reads keys starting `bill_discount.`,
+`discount_check.` and `cancel_below_paid.` (wider, as strict).
 
 **Checks to run.** The widgets' and screens' tests and their `.a11y` tests,
 `till-app-bill-payments.test.ts`, `till-app-pay-for-items.test.ts`, `till-app-meal-end.test.ts`,
@@ -1249,6 +1286,10 @@ I-4). On `adjustment.amount_on_changed_dish` from the counter's save, "This dish
 the large burger: keep the 2€ off, or remove it?". Nothing shows until 7b. Built to the frames the
 owner approves, on lane N's sent rows and lane E's set-menu summary.
 
+_2026-11-29: the owner's cleared frames (desk record `desk/done/20261129-0715-B-a1621-6b-frames.md`):
+6b already draws a moved dish's share under its dish, reading "Discount"; 6c keeps that form for a
+dish's own discounts, with their label in place of "Discount", and does not move the share._
+
 _2026-11-29: the question offers Keep, Edit (a lower amount) and Remove for the whole discount,
 comes also when an extras change alters the dish's price, and comes on the till's single-dish
 edit as well as the counter's save (owner, on #4643; PR 5's dated notes)._
@@ -1269,8 +1310,7 @@ it (the assertion that fails if `replaces` is not read); the counter's variant q
 or remove; axe tests in both themes.
 
 **Changed test checks.** `till-table-order-screen.sent-prices.test.ts` where the struck-through price
-no longer applies to a pending discount; 6b's moved-share foot test, which now finds the share under
-the Burger and not at the foot (as strict: the same amount, Remove and total); listed.
+no longer applies to a pending discount; listed.
 
 **Checks to run.** As 6b's widget and screen checks.
 
@@ -1288,7 +1328,11 @@ pull request's first line says so. The comp window's whole-bill discount writes 
 Remove route. Everything 1–6b built becomes live for whole-bill discounts. A Counter order placed
 before it is paid keeps its discounts removable until the guest pays, and its invoice reopens it
 briefly to write them (D23, the owner's answer). A cancel refused because a part-paid bill would come
-to less than its money lists the discounts to remove (D12). Owner lands. About five hours, in five
+to less than its money lists the discounts to remove (D12). The till opens 6b's Check the discount
+sheet from the four requests 6b left without it: a table split (bringing its panel
+back as Move dishes does), a draft discard (reading the raw error, not `asRefusal`, which drops the
+discounts list), moving a whole bill and Keep as tip. The Remove route answers a repeated Remove of
+a discount already removed as done, since the till resends an unanswered Remove. Owner lands. About five hours, in five
 tasks.
 
 **Today (read).** A whole-bill discount spreads over every line now and lowers them

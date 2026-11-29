@@ -1,4 +1,5 @@
 import { sentMenuDishes, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
+import { billDiscountsViews, discountFoot, discountsUnder } from "../widgets/bill-discount-row.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
 import { tableOrderLoading, tableOrderLoadingStyles } from "./table-order-loading.js";
 import { TableDraftPreview, draftPreviewAuthority } from "../state/table-draft-preview.js";
@@ -251,6 +252,8 @@ import {
   pickGroups,
   pickRows,
   pickedLineIds,
+  sameBillPicks,
+  samePicks,
   tidyPicks,
   type PickGroups,
   type PickRow,
@@ -429,20 +432,6 @@ interface DraftMoveOpening {
   selected: readonly OrderLine[];
 }
 
-function samePicks(a: Picks, b: Picks): boolean {
-  return a.size === b.size && [...a].every((id) => b.has(id));
-}
-
-function sameBillPicks(a: ReadonlyMap<string, Picks>, b: ReadonlyMap<string, Picks>): boolean {
-  return (
-    a.size === b.size &&
-    [...a].every(([id, picks]) => {
-      const other = b.get(id);
-      return other !== undefined && samePicks(picks, other);
-    })
-  );
-}
-
 function sameActionDraft(a: ActionDraft, b: ActionDraft): boolean {
   return (
     a.tableId === b.tableId &&
@@ -572,6 +561,8 @@ export interface AdjustDetail {
   /** Pressed in the counter's basket, on the stored order it holds, rather than on the table's
    * open bill. */
   counter?: true;
+  /** The pending discount the one saved takes the place of. */
+  replacesDiscountId?: string;
 }
 
 export interface BillPayDetail {
@@ -1525,6 +1516,7 @@ export class TillTableOrderScreen extends LitElement {
   /** The revision {@link lines} was read at. */
   @property({ attribute: false }) revision = 0;
   @property({ attribute: false }) billEdit: BillEditExpected | null = null;
+  @property({ attribute: false }) discountRemoving: string | null = null;
   @property({ attribute: false }) routingRevision: number | null = null;
   @property({ attribute: false }) billEdits: readonly BillEditExpected[] = [];
 
@@ -3368,7 +3360,8 @@ export class TillTableOrderScreen extends LitElement {
   #totals(draft: WorkingOrderStore | null): TemplateResult {
     const total =
       this.#setMenuDisplay?.total ?? panelTotal(this.#savedTotal(), this.#billDraftLines(draft));
-    return html`<div class="total-row" data-order-summary>
+    return html`${discountFoot(this.#discounts())}
+      <div class="total-row" data-order-summary>
         <span class="label">${t("label.total")}</span>
         <span class="amount" data-order-total>${this.#money(total)}</span>
       </div>
@@ -3382,6 +3375,11 @@ export class TillTableOrderScreen extends LitElement {
           <span class="label">${t("table.still_to_pay")}</span>
           <span class="amount" data-party-outstanding>${this.#money(this.party.outstanding)}</span>
         </div>`;
+  }
+
+  readonly #discountsView = billDiscountsViews();
+  #discounts() {
+    return this.#discountsView(this.#shownBill?.discounts, this.lines, this.discountRemoving);
   }
 
   #savedTotal(): string {
@@ -3410,6 +3408,7 @@ export class TillTableOrderScreen extends LitElement {
         .billId=${billId}
         .snapshot=${this.currentOrders === null ? null : { scope, billId, current: this.currentOrders }}
         .billLabels=${new Map(bills.map((bill) => [bill.workingOrderId, billLabel(bill)]))}
+        .discounts=${this.#discounts()}
         .busy=${this.busy || this.groupCommandBusy || this.currentOrdersUnread}
         .now=${this.now}
         @reorder-held=${(event: CustomEvent<SentReorderDetail>) => {
@@ -3466,6 +3465,7 @@ export class TillTableOrderScreen extends LitElement {
           ({ members: { 0: dish, length: count }, extras }) =>
             html`<li data-sent-fallback-line=${dish!.id}>
               ${this.#sentFallbackLine(dish!, count)}
+              ${discountsUnder(this.#discounts(), [dish!.id], true)}
               <ul>
                 ${extras.map((extra) => html`<li data-sent-fallback-extra=${extra.id}>${this.#sentFallbackLine(extra, count)}</li>`)}
               </ul>

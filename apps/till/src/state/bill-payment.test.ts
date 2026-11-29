@@ -514,6 +514,28 @@ it.each(["draft.out_of_date", "draft.taken_over", "bill.unsent_dishes"])(
 );
 
 describe("refusalOf", () => {
+  it("keeps the discounts a no-longer-applies refusal names, for the Check the discount sheet", () => {
+    const discount = {
+      discountId: "d-50",
+      why: "set_menu_gone",
+      on: { kind: "set_menu", targetName: "Set lunch" },
+      action: "discount_percent",
+      percentBp: 5000,
+      amount: null,
+    };
+    expect(
+      refusalOf({
+        code: "adjustment.no_longer_applies",
+        status: 409,
+        workingOrderId: "wo-4",
+        discounts: [discount, "not a discount"],
+      }),
+    ).toEqual({ code: "adjustment.no_longer_applies", discounts: [discount] });
+    expect(refusalOf({ code: "adjustment.no_longer_applies", discounts: "d-50" })).toEqual({
+      code: "adjustment.no_longer_applies",
+    });
+  });
+
   it("keeps the code, and the field and most chargeable when the refusal names them as text", () => {
     expect(
       refusalOf({

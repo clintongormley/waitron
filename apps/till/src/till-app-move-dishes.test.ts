@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { formatMoney, type BillSetMenuState } from "@waitron/shared";
+import { formatMoney, type BillSetMenuState, type PendingDiscountView } from "@waitron/shared";
 import type { PartyBill } from "./api/floor-api.js";
 import type { BillBalance } from "./api/payments-api.js";
 import type { TabLine, TabLines } from "./api/kitchen-api.js";
@@ -1178,6 +1178,111 @@ describe("A803 move dishes app:", () => {
         ],
       }),
     ]);
+  });
+
+  describe("dt-e 2: a move refused because a discount no longer applies", () => {
+    const held: PendingDiscountView = {
+      id: "d-50",
+      target: { kind: "bill" },
+      action: "discount_percent",
+      percentBp: 5000,
+      amount: null,
+      takes: "1.50",
+      holds: "cut_down",
+      origin: "given",
+      reasonName: "Regular",
+    };
+    const refusal = {
+      code: "adjustment.no_longer_applies",
+      status: 409,
+      workingOrderId: "wo-4",
+      discounts: [
+        {
+          discountId: "d-50",
+          why: "cut_down",
+          on: { kind: "bill", targetName: null },
+          action: "discount_percent",
+          percentBp: 5000,
+          amount: null,
+        },
+      ],
+    };
+
+    async function refusedMove() {
+      let removed = false;
+      const moveDishes = vi
+        .fn()
+        .mockRejectedValueOnce(refusal)
+        .mockResolvedValue({ billId: "bill-1" });
+      const getPartyBills = vi.fn(async () => [
+        bill("wo-4", 1, { discounts: removed ? [] : [held] }),
+        bill("bill-1", 2),
+      ]);
+      const removeDiscount = vi.fn(async () => {
+        removed = true;
+        return { revision: 1, party: { id: "v1", revision: 4 } };
+      });
+      const { el, order } = await open({ moveDishes, getPartyBills, removeDiscount });
+      const root = order.shadowRoot!;
+      const menu = () => root.querySelector<HTMLElement>("[data-table-menu]")!;
+      const picker = () => root.querySelector<TillPortionPicker>("till-portion-picker");
+      await userEvent.click(menu());
+      await userEvent.click(menu().querySelector<HTMLElement>('[data-action="move-dishes"]')!);
+      await vi.waitFor(() => expect(picker()).not.toBeNull());
+      await userEvent.click(
+        quantityButton(picker()!.shadowRoot!.querySelector('[data-pick="line-1"]')!),
+      );
+      await userEvent.click(root.querySelector<HTMLElement>('[data-move-dishes-to="bill-1"]')!);
+      await userEvent.click(root.querySelector<HTMLElement>("[data-move-dishes-confirm]")!);
+      const sheet = () => el.shadowRoot!.querySelector("till-discounts-check-dialog");
+      await vi.waitFor(() => expect(sheet()).not.toBeNull());
+      await sheet()!.updateComplete;
+      expect(picker(), "the sheet stands over a closed Move dishes form").toBeNull();
+      return {
+        el,
+        root,
+        picker,
+        moveDishes,
+        removeDiscount,
+        sheetButton: (selector: string) =>
+          sheet()!.shadowRoot!.querySelector<HTMLElement>(selector)!,
+        sheet,
+      };
+    }
+
+    async function expectFormRestored(move: Awaited<ReturnType<typeof refusedMove>>) {
+      await vi.waitFor(() => expect(move.picker()?.picks).toEqual(new Set(["line-1"])));
+      expect(
+        move.root
+          .querySelector('[data-move-dishes-to="bill-1"]')
+          ?.shadowRoot?.querySelector("button")
+          ?.getAttribute("aria-pressed"),
+      ).toBe("true");
+      expect(move.moveDishes).toHaveBeenCalledTimes(1);
+      await userEvent.click(move.root.querySelector<HTMLElement>("[data-move-dishes-confirm]")!);
+      await vi.waitFor(() => expect(move.moveDishes).toHaveBeenCalledTimes(2));
+      expect(move.moveDishes.mock.calls[1]!.slice(0, 3)).toEqual(["wo-4", ["line-1"], "bill-1"]);
+    }
+
+    it("Back to Move dishes brings the form back with its dish and destination, and Move sends again", async () => {
+      const move = await refusedMove();
+      expect(move.sheetButton("[data-check-back]").textContent?.trim()).toBe("Back to Move dishes");
+
+      await userEvent.click(move.sheetButton("[data-check-back]"));
+
+      await vi.waitFor(() => expect(move.sheet()).toBeNull());
+      await expectFormRestored(move);
+    });
+
+    it("Remove it takes the discount off and brings the form back, so Move sends again", async () => {
+      const move = await refusedMove();
+
+      await userEvent.click(move.sheetButton("[data-check-remove]"));
+
+      await vi.waitFor(() => expect(move.removeDiscount).toHaveBeenCalledOnce());
+      await vi.waitFor(() => expect(move.sheet()).toBeNull());
+      await expectFormRestored(move);
+    });
   });
 
   it("a refusal leaves the source bill on screen with the panel closed, and opening Move dishes again starts with nothing picked over the re-read balance", async () => {

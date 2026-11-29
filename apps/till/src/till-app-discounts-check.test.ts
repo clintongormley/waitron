@@ -1,0 +1,491 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PendingDiscountView } from "@waitron/shared";
+import { TillApp } from "./till-app.js";
+import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { setLocale } from "./i18n/t.js";
+import { codeMessage } from "./i18n/codes.js";
+import type { TillCounterScreen } from "./screens/till-counter-screen.js";
+import type { TillAdjustmentDialog } from "./widgets/adjustment-dialog.js";
+import {
+  balanceOf,
+  bill120,
+  billOf,
+  cash,
+  choosePayMethod,
+  choosePayWay,
+  chuleton,
+  dialog,
+  emit,
+  floor,
+  flush,
+  line,
+  lock,
+  openDialog,
+  openTable,
+  press,
+  resetBillPayDrafts,
+  shell,
+  stubApi,
+  tableOrder,
+  takenOf,
+  type,
+} from "../test/bill-pay-app.js";
+
+import {
+  menuGone,
+  refused,
+  heldMenu,
+  sheet,
+  inSheet,
+  sentences,
+  bar,
+  said,
+} from "./till-app-discounts.test-helpers.js";
+
+beforeEach(() => {
+  setLocale("en");
+  resetBillPayDrafts();
+});
+afterEach(cleanupWidgets);
+
+const tooBig = {
+  discountId: "d-eur",
+  why: "cut_down",
+  on: { kind: "bill", targetName: null },
+  action: "discount_amount",
+  percentBp: null,
+  amount: "10.00",
+};
+const heldTooBig: PendingDiscountView = {
+  ...heldMenu,
+  id: "d-eur",
+  target: { kind: "bill" },
+  action: "discount_amount",
+  percentBp: null,
+  amount: "10.00",
+  takes: "7.80",
+  holds: "cut_down",
+};
+const heldOnDish: PendingDiscountView = {
+  ...heldTooBig,
+  id: "d-dish",
+  target: { kind: "line", lineId: "line-2" },
+  amount: "2.00",
+  takes: "2.00",
+  holds: "yes",
+};
+const onDish = {
+  ...tooBig,
+  discountId: "d-dish",
+  on: { kind: "dish", targetName: chuleton.name },
+  amount: "2.00",
+};
+
+function tableApi(over: Record<string, unknown> = {}) {
+  return stubApi({
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([billOf({ discounts: [heldMenu, heldTooBig, heldOnDish] })]),
+    getTabLines: vi.fn().mockResolvedValue({ lines: bill120, revision: 0 }),
+    ...over,
+  });
+}
+
+/** Presses the bill's Pay. */
+async function openPay(el: TillApp): Promise<void> {
+  tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+  await flush(el);
+}
+
+/** `steps` in the Pay window, stopping once it has closed. */
+async function inPay(el: TillApp, steps: (() => Promise<void>)[]): Promise<void> {
+  for (const step of steps) if (dialog(el) !== null) await step();
+  await flush(el);
+}
+
+/** Pay's whole €120.00 in cash, up to the box's preview of it. */
+async function payCash(el: TillApp): Promise<void> {
+  await openPay(el);
+  await inPay(el, [
+    () => choosePayWay(el, "contribution"),
+    () => type(el, "amount", "120"),
+    () => choosePayMethod(el, "cash"),
+    () => type(el, "tendered", "120"),
+    () => press(el, "[data-pay-continue]"),
+  ]);
+}
+
+describe("the pay paths ask Check the discount when the box refuses because one no longer applies", () => {
+  it("the pay window's cash payment: the sheet, each discount's sentence, and Pay closed", async () => {
+    const api = tableApi({
+      previewBillPayment: vi.fn().mockRejectedValue(refused(menuGone, tooBig)),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openTable(el);
+
+    await payCash(el);
+    await flush(el);
+
+    expect(sheet(el), "the sheet").not.toBeNull();
+    expect(sentences(el)).toEqual([
+      "The 50% off the Set lunch no longer applies: that set menu is no longer on the bill.",
+      "The €10.00 off the bill is more than its dishes cost (€7.80).",
+    ]);
+    expect(dialog(el)).toBeNull();
+    expect(api.takeBillPayment).not.toHaveBeenCalled();
+  });
+
+  it("a hand-keyed card completing the bill: the preview's refusal opens the sheet before staff are sent to the outside machine", async () => {
+    const api = tableApi({
+      previewBillPayment: vi.fn(
+        async (_billId: string, request: { kind: string; method: string }) => {
+          if (request.kind === "contribution" && request.method === "card") throw refused(menuGone);
+          return cash("120.00", "0.00");
+        },
+      ),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openTable(el);
+
+    await openPay(el);
+    await inPay(el, [
+      () => choosePayWay(el, "contribution"),
+      () => type(el, "amount", "120"),
+      () => choosePayMethod(el, "manual"),
+      () => press(el, "[data-pay-continue]"),
+    ]);
+
+    expect(api.previewBillPayment).toHaveBeenCalledWith(
+      "wo-4",
+      expect.objectContaining({ amount: "120", method: "card" }),
+      expect.anything(),
+    );
+    expect(sentences(el)).toEqual([
+      "The 50% off the Set lunch no longer applies: that set menu is no longer on the bill.",
+    ]);
+    expect(dialog(el), "the outside-machine step").toBeNull();
+    expect(api.takeBillPayment).not.toHaveBeenCalled();
+  });
+
+  it("Pay for items: the sheet", async () => {
+    const api = tableApi({ previewItemPayment: vi.fn().mockRejectedValue(refused(menuGone)) });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openTable(el);
+    await openDialog(el, "items");
+    await press(el, 'input[name="line"][value="4"]');
+    await flush(el);
+
+    expect(api.previewItemPayment).toHaveBeenCalled();
+    expect(sentences(el)).toEqual([
+      "The 50% off the Set lunch no longer applies: that set menu is no longer on the bill.",
+    ]);
+    expect(api.payForItems).not.toHaveBeenCalled();
+  });
+
+  it("the counter's Pay: the sheet", async () => {
+    const product = {
+      id: "meal",
+      menuItemId: "offer-meal",
+      menuId: "cat-default",
+      name: "Lunch",
+      pricingUnit: "each" as const,
+      unitPrice: "30.00",
+      category: null,
+      allergens: null,
+    };
+    let id = "";
+    const api = stubApi({
+      parkOrder: vi.fn(async (request: { id: string }) => {
+        id = request.id;
+        return { id, orderNumber: 7 };
+      }),
+      retrieveWorkingOrder: vi.fn(async () => ({
+        zoneId: null,
+        id,
+        orderNumber: 7,
+        revision: 0,
+        label: null,
+        expectedEdit: null,
+        discounts: [],
+        kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+        lines: [
+          { workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product },
+        ],
+      })),
+      getTabLines: vi.fn().mockResolvedValue({
+        revision: 0,
+        lines: [line({ id: "dish-1", lineNo: 1, name: "Lunch", unitPriceGross: "30.00" })],
+      }),
+      getBillBalance: vi.fn(async () =>
+        balanceOf({ workingOrderId: id, total: "30.00", outstanding: "30.00" }),
+      ),
+      previewBillPayment: vi.fn().mockRejectedValue(refused(menuGone)),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await flush(el);
+    emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
+    await flush(el);
+    const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+    counter.store.addProduct(product, "1");
+    await flush(el);
+    const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
+    await tender.updateComplete;
+    tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
+    await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+
+    expect(api.previewBillPayment).toHaveBeenCalledWith(id, expect.anything(), expect.anything());
+    expect(dialog(el)).toBeNull();
+
+    expect(sentences(el)).toEqual([
+      "The 50% off the Set lunch no longer applies: that set menu is no longer on the bill.",
+    ]);
+    expect(api.takeBillPayment).not.toHaveBeenCalled();
+  });
+
+  it("any other refusal keeps its own words in the pay window", async () => {
+    const api = tableApi({
+      previewBillPayment: vi.fn().mockRejectedValue({ code: "bill.paid", status: 409 }),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openTable(el);
+
+    await payCash(el);
+    await flush(el);
+
+    expect(sheet(el)).toBeNull();
+    expect(dialog(el)).not.toBeNull();
+  });
+});
+
+describe("answering the sheet", () => {
+  it("Remove it sends the discount's id with the bill's revision; with none left the sheet closes, the bar says what went, and Pay again goes through", async () => {
+    const previewBillPayment = vi
+      .fn()
+      .mockRejectedValueOnce(refused(menuGone))
+      .mockResolvedValue(cash("120.00", "0.00"));
+    const api = tableApi({
+      previewBillPayment,
+      removeDiscount: vi.fn().mockResolvedValue({ revision: 1, party: { id: "v1", revision: 4 } }),
+      takeBillPayment: vi
+        .fn()
+        .mockResolvedValue(
+          takenOf(
+            { applied: "120.00", tendered: "120.00", change: "0.00" },
+            { received: "120.00", outstanding: "0.00" },
+          ),
+        ),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openTable(el);
+    await payCash(el);
+    await flush(el);
+
+    inSheet(el, "[data-check-remove]")[0]!.click();
+    await flush(el, 6);
+
+    expect(api.removeDiscount).toHaveBeenCalledExactlyOnceWith(
+      "wo-4",
+      "d-50",
+      { expectedRevision: 0, expectedEdit: expect.objectContaining({ billId: "wo-4" }) },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(sheet(el)).toBeNull();
+    await bar(el).updateComplete;
+    expect(said(bar(el))).toBe("50% off the Set lunch removed");
+
+    await payCash(el);
+    await press(el, "[data-pay-confirm]");
+    expect(api.takeBillPayment).toHaveBeenCalledOnce();
+  });
+
+  it("a refused Remove it says why inside the sheet, beside that discount, not in the bill's banner behind it; the sheet shows the bill as read again", async () => {
+    let refusedOnce = false;
+    const api = tableApi({
+      getPartyBills: vi.fn(async () => [
+        billOf({
+          discounts: [heldMenu, refusedOnce ? { ...heldTooBig, takes: "6.00" } : heldTooBig],
+        }),
+      ]),
+      previewBillPayment: vi.fn().mockRejectedValue(refused(menuGone, tooBig)),
+      removeDiscount: vi.fn(async () => {
+        refusedOnce = true;
+        throw { code: "working_order.out_of_date", status: 409 };
+      }),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openTable(el);
+    await payCash(el);
+    await flush(el);
+    expect(sentences(el)[1]).toBe("The €10.00 off the bill is more than its dishes cost (€7.80).");
+
+    inSheet(el, '[data-discount-check="d-50"] [data-check-remove]')[0]!.click();
+    await flush(el, 6);
+    await sheet(el)!.updateComplete;
+
+    expect(api.removeDiscount).toHaveBeenCalledOnce();
+    const refusals = inSheet(el, "[data-check-refusal]");
+    expect(refusals.map((node) => node.textContent!.trim())).toEqual([
+      codeMessage("working_order.out_of_date"),
+    ]);
+    expect(refusals[0]!.closest("[data-discount-check]")!.getAttribute("data-discount-check")).toBe(
+      "d-50",
+    );
+    expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+    expect(sentences(el)[1]).toBe("The €10.00 off the bill is more than its dishes cost (€6.00).");
+  });
+
+  it("signing out closes the sheet, and the next person's bill shows no sheet", async () => {
+    const api = tableApi({
+      previewBillPayment: vi.fn().mockRejectedValue(refused(menuGone)),
+      removeDiscount: vi.fn(),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openTable(el);
+    await payCash(el);
+    await flush(el);
+    expect(sheet(el)).not.toBeNull();
+
+    emit(tableOrder(el), "logout");
+    await flush(el, 6);
+
+    expect(sheet(el), "no sheet over the sign-in").toBeNull();
+    await openTable(el, [], "p2");
+    expect(sheet(el)).toBeNull();
+    expect(api.removeDiscount).not.toHaveBeenCalled();
+  });
+
+  it("leaving the bill closes the sheet, and coming back to it shows no sheet", async () => {
+    const api = tableApi({
+      previewBillPayment: vi.fn().mockRejectedValue(refused(menuGone)),
+      removeDiscount: vi.fn(),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openTable(el);
+    await payCash(el);
+    await flush(el);
+    expect(sheet(el)).not.toBeNull();
+
+    emit(shell(el), "screen-select", { screen: "floor" });
+    await flush(el, 6);
+
+    expect(sheet(el), "no sheet over the floor").toBeNull();
+    emit(floor(el), "open-table", { tableId: "t4", seated: true });
+    await flush(el, 6);
+    expect(sheet(el)).toBeNull();
+    expect(api.removeDiscount).not.toHaveBeenCalled();
+  });
+
+  it("Back to the bill closes the sheet and sends nothing", async () => {
+    const api = tableApi({
+      previewBillPayment: vi.fn().mockRejectedValue(refused(menuGone)),
+      listAdjustmentReasons: vi.fn(),
+      removeDiscount: vi.fn(),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openTable(el);
+    await payCash(el);
+    await flush(el);
+
+    inSheet(el, "[data-check-back]")[0]!.click();
+    await vi.waitFor(() => expect(sheet(el)).toBeNull());
+    await flush(el);
+
+    expect(api.removeDiscount).not.toHaveBeenCalled();
+    expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
+  });
+
+  describe("Give a different discount opens the comp window and its save sends replacesDiscountId", () => {
+    const reasons = [
+      {
+        id: "r-1",
+        name: "Regular",
+        kind: "comp",
+        actions: ["comp", "discount_percent", "discount_amount"],
+        noteRequired: false,
+        maxPercentBp: null,
+        maxAmount: null,
+      },
+    ];
+
+    async function giveDifferent(asked: object, discountId: string) {
+      const api = tableApi({
+        previewBillPayment: vi.fn().mockRejectedValue(refused(asked)),
+        listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
+        previewAdjustment: vi.fn().mockResolvedValue({
+          reduction: "12.00",
+          nominalValue: "12.00",
+          billTotal: { before: "120.00", after: "108.00" },
+          needsApproval: null,
+          lines: [],
+        }),
+        applyAdjustment: vi.fn().mockResolvedValue({
+          adjustmentIds: ["a-1"],
+          revision: 1,
+          party: { id: "v1", revision: 4 },
+        }),
+      });
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      await openTable(el);
+      await payCash(el);
+      await flush(el);
+      inSheet(el, `[data-discount-check="${discountId}"] [data-check-replace]`)[0]!.click();
+      await flush(el);
+      const comp = el.shadowRoot!.querySelector<TillAdjustmentDialog>("till-adjustment-dialog");
+      return { api, el, comp };
+    }
+
+    async function save(el: TillApp, comp: TillAdjustmentDialog): Promise<void> {
+      emit(comp, "adjust-preview", {
+        action: "discount_percent",
+        percentBp: 1000,
+        reasonId: "r-1",
+        note: null,
+      });
+      await flush(el);
+      emit(comp, "adjust-confirm");
+      await flush(el, 6);
+    }
+
+    it("on the bill", async () => {
+      const { api, el, comp } = await giveDifferent(tooBig, "d-eur");
+
+      expect(comp, "the comp window").not.toBeNull();
+      expect(comp!.target).toMatchObject({ lineId: null, total: "120.00" });
+      expect(sheet(el), "the sheet waits behind the comp window").toBeNull();
+      await save(el, comp!);
+
+      expect(api.applyAdjustment).toHaveBeenCalledExactlyOnceWith(
+        "wo-4",
+        expect.objectContaining({ lineId: null, replacesDiscountId: "d-eur" }),
+        expect.anything(),
+      );
+      expect(sheet(el)).toBeNull();
+    });
+
+    it("on a dish", async () => {
+      const { api, el, comp } = await giveDifferent(onDish, "d-dish");
+
+      expect(comp!.target).toMatchObject({ lineId: "line-2", name: chuleton.name });
+      await save(el, comp!);
+
+      expect(api.applyAdjustment).toHaveBeenCalledExactlyOnceWith(
+        "wo-4",
+        expect.objectContaining({ lineId: "line-2", replacesDiscountId: "d-dish" }),
+        expect.anything(),
+      );
+    });
+
+    it("on a set menu", async () => {
+      const { api, el, comp } = await giveDifferent(menuGone, "d-50");
+
+      expect(comp!.target).toMatchObject({ lineId: "line-1", name: "Paella" });
+      await save(el, comp!);
+
+      expect(api.applyAdjustment).toHaveBeenCalledExactlyOnceWith(
+        "wo-4",
+        expect.objectContaining({ lineId: "line-1", replacesDiscountId: "d-50" }),
+        expect.anything(),
+      );
+    });
+  });
+});

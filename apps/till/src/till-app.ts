@@ -35,17 +35,20 @@ import {
 import type { BillUnsent, Tender } from "./api/payments-api.js";
 import type { BillEditExpected, BillEditState } from "./api/order-types.js";
 import { billHasUnsent, billUnsentText } from "./state/bill-unsent.js";
-import type { CounterError, ExcessCause } from "./state/counter-error.js";
+import type { CounterError } from "./state/counter-error.js";
 import {
+  billWriteError,
   counterError,
   discardError,
   draftRefusalError,
   HAND_OVER_REFUSALS,
   isGroupGone,
+  isPartyOutOfDate,
   lineWriteError,
   lostNothing,
   overLimitOf,
   profileZoneRefusal,
+  refusedBillIn,
   settleRefusalOf,
   tableWarningError,
   tableWriteError,
@@ -152,6 +155,7 @@ import {
   sumDecimals,
   toScale,
   type Dining,
+  type PendingDiscountView,
 } from "@waitron/shared";
 import {
   clockReadingOf,
@@ -179,6 +183,30 @@ import {
 } from "./state/department-transfer-monitor.js";
 import { LocaleChangeController } from "./state/locale-controller.js";
 import { MakeNowController, watchMakeNow } from "./state/make-now-controller.js";
+import {
+  BillDiscountsController,
+  NO_LONGER_APPLIES,
+  type DiscountRemoval,
+} from "./state/bill-discounts-controller.js";
+import {
+  billDiscountsViews,
+  NO_DISCOUNTS,
+  type RemoveDiscountDetail,
+} from "./widgets/bill-discount-row.js";
+import { discountsCheck } from "./widgets/discounts-check-dialog.js";
+import { checkWording, type CheckWording } from "./state/discount-check-words.js";
+import {
+  cancelBelowPaidView,
+  listedDiscountsOf,
+  paidOn,
+  type ListedDiscount,
+} from "./state/cancel-below-paid.js";
+import {
+  MEAL_END_REFUSALS,
+  confirmsTicket,
+  isPermanentSaleRefusal,
+  refusedBeforeLookup,
+} from "./state/meal-end-refusals.js";
 import { TillApi, isNetworkFailure, type SessionPerson } from "./api/client.js";
 import type { KitchenNoteSnapshot } from "./api/order-types.js";
 import { MAIN_SILENT_MS, NO_BOX_ANSWERING, type ServerRouter } from "./api/server-router.js";
@@ -827,70 +855,6 @@ const dishesKey = (view: PartyAllergyRead) => JSON.stringify(view.dishes);
 type OpenedDraft = { sync: DraftSync | undefined; read: boolean } | undefined;
 
 /**
- * Sale refusals a retry can never clear: the same basket meets the same refusal. `settlingErrorOf`,
- * `#onConfirmPayment` and `#collectCard` show `sale.refused`, because money may already have been
- * taken; `#onPlaceOrder` and `seatingError` take no tender and show `place.refused`; `mealEndError`
- * shows `meal_end.cannot_file`, except for `sale.number_reused`, a clash saving the sale here rather
- * than anything the tax agency refused, or `meal_end.unconfirmed` while the bill is uncertain.
- */
-const PERMANENT_SALE_REFUSALS = new Set([
-  "fiscal.record_invalid",
-  "fiscal.foreign_recipient_unsupported",
-  "sale.number_reused",
-]);
-
-/** Print the bill's refusals, and seating's, shown in their code's own words, beside the table
- * refusals (`tableWriteError`). */
-const MEAL_END_REFUSALS: ReadonlySet<string> = new Set([
-  "meal_end.already_issued",
-  "meal_end.no_printer",
-  "meal_end.delivery_unavailable",
-  "bill.unsent_dishes",
-  "bill.nothing_outstanding",
-  "bill.overpaid",
-  "device.forbidden_action",
-  "service_zone.not_allowed",
-  "handover.stepping_down",
-  "draft.out_of_date",
-  "product.unavailable",
-  "invoice.recipient_invalid",
-  "fiscal.taxpayer_domicile_missing",
-  "printer.not_found",
-  "session.required",
-  "till.origin_refused",
-  "submission.id_reused",
-]);
-
-/** The server can refuse these before it looks for an earlier send under the same submission id, so
- * they say nothing of what that send did: gates in front of the route, then the route's own checks
- * ahead of the command. `venue.time_zone_not_ready` and `storage.disk_full` can also come from inside
- * the command; uncertainty is the safe reading of them. */
-const MEAL_END_REFUSED_BEFORE_LOOKUP: ReadonlySet<string> = new Set([
-  "handover.stepping_down",
-  "till.origin_refused",
-  "storage.disk_full",
-  "venue.time_zone_not_ready",
-  "session.required",
-  "session.not_open",
-  "session.person_not_signed_in",
-  "device.unauthorized",
-  "device.forbidden_action",
-  "device_profile.not_admitted",
-  "authorization.not_permitted",
-  "service_zone.not_allowed",
-]);
-
-function refusedBeforeLookup(error: unknown): boolean {
-  const { code, action } = (error ?? {}) as { code?: unknown; action?: unknown };
-  return (
-    typeof code === "string" &&
-    MEAL_END_REFUSED_BEFORE_LOOKUP.has(code) &&
-    // Paper is checked inside the command, once it has found no earlier send and no ticket.
-    !(code === "device.forbidden_action" && action === "receipt")
-  );
-}
-
-/**
  * A refused Print the bill as said, the party and not-served refusals aside. Nobody approves Print
  * the bill, so a refused permission is the signed-in person's own.
  *
@@ -937,32 +901,8 @@ function mealEndError(error: unknown, uncertain: boolean): CounterError {
     : "meal_end.refused";
 }
 
-/** The server's word that it issued `billId`'s ticket: an empty answer, or one about anything else,
- * is no such word. */
-function confirmsTicket(answer: unknown, billId: string): boolean {
-  const { workingOrderId, invoiceNumber } = (answer ?? {}) as {
-    workingOrderId?: unknown;
-    invoiceNumber?: unknown;
-  };
-  return workingOrderId === billId && typeof invoiceNumber === "string" && invoiceNumber !== "";
-}
-
 function selectedBills(selection: SplitSelection): string[] {
   return [...selection.wholeBillIds, ...selection.loose.map((source) => source.billId)];
-}
-
-function refusedBillIn(error: unknown): { billId?: string } {
-  const billId = (error as { workingOrderId?: unknown }).workingOrderId;
-  return typeof billId === "string" ? { billId } : {};
-}
-
-/** A table refusal as said: one that would leave the bill owing less than it has received names
- * by how much, with the offer to give that back first. */
-function billWriteError(error: unknown, cause: ExcessCause = "move"): CounterError {
-  const refused = error as { code?: unknown; excess?: unknown } | undefined;
-  return refused?.code === "bill.received_exceeds_total" && typeof refused.excess === "string"
-    ? { excess: refused.excess, ...(cause === "move" ? {} : { cause }) }
-    : tableWriteError(error);
 }
 
 /** After an earlier send of the same sale or refund that got no answer, a refusal given before any
@@ -1016,10 +956,6 @@ function guestField(count: number | null): string {
 function heldOrderLoadRefusal(error: unknown): CounterError {
   if (isOrderGone(error)) return "held.stale";
   return profileZoneRefusal(error) ?? "held.open_failed";
-}
-
-function isPartyOutOfDate(error: unknown): boolean {
-  return (error as { code?: string } | undefined)?.code === "party.out_of_date";
 }
 
 /** A refused seating of a Counter order, which can issue its invoice and so be refused as one. */
@@ -1121,6 +1057,8 @@ interface CancellingItem {
   reasons?: AdjustmentReason[];
   reasonsLoading?: boolean;
   refusalField?: "quantity" | "reason" | "note" | null;
+  /** The discounts a refusal for leaving the bill below what was paid listed. */
+  belowPaid?: ListedDiscount[] | null;
   approval?: {
     choice: CancelItemChoice;
     authorizers: StaffMember[];
@@ -1191,6 +1129,7 @@ interface Adjusting {
   preview: AdjustmentPreview | null;
   refusal: string | null;
   busy: boolean;
+  replacesDiscountId?: string;
 }
 
 interface PresentedPaying {
@@ -1444,11 +1383,6 @@ function profileRefusalOf(
 function reprintErrorKey(error: unknown): CounterError {
   const code = (error as { code?: string } | undefined)?.code;
   return code === "storage.disk_full" || code === "receipt.no_printer" ? { code } : "reprint.error";
-}
-
-function isPermanentSaleRefusal(error: unknown): boolean {
-  const code = (error as { code?: string } | undefined)?.code;
-  return code !== undefined && PERMANENT_SALE_REFUSALS.has(code);
 }
 
 /** What a refused payment says once `saleRefusalOf` and any check of the site's own have passed it by. */
@@ -2519,6 +2453,50 @@ export class TillApp extends LitElement {
   @state() private deviceName?: string;
   @state() private deviceId?: string;
   readonly #makeNow = new MakeNowController(this);
+  readonly #billDiscounts = new BillDiscountsController(this, {
+    removal: (counter) => (counter ? this.#counterRemoval() : this.#tableRemoval()),
+    send: (write, signal, live) => this.#resend(write, signal, live),
+    noteParty: (party) => this.#noteBillParty(party),
+    removed: (words) => this.#sayDone(words),
+    refused: (error) => (this.errorKey = error),
+    held: (counter) => this.#discountsOn(counter ? this.#store.id : this.activeTabId, counter),
+    lines: (counter) => (counter ? (this.counterLines?.lines ?? []) : this.tabLines),
+    openComp: (detail) => void this.#onAdjust(new CustomEvent("adjust", { detail })),
+    canReplace: (counter) =>
+      !counter ||
+      adjustableListing(this.#store, this.#basketStoredLines(), this.#counterOrderInFlight()) !==
+        null,
+  });
+  readonly #counterDiscounts = billDiscountsViews();
+
+  /** The pending discounts on `billId` as last read: the counter's order, or one of the party's bills. */
+  #discountsOn(billId: string | undefined, counter: boolean): readonly PendingDiscountView[] {
+    if (counter)
+      return billId === undefined ? NO_DISCOUNTS : this.#billDiscounts.counterFor(billId);
+    return (
+      this.partyBills.find((bill) => bill.workingOrderId === billId)?.discounts ?? NO_DISCOUNTS
+    );
+  }
+
+  #counterRemoval(): DiscountRemoval {
+    const { id, revision } = this.#store;
+    const session = this.#operatorSession;
+    const current = () => !this.#hasLeftCounterOrder(id, session);
+    const reread = () => this.#reloadCounterOrder(id, session);
+    const expectedEdit = this.#counterExpectedEdit(id);
+    return { api: this.api, orderId: id, revision, expectedEdit, current, reread };
+  }
+
+  #tableRemoval(): DiscountRemoval | null {
+    const orderId = this.activeTabId;
+    const bill = this.orderParty === null ? null : this.#billComposition([orderId ?? ""]);
+    if (orderId === undefined || (this.orderParty !== null && bill === null)) return null;
+    const [session, visit] = [this.#operatorSession, this.#orderVisit];
+    const current = () => session === this.#operatorSession && !this.#hasLeftOrder(orderId, visit);
+    const reread = () => this.#rereadAmounts(orderId, visit).then(() => this.#refreshBillDraft());
+    const expectedEdit = bill?.expectedEdits[0] ?? null;
+    return { api: this.api, orderId, revision: this.tabRevision, expectedEdit, current, reread };
+  }
 
   async #refreshMakeNow(): Promise<void> {
     const device = this.deviceId;
@@ -4338,6 +4316,7 @@ export class TillApp extends LitElement {
             (DRAFT_REFUSALS.has(refusal.refused) ||
               UNSELLABLE_LINE_REFUSALS.has(refusal.refused) ||
               refusal.refused === "station.no_replacement" ||
+              refusal.refused === NO_LONGER_APPLIES ||
               refusal.refused === "menu_period.ended" ||
               refusal.refused === "service_zone.closed" ||
               isLateSendManagerRefusal(error) ||
@@ -8067,6 +8046,7 @@ export class TillApp extends LitElement {
       order.revision,
     );
     this.#store.holdBoxTotal(order.total);
+    this.#billDiscounts.noteCounter(order);
     this.#counterSetMenuBill =
       order.setMenus === undefined
         ? undefined
@@ -9420,6 +9400,7 @@ export class TillApp extends LitElement {
       order.dining,
     );
     this.#store.holdBoxTotal(order.total);
+    this.#billDiscounts.noteCounter(order);
     this.#counterBillEdit = {
       id: order.id,
       visit: this.#store.loadGeneration,
@@ -11222,9 +11203,12 @@ export class TillApp extends LitElement {
         .busy=${open.busy || open.approval !== undefined}
         .refusal=${open.refusal}
         .refusalField=${open.refusalField ?? null}
+        .belowPaid=${this.#cancelBelowPaid(open)}
+        .counter=${open.counter !== undefined}
         @cancel-item-choice=${(event: CustomEvent<CancelItemChoice>) => void this.#onCancelItemChoice(event)}
         @cancel-item-reasons=${(event: Event) => void this.#loadCancelReasons(event)}
         @cancel-item-close=${() => this.#closeCancelItem()}
+        @remove-discount=${(event: CustomEvent<RemoveDiscountDetail>) => void this.#removeBelowPaid(event)}
       ></till-cancel-item-dialog>
       ${
         open.approval === undefined
@@ -11245,6 +11229,45 @@ export class TillApp extends LitElement {
               }}
             ></till-supervisor-override-dialog>`
       }`;
+  }
+
+  /** After a Remove the cancellation is read again, so its next press sends the bill's and table's
+   * revisions as read then, after the person's fresh choice. */
+  async #removeBelowPaid(event: CustomEvent<RemoveDiscountDetail>): Promise<void> {
+    event.stopPropagation();
+    const open = this.cancellingItem;
+    if (open === null) return;
+    const refused = (refusal: string) => {
+      if (this.#itemCancellationShown(open))
+        this.cancellingItem = { ...this.cancellingItem!, refusal, refusalField: null };
+    };
+    if (!(await this.#billDiscounts.remove(event.detail, refused))) return;
+    if (!this.#itemCancellationShown(open)) return;
+    this.cancellingItem = { ...this.cancellingItem!, refusal: "" };
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    const lineIds = open.lineIds === undefined ? {} : { lineIds: open.lineIds };
+    const consent = await open.api
+      .getCancellation(open.partyId ?? { billId: open.billId }, open.lineId, {
+        signal: limit.signal,
+        ...lineIds,
+      })
+      .catch(() => null)
+      .finally(() => limit.done());
+    if (consent?.billId === open.billId && this.#itemCancellationShown(open))
+      this.cancellingItem = { ...this.cancellingItem!, consent, refusal: "" };
+  }
+
+  #cancelBelowPaid(open: CancellingItem) {
+    if (open.belowPaid == null) return null;
+    const bill = this.partyBills.find((one) => one.workingOrderId === open.billId);
+    const balance = this.billBalance?.workingOrderId === open.billId ? this.billBalance : undefined;
+    const held = this.#discountsOn(open.billId, open.counter !== undefined);
+    return cancelBelowPaidView(
+      open.belowPaid,
+      held,
+      paidOn(bill ?? balance),
+      this.#billDiscounts.removing,
+    );
   }
 
   #slipPrinterAvailable(): boolean {
@@ -11997,6 +12020,17 @@ export class TillApp extends LitElement {
   async #onDeferredRefused(id: number, error: unknown, send: DeferredSend): Promise<void> {
     const { code, words, said } = deferredRefusal(error);
     const open = this.#deferredNow(id);
+    const checking =
+      open !== null &&
+      this.#billDiscounts.ask(error, {
+        counter: open.from === "counter",
+        close: () => (this.deferredClosing = null),
+        reread: () =>
+          open.from === "counter"
+            ? this.#rereadCounterDeferred(open, send)
+            : this.#loadPartyBills(),
+      });
+    if (checking) return void (await checking);
     if (open?.from === "counter") {
       // The Counter's bill is not read back into the window: it closes, the screen says why, and
       // the basket is read again ({@link #rereadCounterDeferred}).
@@ -13291,12 +13325,11 @@ export class TillApp extends LitElement {
         this.requestUpdate();
       },
       onSaveFailed: (error) => {
-        void this.#recoverSettlingEdit(
-          billId,
-          error,
-          "table",
-          () => sync === this.#draftSync && this.activeTabId === billId,
-        );
+        const current = () => sync === this.#draftSync && this.activeTabId === billId;
+        void this.#recoverSettlingEdit(billId, error, "table", current).then((asking) => {
+          const code = (error as { code?: unknown } | null)?.code;
+          if (!asking && current() && code === NO_LONGER_APPLIES) this.errorKey = { code };
+        });
       },
       onReplaced: () => {
         if (sync !== this.#draftSync) return;
@@ -13626,7 +13659,7 @@ export class TillApp extends LitElement {
       session === this.#operatorSession &&
       sync === this.#draftSync
     )
-      this.errorKey = saved === "failed" ? "table.draft_save_failed" : draftRefusalError(saved);
+      this.errorKey = saved === "failed" ? "table.draft_save_failed" : this.#draftRefusal(saved);
     return saved === "saved";
   }
 
@@ -13649,7 +13682,9 @@ export class TillApp extends LitElement {
   }
 
   #onDraftRefused(sync: DraftSync, refusal: DraftRefused): void {
-    if (sync !== this.#draftSync || refusal.refused === "session.required") return;
+    const saidElsewhere =
+      refusal.refused === "session.required" || refusal.refused === NO_LONGER_APPLIES;
+    if (sync !== this.#draftSync || saidElsewhere) return;
     if (this.#billLeft(sync, refusal)) {
       void this.#followLeftBill(sync, refusal);
       return;
@@ -13658,6 +13693,12 @@ export class TillApp extends LitElement {
     const zoneId = this.#tableZoneId;
     if (refusal.refused === "product.not_sold_separately" && zoneId !== undefined)
       void this.#reloadTableOffers(zoneId);
+  }
+
+  /** A refusal the Check the discount sheet asks about is said there alone. */
+  #draftRefusal(refusal: DraftRefused): CounterError | undefined {
+    const asked = refusal.refused === NO_LONGER_APPLIES && this.#billDiscounts.asking;
+    return asked ? this.errorKey : draftRefusalError(refusal);
   }
 
   #billLeft(sync: DraftSync, { refused }: DraftRefused): boolean {
@@ -14375,8 +14416,7 @@ export class TillApp extends LitElement {
     if (this.orderParty !== null) await this.#loadPartyBills();
     if (!live() || store.lineCount > 0 || draft === undefined) return;
     if (followUp === "find-tab" || this.activeTableId !== tableId) return;
-    this.submittedNotice = submittedText(draft.tally);
-    this.renderRoot.querySelector<WtToast>("wt-toast[data-submitted-toast]")?.show();
+    this.#sayDone(submittedText(draft.tally));
     // Leaving re-read the floor, where the table's still-to-pay figure comes from; staying reads
     // it here.
     if (!this.handheldMode) {
@@ -14598,7 +14638,7 @@ export class TillApp extends LitElement {
           return;
         if (saved !== "failed" && BILL_LEFT_REFUSALS.has(saved.refused)) return;
         if (saved === "failed" && this.#leftBillDrafts.get(sync) === true) return;
-        this.errorKey = saved === "failed" ? "table.error" : draftRefusalError(saved);
+        this.errorKey = saved === "failed" ? "table.error" : this.#draftRefusal(saved);
         return;
       }
       const positions = sent.map((line) => sync.store.lines.indexOf(line));
@@ -14657,6 +14697,9 @@ export class TillApp extends LitElement {
       if (asked !== undefined) return { lateSend: asked, ...kept };
       const approval = lateSendApprovalAsked(error, lateSend);
       if (approval !== undefined) return { approval, ...kept };
+      const reread = () => this.#rereadAmounts(sync.billId, this.#orderVisit);
+      const checking = this.#billDiscounts.ask(error, { counter: false, reread });
+      if (checking) return void (await checking);
       if (isVersionRefusal(error)) {
         const outcome = await this.#refreshRound(sync.store);
         if (!live()) return;
@@ -15002,8 +15045,9 @@ export class TillApp extends LitElement {
           this.#showTicket(sync.billId, true, { surface: "table", cashChange: null });
         }
         if (!outcome.reloaded) this.errorKey = "table.draft_read_failed";
-      } else if (outcome === "unsaved") this.errorKey ??= "table.draft_save_failed";
-      else this.errorKey = outcome === "failed" ? "table.error" : draftRefusalError(outcome);
+      } else if (outcome === "unsaved") {
+        if (!this.#billDiscounts.asking) this.errorKey ??= "table.draft_save_failed";
+      } else this.errorKey = outcome === "failed" ? "table.error" : draftRefusalError(outcome);
       await this.#loadTabLines();
     } finally {
       delete sync.store.busyAction;
@@ -16113,6 +16157,16 @@ export class TillApp extends LitElement {
       code === "tab.free_item_with_dish"
         ? codeMessage(code, undefined, { reason })
         : codeMessage(code);
+    const checking = this.#billDiscounts.ask(error, {
+      counter: open.counter !== undefined,
+      wording: checkWording("cancel"),
+      close: () => this.#closeCancelItem(),
+      reread: () =>
+        open.counter === undefined
+          ? this.#rereadAmounts(open.billId, open.visit)
+          : this.#reloadCounterOrder(open.billId, open.session),
+    });
+    if (checking) return void (await checking);
     if (
       code === "tab.cancel_context_changed" ||
       (code === "tab.free_item_with_dish" && reason === "not_listed")
@@ -16199,11 +16253,13 @@ export class TillApp extends LitElement {
       }
     } else {
       const field = refusalField(code, "cancel", open.unitPrecision === 0);
+      const belowPaid = listedDiscountsOf(error);
       const refused: CancellingItem = {
         ...open,
         busy: false,
         approval: undefined,
-        refusal: said,
+        refusal: belowPaid === null ? said : "",
+        belowPaid,
         refusalField: field === "quantity" || field === "reason" || field === "note" ? field : null,
         reasons:
           code === "adjustment.note_required"
@@ -16278,7 +16334,8 @@ export class TillApp extends LitElement {
   }
 
   async #onAdjust(event: Event): Promise<void> {
-    const { kind, target, counter } = (event as CustomEvent<AdjustDetail>).detail;
+    const { kind, target, counter, replacesDiscountId } = (event as CustomEvent<AdjustDetail>)
+      .detail;
     const surface = counter === true ? "counter" : "table";
     const orderId = surface === "counter" ? this.#store.id : this.activeTabId;
     if (
@@ -16344,6 +16401,7 @@ export class TillApp extends LitElement {
       preview: null,
       refusal: null,
       busy: false,
+      ...(replacesDiscountId === undefined ? {} : { replacesDiscountId }),
     };
   }
 
@@ -16488,6 +16546,9 @@ export class TillApp extends LitElement {
       ...this.#adjustAsk(open, open.choice!),
       submissionId: crypto.randomUUID(),
       ...(approver === undefined ? {} : { approver }),
+      ...(open.replacesDiscountId === undefined
+        ? {}
+        : { replacesDiscountId: open.replacesDiscountId }),
     };
     this.adjusting = { ...open, refusal: null, busy: true };
     const session = this.#operatorSession;
@@ -16504,6 +16565,8 @@ export class TillApp extends LitElement {
       );
       if (!live()) return;
       this.#noteBillParty(answer.party);
+      if (open.replacesDiscountId !== undefined)
+        this.#billDiscounts.replaced(open.replacesDiscountId);
       if (this.#adjustingNow(open.id) !== null) {
         this.shadowRoot!.querySelector<TillAdjustmentDialog>(
           "till-adjustment-dialog",
@@ -16564,6 +16627,13 @@ export class TillApp extends LitElement {
         this.errorKey = read === "read" ? "adjust.unconfirmed" : "adjust.unconfirmed_unread";
       return;
     }
+    const checking = this.#billDiscounts.ask(error, {
+      counter: open.surface === "counter",
+      wording: checkWording(open.kind === "cancel" ? "cancel" : "give"),
+      close: () => this.#closeAdjust(),
+      reread: () => this.#rereadAdjusted(open),
+    });
+    if (checking) return void (await checking);
     const refusal = code ?? "server.internal";
     const kind = open.kind === "comp" && open.choice?.action !== "comp" ? "discount" : open.kind;
     const onField = refusalField(refusal, kind, open.target.unitTotal !== null) !== null;
@@ -16636,12 +16706,26 @@ export class TillApp extends LitElement {
     this.#closeApprovers();
   }
 
+  /** A write that can issue the bill it paid off: a refusal because one of its discounts no
+   * longer applies asks Check the discount; a bill settled meanwhile shows its ticket. */
   async #recoverSettlingEdit(
     billId: string,
     error: unknown,
     surface: "counter" | "table",
     current: () => boolean,
+    wording?: CheckWording,
   ): Promise<boolean> {
+    const checking =
+      current() &&
+      this.#billDiscounts.ask(error, {
+        counter: surface === "counter",
+        wording,
+        reread: () =>
+          surface === "counter"
+            ? this.#reloadCounterOrder(billId, this.#operatorSession)
+            : this.#rereadAmounts(billId, this.#orderVisit),
+      });
+    if (checking) return checking;
     const code = (error as { code?: string } | undefined)?.code;
     if (
       !isNetworkFailure(error) &&
@@ -16746,6 +16830,7 @@ export class TillApp extends LitElement {
         outcome.error,
         "table",
         () => identity() && !left(),
+        checkWording("change"),
       ))
     )
       return;
@@ -17658,7 +17743,11 @@ export class TillApp extends LitElement {
 
   #sayMoved(table: string, overpaid?: string): void {
     const keepsTips = this.tipsEnabled && this.permissions.includes("payment.take");
-    this.submittedNotice = movedToTableNotice(table, overpaid, keepsTips);
+    this.#sayDone(movedToTableNotice(table, overpaid, keepsTips));
+  }
+
+  #sayDone(words: string): void {
+    this.submittedNotice = words;
     this.renderRoot.querySelector<WtToast>("wt-toast[data-submitted-toast]")?.show();
   }
 
@@ -18634,14 +18723,7 @@ export class TillApp extends LitElement {
         ? undefined
         : {
             kind: "dishes" as const,
-            run: () => {
-              void this.#loadLinesAndBills().then(async ([, read]) => {
-                const balanced = await read.balance;
-                if (!current()) return;
-                if (read.bills !== null && balanced) reviewMove();
-                else this.errorKey = "table.reread_failed";
-              });
-            },
+            run: () => this.#resumeMove(asked, reviewMove),
           };
     return this.#showBillEditConflicts(
       rows,
@@ -18649,6 +18731,18 @@ export class TillApp extends LitElement {
       (row, live) => this.#takeOverConflict(asked, row, live),
       resume,
     );
+  }
+
+  /** Move dishes again as it was pressed, over the bill read again. */
+  #resumeMove(asked: BillComposition, review: () => void): void {
+    const current = () => this.#finishCurrent(asked) && this.#orderScreenShown();
+    if (!current()) return;
+    void this.#loadLinesAndBills().then(async ([, read]) => {
+      const balanced = await read.balance;
+      if (!current()) return;
+      if (read.bills !== null && balanced) review();
+      else this.errorKey = "table.reread_failed";
+    });
   }
 
   #showBillEditConflicts(
@@ -19038,6 +19132,13 @@ export class TillApp extends LitElement {
       }
     } catch (error) {
       if (!this.#billCompositionCurrent(asked)) return;
+      const checking = this.#billDiscounts.ask(error, {
+        counter: false,
+        wording: checkWording("move"),
+        reread: () => this.#loadLinesAndBills(),
+        closed: () => review && this.#resumeMove(asked, review),
+      });
+      if (checking) return void (await checking);
       if (this.#offerBillEditConflicts(error, asked, relocation ?? undefined, review)) return;
       if ((error as { code?: string } | undefined)?.code === "bill.merge_invoice_choice_required") {
         // A refusal without a choice can identify an emptied bill the till could not infer from frozen set menus.
@@ -19460,8 +19561,7 @@ export class TillApp extends LitElement {
         await this.#onTableClosed(asked.partyId, asked.visit, asked.sent);
         if (!this.isConnected || this.api !== asked.api || this.#operatorSession !== asked.session)
           return;
-        this.submittedNotice = t("station.notice.moved_to_counter");
-        this.renderRoot.querySelector<WtToast>("wt-toast[data-submitted-toast]")?.show();
+        this.#sayDone(t("station.notice.moved_to_counter"));
         void this.#refreshAfterWrite("waiting", "refresh.waiting_after_move");
         return;
       }
@@ -20011,7 +20111,9 @@ export class TillApp extends LitElement {
       return;
     }
     this.#closeDepartureApprovers();
-    this.departing = { ...now, refusal, busy: false };
+    const close = () => this.#closeDeparting();
+    if (!this.#billDiscounts.ask(error, { counter: false, close }))
+      this.departing = { ...now, refusal, busy: false };
     if (!this.#hasLeftParty(open.partyId, sent)) {
       await this.#loadPartyBills();
       if (this.#billCompositionCurrent(open.composition)) await this.#refreshBillDraft();
@@ -20361,7 +20463,8 @@ export class TillApp extends LitElement {
       sayError(tableWriteError(error));
       return;
     }
-    sayError(said);
+    if (said === "meal_end.unconfirmed" || !this.#billDiscounts.ask(error, { counter: false }))
+      sayError(said);
     const { bills } = await this.#rereadBillsAfterPrint();
     this.#onTicketFoundAfterRefusal(asked, bills);
     if (this.#billCompositionCurrent(asked)) await this.#refreshBillDraft();
@@ -21194,6 +21297,7 @@ export class TillApp extends LitElement {
     this.reprintAsking = null;
     this.receiptLanguageAsking = null;
     this.#closeAdjust();
+    this.#billDiscounts.reset();
     this.#closeBillPaying();
     this.deferredClosing = null;
     this.#closePresented();
@@ -22342,7 +22446,17 @@ export class TillApp extends LitElement {
       () => current(this.#billPayingNow(open.id)),
     );
     const now = this.#billPayingNow(open.id);
-    if (current(now)) this.billPaying = { ...now, quote };
+    if (current(now) && !(await this.#checkDiscounts(now, quote.refusal)))
+      this.billPaying = { ...now, quote };
+  }
+
+  /** A refusal because discounts on the bill no longer apply closes Pay for their question. */
+  #checkDiscounts(open: BillPaying, refusal: unknown): Promise<true> | false {
+    return this.#billDiscounts.ask(refusal, {
+      counter: open.surface === "counter",
+      close: () => this.#closeBillPaying(),
+      reread: () => this.#rereadPayingOrder(open),
+    });
   }
 
   async #onBillPayPreview(asked: PayRequest, quote?: TablePayQuote): Promise<void> {
@@ -22776,6 +22890,7 @@ export class TillApp extends LitElement {
     if (now === null) return;
     const retained = stage === "take" ? this.#unansweredPayments.get(now.billId) : undefined;
     const unconfirmed = retained?.unconfirmed === true;
+    if (!unconfirmed && (await this.#checkDiscounts(now, error))) return;
     const refusal =
       (unconfirmed ? retained.pendingRefusal : undefined) ?? refusalOf(error, stage === "take");
     if (
@@ -23687,6 +23802,7 @@ export class TillApp extends LitElement {
         .stationMoveLines=${this.capabilities.includes("take-orders") ? this.counterLines : null}
         .makeAtStations=${this.stations}
         .orderInFlight=${this.#counterOrderInFlight()}
+        .discounts=${this.#counterDiscounts(this.#billDiscounts.counterFor(this.#store.id), this.counterLines?.lines, this.#billDiscounts.removing, true)}
       ></till-counter-screen>`;
     }
     if (tab === "floor") {
@@ -23787,6 +23903,7 @@ export class TillApp extends LitElement {
       .orderId=${this.activeTabId}
       .billEdits=${this.#tableBillEdits()}
       .billEdit=${this.#draftReady ? (this.#draftSync?.expectedEdit ?? null) : null}
+      .discountRemoving=${this.#billDiscounts.removing}
       .routingRevision=${this.#draftRoutingRevision(draft)}
       .draftStore=${draft}
       .otherDrafts=${this.#otherDrafts(draft)}
@@ -24023,6 +24140,7 @@ export class TillApp extends LitElement {
           .orderId=${this.activeTabId}
           .billEdits=${this.#tableBillEdits()}
           .billEdit=${this.#draftReady ? (this.#draftSync?.expectedEdit ?? null) : null}
+          .discountRemoving=${this.#billDiscounts.removing}
           .routingRevision=${this.#draftRoutingRevision(draft)}
           .draftStore=${draft}
           .otherDrafts=${this.#otherDrafts(draft)}
@@ -24840,6 +24958,7 @@ export class TillApp extends LitElement {
             : nothing
         }
         ${this.#renderCancelItem()} ${this.#renderFinishTable()} ${this.#renderAdjusting()}
+        ${discountsCheck(this.adjusting === null ? this.#billDiscounts.check : null)}
         ${this.#renderBillPaying()} ${this.#renderDeferredClosing()}
         ${this.#renderPresentedPaying()} ${this.#renderDeparting()} ${this.#renderGiveBack()}
         ${this.#renderCancelCrediting()}
