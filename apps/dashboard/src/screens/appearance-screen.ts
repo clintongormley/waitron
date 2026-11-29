@@ -63,6 +63,7 @@ export class AppearanceScreen extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) canEdit = false;
   @property({ attribute: false }) legalName = "";
+  @property({ attribute: false }) canOpen = (_screen: string): boolean => false;
   @state() private list?: ThemeList;
   @state() private readError = "";
   @state() private editingId: string | null = null;
@@ -170,6 +171,7 @@ export class AppearanceScreen extends LitElement {
                 .list=${this.list}
                 .canEdit=${this.canEdit}
                 .legalName=${this.legalName}
+                .canOpen=${this.canOpen}
                 @themes-changed=${(event: CustomEvent<ThemesChanged>) => this.#changed(event.detail)}
                 @look-editing=${(event: CustomEvent<{ id: string | null }>) => {
                   this.editingId = event.detail.id;

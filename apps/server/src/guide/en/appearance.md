@@ -24,15 +24,15 @@ choices it is made of:
 - **Text size**: how big the theme makes every screen's text: "100% (standard)", or a larger
   step such as "115%".
 - **Colours set by hand**: any of the theme's colours that were given a value of their own rather
-  than worked out from the brand colour, or **None**. The editor's **Advanced** section sets them,
+  than worked out from the brand colour. The editor's **Advanced** section sets them,
   as "Set colours and text by hand" below describes.
 - **Text set by hand**: the text settings given a value of their own, such as **Small text**, or
-  **None**. "Set text by hand" below describes them.
+  **Small text**. "Set text by hand" below describes them.
 
-The note at the bottom of the card explains that one look covers the dashboard and every till.
-Each theme has a light version and a dark version, and each screen shows one of them, as its own
-**Theme** setting says: Light, Dark or Follow device. The **Themes** card under it lists the
-venue's themes.
+Each set-by-hand row appears when you have given at least one setting a value of its own.
+**Shows on** lists the dashboard, tills, handhelds and station screens, and where the logo
+prints. Each screen chooses **Light**, **Dark** or **Device**. To change the style of a customer
+menu, open it on **Menus**, go to **Customer menu** and choose **Style**.
 
 Anyone whose role is **Supervisor** or above can open this page and read both cards. Only a
 **Manager** or an **Admin** can change the look.
@@ -47,10 +47,9 @@ While Waitron's theme is in use, Edit opens on Waitron's choices. Waitron's own 
 changes, so when you save, Save asks for a name and stores your choices as a new theme. That is
 how a venue makes its first theme.
 
-A line at the top of the editor says what saving does. Editing the theme in use, it reads "Theme
-in use:" with the theme's name, and "Saving changes every screen." Editing any other theme, it
-reads "Not in use. Saving changes no screen until you use it.", and the card's heading names the
-theme, or reads **Add theme**.
+The top of the editor tells you whether the theme is in use. Save that theme to change the
+screens and the logo on the next receipt where the department uses the theme's logo.
+To apply another theme after saving, choose **Use on every screen** from its row in **Themes**.
 
 The editor opens with the theme's **Logo** first, as "Add your logo" below describes, then the
 theme's four choices:
@@ -189,6 +188,7 @@ Paper takes the main logo, never the version for dark screens.
 
 Saving a new logo, removing it, or putting another theme in use changes what the next receipt or
 invoice prints, a reprint of an earlier sale included. A theme that is not in use prints nothing.
+If a receipt was already queued, reprint it to get a copy with the new logo.
 
 A department's **Receipts** tab preview shows the theme's logo while no receipt logo is chosen on
 the tab, unless the department's saved receipt settings cannot be read: then it shows no logo.
@@ -322,6 +322,7 @@ with it.
 
 A text size drawn smaller than 12 px counts as hard to read in the same way, and **Fix all** and
 **Fix and save** take its fix too: see [Set text by hand](appearance.md#text-by-hand).
+Check the shade or text size named in **Hard to read** before choosing **Fix and save**.
 
 ## Save a theme {#save}
 
@@ -338,12 +339,12 @@ and closes the editor. **Back** leaves you in the editor with nothing saved, ask
 changed anything in the dialog. The rules for a name are under "Name a theme" below.
 
 When something is still hard to read, Save first opens the **Hard to read** dialog, with one line
-for each colour or text size that is. It offers three choices:
+for each affected colour or text size.
 
 - **Back** returns you to the editor with nothing saved.
 - **Save anyway** saves the theme as you chose it.
-- **Fix and save** takes every fix, then saves. The dialog offers it only when fixing everything
-  would leave no warning at all.
+- **Fix and save** applies the shades and sizes it names, then saves. It appears when the fixes
+  clear every warning.
 
 Where Save asks for a name, **Save anyway** and **Fix and save** open the name dialog rather than
 saving at once. While its switch is on, the name dialog lists the colours and text sizes that are
@@ -351,7 +352,7 @@ still hard to read, so you see them before the theme goes on every screen.
 
 When the theme you saved is the one in use, the dashboard you are using changes to the new look at
 once. Other dashboards open at the same time follow on their own, and a signed-in till or a
-station screen follows within 15 seconds.
+station screen usually follows within 15 seconds. A signed-in handheld follows on the same schedule.
 Saving a theme that is not in use changes no screen until you put it in use.
 
 If you saved anyway, the Themes card's row for that theme shows a tag such as "2 hard to read", and
@@ -374,10 +375,10 @@ the page colour of the light version and of the dark version. When the card is n
 phone or beside the side menu on a small screen, it leaves the colours out, and on a phone the
 status tags sit after the theme's name instead of in a column of their own. The status tags say
 which theme is **In use** and how many of a theme's colours and text sizes are hard to read, such as "2 hard to
-read". Waitron's theme carries the tag **built in**.
+read". Waitron's theme carries the tag **Built in**.
 
-A **Manager** or an **Admin** sees **Add theme** on the card, which opens the editor on Waitron's
-choices for a theme that is not yet stored, and a menu on each row:
+A **Manager** or an **Admin** can choose **Add theme** above the table to start with Waitron's
+choices. Open a row's actions menu to work with a theme already in the list.
 
 - **Edit** opens that theme in the Look card's editor. A theme that is not in use opens with the
   line "Not in use. Saving changes no screen until you use it."
@@ -406,14 +407,11 @@ renaming a theme changes no screen's look.
 
 ## Put a theme in use {#switch}
 
-**Use on every screen** asks first, with a question such as "Use Terrace on every screen?" When
-the theme has colours or text sizes that are hard to read, the question lists them under "Hard to read:".
-**Use it** puts the theme in use, and **Back** changes nothing.
-
-Once a theme is in use, the dashboard you are using changes to it at once and other dashboards
-open at the same time follow on their own. Signed-in tills follow as they do when you save the
-theme in use, as "Save a theme" above describes. Waitron never refuses a theme for being hard to
-read: the list is there so that you choose knowing it.
+Choose **Use on every screen** and check what will change before you choose **Use it**. Your
+dashboard changes at once, other screens follow and eligible receipts and invoices take the
+theme's logo. Check the **Hard to read** list if it appears. Choose **Back** to leave the
+current theme in use. To return to Waitron's look during service, choose **Use on every screen**
+on Waitron's row.
 
 ## Delete a theme {#delete}
 

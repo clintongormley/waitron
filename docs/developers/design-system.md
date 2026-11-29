@@ -5212,8 +5212,11 @@ slice 5), built with `settingsCard` and `settingsRows`, and below it Themes
   screens / dark screens}" with a chip and either its Main buttons colour set by hand followed by
   ", set by hand" or the shade of its taken fix — A841 slice 6, D14; a kind of screen cannot hold
   both), Background, Corners, Text size ("100% (standard)", or the step, such as "115%") and
-  Colours set by hand and Text set by hand. Below them comes one warning line for each warning the server
-  sends with the theme, then the note about each screen's own Theme setting.
+  Colours set by hand and Text set by hand when those rows have values. Below the warnings, **Shows
+  on** lists the dashboard, tills and handhelds, station screens and the printed logo. The card
+  names the screen's own Light, Dark or Device setting and the customer menu's separate style.
+  The Menus link follows Menus page access. The guide link opens the Look section in the current
+  dashboard language.
 - **Edit opens the editor in place**, in the same card. It is offered to a person holding
   `venue.configure`, whichever theme is in use.
 - **The editor has three ways in, and its heading and top line follow the latest read** (A841
@@ -5221,7 +5224,8 @@ slice 5), built with `settingsCard` and `settingsRows`, and below it Themes
   headed "Look" while it is in use and "Edit theme: {name}" otherwise; Waitron's theme while it is
   in use (the Look card's Edit), opening on Waitron's choices and headed "Look"; and a new theme
   (the Themes card's Add theme), opening on Waitron's choices and headed "Add theme". The line
-  above the choices reads "Theme in use: {name}. Saving changes every screen." or "Not in use.
+  above the choices says that saving the theme in use changes the screens and the next receipt's
+  logo where the department uses the theme's logo. Otherwise it reads "Not in use.
   Saving changes no screen until you use it." For Waitron's theme and a new theme, Save opens the
   name dialog (switch on for Waitron's theme in use, off for a new one), since Waitron's theme is
   never stored into. Save stays quiet and disabled until the draft changes in all three.
@@ -5333,13 +5337,14 @@ slice 5), built with `settingsCard` and `settingsRows`, and below it Themes
   (`apps/dashboard/src/widgets/hard-to-read-dialog.ts`) before any name dialog (D7): one line per warning, then Back, Save
   anyway and, only when fixing all would leave no warning, Fix and save. With Fix and save offered
   it is the main button and Save anyway is `secondary`; without it, Save anyway is the main button.
+  Each warning for a value that Fix and save changes names the resulting shade or text size.
 - **A theme saved with warnings keeps them**: while it is the theme in use, the Look card shows one
   warning line each, in the same warning colour and icon; its row on the Themes card shows the
   "{count} hard to read" tag whether or not it is in use.
 
 The Themes card lists Waitron's theme first, then the venue's own, in a `wt-data-table`:
 
-- **Its columns are Name, Colours and Status, then Actions.** Name carries a "built in" tag on
+- **Its columns are Name, Colours and Status, then Actions.** Name carries a "Built in" tag on
   Waitron's row, painted `--wt-color-surface-lifted`, so it shows as a pill on the white card of
   the light scheme. Colours shows three chips (the brand colour, the light and the dark page
   colour), painted as data in each chip's `style`. Status carries "In use" and "{count} hard to
@@ -5353,8 +5358,9 @@ The Themes card lists Waitron's theme first, then the venue's own, in a `wt-data
 - **The Actions column and Add theme are for `venue.configure` only**; a person without it sees
   the list alone. The row menu offers Use on every screen (not on the row in use), Edit and Rename
   (not on Waitron's row), Make a copy, and Delete in the danger colour (not on Waitron's row, and
-  not on the row of the theme open in the editor). Add theme sits in the card's action slot as
-  `secondary`.
+  not on the row of the theme open in the editor). The menu opens toward the inside of the card
+  with `align="end"`. Add theme is a `secondary` button in the table's `toolbar-end` slot beside
+  the column chooser when the card is wide enough for both.
 - **The name dialog** (`apps/dashboard/src/widgets/theme-name-dialog.ts`) serves the first save,
   Save as new theme…, Make a copy and Rename. It takes a draft scope; Make a copy and Save as new
   theme… open already savable (`saveActionState`'s `savableAtOpen`), while Rename and the first save
@@ -5363,8 +5369,9 @@ The Themes card lists Waitron's theme first, then the venue's own, in a `wt-data
   dialog lists them under "Hard to read:". A name refusal (`theme.name_taken`, or `theme.invalid`
   naming the name field) shows under the field; any other refusal shows at the bottom.
 - **The switch dialog** (`apps/dashboard/src/widgets/theme-switch-dialog.ts`) asks "Use {name} on
-  every screen?", lists the theme's warnings when it has any, and never refuses a theme for them;
-  Back and Use it, with a refusal shown at the bottom.
+  every screen?" Its first list covers the dashboard, tills, handhelds, stations and the printed
+  logo. Any readability warnings appear in a separate list above Back and Use it. A refusal
+  appears at the bottom.
 - **The delete dialog is `wt-delete-dialog`, its impact built from the card's live list**
   (`themeDeleteImpact`, `apps/dashboard/src/widgets/theme-delete.ts:7`) rather than read from the
   server: deleting the theme in use lists one change, that Waitron's theme goes on every screen.

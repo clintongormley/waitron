@@ -76,11 +76,12 @@ const LIGHT_OWN = theme("t-own", "Own buttons", {
 });
 const inUse = (view: ThemeView): ThemeList => ({ themes: [view], inUse: view.id });
 
-async function mount(list: ThemeList, canEdit = true): Promise<Card> {
+async function mount(list: ThemeList, canEdit = true, menus = false): Promise<Card> {
   const { el } = await mountWidget<Card>("dashboard-look-card", {
     api: {} as DashboardApi,
     list,
     canEdit,
+    canOpen: (screen: string) => menus && screen === "menus",
   });
   return el;
 }
@@ -101,8 +102,6 @@ describe("the read-only Look card", () => {
     expect(row(el, "brand")).toBe("Waitron's");
     expect(row(el, "background")).toBe("Neutral");
     expect(row(el, "corners")).toBe("Standard");
-    expect(row(el, "hand")).toBe("None");
-    expect(text(q(el, "[data-test=look-note]"))).toBe(t("appearance.note"));
     expect(text(q(el, "[data-test=edit]"))).toBe(t("action.edit"));
     expect(q(el, "[data-test=saved-warning]")).toBeNull();
     cleanupWidgets();
@@ -111,7 +110,7 @@ describe("the read-only Look card", () => {
     expect(q(reader, "[data-test=edit]")).toBeNull();
   });
 
-  it("labels the rows in order: theme, logo, brand, background, corners, text size, colours and text set by hand", async () => {
+  it("lists the Look values in order and hides both unset hand-set rows", async () => {
     setLocale("en-GB");
     const el = await mount(inUse(lucia));
     const labels = [...el.shadowRoot!.querySelectorAll("dt")].map((dt) => text(dt));
@@ -122,23 +121,56 @@ describe("the read-only Look card", () => {
       "Background",
       "Corners",
       "Text size",
-      "Colours set by hand",
-      "Text set by hand",
     ]);
+  });
+
+  it.each([false, true])(
+    "describes where the look shows and offers a Menus link with access (%s)",
+    async (menus) => {
+      setLocale("en-GB");
+      const el = await mount(inUse(lucia), true, menus);
+      const shows = q(el, "[data-test=look-shows-on]")!;
+      expect(text(shows?.querySelector("h3"))).toBe("Shows on");
+      expect([...shows.querySelectorAll("li")].map(text)).toEqual([
+        "The dashboard",
+        "Tills and handhelds",
+        "Station screens",
+        "Receipts and invoices: the logo",
+      ]);
+      expect(text(shows)).toContain("Each screen chooses Light, Dark or Device itself.");
+      expect(text(shows.querySelector("[data-test=look-customer-menus]"))).toBe(
+        "Customer menus have their own style." +
+          (menus ? " Open a menu on Menus, go to Customer menu and choose Style." : ""),
+      );
+      expect(shows.querySelector("a[href='/menus']")?.textContent).toBe(
+        menus ? "Menus" : undefined,
+      );
+    },
+  );
+
+  it.each([
+    ["en-GB", "/help/en/appearance#look"],
+    ["es-ES", "/help/es/appearance#look"],
+  ] as const)("links to the Look guide in %s", async (locale, href) => {
+    setLocale(locale);
+    const el = await mount(inUse(lucia));
+    expect(q(el, `a[href="${href}"]`)?.textContent?.trim()).toBe(t("help.guide_link"));
   });
 
   it("the saved card names the text set by hand", async () => {
     setLocale("en-GB");
-    expect(row(await mount(inUse(lucia)), "text")).toBe("None");
+    expect(q(await mount(inUse(lucia)), "[data-test=saved-text]")).toBeNull();
     cleanupWidgets();
     const set = theme("t-serif", "Serif", {
       ...LUCIA,
       text: { size: { sm: 10 }, family: "serif" },
     });
-    expect(row(await mount(inUse(set)), "text")).toBe("Typeface, Small text");
+    const textOnly = await mount(inUse(set));
+    expect(row(textOnly, "text")).toBe("Typeface, Small text");
+    expect(q(textOnly, "[data-test=saved-hand]")).toBeNull();
     cleanupWidgets();
     setLocale("es-ES");
-    expect(row(await mount(inUse(lucia)), "text")).toBe(es["appearance.none"]);
+    expect(q(await mount(inUse(lucia)), "[data-test=saved-text]")).toBeNull();
     cleanupWidgets();
     expect(row(await mount(inUse(set)), "text")).toBe(
       `${es["appearance.text.family"]}, ${es["appearance.text.size.sm"]}`,
@@ -263,18 +295,20 @@ describe("the read-only Look card", () => {
     expect(row(el, "brand")).toBe("Waitron's");
     expect(row(el, "background")).toBe("Neutral");
     expect(row(el, "corners")).toBe("Standard");
-    expect(row(el, "hand")).toBe("None");
+    expect(q(el, "[data-test=saved-hand]")).toBeNull();
   });
 
   it("names colours set by hand, light before dark, each in the theme colours' order", async () => {
     setLocale("en-GB");
-    expect(row(await mount(inUse(lucia)), "hand")).toBe("None");
+    expect(q(await mount(inUse(lucia)), "[data-test=saved-hand]")).toBeNull();
     cleanupWidgets();
     const hand = theme("t-hand", "By hand", {
       ...WAITRON_CHOICES,
       handSet: { dark: { bg: "#101010" }, light: { text: "#6a6a6a", bg: "#f8f1e1" } },
     });
-    expect(row(await mount(inUse(hand)), "hand")).toBe("Page (light), Text (light), Page (dark)");
+    const coloursOnly = await mount(inUse(hand));
+    expect(row(coloursOnly, "hand")).toBe("Page (light), Text (light), Page (dark)");
+    expect(q(coloursOnly, "[data-test=saved-text]")).toBeNull();
     cleanupWidgets();
     setLocale("es-ES");
     const item = (name: string, mode: string) =>
@@ -525,7 +559,7 @@ describe("editing the Look card in place", () => {
     expect(q(el, "section.settings-card")!.hasAttribute("data-editing")).toBe(true);
     expect(q(el, "[data-test=edit]")).toBeNull();
     expect(text(q(el, "[data-test=editing-line]"))).toBe(
-      "Theme in use: Bar Lucy. Saving changes every screen.",
+      "Theme in use: Bar Lucy. Saving changes every screen and updates the logo on the next receipt unless the department uses its own.",
     );
     expect(button(el, "save").variant).toBe("secondary");
     expect(button(el, "save").disabled).toBe(true);
@@ -1130,7 +1164,7 @@ describe("another dashboard changes the themes while this one edits", () => {
     expect(q(el, "section.settings-card")!.hasAttribute("data-editing")).toBe(true);
     await newList(el, { themes: [lucia, OTHER], inUse: "t-lucia" });
     expect(text(q(el, "[data-test=editing-line]"))).toBe(
-      "Theme in use: Bar Lucy. Saving changes every screen.",
+      "Theme in use: Bar Lucy. Saving changes every screen and updates the logo on the next receipt unless the department uses its own.",
     );
   });
 
@@ -1327,7 +1361,9 @@ describe("saving a draft that is hard to read", () => {
   it("Save with a warning asks once, before any request", async () => {
     setLocale("en-GB");
     const { el, saveTheme } = await lemonSave();
-    expect(dialogLines(el)).toEqual(["Brand colour: buttons are hard to see on light screens."]);
+    expect(dialogLines(el)).toEqual([
+      "Brand colour: buttons are hard to see on light screens. Fix and save uses #9d8a15 there.",
+    ]);
     expect(dialogButton(el, "fix-and-save")).not.toBeNull();
     expect(saveTheme).not.toHaveBeenCalled();
   });
@@ -1412,7 +1448,7 @@ describe("saving a draft that is hard to read", () => {
     await userEvent.click(button(opened.el, "save"));
     await expect.poll(() => dialogOf(opened.el).open).toBe(true);
     expect(dialogLines(opened.el)).toEqual([
-      "Sunken areas (light): Text hard to read on it.",
+      "Sunken areas (light): Text hard to read on it. Fix and save uses #cacaca there.",
       "Text (light): no shade can be read while Sunken areas is set by hand to #555555.",
     ]);
     expect(dialogButton(opened.el, "fix-and-save")!.variant).toBe("primary");
@@ -1434,6 +1470,7 @@ describe("saving a draft that is hard to read", () => {
     await userEvent.click(button(el, "save"));
     await expect.poll(() => dialogOf(el).open).toBe(true);
     expect(dialogButton(el, "fix-and-save")).toBeNull();
+    expect(dialogLines(el).join(" ")).not.toContain("Fix and save");
     expect(dialogButton(el, "save-anyway")!.variant).toBe("primary");
   });
 
@@ -1518,7 +1555,7 @@ describe("text sizes that are hard to read", () => {
   it("Save opens Hard to read for a text warning alone", async () => {
     setLocale("en-GB");
     const { el, saveTheme } = await smallSave();
-    expect(dialogLines(el)).toEqual(LINES);
+    expect(dialogLines(el)).toEqual(LINES.map((line) => `${line} Fix and save uses 12 px there.`));
     expect(dialogButton(el, "fix-and-save")).not.toBeNull();
     const closed = dialogClosed(dialogOf(el));
     await userEvent.click(dialogButton(el, "back")!);

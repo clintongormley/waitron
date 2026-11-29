@@ -22,6 +22,10 @@ export class ThemeSwitchDialog extends LitElement {
         display: grid;
         gap: var(--wt-space-2);
       }
+      .service-note {
+        margin-block-start: var(--wt-space-3);
+        color: var(--wt-color-text-muted);
+      }
     `,
   ];
   @property({ type: Boolean }) open = false;
@@ -84,7 +88,13 @@ export class ThemeSwitchDialog extends LitElement {
         this.#closed();
       }}
     >
-      <p>${t("appearance.switch_body")}</p>
+      <p>${t("appearance.switch_effects")}</p>
+      <ul>
+        <li>${t("appearance.switch_dashboard")}</li>
+        <li>${t("appearance.switch_devices")}</li>
+        <li>${t("appearance.switch_logo")}</li>
+      </ul>
+      <p class="service-note">${t("appearance.switch_service")}</p>
       ${
         this.lines.length === 0
           ? nothing

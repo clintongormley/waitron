@@ -93,7 +93,7 @@ describe("dashboard-themes-card", () => {
       ["theme-row-t-xmas", "Christmas"],
       ["theme-row-t-summer", "Summer terrace"],
     ]);
-    expect(text(row(el, "waitron")!.querySelector("[data-test=tag-built-in]"))).toBe("built in");
+    expect(text(row(el, "waitron")!.querySelector("[data-test=tag-built-in]"))).toBe("Built in");
     expect(row(el, "t-lucia")!.querySelector("[data-test=tag-built-in]")).toBeNull();
     expect(text(row(el, "t-lucia")!.querySelector("[data-test=tag-in-use]"))).toBe("In use");
     expect(table(el).shadowRoot!.querySelectorAll("[data-test=tag-in-use]")).toHaveLength(1);
@@ -202,6 +202,9 @@ describe("dashboard-themes-card", () => {
     const button = el.shadowRoot!.querySelector("[data-test=new-theme]")!;
     expect(text(button)).toBe("Add theme");
     expect(button.getAttribute("variant")).toBe("secondary");
+    const toolbar = inTable(el, ".columns-trigger")!.closest(".table-toolbar")!;
+    const tools = toolbar.querySelector<HTMLSlotElement>('slot[name="toolbar-end"]');
+    expect(tools?.assignedElements() ?? []).toContain(button);
     const columns = table(el).columns;
     expect(columns.map((column) => column.key)).toEqual(["name", "colours", "status", "actions"]);
     expect(columns.map((column) => column.label)).toEqual(["Name", "Colours", "Status", "Actions"]);

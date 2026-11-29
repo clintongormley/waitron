@@ -287,7 +287,10 @@ export class ThemesCard extends LitElement {
 
   #menu(row: Row): TemplateResult {
     const view = row.view;
-    return html`<wt-row-actions label=${`${t("appearance.theme_actions")}: ${row.name}`}>
+    return html`<wt-row-actions
+      align="end"
+      label=${`${t("appearance.theme_actions")}: ${row.name}`}
+    >
       ${row.inUse ? nothing : this.#item(row, "use", t("appearance.use_everywhere"), (menu) => this.#askSwitch(row, menu))}
       ${
         view === null
@@ -476,14 +479,7 @@ export class ThemesCard extends LitElement {
       id: "themes-card",
       heading: t("appearance.themes"),
       editing: false,
-      action: this.canEdit
-        ? html`<wt-button
-            data-test="new-theme"
-            variant="secondary"
-            @click=${() => this.#edit({ kind: "new" })}
-            >${t("appearance.add_theme")}</wt-button
-          >`
-        : nothing,
+      action: nothing,
       body: html`<wt-data-table
         wrap-to-fit
         aria-label=${t("appearance.themes_table")}
@@ -501,7 +497,19 @@ export class ThemesCard extends LitElement {
         .rows=${rowsOf(this.list)}
         .columns=${this.#columns()}
         .rowKey=${(row: Row) => row.key}
-      ></wt-data-table>`,
+      >
+        ${
+          this.canEdit
+            ? html`<wt-button
+                slot="toolbar-end"
+                data-test="new-theme"
+                variant="secondary"
+                @click=${() => this.#edit({ kind: "new" })}
+                >${t("appearance.add_theme")}</wt-button
+              >`
+            : nothing
+        }
+      </wt-data-table>`,
     })}${this.canEdit ? this.#dialogs(this.list) : nothing}`;
   }
 }

@@ -42,7 +42,9 @@ const back = (dialog: WtDialog) => dialog.querySelector<WtButton>("[data-test=sw
 const paragraphs = (dialog: WtDialog) =>
   [...dialog.querySelectorAll("p")].map((p) => p.textContent?.trim());
 const items = (dialog: WtDialog) =>
-  [...dialog.querySelectorAll("li")].map((li) => li.textContent?.trim());
+  [...dialog.querySelectorAll("ul")].map((list) =>
+    [...list.querySelectorAll("li")].map((li) => li.textContent?.trim()),
+  );
 
 const brandDark = () =>
   saveDialogLine(
@@ -55,9 +57,16 @@ describe("the switch dialog", () => {
     const { dialog } = await mount();
     expect(dialog.heading).toBe("Use Christmas on every screen?");
     expect(paragraphs(dialog)).toEqual([
-      "Every dashboard changes now, and every signed-in till within 15 seconds.",
+      "It changes:",
+      "Staff see the change mid-service. You can put Waitron back in use at any time.",
     ]);
-    expect(items(dialog)).toEqual([]);
+    expect(items(dialog)).toEqual([
+      [
+        "the dashboard, now",
+        "tills and handhelds that are signed in, plus station screens, usually within 15 seconds",
+        "the logo on the next receipt or invoice, reprints included, if the department has no logo of its own",
+      ],
+    ]);
     expect(back(dialog).textContent?.trim()).toBe("Back");
     expect(back(dialog).slot).toBe("cancel");
     expect(use(dialog).textContent?.trim()).toBe("Use it");
@@ -71,10 +80,12 @@ describe("the switch dialog", () => {
     const { dialog } = await mount({ name: "Summer terrace", lines: [line] });
     expect(dialog.heading).toBe("Use Summer terrace on every screen?");
     expect(paragraphs(dialog)).toEqual([
-      "Every dashboard changes now, and every signed-in till within 15 seconds.",
+      "It changes:",
+      "Staff see the change mid-service. You can put Waitron back in use at any time.",
       "Hard to read:",
     ]);
-    expect(items(dialog)).toEqual(["Brand colour: buttons are hard to see on dark screens."]);
+    expect(items(dialog)).toHaveLength(2);
+    expect(items(dialog)[1]).toEqual(["Brand colour: buttons are hard to see on dark screens."]);
     expect(dialog.textContent).not.toContain("changes size");
   });
 
@@ -156,7 +167,8 @@ describe("the switch dialog", () => {
     const { dialog } = await mount({ lines: ["Line"] });
     expect(dialog.heading).toBe(es["appearance.switch_heading"].replace("{name}", "Christmas"));
     expect(paragraphs(dialog)).toEqual([
-      es["appearance.switch_body"],
+      "Cambia:",
+      "El personal ve el cambio durante el servicio. Puedes volver a poner en uso el tema de Waitron en cualquier momento.",
       es["appearance.switch_hard_to_read"],
     ]);
     expect(back(dialog).textContent?.trim()).toBe(es["action.back"]);

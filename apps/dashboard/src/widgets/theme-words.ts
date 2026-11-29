@@ -19,7 +19,7 @@ import {
   groupAgainst,
   isTextWarning,
 } from "@waitron/ui-core/theme";
-import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
+import { WAITRON_DEFAULTS, deriveTheme } from "@waitron/ui-core/theme/waitron";
 import { currentContentLanguages } from "@waitron/ui";
 import { catalogues, type StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -318,6 +318,26 @@ export function saveDialogLine(warning: ThemeWarning, choices: ThemeChoices): st
   }
   if (warning.blockedBy.length === 0) return fill("appearance.dialog_no_shade", { name, mode });
   return fill("appearance.dialog_blocked", { name, mode, blockers: blockerText(warning, choices) });
+}
+
+export function saveFixValue(
+  warning: ThemeWarning,
+  before: ThemeChoices,
+  fixed: ThemeChoices,
+): string | undefined {
+  if (isTextWarning(warning)) {
+    const key = warning.field.split(".")[2] as TextSizeKey;
+    return `${drawnTextSize(fixed, key, WAITRON_DEFAULTS)} px`;
+  }
+  const mode = warning.mode;
+  if (warning.field === "brandColor") {
+    return fixed.brandFix[mode] === before.brandFix[mode]
+      ? undefined
+      : deriveTheme(fixed)[mode]["--wt-color-primary"];
+  }
+  const key = handSetColour(warning);
+  const value = fixed.handSet[mode][key];
+  return value === before.handSet[mode][key] ? undefined : value;
 }
 
 export function savedWarningLine(warning: ThemeWarning, choices: ThemeChoices): string {
