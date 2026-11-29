@@ -1792,6 +1792,7 @@ export class TillBillPayDialog extends LitElement {
           own.size > 0 ||
           this.askingSecondCard ||
           !this.#canAsk() ||
+          this.invoiceReread !== null ||
           this.#heldForEquipment(this.method)
         }
         @click=${() => void this.#continue()}
@@ -2391,6 +2392,7 @@ export class TillBillPayDialog extends LitElement {
           this.busy ||
           unanswered ||
           stepErrors.size > 0 ||
+          this.invoiceReread !== null ||
           this.#heldForEquipment(onReader ? "card" : "cash")
         }
         @click=${() => void this.#take(asked, preview, cash)}
