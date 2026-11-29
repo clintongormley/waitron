@@ -87,8 +87,7 @@ it("previews kitchen fallback and saves the staged new main language once", asyn
   find(el, "[data-test=add-language]").click();
   await el.updateComplete;
   await change(el, "language", "de");
-  const offered = () => find(el, "[data-test=language-effects]").textContent?.replace(/\s+/g, " ");
-  expect(offered()).toContain(
+  expect(find(el, "[data-test=language-effects]").textContent?.replace(/\s+/g, " ")).toContain(
     "Customers can choose German on the online menu. Names without a German translation show in Spanish until translated.",
   );
   await change(el, "defaultLanguage", "de");
