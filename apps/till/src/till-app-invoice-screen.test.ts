@@ -27,6 +27,7 @@ import {
 } from "../test/invoice-screen.js";
 import { cleanupWidgets, mountWidget, startCounterBasket } from "./widgets/test-helpers.js";
 import { setLocale, t } from "./i18n/t.js";
+import { codeMessage } from "./i18n/codes.js";
 import type { TillApp } from "./till-app.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillProduct } from "./api/menu-api.js";
@@ -155,6 +156,29 @@ describe("the till opens the full invoice as a full screen", () => {
 
     expect(screen.shadowRoot!.querySelector("[name=printer]")).toBeNull();
     expect(invoiceMessage(screen)).toBe(t("invoice.delivery_printer_changed"));
+  });
+
+  it("names a refused document country above the foot when Tax number was chosen while the save was sent", async () => {
+    let refuse!: (error: unknown) => void;
+    const { el, order } = await openTableWith({
+      setOrderInvoiceChoice: vi.fn(
+        () =>
+          new Promise((_, reject) => {
+            refuse = reject;
+          }),
+      ),
+    });
+    const screen = await openFrom(el, order, "button");
+    await fill(screen, { ...SPANISH_CUSTOMER, identifierType: "passport" });
+    await fill(screen, { identifierCountryCode: "FR" });
+    await useFullInvoice(el, screen);
+    await fill(screen, { identifierType: "tax-number" });
+
+    refuse({ code: "invoice.recipient_invalid", field: "identifierCountryCode" });
+    await flush(el);
+
+    expect(screen.shadowRoot!.querySelector("[name=identifierCountryCode]")).toBeNull();
+    expect(invoiceMessage(screen)).toBe(codeMessage("invoice.recipient_invalid"));
   });
 
   it("clears a refused email address when staff switch to Print it", async () => {
