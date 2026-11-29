@@ -8,6 +8,7 @@ import {
   invoiceCorrections,
   invoiceDeliveries,
   outgoingMail,
+  printAgents,
   printers,
   printJobs,
   refunds,
@@ -24,7 +25,14 @@ import { departments } from "@waitron/venue-service";
 import type { Hono } from "hono";
 import { invoiceDeliveryAlertSource } from "./alert-sources.js";
 import { refundProvidersOf } from "./bill-refunds.js";
-import { reserveInvoiceDelivery } from "./invoice-delivery.js";
+import {
+  abandonInvoiceEmail,
+  claimInvoiceDelivery,
+  reportInvoiceDelivery,
+  reserveInvoiceDelivery,
+  settleInvoiceEmail,
+  startInvoiceEmail,
+} from "./invoice-delivery.js";
 import { invoiceMail } from "./invoice-mail.js";
 import { createPageTestPages } from "./page-test-pages.js";
 import { deletePrinter } from "./printer-delete.js";
@@ -2877,6 +2885,67 @@ describe("Find a bill emails a corrective full invoice and emails it again", () 
     expect(copy.status, JSON.stringify(copy.json)).toBe(200);
     expect(copy.json).toMatchObject({ designation: "duplicate" });
     expect(await mailUntilEnded((copy.json as { id: string }).id, "failed")).toBe("failed");
+    const read = await send(
+      mailApp,
+      adminCookie,
+      "GET",
+      `/api/invoice-corrections/${correctionId}`,
+    );
+    expect(read.status, JSON.stringify(read.json)).toBe(200);
+    expect((read.json as { corrective: { delivery: unknown } }).corrective.delivery).toMatchObject({
+      medium: "email",
+      designation: "original",
+      status: "sent",
+      invoiceRecipientEmail: "original@example.com",
+    });
+  });
+
+  it("answers, on the correction, that the original was emailed once the email's late success arrives after a newer office print of the original failed", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const answer = await give(
+      saleId,
+      await pressBody(saleId, {
+        correctiveDelivery: { medium: "email", recipient: "original@example.com" },
+      }),
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const r1 = await filedR1(answer);
+    const correctionId = (answer.json as { parts: { correctionId?: string }[] }).parts.find(
+      (part) => part.correctionId !== undefined,
+    )!.correctionId!;
+    const [email] = await venue.db
+      .select()
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.id, await onlyDeliveryOf(r1)));
+    await inTx(venue, async (tx) => {
+      await startInvoiceEmail(tx, email!.id);
+      await abandonInvoiceEmail(tx, email!.id, new Date());
+    });
+    await useOwnA4();
+    const office = await findABill(r1, "/deliveries", {
+      medium: "print",
+      printerId: officeId,
+      requestKey: randomUUID(),
+    });
+    expect(office.status, JSON.stringify(office.json)).toBe(200);
+    expect(office.json).toMatchObject({ medium: "a4", designation: "original" });
+    await inTx(venue, async (tx) => {
+      const [agent] = await tx
+        .insert(printAgents)
+        .values({ name: "Office agent", tokenHash: "scrypt$fixture" })
+        .returning({ id: printAgents.id });
+      const claim = await claimInvoiceDelivery(tx, (office.json as { id: string }).id, agent!.id);
+      await reportInvoiceDelivery(tx, claim!, {
+        status: "failed",
+        failureCode: "transport_failed",
+      });
+      await settleInvoiceEmail(tx, email!, 1, { status: "sent" }, new Date());
+    });
+    const history = await send(mailApp, adminCookie, "GET", `/api/transactions/${r1}/deliveries`);
+    expect((history.json as { history: unknown[] }).history).toEqual([
+      expect.objectContaining({ medium: "a4", designation: "original", status: "failed" }),
+      expect.objectContaining({ medium: "email", designation: "original", status: "sent" }),
+    ]);
     const read = await send(
       mailApp,
       adminCookie,
