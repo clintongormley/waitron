@@ -170,6 +170,41 @@ function orderCount(v: CounterVenue): number {
   return v.venue.db.all<{ n: number }>(sql`select count(*) as n from working_orders`)[0]!.n;
 }
 
+/** Closes the Counter from 23:30 each night; the clock reads 23:00 until `closeNow` is called. */
+async function closingCounter(): Promise<{ v: CounterVenue; closeNow: () => void }> {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-05T23:00:00+02:00") });
+  const v = await counterVenue();
+  await inTx(v.venue, async (tx) => {
+    await seedBusinessDay(tx, { dayCutover: "06:00" });
+    const [zone] = await tx.select().from(floorZones).where(eq(floorZones.id, v.counter.zoneId));
+    const [period] = await tx
+      .select()
+      .from(menuPeriods)
+      .where(and(eq(menuPeriods.departmentId, zone!.departmentId), eq(menuPeriods.name, "Always")));
+    await replaceMenuWeek(
+      tx,
+      zone!.departmentId,
+      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        weekday,
+        slots: [{ periodId: period!.id, startsAt: "06:00", endsAt: "06:00" }],
+      })),
+      new Date(),
+      1,
+    );
+    await replaceZoneClosedWeek(
+      tx,
+      v.counter.zoneId,
+      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        weekday,
+        ranges: [{ startsAt: "23:30", endsAt: "06:00" }],
+      })),
+      1,
+      new Date(),
+    );
+  });
+  return { v, closeNow: () => vi.setSystemTime(new Date("2026-10-05T23:45:00+02:00")) };
+}
+
 describe("a custom item parked on the Counter", () => {
   it("a supervisor adds a custom line", async () => {
     const v = await counterVenue();
@@ -283,6 +318,49 @@ describe("a custom item parked on the Counter", () => {
     ]);
     expect(one).toBeGreaterThan(0);
     expect(two).toBe(one);
+  });
+
+  it("a custom line beside a menu dish reads the area, the receipt languages and the classification no more often than the dish alone", async () => {
+    const v = await counterVenue();
+    await inTx(v.venue, (tx) => customItemProduct(tx, null));
+    const dish = { menuItemId: v.tarta, quantity: "1" };
+    const reads = (basket: unknown[]) =>
+      inTx(v.venue, async (tx: Transaction) => {
+        const session = (
+          tx as unknown as { session: { prepareQuery: (query: { sql: string }) => unknown } }
+        ).session;
+        const prepared = vi.spyOn(session, "prepareQuery");
+        try {
+          await priceOrderLines(
+            tx,
+            v.venue.cfg,
+            randomUUID(),
+            basket as Parameters<typeof priceOrderLines>[3],
+            v.counter.zoneId,
+            undefined,
+            "refuse",
+            "added",
+            undefined,
+            undefined,
+            routingOnce(tx, new Date()),
+            undefined,
+            { dining: "eat_in", confirmation: { confirm: () => Promise.resolve(null) } },
+          );
+          const texts = prepared.mock.calls.map(([query]) => query.sql);
+          return {
+            area: texts.filter((text) => text.includes('"floor_zones"."paid_when"')).length,
+            settings: texts.filter((text) => text.includes('from "settings"')).length,
+            categories: texts.filter((text) => text.includes('from "categories"')).length,
+          };
+        } finally {
+          prepared.mockRestore();
+        }
+      });
+    const alone = await reads([dish]);
+    expect(alone.area).toBeGreaterThan(0);
+    expect(alone.settings).toBeGreaterThan(0);
+    expect(alone.categories).toBe(1);
+    expect(await reads([dish, custom()])).toEqual(alone);
   });
 
   it("a takeaway custom line lands on its rate's product", async () => {
@@ -409,69 +487,73 @@ describe("a custom item parked on the Counter", () => {
     },
   );
 
-  it("a basket of custom lines alone is refused while the Counter is closed", async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-05T23:00:00+02:00") });
-    const v = await counterVenue();
-    await inTx(v.venue, async (tx) => {
-      await seedBusinessDay(tx, { dayCutover: "06:00" });
-      const [zone] = await tx.select().from(floorZones).where(eq(floorZones.id, v.counter.zoneId));
-      const [period] = await tx
-        .select()
-        .from(menuPeriods)
-        .where(
-          and(eq(menuPeriods.departmentId, zone!.departmentId), eq(menuPeriods.name, "Always")),
-        );
-      await replaceMenuWeek(
-        tx,
-        zone!.departmentId,
-        [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
-          weekday,
-          slots: [{ periodId: period!.id, startsAt: "06:00", endsAt: "06:00" }],
-        })),
-        new Date(),
-        1,
-      );
-      await replaceZoneClosedWeek(
-        tx,
-        v.counter.zoneId,
-        [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
-          weekday,
-          ranges: [{ startsAt: "23:30", endsAt: "06:00" }],
-        })),
-        1,
-        new Date(),
-      );
-    });
-    vi.setSystemTime(new Date("2026-10-05T23:45:00+02:00"));
-    const parkWith = async (closedZoneId?: string) => {
-      const id = randomUUID();
-      const answer = await send(v.venue.app, v.venue.cookie, "POST", "/api/working-orders", {
-        id,
-        dining: "eat_in",
-        zoneId: v.counter.zoneId,
-        lines: [custom()],
-        ...(closedZoneId === undefined ? {} : { closedZoneId }),
-      });
-      return { id, answer };
-    };
-    for (const closedZoneId of [undefined, v.venue.zoneId]) {
-      const { id, answer } = await parkWith(closedZoneId);
-      expect(answer.status, JSON.stringify(answer.json)).toBe(409);
-      expect(answer.json.code).toBe("service_zone.closed");
-      expect(await v.venue.db.select().from(workingOrders).where(eq(workingOrders.id, id))).toEqual(
-        [],
-      );
-    }
-    expect(await activities(v)).toEqual([]);
-    const confirmed = await parkWith(v.counter.zoneId);
-    expect(confirmed.answer.status, JSON.stringify(confirmed.answer.json)).toBe(200);
-    expect(
-      await v.venue.db
+  it("a basket of custom lines alone is refused while the Counter is closed, as a menu dish is", async () => {
+    const { v, closeNow } = await closingCounter();
+    closeNow();
+    const confirmations = () =>
+      v.venue.db
         .select()
         .from(activityLog)
-        .where(eq(activityLog.kind, "zone.closed_action_confirmed")),
-    ).toHaveLength(1);
+        .where(eq(activityLog.kind, "zone.closed_action_confirmed"));
+    const answers = async (lines: unknown[]) => {
+      const seen: unknown[] = [];
+      for (const closedZoneId of [undefined, v.venue.zoneId, v.counter.zoneId]) {
+        const id = randomUUID();
+        const before = (await confirmations()).length;
+        const answer = await send(v.venue.app, v.venue.cookie, "POST", "/api/working-orders", {
+          id,
+          dining: "eat_in",
+          zoneId: v.counter.zoneId,
+          lines,
+          ...(closedZoneId === undefined ? {} : { closedZoneId }),
+        });
+        const stored = await v.venue.db
+          .select()
+          .from(workingOrders)
+          .where(eq(workingOrders.id, id));
+        seen.push([
+          answer.status,
+          answer.json.code ?? null,
+          stored.length,
+          (await confirmations()).length - before,
+        ]);
+      }
+      return seen;
+    };
+    const expected = [
+      [409, "service_zone.closed", 0, 0],
+      [409, "service_zone.closed", 0, 0],
+      [200, null, 1, 1],
+    ];
+    expect(await answers([custom()])).toEqual(expected);
     expect(await activities(v)).toHaveLength(1);
+    expect(await answers([{ menuItemId: v.tarta, quantity: "1" }])).toEqual(expected);
+  });
+
+  it("a custom line saved beside extras added to a stored dish is refused while the Counter is closed, as a new dish is", async () => {
+    const { v, closeNow } = await closingCounter();
+    const { id, answer } = await park(v, [{ menuItemId: v.tarta, quantity: "1" }]);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const [tarta] = await linesOf(v, id);
+    closeNow();
+    const withExtra = {
+      workingOrderLineId: tarta!.id,
+      menuItemId: v.tarta,
+      quantity: "1",
+      extras: [
+        { listId: v.garnish.listId, picks: [{ productId: v.garnish.productId, quantity: 1 }] },
+      ],
+    };
+    for (const added of [custom(), { menuItemId: v.tarta, quantity: "1" }]) {
+      const refused = await save(v, id, [withExtra, added]);
+      expect(refused.status, JSON.stringify(refused.json)).toBe(409);
+      expect(refused.json.code).toBe("service_zone.closed");
+      expect(await linesOf(v, id)).toHaveLength(1);
+    }
+    expect(await activities(v)).toEqual([]);
+    const extraOnly = await save(v, id, [withExtra]);
+    expect(extraOnly.status, JSON.stringify(extraOnly.json)).toBe(200);
+    expect(await linesOf(v, id)).toHaveLength(2);
   });
 
   it("staff without the permission refuses", async () => {

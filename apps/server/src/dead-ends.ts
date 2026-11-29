@@ -20,20 +20,26 @@ export interface DeadEndAnswer {
   readonly revision?: number;
 }
 
+/** Refuses `route.station_inactive`, naming the first of the stations that is missing, or
+ * switched off when only `active` ones are accepted; one query however many are named. */
 export async function requireMakeAtStation(
   tx: Transaction,
-  stationId: string,
+  stationIds: string | readonly string[],
   accepts: "active" | "existing" = "active",
 ): Promise<void> {
-  const [station] = await tx
+  const named = [...new Set(typeof stationIds === "string" ? [stationIds] : stationIds)];
+  if (named.length === 0) return;
+  const found = await tx
     .select({ id: kitchenStations.id })
     .from(kitchenStations)
     .where(
       accepts === "active"
-        ? and(eq(kitchenStations.id, stationId), eq(kitchenStations.active, true))
-        : eq(kitchenStations.id, stationId),
+        ? and(inArray(kitchenStations.id, named), eq(kitchenStations.active, true))
+        : inArray(kitchenStations.id, named),
     );
-  if (station === undefined) throw new AppError("route.station_inactive", { stationId });
+  const kept = new Set(found.map((station) => station.id));
+  const missing = named.find((stationId) => !kept.has(stationId));
+  if (missing !== undefined) throw new AppError("route.station_inactive", { stationId: missing });
 }
 
 export async function availableStations(

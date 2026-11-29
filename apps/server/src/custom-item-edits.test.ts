@@ -484,10 +484,14 @@ describe("the kitchen checks and a custom line", () => {
   it("refuse a line of no custom shape, a bad quantity and an id the order does not hold", async () => {
     const v = await counterVenue();
     const id = await park(v, [custom()]);
+    const [stored] = await linesOf(v, id);
     for (const [line, field] of [
       [{ menuItemId: v.tarta, quantity: "1", custom: false }, "lines"],
       [custom(undefined, undefined, { quantity: "1.5", makeAt: v.stationId }), "quantity"],
       [resent({ id: randomUUID() }, { makeAt: v.stationId }), "lines"],
+      [resent(stored!, { makeAt: v.stationId, name: "Cheaper" }), "lines"],
+      [resent(stored!, { makeAt: v.stationId, unitPriceGross: "1.00" }), "lines"],
+      [resent(stored!, { makeAt: v.stationId, menuItemId: v.tarta }), "lines"],
     ] as const) {
       const answer = await deadEndsOfSale(v, [line], id);
       expect(answer.status, JSON.stringify(answer.json)).toBe(400);

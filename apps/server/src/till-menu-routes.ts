@@ -14,6 +14,7 @@ import { invalid } from "./bill-allocation.js";
 import type { CounterPaymentBasket } from "./bill-payment-types.js";
 import {
   assertCustomQuantity,
+  assertStoredCustomShape,
   isCustomLine,
   isNewCustomShape,
   isStoredCustomLine,
@@ -179,6 +180,8 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
             body.workingOrderId !== undefined && { orderId: body.workingOrderId },
           ),
         );
+        // As a save refuses them, whether or not the kitchen is asked about the line.
+        for (const line of lines) if (isStoredCustomLine(line)) assertStoredCustomShape(line);
         const at = new Date();
         const order =
           body.workingOrderId === undefined

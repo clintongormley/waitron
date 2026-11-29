@@ -1,14 +1,7 @@
 import type { AreaVatRates } from "@waitron/country-packs";
 import type { ClosedZoneConfirmation } from "@waitron/module";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import {
-  kitchenStations,
-  newId,
-  products,
-  recordActivity,
-  workingOrderLines,
-  type Transaction,
-} from "@waitron/db";
+import { newId, products, recordActivity, workingOrderLines, type Transaction } from "@waitron/db";
 import { holds, readPersonAuthority } from "@waitron/identity";
 import {
   classifyLine,
@@ -32,6 +25,8 @@ import {
   type Dining,
 } from "@waitron/shared";
 import { invalid, MONEY } from "./bill-allocation.js";
+import { closedZoneRefusal } from "./closed-zone-refusal.js";
+import { requireMakeAtStation } from "./dead-ends.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { screenNote } from "./screen-note.js";
 import type { priceOrderLines } from "./working-order-pricing.js";
@@ -64,6 +59,14 @@ export interface CustomLinesAdded {
 }
 
 type Priced = Awaited<ReturnType<typeof priceOrderLines>>;
+
+/** What a basket holding custom lines has read, so pricing its menu lines does not read it again. */
+export interface CustomBasketReads {
+  context: Awaited<ReturnType<typeof VENUE_SERVICE.resolveZoneContext>>;
+  invoiceLocales: string[];
+  /** The custom lines' products, classified with the menu lines'. */
+  productIds: readonly string[];
+}
 
 const NAME_LIMIT = 60;
 // Line breaks and other control characters would reach kitchen and receipt printers.
@@ -216,7 +219,7 @@ export async function priceCustomBasket<L extends object>(
     periodCheck: "added" | "quote" | "none";
     zoneConfirmation?: ClosedZoneConfirmation;
   },
-  priceMenu: (menuLines: L[]) => Promise<Priced>,
+  priceMenu: (menuLines: L[], reads: CustomBasketReads) => Promise<Priced>,
 ): Promise<Priced | undefined> {
   if (!basket.some(pricedAsCustom)) return undefined;
   const fresh = basket.some(isCustomLine);
@@ -239,23 +242,14 @@ export async function priceCustomBasket<L extends object>(
       productId: stored.productId,
     };
   });
-  const named = [
-    ...new Set(
-      screened.flatMap((line) =>
-        line?.makeAt == null || line.productId !== undefined ? [] : [line.makeAt],
-      ),
+  // Any station that exists is kept, active or not: an inactive one routes the line normally.
+  await requireMakeAtStation(
+    tx,
+    screened.flatMap((line) =>
+      line?.makeAt == null || line.productId !== undefined ? [] : [line.makeAt],
     ),
-  ];
-  if (named.length > 0) {
-    // Any station that exists is kept, active or not: an inactive one routes the line normally.
-    const found = await tx
-      .select({ id: kitchenStations.id })
-      .from(kitchenStations)
-      .where(inArray(kitchenStations.id, named));
-    const existing = new Set(found.map((station) => station.id));
-    const missing = named.find((stationId) => !existing.has(stationId));
-    if (missing !== undefined) throw new AppError("route.station_inactive", { stationId: missing });
-  }
+    "existing",
+  );
   if (zone.zoneId === undefined)
     throw new AppError("order.service_context_missing", { workingOrderId: zone.workingOrderId });
   const context = await VENUE_SERVICE.resolveZoneContext(tx, zone.zoneId);
@@ -271,18 +265,17 @@ export async function priceCustomBasket<L extends object>(
     productOf.set(line.takeawayRateBp, await customItemProduct(tx, line.takeawayRateBp, areaRates));
   }
   const productIdOf = (line: ScreenedLine) => line.productId ?? productOf.get(line.takeawayRateBp)!;
-  const menuLines = basket.filter((line): line is L => !pricedAsCustom(line));
-  if (menuLines.length === 0 && zone.periodCheck === "added")
-    await VENUE_SERVICE.assertZoneTakesNewOrders(
-      tx,
-      context.zoneId,
-      zone.at,
-      zone.zoneConfirmation,
-    );
-  const menu = await priceMenu(menuLines);
   const customs = screened.flatMap((line) => (line === undefined ? [] : [line]));
+  const productIds = [...new Set(customs.map(productIdOf))];
+  const menuLines = basket.filter((line): line is L => !pricedAsCustom(line));
+  // With menu lines, pricing them asks about the closed zone for the whole basket.
+  if (menuLines.length === 0 && zone.periodCheck === "added") {
+    const refused = await closedZoneRefusal(tx, context.zoneId, zone.at, zone.zoneConfirmation);
+    if (refused !== undefined) throw refused;
+  }
   const invoiceLocales = await readInvoiceLocales(tx);
-  const classification = await loadClassification(tx, [...new Set(customs.map(productIdOf))]);
+  const menu = await priceMenu(menuLines, { context, invoiceLocales, productIds });
+  const classification = menu.classification ?? (await loadClassification(tx, productIds));
   const gross = grossBasketWithOptions(
     customs.map((line) => ({
       product: {

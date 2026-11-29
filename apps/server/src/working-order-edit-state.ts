@@ -144,12 +144,12 @@ export interface EditableLine {
   } | null;
   /** Thousandths. */
   servedQuantity: number;
+  /** Sold on a hidden custom-item product: its name, price and rate are never taken again. */
+  custom: boolean;
 }
 /** A stored dish line, its extras children and the offer it was sold through. */
 export interface EditableParent extends EditableLine {
   menuItemId: string | undefined;
-  /** Sold on a hidden custom-item product: its name, price and rate are never taken again. */
-  custom: boolean;
   offerDepartmentId?: string;
   children: EditableLine[];
 }
@@ -403,6 +403,7 @@ export async function readEditableOrder(tx: Transaction, orderId: string): Promi
             firedQuantity: row.firedQuantity,
           },
     servedQuantity: row.servedQuantity,
+    custom: row.customItemKey !== null,
   }));
   const contextByLine = new Map(
     (await VENUE_SERVICE.listLineContexts(tx, orderId)).map((line) => [
@@ -410,12 +411,10 @@ export async function readEditableOrder(tx: Transaction, orderId: string): Promi
       line,
     ]),
   );
-  const custom = new Set(rows.flatMap((row) => (row.customItemKey === null ? [] : [row.id])));
   const parents = lines
     .filter((line) => line.parentLineId === null && line.setMenuRole !== "set_menu")
     .map((line) => ({
       ...line,
-      custom: custom.has(line.id),
       menuItemId: contextByLine.get(line.id)?.menuItemId,
       offerDepartmentId: contextByLine.get(line.id)?.departmentId,
       children: lines.filter((child) => child.parentLineId === line.id),

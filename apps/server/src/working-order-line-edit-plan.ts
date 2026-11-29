@@ -551,8 +551,10 @@ export async function prepareLineEdits(
 
   // Priced before anything is written, so a refused line leaves the order as it was.
   // A custom line keeps any station that exists, active or not (plan Decision 9); pricing checks it.
-  for (const line of plan.fresh)
-    if (!isCustomLine(line) && line.makeAt != null) await requireMakeAtStation(tx, line.makeAt);
+  await requireMakeAtStation(
+    tx,
+    plan.fresh.flatMap((line) => (isCustomLine(line) || line.makeAt == null ? [] : [line.makeAt])),
+  );
   const priced = await priceOrderLines(
     tx,
     cfg,

@@ -19,6 +19,7 @@ import {
   loadClassification,
   classifyLine,
   defaultLanguageDescriptions,
+  type LoadedClassification,
 } from "@waitron/menu";
 import type { ExtrasUnit } from "@waitron/menu/src/unit-extras.js";
 import { prepareUnitSnapshot } from "@waitron/menu/src/unit-presentation.js";
@@ -28,7 +29,6 @@ import {
   type ContentLanguages,
   newCustomerPresentation,
   AppError,
-  hasCode,
   isUuid,
   type ExtraSelection,
   type OptionSelection,
@@ -43,6 +43,7 @@ import {
 import { setMenuALaCartePrices } from "@waitron/orders-sales/a-la-carte-price.js";
 import { lastOrderDishes, offeredKey, type LastOrdersDecision } from "@waitron/venue-service";
 import { and, inArray, eq } from "drizzle-orm";
+import { closedZoneRefusal } from "./closed-zone-refusal.js";
 import { countsAsCourses } from "./counts-as-courses.js";
 import { screenNote } from "./screen-note.js";
 import { requireCourse, requireLiveCourse } from "./kitchen.js";
@@ -78,6 +79,7 @@ import {
 } from "./working-order-late-send.js";
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
 import {
+  type CustomBasketReads,
   type CustomItems,
   type CustomLinesAdded,
   type CustomOrderLine,
@@ -308,6 +310,8 @@ export async function priceOrderLines(
   routing = routingOnce(tx, new Date()),
   zoneConfirmation?: ClosedZoneConfirmation,
   customItems?: CustomItems,
+  /** Given only by {@link priceCustomBasket} for the menu lines of a basket it prices. */
+  customBasket?: CustomBasketReads,
 ): Promise<{
   lineRows: WorkingOrderLineInsert[];
   /** Aligned with `lineRows`: a dish sold in whole portions, which may be split one per dish. */
@@ -321,11 +325,13 @@ export async function priceOrderLines(
   /** For `linkSetMenusFor`, once the rows are written. */
   setMenuLinks: SetMenuLinks;
   custom?: CustomLinesAdded;
+  /** What classified the lines and `customBasket`'s products; absent for a basket of no line. */
+  classification?: LoadedClassification;
 }> {
   // Pricing and linking share one clock reading, so the menus that sold a dish are the ones it links.
   const { at } = routing;
   const zone = { workingOrderId, zoneId, at, periodCheck, zoneConfirmation };
-  const withCustom = await priceCustomBasket(tx, basket, customItems, zone, (menu) =>
+  const withCustom = await priceCustomBasket(tx, basket, customItems, zone, (menu, reads) =>
     priceOrderLines(
       tx,
       cfg,
@@ -339,6 +345,8 @@ export async function priceOrderLines(
       unwrittenBill,
       routing,
       zoneConfirmation,
+      undefined,
+      reads,
     ),
   );
   if (withCustom !== undefined) return withCustom;
@@ -408,26 +416,14 @@ export async function priceOrderLines(
   const marks = new Map<number, NonNullable<LineContextInput["late"]>>();
   const checked = (line: (typeof requestedLines)[number]) =>
     line[ADDED_EXTRAS_ONLY] !== true || line[ON_SENT_DISH] !== undefined;
-  if (periodCheck !== "none" && requestedLines.some(checked)) {
-    const context = await VENUE_SERVICE.resolveZoneContext(tx, zoneId!);
-    // Extras added to a stored dish are not new service, so a closed zone does not refuse them;
-    // after a sent dish's period they are late like a new dish of it.
-    if (
-      periodCheck === "added" &&
-      requestedLines.some((line) => line[ADDED_EXTRAS_ONLY] !== true)
-    ) {
-      try {
-        await VENUE_SERVICE.assertZoneTakesNewOrders(tx, context.zoneId, at, zoneConfirmation);
-      } catch (error) {
-        if (
-          zoneConfirmation === undefined ||
-          !(error instanceof AppError) ||
-          !hasCode(error, "service_zone.closed")
-        )
-          throw error;
-        closedZone = error;
-      }
-    }
+  // Extras added to a stored dish are not new service, so a closed zone does not refuse them;
+  // after a sent dish's period they are late like a new dish of it. A custom line is new service.
+  const newService =
+    periodCheck === "added" &&
+    (customBasket !== undefined || requestedLines.some((line) => line[ADDED_EXTRAS_ONLY] !== true));
+  if ((periodCheck !== "none" && requestedLines.some(checked)) || newService) {
+    const context = customBasket?.context ?? (await VENUE_SERVICE.resolveZoneContext(tx, zoneId!));
+    if (newService) closedZone = await closedZoneRefusal(tx, context.zoneId, at, zoneConfirmation);
     service = await routing.departmentService(context.departmentId);
     for (const menu of service.endedMenus) periodOf.set(menu.menuId, menu);
     const items: { productId: string; variantId: string | null }[] = [];
@@ -665,7 +661,7 @@ export async function priceOrderLines(
     for (const { index, periodId, periodName, stationId } of confirmations)
       marks.set(index, { periodId, periodName, stationId, confirmedBy });
   }
-  const invoiceLocales = await readInvoiceLocales(tx);
+  const invoiceLocales = customBasket?.invoiceLocales ?? (await readInvoiceLocales(tx));
   const savedLanguages = await readSavedContentLanguages(tx);
   const contentConfig = contentLanguagesOr(savedLanguages, cfg.locale);
 
@@ -874,7 +870,7 @@ export async function priceOrderLines(
 
   const gross = grossBasketWithOptions(items);
   const classification = await loadClassification(tx, [
-    ...new Set(lineMeta.map((meta) => meta.productId)),
+    ...new Set([...lineMeta.map((meta) => meta.productId), ...(customBasket?.productIds ?? [])]),
   ]);
   const classifications = lineMeta.map((meta) => classifyLine(classification, meta.productId));
 
@@ -960,5 +956,14 @@ export async function priceOrderLines(
     ...(meta.late !== undefined ? { late: meta.late } : {}),
   }));
   const portionable = lineMeta.map((meta) => meta.kind === "parent" && meta.portionable);
-  return { lineRows, portionable, gross, identities, lineContexts, offers, setMenuLinks };
+  return {
+    lineRows,
+    portionable,
+    gross,
+    identities,
+    lineContexts,
+    offers,
+    setMenuLinks,
+    classification,
+  };
 }
