@@ -508,6 +508,33 @@ describe("a second give-back on the same invoice shows the way an earlier correc
     },
   );
 
+  it("shows the address a first corrective was emailed to from Find a bill after its filing's print failed, though that print then printed", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const first = await firstCorrective(saleId, { medium: "print", printerId: receiptPrinterId() });
+    await failFilingSend(first);
+    const emailed = await inTx(venue, (tx) =>
+      reserveInvoiceDelivery(tx, first, {
+        requestKey: randomUUID(),
+        personId: venue.adminId,
+        medium: "email",
+        recipient: "latest@example.com",
+      }),
+    );
+    expect(emailed.designation).toBe("original");
+    expect(await mailUntilEnded(emailed.id, "failed")).toBe("failed");
+    // Set by hand: the filing's print reported as printed after the email was tried.
+    await venue.db
+      .update(printJobs)
+      .set({ status: "done", deliveredAt: new Date().toISOString() })
+      .where(eq(printJobs.saleId, first));
+    const previewed = await preview(saleId, ask("goodwill", "10.00"));
+    expect(previewed.status, JSON.stringify(previewed.json)).toBe(200);
+    expect((previewed.json.corrective as { default: unknown }).default).toEqual({
+      medium: "email",
+      recipient: "latest@example.com",
+    });
+  });
+
   it("shows the printer the corrective filed last went on, though the box's clock moved back before it was filed", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     await delivered(saleId, { medium: "email", recipient: "old@example.com" });
