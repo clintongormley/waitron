@@ -176,7 +176,7 @@ export class MenuPrintSections extends LitElement {
       td {
         overflow-wrap: anywhere;
       }
-      [data-side-panel] td:nth-child(2) {
+      [data-side-panel] td:nth-child(-n + 2) {
         vertical-align: top;
       }
       td:first-child {

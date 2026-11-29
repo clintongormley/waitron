@@ -329,6 +329,12 @@ it("saves the layout and keeps the side panel tick across layout changes", async
   await side.click();
   await expect.element(panel).toBeChecked();
   const include = page.getByRole("checkbox", { name: "Drinks", exact: true });
+  const handle = page.getByRole("button", { name: /reorder: drinks/i });
+  const firstLine = include.element().closest("label")!.getBoundingClientRect();
+  const grip = handle.element().getBoundingClientRect();
+  expect(Math.abs(grip.top + grip.height / 2 - firstLine.top - firstLine.height / 2)).toBeLessThan(
+    2,
+  );
   await include.click();
   await expect.element(panel).toBeDisabled();
   await include.click();

@@ -34,10 +34,10 @@ const printStyles = `
   @media print {
     html, body { background: var(--paper-background, var(--paper-color)); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .sheet { margin-inline: 1mm; position: relative; }
-    /* Shadows paint the clearance without adding boxes for the print engine to paginate. */
+    /* Shadows paint the clearance without adding pages and overlap the sheet to cover rounding at the seam. */
     .sheet::before, .sheet[data-panel]::after {
-      content: ""; position: absolute; inset-block-end: 0; inset-inline-start: -1mm;
-      block-size: var(--print-clearance); inline-size: calc(100% + 2mm);
+      content: ""; position: absolute; inset-block-end: .5mm; inset-inline-start: -1mm;
+      block-size: calc(var(--print-clearance) + .5mm); inline-size: calc(100% + 2mm);
       box-shadow: 0 var(--print-clearance) var(--paper-color);
     }
     .sheet[data-panel]::before { inline-size: calc(var(--panel-start) + 1mm); }
