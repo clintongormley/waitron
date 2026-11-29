@@ -168,17 +168,18 @@ el día de trabajo se emite entonces.
 
 Abre **Factura completa** desde la zona de cobro, debajo del pedido, o desde **⋮** junto al selector
 de cuentas. Ambas opciones abren la misma pantalla para la cuenta hasta que cobres
-la cuenta entera o se emita su factura. Convertir una cuenta pagada en factura completa sería
+la cuenta entera o se emita su factura. En **Cobrar**, **Factura completa en su lugar** también
+la abre; cuando ya has guardado un cliente, Cobrar muestra su nombre con **Cambiar**. Convertir una cuenta pagada en factura completa sería
 corregir una factura ya emitida, y Waitron todavía no ofrece esa corrección. Cuando ya has elegido
 un cliente, su nombre y su identificador aparecen debajo de **Factura completa**, en la zona de
 cobro. Al juntar cuentas, o al mover todos los platos a otra cuenta, la caja pregunta antes de
 cambiar el cliente de una factura completa.
 
 ¿Has guardado una factura completa por error? Vuelve a abrir **Factura completa** y elige
-**Ticket en su lugar**. Cuando la cuenta ya está impresa o tiene un pago, sigue
+**Ticket en su lugar**, o elige **Ticket en su lugar** debajo del nombre del cliente en **Cobrar**. Cuando la cuenta ya está impresa o tiene un pago, sigue
 siendo factura completa.
 
-En el mostrador, elige **Factura completa** antes de **Cobrar**. Al cobrar todo el pedido se
+En el mostrador, elige **Factura completa**, o **Factura completa en su lugar** en **Cobrar**. Al cobrar todo el pedido se
 emite la factura. Tramitar un pedido de mostrador por sí solo no emite una factura.
 
 En **Enviar la factura**, elige **Imprimirla** o **Enviarla por correo**; si no se ofrece el
@@ -1146,7 +1147,7 @@ para que el responsable pueda recuperar el pago una vez reparado el fallo.
 
 Para cobrar una cuenta, abre **Cobrar** en Mostrador o en la cuenta de la mesa. En una mesa, envía o quita
 primero los artículos sin enviar. **A pagar** muestra el importe en la parte superior de Cobrar.
-Para una factura completa, [prepara la cuenta antes de cobrar](table-service.md#full-invoice).
+Para una factura completa, elige **Factura completa en su lugar** debajo de la elección de qué paga este comensal ([Emitir una factura completa](table-service.md#full-invoice)).
 
 **Elige qué paga este comensal.** Elige **Toda la cuenta** para cobrar todo lo que
 queda. Elige **Dividir a partes iguales** para cobrar una parte igual, **Artículos** para platos

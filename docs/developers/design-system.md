@@ -964,6 +964,20 @@ margins, as the party name panel's fields are. Its fields come from the block `t
 fields and hands them to the screen, which sends them on. It is a block of its own so another screen can reuse it. Under Send the invoice, Print it and
 Email it are a `wt-segmented-control` with `variant="dark"`, shown only when email is offered.
 
+Pay's invoice choice is `till-pay-invoice-line` (`apps/till/src/widgets/pay-invoice-line.ts`),
+placed under Pay's ways to pay. With no full invoice saved it is one centred ghost `wt-button`,
+"Full invoice instead", in `--wt-color-primary-text`, bold, at `--wt-font-size-md`. Once one is
+saved it is a box with a 1 px `--wt-color-border` edge, `--wt-radius-md` corners and the
+`--wt-color-surface` fill. It reads "Full invoice · {name}", with Full invoice bold in
+`--wt-color-text` and the rest in `--wt-color-text-muted`, the delivery ("Printed on {printer}",
+"Printed on A4" or "Emailed to {address}") on the line under it, and a ghost Change at its end
+with a 44 px tap area. A ghost "Receipt instead" sits centred under the box while the bill can
+still become a receipt: at or under the simplified-invoice limit, and before any payment other
+than an advance. The link and Change raise `choose-invoice`, and the till opens the full invoice
+screen with Back reading Pay; Receipt instead raises `receipt-instead`, and the till saves the
+receipt choice without leaving Pay. The element is hidden, not removed, while Pay is busy, so
+focus can come back to it.
+
 Set `rising` to make the panel a sheet risen from the bottom of the screen: rounded top corners
 edged with a border-coloured line, a border-coloured handle above the header, so both show in
 either theme, and an upward shadow. It slides up into place each time it appears,
@@ -7439,8 +7453,9 @@ action while sending. The server queues one original for the payment. Use Print 
 Table bills open a full-screen Pay panel from the foot. To pay leads with the amount, with the bill
 and tip shown separately. Whole bill starts selected. Split equally, Items and An amount are
 stacked choices with a hint each and a help-mode badge linked to the payment guide. Charge and
-Cash are large actions. Other card machine is a text action. Pay has no Full invoice choice: the
-bill's Full invoice button and its ⋮ menu open the full invoice's own screen. Back uses the payment draft's leave check.
+Cash are large actions. Other card machine is a text action. Below the stacked choices, Pay offers
+Full invoice instead, or shows the saved full invoice's line (`till-pay-invoice-line`); the bill's
+Full invoice button and its ⋮ menu still open the same screen. Back uses the payment draft's leave check.
 
 On a table, Split equally opens its own full-screen panel (`till-split-equally`): a top bar whose
 back says Pay, the muted question, a round `wt-stepper` for the guests, a `wt-share-list` of every

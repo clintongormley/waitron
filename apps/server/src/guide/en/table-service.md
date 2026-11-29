@@ -157,13 +157,15 @@ it, leaving the amount unpaid. A bill still open when the business day ends is i
 
 Open **Full invoice** from the payment area below the order or from **⋮** beside the bill switcher.
 Both open the same screen for the bill until you collect full payment or issue its invoice.
+On **Pay**, **Full invoice instead** opens it too; once a customer is saved, Pay shows their name
+with **Change**.
 Turning a paid bill into a full invoice would correct an invoice already issued, and Waitron does
 not offer that correction yet. Once a customer is chosen, their name and identifier show under
 the payment area's **Full invoice**. Merging bills, or moving every dish to another bill, asks
 before a full invoice's customer would change.
 
 Saved a full invoice by mistake? Open **Full invoice** again and choose **Receipt
-instead**. Once the bill is printed or has taken a payment, it stays a full invoice.
+instead**, or choose **Receipt instead** under the customer's name on **Pay**. Once the bill is printed or has taken a payment, it stays a full invoice.
 
 Choose **Spanish tax ID** for a NIF, NIE or CIF. For a passport or another accepted document,
 choose its actual **Identifier type**, **Issuing country** and **Document number**. Enter the
@@ -182,7 +184,7 @@ one and check the filled address before saving. You can also enter the whole add
 When suggestions are on, Waitron Cloud sends the street text it searches for and any suggestion
 you choose to Google Maps.
 
-At the counter, choose **Full invoice** before **Pay**. Paying the order in full issues the
+At the counter, choose **Full invoice**, or **Full invoice instead** on **Pay**. Paying the order in full issues the
 invoice. Placing a counter order alone does not issue an invoice.
 
 Under **Send the invoice**, choose **Print it** or **Email it**; when email isn't offered, only
@@ -1077,7 +1079,7 @@ manager can recover the payment after the fault is fixed.
 
 To collect a bill, open **Pay** at the Counter or on the table's bill. On a table, send or remove
 any unsent items first. **To pay** shows the amount at the top of the Pay screen.
-For a full invoice, [set up the bill before paying](table-service.md#full-invoice).
+For a full invoice, choose **Full invoice instead** below the choice of what this guest pays ([Issue a full invoice](table-service.md#full-invoice)).
 
 **Choose what this guest pays.** Choose **Whole bill** to pay everything still due.
 Choose **Split equally** for one equal share, **Items** for particular dishes, or **An amount** for
