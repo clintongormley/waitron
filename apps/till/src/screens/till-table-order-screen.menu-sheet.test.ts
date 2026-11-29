@@ -945,3 +945,90 @@ describe("till-table-order-screen: notices that arrive while the sheet is up", (
     expect(shown(notices[0]!)).toBe(true);
   });
 });
+
+describe("till-table-order-screen: the weighing keypad's focus rings in the sheet", () => {
+  /** The box `node` is drawn inside: its slot when slotted, its host at a shadow root's top. */
+  const drawnIn = (node: Node): Node | null =>
+    (node instanceof Element && node.assignedSlot) ||
+    (node.parentNode instanceof ShadowRoot ? node.parentNode.host : node.parentNode);
+
+  /** The part of the viewport `element` can paint into, cut by every box above it that clips. */
+  function paintable(element: Element) {
+    const area = { left: 0, right: innerWidth };
+    for (let node = drawnIn(element); node instanceof HTMLElement; node = drawnIn(node)) {
+      const style = getComputedStyle(node);
+      if (style.overflowX === "visible") continue;
+      const box = node.getBoundingClientRect();
+      const left = box.left + parseFloat(style.borderLeftWidth);
+      area.left = Math.max(area.left, left);
+      area.right = Math.min(area.right, left + node.clientWidth);
+    }
+    return area;
+  }
+
+  /** How far the focus ring now drawn in the keypad reaches past what can be painted, each side. */
+  function ringCut(keypad: Element) {
+    let focused = document.activeElement!;
+    while (focused.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+    let ringed: Element | null = null;
+    for (
+      let node: Node | null = focused;
+      node instanceof Element && node !== keypad;
+      node = drawnIn(node)
+    )
+      if (getComputedStyle(node).outlineStyle !== "none") {
+        ringed = node;
+        break;
+      }
+    const host = (focused.getRootNode() as ShadowRoot).host;
+    const name = host.localName === "wt-button" ? host.textContent!.trim() : host.localName;
+    if (ringed === null) return { name, ring: 0 };
+    const style = getComputedStyle(ringed);
+    const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    const box = ringed.getBoundingClientRect();
+    const area = paintable(ringed);
+    return {
+      name,
+      ring,
+      left: Math.max(0, Math.round(area.left - (box.left - ring))),
+      right: Math.max(0, Math.round(box.right + ring - area.right)),
+    };
+  }
+
+  it.each([844, 667])(
+    "at 390 × %i, the keypad cuts no side of a keyboard focus ring: keys, Add, Cancel, and the amount field with an error",
+    async (height) => {
+      await page.viewport(390, height);
+      const tapas = Array.from({ length: 14 }, (_, n) => dish(`tapa-${n}`, `Tapa ${n}`));
+      const { el } = await inShell([...tapas.slice(0, 7), ham, ...tapas.slice(7)], height);
+      await tap(el, ham.name);
+      for (let frame = 0; frame < 4; frame++) await resized(el);
+      const keypad = browser(el).shadowRoot!.querySelector<TillTenderPay>("till-tender-pay")!;
+      const amount = keypad.shadowRoot!.querySelector<HTMLElement>("wt-price-input")!;
+
+      amount.focus();
+      await userEvent.keyboard("0.0001");
+      await keypad.updateComplete;
+      const field = ringCut(keypad);
+      expect(field.ring).toBeGreaterThan(0);
+
+      await userEvent.keyboard("{Backspace}{Backspace}{Backspace}{Backspace}25");
+      await keypad.updateComplete;
+      const keys = [];
+      for (let step = 0; step < 14; step++) {
+        await userEvent.keyboard("{Tab}");
+        keys.push(ringCut(keypad));
+      }
+      expect(keys.map((key) => key.name)).toEqual([
+        ..."789456123",
+        ".Decimal point",
+        "0",
+        "⌫Backspace",
+        "Add",
+        "Cancel",
+      ]);
+      expect(keys.every((key) => key.ring > 0)).toBe(true);
+      expect([field, ...keys].filter((cut) => cut.left! + cut.right! > 0)).toEqual([]);
+    },
+  );
+});
