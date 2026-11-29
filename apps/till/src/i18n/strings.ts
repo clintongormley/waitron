@@ -2413,6 +2413,9 @@ export const en = {
   "bill_pay.late_received": "The earlier card of {amount} was charged.",
   "bill_pay.late_not_charged": "The earlier card of {amount} was not charged: it is still owed.",
   "bill_pay.read_failed": "The bill's payments could not be read again. Close and reopen this.",
+  "bill_pay.invoice_unread":
+    "The bill could not be read again after the invoice change, so no payment can start. Try again.",
+  "bill_pay.read_again": "Try again",
   "bill_pay.paid": "Paid",
   "bill_pay.paid_part": "{paid} of {quantity} paid",
   "bill_pay.payments": "Payments on this bill",
@@ -5124,6 +5127,9 @@ export const es: Record<StringKey, string> = {
   "bill_pay.late_not_charged": "La tarjeta anterior de {amount} no se ha cobrado: sigue por pagar.",
   "bill_pay.read_failed":
     "No se pudieron volver a cargar los pagos de la cuenta. Cierra y vuelve a abrir.",
+  "bill_pay.invoice_unread":
+    "No se pudo volver a cargar la cuenta tras el cambio de factura, así que no se puede cobrar. Vuelve a intentarlo.",
+  "bill_pay.read_again": "Reintentar",
   "bill_pay.paid": "Pagado",
   "bill_pay.paid_part": "{paid} de {quantity} pagados",
   "bill_pay.payments": "Pagos de esta cuenta",

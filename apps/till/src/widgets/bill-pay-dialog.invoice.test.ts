@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import "./bill-pay-dialog.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import type { PayInvoice, TillPayInvoiceLine } from "./pay-invoice-line.js";
@@ -86,5 +86,33 @@ describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
   it("draws neither with full invoices off", async () => {
     const el = await mount({ ...surface, invoice: office });
     expect(choice(el)).toBeNull();
+  });
+});
+
+describe("Pay while the box's invoice choice is read again", () => {
+  it("keeps Other card machine off while reading or after a failed read, and offers Try again once it failed", async () => {
+    const el = await mount({ tableName: "Table 4", fullInvoices: true, takesManualCard: true });
+    const manual = () =>
+      el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-quiet-pay-manual]")!;
+    const again = () => el.shadowRoot!.querySelector<HTMLElement>("[data-pay-invoice-reread]");
+    const message = () =>
+      el.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
+    expect(manual().disabled).toBe(false);
+
+    el.invoiceReread = "reading";
+    await el.updateComplete;
+    expect(manual().disabled).toBe(true);
+    expect(choice(el)!.hidden).toBe(true);
+    expect(again()).toBeNull();
+    expect(message()).toBe("");
+
+    el.invoiceReread = "failed";
+    await el.updateComplete;
+    expect(manual().disabled).toBe(true);
+    expect(message()).toBe(t("bill_pay.invoice_unread"));
+    const asked = vi.fn();
+    el.addEventListener("pay-invoice-reread", asked);
+    again()!.click();
+    expect(asked).toHaveBeenCalledOnce();
   });
 });

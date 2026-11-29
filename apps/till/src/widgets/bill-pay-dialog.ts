@@ -274,6 +274,9 @@ export class TillBillPayDialog extends LitElement {
   /** Pay offers Full invoice instead, or shows {@link invoice} once one is saved. */
   @property({ type: Boolean }) fullInvoices = false;
   @property({ attribute: false }) invoice: PayInvoice | null = null;
+  /** After an invoice write from Pay the box's choice is being read again, or that read failed:
+   * no payment starts until it is read, since the box issues the type it holds. */
+  @property() invoiceReread: "reading" | "failed" | null = null;
   /** The answer to the own-receipt question; null while unanswered. */
   @state() private ownReceipt: boolean | null = null;
   @property({ type: Boolean }) confirmationLocked = false;
@@ -914,6 +917,7 @@ export class TillBillPayDialog extends LitElement {
   /** The one message above the action: the generic one while a field is marked, then a refusal
    * that names no field, in its own words. */
   #bottomMessage(fieldErrors: ReadonlyMap<Field, string>): string {
+    if (this.invoiceReread === "failed") return t("bill_pay.invoice_unread");
     const refusal = this.#shownRefusal;
     return bottomMessage(
       this.#feedback.message({}, new Set(fieldErrors.keys()), t("form.fix_fields")),
@@ -941,6 +945,7 @@ export class TillBillPayDialog extends LitElement {
 
   async #continue(): Promise<void> {
     if (!this.isConnected || !this.#active || this.busy || !this.#canAsk()) return;
+    if (this.invoiceReread !== null) return;
     if (this.#heldForEquipment(this.method)) return;
     this.#feedback.press("refusal");
     if (this.#ownErrors().size > 0) {
@@ -1232,7 +1237,7 @@ export class TillBillPayDialog extends LitElement {
                     },
                   )
             }
-            ${sharePay ? nothing : payInvoiceChoice(this.fullInvoices, this.busy, this.invoice)}
+            ${sharePay ? nothing : payInvoiceChoice(this.fullInvoices, this.busy || this.invoiceReread !== null, this.invoice)}
             ${this.#wayFields(errors)}
             ${receipt === null ? nothing : this.#itemsReceiptWarning(receipt)}
             ${ownReceipt ? this.#ownReceiptChoice() : nothing}
@@ -1255,20 +1260,23 @@ export class TillBillPayDialog extends LitElement {
               variant="primary"
               data-pay-continue
               .loading=${this.busy}
-              .disabled=${this.busy || own.size > 0 || !this.#canAsk()}
+              .disabled=${this.busy || own.size > 0 || !this.#canAsk() || this.invoiceReread !== null}
               @click=${() => void this.#continue()}
               >${t("bill_pay.continue")}</wt-button
             >
           </wt-form-actions>`
         : html`<wt-form-actions .error=${this.#bottomMessage(errors)}
-              >${recoveryLink(this.#shownRefusal)}</wt-form-actions
+              >${this.invoiceReread === "failed" ? this.#readAgain() : recoveryLink(this.#shownRefusal)}</wt-form-actions
             >
             ${quietTenderActions(amount, this.busy, {
               card: !card
                 ? undefined
                 : {
                     disabled:
-                      checked == null || receiptIncomplete || this.#heldForEquipment("card"),
+                      checked == null ||
+                      receiptIncomplete ||
+                      this.#heldForEquipment("card") ||
+                      this.invoiceReread !== null,
                     run: () => {
                       this.method = "card";
                       void this.#continue();
@@ -1277,14 +1285,28 @@ export class TillBillPayDialog extends LitElement {
               cash: !this.takesCash
                 ? undefined
                 : {
-                    disabled: cashChecked == null || receiptIncomplete,
+                    disabled:
+                      cashChecked == null || receiptIncomplete || this.invoiceReread !== null,
                     run: () => this.#quietMethod("cash"),
                   },
               manual: !manual
                 ? undefined
-                : { disabled: !this.#canAsk(), run: () => this.#quietMethod("manual") },
+                : {
+                    disabled: !this.#canAsk() || this.invoiceReread !== null,
+                    run: () => this.#quietMethod("manual"),
+                  },
             })}`,
     });
+  }
+
+  #readAgain(): TemplateResult {
+    return html`<wt-button
+      slot="secondary"
+      variant="secondary"
+      data-pay-invoice-reread
+      @click=${() => this.#emit("pay-invoice-reread")}
+      >${t("bill_pay.read_again")}</wt-button
+    >`;
   }
 
   #quietAmount(): Decimal | null {
