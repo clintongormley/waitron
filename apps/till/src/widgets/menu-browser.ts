@@ -117,6 +117,14 @@ export class TillMenuBrowser extends LitElement {
         align-content: start;
       }
 
+      /* The menu sheet's own side margin takes a count's overhang, so it sets this to 0px. */
+      .grid {
+        padding-inline-end: var(
+          --menu-grid-end-room,
+          calc(var(--count-outside) + var(--count-ring))
+        );
+      }
+
       [data-menu-head] {
         display: grid;
         grid-template-columns: minmax(0, 1fr);

@@ -20,6 +20,7 @@ export const tableMenuSheetStyles = css`
   .menu-sheet {
     display: grid;
     block-size: auto;
+    --menu-grid-end-room: 0px;
   }
 
   .menu-sheet-scrim {

@@ -1349,8 +1349,8 @@ hidden, never removed. Side by side the same element is laid out as a plain colu
 inside keeps its state when the width crosses. The sheet reaches the screen's left, right and
 bottom edges: the shell's drill box extends over the page's padding (`--wt-page-padding`) and pads
 its content back, and an embedded screen's sheet reaches past the region by that padding. Its
-header and menu keep `--wt-space-3` each side; Last added's strip and the foot's bar run edge to
-edge. Between
+header and menu keep `--wt-space-3` each side, the tiles reaching that line and a tile's count
+hanging into the margin; Last added's strip and the foot's bar run edge to edge. Between
 the top bar and the sheet, a strip of the order behind shows under `--wt-color-scrim`
 (`[data-menu-sheet-scrim]`). While the sheet is up it draws the printing problem and the bill
 notice (`[data-print-problem]`, `[data-bill-gone]`) in its header, in place of the covered screen
@@ -1384,7 +1384,8 @@ too, and the Counter screen passes its basket's counts the same way; there the w
 not unsent, as a placed order's basket holds dishes already sent. The number is a
 `wt-count-badge tone="notice"` set 6 px outside the tile's top and end corner, ringed
 `--wt-menu-count-ring-width` in `--wt-color-bg`; no space is kept above the name for it, and the
-grid keeps room at its top and end for the number and its ring. A tile's name shows at most two
+grid keeps room at its top and end for the number and its ring, except at its end in the narrow
+table screen's menu sheet, whose side margin holds it. A tile's name shows at most two
 lines, cut with "…". On a counted tile the name's first line keeps the number's reach into the
 tile clear on both sides, measured from the number as drawn, so a wider number ("99+") or larger
 text keeps more room. Where that leaves the first line empty or puts a line under the number,

@@ -7,7 +7,13 @@ import { setLocale, t } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { productAsVariant } from "../state/order-line.js";
 import { setMenuProduct } from "../widgets/product-pick.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  mountWidget,
+  PHONE_FONT,
+  placeGlyphsFractionally,
+} from "../widgets/test-helpers.js";
 import "../widgets/till-shell.js";
 import type { TillShell } from "../widgets/till-shell.js";
 import type { PrintProblem } from "../api/kitchen-api.js";
@@ -88,12 +94,14 @@ async function risen(el: TillTableOrderScreen): Promise<void> {
 /** What a tap at the middle of `element` would land on, through every shadow root. */
 function hitAt(element: Element): Element | null {
   const box = element.getBoundingClientRect();
-  let hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+  return hitAtPoint(box.left + box.width / 2, box.top + box.height / 2);
+}
+
+/** What a tap at `x`, `y` would land on, through every shadow root. */
+function hitAtPoint(x: number, y: number): Element | null {
+  let hit = document.elementFromPoint(x, y);
   while (hit?.shadowRoot) {
-    const inner = hit.shadowRoot.elementFromPoint(
-      box.left + box.width / 2,
-      box.top + box.height / 2,
-    );
+    const inner = hit.shadowRoot.elementFromPoint(x, y);
     if (inner === null || inner === hit) break;
     hit = inner;
   }
@@ -192,10 +200,7 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
       end,
     ]);
     expect(Math.min(...tiles.map((t) => t.left))).toBe(start);
-    // The tile grid keeps a count's overhang inside it, at its end.
-    const short = end - Math.max(...tiles.map((t) => t.right));
-    expect(short).toBeGreaterThanOrEqual(0);
-    expect(short).toBeLessThanOrEqual(token("--wt-space-2"));
+    expect(Math.max(...tiles.map((t) => t.right))).toBeCloseTo(end, 1);
 
     const last = sheet(el)!.querySelector("till-last-added")!.shadowRoot!;
     const strip = last.querySelector("[data-last-added]")!.getBoundingClientRect();
@@ -222,6 +227,49 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     const barBox = bar.getBoundingClientRect();
     expect([barBox.left, barBox.right]).toEqual([page.left, page.right]);
     expect(foot(el)!.getBoundingClientRect().width).toBe(page.width - 24);
+  });
+
+  it("hangs a tile's count into the 12 px margin and shows a counted Croquettes whole, in a phone's font", async () => {
+    const face = await loadPhoneFont();
+    try {
+      const { el, host } = await inShell([pork, dish("bravas", "Bravas"), croquettes]);
+      host.style.setProperty("--wt-font-family", PHONE_FONT);
+      placeGlyphsFractionally(browser(el).shadowRoot!);
+      await tap(el, croquettes.name);
+      await tap(el, croquettes.name);
+      await risen(el);
+      const inner = browser(el).shadowRoot!;
+      expect(getComputedStyle(inner.querySelector(".label")!).fontFamily).toBe(PHONE_FONT);
+      const tile = [...inner.querySelectorAll<HTMLElement>("wt-button.tile")].find(
+        (each) => each.querySelector(".name")!.textContent === croquettes.name,
+      )!;
+      const name = tile.querySelector<HTMLElement>(".name")!;
+      const text = [...name.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)!;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const drawn = [...range.getClientRects()].filter((rect) => rect.width > 0);
+      const pen = document.createElement("canvas").getContext("2d")!;
+      pen.font = getComputedStyle(name).font;
+      pen.textRendering = "geometricPrecision";
+      expect(new Set(drawn.map((rect) => Math.round(rect.top))).size).toBe(1);
+      expect(Math.min(...drawn.map((rect) => rect.width))).toBeGreaterThan(
+        pen.measureText(croquettes.name).width - 1,
+      );
+
+      const page = host.getBoundingClientRect();
+      const margin = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-3"));
+      const box = tile.getBoundingClientRect();
+      expect(box.right).toBeCloseTo(page.right - margin, 1);
+      const count = tile.querySelector<HTMLElement>("[data-in-order-count]")!;
+      const circle = count.getBoundingClientRect();
+      expect(circle.right).toBeGreaterThan(box.right);
+      expect(circle.right).toBeLessThanOrEqual(page.right);
+      // Drawn there, not cut off by the sheet's scroller.
+      const overhang = hitAtPoint((box.right + circle.right) / 2, circle.top + circle.height / 2);
+      expect(covers(count, overhang)).toBe(true);
+    } finally {
+      document.fonts.delete(face);
+    }
   });
 
   it("opens a weighed dish's keypad under a whole row, its own, with no row cut by the keypad's top", async () => {
