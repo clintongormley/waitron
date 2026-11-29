@@ -6778,7 +6778,7 @@ one in a unit with no decimals; a weighed or measured line, and a line no portio
 always stand alone.
 
 On the till, a sent row opened in place serves with Serve 1 (its first member left) and Serve {N}
-(every member left); a row unfolded with its arrow ([The order's sent rows](#the-orders-sent-rows-till))
+(every member left); an opened row of several, which opening unfolds ([The order's sent rows](#the-orders-sent-rows-till)),
 also draws one row per portion, whose Serve 1 serves that portion; Mark served and Undo served in its details window ask how many and act on its first that
 many members; Move station takes every member; Change dish changes every member; Move dishes picks the row's first members whole
 ([The dish picker](#the-dish-picker)); Comp, discounts and Void act on the row, all of it
@@ -6870,8 +6870,8 @@ bold quantity, and a second tap closes it; one row is open at a time. After a se
 on the row that now holds what was left of it, or, once nothing is left, on a row holding its
 served portions with nothing of its own to serve, and otherwise closes (`OpenSentRow`,
 `apps/till/src/widgets/sent-row-open.ts`). Its quantity and name keep a closed row's place, moved
-only by the box's border, and its price keeps the closed rows' right edge; its second line keeps
-what the closed row shows there, the count ("1 of 3 served") included, so opening a row moves
+only by the box's border, and its price keeps the closed rows' right edge; for a row of one dish, its second line keeps
+what the closed row shows there, the count ("1 of 3 served") included, so opening it moves
 nothing. Straight under that line is one row of controls, starting under the name and with
 `--wt-space-2` between them and below them: the Serve buttons, `secondary` `wt-button`s with
 words in `--wt-color-primary-text`, sharing the width equally (Serve 1, and Serve {N} when more
@@ -6879,7 +6879,7 @@ than one is left, or one Serve for a weighed dish or one not counted in whole po
 the box's right edge **More**, a `wt-row-actions` with the `kebab` icon named "More for" and the
 dish, opening the till's menu sheet (`bottom-sheet`, `sheet-variant="menu"`) headed by the row's
 quantity and name. The sheet holds **Dish details** (`menu-details` icon), which opens the dish's
-details window, as a held press on any of the bill's sent rows does. A row with no Serve buttons,
+details window, as a held press on any of the bill's sent rows does. A row of one dish with no Serve buttons,
 because a dish left is held or not released, or because it is wholly served or cancelled but
 charged, shows More alone on the dish's own line, after the price and level with the name's first
 line. Where the box is narrower than 330 px, as on a phone held

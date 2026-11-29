@@ -29,7 +29,8 @@ pass, served, or cancelled but charged. Tapping a row still serves what is left 
 back.
 
 **8c.** A row of several identical dishes carries an arrow; it unfolds them into rows of one, each
-opened and served on its own.
+opened and served on its own. _Owner, 2026-11-29: opening the row unfolds it; the arrow is a mark
+(item 12)._
 
 ## The frames it builds to
 
@@ -283,7 +284,8 @@ on a grouped row ask how many”) says the open row's Serve 1 and Serve all and 
 `docs/backlog/till.md`'s “Replacement order controls” (`:1301–1308`) and the A773 section's
 “partial-serving trials remain separate backlog entries” (`:2157–2158`) name the new route.
 
-**8c**: the same `{#portions}` paragraphs add that the arrow gives one row per dish.
+**8c**: the same `{#portions}` paragraphs add that the arrow gives one row per dish. _As built
+after the owner's 2026-11-29 decision (item 12): opening the row shows one row per dish._
 
 **Backlog**, in the PR that finishes each: 8a deletes A1108 (`till.md:600`) and the “at the pass”
 entry (`:574`), and edits the bundle's wording bullet (`:800–805`) to keep A470 and A1107 only. 8b

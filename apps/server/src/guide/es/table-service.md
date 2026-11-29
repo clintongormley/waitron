@@ -565,7 +565,7 @@ entre los platos enviados, arriba del pedido. La fila se separa en cuanto un pla
 ejemplo cuando a una hamburguesa se le aplica un descuento. Entre los platos enviados, una
 hamburguesa servida sigue en su fila, que entonces dice **1 de 2 servidos**. Toca una fila enviada
 para abrirla: **Servir 1** sirve un plato y, cuando quedan más, un segundo botón como **Servir 3**
-los sirve todos. Una fila de dos o más platos, marcada con una flecha después de su precio, también muestra una fila por plato al abrirla: toca una de ellas para servir solo ese plato con **Servir 1**. Vuelve a tocar la fila para cerrarla. **Más** (⋮), al final de la fila, ofrece **Detalles del plato**, que tiene las demás acciones de la fila, y su **Marcar servido** pregunta cuántos. Para cancelar o hacer un
+los sirve todos. Una fila de dos o más platos, marcada con una flecha después de su precio, también muestra una fila por plato al abrirla: toca una aún por servir y **Servir 1** sirve solo ese plato. Vuelve a tocar la fila para cerrarla. **Más** (⋮), al final de la fila, ofrece **Detalles del plato**, que tiene las demás acciones de la fila, y su **Marcar servido** pregunta cuántos. Para cancelar o hacer un
 descuento a la hamburguesa ya servida, elige **Cancelar servido…** o **Descuento servido…** en el
 menú **Más** de **Detalles del plato**; **Cancelar…** y **Descuento…** solo toman las hamburguesas aún no servidas. [**Mover platos**](table-service.md#move-dishes) te deja
 elegir cuántos platos de una fila pasan a otra cuenta, cada uno con sus extras. **Descuento** y

@@ -533,7 +533,7 @@ While the dishes are the same you still see one row on the bill and among the se
 dishes at the top of the order. A row parts as soon as one dish differs, for example once one burger
 is comped. Among the sent dishes a served burger stays in its row, which then reads **1 of 2
 served**. Tap a sent row to open it: **Serve 1** serves one dish and, when more are left, a second button
-such as **Serve 3** serves them all. A row of two or more dishes, marked by an arrow after its price, also shows one row per dish when you open it: tap one of those to serve that dish alone with **Serve 1**. Tap the row again to close it. **More** (⋮), at the end of the row, offers **Dish details**, which holds the row's other actions, and its **Mark served** asks how many.
+such as **Serve 3** serves them all. A row of two or more dishes, marked by an arrow after its price, also shows one row per dish when you open it: tap one still to serve and **Serve 1** serves that dish alone. Tap the row again to close it. **More** (⋮), at the end of the row, offers **Dish details**, which holds the row's other actions, and its **Mark served** asks how many.
 To void or comp the burger already served, choose **Void served…** or **Comp served…** from the
 **More** menu in **Dish details**; **Void…** and **Comp…** there take only the burgers not yet served.
 [**Move dishes**](table-service.md#move-dishes) lets you choose how many of a row go to another bill, each with
