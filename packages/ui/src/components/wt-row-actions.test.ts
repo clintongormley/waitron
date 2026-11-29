@@ -97,6 +97,57 @@ test("the menu sheet and its scrim stop above the bottom bar and read their pain
   }
 });
 
+test("a long menu sheet scrolls only its rows, keeping the grab handle and heading at its top", async () => {
+  await page.viewport(390, 500);
+  try {
+    const rows = Array.from({ length: 30 }, (_, index) => `<button>Bill ${index + 1}</button>`);
+    const { el, popup } = await menuSheet(rows.join(""), 'sheet-heading="Bills"');
+    const sheet = popup.querySelector<HTMLElement>(".actions")!;
+    const heading = sheet.querySelector("h2")!;
+    const last = el.querySelector<HTMLElement>("button:last-of-type")!;
+    await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeCloseTo(500, 0);
+    const top = heading.getBoundingClientRect().top - sheet.getBoundingClientRect().top;
+    last.scrollIntoView({ block: "end" });
+    await expect.poll(() => last.getBoundingClientRect().bottom).toBeLessThanOrEqual(500);
+    expect(sheet.scrollTop).toBe(0);
+    expect(sheet.scrollHeight).toBeLessThanOrEqual(sheet.clientHeight);
+    expect(heading.getBoundingClientRect().top - sheet.getBoundingClientRect().top).toBe(top);
+    expect(heading.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});
+
+test("a long menu sheet's rows run to its bottom edge, and the --wt-space-5 gap comes only after the last row", async () => {
+  await page.viewport(390, 500);
+  try {
+    const rows = Array.from({ length: 30 }, (_, index) => `<button>Bill ${index + 1}</button>`);
+    const { el, popup } = await menuSheet(rows.join(""), 'sheet-heading="Bills"');
+    host.style.setProperty("--wt-space-5", "27px");
+    const sheet = popup.querySelector<HTMLElement>(".actions")!;
+    const scroller = popup.querySelector<HTMLElement>(".rows")!;
+    const buttons = [...el.querySelectorAll<HTMLElement>("button")];
+    await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeCloseTo(500, 0);
+    const edge = sheet.getBoundingClientRect().bottom;
+    expect(scroller.getBoundingClientRect().bottom).toBeCloseTo(edge, 1);
+    const lowestShown = Math.max(
+      ...buttons
+        .map((button) => button.getBoundingClientRect())
+        .filter((box) => box.top < edge)
+        .map((box) => box.bottom),
+    );
+    expect(lowestShown).toBeGreaterThanOrEqual(edge - 0.1);
+
+    scroller.scrollTop = scroller.scrollHeight;
+    await expect.poll(() => scroller.scrollTop).toBeGreaterThan(0);
+    expect(scroller.scrollTop).toBe(scroller.scrollHeight - scroller.clientHeight);
+    expect(edge - buttons.at(-1)!.getBoundingClientRect().bottom).toBeCloseTo(27, 1);
+    expect(scroller.getBoundingClientRect().bottom).toBeCloseTo(edge, 1);
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});
+
 test("the menu sheet leaves --wt-space-5 under its last row", async () => {
   await page.viewport(390, 844);
   try {

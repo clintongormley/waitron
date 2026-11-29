@@ -23,40 +23,57 @@ afterEach(() => {
 });
 describe.each(["light", "dark"] as const)("Find a bill %s", (theme) => {
   it.each(["en-GB", "es-ES"])(
-    "unpaid bills, counter orders, sales, the Days sheet, empty and error in %s",
+    "both strips and their sheets, sales, the Days, Staff and Kind sheets, empty and error in %s",
     async (language) => {
       setLocale(language);
       await page.viewport(390, 844);
       expect(window.innerWidth).toBe(390);
       let state = "rows";
-      const { api } = findBillApi(async (url) =>
-        url.pathname.endsWith("options")
-          ? json(billOptions)
-          : state === "error"
-            ? json({ error: { code: "server.internal" } }, 500)
-            : json(
-                url.pathname === "/api/bills"
-                  ? listPage(
-                      [
-                        billRow({
-                          label: "A very long group name that must not widen the phone page",
-                        }),
-                        billRow({
-                          workingOrderId: "bill-owed",
-                          partyId: "party-1",
-                          departedAt: "2026-10-15T21:30:00Z",
-                        }),
-                      ],
-                      2,
-                    )
-                  : {
-                      ...listPage(
-                        state === "empty" ? [] : [transactionRow()],
-                        state === "empty" ? 0 : 125,
-                      ),
-                      dates: resolvedDates,
-                    },
-              ),
+      const { api } = findBillApi(
+        async (url) =>
+          url.pathname.endsWith("options")
+            ? json(billOptions)
+            : state === "error"
+              ? json({ error: { code: "server.internal" } }, 500)
+              : json(
+                  url.pathname === "/api/bills"
+                    ? listPage(
+                        [
+                          billRow({
+                            label: "A very long group name that must not widen the phone page",
+                          }),
+                          billRow({
+                            workingOrderId: "bill-owed",
+                            partyId: "party-1",
+                            departedAt: "2026-10-15T21:30:00Z",
+                          }),
+                        ],
+                        51,
+                      )
+                    : {
+                        ...listPage(
+                          state === "empty" ? [] : [transactionRow()],
+                          state === "empty" ? 0 : 125,
+                        ),
+                        dates: resolvedDates,
+                      },
+                ),
+        [
+          {
+            id: "correction-1",
+            saleId: "sale-1",
+            state: "open",
+            gross: "6.05",
+            moneyBack: "2.00",
+            pending: "4.05",
+            left: "0.00",
+            reason: "Overcharged",
+            openedAt: "2026-10-15T12:00:00Z",
+            correctiveSaleId: null,
+            legs: [],
+            invoiceNumber: "T/0012",
+          },
+        ],
       );
       const { el, host } = await mountWidget<TillFindBillScreen>(
         "till-find-bill-screen",
@@ -64,7 +81,20 @@ describe.each(["light", "dark"] as const)("Find a bill %s", (theme) => {
         theme,
       );
       const shown = () => el.shadowRoot!.querySelectorAll("button[data-transaction]");
-      const days = () => el.shadowRoot!.querySelector("wt-row-actions[data-days]")!;
+      const sheet = (name: string) =>
+        el.shadowRoot!.querySelector(`wt-row-actions[data-sheet="${name}"]`)!;
+      const openAndCheck = async (name: string) => {
+        await vi.waitFor(() => expect(sheet(name)).not.toBeNull());
+        await userEvent.click(
+          sheet(name).shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!,
+        );
+        const popup = () => sheet(name).shadowRoot!.querySelector("[popover]")!;
+        await vi.waitFor(() => expect(popup().matches(":popover-open")).toBe(true));
+        await expectNoA11yViolations(host);
+        await userEvent.keyboard("{Escape}");
+        await vi.waitFor(() => expect(popup().matches(":popover-open")).toBe(false));
+      };
+      const days = () => el.shadowRoot!.querySelector('wt-row-actions[data-sheet="days"]')!;
       const choose = async (preset: string) => {
         await userEvent.click(days().shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
         await vi.waitFor(() =>
@@ -73,7 +103,7 @@ describe.each(["light", "dark"] as const)("Find a bill %s", (theme) => {
           ),
         );
         await expectNoA11yViolations(host);
-        await userEvent.click(days().querySelector<HTMLElement>(`[data-preset="${preset}"]`)!);
+        await userEvent.click(days().querySelector<HTMLElement>(`[data-choice="${preset}"]`)!);
       };
       await vi.waitFor(() => expect(shown()).toHaveLength(1));
       await vi.waitFor(() =>
@@ -85,6 +115,8 @@ describe.each(["light", "dark"] as const)("Find a bill %s", (theme) => {
       expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
       expect(shown()[0]!.textContent).toContain(transactionRow().customerName!);
       await expectNoA11yViolations(host);
+      expect(el.shadowRoot!.querySelector('[role="menuitem"][data-owed-more]')).not.toBeNull();
+      for (const name of ["refunds-strip", "owed-strip", "staff", "kind"]) await openAndCheck(name);
       await choose("custom");
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector('wt-input[name="from"]')).not.toBeNull(),

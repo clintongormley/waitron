@@ -1705,10 +1705,11 @@ post-invoice Refund action belongs to Part 2. The approved page contract, with o
 the [handheld design](../superpowers/specs/2026-11-26-till-handheld-redesign-design.md) §7.12:
 finished sales only), is:
 
-- **No tabs, and no list of every open order.** Above the sales, **Unpaid bills** lists the bills
-  guests left without paying and **Counter orders** the counter orders parked, presented, or paid
-  and not handed over; tapping one opens it where it can be paid or handed over. A seated table's
-  bill is reached from its table.
+- **No tabs, and no list of every open order.** Above the sales, one strip counts the bills
+  guests left without paying and the counter orders parked, presented, or paid and not handed over
+  (since R2b-3); it opens a sheet listing them, and tapping one opens it where it can be paid or
+  handed over. Refunds still under way sit in a strip of their own above it, whose sheet lists
+  each with its reason. A seated table's bill is reached from its table.
 - **The sales list** shows paid sales, full invoices and refunds, newest first, today by default.
   Each row shows the time, the table or name, how it was paid (card with its last four digits) and
   who took it, or a full invoice's customer, and the amount over the invoice number. Search reads
@@ -1718,8 +1719,9 @@ finished sales only), is:
   order number and an amount, and `/api/transactions`'s `type` accepts `corrective`.)
 - **One search box and a Days chip, not a table** (since R2b-2 of that plan; the handheld design
   §7.12 replaced the owner's earlier "same table as everywhere else"). The chip offers Today,
-  Yesterday, This business day, Last 7 days, This month, From / To and Any date. Staff and kind
-  filters return as chips in R2b-3; there are no columns, sorting or Customise.
+  Yesterday, This business day, Last 7 days, This month, From / To and Any date. Staff and Kind
+  chips beside it (since R2b-3) pick one person's sales or one kind; there are no columns, sorting
+  or Customise.
 - **Paging** (owner: there could be thousands of rows, never all loaded into memory). The server
   does the search, filters and paging and answers one page (50 rows) plus the total count; **Show
   more** adds the next page, and coming back from a receipt reads the pages shown again.

@@ -36,6 +36,25 @@ test("paints a full menu action from the row tokens and puts the value before it
   expect(icon.shadowRoot!.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
 });
 
+test("keeps 8 px above and below a label that wraps, and a one-line row at its minimum height", async () => {
+  const row = await mount(
+    '<wt-menu-row label="T-2026/000398 · 22:12 · Cobrado dos veces · Pendiente de la tarjeta" value="15,00 €" chevron divider></wt-menu-row>',
+  );
+  host.style.width = "240px";
+  const short = document.createElement("wt-menu-row") as WtMenuRow;
+  short.label = "Nuts";
+  host.append(short);
+  await short.updateComplete;
+  const range = document.createRange();
+  range.selectNodeContents(row.shadowRoot!.querySelector(".label")!);
+  const lines = [...range.getClientRects()].filter((rect) => rect.width > 0);
+  const box = row.getBoundingClientRect();
+  expect(new Set(lines.map((line) => Math.round(line.top))).size).toBeGreaterThan(1);
+  expect(Math.min(...lines.map((line) => line.top)) - box.top).toBeGreaterThanOrEqual(8);
+  expect(box.bottom - Math.max(...lines.map((line) => line.bottom))).toBeGreaterThanOrEqual(8);
+  expect(short.getBoundingClientRect().height).toBe(52);
+});
+
 test("lays out a slotted control as a plain row and keeps its native behavior", async () => {
   const row = await mount(
     '<wt-menu-row label="Notifications" divider><input type="checkbox" aria-label="Notifications"></wt-menu-row>',

@@ -95,8 +95,10 @@ export class TillDeviceSheet extends LitElement {
         min-height: var(--device-sheet-height);
         max-height: var(--device-sheet-height);
         gap: 0;
-        padding-bottom: env(safe-area-inset-bottom);
         background: var(--wt-color-surface);
+      }
+      wt-row-actions::part(rows) {
+        padding-bottom: env(safe-area-inset-bottom);
       }
 
       .badge {

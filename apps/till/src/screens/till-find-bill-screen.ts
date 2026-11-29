@@ -16,12 +16,19 @@ import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { findBillRow, findBillRowStyles } from "./find-bill-row.js";
+import {
+  billLines,
+  findBillChip,
+  findBillPageRow,
+  findBillSheetRow,
+  findBillSheetStyles,
+  findBillStrip,
+  refundLines,
+} from "./find-bill-sheets.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-input.js";
-import "@waitron/ui/src/components/wt-menu-row.js";
-import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 
 const presets = [
@@ -33,6 +40,7 @@ const presets = [
   "custom",
   "any",
 ] as const;
+const kinds = ["any", "sale", "full-invoice", "corrective", "refund"] as const;
 const label = (key: string) => t(`find_page.${key}` as StringKey);
 function validDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -52,6 +60,7 @@ export class TillFindBillScreen extends LitElement {
     baseStyles,
     actionChoiceStyles,
     findBillRowStyles,
+    findBillSheetStyles,
     css`
       :host {
         display: block;
@@ -71,27 +80,6 @@ export class TillFindBillScreen extends LitElement {
         flex-wrap: wrap;
         gap: var(--wt-space-2);
       }
-      .days::part(trigger) {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--wt-space-1);
-        min-height: var(--wt-tap-min);
-        padding-inline: var(--wt-space-3);
-        border: var(--wt-field-line-width) solid var(--wt-color-border);
-        border-radius: var(--wt-radius-full);
-        background: var(--wt-color-surface);
-        font-size: var(--wt-font-size-md);
-        font-weight: var(--wt-font-weight-bold);
-      }
-      .days [slot="trigger"] {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--wt-space-1);
-      }
-      .days [slot="trigger"] wt-icon {
-        width: var(--wt-space-4);
-        height: var(--wt-space-4);
-      }
       .dates {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
@@ -101,24 +89,28 @@ export class TillFindBillScreen extends LitElement {
         color: var(--wt-color-danger);
       }
       .sections {
-        padding: var(--wt-space-3) var(--wt-space-4) 0;
-      }
-      .strip {
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
+        display: grid;
         gap: var(--wt-space-2);
-        margin-bottom: var(--wt-space-3);
+        padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2) var(--wt-space-3) 0;
       }
-      .strip-text {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+      .strip-group {
+        display: grid;
+        gap: var(--wt-space-2);
       }
-      h2 {
-        font-size: var(--wt-font-size-lg);
+      .strip-error {
+        display: grid;
+        justify-items: start;
+        gap: var(--wt-space-2);
+      }
+      .strip-error h2 {
         margin: 0;
+        font-size: var(--wt-font-size-md);
+      }
+      .sheet-more {
+        display: grid;
+        justify-items: start;
+        gap: var(--wt-space-2);
+        padding: var(--wt-space-2) var(--wt-menu-row-padding-start) 0;
       }
       .order {
         margin: 0;
@@ -155,8 +147,10 @@ export class TillFindBillScreen extends LitElement {
   @state() private dateTo = "";
   @state() private dateInvalid = false;
   @state() private search = "";
+  @state() private staffId?: string;
+  @state() private kind: (typeof kinds)[number] = "any";
   @state() private rows: TransactionRow[] = [];
-  /** The count the answer to the current search and days gave; null until it arrives. */
+  /** The count the answer to the current search, days, staff and kind gave; null until it arrives. */
   @state() private found: number | null = null;
   @state() private more = false;
   @state() private listLoading: "list" | "more" | null = null;
@@ -168,6 +162,7 @@ export class TillFindBillScreen extends LitElement {
   #correctionsController?: AbortController;
   @state() private owed: BillRow[] = [];
   @state() private owedMore = false;
+  @state() private owedTotal = 0;
   @state() private owedLoading = false;
   @state() private owedError: "list" | "more" | null = null;
   #owedPage = 0;
@@ -243,13 +238,16 @@ export class TillFindBillScreen extends LitElement {
         { signal: controller.signal },
       );
       if (controller !== this.#owedController) return;
+      const pageRowFocused =
+        more && this.shadowRoot?.activeElement?.hasAttribute("data-page-row") === true;
       const shown = new Set(more ? this.owed.map((row) => row.workingOrderId) : []);
-      this.owed = [
-        ...(more ? this.owed : []),
-        ...result.rows.filter((row) => !shown.has(row.workingOrderId)),
-      ];
+      const added = result.rows.filter((row) => !shown.has(row.workingOrderId));
+      this.owed = [...(more ? this.owed : []), ...added];
       this.#owedPage = page;
+      this.owedTotal = result.total;
       this.owedMore = (page + 1) * result.pageSize < result.total;
+      if (pageRowFocused)
+        void this.#focusAfterPage(new Set(added.map((row) => row.workingOrderId)));
     } catch {
       if (controller !== this.#owedController) return;
       this.owedError = more ? "more" : "list";
@@ -261,90 +259,83 @@ export class TillFindBillScreen extends LitElement {
       if (controller === this.#owedController) this.owedLoading = false;
     }
   }
-  #billText(row: BillRow, timeZone: string): string {
-    const place =
-      [
-        ...new Set(
-          [
-            row.tables.join(", ") || (row.partyId === null ? t("station.counter") : ""),
-            row.partyName,
-            row.label,
-          ].filter(Boolean),
-        ),
-      ].join(" · ") || `#${row.orderNumber}`;
-    const money = (value: string) => formatMoney(value, currentLocale());
-    if (row.partyId === null)
-      return `#${row.orderNumber} · ${place} · ${label(row.state)} · ${money(row.total)}`;
-    const left =
-      row.departedAt === null
-        ? []
-        : [
-            t("find_bill.left_on").replace(
-              "{date}",
-              new Date(row.departedAt).toLocaleDateString(currentLocale(), { timeZone }),
-            ),
-          ];
-    return [place, ...left, t("find_bill.owes").replace("{amount}", money(row.stillOwed))].join(
-      " · ",
+  async #focusAfterPage(added: Set<string>): Promise<void> {
+    await this.updateComplete;
+    const menu = this.renderRoot.querySelector<HTMLElement>(
+      '[data-sheet="owed-strip"] [role="menu"]',
     );
+    if (!menu) return;
+    const bills = [...menu.querySelectorAll<HTMLButtonElement>("[data-bill]")];
+    const target =
+      bills.find((bill) => added.has(bill.dataset.bill!)) ??
+      (menu.querySelector("[data-page-row]") ? undefined : bills.at(-1));
+    if (!target) return;
+    // A busy till disables every bill, and a disabled one cannot take focus.
+    (target.disabled ? menu : target).focus();
   }
   #owedFailure() {
     return html`<p role="alert" class="error">${label("load_failed")}</p>
-      <wt-button
-        variant="secondary"
-        data-owed-retry
-        @click=${() => void this.#loadOwed(this.owedError === "more")}
+      <wt-button variant="secondary" data-owed-retry @click=${() => void this.#loadOwed()}
         >${label("retry")}</wt-button
       >`;
   }
   #billSections(timeZone: string) {
     if (this.owedError === "list")
-      return html`<section class="strip" data-owed-error>
+      return html`<section class="strip-error" data-owed-error>
         <h2>${label("unpaid_and_counter_orders")}</h2>
         ${this.#owedFailure()}
       </section>`;
+    if (this.owed.length === 0) return nothing;
+    const owed = this.owed.filter((row) => row.partyId !== null);
     const counter = this.owed.filter((row) => row.partyId === null);
-    return html`${this.#billSection(
-      this.owed.filter((row) => row.partyId !== null),
-      "owed",
-      t("find_bill.unpaid"),
-      timeZone,
-    )}${this.#billSection(counter, "counter", label("counter_orders"), timeZone)}${
-      this.owedError === "more"
-        ? html`<div class="strip">${this.#owedFailure()}</div>`
-        : this.owedMore
-          ? html`<div class="strip">
-              <wt-button
-                variant="secondary"
-                data-owed-more
-                ?loading=${this.owedLoading}
-                @click=${() => void this.#loadOwed(true)}
-                >${label("show_more")}</wt-button
-              >
-            </div>`
-          : nothing
-    }`;
-  }
-  #billSection(rows: BillRow[], attribute: string, heading: string, timeZone: string) {
-    if (rows.length === 0) return nothing;
-    return html`<section
-      class="strip"
-      ?data-owed=${attribute === "owed"}
-      ?data-counter-orders=${attribute === "counter"}
-    >
-      <h2>${heading}</h2>
-      ${rows.map(
-        (row) =>
-          html`<wt-button
-            variant="secondary"
-            align="start"
-            data-bill=${row.workingOrderId}
-            .disabled=${this.busy}
-            @click=${() => this.#emit("find-bill-open", { row })}
-            ><span class="strip-text">${this.#billText(row, timeZone)}</span></wt-button
-          >`,
-      )}
-    </section>`;
+    const failed = this.owedError === "more";
+    const pageRow = failed || this.owedMore;
+    const last = pageRow ? undefined : [...owed, ...counter].at(-1);
+    const group = (rows: BillRow[], counterOrders: boolean, heading: string) =>
+      rows.length === 0
+        ? nothing
+        : html`<div
+            role="group"
+            aria-label=${heading}
+            ?data-owed=${!counterOrders}
+            ?data-counter-orders=${counterOrders}
+          >
+            <div data-section-heading aria-hidden="true">${heading}</div>
+            ${rows.map((row) =>
+              findBillSheetRow(
+                billLines(row, timeZone),
+                row !== last,
+                this.busy,
+                () => this.#emit("find-bill-open", { row }),
+                { bill: row.workingOrderId },
+              ),
+            )}
+          </div>`;
+    return findBillStrip({
+      name: "owed-strip",
+      title: countText(this.owedTotal, "find_page.bills_open", "find_page.bills_open_one"),
+      detail: billLines(this.owed[0]!, timeZone).strip,
+      sheetLabel: label("unpaid_and_counter_orders"),
+      rows: html`<div role="menu" tabindex="-1" aria-label=${label("unpaid_and_counter_orders")}>
+          ${group(owed, false, t("find_bill.unpaid"))}${group(counter, true, label("counter_orders"))}
+          ${
+            pageRow
+              ? findBillPageRow({
+                  failed,
+                  loading: this.owedLoading,
+                  read: () => void this.#loadOwed(true),
+                })
+              : nothing
+          }
+        </div>
+        ${
+          failed
+            ? html`<div class="sheet-more">
+                <p role="alert" class="error">${label("load_failed")}</p>
+              </div>`
+            : nothing
+        }`,
+    });
   }
   async #loadCorrections(): Promise<void> {
     this.#correctionsController?.abort();
@@ -359,50 +350,57 @@ export class TillFindBillScreen extends LitElement {
       if (controller === this.#correctionsController) this.correctionsError = true;
     }
   }
-  /** Fills every placeholder in one pass, so a reason holding `{left}` or `$&` stays as typed. */
-  #correctionRow(correction: OpenInvoiceCorrection, timeZone: string): string {
-    const money = (value: string) => formatMoney(value, currentLocale());
-    const values: Record<string, string> = {
+  #correctionDetail(correction: OpenInvoiceCorrection): string {
+    const waiting = Number(correction.pending) !== 0;
+    return fill(label(waiting ? "refund_waiting" : "refund_left"), {
       invoice: correction.invoiceNumber,
-      when: new Date(correction.openedAt).toLocaleString(currentLocale(), { timeZone }),
-      reason: correction.reason,
-      left: money(correction.left),
-      gross: money(correction.gross),
-    };
-    return label("correction_row").replace(
-      /\{(\w+)\}/g,
-      (match, key: string) => values[key] ?? match,
-    );
+      amount: formatMoney(waiting ? correction.pending : correction.left, currentLocale()),
+    });
   }
   #correctionsList(timeZone: string) {
-    if (this.corrections.length === 0 && !this.correctionsError) return nothing;
-    return html`<section class="strip" data-corrections>
-      <h2>${label("corrections")}</h2>
+    const corrections = this.corrections;
+    if (corrections.length === 0 && !this.correctionsError) return nothing;
+    return html`<div class="strip-group" data-corrections>
       ${
         this.correctionsError
-          ? html`<p role="alert" class="error">${label("load_failed")}</p>
+          ? html`<section class="strip-error">
+              <h2>${label("corrections")}</h2>
+              <p role="alert" class="error">${label("load_failed")}</p>
               <wt-button
                 variant="secondary"
                 data-corrections-retry
                 @click=${() => void this.#loadCorrections()}
                 >${label("retry")}</wt-button
-              >`
+              >
+            </section>`
           : nothing
       }
-      ${this.corrections.map(
-        (correction) =>
-          html`<wt-button
-            variant="secondary"
-            align="start"
-            data-correction=${correction.id}
-            .disabled=${this.busy}
-            @click=${() => this.#emit("find-correction-open", { correction })}
-            ><span class="strip-text" data-correction-text
-              >${this.#correctionRow(correction, timeZone)}</span
-            ></wt-button
-          >`,
-      )}
-    </section>`;
+      ${
+        corrections.length === 0
+          ? nothing
+          : findBillStrip({
+              name: "refunds-strip",
+              title: countText(
+                corrections.length,
+                "find_page.refunds_under_way",
+                "find_page.refunds_under_way_one",
+              ),
+              detail: this.#correctionDetail(corrections[0]!),
+              heading: label("corrections"),
+              rows: html`<div role="menu" aria-label=${label("corrections")}>
+                ${corrections.map((correction, index) =>
+                  findBillSheetRow(
+                    refundLines(correction, timeZone),
+                    index < corrections.length - 1,
+                    this.busy,
+                    () => this.#emit("find-correction-open", { correction }),
+                    { correction: correction.id },
+                  ),
+                )}
+              </div>`,
+            })
+      }
+    </div>`;
   }
   #cancel(): void {
     this.#generation++;
@@ -420,6 +418,7 @@ export class TillFindBillScreen extends LitElement {
       const options = await this.api.findBillOptions({ signal: controller.signal });
       if (generation !== this.#optionsGeneration || !this.active || !this.isConnected) return;
       this.options = options;
+      if (!options.transactionStaff.some(({ id }) => id === this.staffId)) this.staffId = undefined;
       void this.#read();
     } catch {
       if (generation === this.#optionsGeneration && this.active && this.isConnected)
@@ -512,7 +511,16 @@ export class TillFindBillScreen extends LitElement {
     if (document.activeElement === document.body) button.focus({ preventScroll: true });
   }
   #readPage(page: number, signal: AbortSignal) {
-    return this.api.listTransactions({ q: this.search, page, dates: this.dates }, { signal });
+    return this.api.listTransactions(
+      {
+        q: this.search,
+        page,
+        dates: this.dates,
+        ...(this.staffId === undefined ? {} : { staffId: this.staffId }),
+        ...(this.kind === "any" ? {} : { type: this.kind }),
+      },
+      { signal },
+    );
   }
   #take(result: TransactionsPage, page: number, shown: TransactionRow[]): void {
     // Paging is by offset, so a sale recorded between reads would come back a second time.
@@ -533,6 +541,44 @@ export class TillFindBillScreen extends LitElement {
     this.dates =
       preset === "custom" ? { preset, from: this.dateFrom, to: this.dateTo } : { preset };
     this.#dateChanged();
+  }
+  #setStaff(id: string): void {
+    const staffId = id === "any" ? undefined : id;
+    if (staffId === this.staffId) return;
+    this.staffId = staffId;
+    this.#schedule();
+  }
+  #setKind(kind: (typeof kinds)[number]): void {
+    if (kind === this.kind) return;
+    this.kind = kind;
+    this.#schedule();
+  }
+  #filterChips() {
+    const staff = [
+      { key: "any", label: label("any_staff") },
+      ...(this.options?.transactionStaff ?? []).map(({ id, name }) => ({ key: id, label: name })),
+    ];
+    const kindLabel = (kind: string) => label(kind === "any" ? "any_kind" : kind);
+    const chosenStaff = staff.find((choice) => choice.key === (this.staffId ?? "any"));
+    const staffText = this.staffId === undefined ? label("any_staff_chip") : chosenStaff?.label;
+    const kindText = this.kind === "any" ? label("any_kind_chip") : kindLabel(this.kind);
+    return html`${findBillChip({
+      name: "staff",
+      label: fill(label("staff_chip"), { staff: staffText ?? "" }),
+      heading: label("staff"),
+      chosen: this.staffId ?? "any",
+      choices: staff,
+      choose: (id) => this.#setStaff(id),
+      chipText: staffText,
+    })}${findBillChip({
+      name: "kind",
+      label: fill(label("kind_chip"), { kind: kindText }),
+      heading: label("kind"),
+      chosen: this.kind,
+      choices: kinds.map((kind) => ({ key: kind, label: kindLabel(kind) })),
+      choose: (kind) => this.#setKind(kind),
+      chipText: kindText,
+    })}`;
   }
   #dateChanged(): void {
     this.dateInvalid =
@@ -556,38 +602,14 @@ export class TillFindBillScreen extends LitElement {
     return fill(label("paid_custom"), { from: dayText(this.dateFrom), to: dayText(this.dateTo) });
   }
   #daysChip() {
-    const chosen = this.dates.preset;
-    return html`<wt-row-actions
-      class="days"
-      data-days
-      bottom-sheet
-      sheet-variant="menu"
-      label=${fill(label("days_chip"), { dates: label(chosen) })}
-      sheet-heading=${label("dates")}
-    >
-      <span slot="trigger"
-        >${label(chosen)}<wt-icon name="chevron-down" aria-hidden="true"></wt-icon
-      ></span>
-      <div role="menu" aria-label=${label("dates")}>
-        ${presets.map(
-          (preset, index) =>
-            html`<button
-              type="button"
-              role="menuitemradio"
-              data-row-choice
-              data-preset=${preset}
-              aria-checked=${preset === chosen ? "true" : "false"}
-              @click=${() => this.#setDates(preset)}
-            >
-              <wt-menu-row
-                label=${label(preset)}
-                .check=${preset === chosen}
-                ?divider=${index < presets.length - 1}
-              ></wt-menu-row>
-            </button>`,
-        )}
-      </div>
-    </wt-row-actions>`;
+    return findBillChip({
+      name: "days",
+      label: fill(label("days_chip"), { dates: label(this.dates.preset) }),
+      heading: label("dates"),
+      chosen: this.dates.preset,
+      choices: presets.map((preset) => ({ key: preset, label: label(preset) })),
+      choose: (preset) => this.#setDates(preset),
+    });
   }
   #dateFields() {
     if (this.dates.preset !== "custom") return nothing;
@@ -634,7 +656,7 @@ export class TillFindBillScreen extends LitElement {
           @wt-change=${(event: CustomEvent<{ value: string }>) => this.#onSearch(event)}
           ><wt-icon slot="start" name="search" aria-hidden="true"></wt-icon
         ></wt-input>
-        <div class="chips">${this.#daysChip()}</div>
+        <div class="chips">${this.#daysChip()}${this.#filterChips()}</div>
         ${this.#dateFields()}
       </div>
     </div>`;

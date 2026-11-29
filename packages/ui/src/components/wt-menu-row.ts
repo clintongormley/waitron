@@ -53,6 +53,8 @@ export class WtMenuRow extends LitElement {
       }
       .label {
         flex: 1 1 auto;
+        /* Space for a label that wraps; a one-line row stays at its minimum height. */
+        padding-block: var(--wt-space-2);
       }
       .trailing {
         display: flex;
