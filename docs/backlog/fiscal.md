@@ -333,12 +333,16 @@ filing till: by email to the address the invoice went to, when the box can send 
 on that till's own A4 invoice printer when the invoice went on A4 and the printer is switched on;
 otherwise on that till's receipt printer when its profile may print receipts, and otherwise not at
 all. Since PR 4a-choice, staff can choose another printer or email address on the give-back form,
-and since PR 4b the choice is stored on the correction, so it holds whichever till files the
-corrective and whenever (a late card answer, the background check, a refund finished from Find a
-bill's Refunds under way, File now), while the box can still send email or the chosen printer is
-still on and not deleted; otherwise nothing is sent, the attempt is recorded as failed and the
-dashboard shows the corrective as not delivered (watcher decision 2026-11-28 23:56, lane L's default;
-the owner has not ruled on it). The server half of Find a bill's corrective email
+and since PR 4b the way is stored on the correction at the press: the one staff chose, or, when they
+keep the form's way, that way, so a later filing uses it whichever till files the corrective and
+whenever (a late card answer, the background check, a refund finished from Find a bill's Refunds
+under way, File now), while the box can still send email or that printer is still on and not
+deleted; otherwise nothing is sent, the attempt is recorded as failed and the dashboard shows the
+corrective as not delivered. Nothing falls back at filing to the way the original invoice went (owner,
+2026-11-29: "Always offer a choice of destination for the invoice in the moment if sending, using
+the previous value as the default"; "We don't need to remember the original way, just the previous
+way. So if it is issued in an automated fashion when nobody is there and the previous way is no
+longer available, then create an alert"). The server half of Find a bill's corrective email
 is in: its routes email a corrective and email a failed one again. The till does not use them yet; that, and the rest of PR 5's till side, is
 still to come.
 

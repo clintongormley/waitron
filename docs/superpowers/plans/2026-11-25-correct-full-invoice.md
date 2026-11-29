@@ -33,7 +33,7 @@ accountant issues it by hand outside Waitron's numbering and record chain, which
 | D3 | A cancelled dish's money goes on the corrective (owner) and waits with it (D2). **The cancel is paid by no more than the corrective takes off its dish:** 18.50 of goodwill on a cancelled paella and a steak, 18.50 each, prints −9.25 and −9.25, pays 9.25 of the paella's cancel and leaves 9.25 of it owed, as the paper says (section 5) |
 | D4 | So it needs **both rights**, money back and corrective: the cancel's own approval no longer covers it, and the window opened after **Cancel and refund** asks a PIN when the person lacks either. A receipt's asks none, as today |
 | D5 | A plain refund of payment money that could be corrected is refused (`tender.refund_needs_correction`) on every route, cancelled-dish money included. The extra still goes back plain |
-| D6 | **Staff's choice is stored with the give-back:** one column, `invoice_corrections.delivery` (the JSON type `working_orders.invoice_delivery` uses, `orders.ts:47-50`), written when the give-back opens and never changed after. Whatever files it, a late card answer or Finish on another till included, sends it as staff chose; null means nobody chose, and it goes the way the original went. Core's starting migration is rebuilt and every box reset (PR 4b) |
+| D6 | **Staff's choice is stored with the give-back:** one column, `invoice_corrections.delivery` (the JSON type `working_orders.invoice_delivery` uses, `orders.ts:47-50`), written when the give-back opens and never changed after. Whatever files it, a late card answer or Finish on another till included, sends it as staff chose; null means nobody chose, and it goes the way the original went (2026-11-29, owner: superseded; a press that keeps the form's way stores that way, null means no way was there and nothing is sent; PR 4b's as-built note). Core's starting migration is rebuilt and every box reset (PR 4b) |
 | D7 | Whatever files it sends it, under the person who opened it. On paper it prints where the person filing it is (Finish on another till prints there); with nobody asking, at the device that opened it, and with no receipt printer there, nothing prints and it stays in Find a bill |
 | D8 | Preset, and what null sends when it files: the original's delivered attempt, else its newest. Email and A4 are offered only where this device can use them now; otherwise the receipt printer |
 | D9 | "is being emailed to …" until the mail server has taken it, then "has been emailed to …" (the watcher's wording of the owner's answer 3) |
@@ -322,8 +322,11 @@ _2026-11-29, as built: at filing, a stored choice is checked against the box (em
 printer is still on and not deleted), not against the filing till's own offers; the press still checks it against
 the pressing till, with `checkCorrectiveDelivery` (PR 4a-choice's check) rather than `checkedInvoiceChoiceDelivery`.
 When the chosen way has gone, nothing is sent, the filing stands and a failed delivery is recorded, so the
-dashboard's alert sends staff to Find a bill; nothing falls back to the original's way (watcher decision 2026-11-28
-23:56, lane L's default; the owner has not ruled on it). Beyond the tasks: a corrective's and a replacement's
+dashboard's alert sends staff to Find a bill; nothing falls back to the original's way. A press that keeps the
+form's way stores that way (`byDefault`), so a later filing uses it (owner, 2026-11-29: "Always offer a choice of
+destination for the invoice in the moment if sending, using the previous value as the default"; "We don't need to
+remember the original way, just the previous way. So if it is issued in an automated fashion when nobody is there
+and the previous way is no longer available, then create an alert"). Beyond the tasks: a corrective's and a replacement's
 documents carry the letterhead of the invoice they stand for (`readSaleLetterhead`), and the venue service's
 `readSaleReceiptHeader` is gone._
 
