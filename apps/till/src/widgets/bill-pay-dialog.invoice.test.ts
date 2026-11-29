@@ -120,6 +120,20 @@ describe("Pay while the box's invoice choice is read again", () => {
     expect(asked).toHaveBeenCalledOnce();
   });
 
+  for (const locale of ["en", "es"] as const)
+    it(`tells staff to press the Try again button drawn under a failed read (${locale})`, async () => {
+      setLocale(locale);
+      const el = await mount({ tableName: "Table 4", invoiceChoiceOffered: true });
+      el.invoiceReread = "failed";
+      await el.updateComplete;
+      const again = el.shadowRoot!.querySelector<HTMLElement>("[data-pay-invoice-reread]")!;
+      const message = el.shadowRoot!.querySelector<HTMLElement & { error: string }>(
+        "wt-form-actions",
+      )!.error;
+      expect(message).toBe(t("bill_pay.invoice_unread"));
+      expect(message).toContain(again.textContent!.trim());
+    });
+
   it("keeps the confirm step's Take payment off while the choice is read again and after that read fails", async () => {
     const el = await mount({ quiet: false, tableName: "Table 4", invoiceChoiceOffered: true });
     const asked: unknown[] = [];

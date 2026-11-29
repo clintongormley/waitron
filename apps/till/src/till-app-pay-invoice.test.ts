@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import {
   BAR_PRINTER,
   balanceOf,
@@ -433,6 +433,30 @@ describe("Pay's Full invoice instead at a table", () => {
     await vi.waitFor(() => expect(focusedOn(change()!)).toBe(true));
   });
 
+  it("keeps the amount to pay on screen in landscape when focus comes back to Change", async () => {
+    await page.viewport(844, 390);
+    try {
+      const { el } = await openTablePay({ ...options, ...billsUntilSaved(billOf(), fullBill()) });
+      const screen = await openPayInvoice(el);
+      await fill(screen, SPANISH_CUSTOMER);
+      await useFullInvoice(el, screen);
+      await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
+      const change = () => payInvoiceLine(el)!.shadowRoot!.querySelector("[data-change-invoice]");
+      await vi.waitFor(() => expect(focusedOn(change()!)).toBe(true));
+      await new Promise(requestAnimationFrame);
+
+      const amount = inDialog(el, "[data-quiet-pay-amount]")!.getBoundingClientRect();
+      const bar = inDialog(el, "wt-top-bar")!.getBoundingClientRect();
+      expect(amount.top).toBeGreaterThanOrEqual(bar.bottom);
+      expect(amount.bottom).toBeLessThanOrEqual(window.innerHeight);
+      const shown = change()!.getBoundingClientRect();
+      expect(shown.top).toBeGreaterThanOrEqual(0);
+      expect(shown.bottom).toBeLessThanOrEqual(window.innerHeight);
+    } finally {
+      await page.viewport(414, 896);
+    }
+  });
+
   it("draws no choice with full invoices off", async () => {
     const { el } = await openTablePay({
       getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: false }),
@@ -573,6 +597,25 @@ describe("Pay after an invoice write takes no payment until it shows what the bo
     await vi.waitFor(() => expect(api.takeBillPayment).toHaveBeenCalledOnce());
     expect(reread(el)).toBeNull();
     expect(payMessage(el)).toBe("");
+  });
+
+  it("keeps the bill's name in Pay's title when the bills cannot be read after the save", async () => {
+    const { el } = await openTablePay({
+      ...equipment,
+      ...options,
+      ...cardTill(),
+      ...billsAfterSave(billOf(), [lostReply(), [fullBill({ revision: 9 })]]),
+    });
+    await readyBillCharge(el);
+    const name = dialog(el)!.billName;
+    expect(name).not.toBe("");
+    const screen = await openPayInvoice(el);
+    await fill(screen, { ...SPANISH_CUSTOMER, delivery: "a4" });
+    await useFullInvoice(el, screen);
+
+    await expect.poll(() => payMessage(el)).toBe(t("bill_pay.invoice_unread"));
+    expect(dialog(el)!.billName).toBe(name);
+    expect(inDialog(el, "wt-top-bar")).toHaveProperty("subtitle", name);
   });
 
   it("shows a reload message when the bills cannot be read after Receipt instead", async () => {

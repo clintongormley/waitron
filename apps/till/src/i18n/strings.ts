@@ -2414,7 +2414,7 @@ export const en = {
   "bill_pay.late_not_charged": "The earlier card of {amount} was not charged: it is still owed.",
   "bill_pay.read_failed": "The bill's payments could not be read again. Close and reopen this.",
   "bill_pay.invoice_unread":
-    "The bill could not be read again after the invoice change, so no payment can start. Close Pay and open it again to read it.",
+    "The bill could not be read again after the invoice change, so no payment can start. Press Try again to read it.",
   "bill_pay.invoice_unanswered":
     "The box did not answer, so Pay read the bill again. Check the invoice line before you take payment.",
   "bill_pay.retry": "Try again",
@@ -5132,7 +5132,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.read_failed":
     "No se pudieron volver a cargar los pagos de la cuenta. Cierra y vuelve a abrir.",
   "bill_pay.invoice_unread":
-    "No se pudo volver a cargar la cuenta tras el cambio de factura, así que no se puede cobrar. Cierra Cobrar y vuelve a abrirlo para cargarla.",
+    "No se pudo volver a cargar la cuenta tras el cambio de factura, así que no se puede cobrar. Pulsa Reintentar para cargarla.",
   "bill_pay.invoice_unanswered":
     "El servidor no respondió, así que Cobrar ha vuelto a cargar la cuenta. Comprueba la línea de factura antes de cobrar.",
   "bill_pay.retry": "Reintentar",

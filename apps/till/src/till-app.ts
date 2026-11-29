@@ -11449,7 +11449,8 @@ export class TillApp extends LitElement {
       return (await payHold.withinLimit(read, TABLE_REQUEST_LIMIT_MS))?.workingOrderId === billId;
     }
     for (let tries = 0; tries < 2; tries++) {
-      const answer = await payHold.withinLimit(this.#loadPartyBills(), TABLE_REQUEST_LIMIT_MS);
+      const read = this.#loadPartyBills(undefined, true, false, false, true);
+      const answer = await payHold.withinLimit(read, TABLE_REQUEST_LIMIT_MS);
       if (answer?.bills == null) return false;
       if (answer.read === this.#partyBillsRead) return true;
     }

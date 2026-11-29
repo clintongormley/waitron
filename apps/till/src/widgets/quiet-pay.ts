@@ -61,6 +61,12 @@ export const quietPayStyles = css`
       align-items: start;
     }
 
+    /* The columns scroll together: the amount stays in view while the other column scrolls. */
+    .quiet-pay-content > wt-amount-block {
+      position: sticky;
+      inset-block-start: 0;
+    }
+
     /* Only the share's Pay lists the guests, and it offers no ways to pay: the guests take the
      * column the ways would, beside the amount, with what is left under them. */
     .quiet-pay-content:has(> wt-share-list) > wt-amount-block {
