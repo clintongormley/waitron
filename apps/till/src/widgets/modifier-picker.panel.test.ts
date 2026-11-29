@@ -61,8 +61,20 @@ const doneness: OfferedModifier = {
   kitchenName: "Doneness KDS",
   defaultLabelId: "medium",
   labels: [
-    { id: "rare", name: "Rare", customerName: {}, kitchenName: "Rare KDS", available: true },
-    { id: "medium", name: "Medium", customerName: {}, kitchenName: "Medium KDS", available: true },
+    {
+      id: "rare",
+      name: "Rare",
+      customerName: { es: "Rare on the menu" },
+      kitchenName: "Rare KDS",
+      available: true,
+    },
+    {
+      id: "medium",
+      name: "Medium",
+      customerName: { es: "Medium on the menu" },
+      kitchenName: "Medium KDS",
+      available: true,
+    },
   ],
 };
 
@@ -70,7 +82,7 @@ const sauce: OfferedModifier = {
   kind: "extras",
   id: "sauce",
   name: "Sauce",
-  customerName: {},
+  customerName: { es: "Sauce on the menu" },
   kitchenName: "Sauce KDS",
   minPicks: 0,
   maxPicks: 1,
@@ -81,7 +93,7 @@ const sides: OfferedModifier = {
   kind: "extras",
   id: "side",
   name: "Side",
-  customerName: {},
+  customerName: { es: "Side on the menu" },
   kitchenName: "Side KDS",
   minPicks: 0,
   maxPicks: 2,
@@ -370,7 +382,7 @@ describe("the dish options panel while adding", () => {
         {
           id: "250",
           name: "250 g",
-          customerName: {},
+          customerName: { es: "250 g on the menu" },
           kitchenName: "250 KDS",
           unitPrice: "20.00",
           available: true,
@@ -404,7 +416,7 @@ describe("the dish options panel while adding", () => {
         {
           id: "400",
           name: "400 g",
-          customerName: {},
+          customerName: { es: "400 g on the menu" },
           kitchenName: "400 KDS",
           unitPrice: "28.00",
           available: true,

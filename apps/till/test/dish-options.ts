@@ -3,7 +3,7 @@ import type { TillProduct } from "../src/api/menu-api.js";
 
 /** A dish with each kind of group the options panel draws: a doneness with a default, a paid
  * sauce list allowing one, a side list allowing two with a free choice, and a counted cheese with
- * an allergen mark. Staff, customer and kitchen names differ, as every fixture's do. */
+ * an allergen mark. Staff, customer and kitchen names differ throughout. */
 export function offeredExtra(
   productId: string,
   name: string,
@@ -50,8 +50,20 @@ export const doneness: OfferedModifier = {
   kitchenName: "Doneness KDS",
   defaultLabelId: "medium",
   labels: [
-    { id: "rare", name: "Rare", customerName: {}, kitchenName: "Rare KDS", available: true },
-    { id: "medium", name: "Medium", customerName: {}, kitchenName: "Medium KDS", available: true },
+    {
+      id: "rare",
+      name: "Rare",
+      customerName: { es: "Rare on the menu" },
+      kitchenName: "Rare KDS",
+      available: true,
+    },
+    {
+      id: "medium",
+      name: "Medium",
+      customerName: { es: "Medium on the menu" },
+      kitchenName: "Medium KDS",
+      available: true,
+    },
   ],
 };
 

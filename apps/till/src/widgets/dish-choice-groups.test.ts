@@ -37,59 +37,67 @@ const item = (
   productId: string,
   price: string,
   over: Partial<OfferedExtraItem> = {},
-): OfferedExtraItem => ({
-  productId,
-  name: productId[0]!.toUpperCase() + productId.slice(1),
-  customerName: null,
-  kitchenName: null,
-  presentation: {
-    name: productId,
-    customerName: null,
-    kitchenName: null,
-    variantName: null,
-    variantCustomerName: null,
-    variantKitchenName: null,
-  },
-  portion: "1",
-  unit: {
-    id: "each",
-    staffName: "Each",
-    staffAbbreviation: "ea",
-    name: { en: "Each" },
-    abbreviation: { en: "ea" },
-    precision: 0,
-    hardwareUnit: null,
-  },
-  price,
-  maxQuantity: 1,
-  preselected: false,
-  addAllergens: null,
-  suitableFor: [],
-  ...over,
-});
+): OfferedExtraItem => {
+  const name = productId[0]!.toUpperCase() + productId.slice(1);
+  return {
+    productId,
+    name,
+    customerName: { en: `${name} on the menu` },
+    kitchenName: `${name} KDS`,
+    presentation: {
+      name,
+      customerName: { en: `${name} on the menu` },
+      kitchenName: `${name} KDS`,
+      variantName: null,
+      variantCustomerName: null,
+      variantKitchenName: null,
+    },
+    portion: "1",
+    unit: {
+      id: "each",
+      staffName: "Each",
+      staffAbbreviation: "ea",
+      name: { en: "Each" },
+      abbreviation: { en: "ea" },
+      precision: 0,
+      hardwareUnit: null,
+    },
+    price,
+    maxQuantity: 1,
+    preselected: false,
+    addAllergens: null,
+    suitableFor: [],
+    ...over,
+  };
+};
 
 const sides = (items: OfferedExtraItem[]): OfferedExtrasList => ({
   kind: "extras",
   id: "sides",
   name: "Side",
-  customerName: null,
-  kitchenName: null,
+  customerName: { en: "Side on the menu" },
+  kitchenName: "Side KDS",
   minPicks: 0,
   maxPicks: 2,
   items,
+});
+
+const answer = (id: string, name: string) => ({
+  id,
+  name,
+  customerName: { en: `${name} on the menu` },
+  kitchenName: `${name} KDS`,
+  available: true,
 });
 
 const doneness: OfferedOptionsList = {
   kind: "options",
   id: "doneness",
   name: "Doneness",
-  customerName: null,
-  kitchenName: null,
+  customerName: { en: "Doneness on the menu" },
+  kitchenName: "Doneness KDS",
   defaultLabelId: "medium",
-  labels: [
-    { id: "rare", name: "Rare" },
-    { id: "medium", name: "Medium" },
-  ] as OfferedOptionsList["labels"],
+  labels: [answer("rare", "Rare"), answer("medium", "Medium")],
 };
 
 const extrasProps = (list: OfferedExtrasList, counts: Record<string, number> = {}) => ({

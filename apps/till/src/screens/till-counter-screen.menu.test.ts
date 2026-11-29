@@ -485,12 +485,24 @@ it("opens a dish with choices on the full-screen options panel, which adds it", 
     kind: "options",
     id: "doneness",
     name: "Doneness",
-    customerName: {},
+    customerName: { en: "Doneness on the menu" },
     kitchenName: "Doneness KDS",
     defaultLabelId: "medium",
     labels: [
-      { id: "rare", name: "Rare", customerName: {}, kitchenName: "Rare", available: true },
-      { id: "medium", name: "Medium", customerName: {}, kitchenName: "Medium", available: true },
+      {
+        id: "rare",
+        name: "Rare",
+        customerName: { en: "Rare on the menu" },
+        kitchenName: "Rare KDS",
+        available: true,
+      },
+      {
+        id: "medium",
+        name: "Medium",
+        customerName: { en: "Medium on the menu" },
+        kitchenName: "Medium KDS",
+        available: true,
+      },
     ],
   };
   const withChoices = { ...steak, offeredModifiers: [doneness] };
