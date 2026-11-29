@@ -191,7 +191,7 @@ it("creates the changed draft, returns to the list and shows its refreshed data"
     writes.push({ path, method, body });
     data.departments[0]!.periods = [
       ...data.departments[0]!.periods,
-      { ...lunch(), id: "p2", name: "Dinner", colour: "red", staffMenuIds: [] },
+      { ...lunch(), id: "p2", name: "Dinner", colour: "blue", staffMenuIds: [] },
     ];
     return { id: "p2" };
   }) as DashboardRequest);
@@ -208,7 +208,7 @@ it("creates the changed draft, returns to the list and shows its refreshed data"
       method: "POST",
       body: {
         name: "Dinner",
-        colour: "red",
+        colour: "blue",
         menuId: "lunch",
         staffMenuIds: [],
       },
@@ -551,8 +551,8 @@ it("switches between period page addresses and retires the previous editor", asy
 });
 
 it.each([
-  [[], "red"],
-  [["red", "orange"], "amber"],
+  [[], "blue"],
+  [["blue", "green"], "purple"],
   [
     [
       "red",
@@ -572,7 +572,7 @@ it.each([
       "brown",
       "grey",
     ],
-    "red",
+    "blue",
   ],
 ] as const)(
   "starts a new period with the first unused colour of the chosen department (%j → %s)",
@@ -620,16 +620,16 @@ it("keeps a new period's selected colour through background reads and uses fresh
   const data = model();
   const el = await mount((async () => structuredClone(data)) as DashboardRequest);
   const dialog = await edit(el);
-  expect(checkedColour(dialog)).toBe("red");
+  expect(checkedColour(dialog)).toBe("blue");
   await change(dialog, "colour", "purple");
-  data.departments[0]!.periods = [{ ...lunch(), colour: "red" }];
+  data.departments[0]!.periods = [{ ...lunch(), colour: "blue" }];
   el.api.rereadWatches();
-  await expect.poll(() => periodRow(el, "p1")?.colour).toBe("red");
+  await expect.poll(() => periodRow(el, "p1")?.colour).toBe("blue");
   expect(checkedColour(dialog)).toBe("purple");
   dialog.dispatchEvent(new CustomEvent("period-close", { bubbles: true, composed: true }));
   await el.updateComplete;
   const reopened = await edit(el);
-  expect(checkedColour(reopened)).toBe("orange");
+  expect(checkedColour(reopened)).toBe("green");
   expect(saveButton(reopened).disabled).toBe(true);
 });
 
@@ -728,7 +728,7 @@ it("+ Add period on a venue with two departments asks for the department and cre
       method: "POST",
       body: {
         name: "Dinner",
-        colour: "orange",
+        colour: "blue",
         menuId: "lunch",
         staffMenuIds: [],
       },

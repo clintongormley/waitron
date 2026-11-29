@@ -347,11 +347,11 @@ describe("VENUE_SERVICE_PROVISIONING", () => {
     await runSeed();
     const original = await listed();
     expect(original).toEqual([
-      { id: expect.any(String), menu_id: menu!.id, name: "Open", colour: "red" },
+      { id: expect.any(String), menu_id: menu!.id, name: "Open", colour: "blue" },
     ]);
     const periodId = original[0]!.id as string;
     await db.execute(
-      sql`update menu_periods set name = 'Authored hours', colour = 'blue' where id = ${periodId}`,
+      sql`update menu_periods set name = 'Authored hours', colour = 'purple' where id = ${periodId}`,
     );
     const [staff] = await db.insert(menus).values({ name: "Staff" }).returning({ id: menus.id });
     await db.execute(
@@ -359,7 +359,7 @@ describe("VENUE_SERVICE_PROVISIONING", () => {
     );
     await runSeed();
     expect(await listed()).toEqual([
-      { id: periodId, menu_id: menu!.id, name: "Authored hours", colour: "blue" },
+      { id: periodId, menu_id: menu!.id, name: "Authored hours", colour: "purple" },
     ]);
     expect(
       (await db.execute(sql`select staff_menu_ids from menu_periods where id = ${periodId}`)).rows,

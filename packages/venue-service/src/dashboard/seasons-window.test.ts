@@ -74,19 +74,19 @@ it("edits only the addressed season and sends only its changed entry", async () 
 it("starts a new season blank in the first unused colour, and creates only it", async () => {
   const saved = [
     ...seasons,
-    { id: "feria", name: "Feria", startsOn: "04-10", colour: "red" as const },
+    { id: "feria", name: "Feria", startsOn: "04-10", colour: "purple" as const },
   ];
   const saveSeasons = vi.fn(async () => saved);
   const el = await mount("", saveSeasons);
   expect(field(el, "name").value).toBe("");
-  expect(field(el, "colour").value).toBe("red");
+  expect(field(el, "colour").value).toBe("purple");
   expect([save(el).disabled, save(el).variant]).toEqual([true, "secondary"]);
   await change(el, "name", "Feria");
   await change(el, "month", "04");
   await change(el, "day", "10");
   await press(el);
   expect(saveSeasons).toHaveBeenCalledWith(
-    { save: [{ name: "Feria", startsOn: "04-10", colour: "red" }], delete: [] },
+    { save: [{ name: "Feria", startsOn: "04-10", colour: "purple" }], delete: [] },
     3,
   );
   el.seasons = saved;
@@ -161,7 +161,7 @@ it("takes a new clock revision while clean and keeps it while dirty", async () =
 it("marks a new season's missing name and start and focuses the first invalid field without writing", async () => {
   const saveSeasons = vi.fn(async () => seasons);
   const el = await mount("", saveSeasons);
-  await change(el, "colour", "purple");
+  await change(el, "colour", "red");
   await press(el);
   expect(field(el, "name").error).toBe("Enter a name.");
   expect(root(el).querySelector("[data-error=startsOn]")!.textContent).toBe(

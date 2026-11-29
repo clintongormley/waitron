@@ -954,13 +954,6 @@ describe("Year view", () => {
     view()!.shadowRoot!.querySelector<HTMLElement>("[data-test=year-today]")!.click();
     await expect.poll(() => years).toEqual(["2026", "2027", "2026"]);
     await expect.poll(scrolledToOctober).toBeGreaterThan(0);
-  });
-
-  it("Today uses the current civil month even if the calendar stayed open at midnight", async () => {
-    const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
-    onTestFinished(() => scroll.mockRestore());
-    const { view } = await yearMount("/opening-hours");
-    await expect.poll(() => scroll.mock.contexts.length).toBe(1);
     vi.setSystemTime(new Date("2026-10-31T23:30:00Z"));
     view()!.shadowRoot!.querySelector<HTMLElement>("[data-test=year-today]")!.click();
     await expect

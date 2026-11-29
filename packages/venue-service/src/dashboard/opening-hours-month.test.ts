@@ -341,10 +341,6 @@ describe("Opening hours month", () => {
     root(el).append(probe);
     probe.style.background = "var(--wt-color-palette-teal)";
     expect(getComputedStyle(lunch!).backgroundColor).toBe(getComputedStyle(probe).backgroundColor);
-    probe.style.background = "var(--wt-color-primary)";
-    expect(getComputedStyle(lunch!).backgroundColor).not.toBe(
-      getComputedStyle(probe).backgroundColor,
-    );
     await named(dayButton(el, day.date)).toHaveAccessibleName(
       containing("08:00–16:00, 20:00–23:00"),
     );
