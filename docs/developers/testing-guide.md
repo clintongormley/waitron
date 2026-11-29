@@ -2865,8 +2865,10 @@ Noto Sans file. Measured that day for the three entries beside "Ready 10 min" at
 150. With A1105's narrower padding and gap reverted, the Noto Sans check failed all six
 warning cases (196 px against 164 to 183). With it pinned, the file passed on macOS and in a
 `node:26-trixie` container with Playwright's Chromium, where `fc-match system-ui` names DejaVu Sans.
-`packages/ui/src/test-helpers.ts` exports the same `PHONE_FONT` and `loadPhoneFont()`, loading the
-same file, for the shared components' checks (`wt-course-heading.test.ts`'s layout cases).
+`packages/ui/src/test-helpers.ts` exports the same `PHONE_FONT` and `loadPhoneFont()` for the
+shared components' checks (`wt-course-heading.test.ts`'s layout cases), loading a subset of that
+file kept inside the ui package (see
+[the next section](#a-mutation-tested-packages-tests-reach-only-files-inside-it)).
 
 The font alone is not enough where a check has less than a pixel to spare: Linux's Chromium puts
 each glyph at a whole pixel, macOS's at fractions. On 2026-11-28 CI run 46130471883 failed "every
@@ -2879,6 +2881,29 @@ geometricPrecision` on the text, the container measured 101.17 too and the three
 native button resets `text-rendering` for what it holds, so setting it on the test's host does
 nothing inside a tile: `placeGlyphsFractionally()` (`apps/till/src/widgets/test-helpers.ts`) sets it
 on every element of the widget's shadow root.
+
+## A mutation-tested package's tests reach only files inside it
+
+Stryker runs a package's tests in a copy of that package under the package's own `.stryker-tmp/`.
+A relative path that climbs out of the package, such as the
+`../../../apps/server/src/assets/invoice-noto-sans.ttf` that `loadPhoneFont()` in
+`packages/ui/src/test-helpers.ts` used to name, then points somewhere inside `.stryker-tmp/` where
+nothing is, and the run fails in its first, unmutated pass. The ui tests now load
+`packages/ui/test/fonts/phone-noto-sans.ttf`, a subset of that font whose size, checksum and build
+command are in [the Noto Sans README](../../deploy/third-party/noto-sans/README.md#ui-test-phone-subset).
+
+Receipt, from the commit that moved the font: from `packages/ui`,
+`pnpm exec stryker run --mutate src/components/wt-icon.ts:75-80` on unchanged main (0332bbfbec)
+finished its first pass with the 25 "A network error occurred." failures in
+`wt-course-heading.test.ts` that the nightly mutation-ui run had shown; with the package's own copy
+of the font it printed "Initial test run succeeded. Ran 4360 tests", with no network errors.
+
+`scripts/ui-test-assets-inside-package.test.ts` refuses a relative path that resolves outside
+`packages/ui` when it is one string literal in `new URL(…, import.meta.url)`, a static or bare
+`import`, an `export … from` or an `import(…)`, dropping any `?url`, `?raw` or `?inline` query
+first. It reads only `.ts` files under `packages/ui/src` and `packages/ui/test`: not the package's
+root files (`vite.config.ts`, `vitest.config.ts`), not `packages/ui/demo`, and no other package. A
+path held in a variable or built from parts, a `fetch(…)` and an `import.meta.glob(…)` pass it.
 
 ## A check of what an observer's first report does polls for it, never counts frames
 

@@ -4,27 +4,43 @@ import { describe, expect, it } from "vitest";
 
 /**
  * Contract: no file under `packages/ui/src` or `packages/ui/test` names a file outside
- * `packages/ui` through `new URL("<relative path>", import.meta.url)`. Stryker runs the ui tests in a
+ * `packages/ui` by a relative path written as one string literal in `new URL(…, import.meta.url)`,
+ * a static `import … from`, a bare `import`, an `export … from` or an `import(…)`; a query such
+ * as `?url`, `?raw` or `?inline` is dropped before the path is resolved. Stryker runs the ui tests in a
  * copy of the package under `.stryker-tmp/`, where such a path names nothing and the nightly
  * mutation run's first test run fails.
  *
- * Weaker than its name: it reads `.ts` files only, and only a path written as one string literal
- * directly inside `new URL(…, import.meta.url)`. A path held in a variable, built from parts, or
- * reached through `fetch`, `import()` or a Vite `?url` import is invisible to it.
+ * Weaker than its name: it reads `.ts` files under `packages/ui/src` and `packages/ui/test` only,
+ * so the package's root files (`vite.config.ts`, `vitest.config.ts`), `packages/ui/demo` and every
+ * other package go unread. A path held in a variable or built from parts, a `fetch(…)` and an
+ * `import.meta.glob(…)` are invisible to it.
  */
 
 const repoRoot = join(import.meta.dirname, "..");
 const packageRoot = join(repoRoot, "packages/ui");
 const ROOTS = ["src", "test"];
 
-const RELATIVE_URL = /new\s+URL\(\s*(["'`])(\.{1,2}\/[^"'`]*)\1\s*,\s*import\.meta\.url\s*,?\s*\)/g;
+const RELATIVE = String.raw`(\.{1,2}\/[^"'\`]*)`;
+const RELATIVE_TARGETS = [
+  new RegExp(
+    String.raw`new\s+URL\(\s*(["'\`])${RELATIVE}\1\s*,\s*import\.meta\.url\s*,?\s*\)`,
+    "g",
+  ),
+  new RegExp(String.raw`\b(?:import|export)\b[^;"'\`]*?\bfrom\s*(["'])${RELATIVE}\1`, "g"),
+  new RegExp(String.raw`\bimport\s*(["'])${RELATIVE}\1`, "g"),
+  new RegExp(String.raw`\bimport\(\s*(["'\`])${RELATIVE}\1\s*\)`, "g"),
+];
 
-/** Each relative `new URL` target in `source`, read as `file`, that resolves outside `root`. */
+/**
+ * Each relative target in `source`, read as `file`, that resolves outside `root` once any `?query`
+ * is dropped, in source order.
+ */
 export function escapingTargets(file: string, source: string, root: string): string[] {
-  return [...source.matchAll(RELATIVE_URL)]
+  return RELATIVE_TARGETS.flatMap((pattern) => [...source.matchAll(pattern)])
+    .sort((a, b) => a.index - b.index)
     .map((match) => match[2]!)
     .filter((target) => {
-      const landed = relative(root, resolve(dirname(file), target));
+      const landed = relative(root, resolve(dirname(file), target.split("?")[0]!));
       return landed === ".." || landed.startsWith(`..${sep}`);
     });
 }
@@ -32,7 +48,7 @@ export function escapingTargets(file: string, source: string, root: string): str
 function tsFilesIn(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = join(dir, entry.name);
-    if (entry.isDirectory()) return entry.name === ".stryker-tmp" ? [] : tsFilesIn(full);
+    if (entry.isDirectory()) return tsFilesIn(full);
     return entry.isFile() && entry.name.endsWith(".ts") ? [full] : [];
   });
 }
@@ -51,6 +67,44 @@ describe("ui test assets stay inside packages/ui", () => {
     const file = join(packageRoot, "src/test-helpers.ts");
     const source =
       'new URL("../test/fonts/phone.ttf", import.meta.url); new URL("./x.png", import.meta.url)';
+    expect(escapingTargets(file, source, packageRoot)).toEqual([]);
+  });
+
+  it("refuses a relative import that climbs out of the package, query and all", () => {
+    const file = join(packageRoot, "src/test-helpers.ts");
+    const source = [
+      'import fontUrl from "../../../apps/server/src/assets/invoice-noto-sans.ttf?url";',
+      'import "../../shared/src/side-effect.js";',
+      'export { a } from "../../shared/src/a.js";',
+      "export * from '../../shared/src/b.js';",
+      'const c = await import("../../shared/src/c.js");',
+      'import type {\n  D,\n} from "../../shared/src/d.js";',
+      'import raw from "../../../apps/server/x.svg?raw";',
+      'import inline from "../../../apps/server/y.png?inline";',
+    ].join("\n");
+    expect(escapingTargets(file, source, packageRoot)).toEqual([
+      "../../../apps/server/src/assets/invoice-noto-sans.ttf?url",
+      "../../shared/src/side-effect.js",
+      "../../shared/src/a.js",
+      "../../shared/src/b.js",
+      "../../shared/src/c.js",
+      "../../shared/src/d.js",
+      "../../../apps/server/x.svg?raw",
+      "../../../apps/server/y.png?inline",
+    ]);
+  });
+
+  it("accepts relative imports that stay inside the package, and package names", () => {
+    const file = join(packageRoot, "src/components/wt-thing.ts");
+    const source = [
+      'import { x } from "./wt-button.js";',
+      'import svg from "../assets/x.svg?raw";',
+      'export { y } from "../test-helpers.js";',
+      'const z = await import("./wt-lazy.js");',
+      'import { html } from "lit";',
+      'import { money } from "@waitron/shared";',
+      'import "../../test/fonts/README.md?raw";',
+    ].join("\n");
     expect(escapingTargets(file, source, packageRoot)).toEqual([]);
   });
 

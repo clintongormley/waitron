@@ -143,6 +143,13 @@ Receipts moved on 2026-11-24 are in [ci-and-gates](docs/developers/ci-and-gates.
   [ci-and-gates.md](docs/developers/ci-and-gates.md).
 - **Moving harness code out of a `.test.ts` and into `src/testing/` can put it under coverage and
   mutation**, depending on the package's coverage settings and Stryker `mutate` list.
+- **Stryker runs a mutation-tested package's tests in a copy of that package, so a test that
+  reaches a file outside its package by a relative path finds nothing there, and the mutation run
+  fails before it mutates anything.** Cost: nightly mutation-ui failed with 25 "A network error
+  occurred." failures in `wt-course-heading.test.ts`. Guard:
+  `scripts/ui-test-assets-inside-package.test.ts`, weaker than its name: ui only, string-literal
+  paths in `.ts` files only.
+  [Receipt and limits](docs/developers/testing-guide.md#a-mutation-tested-packages-tests-reach-only-files-inside-it).
 - **`bundle-smoke` builds dashboard, setup, till and customer menu. Chromium opens setup with
   intercepted server reads and opens customer menu with a published snapshot**; PRs whose scope is `documentation` or `root` skip it. Guard:
   `scripts/bundle-smoke.test.mjs`, weaker than its name.
