@@ -197,7 +197,12 @@ it.each(["light", "dark"] as const)(
       { product: burger },
       theme,
     );
-    const cancelFill = buttonFill(el.shadowRoot!.querySelector(".cancel")!);
+    const { el: secondary } = await mountWidget<HTMLElementTagNameMap["wt-button"]>(
+      "wt-button",
+      { variant: "secondary" },
+      theme,
+    );
+    const cancelFill = buttonFill(secondary);
     expect(await saveState(el)).toEqual(quiet);
     expect(buttonFill(confirmButton(el))).toBe(cancelFill);
     await pick(el, "pick-list-sides-p-chips");

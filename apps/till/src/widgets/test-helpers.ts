@@ -1075,6 +1075,42 @@ export function panelBackButton(back: HTMLElement): HTMLElement {
     : back;
 }
 
+/** Whether a choice is chosen: a dish-options tile's `selected`, or a native control's `checked`. */
+export function choiceSelected(choice: Element): boolean {
+  return choice instanceof HTMLInputElement
+    ? choice.checked
+    : (choice as Element & { selected: boolean }).selected;
+}
+
+/** A counted extra's step control, `id` being its row's `pick-<list>-<product>`: the panel's
+ * `wt-stepper` button, or the line window's own − and + buttons. */
+export function extraStepButton(picker: HTMLElement, id: string, step: -1 | 1 = 1): HTMLElement {
+  const root = picker.shadowRoot!;
+  const stepper = root.querySelector(`#${id} wt-stepper`);
+  return stepper
+    ? quantityButton(stepper, step)
+    : root.querySelector<HTMLElement>(`[data-test="${id}-${step === 1 ? "inc" : "dec"}"]`)!;
+}
+
+/** How many of a counted extra are taken, read from its stepper or its count. */
+export function extraCount(picker: HTMLElement, id: string): number {
+  const root = picker.shadowRoot!;
+  const stepper = root.querySelector<HTMLElement & { value: number }>(`#${id} wt-stepper`);
+  return stepper
+    ? stepper.value
+    : Number(root.querySelector(`[data-test="${id}-count"]`)!.textContent!.trim());
+}
+
+/** The control that leaves a modifier picker without adding: the window's Cancel, or the
+ * full-screen panel's close at the start of its top bar. */
+export function pickerCancel(picker: HTMLElement): HTMLElement {
+  const root = picker.shadowRoot!;
+  return (
+    root.querySelector<HTMLElement>(".cancel") ??
+    panelBackButton(root.querySelector<HTMLElement>("wt-top-bar")!)
+  );
+}
+
 /** A name's text, without the room a counted name starts with. */
 export const nameText = (name: Element) =>
   [...name.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)!;

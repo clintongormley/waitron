@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { UNDECLARED_DIET } from "@waitron/shared";
 import { WorkingOrderStore } from "../state/working-order.js";
-import { cleanupWidgets, mountWidget, servedMenus } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, pickerCancel, servedMenus } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./till-counter-screen.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
@@ -373,7 +373,7 @@ it("adds a chosen variant at the entered litre amount while payment is held", as
     await panel.updateComplete;
     const picker = () => root.querySelector("till-modifier-picker")!;
     await picker().updateComplete;
-    picker().shadowRoot!.querySelector<HTMLElement>(".cancel")!.click();
+    pickerCancel(picker()).click();
     await panel.updateComplete;
     expect(el.store.lines).toEqual([]);
 

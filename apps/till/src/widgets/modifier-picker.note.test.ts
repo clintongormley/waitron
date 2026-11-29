@@ -76,7 +76,7 @@ it("A738 a recorded note opens immediately and add-dish note entry stays availab
   const { el: addDish } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
     product,
   });
-  expect(addDish.shadowRoot!.querySelector("wt-textarea")).not.toBeNull();
+  expect(addDish.shadowRoot!.querySelector('wt-input[data-test="line-note"]')).not.toBeNull();
 });
 
 it("A738 sent empty-note inspection offers neither Add a note nor an editor", async () => {

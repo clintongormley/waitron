@@ -2069,11 +2069,9 @@ describe("a dish not sold by the unit offers its options but no extras", () => {
         "till-modifier-picker",
       )!;
     await picker.updateComplete;
-    expect(picker.shadowRoot!.querySelector('input[name="options-list-cooked"]')).not.toBeNull();
-    expect(picker.shadowRoot!.querySelector('[name="extras-list-extras"]')).toBeNull();
-    expect(
-      picker.shadowRoot!.querySelector('[data-test="pick-list-extras-p-cheese-inc"]'),
-    ).toBeNull();
+    expect(picker.shadowRoot!.querySelector('[id^="label-list-cooked-"]')).not.toBeNull();
+    expect(picker.shadowRoot!.querySelector('[id^="pick-list-extras-"]')).toBeNull();
+    expect(picker.shadowRoot!.querySelector("#pick-list-extras-p-cheese")).toBeNull();
     picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
     expect(store.lines[0]?.quantity).toBe("0.12");
     expect(store.lines[0]?.extras).toBeUndefined();
@@ -2117,7 +2115,7 @@ it("asks for the variant of a weighed dish whose only question is one", async ()
   expect(picker).not.toBeNull();
   expect(store.lines).toHaveLength(0); // nothing rung up until the variant is chosen
   await picker!.updateComplete;
-  picker!.shadowRoot!.querySelector<HTMLInputElement>('input[value="v-iberico"]')!.click();
+  picker!.shadowRoot!.querySelector<HTMLElement>("#variant-v-iberico")!.click();
   await picker!.updateComplete;
   picker!.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
   expect(store.lines[0]?.product.variantId).toBe("v-iberico");

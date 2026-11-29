@@ -23,6 +23,7 @@ import {
   notingPersonRefusals,
   partyBillOf,
   type DraftServer,
+  pickerCancel,
 } from "./widgets/test-helpers.js";
 import { SUBMIT_RETRY_PAUSE_MS, TillApp } from "./till-app.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
@@ -5804,7 +5805,7 @@ describe("till-app: a menu published while a table's draft is open (D9)", () => 
 
     await publish(el, { Beer: "6.00" });
     expect(refresh(el)).toBeNull();
-    picker()!.shadowRoot!.querySelector<HTMLElement>(".cancel")!.click();
+    pickerCancel(picker()!).click();
     await flush(el);
     await poll(el);
 

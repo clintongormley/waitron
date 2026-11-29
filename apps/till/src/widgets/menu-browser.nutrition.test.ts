@@ -4,7 +4,7 @@ import { DEFAULT_HOME_ORDER } from "@waitron/shared";
 import { sellingValuesOf, type TillProduct, type TillZoneMenu } from "../api/menu-api.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { choiceSelected, cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { TillMenuBrowser } from "./menu-browser.js";
 
 const locale = currentLocale();
@@ -429,7 +429,7 @@ it.each(["servedProducts", "unfilteredServedProducts"] as const)(
     await picker.updateComplete;
 
     expect(el.shadowRoot!.querySelector("till-modifier-picker")).toBe(picker);
-    picker.shadowRoot!.querySelector<HTMLInputElement>('input[name="product-variant"]')!.click();
+    picker.shadowRoot!.querySelector<HTMLElement>('wt-choice-tile[id^="variant-"]')!.click();
     await picker.updateComplete;
     picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
     expect(store.lines[0]!.product.allergens).toEqual({ fish: {} });
@@ -453,9 +453,7 @@ it("refreshes an open choice without replacing its staged selection or prices", 
   await el.updateComplete;
   const picker = el.shadowRoot!.querySelector("till-modifier-picker")!;
   await picker.updateComplete;
-  const choice = picker.shadowRoot!.querySelector<HTMLInputElement>(
-    'input[name="product-variant"]',
-  )!;
+  const choice = picker.shadowRoot!.querySelector<HTMLElement>('wt-choice-tile[id^="variant-"]')!;
   await userEvent.click(choice);
   el.unfilteredProducts = [
     {
@@ -477,7 +475,7 @@ it("refreshes an open choice without replacing its staged selection or prices", 
   expect(el.shadowRoot!.querySelector("till-modifier-picker")).toBe(picker);
   expect(picker.product.variants![0]!.allergens).toEqual({ sesame: {} });
   expect(picker.product.variants![0]!.unitPrice).toBe("2.00");
-  expect(choice.checked).toBe(true);
+  expect(choiceSelected(choice)).toBe(true);
   expect(store.lines).toHaveLength(0);
 });
 

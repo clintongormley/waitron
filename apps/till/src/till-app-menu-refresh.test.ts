@@ -1715,7 +1715,7 @@ describe("a table round refused for another reason", () => {
     tileButton.click();
     await flush(el);
     const picker = roundGrid(el).shadowRoot!.querySelector("till-modifier-picker")!;
-    picker.shadowRoot!.querySelector<HTMLInputElement>('input[value="lemonade-small"]')!.click();
+    picker.shadowRoot!.querySelector<HTMLElement>("#variant-lemonade-small")!.click();
     await picker.updateComplete;
     picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
     await flush(el);

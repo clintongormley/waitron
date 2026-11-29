@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  extraStepButton,
+  mountWidget,
+} from "./test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import "./modifier-picker.js";
 import type { TillModifierPicker } from "./modifier-picker.js";
@@ -229,10 +234,9 @@ describe.each(["light", "dark"] as const)("till-modifier-picker a11y (%s theme)"
       { product: burger },
       theme,
     );
-    el.shadowRoot!.querySelector<HTMLInputElement>("#pick-list-extras-p-bacon")!.click();
-    el.shadowRoot!.querySelector<HTMLElement>(
-      '[data-test="pick-list-extras-p-cheese-inc"]',
-    )!.click();
+    el.shadowRoot!.querySelector<HTMLElement>("#pick-list-extras-p-bacon")!.click();
+    await el.updateComplete;
+    extraStepButton(el, "pick-list-extras-p-cheese").click();
     await el.updateComplete;
     await expectNoA11yViolations(host);
   });
@@ -244,9 +248,7 @@ describe.each(["light", "dark"] as const)("till-modifier-picker a11y (%s theme)"
       { product: burger },
       theme,
     );
-    el.shadowRoot!.querySelector<HTMLElement>(
-      '[data-test="pick-list-extras-p-cheese-inc"]',
-    )!.click();
+    extraStepButton(el, "pick-list-extras-p-cheese").click();
     await el.updateComplete;
     await expectNoA11yViolations(host);
   });

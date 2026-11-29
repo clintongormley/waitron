@@ -143,10 +143,11 @@ it("still needs a compatible replacement after removing a required default", asy
   await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>(".remove-extras")!);
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector(".confirm")!.hasAttribute("disabled")).toBe(true);
-  const herbs = [...el.shadowRoot!.querySelectorAll("label")].find((label) =>
-    label.textContent?.includes("Herbs"),
+  const herbs = el.shadowRoot!.querySelector<HTMLElement & { label: string }>(
+    "#pick-toppings-Herbs",
   )!;
-  await userEvent.click(herbs.querySelector("input")!);
+  expect(herbs.label).toContain("Herbs");
+  await userEvent.click(herbs);
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector(".confirm")!.hasAttribute("disabled")).toBe(false);
 });
@@ -196,9 +197,7 @@ it.each([false, true])(
       filters: noNuts,
     });
     if (!preselected)
-      await userEvent.click(
-        el.shadowRoot!.querySelector<HTMLInputElement>('input[id="pick-toppings-Seeds"]')!,
-      );
+      await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("#pick-toppings-Seeds")!);
     const confirm = vi.fn();
     el.addEventListener("wt-modifier-confirm", confirm);
     el.product = {

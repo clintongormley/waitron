@@ -1,4 +1,4 @@
-import { ContentLanguageController, currentContentLanguages } from "@waitron/ui";
+import { ContentLanguageController } from "@waitron/ui";
 import { LitElement, css, html, nothing } from "lit";
 import { html as staticHtml, literal } from "lit/static-html.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -22,20 +22,15 @@ import type {
   WtDialog,
 } from "@waitron/ui";
 import type { OptionSelection, OptionSnapshot } from "@waitron/shared";
-import { compareDecimal, decimal, formatMoney, toScale } from "@waitron/shared";
+import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import {
-  extraGross,
-  lineGross,
-  offeredListsOf,
-  productAsVariant,
-  quantityPlaces,
-} from "../state/order-line.js";
+import { extraGross, lineGross, offeredListsOf, productAsVariant } from "../state/order-line.js";
 import { optionSnapshotOf } from "../state/held-options.js";
 import { sameExtraSelections } from "../state/held-extras.js";
 import {
   lineProductName,
   productName,
+  productTilePrice,
   productUnit,
   soldByTheUnit,
   unitName,
@@ -45,8 +40,14 @@ import { extraNutrition } from "./diet-badges.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { allowsAllergenChoice, EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
 import type { LineNutrition } from "../api/kitchen-api.js";
-import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import { lineExtrasEditorStyles, renderLineExtrasEditor } from "./line-extras-editor.js";
+import {
+  extraChoiceName,
+  renderExtraChoices,
+  renderOptionChoices,
+  renderVariantChoices,
+} from "./dish-choice-groups.js";
+import { dishOptionsPanelStyles, renderDishOptionsPanel } from "./dish-options-panel.js";
 import type { LineSelection, OrderLine, SelectedExtra } from "../state/working-order.js";
 import type { OfferedExtraItem, OfferedExtrasList, OfferedOptionsList } from "../api/client.js";
 import type { TillCourse } from "../api/device-session-api.js";
@@ -106,6 +107,7 @@ export class TillModifierPicker extends LitElement {
   static override styles = [
     baseStyles,
     lineExtrasEditorStyles,
+    dishOptionsPanelStyles,
     css`
       :host {
         --wt-line-course-field-height: var(--wt-field-height);
@@ -695,14 +697,18 @@ export class TillModifierPicker extends LitElement {
     });
   }
 
-  #renderTotal() {
-    const invalidQuantity = this.lineDetails && this.#quantityInvalid();
-    const previewLine: OrderLine = {
+  #previewLine(): OrderLine {
+    return {
       product: this.#selectedProduct,
       quantity: this.lineDetails ? this.editedQuantity : this.quantity,
       extras: this.#selectedExtras(),
       notOfferedExtras: this.retainedExtras,
     };
+  }
+
+  #renderTotal() {
+    const invalidQuantity = this.lineDetails && this.#quantityInvalid();
+    const previewLine = this.#previewLine();
     const locale = currentLocale();
     return html`
       ${
@@ -857,13 +863,12 @@ export class TillModifierPicker extends LitElement {
     );
   }
 
-  #cancel(event: Event): void {
+  /** An explicit Cancel drops changes without asking; a close asks first, as leaving does. */
+  #cancel(event: Event, reason: LeaveReason = this.lineDetails ? "navigation" : "cancel"): void {
     event.stopPropagation();
     if (!this.isConnected || !this.active) return;
     if (this.#leave) {
-      void this.shadowRoot!.querySelector<WtDialog>("wt-modal")!.requestClose(
-        this.lineDetails ? "navigation" : "cancel",
-      );
+      void this.shadowRoot!.querySelector<WtDialog>("wt-modal, wt-dialog")!.requestClose(reason);
       return;
     }
     this.#reportCancel();
@@ -910,7 +915,96 @@ export class TillModifierPicker extends LitElement {
       field?.focus();
   }
 
+  /** Adding a dish draws the full-screen panel; editing a line or the inline fields keep theirs. */
+  get #inPanel(): boolean {
+    return this.initialSelections === undefined && !this.inline && !this.lineDetails;
+  }
+
+  #renderPanel() {
+    const { totals, satisfied } = this.#checks;
+    const amount = lineGross(this.#previewLine());
+    const variants = this.#variants;
+    return renderDishOptionsPanel({
+      open: this.active,
+      heading: productName(this.product),
+      subtitle: productTilePrice(this.product),
+      beforeClose: this.#leave ? this.#beforeClose : undefined,
+      onBack: (event) => this.#cancel(event, "navigation"),
+      onClosed: (event) => this.#closed(event),
+      choices: html`${
+        (this.product.variants?.length ?? 0) > 0 && variants.length === 0
+          ? html`<p class="refusal" role="alert">${t("modifier.no_compatible_size")}</p>`
+          : nothing
+      }
+      ${
+        variants.length === 0
+          ? nothing
+          : renderVariantChoices({
+              variants,
+              selectedId: this.variantId,
+              onPick: (variantId) => {
+                if (!this.isConnected || !this.active) return;
+                if (!variants.some((variant) => variant.id === variantId && variant.available))
+                  return;
+                this.variantId = variantId;
+                this.#scope?.changed();
+              },
+            })
+      }
+      ${this.#renderAllergenRemoval()}
+      ${this.#offered.map((entry) =>
+        entry.kind === "options"
+          ? renderOptionChoices({
+              list: entry,
+              selectedId: this.answers[entry.id],
+              onPick: (labelId) => {
+                if (!this.isConnected || !this.active) return;
+                this.answers = { ...this.answers, [entry.id]: labelId };
+                this.#scope?.changed();
+              },
+            })
+          : renderExtraChoices({
+              list: entry,
+              countOf: (productId) => this.#countOf(entry.id, productId),
+              atListMax: entry.maxPicks !== null && (totals.get(entry.id) ?? 0) >= entry.maxPicks,
+              onToggle: (productId, picked) => this.#toggle(entry, productId, picked),
+              onCount: (productId, count) => {
+                const item = entry.items.find((candidate) => candidate.productId === productId);
+                if (item) this.#step(entry, item, count - this.#countOf(entry.id, productId));
+              },
+            }),
+      )}`,
+      note: this.note,
+      onNoteChange: (note) => {
+        if (!this.isConnected || !this.active) return;
+        this.note = note;
+        this.#scope?.changed();
+      },
+      addLabel:
+        compareDecimal(amount, decimal("0")) === 0
+          ? t("action.add")
+          : fill(t("modifier.add_amount"), { amount: formatMoney(amount, currentLocale()) }),
+      addDisabled: this.disabled || !satisfied,
+      onAdd: (event) => this.#confirm(event),
+    });
+  }
+
+  /** A list allowing one extra moves its pick; a larger one toggles, held inside its maximum. */
+  #toggle(list: OfferedExtrasList, productId: string, picked: boolean): void {
+    const item = list.items.find((candidate) => candidate.productId === productId);
+    if (item === undefined) return;
+    if (!picked) {
+      this.#setCount(list.id, productId, 0);
+      return;
+    }
+    if (list.maxPicks === 1)
+      for (const other of list.items)
+        if (other.productId !== productId) this.#setCount(list.id, other.productId, 0);
+    this.#step(list, item, 1);
+  }
+
   override render() {
+    if (this.#inPanel) return this.#renderPanel();
     const { stale, totals, saveAction, satisfied } = this.#checks;
     const measured = !soldByTheUnit(this.product);
     const quantityField = measured ? literal`wt-price-input` : literal`wt-input`;
@@ -1031,37 +1125,7 @@ export class TillModifierPicker extends LitElement {
                       )}
                     </fieldset>`
               }
-              ${
-                this.removedDefaults.length === 0
-                  ? nothing
-                  : html`<div
-                      class="allergen-removal"
-                      role="group"
-                      aria-label=${t("modifier.remove_extras_question")}
-                    >
-                      <p>${t("modifier.remove_extras_question")}</p>
-                      <ul>
-                        ${this.removedDefaults.map((name) => html`<li>${name}</li>`)}
-                      </ul>
-                      <wt-button
-                        class="remove-extras"
-                        variant="primary"
-                        @click=${(event: Event) => {
-                          event.stopPropagation();
-                          for (const pick of this.#filteredPicks())
-                            this.#setCount(pick.listId, pick.productId, 0);
-                          this.removedDefaults = [];
-                        }}
-                        >${t("modifier.remove_extras_continue")}</wt-button
-                      >
-                      <wt-button
-                        class="cancel-removal"
-                        variant="secondary"
-                        @click=${(event: Event) => this.#cancel(event)}
-                        >${t("action.cancel")}</wt-button
-                      >
-                    </div>`
-              }
+              ${this.#renderAllergenRemoval()}
               ${this.#offered.map((entry) =>
                 entry.kind === "extras"
                   ? this.#renderExtras(entry, totals.get(entry.id) ?? 0)
@@ -1137,6 +1201,38 @@ export class TillModifierPicker extends LitElement {
     </wt-modal>`;
   }
 
+  /** The allergen filter took pre-picked extras out: Add stays shut until this is answered, so the
+   * diet filter is never silently overridden. */
+  #renderAllergenRemoval() {
+    if (this.removedDefaults.length === 0) return nothing;
+    return html`<div
+      class="allergen-removal"
+      role="group"
+      aria-label=${t("modifier.remove_extras_question")}
+    >
+      <p>${t("modifier.remove_extras_question")}</p>
+      <ul>
+        ${this.removedDefaults.map((name) => html`<li>${name}</li>`)}
+      </ul>
+      <wt-button
+        class="remove-extras"
+        variant="primary"
+        @click=${(event: Event) => {
+          event.stopPropagation();
+          for (const pick of this.#filteredPicks()) this.#setCount(pick.listId, pick.productId, 0);
+          this.removedDefaults = [];
+        }}
+        >${t("modifier.remove_extras_continue")}</wt-button
+      >
+      <wt-button
+        class="cancel-removal"
+        variant="secondary"
+        @click=${(event: Event) => this.#cancel(event)}
+        >${t("action.cancel")}</wt-button
+      >
+    </div>`;
+  }
+
   get #editsQuantity(): boolean {
     return this.lineDetails && this.initialSelections !== undefined && !this.quantityReadOnly;
   }
@@ -1198,23 +1294,11 @@ export class TillModifierPicker extends LitElement {
     return Number(item.price) !== 0 ? formatMoney(item.price, currentLocale()) : nothing;
   }
 
-  #extraName(item: OfferedExtraItem): string {
-    if (item.portion === undefined || item.unit === undefined) return item.name;
-    const places = Math.max(item.unit.precision, quantityPlaces(item.portion));
-    const amount = formatDecimalInput(toScale(decimal(item.portion), places), currentLocale());
-    const unit = unitPresentation(
-      item.unit,
-      currentLocale(),
-      currentContentLanguages(),
-    ).abbreviation;
-    return `${item.name} · ${amount}${unit ? ` ${unit}` : ""}`;
-  }
-
   /** Allergens only: the owner asked for declared-allergen labels, so no diet badge is drawn. */
   #extraLabel(list: OfferedExtrasList, item: OfferedExtraItem) {
     const test = `pick-${list.id}-${item.productId}`;
     return html`<span class="option-label">
-      <span class="option-name">${this.#extraName(item)}</span>
+      <span class="option-name">${extraChoiceName(item)}</span>
       ${extraNutrition({ addAllergens: item.addAllergens }, `${test}-allergens`, `${test}-diet`)}
     </span>`;
   }

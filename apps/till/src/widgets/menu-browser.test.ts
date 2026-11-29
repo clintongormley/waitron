@@ -17,6 +17,7 @@ import {
   blurAll,
   clearOf,
   cleanupWidgets,
+  extraStepButton,
   loadPhoneFont,
   measured,
   mountWidget,
@@ -541,7 +542,7 @@ describe("set-menu folders", () => {
       await tapDish();
       const picker = root(el).querySelector("till-modifier-picker")!;
       await picker.updateComplete;
-      picker.shadowRoot!.querySelector<HTMLInputElement>('input[name="product-variant"]')!.click();
+      picker.shadowRoot!.querySelector<HTMLElement>('wt-choice-tile[id^="variant-"]')!.click();
       el.hasMenuPicker = true;
       el.menu = undefined;
       await el.updateComplete;
@@ -552,10 +553,10 @@ describe("set-menu folders", () => {
       expect(picker.product.variants![0]!.allergens).toEqual({ milk: {} });
       const fields = picker.shadowRoot!;
       await userEvent.click(fields.querySelector("#label-list-cooked-label-rare")!);
-      await userEvent.click(fields.querySelector('[data-test="pick-list-extras-p-bacon-inc"]')!);
+      await userEvent.click(extraStepButton(picker, "pick-list-extras-p-bacon"));
       const note = fields
         .querySelector('[data-test="line-note"]')!
-        .shadowRoot!.querySelector("textarea")!;
+        .shadowRoot!.querySelector("textarea, input")!;
       await userEvent.fill(note, "No salt");
       await userEvent.click(fields.querySelector(".confirm")!);
       expect(store.lines).toMatchObject([
@@ -2532,7 +2533,12 @@ describe("till-menu-browser", () => {
       await tap(el, entry(el, "results", "Tostada"));
       const picker = root(el).querySelector("till-modifier-picker")!;
       await picker.updateComplete;
-      expect(picker.shadowRoot!.textContent).toContain("Cola");
+      const tiles = [
+        ...picker.shadowRoot!.querySelectorAll<HTMLElement & { label: string }>("wt-choice-tile"),
+      ];
+      expect(
+        [picker.shadowRoot!.textContent, ...tiles.map((tile) => tile.label)].join(" "),
+      ).toContain("Cola");
     });
   });
 

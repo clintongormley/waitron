@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { setLocale } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, pickerCancel } from "./test-helpers.js";
 import { TillTenderPay } from "./tender-pay.js";
 import type { TillModifierPicker } from "./modifier-picker.js";
 import { sellingValuesOf, type TillProduct } from "../api/menu-api.js";
@@ -93,7 +93,7 @@ it("rings a whole weight typed with a trailing decimal point", async () => {
 it("cancelling the weighed dish's picker rings nothing and returns to idle", async () => {
   const store = new WorkingOrderStore();
   const { el, picker } = await openPicker(store);
-  picker.shadowRoot!.querySelector<HTMLElement>(".cancel")!.click();
+  pickerCancel(picker).click();
   await el.updateComplete;
   expect(query(el, "till-modifier-picker")).toBeNull();
   expect(store.lines).toHaveLength(0);

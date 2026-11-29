@@ -1,0 +1,112 @@
+import { css, html, nothing } from "lit";
+import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-full-screen-panel.js";
+import "@waitron/ui/src/components/wt-foot-button-bar.js";
+import "@waitron/ui/src/components/wt-top-bar.js";
+import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-icon.js";
+import type { LeaveReason } from "@waitron/ui";
+import { t } from "../i18n/t.js";
+import { dishChoiceGroupStyles } from "./dish-choice-groups.js";
+import { trackDialog } from "./track-dialog.js";
+
+/**
+ * The full screen a dish's options are chosen on while adding it. A render helper rather than a
+ * custom element, as `line-extras-editor.ts` is, so the fields stay in the picker's own shadow root:
+ * the picker owns every choice, the leave check and the confirm.
+ */
+export interface DishOptionsPanelProps {
+  open: boolean;
+  heading: string;
+  subtitle: string;
+  beforeClose: ((reason: LeaveReason) => Promise<boolean>) | undefined;
+  onBack: (event: Event) => void;
+  onClosed: (event: Event) => void;
+  /** The groups, one under another, with any refusal that keeps Add shut. */
+  choices: unknown;
+  note: string;
+  onNoteChange: (note: string) => void;
+  /** What the foot shows before Add, such as a quantity stepper. */
+  beforeAdd?: unknown;
+  addLabel: string;
+  addDisabled: boolean;
+  onAdd: (event: Event) => void;
+}
+
+export const dishOptionsPanelStyles = [
+  dishChoiceGroupStyles,
+  css`
+    .dish-options-note {
+      display: block;
+      margin: var(--wt-space-3);
+      --wt-field-height: calc(var(--wt-tap-min) + var(--wt-space-2));
+    }
+
+    .dish-options-foot::part(footer) {
+      border-block-start: 0;
+    }
+
+    .dish-options-foot .confirm {
+      flex: 1;
+    }
+
+    .dish-options-body > .refusal,
+    .dish-options-body > .allergen-removal {
+      margin-inline: var(--wt-space-4);
+    }
+  `,
+];
+
+/** The note's `maxlength` matches the server's 200-character note limit. */
+export function renderDishOptionsPanel(props: DishOptionsPanelProps) {
+  return html`<wt-dialog
+    ${trackDialog()}
+    .open=${props.open}
+    .fullScreen=${true}
+    .beforeClose=${props.beforeClose}
+    .ariaLabel=${props.heading}
+    @wt-close=${props.onClosed}
+  >
+    <wt-full-screen-panel .bodyLabel=${props.heading}>
+      <section slot="header">
+        <wt-top-bar
+          .heading=${props.heading}
+          .subtitle=${props.subtitle}
+          .closeLabel=${t("table.submitted_close")}
+          @wt-back=${props.onBack}
+        ></wt-top-bar>
+      </section>
+      <div class="dish-options-body">
+        ${props.choices}
+        <wt-input
+          class="dish-options-note"
+          data-test="line-note"
+          name="note"
+          variant="outlined"
+          dashed
+          maxlength="200"
+          .label=${t("line.note.label")}
+          placeholder=${t("line.note.kitchen")}
+          .value=${props.note}
+          @wt-change=${(event: CustomEvent<{ value: string }>) => {
+            event.stopPropagation();
+            props.onNoteChange(event.detail.value);
+          }}
+          ><wt-icon slot="start" name="pencil" aria-hidden="true"></wt-icon
+        ></wt-input>
+      </div>
+      <section slot="footer">
+        <wt-foot-button-bar class="dish-options-foot" layout="row">
+          ${props.beforeAdd ?? nothing}
+          <wt-button
+            class="confirm"
+            variant=${props.addDisabled ? "secondary" : "primary"}
+            ?disabled=${props.addDisabled}
+            @click=${props.onAdd}
+            >${props.addLabel}</wt-button
+          >
+        </wt-foot-button-bar>
+      </section>
+    </wt-full-screen-panel>
+  </wt-dialog>`;
+}

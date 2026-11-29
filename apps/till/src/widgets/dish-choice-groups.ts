@@ -192,7 +192,8 @@ function extraDetail(list: OfferedExtrasList, item: OfferedExtraItem) {
 
 /**
  * An extra that may be taken once is a tile a tap toggles; one that may be taken more often (a
- * `maxQuantity` other than 1) is a full-width row with a stepper, since a tile only toggles.
+ * `maxQuantity` other than 1) is a full-width row with a stepper, since a tile only toggles. In a
+ * list allowing one extra, tapping another tile moves the pick, so its tiles never disable.
  */
 export function renderExtraChoices(props: {
   list: OfferedExtrasList;
@@ -215,7 +216,7 @@ export function renderExtraChoices(props: {
           .label=${extraChoiceName(item)}
           .hint=${extraHint(item)}
           .selected=${picked}
-          .disabled=${!picked && props.atListMax}
+          .disabled=${!picked && props.atListMax && list.maxPicks !== 1}
           @click=${() => props.onToggle(item.productId, !picked)}
           >${extraDetail(list, item)}</wt-choice-tile
         >`;
