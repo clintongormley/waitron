@@ -219,17 +219,18 @@ describe("sale settlements — coverage of a receipt made a full invoice", () =>
   }
 
   /**
-   * Receipt €9.00 with the given tenders, credited −€9.00 and made a full invoice of €9.00 that a
-   * refund of −€3.00 corrects: the receipt owes €6.00.
+   * Receipt €9.00 with the given tenders, credited −€9.00 and made a full invoice of €12.00. The
+   * credit and the full invoice do not cancel, so counting either, or both, changes what the
+   * receipt owes.
    */
-  async function reissuedReceipt(tendered: number): Promise<string> {
+  async function reissuedReceipt(tendered: number): Promise<{ receipt: string; invoice: string }> {
     const receipt = await insertSale({ total: 900 });
     await suite.db
       .insert(tenders)
       .values({ saleId: receipt, method: "card", amount: tendered, settledAt: AT });
     const credit = await insertSale({ total: -900, creditsSaleId: receipt });
     const invoice = await insertSale({
-      total: 900,
+      total: 1200,
       counterpartyTaxId: "B99999999",
       counterpartyLegalName: "Acme Corp SL",
       counterpartyCountryCode: "ES",
@@ -238,12 +239,32 @@ describe("sale settlements — coverage of a receipt made a full invoice", () =>
       sql`insert into sale_reissues (id, original_sale_id, credit_sale_id, invoice_sale_id, created_at)
             values (${randomUUID()}, ${receipt}, ${credit}, ${invoice}, ${AT})`,
     );
+    return { receipt, invoice };
+  }
+
+  /** The reissued receipt, with a refund of −€3.00 on its full invoice: the receipt owes €6.00. */
+  async function refundedOnInvoice(tendered: number): Promise<string> {
+    const { receipt, invoice } = await reissuedReceipt(tendered);
     await insertSale({ total: -300, correctsSaleId: invoice });
     return receipt;
   }
 
-  it("refuses €9.00 of tenders: the full invoice's refund is counted against the receipt", async () => {
-    const receipt = await reissuedReceipt(900);
+  /**
+   * The reissued receipt, its full invoice replaced by one of €15.00, and a refund of −€3.00 on
+   * that replacement: the receipt owes €6.00.
+   */
+  async function refundedOnReplacement(tendered: number): Promise<string> {
+    const { receipt, invoice } = await reissuedReceipt(tendered);
+    const replacement = await insertSale({
+      total: 1500,
+      correctsSaleId: invoice,
+      replacesOriginal: true,
+    });
+    await insertSale({ total: -300, correctsSaleId: replacement });
+    return receipt;
+  }
+
+  async function settlementRefused(receipt: string): Promise<void> {
     const error = await captureError(() =>
       suite.db.insert(saleSettlements).values({ saleId: receipt, settledAt: AT }),
     );
@@ -252,15 +273,30 @@ describe("sale settlements — coverage of a receipt made a full invoice", () =>
     expect(
       await suite.db.select().from(saleSettlements).where(eq(saleSettlements.saleId, receipt)),
     ).toEqual([]);
-  });
+  }
 
-  it("accepts €6.00 of tenders: neither the credit nor the full invoice is counted", async () => {
-    const receipt = await reissuedReceipt(600);
+  async function settlementAccepted(receipt: string): Promise<void> {
     const [row] = await suite.db
       .insert(saleSettlements)
       .values({ saleId: receipt, settledAt: AT })
       .returning();
     expect(row!.saleId).toBe(receipt);
+  }
+
+  it("refuses €9.00 of tenders: the full invoice's refund is counted against the receipt", async () => {
+    await settlementRefused(await refundedOnInvoice(900));
+  });
+
+  it("accepts €6.00 of tenders: neither the credit nor the full invoice is counted", async () => {
+    await settlementAccepted(await refundedOnInvoice(600));
+  });
+
+  it("refuses €9.00 of tenders: a refund of the full invoice's replacement is counted", async () => {
+    await settlementRefused(await refundedOnReplacement(900));
+  });
+
+  it("accepts €6.00 of tenders: the replacement itself is not counted", async () => {
+    await settlementAccepted(await refundedOnReplacement(600));
   });
 });
 
