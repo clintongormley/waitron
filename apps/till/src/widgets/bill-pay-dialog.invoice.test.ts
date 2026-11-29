@@ -115,7 +115,7 @@ describe("Pay while the box's invoice choice is read again", () => {
     expect(manual().disabled).toBe(true);
     expect(message()).toBe(t("bill_pay.invoice_unread"));
     const asked = vi.fn();
-    el.addEventListener("pay-invoice-reread", asked);
+    el.addEventListener("bill-pay-invoice-reread", asked);
     again()!.click();
     expect(asked).toHaveBeenCalledOnce();
   });

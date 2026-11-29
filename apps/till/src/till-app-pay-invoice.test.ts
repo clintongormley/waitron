@@ -11,6 +11,7 @@ import {
   flush,
   inDialog,
   invoiceOf,
+  openDialog,
   press,
   readyBillCharge,
   resetBillPayDrafts,
@@ -36,6 +37,7 @@ import {
 } from "../test/invoice-choice-requests-app.js";
 import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
+import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import { setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillApp } from "./till-app.js";
@@ -600,6 +602,7 @@ describe("Pay after an invoice write takes no payment until it shows what the bo
     await payReceiptInstead(el);
     await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).toBeNull());
     expect(payInvoiceLine(el)!.hidden).toBe(false);
+    expect(dialog(el)!.refusal).toEqual({ code: "network" });
   });
 
   it("reads the Counter order again when Use full invoice gets no answer, and shows what it holds", async () => {
@@ -687,5 +690,151 @@ describe("Pay after an invoice write takes no payment until it shows what the bo
     await flush(el);
     await useFullInvoice(el, invoiceScreen(el)!);
     expect(api.setOrderInvoiceChoice).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a Counter Pay opened again held after a failed read until Try again reads the order", async () => {
+    let attempted = false;
+    let readFails = true;
+    const { el, api } = await retrievedCounterOrder(null, {
+      ...counterPayApi(),
+      setOrderInvoiceChoice: vi.fn(async () => {
+        attempted = true;
+        throw lostReply();
+      }),
+    });
+    const retrieve = vi.mocked(api.retrieveWorkingOrder);
+    const stored = retrieve.getMockImplementation()!;
+    retrieve.mockImplementation(async (...args) => {
+      if (attempted && readFails) throw lostReply();
+      const order = await stored(...args);
+      return attempted
+        ? {
+            ...order,
+            revision: 4,
+            invoiceType: "F1",
+            recipient,
+            invoiceDelivery: { medium: "a4", pagePrinterId: OFFICE.id },
+          }
+        : order;
+    });
+    await openCounterPay(el);
+    const screen = await openPayInvoice(el);
+    await fill(screen, { ...SPANISH_CUSTOMER, delivery: "a4" });
+    await useFullInvoice(el, screen);
+    await userEvent.click(invoiceBack(invoiceScreen(el)!));
+    await discardUnsavedLeave(el);
+    await expect.poll(() => payMessage(el)).toBe(t("bill_pay.invoice_unread"));
+    inDialog(el, "[data-quiet-pay] wt-top-bar")!.dispatchEvent(
+      new CustomEvent("wt-back", { bubbles: true, composed: true }),
+    );
+    await vi.waitFor(() => expect(dialog(el)).toBeNull());
+
+    await openCounterPay(el);
+    await expect.poll(() => payMessage(el)).toBe(t("bill_pay.invoice_unread"));
+    expect(inDialog(el, "[data-quiet-pay-cash]")!.disabled).toBe(true);
+    expect(payInvoiceLine(el)!.hidden).toBe(true);
+
+    readFails = false;
+    reread(el)!.click();
+    await vi.waitFor(() =>
+      expect(lineText(el)).toBe("Full invoice · Example Guest / Printed on Office"),
+    );
+    await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")!.disabled).toBe(false);
+  });
+
+  it("takes a newer bill read that overtook Pay's read again after Use full invoice", async () => {
+    const first = deferred<PartyBill[]>();
+    const bills = billsAfterSave(billOf(), [first.promise, [fullBill({ revision: 9 })]]);
+    const { el } = await openTablePay({ ...equipment, ...options, ...cardTill(), ...bills });
+    await readyBillCharge(el);
+    const screen = await openPayInvoice(el);
+    await fill(screen, { ...SPANISH_CUSTOMER, delivery: "a4" });
+    await useFullInvoice(el, screen);
+    await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
+    const reads = bills.getPartyBills.mock.calls.length;
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => expect(bills.getPartyBills.mock.calls.length).toBeGreaterThan(reads));
+    await flush(el);
+
+    first.resolve([fullBill({ revision: 9 })]);
+    await vi.waitFor(() =>
+      expect(lineText(el)).toBe("Full invoice · Example Guest / Printed on Office"),
+    );
+    await flush(el, 6);
+    expect(payMessage(el)).toBe("");
+    expect(reread(el)).toBeNull();
+  });
+
+  it("ends a read again still unanswered at the request limit with Try again", async () => {
+    const save = deferred<{ revision: number }>();
+    let saved = false;
+    const { el } = await openTablePay({
+      ...equipment,
+      ...options,
+      ...cardTill(),
+      getPartyBills: vi.fn(async () => (saved ? new Promise<PartyBill[]>(() => {}) : [billOf()])),
+      setOrderInvoiceChoice: vi.fn(() => {
+        saved = true;
+        return save.promise;
+      }),
+    });
+    await readyBillCharge(el);
+    const screen = await openPayInvoice(el);
+    await fill(screen, { ...SPANISH_CUSTOMER, delivery: "a4" });
+    screen.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      save.resolve({ revision: 9 });
+      await vi.advanceTimersByTimeAsync(TABLE_REQUEST_LIMIT_MS - 1_000);
+      await el.updateComplete;
+      expect(dialog(el)!.invoiceReread).toBe("reading");
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      await el.updateComplete;
+      expect(dialog(el)!.invoiceReread).toBe("failed");
+    } finally {
+      vi.useRealTimers();
+    }
+    await flush(el);
+    expect(payMessage(el)).toBe(t("bill_pay.invoice_unread"));
+    expect(reread(el)).not.toBeNull();
+  });
+
+  it("keeps a table Pay opened again held after a failed read until Try again reads the bills", async () => {
+    let readFails = true;
+    const bills = billsAfterSave(billOf(), [[fullBill({ revision: 9 })]]);
+    const read = bills.getPartyBills.getMockImplementation()!;
+    bills.getPartyBills.mockImplementation(async () => {
+      const answer = await read();
+      if (readFails && answer[0]!.invoiceType === "F1") throw lostReply();
+      return answer;
+    });
+    const { el, api } = await openTablePay({
+      ...equipment,
+      ...options,
+      ...cardTill(),
+      ...bills,
+    });
+    await readyBillCharge(el);
+    const screen = await openPayInvoice(el);
+    await fill(screen, { ...SPANISH_CUSTOMER, delivery: "a4" });
+    await useFullInvoice(el, screen);
+    await expect.poll(() => payMessage(el)).toBe(t("bill_pay.invoice_unread"));
+    inDialog(el, "[data-quiet-pay] wt-top-bar")!.dispatchEvent(
+      new CustomEvent("wt-back", { bubbles: true, composed: true }),
+    );
+    await vi.waitFor(() => expect(dialog(el)).toBeNull());
+
+    await openDialog(el, "rest");
+    await expect.poll(() => payMessage(el)).toBe(t("bill_pay.invoice_unread"));
+    expect(charge(el).disabled).toBe(true);
+
+    readFails = false;
+    reread(el)!.click();
+    await vi.waitFor(() =>
+      expect(lineText(el)).toBe("Full invoice · Example Guest / Printed on Office"),
+    );
+    await userEvent.click(await readyBillCharge(el));
+    await vi.waitFor(() => expect(api.takeBillPayment).toHaveBeenCalledOnce());
   });
 });

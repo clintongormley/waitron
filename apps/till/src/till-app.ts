@@ -3677,7 +3677,7 @@ export class TillApp extends LitElement {
   /** The Pay window whose invoice choice opened the screen. */
   #payInvoiceFrom?: number;
   readonly #payHold = new payHold.PayInvoiceHold({
-    now: (id) => this.#billPayingNow(id),
+    current: () => this.billPaying,
     show: (open) => (this.billPaying = open),
     read: (open) => this.#readPayInvoiceOrder(open),
   });
@@ -11273,7 +11273,7 @@ export class TillApp extends LitElement {
         .showsRefundAcknowledgment=${this.billRefundAcknowledgment !== null}
         .busy=${hold.busy}
         .invoiceReread=${hold.reread}
-        @pay-invoice-reread=${() => void this.#payHold.reread(open.id)}
+        @bill-pay-invoice-reread=${() => void this.#payHold.reread(open.id)}
         .confirmationLocked=${pending?.unconfirmed === true || this.#paymentOutElsewhere(open.billId, open.id)}
         .tipsEnabled=${this.tipsEnabled}
         .deferredOffered=${this.#deferredOfferFor(open)}
@@ -11422,8 +11422,12 @@ export class TillApp extends LitElement {
   async #readPayInvoiceOrder(open: BillPaying): Promise<boolean> {
     if (open.surface === "counter")
       return (await this.#reloadCounterOrder(open.billId, open.visit)) === "read";
-    const answer = await this.#loadPartyBills();
-    return answer.bills !== null && answer.read === this.#partyBillsRead;
+    for (let tries = 0; tries < 2; tries++) {
+      const answer = await payHold.withinLimit(this.#loadPartyBills(), TABLE_REQUEST_LIMIT_MS);
+      if (answer?.bills == null) return false;
+      if (answer.read === this.#partyBillsRead) return true;
+    }
+    return false;
   }
 
   #fromPay(): boolean {
@@ -11495,7 +11499,7 @@ export class TillApp extends LitElement {
       }
     } catch (error) {
       reached = !payHold.definitelyRefused(error);
-      if (!reached) refusal = refusalOf(error);
+      refusal = refusalOf(error);
     }
     await this.#payHold.end(open.id, turn, reached);
     const now = this.#billPayingNow(open.id);
@@ -21815,7 +21819,7 @@ export class TillApp extends LitElement {
     const out = this.#paymentsOut.get(billId);
     if (!refunding && pending?.unconfirmed !== true && out === undefined && this.#paymentsPaused())
       return null;
-    const open: BillPaying = {
+    const open: BillPaying = this.#payHold.opened({
       id: ++this.#billPays,
       ...order,
       printed:
@@ -21839,7 +21843,7 @@ export class TillApp extends LitElement {
       refunded: null,
       busy: false,
       ...(out === undefined ? {} : { ...out.shown, busy: true, refusal: { code: "sending" } }),
-    };
+    });
     this.billPaying = open;
     if (open.surface === "table" && this.#draftSync === undefined && this.#splitPanel === undefined)
       this.#scheduleBillDraftRefresh();

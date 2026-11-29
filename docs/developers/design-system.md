@@ -992,7 +992,8 @@ invoice screen with Back reading Pay; for a table's bill, that screen's own Rece
 follows the same two conditions. Receipt instead raises `pay-receipt-instead`, and the till saves
 the receipt choice without leaving Pay. The names are Pay's own because the till's outer handlers
 for `choose-invoice` and `receipt-instead` act on the Counter screen and an issued document. The
-element is hidden, not removed, while Pay is busy, so focus can come back to it.
+element is hidden, not removed, while Pay is busy, while it reads the choice again after an
+invoice change, and after that read fails, so focus can come back to it.
 
 On a phone's Pay, put `till-device-sheet` (`apps/till/src/widgets/device-sheet.ts`) in the top
 bar's `action` slot to choose the reader and printers. Its button opens a bottom sheet with the
@@ -7457,7 +7458,9 @@ and tip shown separately. Whole bill starts selected. Split equally, Items and A
 stacked choices with a hint each and a help-mode badge linked to the payment guide. Charge and
 Cash are large actions. Other card machine is a text action. Below the stacked choices, Pay offers
 Full invoice instead, or shows the saved full invoice's line (`till-pay-invoice-line`); the bill's
-Full invoice button and its ⋮ menu still open the same screen. Back uses the payment draft's leave check.
+Full invoice button and its ⋮ menu still open the same screen. When Pay cannot read the bill again
+after an invoice change, it shows a message with Try again and keeps Charge, Cash and Other card
+machine off. Back uses the payment draft's leave check.
 
 On a table, Split equally opens its own full-screen panel (`till-split-equally`): a top bar whose
 back says Pay, the muted question, a round `wt-stepper` for the guests, a `wt-share-list` of every

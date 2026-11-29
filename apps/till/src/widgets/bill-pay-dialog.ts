@@ -1304,8 +1304,8 @@ export class TillBillPayDialog extends LitElement {
       slot="secondary"
       variant="secondary"
       data-pay-invoice-reread
-      @click=${() => this.#emit("pay-invoice-reread")}
-      >${t("bill_pay.read_again")}</wt-button
+      @click=${() => this.#emit("bill-pay-invoice-reread")}
+      >${t("bill_pay.retry")}</wt-button
     >`;
   }
 

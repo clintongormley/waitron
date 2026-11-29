@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { definitelyRefused, PayInvoiceHold } from "./pay-invoice-hold.js";
+import { definitelyRefused, PayInvoiceHold, withinLimit } from "./pay-invoice-hold.js";
 import type { BillPaying } from "./table-pay-quote.js";
 
 describe("definitelyRefused", () => {
@@ -15,16 +15,28 @@ describe("definitelyRefused", () => {
 });
 
 describe("PayInvoiceHold", () => {
+  /** One Pay window at a time, for bill wo-4; `read` answers each read again in turn. */
   function hostOf(read: () => Promise<boolean>) {
-    let open: BillPaying | null = { id: 1, busy: false } as BillPaying;
+    let open: BillPaying | null = { id: 1, billId: "wo-4", busy: false } as BillPaying;
     return {
       shown: () => open,
       close: () => (open = null),
+      reopen: (hold: PayInvoiceHold, id: number) =>
+        (open = hold.opened({ id, billId: "wo-4", busy: false } as BillPaying)),
       host: {
-        now: (id: number) => (open?.id === id ? open : null),
+        current: () => open,
         show: (next: BillPaying) => (open = next),
         read: vi.fn(read),
       },
+    };
+  }
+
+  /** Reads again that answer when told, in any order. */
+  function heldReads() {
+    const answers: Array<(read: boolean) => void> = [];
+    return {
+      read: () => new Promise<boolean>((yes) => answers.push(yes)),
+      answer: (index: number, read: boolean) => answers[index]!(read),
     };
   }
 
@@ -56,5 +68,57 @@ describe("PayInvoiceHold", () => {
     answer(true);
     await reading;
     expect(shown()!.invoiceHold).toBe("writing");
+  });
+
+  it("keeps reading when a refused write ends while an earlier write's read again is out", async () => {
+    const reads = heldReads();
+    const { shown, host } = hostOf(reads.read);
+    const hold = new PayInvoiceHold(host);
+    const first = hold.end(1, hold.start(1), true);
+    await hold.end(1, hold.start(1), false);
+    expect(shown()!.invoiceHold).toBe("reading");
+
+    reads.answer(0, true);
+    await first;
+    expect(shown()!.invoiceHold).toBeUndefined();
+  });
+
+  it("lets only the latest read again settle Pay", async () => {
+    const reads = heldReads();
+    const { shown, host } = hostOf(reads.read);
+    const hold = new PayInvoiceHold(host);
+    const first = hold.end(1, hold.start(1), true);
+    const second = hold.end(1, hold.start(1), true);
+    reads.answer(0, true);
+    await first;
+    expect(shown()!.invoiceHold).toBe("reading");
+
+    reads.answer(1, false);
+    await second;
+    expect(shown()!.invoiceHold).toBe("failed");
+  });
+
+  it("starts a new Pay window for the same bill failed until a read again succeeds", async () => {
+    let read = false;
+    const { shown, close, reopen, host } = hostOf(async () => read);
+    const hold = new PayInvoiceHold(host);
+    await hold.end(1, hold.start(1), true);
+    close();
+    reopen(hold, 2);
+    expect(shown()!.invoiceHold).toBe("failed");
+
+    read = true;
+    await hold.reread(2);
+    expect(shown()!.invoiceHold).toBeUndefined();
+    close();
+    reopen(hold, 3);
+    expect(shown()!.invoiceHold).toBeUndefined();
+  });
+});
+
+describe("withinLimit", () => {
+  it("answers undefined for work still unanswered at the limit, and the work's answer before it", async () => {
+    expect(await withinLimit(new Promise(() => {}), 5)).toBeUndefined();
+    expect(await withinLimit(Promise.resolve("read"), 5)).toBe("read");
   });
 });
