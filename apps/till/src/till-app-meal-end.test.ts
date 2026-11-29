@@ -2244,7 +2244,6 @@ describe("till-app: Print the bill with dishes not served", () => {
     await userEvent.click(opener);
     await userEvent.click(menu.querySelector<HTMLElement>('[data-action="print-bill"]')!);
     await flush(el, 6);
-
     expect(endMeal).toHaveBeenCalledOnce();
     const panel = shadow(el).querySelector<HTMLElement>("[data-bill-print-panel]")!;
     const native = panel.shadowRoot!.querySelector("dialog")!;
@@ -2268,7 +2267,6 @@ describe("till-app: Print the bill with dishes not served", () => {
         .mockRejectedValue({ ...unservedRefusal, dishes: [unservedRefusal.dishes[0]] }),
     });
     const finishPrint = await pressPrintFromFinishRefusal(el, true);
-
     expect(endMeal).toHaveBeenCalledOnce();
     const panel = shadow(el).querySelector<HTMLElement>("[data-bill-print-panel]")!;
     const native = panel.shadowRoot!.querySelector("dialog")!;
@@ -2314,7 +2312,6 @@ describe("till-app: Print the bill with dishes not served", () => {
 
     emit(tableOrder(el), "meal-end-declined", first);
     await flush(el, 6);
-
     expect(text(warning(el))).toContain("Paella");
   });
 
@@ -2345,7 +2342,6 @@ describe("till-app: Print the bill with dishes not served", () => {
     await expect.poll(() => text(warning(el)?.querySelector("ul"))).not.toContain("Paella");
     expect(text(warning(el))).toContain("Ribeye");
     expect(announcement!.textContent?.trim()).toBe("Paella served");
-
     const undo = warning(el)!.querySelector<HTMLElement>("[data-print-served] [data-undo-served]");
     await userEvent.click(undo!);
     await expect
