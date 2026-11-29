@@ -17,10 +17,15 @@ import {
   diskFullIn,
 } from "@waitron/shared";
 import { inArray, eq, and } from "drizzle-orm";
-import { issueAdvance, advanceWithOpenCorrection } from "./bill-advances.js";
+import type { AdvanceCredit } from "./advance-deduction.js";
+import { issueAdvance, advanceWithOpenCorrection, type BillAdvances } from "./bill-advances.js";
 import { ZERO, money } from "./bill-allocation.js";
-import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import {
+  crystalliseBillDiscounts,
+  refuseDiscountsNotHolding,
+} from "./bill-discounts-crystallise.js";
+import {
+  type PaymentMoney,
   type PaymentRow,
   type BillFigures,
   readHeld,
@@ -38,7 +43,11 @@ import type { BillPaymentDeps } from "./bill-payment-types.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import { readBillUnsent } from "./bill-unsent.js";
 import { raiseDishesNotSent } from "./dish-not-sent-alert.js";
-import { ORDER_INVOICE_CHOICE, selectOrderInvoice } from "./invoice-selection.js";
+import {
+  ORDER_INVOICE_CHOICE,
+  selectOrderInvoice,
+  type OrderInvoiceChoice,
+} from "./invoice-selection.js";
 import { storePrepayMadeHere } from "./made-here.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { linkSaleDishes } from "./order-portions.js";
@@ -189,20 +198,30 @@ export async function issueWhenFullyPaid(
   await refreshWaitingOriginals(deps.backend, tx, cfg, workingOrderId);
   return done;
 }
-/** {@link issueIfFullyPaid}, answering also the bill's figures when it knows them. A `null`
- * invoice means it issued and settled nothing. `datedByLatestAcceptance` is for a bill completed
- * after its payments were taken: the moment the last of those still holding money was accepted is
- * handed to {@link issueOrderMoment} as the moment the meal ended. */
-async function issueOrSettleWhenFullyPaid(
+/** What {@link readyToIssue} read of a bill it would go on to issue or settle. */
+interface ReadyBill {
+  order: OrderInvoiceChoice & Pick<typeof workingOrders.$inferSelect, "status" | "partyId">;
+  received: PaymentRow[];
+  advancePayments: Set<string>;
+  credits: AdvanceCredit[];
+  ownReceived: PaymentRow[];
+  held: PaymentMoney[];
+  figures: BillFigures;
+}
+
+/**
+ * Whether {@link issueOrSettleWhenFullyPaid} would go on to issue or settle `workingOrderId`, and
+ * what it read of it: `outcome` when it would do neither. Refuses `advance.correction_open` as
+ * issuing refuses it. Unless `options.figures` are given, `figuresOf` answers the bill's figures,
+ * from its advances, once its payments could pay it off.
+ */
+async function readyToIssue(
   tx: Transaction,
-  deps: TillSaleDeps,
-  cfg: DeviceRequestConfig,
   workingOrderId: string,
-  operatorId: string | undefined,
-  options: IssueOptions,
-): Promise<IssueOutcome> {
-  await requireEconomicWrite(tx, cfg, deps.admission);
-  const notYet = { invoice: null, figures: options.figures };
+  options: Pick<IssueOptions, "moneyMoved" | "closeZero" | "figures">,
+  figuresOf: (advances: BillAdvances) => Promise<BillFigures>,
+): Promise<{ ready: ReadyBill } | { outcome: IssueOutcome }> {
+  const notYet = { outcome: { invoice: null, figures: options.figures } };
   const [order] = await tx
     .select({
       status: workingOrders.status,
@@ -236,12 +255,11 @@ async function issueOrSettleWhenFullyPaid(
   const held = moneyOf(rows, refunds, advances.payments).filter(
     ({ row }) => !advancePayments.has(row.id),
   );
-  const figures =
-    options.figures ?? (await readBillFigures(tx, workingOrderId, advances, options.pricedMeal));
+  const figures = options.figures ?? (await figuresOf(advances));
   const { issued, due } = figures;
   const zero = compareDecimal(due, ZERO) === 0;
   const advancesPaidAll = zero && issued === undefined && crediting;
-  const unpaid = { invoice: null, figures };
+  const unpaid = { outcome: { invoice: null, figures } };
   if (zero && options.closeZero !== true && !advancesPaidAll) return unpaid;
   if (compareDecimal(fundsOf(workingOrderId, due, held).received, due) !== 0) return unpaid;
   if (zero && held.some(receivedHoldsMoney)) return unpaid;
@@ -254,6 +272,47 @@ async function issueOrSettleWhenFullyPaid(
     if (options.moneyMoved === true) return unpaid;
     throw new AppError("advance.correction_open", { workingOrderId, ...correcting });
   }
+  return {
+    ready: { order, received, advancePayments, credits, ownReceived, held, figures },
+  };
+}
+
+/**
+ * Refuses as {@link issueIfFullyPaid} refuses issuing `workingOrderId`, writing nothing, were
+ * `figuresOf` the figures of the bill with no invoice: `advance.correction_open`, and
+ * `adjustment.no_longer_applies` when a discount the figures hold would not hold. What issuing
+ * refuses once it prices the invoice is not asked.
+ */
+export async function refuseIssuingAsIf(
+  tx: Transaction,
+  workingOrderId: string,
+  figuresOf: (advances: BillAdvances) => Promise<BillFigures>,
+): Promise<void> {
+  const found = await readyToIssue(tx, workingOrderId, {}, figuresOf);
+  if ("ready" in found) {
+    await refuseDiscountsNotHolding(tx, workingOrderId, found.ready.figures.discounts);
+  }
+}
+/** {@link issueIfFullyPaid}, answering also the bill's figures when it knows them. A `null`
+ * invoice means it issued and settled nothing. `datedByLatestAcceptance` is for a bill completed
+ * after its payments were taken: the moment the last of those still holding money was accepted is
+ * handed to {@link issueOrderMoment} as the moment the meal ended. */
+async function issueOrSettleWhenFullyPaid(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  workingOrderId: string,
+  operatorId: string | undefined,
+  options: IssueOptions,
+): Promise<IssueOutcome> {
+  await requireEconomicWrite(tx, cfg, deps.admission);
+  const found = await readyToIssue(tx, workingOrderId, options, (advances) =>
+    readBillFigures(tx, workingOrderId, advances, options.pricedMeal),
+  );
+  if (!("ready" in found)) return found.outcome;
+  const { order, received, advancePayments, credits, ownReceived, held, figures } = found.ready;
+  const { issued } = figures;
+  const zero = compareDecimal(figures.due, ZERO) === 0;
   const holding = held.filter(receivedHoldsMoney);
   const tendersOfBill: SettleSaleTender[] = [...holding]
     .sort((a, b) => a.row.receivedAt!.localeCompare(b.row.receivedAt!))

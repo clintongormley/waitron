@@ -107,7 +107,12 @@ export async function readTablePayQuote(
   const checked = card ? await read(asked) : { preview: null, refusal: null };
   let cashPreview = cash ? checked.preview : null;
   let refusal = checked.refusal;
-  if (cash && (!card || refusal?.code === "bill.tip_not_allowed")) {
+  // Pay for items' preview for a reader adds the reader payment's own refusals, which Cash may pass.
+  const readerItems = asked.choice.kind === "items" && asked.card?.entry === "reader";
+  if (
+    cash &&
+    (!card || (readerItems && refusal !== null) || refusal?.code === "bill.tip_not_allowed")
+  ) {
     const choice = asked.choice;
     const answer = await read({
       choice,
@@ -117,6 +122,8 @@ export async function readTablePayQuote(
           : { method: "card" },
     });
     cashPreview = answer.preview;
+    if (readerItems && refusal !== null && answer.refusal === null)
+      refusal = { ...refusal, cashTakes: true };
     refusal ??= answer.refusal;
   }
   return {

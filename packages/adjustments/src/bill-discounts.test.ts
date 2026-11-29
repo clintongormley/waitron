@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { decimal } from "@waitron/shared";
 import {
+  sharesOverParts,
   spreadOverFiledGroups,
   workOutBillDiscounts,
+  type HeldLineDiscount,
   type BillDiscountLine,
   type BillDiscountTarget,
   type BillDiscountRow,
@@ -1029,5 +1031,63 @@ describe("workOutBillDiscounts: refusals of what the caller passed", () => {
     ]) {
       expect(() => workOutBillDiscounts([line("wine", 1, 800)], [discount])).toThrow(RangeError);
     }
+  });
+});
+
+describe("sharesOverParts", () => {
+  const soup = line("soup", 1, 600);
+  const part = line("soup:part", 3, 600);
+  const partsOf = new Map([["soup", ["soup:part"]]]);
+  const held = ({ target, ...row }: PendingBillDiscount): HeldLineDiscount => ({
+    ...row,
+    lineId: target.kind === "line" ? target.lineId : null,
+  });
+
+  it("copies a percentage onto the line and its part as it is", () => {
+    expect(
+      sharesOverParts([part, soup], partsOf, [held(percent("d", on("soup"), 1000, 1))], []),
+    ).toEqual(
+      new Map([
+        [
+          "d",
+          [
+            { lineId: "soup", amount: null },
+            { lineId: "soup:part", amount: null },
+          ],
+        ],
+      ]),
+    );
+  });
+
+  it("copies Free onto the line and its part as it is", () => {
+    expect(
+      sharesOverParts([soup, part], partsOf, [held(free("d", on("soup"), 1))], []).get("d"),
+    ).toEqual([
+      { lineId: "soup", amount: null },
+      { lineId: "soup:part", amount: null },
+    ]);
+  });
+
+  it("shares 3.01 over two equal parts by quantity, the odd cent to the first in line order", () => {
+    expect(
+      sharesOverParts([part, soup], partsOf, [held(amount("d", on("soup"), 301, 1))], []).get("d"),
+    ).toEqual([
+      { lineId: "soup", amount: 151 },
+      { lineId: "soup:part", amount: 150 },
+    ]);
+  });
+
+  it("gives a part no more than it costs after an earlier discount, the rest to the line", () => {
+    expect(
+      sharesOverParts(
+        [soup, part],
+        partsOf,
+        [held(amount("d", on("soup"), 301, 2))],
+        [amount("earlier", on("soup:part"), 500, 1)],
+      ).get("d"),
+    ).toEqual([
+      { lineId: "soup", amount: 201 },
+      { lineId: "soup:part", amount: 100 },
+    ]);
   });
 });

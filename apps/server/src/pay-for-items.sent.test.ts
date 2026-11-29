@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   billPayments,
   printJobs,
+  refunds,
   sales,
   ticketItems,
   workingOrderLines,
@@ -23,7 +24,11 @@ import { getBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { moveBill } from "./move-bill.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
-import { takeBillPayment } from "./testing/bill-payment-fixture.js";
+import {
+  billRefundFields,
+  seedPendingCardPayment,
+  takeBillPayment,
+} from "./testing/bill-payment-fixture.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import {
@@ -579,6 +584,67 @@ describe("Pay for items on a sent Counter order", () => {
     expect(await rowsOf(orderId)).toEqual(before);
     expect(await billsNaming(orderId)).toEqual([]);
   });
+
+  it.each([
+    [
+      "a card payment",
+      "order.payment_in_flight",
+      async (orderId: string): Promise<void> => {
+        await seedPendingCardPayment(v.db, orderId);
+      },
+    ],
+    [
+      "a card refund",
+      "bill.refund_in_progress",
+      async (orderId: string): Promise<void> => {
+        await receive(orderId, "5.00");
+        const [paid] = await v.db
+          .select({ id: billPayments.id })
+          .from(billPayments)
+          .where(eq(billPayments.workingOrderId, orderId));
+        await v.db.insert(refunds).values({
+          billPaymentId: paid!.id,
+          ...billRefundFields(v.db, v.cfg.nodeId, paid!.id),
+          submissionId: randomUUID(),
+          fingerprint: "pending refund",
+          appliedAmount: 500,
+          reason: "error",
+          authorizedBy: OPERATOR,
+          requestedBy: OPERATOR,
+          source: v.cfg.origin.source,
+          deviceId: v.cfg.origin.deviceId,
+          state: "pending",
+        });
+      },
+    ],
+  ] as const)(
+    "the preview refuses a sent Counter order with %s pending on it, as the payment does",
+    async (_, code, pending) => {
+      const orderId = await sentOrder("Burger", "Paella");
+      await pending(orderId);
+      const picks = [{ lineId: await lineOf(orderId, "Burger") }];
+      const refusal = (attempt: Promise<unknown>) =>
+        attempt.then(
+          () => undefined,
+          (error: unknown) => error,
+        );
+
+      const previewed = await refusal(
+        previewPayForItems(
+          deps(),
+          v.cfg,
+          orderId,
+          { picks, method: "cash", tendered: "12.00" },
+          null,
+        ),
+      );
+      const paid = await refusal(payInCash(orderId, picks, "12.00"));
+
+      const refused = { code, params: { workingOrderId: orderId } };
+      expect(paid).toMatchObject(refused);
+      expect(previewed).toMatchObject(refused);
+    },
+  );
 
   it("a declined card puts every dish back on the sent order, placed again", async () => {
     const orderId = await sentOrder("Burger", "Paella");

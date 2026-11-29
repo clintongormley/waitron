@@ -25,6 +25,10 @@ export interface HeldBill {
   input: BillDiscountInput;
   held: Map<string, PendingDiscount>;
   names: Map<string, { name: string; variantName: string | null }>;
+  /** For a bill a preview works out: `stored`, the bill as stored, whose rows `heldAs` names; and
+   * `heldAs`, by the id of a row of `held` that a preview re-homes, the id of the stored row it
+   * stands for. */
+  movedFrom?: { stored: HeldBill; heldAs: ReadonlyMap<string, string> };
 }
 
 export function targetOf(row: PendingDiscount): PendingBillDiscount["target"] {

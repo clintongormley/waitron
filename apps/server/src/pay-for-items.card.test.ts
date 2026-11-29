@@ -643,6 +643,128 @@ describe("A1515 pay for items on the card reader", () => {
     expect(named).toEqual([]);
   });
 
+  it.each([
+    ["cash", { method: "cash", tendered: "18.00" }],
+    ["a reader card", { method: "card", entry: "reader" }],
+  ])(
+    "the preview of paying for the Tarta by %s refuses, as the payment does, an open correction on an advance of a source the move would leave paid",
+    async (_, pay) => {
+      const sourceId = await coffeeAndTarta();
+      const advanceId = await advanceOn(sourceId);
+      await openCorrectionOf(advanceId);
+      const { picks, ...body } = await tartaByReaderBody(venue, sourceId);
+      const { entry, ...handed } = body;
+      void entry;
+      const refused = {
+        code: "advance.correction_open",
+        params: { workingOrderId: sourceId, saleId: advanceId },
+      };
+
+      const previewed = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${sourceId}/item-payments/preview`,
+        { picks, ...pay },
+      );
+      const paid = await sendItemsPayment(sourceId, { ...handed, picks, ...pay });
+
+      expect(previewed.status, JSON.stringify(previewed.json)).toBe(409);
+      expect(previewed.json).toMatchObject(refused);
+      expect(paid.status, JSON.stringify(paid.json)).toBe(409);
+      expect(paid.json).toMatchObject(refused);
+    },
+  );
+
+  it("on a source the move would leave holding more than it keeps, an open correction of its advance stops the reader but not cash, in the preview as in the payment", async () => {
+    const sourceId = await coffeeAndTarta();
+    const advanceId = await advanceOn(sourceId);
+    await contribute(sourceId, "5.00");
+    await openCorrectionOf(advanceId);
+    const { picks, entry, ...handed } = await tartaByReaderBody(venue, sourceId);
+    const reader = { method: "card", entry };
+    const cash = { method: "cash", tendered: "18.00" };
+    const preview = (pay: object) =>
+      send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${sourceId}/item-payments/preview`,
+        { picks, ...pay },
+      );
+
+    const previewed = await preview(reader);
+    expect(previewed).toMatchObject({
+      status: 409,
+      json: {
+        code: "advance.correction_open",
+        params: { workingOrderId: sourceId, saleId: advanceId },
+      },
+    });
+    expect(await sendItemsPayment(sourceId, { ...handed, picks, ...reader })).toEqual(previewed);
+    expect(await preview(cash)).toEqual({
+      status: 200,
+      json: { total: "18.00", applied: "18.00", tip: "0.00", change: "0.00" },
+    });
+    const paid = await sendItemsPayment(sourceId, {
+      ...handed,
+      submissionId: randomUUID(),
+      picks,
+      ...cash,
+    });
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(paid.json).toMatchObject({ payment: { outcome: "received" } });
+    expect((await balance(sourceId)).json).toMatchObject({ overpaid: "5.00" });
+  });
+
+  it("while a reader payment on the source is at the reader, the preview refuses as the payment does", async () => {
+    const sourceId = await coffeeAndTarta();
+    const path = `/api/working-orders/${sourceId}/payments`;
+    const contribution = await observedPaymentBody(venue.db, path, {
+      submissionId: randomUUID(),
+      kind: "contribution",
+      amount: "10.00",
+      method: "card",
+      entry: "reader",
+      applied: "10.00",
+      tip: "0.00",
+    });
+    const release = venue.card.holdNextCollect();
+    const calls = venue.card.collectCalls.length;
+    const answer = send(venue.app, venue.cookie, "POST", path, contribution);
+    await vi.waitFor(() => expect(venue.card.collectCalls.length).toBe(calls + 1));
+    try {
+      const picks = [{ lineId: await lineIdOf(venue, sourceId, 1) }];
+      const cash = { method: "cash", tendered: "3.00" };
+      const previewed = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${sourceId}/item-payments/preview`,
+        { picks, ...cash },
+      );
+      const paid = await sendItemsPayment(sourceId, {
+        submissionId: randomUUID(),
+        picks,
+        ...cash,
+        applied: "3.00",
+        tip: "0.00",
+        partyId: await partyOf(sourceId),
+        expectedPartyRevision: await partyRevisionOf(venue, sourceId),
+        expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, sourceId))],
+      });
+
+      expect(paid).toMatchObject({
+        status: 409,
+        json: { code: "order.payment_in_flight", params: { workingOrderId: sourceId } },
+      });
+      expect(previewed).toEqual(paid);
+    } finally {
+      release();
+      await answer;
+    }
+  });
+
   it("an open correction on an advance of a source the move leaves owing does not stop the card", async () => {
     const sourceId = await coffeeAndTarta();
     await openCorrectionOf(await advanceOn(sourceId));

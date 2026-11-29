@@ -149,6 +149,18 @@ describe("itemsChoiceOf", () => {
       addedTip: "1.00",
     });
   });
+
+  it("a card to be charged on a reader says so, so the server refuses as the reader's payment would; a hand-keyed card does not", () => {
+    const choice = itemsChoiceOf(lines, new Map([[2, 1]]));
+    const picks = [{ lineId: "line-2", quantity: "1" }];
+
+    expect(
+      itemsAsk({ choice, pay: { method: "card" }, card: { entry: "reader", readerId: "r-1" } }),
+    ).toEqual({ picks, method: "card", entry: "reader" });
+    expect(
+      itemsAsk({ choice, pay: { method: "card" }, card: { entry: "manual", externalRef: "7" } }),
+    ).toEqual({ picks, method: "card" });
+  });
 });
 
 describe("itemsAllocated", () => {

@@ -58,6 +58,9 @@ const LOCALE = "es-ES";
 
 export const OPERATOR = "cccccccc-0000-4000-8000-000000000001";
 
+/** The staff name of the venue's 3.00 beer. */
+export const BEER = "Caña";
+
 // Each product's staff, customer-facing and kitchen names differ (docs/developers/products.md).
 const MENU: { name: string; customer: string; kitchen: string; price: string }[] = [
   { name: "Burger", customer: "Hamburguesa de la casa", kitchen: "BURG", price: "12.00" },
@@ -66,7 +69,7 @@ const MENU: { name: string; customer: string; kitchen: string; price: string }[]
   { name: "Flan", customer: "Flan de huevo", kitchen: "FLAN", price: "5.00" },
   { name: "Paella", customer: "Paella valenciana", kitchen: "PAELLA", price: "20.00" },
   { name: "Tarta", customer: "Tarta de queso", kitchen: "TARTA", price: "15.00" },
-  { name: "Caña", customer: "Caña de cerveza", kitchen: "CANA", price: "3.00" },
+  { name: BEER, customer: "Caña de cerveza", kitchen: "CANA", price: "3.00" },
 ];
 
 export interface PartyVenue {

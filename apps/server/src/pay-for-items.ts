@@ -27,10 +27,12 @@ import {
   refuseClosedBill,
   type BillCommand,
 } from "./bill-actions.js";
-import { refuseBelowAdvances } from "./bill-advances.js";
+import { refuseBelowAdvances, type BillAdvances } from "./bill-advances.js";
 import { invalid, money, previewAllocation, ZERO, type BillFunds } from "./bill-allocation.js";
 import { readBillEditState, requireBillEditors } from "./bill-editing.js";
 import { diskFullBeforePayment, takeBillPaymentIn } from "./bill-payments.js";
+import { refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
+import { unissuedFigures } from "./bill-payment-rows.js";
 import {
   beginReaderBillPayment,
   collectBegunReaderPayment,
@@ -38,7 +40,7 @@ import {
   type ReaderPaymentHold,
 } from "./bill-reader-payment.js";
 import { afterCardCharged } from "./bill-payment-failures.js";
-import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { issueIfFullyPaid, refuseIssuingAsIf } from "./bill-payment-settlement.js";
 import {
   type BillPaymentDeps,
   type BillPaymentRequest,
@@ -57,7 +59,8 @@ import { sentCounterOrderWithoutReceipt, withSentOrderOpen } from "./sent-order-
 import { setMenuDiscountsLeftBy } from "./set-menu-discount-ending.js";
 import { setMenusHeldWhole } from "./bill-discounts-moves.js";
 import { refuseMovingFrozenDishes } from "./set-menu-moves.js";
-import { totalLeftBehind, totalOnOwnBill, type TakenRows } from "./set-menu-regroup.js";
+import { owedAfterPayingFor } from "./pay-for-items-discounts.js";
+import type { TakenRows } from "./set-menu-regroup.js";
 import { refuseReopen, reopenToSplitIn } from "./split-after-print.js";
 import type { TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
@@ -71,6 +74,7 @@ import {
 } from "./working-order-transfer.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { type TillSaleDeps } from "./working-order-context.js";
+import { refusePendingPartPayment, refuseRefundInProgress } from "./working-order-edit-state.js";
 import "./errors.js";
 
 /** A dish chosen to pay for: the whole line, or `quantity` of it. */
@@ -214,18 +218,40 @@ function pickedThousandths(quantity: string): number | null {
   }
 }
 
-/** What the chosen items come to on a bill of their own, its set menus worked out. */
+/**
+ * What the chosen items come to on a bill of their own, its set menus worked out, after the
+ * discounts the move would leave on it ({@link owedAfterPayingFor}). Before a hand-keyed card is
+ * charged on its own machine or a reader is asked, it makes these of the payment's checks, each
+ * refusing with the payment's code: the chosen items ({@link readPicks}); a card refund or card
+ * payment still pending on the bill, as the move's revision count refuses them;
+ * `bill.below_advances` when what the bill would keep, after its own discounts, is below what it
+ * has taken; when the bill's money would pay off what it keeps, as issuing it refuses
+ * ({@link refuseIssuingAsIf}), or, paid by a card `reader`, whose payment holds the bill's
+ * invoice, as that payment refuses it ({@link refuseCoveredWhileInvoiceRefused}); and
+ * `adjustment.no_longer_applies` when a discount the new bill would hold would not hold, naming
+ * `fromBillId` and its held discounts (the payment names the new bill).
+ */
 export async function priceItemPicks(
   tx: Transaction,
   fromBillId: string,
   picks: readonly ItemPick[],
+  reader = false,
 ): Promise<Decimal> {
   const { taken, ending } = await readPicks(tx, fromBillId, picks);
-  // Refused here as the move would refuse it, before a hand-keyed card is charged on its machine.
-  await refuseBelowAdvances(tx, fromBillId, async () =>
-    centsToDecimal(await totalLeftBehind(tx, fromBillId, taken, ending)),
-  );
-  return centsToDecimal(await totalOnOwnBill(tx, fromBillId, taken, ending));
+  await refuseRefundInProgress(tx, [fromBillId]);
+  // "any": a sent Counter order is placed here, and open by the time the payment checks.
+  await refusePendingPartPayment(tx, [fromBillId], "any");
+  const { own, left } = await owedAfterPayingFor(tx, fromBillId, taken, ending);
+  await refuseBelowAdvances(tx, fromBillId, async () => centsToDecimal(left().cents));
+  // A printed bill is paid as the bill reopened from it, with no invoice.
+  const leftFigures = async (advances: BillAdvances) => {
+    const { cents, discounts } = left();
+    return { ...unissuedFigures(fromBillId, advances, centsToDecimal(cents)), discounts };
+  };
+  if (reader) await refuseCoveredWhileInvoiceRefused(tx, fromBillId, leftFigures);
+  else await refuseIssuingAsIf(tx, fromBillId, leftFigures);
+  await refuseDiscountsNotHolding(tx, fromBillId, own.discounts);
+  return centsToDecimal(own.cents);
 }
 
 /**
@@ -591,12 +617,14 @@ export interface PayForItemsAsk {
   method: "cash" | "card";
   tendered?: string;
   addedTip?: string;
+  entry?: "reader";
 }
 
 /**
- * What paying for the chosen items would take, writing nothing: their price as
- * {@link priceItemPicks} reads it, allocated as a whole payment of a bill of that total. A printed
- * bill is priced by its own dishes, which a reopen would copy, after Reopen bill's refusals.
+ * What paying for the chosen items would take, writing nothing: their price after the discounts
+ * their own bill would hold, as {@link priceItemPicks} reads it and with its refusals, allocated as
+ * a whole payment of a bill of that total. A printed bill is priced by its own dishes, which a
+ * reopen would copy, after Reopen bill's refusals.
  */
 export async function previewPayForItems(
   deps: { db: Database; admission: TradingAdmission; backend: FiscalBackend },
@@ -620,7 +648,7 @@ export async function previewPayForItems(
       }
     } else refuseClosedBill(fromBillId, bill.status);
     if (ask.picks.length === 0) throw new AppError("sale.empty_basket", {});
-    const total = await priceItemPicks(tx, fromBillId, ask.picks);
+    const total = await priceItemPicks(tx, fromBillId, ask.picks, ask.entry === "reader");
     const funds: BillFunds = {
       workingOrderId: fromBillId,
       total,

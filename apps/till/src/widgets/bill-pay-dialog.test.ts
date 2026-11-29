@@ -15,7 +15,8 @@ import {
   twoReaderEquipment as equipmentWith,
 } from "../../test/pay-equipment-fixtures.js";
 import type { PayLine, PayRequest, TillBillPayDialog } from "./bill-pay-dialog.js";
-import type { TablePayQuoteRequest } from "../state/table-pay-quote.js";
+import { readTablePayQuote, type TablePayQuoteRequest } from "../state/table-pay-quote.js";
+import { TillApi } from "../api/client.js";
 import type { AllocationPreview, BillBalance, BillPaymentView } from "../api/payments-api.js";
 
 afterEach(cleanupWidgets);
@@ -349,6 +350,75 @@ it("checks the amount again after Remove tip before starting Charge", async () =
   expect(previews).toEqual([]);
   expect(payments).toEqual([{ quote: untippedQuote }]);
 });
+
+/** The quiet Pay window choosing one line, quoted by a server whose reader preview refuses with
+ * `refused` and whose other preview takes the line for 8.00. */
+async function quotedWithReaderRefused(refused: { code: string; invoiceNumber?: string }) {
+  const el = await mount({
+    quiet: true,
+    way: "items",
+    cardReader: "simulator",
+    balance: balanceOf({ total: "8.00", outstanding: "8.00" }),
+  });
+  const reads = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
+  el.quoteContext = "table bill";
+  await pick(el, "line", "1");
+  await expect.poll(() => reads.at(-1)?.asked.choice.kind).toBe("items");
+  const request = reads.at(-1)!;
+  expect(request).toMatchObject({ card: true, cash: true, asked: { card: { entry: "reader" } } });
+  const api = new TillApi();
+  vi.spyOn(api, "previewItemPayment").mockImplementation(async (_, ask) =>
+    ask.entry === "reader"
+      ? Promise.reject(refused)
+      : { total: "8.00", applied: "8.00", tip: "0.00", change: null },
+  );
+  const edit = {
+    billId: "wo-4",
+    editorId: null,
+    editorName: null,
+    editorVersion: 1,
+    draftId: null,
+    draftRevision: null,
+  };
+  el.checkedQuote = await readTablePayQuote(api, "wo-4", request, edit, {}, "table");
+  await el.updateComplete;
+  return el;
+}
+
+it("keeps Cash for the chosen items when only the card reader's payment is refused", async () => {
+  const el = await quotedWithReaderRefused({ code: "adjustment.no_longer_applies" });
+
+  expect(button(el, "[data-quiet-pay-card]").disabled).toBe(true);
+  expect(button(el, "[data-quiet-pay-cash]").disabled).toBe(false);
+});
+
+it.each([
+  [
+    "en",
+    "Charge is not available while a refund on the payment on account A/12 is under way. Take cash, or in Refund on that ticket finish, stop or cancel the refund; if it offers none of these, follow what it says. Then try again.",
+  ],
+  [
+    "es",
+    "No se puede usar Cobrar mientras siga en curso una devolución del pago a cuenta A/12. Cobra en efectivo, o en Devolución de ese ticket termina, para o anula la devolución; si no ofrece nada de esto, sigue lo que indica. Después vuelve a intentarlo.",
+  ],
+] as const)(
+  "says in %s that only Charge waits for the advance's refund when Cash takes the chosen items",
+  async (locale, message) => {
+    setLocale(locale);
+    try {
+      const el = await quotedWithReaderRefused({
+        code: "advance.correction_open",
+        invoiceNumber: "A/12",
+      });
+
+      expect(button(el, "[data-quiet-pay-card]").disabled).toBe(true);
+      expect(button(el, "[data-quiet-pay-cash]").disabled).toBe(false);
+      expect(actions(el).error).toBe(message);
+    } finally {
+      setLocale("en");
+    }
+  },
+);
 
 it.each(["en", "es"] as const)("temporary balance explanation in %s", async (locale) => {
   setLocale(locale);

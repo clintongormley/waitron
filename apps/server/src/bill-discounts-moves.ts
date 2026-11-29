@@ -149,15 +149,27 @@ async function placeArriving(
   destination: readonly BillDiscountLine[],
   menuRows: ReadonlyMap<string, string>,
 ): Promise<void> {
-  const rowOf = new Map(destination.map(({ id, setMenuLineId }) => [id, setMenuLineId]));
   for (const { id, setMenuId, dishIds } of arriving) {
-    const rowId = rowOf.get(dishIds[0]!) ?? null;
-    const holds =
-      rowId !== null &&
-      menuRows.get(rowId) === setMenuId &&
-      dishIds.every((dishId) => rowOf.get(dishId) === rowId);
-    await placeSetMenuDiscount(tx, id, toBillId, holds ? rowId : null);
+    const rowId = rowHoldingEvery(destination, menuRows, setMenuId, dishIds);
+    await placeSetMenuDiscount(tx, id, toBillId, rowId);
   }
+}
+
+/** The row of set menu `setMenuId` that `lines` place every one of `dishIds` in, `menuRows` each
+ * set-menu row's set menu; null when there is none. */
+export function rowHoldingEvery(
+  lines: readonly BillDiscountLine[],
+  menuRows: ReadonlyMap<string, string>,
+  setMenuId: string,
+  dishIds: readonly string[],
+): string | null {
+  const rowOf = new Map(lines.map(({ id, setMenuLineId }) => [id, setMenuLineId]));
+  const rowId = dishIds.length === 0 ? null : (rowOf.get(dishIds[0]!) ?? null);
+  return rowId !== null &&
+    menuRows.get(rowId) === setMenuId &&
+    dishIds.every((dishId) => rowOf.get(dishId) === rowId)
+    ? rowId
+    : null;
 }
 
 /**
@@ -184,7 +196,8 @@ function sharingLines(
   });
 }
 
-const charges = (lines: readonly BillDiscountLine[]) =>
+/** What `lines` charge before any discount, in cents. */
+export const charges = (lines: readonly BillDiscountLine[]) =>
   lines.reduce((sum, { lineTotal }) => sum + lineTotal, 0);
 
 /** What each discount of `worked` takes off each line it moved, by discount, then by line. */
@@ -212,6 +225,49 @@ export function keptOf(row: PendingDiscount): NewShare {
   const { id, billId, action, percentBp, amount, sharedFrom, ...kept } = row;
   void [id, billId, action, percentBp, amount, sharedFrom];
   return { ...kept, givenTogether: randomUUID() };
+}
+
+/** One of a source's whole-bill discounts as a new bill takes it: `row` with the new bill as its
+ * target, copied whole when `cents` is null (a percentage), otherwise `cents` of its amount. */
+export interface IntoNewBillShare {
+  row: PendingDiscount & PendingBillDiscount;
+  cents: number | null;
+}
+
+/**
+ * What a new bill holding `destination`, moved off one source left holding `left`, takes of that
+ * source's whole-bill discounts `held` (spec 6.4), both bills' set menus worked out again: each
+ * percentage copied, and of each amount its share by what the two bills charge before discounts,
+ * the cent left over staying on the source, as far as the new bill, holding `onDestination`
+ * too, can take it. An amount the new bill takes nothing of is left out.
+ */
+export function sharesIntoNewBill(
+  held: readonly PendingDiscount[],
+  left: readonly BillDiscountLine[],
+  destination: readonly BillDiscountLine[],
+  onDestination: readonly PendingBillDiscount[],
+): IntoNewBillShare[] {
+  const stays = charges(left);
+  const arrived = charges(destination);
+  const copies = held.flatMap((row): (PendingDiscount & PendingBillDiscount)[] => {
+    const amount =
+      row.action === "discount_amount"
+        ? arrived === 0
+          ? 0
+          : byQuantity(row.amount!, [stays, arrived])[1]!
+        : null;
+    return amount === 0 ? [] : [{ ...row, target: { kind: "bill" }, amount }];
+  });
+  const takes = new Map(
+    workOutBillDiscounts(destination, [...onDestination, ...copies]).discounts.map(
+      ({ id, takes }) => [id, takes],
+    ),
+  );
+  return copies.flatMap((row): IntoNewBillShare[] => {
+    if (row.action === "discount_percent") return [{ row, cents: null }];
+    const cents = takes.get(row.id)!;
+    return cents > 0 ? [{ row, cents }] : [];
+  });
 }
 
 /**
@@ -247,31 +303,17 @@ export async function shareMovedDiscounts(
   if (held.length === 0 || into === "undo") return;
   const onDestination = await readPendingDiscounts(tx, [toBillId]);
   if (into === "into_new" && fromIds.length === 1) {
-    const left = charges(lines.get(fromIds[0]!) ?? []);
-    const arrived = charges(destination);
-    const copies = held.flatMap((row): (PendingDiscount & PendingBillDiscount)[] => {
-      const amount =
-        row.action === "discount_amount"
-          ? arrived === 0
-            ? 0
-            : byQuantity(row.amount!, [left, arrived])[1]!
-          : null;
-      return amount === 0 ? [] : [{ ...row, target: { kind: "bill" }, amount }];
-    });
-    const takes = new Map(
-      workOutBillDiscounts(destination, [
-        ...onDestination.map((row) => ({ ...row, target: targetOf(row) })),
-        ...copies,
-      ]).discounts.map(({ id, takes }) => [id, takes]),
+    const shares = sharesIntoNewBill(
+      held,
+      lines.get(fromIds[0]!) ?? [],
+      destination,
+      onDestination.map((row) => ({ ...row, target: targetOf(row) })),
     );
-    for (const row of copies) {
+    for (const { row, cents } of shares) {
       const copy = { ...keptOf(row), workingOrderId: toBillId };
-      if (row.action === "discount_percent") {
+      if (cents === null) {
         await insertPendingDiscount(tx, { ...copy, action: row.action, percentBp: row.percentBp });
-        continue;
-      }
-      const cents = takes.get(row.id)!;
-      if (cents > 0) await moveShare(tx, row.id, cents, copy);
+      } else await moveShare(tx, row.id, cents, copy);
     }
     return;
   }

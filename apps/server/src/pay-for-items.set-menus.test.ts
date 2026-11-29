@@ -479,7 +479,7 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     await sendWater(bill);
     const picks = [{ lineId: await specLineId(spec, bill.tabId, "Soup") }, { lineId: sirloin }];
 
-    await expect(preview(bill, picks)).resolves.toEqual(expect.any(String));
+    expect(await preview(bill, picks)).toBe("17.10");
     const newBill = await pay(bill, picks, "17.10");
 
     expect(await totalOf(newBill)).toBe("17.10");
@@ -515,6 +515,7 @@ describe("Pay for items prices chosen items as their own bill groups them", () =
     // The Special (20.00) less its share of 10%, and the Water.
     expect(await totalOf(bill.tabId)).toBe("20.00");
 
+    expect(await preview(bill, [{ lineId: dishes[0]! }, { lineId: dishes[1]! }])).toBe("18.00");
     const newBill = await pay(bill, [{ lineId: dishes[0]! }, { lineId: dishes[1]! }], "18.00");
 
     expect(await totalOf(newBill)).toBe("18.00");

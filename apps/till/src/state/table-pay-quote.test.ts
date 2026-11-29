@@ -89,3 +89,106 @@ it("shows a failed Counter Items edit lookup as unread without making a tender p
   expect(quote).toMatchObject({ preview: null, cash: null, refusal: { code: "unread" } });
   expect(read).not.toHaveBeenCalled();
 });
+
+const readerItems: TablePayQuoteRequest = {
+  ...whole,
+  asked: { ...items.asked, card: { entry: "reader" } },
+};
+const edit = {
+  billId,
+  editorId: null,
+  editorName: null,
+  editorVersion: 2,
+  draftId: null,
+  draftRevision: null,
+};
+const priced = { total: "8.00", applied: "8.00", tip: "0.00", change: null };
+
+it("keeps Cash quoted for Items when only the card reader's payment is refused", async () => {
+  const api = new TillApi();
+  const read = vi
+    .spyOn(api, "previewItemPayment")
+    .mockImplementation(async (_, ask) =>
+      ask.entry === "reader" ? Promise.reject({ code: "adjustment.no_longer_applies" }) : priced,
+    );
+  const quote = await readTablePayQuote(api, billId, readerItems, edit, {}, "table");
+
+  expect(read.mock.calls.map(([, ask]) => ask)).toEqual([
+    { method: "card", picks: [{ lineId: "dish" }], addedTip: "2.00", entry: "reader" },
+    { method: "card", picks: [{ lineId: "dish" }] },
+  ]);
+  expect(quote).toMatchObject({
+    preview: null,
+    cash: { applied: "8.00", total: "8.00" },
+    refusal: { code: "adjustment.no_longer_applies" },
+  });
+});
+
+it("asks once for a reader's Counter Items quote it accepts, Cash taking the reader's figure", async () => {
+  const api = new TillApi();
+  const lookup = vi
+    .spyOn(api, "getFindBill")
+    .mockResolvedValue({ ...billRow({ workingOrderId: billId }), edit });
+  const read = vi.spyOn(api, "previewItemPayment").mockResolvedValue(priced);
+  const quote = await readTablePayQuote(api, billId, readerItems, null, {}, "counter");
+
+  expect(lookup).toHaveBeenCalledOnce();
+  expect(read.mock.calls.map(([, ask]) => ask)).toEqual([
+    { method: "card", picks: [{ lineId: "dish" }], addedTip: "2.00", entry: "reader" },
+  ]);
+  expect(quote).toMatchObject({
+    preview: { applied: "8.00" },
+    cash: { applied: "8.00" },
+    refusal: null,
+  });
+});
+
+it("asks once for a reader's Items quote on a till that takes no cash", async () => {
+  const api = new TillApi();
+  const read = vi.spyOn(api, "previewItemPayment").mockResolvedValue(priced);
+  const quote = await readTablePayQuote(
+    api,
+    billId,
+    { ...readerItems, cash: false },
+    edit,
+    {},
+    "table",
+  );
+
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(quote).toMatchObject({ preview: { applied: "8.00" }, cash: null, refusal: null });
+});
+
+it("asks once for a reader's quote of the whole bill, Cash taking the card's figure", async () => {
+  const api = new TillApi();
+  const read = vi.spyOn(api, "previewBillPayment").mockResolvedValue(allocated);
+  const quote = await readTablePayQuote(
+    api,
+    billId,
+    { ...whole, asked: { ...whole.asked, card: { entry: "reader" } } },
+    edit,
+    {},
+    "table",
+  );
+
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(quote).toMatchObject({ preview: allocated, cash: allocated, refusal: null });
+});
+
+it("asks only Cash's Items quote on a till whose card is keyed on its own machine", async () => {
+  const api = new TillApi();
+  const read = vi.spyOn(api, "previewItemPayment").mockResolvedValue(priced);
+  const quote = await readTablePayQuote(
+    api,
+    billId,
+    { ...readerItems, card: false, asked: { ...items.asked, card: { entry: "manual" } } },
+    edit,
+    {},
+    "table",
+  );
+
+  expect(read.mock.calls.map(([, ask]) => ask)).toEqual([
+    { method: "card", picks: [{ lineId: "dish" }] },
+  ]);
+  expect(quote).toMatchObject({ preview: null, cash: { applied: "8.00" }, refusal: null });
+});
