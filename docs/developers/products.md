@@ -11,8 +11,10 @@ So a product carries up to three names, and so does each of its variants.
 Waitron also keeps hidden products behind custom items (`custom_item_key` set). A read that offers
 every product to a person leaves them out (`notCustomItem`, `packages/menu/src/variant-fallback.ts`);
 nothing checks that a new one does. Pricing, reporting and kitchen routing still find one by its id.
-No list offers their ids unless one has been placed; the managers' routes that save or place a product
-do not refuse a hand-written request that names one.
+No list offers their ids unless one has been placed. The product editor's read, its extra-usage read
+and its save answer `product.not_found` for one (`readStored` and `saveProductEditor`,
+`packages/menu/src/product-editor.ts`); the managers' other routes that save or place a product do
+not refuse a hand-written request that names one.
 
 You create a product independently of menus. `products` has no menu ownership; `menu_items` offers it on each menu, with that offer’s price.
 
@@ -189,10 +191,35 @@ from `readLineVatRates`
 (`apps/server/src/line-vat-rates.ts`): eaten here, the venue area's dine-in list
 (`readVenueVatRates`, `packages/menu/src/takeaway-vat-rates.ts`); taken
 away, a product's line its product's rows in `product_takeaway_vat_rates`, or its parent's when a
-variant has none (`readTakeawayVatSchedules`, `packages/menu/src/takeaway-vat-rates.ts`). A change
-to a product's takeaway rate reaches every takeaway line rated from then on, open orders included,
-with no publish, and patching a live menu (`patchLiveMenu`, `packages/menu/src/menu-publication.ts`)
-cannot change it.
+variant has none (`readTakeawayVatSchedules`, `packages/menu/src/takeaway-vat-rates.ts`). No
+publish is needed for a change, and patching a live menu (`patchLiveMenu`,
+`packages/menu/src/menu-publication.ts`) cannot change it.
+
+**An editor save that changes a product's takeaway rate writes it from the venue's calendar day of
+the save, so a meal whose day is before that day keeps its rate** (plan
+[2026-11-28-vat-rates-c.md](../superpowers/plans/2026-11-28-vat-rates-c.md), D1). The route works
+the day out from the clock and zone issue reads (`takeawayVatDay`,
+`apps/server/src/takeaway-vat-day.ts`) and `saveProductEditor` (`packages/menu/src/product-editor.ts`)
+writes through `setTakeawayVatRateFromRows`, the step `setTakeawayVatRateFrom` runs after its own
+reads (`packages/menu/src/takeaway-vat-rates.ts`): rows on other
+days stay, and a rate equal to the one in force the day before removes that day's row instead of
+writing one. A meal whose day is the save's day takes the new rate, open orders included. A
+variant with no rows of its own first copies its product's rows that start before that day; going
+back to its product's rate (`followParentTakeawayVatRateFromRows`, likewise) deletes its rows, and is refused
+`product.takeaway_vat_history` when its own rate differed on an earlier day (`own_rate_before_today`) or
+it has a row after that day (`scheduled_changes`). The save sends back the rate the editor read
+(`takeawayVatRateWas`, read on updates only), which the editor's read works out from the same
+clock and zone, answering while the time waits (`readProductEditor`'s `at`, handed in by
+`apps/server/src/menu-products-routes.ts`): a field still at that rate, or at today's, writes
+nothing; a change made when that rate is missing or no longer today's is refused
+`product.takeaway_vat_changed`, carrying today's rate, so a stale draft cannot overwrite a rate
+that moved. **While the start waits for its time, the save is refused `clock.unconfirmed` whenever
+it needs the day**: when it would write a rate, and also when a product with a dated row is sent a
+rate other than the one the editor read, even if that equals today's (an out-of-date draft); once
+the time is confirmed that save goes through and writes no rate. A save that sends back the rate
+it read, or leaves unchanged a product whose rows hold one rate or a variant with none, is not
+refused. A new product's first rate is written with no start day, so creating a product is not
+refused while the time waits.
 
 **Taken away, a set menu's price is divided between its dishes when their rates differ** (owner,
 2026-11-24; plan [2026-11-24-vat-rates-b.md](../superpowers/plans/2026-11-24-vat-rates-b.md)).
@@ -965,7 +992,7 @@ inside the same transaction the product write already opened (`apps/server/src/m
 so a course id the venue does not have rolls the whole product back, and you can choose a course as you create the product.
 
 The product write body carries `name` (required, plain text), `customerName` (a language map or
-`null`), `description`, `kitchenName`, `image`, `unitPrice` and `takeawayVatRate` (a body carrying the retired `vatClass` or `takeawayVatClass` is refused), `primaryCategoryId` (the
+`null`), `description`, `kitchenName`, `image`, `unitPrice`, `takeawayVatRate` (a body carrying the retired `vatClass` or `takeawayVatClass` is refused) and `takeawayVatRateWas` (above), `primaryCategoryId` (the
 main reporting category; on a variant it must be `null`, and any other value is refused with
 `product.invalid`; a body carrying the retired `labelIds` is refused), `modifiers` (the ordered attachment list, each entry a `kind` of `extras` or
 `options` and a list id — it replaced the flat `modifierIds` on 2026-09-19), the allergen and

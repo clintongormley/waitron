@@ -15,6 +15,7 @@ import type { TradingContext } from "./trading-context.js";
 import { mountMenuApi } from "./menu-api.js";
 import { seedLegacySellingUnits } from "./testing/seed-units.js";
 import "./errors.js";
+import { systemClock } from "./till-backend.js";
 
 const PHOTO = `${"b".repeat(64)}.jpg`;
 
@@ -72,7 +73,17 @@ const noopLog: Logger = () => {};
 function mountApp(): Hono {
   const app = new Hono();
   // No order is ever sent here, so the kitchen correction never reads the trading context.
-  mountMenuApi(app, { db: suite.db, venueLocale: "es", venueCfg: {} as TradingContext }, noopLog);
+  mountMenuApi(
+    app,
+    {
+      clock: systemClock(),
+      clockUnconfirmed: () => false,
+      db: suite.db,
+      venueLocale: "es",
+      venueCfg: {} as TradingContext,
+    },
+    noopLog,
+  );
   return app;
 }
 

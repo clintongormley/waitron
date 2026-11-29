@@ -15,6 +15,7 @@ import type { Logger } from "./logger.js";
 import { mountMenuApi } from "./menu-api.js";
 import { seedLegacySellingUnits } from "./testing/seed-units.js";
 import "./errors.js";
+import { systemClock } from "./till-backend.js";
 
 // The fixed "now" of every case: 2026-10-07 10:00 in Madrid.
 const NOW = new Date("2026-10-07T08:00:00Z");
@@ -94,6 +95,8 @@ function mountApp(): Hono {
   mountMenuApi(
     app,
     {
+      clock: systemClock(),
+      clockUnconfirmed: () => false,
       db: suite.db,
 
       venueLocale: "es-ES",

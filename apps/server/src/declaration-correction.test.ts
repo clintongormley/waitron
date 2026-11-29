@@ -61,6 +61,7 @@ import { printedLines } from "./testing/decode-ticket.js";
 import { KITCHEN_ALLERGY_WORDS, ALLERGEN_NAMES } from "./i18n/kitchen-allergy.js";
 import type { TradingContext } from "./trading-context.js";
 import "./errors.js";
+import { systemClock } from "./till-backend.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 let v: PartyVenue;
@@ -104,7 +105,11 @@ afterEach(() => {
 function mountApp(cfg: "with" | "without" = "with"): Hono {
   const app = new Hono();
   const venueCfg: TradingContext | undefined = cfg === "with" ? v.cfg : undefined;
-  mountMenuApi(app, { db: v.db, venueLocale: "es", venueCfg }, () => {});
+  mountMenuApi(
+    app,
+    { clock: systemClock(), clockUnconfirmed: () => false, db: v.db, venueLocale: "es", venueCfg },
+    () => {},
+  );
   return app;
 }
 

@@ -149,7 +149,16 @@ try {
       },
       log,
     );
-    mountMenuApi(app, { db: store.venue, venueLocale: "es-ES" }, log);
+    mountMenuApi(
+      app,
+      {
+        db: store.venue,
+        clock: systemClock(),
+        clockUnconfirmed: () => false,
+        venueLocale: "es-ES",
+      },
+      log,
+    );
     const context = {
       db: store.venue,
       cfg: { contentDefaultLanguage: "es-ES" },

@@ -2964,6 +2964,8 @@ export const en = {
   "editor.per_unit": "per {unit}",
   "editor.summary_course": "Course",
   "editor.field_rejected": "The box rejected this value. Check it and try again.",
+  "editor.clock_unconfirmed":
+    "Not saved: the box is waiting for its time to be confirmed. Confirm it on the Box status page, or with “Check the time” on a till.",
   "editor.price": "Price",
   "editor.price_unit": "Price per {unit}",
   "editor.available": "Available",
@@ -8034,6 +8036,8 @@ export const es: Record<StringKey, string> = {
   "editor.per_unit": "por {unit}",
   "editor.summary_course": "Orden de plato",
   "editor.field_rejected": "El servidor rechazó este valor. Revísalo e inténtalo de nuevo.",
+  "editor.clock_unconfirmed":
+    "No se ha guardado: el servidor espera a que se confirme su hora. Confírmala en Estado del servidor o con «Comprobar la hora» en una caja.",
   "editor.price": "Precio",
   "editor.price_unit": "Precio por {unit}",
   "editor.available": "Disponible",

@@ -22,7 +22,7 @@ import {
 import { EACH_CHOICE, ProductEditor, productEditorField } from "./product-editor.js";
 import type { EditorVariant, ProductEditorDraft, UnitChoice } from "./product-editor-model.js";
 import type { ExtraList, OptionList } from "../api/client.js";
-import type { CategorySummary } from "../api/catalog-api.js";
+import type { CategorySummary, ProductSaveBody } from "../api/catalog-api.js";
 import type { InheritedValues } from "@waitron/shared";
 import { formatMoney } from "@waitron/shared";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
@@ -5494,6 +5494,66 @@ it("saves a chosen rate as its stored spelling, and the choice alone enables Sav
   await el.updateComplete;
   expect(saveButton(el).hasAttribute("disabled")).toBe(false);
   expect(submittedValue(el).takeawayVatRate).toBe("4.00");
+});
+
+describe("the takeaway rate the editor read", () => {
+  function submittedBody(el: ProductEditor) {
+    const submit = vi.fn();
+    el.addEventListener("wt-submit", submit);
+    save(el);
+    expect(submit).toHaveBeenCalledOnce();
+    el.removeEventListener("wt-submit", submit);
+    return submit.mock.calls[0]![0].detail as { value: ProductEditorDraft; body: ProductSaveBody };
+  }
+  async function settle(el: ProductEditor) {
+    el.busy = true;
+    await el.updateComplete;
+    el.busy = false;
+    await el.updateComplete;
+  }
+
+  it("sends back the rate it loaded", async () => {
+    const el = await mountTakeaway({ ...saved, takeawayVatRateWas: "10.00" });
+    await chooseOption(combobox(el, "takeaway-tax")!, "4.00");
+    await el.updateComplete;
+    expect(submittedBody(el).body).toMatchObject({
+      takeawayVatRate: "4.00",
+      takeawayVatRateWas: "10.00",
+    });
+  });
+
+  it("takes a refusal's rate as the rate it read, keeping the choice and leaving Save on", async () => {
+    const el = await mountTakeaway({ ...saved, takeawayVatRateWas: "10.00" });
+    await chooseOption(combobox(el, "takeaway-tax")!, "4.00");
+    await el.updateComplete;
+    submittedBody(el);
+    el.takeRateInForce("21.00");
+    el.fieldErrors = { "takeaway-tax": "refused" };
+    await settle(el);
+    expect(combobox(el, "takeaway-tax")!.value).toBe("4.00");
+    expect(saveButton(el).hasAttribute("disabled")).toBe(false);
+    expect(submittedBody(el).body).toMatchObject({
+      takeawayVatRate: "4.00",
+      takeawayVatRateWas: "21.00",
+    });
+  });
+
+  it("counts the refused rate as saved, so choosing the loaded rate again is a change Save sends", async () => {
+    const el = await mountTakeaway({ ...saved, takeawayVatRateWas: "10.00" });
+    await chooseOption(combobox(el, "takeaway-tax")!, "4.00");
+    await el.updateComplete;
+    el.takeRateInForce("21.00");
+    await chooseOption(combobox(el, "takeaway-tax")!, "10.00");
+    await el.updateComplete;
+    expect(saveButton(el).hasAttribute("disabled")).toBe(false);
+    expect(submittedBody(el).body).toMatchObject({
+      takeawayVatRate: "10.00",
+      takeawayVatRateWas: "21.00",
+    });
+    await chooseOption(combobox(el, "takeaway-tax")!, "21.00");
+    await el.updateComplete;
+    expect(saveButton(el).hasAttribute("disabled")).toBe(true);
+  });
 });
 
 it("starts a new product at the venue's default takeaway rate", async () => {

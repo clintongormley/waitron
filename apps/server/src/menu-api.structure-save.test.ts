@@ -19,6 +19,7 @@ import { mountMenuApi } from "./menu-api.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedLegacySellingUnits } from "./testing/seed-units.js";
 import "./errors.js";
+import { systemClock } from "./till-backend.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS], timeoutMs: 60_000 });
 const empty = { rootMembers: [], sections: [], prices: [] };
@@ -54,7 +55,11 @@ async function fixture() {
     return { lunch, soup, member, managerSession, staffSession };
   });
   const app = new Hono();
-  mountMenuApi(app, { db: suite.db, venueLocale: "en" }, () => {});
+  mountMenuApi(
+    app,
+    { clock: systemClock(), clockUnconfirmed: () => false, db: suite.db, venueLocale: "en" },
+    () => {},
+  );
   const send = (
     method: "GET" | "PUT",
     id: string,

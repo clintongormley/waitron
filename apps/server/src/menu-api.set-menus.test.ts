@@ -17,6 +17,7 @@ import { beforeEach, expect, it } from "vitest";
 import { createCourse, setProductCourse } from "./kitchen.js";
 import { mountMenuApi } from "./menu-api.js";
 import { seedLegacySellingUnits } from "./testing/seed-units.js";
+import { systemClock } from "./till-backend.js";
 
 const menus = "/management-api/menus";
 const terms = { kind: "set_menu", setPrice: "14.00" } as const;
@@ -80,7 +81,11 @@ async function fixture() {
       };
     });
   const app = new Hono();
-  mountMenuApi(app, { db: suite.db }, () => {});
+  mountMenuApi(
+    app,
+    { clock: systemClock(), clockUnconfirmed: () => false, db: suite.db },
+    () => {},
+  );
   const send = (method: string, path: string, body?: unknown, session: string | null = token) =>
     app.request(path, {
       method,

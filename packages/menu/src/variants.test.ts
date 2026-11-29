@@ -209,7 +209,7 @@ describe("product variants", () => {
       { variantId: variants[0]!.id, price: "4.00" },
       { variantId: variants[1]!.id, price: null },
     ]);
-    expect((await run((tx) => listProducts(tx)))[0]!.variants).toEqual([
+    expect((await run((tx) => listProducts(tx, new Date())))[0]!.variants).toEqual([
       expect.objectContaining({ id: variants[0]!.id, name: "Small", unitPrice: "2.50" }),
       expect.objectContaining({ id: variants[1]!.id, name: "Large", unitPrice: "3.00" }),
     ]);
@@ -327,7 +327,7 @@ describe("product variants", () => {
       ),
     );
     const listed = async () =>
-      (await run((tx) => listProducts(tx)))[0]!.variants.map(({ name }) => name);
+      (await run((tx) => listProducts(tx, new Date())))[0]!.variants.map(({ name }) => name);
     // Two different stored orders are both read back, so neither a fixed id order nor a name order
     // can pass for the stored one.
     for (const order of [
@@ -350,7 +350,7 @@ describe("product variants", () => {
 describe("which products have an Active variant", () => {
   it("names a parent with an Active variant, Available or not, and none whose variants are all Inactive", async () => {
     const other = await run(async (tx) => {
-      const [product] = await listProducts(tx);
+      const [product] = await listProducts(tx, new Date());
       const make = (name: string) =>
         createProduct(tx, {
           categoryId: null,
@@ -439,7 +439,7 @@ describe("listed variant allergens", () => {
       await setProductVariants(tx, productId, saved.slice(0, 3), "en");
     });
     const listed = async () =>
-      (await run((tx) => listProducts(tx)))[0]!.variants.map((entry) => ({
+      (await run((tx) => listProducts(tx, new Date())))[0]!.variants.map((entry) => ({
         id: entry.id,
         active: entry.active,
         allergens: entry.effective.allergens,

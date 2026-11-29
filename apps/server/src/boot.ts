@@ -3354,6 +3354,8 @@ async function bootServer(
     app,
     {
       db,
+      clock: tillClock,
+      clockUnconfirmed: startClockHolds,
       venueCfg: tradingContext,
       managementOrigin: config.managementOrigin,
       contentLanguageRules,

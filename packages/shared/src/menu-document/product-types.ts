@@ -171,9 +171,8 @@ export interface ProductEditorInput {
   /** Writes `products.available`: "sold out for now". */
   available: boolean;
   /** One of the area's pickable rates ("10.00"), required in the body. Null only on a variant, which
-   * then takes its parent's. Read back, it is the rate in force on the venue's date today. A save
-   * that sends back that rate keeps the product's rates; any other replaces them with this one from
-   * the beginning of time. */
+   * then takes its parent's. Read back, it is the rate in force on the venue's date today. An update
+   * that changes it writes it from today, leaving earlier and later dated rates alone. */
   takeawayVatRate: string | null;
   /** Empty on a variant, which has no variants of its own. */
   variants: ProductVariantInput[];
@@ -203,6 +202,9 @@ export type ProductEditorBody = ProductEditorInput & ProductRouting;
 /** Omitted availability preserves an existing row; new rows default to available. */
 export type ProductEditorSaveBody = Omit<ProductEditorBody, "available" | "variants"> & {
   available?: boolean;
+  /** On an update, the `takeawayVatRate` the editor read. A changed rate is refused as
+   * `product.takeaway_vat_changed` when this is missing or is no longer the rate in force today. */
+  takeawayVatRateWas?: string | null;
   variants: (Omit<ProductVariantInput, "available"> & { available?: boolean })[];
 };
 
@@ -232,4 +234,6 @@ export type ProductEditorValue = Omit<ProductEditorInput, "variants" | "parentId
   inherited: InheritedValues | null;
   variants: ProductVariant[];
   courseId: string | null;
+  /** `takeawayVatRate` as read, for the save body to send back. */
+  takeawayVatRateWas: string | null;
 };

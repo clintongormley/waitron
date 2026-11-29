@@ -76,7 +76,7 @@ async function save(flags: { active: boolean; available: boolean }) {
 async function reads() {
   return run(async (tx) => {
     const editor = await readProductEditor(tx, productId);
-    const [listed] = await listProducts(tx);
+    const [listed] = await listProducts(tx, new Date());
     return {
       editor: { active: editor.active, available: editor.available },
       listed: listed === undefined ? null : { active: listed.active, available: listed.available },

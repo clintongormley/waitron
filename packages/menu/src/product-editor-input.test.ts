@@ -1,5 +1,5 @@
 import type { ProductEditorSaveBody } from "@waitron/shared";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { parseProductEditorInput, type ProductEditorInput } from "./product-editor-input.js";
 
 const unitId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -201,6 +201,38 @@ it.each([undefined, 21, false])(
     );
   },
 );
+describe("the takeaway rate the editor read, on an update", () => {
+  const parseUpdate = (value: unknown, isVariant = false) =>
+    parseProductEditorInput(value, { isVariant, update: true });
+  it("takes any well-formed rate, a rate no area offers included, at two places", () => {
+    expect(parseUpdate({ ...input, takeawayVatRateWas: "5.00" })).toHaveProperty(
+      "takeawayVatRateWas",
+      "5.00",
+    );
+    expect(parseUpdate({ ...input, takeawayVatRateWas: "10" })).toHaveProperty(
+      "takeawayVatRateWas",
+      "10.00",
+    );
+  });
+  it("takes null, a variant following its product, and leaves a missing one missing", () => {
+    expect(parseUpdate({ ...inheriting, takeawayVatRateWas: null }, true)).toHaveProperty(
+      "takeawayVatRateWas",
+      null,
+    );
+    expect(parseUpdate(input)).not.toHaveProperty("takeawayVatRateWas");
+  });
+  it.each(["abc", "", 10, false, "1e3"])("refuses a malformed rate %j", (takeawayVatRateWas) => {
+    expect(() => parseUpdate({ ...input, takeawayVatRateWas })).toThrow(
+      expect.objectContaining({
+        code: "product.invalid",
+        params: { field: "takeawayVatRateWas" },
+      }),
+    );
+  });
+  it("is not read on a create", () => {
+    expect(parse({ ...input, takeawayVatRateWas: "abc" })).not.toHaveProperty("takeawayVatRateWas");
+  });
+});
 it.each(["general", null])(
   "refuses a body still naming the retired takeaway class %j, on a product or a variant",
   (takeawayVatClass) => {

@@ -33,6 +33,7 @@ import type { GatedWork } from "./content-translations-api.js";
 import type { MenuApiDeps } from "./menu-api-deps.js";
 import { run, runBodyProduct, runBodyCategory, runCreateProduct } from "./menu-api-errors.js";
 import { localTimeOf } from "./menu-publication-time.js";
+import { takeawayVatDay } from "./takeaway-vat-day.js";
 import {
   isPlainObject,
   idList,
@@ -77,11 +78,16 @@ function screenCustomerName(value: unknown): Record<string, string> | null {
   return Object.keys(names).length === 0 ? null : names;
 }
 
-export function mountMenuProductAvailabilityRoutes(app: Hono, gated: GatedWork, log: Logger): void {
+export function mountMenuProductAvailabilityRoutes(
+  app: Hono,
+  deps: Pick<MenuApiDeps, "clock">,
+  gated: GatedWork,
+  log: Logger,
+): void {
   app.get("/management-api/products", (c) =>
     run(c, log, async () => {
       const session = requireManagementSession(c);
-      return c.json(await gated(c, session, (tx) => listProducts(tx)));
+      return c.json(await gated(c, session, (tx) => listProducts(tx, deps.clock.now().instant)));
     }),
   );
   app.put("/management-api/products/availability", (c) =>
@@ -114,6 +120,7 @@ export function mountMenuProductEditorRoutes(
     tx: Transaction,
     saved: ProductEditorValue,
     routing: ProductRouting,
+    at: Date,
   ) => Promise<ProductEditorValue>,
 ): void {
   app.post("/management-api/products/editor", (c) =>
@@ -122,14 +129,17 @@ export function mountMenuProductEditorRoutes(
       const body = await readJsonBody<Record<string, unknown>>(c);
       const routing = screenRouting(body);
       const saved = await gated(c, sessionId, async (tx, personId) => {
+        const at = deps.clock.now().instant;
         const product = await saveProductEditor(
           tx,
           null,
           body,
           deps.venueLocale ?? FALLBACK_LOCALE,
           personId,
+          () => takeawayVatDay(tx, deps, at),
+          at,
         );
-        return applyRouting(tx, product, routing);
+        return applyRouting(tx, product, routing, at);
       });
       return c.json(saved, 201);
     }),
@@ -139,7 +149,11 @@ export function mountMenuProductEditorRoutes(
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const productId = requireUuidParam(c.req.param("id"), "ProductId");
-      return c.json(await gated(c, sessionId, (tx) => readProductEditor(tx, productId)));
+      return c.json(
+        await gated(c, sessionId, (tx) =>
+          readProductEditor(tx, productId, deps.clock.now().instant),
+        ),
+      );
     }),
   );
 
@@ -149,7 +163,7 @@ export function mountMenuProductEditorRoutes(
       const productId = requireUuidParam(c.req.param("id"), "ProductId");
       return c.json(
         await gated(c, sessionId, async (tx) => {
-          await readProductEditor(tx, productId);
+          await readProductEditor(tx, productId, deps.clock.now().instant);
           return extraOfferUsageForUnitChange(tx, productId);
         }),
       );
@@ -169,14 +183,17 @@ export function mountMenuProductEditorRoutes(
             ...(await listProductVariants(tx, productId)).map((v) => v.id),
           ];
           const before = await readProductDeclarationValues(tx, family);
+          const at = deps.clock.now().instant;
           const product = await saveProductEditor(
             tx,
             productId,
             body,
             deps.venueLocale ?? FALLBACK_LOCALE,
             personId,
+            () => takeawayVatDay(tx, deps, at),
+            at,
           );
-          const routed = product.active ? await applyRouting(tx, product, routing) : product;
+          const routed = product.active ? await applyRouting(tx, product, routing, at) : product;
           const waiting = await waitingDeclarationMenus(tx, family, before);
           const zone = waiting.some(({ queued }) => queued.length > 0)
             ? classifySavedTimeZone((await readVenueClock(tx)).timeZone)

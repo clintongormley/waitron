@@ -1019,6 +1019,15 @@ it("words a refusal while the start's time is unconfirmed in both languages", ()
   );
 });
 
+it("says a product the box waits to date was not saved, rather than not recorded", () => {
+  expect(en["editor.clock_unconfirmed"]).toBe(
+    "Not saved: the box is waiting for its time to be confirmed. Confirm it on the Box status page, or with “Check the time” on a till.",
+  );
+  expect(es["editor.clock_unconfirmed"]).toBe(
+    "No se ha guardado: el servidor espera a que se confirme su hora. Confírmala en Estado del servidor o con «Comprobar la hora» en una caja.",
+  );
+});
+
 it("words a short name another table already uses, in English and Spanish", () => {
   const code = "table.short_name_taken";
   expect(codeMessage(code, "en")).toBe("Another table already uses that short name");
@@ -1502,5 +1511,39 @@ it("words an Add as spare sent before the new box chose Join as a next step", ()
   );
   expect(codeMessage("mirror.join_not_confirmed", "es")).toBe(
     "El servidor nuevo aún no ha elegido Unirse. Elige Unirse en el servidor nuevo y después Añadir como reserva aquí.",
+  );
+});
+
+it("words the takeaway VAT refusals without a rate or reason in both languages", () => {
+  for (const locale of ["en", "es"] as const) {
+    for (const code of ["product.takeaway_vat_changed", "product.takeaway_vat_history"]) {
+      const message = codeMessage(code, locale);
+      expect(message).not.toBe(codeMessage("unknown.code", locale));
+      expect(message).not.toContain("{");
+      expect(codeMessage(code, locale, { reason: "other", rate: 7 })).toBe(message);
+    }
+  }
+});
+
+it("writes a takeaway VAT refusal's rate in the language asked for, not the screen's", () => {
+  expect(currentLocale()).toBe("es-ES");
+  expect(codeMessage("product.takeaway_vat_changed", "en", { rate: "7.50" })).toBe(
+    "Its takeaway VAT changed to 7.5% while you were editing. Save again to use your choice from today.",
+  );
+});
+
+it("words each takeaway VAT refusal's rate and reason in Spanish", () => {
+  const history = (reason: string) => ({ reason, productRate: "10.00" });
+  expect(codeMessage("product.takeaway_vat_changed", "es", { rate: "21.00" })).toBe(
+    "Su IVA para llevar cambió a 21 % mientras lo editabas. Guarda de nuevo para aplicar tu elección desde hoy.",
+  );
+  expect(codeMessage("product.takeaway_vat_changed", "es", { rate: null })).toBe(
+    "Su IVA para llevar pasó a ser el de su producto mientras lo editabas. Guarda de nuevo para aplicar tu elección desde hoy.",
+  );
+  expect(codeMessage("product.takeaway_vat_history", "es", history("own_rate_before_today"))).toBe(
+    "Esta variante tenía un IVA para llevar propio antes de hoy, así que lo conserva. Elige 10 % para igualarlo al de su producto desde hoy; no seguirá los cambios posteriores del producto.",
+  );
+  expect(codeMessage("product.takeaway_vat_history", "es", history("scheduled_changes"))).toBe(
+    "Esta variante tiene cambios de IVA para llevar programados, así que conserva un IVA propio.",
   );
 });

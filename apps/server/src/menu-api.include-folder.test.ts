@@ -13,6 +13,7 @@ import type { Logger } from "./logger.js";
 import { mountMenuApi } from "./menu-api.js";
 import { seedLegacySellingUnits } from "./testing/seed-units.js";
 import "./errors.js";
+import { systemClock } from "./till-backend.js";
 
 const PHOTO = `${"a".repeat(64)}.jpg`;
 const NOT_IN_LIBRARY = `${"b".repeat(64)}.jpg`;
@@ -66,6 +67,8 @@ function mountApp(): Hono {
   mountMenuApi(
     app,
     {
+      clock: systemClock(),
+      clockUnconfirmed: () => false,
       db: suite.db,
 
       venueLocale: "es-ES",

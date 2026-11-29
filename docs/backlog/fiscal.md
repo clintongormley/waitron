@@ -923,12 +923,14 @@ at the one dine-in rate, and no product screen offers an eat-in VAT class (piece
 divided between its dishes, when their rates differ, in proportion to the à la carte prices stored on their lines, each part
 at its dish's takeaway rate, and a takeaway set menu is no longer refused because its dishes' rates differ (owner,
 24 November; piece B's first pull request, [plan](../superpowers/plans/2026-11-24-vat-rates-b.md)).
-The adviser is asked to confirm it ([question 4](../compliance/2026-11-19-adviser-meeting.md)). Left:
+The adviser is asked to confirm it ([question 4](../compliance/2026-11-19-adviser-meeting.md)).
+An edit to a product's takeaway rate is dated from the venue's day it is made, on the box's clock,
+so a meal whose day is before the edit's day keeps its rate and a meal on the edit's day takes the
+new one (the plan's D1); a save that would write a rate is refused while the box waits for its time
+(D14), and a stale editor draft is refused rather than overwriting a dated rate (D2) (piece C's
+first pull request, [plan](../superpowers/plans/2026-11-28-vat-rates-c.md)). Left:
 
-- **Piece C** (no plan yet): scheduled and bulk rate changes. Today an edit to a product's takeaway rate
-  replaces its one row from the beginning of time. Piece C must date an edit from the moment it is
-  made, so a meal that ended before it keeps the old rate, and must never let a stale editor draft
-  erase a dated rate.
+- **Piece C**: a scheduled change for one product (PR C2) and changing many products at once (PR C3).
 
 From M7v, owner rulings
 at landing (2026-09-27): invoice-first issues at placing, so it takes the placing day's rate; a
@@ -987,8 +989,8 @@ each case goes on a report for the accountant, who decides what to file.
   rate is corrected for future sales.
 - **A VAT rate set too high** (question 5): "we just produce a correction report which goes to
   the accountant", who decides whether to ask for the earlier return to be corrected.
-- How a wrong rate is recorded on the product waits on the design of
-  [VAT rates per product](#vat-rates-per-product-eaten-in-or-taken-away-was-vat-at-line-add-m7v-a68).
+- A wrong rate is corrected on the product from the day of the edit; meals of earlier days keep the rate they had
+  ([VAT rates per product](#vat-rates-per-product-eaten-in-or-taken-away-was-vat-at-line-add-m7v-a68)).
 
 ## "No tax (0%)" is an open fiscal question, and it must be answered before the first live filing
 

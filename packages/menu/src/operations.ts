@@ -40,8 +40,8 @@ import {
   insertFirstTakeawayVatRate,
   readTakeawayVatSchedules,
   readVenueVatRates,
-  setTakeawayVatRate,
   takeawayVatRatesToday,
+  venueDateAt,
 } from "./takeaway-vat-rates.js";
 export { createCategory, listCategories, updateCategory } from "./categories.js";
 export type { Category } from "./categories.js";
@@ -167,9 +167,6 @@ export interface UpdateProductInput {
   /** `null` is a variant's blank, read as its parent's; `products_top_level_owns_ck` refuses it on a
    * product with no parent, as it does a blank `dietaryDeclarations`. */
   unitPrice?: string | null;
-  /** Replaces the product's takeaway rates with this one from the beginning of time
-   * (`setTakeawayVatRate`); `null` clears a variant's, which then takes its parent's. */
-  takeawayVatRate?: string | null;
   /** `null` clears the unit (a product then reads as Each); a real id sets it, on a product with no
    * parent only; omitted leaves it unchanged unless the legacy `pricingUnit` is supplied. */
   unitId?: string | null;
@@ -1020,7 +1017,7 @@ async function insertProduct(
   return toProduct(created!, takeawayVatRate);
 }
 
-export async function listProducts(tx: Transaction): Promise<Product[]> {
+export async function listProducts(tx: Transaction, at: Date): Promise<Product[]> {
   const rows = await tx
     .select(PRODUCT_COLUMNS)
     .from(products)
@@ -1041,7 +1038,7 @@ export async function listProducts(tx: Transaction): Promise<Product[]> {
   const schedules = await readTakeawayVatSchedules(tx, ids);
   // An empty list makes `takeawayVatRatesToday` refuse a product with no rows (plan D3).
   for (const id of ids) if (!schedules.has(id)) schedules.set(id, []);
-  const rates = await takeawayVatRatesToday(tx, schedules);
+  const rates = await takeawayVatRatesToday(schedules, () => venueDateAt(tx, at));
   const variantsByProduct = groupListedVariants(variantRows, rates);
   return rows.map((row) => ({
     ...toProduct(row, rates.get(row.id)!, variantsByProduct.get(row.id) ?? []),
@@ -1160,7 +1157,6 @@ async function patchProduct(
     unitId,
     pricingUnit,
     unitPrice,
-    takeawayVatRate,
     ...rest
   } = patch;
   const assertColor = () => {
@@ -1204,7 +1200,6 @@ async function patchProduct(
     if (unitAction.kind === "set") await assignProductUnit(tx, id, unitAction.unit.id);
     else if (unitAction.kind === "clear") await clearProductUnit(tx, id);
   }
-  if (takeawayVatRate !== undefined) await setTakeawayVatRate(tx, id, takeawayVatRate);
 }
 
 export async function deactivateProduct(

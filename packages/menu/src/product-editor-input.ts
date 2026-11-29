@@ -1,5 +1,6 @@
 import {
   AppError,
+  basisPointsToDecimal,
   contentLanguageCode,
   decimal,
   isUuid,
@@ -9,6 +10,7 @@ import {
   validateDietaryDeclarations,
   nonBlankTranslations,
   isProductOrdering,
+  stringToBasisPoints,
   type ProductOrdering,
 } from "@waitron/shared";
 import { isProductPrice } from "./modifier-limits.js";
@@ -111,6 +113,17 @@ function rate(value: unknown, field: string): string {
   if (typeof value !== "string") invalid(field);
   return value;
 }
+/** Any well-formed rate, at two places, so a rate that has left the area's pickable ones still
+ * compares; null is a variant following its product. */
+function readRate(value: unknown, field: string): string | null {
+  if (value === null) return null;
+  if (typeof value !== "string") invalid(field);
+  try {
+    return basisPointsToDecimal(stringToBasisPoints(value));
+  } catch {
+    invalid(field);
+  }
+}
 /** A variant has no variants or attached lists of its own, so only an empty one is taken. */
 function emptyOnVariant<T>(values: T[], field: string, isVariant: boolean): T[] {
   if (isVariant && values.length > 0) invalid(field);
@@ -123,7 +136,7 @@ function emptyOnVariant<T>(values: T[], field: string, isVariant: boolean): T[] 
  */
 export function parseProductEditorInput(
   value: unknown,
-  { isVariant }: { isVariant: boolean },
+  { isVariant, update = false }: { isVariant: boolean; update?: boolean },
 ): ProductEditorSaveBody {
   const body = object(value, "product");
   const parentId =
@@ -164,6 +177,10 @@ export function parseProductEditorInput(
   for (const retired of ["vatClass", "takeawayVatClass"] as const)
     if (body[retired] !== undefined) invalid(retired);
   const takeawayRate = inheritable(body.takeawayVatRate, "takeawayVatRate", isVariant, rate);
+  const takeawayRateWas =
+    update && body.takeawayVatRateWas !== undefined
+      ? { takeawayVatRateWas: readRate(body.takeawayVatRateWas, "takeawayVatRateWas") }
+      : {};
   if (!Array.isArray(body.variants)) invalid("variants");
   const listed = emptyOnVariant(body.variants, "variants", isVariant);
   const seen = new Set<string>();
@@ -211,6 +228,7 @@ export function parseProductEditorInput(
     active: boolean(body.active, "active"),
     ...(body.available === undefined ? {} : { available: boolean(body.available, "available") }),
     takeawayVatRate: takeawayRate,
+    ...takeawayRateWas,
     variants,
     primaryCategoryId,
     color,

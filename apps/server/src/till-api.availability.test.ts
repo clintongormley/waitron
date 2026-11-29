@@ -22,6 +22,7 @@ import { sessionCookieForTest } from "./testing/session-device.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { send } from "./testing/bill-venue.js";
 import { VENUE_SERVICE } from "./modules.js";
+import { systemClock } from "./till-backend.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 let v: PartyVenue, app: Hono, cookie: string, productId: string, variantId: string;
@@ -114,7 +115,11 @@ it("applies dashboard product availability immediately to both published till zo
     const [person] = await seedPersons(tx, { displayName: "Menu Manager", role: "manager" });
     return startManagementSession(tx, { personId: person!.id, method: "password" });
   });
-  mountMenuApi(app, { db: suite.db, venueLocale: "es-ES" }, () => {});
+  mountMenuApi(
+    app,
+    { clock: systemClock(), clockUnconfirmed: () => false, db: suite.db, venueLocale: "es-ES" },
+    () => {},
+  );
 
   async function expectOffers(
     productAvailable: boolean,

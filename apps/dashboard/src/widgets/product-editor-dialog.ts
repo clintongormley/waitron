@@ -208,11 +208,19 @@ export class ProductEditorDialog implements ReactiveController {
     } catch (error) {
       if (generation === this.#editorGeneration) {
         this.#fieldErrors = this.#rejectedField(error, event.detail.value);
+        const rate = (error as { params?: { rate?: unknown } }).params?.rate;
+        if (
+          codeOf(error) === "product.takeaway_vat_changed" &&
+          Object.keys(this.#fieldErrors).length > 0 &&
+          (typeof rate === "string" || rate === null)
+        )
+          this.#editor()?.takeRateInForce(rate);
         if (Object.keys(this.#fieldErrors).length === 0) {
-          if (this.effects.refused) this.effects.refused(error);
+          if (this.effects.refused && !EDITOR_REFUSALS.has(codeOf(error)))
+            this.effects.refused(error);
           else
             this.#fieldErrors = {
-              _form: refusalText(codeOf(error), (error as { params?: unknown }).params),
+              _form: productSaveRefusalText(codeOf(error), (error as { params?: unknown }).params),
             };
         }
         this.busy = false;
@@ -304,10 +312,9 @@ export class ProductEditorDialog implements ReactiveController {
       if (name === null) return {};
       const code = codeOf(error);
       return {
-        [name]:
-          code === "product.offered_as_extra" || code === "product.name_taken"
-            ? refusalText(code, params)
-            : t("editor.field_rejected"),
+        [name]: OWN_WORDS.has(code)
+          ? productSaveRefusalText(code, params)
+          : t("editor.field_rejected"),
       };
     }
     const code = codeOf(error);
@@ -592,6 +599,31 @@ export class ProductEditorDialog implements ReactiveController {
       }
     `;
   }
+}
+
+/** Field refusals worded by their code rather than as a rejected value. */
+const OWN_WORDS = new Set([
+  "product.offered_as_extra",
+  "product.name_taken",
+  "product.takeaway_vat_changed",
+  "product.takeaway_vat_history",
+]);
+
+/** Refusals naming no field that the editor shows above its Save even where the screen takes the
+ * others. */
+const EDITOR_REFUSALS = new Set(["clock.unconfirmed"]);
+
+const TAKEAWAY_VAT_REFUSALS = new Set([
+  "product.takeaway_vat_changed",
+  "product.takeaway_vat_history",
+]);
+
+/** A refused product save in words: a wait for the box's time says the product was not saved. */
+export function productSaveRefusalText(code: string, params: unknown): string {
+  if (code === "clock.unconfirmed") return t("editor.clock_unconfirmed");
+  if (TAKEAWAY_VAT_REFUSALS.has(code))
+    return codeMessage(code, undefined, params as Parameters<typeof codeMessage>[2]);
+  return refusalText(code, params);
 }
 
 export function knowsEditorProduct(products: Product[], productId: string): boolean {

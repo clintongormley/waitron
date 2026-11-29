@@ -17,6 +17,7 @@ import { dashboardPath } from "../navigation.js";
 import {
   knowsEditorProduct,
   ProductEditorDialog,
+  productSaveRefusalText,
   type ProductEditorChoices,
 } from "../widgets/product-editor-dialog.js";
 import {
@@ -481,7 +482,7 @@ export class ProductsScreen extends LitElement {
     const hasUnits = this.units.length > 0;
     const hasLanguages = locales.length > 0;
     const error = this.productsLoaded || !this.#readErrorShown ? this.errorKey : null;
-    const errorText = error ? refusalText(error, this.refusalParams) : "";
+    const errorText = error ? productSaveRefusalText(error, this.refusalParams) : "";
     return html`
       <div class="header">
         <h1 tabindex="-1">${t("nav.products")}</h1>

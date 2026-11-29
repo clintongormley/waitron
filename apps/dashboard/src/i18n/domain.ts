@@ -178,8 +178,8 @@ export function vatRateNumber(rate: string, locale: string = currentLocale()): s
 }
 
 /** A rate ("7.50") as a percentage: "7.5%", "7,5 %". */
-export function vatRateText(rate: string): string {
-  return fill("editor.rate_percent", { rate: vatRateNumber(rate) });
+export function vatRateText(rate: string, locale: string = currentLocale()): string {
+  return t("editor.rate_percent", locale).replace("{rate}", () => vatRateNumber(rate, locale));
 }
 
 export function unitName(value: string, locale: string = currentLocale()): string {

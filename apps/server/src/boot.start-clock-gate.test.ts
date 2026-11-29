@@ -88,6 +88,9 @@ vi.mock("./clock-correction.js", async (original) => {
 /** The `clockUnconfirmed` boot last handed `mountTillApi` and `mountPaymentsApi`. */
 const mounted = vi.hoisted(() => ({
   till: undefined as (() => boolean) | undefined,
+  tillClock: undefined as unknown,
+  /** Every set of deps boot handed `mountMenuApi`. */
+  menu: [] as { clock: unknown; clockUnconfirmed: () => boolean }[],
   payments: undefined as (() => boolean) | undefined,
   /** The gate on the trading context boot handed `mountTillApi`, which opening a bill reads. */
   tillContext: undefined as (() => boolean) | undefined,
@@ -98,8 +101,19 @@ vi.mock("./till-api.js", async (original) => {
     ...actual,
     mountTillApi: (...args: Parameters<typeof actual.mountTillApi>) => {
       mounted.till = args[1].clockUnconfirmed;
+      mounted.tillClock = args[1].clock;
       mounted.tillContext = args[1].cfg.clockUnconfirmed;
       actual.mountTillApi(...args);
+    },
+  };
+});
+vi.mock("./menu-api.js", async (original) => {
+  const actual = await original<typeof import("./menu-api.js")>();
+  return {
+    ...actual,
+    mountMenuApi: (...args: Parameters<typeof actual.mountMenuApi>) => {
+      mounted.menu.push(args[1]);
+      actual.mountMenuApi(...args);
     },
   };
 });
@@ -312,6 +326,31 @@ describe("the start clock gate as boot wires it", () => {
     });
 
     expect(seen).toEqual({ waiting: [true, true], confirmed: [false, false] });
+  });
+
+  it("hands the menu API the till's clock and the start's clock hold, which a takeaway-rate edit is dated and refused by", async () => {
+    mounted.till = mounted.tillClock = undefined;
+    mounted.menu = [];
+    const seen = await serving(unsynchronisedHost().host, async () => {
+      const menu = mounted.menu[0];
+      const waiting = menu?.clockUnconfirmed();
+      built.start!.confirm("by_devices", {});
+      return {
+        mounts: mounted.menu.length,
+        sameClock: menu !== undefined && menu.clock === mounted.tillClock,
+        sameGate: menu !== undefined && menu.clockUnconfirmed === mounted.till,
+        waiting,
+        confirmed: menu?.clockUnconfirmed(),
+      };
+    });
+
+    expect(seen).toEqual({
+      mounts: 1,
+      sameClock: true,
+      sameGate: true,
+      waiting: true,
+      confirmed: false,
+    });
   });
 
   it("hands the till's trading context, which opening a bill reads, the same gate as the till", async () => {

@@ -11,6 +11,7 @@ import type { Logger } from "./logger.js";
 import { mountMenuApi } from "./menu-api.js";
 import { mountUnitsApi } from "./units-api.js";
 import "./errors.js";
+import { systemClock } from "./till-backend.js";
 
 // Every role holding `menu.manage` also holds `person.manage`, so no real person holds one
 // without the other: `authorizeManager` is wrapped to refuse whatever `gate.withheld` names.
@@ -73,7 +74,11 @@ const writes: [label: string, path: string, method: string, body: unknown][] = [
 
 function send(path: string, method: string, body: unknown) {
   const app = new Hono();
-  mountMenuApi(app, { db: suite.db, venueLocale: "en-GB" }, log);
+  mountMenuApi(
+    app,
+    { clock: systemClock(), clockUnconfirmed: () => false, db: suite.db, venueLocale: "en-GB" },
+    log,
+  );
   mountUnitsApi(app, { db: suite.db, venueLocale: "en-GB" }, log);
   return app.request(path, {
     method,

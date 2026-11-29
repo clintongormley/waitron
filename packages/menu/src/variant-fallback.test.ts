@@ -179,7 +179,7 @@ beforeEach(async () => {
 
 describe("listProducts lists the parent alone, its variants nested under it", () => {
   it("reads the parent itself unchanged", async () => {
-    const all = await run((tx) => listProducts(tx));
+    const all = await run((tx) => listProducts(tx, new Date()));
     expect(all.find((p) => p.id === f.parentId)).toMatchObject({
       name: "Wine by the glass",
       customerName: { en: "House wine" },
@@ -191,7 +191,7 @@ describe("listProducts lists the parent alone, its variants nested under it", ()
   });
 
   it("nests each variant by its own names and stored price, never listing it on its own", async () => {
-    const all = await run((tx) => listProducts(tx));
+    const all = await run((tx) => listProducts(tx, new Date()));
     expect(all.map((p) => p.id)).toEqual([f.parentId]);
     expect(all[0]!.variants).toEqual([
       {
@@ -237,7 +237,7 @@ describe("listProducts lists the parent alone, its variants nested under it", ()
 
   it("lists the remaining variant with its effective values after deleting another", async () => {
     await fx.db.update(products).set({ active: false }).where(eq(products.id, f.wine125));
-    const [parent] = await run((tx) => listProducts(tx));
+    const [parent] = await run((tx) => listProducts(tx, new Date()));
     expect(
       parent!.variants.map(({ id, active, effective }) => ({ id, active, effective })),
     ).toEqual([
@@ -256,7 +256,7 @@ describe("listProducts lists the parent alone, its variants nested under it", ()
   });
 
   it("names the product's course, and each variant's own course and the course it is fired in", async () => {
-    const [parent] = await run((tx) => listProducts(tx));
+    const [parent] = await run((tx) => listProducts(tx, new Date()));
     expect(parent!.courseId).toBe(f.courseId);
     expect(
       parent!.variants.map(({ id, courseId, effective }) => ({
@@ -280,7 +280,7 @@ describe("listProducts lists the parent alone, its variants nested under it", ()
             return Reflect.get(target, key, receiver) as unknown;
           },
         });
-        return listProducts(counting);
+        return listProducts(counting, new Date());
       });
       return count;
     };
@@ -296,7 +296,7 @@ describe("listProducts lists the parent alone, its variants nested under it", ()
         await tx.insert(products).values({ parentId: parent.id, name: `${name} pint` });
       }
     });
-    const listed = await run((tx) => listProducts(tx));
+    const listed = await run((tx) => listProducts(tx, new Date()));
     expect(Object.fromEntries(listed.map(({ name, variants }) => [name, variants.length]))).toEqual(
       { "Wine by the glass": 2, Cider: 1, Beer: 1 },
     );

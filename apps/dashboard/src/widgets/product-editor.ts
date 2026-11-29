@@ -82,6 +82,7 @@ import type {
 } from "./product-editor-model.js";
 import {
   comparablePrice,
+  inheritedOption,
   productEditorSaveBody,
   modifierKey,
   modifierListName,
@@ -92,7 +93,8 @@ import type { ProductChildKind } from "../state/product-child-create.js";
 import { fill, t, currentLocale } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { guideHref, type GuideLink } from "../help-guide.js";
-import { allergenWords, vatRateNumber, vatRateText } from "../i18n/domain.js";
+import { allergenWords, vatRateText } from "../i18n/domain.js";
+import { renderTax } from "./product-editor-vat.js";
 
 const SUMMARY_SEPARATOR = " · ";
 
@@ -105,15 +107,6 @@ export const EACH_CHOICE = "__each__";
  * can be mistaken for an attachment, whose value always carries a colon. */
 const CREATE_EXTRA_LIST = "create-extras";
 const CREATE_OPTION_LIST = "create-options";
-
-function inheritedOption(valueLabel: string): ComboboxOption {
-  return {
-    value: "",
-    label: fill("inherit.value", { value: valueLabel }),
-    valueLabel,
-    inherited: true,
-  };
-}
 
 const EDIT_COURSES = "edit-courses";
 
@@ -923,6 +916,7 @@ export class ProductEditor extends LitElement {
 
   private comparisonValue(draft: ProductEditorDraft): ProductEditorDraft {
     const value = this.submissionValue(draft);
+    delete value.takeawayVatRateWas;
     value.allergens = nutritionAllergensForComparison(value.allergens);
     value.unitPrice = comparablePrice(value.unitPrice);
     value.variants = value.variants.map((variant) => ({
@@ -937,6 +931,15 @@ export class ProductEditor extends LitElement {
   commitSaved(submitted: ProductEditorDraft): void {
     this.#baseline = structuredClone(submitted);
     this.#draftScope?.commit(submitted);
+  }
+
+  /** A refusal's `rate` (`product.takeaway_vat_changed`) is the rate the server holds, so the field
+   * counts as changed against it and Save again applies the person's choice. */
+  takeRateInForce(rate: string | null): void {
+    this.draft = { ...this.draft, takeawayVatRateWas: rate };
+    if (!this.#baseline) return;
+    this.#baseline = { ...this.#baseline, takeawayVatRate: rate, takeawayVatRateWas: rate };
+    this.#draftScope?.commit(this.#baseline);
   }
 
   closeSaved(submitted: ProductEditorDraft): void {
@@ -1375,7 +1378,17 @@ export class ProductEditor extends LitElement {
             this.dineInVatRate || this.takeawayVat
               ? html`<fieldset class="group" data-group="vat">
                   <legend class="group-label">${t("product.vat")}</legend>
-                  ${this.renderTax()}
+                  ${renderTax({
+                    inherited: this.inherited,
+                    takeawayVat: this.takeawayVat,
+                    vatRates: this.vatRates,
+                    dineInVatRate: this.dineInVatRate,
+                    disabled: this.suspended,
+                    takeawayVatRate: this.draft.takeawayVatRate,
+                    error: this.error("takeaway-tax"),
+                    help: (part, key, guide) => this.help(part, key, guide),
+                    change: (rate) => this.change("takeawayVatRate", rate),
+                  })}
                 </fieldset>`
               : nothing
           }
@@ -1406,48 +1419,6 @@ export class ProductEditor extends LitElement {
         this.change("ordering", event.detail.value);
       }}
     ></wt-segmented-control>`;
-  }
-
-  /** On a variant the empty choice is its product's rate (`readTakeawayVatSchedules`,
-   * packages/menu/src/takeaway-vat-rates.ts). */
-  private renderTakeawayTax() {
-    const parent = this.inherited;
-    const rates = this.vatRates.map((rate) => ({ value: rate, label: vatRateText(rate) }));
-    return html`<wt-combobox
-      name="takeaway-tax"
-      label=${t("editor.takeaway_vat")}
-      ?required=${!parent}
-      search="auto"
-      searchPlaceholder=${t("categories.combobox_search")}
-      noResultsLabel=${t("categories.combobox_no_results")}
-      placeholder=${parent ? "" : t("editor.choose")}
-      inherited-suffix=${t("inherit.suffix")}
-      .options=${parent ? [inheritedOption(vatRateText(parent.takeawayVatRate)), ...rates] : rates}
-      ?disabled=${this.suspended}
-      .value=${this.draft.takeawayVatRate ?? ""}
-      error=${this.error("takeaway-tax")}
-      @wt-change=${(event: CustomEvent<{ value: string }>) => {
-        event.stopPropagation();
-        const value = event.detail.value;
-        this.change("takeawayVatRate", parent && value === "" ? null : value);
-      }}
-    ></wt-combobox>`;
-  }
-
-  private renderTax() {
-    return html`${
-      this.dineInVatRate
-        ? html`<p class="dine-in-vat">
-            <span data-test="dine-in-vat"
-              >${fill("editor.dine_in_vat", { rate: vatRateNumber(this.dineInVatRate) })}</span
-            >${this.help(
-              t("product.vat"),
-              this.takeawayVat ? "help.products.dine_in_vat_takeaway" : "help.products.dine_in_vat",
-              "products.vat",
-            )}
-          </p>`
-        : nothing
-    }${this.takeawayVat ? this.renderTakeawayTax() : nothing}`;
   }
 
   /** The unit dropdown and Add unit, drawn only while the chooser is open. */

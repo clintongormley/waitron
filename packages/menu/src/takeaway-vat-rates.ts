@@ -1,4 +1,4 @@
-import { asc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { vatRatesFor, type AreaVatRates } from "@waitron/country-packs";
 import {
   products,
@@ -13,6 +13,7 @@ import {
   AppError,
   basisPointsToDecimal,
   classifySavedTimeZone,
+  isCalendarDate,
   localCalendarDate,
   rateOn,
   stringToBasisPoints,
@@ -53,7 +54,8 @@ export function checkPickableTakeawayVatRate(rate: unknown, rates: AreaVatRates)
  * Replaces the product's takeaway rates with one row from the beginning of time at `rate`, one of
  * the area's pickable rates. Null clears a variant's rows, so it takes its parent's; null is
  * refused for a top-level product. A caller saving several products passes `rates` from one
- * {@link readVenueVatRates}; without it the area is read here.
+ * {@link readVenueVatRates}; without it the area is read here. Kept for test fixtures: it re-rates every
+ * earlier day, so no production path changes a rate through it.
  */
 export async function setTakeawayVatRate(
   tx: Transaction,
@@ -73,6 +75,193 @@ export async function setTakeawayVatRate(
   } else checkPickableTakeawayVatRate(rate, rates ?? (await readVenueVatRates(tx)));
   await tx.delete(productTakeawayVatRates).where(eq(productTakeawayVatRates.productId, productId));
   if (rate !== null) await insertFirstTakeawayVatRate(tx, productId, rate);
+}
+
+/** The rate a list oldest first holds on every day before `day`; undefined for an empty list. */
+function rateBefore(rows: readonly DatedRate[], day: string): string | undefined {
+  return rows.filter((row) => row.from === null || row.from < day).at(-1)?.rate;
+}
+
+/** The rate a list oldest first holds on `day`; undefined for an empty list or a day before its
+ * first row. Unlike `rateOn` it does not refuse a list whose first row is dated. */
+function rateAt(rows: readonly DatedRate[], day: string): string | undefined {
+  return rows.filter((row) => row.from === null || row.from <= day).at(-1)?.rate;
+}
+
+/** The table's CHECK takes any `####-##-##`, and a stored impossible day makes every later read of
+ * the product's rates throw. */
+function checkStartDay(day: string): void {
+  if (!isCalendarDate(day)) throw new AppError("product.invalid", { field: "takeawayVatFrom" });
+}
+
+async function parentOf(tx: Transaction, productId: string): Promise<string | null> {
+  const [product] = await tx
+    .select({ parentId: products.parentId })
+    .from(products)
+    .where(eq(products.id, productId));
+  if (product === undefined) throw new AppError("product.not_found", { productId });
+  return product.parentId;
+}
+
+/** A product's own takeaway rows and, for a variant, its parent's, each oldest first. */
+export type TakeawayVatRows = {
+  productId: string;
+  parentId: string | null;
+  own: readonly DatedRate[];
+  /** Empty for a top-level product. */
+  parent: readonly DatedRate[];
+};
+
+/** Reads {@link TakeawayVatRows} in one query, for a caller that knows the product's parent. */
+export async function readTakeawayVatRows(
+  tx: Transaction,
+  productId: string,
+  parentId: string | null,
+): Promise<TakeawayVatRows> {
+  const schedules = await readOwnTakeawayVatSchedules(
+    tx,
+    parentId === null ? [productId] : [productId, parentId],
+  );
+  return {
+    productId,
+    parentId,
+    own: schedules.get(productId) ?? [],
+    parent: parentId === null ? [] : (schedules.get(parentId) ?? []),
+  };
+}
+
+/**
+ * From `day` on, `productId` is at `rate`, one of the area's pickable rates; rows on other days are
+ * left alone. When `rate` is already the rate in force on the day before, any row on `day` is
+ * removed instead, so changing a rate and back on one day leaves the list as it was. A variant with
+ * no rows of its own first copies its parent's rows that start before `day`, so its earlier days
+ * keep the rate they had. A product with no rows at all has no earlier rate to keep, so its row
+ * starts from the beginning of time. A `day` that is not on the calendar is refused as
+ * `product.invalid { field: "takeawayVatFrom" }`.
+ */
+export async function setTakeawayVatRateFrom(
+  tx: Transaction,
+  productId: string,
+  day: string,
+  rate: string,
+  rates?: AreaVatRates,
+): Promise<void> {
+  checkStartDay(day);
+  const parentId = await parentOf(tx, productId);
+  checkPickableTakeawayVatRate(rate, rates ?? (await readVenueVatRates(tx)));
+  await writeRateFrom(tx, await readTakeawayVatRows(tx, productId, parentId), day, rate);
+}
+
+/** {@link setTakeawayVatRateFrom} for a caller that has read `rows` in this transaction and checked
+ * `rate` with {@link checkPickableTakeawayVatRate}. */
+export async function setTakeawayVatRateFromRows(
+  tx: Transaction,
+  rows: TakeawayVatRows,
+  day: string,
+  rate: string,
+): Promise<void> {
+  checkStartDay(day);
+  await writeRateFrom(tx, rows, day, rate);
+}
+
+async function writeRateFrom(
+  tx: Transaction,
+  { productId, parentId, own, parent }: TakeawayVatRows,
+  day: string,
+  rate: string,
+): Promise<void> {
+  const basisPoints = stringToBasisPoints(rate);
+  if (own.length === 0 && parentId !== null) {
+    const earlier = parent.filter((row) => row.from === null || row.from < day);
+    if (earlier.length > 0) {
+      await tx.insert(productTakeawayVatRates).values(
+        earlier.map((row) => ({
+          productId,
+          startsOn: row.from,
+          rate: stringToBasisPoints(row.rate),
+        })),
+      );
+    }
+    own = earlier;
+  }
+  const before = rateBefore(own, day);
+  if (before === undefined) {
+    await insertFirstTakeawayVatRate(tx, productId, rate);
+    return;
+  }
+  await tx
+    .delete(productTakeawayVatRates)
+    .where(
+      and(
+        eq(productTakeawayVatRates.productId, productId),
+        eq(productTakeawayVatRates.startsOn, day),
+      ),
+    );
+  if (stringToBasisPoints(before) !== basisPoints) {
+    await tx
+      .insert(productTakeawayVatRates)
+      .values({ productId, startsOn: day, rate: basisPoints });
+  }
+}
+
+/**
+ * The variant follows its parent's rate again: its rows go. Refused as
+ * `product.takeaway_vat_history` when that would change the rate of a day before `day`
+ * (`own_rate_before_today`) or drop a row starting after it (`scheduled_changes`). Refused as
+ * `product.invalid` when `day` is not on the calendar (`takeawayVatFrom`) or the parent has no rate
+ * to follow (`takeawayVatRate`).
+ */
+export async function followParentTakeawayVatRate(
+  tx: Transaction,
+  variantId: string,
+  day: string,
+): Promise<void> {
+  checkStartDay(day);
+  const parentId = await parentOf(tx, variantId);
+  if (parentId === null) throw new AppError("product.invalid", { field: "takeawayVatRate" });
+  await followParent(tx, await readTakeawayVatRows(tx, variantId, parentId), day);
+}
+
+/** {@link followParentTakeawayVatRate} for a caller that has read `rows` in this transaction. A
+ * top-level product has no parent's rows, so one with rows of its own is refused as one whose parent
+ * has no rate. */
+export async function followParentTakeawayVatRateFromRows(
+  tx: Transaction,
+  rows: TakeawayVatRows,
+  day: string,
+): Promise<void> {
+  checkStartDay(day);
+  await followParent(tx, rows, day);
+}
+
+async function followParent(
+  tx: Transaction,
+  { productId: variantId, own, parent }: TakeawayVatRows,
+  day: string,
+): Promise<void> {
+  if (own.length === 0) return;
+  if (parent.length === 0) throw new AppError("product.invalid", { field: "takeawayVatRate" });
+  const productRate = rateOn(parent, day);
+  const refuse = (reason: "own_rate_before_today" | "scheduled_changes") =>
+    new AppError("product.takeaway_vat_history", {
+      productId: variantId,
+      field: "takeawayVatRate",
+      reason,
+      productRate,
+    });
+  const earlierStarts = [...own, ...parent].flatMap((row) =>
+    row.from !== null && row.from < day ? [row.from] : [],
+  );
+  // Rates read back through `basisPointsToDecimal` are spelled one way, so equal rates are equal
+  // strings.
+  const differs =
+    own[0]!.rate !== parent[0]!.rate ||
+    earlierStarts.some((start) => rateAt(own, start) !== rateAt(parent, start));
+  if (differs) throw refuse("own_rate_before_today");
+  if (own.some((row) => row.from !== null && row.from > day)) {
+    throw refuse("scheduled_changes");
+  }
+  await tx.delete(productTakeawayVatRates).where(eq(productTakeawayVatRates.productId, variantId));
 }
 
 /** Writes the one row from the beginning of time of a product created in this transaction, which
@@ -161,18 +350,18 @@ export async function readOwnTakeawayVatSchedules(
 }
 
 /**
- * The rate each schedule holds on the venue's local date today, from its saved time zone
- * (`venueToday`), keyed as given. The venue's date is read only when some schedule has a dated row:
- * without one, each schedule is its one row from the beginning of time.
+ * The rate each schedule holds on `today`, the venue's local date, keyed as given. `today` is called
+ * only when some schedule has a dated row: without one, each schedule is its one row from the
+ * beginning of time.
  */
 export async function takeawayVatRatesToday(
-  tx: Transaction,
   schedules: ReadonlyMap<string, readonly DatedRate[]>,
+  today: () => Promise<string>,
 ): Promise<Map<string, string>> {
   const dated = [...schedules.values()].some((schedule) =>
     schedule.some((entry) => entry.from !== null),
   );
-  const today = dated ? await venueToday(tx) : null;
+  const day = dated ? await today() : null;
   const rates = new Map<string, string>();
   for (const [productId, schedule] of schedules) {
     // A product with no rows at all is refused as `rateOn` refuses an empty list.
@@ -181,24 +370,53 @@ export async function takeawayVatRatesToday(
         caller: "rateOn",
         reason: "first_entry_missing_or_dated",
       });
-    rates.set(productId, today === null ? schedule[0]!.rate : rateOn(schedule, today));
+    rates.set(productId, day === null ? schedule[0]!.rate : rateOn(schedule, day));
   }
   return rates;
 }
 
 /**
- * The area's dine-in rate in force on the venue's local date today, read as the takeaway rate's
- * date is. The venue's date is read only when the list has a dated entry: without one, every date
- * gives the list's one rate, so a broken saved time zone does not refuse it.
+ * The area's dine-in rate in force on the venue's local date at `at`. The venue's date is read only
+ * when the list has a dated entry: without one, every date gives the list's one rate, so a broken
+ * saved time zone does not refuse it.
  */
-export async function dineInVatRateToday(tx: Transaction, rates: AreaVatRates): Promise<string> {
-  const dated = rates.dineIn.some((entry) => entry.from !== null);
-  return rateOn(rates.dineIn, dated ? await venueToday(tx) : "1970-01-01");
+export async function dineInVatRateAt(
+  tx: Transaction,
+  rates: AreaVatRates,
+  at: Date,
+): Promise<string> {
+  return dineInVatRateOn(rates, () => venueDateAt(tx, at));
 }
 
-async function venueToday(tx: Transaction): Promise<string> {
-  const zone = classifySavedTimeZone((await readVenue(tx)).timeZone);
+/** {@link dineInVatRateAt} for a caller that works the venue's date out itself: `today` is called
+ * only when the list has a dated entry. */
+export async function dineInVatRateOn(
+  rates: AreaVatRates,
+  today: () => Promise<string>,
+): Promise<string> {
+  const dated = rates.dineIn.some((entry) => entry.from !== null);
+  return rateOn(rates.dineIn, dated ? await today() : "1970-01-01");
+}
+
+/** The venue's local calendar date at `instant`, in its saved time zone, read as issue reads it
+ * (`readIssueZone`, `@waitron/fiscal`); refused as `venue.time_zone_invalid` while that zone is
+ * broken. */
+export async function venueDateAt(tx: Transaction, instant: Date): Promise<string> {
+  const zone = await savedVenueZone(tx);
   if (zone.kind !== "valid") throw new AppError("venue.time_zone_invalid", { reason: zone.kind });
-  const instant = new Date();
-  return localCalendarDate(instant, timeZoneOffsetMinutes(zone.timeZone, instant));
+  return dateIn(zone.timeZone, instant);
+}
+
+/** {@link venueDateAt}, or null while the saved zone is broken, for display. */
+export async function venueDateOrNullAt(tx: Transaction, instant: Date): Promise<string | null> {
+  const zone = await savedVenueZone(tx);
+  return zone.kind === "valid" ? dateIn(zone.timeZone, instant) : null;
+}
+
+async function savedVenueZone(tx: Transaction) {
+  return classifySavedTimeZone((await readVenue(tx)).timeZone);
+}
+
+function dateIn(zone: string, instant: Date): string {
+  return localCalendarDate(instant, timeZoneOffsetMinutes(zone, instant));
 }

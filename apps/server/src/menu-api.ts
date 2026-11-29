@@ -8,7 +8,8 @@ import {
   menusHolding,
   readMenuSettings,
   readVenueVatRates,
-  dineInVatRateToday,
+  dineInVatRateOn,
+  venueDateAt,
   saveMenuDefaultColor,
   type MenuDefaults,
   readMenuHome,
@@ -40,6 +41,8 @@ import { VENUE_SERVICE } from "./modules.js";
 import { setProductCourse } from "./kitchen.js";
 
 import type { Logger } from "./logger.js";
+import type { TrustedClock } from "@waitron/fiscal";
+import { takeawayVatToday } from "./takeaway-vat-day.js";
 import { type MenuApiDeps, translationContextFor } from "./menu-api-deps.js";
 import { run, runStructureSave, runBodyMenu } from "./menu-api-errors.js";
 import { requireUuidParam, idList } from "./menu-request-fields.js";
@@ -66,13 +69,27 @@ import {
  * products reads them. */
 async function readMenuSettingsAnswer(
   tx: Transaction,
-): Promise<MenuDefaults & { takeawayVat: boolean; vatRates: string[]; dineInVatRate: string }> {
+  clock: TrustedClock,
+): Promise<
+  MenuDefaults & {
+    takeawayVat: boolean;
+    vatRates: string[];
+    dineInVatRate: string;
+    takeawayVatToday: string | null;
+  }
+> {
+  const reading = clock.now();
   const rates = await readVenueVatRates(tx);
+  const today = await takeawayVatToday(tx, { now: () => reading });
   return {
     ...(await readMenuSettings(tx, rates)),
     takeawayVat: await VENUE_SERVICE.venueChargesTakeawayVat(tx),
     vatRates: [...rates.pickable],
-    dineInVatRate: await dineInVatRateToday(tx, rates),
+    // A broken saved zone answers no day; asking again refuses it, naming the fault.
+    dineInVatRate: await dineInVatRateOn(rates, async () =>
+      today === null ? venueDateAt(tx, reading.instant) : today,
+    ),
+    takeawayVatToday: today,
   };
 }
 
@@ -106,7 +123,7 @@ export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
   app.get("/management-api/menu-settings", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      return c.json(await gated(c, sessionId, readMenuSettingsAnswer));
+      return c.json(await gated(c, sessionId, (tx) => readMenuSettingsAnswer(tx, deps.clock)));
     }),
   );
   app.put("/management-api/menu-settings/default-color", (c) =>
@@ -138,10 +155,11 @@ export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
     tx: Transaction,
     saved: ProductEditorValue,
     routing: ProductRouting,
+    at: Date,
   ): Promise<ProductEditorValue> => {
     if (routing.courseId === undefined) return saved;
     await setProductCourse(tx, saved.id, routing.courseId, "any");
-    return readProductEditor(tx, saved.id);
+    return readProductEditor(tx, saved.id, at);
   };
 
   mountListSurface(app, gated, log, {
@@ -236,7 +254,7 @@ export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
   );
 
   mountMenuCategoryRoutes(app, gated, log);
-  mountMenuProductAvailabilityRoutes(app, gated, log);
+  mountMenuProductAvailabilityRoutes(app, deps, gated, log);
   app.post("/management-api/products/menus", (c) =>
     run(c, log, async () => {
       const managementSessionId = requireManagementSession(c);

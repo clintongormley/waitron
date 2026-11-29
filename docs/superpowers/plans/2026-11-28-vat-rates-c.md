@@ -212,6 +212,10 @@ at once (VAT rates, piece C)". No reset in any.
   product's from this day"; the reader merges the two lists; the import and the schema checks learn
   it; a core rebuild (queued behind the other rebuilds). Worth it only if the owner wants variants to
   re-follow their product.
+  _2026-11-29, as built in PR C1: the reason `sold_at_own_rate` is named `own_rate_before_today`,
+  since the check compares rates and reads no sales, and its words are "This variant had a takeaway
+  VAT rate of its own before today, so it keeps one. Choose {rate} to match its product from today;
+  it will not follow the product's later changes." The rest of this plan keeps the old name._
 - **D5. A row equal to the day before is not kept.** Writing "from D, rate R" when R is already the
   rate in force on the day before D removes any row on D instead of writing one. Changing a rate and
   back on one day leaves the schedule as it was.
