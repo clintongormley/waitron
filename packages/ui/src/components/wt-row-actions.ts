@@ -121,6 +121,9 @@ export class WtRowActions extends LitElement {
         padding: var(--wt-space-2);
         min-width: 0;
       }
+      :host([fit-trigger]) [popover] {
+        min-width: 0;
+      }
       :host([bottom-sheet]) [popover] {
         --wt-row-actions-bottom: 0px;
         inset: 0 0 var(--wt-row-actions-bottom) 0;
@@ -272,6 +275,8 @@ export class WtRowActions extends LitElement {
   /** Opens the popup under the trigger and scrolls what does not fit, rather than moving it up over
    * the trigger, where a second tap would land on an action. */
   @property({ type: Boolean, attribute: "opens-below" }) opensBelow = false;
+  /** Makes the anchored popup as wide as its trigger, within the usual maximum width. */
+  @property({ type: Boolean, attribute: "fit-trigger", reflect: true }) fitTrigger = false;
   @property({ type: Boolean, attribute: "bottom-sheet", reflect: true }) bottomSheet = false;
   @property({ attribute: "sheet-variant", reflect: true }) sheetVariant: "menu" | "" = "";
   @property({ attribute: "sheet-heading" }) sheetHeading = "";
@@ -395,9 +400,16 @@ export class WtRowActions extends LitElement {
       style.removeProperty("top");
       style.removeProperty("left");
       style.removeProperty("max-height");
+      style.removeProperty("width");
       return;
     }
-    const anchor = this.trigger.getBoundingClientRect();
+    const trigger = this.trigger.getBoundingClientRect();
+    if (this.fitTrigger) this.popup.style.width = `${trigger.width}px`;
+    else this.popup.style.removeProperty("width");
+    // The gap between trigger and popup, as a pixel length; the placement treats it as part of the trigger.
+    const offset =
+      parseFloat(getComputedStyle(this).getPropertyValue("--wt-row-actions-offset")) || 0;
+    const anchor = { top: trigger.top - offset, bottom: trigger.bottom + offset };
     const style = getComputedStyle(this.popup);
     const border = this.popup.offsetHeight - this.popup.clientHeight;
     const height =
@@ -435,7 +447,7 @@ export class WtRowActions extends LitElement {
         ? `${placement.maxHeight}px`
         : "";
     const popup = this.popup.getBoundingClientRect();
-    const desiredLeft = this.align === "end" ? anchor.right - popup.width : anchor.left;
+    const desiredLeft = this.align === "end" ? trigger.right - popup.width : trigger.left;
     this.popup.style.left = `${Math.max(8, Math.min(desiredLeft, innerWidth - popup.width - 8))}px`;
     this.popup.style.top = `${popupPlacement(anchor, popup.height, innerHeight, below ? "below" : "above").top}px`;
     this.popup.scrollTop = scrollTop;

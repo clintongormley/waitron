@@ -583,7 +583,7 @@ import {
 } from "./built-in-screens.js";
 import type { FormFactor, CapabilityFlag, DeviceKind, NavigationScreen } from "./layout.js";
 import { SessionActivity } from "./session-activity.js";
-import { keepOpenMoved, MenuStatePoll } from "./state/menu-state-poll.js";
+import { menuServiceChanged, MenuStatePoll } from "./state/menu-state-poll.js";
 import { EquipmentPoll } from "./state/equipment-poll.js";
 import {
   checkTimeOffered,
@@ -6515,13 +6515,7 @@ export class TillApp extends LitElement {
       if (this.#counterGridOffers.setUnavailable(state.unavailable) || unavailableMoved)
         this.#showCounterOffers();
       if (state.defaultMenuId !== undefined) this.#polledDefaults.set(zoneId, state.defaultMenuId);
-      const serviceMoved =
-        state.service.open !== this.counterService?.open ||
-        state.service.zoneOpen !== this.counterService?.zoneOpen ||
-        state.service.periodName !== this.counterService?.periodName ||
-        state.service.periodOccurrenceKey !== this.counterService?.periodOccurrenceKey ||
-        state.service.closedZoneName !== this.counterService?.closedZoneName ||
-        keepOpenMoved(state.service.keepOpen, this.counterService?.keepOpen);
+      const serviceMoved = menuServiceChanged(state.service, this.counterService);
       this.#polledOccurrences.set(zoneId, state.service.periodOccurrenceKey);
       const busy = this.#counterMenuBusy();
       const counterMoved =
@@ -6545,13 +6539,7 @@ export class TillApp extends LitElement {
         this.#markRounds();
         this.#markDraft("zone");
       }
-      const serviceMoved =
-        state.service.open !== this.tableService?.open ||
-        state.service.zoneOpen !== this.tableService?.zoneOpen ||
-        state.service.periodName !== this.tableService?.periodName ||
-        state.service.periodOccurrenceKey !== this.tableService?.periodOccurrenceKey ||
-        state.service.closedZoneName !== this.tableService?.closedZoneName ||
-        keepOpenMoved(state.service.keepOpen, this.tableService?.keepOpen);
+      const serviceMoved = menuServiceChanged(state.service, this.tableService);
       if (
         !menusMoved(this.tableMenus, state.menus) &&
         state.liveFields === this.#tableOffers.liveFields &&

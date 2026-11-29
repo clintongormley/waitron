@@ -2,7 +2,7 @@ import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection
 import { liveGate } from "./live-gate.js";
 import type { MenuStateAnswer } from "../api/menu-api.js";
 
-export function keepOpenMoved(
+function keepOpenMoved(
   next: MenuStateAnswer["service"]["keepOpen"],
   current: MenuStateAnswer["service"]["keepOpen"] | undefined,
 ): boolean {
@@ -11,6 +11,34 @@ export function keepOpenMoved(
     next?.periodName !== current?.periodName ||
     next?.endsAt !== current?.endsAt ||
     next?.running !== current?.running
+  );
+}
+
+function nextPeriodMoved(
+  next: MenuStateAnswer["service"]["nextPeriod"],
+  current: MenuStateAnswer["service"]["nextPeriod"],
+): boolean {
+  // A missing next period and a null one both read as undefined here.
+  return (
+    next?.name !== current?.name ||
+    next?.startsAt !== current?.startsAt ||
+    next?.endsAt !== current?.endsAt
+  );
+}
+
+/** Whether a polled service differs from the one the till holds, so its offers are read again. */
+export function menuServiceChanged(
+  next: MenuStateAnswer["service"],
+  current: MenuStateAnswer["service"] | null,
+): boolean {
+  return (
+    next.open !== current?.open ||
+    next.zoneOpen !== current?.zoneOpen ||
+    next.periodName !== current?.periodName ||
+    next.periodOccurrenceKey !== current?.periodOccurrenceKey ||
+    next.closedZoneName !== current?.closedZoneName ||
+    keepOpenMoved(next.keepOpen, current?.keepOpen) ||
+    nextPeriodMoved(next.nextPeriod, current?.nextPeriod)
   );
 }
 

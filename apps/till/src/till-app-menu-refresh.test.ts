@@ -2604,6 +2604,51 @@ describe("period end changes refresh the order screen", () => {
   });
 });
 
+describe("a poll that changes only the next period", () => {
+  const before = {
+    ...V1.service,
+    periodName: "Bar",
+    nextPeriod: { name: "Lunch", startsAt: "13:00", endsAt: "16:30" },
+  } as ZoneOffers["service"];
+  const after = {
+    ...before,
+    nextPeriod: { name: "Lunch", startsAt: "13:30", endsAt: "16:30" },
+  } as ZoneOffers["service"];
+  /** Reads of the screen's own zone: the table's dining room, or else the counter's. */
+  const offersReads = (kind: "counter" | "table") =>
+    [
+      ...api.listDefaultZoneOffers.mock.calls.map(() => "default"),
+      ...api.listZoneOffers.mock.calls.map(([zone]) => zone as string),
+    ].filter((zone) => (zone === "zone-dining") === (kind === "table"));
+
+  it.each(["counter", "table"] as const)("reads the %s zone's offers again, once", async (kind) => {
+    let service = before;
+    const readOffers = (zone: string) =>
+      Promise.resolve({ ...(zone === "zone-dining" ? DINING : V1), service });
+    const stubs = {
+      listDefaultZoneOffers: vi.fn(() => Promise.resolve({ ...V1, service })),
+      listZoneOffers: vi.fn(readOffers),
+      menuState: vi.fn(() => Promise.resolve({ ...menuState("v1"), service })),
+    };
+    const { el } = await mountApp(kind === "counter" ? stubs : tableStubs(DINING, stubs));
+    if (kind === "counter") await toCounter(el);
+    else {
+      await toTable(el);
+      api.listZoneOffers.mockImplementation(readOffers);
+    }
+    await poll(el);
+    const settled = offersReads(kind).length;
+    // The control: a poll that answers the same service reads nothing.
+    await poll(el);
+    expect(offersReads(kind)).toHaveLength(settled);
+    service = after;
+    await poll(el);
+    await expect.poll(() => offersReads(kind).length).toBe(settled + 1);
+    await poll(el);
+    expect(offersReads(kind)).toHaveLength(settled + 1);
+  });
+});
+
 describe("zone-only menu-state changes", () => {
   it.each(["counter", "table"] as const)(
     "updates a closed zone's name on %s while its menu stays the same",
