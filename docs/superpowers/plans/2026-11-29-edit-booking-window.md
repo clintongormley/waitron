@@ -18,15 +18,15 @@ standard desktop width and fits the phone screen. The owner chose “Land; fix t
    Change `writeCompletion().succeeded()` to find `wt-modal` when calling `closeAfter("saved")`.
    The existing accepted-write cases cover closing Add and Edit. Keep booking actions on the list,
    validation and field refusals on their existing paths.
-3. Change the host selector in the five `booking-form*.test.ts` files where it names `wt-dialog`.
+3. Point the existing browser tests at `wt-modal` and identify Save by its own selector.
    Keep the existing assertions and run those files plus `bookings-screen.test.ts`, which covers
    focus returning to Table on refusal. The English and Spanish `apps/server/src/guide/{en,es}/table-service.md`
    each get one sentence naming the scope of **Cancel** inside **Edit booking**. Run the guide checks.
 4. Use the #4681 capture as the before image and show the same Edit booking in the after image.
-   Include the desktop comparison and the Add comparison in the PR. Look at both themes and
-   languages at 390 and 1440 px. Keep the screenshots outside Git. The 16:17 note waives a
+   Include before and after pictures of Add and Edit on desktop. Also check Spanish at phone
+   width in dark mode. Keep the screenshots outside Git. The 16:17 note waives a
    separate owner picture review.
 
 Estimate 20–35 production lines and 30–45 test lines, plus the guide lines. Complete the branch
-through the regular review and CI gates. Build after the watcher clears the shared form change
-for Add booking as well as Edit booking.
+through the regular review and CI gates. The watcher cleared this shared form change for Add
+and Edit at 17:28 CET on 29 November 2026, recorded in Lane I’s `questions.md`.
