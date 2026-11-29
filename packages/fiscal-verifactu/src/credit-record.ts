@@ -60,9 +60,9 @@ export async function recordCredit(
     filing: { operationDate?: string },
   ) => Promise<FiscalRecordRef>,
 ): Promise<FiscalRecordRef> {
-  if (sale.counterparty !== null) throw new Error("recordCredit: a credit names no customer");
+  if (sale.counterparty !== null) throw new Error("recordCredit: a credit must name no customer");
   if (compareDecimal(sale.total, decimal("0")) >= 0) {
-    throw new Error("recordCredit: a credit's total is negative");
+    throw new Error("recordCredit: a credit's total must be negative");
   }
   refuseMalformedOperationDate(credit.operationDate);
   const admission = await creditAdmissionFor(tx, credit.creditedSaleId, sale.nodeId);

@@ -62,7 +62,7 @@ export type CorrectionAdmission =
 
 /**
  * Whether a regime's filing of a receipt allows a credit of it, a negative receipt cancelling it
- * that cites no invoice; read-only. Asked of the sale the authority holds in the receipt's place.
+ * that cites no invoice; read-only.
  */
 export type CreditAdmission =
   | { eligible: true; original: { number: string; issuedAt: string } }
@@ -493,8 +493,8 @@ export interface FiscalBackend {
   ): Promise<CorrectionAdmission>;
 
   /**
-   * Whether `issuingNodeId`, the box that would file the credit, may credit the receipt `saleId`.
-   * Optional: a backend without it admits no credit (`unsupported`).
+   * Whether `issuingNodeId`, the box that would file the credit, may credit `saleId`. The caller
+   * passes the sale the authority holds in the receipt's place: its replacement when it has one.
    */
   creditAdmissionFor?(
     tx: Transaction,
@@ -504,8 +504,9 @@ export interface FiscalBackend {
 
   /**
    * Records a credit: `sale` is the credit's own negative receipt, naming no customer, and
-   * `credit.creditedSaleId` the receipt it cancels. `operationDate` (`YYYY-MM-DD`) is read as
-   * `recordSale` reads it.
+   * `credit.creditedSaleId` the sale `creditAdmissionFor` judges. `operationDate` (`YYYY-MM-DD`) is filed only when
+   * earlier than the credit's issue day, as `recordSale` files it; a regime may refuse one that is
+   * not a calendar day.
    */
   recordCredit?(
     tx: Transaction,

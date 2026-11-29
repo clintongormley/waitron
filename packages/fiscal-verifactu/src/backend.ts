@@ -160,7 +160,6 @@ export function toDetalleDesglose(line: VatBreakdownLine): DetalleDesgloseInput 
   };
 }
 
-/** Throws `fiscal.original_unanswered` when `unansweredElsewhere` finds such a version. */
 async function refuseUnansweredElsewhere(
   tx: Transaction,
   saleId: SaleId,
