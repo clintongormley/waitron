@@ -42,7 +42,7 @@ Si la configuración se detuvo después de crear las series de facturas, pulsa *
 
 ## Repite una comprobación en Ajustes del local {#dashboard-check}
 
-Instalar un certificado sustituto pide la [confirmación de identidad compartida](staff.md#account-access).
+Abre **Ajustes del local → Negocio** para sustituir el certificado. Al instalarlo se pide la [confirmación de identidad compartida](staff.md#account-access).
 
 Si al sustituir un certificado aparece un error HTTP o un fallo inesperado en la comprobación,
 el certificado actual sigue instalado. Comprueba la conexión a internet o elige otro archivo en el
@@ -55,7 +55,7 @@ esperan. Instala un certificado nuevo.
 ## Averigua qué ha observado una comprobación {#diagnosis}
 
 Si repetir Guardar no explica el fallo, abre **Diagnosticar conexión** desde la ficha del certificado
-en **Ajustes del local** o desde una sustitución rechazada. Abrir el panel no envía ninguna consulta.
+en **Ajustes del local → Negocio** o desde una sustitución rechazada. Abrir el panel no envía ninguna consulta.
 Separa **Observado**, **Causa** y **Opciones**: un código HTTP o una conexión cerrada
 no determinan por sí solos por qué ha fallado la solicitud.
 

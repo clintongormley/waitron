@@ -86,6 +86,7 @@ afterEach(() => {
 
 async function mount(api: Api, readOnly = false): Promise<Panel> {
   const { el } = await mountWidget<Panel>("dashboard-venue-details-panel", {
+    section: "business",
     api: api as unknown as DashboardApi,
     readOnly,
   });
@@ -726,20 +727,24 @@ it("after an address changed in another session, the typed address stays, and re
 it("a venue-details save sent before an address answer arrived, answering the old address later, keeps the new address", async () => {
   const api = stubApi();
   const panel = await mount(api);
+  const { el: venue } = await mountWidget<Panel>("dashboard-venue-details-panel", {
+    api: api as unknown as DashboardApi,
+  });
+  await expect.poll(() => venue.shadowRoot!.querySelector("[data-test=edit]")).toBeTruthy();
   const formAnswer = held<{ changed: boolean; model: VenueDetailsModel }>();
   api.patchVenueDetails.mockImplementationOnce(() => formAnswer.promise);
   api.getVenueDetails.mockRejectedValue({ code: "connection.failed" });
-  panel.shadowRoot!.querySelector<WtButton>("[data-test=edit]")!.click();
-  await panel.updateComplete;
-  panel.shadowRoot!.querySelector<WtInput>('[name="addressLine2"]')!.dispatchEvent(
+  venue.shadowRoot!.querySelector<WtButton>("[data-test=edit]")!.click();
+  await venue.updateComplete;
+  venue.shadowRoot!.querySelector<WtInput>('[name="addressLine2"]')!.dispatchEvent(
     new CustomEvent("wt-change", {
       detail: { value: "Floor 2" },
       bubbles: true,
       composed: true,
     }),
   );
-  await panel.updateComplete;
-  panel.shadowRoot!.querySelector<WtButton>("[data-test=save]")!.click();
+  await venue.updateComplete;
+  venue.shadowRoot!.querySelector<WtButton>("[data-test=save]")!.click();
   await expect.poll(() => api.patchVenueDetails.mock.calls.length).toBe(1);
   await open(panel);
   await type(panel, NEW_PARTS);
@@ -753,7 +758,7 @@ it("a venue-details save sent before an address answer arrived, answering the ol
     model: { ...before, details: { ...before.details, addressLine2: "Floor 2" } },
   });
   await expect
-    .poll(() => panel.shadowRoot!.querySelector("[data-test=address]")?.textContent)
+    .poll(() => venue.shadowRoot!.querySelector("[data-test=address]")?.textContent)
     .toContain("Floor 2");
   expect(shown("taxpayerDomicile")).toBe(NEW);
 });
@@ -761,6 +766,10 @@ it("a venue-details save sent before an address answer arrived, answering the ol
 it("a business-day answer that arrives after an address answer, carrying the old address, keeps the new address", async () => {
   const api = stubApi();
   const panel = await mount(api);
+  const { el: venue } = await mountWidget<Panel>("dashboard-venue-details-panel", {
+    api: api as unknown as DashboardApi,
+  });
+  await expect.poll(() => venue.shadowRoot!.querySelector("[data-test=edit]")).toBeTruthy();
   api.getVenueDetails.mockRejectedValue({ code: "connection.failed" });
   await open(panel);
   await type(panel, NEW_PARTS);
@@ -770,7 +779,7 @@ it("a business-day answer that arrives after an address answer, carrying the old
   await expect.poll(shown).toBe(NEW);
 
   const before = moved(OLD);
-  const editor = panel.shadowRoot!.querySelector("dashboard-business-day-start-editor")!;
+  const editor = venue.shadowRoot!.querySelector("dashboard-business-day-start-editor")!;
   editor.dispatchEvent(
     new CustomEvent("saved", {
       detail: { ...before, businessDayClock: { ...before.businessDayClock, revision: 1 } },
@@ -779,7 +788,7 @@ it("a business-day answer that arrives after an address answer, carrying the old
     }),
   );
   await expect.poll(() => editor.model.revision).toBe(1);
-  await panel.updateComplete;
+  await venue.updateComplete;
   expect(shown()).toBe(NEW);
 });
 
@@ -822,6 +831,7 @@ async function mountSearching(
   addressProvider: AddressLookupProvider | null = provider,
 ): Promise<Panel> {
   const { el } = await mountWidget<Panel>("dashboard-venue-details-panel", {
+    section: "business",
     api: api as unknown as DashboardApi,
     addressProvider: addressProvider ?? undefined,
   });

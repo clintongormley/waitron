@@ -20,8 +20,7 @@ export const translationsNav = {
 
 export const venueLanguagesAddress = {
   dashboard: "venue-settings",
-  view: "venue-details",
-  card: "languages",
+  view: "languages",
 } as const;
 
 export function movedDashboardPage(screen: string | null) {
@@ -49,7 +48,6 @@ export const dashboardPath: UrlPathConfig = {
       year: "year",
       month: "month",
     },
-    "venue-settings": { view: "view", card: "card" },
     "venue-operations": { department: "department", view: "view", zone: "zone" },
     menus: { menu: "menu", view: "view", section: "section", "price-filter": "filter" },
     "set-menus": { setMenu: "menu", view: "view" },

@@ -43,7 +43,7 @@ export const VERIFACTU_DASHBOARD: DashboardContribution = {
   settingsPanels: [
     {
       id: "aeat-certificate",
-      tab: "venue-details",
+      tab: "business",
       order: 1,
       requiresPermission: "system.manage",
       readPermission: "fiscal.view",

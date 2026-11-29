@@ -402,8 +402,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este dispositivo no tiene ninguna impresora de tickets activada. Elige una en Equipo o imprime la copia desde otro dispositivo.",
   },
   "fiscal.taxpayer_domicile_missing": {
-    en: "The business's registered address is missing. Add it in the dashboard, under Venue settings › Venue details, before issuing or correcting a full invoice",
-    es: "Falta el domicilio fiscal del negocio. Añádelo en el panel, en Ajustes del local › Datos del local, antes de emitir o rectificar una factura completa",
+    en: "The business's registered address is missing. Add it in the dashboard, under Venue settings › Business, before issuing or correcting a full invoice",
+    es: "Falta el domicilio fiscal del negocio. Añádelo en el panel, en Ajustes del local › Negocio, antes de emitir o rectificar una factura completa",
   },
   "invoice.recipient_invalid": {
     en: "Check the customer's invoice details and try again",
@@ -1524,8 +1524,8 @@ const FULL_INVOICE_NEVER_RECORDED: Record<string, { en: string; es: string }> = 
  * the registered address. */
 const GIVE_BACK_NOT_RECORDED_BY_CODE: Record<string, { en: string; es: string }> = {
   "fiscal.taxpayer_domicile_missing": {
-    en: "The business's registered address is missing, so the refund cannot be recorded on this full invoice yet. Add it on the dashboard, under Venue settings › Venue details. Then press Check again.",
-    es: "Falta el domicilio fiscal del negocio, así que el dinero devuelto aún no se puede registrar en esta factura completa. Añádelo en el panel, en Ajustes del local › Datos del local. Después pulsa Comprobar de nuevo.",
+    en: "The business's registered address is missing, so the refund cannot be recorded on this full invoice yet. Add it on the dashboard, under Venue settings › Business. Then press Check again.",
+    es: "Falta el domicilio fiscal del negocio, así que el dinero devuelto aún no se puede registrar en esta factura completa. Añádelo en el panel, en Ajustes del local › Negocio. Después pulsa Comprobar de nuevo.",
   },
 };
 

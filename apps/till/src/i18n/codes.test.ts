@@ -1199,12 +1199,12 @@ it("says in Money back under way that the business's registered address is missi
   expect(
     giveBackFilingMessage("fiscal.taxpayer_domicile_missing", "en", { fullInvoice: true }),
   ).toBe(
-    "The business's registered address is missing, so the refund cannot be recorded on this full invoice yet. Add it on the dashboard, under Venue settings › Venue details. Then press Check again.",
+    "The business's registered address is missing, so the refund cannot be recorded on this full invoice yet. Add it on the dashboard, under Venue settings › Business. Then press Check again.",
   );
   expect(
     giveBackFilingMessage("fiscal.taxpayer_domicile_missing", "es", { fullInvoice: true }),
   ).toBe(
-    "Falta el domicilio fiscal del negocio, así que el dinero devuelto aún no se puede registrar en esta factura completa. Añádelo en el panel, en Ajustes del local › Datos del local. Después pulsa Comprobar de nuevo.",
+    "Falta el domicilio fiscal del negocio, así que el dinero devuelto aún no se puede registrar en esta factura completa. Añádelo en el panel, en Ajustes del local › Negocio. Después pulsa Comprobar de nuevo.",
   );
 });
 
@@ -1697,8 +1697,8 @@ it("words the table refusals Print the bill shows in their own words, in both la
     ],
     [
       "fiscal.taxpayer_domicile_missing",
-      "The business's registered address is missing. Add it in the dashboard, under Venue settings › Venue details, before issuing or correcting a full invoice",
-      "Falta el domicilio fiscal del negocio. Añádelo en el panel, en Ajustes del local › Datos del local, antes de emitir o rectificar una factura completa",
+      "The business's registered address is missing. Add it in the dashboard, under Venue settings › Business, before issuing or correcting a full invoice",
+      "Falta el domicilio fiscal del negocio. Añádelo en el panel, en Ajustes del local › Negocio, antes de emitir o rectificar una factura completa",
     ],
     [
       "session.required",

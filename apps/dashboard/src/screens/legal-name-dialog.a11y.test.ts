@@ -42,7 +42,7 @@ it.each(cases)(
     } as unknown as DashboardApi;
     const { el: panel, host } = await mountWidget<Panel>(
       "dashboard-venue-details-panel",
-      { api },
+      { section: "business", api },
       theme,
     );
     await expect

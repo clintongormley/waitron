@@ -13,7 +13,10 @@ class BankAccountLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
   api!: DashboardApi;
   override render() {
-    return html`<dashboard-venue-details-panel .api=${this.api}></dashboard-venue-details-panel>
+    return html`<dashboard-venue-details-panel
+        .section=${"business"}
+        .api=${this.api}
+      ></dashboard-venue-details-panel>
       ${this.leave.render({ heading: t("unsaved.heading"), message: t("unsaved.message"), keepLabel: t("unsaved.keep"), discardLabel: t("unsaved.discard") })}`;
   }
 }

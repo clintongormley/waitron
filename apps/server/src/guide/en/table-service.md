@@ -211,7 +211,7 @@ close the window after payment. If the screen says email isn't offered, add a co
 in **Departments and zones**, in the dashboard.
 
 Every full invoice prints your business's registered address. If it is wrong or incomplete,
-correct it in **Venue settings → Venue details**: choose **Change registered address** on the
+correct it in **Venue settings → Business**: choose **Change registered address** on the
 **Business** card. If you use **Same as the venue's address**, correct the venue's address
 first. Invoices issued afterwards print the new address; invoices
 already issued keep the one they were issued with.
@@ -1251,7 +1251,7 @@ allows it for a device by switching on **Closes bills as deferred payments** in 
 profile, under **Device profiles** on the dashboard.
 
 The receipt and the invoice ask the customer to pay by bank transfer, quoting the invoice
-number, and print your bank account. Without a bank account in **Venue settings → Venue details**
+number, and print your bank account. Without a bank account in **Venue settings → Business**
 ([how to set it](table-service.md#full-invoice)), they say only **Deferred payment**.
 
 In **Sales & takings** on the dashboard, select the trading days you want and choose **Download

@@ -80,7 +80,11 @@ it.each(cases)(
     } as unknown as DashboardApi;
     const { el: panel, host } = await mountWidget<Panel>(
       "dashboard-venue-details-panel",
-      { api, addressProvider: state === "search" || state === "foreign" ? provider : undefined },
+      {
+        section: "business",
+        api,
+        addressProvider: state === "search" || state === "foreign" ? provider : undefined,
+      },
       theme,
     );
     await expect

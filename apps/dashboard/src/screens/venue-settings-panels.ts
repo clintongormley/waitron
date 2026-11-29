@@ -1,0 +1,66 @@
+import { html, type TemplateResult } from "lit";
+import type { DashboardApi } from "../api/client.js";
+import type { StringKey } from "../i18n/strings.js";
+import type { VenueSettingsTab } from "./venue-settings-screen.js";
+import "./venue-details-panel.js";
+import "./venue-defaults-panel.js";
+import "./venue-languages-panel.js";
+import "./venue-privacy-panel.js";
+
+interface CoreSettingsPanel {
+  key: string;
+  tab: VenueSettingsTab;
+  requiresPermission: string;
+  render(
+    api: DashboardApi,
+    canConfigure: boolean,
+    lateRefusalFor: (key: StringKey) => () => void,
+    canTranslate: boolean,
+  ): TemplateResult;
+}
+
+export const CORE_SETTINGS_PANELS: readonly CoreSettingsPanel[] = [
+  ...(["business", "venue"] as const).map((section): CoreSettingsPanel => ({
+    key: section,
+    tab: section,
+    requiresPermission: "venue.view",
+    render: (api, canConfigure, lateRefusalFor) =>
+      html`<dashboard-venue-details-panel
+        .section=${section}
+        .api=${api}
+        .lateRefusalFor=${lateRefusalFor}
+        .readOnly=${!canConfigure}
+      ></dashboard-venue-details-panel>`,
+  })),
+  {
+    key: "defaults",
+    tab: "venue",
+    requiresPermission: "venue.view",
+    render: (api, canConfigure) =>
+      html`<dashboard-venue-defaults-panel
+        .api=${api}
+        .readOnly=${!canConfigure}
+      ></dashboard-venue-defaults-panel>`,
+  },
+  {
+    key: "privacy",
+    tab: "venue",
+    requiresPermission: "venue.view",
+    render: (api, canConfigure) =>
+      html`<dashboard-venue-privacy-panel
+        .api=${api}
+        .readOnly=${!canConfigure}
+      ></dashboard-venue-privacy-panel>`,
+  },
+  {
+    key: "languages",
+    tab: "languages",
+    requiresPermission: "venue.view",
+    render: (api, canConfigure, _lateRefusalFor, canTranslate) =>
+      html`<dashboard-venue-languages-panel
+        .api=${api}
+        .readOnly=${!canConfigure}
+        .canTranslate=${canTranslate}
+      ></dashboard-venue-languages-panel>`,
+  },
+];

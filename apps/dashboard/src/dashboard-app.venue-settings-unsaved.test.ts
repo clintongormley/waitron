@@ -1,4 +1,3 @@
-import { html } from "lit";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import {
@@ -9,7 +8,7 @@ import {
   type WtTabs,
 } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "./icons.js";
-import { createRequest, LiveData, type DashboardContribution } from "@waitron/dashboard-kit";
+import { createRequest, LiveData } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "./api/client.js";
 import type { VenueDefaults } from "./api/venue-api.js";
 import { venueDetailsFixture } from "./testing/venue-details-fixture.js";
@@ -30,36 +29,6 @@ import {
   venueServiceModel,
 } from "./testing/department-receipt-app-fixture.js";
 
-// A test module's panel holds the Kitchen tab, so these cases switch tabs whichever modules add
-// panels there.
-vi.mock("@waitron/dashboard-modules", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@waitron/dashboard-modules")>();
-  const kitchenTest = {
-    module: "kitchen-test",
-    screen: {
-      id: "kitchen-test-home",
-      navLabelKey: "nav.kitchen-test",
-      group: "reports",
-      order: 0,
-      requiresPermission: "test.use",
-    },
-    strings: {
-      en: { "nav.kitchen-test": "kitchen-test" },
-      es: { "nav.kitchen-test": "kitchen-test" },
-    },
-    create: () => ({ render: () => html`<p>kitchen-test</p>` }),
-    settingsPanels: [
-      {
-        id: "kitchen-test",
-        tab: "kitchen",
-        requiresPermission: "venue.view",
-        create: () => ({ render: () => html`<p data-test="kitchen-test">kitchen-test</p>` }),
-      },
-    ],
-  } satisfies DashboardContribution;
-  return { ...real, DASHBOARD_MODULES: [...real.DASHBOARD_MODULES, kitchenTest] };
-});
-
 afterEach(() => {
   cleanupWidgets();
   setLocale("en-GB");
@@ -72,7 +41,7 @@ async function venueServiceReads(path: string) {
   return Response.json(answers[path] ?? []);
 }
 async function mount(
-  path = "/venue-settings/view/kitchen",
+  path = "/venue-settings/view/languages",
   locale = "en-GB",
   theme: "light" | "dark" = "light",
   apiOverrides: Partial<DashboardApi> = {},
@@ -128,7 +97,7 @@ async function mount(
           sessionDefault: locale,
           venueName: "Venue",
           permissions,
-          modules: ["venue-service", "kitchen-test"],
+          modules: ["venue-service"],
         }),
         forgetLocales: () => {},
         getLocales: async () => ({
@@ -192,22 +161,12 @@ async function mount(
       .toBeTruthy();
     return { app, host, logouts: () => logouts, locales };
   }
-  const ready = permissions.includes("venue.view")
-    ? { panel: "dashboard-venue-details-panel", marker: "[data-test=edit]" }
-    : undefined;
-  if (ready === undefined) {
-    await expect
-      .poll(() => app.shadowRoot!.querySelector("dashboard-venue-settings-screen"))
-      .toBeTruthy();
-    await app.shadowRoot!.querySelector("dashboard-venue-settings-screen")!.updateComplete;
-    return { app, host, logouts: () => logouts, locales };
-  }
   await expect
     .poll(() =>
       app
         .shadowRoot!.querySelector("dashboard-venue-settings-screen")
-        ?.shadowRoot?.querySelector(ready.panel)
-        ?.shadowRoot?.querySelector(ready.marker),
+        ?.shadowRoot?.querySelector('[slot="venue"] dashboard-venue-details-panel')
+        ?.shadowRoot?.querySelector("[data-test=edit]"),
     )
     .toBeTruthy();
   return { app, host, logouts: () => logouts, locales };
@@ -226,19 +185,19 @@ function savedStreet(panel: HTMLElementTagNameMap["dashboard-venue-details-panel
 }
 
 it("the actual Venue details tab keeps a Venue details draft through Keep and restores it only after Discard", async () => {
-  const { app } = await mount("/venue-settings/view/venue-details");
+  const { app } = await mount("/venue-settings/view/venue");
   const { panel, input } = await draftVenueDetails(app);
-  await select(app, "kitchen");
+  await select(app, "languages");
   await expect.poll(() => app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(true);
-  expect(selected(app)).toBe("venue-details");
+  expect(selected(app)).toBe("venue");
   expect(input.checkVisibility()).toBe(true);
-  expect(location.pathname).toBe("/venue-settings/view/venue-details");
+  expect(location.pathname).toBe("/venue-settings/view/venue");
   await choose(app, "keep");
   expect(input.value).toBe("Different street");
-  await select(app, "kitchen");
+  await select(app, "languages");
   await choose(app, "discard");
-  await expect.poll(() => selected(app)).toBe("kitchen");
-  expect(location.pathname).toBe("/venue-settings/view/kitchen");
+  await expect.poll(() => selected(app)).toBe("languages");
+  expect(location.pathname).toBe("/venue-settings/view/languages");
   await panel.updateComplete;
   expect(inViewMode(panel)).toBe(true);
   expect(savedStreet(panel)).toBe("Calle Mayor 1");
@@ -246,19 +205,19 @@ it("the actual Venue details tab keeps a Venue details draft through Keep and re
 });
 
 it("real history Back waits for a Venue details draft decision and Forward restores its accepted baseline", async () => {
-  const { app } = await mount("/venue-settings/view/kitchen");
-  await select(app, "venue-details");
+  const { app } = await mount("/venue-settings/view/languages");
+  await select(app, "venue");
   const { panel, input } = await draftVenueDetails(app);
   history.back();
   await choose(app, "keep");
-  expect(selected(app)).toBe("venue-details");
+  expect(selected(app)).toBe("venue");
   expect(input.value).toBe("Different street");
-  expect(location.pathname).toBe("/venue-settings/view/venue-details");
+  expect(location.pathname).toBe("/venue-settings/view/venue");
   history.back();
   await choose(app, "discard");
-  await expect.poll(() => selected(app)).toBe("kitchen");
+  await expect.poll(() => selected(app)).toBe("languages");
   history.forward();
-  await expect.poll(() => selected(app)).toBe("venue-details");
+  await expect.poll(() => selected(app)).toBe("venue");
   await panel.updateComplete;
   expect(inViewMode(panel)).toBe(true);
   expect(savedStreet(panel)).toBe("Calle Mayor 1");
@@ -266,11 +225,11 @@ it("real history Back waits for a Venue details draft decision and Forward resto
 });
 
 it("a Venue details draft protects sidebar, voluntary logout and language replacement before their actions", async () => {
-  const { app, logouts, locales } = await mount("/venue-settings/view/venue-details");
+  const { app, logouts, locales } = await mount("/venue-settings/view/venue");
   const { input } = await draftVenueDetails(app);
   app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
   await choose(app, "keep");
-  expect(location.pathname).toBe("/venue-settings/view/venue-details");
+  expect(location.pathname).toBe("/venue-settings/view/venue");
   expect(input.value).toBe("Different street");
   app.shadowRoot!.querySelector<HTMLElement>("[data-test=logout]")!.click();
   await choose(app, "keep");
@@ -292,9 +251,9 @@ it("a Venue details draft protects sidebar, voluntary logout and language replac
 });
 
 it("forced expiry clears a Venue details draft and makes its unanswered Discard inert", async () => {
-  const { app, logouts } = await mount("/venue-settings/view/venue-details");
+  const { app, logouts } = await mount("/venue-settings/view/venue");
   const { panel, input } = await draftVenueDetails(app);
-  await select(app, "kitchen");
+  await select(app, "languages");
   const warning = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
   await expect.poll(() => warning.open).toBe(true);
   await warning.updateComplete;
@@ -314,6 +273,11 @@ it("forced expiry clears a Venue details draft and makes its unanswered Discard 
 
 function settings(app: DashboardApp) {
   return app.shadowRoot!.querySelector("dashboard-venue-settings-screen")!;
+}
+function detailsPanel(app: DashboardApp, section: "venue" | "business" = "venue") {
+  return settings(app).shadowRoot!.querySelector<
+    HTMLElementTagNameMap["dashboard-venue-details-panel"]
+  >(`[slot="${section}"] dashboard-venue-details-panel`)!;
 }
 function tabs(app: DashboardApp) {
   return settings(app).shadowRoot!.querySelector<WtTabs>("wt-tabs")!;
@@ -339,35 +303,35 @@ async function choose(app: DashboardApp, decision: "keep" | "discard") {
 }
 
 it("ignores a repeated tab target and another leave target while deciding and changes only to the accepted target", async () => {
-  const { app } = await mount("/venue-settings/view/venue-details");
+  const { app } = await mount("/venue-settings/view/venue");
   await draftVenueDetails(app);
-  await select(app, "kitchen");
+  await select(app, "languages");
   await expect.poll(() => app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(true);
-  tabs(app).shadowRoot!.querySelector<HTMLButtonElement>("[data-key=kitchen]")!.click();
+  tabs(app).shadowRoot!.querySelector<HTMLButtonElement>("[data-key=languages]")!.click();
   app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
   await tabs(app).updateComplete;
-  expect(selected(app)).toBe("venue-details");
+  expect(selected(app)).toBe("venue");
   await choose(app, "discard");
-  await expect.poll(() => selected(app)).toBe("kitchen");
-  expect(location.pathname).toBe("/venue-settings/view/kitchen");
+  await expect.poll(() => selected(app)).toBe("languages");
+  expect(location.pathname).toBe("/venue-settings/view/languages");
 });
 
 it("a reverted Venue details draft lets the real container tab switch without warning", async () => {
-  const { app } = await mount("/venue-settings/view/venue-details");
+  const { app } = await mount("/venue-settings/view/venue");
   const { input } = await draftVenueDetails(app);
   await userEvent.fill(
     page.elementLocator(input.shadowRoot!.querySelector("input")!),
     "Calle Mayor 1",
   );
-  await select(app, "kitchen");
-  await expect.poll(() => selected(app)).toBe("kitchen");
+  await select(app, "languages");
+  await expect.poll(() => selected(app)).toBe("languages");
   expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
-  expect(location.pathname).toBe("/venue-settings/view/kitchen");
+  expect(location.pathname).toBe("/venue-settings/view/languages");
 });
 
 it("a real Venue details draft stays visible through its container tab warning", async () => {
-  const { app } = await mount("/venue-settings/view/venue-details");
-  const panel = settings(app).shadowRoot!.querySelector("dashboard-venue-details-panel")!;
+  const { app } = await mount("/venue-settings/view/venue");
+  const panel = detailsPanel(app);
   await expect.poll(() => panel.shadowRoot?.querySelector("[data-test=edit]")).toBeTruthy();
   panel.shadowRoot!.querySelector<HTMLElement>("[data-test=edit]")!.click();
   await panel.updateComplete;
@@ -377,16 +341,16 @@ it("a real Venue details draft stays visible through its container tab warning",
     page.elementLocator(street.shadowRoot!.querySelector("input")!),
     "Different street",
   );
-  await select(app, "kitchen");
+  await select(app, "languages");
   await expect.poll(() => app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(true);
-  expect(selected(app)).toBe("venue-details");
+  expect(selected(app)).toBe("venue");
   expect(street.checkVisibility()).toBe(true);
   await choose(app, "keep");
   expect(street.value).toBe("Different street");
-  expect(selected(app)).toBe("venue-details");
-  await select(app, "kitchen");
+  expect(selected(app)).toBe("venue");
+  await select(app, "languages");
   await choose(app, "discard");
-  await expect.poll(() => selected(app)).toBe("kitchen");
+  await expect.poll(() => selected(app)).toBe("languages");
   await panel.updateComplete;
   expect(street.isConnected).toBe(false);
   expect(panel.shadowRoot!.querySelector("wt-input")).toBeNull();
@@ -397,7 +361,7 @@ it("a real Venue details draft stays visible through its container tab warning",
 });
 
 async function editVenueDetails(app: DashboardApp) {
-  const panel = settings(app).shadowRoot!.querySelector("dashboard-venue-details-panel")!;
+  const panel = detailsPanel(app);
   await expect.poll(() => panel.shadowRoot?.querySelector("[data-test=edit]")).toBeTruthy();
   panel.shadowRoot!.querySelector<HTMLElement>("[data-test=edit]")!.click();
   await panel.updateComplete;
@@ -413,35 +377,35 @@ function inViewMode(panel: HTMLElementTagNameMap["dashboard-venue-details-panel"
 }
 
 it("a Venue details edit with nothing changed ends when its tab is left", async () => {
-  const { app } = await mount("/venue-settings/view/venue-details");
+  const { app } = await mount("/venue-settings/view/venue");
   const { panel } = await editVenueDetails(app);
-  await select(app, "kitchen");
-  await expect.poll(() => selected(app)).toBe("kitchen");
+  await select(app, "languages");
+  await expect.poll(() => selected(app)).toBe("languages");
   expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
-  await select(app, "venue-details");
-  await expect.poll(() => selected(app)).toBe("venue-details");
+  await select(app, "venue");
+  await expect.poll(() => selected(app)).toBe("venue");
   expect(inViewMode(panel)).toBe(true);
 });
 
 it("a changed Venue details edit survives Keep and ends in view mode after Discard", async () => {
-  const { app } = await mount("/venue-settings/view/venue-details");
+  const { app } = await mount("/venue-settings/view/venue");
   const { panel, street } = await editVenueDetails(app);
   await userEvent.fill(
     page.elementLocator(street.shadowRoot!.querySelector("input")!),
     "Different street",
   );
-  await select(app, "kitchen");
+  await select(app, "languages");
   await choose(app, "keep");
-  expect(selected(app)).toBe("venue-details");
+  expect(selected(app)).toBe("venue");
   expect(inViewMode(panel)).toBe(false);
   expect(panel.shadowRoot!.querySelector<WtInput>("[name=addressLine1]")!.value).toBe(
     "Different street",
   );
-  await select(app, "kitchen");
+  await select(app, "languages");
   await choose(app, "discard");
-  await expect.poll(() => selected(app)).toBe("kitchen");
-  await select(app, "venue-details");
-  await expect.poll(() => selected(app)).toBe("venue-details");
+  await expect.poll(() => selected(app)).toBe("languages");
+  await select(app, "venue");
+  await expect.poll(() => selected(app)).toBe("venue");
   await panel.updateComplete;
   expect(inViewMode(panel)).toBe(true);
   expect(
@@ -450,17 +414,17 @@ it("a changed Venue details edit survives Keep and ends in view mode after Disca
 });
 
 it("keyboard tab navigation holds the edited panel until Discard", async () => {
-  const { app } = await mount("/venue-settings/view/venue-details");
+  const { app } = await mount("/venue-settings/view/venue");
   const { input } = await draftVenueDetails(app);
-  tabs(app).shadowRoot!.querySelector<HTMLButtonElement>("[data-key=venue-details]")!.focus();
+  tabs(app).shadowRoot!.querySelector<HTMLButtonElement>("[data-key=venue]")!.focus();
   await userEvent.keyboard("{End}");
   expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(true);
-  expect(selected(app)).toBe("venue-details");
+  expect(selected(app)).toBe("venue");
   expect(input.checkVisibility()).toBe(true);
   await choose(app, "discard");
-  await expect.poll(() => selected(app)).toBe("kitchen");
+  await expect.poll(() => selected(app)).toBe("languages");
 });
 
 for (const locale of ["en-GB", "es-ES"]) {
@@ -469,9 +433,9 @@ for (const locale of ["en-GB", "es-ES"]) {
       it(`renders the real Venue details tab warning in ${locale}/${theme}/${width}`, async () => {
         await page.viewport(width, 900);
         expect(window.innerWidth).toBe(width);
-        const { app, host } = await mount("/venue-settings/view/venue-details", locale, theme);
+        const { app, host } = await mount("/venue-settings/view/venue", locale, theme);
         expect(host.dataset.theme).toBe(theme);
-        const panel = settings(app).shadowRoot!.querySelector("dashboard-venue-details-panel")!;
+        const panel = detailsPanel(app);
         await expect.poll(() => panel.shadowRoot?.querySelector("[data-test=edit]")).toBeTruthy();
         panel.shadowRoot!.querySelector<HTMLElement>("[data-test=edit]")!.click();
         await panel.updateComplete;
@@ -481,10 +445,10 @@ for (const locale of ["en-GB", "es-ES"]) {
           page.elementLocator(street.shadowRoot!.querySelector("input")!),
           "Different street",
         );
-        await select(app, "kitchen");
+        await select(app, "languages");
         const warning = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
         await expect.poll(() => warning.open).toBe(true);
-        expect(selected(app)).toBe("venue-details");
+        expect(selected(app)).toBe("venue");
         await warning.updateComplete;
         await commands.parkPointer();
         await expectNoA11yViolations(warning);
@@ -497,9 +461,9 @@ for (const locale of ["en-GB", "es-ES"]) {
         await page.screenshot({
           path: `node_modules/.cache/w69-venue-look/${locale}-${theme}-${width}-kept.png`,
         });
-        await select(app, "kitchen");
+        await select(app, "languages");
         await choose(app, "discard");
-        await expect.poll(() => selected(app)).toBe("kitchen");
+        await expect.poll(() => selected(app)).toBe("languages");
       });
     }
   }
@@ -595,8 +559,8 @@ it("the Receipts tab's Escape protects the appearance before closing", async () 
 });
 
 it("an obsolete receipt department query cannot bypass a venue draft leave decision", async () => {
-  const { app } = await mount("/venue-settings/view/venue-details?departmentId=bar");
-  const details = settings(app).shadowRoot!.querySelector("dashboard-venue-details-panel")!;
+  const { app } = await mount("/venue-settings/view/venue?departmentId=bar");
+  const details = detailsPanel(app);
   await expect.poll(() => details.shadowRoot?.querySelector("[data-test=edit]")).toBeTruthy();
   await userEvent.click(
     page.elementLocator(details.shadowRoot!.querySelector("[data-test=edit]")!),
@@ -609,16 +573,16 @@ it("an obsolete receipt department query cannot bypass a venue draft leave decis
     page.elementLocator(address.shadowRoot!.querySelector("input")!),
     "Draft street",
   );
-  await select(app, "kitchen");
+  await select(app, "languages");
   await choose(app, "keep");
-  expect(selected(app)).toBe("venue-details");
+  expect(selected(app)).toBe("venue");
   expect(address.value).toBe("Draft street");
-  await select(app, "kitchen");
+  await select(app, "languages");
   await choose(app, "discard");
-  await expect.poll(() => selected(app)).toBe("kitchen");
+  await expect.poll(() => selected(app)).toBe("languages");
   expect(address.isConnected).toBe(false);
-  await select(app, "venue-details");
-  await expect.poll(() => selected(app)).toBe("venue-details");
+  await select(app, "venue");
+  await expect.poll(() => selected(app)).toBe("venue");
   await userEvent.click(
     page.elementLocator(details.shadowRoot!.querySelector("[data-test=edit]")!),
   );
@@ -627,7 +591,7 @@ it("an obsolete receipt department query cannot bypass a venue draft leave decis
     .toBe(saved);
 });
 
-it("a legal-name change on Venue details re-reads the banner's name", async () => {
+it("a legal-name change on Business re-reads the banner's name", async () => {
   let legalName = "Issuer SL";
   const getMe = vi.fn(async () => ({
     personId: "p1",
@@ -639,9 +603,9 @@ it("a legal-name change on Venue details re-reads the banner's name", async () =
     sessionDefault: "en-GB",
     venueName: legalName,
     permissions: ["venue.view", "venue.configure"],
-    modules: ["venue-service", "kitchen-test"],
+    modules: ["venue-service"],
   }));
-  const { app } = await mount("/venue-settings/view/venue-details", "en-GB", "light", {
+  const { app } = await mount("/venue-settings/view/business", "en-GB", "light", {
     getMe,
     renameTaxpayer: async (input: { legalName: string }) => {
       legalName = input.legalName;
@@ -651,7 +615,7 @@ it("a legal-name change on Venue details re-reads the banner's name", async () =
   } as Partial<DashboardApi>);
   const banner = () => app.shadowRoot!.querySelector("[data-test=venue-name]")!.textContent!.trim();
   await expect.poll(banner).toBe("Issuer SL");
-  const panel = settings(app).shadowRoot!.querySelector("dashboard-venue-details-panel")!;
+  const panel = detailsPanel(app, "business");
   await expect
     .poll(() => panel.shadowRoot?.querySelector("[data-test=change-legal-name]"))
     .toBeTruthy();
@@ -666,7 +630,7 @@ it("a legal-name change on Venue details re-reads the banner's name", async () =
   dialog.querySelector<HTMLElement>("wt-button[data-test=save-legal-name]")!.click();
   await expect.poll(banner).toBe("New SL");
   expect(getMe.mock.calls.length).toBe(calls + 1);
-  expect(location.pathname).toBe("/venue-settings/view/venue-details");
+  expect(location.pathname).toBe("/venue-settings/view/business");
 });
 
 it("a legal-name change refused because the name changed elsewhere re-reads the banner's name", async () => {
@@ -681,9 +645,9 @@ it("a legal-name change refused because the name changed elsewhere re-reads the 
     sessionDefault: "en-GB",
     venueName,
     permissions: ["venue.view", "venue.configure"],
-    modules: ["venue-service", "kitchen-test"],
+    modules: ["venue-service"],
   }));
-  const { app } = await mount("/venue-settings/view/venue-details", "en-GB", "light", {
+  const { app } = await mount("/venue-settings/view/business", "en-GB", "light", {
     getMe,
     renameTaxpayer: async () => {
       venueName = "Elsewhere SL";
@@ -698,9 +662,9 @@ it("a legal-name change refused because the name changed elsewhere re-reads the 
 });
 
 async function openLegalName(app: DashboardApp, typed?: string) {
-  await select(app, "venue-details");
-  await expect.poll(() => selected(app)).toBe("venue-details");
-  const panel = settings(app).shadowRoot!.querySelector("dashboard-venue-details-panel")!;
+  await select(app, "business");
+  await expect.poll(() => selected(app)).toBe("business");
+  const panel = detailsPanel(app, "business");
   await expect
     .poll(() => panel.shadowRoot?.querySelector("[data-test=change-legal-name]"))
     .toBeTruthy();
@@ -728,18 +692,18 @@ async function tabStillClickable(app: DashboardApp, key: string) {
   }
 }
 
-it("leaving Venue details by Back and Discard closes a changed legal-name dialog", async () => {
+it("leaving Business by Back and Discard closes a changed legal-name dialog", async () => {
   const { app } = await mount();
   const { host, dialog, native } = await openLegalName(app, "Proposed SL");
   history.back();
   await choose(app, "discard");
-  await expect.poll(() => selected(app)).toBe("kitchen");
+  await expect.poll(() => selected(app)).toBe("languages");
   await host.updateComplete;
   expect(dialog.open).toBe(false);
   expect(native.matches(":modal")).toBe(false);
-  expect(await tabStillClickable(app, "kitchen")).toBe(true);
-  await select(app, "kitchen");
-  await expect.poll(() => selected(app)).toBe("kitchen");
+  expect(await tabStillClickable(app, "languages")).toBe(true);
+  await select(app, "languages");
+  await expect.poll(() => selected(app)).toBe("languages");
   expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
 });
 
@@ -755,7 +719,7 @@ it("a rename answered after Back and Discard closed its dialog still updates the
     sessionDefault: "en-GB",
     venueName: legalName,
     permissions: ["venue.view", "venue.configure"],
-    modules: ["venue-service", "kitchen-test"],
+    modules: ["venue-service"],
   }));
   let answer!: () => void;
   const { app } = await mount(undefined, "en-GB", "light", {
@@ -776,7 +740,7 @@ it("a rename answered after Back and Discard closed its dialog still updates the
   await expect.poll(() => answer).toBeTypeOf("function");
   history.back();
   await choose(app, "discard");
-  await expect.poll(() => selected(app)).toBe("kitchen");
+  await expect.poll(() => selected(app)).toBe("languages");
   await host.updateComplete;
   expect(dialog.open).toBe(false);
   expect(native.matches(":modal")).toBe(false);
@@ -786,7 +750,7 @@ it("a rename answered after Back and Discard closed its dialog still updates the
   await host.updateComplete;
   expect(dialog.open).toBe(false);
   expect(native.matches(":modal")).toBe(false);
-  expect(await tabStillClickable(app, "kitchen")).toBe(true);
+  expect(await tabStillClickable(app, "languages")).toBe(true);
 });
 
 it.each([
@@ -817,7 +781,7 @@ it.each([
     await expect.poll(() => refuse).toBeTypeOf("function");
     history.back();
     await choose(app, "discard");
-    await expect.poll(() => selected(app)).toBe("kitchen");
+    await expect.poll(() => selected(app)).toBe("languages");
     refuse();
     const notice = () =>
       app.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
@@ -840,7 +804,7 @@ it.each([
     expect(dialog.open).toBe(false);
     expect(native.matches(":modal")).toBe(false);
     expect(dialog.querySelector<WtFormActions>("wt-form-actions")!.error).toBe("");
-    expect(await tabStillClickable(app, "kitchen")).toBe(true);
+    expect(await tabStillClickable(app, "languages")).toBe(true);
     notice()!.shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
     await expect.poll(notice).toBeNull();
   },
@@ -898,7 +862,7 @@ it("signing out clears a late-save notice before the next sign-in", async () => 
   await expect.poll(() => refuse).toBeTypeOf("function");
   history.back();
   await choose(app, "discard");
-  await expect.poll(() => selected(app)).toBe("kitchen");
+  await expect.poll(() => selected(app)).toBe("languages");
   refuse();
   await expect.poll(() => app.shadowRoot!.querySelector('[data-test="save-refusal"]')).toBeTruthy();
   window.dispatchEvent(
@@ -912,29 +876,29 @@ it("signing out clears a late-save notice before the next sign-in", async () => 
   expect(app.shadowRoot!.querySelector('[data-test="save-refusal"]')).toBeNull();
 });
 
-it("leaving Venue details by Back and Keep leaves the legal-name dialog open with its draft", async () => {
+it("leaving Business by Back and Keep leaves the legal-name dialog open with its draft", async () => {
   const { app } = await mount();
   const { host, dialog, input, native } = await openLegalName(app, "Proposed SL");
   history.back();
   await choose(app, "keep");
   await host.updateComplete;
-  expect(selected(app)).toBe("venue-details");
+  expect(selected(app)).toBe("business");
   expect(dialog.open).toBe(true);
   expect(native.matches(":modal")).toBe(true);
   expect(native.checkVisibility()).toBe(true);
   expect(input.value).toBe("Proposed SL");
 });
 
-it("leaving Venue details by Back closes an unchanged legal-name dialog", async () => {
+it("leaving Business by Back closes an unchanged legal-name dialog", async () => {
   const { app } = await mount();
   const { host, dialog, native } = await openLegalName(app);
   history.back();
-  await expect.poll(() => selected(app)).toBe("kitchen");
+  await expect.poll(() => selected(app)).toBe("languages");
   expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
   await host.updateComplete;
   expect(dialog.open).toBe(false);
   expect(native.matches(":modal")).toBe(false);
-  expect(await tabStillClickable(app, "kitchen")).toBe(true);
+  expect(await tabStillClickable(app, "languages")).toBe(true);
 });
 
 it("the newest banner read wins when two reads finish in the opposite order", async () => {
@@ -948,14 +912,14 @@ it("the newest banner read wins when two reads finish in the opposite order", as
     sessionDefault: "en-GB",
     venueName,
     permissions: ["venue.view", "venue.configure"],
-    modules: ["venue-service", "kitchen-test"],
+    modules: ["venue-service"],
   });
   const pending: ((value: ReturnType<typeof response>) => void)[] = [];
   const getMe = vi
     .fn()
     .mockResolvedValueOnce(response("Initial SL"))
     .mockImplementation(() => new Promise((resolve) => pending.push(resolve)));
-  const { app } = await mount("/venue-settings/view/venue-details", "en-GB", "light", {
+  const { app } = await mount("/venue-settings/view/venue", "en-GB", "light", {
     getMe,
   });
   const banner = () => app.shadowRoot!.querySelector("[data-test=venue-name]")!.textContent!.trim();
@@ -988,10 +952,10 @@ it("a failed banner read keeps the name the banner shows", async () => {
       sessionDefault: "en-GB",
       venueName: "Initial SL",
       permissions: ["venue.view", "venue.configure"],
-      modules: ["venue-service", "kitchen-test"],
+      modules: ["venue-service"],
     })
     .mockRejectedValue(new Error("network"));
-  const { app } = await mount("/venue-settings/view/venue-details", "en-GB", "light", {
+  const { app } = await mount("/venue-settings/view/venue", "en-GB", "light", {
     getMe,
   });
   const banner = () => app.shadowRoot!.querySelector("[data-test=venue-name]")!.textContent!.trim();
@@ -1063,7 +1027,7 @@ function storedDefaults() {
 
 it("Venue details hosts the Defaults card, whose Save stays quiet until the draft changes", async () => {
   const { getVenueDefaults, put } = storedDefaults();
-  const { app } = await mount("/venue-settings/view/venue-details", "en-GB", "light", {
+  const { app } = await mount("/venue-settings/view/venue", "en-GB", "light", {
     getVenueDefaults,
     getVenuePrivacy: async () => ({ privacyNoticeUrl: null, privacyEmail: null }),
     putVenueDefaults: put,
@@ -1085,9 +1049,7 @@ it("Venue details hosts the Defaults card, whose Save stays quiet until the draf
 it.each([["venue.view"], ["venue.configure"], ["booking.manage"]])(
   "the hosted Defaults card gate matches the server for %j",
   async (permission) => {
-    const { app } = await mount("/venue-settings/view/venue-details", "en-GB", "light", {}, [
-      permission,
-    ]);
+    const { app } = await mount("/venue-settings/view/venue", "en-GB", "light", {}, [permission]);
     expect(defaultsPanel(app) !== null).toBe(permission === "venue.view");
   },
 );
@@ -1095,14 +1057,14 @@ it.each([["venue.view"], ["venue.configure"], ["booking.manage"]])(
 it("saving the Defaults card preserves a separate venue-details draft", async () => {
   const { getVenueDefaults, put } = storedDefaults();
   const detailsWrite = vi.fn<DashboardApi["patchVenueDetails"]>();
-  const { app } = await mount("/venue-settings/view/venue-details", "en-GB", "light", {
+  const { app } = await mount("/venue-settings/view/venue", "en-GB", "light", {
     getVenueDefaults,
     getVenuePrivacy: async () => ({ privacyNoticeUrl: null, privacyEmail: null }),
     putVenueDefaults: put,
     patchVenueDetails: detailsWrite,
   });
   const panel = await readyDefaults(app);
-  const details = settings(app).shadowRoot!.querySelector("dashboard-venue-details-panel")!;
+  const details = detailsPanel(app);
   await expect.poll(() => details.shadowRoot?.querySelector("[data-test=edit]")).toBeTruthy();
   details.shadowRoot!.querySelector<HTMLElement>("[data-test=edit]")!.click();
   await expect.poll(() => details.shadowRoot!.querySelector("[name=venueName]")).toBeTruthy();
@@ -1121,7 +1083,7 @@ it("saving the Defaults card preserves a separate venue-details draft", async ()
   expect(detailsWrite).not.toHaveBeenCalled();
   app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
   await choose(app, "keep");
-  expect(location.pathname).toBe("/venue-settings/view/venue-details");
+  expect(location.pathname).toBe("/venue-settings/view/venue");
   expect(name.value).toBe("Draft venue");
   app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
   await choose(app, "discard");
@@ -1129,7 +1091,7 @@ it("saving the Defaults card preserves a separate venue-details draft", async ()
 });
 
 it("the hosted Defaults card protects sidebar navigation through Keep and Discard", async () => {
-  const { app } = await mount("/venue-settings/view/venue-details", "en-GB", "light", {
+  const { app } = await mount("/venue-settings/view/venue", "en-GB", "light", {
     getVenueDefaults: async () => defaultsModel,
     getVenuePrivacy: async () => ({ privacyNoticeUrl: null, privacyEmail: null }),
   });
@@ -1140,7 +1102,7 @@ it("the hosted Defaults card protects sidebar navigation through Keep and Discar
   await choose(app, "keep");
   expect(panel.checkVisibility()).toBe(true);
   expect(vatField(panel).value).toBe("4.00");
-  expect(location.pathname).toBe("/venue-settings/view/venue-details");
+  expect(location.pathname).toBe("/venue-settings/view/venue");
   app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
   await choose(app, "discard");
   await expect.poll(() => location.pathname).toBe("/overview");
@@ -1152,7 +1114,7 @@ it("the hosted Defaults card protects sidebar navigation through Keep and Discar
 
 it("leaving Venue settings with a changed Privacy draft asks, and Discard leaves without a write", async () => {
   const put = vi.fn<DashboardApi["putVenuePrivacy"]>();
-  const { app } = await mount("/venue-settings/view/venue-details", "en-GB", "light", {
+  const { app } = await mount("/venue-settings/view/venue", "en-GB", "light", {
     getVenueDefaults: async () => defaultsModel,
     getVenuePrivacy: async () => ({ privacyNoticeUrl: null, privacyEmail: "privacy@example.com" }),
     putVenuePrivacy: put,
@@ -1181,7 +1143,7 @@ it.each(["main language", "fixed receipt correction"] as const)(
   "keeps a Languages draft for %s through Keep and discards it without a write",
   async (change) => {
     const put = vi.fn<DashboardApi["putVenueLanguages"]>();
-    const { app } = await mount("/venue-settings/view/venue-details", "en-GB", "light", {
+    const { app } = await mount("/venue-settings/view/languages", "en-GB", "light", {
       putVenueLanguages: put,
       ...(change === "fixed receipt correction" && {
         getVenueLanguages: async () => ({
@@ -1200,8 +1162,7 @@ it.each(["main language", "fixed receipt correction"] as const)(
         }),
       }),
     });
-    const details = settings(app).shadowRoot!.querySelector("dashboard-venue-details-panel")!;
-    const panel = details.querySelector("dashboard-venue-languages-panel")!;
+    const panel = settings(app).shadowRoot!.querySelector("dashboard-venue-languages-panel")!;
     const editLanguage = () => panel.shadowRoot!.querySelector<HTMLElement>("[data-test=edit]");
     await expect.poll(editLanguage).toBeTruthy();
     const initialMain = panel.shadowRoot!.querySelector("[data-test=main-language]")!.textContent;
@@ -1239,11 +1200,11 @@ it.each(["main language", "fixed receipt correction"] as const)(
 );
 
 it.each([false, true])(
-  "places and spaces the six Venue details cards with edit and menu access %s",
+  "places and spaces the Venue cards and keeps Languages on its own tab with edit and menu access %s",
   async (allowed) => {
     const gapsRead = vi.fn(async () => [{ language: "en", count: 3 }]);
     const { app } = await mount(
-      "/venue-settings/view/venue-details",
+      "/venue-settings/view/venue",
       "en-GB",
       "light",
       {
@@ -1257,12 +1218,11 @@ it.each([false, true])(
       .poll(() => defaultsPanel(app)?.shadowRoot?.querySelector(".settings-card"))
       .toBeTruthy();
     const panel = defaultsPanel(app)!;
-    const details = settings(app).shadowRoot!.querySelector("dashboard-venue-details-panel")!;
-    const slot = details.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="languages"]')!;
-    expect(slot.previousElementSibling?.querySelector("#venue-card")).toBeTruthy();
-    expect(slot.nextElementSibling?.localName).toBe("dashboard-business-day-start-editor");
-    const languages = slot.assignedElements()[0]!;
-    expect(languages.localName).toBe("dashboard-venue-languages-panel");
+    const details = detailsPanel(app);
+    const languagesTab = settings(app).shadowRoot!.querySelector('[slot="languages"]')!;
+    const languages = languagesTab.querySelector("dashboard-venue-languages-panel")!;
+    expect([...languagesTab.children]).toEqual([languages]);
+    expect(languages.checkVisibility()).toBe(false);
     await expect
       .poll(() => languages.shadowRoot?.querySelector("[data-test=main-language]"))
       .toBeTruthy();
@@ -1275,15 +1235,12 @@ it.each([false, true])(
     await expect.poll(() => privacy.shadowRoot?.querySelector(".settings-card")).toBeTruthy();
     const cards = [
       ...details.shadowRoot!.querySelectorAll(".settings-card"),
-      languages.shadowRoot!.querySelector(".settings-card")!,
       day.shadowRoot!.querySelector(".settings-card")!,
       panel.shadowRoot!.querySelector(".settings-card")!,
       privacy.shadowRoot!.querySelector(".settings-card")!,
     ];
     expect(cards.map((card) => card.querySelector("header h2")?.textContent?.trim())).toEqual([
-      t("venue_settings.card.business"),
       t("venue_settings.card.venue"),
-      t("venue_languages.title"),
       t("venue_settings.card.business_day"),
       t("venue_settings.card.defaults"),
       t("venue_settings.card.privacy"),
@@ -1291,7 +1248,7 @@ it.each([false, true])(
     const bounds = cards.map((card) => card.getBoundingClientRect());
     const gaps = bounds.slice(1).map((card, i) => Math.round(card.top - bounds[i]!.bottom));
     expect(gaps[0]).toBeGreaterThan(0);
-    expect(gaps).toEqual([gaps[0], gaps[0], gaps[0], gaps[0], gaps[0]]);
+    expect(gaps).toEqual([gaps[0], gaps[0], gaps[0]]);
   },
 );
 
@@ -1302,13 +1259,13 @@ for (const locale of ["en-GB", "es-ES"]) {
         registerIcons(DASHBOARD_ICONS);
         await page.viewport(width, 900);
         expect(window.innerWidth).toBe(width);
-        const { app } = await mount("/venue-settings/view/venue-details", locale, theme, {
+        const { app } = await mount("/venue-settings/view/venue", locale, theme, {
           getVenueDefaults: async () => defaultsModel,
           getVenuePrivacy: async () => ({ privacyNoticeUrl: null, privacyEmail: null }),
         });
         const panel = await readyDefaults(app);
         const screen = settings(app);
-        const details = screen.shadowRoot!.querySelector("dashboard-venue-details-panel")!;
+        const details = detailsPanel(app);
         expect(panel.getBoundingClientRect().top).toBeGreaterThan(
           details.getBoundingClientRect().bottom,
         );
@@ -1344,9 +1301,9 @@ it("a registered-address change refused after Back and Discard closed its dialog
           reject(Object.assign(new Error("changed"), { code: "venue.detail_changed" }));
       }),
   } as Partial<DashboardApi>);
-  await select(app, "venue-details");
-  await expect.poll(() => selected(app)).toBe("venue-details");
-  const panel = settings(app).shadowRoot!.querySelector("dashboard-venue-details-panel")!;
+  await select(app, "business");
+  await expect.poll(() => selected(app)).toBe("business");
+  const panel = detailsPanel(app, "business");
   await expect
     .poll(() => panel.shadowRoot?.querySelector("[data-test=change-taxpayer-domicile]"))
     .toBeTruthy();
@@ -1364,7 +1321,7 @@ it("a registered-address change refused after Back and Discard closed its dialog
   await expect.poll(() => refuse).toBeTypeOf("function");
   history.back();
   await choose(app, "discard");
-  await expect.poll(() => selected(app)).toBe("kitchen");
+  await expect.poll(() => selected(app)).toBe("languages");
   refuse();
   await expect
     .poll(() =>
@@ -1376,4 +1333,37 @@ it("a registered-address change refused after Back and Discard closed its dialog
     .toBe(
       "The registered-address change was not confirmed. Check the registered address in Venue settings before trying again.",
     );
+});
+
+it("uses the newly saved Venue address in Business while the live stream is down", async () => {
+  let model = venueDetailsFixture();
+  const changeTaxpayerDomicile = vi.fn<DashboardApi["changeTaxpayerDomicile"]>(
+    async ({ taxpayerDomicile }) => ({ model: { ...model, taxpayerDomicile } }),
+  );
+  const { app } = await mount("/venue-settings/view/venue", "en-GB", "light", {
+    getVenueDetails: async () => model,
+    patchVenueDetails: async ({ changes }) => {
+      model = venueDetailsFixture(changes);
+      return { changed: true, model };
+    },
+    changeTaxpayerDomicile,
+  });
+  const { panel } = await draftVenueDetails(app);
+  panel.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
+  await expect.poll(() => inViewMode(panel)).toBe(true);
+  expect(savedStreet(panel)).toBe("Different street");
+  await select(app, "business");
+  const business = detailsPanel(app, "business");
+  business.shadowRoot!.querySelector<HTMLElement>("[data-test=change-taxpayer-domicile]")!.click();
+  const host = business.shadowRoot!.querySelector("dashboard-registered-address-dialog")!;
+  await host.updateComplete;
+  const dialog = host.shadowRoot!.querySelector("wt-dialog")!;
+  const same = dialog.querySelector("wt-switch")!;
+  await same.updateComplete;
+  await userEvent.click(page.elementLocator(same.shadowRoot!.querySelector("[role=switch]")!));
+  await host.updateComplete;
+  dialog.querySelector<HTMLElement>("[data-test=save-taxpayer-domicile]")!.click();
+  await expect
+    .poll(() => changeTaxpayerDomicile.mock.calls[0]?.[0].taxpayerDomicile)
+    .toBe("Different street, 28001 Madrid, Madrid");
 });

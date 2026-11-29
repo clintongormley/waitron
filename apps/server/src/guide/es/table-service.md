@@ -223,7 +223,7 @@ dirección a mano. Cuando las sugerencias están activadas, Waitron Cloud envía
 texto que busca y la sugerencia que elijas, si eliges alguna.
 
 Cada factura completa muestra el domicilio fiscal de tu negocio. Si es incorrecto o está
-incompleto, corrígelo en **Ajustes del local → Datos del local**: elige **Cambiar domicilio
+incompleto, corrígelo en **Ajustes del local → Negocio**: elige **Cambiar domicilio
 fiscal** en la tarjeta **Negocio**. Si usas **Igual que la dirección del local**, corrige antes la dirección del
 local. Las facturas que se emitan después
 muestran el nuevo domicilio; las ya emitidas conservan el que tenían al emitirse.
@@ -1335,7 +1335,7 @@ como pago aplazado** en el perfil del dispositivo, en **Perfiles de dispositivo*
 
 El ticket y la factura piden al cliente que pague por transferencia bancaria, con el número de
 factura como referencia, e imprimen tu cuenta bancaria. Sin cuenta bancaria en **Ajustes del local →
-Datos del local** ([cómo indicarla](table-service.md#full-invoice)), dicen solo **Pago aplazado**.
+Negocio** ([cómo indicarla](table-service.md#full-invoice)), dicen solo **Pago aplazado**.
 
 En **Ventas y recaudación** del panel, selecciona las jornadas que quieras y elige **Descargar
 para tu gestor (XLSX)**. La hoja de pagos aplazados recoge las cuentas cerradas en esas jornadas.

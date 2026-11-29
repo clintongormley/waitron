@@ -41,7 +41,7 @@ If setup stopped after creating the invoice series, use **Reconnect**, then **St
 
 ## Retry a check in Venue settings {#dashboard-check}
 
-Installing a replacement certificate asks for the [shared sign-in confirmation](staff.md#account-access).
+Open **Venue settings → Business** to replace the certificate. Installing a replacement asks for the [shared sign-in confirmation](staff.md#account-access).
 
 If replacing a certificate fails with an HTTP error or an unexpected check failure, the current
 certificate stays installed. Check the internet connection, or choose another file in the
@@ -55,7 +55,7 @@ certificate.
 ## Find out what a check observed {#diagnosis}
 
 When repeating Save does not explain the failure, open **Diagnose connection** from the certificate
-card in **Venue settings**, or from a refused replacement. Opening the panel sends no query.
+card in **Venue settings → Business**, or from a refused replacement. Opening the panel sends no query.
 It keeps **Observed**, **Cause** and **Available choices** separate: an HTTP status or a closed
 connection alone does not establish why the request failed.
 

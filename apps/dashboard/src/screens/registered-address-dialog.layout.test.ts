@@ -33,7 +33,10 @@ async function opened(viewport: number): Promise<{ host: HTMLElement; dialog: Wt
     patchVenueDetails: vi.fn(),
     changeTaxpayerDomicile: vi.fn(),
   } as unknown as DashboardApi;
-  const { el: panel } = await mountWidget<Panel>("dashboard-venue-details-panel", { api });
+  const { el: panel } = await mountWidget<Panel>("dashboard-venue-details-panel", {
+    api,
+    section: "business",
+  });
   await expect
     .poll(() => panel.shadowRoot!.querySelector("[data-test=change-taxpayer-domicile]"))
     .toBeTruthy();

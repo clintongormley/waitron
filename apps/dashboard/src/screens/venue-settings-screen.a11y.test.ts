@@ -7,19 +7,20 @@ import type { VenueSettingsScreen } from "./venue-settings-screen.js";
 afterEach(cleanupWidgets);
 
 describe.each(["light", "dark"] as const)("venue settings a11y (%s theme)", (theme) => {
-  it("renders accessibly with two tabs", async () => {
+  it("renders accessibly with three tabs", async () => {
     const { el, host } = await mountWidget<VenueSettingsScreen>(
       "dashboard-venue-settings-screen",
       {
         panels: [
           {
             key: "r",
-            tab: "venue-details",
+            tab: "business",
             render: () =>
               html`<h2>Receipt text</h2>
                 <p>Body</p>`,
           },
-          { key: "k", tab: "kitchen", render: () => html`<h2>Late flags</h2>` },
+          { key: "k", tab: "venue", render: () => html`<h2>Late flags</h2>` },
+          { key: "l", tab: "languages", render: () => html`<h2>Languages</h2>` },
         ],
       },
       theme,

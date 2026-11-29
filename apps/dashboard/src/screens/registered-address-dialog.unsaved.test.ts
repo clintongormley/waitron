@@ -22,6 +22,7 @@ class RegisteredAddressLeaveApp extends LitElement {
   addressProvider?: AddressLookupProvider;
   override render() {
     return html`<dashboard-venue-details-panel
+        .section=${"business"}
         .api=${this.api}
         .addressProvider=${this.addressProvider}
       ></dashboard-venue-details-panel>

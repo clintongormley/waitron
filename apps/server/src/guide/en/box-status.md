@@ -140,7 +140,7 @@ the next send, except that a full batch of 1,000 records may go at once. If the 
 reach the tax agency, they wait again.
 
 While the box has no certificate for the tax agency, nothing is sent, so **Retry now** cannot be
-pressed and the row says why. Install the certificate in **Venue settings**. The box tries again
+pressed and the row says why. Install the certificate in **Venue settings → Business**. The box tries again
 within five minutes, and after that the button can be pressed while records are still not sent.
 
 Records stopped after the tax agency refused several records in a row for the same reason are not

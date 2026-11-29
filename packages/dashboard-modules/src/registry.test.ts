@@ -41,7 +41,7 @@ describe("DASHBOARD_MODULES honesty", () => {
         panel.readPermission,
         panel.order,
       ]),
-    ).toEqual([["venue-details", "system.manage", "fiscal.view", 1]]);
+    ).toEqual([["business", "system.manage", "fiscal.view", 1]]);
   });
 
   it("registers the adjustment report in the reports group for anyone who may view reports", () => {

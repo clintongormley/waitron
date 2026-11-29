@@ -112,14 +112,11 @@ import "./screens/set-menus-screen.js";
 import "./screens/units-screen.js";
 import "./screens/courses-screen.js";
 import "./screens/department-receipt-editor.js";
-import "./screens/venue-details-panel.js";
-import "./screens/venue-defaults-panel.js";
-import "./screens/venue-languages-panel.js";
-import "./screens/venue-privacy-panel.js";
 import "./screens/appearance-screen.js";
 import "./screens/content-languages-screen.js";
 import { VENUE_SETTINGS_TABS, TAB_LABELS } from "./screens/venue-settings-screen.js";
 import type { VenueSettingsPanel, VenueSettingsTab } from "./screens/venue-settings-screen.js";
+import { CORE_SETTINGS_PANELS } from "./screens/venue-settings-panels.js";
 import "./screens/approvals-screen.js";
 import "./screens/planned-actual-screen.js";
 import "./screens/purchases-screen.js";
@@ -345,7 +342,7 @@ const NAV_GROUPS: NavGroup[] = [
     headerKey: "nav.group.operations",
     icon: "section-operations",
     items: [
-      { screen: "venue-settings", labelKey: "nav.venue_settings", order: 10 },
+      { screen: "venue-settings", labelKey: "nav.venue_settings", order: 100 },
       {
         screen: "appearance",
         labelKey: "nav.appearance",
@@ -433,62 +430,6 @@ const UNLISTED_SCREENS: ScreenRule[] = [
   { screen: "my-schedule" },
   { screen: "demo-printer", requiresPermission: "hardware.manage" },
   { screen: "floor-plan", requiresPermission: "venue.configure" },
-];
-
-type CoreSettingsPanel = AccessRule & {
-  key: string;
-  tab: VenueSettingsTab;
-  render(
-    api: DashboardApi,
-    canConfigure: boolean,
-    lateRefusalFor: (key: StringKey) => () => void,
-    canTranslate: boolean,
-  ): TemplateResult;
-};
-
-const CORE_SETTINGS_PANELS: readonly CoreSettingsPanel[] = [
-  {
-    key: "venue-details",
-    tab: "venue-details",
-    requiresPermission: "venue.view",
-    render: (api, canConfigure, lateRefusalFor, canTranslate) =>
-      html`<dashboard-venue-details-panel
-        .api=${api}
-        .lateRefusalFor=${lateRefusalFor}
-        .readOnly=${!canConfigure}
-        @venue-settings-hidden=${(event: Event) => {
-          (event.currentTarget as HTMLElement)
-            .querySelector("dashboard-venue-languages-panel")
-            ?.dispatchEvent(new Event("venue-settings-hidden"));
-        }}
-        ><dashboard-venue-languages-panel
-          slot="languages"
-          .api=${api}
-          .readOnly=${!canConfigure}
-          .canTranslate=${canTranslate}
-        ></dashboard-venue-languages-panel
-      ></dashboard-venue-details-panel>`,
-  },
-  {
-    key: "defaults",
-    tab: "venue-details",
-    requiresPermission: "venue.view",
-    render: (api, canConfigure) =>
-      html`<dashboard-venue-defaults-panel
-        .api=${api}
-        .readOnly=${!canConfigure}
-      ></dashboard-venue-defaults-panel>`,
-  },
-  {
-    key: "privacy",
-    tab: "venue-details",
-    requiresPermission: "venue.view",
-    render: (api, canConfigure) =>
-      html`<dashboard-venue-privacy-panel
-        .api=${api}
-        .readOnly=${!canConfigure}
-      ></dashboard-venue-privacy-panel>`,
-  },
 ];
 
 /**

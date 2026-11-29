@@ -383,8 +383,8 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
     es: "El reloj del local marca esa hora dos veces, porque se atrasa al cambiar la hora. Elige cuál.",
   },
   "time_zone.unreadable": {
-    en: "The venue's time zone or day cutover cannot be read. Check them in Venue details.",
-    es: "No se puede leer la zona horaria o el corte del día del local. Revísalos en Datos del local.",
+    en: "The venue's time zone or day cutover cannot be read. Check them in Venue settings → Venue.",
+    es: "No se puede leer la zona horaria o el corte del día del local. Revísalos en Ajustes del local → Local.",
   },
   "sale_classification.invalid": {
     en: "Today's categories could not be read: a product's category setup is inconsistent. The report at time of sale still works.",
