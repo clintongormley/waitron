@@ -255,7 +255,7 @@ describe("a table bill's choice, PUT /api/working-orders/:id/invoice-choice", ()
     ]);
   });
 
-  it("Simplified invoice instead, on a bill saved as a full invoice", async () => {
+  it("Receipt instead, on a bill saved as a full invoice", async () => {
     const { el, api, form } = await openBillInvoice({
       ...options(),
       ...savedBill({ medium: "receipt" }),

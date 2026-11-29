@@ -4453,7 +4453,7 @@ describe("till-app", () => {
     expect(button().disabled).toBe(false);
   });
 
-  it("opens the counter's full-invoice dialog on the latest ask's options when an earlier read answers last", async () => {
+  it("opens the counter's full invoice screen on the latest ask's options when an earlier read answers last", async () => {
     const officePrinter = { id: "pp-office", name: "Office HP" };
     const answers: ((value: unknown) => void)[] = [];
     const getInvoiceDeliveryOptions = vi.fn().mockImplementation(
@@ -4481,7 +4481,7 @@ describe("till-app", () => {
     expect(dialog.deliveryOptions).toEqual({ invoicePrinter: officePrinter });
   });
 
-  it("does not open the counter's full-invoice dialog when the operator signed out while its options were read", async () => {
+  it("does not open the counter's full invoice screen when the operator signed out while its options were read", async () => {
     let answer!: (value: unknown) => void;
     const getInvoiceDeliveryOptions = vi.fn().mockImplementation(
       () =>

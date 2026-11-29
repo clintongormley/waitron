@@ -560,7 +560,7 @@ it("says both were lost when Hold can save neither the full invoice nor the rece
     t("invoice.held_unsaved_with_receipt_language"),
   );
 });
-it("offers no way back to a simplified invoice in the Counter's own invoice window", async () => {
+it("offers no way back to a simplified invoice on the Counter's own full invoice screen", async () => {
   const el = await placeCounter({
     setOrderInvoiceChoice: vi.fn().mockResolvedValue({ revision: 5 }),
   });
@@ -572,7 +572,7 @@ it("offers no way back to a simplified invoice in the Counter's own invoice wind
   expect(form).not.toBeNull();
   expect(form.shadowRoot!.querySelector("[data-invoice-simplified]")).toBeNull();
 });
-it("opens a full-invoice bill's invoice window with its saved recipient filled in", async () => {
+it("opens a full-invoice bill's full invoice screen with its saved recipient filled in", async () => {
   const api = stubApi({
     getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }),
     getPartyBills: vi.fn().mockResolvedValue([
@@ -649,7 +649,7 @@ async function type(form: InvoiceScreen, name: string, value: string) {
   await userEvent.fill(page.elementLocator(input.shadowRoot!.querySelector("input")!), value);
   await form.updateComplete;
 }
-it("reopens a bill's invoice window with the address fields as they were typed on this till", async () => {
+it("reopens a bill's full invoice screen with the address fields as they were typed on this till", async () => {
   const getPartyBills = vi.fn().mockResolvedValue([billOf()]);
   const setOrderInvoiceChoice = vi.fn().mockImplementation(async () => {
     getPartyBills.mockResolvedValue([

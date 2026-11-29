@@ -731,7 +731,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     );
   });
 
-  it("keeps the bill recipient dialog retryable after a save refusal", async () => {
+  it("keeps the bill's full invoice screen retryable after a save refusal", async () => {
     const setOrderInvoiceChoice = vi
       .fn()
       .mockRejectedValueOnce(new Error("network unavailable"))

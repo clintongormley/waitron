@@ -961,7 +961,7 @@ heading sits over the bill's name, Use full invoice is the foot's one button and
 its `link` slot. Its body is `--wt-form-max-width` wide, never wider than the panel less its
 margins, as the party name panel's fields are. Its fields come from the block `till-invoice-details-fields`
 (`apps/till/src/widgets/invoice-details-fields.ts`), which saves nothing itself: it checks the
-fields and hands them to the screen, which sends them on, so another screen can reuse it. Under Send the invoice, Print it and
+fields and hands them to the screen, which sends them on. It is a block of its own so another screen can reuse it. Under Send the invoice, Print it and
 Email it are a `wt-segmented-control` with `variant="dark"`, shown only when email is offered.
 
 Set `rising` to make the panel a sheet risen from the bottom of the screen: rounded top corners
