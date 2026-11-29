@@ -20,7 +20,7 @@ invitaciones dentro de los límites; supervisores, encargados y administradores 
 
 En **Cancelaciones y descuentos**, dentro de **Configuración del local**, elige **Siempre** en
 **Cuándo necesita aprobación** para que el personal que no puede aprobar descuentos necesite el
-PIN de una persona autorizada cada vez que use ese motivo. Los motivos nuevos empiezan en **Siempre**.
+PIN de una persona autorizada cada vez que use ese motivo. Los nuevos motivos de descuento empiezan en **Siempre**.
 Para permitir descuentos hasta un límite sin aprobación, elige **Solo al superar estos límites**.
 **Queja**, **Invitación** y **Descuento** siempre necesitan aprobación. **Comida de personal**
 permite hasta un 50 % por artículo antes de pedir aprobación.

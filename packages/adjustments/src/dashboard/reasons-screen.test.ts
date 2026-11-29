@@ -593,7 +593,7 @@ describe("setting the order", () => {
    * before the press: a sliding row is drawn away from where it rests, and a row's middle is
    * crossed only while that row is at most twice the dragged row's height. A row's outer edge stays
    * put while the rows between it and the dragged row trade places. */
-  function pointerDrag(el: AdjustmentReasonsScreen, id: string) {
+  function pointerDrag(el: AdjustmentReasonsScreen, id: string, pointerId = 9) {
     const rest = new Map(
       [...el.shadowRoot!.querySelectorAll<HTMLElement>("tbody tr[data-reason]")].map((row) => [
         row.dataset.reason!,
@@ -602,16 +602,16 @@ describe("setting the order", () => {
     );
     const to = async (clientY: number) => {
       document.dispatchEvent(
-        new PointerEvent("pointermove", { bubbles: true, pointerId: 9, clientY }),
+        new PointerEvent("pointermove", { bubbles: true, pointerId, clientY }),
       );
       await el.updateComplete;
     };
-    grip(el, id).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 9 }));
+    grip(el, id).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId }));
     return {
       down: (target: string) => to(rest.get(target)!.bottom - 1),
       up: (target: string) => to(rest.get(target)!.top + 1),
       release: async () => {
-        document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 9 }));
+        document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId }));
         await el.updateComplete;
       },
     };
@@ -664,18 +664,22 @@ describe("setting the order", () => {
     );
   });
 
-  it("saves a pointer drag once, on drop", async () => {
-    const api = orderedApi();
+  it("saves a pointer drag once on drop, leaving the other list alone", async () => {
+    const other = { ...entryError, id: "x", name: "Other", position: 4 };
+    const api = orderedApi({ listReasons: vi.fn().mockResolvedValue([...mixed, other]) });
     const el = await mount(api);
     const drag = pointerDrag(el, "c");
+    const second = pointerDrag(el, "e", 10);
+    await second.down("x");
+    await second.release();
     await drag.down("d");
     await drag.down("o");
-    expect(rowKeys(el)).toEqual(["e", "d", "o", "c"]);
+    expect(rowKeys(el)).toEqual(["e", "x", "d", "o", "c"]);
     expect(api.reorderReasons).not.toHaveBeenCalled();
     await drag.release();
     await settle(el);
-    expect(api.reorderReasons.mock.calls).toEqual([[["d", "e", "o", "c"]]]);
-    expect(rowKeys(el)).toEqual(["e", "d", "o", "c"]);
+    expect(api.reorderReasons.mock.calls).toEqual([[["d", "e", "o", "c", "x"]]]);
+    expect(rowKeys(el)).toEqual(["e", "x", "d", "o", "c"]);
   });
 
   it("saves one move at a time", async () => {
@@ -803,25 +807,28 @@ describe("setting the order", () => {
     }
   });
 
-  it("holds a live list while a grip is pressed and not yet moved, then shows it on release", async () => {
-    const liveData = new LiveData();
-    const api = orderedApi({ liveData });
-    const el = await mount(api);
-    try {
-      const drag = pointerDrag(el, "c");
-      const reads = api.listReasons.mock.calls.length;
-      api.listReasons.mockResolvedValue([retired, employee, entryError, complaint]);
-      liveData.invalidate([{ type: "adjustment_reasons" }]);
-      await vi.waitFor(() => expect(api.listReasons.mock.calls.length).toBeGreaterThan(reads));
-      await settle(el);
-      expect(rowKeys(el)).toEqual(["e", "c", "d", "o"]);
-      await drag.release();
-      await vi.waitFor(() => expect(rowKeys(el)).toEqual(["e", "o", "d", "c"]));
-      expect(api.reorderReasons).not.toHaveBeenCalled();
-    } finally {
-      liveData.clear();
-    }
-  });
+  it.each(["c", "e"])(
+    "holds a live list while grip %s is pressed, then shows it on release",
+    async (id) => {
+      const liveData = new LiveData();
+      const api = orderedApi({ liveData });
+      const el = await mount(api);
+      try {
+        const drag = pointerDrag(el, id);
+        const reads = api.listReasons.mock.calls.length;
+        api.listReasons.mockResolvedValue([retired, employee, entryError, complaint]);
+        liveData.invalidate([{ type: "adjustment_reasons" }]);
+        await vi.waitFor(() => expect(api.listReasons.mock.calls.length).toBeGreaterThan(reads));
+        await settle(el);
+        expect(rowKeys(el)).toEqual(["e", "c", "d", "o"]);
+        await drag.release();
+        await vi.waitFor(() => expect(rowKeys(el)).toEqual(["e", "o", "d", "c"]));
+        expect(api.reorderReasons).not.toHaveBeenCalled();
+      } finally {
+        liveData.clear();
+      }
+    },
+  );
 
   it("forgets a move answered after the screen has gone", async () => {
     let refuse!: (error: unknown) => void;

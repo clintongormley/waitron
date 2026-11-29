@@ -316,21 +316,28 @@ for (const add of [false, true]) {
     expect(unload()).toBe(false);
   });
 }
-it("protects a changed approval choice and clears it when the choice is restored", async () => {
-  const { screen } = await mount();
-  await open(screen);
-  const choose = (value: string) =>
-    screen
-      .shadowRoot!.querySelector<HTMLInputElement>(`input[name="approval"][value="${value}"]`)!
-      .click();
-  choose("always");
-  await settle(screen);
-  expect(unload()).toBe(true);
-  choose("limits");
-  await settle(screen);
-  expect(value(screen, "maxAmount")).toBe("30.00");
-  expect(unload()).toBe(false);
-});
+it.each(["30.00", "0.00"])(
+  "protects changed approval and ignores hidden limits (%s)",
+  async (maxAmount) => {
+    const api = fakeApi();
+    api.listReasons.mockResolvedValue([{ ...reason, maxAmount }]);
+    const { screen } = await mount(api);
+    await open(screen);
+    const always = maxAmount === "0.00";
+    const choose = (value: string) =>
+      screen
+        .shadowRoot!.querySelector<HTMLInputElement>(`input[name="approval"][value="${value}"]`)!
+        .click();
+    choose(always ? "limits" : "always");
+    await settle(screen);
+    expect(unload()).toBe(true);
+    if (always) await field(screen, "maxAmount", "30.00");
+    choose(always ? "always" : "limits");
+    await settle(screen);
+    if (!always) expect(value(screen, "maxAmount")).toBe("30.00");
+    expect(unload()).toBe(false);
+  },
+);
 
 it("a refused write retains the edited draft and Escape asks", async () => {
   const api = fakeApi();
