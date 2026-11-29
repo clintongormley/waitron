@@ -355,6 +355,49 @@ it("offers no email for an orderless full invoice, which Find a bill cannot emai
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
   expect(answer.json).toMatchObject({ actions: { email: null, retryOriginal: null } });
 });
+it("refuses to email, or email again, an orderless full invoice that is not a corrective, writing nothing", async () => {
+  const sale = await projectionInvoice({
+    counterpartyTaxId: "B00000000",
+    counterpartyLegalName: "Stored recipient",
+  });
+  for (const department of await inTx(venue, (tx) => tx.select().from(departments)))
+    await seedDepartmentReceipt(store.db, department.id, {
+      operationDescription: "Restaurante",
+      email: "dining@example.test",
+    });
+  const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+  const earlier = await inTx(venue, async (tx) => {
+    const delivery = await reserveInvoiceDelivery(tx, sale.id, {
+      medium: "email",
+      requestKey: randomUUID(),
+      personId: venue.operatorId,
+      recipient: "customer@example.test",
+    });
+    await startInvoiceEmail(tx, delivery.id);
+    await abandonInvoiceEmail(tx, delivery.id, new Date());
+    return delivery;
+  });
+  const rows = () =>
+    inTx(venue, (tx) =>
+      tx.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, sale.id)),
+    );
+  const before = await rows();
+  const path = `/api/transactions/${sale.id}/deliveries`;
+  const refused = { status: 409, json: { code: "invoice_delivery.email_unavailable" } };
+  expect(
+    await send(app, venue.cookie, "POST", path, {
+      medium: "email",
+      recipient: "ana@example.com",
+      requestKey: randomUUID(),
+    }),
+  ).toMatchObject(refused);
+  expect(
+    await send(app, venue.cookie, "POST", `${path}/${earlier.id}/retry`, {
+      requestKey: randomUUID(),
+    }),
+  ).toMatchObject(refused);
+  expect(await rows()).toEqual(before);
+});
 /**
  * A corrective full invoice whose department has an email contact, and an app whose mail-settings
  * read answers `mail.read()`.

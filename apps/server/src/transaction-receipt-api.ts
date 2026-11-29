@@ -51,6 +51,12 @@ import { readTransactionReceipt } from "./transaction-receipt.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
+/**
+ * Find a bill emails only a corrective: the till reads its delivery status for an orderless F1 but
+ * cannot email one. The status and both email writes ask this.
+ */
+const emailsFromFindABill = (sale: { correctsSaleId: string | null }) =>
+  sale.correctsSaleId !== null;
 function parsedId(value: string): string {
   if (!isUuid(value)) throw new AppError("sale.not_found", { saleId: value });
   return value.toLowerCase();
@@ -89,13 +95,15 @@ export function mountTransactionReceiptApi(
   }
 
   /** Email may also carry a simplified invoice, so its routes here check the document first. */
-  async function fullInvoiceSale(
+  async function emailableSale(
     tx: Transaction,
     session: Parameters<typeof checkZones>[1],
     id: string,
   ): Promise<string> {
-    if (!deliversAsFullInvoice(await orderlessSale(tx, session, id)))
+    const sale = await orderlessSale(tx, session, id);
+    if (!deliversAsFullInvoice(sale))
       throw new AppError("invoice_delivery.full_invoice_required", {});
+    if (!emailsFromFindABill(sale)) throw new AppError("invoice_delivery.email_unavailable", {});
     return id;
   }
 
@@ -133,8 +141,7 @@ export function mountTransactionReceiptApi(
   }
 
   /**
-   * The delivery status Find a bill shows. It offers email only for a corrective: the till reads
-   * this status for an orderless F1 but cannot email one. Recipient addresses are shown only when
+   * The delivery status Find a bill shows. Recipient addresses are shown only when
    * `canDeliverInvoice`, as `GET /api/sales/:id/deliveries` shows them.
    */
   async function deliveryStatus(
@@ -144,7 +151,7 @@ export function mountTransactionReceiptApi(
     canDeliverInvoice: boolean,
   ) {
     const state = await readState(tx, session, sale.id, {
-      withEmail: sale.correctsSaleId !== null,
+      withEmail: emailsFromFindABill(sale),
       includeInvoiceRecipientEmail: canDeliverInvoice,
     });
     return state.status;
@@ -312,7 +319,7 @@ export function mountTransactionReceiptApi(
       if (body.medium === "email") {
         const recipient = requireRecipient(body.recipient);
         const attempt = await withTransaction(deps.db, async (tx) =>
-          requestEmailDelivery(tx, await fullInvoiceSale(tx, session, id), {
+          requestEmailDelivery(tx, await emailableSale(tx, session, id), {
             requestKey,
             personId: session.personId,
             recipient,
@@ -360,7 +367,7 @@ export function mountTransactionReceiptApi(
       const body = await readJsonBody<{ requestKey?: unknown }>(c);
       const requestKey = requireBodyUuid(body.requestKey, "requestKey");
       const attempt = await withTransaction(deps.db, async (tx) =>
-        retryEmailDelivery(tx, await fullInvoiceSale(tx, session, id), c.req.param("deliveryId"), {
+        retryEmailDelivery(tx, await emailableSale(tx, session, id), c.req.param("deliveryId"), {
           requestKey,
           personId: session.personId,
           transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
