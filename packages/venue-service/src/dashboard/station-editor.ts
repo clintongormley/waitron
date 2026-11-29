@@ -1,3 +1,4 @@
+import type { StationInput } from "./routing-client.js";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -84,6 +85,8 @@ export type StationEditorSave = {
   whenClosedSendsTo?: string | null;
 } & Partial<StationTiming>;
 
+export type StationEditorSubmission = StationEditorSave | { create: StationInput };
+
 const isTimingField = (value: unknown): value is TimingField =>
   (TIMING_FIELDS as readonly unknown[]).includes(value);
 type Field = "name" | "colour" | "printers" | "whenClosedSendsTo" | TimingField;
@@ -141,9 +144,9 @@ const equal = (a: Draft, b: Draft) =>
   sameSet(a.printerIds, b.printerIds) &&
   TIMING_FIELDS.every((field) => timingText(a[field]) === timingText(b[field]));
 
-export const isWholeMinutes = (value: number) => int4InRange(value, 1);
+const isWholeMinutes = (value: number) => int4InRange(value, 1);
 
-export const timingMessage = (field: TimingField) =>
+const timingMessage = (field: TimingField) =>
   field === "readyWarningAfterMinutes"
     ? t("prep.ready_warning_invalid")
     : t("prep.threshold_invalid");
@@ -180,7 +183,7 @@ function timingErrors(
 }
 
 /** The printers a station may print on: active ones, plus any it already has. */
-export function stationPrinterOptions(
+function stationPrinterOptions(
   printers: readonly StationEditorPrinter[],
   chosen: readonly string[],
 ) {
@@ -196,15 +199,12 @@ export function stationPrinterOptions(
 }
 
 /** The chosen printers still in the printer list. */
-export function listedPrinterIds(
-  ids: readonly string[],
-  printers: readonly { id: string }[],
-): string[] {
+function listedPrinterIds(ids: readonly string[], printers: readonly { id: string }[]): string[] {
   return ids.filter((id) => printers.some((printer) => printer.id === id));
 }
 
 /** Where a station-write refusal belongs: a field it names, or the line above the buttons. */
-export function stationRefusalField(refusal: Refusal | undefined): Field | undefined {
+function stationRefusalField(refusal: Refusal | undefined): Field | undefined {
   if (refusal === undefined) return undefined;
   if (refusal.code === "station.name_taken") return "name";
   if (refusal.code === "management.request_invalid" && refusal.params?.field === "colour")
@@ -305,6 +305,8 @@ export class StationEditor extends LitElement {
 
   @property({ type: Boolean }) open = false;
   @property({ type: Boolean }) busy = false;
+  @property({ type: Boolean }) adding = false;
+  @property({ type: Boolean }) inheritedPrinters = false;
   @property({ attribute: false }) station?: StationEditorStation;
   @property({ attribute: false }) printers: readonly StationEditorPrinter[] = [];
   /** The active stations, whose names the colour picker shows; the edited one is left out. */
@@ -336,7 +338,6 @@ export class StationEditor extends LitElement {
   private scope?: DraftScope<Draft>;
   private leave?: LeaveCoordinator;
   private identity?: object;
-  private openedId?: string;
   private baseline?: Draft;
   private submitted?: Draft;
   private generation = {};
@@ -367,12 +368,11 @@ export class StationEditor extends LitElement {
       this.generation = {};
       return;
     }
-    if (!this.identity || this.openedId !== station.id) {
+    if (!this.identity) {
       this.scope?.dispose();
       this.scope = undefined;
       this.leave = undefined;
       this.identity = {};
-      this.openedId = station.id;
       this.generation = {};
       this.draft = {
         name: station.name,
@@ -532,11 +532,33 @@ export class StationEditor extends LitElement {
       return;
     }
     const detail = this.sendable();
-    this.submitted = {
-      ...copy(this.draft),
-      printerIds: [...(detail.printerIds ?? this.baseline!.printerIds)],
+    this.submitted = copy(this.draft);
+    if (!this.adding)
+      this.submitted.printerIds = [...(detail.printerIds ?? this.baseline!.printerIds)];
+    const submission = this.adding ? { create: this.createInput(detail) } : detail;
+    this.dispatchEvent(
+      new CustomEvent("station-save", {
+        detail: submission,
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  private createInput(settings: StationEditorSave): StationInput {
+    const draft = this.draft;
+    const input: StationInput = {
+      ...settings,
+      name: draft.name.trim(),
+      colour: draft.colour,
+      warmAfterMinutes: Number(draft.warmAfterMinutes),
+      overdueAfterMinutes: Number(draft.overdueAfterMinutes),
+      forgottenAfterMinutes: Number(draft.forgottenAfterMinutes),
+      readyWarningAfterMinutes: Number(draft.readyWarningAfterMinutes),
     };
-    this.dispatchEvent(new CustomEvent("station-save", { detail, bubbles: true, composed: true }));
+    if (draft.printerIds.length > 0) input.printerIds = [...draft.printerIds];
+    else delete input.printerIds;
+    return input;
   }
 
   private readonly beforeClose = async (reason: LeaveReason): Promise<boolean> => {
@@ -565,6 +587,7 @@ export class StationEditor extends LitElement {
       name="printerIds"
       label=${t("prep.printers")}
       multiple
+      ?disabled=${this.adding && this.busy}
       .values=${this.draft.printerIds}
       .options=${stationPrinterOptions(this.printers, this.draft.printerIds)}
       .error=${error}
@@ -627,7 +650,7 @@ export class StationEditor extends LitElement {
         fixed-heading
         size="compact"
         data-test="station-editor"
-        heading=${t("prep.edit_station")}
+        heading=${t(this.adding ? "prep.new_station" : "prep.edit_station")}
         .dismissible=${!this.busy}
         .beforeClose=${this.beforeClose}
         @wt-close=${(event: Event) => {
@@ -655,6 +678,7 @@ export class StationEditor extends LitElement {
             name="colour"
             label=${t("prep.colour")}
             required
+            ?disabled=${this.adding && this.busy}
             .value=${this.draft.colour}
             .choices=${stationColourChoices(this.stations, this.station!.id)}
             .usedByLabel=${this.colourUsedByLabel}
@@ -666,6 +690,11 @@ export class StationEditor extends LitElement {
             }}
           ></wt-colour-chooser>
           ${this.printersField(current, refusedField === "printers" ? fieldMessage : "")}
+          ${
+            this.adding && this.inheritedPrinters
+              ? html`<p class="note">${t("prep.printers_every_station")}</p>`
+              : nothing
+          }
           ${
             this.canManagePrinters && !this.station.active
               ? html`<p class="note">${t("prep.printers_need_active")}</p>`

@@ -14,13 +14,9 @@ import {
   baseStyles,
   pageTitleStyles,
   leaveCoordinatorFor,
-  draftScopeFor,
-  focusFirstInvalid,
-  saveActionState,
   type DraftScope,
   type LeaveCoordinator,
   type LeaveReason,
-  submitOnEnter,
   UrlStateController,
 } from "@waitron/ui";
 import { keyed } from "lit/directives/keyed.js";
@@ -32,7 +28,6 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
-import "@waitron/ui/src/components/wt-switch.js";
 import {
   cellKey,
   selectRoutingCell,
@@ -51,7 +46,6 @@ import type {
   PrepStation,
   PrepStationsApi,
   PrepStationsView,
-  StationInput,
 } from "./routing-client.js";
 import "./routing-grid.js";
 import {
@@ -63,17 +57,10 @@ import {
 import type { RoutingCellChange, RoutingPending, RoutingRefusal } from "./routing-grid.js";
 import { t } from "./strings.js";
 import "./station-table.js";
-import "./station-editor.js";
-import "@waitron/ui/src/components/wt-colour-chooser.js";
-import { stationColourChoices } from "./station-colour-choices.js";
 import {
-  isWholeMinutes,
   refusalOf,
-  listedPrinterIds,
-  stationPrinterOptions,
-  stationRefusalField,
-  timingMessage,
-  type StationEditorSave,
+  type StationEditorStation,
+  type StationEditorSubmission,
   type StationRefusal,
 } from "./station-editor.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
@@ -81,7 +68,6 @@ import {
   DEFAULT_READY_WARNING_AFTER_MINUTES,
   DEFAULT_STATION_THRESHOLDS,
   firstUnusedStationColour,
-  isStationColour,
   type DeleteImpact,
 } from "@waitron/shared";
 import { stationDeleteCopy, stationDeleteError } from "./station-delete-copy.js";
@@ -95,8 +81,6 @@ type StationAction = {
   busy: boolean;
 };
 
-type Editor = { kind: "station" };
-type NewStation = StationInput & { printerIds: string[] };
 const PREP_TABS = ["stations", "routing"] as const;
 type PrepTab = (typeof PREP_TABS)[number];
 const sameAddress = (a: CellAddress, b: CellAddress) => cellKey(a) === cellKey(b);
@@ -162,10 +146,6 @@ export class PrepStationsScreen extends LitElement {
       .error {
         color: var(--wt-color-danger);
       }
-      .note {
-        margin: 0;
-        color: var(--wt-color-text-muted);
-      }
       .form {
         padding-block: var(--wt-space-3);
       }
@@ -179,28 +159,19 @@ export class PrepStationsScreen extends LitElement {
   ];
   @property({ attribute: false }) api!: PrepStationsApi;
   @state() private view?: PrepStationsView;
-  @state() private editor?: Editor;
-  @state() private draft: NewStation = {
-    name: "",
-    colour: "red",
-    ...DEFAULT_STATION_THRESHOLDS,
-    readyWarningAfterMinutes: DEFAULT_READY_WARNING_AFTER_MINUTES,
-    printerIds: [],
-  };
-  @state() private fieldError: Record<string, string> = {};
   @state() private error = "";
   /** Whether `error` is a read's failure, the only message a read's success may clear. */
   #readErrorShown = false;
   @state() private busy = false;
-  @state() private stationAttempted = false;
-  /** Add station's server refusal of one field, kept until that field changes, Save runs again or the dialog reopens. */
-  #stationRefusal?: { field: string; message: string };
-  /** Add station's refusal naming no field, kept until Save runs again or the dialog reopens. */
-  #stationUnplaced = "";
   @state() private stationAction?: StationAction;
   @state() private tab: PrepTab = "stations";
   /** The station the editor opened for; `token` tells one opening from the next. */
-  @state() private stationEdit?: { token: object; station: PrepStation };
+  @state() private stationEdit?: {
+    token: object;
+    station: StationEditorStation;
+    unlisted?: boolean;
+    inheritedPrinters?: boolean;
+  };
   @state() private stationEditBusy = false;
   @state() private stationEditRefusal?: StationRefusal;
   #routingTimer?: ReturnType<typeof setInterval>;
@@ -291,10 +262,6 @@ export class PrepStationsScreen extends LitElement {
   #writtenChoice?: RoutingPending;
   #cellRun = 0;
   #stationEditRun = 0;
-  #stationScope?: DraftScope<NewStation>;
-  #stationBaseline?: NewStation;
-  #startedWithPrinters = false;
-  #stationIdentity?: object;
   #stationActionIdentity?: object;
   readonly #impactQueries = new QueryController(
     this,
@@ -310,44 +277,6 @@ export class PrepStationsScreen extends LitElement {
     },
   );
   #leave?: LeaveCoordinator;
-
-  #syncStationDrafts(): void {
-    if (this.editor?.kind !== "station") {
-      this.#stationBaseline = undefined;
-      this.#stationScope?.dispose();
-      this.#stationScope = undefined;
-      this.#stationIdentity = undefined;
-    } else if (!this.#stationIdentity) {
-      const id = (this.#stationIdentity = {});
-      this.#stationBaseline ??= { ...this.draft };
-      this.#leave ??= leaveCoordinatorFor(this);
-      this.#stationScope = draftScopeFor(this, {
-        id,
-        current: () => this.draft,
-        snapshot: (value) => ({ ...value, printerIds: [...value.printerIds] }),
-        equal: (a, b) =>
-          (Object.keys(a) as (keyof NewStation)[]).every((key) =>
-            key === "printerIds"
-              ? a.printerIds.length === b.printerIds.length &&
-                a.printerIds.every((printerId) => b.printerIds.includes(printerId))
-              : Object.is(a[key], b[key]),
-          ),
-        restore: (value) => {
-          this.draft = { ...value, printerIds: [...value.printerIds] };
-        },
-      }).scope;
-      this.#stationScope.commit(this.#stationBaseline);
-    }
-  }
-
-  readonly #beforeAddClose = async (reason: LeaveReason): Promise<boolean> => {
-    if (this.busy) return false;
-    const identity = this.#stationIdentity;
-    const scope = this.#stationScope;
-    if (!scope || !this.#leave) return true;
-    const outcome = await this.#leave.request({ scopes: [scope.id], reason, proceed() {} });
-    return identity === this.#stationIdentity && outcome === "proceeded";
-  };
 
   /** Dirty from the moment a choice's preview opens until Confirm saves it or Cancel drops it. */
   #syncCellDraft(): void {
@@ -419,7 +348,6 @@ export class PrepStationsScreen extends LitElement {
       this.#dropChoice(this.pending.change.address);
       this.pending = undefined;
     }
-    this.#syncStationDrafts();
     this.#syncCellDraft();
     const changedState = changed as Map<PropertyKey, unknown>;
     if (
@@ -450,15 +378,9 @@ export class PrepStationsScreen extends LitElement {
   }
   override disconnectedCallback() {
     this.#cellRun++;
-    if (
-      this.#stationIdentity ||
-      this.pending !== undefined ||
-      this.cellChoice !== null ||
-      this.stationAction !== undefined
-    )
+    if (this.pending !== undefined || this.cellChoice !== null || this.stationAction !== undefined)
       this.busy = false;
     this.#closeStationAction();
-    this.#stationScope?.dispose();
     this.stationEditBusy = false;
     this.pending = undefined;
     this.cellChoice = null;
@@ -467,8 +389,6 @@ export class PrepStationsScreen extends LitElement {
     this.#writtenChoice = undefined;
     this.#cellRefreshing = undefined;
     this.#releaseCellScope();
-    this.#stationScope = undefined;
-    this.#stationIdentity = undefined;
     this.#leave = undefined;
     if (this.#routingTimer) clearInterval(this.#routingTimer);
     super.disconnectedCallback();
@@ -574,15 +494,17 @@ export class PrepStationsScreen extends LitElement {
         },
         (value) => {
           this.view = value;
-          if (
-            this.stationEdit &&
-            !value.stations.some(
-              (station) => station.active && station.id === this.stationEdit!.station.id,
-            )
-          ) {
-            this.stationEdit = undefined;
-            this.stationEditBusy = false;
-            this.#stationEditRun++;
+          const edit = this.stationEdit;
+          if (edit?.station.id) {
+            const listed = value.stations.some(
+              ({ active, id }) => active && id === edit.station.id,
+            );
+            if (listed && edit.unlisted) this.stationEdit = { ...edit, unlisted: false };
+            if (!listed && !edit.unlisted) {
+              this.stationEdit = undefined;
+              this.stationEditBusy = false;
+              this.#stationEditRun++;
+            }
           }
           this.#openLinkedStation();
           if (
@@ -591,30 +513,10 @@ export class PrepStationsScreen extends LitElement {
             this.#addressShown(this.cellRefusal.address)
           )
             this.cellRefusal = null;
-          this.#dropUnlistedPrinters(value.printers);
         },
       );
     } catch {
       this.#showReadError(t("prep.load_error"));
-    }
-  }
-  /** A printer deleted elsewhere leaves the open printer choices, and each says so in its message. */
-  #dropUnlistedPrinters(printers: PrepStationsView["printers"]): void {
-    if (this.editor) {
-      const baseline = this.#stationBaseline;
-      if (baseline) {
-        const base = listedPrinterIds(baseline.printerIds, printers);
-        if (base.length < baseline.printerIds.length) {
-          this.#stationBaseline = { ...baseline, printerIds: base };
-          this.#stationScope?.commit(this.#stationBaseline);
-        }
-      }
-      const printerIds = listedPrinterIds(this.draft.printerIds, printers);
-      if (printerIds.length < this.draft.printerIds.length) {
-        this.#change("printerIds", printerIds);
-        if (!Object.values(this.fieldError).some(Boolean))
-          this.#showError(t("prep.printer_deleted"));
-      }
     }
   }
   #stationName(id: string): string {
@@ -781,9 +683,12 @@ export class PrepStationsScreen extends LitElement {
     this.cellChoice = null;
   }
   #editStation(station: PrepStation) {
+    this.#openStationEditor({ ...station, printerIds: this.#printersOf(station.id) });
+  }
+  #openStationEditor(station: StationEditorStation, inheritedPrinters = false) {
     this.stationEditBusy = false;
     this.stationEditRefusal = undefined;
-    this.stationEdit = { token: {}, station };
+    this.stationEdit = { token: {}, station, inheritedPrinters };
   }
   #stationMenu(station: PrepStation) {
     return html`<wt-row-actions
@@ -834,27 +739,33 @@ export class PrepStationsScreen extends LitElement {
   async #saveStationEdit(
     token: object,
     sender: HTMLElementTagNameMap["prep-station-editor"],
-    detail: StationEditorSave,
+    detail: StationEditorSubmission,
   ) {
     const edit = this.stationEdit;
-    if (
-      !edit ||
-      !this.isConnected ||
-      edit.token !== token ||
-      this.stationEditBusy ||
-      !this.view?.stations.some((station) => station.id === edit.station.id)
-    )
-      return;
+    if (!edit || !this.isConnected || edit.token !== token || this.stationEditBusy) return;
     const run = ++this.#stationEditRun;
     const current = () =>
       this.isConnected && this.stationEdit?.token === token && this.#stationEditRun === run;
     this.stationEditBusy = true;
     this.stationEditRefusal = undefined;
     try {
-      await this.api.updateStation(edit.station.id, detail);
+      if ("create" in detail) {
+        const { id } = await this.api.createStation(detail.create);
+        if (!current()) return;
+        this.stationEdit = {
+          ...edit,
+          station: {
+            ...edit.station,
+            ...detail.create,
+            printerIds: detail.create.printerIds ?? [],
+            id,
+          },
+          unlisted: true,
+        };
+      } else await this.api.updateStation(edit.station.id, detail);
     } catch (error) {
       if (!current()) return;
-      if (codeOf(error) === "station.not_found") {
+      if (edit.station.id && codeOf(error) === "station.not_found") {
         this.#stationGone(edit.station.id);
         this.stationEditBusy = false;
         this.#showError(t("prep.station_not_found"));
@@ -879,8 +790,7 @@ export class PrepStationsScreen extends LitElement {
   #stationEditor() {
     const edit = this.stationEdit;
     if (!edit || !this.view) return nothing;
-    const station =
-      this.view.stations.find((candidate) => candidate.id === edit.station.id) ?? edit.station;
+    const station = this.view.stations.find((candidate) => candidate.id === edit.station.id);
     const { token } = edit;
     // The load reads the printers through a route that needs hardware.manage, so a loaded editable
     // screen's person holds it; a refusal of it still lands under Printers.
@@ -890,31 +800,14 @@ export class PrepStationsScreen extends LitElement {
       html`<prep-station-editor
         .open=${true}
         .busy=${this.stationEditBusy}
-        .station=${{
-          id: station.id,
-          name: station.name,
-          colour: station.colour,
-          active: station.active,
-          showsRestOfOrder: station.showsRestOfOrder,
-          printMovedSlips: station.printMovedSlips,
-          ticketGrouping: station.ticketGrouping,
-          printHeldWork: station.printHeldWork,
-          waitsForPass: station.waitsForPass,
-          bumpMode: station.bumpMode,
-          changesAfterSending: station.changesAfterSending,
-          printerIds: this.#printersOf(station.id),
-          isDefault: station.isDefault,
-          whenClosedSendsTo: station.whenClosedSendsTo,
-          warmAfterMinutes: station.warmAfterMinutes,
-          overdueAfterMinutes: station.overdueAfterMinutes,
-          forgottenAfterMinutes: station.forgottenAfterMinutes,
-          readyWarningAfterMinutes: station.readyWarningAfterMinutes,
-        }}
+        .station=${station ? { ...station, printerIds: this.#printersOf(station.id) } : edit.station}
+        .adding=${edit.station.id === ""}
+        .inheritedPrinters=${edit.inheritedPrinters ?? false}
         .printers=${this.view.printers}
         .stations=${this.#colourUsers()}
         .canManagePrinters=${canManagePrinters}
         .refusal=${this.stationEditRefusal}
-        @station-save=${(event: CustomEvent<StationEditorSave>) => {
+        @station-save=${(event: CustomEvent<StationEditorSubmission>) => {
           event.stopPropagation();
           void this.#saveStationEdit(
             token,
@@ -945,127 +838,29 @@ export class PrepStationsScreen extends LitElement {
       .filter((id) => lists.every((list) => list.includes(id)));
   }
   #openStation() {
-    this.#stationBaseline = undefined;
-    this.stationAttempted = false;
-    this.editor = { kind: "station" };
-    const used = this.#colourUsers().map(({ colour }) => colour);
-    this.draft = {
-      name: "",
-      colour: firstUnusedStationColour(used),
-      ...DEFAULT_STATION_THRESHOLDS,
-      readyWarningAfterMinutes: DEFAULT_READY_WARNING_AFTER_MINUTES,
-      printerIds: this.#printersOnEveryStation(),
-    };
-    this.#startedWithPrinters = this.draft.printerIds.length > 0;
-    this.#stationRefusal = undefined;
-    this.#stationUnplaced = "";
-    this.fieldError = {};
+    const printerIds = this.#printersOnEveryStation();
     this.#showError("");
-  }
-  #change(field: keyof StationInput | "printerIds", value: string | string[]) {
-    this.draft = {
-      ...this.draft,
-      [field]:
-        field === "name" || field === "colour" || field === "printerIds" ? value : Number(value),
-    };
-    this.#stationScope?.changed();
-    if (this.#stationRefusal?.field === field) this.#stationRefusal = undefined;
-    const refusal = this.#stationRefusal;
-    this.fieldError = {
-      ...(refusal ? { [refusal.field]: refusal.message } : {}),
-      ...(this.stationAttempted ? this.#stationErrors() : { ...this.fieldError, [field]: "" }),
-    };
-    this.#showError(
-      [
-        this.#stationUnplaced,
-        this.stationAttempted && Object.values(this.fieldError).some(Boolean)
-          ? t("prep.fix_fields")
-          : "",
-      ]
-        .filter(Boolean)
-        .join(" "),
+    this.#openStationEditor(
+      {
+        id: "",
+        name: "",
+        colour: firstUnusedStationColour(this.#colourUsers().map(({ colour }) => colour)),
+        printerIds,
+        active: true,
+        isDefault: false,
+        showsRestOfOrder: false,
+        printMovedSlips: true,
+        ticketGrouping: "combined",
+        printHeldWork: false,
+        waitsForPass: false,
+        bumpMode: "line",
+        changesAfterSending: "held-or-waiting",
+        whenClosedSendsTo: null,
+        ...DEFAULT_STATION_THRESHOLDS,
+        readyWarningAfterMinutes: DEFAULT_READY_WARNING_AFTER_MINUTES,
+      },
+      printerIds.length > 0,
     );
-  }
-  #stationErrors(): Record<string, string> {
-    const d = this.draft;
-    const errors: Record<string, string> = {};
-    if (!d.name.trim()) errors.name = t("prep.name_required");
-    if (!Number.isInteger(d.warmAfterMinutes) || d.warmAfterMinutes < 1)
-      errors.warmAfterMinutes = t("prep.threshold_invalid");
-    if (!Number.isInteger(d.overdueAfterMinutes) || d.overdueAfterMinutes <= d.warmAfterMinutes)
-      errors.overdueAfterMinutes = t("prep.threshold_invalid");
-    if (
-      !Number.isInteger(d.forgottenAfterMinutes) ||
-      d.forgottenAfterMinutes <= d.overdueAfterMinutes
-    )
-      errors.forgottenAfterMinutes = t("prep.threshold_invalid");
-    if (!isWholeMinutes(d.readyWarningAfterMinutes))
-      errors.readyWarningAfterMinutes = t("prep.ready_warning_invalid");
-    return errors;
-  }
-  async #saveStation() {
-    if (saveActionState(this.#stationScope).unchanged) return;
-    this.stationAttempted = true;
-    this.#stationRefusal = undefined;
-    this.#stationUnplaced = "";
-    const d = this.draft;
-    const errors = this.#stationErrors();
-    this.fieldError = errors;
-    if (Object.keys(errors).length) {
-      this.#showError(t("prep.fix_fields"));
-      void this.updateComplete.then(() => {
-        const form = this.renderRoot.querySelector("wt-modal .form");
-        if (form) void focusFirstInvalid(form);
-      });
-      return;
-    }
-    if (this.busy) return;
-    const identity = this.#stationIdentity;
-    const scope = this.#stationScope;
-    this.busy = true;
-    this.#showError("");
-    try {
-      const { printerIds, ...station } = d;
-      await this.api.createStation(printerIds.length > 0 ? d : station);
-      if (!this.isConnected || identity !== this.#stationIdentity) return;
-      this.#stationBaseline = { ...d };
-      scope?.commit(d);
-      if (!scope?.isDirty()) {
-        this.renderRoot
-          .querySelector<HTMLElementTagNameMap["wt-modal"]>("[data-test=save-station]")
-          ?.closest<HTMLElementTagNameMap["wt-modal"]>("wt-modal")
-          ?.closeAfter("saved");
-        this.editor = undefined;
-      }
-      await this.#load({ coverage: true });
-    } catch (e) {
-      if (!this.isConnected || identity !== this.#stationIdentity) return;
-      const refusal = refusalOf(e);
-      const placed = stationRefusalField(refusal);
-      // The add form has no when-closed field, so a refusal naming it stays above the buttons.
-      const field = placed === "whenClosedSendsTo" ? undefined : placed;
-      if (field === "name") this.#stationRefusal = { field, message: t("prep.name_taken") };
-      else if (field === "colour")
-        this.#stationRefusal = { field, message: t("prep.colour_invalid") };
-      else if (field === "printers")
-        this.#stationRefusal = {
-          field: "printerIds",
-          message: t(
-            refusal.code === "authorization.not_permitted"
-              ? "prep.printers_not_permitted"
-              : "prep.printers_refused",
-          ),
-        };
-      else if (field !== undefined) this.#stationRefusal = { field, message: timingMessage(field) };
-      else this.#stationUnplaced = t("prep.save_error");
-      if (this.#stationRefusal)
-        this.fieldError = { [this.#stationRefusal.field]: this.#stationRefusal.message };
-      this.#showError(t(field === undefined ? "prep.save_error" : "prep.fix_fields"));
-      if (refusal.code === "printer.not_found") void this.#load();
-    } finally {
-      if (this.isConnected && (identity === this.#stationIdentity || !this.editor))
-        this.busy = false;
-    }
   }
   #times(id: string): StationTimes | undefined {
     return this.view?.routing.stationTimes.find((row) => row.stationId === id);
@@ -1184,109 +979,6 @@ export class PrepStationsScreen extends LitElement {
     if (!this.isConnected || identity !== this.#stationActionIdentity) return;
     this.#stationGone(id);
     await this.#load({ coverage: true });
-  }
-  #field(field: keyof StationInput, label: string, type = "number") {
-    const identity = this.#stationIdentity;
-    return html`<div>
-      <wt-input
-        data-test=${field === "overdueAfterMinutes" ? "overdue" : field}
-        name=${field}
-        label=${label}
-        type=${type}
-        required
-        .value=${String(this.draft[field])}
-        .error=${this.fieldError[field] ?? ""}
-        @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.renderRoot.querySelector("[data-test=save-station]"))}
-        @wt-change=${(e: CustomEvent<{ value: string }>) => {
-          e.stopPropagation();
-          if (this.isConnected && identity === this.#stationIdentity)
-            this.#change(field, e.detail.value);
-        }}
-      ></wt-input>
-    </div>`;
-  }
-  #newStationColour() {
-    const identity = this.#stationIdentity;
-    return html`<wt-colour-chooser
-      name="colour"
-      label=${t("prep.colour")}
-      required
-      .value=${this.draft.colour}
-      .choices=${stationColourChoices(this.#colourUsers())}
-      .usedByLabel=${(colour: string, names: string) => format("prep.colour_used_by", { colour, stations: names })}
-      .error=${this.fieldError.colour ?? ""}
-      ?disabled=${this.busy}
-      @wt-change=${(event: CustomEvent<{ value: string }>) => {
-        event.stopPropagation();
-        if (
-          this.isConnected &&
-          identity === this.#stationIdentity &&
-          isStationColour(event.detail.value)
-        )
-          this.#change("colour", event.detail.value);
-      }}
-    ></wt-colour-chooser>`;
-  }
-  #newStationPrinters() {
-    const identity = this.#stationIdentity;
-    const printerIds = this.draft.printerIds;
-    const view = this.view!;
-    return html`<wt-combobox
-      name="printerIds"
-      label=${t("prep.printers")}
-      multiple
-      .values=${printerIds}
-      .options=${stationPrinterOptions(view.printers, printerIds)}
-      .error=${this.fieldError.printerIds ?? ""}
-      .countLabel=${() =>
-        printerIds
-          .map((id) => view.printers.find((printer) => printer.id === id)?.name ?? id)
-          .join(", ")}
-      .searchPlaceholder=${t("prep.printers")}
-      .noResultsLabel=${t("venue.combobox_no_results")}
-      ?disabled=${this.busy}
-      @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
-        event.stopPropagation();
-        if (this.isConnected && identity === this.#stationIdentity)
-          this.#change("printerIds", [...event.detail.values]);
-      }}
-    ></wt-combobox>`;
-  }
-  #dialog() {
-    if (!this.editor || this.pending) return nothing;
-    const editor = this.editor;
-    return keyed(
-      this.#stationIdentity,
-      html`<wt-modal
-        .dismissible=${!this.busy}
-        .beforeClose=${this.#beforeAddClose}
-        size="standard"
-        open
-        heading=${t("prep.new_station")}
-        @wt-close=${(event: Event) => {
-          event.stopPropagation();
-          if (this.editor === editor && (event.currentTarget as HTMLElement).isConnected)
-            this.editor = undefined;
-        }}
-        ><div class="form">
-          ${this.#field("name", t("prep.name"), "text")}${this.#newStationColour()}${this.#field("warmAfterMinutes", t("prep.warm"))}${this.#field("overdueAfterMinutes", t("prep.overdue"))}${this.#field("forgottenAfterMinutes", t("prep.forgotten"))}${this.#field("readyWarningAfterMinutes", t("prep.ready_warning"))}${this.#newStationPrinters()}${this.#startedWithPrinters ? html`<p class="note">${t("prep.printers_every_station")}</p>` : nothing}
-        </div>
-        <wt-form-actions slot="footer" .error=${this.error}>
-          <wt-button
-            slot="cancel"
-            variant="secondary"
-            @click=${(event: Event) => void (event.currentTarget as HTMLElement).closest<HTMLElementTagNameMap["wt-modal"]>("wt-modal")!.requestClose("cancel")}
-            >${t("prep.cancel")}</wt-button
-          ><wt-button
-            data-test="save-station"
-            variant=${saveActionState(this.#stationScope).variant}
-            ?disabled=${saveActionState(this.#stationScope).unchanged || this.busy || (this.stationAttempted && Object.keys(this.#stationErrors()).length > 0)}
-            @click=${() => void this.#saveStation()}
-            >${t("prep.save")}</wt-button
-          >
-        </wt-form-actions></wt-modal
-      >`,
-    );
   }
   #sentenceLookups:
     | {
@@ -1578,6 +1270,6 @@ export class PrepStationsScreen extends LitElement {
               </div>
             </wt-tabs>`
           : nothing
-      }${this.error && !this.editor ? html`<p class="error" role="alert">${this.error}</p>` : nothing}${this.#dialog()}${this.#previewDialog()}${this.#stationActionDialog()}${this.#stationEditor()}`;
+      }${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}${this.#previewDialog()}${this.#stationActionDialog()}${this.#stationEditor()}`;
   }
 }

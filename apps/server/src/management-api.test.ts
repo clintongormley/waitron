@@ -1055,6 +1055,45 @@ describe("/management-api/stations (KDS-1 config)", () => {
     const health = await req("/stations/health", { method: "GET" }, managerCookie);
     expect(health.status).toBe(404);
   });
+  it("creates a station with the advanced settings chosen on Add", async () => {
+    const destination = await createStation(unique("Add destination"));
+    const settings = {
+      showsRestOfOrder: true,
+      printMovedSlips: false,
+      ticketGrouping: "separate",
+      printHeldWork: true,
+      waitsForPass: true,
+      bumpMode: "ticket",
+      changesAfterSending: "never",
+      whenClosedSendsTo: destination,
+    };
+    const name = unique("Add station settings");
+    const response = await req(
+      "/stations",
+      { method: "POST", body: JSON.stringify({ name, ...settings }) },
+      managerCookie,
+    );
+    expect(response.status).toBe(201);
+    const { id } = (await response.json()) as { id: string };
+    expect((await listStations()).find((station) => station.id === id)).toMatchObject(settings);
+  });
+  it("rolls back Add when the closed-station destination is refused", async () => {
+    const name = unique("Refused station");
+    const whenClosedSendsTo = "00000000-0000-4000-8000-000000000001";
+    const response = await req(
+      "/stations",
+      { method: "POST", body: JSON.stringify({ name, whenClosedSendsTo }) },
+      managerCookie,
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: {
+        code: "station.destination_invalid",
+        params: { sendsToStationId: whenClosedSendsTo },
+      },
+    });
+    expect((await listStations()).some((station) => station.name === name)).toBe(false);
+  });
   it("lets supervisors load station metadata without granting station writes", async () => {
     const name = unique("Supervisor view");
     const id = await createStation(name);

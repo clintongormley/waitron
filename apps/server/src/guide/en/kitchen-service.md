@@ -152,6 +152,9 @@ To set when the station marks dishes as **Late**, **Overdue** or **Forgotten**, 
 amber once a ready dish has waited that long. See
 [See which tables have food ready](table-service.md#ready-bar).
 
+To set up a new station, open **Prep stations** and choose **Add a station**. Open **Tickets**,
+**When it is closed** or **Station screen** to change those settings before you save.
+
 Open **Tickets** in the station editor to choose how identical dishes print, whether held groups
 print in advance and when a sent dish can be changed. The fields are
 **Identical dishes on a station ticket**, **Print held groups in advance** and

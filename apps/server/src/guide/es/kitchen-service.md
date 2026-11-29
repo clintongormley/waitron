@@ -174,6 +174,10 @@ móvil con la sala en pantalla ancha, la barra Listo se vuelve ámbar cuando un 
 esperado ese tiempo. Consulta
 [Ver qué mesas tienen comida lista](table-service.md#ready-bar).
 
+Para configurar una estación nueva, abre **Estaciones de preparación** y elige **Añadir una
+estación**. Abre **Comandas**, **Cuando está cerrada** o **Pantalla de la estación** para
+cambiar esos ajustes antes de guardar.
+
 Abre **Comandas** en el editor de la estación para elegir cómo se imprimen los platos iguales,
 si se imprimen por adelantado los grupos en espera y cuándo puedes cambiar un plato enviado. Los
 campos son
