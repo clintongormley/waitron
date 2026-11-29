@@ -86,7 +86,7 @@ const heldSwitch = (el: StationEditor) =>
   $<HTMLElementTagNameMap["wt-switch"]>(el, "wt-switch[name=printHeldWork]")!;
 const waitsSwitch = (el: StationEditor) =>
   $<HTMLElementTagNameMap["wt-switch"]>(el, "wt-switch[name=waitsForPass]")!;
-const waitsHint = (el: StationEditor) => $(el, "[data-test=waits-for-pass-help]")!;
+const waitsHint = (el: StationEditor) => $(el, "[data-test=waits-for-pass-hint]")!;
 async function flipWaits(el: StationEditor, checked: boolean) {
   waitsSwitch(el).dispatchEvent(new CustomEvent("wt-change", { detail: { checked } }));
   await el.updateComplete;
@@ -97,6 +97,13 @@ const timingField = (el: StationEditor, name: string) =>
   $<HTMLElementTagNameMap["wt-input"]>(el, `wt-input[name=${name}]`)!;
 const formMessage = (el: StationEditor) =>
   $<HTMLElementTagNameMap["wt-form-actions"]>(el, "wt-form-actions")!.error;
+const fold = (el: StationEditor, name: string) =>
+  $<HTMLElementTagNameMap["wt-disclosure"]>(el, `wt-disclosure[data-test=${name}]`)!;
+async function openFold(el: StationEditor, name: string) {
+  const section = fold(el, name);
+  await userEvent.click(section.shadowRoot!.querySelector("button")!);
+  await section.whenSettled();
+}
 
 async function rename(el: StationEditor, value: string) {
   nameField(el).dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
@@ -147,6 +154,7 @@ it("opens with the station's name, printers and rest-of-order choice, the name r
   expect(printersField(el)!.values).toEqual(["epson"]);
   expect(restSwitch(el).checked).toBe(true);
   expect(restSwitch(el).label).toBe("Also list the order's dishes from other stations");
+  expect(fold(el, "station-screen").summary).toContain("also list dishes from other stations");
 });
 
 it("sends the name, printers and rest-of-order choice in one save", async () => {
@@ -361,6 +369,75 @@ it("keeps a printer choice it can no longer send out of the save when the statio
 
 const LATE_FLAGS = ["warmAfterMinutes", "overdueAfterMinutes", "forgottenAfterMinutes"] as const;
 const STATION_MINUTES = [...LATE_FLAGS, "readyWarningAfterMinutes"] as const;
+it("marks Overdue as it is typed below Late and holds Save until corrected", async () => {
+  const el = await mount();
+  const seen = saves(el);
+  const overdue = timingField(el, "overdueAfterMinutes");
+  await openFold(el, "station-screen");
+  const modal = $(el, "wt-modal")!;
+  const title = modal.shadowRoot!.querySelector("h2")!;
+  const top = title.getBoundingClientRect().top;
+  const body = modal.shadowRoot!.querySelector(".body")!;
+  body.scrollTop = body.scrollHeight;
+  expect(body.scrollTop).toBeGreaterThan(0);
+  expect(title.getBoundingClientRect().top).toBe(top);
+  const input = overdue.shadowRoot!.querySelector("input")!;
+  expect(getComputedStyle(input).appearance).toBe("textfield");
+  await userEvent.fill(input, "4");
+  expect(overdue.error).toBe("Make it longer than Late (5).");
+  expect(formMessage(el)).toBe("Correct the highlighted fields to continue.");
+  expect(saveButton(el).variant).toBe("secondary");
+  expect(saveButton(el).disabled).toBe(true);
+  expect(fold(el, "station-screen").open).toBe(true);
+  await save(el);
+  expect(seen).toEqual([]);
+  await userEvent.fill(input, "6");
+  expect(overdue.error).toBe("");
+  expect(formMessage(el)).toBe("");
+  expect(saveButton(el).disabled).toBe(false);
+  await save(el);
+  expect(seen).toEqual([{ overdueAfterMinutes: 6 }]);
+});
+
+it("folds advanced fields and opens a closed section for its server refusal", async () => {
+  const el = await mount();
+  const folds = [...el.shadowRoot!.querySelectorAll("wt-disclosure")];
+  expect(folds.map(({ heading, open }) => [heading, open])).toEqual([
+    ["Tickets", false],
+    ["When it is closed", false],
+    ["Station screen", false],
+  ]);
+  const closed = fold(el, "when-closed");
+  expect(closed.summary).toBe("Ask each time");
+  expect(fold(el, "tickets").summary).toBe(
+    "Slip when dishes move table · identical dishes on one line · changes while held or waiting",
+  );
+  expect(fold(el, "station-screen").summary).toBe(
+    "Late after 5 min · overdue 12 · forgotten 15 · ready warning 3 · done one item at a time",
+  );
+  await openFold(el, "when-closed");
+  expect(closed.querySelector("[data-test=expanded-summary]")?.textContent).toBe("Ask each time");
+  await pickClosed(el, "bar");
+  await userEvent.click(closed.shadowRoot!.querySelector("button")!);
+  await closed.whenSettled();
+  expect(closed.summary).toBe("Bar");
+  expect(closed.open).toBe(false);
+  el.refusal = { code: "station.destination_invalid", params: { reason: "inactive" } };
+  await el.updateComplete;
+  await closed.updateComplete;
+  expect(closed.open).toBe(true);
+  expect(fold(el, "tickets").open).toBe(false);
+  expect(fold(el, "station-screen").open).toBe(false);
+  expect(closedField(el)!.error).toBe("Choose another active station.");
+  expect(formMessage(el)).toBe("Correct the highlighted fields to continue.");
+  expect(nameField(el).error).toBe("");
+  expect(saveButton(el).disabled).toBe(false);
+  await pickClosed(el, "pizza");
+  expect(closedField(el)!.error).toBe("");
+  expect(formMessage(el)).toBe("");
+  expect(closed.open).toBe(true);
+});
+
 it("opens on the station's own minutes, each required, with no placeholder and no venue note", async () => {
   const el = await mount();
   expect(STATION_MINUTES.map((name) => timingField(el, name).value)).toEqual([
@@ -376,10 +453,10 @@ it("opens on the station's own minutes, each required, with no placeholder and n
     "",
   ]);
   expect(STATION_MINUTES.map((name) => timingField(el, name).label)).toEqual([
-    "Waiting",
-    "Overdue",
-    "Forgotten",
-    "Ready warning",
+    "Late after (min)",
+    "Overdue after (min)",
+    "Forgotten after (min)",
+    "Ready warning after (min)",
   ]);
   for (const name of STATION_MINUTES) {
     expect(timingField(el, name).required).toBe(true);
@@ -396,7 +473,7 @@ it("a cleared minutes field is marked beside it and at the bottom and sends noth
   await save(el);
   expect(seen).toEqual([]);
   expect(timingField(el, "warmAfterMinutes").error).toBe(
-    "Use whole minutes with waiting < overdue < forgotten.",
+    "Use whole minutes with Late < Overdue < Forgotten.",
   );
   expect(formMessage(el)).toBe("Correct the highlighted fields to continue.");
   expect(saveButton(el).disabled).toBe(true);
@@ -431,7 +508,7 @@ it("sends a rename and a timing in one save", async () => {
 });
 
 it.each(["0", "1.5", "abc", "2147483648"])(
-  "marks Waiting for %s, explains it at the bottom, sends nothing and focuses it",
+  "marks Late for %s, explains it at the bottom, sends nothing and focuses it",
   async (value) => {
     const el = await mount();
     const seen = saves(el);
@@ -439,7 +516,7 @@ it.each(["0", "1.5", "abc", "2147483648"])(
     await save(el);
     expect(seen).toEqual([]);
     expect(timingField(el, "warmAfterMinutes").error).toBe(
-      "Use whole minutes with waiting < overdue < forgotten.",
+      "Use whole minutes with Late < Overdue < Forgotten.",
     );
     expect(timingField(el, "overdueAfterMinutes").error).toBe("");
     expect(formMessage(el)).toBe("Correct the highlighted fields to continue.");
@@ -458,20 +535,18 @@ it.each(["0", "1.5", "abc", "2147483648"])(
 it("holds the timings in order against the station's own minutes", async () => {
   const warm = await mount();
   const seen = saves(warm);
-  await setTiming(warm, "warmAfterMinutes", "12");
+  await setTiming(warm, "warmAfterMinutes", "012");
   await save(warm);
   expect(seen).toEqual([]);
   expect(timingField(warm, "warmAfterMinutes").error).toBe("");
-  expect(timingField(warm, "overdueAfterMinutes").error).toBe(
-    "Use whole minutes with waiting < overdue < forgotten.",
-  );
+  expect(timingField(warm, "overdueAfterMinutes").error).toBe("Make it longer than Late (012).");
 
   const forgotten = await mount();
-  await setTiming(forgotten, "overdueAfterMinutes", "16");
+  await setTiming(forgotten, "overdueAfterMinutes", "016");
   await save(forgotten);
   expect(timingField(forgotten, "overdueAfterMinutes").error).toBe("");
   expect(timingField(forgotten, "forgottenAfterMinutes").error).toBe(
-    "Use whole minutes with waiting < overdue < forgotten.",
+    "Make it longer than Overdue (016).",
   );
 });
 
@@ -481,15 +556,31 @@ it.each([
 ] as const)("puts a %s refusal naming %s under that field", async (code, field) => {
   const el = await mount();
   await setTiming(el, "warmAfterMinutes", "3");
+  const section = fold(el, "station-screen");
+  expect(section.open).toBe(false);
   el.refusal = { code, params: { field } };
   await el.updateComplete;
-  expect(timingField(el, field).error).toBe(
-    "Use whole minutes with waiting < overdue < forgotten.",
-  );
+  await section.updateComplete;
+  expect(section.open).toBe(true);
+  expect(timingField(el, field).error).toBe("Use whole minutes with Late < Overdue < Forgotten.");
   expect(nameField(el).error).toBe("");
   expect(formMessage(el)).toBe("Correct the highlighted fields to continue.");
   expect($<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=save-station-edit]")!.disabled).toBe(
     false,
+  );
+});
+
+it("keeps the folded Station screen summary readable while a minute is blank", async () => {
+  const el = await mount();
+  await openFold(el, "station-screen");
+  await setTiming(el, "warmAfterMinutes", "");
+  await setTiming(el, "readyWarningAfterMinutes", "");
+  const section = fold(el, "station-screen");
+  await userEvent.click(section.shadowRoot!.querySelector("button")!);
+  await section.whenSettled();
+  expect(section.open).toBe(false);
+  expect(section.shadowRoot!.querySelector('[part="summary"]')?.textContent).toBe(
+    "Late — · overdue 12 · forgotten 15 · ready warning — · done one item at a time",
   );
 });
 
@@ -504,10 +595,14 @@ it("puts a connection failure at the bottom only, marking no timing", async () =
 
 it("reads the timings in Spanish", async () => {
   const el = await mount(GRILL, { locale: "es" });
+  const labels = VENUE_SERVICE_STRINGS.es;
+  expect([labels["prep.health.waiting"], labels["prep.health.overdue"]]).not.toContain(
+    labels["prep.health.warm"],
+  );
   expect(LATE_FLAGS.map((name) => timingField(el, name).label)).toEqual([
-    VENUE_SERVICE_STRINGS.es["prep.health.warm"],
-    VENUE_SERVICE_STRINGS.es["prep.health.overdue"],
-    VENUE_SERVICE_STRINGS.es["prep.health.forgotten"],
+    VENUE_SERVICE_STRINGS.es["prep.warm"],
+    VENUE_SERVICE_STRINGS.es["prep.overdue"],
+    VENUE_SERVICE_STRINGS.es["prep.forgotten"],
   ]);
   await setTiming(el, "warmAfterMinutes", "0");
   await save(el);
@@ -528,14 +623,14 @@ it("explains timings out of order in Spanish beside the field and at the bottom,
   expect(seen).toEqual([]);
   expect(timingField(el, "warmAfterMinutes").error).toBe("");
   expect(timingField(el, "overdueAfterMinutes").error).toBe(
-    VENUE_SERVICE_STRINGS.es["prep.threshold_invalid"],
+    VENUE_SERVICE_STRINGS.es["prep.threshold_after"]
+      .replace("{flag}", VENUE_SERVICE_STRINGS.es["prep.health.warm"])
+      .replace("{minutes}", "10"),
   );
   expect(formMessage(el)).toBe(VENUE_SERVICE_STRINGS.es["prep.fix_fields"]);
   const button = $<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=save-station-edit]")!;
   expect(button.disabled).toBe(true);
-  await expect
-    .poll(() => el.shadowRoot!.activeElement)
-    .toBe(timingField(el, "overdueAfterMinutes"));
+  expect(fold(el, "station-screen").open).toBe(true);
   await setTiming(el, "warmAfterMinutes", "9");
   expect(timingField(el, "overdueAfterMinutes").error).toBe("");
   expect(formMessage(el)).toBe("");
@@ -567,7 +662,7 @@ it("offers another station's colour with its name, and never names the station b
   expect(tile(el, "orange").getAttribute("aria-label")).toBe("Orange, used by Pizza oven");
   expect(tile(el, "blue").getAttribute("aria-label")).toBe("Blue, used by Bar");
   expect(picker(el).shadowRoot!.textContent).not.toContain("Grill");
-  expect($(el, "section > wt-input[name=stationName] + wt-colour-chooser")).not.toBeNull();
+  expect($(el, ".form > wt-input[name=stationName] + wt-colour-chooser")).not.toBeNull();
 });
 
 it("puts a colour refusal under Colour", async () => {
@@ -583,7 +678,7 @@ it("puts a colour refusal under Colour", async () => {
   expect(formMessage(el)).toBe("");
 });
 
-it("offers Print a slip when sent dishes move table as Print or Don't print, in the Station section", async () => {
+it("offers Print a slip when sent dishes move table as Print or Don't print, in Tickets", async () => {
   const on = await mount();
   expect(movedField(on).label).toBe("Print a slip when sent dishes move table");
   expect(movedField(on).value).toBe("print");
@@ -591,7 +686,7 @@ it("offers Print a slip when sent dishes move table as Print or Don't print, in 
     ["print", "Print"],
     ["dont-print", "Don't print"],
   ]);
-  expect(movedField(on).closest("section")).toBe(printersField(on)!.closest("section"));
+  expect(movedField(on).closest("wt-disclosure")).toBe(fold(on, "tickets"));
 });
 
 it("opens on the station's ticket grouping and held printing, after MOVED slips", async () => {
@@ -664,29 +759,20 @@ it("reads the ticket grouping and held printing in Spanish", async () => {
   );
 });
 
-it("groups the station settings and explains Held at the pass in a help bubble", async () => {
+it("keeps Name, Colour, Ticket printers and Held at the pass visible before the folds", async () => {
   const el = await mount({ ...GRILL, waitsForPass: true });
   expect(
-    [...el.shadowRoot!.querySelectorAll("h2")].map((heading) => heading.textContent!.trim()),
-  ).toEqual(["Station", "When it is closed", "The pass", "Station screen"]);
-  expect(nameField(el).closest("section")).toBe(printersField(el)!.closest("section"));
-  expect(timingField(el, "warmAfterMinutes").closest("section")).toBe(
-    restSwitch(el).closest("section"),
-  );
+    [...el.shadowRoot!.querySelector(".form")!.children]
+      .slice(0, 4)
+      .map((child) =>
+        (child.matches(".switch-setting") ? child.firstElementChild! : child).getAttribute("name"),
+      ),
+  ).toEqual(["stationName", "colour", "printerIds", "waitsForPass"]);
   expect(waitsSwitch(el).label).toBe("Held at the pass");
   expect(waitsSwitch(el).checked).toBe(true);
-  expect(waitsHint(el).getAttribute("mode")).toBe("help-mode");
   expect(waitsHint(el).textContent).toBe(
     "Its dishes wait at the pass until the pass sends them out.",
   );
-  expect($(el, "[data-test=waits-for-pass-hint]")).toBeNull();
-  setHelpMode(true);
-  const help = waitsHint(el) as HTMLElementTagNameMap["wt-help-tooltip"];
-  await help.updateComplete;
-  const bubble = help.shadowRoot!.querySelector("button")!.getBoundingClientRect();
-  const toggle = waitsSwitch(el).getBoundingClientRect();
-  expect(Math.abs(bubble.left + bubble.width / 2 - toggle.right)).toBeLessThan(1);
-  expect(Math.abs(bubble.top + bubble.height / 2 - toggle.top)).toBeLessThan(1);
 });
 
 it("A773 station policy: sends only a changed pass waiting, and nothing once put back", async () => {
@@ -739,7 +825,7 @@ it("opens on the station's bump mode, right after the late flags", async () => {
   expect(bumpField(el).previousElementSibling!.querySelector("legend")!.textContent).toBe(
     "Late flags (minutes)",
   );
-  expect(bumpField(el).nextElementSibling).toBe(restSwitch(el));
+  expect(bumpField(el).nextElementSibling!.firstElementChild).toBe(restSwitch(el));
 });
 
 it("sends only a changed bump mode, and nothing for a choice put back", async () => {
@@ -801,7 +887,7 @@ it("offers other active stations when closed, with a normal empty choice and con
     ["bar", "Bar"],
     ["pizza", "Pizza oven"],
   ]);
-  expect(field.closest("section")!.querySelector("h2")!.textContent).toBe("When it is closed");
+  expect(field.closest("wt-disclosure")).toBe(fold(el, "when-closed"));
   cleanup();
   const unset = await mount();
   expect(closedField(unset)!.value).toBe("");
@@ -810,9 +896,7 @@ it("offers other active stations when closed, with a normal empty choice and con
 it("A1510: the default station has no when-closed choice", async () => {
   const el = await mount({ ...GRILL, isDefault: true, whenClosedSendsTo: "bar" });
   expect(closedField(el)).toBeNull();
-  expect([...el.shadowRoot!.querySelectorAll("h2")].map((h) => h.textContent)).not.toContain(
-    "When it is closed",
-  );
+  expect(fold(el, "when-closed")).toBeNull();
 });
 
 it("A1510: a chosen station that has since been disabled stays chosen, named as disabled", async () => {
@@ -850,23 +934,6 @@ it("A1510: sends only a changed when-closed choice, null once cleared, and nothi
   expect(clearedSeen).toEqual([{ whenClosedSendsTo: null }]);
 });
 
-it("A1510: a refused when-closed choice shows under its field until it changes", async () => {
-  const el = await mount();
-  await pickClosed(el, "bar");
-  el.refusal = {
-    code: "station.destination_invalid",
-    params: { stationId: "grill", sendsToStationId: "bar", reason: "inactive" },
-  };
-  await el.updateComplete;
-  expect(closedField(el)!.error).toBe("Choose another active station.");
-  expect(formMessage(el)).toBe("Correct the highlighted fields to continue.");
-  expect(nameField(el).error).toBe("");
-  expect(saveButton(el).disabled).toBe(false);
-  await pickClosed(el, "pizza");
-  expect(closedField(el)!.error).toBe("");
-  expect(formMessage(el)).toBe("");
-});
-
 it("A1510: reads the when-closed choice in Spanish", async () => {
   const el = await mount(GRILL, { locale: "es" });
   const field = closedField(el)!;
@@ -888,7 +955,7 @@ it("opens on the station's changes after sending, last before the buttons", asyn
     ["held", "While held"],
     ["held-or-waiting", "While held or waiting"],
   ]);
-  expect(changesField(el).previousElementSibling).toBe($(el, "[data-test=held-work-hint]"));
+  expect(changesField(el).previousElementSibling).toBe(heldSwitch(el).parentElement);
   expect(changesField(el).nextElementSibling).toBeNull();
 });
 
@@ -1116,7 +1183,7 @@ it.each(["management.request_invalid", "station.thresholds_invalid"] as const)(
 it("reads Ready warning in Spanish", async () => {
   const el = await mount(GRILL, { locale: "es" });
   expect(timingField(el, "readyWarningAfterMinutes").label).toBe(
-    VENUE_SERVICE_STRINGS.es["prep.health.ready_warning"],
+    VENUE_SERVICE_STRINGS.es["prep.ready_warning"],
   );
   await setTiming(el, "readyWarningAfterMinutes", "0");
   await save(el);
@@ -1125,40 +1192,71 @@ it("reads Ready warning in Spanish", async () => {
   );
 });
 
-it.each([390, 1280])("A725 draws the four minutes two to a row at %ipx", async (width) => {
+it.each([390, 1280])(
+  "draws four readable minutes rows with one sample mark each at %ipx",
+  async (width) => {
+    const previous = [window.innerWidth, window.innerHeight];
+    try {
+      await page.viewport(width, 1100);
+      const el = await mount();
+      const group = [...el.shadowRoot!.querySelectorAll("fieldset")].find(
+        (fieldset) => fieldset.querySelector("legend")?.textContent === "Late flags (minutes)",
+      );
+      expect(group).toBeDefined();
+      await openFold(el, "station-screen");
+      const fields = STATION_MINUTES.map((name) => timingField(el, name));
+      expect(fields.every((field) => group!.contains(field))).toBe(true);
+      let bottom = 0;
+      for (const field of fields) {
+        const box = field.shadowRoot!.querySelector("[part=field]")!.getBoundingClientRect();
+        const mark = field.nextElementSibling!.querySelector(".mark")!.getBoundingClientRect();
+        expect(Math.round(box.top)).toBeGreaterThanOrEqual(Math.round(bottom));
+        expect(box.width).toBeGreaterThan(0);
+        if (width === 390) {
+          expect(mark.top).toBeGreaterThanOrEqual(box.bottom);
+        } else {
+          expect(mark.left).toBeGreaterThanOrEqual(box.right);
+        }
+        expect(mark.right).toBeLessThanOrEqual(window.innerWidth);
+        bottom = Math.max(box.bottom, mark.bottom);
+      }
+      expect(fields.map((field) => field.value)).toEqual(["5", "12", "15", "3"]);
+      expect(fields.map((field) => field.hint)).toEqual(["", "", "", ""]);
+      expect(restSwitch(el).label).toBe("Also list the order's dishes from other stations");
+      expect($(el, "[data-test=rest-of-order-hint]")!.textContent).toBe(
+        "On this station's tickets and station screen",
+      );
+      expect(movedField(el).label).toBe("Print a slip when sent dishes move table");
+      expect(movedField(el).options.map(({ label }) => label)).toEqual(["Print", "Don't print"]);
+    } finally {
+      await page.viewport(previous[0]!, previous[1]!);
+    }
+  },
+);
+
+it("keeps the open disclosure button tall enough to tap", async () => {
+  const el = await mount();
+  await openFold(el, "station-screen");
+  const button = fold(el, "station-screen").shadowRoot!.querySelector("button")!;
+  expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+});
+
+it("shows two lines of the timing summary on a phone", async () => {
   const previous = [window.innerWidth, window.innerHeight];
   try {
-    await page.viewport(width, 1100);
-    const el = await mount();
-    const group = [...el.shadowRoot!.querySelectorAll("fieldset")].find(
-      (fieldset) => fieldset.querySelector("legend")?.textContent === "Late flags (minutes)",
-    );
-    expect(group).toBeDefined();
-    const fields = STATION_MINUTES.map((name) => timingField(el, name));
-    await Promise.all(fields.map((field) => field.updateComplete));
-    expect(fields.every((field) => group!.contains(field))).toBe(true);
-    const boxes = fields.map((field) => field.getBoundingClientRect());
-    const [first, second, third, fourth] = boxes.map((box) => ({
-      top: Math.round(box.top),
-      bottom: Math.round(box.bottom),
-      left: Math.round(box.left),
-      right: Math.round(box.right),
-    }));
-    expect(second!.top).toBe(first!.top);
-    expect(second!.left).toBeGreaterThanOrEqual(first!.right);
-    expect(third!.top).toBeGreaterThanOrEqual(first!.bottom);
-    expect(fourth!.top).toBe(third!.top);
-    expect(third!.left).toBe(first!.left);
-    expect(fourth!.left).toBe(second!.left);
-    expect(boxes.every((box) => box.width > 0 && box.right <= window.innerWidth)).toBe(true);
-    expect(fields.map((field) => field.value)).toEqual(["5", "12", "15", "3"]);
-    expect(fields.map((field) => field.hint)).toEqual(["", "", "", ""]);
-    expect(restSwitch(el).label).toBe("Also list the order's dishes from other stations");
-    expect($(el, "[data-test=rest-of-order-hint]")!.textContent).toBe(
-      "On this station's tickets and station screen",
-    );
-    expect(movedField(el).label).toBe("Print a slip when sent dishes move table");
-    expect(movedField(el).options.map(({ label }) => label)).toEqual(["Print", "Don't print"]);
+    await page.viewport(390, 1100);
+    const el = await mount({ ...GRILL, showsRestOfOrder: true }, { locale: "es" });
+    const section = fold(el, "station-screen");
+    const destination = fold(el, "when-closed");
+    await Promise.all([section.updateComplete, destination.updateComplete]);
+    const summary = section.shadowRoot!.querySelector<HTMLElement>("[part=summary]")!;
+    const singleLine = destination.shadowRoot!.querySelector<HTMLElement>("[part=summary]")!;
+    const lineHeight = singleLine.getBoundingClientRect().height;
+    expect(lineHeight).toBeGreaterThan(0);
+    expect(summary.getBoundingClientRect().height).toBeCloseTo(2 * lineHeight, 0);
+    await openFold(el, "station-screen");
+    const openSummary = section.querySelector<HTMLElement>("[data-test=expanded-summary]")!;
+    expect(openSummary.getBoundingClientRect().height).toBeCloseTo(2 * lineHeight, 0);
   } finally {
     await page.viewport(previous[0]!, previous[1]!);
   }
@@ -1169,25 +1267,23 @@ it.each([
   [1280, true],
   [1280, false],
 ])(
-  "at %ipx (printers managed: %s) the minutes, notes and read-out end where the fields end",
+  "at %ipx (printers managed: %s) the closed sections, notes and printer read-out align with the fields",
   async (width, canManagePrinters) => {
     const previous = [window.innerWidth, window.innerHeight];
     try {
       await page.viewport(width, 1100);
       const el = await mount({ ...GRILL, active: false }, { canManagePrinters });
-      const blocks = [
-        ...el.shadowRoot!.querySelectorAll<HTMLElement>(
-          ".timing-fields, .note, .readout, wt-input, wt-combobox, wt-colour-chooser, wt-switch",
-        ),
-      ];
+      const blocks = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".form > *")];
       expect(blocks.filter((block) => block.matches(".note"))).toHaveLength(
-        canManagePrinters ? 3 : 2,
+        canManagePrinters ? 1 : 0,
       );
       expect(blocks.some((block) => block.matches(".readout"))).toBe(true);
       const name = nameField(el).getBoundingClientRect();
-      for (const block of blocks.filter(
-        (block) => !block.parentElement!.closest(".timing-fields"),
-      )) {
+      const dialog = $(el, "wt-modal")!
+        .shadowRoot!.querySelector("dialog")!
+        .getBoundingClientRect();
+      expect(Math.abs(name.left - dialog.left - (dialog.right - name.right))).toBeLessThan(2);
+      for (const block of blocks) {
         const box = block.getBoundingClientRect();
         expect(Math.round(box.left), block.className || block.localName).toBe(
           Math.round(name.left),
@@ -1202,33 +1298,45 @@ it.each([
   },
 );
 
-it.each(["en", "es"] as const)("A725 phone labels remain fully readable in %s", async (locale) => {
+it.each([
+  ["en", 390],
+  ["es", 390],
+  ["es", 1440],
+] as const)("station editor labels remain fully readable in %s at %ipx", async (locale, width) => {
   const previous = [window.innerWidth, window.innerHeight];
   try {
-    await page.viewport(390, 1100);
+    await page.viewport(width, 1100);
     const el = await mount(GRILL, { locale });
+    if (width === 1440) el.style.setProperty("--wt-font-size-sm", "13px");
+    await openFold(el, "station-screen");
     const fields = STATION_MINUTES.map((name) => timingField(el, name));
     await Promise.all(fields.map((field) => field.updateComplete));
     for (const field of fields) {
       const text = field.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
-      expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth + 1);
+      expect(text.scrollWidth, field.label).toBeLessThanOrEqual(text.clientWidth + 1);
     }
     expect(fields.map((field) => field.label)).toEqual(
       locale === "en"
-        ? ["Waiting", "Overdue", "Forgotten", "Ready warning"]
+        ? [
+            "Late after (min)",
+            "Overdue after (min)",
+            "Forgotten after (min)",
+            "Ready warning after (min)",
+          ]
         : [
-            VENUE_SERVICE_STRINGS.es["prep.health.warm"],
-            VENUE_SERVICE_STRINGS.es["prep.health.overdue"],
-            VENUE_SERVICE_STRINGS.es["prep.health.forgotten"],
-            VENUE_SERVICE_STRINGS.es["prep.health.ready_warning"],
+            VENUE_SERVICE_STRINGS.es["prep.warm"],
+            VENUE_SERVICE_STRINGS.es["prep.overdue"],
+            VENUE_SERVICE_STRINGS.es["prep.forgotten"],
+            VENUE_SERVICE_STRINGS.es["prep.ready_warning"],
           ],
     );
-    const group = $(el, "fieldset[data-test=moved-slips-group]");
-    expect(group).not.toBeNull();
-    const question = group!.querySelector("legend")!;
-    expect(question.textContent).toBe(movedField(el).label);
-    expect(question.scrollWidth).toBeLessThanOrEqual(question.clientWidth + 1);
-    expect(movedField(el).hideLabel).toBe(true);
+    await openFold(el, "tickets");
+    const moved = movedField(el);
+    const label = moved.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
+    expect(fold(el, "tickets").contains(moved)).toBe(true);
+    expect(label.textContent?.trim()).toBe(moved.label);
+    expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1);
+    expect(moved.hideLabel).toBe(false);
   } finally {
     await page.viewport(previous[0]!, previous[1]!);
   }
@@ -1257,6 +1365,7 @@ it("A1319 reads each switch's visible hint to screen readers as its description"
   const pairs = [
     [restSwitch(el), "rest-of-order-hint"],
     [heldSwitch(el), "held-work-hint"],
+    [waitsSwitch(el), "waits-for-pass-hint"],
   ] as const;
   for (const [toggle, hint] of pairs) {
     await toggle.updateComplete;

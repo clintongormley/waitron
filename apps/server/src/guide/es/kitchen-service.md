@@ -155,30 +155,32 @@ cuenta.
 Un pedido de mostrador sigue visible después del cobro hasta que lo entregues o cierres. Cuando
 una mesa pagada se cierra con **Lo recogerán en el mostrador**, sus platos por llegar pasan a ser
 un pedido así: cada estación con un plato por llegar en él recibe el aviso de que el pedido pasó al
-mostrador, e imprime un ticket **MOVIDO** si su ajuste **Imprimir un aviso al cambiar de mesa los
-platos enviados** es **Imprimir**; los platos siguen en el pase hasta que se entrega el pedido. Cada pase atiende solo las
+mostrador, e imprime un ticket **MOVIDO** si su ajuste **Aviso al cambiar platos enviados de mesa**
+es **Imprimir**; los platos siguen en el pase hasta que se entrega el pedido. Cada pase atiende solo las
 estaciones y zonas de servicio que tiene asignadas; un plato de otra estación en una de sus tarjetas
 se muestra atenuado, salvo si el pase oculta los platos de otras estaciones (consulta
 [Trabaja en el pase](kitchen-service.md#pass-screen)).
 
 Tú decides cuándo pedir la preparación desde la caja; no hay un modo de marcha para todo el
-local. Cada estación de preparación fija si su pantalla de estación avanza la preparación un plato cada vez
-o toda la comanda a la vez, en **Marcado en la pantalla** al editarla en **Estaciones de preparación**. En la
-pantalla de estación, una tarjeta de una estación que avanza toda la comanda muestra **Toda la
-comanda** mientras un toque aún pueda avanzarla, y un toque en uno de sus platos avanza los platos de
+local. Cada estación de preparación fija si su pantalla avanza la preparación un plato cada vez
+o toda la comanda a la vez. Edítala en **Estaciones de preparación**, abre **Pantalla de la
+estación** y elige **Marcado en la pantalla**. Una tarjeta de una estación que avanza toda la
+comanda muestra **Toda la comanda** mientras un toque aún pueda avanzarla, y un toque en uno de sus platos avanza los platos de
 la tarjeta que están en la misma fase.
-Cada
-estación de preparación fija sus propios avisos de demora, y un tiempo de **Listo sin recoger** de 3
-minutos si no lo cambias, al crearla con **Añadir una estación**, y en **Avisos de demora (minutos)** al
-editarla en **Estaciones de preparación**. En una tableta o un móvil con la sala en pantalla ancha, la barra Listo se vuelve
-ámbar cuando un plato listo ha esperado ese tiempo. Consulta
-[Ver qué mesas tienen comida lista](table-service.md#ready-bar). Cada estación de
-preparación fija también cómo se imprimen los platos iguales en sus comandas, si imprime por
-adelantado los grupos en espera y si un plato ya enviado a ella se puede cambiar, en
+Para fijar cuándo la estación marca un plato con **Demora**, **Con retraso** u **Olvidado**, edita la
+estación en **Estaciones de preparación** y abre **Pantalla de la estación**. Pon cada tiempo por
+encima del anterior. **Listo sin recoger** cuenta desde que el plato está listo. En una tableta o un
+móvil con la sala en pantalla ancha, la barra Listo se vuelve ámbar cuando un plato listo ha
+esperado ese tiempo. Consulta
+[Ver qué mesas tienen comida lista](table-service.md#ready-bar).
+
+Abre **Comandas** en el editor de la estación para elegir cómo se imprimen los platos iguales,
+si se imprimen por adelantado los grupos en espera y cuándo puedes cambiar un plato enviado. Los
+campos son
 **Platos iguales en una comanda de estación**, **Imprimir por adelantado los grupos en espera** y
-**Cambios tras el envío**: **No permitidos**, **Solo en
-espera** o **En espera o sin empezar**. También fija si sus platos esperan a que el pase los marche,
-en **En espera en el pase**: consulta [Haz que una estación espere al pase](kitchen-service.md#station-waits).
+**Cambios tras el envío**: **No permitidos**, **Solo en espera** o **En espera o sin empezar**.
+Usa **En espera en el pase** para elegir si sus platos esperan a que el pase los marche.
+Consulta [Haz que una estación espere al pase](kitchen-service.md#station-waits).
 **Cerrar por hoy** empieza con la estación elegida en **Al cerrar por hoy, enviar sus platos a**.
 Un plato que la estación ha empezado no se puede cambiar. Un plato que no fue a ninguna estación,
 sin ningún extra que fuera a una estación propia, se puede cambiar sea cual sea el ajuste de las estaciones.
@@ -456,7 +458,7 @@ aviso enseguida o **Dejar · sin aviso** para desactivarlo.
 ## Haz que una estación espere al pase {#station-waits}
 
 Para que el pase decida cuándo se preparan los platos de una estación, edítala en **Estaciones de
-preparación** y activa **En espera en el pase** en **El pase**. La tabla de estaciones muestra **Sí**
+preparación** y activa **En espera en el pase**. La tabla de estaciones muestra **Sí**
 o **No** en su columna **En espera en el pase**. Cuando el camarero pide después la preparación, los
 platos de la estación van a la columna **Por marchar** del pase, y esperan en la pantalla de la
 estación hasta que el pase los marcha. Activarlo o desactivarlo solo decide adónde van los platos
@@ -519,6 +521,6 @@ En **Estaciones de preparación**, abre **Rutas** y elige **Los platos sin ruta 
 Esta estación recibe los platos que ninguna ruta asigna. Para eliminarla, elige antes otra aquí.
 
 En **Estaciones**, pulsa una fila para editar sus ajustes. Sigue un nombre de **Se muestra en**
-para editar ese dispositivo. El editor separa **Estación**, **Cuando está cerrada**, **El pase**
-y **Pantalla de la estación**. En **Al cerrar por hoy, enviar sus platos a**, elige la estación
-que se ofrece primero al cerrar esta por hoy, o deja **Preguntar cada vez**.
+para editar ese dispositivo. Si la estación no es la predeterminada, abre **Cuando está cerrada**.
+En **Al cerrar por hoy, enviar sus platos a**, elige la estación que se ofrece primero al cerrar
+esta por hoy, o deja **Preguntar cada vez**.

@@ -326,7 +326,7 @@ export class WtInput extends LitElement {
       <input
         class="field-control"
         id=${inputId}
-        part=${decoration?.inputPart ?? nothing}
+        part=${decoration?.inputPart ?? "native"}
         name=${this.name || nothing}
         .value=${locale ? live(formatDecimalInput(this.value, locale)) : this.value}
         type=${locale || revealed ? "text" : this.type}

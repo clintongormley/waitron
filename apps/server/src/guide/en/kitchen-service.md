@@ -143,20 +143,21 @@ other stations' dishes (see [Work the pass](kitchen-service.md#pass-screen)).
 
 You choose when to request cooking from the till; there is no venue-wide firing mode. Each prep
 station sets whether its station screen moves preparation on one item at a time or a whole
-ticket at once, under **Done on the screen** when you edit it in **Prep stations**. On the station
-screen, a card from a whole-ticket station shows **Whole ticket** while a tap can still move it
+ticket at once. Edit it in **Prep stations**, open **Station screen** and choose **Done on the
+screen**. A card from a whole-ticket station shows **Whole ticket** while a tap can still move it
 on, and a tap on one of its dishes moves the card's dishes at the same stage.
-Each prep station sets
-its own late flags, and a **Ready warning** time of 3 minutes unless you change it, when you add it
-with **Add a station**, and under **Late flags (minutes)** when you edit it in **Prep stations**. On a
-wide handheld floor, the Ready bar turns amber once a ready dish has waited that long. See
-[See which tables have food ready](table-service.md#ready-bar). Each
-prep station also sets how identical dishes print on its tickets,
-whether it prints held groups in advance, and whether a dish already sent to it can be
-changed, under **Identical dishes on a station ticket**, **Print held groups in advance** and
+To set when the station marks dishes as **Late**, **Overdue** or **Forgotten**, edit the station in
+**Prep stations** and open **Station screen**. Set each time higher than the one before it.
+**Ready warning** counts from when a dish is ready. On a wide handheld floor, the Ready bar turns
+amber once a ready dish has waited that long. See
+[See which tables have food ready](table-service.md#ready-bar).
+
+Open **Tickets** in the station editor to choose how identical dishes print, whether held groups
+print in advance and when a sent dish can be changed. The fields are
+**Identical dishes on a station ticket**, **Print held groups in advance** and
 **Changes after sending**: **Not allowed**, **While held**, or
-**While held or waiting**. It also sets whether its dishes wait for the pass to fire them, under
-**Held at the pass**: see [Make a station wait for the pass](kitchen-service.md#station-waits).
+**While held or waiting**. Use **Held at the pass** to choose whether its dishes wait for the pass
+to fire them. See [Make a station wait for the pass](kitchen-service.md#station-waits).
 **Close for today** starts with the station chosen under **When closed for the day, send its dishes to**.
 A dish the station has started cannot be changed. A dish that went to no station, with no extra
 that went to a station of its own, can be changed whatever the stations allow.
@@ -418,7 +419,7 @@ earlier courses are served** for an immediate reminder, or **Hold · no warning*
 ## Make a station wait for the pass {#station-waits}
 
 To have the pass decide when a station's dishes are cooked, edit the station in **Prep stations**
-and switch on **Held at the pass** in **The pass**. The stations table shows **Yes** or **No**
+and switch on **Held at the pass**. The stations table shows **Yes** or **No**
 in its **Held at the pass** column. When the waiter then requests cooking, the station's dishes go
 to the pass's **To fire** column, and they wait on the station's screen until the pass fires them.
 Switching it on or off decides only where dishes requested afterwards go; a dish already requested
@@ -475,6 +476,6 @@ In **Prep stations**, open **Routes** and choose **Dishes with no route go to**.
 This station receives dishes no route places. To delete it, choose another default here first.
 
 On **Stations**, select a row to edit its settings. Follow a name under **Shown on** to edit
-that device. The editor separates **Station**, **When it is closed**, **The pass** and
-**Station screen**. Under **When closed for the day, send its dishes to**, choose the station
-offered first when you close this one for the day, or leave **Ask each time** selected.
+that device. For a station other than the default, open **When it is closed**. Choose the station
+to offer first under **When closed for the day, send its dishes to**, or leave **Ask each time**
+selected.
