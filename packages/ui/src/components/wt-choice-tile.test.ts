@@ -163,6 +163,7 @@ test("a medium-weight label is medium at rest and bold when picked; the default 
   host.style.setProperty("--wt-font-weight-medium", "500");
   host.style.setProperty("--wt-font-weight-bold", "700");
   expect(weightOf(plain)).toBe("700");
+  expect(plain.shadowRoot!.querySelector("[part=label]")!.textContent).toBe("Bill 2");
   const tile = await mount('<wt-choice-tile label="Rare" label-weight="medium"></wt-choice-tile>');
   host.style.setProperty("--wt-font-weight-medium", "500");
   host.style.setProperty("--wt-font-weight-bold", "700");
@@ -170,4 +171,59 @@ test("a medium-weight label is medium at rest and bold when picked; the default 
   tile.setAttribute("selected", "");
   await (tile as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
   expect(weightOf(tile)).toBe("700");
+});
+
+test("picking a medium-weight tile keeps its size when its name fits its column in medium but not in bold", async () => {
+  const tile = await mount(
+    '<wt-choice-tile style="inline-size: 400px" label="Bearnaise" hint="+€1.50" label-weight="medium"></wt-choice-tile>',
+  );
+  const updated = () => (tile as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+  const button = tile.shadowRoot!.querySelector("button")!;
+  const label = tile.shadowRoot!.querySelector<HTMLElement>("[part=label]")!;
+  const nameWidth = () => {
+    const name = document.createRange();
+    name.selectNodeContents(document.createTreeWalker(label, NodeFilter.SHOW_TEXT).nextNode()!);
+    return name.getBoundingClientRect().width;
+  };
+  const medium = nameWidth();
+  tile.setAttribute("selected", "");
+  await updated();
+  const bold = nameWidth();
+  tile.removeAttribute("selected");
+  await updated();
+  expect(bold).toBeGreaterThan(medium + 2);
+
+  const column = document.createElement("style");
+  column.textContent = `wt-choice-tile::part(label) {
+    inline-size: ${(medium + bold) / 2}px;
+    overflow-wrap: break-word;
+    contain: inline-size;
+  }`;
+  host.prepend(column);
+  const rect = (element: Element) => {
+    const { left, top, width, height } = element.getBoundingClientRect();
+    return { left, top, width, height };
+  };
+  const before = { tile: rect(button), label: rect(label) };
+  expect(before.tile.height).toBe(56);
+
+  tile.setAttribute("selected", "");
+  await updated();
+  expect({ tile: rect(button), label: rect(label) }).toEqual(before);
+  expect(page.getByRole("button", { name: "Bearnaise +€1.50", exact: true }).query()).toBe(button);
+});
+
+test("picking a tile taller than its minimum keeps its height and its label where it was", async () => {
+  const tile = await mount(
+    '<wt-choice-tile style="inline-size: 155px" label="Split equally between every guest" hint="Even"></wt-choice-tile>',
+  );
+  const button = tile.shadowRoot!.querySelector("button")!;
+  const label = tile.shadowRoot!.querySelector("[part=label]")!;
+  const before = { tile: button.getBoundingClientRect(), label: label.getBoundingClientRect() };
+  expect(before.tile.height).toBeGreaterThan(56);
+  tile.setAttribute("selected", "");
+  await (tile as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+  expect(getComputedStyle(button).borderTopWidth).toBe("2px");
+  expect(button.getBoundingClientRect().height).toBe(before.tile.height);
+  expect(label.getBoundingClientRect().top).toBe(before.label.top);
 });

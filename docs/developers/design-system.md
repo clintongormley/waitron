@@ -997,7 +997,9 @@ Use `wt-choice-tile` for an individual option that can be picked. Supply `label`
 under the label in small muted text, inside the button and its name. `variant="pill"` draws a fully rounded tile with no check, filled in the text colour while selected; on a selected pill the detail line and the hint take the pill's own text colour. `check-position="start"` keeps a leading check column for ways to pay. The default check
 is at the end. Tiles expose their own pressed state and native click, so a group can allow one
 choice or several without changing the tile. `label-weight="medium"` draws the label in the medium
-weight until the tile is picked, then bold; the default is bold at every state.
+weight until the tile is picked, then bold, and gives the label the room its bold name needs either
+way, so picking never moves it onto another line; the default is bold at every state. A picked
+tile's thicker border never makes it taller or shifts what it holds.
 
 `wt-segmented-control` shows a short single-choice list as joined buttons. Give it `name`,
 `label`, `options` (`{ value, label }`), and `value`. Use `hide-label` in a labelled table column;
