@@ -541,9 +541,12 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   zone's row menu offers Move to department. Slice 2 for lane D.
   [Design](superpowers/specs/2026-11-29-departments-and-zones-design.md)
 
-- **A1512. Send the venue's opening hours to Google (owner, 2026-11-11; was SP19).** Wanted. The
-  hours and closures kept in Waitron update the venue's Google Business Profile, so Google Maps never
-  shows a closed venue as open. Needs a design. Not started.
+- **A1512. Send the venue's opening hours to Google (owner, 2026-11-11; was SP19).** The hours and
+  closures kept in Waitron update the venue's Google listings, so Google Maps never shows a closed
+  venue as open. Each listing follows the whole venue or one department; a closed season marks it
+  "Temporarily closed". Waitron Cloud does everything that faces Google; a level 2 feature, not
+  needed for go-live. Waits for Google to approve Waitron's Google project (owner's application).
+  [Design](superpowers/specs/2026-11-29-google-listing-hours-design.md)
 
 - **A1568. Last orders per prep station** (owner, 24 November). Lunch keeps its hours while each
   station stops taking its orders before or after the end. You can set the times on a period and
