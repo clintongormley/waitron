@@ -2,6 +2,7 @@ import { and, eq, min, max, ne } from "drizzle-orm";
 import {
   invoiceDeliveries,
   printJobs,
+  readVenue,
   withTransaction,
   type Database,
   type Transaction,
@@ -51,13 +52,18 @@ export function invoiceMail(deps: {
       const delivery = await startInvoiceEmail(tx, mail.subjectId);
       return delivery ? { recipient: delivery.recipient!, prepared: delivery } : null;
     },
-    async compose(delivery) {
-      const { document, privacy } = await withTransaction(deps.db, async (tx) => {
+    async compose(delivery, mail) {
+      const { document, privacy, timeZone } = await withTransaction(deps.db, async (tx) => {
         const document = await deps.readDocument(tx, delivery);
-        return { document, privacy: await deps.readPrivacy?.(tx, delivery) };
+        return {
+          document,
+          privacy: await deps.readPrivacy?.(tx, delivery),
+          timeZone: (await readVenue(tx)).timeZone,
+        };
       });
       return (deps.render ?? composeInvoiceEmail)({
         document: { ...document, duplicate: delivery.designation === "duplicate" },
+        cloud: { timeZone, expiresAt: mail.notAfter },
         ...(privacy === undefined ? {} : { privacy }),
       });
     },

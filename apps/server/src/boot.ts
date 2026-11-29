@@ -344,12 +344,8 @@ import { mountReceiptPreviewApi } from "./receipt-preview-api.js";
 import { drawLogoRasters } from "./receipt-logo.js";
 import { mountManagementApi } from "./management-api.js";
 import { mountConfigurationExportApi } from "./configuration-export-api.js";
-import {
-  resolveEmailDelivery,
-  resolveInvoiceEmailDelivery,
-  resolveMailDeliveryIn,
-  hasSavedSmtp,
-} from "./email-delivery.js";
+import { resolveEmailDelivery, resolveMailDeliveryIn, hasSavedSmtp } from "./email-delivery.js";
+import { paidEmailRouting } from "./paid-email-routing.js";
 import { mountEmailInboxApi } from "./email-inbox-api.js";
 import { SERVER_SETTINGS_KEYS } from "./mail-settings.js";
 import { mountEmailSettingsApi } from "./email-settings-api.js";
@@ -2511,10 +2507,17 @@ async function bootServer(
     }
     return (await resolveMailDeliveryIn(tx, ring, config, "notice")).mode;
   };
+  const { paidRelayAllowed, invoiceEmailAvailable, invoiceEmailAvailableIn } = paidEmailRouting(
+    db,
+    ring,
+    config,
+    cloudConnection,
+  );
   const cloudMail: Pick<
     MailSenderDeps,
-    "resolveAccountRelay" | "sendCloudEmail" | "noticeRelayAllowed"
+    "resolveAccountRelay" | "sendCloudEmail" | "noticeRelayAllowed" | "paidRelayAllowed"
   > = {
+    paidRelayAllowed,
     resolveAccountRelay: async (signal: AbortSignal) => {
       if (!cloudConnection || (await usesSavedAccountSmtp(db))) return null;
       return cloudConnection.emailRelay(signal);
@@ -2839,13 +2842,9 @@ async function bootServer(
     !fencedOrMirror && enabledAtStart.some((module) => module.name === "workforce");
   const timeRecordExporter = selectTimeRecordExport(enabledAtStart);
   const attendanceRecorder = workforceEnabled ? recordAttendanceFact : undefined;
-  const invoiceEmailAvailable = async () =>
-    (await resolveInvoiceEmailDelivery(db, ring, config)).mode !== "unconfigured";
   const testPages = createPageTestPages(undefined, () =>
     publishState(liveEvents, "print_jobs", log),
   );
-  const invoiceEmailAvailableIn = async (tx: Transaction) =>
-    (await resolveMailDeliveryIn(tx, ring, config, "invoice")).mode !== "unconfigured";
   mountTillApi(
     app,
     {
@@ -3868,6 +3867,7 @@ async function bootServer(
         venueLanguage: venueLocale === "es-ES" ? "es" : "en",
       }),
     cloudRelayEnabled: async () => !captureAccountEmail && boxNoticeRelayAllowed(db),
+    paidCloudRelayEnabled: () => paidRelayAllowed(db),
     send: createTextEmailSender(),
     isPrimary: () => holders.singletonRole.current === "primary",
     log,

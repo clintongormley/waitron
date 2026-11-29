@@ -872,6 +872,63 @@ describe("one mail sender", () => {
     expect(sendCloudEmail).toHaveBeenCalledOnce();
   });
 
+  it.each([true, false])(
+    "sends a queued report only when the fresh grant is paid (%s)",
+    async (paid) => {
+      await queue("report", { kind: "daily_report" });
+      const staffNotice = {
+        class: "daily_report" as const,
+        facts: {
+          businessDay: "2026-11-09",
+          salesUrl: "https://box.test/sales",
+          totals: {
+            received: "0.00",
+            deferredPayments: "0.00",
+            billsClosed: { count: 0, total: "0.00" },
+            tips: "0.00",
+            gross: "0.00",
+          },
+        },
+        displayName: "Corner Bistro",
+        locale: "en-GB",
+        timeZone: "Europe/Madrid",
+        expiresAt: "2026-11-09T13:00:00.000Z",
+      };
+      const grant = {
+        id: randomUUID(),
+        revision: 1,
+        expiresAt: "2026-11-10T00:00:00.000Z",
+        enabled: true,
+        paid,
+      };
+      const sendCloudEmail = vi.fn(async () => ({ status: "sent" as const }));
+      await runMailPass({
+        ...deps,
+        owners: [
+          {
+            ...owner,
+            kind: "daily_report",
+            deliveryRule: "venue_smtp",
+            compose: async () => ({ subject: "Daily report", text: "Message", staffNotice }),
+          },
+        ],
+        resolveDelivery: async () => ({ mode: "unconfigured" }),
+        paidRelayAllowed: async () => true,
+        resolveAccountRelay: async () => grant,
+        sendCloudEmail,
+      });
+      expect(await row("report")).toMatchObject({ status: paid ? "sent" : "pending" });
+      if (paid) {
+        expect(sendCloudEmail).toHaveBeenCalledExactlyOnceWith(
+          grant,
+          expect.any(String),
+          { ...staffNotice, recipient: "private@example.test" },
+          controller.signal,
+        );
+      } else expect(sendCloudEmail).not.toHaveBeenCalled();
+    },
+  );
+
   it("keeps other mail off Cloud even when a due account link obtains a grant", async () => {
     const otherMail = [
       { kind: "box_alert", deliveryRule: "notice" },

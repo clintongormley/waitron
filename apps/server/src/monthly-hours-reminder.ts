@@ -1,4 +1,4 @@
-import { enqueueMail, readMail, withTransaction, type Database } from "@waitron/db";
+import { enqueueMail, readMail, readVenue, withTransaction, type Database } from "@waitron/db";
 import { businessDayAt, businessDayBoundaryAt } from "@waitron/shared";
 import { countMonthlyHoursIssues } from "@waitron/workforce";
 import { MONTHLY_HOURS_EMAIL_WORDS } from "./i18n/monthly-hours-email.js";
@@ -54,6 +54,7 @@ export async function queueMonthlyHoursReminder(
 }
 
 interface PreparedReminder {
+  venue: string;
   language: "en" | "es";
   close: MonthlyClose;
   count: number;
@@ -91,10 +92,10 @@ export function monthlyHoursReminderMail(deps: {
       if (count === 0) return null;
       return {
         recipient: recipient.email,
-        prepared: { close, count, language: recipient.language },
+        prepared: { close, count, language: recipient.language, venue: (await readVenue(tx)).name },
       };
     },
-    async compose({ close, count, language }) {
+    async compose({ close, count, language, venue }, mail) {
       const locale = language === "en" ? "en-GB" : "es-ES";
       const month = new Intl.DateTimeFormat(locale, {
         month: "long",
@@ -107,7 +108,23 @@ export function monthlyHoursReminderMail(deps: {
         timeZone: close.clock.timeZone,
       }).format(new Date(close.scheduledCloseAt));
       const words = MONTHLY_HOURS_EMAIL_WORDS[language];
-      return { subject: words.subject(month), text: words.text(count, month, date, hoursUrl) };
+      return {
+        subject: words.subject(month),
+        text: words.text(count, month, date, hoursUrl),
+        staffNotice: {
+          class: "monthly_hours_reminder",
+          displayName: venue,
+          locale,
+          timeZone: close.clock.timeZone,
+          expiresAt: mail.notAfter,
+          facts: {
+            periodStart: close.period.start,
+            scheduledCloseAt: close.scheduledCloseAt,
+            count,
+            hoursUrl,
+          },
+        },
+      };
     },
     async settle() {},
   };

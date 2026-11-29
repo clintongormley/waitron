@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { requestSetupCloudEmailGrant, sendCloudEmail } from "./cloud-email.js";
@@ -96,6 +96,25 @@ it("keeps SMTP for a paired box that never relayed, then remembers enabled acros
     expect(await restarted.emailRelay()).toBeNull();
     f.offline();
     expect(await createCloudConnection(f.options).emailRelay()).toBeNull();
+  } finally {
+    await f.close();
+  }
+});
+
+it("remembers paid consent from the paired grant across restart and clears it on downgrade", async () => {
+  const f = await installationFixture(undefined, { emailConfiguration: true });
+  try {
+    const authority = grant();
+    f.patch({ emailRelay: { version: 1, grant: { ...authority, paid: true } } });
+    await f.client.refresh();
+    const file = join(f.stateDir, "cloud/connection.json");
+    expect(JSON.parse(await readFile(file, "utf8")).paidEmailRelayEnabled).toBe(true);
+    const restarted = createCloudConnection(f.options);
+    expect(await restarted.paidEmailRelayEnabled()).toBe(true);
+    f.patch({ emailRelay: { version: 1, grant: authority } });
+    await restarted.emailRelay();
+    expect(await restarted.paidEmailRelayEnabled()).toBe(false);
+    expect(await restarted.emailRelayEnabled()).toBe(true);
   } finally {
     await f.close();
   }
@@ -298,6 +317,67 @@ it("submits one signed structured message and waits for acceptance with a separa
       "email-submit",
       "email-status",
     ]);
+  } finally {
+    await f.close();
+  }
+});
+
+it("submits a signed 1 MiB invoice PDF and refuses a larger PDF before sending", async () => {
+  const id = randomUUID();
+  const authority = { ...grant(), paid: true };
+  const pdf = Buffer.alloc(1024 * 1024, 7);
+  const payload = {
+    class: "invoice" as const,
+    recipient: "customer@example.test",
+    displayName: "Corner Bistro",
+    locale: "en-GB",
+    timeZone: "Europe/Madrid",
+    expiresAt: new Date(Date.now() + 1800000).toISOString(),
+    facts: { invoiceNumber: "F/1", invoiceType: "F1", total: "12.00", duplicate: true },
+    pdf: { filename: "F-1.pdf", bytes: pdf },
+  };
+  const submit = vi.fn();
+  const f = await installationFixture(undefined, {
+    email: async (v, _saved, _req, res, sent) => {
+      submit(JSON.parse(String(v[7])), sent.attachment, Buffer.byteLength(JSON.stringify(sent)));
+      res.end(
+        JSON.stringify({
+          version: 1,
+          messageId: id,
+          state: "accepted",
+          statusRevision: 1,
+          expiresAt: payload.expiresAt,
+          reason: null,
+        }),
+      );
+    },
+  });
+  try {
+    expect(await f.client.sendEmail(authority, id, payload)).toEqual({ status: "sent" });
+    expect(submit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        version: 2,
+        class: "invoice",
+        facts: payload.facts,
+        attachment: {
+          filename: "F-1.pdf",
+          contentType: "application/pdf",
+          length: pdf.length,
+          sha256: createHash("sha256").update(pdf).digest("hex"),
+        },
+      }),
+      pdf.toString("base64"),
+      expect.any(Number),
+    );
+    expect(submit.mock.calls[0]![2]).toBeLessThanOrEqual(1536 * 1024);
+    const oversize = { ...payload, pdf: { ...payload.pdf, bytes: Buffer.alloc(pdf.length + 1) } };
+    expect(await f.client.sendEmail(authority, randomUUID(), oversize)).toMatchObject({
+      status: "rejected",
+    });
+    expect(await f.client.sendEmail(grant(), randomUUID(), payload)).toMatchObject({
+      status: "rejected",
+    });
+    expect(submit).toHaveBeenCalledOnce();
   } finally {
     await f.close();
   }

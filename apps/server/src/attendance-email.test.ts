@@ -131,6 +131,32 @@ function decode(message: string) {
     );
 }
 
+it.each([
+  [["in"], "in"],
+  [["out"], "out"],
+  [["in", "out"], "both"],
+] as const)(
+  "expresses the missing kinds %j in the attendance template",
+  (missingKinds, missing) => {
+    expect(
+      attendanceReminderMessage(
+        { ...message, missingKinds },
+        {
+          timeZone: "Europe/Madrid",
+          expiresAt: "2026-01-09T12:00:00Z",
+        },
+      ).staffNotice,
+    ).toEqual({
+      class: "attendance_question",
+      displayName: "Madrid",
+      locale: "en-GB",
+      timeZone: "Europe/Madrid",
+      expiresAt: "2026-01-09T12:00:00Z",
+      facts: { businessDay: "2026-01-05", missing },
+    });
+  },
+);
+
 describe("missing-attendance SMTP", () => {
   it.each([
     ["accepted", "sent"],

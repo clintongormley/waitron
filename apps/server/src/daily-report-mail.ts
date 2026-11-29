@@ -18,6 +18,7 @@ import { readDailySalesFigures } from "./daily-sales-figures.js";
 import { listDrawerCloses } from "./drawer-close-report.js";
 import { readDrawerCloseReminders } from "./drawer-close-reminders.js";
 import { DAILY_REPORT_EMAIL_WORDS } from "./i18n/daily-report-email.js";
+import { cloudEmailLocale } from "./cloud-email.js";
 import type { MailKindOwner } from "./mail-sender.js";
 
 export async function queueDailyReportMail(tx: Transaction, businessDay: string, now: Date) {
@@ -41,6 +42,7 @@ interface PreparedReport {
   language: "en" | "es";
   venue: string;
   businessDay: string;
+  timeZone: string;
   figures: Awaited<ReturnType<typeof readDailySalesFigures>>;
   drawerCloses: { name: string; counted: string; difference: string }[];
   reminders: Awaited<ReturnType<typeof readDrawerCloseReminders>>;
@@ -101,6 +103,7 @@ export function dailyReportMail(deps: {
         recipient: recipient.email,
         prepared: {
           businessDay,
+          timeZone: clock.timeZone,
           figures,
           drawerCloses,
           reminders,
@@ -110,7 +113,10 @@ export function dailyReportMail(deps: {
         },
       };
     },
-    async compose({ language, venue, businessDay, figures, drawerCloses, reminders, openFloats }) {
+    async compose(
+      { language, venue, businessDay, timeZone, figures, drawerCloses, reminders, openFloats },
+      mail,
+    ) {
       const copy = DAILY_REPORT_EMAIL_WORDS[language];
       const {
         close: { vat, counts, departmentTakings },
@@ -131,6 +137,18 @@ export function dailyReportMail(deps: {
       const subject = `${copy.title} · ${businessDay}`;
       return {
         subject,
+        staffNotice: {
+          class: "daily_report",
+          displayName: venue,
+          locale: cloudEmailLocale(language),
+          timeZone,
+          expiresAt: mail.notAfter,
+          facts: {
+            businessDay,
+            salesUrl,
+            totals: { ...closureSummary, tips: cash.tipTotal, gross: vat.grossTotal },
+          },
+        },
         text: [
           venue,
           subject,

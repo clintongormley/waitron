@@ -123,6 +123,7 @@ function duty({ startedAt = at(0) } = {}) {
     recipients: [ANNA, BEN] as readonly ManagerEmailRecipient[],
     delivery: { mode: "smtp", smtp: SMTP } as EmailDelivery,
     cloudRelayEnabled: false as boolean | Error,
+    paidCloudRelayEnabled: false,
     notices: { notices: [], unavailable: [] } as StaffNoticesRead,
     incidents: [] as readonly EmailedIncident[],
     backupStopped: undefined as BackupOutcomeHolder["runStopped"],
@@ -160,6 +161,7 @@ function duty({ startedAt = at(0) } = {}) {
       if (state.cloudRelayEnabled instanceof Error) throw state.cloudRelayEnabled;
       return state.cloudRelayEnabled;
     },
+    paidCloudRelayEnabled: async () => state.paidCloudRelayEnabled,
     send: (message) =>
       send(message).then((outcome) => (outcome === "uncertain" ? "unknown" : outcome)),
     isPrimary: () => state.primary,
@@ -270,6 +272,22 @@ it("queues low space through Cloud and keeps an unusable clock on the box path",
   ]);
   expect(d.events("box_email.not_configured").map(([, , fields]) => fields?.code)).toEqual([
     "clock.unusable",
+  ]);
+});
+
+it("queues an ordinary start alert after paid consent and leaves an unusable clock on its own route", async () => {
+  const d = duty();
+  d.state.delivery = { mode: "unconfigured" };
+  d.state.cloudRelayEnabled = true;
+  d.state.incidents = [{ id: "unconfirmed-start", code: "start.selling_unconfirmed", params: {} }];
+  d.state.notices = { notices: [notice("clock.unusable")], unavailable: [] };
+  await d.check();
+  expect(await d.rows()).toEqual([]);
+  d.state.paidCloudRelayEnabled = true;
+  await d.check();
+  expect((await d.rows()).map(({ params }) => params.code)).toEqual([
+    "start.selling_unconfirmed",
+    "start.selling_unconfirmed",
   ]);
 });
 

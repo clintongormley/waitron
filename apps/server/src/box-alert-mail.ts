@@ -30,6 +30,32 @@ function cloudFacts(
   params: Readonly<Record<string, unknown>> = {},
 ): CloudBoxAlertFacts | undefined {
   switch (code) {
+    case "start.shutdown_upload_stalled":
+    case "start.selling_unconfirmed":
+      return { code };
+    case "start.unplanned_stop": {
+      const { lastRunningAt, lastRunningOffsetMinutes } = params;
+      if (typeof lastRunningAt === "string" && typeof lastRunningOffsetMinutes === "number")
+        return { code, lastRunningAt, lastRunningOffsetMinutes };
+      break;
+    }
+    case "start.shutdown_paused":
+      if (typeof params.errorCode === "string") return { code, errorCode: params.errorCode };
+      break;
+    case BANK_ACCOUNT_CHANGED_EMAIL_CODE: {
+      const { previousAccount, newAccount, editorName } = params;
+      if (
+        (typeof previousAccount === "string" || previousAccount === null) &&
+        (typeof newAccount === "string" || newAccount === null)
+      )
+        return {
+          code,
+          previousAccount,
+          newAccount,
+          editorName: typeof editorName === "string" ? cloudNoticeLabel(editorName) : null,
+        };
+      break;
+    }
     case "storage.space_low":
       return { code };
     case "backup.archives_deleted": {

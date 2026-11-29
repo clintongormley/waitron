@@ -114,15 +114,25 @@ export function createCloudClientServices({
     if (!latest || registrationOf(latest) !== registrationOf(used))
       throw new AppError("cloud.unavailable", {});
   }
-  async function rememberEmailRelay(used: SavedCloudState, enabled: boolean, signal?: AbortSignal) {
+  async function rememberEmailRelay(
+    used: SavedCloudState,
+    enabled: boolean,
+    signal?: AbortSignal,
+    paid?: boolean,
+  ) {
     await run(
       async () => {
         const latest = await read();
         requireSamePairing(latest, used);
-        if (latest.emailRelayEnabled !== enabled) {
-          latest.emailRelayEnabled = enabled;
-          await save(latest);
-        }
+        const paidEnabled = enabled ? paid : false;
+        const paidChanged =
+          paidEnabled !== undefined &&
+          latest.paidEmailRelayEnabled !== paidEnabled &&
+          (paidEnabled || latest.paidEmailRelayEnabled !== undefined);
+        if (latest.emailRelayEnabled === enabled && !paidChanged) return;
+        latest.emailRelayEnabled = enabled;
+        if (paidChanged) latest.paidEmailRelayEnabled = paidEnabled;
+        await save(latest);
       },
       true,
       signal,
@@ -148,7 +158,15 @@ export function createCloudClientServices({
     addressLookup: registeredAddressLookup({ read, registrationOf, leaseState, recordRefusal }),
     async emailRelayEnabled() {
       const state = await read();
-      return state?.environment === "test" && state.emailRelayEnabled === true;
+      return (
+        state?.environment === "test" &&
+        (state.emailRelayEnabled === true ||
+          (!state.lifecycle?.revoked && state.paidEmailRelayEnabled === true))
+      );
+    },
+    async paidEmailRelayEnabled() {
+      const state = await staffEmailPairing();
+      return !state?.lifecycle?.revoked && state?.paidEmailRelayEnabled === true;
     },
     async staffEmailStatus() {
       const state = await staffEmailPairing();
@@ -178,10 +196,11 @@ export function createCloudClientServices({
         used = await leaseState(signal);
         grant = await fetchCloudEmailGrant(used, signal, options.managementOrigin, recordRefusal);
       } catch (error) {
-        if ((await read())?.emailRelayEnabled) throw error;
+        const latest = await read();
+        if (latest?.emailRelayEnabled || latest?.paidEmailRelayEnabled) throw error;
         return null;
       }
-      await rememberEmailRelay(used, grant !== null, signal);
+      await rememberEmailRelay(used, grant !== null, signal, grant?.paid === true);
       return grant;
     },
     async sendEmail(grant: CloudEmailGrant, id: string, message: CloudEmail, signal?: AbortSignal) {

@@ -1187,6 +1187,9 @@ Android Chrome controls are UNVERIFIED / NOT RUN; historical constraint failure 
   Setup waits for Cloud to return a complete address for the selected business.
   [Botín's published address](https://botin.es/en/contacto-botin/)
 
+- **A1679. Qualify paid venue email with the matching Cloud release and finish the remaining alerts.**
+  [Detail](backlog/box.md#paid-venue-email-qualification-and-delivery-follow-up-a1679)
+
 - **A venue on Microsoft 365 uses its own mail server (owner, 2026-11-23).**
   From the end of December 2026 Microsoft switches off password sign-in for sending mail by
   default, so a saved password stops working; support "Sign in with Microsoft" for the venue's

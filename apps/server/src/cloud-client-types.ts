@@ -58,6 +58,7 @@ export interface CloudInstallationCredentials {
 
 export interface SavedCloudState extends CloudInstallationCredentials {
   emailRelayEnabled?: boolean;
+  paidEmailRelayEnabled?: boolean;
   emergencyHints?: SavedEmergencyHints;
   remoteAccessEnabled?: boolean;
   version: 2;

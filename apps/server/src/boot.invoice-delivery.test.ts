@@ -14,6 +14,7 @@ import {
   nodes,
   printJobs,
   readMail,
+  saveCloudVenueId,
   stampDeployment,
   taxpayer,
   withTransaction,
@@ -72,6 +73,8 @@ import {
 } from "./testing/retained-http-listener.js";
 import { INVOICE_EMAIL_NOTICE_WORDS } from "./i18n/invoice-email-notice.js";
 import { savePrivacyContact } from "@waitron/provisioning";
+import { installationFixture } from "../test/cloud-installation-fixture.js";
+import * as cloudClient from "./cloud-client.js";
 
 vi.mock("@hono/node-server", async () => {
   const { ephemeralHttpMock } = await import("./testing/ephemeral-listener.js");
@@ -856,14 +859,15 @@ describe("invoice mail at trading boot", () => {
 
 describe("invoice-choice email context at trading boot", () => {
   it.each([
-    ["demo", false, false, 200],
-    ["prepare", false, false, 409],
-    ["live", true, false, 200],
-    ["live", false, true, 200],
-    ["live", false, false, 409],
+    ["demo", false, false, 200, false],
+    ["prepare", false, false, 409, false],
+    ["prepare", false, false, 200, true],
+    ["live", true, false, 200, false],
+    ["live", false, true, 200, false],
+    ["live", false, false, 409, false],
   ] as const)(
-    "stages intent=%s development=%s SMTP=%s with status %s",
-    async (intent, development, configured, status) => {
+    "stages intent=%s development=%s SMTP=%s with status %s (paid Cloud=%s)",
+    async (intent, development, configured, status, paid) => {
       const ctx = await fixture(intent === "live" && !development ? "production" : "preproduction");
       const env = {
         ...ctx.env,
@@ -912,7 +916,31 @@ describe("invoice-choice email context at trading boot", () => {
           }),
         );
       let server: StartedServer | undefined;
+      const cloud = paid
+        ? await installationFixture(undefined, { emailConfiguration: true })
+        : undefined;
+      const origin =
+        cloud && vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(cloud.options.origin);
+      const cloudDir = join(env.WAITRON_STATE_DIR, "cloud");
       try {
+        if (cloud) {
+          cloud.patch({
+            emailRelay: {
+              version: 1,
+              grant: {
+                id: randomUUID(),
+                revision: 1,
+                enabled: true,
+                paid: true,
+                expiresAt: new Date(Date.now() + 3600000).toISOString(),
+              },
+            },
+          });
+          await cloud.client.refresh();
+          await withTransaction(suite.db, (tx) => saveCloudVenueId(tx, cloud.venueId));
+          await cp(join(cloud.stateDir, "cloud"), cloudDir, { recursive: true });
+          cloud.offline();
+        }
         server = await startServer(env);
         await vi.waitFor(async () =>
           expect((await fetch(`http://127.0.0.1:${httpPort()}/health`)).status).toBe(200),
@@ -963,6 +991,11 @@ describe("invoice-choice email context at trading boot", () => {
         }
       } finally {
         await server?.close();
+        if (cloud) {
+          origin?.mockRestore();
+          await cloud.close();
+          await rm(cloudDir, { recursive: true });
+        }
       }
     },
   );

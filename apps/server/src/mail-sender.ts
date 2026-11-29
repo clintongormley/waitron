@@ -5,7 +5,7 @@ import type {
   CloudEmailOutcome,
   CloudStaffNotice,
 } from "./cloud-email.js";
-import { isCloudBoxAlert } from "./cloud-email.js";
+import { isCloudBoxAlert, isPaidCloudBoxAlert } from "./cloud-email.js";
 import { publishState } from "./live-publish.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
@@ -102,6 +102,7 @@ export interface MailSenderDeps {
   resolveDelivery: (tx: Transaction, rule: MailDeliveryRule) => Promise<EmailDelivery>;
   send?: MailTransport;
   noticeRelayAllowed?: (tx: Transaction, kind: OutgoingMailKind) => Promise<boolean>;
+  paidRelayAllowed?: (tx: Transaction) => Promise<boolean>;
   resolveAccountRelay?: (signal: AbortSignal) => Promise<CloudEmailGrant | null>;
   sendCloudEmail?: (
     grant: CloudEmailGrant,
@@ -224,6 +225,16 @@ function isCloudStaffNotice({ kind, params }: OutgoingMail): boolean {
   );
 }
 
+function isPaidCloudMail({ kind, params }: OutgoingMail): boolean {
+  return (
+    kind === "invoice" ||
+    kind === "daily_report" ||
+    kind === "attendance_question" ||
+    kind === "monthly_hours_reminder" ||
+    (kind === "box_alert" && isPaidCloudBoxAlert(params.code))
+  );
+}
+
 export async function runMailPass(deps: MailSenderDeps): Promise<MailPassResult> {
   const allowed = () => !deps.signal.aborted && deps.isPrimary();
   if (!allowed()) return { processed: false };
@@ -260,7 +271,9 @@ export async function runMailPass(deps: MailSenderDeps): Promise<MailPassResult>
     const ready = first.filter(
       (r) => due(r, owners.get(r.kind)!, firstNow) && Date.parse(r.notAfter) > firstNow,
     );
-    let relayNeeded = ready.some((r) => r.kind === "account_action");
+    let relayNeeded =
+      ready.some((r) => r.kind === "account_action") ||
+      (ready.some(isPaidCloudMail) && (await deps.paidRelayAllowed?.(deps.db)) === true);
     if (!relayNeeded && deps.noticeRelayAllowed) {
       for (const kind of new Set(ready.filter(isCloudStaffNotice).map((row) => row.kind))) {
         if (await deps.noticeRelayAllowed(deps.db, kind)) {
@@ -322,6 +335,7 @@ export async function runMailPass(deps: MailSenderDeps): Promise<MailPassResult>
           deliveries.set(owner.deliveryRule, await deps.resolveDelivery(tx, owner.deliveryRule));
       let unconfigured = false;
       const noticeRelayByKind = new Map<OutgoingMailKind, boolean>();
+      let paidRelayAllowed: boolean | undefined;
       for (const row of rows) {
         const owner = owners.get(row.kind)!;
         if (!due(row, owner, now.getTime()) || Date.parse(row.notAfter) <= now.getTime()) continue;
@@ -343,6 +357,14 @@ export async function runMailPass(deps: MailSenderDeps): Promise<MailPassResult>
           if (relayAllowed) {
             if (!accountRelayRead) continue;
             delivery = accountDelivery ?? delivery;
+          }
+        }
+        if (delivery.mode === "unconfigured" && isPaidCloudMail(row) && deps.paidRelayAllowed) {
+          paidRelayAllowed ??= await deps.paidRelayAllowed(tx);
+          if (paidRelayAllowed) {
+            if (!accountRelayRead) continue;
+            if (accountDelivery?.mode === "cloud" && accountDelivery.grant.paid === true)
+              delivery = accountDelivery;
           }
         }
         if (delivery.mode === "unconfigured") {
