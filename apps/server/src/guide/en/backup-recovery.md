@@ -182,7 +182,7 @@ If the bucket copy says its settings could not be used safely, choose **Change b
 cannot diagnose a failure in the box's own configuration. Keep your backup encryption keys and existing
 copies if the refusal persists.
 
-If the copy stops or is refused, open [Backups](backups.md#bucket-copy) for the reason and
+If the bucket copy stops or is refused, open [Backups](backups.md#bucket-copy) for the reason and
 the available steps.
 
 If the bell or **Box status** says old copies in the bucket or on the standby box are not being
@@ -191,7 +191,7 @@ warning when it finds the marker. To request a
 fresh marker sooner, a Manager or Admin can use **Box status**, **Restart the box** when you are not
 serving. This starts a full copy with a fresh marker, and tills stop selling during the restart.
 
-If another box replaced this one, keep this box switched off.
+If another box replaced this one, switch this box off so only one box serves the venue.
 
 ## Make the new invoice series {#series}
 

@@ -16,22 +16,27 @@ export function canRetryStream(status: StreamStatusView): boolean {
     : status.state === "off" && RETRYABLE_STOPS.has(status.reason);
 }
 
-export function streamFailureMessage(status: StreamStatusView): string | undefined {
+export function streamFailureAlert(status: StreamStatusView) {
   if (!("reason" in status) || status.reason === null) return undefined;
   const { reason, toSpare } = status;
-  const message = (code: string) => alertMessage(code, { reason, toSpare }, currentLocale());
+  const params = { reason, toSpare, numberedKeyRequired: reason === "numbered_key_required" };
 
   if (status.state === "refused") {
     if (reason === "pointer_changed" || reason === "pointer_newer_term")
-      return message("backup.stream_refused");
+      return { code: "backup.stream_refused", params };
     if (reason === "config_unsafe" || reason === "folder_in_use")
-      return message("backup.stream_settings_unusable");
-    return message("backup.stream_stopped");
+      return { code: "backup.stream_settings_unusable", params };
+    return { code: "backup.stream_stopped", params };
   }
-  if (status.state !== "off") return undefined;
-  if (reason === "numbered_key_required")
-    return alertMessage("backup.stream_stopped", { numberedKeyRequired: true }, currentLocale());
-  if (RETRYABLE_STOPS.has(reason) || reason === "no_membership")
-    return message("backup.stream_stopped");
+  if (
+    status.state === "off" &&
+    (RETRYABLE_STOPS.has(reason) || reason === "no_membership" || params.numberedKeyRequired)
+  )
+    return { code: "backup.stream_stopped", params };
   return undefined;
+}
+
+export function streamFailureMessage(status: StreamStatusView): string | undefined {
+  const alert = streamFailureAlert(status);
+  return alert && alertMessage(alert.code, alert.params, currentLocale());
 }

@@ -208,10 +208,10 @@ el bucket sin guardar ajustes; **Guardar y activar** también comprueba que un a
 guardados como estaban. Este formulario no puede diagnosticar un fallo de configuración del propio
 servidor. Conserva las claves de cifrado de copias y las copias existentes si el rechazo persiste.
 
-Si la copia se detiene o se rechaza, abre [Copias de seguridad](backups.md#bucket-copy) para
+Si la copia en el bucket se detiene o se rechaza, abre [Copias de seguridad](backups.md#bucket-copy) para
 ver el motivo y qué puedes hacer.
 
-Si otro servidor sustituyó a este, mantén apagado este servidor.
+Si otro servidor sustituyó a este, apaga este servidor para que solo uno atienda al local.
 
 ## Crea las nuevas series de facturas {#series}
 

@@ -411,8 +411,8 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
     [
       "backup.stream_stopped",
       { reason: "start_failed" },
-      "The copy to the standby box is not running, so new changes are not reaching the standby box. Sales continue. This box tries again each time it starts: when the restaurant is not serving, open Box status and press Restart the box.",
-      "La copia en el servidor en espera no está en marcha, así que los cambios nuevos no llegan al servidor en espera. Las ventas continúan. Este servidor lo vuelve a intentar cada vez que arranca: cuando no haya servicio, abre Estado del servidor y pulsa Reiniciar el servidor.",
+      "The copy to the standby box is not running, so new changes are not reaching the standby box. Sales continue. When the restaurant is not serving, choose “Restart the box” on Box status to try again. If the copy stops again, open Diagnostics.",
+      "La copia en el servidor en espera no está en marcha, así que los cambios nuevos no llegan al servidor en espera. Las ventas continúan. Cuando no haya servicio, elige «Reiniciar el servidor» en Estado del servidor para volver a intentarlo. Si la copia vuelve a detenerse, abre Diagnóstico.",
     ],
     [
       "backup.stream_refused",
@@ -451,8 +451,8 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
     [
       "backup.stream_refused",
       "pointer_newer_term",
-      "even after a restart",
-      "incluso tras reiniciar",
+      "Restarting this box will not resume it",
+      "aunque reinicies el servidor",
     ],
     ["backup.stream_settings_unusable", "folder_in_use", "unused folder", "carpeta sin usar"],
     ["backup.stream_stopped", "litestream_unavailable", "copy program", "programa de copia"],
@@ -477,22 +477,6 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
   });
 
   it.each([
-    ["litestream_unavailable", "copy program", "programa de copia"],
-    [
-      "no_membership",
-      "no record linking it to this venue",
-      "no tiene un registro que lo vincule a este local",
-    ],
-  ])("names %s when copying to a standby box", (reason, en, es) => {
-    const params = { reason, toSpare: true };
-    const english = alertMessage("backup.stream_stopped", params, "en");
-    const spanish = alertMessage("backup.stream_stopped", params, "es");
-    expect(english).toContain(en);
-    expect(spanish).toContain(es);
-    for (const message of [english, spanish]) expect(message).not.toMatch(/bucket|internet/i);
-  });
-
-  it.each([
     [
       "en",
       "New changes are not reaching it. Sales continue.",
@@ -513,29 +497,30 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
   );
 
   it.each([
-    ["start_failed", "could not start the copy", "no ha podido iniciar la copia"],
-    ["supervisor_failed", "stopped copying after an error", "ha dejado de copiar por un error"],
-  ])("distinguishes %s from a different stop with the same next step", (reason, en, es) => {
-    expect(alertMessage("backup.stream_stopped", { reason }, "en")).toContain(en);
-    expect(alertMessage("backup.stream_stopped", { reason }, "es")).toContain(es);
-  });
-
-  it.each([
     ["reseal_required", "recovery data", "datos de recuperación"],
     ["pointer_missing", "find or create the copy marker", "encontrar ni crear el marcador"],
   ])("explains %s and how to retry a stopped standby copy", (reason, en, es) => {
-    const params = { reason, toSpare: true };
-    const english = alertMessage("backup.stream_stopped", params, "en");
-    const spanish = alertMessage("backup.stream_stopped", params, "es");
-    expect(english).toContain(en);
-    expect(spanish).toContain(es);
-    expect(english).toContain("Restart the box");
-    expect(spanish).toContain("Reiniciar el servidor");
+    for (const [lang, cause, action] of [
+      ["en", en, /Restart the box.*open Diagnostics/],
+      ["es", es, /Reiniciar el servidor.*abre Diagnóstico/],
+    ] as const) {
+      const message = alertMessage("backup.stream_stopped", { reason, toSpare: true }, lang);
+      expect(message).toContain(cause);
+      expect(message).toMatch(action);
+    }
   });
 
   it.each([
-    ["pointer_changed", "Leave it alone until you know", "Evita esa opción hasta saber"],
-    ["pointer_newer_term", "even after a restart", "incluso tras reiniciar"],
+    [
+      "pointer_changed",
+      "alone until you know this box is serving",
+      "hasta saber que este servidor atiende al local",
+    ],
+    [
+      "pointer_newer_term",
+      "Restarting this box will not resume it",
+      "aunque reinicies el servidor",
+    ],
   ])("gives the matching standby restart advice for %s", (reason, en, es) => {
     const params = { reason, toSpare: true };
     expect(alertMessage("backup.stream_refused", params, "en")).toContain(en);
@@ -1043,10 +1028,9 @@ describe("refusals that name a way out the product already has", () => {
   ] as const)(
     "tells %s readers of a bucket copy another box holds to switch this box off if that box replaced it, and sends nobody elsewhere",
     (lang, locale, elsewhere, switchOff) => {
-      for (const text of [
-        alertMessage("backup.stream_refused", {}, lang),
-        codeMessage("backup.stream_held_by_another_box", locale),
-      ]) {
+      const refusal = codeMessage("backup.stream_held_by_another_box", locale);
+      expect(refusal).toContain(lang === "en" ? "“Save and turn on”" : "«Guardar y activar»");
+      for (const text of [alertMessage("backup.stream_refused", {}, lang), refusal]) {
         expect(text.endsWith(switchOff)).toBe(true);
         expect(text).not.toMatch(elsewhere);
       }

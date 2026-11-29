@@ -1047,6 +1047,24 @@ describe("dashboard-box-status-screen", () => {
     ).toEqual([second]);
   });
 
+  it("offers Diagnostics for a bucket problem reported by health before the alert arrives", async () => {
+    const stream = {
+      state: "off" as const,
+      reason: "litestream_unavailable",
+      stateSince: health().at,
+    };
+    const { el } = await mount(
+      stubApi({}, health({ stream }), []),
+      (screen) => screen === "diagnostics",
+    );
+    const goTo = vi.fn();
+    el.addEventListener("wt-alert-go-to", goTo);
+    const button = q(el, "[data-test=row-bucket] [data-test=go-to]") as HTMLElement;
+    expect(text(button)).toBe("Go to Diagnostics");
+    await userEvent.click(button);
+    expect(goTo.mock.calls[0]![0].detail).toEqual({ screen: "diagnostics" });
+  });
+
   it("opens a row's screen and the Alerts screen", async () => {
     const api = stubApi({}, health(), [PRINTER_ALERT, OTHER_ALERT]);
     const { el } = await mount(api, (screen) => screen === "printers");

@@ -698,7 +698,7 @@ describe("stream-settings-panel: once set up", () => {
 
   it.each([
     ["pointer_changed", "Save and turn on"],
-    ["pointer_newer_term", "even after a restart"],
+    ["pointer_newer_term", "Restarting this box will not resume it"],
   ])("explains the effect of restarting after %s", async (reason, hint) => {
     const { el } = await mount(stubApi({}, withStatus({ ...STREAMING, state: "refused", reason })));
     expect(text(el, "[data-test=stream-state]")).toContain(hint);
@@ -708,11 +708,11 @@ describe("stream-settings-panel: once set up", () => {
   it.each([
     [
       "en-GB",
-      "This bucket folder holds a copy Waitron cannot use. Choose an unused folder under Change bucket.",
+      "This bucket folder holds a copy Waitron cannot use. Choose an unused folder under “Change bucket”.",
     ],
     [
       "es-ES",
-      "Esta carpeta del bucket contiene una copia que Waitron no puede usar. Elige una carpeta sin usar en Cambiar de bucket.",
+      "Esta carpeta del bucket contiene una copia que Waitron no puede usar. Elige una carpeta sin usar en «Cambiar de bucket».",
     ],
   ])("explains an occupied bucket folder in %s", async (locale, message) => {
     const previous = currentLocale();
@@ -1135,12 +1135,12 @@ describe("stream-settings-panel: Start the copy again", () => {
   it.each([
     [
       "en-GB",
-      "The bucket copy is stopped. New changes are not reaching it. Sales continue. The box could not find or create the copy marker. Try Start the copy again in Backups. If it stops again, open Diagnostics.",
+      "The bucket copy is stopped. New changes are not reaching it. Sales continue. The box could not find or create the copy marker. Try “Start the copy again”. If it stops again, open Diagnostics.",
       "Start the copy again",
     ],
     [
       "es-ES",
-      "La copia en el bucket está detenida. Los cambios nuevos no llegan al bucket. Las ventas continúan. El servidor no ha podido encontrar ni crear el marcador de la copia. Prueba Volver a iniciar la copia en Copias de seguridad. Si vuelve a detenerse, abre Diagnóstico.",
+      "La copia en el bucket está detenida. Los cambios nuevos no llegan al bucket. Las ventas continúan. El servidor no ha podido encontrar ni crear el marcador de la copia. Prueba «Volver a iniciar la copia». Si vuelve a detenerse, abre Diagnóstico.",
       "Volver a iniciar la copia",
     ],
   ])("explains the missing pointer and offers recovery in %s", async (locale, message, label) => {
@@ -1232,6 +1232,28 @@ describe("stream-settings-panel: Start the copy again", () => {
     expect(q(el, "[data-test=restart]")).toBeNull();
   });
 
+  it("opens Diagnostics and stacks the retry and settings buttons on a phone", async () => {
+    await page.viewport(390, 844);
+    try {
+      const { el } = await mount(stubApi({}, STOPPED));
+      const goTo = vi.fn();
+      el.addEventListener("wt-alert-go-to", goTo);
+      await press(el, "go-to-diagnostics");
+      expect(goTo.mock.calls[0]![0].detail).toEqual({ screen: "diagnostics" });
+
+      const actions = ["restart", "change", "turn-off"].map((name) =>
+        q(el, `[data-test=${name}]`)!,
+      );
+      const [retry, change, off] = actions.map((button) => button.getBoundingClientRect());
+      expect(retry!.width).toBe(change!.width);
+      expect(off!.width).toBe(retry!.width);
+      expect(off!.top).toBeGreaterThan(change!.bottom);
+      expect(actions[2]!.getAttribute("variant")).toBe("secondary");
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
   it("is not offered while the Change bucket form is open", async () => {
     const { el } = await mount(stubApi({}, STOPPED));
     expect(q(el, "[data-test=restart]")).not.toBeNull();
@@ -1283,7 +1305,7 @@ describe("stream-settings-panel: Start the copy again", () => {
     const { el } = await mount(api);
     await press(el, "restart");
     expect(text(el, "[data-test=refusal]")).toBe(codeMessage("backup.stream_held_by_another_box"));
-    expect(text(el, "[data-test=refusal]")).toContain("copy marker");
+    expect(text(el, "[data-test=refusal]")).toContain("Another box may be writing");
     expect(text(el, "[data-test=refusal]")).toContain("Save and turn on");
     expect(text(el, "[data-test=refusal]")).toContain("until you know this is the box serving");
     expect(codeMessage("backup.stream_held_by_another_box")).not.toMatch(/support/i);

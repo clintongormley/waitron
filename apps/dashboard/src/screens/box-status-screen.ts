@@ -22,7 +22,13 @@ import { alertMessage } from "../i18n/alerts.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { goToLabel, wholeTimes, wholeTimesStyles } from "../widgets/alert-format.js";
+import {
+  goToLabel,
+  streamAlertSuggestsDiagnostics,
+  wholeTimes,
+  wholeTimesStyles,
+} from "../widgets/alert-format.js";
+import { streamFailureAlert } from "./stream-status-guidance.js";
 import { guideHref } from "../help-guide.js";
 import "./upgrade-settings-dialog.js";
 import { renderShutdownPauseActions } from "./box-shutdown-actions.js";
@@ -696,8 +702,14 @@ export class BoxStatusScreen extends LitElement {
   }
 
   /** The row's own screen, then its alerts' screens, each once; never this page. */
-  #screensOf(row: PartRow): string[] {
+  #screensOf(row: PartRow, health: BoxHealth): string[] {
     const screens = [row.screen, ...row.alerts.map((alert) => alert.screen ?? null)];
+    const failure = row.id === "bucket" ? streamFailureAlert(health.stream) : undefined;
+    if (
+      row.alerts.some(streamAlertSuggestsDiagnostics) ||
+      (failure !== undefined && streamAlertSuggestsDiagnostics(failure))
+    )
+      screens.push("diagnostics");
     return [
       ...new Set(
         screens.filter(
@@ -888,7 +900,7 @@ export class BoxStatusScreen extends LitElement {
       </div>
       <div class="actions">
         ${outbox === null ? nothing : this.#retryAction(health)}
-        ${this.#screensOf(row).map((screen) => this.#goToButton(screen))}
+        ${this.#screensOf(row, health).map((screen) => this.#goToButton(screen))}
         ${disk ? this.#freeAction(health) : nothing}
         ${row.id === "clock" ? this.#clockActions(health, row) : nothing}
       </div>

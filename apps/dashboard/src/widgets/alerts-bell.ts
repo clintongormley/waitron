@@ -18,6 +18,7 @@ import {
   alertDestination,
   type AlertDestination,
   severityLabel,
+  streamAlertSuggestsDiagnostics,
   wholeTimes,
   wholeTimesStyles,
 } from "./alert-format.js";
@@ -182,6 +183,17 @@ export class AlertsBell extends LitElement {
               @click=${(e: MouseEvent) => this.#onGoTo(e, alertDestination(alert, screen))}
               >${goToLabel(screen)}</wt-button
             >`
+      }
+      ${
+        this.canOpen("diagnostics") && streamAlertSuggestsDiagnostics(alert)
+          ? html`<wt-button
+              size="sm"
+              variant="secondary"
+              data-test="alert-go-to-diagnostics"
+              @click=${(e: MouseEvent) => this.#onGoTo(e, { screen: "diagnostics" })}
+              >${goToLabel("diagnostics")}</wt-button
+            >`
+          : nothing
       }
     </li>`;
   }

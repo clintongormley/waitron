@@ -14,8 +14,8 @@ type Words = { readonly en: string; readonly es: string };
 
 const COPY_DIAGNOSTICS: Words = { en: "Open Diagnostics.", es: "Abre Diagnóstico." };
 const COPY_NEWER_CLAIM: Words = {
-  en: "The copy marker records a newer claim. The copy stays refused even after a restart.",
-  es: "El marcador de la copia registra un intento más reciente. La copia sigue rechazada incluso tras reiniciar.",
+  en: "The destination shows that another box may have taken over the copy. Restarting this box will not resume it.",
+  es: "El destino indica que otro servidor puede haber tomado el relevo de la copia. La copia seguirá detenida aunque reinicies el servidor.",
 };
 const COPY_PROGRAM: Words = {
   en: "The box could not run the copy program.",
@@ -34,12 +34,12 @@ const COPY_MARKER_MISSING: Words = {
   es: "El servidor no ha podido encontrar ni crear el marcador de la copia.",
 };
 const COPY_RETRY_STANDBY: Words = {
-  en: "This box tries again each time it starts: when the restaurant is not serving, open Box status and press Restart the box.",
-  es: "Este servidor lo vuelve a intentar cada vez que arranca: cuando no haya servicio, abre Estado del servidor y pulsa Reiniciar el servidor.",
+  en: "When the restaurant is not serving, choose “Restart the box” on Box status to try again. If the copy stops again, open Diagnostics.",
+  es: "Cuando no haya servicio, elige «Reiniciar el servidor» en Estado del servidor para volver a intentarlo. Si la copia vuelve a detenerse, abre Diagnóstico.",
 };
 const COPY_FAILED: Words = {
-  en: "Start the copy again retries with the saved settings. If it stops again, open Diagnostics.",
-  es: "Volver a iniciar la copia usa los ajustes guardados. Si vuelve a detenerse, abre Diagnóstico.",
+  en: "“Start the copy again” retries with the saved settings. If it stops again, open Diagnostics.",
+  es: "«Volver a iniciar la copia» usa los ajustes guardados. Si vuelve a detenerse, abre Diagnóstico.",
 };
 
 const HOST_SILENT_AFTER_START: Words = {
@@ -243,8 +243,8 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       numberedKeyRequired: {
         mode: "replace",
-        en: "The bucket copy needs a new backup key. In Backups, open the Recovery pack card and choose Change the backup key. If the card offers only Make a new master key, choose that instead.",
-        es: "La copia en el bucket necesita una nueva clave de las copias. En Copias de seguridad, abre la tarjeta del paquete de recuperación y elige Cambiar la clave de las copias. Si la tarjeta solo ofrece Crear una clave maestra nueva, elige esa opción.",
+        en: "The bucket copy needs a new backup key. In Backups, open the Recovery pack card and choose “Change the backup key”. If the card offers only “Make a new master key”, choose that instead.",
+        es: "La copia en el bucket necesita una nueva clave de las copias. En Copias de seguridad, abre la tarjeta del paquete de recuperación y elige «Cambiar la clave de las copias». Si la tarjeta solo ofrece «Crear una clave maestra nueva», elige esa opción.",
       },
       toSpare: {
         mode: "replace",
@@ -639,18 +639,21 @@ export const ALERT_WORDS: Readonly<
   bucket_copy_refusal: {
     words: {
       pointer_changed: {
-        en: "The copy marker changed unexpectedly. Save and turn on or Restart the box starts a new copy attempt over that marker. Leave both alone until you know this is the box serving the venue. Open Diagnostics to see why the copy stopped.",
-        es: "El marcador de la copia ha cambiado sin esperarlo. Guardar y activar o Reiniciar el servidor inicia un nuevo intento de copia sobre ese marcador. Evita ambas opciones hasta saber que este servidor atiende al local. Abre Diagnóstico para ver por qué se detuvo.",
+        en: "Another box may be writing this venue's copy to the same bucket. Leave “Save and turn on” and “Restart the box” alone until you know this box is serving the venue. Either starts a new copy attempt.",
+        es: "Puede que otro servidor esté guardando la copia de este local en el mismo bucket. Evita «Guardar y activar» y «Reiniciar el servidor» hasta saber que este servidor atiende al local. Ambas opciones hacen que vuelva a intentar la copia.",
       },
-      pointer_newer_term: COPY_NEWER_CLAIM,
+      pointer_newer_term: {
+        en: `${COPY_NEWER_CLAIM.en} Choose a new folder under “Change bucket” only if you know this box is serving the venue.`,
+        es: `${COPY_NEWER_CLAIM.es} Elige una carpeta nueva en «Cambiar de bucket» solo si sabes que este servidor atiende al local.`,
+      },
     },
     otherwise: { en: "Open Diagnostics to see why.", es: "Abre Diagnóstico para ver el motivo." },
   },
   standby_copy_refusal: {
     words: {
       pointer_changed: {
-        en: "The copy marker changed unexpectedly. Restart the box starts a new copy attempt over that marker. Leave it alone until you know this is the box serving the venue.",
-        es: "El marcador de la copia ha cambiado sin esperarlo. Reiniciar el servidor inicia un nuevo intento de copia sobre ese marcador. Evita esa opción hasta saber que este servidor atiende al local.",
+        en: "Another box may be writing the copy to the standby. Leave “Restart the box” alone until you know this box is serving the venue. It starts a new copy attempt.",
+        es: "Puede que otro servidor esté copiando los datos al servidor en espera. Evita «Reiniciar el servidor» hasta saber que este servidor atiende al local. Esa opción hace que vuelva a intentar la copia.",
       },
       pointer_newer_term: COPY_NEWER_CLAIM,
     },
@@ -659,8 +662,8 @@ export const ALERT_WORDS: Readonly<
   bucket_copy_settings: {
     words: {
       folder_in_use: {
-        en: "This bucket folder holds a copy Waitron cannot use. Choose an unused folder under Change bucket.",
-        es: "Esta carpeta del bucket contiene una copia que Waitron no puede usar. Elige una carpeta sin usar en Cambiar de bucket.",
+        en: "This bucket folder holds a copy Waitron cannot use. Choose an unused folder under “Change bucket”.",
+        es: "Esta carpeta del bucket contiene una copia que Waitron no puede usar. Elige una carpeta sin usar en «Cambiar de bucket».",
       },
     },
     otherwise: {
@@ -670,26 +673,20 @@ export const ALERT_WORDS: Readonly<
   },
   bucket_copy_stop: {
     words: {
-      supervisor_failed: {
-        en: `The box stopped copying after an error. ${COPY_FAILED.en}`,
-        es: `El servidor ha dejado de copiar por un error. ${COPY_FAILED.es}`,
-      },
-      start_failed: {
-        en: `The box could not start the copy. ${COPY_FAILED.en}`,
-        es: `El servidor no ha podido iniciar la copia. ${COPY_FAILED.es}`,
-      },
+      supervisor_failed: COPY_FAILED,
+      start_failed: COPY_FAILED,
       litestream_unavailable: {
-        en: `${COPY_PROGRAM.en} Press Start the copy again in Backups. If it stops again, open Diagnostics.`,
-        es: `${COPY_PROGRAM.es} Pulsa Volver a iniciar la copia en Copias de seguridad. Si vuelve a detenerse, abre Diagnóstico.`,
+        en: `${COPY_PROGRAM.en} Choose “Start the copy again”. If it stops again, open Diagnostics.`,
+        es: `${COPY_PROGRAM.es} Elige «Volver a iniciar la copia». Si vuelve a detenerse, abre Diagnóstico.`,
       },
       reseal_required: {
-        en: `${COPY_RECOVERY_DATA.en} Press Start the copy again in Backups to check again. If it stops again, open Diagnostics.`,
-        es: `${COPY_RECOVERY_DATA.es} Pulsa Volver a iniciar la copia en Copias de seguridad para volver a comprobarlos. Si vuelve a detenerse, abre Diagnóstico.`,
+        en: `${COPY_RECOVERY_DATA.en} Choose “Start the copy again” to check again. If it stops again, open Diagnostics.`,
+        es: `${COPY_RECOVERY_DATA.es} Elige «Volver a iniciar la copia» para volver a comprobarlos. Si vuelve a detenerse, abre Diagnóstico.`,
       },
       no_membership: COPY_NO_MEMBERSHIP,
       pointer_missing: {
-        en: `${COPY_MARKER_MISSING.en} Try Start the copy again in Backups. If it stops again, open Diagnostics.`,
-        es: `${COPY_MARKER_MISSING.es} Prueba Volver a iniciar la copia en Copias de seguridad. Si vuelve a detenerse, abre Diagnóstico.`,
+        en: `${COPY_MARKER_MISSING.en} Try “Start the copy again”. If it stops again, open Diagnostics.`,
+        es: `${COPY_MARKER_MISSING.es} Prueba «Volver a iniciar la copia». Si vuelve a detenerse, abre Diagnóstico.`,
       },
     },
     otherwise: COPY_DIAGNOSTICS,
@@ -699,8 +696,8 @@ export const ALERT_WORDS: Readonly<
       start_failed: COPY_RETRY_STANDBY,
       supervisor_failed: COPY_RETRY_STANDBY,
       litestream_unavailable: {
-        en: `${COPY_PROGRAM.en} ${COPY_RETRY_STANDBY.en} If it stops again, open Diagnostics.`,
-        es: `${COPY_PROGRAM.es} ${COPY_RETRY_STANDBY.es} Si vuelve a detenerse, abre Diagnóstico.`,
+        en: `${COPY_PROGRAM.en} ${COPY_RETRY_STANDBY.en}`,
+        es: `${COPY_PROGRAM.es} ${COPY_RETRY_STANDBY.es}`,
       },
       no_membership: COPY_NO_MEMBERSHIP,
       reseal_required: {
