@@ -1375,7 +1375,7 @@ sum (`panelTotal` over the New order, a set-menu dish at its placed price). The 
 Order; nothing is sent from the sheet, so Send all is the draft bar's alone. While the weighing
 keypad is up, the sheet hides its foot. A table opens
 on Order when the bill on screen has sent lines and on Menu otherwise; a bill switch shows Menu;
-narrowing back from side by side shows Order if Order was showing before the widening, and Menu otherwise. Apart from showing Order's scroll to the last row, the basket scrolls to a dish only when it is added while Order shows
+narrowing back from side by side shows Order if Order was showing before the widening, and Menu otherwise. Apart from the scroll that showing Order makes (above), the basket scrolls to a dish only when it is added while Order shows
 (`revealAdded`), and one added on Menu counts as seen. When showing Order hides the control that
 showed it, such as the sheet's Order foot, focus moves to the switch's Order button; showing Menu
 focuses the sheet. The menu's tiles take `inOrder`, a map

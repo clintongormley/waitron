@@ -1155,6 +1155,14 @@ pass regardless of whether the component actually works. Never suggest introduci
 `happy-dom`, or DOM-mocking test utilities into this package, and never suggest swapping a
 Playwright/Chromium test for a jsdom one "for speed."
 
+### A container query across a slot does not match in WebKit
+
+An `@container` query in a component slotted into another component's shadow tree did not match a
+container in that tree in WebKit 27.2 (Playwright 1.65.1), named or unnamed, while Chromium 159
+matched it; container units (`100cqb`) on a `::part` styled from the outer tree resolved in both
+(PR #4631, the menu sheet's weighing keypad). Size such an element from the outer tree through
+`::part` and container units. Nothing guards it: the till's tests run Chromium only.
+
 ## A new primitive needs two specific tests, not just "some tests"
 
 A new `wt-*` primitive under `packages/ui/src/components/` is incomplete review-wise without:
