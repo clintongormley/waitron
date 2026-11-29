@@ -535,6 +535,13 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   modules' `contentTranslations` seat and Cloud's Translate all.
   [Design](superpowers/specs/2026-11-28-languages-and-translations-design.md)
 
+- **A1666. Venue settings in three tabs (owner, 29 November 2026).** Split the page into
+  Business, Venue and Languages tabs, Business first, and retire the empty Kitchen tab. Put each
+  Business Change button on its own row, drop the venue-rename acknowledge click, say the
+  time-zone preview and Diagnose connection in plain words, and move Venue settings to the bottom
+  of Venue setup. Builds after A1654 slice 1b.
+  [Design](superpowers/specs/2026-11-29-venue-settings-tabs-design.md)
+
 
 ### Service periods, opening hours and departments
 
