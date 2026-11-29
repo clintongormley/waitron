@@ -24,7 +24,7 @@ import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import { contrastRatio } from "@waitron/ui-core/theme";
 import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
-import { LitElement, css, html, nothing, type TemplateResult } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import type { MenuApi } from "../api/menu-api.js";
@@ -102,8 +102,12 @@ export class MenuCustomerStyleDialog extends LitElement {
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-medium);
       }
-      .fields[hidden] {
-        display: none;
+      .fields[inert] {
+        opacity: var(--wt-opacity-disabled);
+      }
+      .paper-name {
+        inline-size: calc(6 * var(--wt-space-6));
+        max-inline-size: 100%;
       }
       .fields p:not(.warning) {
         margin: 0;
@@ -281,7 +285,9 @@ export class MenuCustomerStyleDialog extends LitElement {
     this.#namingWithPaper = this.#showingPaper;
     this.copyName = "";
     await this.updateComplete;
-    this.renderRoot.querySelector<HTMLElement>('[name="name"]')?.focus();
+    this.renderRoot
+      .querySelector<HTMLElement>('[name="name"]')
+      ?.focus({ preventScroll: this.#namingWithPaper });
   }
 
   async #startManaging(action: CustomerMenuStyleCommand["action"]): Promise<void> {
@@ -310,7 +316,7 @@ export class MenuCustomerStyleDialog extends LitElement {
     await this.updateComplete;
     this.renderRoot
       .querySelector<HTMLElement>(action === "rename" ? '[name="name"]' : "[data-style-cancel]")
-      ?.focus();
+      ?.focus({ preventScroll: this.#namingWithPaper });
   }
 
   async #manage(): Promise<void> {
@@ -491,11 +497,7 @@ export class MenuCustomerStyleDialog extends LitElement {
     ></wt-segmented-control>`;
   }
 
-  #content(
-    errors: Partial<Record<Color, string>>,
-    logoError: string,
-    nameField: TemplateResult | typeof nothing,
-  ) {
+  #content(errors: Partial<Record<Color, string>>, logoError: string, paperNaming: boolean) {
     const selected = this.#selected;
     if (!selected) {
       return this.styles !== undefined
@@ -519,7 +521,7 @@ export class MenuCustomerStyleDialog extends LitElement {
     const affected = selected.affectedMenus.map(({ name }) => name);
     const names = formatNames(affected);
     return html`<div class="layout">
-      <div class="fields" ?hidden=${nameField !== nothing}>
+      <div class="fields" ?inert=${paperNaming}>
         <div>
           <wt-combobox
             name="customer-menu-style"
@@ -584,7 +586,6 @@ export class MenuCustomerStyleDialog extends LitElement {
         ${this.#displayChoice("uppercaseNames", t("customer_menu.style.plain"), t("customer_menu.style.capitals"))}
         ${this.#displayChoice("dishLines", t("customer_menu.style.no_lines"), t("customer_menu.style.between_dishes"))}
       </div>
-      ${nameField}
       <dashboard-menu-online-preview
         class="preview"
         .api=${this.readApi}
@@ -686,6 +687,7 @@ export class MenuCustomerStyleDialog extends LitElement {
     );
     const renaming = this.managing === "rename";
     const naming = this.copyName !== null;
+    const paperNaming = naming && this.#namingWithPaper;
     const confirming = this.managing !== undefined && !renaming;
     const use = !naming && !confirming && action.unchanged && this.choice !== this.styleId;
     const invalid = this.#feedback.attempted && colors.some((key) => this.#invalid(key));
@@ -714,6 +716,8 @@ export class MenuCustomerStyleDialog extends LitElement {
     const nameField = naming
       ? html`<wt-input
           name="name"
+          class=${paperNaming ? "paper-name" : nothing}
+          slot=${paperNaming ? "secondary" : nothing}
           label=${t("customer_menu.style.name")}
           required
           .value=${this.copyName ?? ""}
@@ -745,11 +749,12 @@ export class MenuCustomerStyleDialog extends LitElement {
       ${
         confirming
           ? html`<p role="status">${this.#managementMessage()}</p>`
-          : naming && !this.#namingWithPaper
+          : naming && !paperNaming
             ? nameField
-            : this.#content(errors, logoFieldError, nameField)
+            : this.#content(errors, logoFieldError, paperNaming)
       }
       <wt-form-actions slot="footer" .error=${error}>
+        ${paperNaming ? nameField : nothing}
         <wt-button
           slot="cancel"
           data-style-cancel

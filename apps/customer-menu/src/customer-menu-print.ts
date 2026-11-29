@@ -192,16 +192,18 @@ function* placedDishes(
   }
 }
 
-type PriceGroup = { columns: string[]; repeated: boolean };
+type PriceGroup = { columns: string[]; earlier: ReadonlySet<string> };
 
-function hasPriceIn(dish: Dish, columns: string[]) {
-  return dish.kind === "product" && dish.variants.some(({ name }) => columns.includes(name));
+function belongsToPriceGroup(dish: Dish, group: PriceGroup) {
+  const firstGroup = group.earlier.size === 0;
+  if (dish.kind === "set_menu" || dish.variants.length === 0) return firstGroup;
+  return dish.variants.some(({ name }) => (name ? group.columns.includes(name) : firstGroup));
 }
 
 function* dishBlocks(members: GuestMember[], priceGroup?: PriceGroup) {
   let previous: Section[] = [];
   for (const { dish, path } of placedDishes(members)) {
-    if (priceGroup?.repeated && !hasPriceIn(dish, priceGroup.columns)) continue;
+    if (priceGroup && !belongsToPriceGroup(dish, priceGroup)) continue;
     const diverged = path.findIndex((section, index) => section !== previous[index]);
     const first =
       diverged >= 0 ? diverged : path.length < previous.length ? path.length - 1 : path.length;
@@ -325,7 +327,9 @@ function dishContent(
         dietary: dietary.filter((diet) => !common.dietary.includes(diet)),
       })}`;
   if (priceGroup) {
-    const { columns, repeated } = priceGroup;
+    const { columns, earlier } = priceGroup;
+    const repeated =
+      earlier.size > 0 && choices.some(({ choice }) => !choice.name || earlier.has(choice.name));
     const tracks = columns.length ? `--price-columns: ${columns.length}` : nothing;
     const named = choices.some(({ choice }) => choice.name);
     return [
@@ -521,9 +525,13 @@ export async function renderPrintMenu(
     const available = (width * 0.85 - 2) * (2 / 3);
     const perSheet = Math.max(1, Math.floor(available / priceColumnWidth));
     const columns = [...names];
-    bands = bandsFor({ columns: columns.slice(0, perSheet), repeated: false });
-    for (let start = perSheet; start < columns.length; start += perSheet)
-      bands.push(...bandsFor({ columns: columns.slice(start, start + perSheet), repeated: true }));
+    bands = [];
+    const earlier = new Set<string>();
+    for (let start = 0; start < Math.max(1, columns.length); start += perSheet) {
+      const group = columns.slice(start, start + perSheet);
+      bands.push(...bandsFor({ columns: group, earlier }));
+      for (const column of group) earlier.add(column);
+    }
   } else bands = bandsFor();
   const sidePanel = bands.some(([, panel]) => panel.length > 0);
   const fill = options.appearance?.headingColor ?? tokens["--wt-color-primary-text"]!;

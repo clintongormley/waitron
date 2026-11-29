@@ -96,8 +96,15 @@ async function openEditor() {
 }
 
 it("keeps capitals and dish lines in the draft and saves the selected settings", async () => {
-  const { saveCustomerStyle } = await mount({ getCustomerStyle: async () => stored({}, []) });
+  const { saveCustomerStyle } = await mount({
+    getCustomerStyle: async () => stored({}, []),
+    print: DEFAULT_CUSTOMER_MENU_PRINT,
+  });
   await openEditor();
+  await expect.element(page.getByText("This menu has never been published.")).toBeVisible();
+  await expect
+    .element(page.getByRole("radio", { name: "Paper", exact: true }))
+    .not.toBeInTheDocument();
   await expect.element(saveButton()).toBeDisabled();
   await page.getByRole("radio", { name: "CAPITALS", exact: true }).click();
   await page.getByRole("radio", { name: "Between dishes", exact: true }).click();
@@ -219,12 +226,13 @@ it("previews the printed sheets while editing a style in the selected language",
   const name = page.getByRole("textbox", { name: "Style name", exact: true });
   await expect.element(name).toBeVisible();
   expect(first() === savedFirst).toBe(true);
-  await next.click();
-  await expect.element(second).toBeInTheDocument();
-  const input = name.element() as HTMLInputElement;
-  input.value = "Garden";
-  input.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true }));
-  await el.updateComplete;
+  const input = name.element();
+  await expect.poll(() => (input.getRootNode() as ShadowRoot).activeElement === input).toBe(true);
+  await new Promise<void>((ready) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => ready())),
+  );
+  await expect.element(second, { timeout: 1500 }).toBeInTheDocument();
+  await userEvent.keyboard("Garden");
   await expect.element(name).toHaveValue("Garden");
   await expect.element(second).toBeInTheDocument();
   expect(first() === savedFirst).toBe(true);

@@ -270,6 +270,8 @@ it("prints price columns for selected variants and repeats only their dishes on 
     dietary: pepper.dietary,
     unit: "",
   });
+  const photo =
+    "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='32'%20height='32'/%3E";
   const doc = printDocument();
   const count = await renderPrintMenu(doc, {
     menuId: "lunch",
@@ -283,7 +285,12 @@ it("prints price columns for selected variants and repeats only their dishes on 
           printSectionId: "specials",
           name: "Specials",
           members: [
-            { ...pepper, name: "Cider", image: null, variants: [choice("Carafe", "12.00")] },
+            {
+              ...pepper,
+              name: "Cider",
+              description: "Dry cider from the orchard",
+              variants: [choice("Carafe", "12.00")],
+            },
           ],
         },
         {
@@ -307,11 +314,12 @@ it("prints price columns for selected variants and repeats only their dishes on 
             {
               ...pepper,
               name: "Verdejo",
-              image: null,
+              description: "Dry white with citrus",
               variants: [
                 choice("Glass", "6.00"),
                 choice("Flight", "18.00"),
                 choice("Magnum", "38.00"),
+                choice("", "7.00"),
               ],
             },
           ],
@@ -326,29 +334,26 @@ it("prints price columns for selected variants and repeats only their dishes on 
     },
     defaults: WAITRON_DEFAULTS,
     defaultLanguage: "en",
+    photoSource: () => photo,
     preferences: {
       ...DEFAULT_CUSTOMER_MENU_PRINT,
       layout: "price-list",
       paper: "a5",
+      photos: "small",
       sections: ["wine", "specials", "excluded"],
       excludedSections: ["excluded"],
       pageBreakSections: ["specials"],
     },
   });
   const sheets = [...doc.querySelectorAll(".sheet")];
-  expect(count).toBe(4);
+  expect(count).toBe(3);
   expect(
     sheets.map((sheet) =>
       [...sheet.querySelectorAll(".price-labels")]
         .filter((row) => row.getClientRects().length)
         .map((row) => [...row.children].slice(1).map((cell) => cell.textContent)),
     ),
-  ).toEqual([
-    [["Glass", "Bottle", "Flight"]],
-    [["Glass", "Bottle", "Flight"]],
-    [["Magnum", "Carafe"]],
-    [["Magnum", "Carafe"]],
-  ]);
+  ).toEqual([[["Glass", "Bottle", "Flight"]], [["Magnum", "Carafe"]], [["Magnum", "Carafe"]]]);
   const dish = (sheet: number, index: number) => sheets[sheet]!.querySelectorAll(".dish")[index]!;
   const rioja = dish(0, 0);
   const prices = rioja.querySelectorAll(".price-cell .price");
@@ -367,20 +372,27 @@ it("prints price columns for selected variants and repeats only their dishes on 
     [...dish(0, 1).querySelectorAll(".price-cell")].every((cell) => !cell.textContent?.trim()),
   ).toBe(true);
   expect(dish(0, 2).getBoundingClientRect().left).toBeCloseTo(rioja.getBoundingClientRect().left);
-  expect(sheets[2]!.textContent).toContain("Wine");
-  expect(sheets[2]!.textContent).not.toContain("Glass");
+  expect(dish(0, 2).textContent).toContain("Dry white with citrus");
+  expect(dish(0, 2).textContent).toContain("€7.00");
+  expect(dish(0, 2).querySelector("img")?.naturalWidth).toBe(32);
+  expect(dish(1, 0).textContent).not.toMatch(/Dry white with citrus|€7\.00/);
+  expect(dish(1, 0).querySelector("img")).toBeNull();
+  expect(sheets[1]!.textContent).toContain("Wine");
+  expect(sheets[1]!.textContent).not.toContain("Glass");
   expect(doc.querySelectorAll("footer")).toHaveLength(1);
-  const key = sheets[3]!.querySelector("footer")!;
-  expect(key.getBoundingClientRect().width).toBeCloseTo(dish(3, 0).getBoundingClientRect().width);
+  const cider = dish(2, 0);
+  expect(cider.textContent).toContain("Dry cider from the orchard");
+  expect(cider.querySelector("img")?.naturalWidth).toBe(32);
+  const key = sheets[2]!.querySelector("footer")!;
+  expect(key.getBoundingClientRect().width).toBeCloseTo(cider.getBoundingClientRect().width);
   expect(key.textContent).toContain("Soybeans");
   const printed = await commands.printMenuPdf(`<!doctype html>${doc.documentElement.outerHTML}`);
   expect(printed.map((sheet) => sheet.match(/Rioja|Olives|Verdejo|Cider/g))).toEqual([
     ["Rioja", "Olives", "Verdejo"],
-    ["Cider"],
     ["Verdejo"],
     ["Cider"],
   ]);
-  expect(printed[3]).toContain("Allergen key");
+  expect(printed[2]).toContain("Allergen key");
 });
 
 it.each([false, true])(

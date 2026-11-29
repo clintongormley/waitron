@@ -6548,7 +6548,8 @@ panel** selected, a tick on each included row puts it in the narrower column. Th
 the style's heading colour with contrasting text, including when the rest of the sheet is white.
 **Card** uses wider insets and a larger set-menu price after the courses. **Price list** shows
 variant columns in the order their displayed names first appear in the selected sections. On a
-later group of columns, a dish appears only if it has a price in one of those columns.
+later group of columns, a dish appears only if it has a price in one of those columns. A dish
+first appears with its photo and description where it has its first price.
 
 Phone uses the narrower canvas. The language picker changes the content and
 its price formatting. Search matches displayed dish and set-menu names. Top-level section links
