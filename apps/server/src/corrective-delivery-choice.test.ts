@@ -1018,24 +1018,38 @@ describe("a way chosen at the press that is gone when a reader's refund is filed
     expect(await undeliveredAlert(r1)).toMatchObject(FAILED_ALERT);
   });
 
-  it("sends nothing to a receipt printer switched off meanwhile", async () => {
-    const receipt = receiptPrinterId();
-    const { r1 } = await readerPress(
-      { medium: "print", printerId: receipt },
-      "invoice_delivery.printer_invalid",
-      async () => {
-        await venue.db.update(printers).set({ active: false }).where(eq(printers.id, receipt));
-        onTestFinished(async () => {
-          await venue.db.update(printers).set({ active: true }).where(eq(printers.id, receipt));
-        });
-      },
-    );
-    expect(await failedOf(r1)).toEqual([
-      { medium: "receipt", recipient: null, printerId: null, failureCode: "printer_disabled" },
-    ]);
-    expect(await jobsOf(r1)).toEqual([]);
-    expect(await undeliveredAlert(r1)).toMatchObject(FAILED_ALERT);
-  });
+  it.each([
+    {
+      kind: "receipt",
+      printer: receiptPrinterId,
+      failed: () => ({ medium: "receipt", printerId: null }),
+    },
+    {
+      kind: "A4",
+      printer: () => officeId,
+      failed: () => ({ medium: "a4", printerId: officeId }),
+    },
+  ])(
+    "records the $kind printer staff chose, switched off meanwhile, as not printed, sending nothing",
+    async ({ printer, failed }) => {
+      const chosen = printer();
+      const { r1 } = await readerPress(
+        { medium: "print", printerId: chosen },
+        "invoice_delivery.printer_invalid",
+        async () => {
+          await venue.db.update(printers).set({ active: false }).where(eq(printers.id, chosen));
+          onTestFinished(async () => {
+            await venue.db.update(printers).set({ active: true }).where(eq(printers.id, chosen));
+          });
+        },
+      );
+      expect(await failedOf(r1)).toEqual([
+        { ...failed(), recipient: null, failureCode: "printer_disabled" },
+      ]);
+      expect(await jobsOf(r1)).toEqual([]);
+      expect(await undeliveredAlert(r1)).toMatchObject(FAILED_ALERT);
+    },
+  );
 
   it("does not say it prints on the receipt printer when the original went on A4 and the receipt printer staff chose was switched off meanwhile", async () => {
     const receipt = receiptPrinterId();
@@ -1056,24 +1070,6 @@ describe("a way chosen at the press that is gone when a reader's refund is filed
     ]);
     expect(await jobsOf(r1)).toEqual([]);
     expect(corrective?.printedOnReceiptNotA4).toBe(false);
-  });
-
-  it("records the A4 printer switched off meanwhile as not printed", async () => {
-    const { r1 } = await readerPress(
-      { medium: "print", printerId: officeId },
-      "invoice_delivery.printer_invalid",
-      async () => {
-        await venue.db.update(printers).set({ active: false }).where(eq(printers.id, officeId));
-        onTestFinished(async () => {
-          await venue.db.update(printers).set({ active: true }).where(eq(printers.id, officeId));
-        });
-      },
-    );
-    expect(await failedOf(r1)).toEqual([
-      { medium: "a4", recipient: null, printerId: officeId, failureCode: "printer_disabled" },
-    ]);
-    expect(await jobsOf(r1)).toEqual([]);
-    expect(await undeliveredAlert(r1)).toMatchObject(FAILED_ALERT);
   });
 
   it("files it and records it as not printed when reporting the unsent way throws", async () => {
