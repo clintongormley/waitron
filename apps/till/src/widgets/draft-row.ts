@@ -16,7 +16,14 @@ import { extraNutrition } from "./diet-badges.js";
 import { quantityText } from "./dish-format.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { lineProductName, soldByTheUnit } from "./product-name.js";
-import { rowMore, rowTextStyles } from "./row-text.js";
+import {
+  OPEN_INSET,
+  OPEN_LEAD,
+  OPEN_MARGIN,
+  openRowBox,
+  rowMore,
+  rowTextStyles,
+} from "./row-text.js";
 import { setMenuTag } from "./set-menu-presentation.js";
 
 registerIcons(DROPDOWN_ICONS);
@@ -191,9 +198,6 @@ export function draftRow(view: DraftRowView): TemplateResult {
 }
 
 const LEAD_WIDTH = css`var(--wt-tap-min)`;
-const OPEN_BORDER = css`2px`;
-/** How far an opened row's box sits in from a closed row's end: its side margin and border. */
-const OPEN_INSET = css`calc(var(--wt-space-2) + ${OPEN_BORDER})`;
 
 /** Last in the basket's styles; each rule matches the specificity of the line-details grid it overrides. */
 export const draftRowStyles = css`
@@ -220,13 +224,9 @@ export const draftRowStyles = css`
      it; with one, the end column reaches out over the box's margin and border, so the price and
      arrow keep the closed rows' column. */
   :host .order-lines > .entry.draft-row[data-open] {
-    grid-template-columns: ${LEAD_WIDTH} minmax(0, 1fr) auto;
+    grid-template-columns: ${OPEN_LEAD} minmax(0, 1fr) auto;
     grid-template-rows: minmax(calc(var(--wt-tap-min) + var(--wt-space-2)), auto) auto;
-    margin: var(--wt-space-1) var(--wt-space-2);
-    border: ${OPEN_BORDER} solid var(--wt-color-primary);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-surface);
-    box-shadow: none;
+    ${openRowBox}
   }
   /* The box's border replaces a period-ended row's amber edge and its padding; the stripe is drawn
      inside the box instead, so the tick keeps every opened row's inset. */
@@ -273,6 +273,12 @@ export const draftRowStyles = css`
     cursor: default;
   }
   ${rowTextStyles}
+  /* The selection box reaches out over the box's margin, so it keeps a full tap's width; its
+     square, drawn in the screen's tree, is nudged clear of the box's border. */
+  :host .draft-row[data-open] > .draft-row-lead {
+    margin-inline-start: calc(-1 * ${OPEN_MARGIN});
+    --draft-select-nudge: var(--wt-space-1);
+  }
   :host .draft-row > .draft-row-end {
     display: grid;
     grid-column: 3;
@@ -342,6 +348,7 @@ export const draftRowSlotStyles = css`
     border: 2px solid var(--wt-color-text-muted);
     border-radius: calc(var(--wt-radius-sm) * 1.5);
     background: transparent;
+    translate: var(--draft-select-nudge, 0) 0;
   }
   .draft-select-box[data-ticked] {
     border-color: var(--wt-color-primary);

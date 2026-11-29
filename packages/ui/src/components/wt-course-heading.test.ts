@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cdp } from "vitest/browser";
-import { cleanup, mount } from "../test-helpers.js";
+import { cleanup, loadPhoneFont, mount, PHONE_FONT } from "../test-helpers.js";
 import type { WtCourseHeading } from "./wt-course-heading.js";
 import "./wt-course-heading.js";
 import "./wt-button.js";
@@ -164,6 +164,13 @@ it("paints the sent mark from tokens, in plain upright letters", async () => {
 });
 
 describe("laying out a title, the mark and an action", () => {
+  let phoneFont: FontFace;
+  beforeAll(async () => {
+    phoneFont = await loadPhoneFont();
+  });
+  afterAll(() => {
+    document.fonts.delete(phoneFont);
+  });
   const title = "Sharing plates · fired\u00a08\u00a0minutes\u00a0ago";
   const rect = (el: Element) => el.getBoundingClientRect();
   const titleBox = (el: Element) => heading(el);
@@ -205,8 +212,10 @@ describe("laying out a title, the mark and an action", () => {
     const el = await mount(
       `<wt-course-heading mark="sent" mark-label="Ordered" style="width: ${width}px">${words}<wt-button slot="end">Serve course</wt-button></wt-course-heading>`,
     );
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
     await (el.querySelector("wt-button") as HTMLElement & { updateComplete: Promise<unknown> })
       .updateComplete;
+    expect(getComputedStyle(heading(el)).fontFamily).toBe(PHONE_FONT);
     for (let frame = 0; frame < 2; frame++)
       await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
     return el;
@@ -214,6 +223,41 @@ describe("laying out a title, the mark and an action", () => {
   const apart = (a: DOMRect, b: DOMRect) =>
     a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
   const sameLine = (a: DOMRect, b: DOMRect) => a.top < b.bottom && b.top < a.bottom;
+  /** The title's first line of text, by the text's own boxes. */
+  function firstLine(el: Element): DOMRect {
+    const words = document.createRange();
+    words.selectNodeContents(el.firstChild!);
+    const boxes = [...words.getClientRects()].filter((box) => box.width > 0);
+    const top = Math.min(...boxes.map((box) => box.top));
+    const line = boxes.filter((box) => Math.abs(box.top - top) < 2);
+    const left = Math.min(...line.map((box) => box.left));
+    const right = Math.max(...line.map((box) => box.right));
+    const bottom = Math.max(...line.map((box) => box.bottom));
+    return new DOMRect(left, top, right - left, bottom - top);
+  }
+  const middle = (box: DOMRect) => (box.top + box.bottom) / 2;
+  /** The mark's word, by its text's own box. */
+  function markWord(el: Element): DOMRect {
+    const words = document.createRange();
+    words.selectNodeContents(mark(el)!.querySelector("span")!);
+    return words.getBoundingClientRect();
+  }
+  /** The mark and the action sit at the right of the title's first line, level with its words,
+   * and the title's letters stay left of them, a gap clear. */
+  function endOnFirstLine(el: Element, gap: number) {
+    const { title: words, mark: pill, button, left, right } = parts(el);
+    const first = firstLine(el);
+    const ink = inked(el);
+    expect(Math.abs(middle(markWord(el)) - middle(first))).toBeLessThanOrEqual(0.5);
+    expect(sameLine(first, button)).toBe(true);
+    expect(pill.top).toBeLessThan(first.bottom);
+    expect(button.top).toBeLessThan(first.bottom);
+    expect(button.right).toBeCloseTo(right, 0);
+    expect(words.left).toBeCloseTo(left, 0);
+    expect(words.right).toBeLessThanOrEqual(pill.left - gap + 0.5);
+    expect(ink.left).toBeGreaterThanOrEqual(left - 0.5);
+    expect(ink.right).toBeLessThanOrEqual(pill.left - gap + 0.5);
+  }
 
   it("keeps everything on one line, the mark just before the action at the right, when there is room", async () => {
     const el = await laidOut(900);
@@ -227,36 +271,67 @@ describe("laying out a title, the mark and an action", () => {
     expect(button.right).toBeCloseTo(right, 0);
   });
 
-  it("moves the mark and action together onto their own line under the title, at the right, when they do not fit beside it", async () => {
-    // 300, not narrower: CI's fonts draw this mark and action about 4px wider than a Mac's.
-    const el = await laidOut(300);
+  it("keeps the mark and action at the right of the title's first line, the title wrapping in the space left of them, when they do not fit beside it", async () => {
+    const el = await laidOut(480);
     el.style.setProperty("--wt-space-2", "8px");
-    el.style.setProperty("--wt-space-3", "12px");
+    const { mark: pill, button } = parts(el);
+    expect(lines(el).length).toBeGreaterThanOrEqual(2);
+    expect(sameLine(pill, button)).toBe(true);
+    expect(button.left - pill.right).toBeCloseTo(8, 0);
+    endOnFirstLine(el, 8);
+  });
+
+  /** The mark and the action on a line of their own under the title, at the right, a row gap
+   * below it, and the title across the whole heading. */
+  function endDropped(el: Element, rowGap: number) {
     const { title: words, mark: pill, button, left, right } = parts(el);
+    const end = rect(el.shadowRoot!.querySelector(".end")!);
     expect(words.left).toBeCloseTo(left, 0);
     expect(words.right).toBeCloseTo(right, 0);
     expect(pill.top).toBeGreaterThanOrEqual(words.bottom);
     expect(button.top).toBeGreaterThanOrEqual(words.bottom);
+    expect(end.top - words.bottom).toBeCloseTo(rowGap, 0);
     expect(sameLine(pill, button)).toBe(true);
-    expect(button.left - pill.right).toBeCloseTo(8, 0);
     expect(button.right).toBeCloseTo(right, 0);
-    const end = rect(el.shadowRoot!.querySelector(".end")!);
-    expect(end.top - words.bottom).toBeCloseTo(12, 0);
+  }
+
+  it("keeps the mark and action beside the title while it has ten of its letter sizes beside them, and drops them under it, at the right, once it has less", async () => {
+    const el = (await laidOut(900)) as HTMLElement;
+    el.style.setProperty("--wt-font-size-sm", "12px");
+    el.style.setProperty("--wt-space-2", "8px");
+    el.style.setProperty("--wt-space-3", "12px");
+    el.style.setProperty("--wt-space-4", "16px");
+    const end = rect(el.shadowRoot!.querySelector(".end")!).width;
+    el.style.width = `${16 + 120 + 8 + end + 16 + 1}px`;
+    endOnFirstLine(el, 8);
+    expect(parts(el).title.width).toBeGreaterThanOrEqual(120);
+    el.style.width = `${16 + 120 + 8 + end + 16 - 1}px`;
+    endDropped(el, 12);
   });
 
-  it("balances a title that takes two lines of its own", async () => {
-    const el = await laidOut(270);
+  it("drops the mark and action under a title that would be narrower than its least column beside them, keeping the title to two lines", async () => {
+    const el = await laidOut(300);
+    el.style.setProperty("--wt-space-2", "8px");
+    el.style.setProperty("--wt-space-3", "12px");
+    endDropped(el, 12);
+    expect(lines(el).length).toBeLessThanOrEqual(2);
+    const { mark: pill, button } = parts(el);
+    expect(button.left - pill.right).toBeCloseTo(8, 0);
+  });
+
+  it("balances a title that takes two lines beside the mark and action", async () => {
+    const el = await laidOut(480);
     const drawn = lines(el);
     expect(drawn).toHaveLength(2);
     expect(Math.min(...drawn) / Math.max(...drawn)).toBeGreaterThan(0.6);
   });
 
-  it("moves the mark and action back beside the title when the heading widens", async () => {
-    const el = (await laidOut(240)) as HTMLElement;
-    expect(parts(el).button.top).toBeGreaterThanOrEqual(parts(el).title.bottom);
+  it("lets the title back onto one line, the mark and action still beside it, when the heading widens", async () => {
+    const el = (await laidOut(480)) as HTMLElement;
+    expect(lines(el).length).toBeGreaterThanOrEqual(2);
     el.style.width = "900px";
-    const { title: words, button } = parts(el);
-    expect(sameLine(words, button)).toBe(true);
+    expect(lines(el)).toHaveLength(1);
+    endOnFirstLine(el, Number.parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2")));
   });
 
   it.each([300, 390, 480, 600])(
@@ -272,6 +347,9 @@ describe("laying out a title, the mark and an action", () => {
       expect(ink.left).toBeGreaterThanOrEqual(left - 0.5);
       expect(Math.max(pill.right, button.right, words.right)).toBeLessThanOrEqual(right + 0.5);
       expect(button.right).toBeCloseTo(right, 0);
+      const gap = Number.parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2"));
+      if (width >= 390) endOnFirstLine(el, gap);
+      else endDropped(el, Number.parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-3")));
     },
   );
 
@@ -279,7 +357,7 @@ describe("laying out a title, the mark and an action", () => {
     "Drinks\u00a0· Fired\u00a05\u00a0min\u00a0ago",
     "Sharing plates · fired\u00a08\u00a0minutes\u00a0ago",
   ])("with a time phrase that cannot break, %j", (words) => {
-    it.each([200, 250, 300, 390, 480])("keeps the phrase on one line at %ipx", async (width) => {
+    it.each([250, 300, 480, 600, 900])("keeps the phrase on one line at %ipx", async (width) => {
       const el = await laidOut(width, words);
       const phrase = document.createRange();
       phrase.setStart(el.firstChild!, words.lastIndexOf(" ") + 1);
@@ -293,13 +371,10 @@ describe("laying out a title, the mark and an action", () => {
     });
   });
 
-  it("breaks a name too long for the whole row, keeping its letters inside the heading", async () => {
-    const el = await laidOut(250, "Charcuterieandcheeseboards · fired 8 min ago");
-    const { title: words, button, left, right } = parts(el);
-    const ink = inked(el);
-    expect(button.top).toBeGreaterThanOrEqual(words.bottom);
-    expect(ink.left).toBeGreaterThanOrEqual(left - 0.5);
-    expect(ink.right).toBeLessThanOrEqual(right + 0.5);
+  it("breaks a name too long for the space left of the mark and action, keeping its letters there", async () => {
+    const el = await laidOut(390, "Charcuterieandcheeseboards · fired 8 min ago");
+    expect(lines(el).length).toBeGreaterThanOrEqual(2);
+    endOnFirstLine(el, Number.parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2")));
   });
 
   it("is as tall as the mark and its own padding on one line with no action", async () => {

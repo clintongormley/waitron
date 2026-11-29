@@ -13,6 +13,8 @@ Decisions). It lands as four pull requests, **8-0**, **8a**, **8b** and **8c**, 
 
 ## What staff can do when it lands
 
+_2026-11-28: fired headings carry no Sent mark (owner, "Drop it, land", #4581); `wt-course-heading` keeps its `mark` attribute for PR 9c._
+
 **8-0.** Nothing on the till yet: the course heading, in the shared UI package.
 
 **8a.** Dishes already sent sit at the top of the order as quiet rows, as on a printed ticket, under
@@ -143,6 +145,10 @@ Measured in `~/waitron-campaign-shared/mockups/2026-11-26-till-handheld-redesign
    in English and Spanish.
 
 **8b. Open a sent row in place**
+
+2026-11-28: built to the owner's choice of Impeccable option C (“C, but the 3 should line up with
+Croquettes”, relayed by the watcher); where this section differs, `docs/developers/design-system.md`
+→ “The order's sent rows (till)” describes what was built.
 
 8. **A tap opens the row.** New `apps/till/src/widgets/sent-row-open.ts` holds which sent row is
    open, one at a time, as 7a's `OpenDraftRow` (7a: `draft-row-open.ts`) does for new rows. It

@@ -2,18 +2,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import type { BillSetMenuState } from "@waitron/shared";
-import type {
-  CurrentOrderGroup,
-  CurrentOrderRow,
-  CurrentOrders,
-  TabLine,
-} from "../api/kitchen-api.js";
+import type { CurrentOrderRow, CurrentOrders, TabLine } from "../api/kitchen-api.js";
 import { currentContentLanguages, setContentLanguages } from "@waitron/ui";
 import { setLocale } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
 import { cleanupWidgets, mountWidget, touchContextMenu } from "./test-helpers.js";
 import "./sent-orders.js";
-import { withRowRequestedAt } from "../../test/kitchen-stamps.js";
+import {
+  at,
+  burgerDish as burger,
+  burgerLine as billLine,
+  now,
+  sentCurrent as current,
+  sentDish as row,
+  sentGroup as group,
+} from "../../test/sent-row-fixtures.js";
 
 type Panel = LitElement & {
   scope: string;
@@ -25,58 +28,6 @@ type Panel = LitElement & {
   lines: readonly TabLine[];
   setMenus: BillSetMenuState | null;
 };
-const now = Date.parse("2026-10-18T12:00:00Z");
-const at = (minute: number) => `2026-10-18T11:${String(minute).padStart(2, "0")}:00Z`;
-const row = (id: string, over: Partial<CurrentOrderRow> = {}): CurrentOrderRow =>
-  withRowRequestedAt({
-    lineId: id,
-    workingOrderId: "b1",
-    billStatus: "open",
-    lineNo: 1,
-    courseId: null,
-    name: id,
-    quantity: "1.000",
-    netAmount: "3.00",
-    unitPrecision: 0,
-    servedQuantity: "0.000",
-    servedAt: null,
-    released: true,
-    readyAt: null,
-    firedAt: at(40),
-    kitchen: null,
-    note: null,
-    extras: [],
-    ...over,
-  });
-const group = (
-  id: string,
-  rows: CurrentOrderRow[],
-  over: Partial<CurrentOrderGroup> = {},
-): CurrentOrderGroup => ({
-  id,
-  position: 1,
-  displayNumber: 7,
-  numberPartyId: "p1",
-  state: "held",
-  firedAt: null,
-  remindAt: null,
-  sentAt: at(30),
-  sentBy: "Ana",
-  rows,
-  ...over,
-});
-const current = (
-  rows: CurrentOrderRow[] = [],
-  groups: CurrentOrderGroup[] = [],
-): CurrentOrders => ({
-  revision: 4,
-  hasGroups: groups.length > 0,
-  nextDisplayNumber: 8,
-  retainedCourses: [],
-  reminder: null,
-  groups,
-  ungrouped: rows,
-});
 beforeEach(() => setLocale("en"));
 afterEach(() => {
   cleanupWidgets();
@@ -105,16 +56,37 @@ async function click(el: Panel, selector: string) {
   await userEvent.click(page.elementLocator(find(el, selector)));
   await el.updateComplete;
 }
+/** Opens the row `li` names, unless it is open already. */
+async function openRow(el: Panel, li: string) {
+  const button = find(el, `${li} [data-sent-row]`);
+  if (button.getAttribute("aria-expanded") !== "true") await click(el, `${li} [data-sent-row]`);
+}
+/** Opens the row and presses its last Serve, which serves everything left of it. */
+async function serveLeft(el: Panel, li: string) {
+  await openRow(el, li);
+  const serves = every(el, `${li} [data-sent-serve]`);
+  expect(serves.length).toBeGreaterThan(0);
+  await userEvent.click(page.elementLocator(serves.at(-1)!));
+  await el.updateComplete;
+}
+/** Opens the row, its More menu sheet, and presses Dish details there. */
+async function openDetails(el: Panel, li: string) {
+  await openRow(el, li);
+  const more = find(el, `${li} [data-sent-more]`);
+  await userEvent.click(more.shadowRoot!.querySelector<HTMLElement>("button[part=trigger]")!);
+  expect(find(el, `${li} [data-sent-details]`).checkVisibility()).toBe(true);
+  await click(el, `${li} [data-sent-details]`);
+}
 function collect(el: Panel, name: string) {
   const calls: unknown[] = [];
   el.addEventListener(name, (event) => calls.push((event as CustomEvent).detail));
   return calls;
 }
-/** Each section's title, its mark and the actions in its heading. */
+/** Each section's title, the mark its heading draws ("" for none) and the actions in it. */
 const headings = (el: Panel) =>
   every(el, "wt-course-heading").map((heading) => [
     text(heading.querySelector("[data-section-title]")!),
-    heading.getAttribute("mark") ?? "",
+    heading.shadowRoot!.querySelector('[part="mark"]')?.textContent!.trim() ?? "",
     [...heading.querySelectorAll("[slot=end] wt-button, wt-button[slot=end]")].map((button) =>
       button.getAttribute("data-serve-all") !== null ? "serve all" : "fire",
     ),
@@ -162,14 +134,22 @@ it("draws every row with a hidden level-2 Sent heading and level-3 section headi
   expect(find(el, "[data-served-line=served]").checkVisibility()).toBe(true);
   expect(find(el, "[data-held-line=held]").checkVisibility()).toBe(true);
   expect(find(el, "[data-sent-panel]").getAnimations()).toEqual([]);
-  for (const info of every(el, "[data-sent-info]")) {
-    const line = info.closest("li")!.getBoundingClientRect();
-    expect(info.getBoundingClientRect().right).toBeLessThanOrEqual(line.right);
-    expect(info.getBoundingClientRect().left).toBeGreaterThanOrEqual(line.left);
+  const rows = every(el, "li:not([data-companion])");
+  expect(rows.length).toBe(3);
+  for (const li of rows) {
+    await userEvent.click(page.elementLocator(li.querySelector("[data-sent-row]")!));
+    await el.updateComplete;
+    const line = li.getBoundingClientRect();
+    const actions = [...li.querySelectorAll("[data-sent-open] > *")];
+    expect(actions.length).toBeGreaterThan(0);
+    for (const info of actions) {
+      expect(info.getBoundingClientRect().right).toBeLessThanOrEqual(line.right);
+      expect(info.getBoundingClientRect().left).toBeGreaterThanOrEqual(line.left);
+    }
   }
 });
 
-it("heads each fire group in firing order with its courses and mark, then the ungrouped rows", async () => {
+it("heads each fire group in firing order with its courses and no mark, then the ungrouped rows", async () => {
   const data = current(
     [row("bread", { courseId: "starter", firedAt: at(40), lineNo: 5 })],
     [
@@ -200,12 +180,12 @@ it("heads each fire group in firing order with its courses and mark, then the un
     "",
   ]);
   expect(headings(el)).toEqual([
-    ["Drinks, Starters · Fired 12 min ago", "sent", ["serve all"]],
+    ["Drinks, Starters · Fired 12 min ago", "", ["serve all"]],
     ["Mains · Held", "", ["fire"]],
-    ["Starters · Fired 20 min ago", "sent", ["serve all"]],
+    ["Starters · Fired 20 min ago", "", ["serve all"]],
   ]);
   expect(find(el, "[data-group-fire=mains]").getAttribute("aria-label")).toBe("Fire · Group 9");
-  expect(find(el, "wt-course-heading").getAttribute("mark-label")).toBe("Sent");
+  expect(find(el, "wt-course-heading").hasAttribute("mark-label")).toBe(false);
 });
 
 it("says Fired on a released dish under a Held heading, which the heading does not say", async () => {
@@ -225,7 +205,7 @@ it("says Fired on a released dish under a Held heading, which the heading does n
   expect(second(el, "[data-fired-line=unknown]")).toBe("Fired");
   expect(second(el, "[data-held-line=held]")).toBe("");
   const calls = collect(el, "serve-lines");
-  await click(el, "[data-serve-line=early]");
+  await serveLeft(el, "[data-fired-line=early]");
   expect(calls).toEqual([{ items: [{ lineId: "early", quantity: "1" }] }]);
 });
 
@@ -364,7 +344,7 @@ it("keeps a focused Serve all on its own group when an earlier group leaves the 
   ).toBe("next");
 });
 
-it("serves the active remainder on a native row tap, one row per dish, with the charged cancellation apart", async () => {
+it("serves the active remainder from the opened row, one row per dish, with the charged cancellation apart", async () => {
   const el = await mount(
     current([
       row("Bravas", {
@@ -381,7 +361,7 @@ it("serves the active remainder on a native row tap, one row per dish, with the 
   expect(shownLines(el, "data-served-line")).toEqual([["Bravas", "1", "Bravas", "€3.00"]]);
   expect(second(el, "[data-served-line=Bravas]")).toBe("Cancelled, charged");
   const calls = collect(el, "serve-lines");
-  await click(el, "[data-serve-line=Bravas]");
+  await serveLeft(el, "[data-fired-line=Bravas]");
   expect(calls).toEqual([{ items: [{ lineId: "Bravas", quantity: "2" }] }]);
   expect(root(el).querySelector("[data-serve-dialog]")).toBeNull();
   expect(root(el).querySelector("input[type=checkbox]")).toBeNull();
@@ -435,10 +415,10 @@ it("opens line information without serving and refuses detached, busy or superse
   const el = await mount(current([row("Bravas", { readyAt: at(59) })]));
   const serves = collect(el, "serve-lines");
   const details = collect(el, "sent-line-info");
-  await click(el, "[data-sent-info=Bravas]");
+  await openDetails(el, "[data-fired-line=Bravas]");
   expect(serves).toEqual([]);
   expect(details).toEqual([{ lineId: "Bravas", workingOrderId: "b1", kind: "fired" }]);
-  const old = find(el, "[data-serve-line=Bravas]");
+  const old = find(el, "[data-fired-line=Bravas] [data-sent-serve]");
   el.busy = true;
   old.click();
   expect(serves).toEqual([]);
@@ -456,7 +436,7 @@ it("a part-served dish's information names its served part as well as what is le
     current([row("Bravas", { quantity: "3.000", servedQuantity: "1.000", readyAt: at(59) })]),
   );
   const details = collect(el, "sent-line-info");
-  await click(el, "[data-sent-info=Bravas]");
+  await openDetails(el, "[data-fired-line=Bravas]");
   expect(details).toEqual([
     { lineId: "Bravas", workingOrderId: "b1", kind: "fired", servedLineIds: ["Bravas"] },
   ]);
@@ -561,7 +541,6 @@ it("draws Serve all as a teal word on the heading's line, with a full tap area i
   const button = serve.getBoundingClientRect();
   const box = heading.getBoundingClientRect();
   const title = find(el, "[data-sent-section=fired] [data-section-title]").getBoundingClientRect();
-  const pill = heading.shadowRoot!.querySelector('[part="mark"]')!.getBoundingClientRect();
   expect(button.height).toBeGreaterThanOrEqual(44);
   expect(button.width).toBeGreaterThanOrEqual(44);
   expect(box.height).toBeLessThanOrEqual(45);
@@ -569,13 +548,52 @@ it("draws Serve all as a teal word on the heading's line, with a full tap area i
   expect(button.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
   expect(button.top).toBeLessThan(title.bottom);
   expect(button.right).toBeCloseTo(edge(heading), 0);
-  expect(pill.right).toBeLessThanOrEqual(button.left);
 });
 
-/** Whether the heading's mark and actions are drawn on a line of their own, under its title. */
-const wrapped = (heading: Element) =>
-  heading.shadowRoot!.querySelector(".end")!.getBoundingClientRect().top >=
-  heading.shadowRoot!.querySelector('[role="heading"]')!.getBoundingClientRect().bottom;
+it.each(["en", "es"] as const)(
+  "draws a %s fired heading with no Sent mark: its title, then Serve all alone at the right",
+  async (locale) => {
+    setLocale(locale);
+    const el = await twoHeadings();
+    const heading = find(el, "[data-sent-section=fired] wt-course-heading");
+    const sent = { en, es }[locale]["table.sent_title"];
+    expect(heading.shadowRoot!.querySelector('[part="mark"]')).toBeNull();
+    expect(heading.shadowRoot!.textContent).not.toContain(sent);
+    expect(heading.textContent).not.toContain(sent);
+    expect(heading.hasAttribute("mark")).toBe(false);
+    expect(heading.hasAttribute("mark-label")).toBe(false);
+    const end = [...heading.querySelectorAll('[slot="end"]')];
+    expect(end).toEqual([find(el, "[data-sent-section=fired] [data-serve-all]")]);
+    const drawn = heading.shadowRoot!.querySelector(".end")!.getBoundingClientRect();
+    expect(drawn.left).toBeCloseTo(end[0]!.getBoundingClientRect().left, 0);
+  },
+);
+
+/** The boxes of the heading title's first line of text. */
+function firstTitleLine(heading: Element): DOMRect {
+  const range = document.createRange();
+  range.selectNodeContents(heading.querySelector("[data-section-title]")!);
+  const boxes = [...range.getClientRects()].filter((box) => box.width > 0);
+  const top = Math.min(...boxes.map((box) => box.top));
+  const line = boxes.filter((box) => Math.abs(box.top - top) < 2);
+  const right = Math.max(...line.map((box) => box.right));
+  const bottom = Math.max(...line.map((box) => box.bottom));
+  const left = Math.min(...line.map((box) => box.left));
+  return new DOMRect(left, top, right - left, bottom - top);
+}
+
+/** Where the heading title's letters are drawn, and on how many lines. */
+function titleInk(heading: Element): { box: DOMRect; lines: number } {
+  const range = document.createRange();
+  range.selectNodeContents(heading.querySelector("[data-section-title]")!);
+  const boxes = [...range.getClientRects()].filter((box) => box.width > 0);
+  const left = Math.min(...boxes.map((box) => box.left));
+  const top = Math.min(...boxes.map((box) => box.top));
+  const right = Math.max(...boxes.map((box) => box.right));
+  const bottom = Math.max(...boxes.map((box) => box.bottom));
+  const lines = new Set(boxes.map((box) => Math.round(box.top / 2))).size;
+  return { box: new DOMRect(left, top, right - left, bottom - top), lines };
+}
 
 /** The vertical middle of the text inside `node`, wherever it is drawn. */
 function textMiddle(node: Node): number {
@@ -590,18 +608,42 @@ function textMiddle(node: Node): number {
   throw new Error("no text");
 }
 
+/** Lays the panel out at `width` in `locale`, holding `data` whose courses are named. */
+async function laidOut(data: CurrentOrders, width: number, locale: "en" | "es") {
+  setLocale(locale);
+  data.retainedCourses = [
+    { id: "share", name: "Sharing plates", displayOrder: 0, fireNowZoneIds: [] },
+    { id: "drink", name: "Drinks", displayOrder: 1, fireNowZoneIds: [] },
+  ];
+  const el = await mount(data);
+  el.style.width = `${width}px`;
+  for (let frame = 0; frame < 2; frame++)
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+  return el;
+}
+
+/** Whether the heading's actions are drawn on a line of their own, under its title. */
+const wrapped = (heading: Element) =>
+  heading.shadowRoot!.querySelector(".end")!.getBoundingClientRect().top >=
+  heading.shadowRoot!.querySelector('[role="heading"]')!.getBoundingClientRect().bottom;
+
 it.each([
   [600, false, 44],
   [200, true, 71],
 ] as const)(
-  "centres Serve all's word on the Sent mark's line at %ipx (wrapped: %s), %ipx tall",
+  "centres Serve all's word on the title's line, or on its own line under it, at %ipx (wrapped: %s), %ipx tall",
   async (width, stacked, height) => {
     const el = await twoHeadings(width);
     const heading = find(el, "[data-sent-section=fired] wt-course-heading");
     expect(wrapped(heading)).toBe(stacked);
     const serve = find(el, "[data-sent-section=fired] [data-serve-all]");
-    const mark = heading.shadowRoot!.querySelector('[part="mark"]')!;
-    expect(Math.abs(textMiddle(serve) - textMiddle(mark))).toBeLessThanOrEqual(1);
+    if (!stacked)
+      expect(
+        Math.abs(
+          textMiddle(serve) -
+            textMiddle(find(el, "[data-sent-section=fired] [data-section-title]")),
+        ),
+      ).toBeLessThanOrEqual(2.5);
     // Within a pixel or so: CI's fonts draw these lines a pixel shorter than a Mac's.
     expect(Math.abs(heading.getBoundingClientRect().height - height)).toBeLessThanOrEqual(1.5);
     expect(serve.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
@@ -634,6 +676,114 @@ it.each([
     expect(Math.abs(textMiddle(serve) - textMiddle(fire))).toBeLessThanOrEqual(1);
   },
 );
+
+/** A fired heading's two courses, fired 95 minutes ago: Serve all at its end. */
+const longFired = () =>
+  current(
+    [],
+    [
+      group(
+        "fired",
+        [row("beer", { courseId: "share" }), row("wine", { courseId: "drink", lineNo: 2 })],
+        { state: "fired", firedAt: "2026-10-18T10:25:00Z" },
+      ),
+    ],
+  );
+/** Two held headings of two courses, each with a released dish: More, Fire and Serve all. */
+const longHeld = () => {
+  const held = (id: string, position: number) =>
+    group(
+      id,
+      [
+        row(`${id}-own`, { released: false, courseId: "share" }),
+        row(`${id}-drink`, { courseId: "drink", lineNo: position * 2 }),
+      ],
+      { position },
+    );
+  return current([], [held("g", 1), held("h", 2)]);
+};
+
+/** Where a heading's actions sit: on its title's first line, at the right with the title left of
+ * them, or on a line of their own under the title, at the right. Neither overlaps the title. */
+function headingLayout(heading: Element, actions: HTMLElement[]) {
+  const first = firstTitleLine(heading);
+  const ink = titleInk(heading);
+  const gap = Number.parseFloat(getComputedStyle(heading).getPropertyValue("--wt-space-2"));
+  const boxes = actions.map((each) => each.getBoundingClientRect());
+  const start = Math.min(...boxes.map((box) => box.left));
+  const besideFirst = boxes.every((box) => box.top < first.bottom && box.bottom > first.top);
+  const box = heading.getBoundingClientRect();
+  const style = getComputedStyle(heading);
+  const inner = {
+    left: box.left + parseFloat(style.paddingLeft),
+    right: box.right - parseFloat(style.paddingRight),
+  };
+  expect(ink.box.left).toBeGreaterThanOrEqual(inner.left - 0.5);
+  expect(ink.box.right).toBeLessThanOrEqual(inner.right + 0.5);
+  expect(boxes.at(-1)!.right).toBeCloseTo(edge(heading), 0);
+  for (let at = 1; at < boxes.length; at++)
+    expect(boxes[at - 1]!.right).toBeLessThanOrEqual(boxes[at]!.left + 0.5);
+  if (besideFirst) expect(ink.box.right).toBeLessThanOrEqual(start - gap + 0.5);
+  else
+    for (const each of boxes)
+      expect((each.top + each.bottom) / 2).toBeGreaterThanOrEqual(ink.box.bottom);
+  return { besideFirst, lines: ink.lines };
+}
+
+// The sent panel's width on an upright 800x1280 till, a sideways 844x390 phone, a 390 phone
+// screen's whole width and a 1280x800 till, as the table screen lays it out.
+describe.each(["en", "es"] as const)("a long %s heading", (locale) => {
+  it.each([309, 326, 390, 501])(
+    "keeps a fired heading's Serve all on its title's first line, clear of the title, at %ipx",
+    async (width) => {
+      const el = await laidOut(longFired(), width, locale);
+      const heading = find(el, "[data-sent-section=fired] wt-course-heading");
+      const serve = find(el, "[data-sent-section=fired] [data-serve-all]");
+      expect(heading.shadowRoot!.querySelector('[part="mark"]')).toBeNull();
+      const { besideFirst } = headingLayout(heading, [serve]);
+      expect(besideFirst).toBe(true);
+      expect(serve.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      expect(serve.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+      const first = firstTitleLine(heading);
+      expect(Math.abs(textMiddle(serve) - (first.top + first.bottom) / 2)).toBeLessThanOrEqual(2.5);
+    },
+  );
+
+  it("keeps a fired heading's Serve all on its title's first line at 390px, the title wrapping left of it", async () => {
+    const el = await laidOut(longFired(), 390, locale);
+    const heading = find(el, "[data-sent-section=fired] wt-course-heading");
+    const serve = find(el, "[data-sent-section=fired] [data-serve-all]");
+    const { besideFirst, lines } = headingLayout(heading, [serve]);
+    expect(besideFirst).toBe(true);
+    expect(lines).toBeGreaterThanOrEqual(2);
+  });
+
+  it.each([309, 326, 390, 501])(
+    "keeps a held heading's More, Fire and Serve all clear of its title, on one line, at %ipx",
+    async (width) => {
+      const el = await laidOut(longHeld(), width, locale);
+      const heading = find(el, "[data-sent-section=g] wt-course-heading");
+      const fire = find(el, "[data-group-fire=g]");
+      const serve = find(el, "[data-sent-section=g] [data-serve-all]");
+      const more = find(el, "[data-group-more=g]");
+      headingLayout(heading, [more, fire, serve]);
+      expect(Math.abs(textMiddle(serve) - textMiddle(fire))).toBeLessThanOrEqual(1);
+    },
+  );
+
+  it("drops a held heading's More, Fire and Serve all under its title at 309px, the title in at most three lines", async () => {
+    const el = await laidOut(longHeld(), 309, locale);
+    const heading = find(el, "[data-sent-section=g] wt-course-heading");
+    const actions = [
+      find(el, "[data-group-more=g]"),
+      find(el, "[data-group-fire=g]"),
+      find(el, "[data-sent-section=g] [data-serve-all]"),
+    ];
+    const { besideFirst, lines } = headingLayout(heading, actions);
+    expect(besideFirst).toBe(false);
+    expect(lines).toBeLessThanOrEqual(3);
+  });
+});
 
 it.each(["en", "es"] as const)(
   "names each %s group's Serve all after its group, as Fire is named",
@@ -743,7 +893,7 @@ it("uses only the supplied reminder to show due/snooze/fire above the sections",
 
 it("keeps ready updates from moving a pressed row and then restores ready-first ordering", async () => {
   const el = await mount(current([row("first", { readyAt: at(59) }), row("second")]));
-  const pressed = find(el, "[data-serve-line=first]");
+  const pressed = find(el, "[data-sent-row=first]");
   pressed.dispatchEvent(
     new PointerEvent("pointerdown", { bubbles: true, composed: true, pointerId: 1 }),
   );
@@ -757,7 +907,7 @@ it("keeps ready updates from moving a pressed row and then restores ready-first 
     "first",
     "second",
   ]);
-  expect(find(el, "[data-serve-line=first]")).toBe(pressed);
+  expect(find(el, "[data-sent-row=first]")).toBe(pressed);
   pressed.dispatchEvent(
     new PointerEvent("pointercancel", { bubbles: true, composed: true, pointerId: 1 }),
   );
@@ -769,7 +919,7 @@ it("keeps ready updates from moving a pressed row and then restores ready-first 
 });
 
 it.each(["busy", "unreleased"] as const)(
-  "a native press on a %s disabled row does not freeze the next accepted snapshot",
+  "a native press on a %s row offers no Serve and does not freeze the next accepted snapshot",
   async (reason) => {
     const el = await mount(
       current([
@@ -779,9 +929,13 @@ it.each(["busy", "unreleased"] as const)(
       { busy: reason === "busy" },
     );
     const calls = collect(el, "serve-lines");
-    const button = find(el, '[data-serve-line="first"]') as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    await userEvent.click(button, { force: true });
+    const button = find(el, '[data-sent-row="first"]');
+    await userEvent.click(button);
+    await el.updateComplete;
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    const serves = every(el, '[data-fired-line="first"] [data-sent-serve]') as HTMLButtonElement[];
+    expect(serves.map((serve) => serve.disabled)).toEqual(reason === "busy" ? [true] : []);
+    for (const serve of serves) await userEvent.click(serve, { force: true });
     expect(calls).toEqual([]);
     el.busy = false;
     el.snapshot = {
@@ -794,14 +948,15 @@ it.each(["busy", "unreleased"] as const)(
       "first",
     ]);
     expect(shownLines(el, "data-fired-line")[1]).toEqual(["first", "2", "first", "€3.00"]);
-    await click(el, '[data-serve-line="first"]');
+    await serveLeft(el, '[data-fired-line="first"]');
     expect(calls).toEqual([{ items: [{ lineId: "first", quantity: "2" }] }]);
   },
 );
 
 it("refuses an old row or All served control after the displayed quantities change", async () => {
   const el = await mount(current([row("Bravas", { readyAt: at(59) })]));
-  const oldRow = find(el, "[data-serve-line=Bravas]");
+  await openRow(el, "[data-fired-line=Bravas]");
+  const oldRow = find(el, "[data-fired-line=Bravas] [data-sent-serve]");
   const oldAll = find(el, "[data-serve-all]");
   const calls = collect(el, "serve-lines");
   el.snapshot = {
@@ -847,9 +1002,10 @@ it("shows Spanish ready age, information and charged cancellations without a mis
   );
   expect(find(el, "h2").textContent).toBe("Enviado");
   expect(second(el, "[data-fired-line=Bravas]")).toBe("Listo 1 min");
-  expect(find(el, "[data-sent-info=Bravas]").getAttribute("aria-label")).toBe(
-    "Detalles del plato · Bravas",
-  );
+  await openRow(el, "[data-fired-line=Bravas]");
+  expect(
+    find(el, "[data-fired-line=Bravas] [data-sent-details] wt-menu-row").getAttribute("label"),
+  ).toBe(es["table.sent_info"]);
   expect(second(el, "[data-served-line=Cancelado]")).toBe("Cancelado, cobrado");
   expect(text(find(el, "[data-serve-all]"))).toBe(es["table.serve_group"]);
 });
@@ -907,7 +1063,7 @@ it.each([
     expect(qty("[data-held-line=held]")).toBe(held);
     expect(qty("[data-companion=companion]")).toBe(companion);
     const calls = collect(el, "serve-lines");
-    await click(el, "[data-serve-line=ready]");
+    await serveLeft(el, "[data-fired-line=ready]");
     expect(calls).toEqual([{ items: [{ lineId: "ready", quantity: "0.125" }] }]);
   },
 );
@@ -942,14 +1098,14 @@ it("refreshes translated labels in place", async () => {
 
 it("keeps the browser menu off a fired dish during a touch hold", async () => {
   const el = await mount(current([row("Bravas", { readyAt: at(59) })]));
-  expect(touchContextMenu(find(el, "[data-serve-line=Bravas]"))).toBe(true);
+  expect(touchContextMenu(find(el, "[data-sent-row=Bravas]"))).toBe(true);
 });
 
 it("opens a held mouse press as information without serving on the following click", async () => {
   const el = await mount(current([row("Bravas", { readyAt: at(59) })]));
   const serves = collect(el, "serve-lines");
   const details = collect(el, "sent-line-info");
-  const dish = find(el, "[data-serve-line=Bravas]");
+  const dish = find(el, "[data-sent-row=Bravas]");
   let activity = 0;
   el.parentElement!.addEventListener("pointerdown", () => activity++);
   dish.dispatchEvent(
@@ -976,14 +1132,15 @@ it("opens a held mouse press as information without serving on the following cli
   await el.updateComplete;
   expect(details).toEqual([{ lineId: "Bravas", workingOrderId: "b1", kind: "fired" }]);
   expect(serves).toEqual([]);
+  expect(dish.getAttribute("aria-expanded")).toBe("false");
   expect(activity).toBe(1);
 });
 
-it("does not serve after pointer cancellation or a scrolling movement", async () => {
+it("does not open or serve after pointer cancellation or a scrolling movement", async () => {
   const el = await mount(current([row("Bravas", { readyAt: at(59) })]));
   const serves = collect(el, "serve-lines");
   const details = collect(el, "sent-line-info");
-  const dish = find(el, "[data-serve-line=Bravas]");
+  const dish = find(el, "[data-sent-row=Bravas]");
   for (const end of ["pointercancel", "pointermove"] as const) {
     dish.dispatchEvent(
       new PointerEvent("pointerdown", {
@@ -1003,7 +1160,11 @@ it("does not serve after pointer cancellation or a scrolling movement", async ()
   }
   expect(serves).toEqual([]);
   expect(details).toEqual([]);
+  expect(dish.getAttribute("aria-expanded")).toBe("false");
   dish.click();
+  await el.updateComplete;
+  expect(dish.getAttribute("aria-expanded")).toBe("true");
+  find(el, "[data-fired-line=Bravas] [data-sent-serve]").click();
   expect(serves).toEqual([{ items: [{ lineId: "Bravas", quantity: "1" }] }]);
 });
 
@@ -1033,13 +1194,13 @@ it("opens served and held details, preserving notes, extras and no-kitchen statu
   const details = collect(el, "sent-line-info");
   expect(second(el, "[data-served-line=served]")).toBe("Station note: No salt · Served");
   expect(second(el, "[data-fired-line=water]")).toBe("Ice · Ready 1 min");
-  await click(el, "[data-sent-info=held]");
-  await click(el, "[data-sent-info=served]");
+  await openDetails(el, "[data-held-line=held]");
+  await openDetails(el, "[data-served-line=served]");
   expect(details).toEqual([
     { lineId: "held", workingOrderId: "b1", kind: "held" },
     { lineId: "served", workingOrderId: "b1", kind: "served" },
   ]);
-  const old = find(el, "[data-sent-info=served]");
+  const old = find(el, "[data-served-line=served] [data-sent-details]");
   el.busy = true;
   old.click();
   el.busy = false;
@@ -1077,7 +1238,8 @@ it("rejects stale group/reminder commands and suppresses disabled service action
 it("does not revive stale information controls for food that changed its service state", async () => {
   const el = await mount(current([row("Bravas", { readyAt: at(59) })]));
   const details = collect(el, "sent-line-info");
-  const old = find(el, "[data-sent-info=Bravas]");
+  await openRow(el, "[data-fired-line=Bravas]");
+  const old = find(el, "[data-fired-line=Bravas] [data-sent-details]");
   el.snapshot = {
     scope: "visit-1",
     billId: "b1",
@@ -1120,11 +1282,11 @@ it("reads the live clock when none is injected and releases a pointer order afte
   const el = await mount(data, { now: undefined });
   expect(second(el, "[data-fired-line=ready]")).toBe("Ready 1 min");
   expect(text(find(el, "[data-section-title]"))).toContain("Fired");
-  const list = find(el, "[data-serve-line=ready]").parentElement!.parentElement!;
+  const list = find(el, "[data-sent-row=ready]").parentElement!.parentElement!;
   list.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true }));
   list.dispatchEvent(new PointerEvent("pointerleave"));
   await el.updateComplete;
-  expect(find(el, "[data-serve-line=ready]")).toBeTruthy();
+  expect(find(el, "[data-sent-row=ready]")).toBeTruthy();
 });
 
 it("labels an unknown companion as another bill without exposing its internal id", async () => {
@@ -1175,7 +1337,7 @@ it("defers a newly due banner until the pressed row is released", async () => {
     [group("g", [row("held", { released: false })])],
   );
   const el = await mount(data);
-  const dish = find(el, "[data-serve-line=Bravas]");
+  const dish = find(el, "[data-sent-row=Bravas]");
   const before = dish.getBoundingClientRect().toJSON();
   dish.dispatchEvent(
     new PointerEvent("pointerdown", { bubbles: true, composed: true, pointerId: 1 }),
@@ -1323,12 +1485,11 @@ it("keeps unreleased fired food visible but serves only released remainders", as
   const all = find(el, "[data-serve-all]") as HTMLElement & { disabled: boolean };
   expect(all.disabled).toBe(true);
   expect(all.getAttribute("variant")).toBe("ghost");
-  const dish = find(el, '[data-serve-line="held-extra"]') as HTMLButtonElement;
-  expect(dish.disabled).toBe(true);
+  await openRow(el, '[data-fired-line="held-extra"]');
+  expect(every(el, '[data-fired-line="held-extra"] [data-sent-serve]')).toEqual([]);
   expect(find(el, '[data-fired-line="held-extra"]').textContent).toContain("3.00");
   const calls = collect(el, "serve-lines");
   all.click();
-  dish.click();
   expect(calls).toEqual([]);
   el.snapshot = { ...el.snapshot!, current: current([row("held-extra")]) };
   await el.updateComplete;
@@ -1340,7 +1501,8 @@ it("keeps unreleased fired food visible but serves only released remainders", as
 
 it("refuses a retained serve control when the latest row has an unreleased component", async () => {
   const el = await mount(current([row("Bravas")]));
-  const dish = find(el, '[data-serve-line="Bravas"]');
+  await openRow(el, '[data-fired-line="Bravas"]');
+  const dish = find(el, '[data-fired-line="Bravas"] [data-sent-serve]');
   const all = find(el, "[data-serve-all]");
   const calls = collect(el, "serve-lines");
   el.snapshot = { ...el.snapshot!, current: current([row("Bravas", { released: false })]) };
@@ -1348,39 +1510,15 @@ it("refuses a retained serve control when the latest row has an unreleased compo
   all.click();
   expect(calls).toEqual([]);
   await el.updateComplete;
-  expect((find(el, '[data-serve-line="Bravas"]') as HTMLButtonElement).disabled).toBe(true);
+  expect(find(el, '[data-fired-line="Bravas"] [data-sent-row]').getAttribute("aria-expanded")).toBe(
+    "true",
+  );
+  expect(every(el, '[data-fired-line="Bravas"] [data-sent-serve]')).toEqual([]);
 });
 
-const billLine = (id: string, lineNo: number): TabLine => ({
-  id,
-  lineNo,
-  stationId: null,
-  changesAfterSending: null,
-  movable: true,
-  name: "Burger",
-  productId: "burger",
-  parentProductId: null,
-  parentLineNo: null,
-  quantity: "1.000",
-  priceQuantity: "1.000",
-  unitPrecision: 0,
-  unitPriceGross: "9.50",
-  servedAt: null,
-  courseId: null,
-  sentAt: at(40),
-  firedAt: at(40),
-  state: null,
-  groupId: null,
-  note: null,
-  listId: null,
-  menuItemId: "offer-burger",
-  portion: true,
-});
 const burgers = [billLine("burger-1", 1), billLine("burger-2", 2), billLine("burger-3", 3)];
-const burger = (id: string, lineNo: number, over: Partial<CurrentOrderRow> = {}) =>
-  row(id, { name: "Burger", lineNo, netAmount: "9.50", ...over });
 
-it("A803 portion grouping: two identical sent portions show one row of 2, and a tap serves both", async () => {
+it("A803 portion grouping: two identical sent portions show one row of 2, and its Serve 2 serves both", async () => {
   const el = await mount(
     current([
       burger("burger-2", 2),
@@ -1394,7 +1532,7 @@ it("A803 portion grouping: two identical sent portions show one row of 2, and a 
     ["burger-1", "2", "Burger", "€19.00"],
   ]);
   const calls = collect(el, "serve-lines");
-  await click(el, "[data-serve-line=burger-1]");
+  await serveLeft(el, "[data-fired-line=burger-1]");
   expect(calls).toEqual([
     {
       items: [
@@ -1405,7 +1543,7 @@ it("A803 portion grouping: two identical sent portions show one row of 2, and a 
   ]);
 });
 
-it("one row per dish: identical portions with some served read as one row, and a tap serves what is left", async () => {
+it("one row per dish: identical portions with some served read as one row, and its last Serve serves what is left", async () => {
   const el = await mount(
     current([
       burger("burger-1", 1, { servedQuantity: "1.000", servedAt: at(55) }),
@@ -1418,7 +1556,7 @@ it("one row per dish: identical portions with some served read as one row, and a
   expect(shownLines(el, "data-fired-line")).toEqual([["burger-2", "3", "Burger", "€28.50"]]);
   expect(second(el, "[data-fired-line=burger-2]")).toBe("1 of 3 served");
   const calls = collect(el, "serve-lines");
-  await click(el, "[data-serve-line=burger-2]");
+  await serveLeft(el, "[data-fired-line=burger-2]");
   expect(calls).toEqual([
     {
       items: [
@@ -1469,7 +1607,7 @@ it("A803 portion grouping: a grouped row's information names every member by lin
     { lines: burgers.map((line) => ({ ...line, firedAt: null, groupId: "g" })) },
   );
   const details = collect(el, "sent-line-info");
-  await click(el, "[data-sent-info=burger-1]");
+  await openDetails(el, "[data-held-line=burger-1]");
   expect(details).toEqual([
     { lineId: "burger-1", workingOrderId: "b1", kind: "held", lineIds: ["burger-1", "burger-2"] },
   ]);
@@ -1481,7 +1619,7 @@ it("A803 portion grouping: a long press on a grouped row names every member", as
   });
   const serves = collect(el, "serve-lines");
   const details = collect(el, "sent-line-info");
-  const dish = find(el, "[data-serve-line=burger-1]");
+  const dish = find(el, "[data-sent-row=burger-1]");
   dish.dispatchEvent(
     new PointerEvent("pointerdown", {
       bubbles: true,
@@ -1515,7 +1653,7 @@ it("A803 portion grouping: a long press on a part-served row names what is left 
     { lines: burgers },
   );
   const details = collect(el, "sent-line-info");
-  const dish = find(el, "[data-serve-line=burger-2]");
+  const dish = find(el, "[data-sent-row=burger-2]");
   dish.dispatchEvent(
     new PointerEvent("pointerdown", {
       bubbles: true,
@@ -1583,7 +1721,7 @@ describe("A773 at the pass", () => {
     );
     expect(headings(el)).toEqual([
       [es["table.group_held"], "", ["fire"]],
-      [es["table.group_fired_ago"].replace("{n}", "10").replace(/\s/g, " "), "sent", ["serve all"]],
+      [es["table.group_fired_ago"].replace("{n}", "10").replace(/\s/g, " "), "", ["serve all"]],
     ]);
     expect(second(el, "[data-fired-line=burger]")).toBe(es["table.at_the_pass"]);
     expect(second(el, "[data-fired-line=unknown]")).toBe("");
@@ -1611,7 +1749,7 @@ describe("A773 at the pass", () => {
     const title = text(find(el, "[data-section-title]"));
     expect(title).toBe(es["table.at_the_pass"]);
     expect(title).not.toContain(es["table.group_fired"]);
-    expect(find(el, "wt-course-heading").getAttribute("mark")).toBe("sent");
+    expect(find(el, "wt-course-heading").shadowRoot!.querySelector('[part="mark"]')).toBeNull();
     expect(find(el, "[data-serve-all]")).toBeTruthy();
     expect(second(el, "[data-fired-line=burger]")).toBe("");
     expect(second(el, "[data-served-line=done]")).toBe(es["table.row_served"]);

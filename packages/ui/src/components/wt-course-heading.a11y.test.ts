@@ -45,4 +45,22 @@ describe.each(["light", "dark"] as const)("wt-course-heading a11y (%s theme)", (
     expect(end.top).toBeGreaterThanOrEqual(title.bottom);
     await expectNoA11yViolations(host);
   });
+
+  test("with the sent mark and a button beside a title that wraps left of them", async () => {
+    const el = await mountThemed(
+      '<wt-course-heading mark="sent" mark-label="Sent" style="width: 300px">Sharing plates, drinks · fired 12 min ago<button type="button" slot="end">Serve all</button></wt-course-heading>',
+      theme,
+    );
+    const title = el.shadowRoot!.querySelector('[role="heading"]')!.getBoundingClientRect();
+    const end = el.shadowRoot!.querySelector(".end")!.getBoundingClientRect();
+    const words = document.createRange();
+    words.selectNodeContents(el.firstChild!);
+    const tops = new Set(
+      [...words.getClientRects()].filter((box) => box.width > 0).map((box) => Math.round(box.top)),
+    );
+    expect(tops.size).toBeGreaterThanOrEqual(2);
+    expect(end.top).toBeLessThan(Math.min(...tops) + 1);
+    expect(title.right).toBeLessThanOrEqual(end.left + 0.5);
+    await expectNoA11yViolations(host);
+  });
 });

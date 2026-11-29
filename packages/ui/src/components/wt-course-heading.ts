@@ -18,18 +18,19 @@ export class WtCourseHeading extends LitElement {
         background: var(--wt-color-bg);
       }
 
-      /* The title grows; the mark and the action form one end group that wraps under the title as a
-         unit when it does not fit beside the title on one line. The row gap matches the top padding
-         so an action whose tap area spills into that padding spills into the gap, not the title. */
+      /* The mark and the action stay on the title's first line, and the title wraps left of them,
+         while that leaves the title ten of its letter sizes; with less, they wrap as one group
+         onto their own line. The row gap matches the top padding, so an action whose tap area
+         spills into that padding spills into the gap, not the title. */
       .line {
         display: flex;
         flex-wrap: wrap;
-        align-items: center;
+        align-items: first baseline;
         gap: var(--wt-space-3) var(--wt-space-2);
       }
 
       [role="heading"] {
-        flex: 1 1 auto;
+        flex: 1 1 calc(var(--wt-font-size-sm) * 10);
         min-width: 0;
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
@@ -37,7 +38,7 @@ export class WtCourseHeading extends LitElement {
         letter-spacing: var(--wt-letter-spacing-caps);
         text-transform: uppercase;
         text-wrap: balance;
-        overflow-wrap: break-word;
+        overflow-wrap: anywhere;
       }
 
       .visually-hidden {
@@ -57,9 +58,11 @@ export class WtCourseHeading extends LitElement {
         display: none;
       }
 
+      /* Baseline, so the pill's baseline, which the line aligns with the title's, is its word's
+         rather than the bottom edge of the icon, which has none. */
       .mark {
         display: inline-flex;
-        align-items: center;
+        align-items: baseline;
         gap: var(--wt-space-1);
         padding: var(--wt-space-1) var(--wt-space-2);
         border-radius: var(--wt-radius-full);
@@ -70,6 +73,7 @@ export class WtCourseHeading extends LitElement {
       }
 
       .mark wt-icon {
+        align-self: center;
         color: var(--wt-color-success);
       }
 
