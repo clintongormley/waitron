@@ -208,6 +208,13 @@ export class ProductEditorDialog implements ReactiveController {
     } catch (error) {
       if (generation === this.#editorGeneration) {
         this.#fieldErrors = this.#rejectedField(error, event.detail.value);
+        const rate = (error as { params?: { rate?: unknown } }).params?.rate;
+        if (
+          codeOf(error) === "product.takeaway_vat_changed" &&
+          Object.keys(this.#fieldErrors).length > 0 &&
+          (typeof rate === "string" || rate === null)
+        )
+          this.#editor()?.takeRateInForce(rate);
         if (Object.keys(this.#fieldErrors).length === 0) {
           if (this.effects.refused && !EDITOR_REFUSALS.has(codeOf(error)))
             this.effects.refused(error);
@@ -304,9 +311,6 @@ export class ProductEditorDialog implements ReactiveController {
       );
       if (name === null) return {};
       const code = codeOf(error);
-      const rate = (params as { rate?: unknown }).rate;
-      if (code === "product.takeaway_vat_changed" && (typeof rate === "string" || rate === null))
-        this.#editor()?.takeRateInForce(rate);
       return {
         [name]: OWN_WORDS.has(code) ? refusalText(code, params) : t("editor.field_rejected"),
       };
