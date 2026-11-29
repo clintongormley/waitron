@@ -5,7 +5,7 @@ import {
   type CustomerMenuPrintPreferences,
   type PrintSection,
 } from "@waitron/shared";
-import { baseStyles, ReorderController, reorder } from "@waitron/ui";
+import { baseStyles, disabledStyles, ReorderController, reorder } from "@waitron/ui";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -41,12 +41,17 @@ export function renderMenuPrintEditor(
         ></wt-segmented-control>`;
       })}
     </div>
-    <dashboard-menu-print-sections
-      .available=${sections}
-      .print=${print}
-      .saving=${saving}
-      @print-choices=${(event: CustomEvent<Partial<CustomerMenuPrintPreferences>>) => edit(event.detail)}
-    ></dashboard-menu-print-sections>
+    ${
+      sections.length
+        ? html`<dashboard-menu-print-sections
+            class="online-card"
+            .available=${sections}
+            .print=${print}
+            .saving=${saving}
+            @print-choices=${(event: CustomEvent<Partial<CustomerMenuPrintPreferences>>) => edit(event.detail)}
+          ></dashboard-menu-print-sections>`
+        : nothing
+    }
   </div>`;
 }
 
@@ -65,12 +70,19 @@ export class MenuPrintSections extends LitElement {
         border-collapse: collapse;
       }
       caption {
-        font-weight: var(--wt-font-weight-bold);
+        padding-block-end: var(--wt-space-2);
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
         text-align: start;
       }
+      tr + tr td {
+        border-block-start: 1px solid var(--wt-color-border);
+      }
       td {
-        border-block-end: 1px solid var(--wt-color-border);
         overflow-wrap: anywhere;
+      }
+      td:first-child {
+        padding: 0;
       }
       td:first-child,
       td:last-child {
@@ -80,12 +92,17 @@ export class MenuPrintSections extends LitElement {
         display: flex;
         align-items: center;
         gap: var(--wt-space-1);
+        min-block-size: var(--wt-tap-min);
       }
       input {
         accent-color: var(--wt-color-primary);
       }
       .page-break {
+        padding-inline-start: var(--wt-space-2);
         white-space: nowrap;
+      }
+      .page-break:has(input:disabled) {
+        ${disabledStyles}
       }
     `,
   ];
@@ -177,7 +194,7 @@ export class MenuPrintSections extends LitElement {
                     ><input
                       type="checkbox"
                       .checked=${row.newPage}
-                      ?disabled=${this.saving}
+                      ?disabled=${this.saving || !row.included}
                       aria-label=${`${t("customer_menu.print_new_page")}: ${row.name}`}
                       @change=${(event: Event) => this.#toggle("pageBreakSections", id, (event.target as HTMLInputElement).checked)}
                     />${t("customer_menu.print_new_page")}</label

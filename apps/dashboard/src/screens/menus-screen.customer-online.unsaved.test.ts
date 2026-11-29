@@ -226,8 +226,11 @@ it("saves the new print order and keeps the unticked section and its page break 
   grip.focus();
   await userEvent.keyboard("{ArrowDown}");
   await vi.waitFor(() => expect((grip.getRootNode() as ShadowRoot).activeElement).toBe(grip));
-  await page.getByRole("checkbox", { name: "Drinks", exact: true }).click();
-  await page.getByRole("checkbox", { name: "New page: Drinks" }).click();
+  const includeDrinks = page.getByRole("checkbox", { name: "Drinks", exact: true });
+  const breakBeforeDrinks = page.getByRole("checkbox", { name: "New page: Drinks" });
+  await breakBeforeDrinks.click();
+  await includeDrinks.click();
+  await expect.element(breakBeforeDrinks).toBeDisabled();
   await saveButton().click();
   await vi.waitFor(() =>
     expect(saveCombined).toHaveBeenCalledExactlyOnceWith("menu", {
@@ -244,10 +247,12 @@ it("saves the new print order and keeps the unticked section and its page break 
   await expect.element(saveButton()).toBeDisabled();
   await page.getByRole("radio", { name: "Online", exact: true }).click();
   await page.getByRole("radio", { name: "Print", exact: true }).click();
-  await expect
-    .element(page.getByRole("checkbox", { name: "Drinks", exact: true }))
-    .not.toBeChecked();
-  await expect.element(page.getByRole("checkbox", { name: "New page: Drinks" })).toBeChecked();
+  await expect.element(includeDrinks).not.toBeChecked();
+  await expect.element(breakBeforeDrinks).toBeDisabled();
+  await expect.element(breakBeforeDrinks).toBeChecked();
+  await includeDrinks.click();
+  await expect.element(breakBeforeDrinks).toBeEnabled();
+  await expect.element(breakBeforeDrinks).toBeChecked();
 });
 
 it("keeps the Print and Online drafts through a switch and saves them together", async () => {
