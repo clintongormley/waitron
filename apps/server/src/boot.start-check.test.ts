@@ -73,6 +73,7 @@ import { adoptRetainedListeners } from "./testing/retained-http-adoption.mjs";
 import { retainHttpListener } from "./testing/retained-http-listener.js";
 import { listener } from "./testing/ephemeral-listener.js";
 import { pinMainBoxKey } from "./testing/pinned-main-box.js";
+import { distinctBoxNodeId } from "./testing/distinct-box-name.js";
 import { setupVenue } from "./testing/venue-fixtures.js";
 
 vi.mock("@hono/node-server", async () => {
@@ -183,7 +184,10 @@ async function boot(
   },
 ): Promise<Booted> {
   beforeServerStarts();
-  const venue = await setupVenue(suite.db);
+  // The enrolled case's join refuses a main box whose name is SPARE's.
+  const venue = await setupVenue(suite.db, {
+    nodeId: distinctBoxNodeId([SPARE.nodeId], randomUUID()),
+  });
   const nodeId = venue.cfg.nodeId;
   const ring = loadKeyRing(KEY_ENV);
   await establishNodeIdentity({ ownerDb: suite.db, node: suite.node, ring }, nodeId);

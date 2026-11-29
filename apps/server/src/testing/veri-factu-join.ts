@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { expect, vi } from "vitest";
+import { expect } from "vitest";
 import { nodeSigningPublicKey, type KeyRing } from "@waitron/credentials";
 import {
   readNodeMembership,
@@ -23,13 +23,12 @@ import { personIdForLoginEmail } from "@waitron/identity";
 import { adoptFromPrimary } from "../adopt.js";
 import { replaceBackupSettings } from "../backup-env-writer.js";
 import { createBoxJoinAttempt, type JoinedBox } from "../box-join-attempt.js";
-import { sameBoxName } from "../box-name.js";
-import * as reservedIdentity from "../reserved-identity.js";
 import { readModuleConfig, writeModuleConfig } from "../module-config.js";
 import { ALL_MODULES } from "../modules.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "../node-identity.js";
 import { mintSelfSignedServerCert } from "../self-signed-cert.js";
 import { appExchange, approveJoin, mountBoxJoin, signedInCookie } from "./box-join.js";
+import { drawDistinctBoxName, nameClashFailure, refusalCode } from "./distinct-box-name.js";
 import { setFreshManagementSignIn } from "./fresh-management-sign-in.js";
 import { signedMembershipDoc } from "./membership-doc-fixture.js";
 import { applyWithFirstSetup } from "./minute-first-setup.js";
@@ -200,22 +199,19 @@ export async function collectJoin(
   });
   const chart = await readNodeMembership(mainBox.db);
   const usedIds = [mainBox.nodeId, ...(chart?.body.nodes.map((node) => node.nodeId) ?? [])];
-  const identity = reservedIdentity.generateStandbyIdentity();
-  let nodeId = identity.nodeId;
-  for (let prefix = 0; usedIds.some((used) => sameBoxName(used, nodeId)); prefix += 1) {
-    nodeId = prefix.toString(16).padStart(4, "0") + identity.nodeId.slice(4);
-  }
-  const draw = vi
-    .spyOn(reservedIdentity, "generateStandbyIdentity")
-    .mockReturnValueOnce({ ...identity, nodeId });
+  const draw = drawDistinctBoxName(usedIds);
   try {
     await attempt.start(mainBox.advertisedOrigin);
+  } catch (error) {
+    throw nameClashFailure((error as { code?: unknown }).code, draw.names, error) ?? error;
   } finally {
-    draw.mockRestore();
+    draw.restore();
   }
   try {
     await attempt.confirm();
     const approved = await approveJoin(main.bundleApp, requestId!, {}, { cookie });
+    const clash = nameClashFailure(refusalCode(approved.body), draw.names);
+    if (clash !== undefined) throw clash;
     expect(approved.status, JSON.stringify(approved.body)).toBe(202);
     for (let waited = 0; attempt.current()?.state === "waiting" && waited < 10_000; waited += 50)
       await new Promise((resolve) => setTimeout(resolve, 50));

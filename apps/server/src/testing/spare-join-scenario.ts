@@ -47,6 +47,7 @@ import {
   withCapturedStdout,
   type LogLine,
 } from "./boot-harness.js";
+import { drawDistinctBoxName, nameClashFailure, refusalCode } from "./distinct-box-name.js";
 import { enrolDeviceForTest } from "./enrol.js";
 import { freePort } from "./free-ports.js";
 import { adoptRetainedListeners } from "./retained-http-adoption.mjs";
@@ -63,7 +64,7 @@ import {
   switchOnStreaming,
   type BoxDirs,
 } from "./stream-box.js";
-import { joinThenFinish, type SetupPageSend } from "./setup-join.js";
+import { failingOnNameClash, joinThenFinish } from "./setup-join.js";
 import { synchronisedBoxHost } from "./synchronised-box-host.js";
 import { offerProducts } from "./zone-offers.js";
 
@@ -563,25 +564,34 @@ async function answerOf(response: Response): Promise<Answer> {
  * The spare at `spare.url` joins the main box at `primaryUrl` by code: Join and Yes on the spare,
  * Check and Add as spare by `ADMIN` on the main box, once it shows the spare's code, then the
  * spare's finish. Answers the finish's answer, or the Join's or the Check's refusal; after a refused
- * Check the request is dismissed and the spare's join cancelled, so neither holds a place.
+ * Check the request is dismissed and the spare's join cancelled, so neither holds a place. A refusal
+ * for the joining box's name throws instead, naming the boxes.
  */
 export async function adoptFrom(
   spare: { url: string; via: Via },
-  main: { url: string; via: Via; origin: string },
+  main: { url: string; via: Via; origin: string; venueDir: string },
   primaryUrl: string,
   wait: <T>(what: string, ms: number, probe: () => Promise<T | undefined>) => Promise<T>,
 ): Promise<Answer> {
-  const onSpare: SetupPageSend = (path, init) =>
-    fetch(`${spare.url}${path}`, {
-      ...spare.via,
-      method: init.method ?? "POST",
-      headers: {
-        "content-type": "application/json",
-        origin: spare.url,
-        ...(init.handle === undefined ? {} : { "x-waitron-join-handle": init.handle }),
-      },
-      ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-    });
+  const usedIds = await readOutside(main.venueDir, async (store) => [
+    ...(await store.venue.select({ id: nodes.id }).from(nodes)).map((row) => row.id),
+    ...((await readNodeMembership(store.venue))?.body.nodes.map((node) => node.nodeId) ?? []),
+  ]);
+  const draw = drawDistinctBoxName(usedIds);
+  const onSpare = failingOnNameClash(
+    (path, init) =>
+      fetch(`${spare.url}${path}`, {
+        ...spare.via,
+        method: init.method ?? "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: spare.url,
+          ...(init.handle === undefined ? {} : { "x-waitron-join-handle": init.handle }),
+        },
+        ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+      }),
+    draw.names,
+  );
 
   const approve = async ({ code, handle }: { code: string; handle: string }) => {
     const managing = await managementHeaders(main.url, main.origin, main.via);
@@ -612,13 +622,19 @@ export async function adoptFrom(
     const approved = await answerOf(
       await onMain(`/management-api/box-joins/${requestId}/approve`, {}),
     );
+    const clash = nameClashFailure(refusalCode(approved.body), draw.names);
+    if (clash !== undefined) throw clash;
     expect(approved.status, JSON.stringify(approved.body)).toBe(202);
     return undefined;
   };
 
-  return answerOf(
-    await joinThenFinish(onSpare, primaryUrl, { approve, wait, waitMs: LINK_WAIT_MS }),
-  );
+  try {
+    return await answerOf(
+      await joinThenFinish(onSpare, primaryUrl, { approve, wait, waitMs: LINK_WAIT_MS }),
+    );
+  } finally {
+    draw.restore();
+  }
 }
 
 /**
@@ -804,7 +820,7 @@ async function runCaptured(fixture: SpareJoinFixture, log: readonly string[]): P
     const adopt = () =>
       adoptFrom(
         { url: urlS, via: viaS },
-        { url: urlM, via: viaM, origin: boxM.origin },
+        { url: urlM, via: viaM, origin: boxM.origin, venueDir: dirsM.venue },
         addressM,
         wait,
       );

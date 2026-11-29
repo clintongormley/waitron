@@ -1,6 +1,6 @@
 import { createPrivateKey, createPublicKey, generateKeyPairSync } from "node:crypto";
 import { Hono } from "hono";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadKeyRing, type KeyRing } from "@waitron/credentials";
 import { CORE_MIGRATIONS } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -16,6 +16,7 @@ import type { boxExchange } from "./mirror-bundle-fetch.js";
 import type { MirrorBundle } from "./mirror-bundle.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
 import { appExchange, type ExchangeSent } from "./testing/box-join.js";
+import { drawDistinctBoxNames } from "./testing/distinct-box-name.js";
 import { PAIR_BUNDLE_FIELDS } from "./testing/pair-bundle.js";
 
 const RING: KeyRing = loadKeyRing({
@@ -66,6 +67,8 @@ describe("the new box's join attempt", () => {
   });
 
   const paths = () => sent.map((s) => s.path.replace("/api/node/join/", ""));
+
+  beforeAll(() => drawDistinctBoxNames(() => [mainNodeId]));
 
   beforeEach(async () => {
     await seedVenue(suite.db, { name: "Main room", invoiceLocales: ["es-ES"] });

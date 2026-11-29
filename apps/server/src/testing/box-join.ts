@@ -25,10 +25,10 @@ import {
 } from "../box-join-api.js";
 import { createBoxJoinRequests, type BoxJoinRequests } from "../box-join-requests.js";
 import { unlockJoinBundle, type LockedJoinBundle } from "../box-join-seal.js";
-import { boxHostnameFor } from "../box-name.js";
 import type { Logger } from "../logger.js";
 import type { boxExchange } from "../mirror-bundle-fetch.js";
 import { generateStandbyIdentity, type StandbyIdentity } from "../reserved-identity.js";
+import { distinctBoxNodeId } from "./distinct-box-name.js";
 import { setFreshManagementSignIn } from "./fresh-management-sign-in.js";
 
 /** The origin every request below is sent to, so a person's request comes from this box's page. */
@@ -49,19 +49,18 @@ export function joiningBox(
   address: string,
   options: {
     identity?: StandbyIdentity;
-    /** Draws identities until the box's name differs from this node's. */
-    unlikeNodeId?: string;
+    /** Ids whose box names the box's name must differ from (`distinctBoxNodeId`). */
+    unlikeNodeIds?: readonly string[];
     addresses?: string[];
     contactUrl?: string;
     storeUrl?: string;
   } = {},
 ): JoiningBox {
-  let identity = options.identity ?? generateStandbyIdentity();
-  while (
-    options.unlikeNodeId !== undefined &&
-    boxHostnameFor(identity.nodeId) === boxHostnameFor(options.unlikeNodeId)
-  )
-    identity = generateStandbyIdentity();
+  const drawn = options.identity ?? generateStandbyIdentity();
+  const identity = {
+    ...drawn,
+    nodeId: distinctBoxNodeId(options.unlikeNodeIds ?? [], drawn.nodeId),
+  };
   const ek = generateKeyPairSync("x25519");
   return {
     identity,
