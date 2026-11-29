@@ -386,7 +386,8 @@ interface ItemsSource {
  * A printed bill reopened (PR4-D7), its party read and edit state checked first against
  * what the till read: the items then move from the reopened bill, each pick naming its line's copy,
  * under the party's revision and the edit state as the reopen left them. Any other bill is answered
- * as sent. Runs in the item payment's issuance transaction, as the reopen files a credit note.
+ * as sent. Runs in the caller's transaction, as the reopen files a credit note: the item payment's
+ * issuance transaction, or the preview's, which is undone whole.
  */
 async function reopenIfPrinted(
   tx: Transaction,

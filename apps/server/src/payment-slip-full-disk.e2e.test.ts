@@ -233,7 +233,6 @@ it("on a full disk, a large bill's Pay for items preview answers its figure and 
 
 it("on a full disk, a printed bill's Pay for items preview answers its figure or a full disk, noting nothing, and its payment is refused as a full disk and noted", async (ctx) => {
   const small = needDisk(ctx);
-  // Enough lines that SQLite needs a temporary file, refused with errcode 14; two lines needed none.
   const party = await printed(
     venue,
     await seatedWith(venue, "Tarta", ...Array.from({ length: 300 }, () => "Small beer")),

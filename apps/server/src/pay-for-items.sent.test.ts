@@ -568,7 +568,7 @@ describe("Pay for items on a sent Counter order", () => {
     expect((await billOf(orderId)).status).toBe("placed");
   });
 
-  it("the preview prices a sent Counter order's chosen dishes, writing nothing", async () => {
+  it("the preview prices a sent Counter order's chosen dishes, leaving nothing behind", async () => {
     const orderId = await sentOrder("Burger", "Paella");
     const before = await rowsOf(orderId);
 

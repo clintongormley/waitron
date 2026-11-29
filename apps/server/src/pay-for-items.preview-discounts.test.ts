@@ -691,7 +691,7 @@ describe("A1621-F Pay for items' preview runs the payment's own move and undoes 
     [
       "trading is stopped",
       () => ({ ...specDeps(spec), admission: new TradingAdmission() }),
-      undefined,
+      "venue.time_zone_not_ready",
     ],
   ] as const)("refuses as the payment does while %s", async (_, depsOf, code) => {
     const { bill, picks } = await staysPaidAhead();
@@ -722,7 +722,7 @@ describe("A1621-F Pay for items' preview runs the payment's own move and undoes 
       ),
     );
 
-    if (code !== undefined) expect(shown.code).toBe(code);
+    expect(shown.code).toBe(code);
     expect(shown).toEqual(paid);
   });
 });
