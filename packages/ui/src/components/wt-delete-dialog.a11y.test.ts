@@ -100,4 +100,27 @@ describe.each(["light", "dark"] as const)("delete dialog a11y (%s)", (theme) => 
     }
     await expectNoA11yViolations(host);
   });
+
+  test.each([false, true])("with a thumbnail (Close only: %s)", async (closeOnly) => {
+    const el = (await mountThemed(
+      `<wt-delete-dialog>
+        <img slot="media" alt="" width="72" height="72"
+          src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
+        <a slot="blocked-detail" href="/products">Open products</a>
+      </wt-delete-dialog>`,
+      theme,
+    )) as WtDeleteDialog;
+    const photoCopy = {
+      ...copy,
+      heading: closeOnly ? "Photo in use" : "Delete this photo?",
+      targetDetail: closeOnly ? "Used in 1 place" : "Not used anywhere",
+      cancel: closeOnly ? "Close" : "Cancel",
+    };
+    Object.assign(el, { open: true, copy: photoCopy, closeOnly, impact: empty });
+    await el.updateComplete;
+    await el.shadowRoot!.querySelector("wt-modal")!.updateComplete;
+    expect(el.querySelector("img")!.getClientRects()).toHaveLength(1);
+    expect(el.querySelector("a")!.getClientRects()).toHaveLength(closeOnly ? 1 : 0);
+    await expectNoA11yViolations(host);
+  });
 });

@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import type { DeleteImpact, DeleteImpactItem, DeleteImpactRefusal } from "@waitron/shared";
 import { baseStyles } from "../base-styles.js";
@@ -34,6 +34,7 @@ type DeleteDialogWords = {
 export type DeleteDialogCopy = DeleteDialogWords & {
   removes: string;
   irreversible?: string;
+  targetDetail?: string;
   item: (item: DeleteImpactItem) => string;
 };
 
@@ -47,9 +48,27 @@ export class WtDeleteDialog extends LitElement {
     baseStyles,
     css`
       .target {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-3);
         margin: 0 0 var(--wt-space-3);
-        font-weight: var(--wt-font-weight-bold);
         overflow-wrap: anywhere;
+      }
+
+      ::slotted([slot="media"]) {
+        flex: none;
+      }
+
+      .target p {
+        margin: 0;
+      }
+
+      .target-name {
+        font-weight: var(--wt-font-weight-bold);
+      }
+
+      .target-detail {
+        color: var(--wt-color-text-muted);
       }
 
       .summary {
@@ -108,6 +127,7 @@ export class WtDeleteDialog extends LitElement {
   ];
 
   @property({ type: Boolean }) open = false;
+  @property({ type: Boolean }) closeOnly = false;
   @property({ attribute: false }) impact: DeleteImpact | null = null;
   @property({ type: Boolean }) loading = false;
   @property({ type: Boolean }) submitting = false;
@@ -131,9 +151,13 @@ export class WtDeleteDialog extends LitElement {
 
   private shown = false;
 
-  override updated(): void {
+  override updated(changed: PropertyValues<this>): void {
     const shown = this.open && this.copy !== undefined;
-    if (shown && !this.shown) void this.focusCancel();
+    const closeBecameAvailable =
+      this.closeOnly && !this.submitting && (changed.has("closeOnly") || changed.has("submitting"));
+    if (shown && (!this.shown || closeBecameAvailable)) {
+      void this.focusCancel();
+    }
     this.shown = shown;
   }
 
@@ -221,12 +245,14 @@ export class WtDeleteDialog extends LitElement {
   }
 
   override render() {
-    const { copy, impact } = this;
+    const { copy, impact, closeOnly } = this;
     if (!copy) return nothing;
     const ready = this.ready;
     const compact = "summary" in copy;
-    const alternative = impact && copy.alternative?.(impact);
-    const message = [this.readError, this.actionError].filter((each) => each !== "").join(" ");
+    const alternative = !closeOnly && impact ? copy.alternative?.(impact) : undefined;
+    const message = closeOnly
+      ? ""
+      : [this.readError, this.actionError].filter((each) => each !== "").join(" ");
     const status = this.loading
       ? html`<wt-spinner size="sm" decorative></wt-spinner>${copy.loading}`
       : nothing;
@@ -239,10 +265,24 @@ export class WtDeleteDialog extends LitElement {
         .dismissible=${!this.submitting}
         @wt-close=${this.onModalClose}
       >
-        ${impact && !compact ? html`<p class="target" data-target>${impact.target.name}</p>` : nothing}
-        <p class="status" role="status">${status}</p>
         ${
-          impact
+          impact && !compact
+            ? html`<div class="target">
+                <slot name="media"></slot>
+                <div>
+                  <p class="target-name" data-target>${impact.target.name}</p>
+                  ${copy.targetDetail ? html`<p class="target-detail" data-target-detail>${copy.targetDetail}</p>` : nothing}
+                </div>
+              </div>`
+            : nothing
+        }
+        ${
+          closeOnly
+            ? html`<slot name="blocked-detail"></slot>`
+            : html`<p class="status" role="status">${status}</p>`
+        }
+        ${
+          impact && !closeOnly
             ? html`
                 ${this.group(
                   "refusals",
@@ -271,7 +311,7 @@ export class WtDeleteDialog extends LitElement {
         }
         <wt-form-actions slot="footer" .error=${message}>
           <wt-button
-            slot="cancel"
+            slot=${closeOnly ? nothing : "cancel"}
             data-test="delete-cancel"
             variant="secondary"
             ?disabled=${this.submitting}
@@ -279,7 +319,7 @@ export class WtDeleteDialog extends LitElement {
             >${alternative?.cancel ?? copy.cancel}</wt-button
           >
           ${
-            this.readError !== ""
+            !closeOnly && this.readError !== ""
               ? html`<wt-button
                   slot="secondary"
                   data-test="delete-retry"
@@ -288,7 +328,7 @@ export class WtDeleteDialog extends LitElement {
                   @click=${this.onRetry}
                   >${copy.retry}</wt-button
                 >`
-              : copy.secondary
+              : !closeOnly && copy.secondary
                 ? html`<wt-button
                     slot="secondary"
                     data-test="delete-secondary"
@@ -299,14 +339,18 @@ export class WtDeleteDialog extends LitElement {
                   >`
                 : nothing
           }
-          <wt-button
-            data-test="delete-confirm"
-            variant=${this.submitting || ready ? "danger" : "secondary"}
-            ?disabled=${this.submitting || !ready}
-            ?loading=${this.submitting}
-            @click=${this.onConfirm}
-            >${alternative?.confirm ?? copy.confirm}</wt-button
-          >
+          ${
+            closeOnly
+              ? nothing
+              : html`<wt-button
+                  data-test="delete-confirm"
+                  variant=${this.submitting || ready ? "danger" : "secondary"}
+                  ?disabled=${this.submitting || !ready}
+                  ?loading=${this.submitting}
+                  @click=${this.onConfirm}
+                  >${alternative?.confirm ?? copy.confirm}</wt-button
+                >`
+          }
         </wt-form-actions>
       </wt-modal>
     `;
