@@ -110,6 +110,7 @@ export class DepartmentsList extends LitElement {
         max-inline-size: 100%;
       }
       wt-data-table[narrow]::part(row-name) {
+        column-gap: 0;
         max-inline-size: calc(var(--wt-cell-name-max-width) + var(--wt-space-4));
       }
       wt-data-table[narrow]::part(service-policy) {
@@ -146,6 +147,9 @@ export class DepartmentsList extends LitElement {
         min-height: var(--wt-tap-min);
         font: inherit;
         touch-action: none;
+      }
+      wt-data-table[narrow]::part(zone-grip) {
+        margin-inline-start: calc(-1 * var(--wt-space-4));
       }
       wt-data-table::part(zone-grip):focus-visible {
         outline: var(--wt-focus-ring);

@@ -290,6 +290,7 @@ describe("department list", () => {
           ],
         });
         host.style.width = "calc(100vw - 32px)";
+        if (locale === "es") host.style.setProperty("--wt-font-family", 'Verdana, "DejaVu Sans"');
         await vi.waitFor(() => expect(table(el).hasAttribute("narrow")).toBe(true));
         const row = find(el, '[data-row-key="zone:z2"]')!;
         const name = row.querySelector('[data-test="open-zone-name-z2"]')!.getBoundingClientRect();
