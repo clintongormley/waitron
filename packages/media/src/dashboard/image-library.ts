@@ -16,7 +16,7 @@ import {
   navigationGuardFor,
   saveActionState,
 } from "@waitron/ui";
-import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
+import type { DeleteDialogCopy, DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import {
   QueryController,
   currentLocale,
@@ -38,6 +38,7 @@ import "@waitron/ui/src/components/wt-file-input.js";
 import { imageNameFromFilename } from "./image-filename-name.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-notice.js";
 import type { ImageApi, ImageMetadata, ImageQuery, ImageUsage, LibraryImage } from "./client.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import { t } from "./strings.js";
@@ -326,6 +327,7 @@ export class ImageLibrary extends LitElement {
   @state() private reloadFailure: string | null = null;
   @state() private deletion: { image: LibraryImage; uses: ImageUsage[] } | null = null;
   @state() private deleteError = false;
+  @state() private photoDeleted = false;
   @state() private viewing: {
     image: LibraryImage;
     uses: ImageUsage[] | null;
@@ -743,6 +745,7 @@ export class ImageLibrary extends LitElement {
     if (this.busy || this.batchRunning) return;
     const generation = ++this.#deleteGeneration;
     this.deleteError = false;
+    this.photoDeleted = false;
     try {
       const result = await this.api.getImage(image.id);
       if (this.isConnected && generation === this.#deleteGeneration)
@@ -885,13 +888,66 @@ export class ImageLibrary extends LitElement {
       }
       this.#forgetImage(deletion.image.id);
       this.deletion = null;
+      this.photoDeleted = true;
     } catch {
       this.deleteError = true;
       return;
     } finally {
       this.busy = false;
     }
+    await this.updateComplete;
     await this.#load();
+  }
+  #renderDelete() {
+    if (this.deletion === null) return nothing;
+    const { image, uses } = this.deletion;
+    const blocked = uses.length > 0;
+    const copy: DeleteDialogCopy = {
+      heading: t(blocked ? "image.delete_blocked" : "image.confirm"),
+      targetDetail: blocked ? this.#usageCount(uses.length) : t("image.delete_unused"),
+      irreversible: t("image.confirm_help"),
+      cancel: t(blocked ? "image.close" : "image.cancel"),
+      confirm: t("image.delete"),
+      retry: t("image.retry"),
+      refusals: "",
+      ends: "",
+      removes: "",
+      loading: "",
+      item: ({ key }) => key,
+      refusal: ({ code }) => codeMessage(code),
+    };
+    return html`<wt-delete-dialog
+      open
+      .impact=${{
+        target: { id: image.id, name: this.#text(image.names) },
+        refusals: [],
+        ends: [],
+        removes: [],
+      }}
+      .copy=${copy}
+      .closeOnly=${blocked}
+      .submitting=${this.busy}
+      .actionError=${this.deleteError ? t("image.delete_error") : ""}
+      @wt-delete-confirm=${() => void this.#delete()}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        if (!this.busy) this.deletion = null;
+      }}
+      ><img
+        slot="media"
+        class="delete-thumbnail"
+        src=${liveMediaImage(image.filename, "square")}
+        alt=""
+      />
+      ${
+        blocked
+          ? html`<div slot="blocked-detail" class="delete-uses">
+              <p>${t("image.delete_blocked_help")}</p>
+              ${this.#usageList(uses)}
+            </div>`
+          : nothing
+      }
+    </wt-delete-dialog>`;
   }
   #renderEditor() {
     const editor = this.editor;
@@ -1075,17 +1131,17 @@ export class ImageLibrary extends LitElement {
     if (this.editorUsesFailed)
       return html`<p role="alert" class="error">${t("image.uses_error")}</p>`;
     if (uses === null) return html`<p role="status">${t("image.uses_loading")}</p>`;
-    const heading =
-      uses.length === 0
-        ? t("image.show_unused")
-        : t(uses.length === 1 ? "image.used_places_one" : "image.used_places").replace(
-            "{count}",
-            String(uses.length),
-          );
+    const heading = uses.length === 0 ? t("image.show_unused") : this.#usageCount(uses.length);
     return html`<section aria-labelledby="edit-photo-uses">
       <h3 id="edit-photo-uses" class="photo-group">${heading}</h3>
       ${uses.length ? this.#usageList(uses) : html`<p>${t("image.nothing_uses")}</p>`}
     </section>`;
+  }
+  #usageCount(count: number): string {
+    return t(count === 1 ? "image.used_places_one" : "image.used_places").replace(
+      "{count}",
+      String(count),
+    );
   }
   #usageList(uses: ImageUsage[]) {
     return html`<ul class="photo-use-list">
@@ -1264,6 +1320,19 @@ export class ImageLibrary extends LitElement {
       ${this.#renderBatch()}
       ${this.loadError ? html`<p role="alert" class="error">${t("image.load_error")} <wt-button variant="secondary" @click=${() => void this.#load()}>${t("image.retry")}</wt-button></p>` : nothing}
       ${this.deleteError && this.deletion === null ? html`<p role="alert" class="error">${t("image.delete_error")}</p>` : nothing}
+      <div class="photo-status" role="status" data-test="photo-status">
+        ${
+          this.photoDeleted
+            ? html`<wt-notice
+                role="none"
+                @wt-notice-gone=${() => {
+                  this.photoDeleted = false;
+                }}
+                >${t("image.photo_deleted")}</wt-notice
+              >`
+            : nothing
+        }
+      </div>
       <div class="page-tools">${this.picker ? nothing : this.#photoCount()}${this.#pager()}</div>
       <div class=${this.picker ? "grid" : "grid library-grid"}>
         ${images.map((image) => {
@@ -1341,43 +1410,7 @@ export class ImageLibrary extends LitElement {
             ? this.#withoutMatches()
             : nothing
       }
-      ${this.#pager()} ${this.#renderEditor()} ${this.#renderViewer()}
-      ${
-        this.deletion
-          ? html`<wt-modal
-              size="compact"
-              open
-              .dismissible=${!this.busy}
-              heading=${t("image.confirm")}
-              @wt-close=${(event: Event) => {
-                event.stopPropagation();
-                if (!this.busy) this.deletion = null;
-              }}
-              @keydown=${(event: KeyboardEvent) => {
-                if (this.busy && event.key === "Escape") event.preventDefault();
-              }}
-            >
-              <p>${this.#text(this.deletion.image.names)}</p>
-              <p>${t(this.deletion.uses.length ? "image.in_use" : "image.confirm_help")}</p>
-              <ul>
-                ${this.deletion.uses.map((use) => html`<li>${this.#usage(use)}</li>`)}
-              </ul>
-              <wt-form-actions
-                slot="footer"
-                .error=${this.deleteError ? t("image.delete_error") : ""}
-                ><wt-button
-                  slot="cancel"
-                  variant="secondary"
-                  ?disabled=${this.busy}
-                  @click=${() => {
-                    this.deletion = null;
-                  }}
-                  >${t("image.close")}</wt-button
-                >${this.deletion.uses.length ? nothing : html`<wt-button data-test="confirm-delete" ?disabled=${this.busy} @click=${() => void this.#delete()}>${t("image.delete")}</wt-button>`}</wt-form-actions
-              >
-            </wt-modal>`
-          : nothing
-      }`;
+      ${this.#pager()} ${this.#renderEditor()} ${this.#renderViewer()} ${this.#renderDelete()}`;
   }
 }
 

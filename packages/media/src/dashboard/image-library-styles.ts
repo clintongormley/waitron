@@ -390,6 +390,18 @@ export const imageLibraryStyles = css`
   .photo-links wt-button {
     width: 100%;
   }
+  .delete-thumbnail {
+    width: calc(var(--wt-space-6) * 2 + var(--wt-space-2));
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: var(--wt-radius-md);
+  }
+  .delete-uses p {
+    margin: 0;
+  }
+  .photo-status:not(:empty) {
+    margin-block: var(--wt-space-3);
+  }
   .photo-use-list {
     padding: 0;
     margin: var(--wt-space-2) 0 0;

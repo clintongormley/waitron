@@ -64,6 +64,17 @@ async function openDialog(library: ImageLibrary, action: string): Promise<HTMLEl
   return modal;
 }
 
+async function openDelete(library: ImageLibrary) {
+  library.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-bread]")!.click();
+  const shared = () => library.shadowRoot!.querySelector("wt-delete-dialog");
+  await vi.waitFor(() =>
+    expect(
+      shared()?.shadowRoot?.querySelector("wt-modal")?.shadowRoot?.querySelector("dialog")?.open,
+    ).toBe(true),
+  );
+  return shared()!;
+}
+
 describe.each(["light", "dark"] as const)("image library accessibility (%s)", (theme) => {
   it("keeps quiet and changed Save accessible", async () => {
     const library = await mount(theme);
@@ -112,9 +123,16 @@ describe.each(["light", "dark"] as const)("image library accessibility (%s)", (t
   });
   it("exposes the blocking reason and product link in the used-image dialog", async () => {
     const library = await mount(theme);
-    const modal = await openDialog(library, "delete-bread");
+    const modal = await openDelete(library);
     expect(modal.querySelector("a")!.textContent).toBe("Toast");
-    expect(modal.querySelector("[data-test=confirm-delete]")).toBeNull();
+    expect(modal.shadowRoot!.querySelector("[data-test=delete-confirm]")).toBeNull();
+    await expectNoA11yViolations(host);
+  });
+  it("exposes the unused photo confirmation", async () => {
+    const library = await mount(theme);
+    vi.mocked(library.api.getImage).mockResolvedValue({ image, uses: [] });
+    const dialog = await openDelete(library);
+    expect(dialog.shadowRoot!.querySelector("[data-test=delete-confirm]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
   it("names the preview, its photo and its list of uses, opened from the thumbnail", async () => {
@@ -155,10 +173,10 @@ it.each([
       { kind: "department_receipt", id: "dining", name: "Dining", active: true },
     ],
   });
-  const modal = await openDialog(library, "delete-bread");
+  const modal = await openDelete(library);
   await vi.waitFor(() => expect(modal.querySelectorAll("li")).toHaveLength(2));
   const uses = [...modal.querySelectorAll("li")];
-  expect(uses.map((use) => use.textContent?.trim())).toEqual(
+  expect(uses.map((use) => use.firstElementChild?.textContent)).toEqual(
     locale === "en-GB"
       ? ["Bar receipt logo (Deleted department)", "Dining receipt logo"]
       : ["Logotipo del recibo de Bar (Departamento eliminado)", "Logotipo del recibo de Dining"],
@@ -167,6 +185,6 @@ it.each([
   expect([...modal.querySelectorAll("a")].map((link) => link.getAttribute("href"))).toEqual([
     "/venue-operations/department/dining/view/receipt",
   ]);
-  expect(modal.querySelector("[data-test=confirm-delete]")).toBeNull();
+  expect(modal.shadowRoot!.querySelector("[data-test=delete-confirm]")).toBeNull();
   await expectNoA11yViolations(host);
 });

@@ -5024,7 +5024,9 @@ contains the drawn label word for word, as one unbroken run: "Change password" f
 appears once on the screen doesn't need one, matching the sitewide bare "Edit"/"Remove" convention.
 
 Right-align a card's footer actions (`justify-content: flex-end`) — the same "primary action
-bottom-right" rule `wt-form-actions` already applies to forms sitewide (see "Forms" above). The image library puts Edit and Delete in the menu beside each photo's name. In the image picker,
+bottom-right" rule `wt-form-actions` already applies to forms sitewide (see "Forms" above). The image library puts Edit, Adjust framing
+and Delete… in the menu beside each photo's name. Delete… uses the shared delete dialog with
+the thumbnail, use count and links to any blocking uses. In the image picker,
 Use image fills the tile's width and uses the secondary style; the full-size photo's Use image uses
 the primary style (owner, 2026-10-14, A651).
 

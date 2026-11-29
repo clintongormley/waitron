@@ -228,10 +228,9 @@ variante. Aparece siempre que se muestra una foto, y está atenuado mientras esa
 producto principal, porque la variante no tiene foto propia que quitar. La fotografía sigue en la
 biblioteca para tus otros productos.
 
-Para quitar la propia fotografía, elige **Eliminar** en su menú **⋮** y confirma. Si algún producto,
-variante de producto o sección todavía la usa, la eliminación se bloquea. Ves enlaces a esos
-productos y variantes, y a las secciones por su nombre interno. Quita la fotografía de cada
-registro antes de volver a intentar eliminarla. El enlace de una sección abre la pestaña **Estructura** de su carta, en
+Para eliminar una fotografía de la biblioteca, elige **Eliminar…** en su menú **⋮**. Comprueba
+la miniatura y el nombre y elige **Eliminar foto**. Si todavía se usa, sigue los enlaces y
+quita la fotografía de cada sitio antes de volver a intentarlo. El enlace de una sección abre la pestaña **Estructura** de su carta, en
 **Productos y cartas**, **Cartas**, donde **Quitar imagen** en el editor de la sección la borra
 cuando guardas la sección. La fotografía de la propia carta se quita igual, con **Cambiar nombre** en
 la fila de la carta en **Productos y cartas**, **Cartas**. Una carta incluida en otra puede tener una

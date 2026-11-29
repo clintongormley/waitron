@@ -52,6 +52,14 @@ async function mount(client = api(), picker = false) {
 function click(selector: string) {
   (el.shadowRoot!.querySelector(selector) as HTMLElement).click();
 }
+const deleteDialog = () => el.shadowRoot!.querySelector("wt-delete-dialog");
+const deleteRoot = () => deleteDialog()?.shadowRoot;
+const deleteConfirm = () =>
+  deleteRoot()?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=delete-confirm]") ??
+  null;
+const deleteCancel = () => deleteRoot()!.querySelector<HTMLElement>("[data-test=delete-cancel]")!;
+const deleteModal = () => deleteRoot()!.querySelector("wt-modal")!;
+const deleteName = () => deleteRoot()!.querySelector("[data-target]")?.textContent;
 async function bottomOf(): Promise<string> {
   const actions = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
     "wt-modal wt-form-actions",
@@ -555,7 +563,7 @@ it("shows usage links and blocks a delete when the server reports uses", async (
   expect(el.shadowRoot!.querySelector("a")!.getAttribute("href")).toBe(
     "/products/product/product-1",
   );
-  expect(el.shadowRoot!.querySelector("[data-test=confirm-delete]")).toBeNull();
+  expect(deleteConfirm()).toBeNull();
   expect(client.deleteImage).not.toHaveBeenCalled();
 });
 
@@ -579,7 +587,7 @@ it("links a blocking variant use to the variant's own product page, not its pare
   expect(el.shadowRoot!.querySelector("a")!.getAttribute("href")).toBe(
     "/products/product/variant-1",
   );
-  expect(el.shadowRoot!.querySelector("[data-test=confirm-delete]")).toBeNull();
+  expect(deleteConfirm()).toBeNull();
 });
 
 it("handles a new use between confirmation and deletion", async () => {
@@ -590,12 +598,13 @@ it("handles a new use between confirmation and deletion", async () => {
   });
   await mount(client);
   click("[data-test=delete-one]");
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=confirm-delete]")).not.toBeNull(),
-  );
-  click("[data-test=confirm-delete]");
+  await vi.waitFor(() => expect(deleteConfirm()).not.toBeNull());
+  deleteConfirm()!.click();
   await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Toast"));
-  expect(el.shadowRoot!.querySelector("[data-test=confirm-delete]")).toBeNull();
+  expect(deleteModal().heading).toBe("This photo can't be deleted yet");
+  expect(deleteCancel().textContent?.trim()).toBe("Close");
+  await vi.waitFor(() => expect(deleteCancel().shadowRoot!.activeElement?.tagName).toBe("BUTTON"));
+  expect(deleteConfirm()).toBeNull();
 });
 
 it("selects metadata from the picker without editing the image", async () => {
@@ -663,28 +672,40 @@ it.each([
 
 it("deletes unused images only after confirmation", async () => {
   const client = await mount();
+  const status = el.shadowRoot!.querySelector("[data-test=photo-status]");
   click("[data-test=delete-one]");
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=confirm-delete]")).not.toBeNull(),
+  await vi.waitFor(() => expect(deleteConfirm()).not.toBeNull());
+  expect(deleteModal().heading).toBe("Delete this photo?");
+  expect(deleteRoot()!.querySelector("[data-target-detail]")?.textContent).toBe(
+    "Not used anywhere",
   );
+  expect(deleteCancel().textContent?.trim()).toBe("Cancel");
+  await vi.waitFor(() => expect(deleteCancel().shadowRoot!.activeElement?.tagName).toBe("BUTTON"));
+  expect(el.shadowRoot!.querySelector("img[slot=media]")).toMatchObject({ alt: "" });
+  expect(deleteConfirm()).toMatchObject({ variant: "danger", disabled: false });
+  expect(deleteConfirm()!.textContent?.trim()).toBe("Delete photo");
   expect(client.deleteImage).not.toHaveBeenCalled();
-  client.listImages.mockResolvedValue({ images: [], total: 0 });
-  click("[data-test=confirm-delete]");
+  let statusWhenRefreshed: string | undefined;
+  client.listImages.mockImplementationOnce(async () => {
+    statusWhenRefreshed = status?.textContent?.trim();
+    return { images: [], total: 0 };
+  });
+  deleteConfirm()!.click();
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-image=one]")).toBeNull());
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-test=empty-library]")).not.toBeNull(),
   );
+  expect(status?.getAttribute("role")).toBe("status");
+  expect(statusWhenRefreshed).toBe("Photo deleted");
 });
 
 it("retains deletion confirmation after a failure and allows it to be dismissed", async () => {
   const client = await mount();
   client.deleteImage.mockRejectedValueOnce(new Error("delete"));
   click("[data-test=delete-one]");
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=confirm-delete]")).not.toBeNull(),
-  );
-  click("[data-test=confirm-delete]");
-  const dialog = el.shadowRoot!.querySelector("wt-modal")!;
+  await vi.waitFor(() => expect(deleteConfirm()).not.toBeNull());
+  deleteConfirm()!.click();
+  const dialog = deleteModal();
   const actions = dialog.querySelector("wt-form-actions")!;
   await vi.waitFor(async () =>
     expect((await formMessageOf(actions))?.textContent).toBe("The image could not be deleted."),
@@ -693,9 +714,10 @@ it("retains deletion confirmation after a failure and allows it to be dismissed"
   expect(dialog.shadowRoot!.querySelector(".footer")!.contains(message)).toBe(true);
   expect(actions.shadowRoot!.querySelector("[data-error]")).toBeNull();
   expect(dialog.textContent).not.toContain("could not be deleted");
-  el.shadowRoot!.querySelector("wt-modal")!.dispatchEvent(new CustomEvent("wt-close"));
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-test=confirm-delete]")).toBeNull();
+  const closed = dialogClosed(deleteDialog()!);
+  deleteCancel().click();
+  await closed;
+  expect(deleteConfirm()).toBeNull();
 });
 
 it("keeps the latest search results when an older search resolves later", async () => {
@@ -730,13 +752,11 @@ it("returns to the previous page after its final image is deleted", async () => 
     expect(client.listImages).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 24 })),
   );
   click("[data-test=delete-one]");
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=confirm-delete]")).not.toBeNull(),
-  );
+  await vi.waitFor(() => expect(deleteConfirm()).not.toBeNull());
   client.listImages
     .mockResolvedValueOnce({ images: [], total: 24 })
     .mockResolvedValue({ images: [image], total: 24 });
-  click("[data-test=confirm-delete]");
+  deleteConfirm()!.click();
   await vi.waitFor(() =>
     expect(client.listImages).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 0 })),
   );
@@ -819,12 +839,14 @@ it("links a section using the image by its internal name to its editor, and bloc
   await mount(client);
   click("[data-test=delete-one]");
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("wt-modal li")?.textContent).toBe("Drinks (internal)"),
+    expect(deleteDialog()?.querySelector("li > :first-child")?.textContent).toBe(
+      "Drinks (internal)",
+    ),
   );
-  expect(el.shadowRoot!.querySelector("wt-modal li a")!.getAttribute("href")).toBe(
+  expect(deleteDialog()!.querySelector("li a")!.getAttribute("href")).toBe(
     "/menus/menu/drinks-menu/view/structure",
   );
-  expect(el.shadowRoot!.querySelector('[data-test="confirm-delete"]')).toBeNull();
+  expect(deleteConfirm()).toBeNull();
 });
 
 it("links a live menu version using the image to its menu, and blocks the delete", async () => {
@@ -838,14 +860,12 @@ it("links a live menu version using the image to its menu, and blocks the delete
   await mount(client);
   click("[data-test=delete-one]");
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("wt-modal li")?.textContent).toBe(
+    expect(deleteDialog()?.querySelector("li > :first-child")?.textContent).toBe(
       "Lunch Menu (Published menu)",
     ),
   );
-  expect(el.shadowRoot!.querySelector("wt-modal li a")!.getAttribute("href")).toBe(
-    "/menus/menu/lunch",
-  );
-  expect(el.shadowRoot!.querySelector('[data-test="confirm-delete"]')).toBeNull();
+  expect(deleteDialog()!.querySelector("li a")!.getAttribute("href")).toBe("/menus/menu/lunch");
+  expect(deleteConfirm()).toBeNull();
 });
 
 for (const [locale, label] of [
@@ -871,12 +891,10 @@ for (const [locale, label] of [
     await mount(client);
     click("[data-test=delete-one]");
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("wt-modal li")?.textContent).toBe(label),
+      expect(deleteDialog()?.querySelector("li > :first-child")?.textContent).toBe(label),
     );
-    expect(el.shadowRoot!.querySelector("wt-modal li a")!.getAttribute("href")).toBe(
-      "/menus/menu/lunch",
-    );
-    expect(el.shadowRoot!.querySelector('[data-test="confirm-delete"]')).toBeNull();
+    expect(deleteDialog()!.querySelector("li a")!.getAttribute("href")).toBe("/menus/menu/lunch");
+    expect(deleteConfirm()).toBeNull();
   });
 }
 
@@ -907,12 +925,12 @@ for (const [locale, label] of [
     await mount(client);
     click("[data-test=delete-one]");
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("wt-modal li")?.textContent).toBe(label),
+      expect(deleteDialog()?.querySelector("li > :first-child")?.textContent).toBe(label),
     );
-    expect(el.shadowRoot!.querySelector("wt-modal li a")!.getAttribute("href")).toBe(
+    expect(deleteDialog()!.querySelector("li a")!.getAttribute("href")).toBe(
       "/menus/menu/lunch/view/structure",
     );
-    expect(el.shadowRoot!.querySelector('[data-test="confirm-delete"]')).toBeNull();
+    expect(deleteConfirm()).toBeNull();
   });
 }
 
@@ -934,7 +952,7 @@ it("names an include's folder exactly as typed when its name spells the menu's s
   await mount(client);
   click("[data-test=delete-one]");
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("wt-modal li")?.textContent).toBe(
+    expect(deleteDialog()?.querySelector("li > :first-child")?.textContent).toBe(
       "Drinks {menu} $& folder in Lunch Menu",
     ),
   );
@@ -1078,15 +1096,14 @@ it("steps back to the previous page of results", async () => {
   expect(client.listImages).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 0 }));
 });
 
-it("dismisses the delete confirmation without deleting when Close is pressed", async () => {
+it("dismisses the delete confirmation without deleting when Cancel is pressed", async () => {
   const client = await mount();
   click("[data-test=delete-one]");
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=confirm-delete]")).not.toBeNull(),
-  );
-  click("wt-modal wt-button[slot=cancel]");
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("wt-modal")).toBeNull();
+  await vi.waitFor(() => expect(deleteConfirm()).not.toBeNull());
+  const closed = dialogClosed(deleteDialog()!);
+  deleteCancel().click();
+  await closed;
+  expect(deleteDialog()).toBeNull();
   expect(client.deleteImage).not.toHaveBeenCalled();
   expect(el.shadowRoot!.querySelector("[data-image=one]")).not.toBeNull();
 });
@@ -1096,14 +1113,12 @@ it("sends one delete however often confirm is pressed while it is in flight", as
   const deletion = deferred<{ deleted: boolean; uses: [] }>();
   client.deleteImage.mockReturnValueOnce(deletion.promise);
   click("[data-test=delete-one]");
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=confirm-delete]")).not.toBeNull(),
-  );
-  click("[data-test=confirm-delete]");
-  click("[data-test=confirm-delete]");
+  await vi.waitFor(() => expect(deleteConfirm()).not.toBeNull());
+  deleteConfirm()!.click();
+  deleteConfirm()!.click();
   expect(client.deleteImage).toHaveBeenCalledOnce();
   deletion.resolve({ deleted: true, uses: [] });
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-modal")).toBeNull());
+  await vi.waitFor(() => expect(deleteDialog()).toBeNull());
 });
 
 it.each(["saved", "thrown", "used"] as const)(
@@ -1113,50 +1128,50 @@ it.each(["saved", "thrown", "used"] as const)(
     const deletion = deferred<{ deleted: boolean; uses: ImageUsage[] }>();
     client.deleteImage.mockReturnValueOnce(deletion.promise);
     click("[data-test=delete-one]");
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=confirm-delete]")).not.toBeNull(),
-    );
-    const modal = el.shadowRoot!.querySelector("wt-modal")!;
+    await vi.waitFor(() => expect(deleteConfirm()).not.toBeNull());
+    const sharedDialog = deleteDialog()!;
+    const modal = deleteModal();
+    const native = modal.shadowRoot!.querySelector("dialog")!;
     const closed = vi.fn();
-    modal.addEventListener("wt-close", closed);
-    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!);
+    sharedDialog.addEventListener("wt-close", closed);
+    await userEvent.click(deleteConfirm()!);
     await el.updateComplete;
     expect(client.deleteImage).toHaveBeenCalledExactlyOnceWith("one");
     expect(document.activeElement).toBe(document.body);
     for (let press = 0; press < 2; press++) {
       await userEvent.keyboard("{Escape}");
       await closeReportsDelivered();
-      expect(openDialog().open).toBe(true);
-      expect(modal.textContent).toContain("Pan");
+      expect(native.open).toBe(true);
+      expect(deleteName()).toBe("Pan");
       expect(closed).not.toHaveBeenCalled();
     }
     if (outcome === "saved") {
       deletion.resolve({ deleted: true, uses: [] });
-      await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-modal")).toBeNull());
+      await vi.waitFor(() => expect(deleteDialog()).toBeNull());
       expect(client.listImages).toHaveBeenCalledTimes(2);
     } else {
       if (outcome === "thrown") {
         deletion.reject({ code: "server.internal" });
-        await vi.waitFor(async () => expect(await bottomOf()).toContain("could not be deleted"));
-        expect(
-          el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-            "[data-test=confirm-delete]",
-          )!.disabled,
-        ).toBe(false);
+        await vi.waitFor(async () =>
+          expect(
+            (await formMessageOf(modal.querySelector("wt-form-actions")!))?.textContent,
+          ).toContain("could not be deleted"),
+        );
+        expect(deleteConfirm()!.disabled).toBe(false);
       } else {
         deletion.resolve({
           deleted: false,
           uses: [{ kind: "product", id: "p", menuId: "menu", name: "Toast", active: true }],
         });
-        await vi.waitFor(() => expect(modal.textContent).toContain("Toast"));
-        expect(el.shadowRoot!.querySelector("[data-test=confirm-delete]")).toBeNull();
+        await vi.waitFor(() => expect(sharedDialog.textContent).toContain("Toast"));
+        expect(deleteConfirm()).toBeNull();
       }
-      expect(openDialog().open).toBe(true);
-      expect(modal.textContent).toContain("Pan");
-      const delivered = dialogClosed(modal);
+      expect(native.open).toBe(true);
+      expect(deleteName()).toBe("Pan");
+      const delivered = dialogClosed(sharedDialog);
       await userEvent.keyboard("{Escape}");
       await delivered;
-      expect(el.shadowRoot!.querySelector("wt-modal")).toBeNull();
+      expect(deleteDialog()).toBeNull();
       expect(client.deleteImage).toHaveBeenCalledOnce();
     }
   },
@@ -1187,15 +1202,13 @@ it("confirms the image asked about last when an earlier usage lookup fails late"
   await mount(client);
   click("[data-test=delete-one]");
   click("[data-test=delete-two]");
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=confirm-delete]")).not.toBeNull(),
-  );
+  await vi.waitFor(() => expect(deleteConfirm()).not.toBeNull());
   first.reject(new Error("slow failure"));
   await new Promise((resolve) => setTimeout(resolve, 20));
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("wt-modal")!.textContent).toContain("Tostada");
+  expect(deleteName()).toBe("Tostada");
   expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
-  expect(el.shadowRoot!.querySelector("[data-test=confirm-delete]")).not.toBeNull();
+  expect(deleteConfirm()).not.toBeNull();
 });
 
 it.each([
@@ -1213,9 +1226,11 @@ it.each([
   });
   await mount(client);
   click("[data-test=delete-one]");
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelectorAll("wt-modal li")).toHaveLength(2));
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelectorAll("wt-delete-dialog li")).toHaveLength(2),
+  );
   expect(
-    [...el.shadowRoot!.querySelectorAll("wt-modal li a")].map((link) => link.textContent),
+    [...el.shadowRoot!.querySelectorAll("wt-delete-dialog li a")].map((link) => link.textContent),
   ).toEqual(["Toast", marked]);
 });
 
@@ -1250,9 +1265,11 @@ it.each([
     });
     await mount(client);
     click("[data-test=delete-one]");
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelectorAll("wt-modal li")).toHaveLength(2));
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelectorAll("wt-delete-dialog li")).toHaveLength(2),
+    );
     expect(
-      [...el.shadowRoot!.querySelectorAll("wt-modal li a")].map((link) => link.textContent),
+      [...el.shadowRoot!.querySelectorAll("wt-delete-dialog li a")].map((link) => link.textContent),
     ).toEqual([archivedVariant, archivedProduct]);
   },
 );
@@ -1272,12 +1289,12 @@ it.each([
     await mount(client);
     click("[data-test=delete-one]");
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("wt-modal li")?.textContent).toBe(label),
+      expect(deleteDialog()?.querySelector("li > :first-child")?.textContent).toBe(label),
     );
-    expect(el.shadowRoot!.querySelector("wt-modal li a")!.getAttribute("href")).toBe(
+    expect(deleteDialog()!.querySelector("li a")!.getAttribute("href")).toBe(
       "/venue-operations/department/dining/view/receipt",
     );
-    expect(el.shadowRoot!.querySelector('[data-test="confirm-delete"]')).toBeNull();
+    expect(deleteConfirm()).toBeNull();
   },
 );
 
@@ -1301,15 +1318,13 @@ it("confirms the image asked about last when an earlier usage lookup answers lat
   await mount(client);
   click("[data-test=delete-one]");
   click("[data-test=delete-two]");
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("wt-modal")!.textContent).toContain("Tostada"),
-  );
+  await vi.waitFor(() => expect(deleteName()).toBe("Tostada"));
   first.resolve({ image, uses: [] });
   await new Promise((resolve) => setTimeout(resolve, 20));
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("wt-modal")!.textContent).toContain("Tostada");
+  expect(deleteName()).toBe("Tostada");
   client.listImages.mockResolvedValue({ images: [image], total: 1 });
-  click("[data-test=confirm-delete]");
+  deleteConfirm()!.click();
   await vi.waitFor(() => expect(client.deleteImage).toHaveBeenCalledOnce());
   expect(client.deleteImage).toHaveBeenCalledWith("two");
 });
@@ -1317,14 +1332,12 @@ it("confirms the image asked about last when an earlier usage lookup answers lat
 it("dismisses an idle delete confirmation with Escape, without deleting", async () => {
   const client = await mount();
   click("[data-test=delete-one]");
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=confirm-delete]")).not.toBeNull(),
-  );
-  (el.shadowRoot!.querySelector("wt-modal wt-button[slot=cancel]") as HTMLElement).focus();
-  const closed = dialogClosed(el.shadowRoot!.querySelector("wt-modal")!);
+  await vi.waitFor(() => expect(deleteConfirm()).not.toBeNull());
+  deleteCancel().focus();
+  const closed = dialogClosed(deleteDialog()!);
   await userEvent.keyboard("{Escape}");
   await closed;
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-modal")).toBeNull());
+  await vi.waitFor(() => expect(deleteDialog()).toBeNull());
   expect(client.deleteImage).not.toHaveBeenCalled();
 });
 
@@ -1681,7 +1694,7 @@ for (const picker of [false, true]) {
     expect(client.getImage).toHaveBeenCalledWith("one");
     expect(el.shadowRoot!.querySelectorAll("wt-modal")).toHaveLength(1);
     expect(el.shadowRoot!.querySelector("wt-input[name=name-es]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=confirm-delete]")).toBeNull();
+    expect(deleteConfirm()).toBeNull();
     expect(client.updateImage).not.toHaveBeenCalled();
     expect(client.deleteImage).not.toHaveBeenCalled();
     expect(selected).not.toHaveBeenCalled();
@@ -1960,11 +1973,9 @@ it("leaves Edit and Delete working as before once a preview has been opened and 
   click("wt-modal wt-button[slot=cancel]");
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-modal")).toBeNull());
   click("[data-test=delete-one]");
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=confirm-delete]")).not.toBeNull(),
-  );
+  await vi.waitFor(() => expect(deleteConfirm()).not.toBeNull());
   expect(viewer()).toBeNull();
-  click("[data-test=confirm-delete]");
+  deleteConfirm()!.click();
   await vi.waitFor(() => expect(client.deleteImage).toHaveBeenCalledWith("one"));
 });
 
@@ -1989,15 +2000,17 @@ it.each([
     });
     await mount(client);
     click("[data-test=delete-one]");
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelectorAll("wt-modal li")).toHaveLength(2));
-    const uses = [...el.shadowRoot!.querySelectorAll("wt-modal li")];
-    const links = [...el.shadowRoot!.querySelectorAll("wt-modal li a")];
-    expect(uses.map((use) => use.textContent?.trim())).toEqual([deleted, active]);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelectorAll("wt-delete-dialog li")).toHaveLength(2),
+    );
+    const uses = [...el.shadowRoot!.querySelectorAll("wt-delete-dialog li")];
+    const links = [...el.shadowRoot!.querySelectorAll("wt-delete-dialog li a")];
+    expect(uses.map((use) => use.firstElementChild?.textContent)).toEqual([deleted, active]);
     expect(uses[0]!.querySelector("a")).toBeNull();
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/venue-operations/department/dining/view/receipt",
     ]);
-    expect(el.shadowRoot!.querySelector('[data-test="confirm-delete"]')).toBeNull();
+    expect(deleteConfirm()).toBeNull();
   },
 );
 
@@ -2011,11 +2024,13 @@ it("keeps a live department receipt usage linked to its editor", async () => {
   });
   await mount(client);
   click("[data-test=delete-one]");
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelectorAll("wt-modal li a")).toHaveLength(1));
-  const link = el.shadowRoot!.querySelector("wt-modal li a")!;
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelectorAll("wt-delete-dialog li a")).toHaveLength(1),
+  );
+  const link = deleteDialog()!.querySelector("li a")!;
   expect(link.textContent?.trim()).toBe("Bar receipt logo");
   expect(link.getAttribute("href")).toBe("/venue-operations/department/bar%2Fa%26b/view/receipt");
-  expect(el.shadowRoot!.querySelector('[data-test="confirm-delete"]')).toBeNull();
+  expect(deleteConfirm()).toBeNull();
 });
 
 it("shows a theme's logo use as 'Logo of theme {name}', linking to the Appearance page, and blocks the delete", async () => {
@@ -2030,27 +2045,29 @@ it("shows a theme's logo use as 'Logo of theme {name}', linking to the Appearanc
   });
   await mount(client);
   click("[data-test=delete-one]");
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelectorAll("wt-modal li")).toHaveLength(2));
-  const entries = () => [...el.shadowRoot!.querySelectorAll("wt-modal li")];
-  expect(entries().map((li) => li.textContent?.trim())).toEqual([
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelectorAll("wt-delete-dialog li")).toHaveLength(2),
+  );
+  const entries = () => [...el.shadowRoot!.querySelectorAll("wt-delete-dialog li")];
+  expect(entries().map((li) => li.querySelector("a")?.textContent)).toEqual([
     "Logo of theme River Inn",
     "Logo of theme a&b/<c>",
   ]);
   for (const li of entries()) {
     expect(li.querySelector("a")!.getAttribute("href")).toBe("/appearance");
-    expect(li.querySelector("a")!.textContent?.trim()).toBe(li.textContent?.trim());
+    expect(li.querySelector("a")).toBe(li.firstElementChild);
   }
   expect(entries()[1]!.querySelector("c")).toBeNull();
   setLocale("es-ES");
   await vi.waitFor(() =>
-    expect(entries()[0]!.textContent?.trim()).toBe(
+    expect(entries()[0]!.querySelector("a")?.textContent).toBe(
       ES["image.theme_logo"].replace("{name}", "River Inn"),
     ),
   );
-  expect(entries()[0]!.textContent?.trim()).toBe(
+  expect(entries()[0]!.querySelector("a")?.textContent).toBe(
     ES["image.theme_logo"].replace("{name}", "River Inn"),
   );
-  expect(el.shadowRoot!.querySelector('[data-test="confirm-delete"]')).toBeNull();
+  expect(deleteConfirm()).toBeNull();
   expect(client.deleteImage).not.toHaveBeenCalled();
 });
 
@@ -2064,7 +2081,7 @@ it("links a customer menu logo use to Menus before the image can be deleted", as
   click("[data-test=delete-one]");
   const link = page.getByRole("link", { name: "Customer menu style Lunch logo", exact: true });
   await expect.element(link).toHaveAttribute("href", "/menus");
-  expect(el.shadowRoot!.querySelector('[data-test="confirm-delete"]')).toBeNull();
+  expect(deleteConfirm()).toBeNull();
 });
 
 it.each(["departments", "custom_themes", "customer_menu_styles"])(

@@ -219,10 +219,9 @@ is shown whenever a photo is, and is greyed out while that photo is the main pro
 variant has no photo of its own to remove. The photograph stays in the library for your other
 products.
 
-To remove the photograph itself, choose **Delete** in its **⋮** menu and confirm. If any product,
-product variant or section still uses it, deletion is blocked. You see links to those products
-and variants and to the sections by their internal names. Remove the photograph from each
-record before trying deletion again. A section's link opens its menu's
+To remove a photograph from the library, choose **Delete…** in its **⋮** menu. Check the
+thumbnail and name, then choose **Delete photo**. If anything still uses it, follow the links
+to remove the photograph from each place before trying again. A section's link opens its menu's
 **Structure** tab, in **Products and menus**, **Menus**, where **Remove image** in the section's
 editor clears it when you save the section. A menu's own photograph is removed the same way
 through **Rename** on the menu's row in **Products and menus**, **Menus**. A menu included in

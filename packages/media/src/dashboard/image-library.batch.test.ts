@@ -186,7 +186,8 @@ it.each(["picker", "editor", "viewer", "delete"])(
       el.shadowRoot!.querySelector<HTMLElement>(
         `[data-test=${mode === "viewer" ? "preview" : "delete"}-one]`,
       )!.click();
-      await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-modal")).not.toBeNull());
+      const dialog = mode === "viewer" ? "wt-modal" : "wt-delete-dialog";
+      await vi.waitFor(() => expect(el.shadowRoot!.querySelector(dialog)).not.toBeNull());
     }
     expect(drag("drop", [file("a.png")]).defaultPrevented).toBe(true);
     expect(api.uploadImage).not.toHaveBeenCalled();
@@ -324,10 +325,12 @@ it("deleting an uploaded photo removes its cached tile and New badge after a con
     ).toBe(false),
   );
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-x]")!.click();
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=confirm-delete]")).not.toBeNull(),
-  );
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!.click();
+  const confirm = () =>
+    el
+      .shadowRoot!.querySelector("wt-delete-dialog")
+      ?.shadowRoot?.querySelector<HTMLElement>("[data-test=delete-confirm]");
+  await vi.waitFor(() => expect(confirm()).toBeDefined());
+  confirm()!.click();
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-image=y] h2")!.textContent).toBe("Renamed other"),
   );

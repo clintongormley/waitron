@@ -377,10 +377,9 @@ for (const theme of ["light", "dark"] as const) {
       getImage: vi.fn().mockResolvedValue({ image: { ...card, id: "image-1" }, uses: [unbroken] }),
     });
     library.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-image-1]")!.click();
-    await vi.waitFor(() =>
-      expect(library.shadowRoot!.querySelector("wt-modal li a")).not.toBeNull(),
-    );
-    const modal = library.shadowRoot!.querySelector("wt-modal")!;
+    const sharedDialog = () => library.shadowRoot!.querySelector("wt-delete-dialog");
+    await expect.poll(() => sharedDialog()?.querySelector("li a")).toBeTruthy();
+    const modal = sharedDialog()!.shadowRoot!.querySelector("wt-modal")!;
     await modal.updateComplete;
     const dialogElement = modal.shadowRoot!.querySelector<HTMLDialogElement>("dialog")!;
     await vi.waitFor(() => expect(dialogElement.open).toBe(true));
@@ -389,8 +388,8 @@ for (const theme of ["light", "dark"] as const) {
     const body = modal.shadowRoot!.querySelector<HTMLElement>(".body")!;
     expect(body.clientWidth).toBeGreaterThan(0);
     expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth);
-    const list = measured(modal.querySelector("ul")!);
-    const link = measured(modal.querySelector("li a")!);
+    const list = measured(sharedDialog()!.querySelector("ul")!);
+    const link = measured(sharedDialog()!.querySelector("li a")!);
     expect(link.right).toBeLessThanOrEqual(list.right);
     expect(link.right).toBeLessThanOrEqual(dialog.right);
   });

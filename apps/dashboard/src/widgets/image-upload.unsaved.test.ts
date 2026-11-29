@@ -213,15 +213,16 @@ it("keeps image delete and its chooser open through two delivered Escapes", asyn
     });
   });
   library.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-one]")!.click();
+  const deletion = () => library.shadowRoot!.querySelector("wt-delete-dialog");
   await vi.waitFor(() =>
-    expect(library.shadowRoot!.querySelector("[data-test=confirm-delete]")).not.toBeNull(),
+    expect(deletion()?.shadowRoot?.querySelector("[data-test=delete-confirm]")).toBeTruthy(),
   );
-  const inner = library.shadowRoot!.querySelector("wt-modal")!;
+  const inner = deletion()!.shadowRoot!.querySelector("wt-modal")!;
   const outer = upload.shadowRoot!.querySelector("wt-modal")!;
   const outerClosed = vi.fn();
   outer.addEventListener("wt-close", outerClosed);
   await userEvent.click(
-    library.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!,
+    deletion()!.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-confirm]")!,
   );
   await library.updateComplete;
   expect(app.request.mock.calls.filter(([, method]) => method === "DELETE")).toEqual([
@@ -237,7 +238,7 @@ it("keeps image delete and its chooser open through two delivered Escapes", asyn
     expect(upload.shadowRoot!.querySelector("media-image-picker")).not.toBeNull();
   }
   finish({ deleted: true, uses: [] });
-  await vi.waitFor(() => expect(library.shadowRoot!.querySelector("wt-modal")).toBeNull());
+  await vi.waitFor(() => expect(deletion()).toBeNull());
   expect(upload.shadowRoot!.querySelector("media-image-picker")).not.toBeNull();
   expect(outer.shadowRoot!.querySelector("dialog")!.open).toBe(true);
   expect(outerClosed).not.toHaveBeenCalled();
