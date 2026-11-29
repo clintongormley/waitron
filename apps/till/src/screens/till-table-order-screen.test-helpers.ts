@@ -1,5 +1,6 @@
 /** Fixtures and steps shared by the table screen's drafting and order-view suites. */
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
+import { t } from "../i18n/t.js";
 import type { TillBasket } from "../widgets/basket.js";
 import type { TillModifierPicker } from "../widgets/modifier-picker.js";
 import { mountWidget, servedMenus } from "../widgets/test-helpers.js";
@@ -275,6 +276,20 @@ export function shownView(el: TillTableOrderScreen): "menu" | "order" | undefine
   if (root.querySelector("[data-menu-sheet]")?.checkVisibility()) return "menu";
   const menu = root.querySelector<HTMLElement>('[data-order-foot-bar] [data-foot="menu"]');
   return menu?.checkVisibility() === true ? "order" : undefined;
+}
+
+/** The buttons of a Menu/Order switch, should one be drawn again: toggles (`aria-pressed`) whose
+ * name starts with Menu or Order in the current language. */
+export function viewToggles(): Element[] {
+  const words = [t("table.view_menu"), t("table.view_order")];
+  return page
+    .getByRole("button")
+    .elements()
+    .filter(
+      (button) =>
+        button.hasAttribute("aria-pressed") &&
+        words.some((word) => button.textContent!.trim().startsWith(word)),
+    );
 }
 
 /** The shown menu sheet's scroller, or null where no sheet is shown. */

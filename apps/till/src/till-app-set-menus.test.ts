@@ -707,8 +707,6 @@ it("shows the box's price for an unsent set menu in Courses, Bill and the menu's
   );
   const order = page.elementLocator(screen);
   await expect.element(order.getByText("+€2.00", { exact: true }), { timeout: 2000 }).toBeVisible();
-  // A till's bill with nothing sent pays off the foot; Pay's figure is checked on a bill that owes.
-  expect(screen.shadowRoot!.querySelector("[data-order-total]")).toBeNull();
   await userEvent.click(order.getByRole("button", { name: "Bill", exact: true }));
   const billView = order.getByRole("region", { name: "Bill", exact: true });
   await expect.element(billView.getByText("Daily menu", { exact: true })).toBeVisible();
@@ -780,11 +778,15 @@ async function tableWithSentStarter(getDraftPreview: () => Promise<DraftPreview>
 const footText = (screen: TillTableOrderScreen) =>
   screen.shadowRoot!.querySelector("[data-menu-foot]")!.textContent!.replace(/\s+/g, " ").trim();
 
+const payAmount = (screen: TillTableOrderScreen) =>
+  screen
+    .shadowRoot!.querySelector('[data-order-foot-bar] [data-foot="pay"] .foot-amount')
+    ?.textContent?.trim();
+
 it("shows on the menu's Order button what a new set menu taking in a sent dish adds to the total", async () => {
   const getDraftPreview = vi.fn(async () => starterMenuQuote(screen));
   const { screen } = await tableWithSentStarter(getDraftPreview);
-  const total = () => screen.shadowRoot!.querySelector("[data-order-total]")?.textContent?.trim();
-  await vi.waitFor(() => expect(total()).toBe("€14.00"), { timeout: 2000 });
+  await vi.waitFor(() => expect(payAmount(screen)).toBe("€14.00"), { timeout: 2000 });
 
   await showView(screen, "menu", { scripted: true });
   expect(footText(screen)).toBe("Order 1 new · +€6.00");
@@ -810,11 +812,6 @@ it("shows only the count on the menu's Order button until the box has priced the
     timeout: 2000,
   });
 });
-
-const payAmount = (screen: TillTableOrderScreen) =>
-  screen
-    .shadowRoot!.querySelector('[data-order-foot-bar] [data-foot="pay"] .foot-amount')
-    ?.textContent?.trim();
 
 it("starts Pay from the set-menu bill's figure on a bill with set menus sent and another unsent", async () => {
   const getDraftPreview = vi.fn(async () => {
@@ -917,7 +914,7 @@ it("keeps the local total when a quote for the previous saved draft finishes and
   const itemised = screen.shadowRoot!.querySelector("till-set-menu-bill-view")!;
   expect(itemised.shadowRoot!.querySelector(".total .amount")!.textContent).toBe("€57.00");
   await expect.element(listing.getByText(/not sent yet/)).toBeVisible();
-  expect(screen.shadowRoot!.querySelector("[data-order-total]")).toBeNull();
+  expect(screen.shadowRoot!.querySelector("[data-order-amount]")).toBeNull();
 });
 
 it("pays a set-menu bill by items without its covered dishes", async () => {

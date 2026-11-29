@@ -43,6 +43,7 @@ import {
   resized,
   showView,
   shownView,
+  viewToggles,
 } from "./screens/till-table-order-screen.test-helpers.js";
 import type { TillFloorScreen } from "./screens/till-floor-screen.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
@@ -4633,7 +4634,7 @@ describe("till-app: the draft beside browsing, or on its own Order view", () => 
 
       expect(visible(el, "[data-browsing]")).toBe(true);
       expect(visible(el, "[data-draft-pane]")).toBe(true);
-      expect(tableOrder(el)!.shadowRoot!.querySelector("[data-view=order]")).toBeNull();
+      expect(viewToggles()).toEqual([]);
     } finally {
       await page.viewport(...DEFAULT_FRAME);
     }

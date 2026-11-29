@@ -212,8 +212,7 @@ it("a drop on another mounted table cannot move this bill's draft", async () => 
 
 it("a short swipe scrolls the nearest draft ancestor without selecting, opening or moving", async () => {
   const { el, host, draft } = await open();
-  // Tall enough that the order's foot leaves the rows tapped below in view, short enough to scroll.
-  host.style.height = "520px";
+  host.style.height = "220px";
   host.style.overflowY = "auto";
   const target = lead(el, 0);
   const at = point(target);
@@ -266,8 +265,6 @@ it("dragging a selected row moves all selected rows and keeps their identities",
   const originals = [...draft.lines];
   await userEvent.click(lead(el, 0));
   await userEvent.click(lead(el, 1));
-  // The last group's heading lies under the order's foot until scrolled up, as a person would.
-  q(el, '[data-draft-group="join:g3"] h3').scrollIntoView({ block: "center" });
   await drop(el, lead(el, 0), q(el, '[data-draft-group="join:g3"] h3'));
   expect(places(draft)).toEqual([
     { kind: "join", groupId: "g3" },
@@ -281,7 +278,6 @@ it("dragging a selected row moves all selected rows and keeps their identities",
 it("dragging an unselected row leaves the selected row where it was", async () => {
   const { el, draft } = await open();
   await userEvent.click(lead(el, 1));
-  q(el, '[data-draft-group="join:g3"] h3').scrollIntoView({ block: "center" });
   await drop(el, lead(el, 0), q(el, '[data-draft-group="join:g3"] h3'));
   expect(draft.lines[0]!.place).toEqual({ kind: "join", groupId: "g3" });
   expect(draft.lines[1]!.place).toEqual({ kind: "new", slot: 1 });

@@ -22,6 +22,7 @@ import {
   showView,
   shownView,
   tap,
+  viewToggles,
 } from "./till-table-order-screen.test-helpers.js";
 
 beforeEach(() => setLocale("en"));
@@ -42,10 +43,6 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     );
   };
 
-  const orderButton = (el: TillTableOrderScreen) =>
-    el.shadowRoot!.querySelector<HTMLElement>("[data-view=order]");
-  const viewSwitch = (el: TillTableOrderScreen) =>
-    el.shadowRoot!.querySelector<HTMLElement>("[data-view-switch]");
   const footMenu = (el: TillTableOrderScreen) =>
     el.shadowRoot!.querySelector<HTMLElement>('[data-order-foot-bar] [data-foot="menu"]');
   const menuFootNew = (el: TillTableOrderScreen) =>
@@ -63,16 +60,14 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     await tap(el, "Flan");
 
     expect(shownView(el)).toBe("menu");
-    expect(viewSwitch(el)).toBeNull();
-    expect(orderButton(el)).toBeNull();
+    expect(viewToggles()).toEqual([]);
     expect(menuFootNew(el)).toMatch(/^3 new · /);
     await showView(el, "order");
 
     expect(shownView(el)).toBe("order");
     expect(shown(draftPane(el))).toBe(true);
     expect(shown(browsing(el))).toBe(false);
-    expect(viewSwitch(el)).toBeNull();
-    expect(orderButton(el)).toBeNull();
+    expect(viewToggles()).toEqual([]);
     expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("#draft-title"));
     expect(footMenu(el)!.checkVisibility()).toBe(true);
     await expect
@@ -84,7 +79,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     expect(shownView(el)).toBe("menu");
     expect(shown(browsing(el))).toBe(true);
     expect(shown(draftPane(el))).toBe(false);
-    expect(viewSwitch(el)).toBeNull();
+    expect(viewToggles()).toEqual([]);
   });
 
   it("the menu sheet's count takes whole, weighed and saved fresh lines as items", async () => {
@@ -134,15 +129,14 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     host.style.width = `${DRAFT_SIDE_BY_SIDE_MIN_WIDTH - 1}px`;
     await resized(el);
     expect(shownView(el)).toBe("menu");
-    expect(viewSwitch(el)).toBeNull();
+    expect(viewToggles()).toEqual([]);
     await showView(el, "order");
     expect(shownView(el)).toBe("order");
-    expect(viewSwitch(el)).toBeNull();
-    expect(page.getByRole("group", { name: "Menu or order" }).query()).toBeNull();
+    expect(viewToggles()).toEqual([]);
 
     host.style.width = `${DRAFT_SIDE_BY_SIDE_MIN_WIDTH}px`;
     await resized(el);
-    expect(viewSwitch(el)).toBeNull();
+    expect(viewToggles()).toEqual([]);
   });
 
   it("Spanish: Carta at the foot of Pedido, and Pedido 3 nuevos at the foot of the menu", async () => {
@@ -163,7 +157,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
       );
       await showView(el, "order");
       expect(footMenu(el)!.textContent!.trim()).toBe(t("table.view_menu"));
-      expect(viewSwitch(el)).toBeNull();
+      expect(viewToggles()).toEqual([]);
     } finally {
       setLocale("en");
     }
@@ -293,7 +287,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     await resized(el);
     await tap(el, "Beer");
 
-    expect(orderButton(el)).toBeNull();
+    expect(viewToggles()).toEqual([]);
     expect(shown(browsing(el))).toBe(true);
     expect(shown(draftPane(el))).toBe(true);
     const side = browsing(el)!.getBoundingClientRect();
@@ -306,13 +300,13 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     host.style.width = "1280px";
     await resized(el);
     await tap(el, "Beer");
-    expect(orderButton(el)).toBeNull();
+    expect(viewToggles()).toEqual([]);
 
     host.style.width = `${DRAFT_SIDE_BY_SIDE_MIN_WIDTH - 1}px`;
     await resized(el);
 
     expect(shownView(el)).toBe("menu");
-    expect(orderButton(el)).toBeNull();
+    expect(viewToggles()).toEqual([]);
     expect(shown(draftPane(el))).toBe(false);
   });
 
@@ -341,7 +335,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
 
       expect(host.scrollHeight).toBeGreaterThan(host.clientHeight);
       const area = host.getBoundingClientRect();
-      expect(viewSwitch(el)).toBeNull();
+      expect(viewToggles()).toEqual([]);
       const top = draftPane(el)!.getBoundingClientRect();
       expect(top.top).toBeGreaterThanOrEqual(area.top - 1);
       expect(top.top).toBeLessThanOrEqual(area.top + 1);
@@ -392,7 +386,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     try {
       const { el, host } = await mount({ lines: [storedDish] });
       await resized(el);
-      expect(viewSwitch(el)).toBeNull();
+      expect(viewToggles()).toEqual([]);
       expect(shown(browsing(el))).toBe(true);
       expect(shown(draftPane(el))).toBe(true);
 

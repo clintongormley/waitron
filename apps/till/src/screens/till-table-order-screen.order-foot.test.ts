@@ -215,7 +215,7 @@ describe("the order foot's Pay", () => {
   it("shows no Total, and Still to pay only while a second bill owes money", async () => {
     const draftStore = unsent();
     const { el } = await mountFooter({ draftStore });
-    expect(el.shadowRoot!.querySelector("[data-order-total]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-order-amount]")).toBeNull();
     expect(still(el)).toBeNull();
 
     const second = {

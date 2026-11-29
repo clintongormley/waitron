@@ -5870,9 +5870,7 @@ describe("closed department ordering", () => {
       switchers[0]!.shadowRoot!.querySelector("dd")!.textContent!.replace(/\s+/g, " ").trim(),
     ).toBe("Closed no period on");
     expect(draft.lines.map((line) => [line.product.id, line.quantity])).toEqual([["cafe", "2"]]);
-    expect(
-      el.shadowRoot!.querySelector('[data-view=order], [data-order-foot-bar] [data-foot="menu"]'),
-    ).not.toBeNull();
+    expect(el.shadowRoot!.querySelector('[data-order-foot-bar] [data-foot="menu"]')).not.toBeNull();
     expect(el.lines.map((line) => line.id)).toEqual(["line-1"]);
   });
 });

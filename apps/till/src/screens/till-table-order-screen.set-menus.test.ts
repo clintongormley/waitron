@@ -116,7 +116,7 @@ it("keeps the balance due below the full Bill total on a till", async () => {
   expect(amount.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     itemisation.getBoundingClientRect().bottom,
   );
-  expect(el.shadowRoot!.querySelector("[data-order-total]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-order-amount]")).toBeNull();
 
   el.party = { ...switcherParty, outstanding: "32.00" };
   el.bills = [...el.bills, partyBill("wo-5", 2, "5.00")];
