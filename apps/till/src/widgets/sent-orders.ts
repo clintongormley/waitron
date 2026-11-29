@@ -40,6 +40,7 @@ import {
   nextFireWarningChange,
   reminderDueAt,
 } from "../state/release-reminder.js";
+import { optionNames } from "./option-snapshot.js";
 import { groupName } from "./group-name.js";
 import { nutritionIcons, nutritionIconStyles } from "./nutrition-icons.js";
 import { nutritionDietLabels } from "../diet-labels.js";
@@ -85,6 +86,7 @@ interface SentModel {
   sections: SentSection[];
   reminder: ReleaseReminder | null;
   courseNames: ReadonlyMap<string, string>;
+  linesById: ReadonlyMap<string, TabLine>;
   /** Each slice the sections list, by line id and kind; the first one listed. */
   slices: ReadonlyMap<string, SentSlice>;
 }
@@ -382,7 +384,8 @@ export class TillSentOrders extends LitElement {
       for (const row of section.rows)
         for (const slice of row.slices)
           if (!slices.has(sliceId(slice))) slices.set(sliceId(slice), slice);
-    return { sections, reminder: current.reminder, courseNames, slices };
+    const linesById = new Map(this.lines.map((line) => [line.id, line]));
+    return { sections, reminder: current.reminder, courseNames, linesById, slices };
   }
   #dispatch(name: string, detail: unknown): void {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
@@ -739,7 +742,11 @@ export class TillSentOrders extends LitElement {
       >${t("table.serve_group")}</wt-button
     >`;
   }
-  #section(section: SentSection, expected: HeldOrder): TemplateResult {
+  #section(
+    section: SentSection,
+    expected: HeldOrder,
+    linesById: SentModel["linesById"],
+  ): TemplateResult {
     const id = section.group?.id ?? "";
     const held = isHeld(section);
     const released = servable(section.rows);
@@ -774,20 +781,24 @@ export class TillSentOrders extends LitElement {
         ${repeat(
           section.rows,
           (row) => row.id,
-          (row) =>
-            sentRow({
+          (row) => {
+            const { lineId, lineNo } = row.lead.row;
+            const line = linesById.get(lineId);
+            return sentRow({
               row,
               heading: section.title.state,
               now,
               heldNow: this.#heldNow(),
               ...this.#rowPrice(row),
+              options: optionNames(line?.lineNo === lineNo ? line.optionSnapshots : undefined),
               marks: this.#marks(row.lead.row),
               press: (event) => this.#pressLine(row, event),
               open: (event) => this.#clickRow(row, event),
               opened: this.#open.is(this.#opening, row.id)
                 ? this.#openControls(row, opening, section.group?.id ?? null)
                 : nothing,
-            }),
+            });
+          },
         )}
         ${section.companions.map((row) =>
           sentCompanion(
@@ -897,13 +908,13 @@ export class TillSentOrders extends LitElement {
     const model = live === null ? null : (this.#pressedModel ?? live);
     if (!model || model.sections.length === 0) return nothing;
     const expected = this.#heldOrder()!;
-    return html`<section data-sent-panel>
+    return html`<section data-sent-panel ?data-course-prices=${this.coursePrices !== undefined}>
       <h2 class="visually-hidden">${t("table.sent_title")}</h2>
       ${this.#reminder(model)}
       ${repeat(
         model.sections,
         (section) => section.group?.id ?? null,
-        (section) => this.#section(section, expected),
+        (section) => this.#section(section, expected, model.linesById),
       )}
     </section>`;
   }

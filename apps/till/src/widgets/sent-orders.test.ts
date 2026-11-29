@@ -378,6 +378,29 @@ it("keeps the charged cancellation apart from the Courses price of the remaining
   expect(shownLines(el, "data-served-line")).toEqual([["Bravas", "1", "Bravas", "€2.00"]]);
 });
 
+it("shows the recorded option under its dish in Courses", async () => {
+  const line = {
+    ...billLine("burger", 2),
+    optionSnapshots: [
+      {
+        listName: { en: "Side" },
+        listCustomerName: null,
+        listKitchenName: null,
+        labelName: { en: "Chips" },
+        labelCustomerName: null,
+        labelKitchenName: null,
+      },
+    ],
+  };
+  const el = await mount(current([burger("burger", 2), row("Bravas")]), {
+    lines: [line],
+    coursePrices: new Map([[line.id, { amount: decimal("0.00"), covered: true }]]),
+  });
+  expect(second(el, "[data-fired-line=burger]")).toBe("Chips");
+  expect(second(el, "[data-fired-line=Bravas]")).toBe("");
+  expect(getComputedStyle(find(el, "[data-fired-line=burger] .row-price")).fontSize).toBe("15px");
+});
+
 it("draws Ready N min bold in the warning colour", async () => {
   const el = await mount(current([row("ready", { readyAt: at(57) }), row("cooking")]));
   const ready = find(el, "[data-fired-line=ready] .row-ready");

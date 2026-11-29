@@ -706,7 +706,7 @@ En **Pedido**, usa **Platos** para enviar y marchar los platos. Un plato cubiert
 para ver cada menú, sus platos y los sitios por pedir, seguidos de los platos a la carta.
 El total incluye los platos que has añadido y aún están sin enviar.
 
-Para invitar a un menú, abre su línea y pulsa **Descuento…**. Para anular o mover algo
+Para invitar a un menú, abre su línea en **Cuenta** y pulsa **Descuento…**. Para anular o mover algo
 de un menú, elige el plato en **Platos**.
 
 Una invitación o un descuento en un menú cubre su precio y sus suplementos, no los extras de pago.

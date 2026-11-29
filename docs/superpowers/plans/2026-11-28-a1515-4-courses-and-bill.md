@@ -41,7 +41,8 @@ to their own slices. Lane N's open #4581 changes sent rows. Build on main and ke
   total. Register the shared `info` icon and rotate the existing down chevron to point up.
   Leave `data-draft-preview` unused.
 - [ ] The owner chose “Comp on the row (Recommended)” (watcher, 28 November 21:43 CET).
-  Put Comp where dish actions appear on saved set-menu rows in Bill and Courses. Leave the
+  Put Comp where dish actions appear on saved set-menu rows in Bill. Courses lists
+  dishes by course. The watcher confirmed this after the visual review on 29 November at 04:09 CET. Leave the
   fold button and the whole-bill discount action separate. Use the existing line adjustment
   and its open-bill check. At 21:46 the owner asked for the total of all dishes ordered.
   The watcher gets the English light Bill picture before the PR goes to Lane P.

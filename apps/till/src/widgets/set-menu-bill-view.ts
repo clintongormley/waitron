@@ -11,7 +11,7 @@ import type { BillDish, BillMenu, TableSetMenuBill } from "../state/table-set-me
 import { quantityText } from "./dish-format.js";
 import { setMenuCourseName } from "./set-menu-presentation.js";
 
-const arrow = html`<wt-icon name="chevron-down" size="lg" aria-hidden="true"></wt-icon>`;
+const arrow = html`<wt-icon name="chevron-down" size="sm" aria-hidden="true"></wt-icon>`;
 const money = (amount: BillDish["amount"] | string) => formatMoney(amount, currentLocale());
 
 @customElement("till-set-menu-bill-view")
@@ -56,7 +56,6 @@ export class TillSetMenuBillView extends LitElement {
         rotate: 180deg;
       }
       .plate {
-        min-height: calc(var(--wt-tap-min) - var(--wt-space-1));
         padding-inline-start: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
         background: var(--wt-color-bg);
       }
@@ -69,9 +68,12 @@ export class TillSetMenuBillView extends LitElement {
         grid-column: 3;
         min-width: 0;
       }
-      .plate .name,
+      div.row:not(.total) .name,
       .amount {
         font-size: calc((var(--wt-text-control-font-size) + var(--wt-font-size-md)) / 2);
+      }
+      div.row:not(.total, .free) .name {
+        font-weight: var(--wt-font-weight-medium);
       }
       .more,
       .free,
@@ -85,7 +87,6 @@ export class TillSetMenuBillView extends LitElement {
       .amount {
         grid-column: 4;
         margin-inline-start: var(--wt-space-2);
-        font-weight: var(--wt-font-weight-bold);
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
@@ -104,9 +105,16 @@ export class TillSetMenuBillView extends LitElement {
         align-items: flex-start;
         gap: var(--wt-space-2);
         margin: var(--wt-space-2) var(--wt-space-3);
-        padding: var(--wt-space-2) var(--wt-space-3);
+        padding: calc((var(--wt-space-2) + var(--wt-space-3)) / 2) var(--wt-space-3);
+        background: var(--wt-color-surface);
+        font-size: var(--wt-font-size-md);
+        line-height: 1.5;
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
+      }
+      .notice wt-icon {
+        flex: none;
+        color: inherit;
       }
       .comp {
         padding-block: var(--wt-space-2);
@@ -119,7 +127,6 @@ export class TillSetMenuBillView extends LitElement {
   @property({ attribute: false }) courseNames: Readonly<Record<string, string>> = {};
   @property({ attribute: false }) compMenu?: (lineId: string, name: string) => void;
   @property({ type: Boolean }) busy = false;
-  @property({ type: Boolean }) coursesOnly = false;
 
   constructor() {
     super();
@@ -148,30 +155,26 @@ export class TillSetMenuBillView extends LitElement {
   }
 
   #menu(menu: BillMenu, actionName: string) {
-    const comp = t("comp.title").replace(/…$/, "");
-    return html`<details data-bill-menu ?open=${!this.coursesOnly}>
+    const comp = t("comp.title");
+    return html`<details data-bill-menu open>
       <summary class="row">
         <span class="name">${menu.name}</span
         ><span class="amount">${money(menu.amount)}</span>${arrow}
       </summary>
-      ${
-        this.coursesOnly
-          ? nothing
-          : menu.places.map(({ term, dishes }) => {
-              const course = setMenuCourseName(term.courseIds, this.courseNames);
-              return html`${dishes.map((dish) => this.#dish(dish, course))}
-              ${Array.from(
-                { length: Math.max(0, term.count - dishes.length) },
-                () => html`
-                  <div class="row plate free">
-                    <span class="name"
-                      >${course}<span class="more">${t("set_menu.still_to_order")}</span></span
-                    >
-                  </div>
-                `,
-              )}`;
-            })
-      }
+      ${menu.places.map(({ term, dishes }) => {
+        const course = setMenuCourseName(term.courseIds, this.courseNames);
+        return html`${dishes.map((dish) => this.#dish(dish, course))}
+        ${Array.from(
+          { length: Math.max(0, term.count - dishes.length) },
+          () => html`
+            <div class="row plate free">
+              <span class="name"
+                >${course}<span class="more">${t("set_menu.still_to_order")}</span></span
+              >
+            </div>
+          `,
+        )}`;
+      })}
       ${
         menu.saved && this.compMenu !== undefined
           ? html`<div class="comp">
@@ -195,7 +198,6 @@ export class TillSetMenuBillView extends LitElement {
     if (bill === undefined) return nothing;
     const groups = new Map<string, BillMenu[]>();
     for (const menu of bill.menus) {
-      if (this.coursesOnly && !menu.saved) continue;
       const rows = groups.get(menu.kind) ?? [];
       rows.push(menu);
       groups.set(menu.kind, rows);
@@ -211,7 +213,7 @@ export class TillSetMenuBillView extends LitElement {
       groups,
       ([kind]) => kind,
       ([, rows]) =>
-        this.coursesOnly || bill.menus.length <= 6
+        bill.menus.length <= 6
           ? renderMenus(rows)
           : html` <details data-bill-menu-kind>
               <summary class="row">
@@ -225,16 +227,14 @@ export class TillSetMenuBillView extends LitElement {
               ${renderMenus(rows)}
             </details>`,
     );
-    return this.coursesOnly
-      ? menus
-      : html` <section aria-label=${t("set_menu.view_bill")}>
-          ${bill.exact ? nothing : html`<p class="notice" data-not-cheapest><wt-icon name="info" size="lg" aria-hidden="true"></wt-icon>${t("set_menu.bill_not_cheapest")}</p>`}
-          ${menus} ${bill.other.map((dish) => this.#dish(dish))}
-          <div class="row total">
-            <span class="name">${t("label.total")}</span
-            ><span class="amount">${money(bill.total)}</span>
-          </div>
-        </section>`;
+    return html`<section aria-label=${t("set_menu.view_bill")}>
+      ${bill.exact ? nothing : html`<p class="notice" data-not-cheapest><wt-icon name="info" size="lg" aria-hidden="true"></wt-icon>${t("set_menu.bill_not_cheapest")}</p>`}
+      ${menus} ${bill.other.map((dish) => this.#dish(dish))}
+      <div class="row total">
+        <span class="name">${t("label.total")}</span
+        ><span class="amount">${money(bill.total)}</span>
+      </div>
+    </section>`;
   }
 }
 

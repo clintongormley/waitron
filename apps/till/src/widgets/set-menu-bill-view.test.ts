@@ -104,9 +104,15 @@ it("aligns quantities and dish names with their menu and indents the included pl
     expect(other!.firstElementChild!.getBoundingClientRect().left).toBeLessThan(menuStart);
     expect(name.getBoundingClientRect().left).toBe(menuStart);
     expect(plate!.querySelector(".name")!.getBoundingClientRect().left - menuStart).toBe(22);
-    expect(getComputedStyle(name).fontSize).toBe("16px");
+    expect(getComputedStyle(name).fontSize).toBe("15px");
+    expect(getComputedStyle(name).fontWeight).toBe("500");
+    expect(getComputedStyle(price).fontWeight).toBe("400");
+    const free = root.querySelector(".free")!;
+    expect(free.getBoundingClientRect().height).toBe(other!.getBoundingClientRect().height);
+    expect(free.querySelector(".more")!.textContent).toBe("still to order");
     expect(getComputedStyle(price).fontSize).toBe("15px");
     expect(name.querySelector(".more")!.textContent).toBe("Chips");
+    expect(root.querySelector("summary wt-icon")!.getBoundingClientRect().width).toBe(12);
   } finally {
     await page.viewport(innerWidth, innerHeight);
   }
@@ -140,11 +146,17 @@ it("shows the inexact estimate and free places in Spanish", async () => {
   try {
     setLocale("es-ES");
     const { el } = await mountBill(2);
+    const notice = el.shadowRoot!.querySelector(".notice")!;
+    const icon = notice.querySelector("wt-icon")!;
+    expect(icon.getBoundingClientRect().width).toBe(18);
+    expect
+      .soft(getComputedStyle(notice).backgroundColor)
+      .toBe(getComputedStyle(el.shadowRoot!.querySelector(".total")!).backgroundColor);
     const view = page.elementLocator(el);
     await expect
       .element(view.getByText(t("set_menu.bill_not_cheapest"), { exact: true }))
       .toBeVisible();
-    expect(el.shadowRoot!.querySelector(".free .more")!.textContent).toBe("Por pedir");
+    expect(el.shadowRoot!.querySelector(".free .more")!.textContent).toBe("por pedir");
     el.bill = { ...display(2), exact: true };
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-not-cheapest]")).toBeNull();

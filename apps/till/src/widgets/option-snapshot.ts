@@ -30,3 +30,8 @@ export function optionAnswers(
       return staffOptionSnapshotLabels(snapshots);
   }
 }
+
+/** Short staff names for a dish's second line. */
+export function optionNames(snapshots: readonly OptionSnapshot[] = []): string[] {
+  return snapshots.map(({ labelName }) => Object.values(labelName)[0] ?? "").filter(Boolean);
+}

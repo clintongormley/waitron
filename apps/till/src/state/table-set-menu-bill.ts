@@ -6,12 +6,12 @@ import {
   subtractDecimal,
   sumDecimals,
   type Decimal,
-  type OptionSnapshot,
 } from "@waitron/shared";
 import type { DraftPreview, DraftPreviewLine } from "../api/drafts-api.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { TillZoneMenu } from "../api/menu-api.js";
+import { optionNames } from "../widgets/option-snapshot.js";
 import { lineProductName } from "../widgets/product-name.js";
 import { tabLineGross } from "./adjust-target.js";
 import { draftLinePrice, panelTotal } from "./draft-layout.js";
@@ -63,10 +63,6 @@ function menuMembers(members: readonly Member[]): string[] {
 
 export function setMenuOrder(menus: readonly TillZoneMenu[]): string[] {
   return [...new Set(menus.flatMap(({ structure }) => menuMembers(structure.members)))];
-}
-
-function optionNames(snapshots: readonly OptionSnapshot[] = []): string[] {
-  return snapshots.map(({ labelName }) => Object.values(labelName)[0] ?? "").filter(Boolean);
 }
 
 export function tableSetMenuBill(

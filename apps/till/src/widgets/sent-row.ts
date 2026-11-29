@@ -17,6 +17,7 @@ export interface SentRowView {
   heldNow: number | undefined;
   price: string;
   inMenu: boolean;
+  options: readonly string[];
   /** Beside the name: nutrition icons, the set-menu tag and the guest allergy mark. */
   marks: TemplateResult;
   press: (event: PointerEvent) => void;
@@ -100,6 +101,7 @@ export function sentRow(view: SentRowView): TemplateResult {
           .replace("{quantity}", quantityText(row.quantity))
       : undefined;
   const contents = html`${cells(dish, row.quantity, view.marks, [
+      ...view.options,
       ...dishWords(dish),
       ...(state === undefined ? [] : [state]),
       ...(served === undefined ? [] : [served]),
@@ -143,6 +145,9 @@ export function sentCompanion(
 export const sentRowStyles = [
   rowTextStyles,
   css`
+    [data-course-prices] .row-price {
+      font-size: calc((var(--wt-text-control-font-size) + var(--wt-font-size-md)) / 2);
+    }
     .sent-row .row-price[data-in-menu] {
       color: var(--wt-color-text-muted);
       font-weight: var(--wt-font-weight-normal);

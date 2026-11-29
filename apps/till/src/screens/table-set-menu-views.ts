@@ -61,15 +61,13 @@ export function tableSetMenuRows(
   compMenu: ((id: string, name: string) => void) | undefined,
   busy: boolean,
 ) {
-  if (!onBill && (bill === undefined || bill.menus.length === 0)) {
-    return bill?.exact === false
+  if (!onBill) {
+    return bill?.menus.length === 0 && !bill.exact
       ? html`<p data-not-cheapest>${t("set_menu.none_maybe_cheaper")}</p>`
       : nothing;
   }
-  if (!onBill && compMenu === undefined) return nothing;
   return html`<till-set-menu-bill-view
     .bill=${bill}
-    .coursesOnly=${!onBill}
     .courseNames=${courseNames}
     .compMenu=${compMenu}
     .busy=${busy}

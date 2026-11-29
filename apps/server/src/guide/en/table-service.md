@@ -663,7 +663,7 @@ the amount it adds for a supplement or paid extras. Open **Bill** to see each se
 dishes and free places, then the dishes charged à la carte. The total includes dishes you
 have added and still need to send.
 
-To give a set menu on the house, open its row and choose **Comp…**. To cancel or move
+To give a set menu on the house, open its row in **Bill** and choose **Comp…**. To cancel or move
 something in a set menu, choose its dish in **Courses**.
 
 A comp or discount on a set menu covers its price and its supplements, not paid extras. If some
