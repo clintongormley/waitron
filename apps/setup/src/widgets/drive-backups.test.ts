@@ -1,0 +1,261 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { focusFirstInvalid } from "@waitron/ui";
+import type { DriveBackupFile, DriveBackupList, DriveFileChoice } from "../api/client.js";
+import { localTime, setLocale } from "../i18n/t.js";
+import type { DriveFileChange, SetupDriveBackups } from "./drive-backups.js";
+import "./drive-backups.js";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+
+afterEach(cleanupWidgets);
+afterEach(() => setLocale("en-GB"));
+
+const NEWEST_NAME =
+  "waitron-20261122T030000Z-3f2c9b1e-0d1f-4a5b-9c8d-1234567890ab-5e6f7a8b-0000-4000-8000-a1b2c3d47d41.backup.enc";
+const NEWEST: DriveBackupFile = {
+  drive: "sdb1",
+  path: `backups/${NEWEST_NAME}`,
+  size: 3_400_000_000,
+  takenAt: "2026-11-22T03:00:00.000Z",
+};
+const OLDER: DriveBackupFile = {
+  drive: "sdb1",
+  path: "waitron-20261001T030000Z-small.backup.enc",
+  size: 512_300_000,
+  takenAt: "2026-10-01T03:00:00.000Z",
+};
+const DRIVES: DriveBackupList["drives"] = [{ drive: "sdb1", fileSystem: "exfat", readable: true }];
+
+type Updating = HTMLElement & { updateComplete: Promise<unknown> };
+
+/** A list call answering each of `answers` in turn, the last one again after that. */
+function lists(...answers: (DriveBackupFile[] | { code: string })[]) {
+  let call = 0;
+  return vi.fn(async (): Promise<DriveBackupList> => {
+    const answer = answers[Math.min(call++, answers.length - 1)]!;
+    if (!Array.isArray(answer)) throw answer;
+    return { drives: DRIVES, files: answer.map((file) => ({ ...file })) };
+  });
+}
+
+async function mount(props: Partial<SetupDriveBackups>) {
+  const changes: DriveFileChange[] = [];
+  // On the document, because the first list's choice can be told before mounting returns.
+  const seen = (event: Event) => {
+    const detail = (event as CustomEvent<DriveFileChange>).detail;
+    changes.push(detail);
+    // A page keeps what it is told, as the restore and switch pages do.
+    (event.target as SetupDriveBackups).file = detail.file;
+  };
+  document.addEventListener("drive-file-change", seen);
+  listeners.push(seen);
+  const { el } = await mountWidget<SetupDriveBackups>("setup-drive-backups", props);
+  await settle(el);
+  return { el, changes };
+}
+
+const listeners: EventListener[] = [];
+afterEach(() => {
+  for (const seen of listeners.splice(0)) document.removeEventListener("drive-file-change", seen);
+});
+
+async function settle(el: SetupDriveBackups) {
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-test=looking]")).toBeNull());
+  await el.updateComplete;
+}
+
+const root = (el: SetupDriveBackups) => el.shadowRoot!;
+const rows = (el: SetupDriveBackups) => [...root(el).querySelectorAll("[data-test=drive-file]")];
+const radios = (el: SetupDriveBackups) => [
+  ...root(el).querySelectorAll<HTMLInputElement>("input[type=radio]"),
+];
+const text = (el: SetupDriveBackups, test: string) =>
+  root(el).querySelector(`[data-test=${test}]`)?.textContent?.replace(/\s+/g, " ").trim();
+
+async function lookAgain(el: SetupDriveBackups) {
+  const button = root(el).querySelector<Updating>("[data-test=look-again]")!;
+  button.click();
+  await settle(el);
+}
+
+describe("setup-drive-backups", () => {
+  it("lists the drive's files in the order the box sent, with date and size", async () => {
+    const { el } = await mount({ list: lists([NEWEST, OLDER]), file: OLDER });
+    expect(rows(el).map((row) => row.textContent!.replace(/\s+/g, " ").trim())).toEqual([
+      `waitron-20261122T030000Z-3f2c9b1e-…7d41.backup.enc ${localTime(NEWEST.takenAt)} 3.4 GB`,
+      `waitron-20261001T030000Z-small.backup.enc ${localTime(OLDER.takenAt)} 512 MB`,
+    ]);
+    // The shortened name is drawn; the full name is what a screen reader hears.
+    expect(radios(el)[0]!.getAttribute("aria-label")).toBe(
+      `${NEWEST_NAME}, ${localTime(NEWEST.takenAt)}, 3.4 GB`,
+    );
+    expect(radios(el).map((radio) => radio.checked)).toEqual([false, true]);
+    expect(text(el, "label")).toBe("Backup file");
+  });
+
+  it("writes the size in the page's language, with GB as a thousand million bytes", async () => {
+    setLocale("es-ES");
+    const { el } = await mount({
+      list: lists([
+        NEWEST,
+        { ...OLDER, size: 999_999_999 },
+        { ...OLDER, path: "a.backup.enc", size: 1e9 },
+      ]),
+      file: NEWEST,
+    });
+    expect(
+      rows(el).map((row) => row.querySelector("[data-test=size]")!.textContent!.trim()),
+    ).toEqual(["3,4 GB", "1000 MB", "1,0 GB"]);
+  });
+
+  it("with nothing found, shows the plug-in sentence and Look again", async () => {
+    const { el } = await mount({ list: lists([]) });
+    expect(rows(el)).toEqual([]);
+    expect(text(el, "none-found")).toBe(
+      "No backup files found. Plug the USB stick or drive with the backup into this box, then press Look again.",
+    );
+    expect(text(el, "look-again")).toBe("Look again");
+  });
+
+  it("on the switch, with nothing found, asks for the drive in this spare", async () => {
+    setLocale("es-ES");
+    const { el } = await mount({ list: lists([]), spare: true });
+    expect(text(el, "none-found")).toBe(
+      "No se ha encontrado ningún archivo de copia. Conecta a este servidor de reserva la memoria USB o el disco con la copia y pulsa Buscar de nuevo.",
+    );
+    expect(text(el, "look-again")).toBe("Buscar de nuevo");
+  });
+
+  it("says it is looking while the box reads its drives, and Look again waits", async () => {
+    let answer!: (list: DriveBackupList) => void;
+    const list = vi.fn(() => new Promise<DriveBackupList>((resolve) => (answer = resolve)));
+    const { el } = await mountWidget<SetupDriveBackups>("setup-drive-backups", { list });
+    expect(text(el, "looking")).toBe("Looking for backup files…");
+    expect(root(el).querySelector("[data-test=looking]")!.getAttribute("role")).toBe("status");
+    const button = root(el).querySelector<HTMLElement & { disabled: boolean }>(
+      "[data-test=look-again]",
+    )!;
+    expect(button.disabled).toBe(true);
+    answer({ drives: DRIVES, files: [NEWEST] });
+    await settle(el);
+    expect(button.disabled).toBe(false);
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it("Look again keeps a file still listed and clears one that is gone", async () => {
+    const list = lists([NEWEST, OLDER], [OLDER, NEWEST], [NEWEST]);
+    const { el, changes } = await mount({ list, file: { drive: OLDER.drive, path: OLDER.path } });
+    expect(changes).toEqual([]);
+
+    await lookAgain(el);
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(changes).toEqual([]);
+    expect(radios(el).map((radio) => radio.checked)).toEqual([true, false]);
+    expect(text(el, "error")).toBeUndefined();
+
+    await lookAgain(el);
+    expect(changes).toEqual([{ file: undefined, automatic: false }]);
+    expect(radios(el).map((radio) => radio.checked)).toEqual([false]);
+    expect(text(el, "error")).toBe("Choose a backup file.");
+    expect(root(el).querySelector("fieldset")!.getAttribute("aria-invalid")).toBe("true");
+
+    radios(el)[0]!.click();
+    await el.updateComplete;
+    expect(changes.at(-1)).toEqual({
+      file: { drive: NEWEST.drive, path: NEWEST.path },
+      automatic: false,
+    });
+    expect(text(el, "error")).toBeUndefined();
+  });
+
+  it.each([
+    ["box_host.busy", "This box is busy with another request. Press Look again in a moment."],
+    [
+      "box_host.unavailable",
+      "This box cannot read USB drives right now. Restart the box, then open this page again.",
+    ],
+    [
+      "box_host.failed",
+      "The box could not read its USB drives. Unplug the stick, plug it in again, then press Look again.",
+    ],
+    ["setup.not_ready", "The box could not look for backup files. Press Look again."],
+    ["setup.drive_list_failed", "The box could not look for backup files. Press Look again."],
+    ["server.internal", "The box could not look for backup files. Press Look again."],
+    [
+      "setup.owner_required",
+      "This box did not accept this request from this page, so nothing changed. Reload starts setup again from its first screen; what you typed on this page is not kept.",
+    ],
+  ])("each host refusal shows its words and Look again: %s", async (code, words) => {
+    const list = lists({ code }, [NEWEST]);
+    const { el, changes } = await mount({ list });
+    expect(text(el, "refusal")).toBe(words);
+    expect(root(el).querySelector("[data-test=refusal]")!.getAttribute("role")).toBe("alert");
+    expect(text(el, "look-again")).toBe("Look again");
+    expect(text(el, "none-found")).toBeUndefined();
+    expect(changes).toEqual([]);
+
+    await lookAgain(el);
+    expect(text(el, "refusal")).toBeUndefined();
+    expect(rows(el)).toHaveLength(1);
+    // Look again never chooses by itself.
+    expect(changes).toEqual([]);
+  });
+
+  it("a page's own words for a refusal it knows come first", async () => {
+    const { el } = await mount({
+      list: lists({ code: "handover.passkey_refused" }),
+      refusalWords: (error) =>
+        (error as { code?: string }).code === "handover.passkey_refused"
+          ? "Sign in again."
+          : undefined,
+    });
+    expect(text(el, "refusal")).toBe("Sign in again.");
+  });
+
+  it("a refused Look again keeps the files already listed and the choice", async () => {
+    const { el, changes } = await mount({
+      list: lists([NEWEST, OLDER], { code: "box_host.busy" }),
+    });
+    changes.length = 0;
+    await lookAgain(el);
+    expect(rows(el)).toHaveLength(2);
+    expect(radios(el)[0]!.checked).toBe(true);
+    expect(changes).toEqual([]);
+  });
+
+  it("the newest is chosen when nothing was", async () => {
+    const { el, changes } = await mount({ list: lists([NEWEST, OLDER], [NEWEST, OLDER]) });
+    const newest: DriveFileChoice = { drive: NEWEST.drive, path: NEWEST.path };
+    expect(changes).toEqual([{ file: newest, automatic: true }]);
+    expect(radios(el).map((radio) => radio.checked)).toEqual([true, false]);
+  });
+
+  it("the newest is never chosen over a file passed in, nor by Look again", async () => {
+    const kept = await mount({ list: lists([NEWEST, OLDER]), file: OLDER });
+    expect(kept.changes).toEqual([]);
+
+    const { el, changes } = await mount({ list: lists([], [NEWEST, OLDER]) });
+    await lookAgain(el);
+    expect(changes).toEqual([]);
+    expect(radios(el).map((radio) => radio.checked)).toEqual([false, false]);
+  });
+
+  it("follows the Forms contract: required, marked invalid with its message, and focusable", async () => {
+    const { el } = await mount({ list: lists([NEWEST]), file: undefined, required: true });
+    el.file = undefined;
+    el.error = "Choose a backup file.";
+    await el.updateComplete;
+    expect(root(el).querySelector("[data-test=label] [data-required]")?.textContent).toBe("*");
+    const fieldset = root(el).querySelector("fieldset")!;
+    expect(fieldset.getAttribute("aria-invalid")).toBe("true");
+    const error = root(el).querySelector("[data-test=error]")!;
+    expect(error.textContent!.trim()).toBe("Choose a backup file.");
+    expect(fieldset.getAttribute("aria-describedby")).toContain(error.id);
+    expect(radios(el).every((radio) => radio.required)).toBe(true);
+    expect(await focusFirstInvalid(el.parentElement!)).toBe(fieldset);
+
+    el.error = "";
+    await el.updateComplete;
+    expect(fieldset.getAttribute("aria-invalid")).toBe("false");
+    expect(root(el).querySelector("[data-test=error]")).toBeNull();
+  });
+});
