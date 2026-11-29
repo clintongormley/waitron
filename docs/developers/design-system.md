@@ -1083,6 +1083,8 @@ trigger. Plain action disclosures keep their ordinary Tab order.
 
 Use `bottom-sheet sheet-variant="menu"` on `wt-row-actions` for the till's menu sheet.
 The sheet leaves `--wt-space-5` under its last row, plus the phone's bottom safe area.
+A sheet taller than the room scrolls only its rows: the grab handle and heading stay at its top
+(`wt-row-actions.test.ts`, "a long menu sheet scrolls only its rows").
 Set `sheet-heading` to show a title and name the dialog. A sheet without a heading takes
 its name from `sheet-label`, or from the trigger's `label` when you omit it. Use `data-sheet-heading` on a direct child to label a
 section. If the sheet needs to stop above a bottom bar, set `--wt-menu-sheet-bottom-offset`
@@ -1101,6 +1103,8 @@ the sheet it closes the sheet, and inside the sheet but outside the mark its own
 Use `<wt-menu-row action label="Guests" value="3" chevron divider></wt-menu-row>` for a
 menu choice with a trailing count. Listen for its native `click`. Give a choice that opens a
 screen `chevron`. Use `divider` when another row follows and `disabled` to disable the action.
+A label that wraps keeps `--wt-space-2` above and below its text; a one-line row stays at its
+minimum height.
 For a setting that provides its own control, give the row a `label` and put the control in
 the default slot. The control keeps its own accessible name and sits at the trailing edge.
 The existing unlabelled slot still wraps a menu option and its help badge.

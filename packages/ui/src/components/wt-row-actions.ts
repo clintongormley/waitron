@@ -165,8 +165,21 @@ export class WtRowActions extends LitElement {
       :host([bottom-sheet][sheet-variant="menu"]) .actions {
         padding: 0 env(safe-area-inset-right) calc(var(--wt-space-5) + env(safe-area-inset-bottom))
           env(safe-area-inset-left);
+        overflow: hidden;
         border: 0;
         box-shadow: var(--wt-menu-sheet-shadow);
+      }
+      .rows {
+        display: contents;
+      }
+      /* Only the rows scroll, so the grab handle and heading stay at the sheet's top. */
+      :host([bottom-sheet][sheet-variant="menu"]) .rows {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
       }
       :host([bottom-sheet][sheet-variant="menu"]) .actions::before {
         content: "";
@@ -611,7 +624,9 @@ export class WtRowActions extends LitElement {
           @auxclick=${this.judgeAuxclick}
         >
           ${this.menuSheet && this.sheetHeading ? html`<h2 id="sheet-heading">${this.sheetHeading}</h2>` : nothing}
-          <slot @slotchange=${this.onSlotChange} @click=${this.onAction}></slot>
+          <div class="rows">
+            <slot @slotchange=${this.onSlotChange} @click=${this.onAction}></slot>
+          </div>
         </div>
       </div>
     `;

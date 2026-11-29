@@ -97,6 +97,27 @@ test("the menu sheet and its scrim stop above the bottom bar and read their pain
   }
 });
 
+test("a long menu sheet scrolls only its rows, keeping the grab handle and heading at its top", async () => {
+  await page.viewport(390, 500);
+  try {
+    const rows = Array.from({ length: 30 }, (_, index) => `<button>Bill ${index + 1}</button>`);
+    const { el, popup } = await menuSheet(rows.join(""), 'sheet-heading="Bills"');
+    const sheet = popup.querySelector<HTMLElement>(".actions")!;
+    const heading = sheet.querySelector("h2")!;
+    const last = el.querySelector<HTMLElement>("button:last-of-type")!;
+    await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeCloseTo(500, 0);
+    const top = heading.getBoundingClientRect().top - sheet.getBoundingClientRect().top;
+    last.scrollIntoView({ block: "end" });
+    await expect.poll(() => last.getBoundingClientRect().bottom).toBeLessThanOrEqual(500);
+    expect(sheet.scrollTop).toBe(0);
+    expect(sheet.scrollHeight).toBeLessThanOrEqual(sheet.clientHeight);
+    expect(heading.getBoundingClientRect().top - sheet.getBoundingClientRect().top).toBe(top);
+    expect(heading.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});
+
 test("the menu sheet leaves --wt-space-5 under its last row", async () => {
   await page.viewport(390, 844);
   try {
