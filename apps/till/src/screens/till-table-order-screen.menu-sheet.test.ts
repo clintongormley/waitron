@@ -13,6 +13,7 @@ import {
   mountWidget,
   PHONE_FONT,
   placeGlyphsFractionally,
+  shownLines,
 } from "../widgets/test-helpers.js";
 import "../widgets/till-shell.js";
 import type { TillShell } from "../widgets/till-shell.js";
@@ -147,10 +148,11 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
 
   it("reaches the screen's edges over the dimmed order, with the frame's picker, search, Last added and foot", async () => {
     const { el, drill, host } = await inShell();
-    // The page's padding, which index.html gives the till, and two tokens to tell apart.
+    // The page's padding, which index.html gives the till, and tokens to tell apart.
     for (const [name, value] of [
       ["--wt-page-padding", "8px"],
       ["--wt-color-surface", "rgb(4, 5, 6)"],
+      ["--wt-color-scrim", "rgb(7, 8, 9)"],
       ["--wt-font-size-lg", "19px"],
     ])
       host.style.setProperty(name, value);
@@ -164,7 +166,7 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     expect([box.left, box.right, box.bottom]).toEqual([page.left, page.right, page.bottom]);
     const scrim = el.shadowRoot!.querySelector<HTMLElement>("[data-menu-sheet-scrim]")!;
     expect(scrim.getBoundingClientRect().top).toBe(drill.getBoundingClientRect().top);
-    expect(getComputedStyle(scrim).backgroundColor).toBe("rgba(0, 0, 0, 0.4)");
+    expect(getComputedStyle(scrim).backgroundColor).toBe("rgb(7, 8, 9)");
 
     const picker = browser(el)
       .querySelector("till-menu-switcher")!
@@ -206,7 +208,10 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     const strip = last.querySelector("[data-last-added]")!.getBoundingClientRect();
     expect([strip.left, strip.right]).toEqual([page.left, page.right]);
     expect(strip.height).toBe(2 * token("--wt-space-2") + token("--wt-tap-min"));
-    const kicker = last.querySelector("[data-last-added-kicker]")!.getBoundingClientRect();
+    const label = last.querySelector("[data-last-added-kicker]")!;
+    // The label is part of the name's tap area.
+    expect(covers(last.querySelector(".detail")!, hitAt(label))).toBe(true);
+    const kicker = label.getBoundingClientRect();
     const name = last.querySelector<HTMLElement>(".last-added-name")!;
     expect(name.getBoundingClientRect().top - kicker.bottom).toBeLessThanOrEqual(
       token("--wt-space-1"),
@@ -243,18 +248,8 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
       const tile = [...inner.querySelectorAll<HTMLElement>("wt-button.tile")].find(
         (each) => each.querySelector(".name")!.textContent === croquettes.name,
       )!;
-      const name = tile.querySelector<HTMLElement>(".name")!;
-      const text = [...name.childNodes].find((node) => node.nodeType === Node.TEXT_NODE)!;
-      const range = document.createRange();
-      range.selectNodeContents(text);
-      const drawn = [...range.getClientRects()].filter((rect) => rect.width > 0);
-      const pen = document.createElement("canvas").getContext("2d")!;
-      pen.font = getComputedStyle(name).font;
-      pen.textRendering = "geometricPrecision";
-      expect(new Set(drawn.map((rect) => Math.round(rect.top))).size).toBe(1);
-      expect(Math.min(...drawn.map((rect) => rect.width))).toBeGreaterThan(
-        pen.measureText(croquettes.name).width - 1,
-      );
+      const lines = shownLines(tile.querySelector<HTMLElement>(".name")!);
+      expect(lines.map((line) => line.cut)).toEqual([false]);
 
       const page = host.getBoundingClientRect();
       const margin = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-3"));

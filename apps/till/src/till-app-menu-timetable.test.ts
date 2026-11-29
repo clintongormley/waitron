@@ -10,6 +10,8 @@ import { TillApp } from "./till-app.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillLockScreen } from "./screens/till-lock-screen.js";
+import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
+import { resized } from "./screens/till-table-order-screen.test-helpers.js";
 import type { FormFactor, CapabilityFlag } from "./layout.js";
 import { menuOfferToTillProduct } from "./api/menu-api.js";
 import type { MenuState, TillApi } from "./api/client.js";
@@ -1582,7 +1584,7 @@ describe("an open table's order", () => {
       })),
     };
     let current = breakfast;
-    const { el } = await mountApp({
+    const { el, host } = await mountApp({
       getTill: vi.fn().mockResolvedValue({ ...till, formFactor: tableFormFactor }),
       listZoneOffers: vi.fn(async (zoneId: string) =>
         zoneId === "zone-comedor" ? current : BAR_OFFERS,
@@ -1634,10 +1636,16 @@ describe("an open table's order", () => {
         line.product.unitPrice,
       ]),
     ).toEqual([["Tostada", "1", "3.00"]]);
-    expect(Reflect.get(tableScreen(el), "service")).toEqual(lunch.service);
-    // A narrow table's menu sheet draws no open period.
-    expect(tableScreen(el).shadowRoot!.querySelector("[data-menu-sheet]")).not.toBeNull();
-    expect(tableScreen(el).shadowRoot!.querySelector("[data-service-open]")).toBeNull();
+    const opened = tableScreen(el) as unknown as TillTableOrderScreen;
+    expect(opened.service).toEqual(lunch.service);
+    // A narrow table's menu sheet draws no open period; side by side draws it.
+    expect(opened.shadowRoot!.querySelector("[data-menu-sheet]")).not.toBeNull();
+    expect(opened.shadowRoot!.querySelector("[data-service-open]")).toBeNull();
+    host.style.width = "1280px";
+    await resized(opened);
+    expect(opened.shadowRoot!.querySelector("[data-service-open]")?.textContent?.trim()).toBe(
+      "Open",
+    );
     emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "counter" });
     await flush(el);
     expect(selected(el)).toBe("desayunos");
