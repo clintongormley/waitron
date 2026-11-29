@@ -383,7 +383,7 @@ export class FloorPlansScreen extends LitElement {
         if (this.deleting && !this.liveDeletion(model, this.deleting)) this.deleting = undefined;
       },
       () => {
-        this.readError = t("floor_plans.load_error");
+        this.readError = t("floor_plans.read_error");
       },
       () => {
         this.readError = "";

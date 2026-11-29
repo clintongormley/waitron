@@ -99,9 +99,8 @@ already opens its layout in one click.
 **A department with nothing to lay out (f1, f2: Deli).** The `h2` with no Add set button, then one box
 with a 1px dashed `--wt-color-field-line` border, `--wt-radius-lg`, 14×16 padding, muted text:
 "Deli has no table-service zones, so there is nothing to lay out." followed by a link in
-`--wt-color-primary-text`, "Change how its orders start", to the Departments and zones page for managers. Viewers see the sentence alone. (The
-mock-up runs the link into the sentence; the link stands after the sentence instead, so the sentence
-is never stitched from fragments.)
+`--wt-color-primary-text`, "Change how its orders start", to the Departments and zones page for managers.
+Viewers see the sentence alone. The link follows the sentence as a separate piece of text.
 
 **Phone, below about 600 pixels (f3).** The grid becomes one card per set, each a surface box with a
 1px border and `--wt-radius-lg`, 12 pixels apart:
@@ -157,8 +156,8 @@ this lands first, the shared-table change has nothing left to remove here.
 ### 4b. The periods row
 
 The chips list every period of the department that uses the set, as today's `usedBy` does: those whose
-own set is this one, and, for the default set, those with none of their own. For managers, every chip links to the
-period's page (the same address a Periods row opens). All chips use the same styling (§2.4).
+own set is this one, and, for the default set, those with none of their own. For managers, every chip links to
+the period's page (the same address a Periods row opens). All chips use the same styling (§2.4).
 
 ### 4c. Make default asks first
 
@@ -223,8 +222,8 @@ English, then Spanish. Existing keys are reworded in place; new ones are added b
 | Try now | Try now | Reintentar ahora |
 
 `floor_plans.column.set_zone`, `floor_plans.column.used_by`, `floor_plans.column.tables` and
-`floor_plans.add_heading` go once nothing reads them. A department with table-service zones and no set yet shows, in place of its
-grid, a muted box like the nothing-to-lay-out one: "No sets yet. Add one to place this department's
+`floor_plans.add_heading` go once nothing reads them. A department with table-service zones and no set yet
+shows, in place of its grid, a muted box like the nothing-to-lay-out one: "No sets yet. Add one to place this department's
 tables." / "Todavía no hay conjuntos. Añade uno para colocar las mesas de este departamento."
 
 Lists of periods use the dashboard's existing list joiner ("Bar and Lunch", "Bar y Lunch").

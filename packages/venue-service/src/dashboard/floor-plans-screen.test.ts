@@ -245,8 +245,8 @@ it("keeps the read notice and last counts through Try now, then clears only the 
   screen.api.rereadFloorPlanSets();
   const noticeSelector = "wt-notice[role=alert][data-test=read-error]";
   await expect
-    .poll(() => root.querySelector(noticeSelector)?.textContent ?? "")
-    .toContain("Floor plans could not be loaded.");
+    .poll(() => root.querySelector(`${noticeSelector} .notice-content > span`)?.textContent)
+    .toBe("Floor plans could not be loaded.");
   const notice = root.querySelector("wt-notice")!;
   expect(notice.duration).toBe(0);
   const retry = notice.querySelector("wt-button")!;

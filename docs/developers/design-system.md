@@ -7771,24 +7771,17 @@ separate `service-delete-dialog` and `service-delete-editors` suites.
 
 ### Floor plans page
 
-The Floor plans page (`floor-plans-screen.ts`, under `packages/venue-service/src/dashboard/`, at
-`/floor-plans`) has an `h1` "Floor plans" with "+ Add set" beside it. Below, a `wrapToFit`
-`wt-data-table` lists each department, its sets under it and, under each set, the department's
-zones, as an always-open tree without arrow gaps. Sets indent one step under their department,
-and zones indent another step under their set. A department row is bold on the `--wt-color-bg` band,
-and one with no sets says "No sets yet". A set row shows its name in bold, with a "Default" badge
-(`--wt-color-on-primary` on `--wt-color-primary`) on the department's default set; its Used by cell
-holds a chip, with the
-period's colour swatch, for each period that names the set, or says "Not used" (a long period name
-wraps inside its chip rather than widening the column); its row menu, in
-the pinned `actions` column, holds Rename…, Copy… and, on a set that is not the default, Make
-default and Delete…. A zone row's name is a link to that set's layout of the zone in the floor plan
-editor (`layoutPath`), named "{zone} · {set}", and its Tables cell counts the tables on the layout
-and the spare ones, or says "No tables on the plan", or "No tables yet" for a zone with no tables.
-Someone with only `venue.view` sees no "+ Add set" and no row menus.
+**Floor plans** (`/floor-plans`) compares each department's sets in a table with one column per
+set and one row per zone. At widths below 600 px of content, each set has its own card. See
+[the Floor plans layout](../superpowers/specs/2026-11-29-floor-plans-design.md#3-the-approved-look)
+for the grid, chips, counts and states. The lead links to Periods for viewers and managers.
+Viewers read plain counts and chips. Managers can open the editor for a zone and set, open a period
+from its chip or change how orders start for a department with no table-service zones. The read
+failure appears above the last available data and offers **Try now**.
 
-"+ Add set", Rename… and Copy… open the set dialog (`floor-plan-set-dialog.ts`). Adding asks for
-the Department (chosen already when there is only one), the Name and, once that department has a set, Start
+**Add set** starts from the selected department. Rename… and Copy… start from the set's menu.
+All three open `floor-plan-set-dialog.ts`. The Add form has the department already selected,
+the Name and, once that department has a set, Start
 from, the set the new one copies; Rename and Copy ask only for the Name. Its Save follows the draft
 (Forms, the list below). Delete… opens `floor-plan-set-delete-dialog.ts`, "Delete {set}?", which
 says which periods use the set, that the tables stay and, where any do, which zones keep today's
