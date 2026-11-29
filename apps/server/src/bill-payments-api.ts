@@ -7,6 +7,7 @@ import { listActivePersonsWithPermission, type PinThrottle } from "@waitron/iden
 import type { RequestReaderStop } from "@waitron/payments";
 import { AppError, compareDecimal, decimal } from "@waitron/shared";
 import { readRawJsonBody, requireString, requireUuidParam } from "@waitron/server-kit";
+import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
 import { requireDining } from "./order-dining.js";
 import { invalid, MONEY, ZERO } from "./bill-allocation.js";
 import { closeZeroBill, previewBillPayment, takeBillPayment } from "./bill-payments.js";
@@ -413,6 +414,7 @@ export function mountBillPaymentsApi(
           closedZoneId: parseClosedZoneConfirmation(draft.closedZoneId, personId).zoneId,
           invoiceType: draft.invoiceType,
           recipient: draft.recipient,
+          changedDishDiscounts: parseChangedDishDiscounts(draft.changedDishDiscounts),
         };
       }
       if (request.kind === "contribution" && compareDecimal(decimal(request.amount!), ZERO) === 0) {

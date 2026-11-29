@@ -1,5 +1,10 @@
 import "./errors.js";
-import { carrySwappedDishDiscounts } from "./bill-discounts-rewrite.js";
+import {
+  carrySwappedDishDiscounts,
+  moveHeldDiscounts,
+  parkRewrittenExtraDiscounts,
+  type HeldDiscountMove,
+} from "./bill-discounts-rewrite.js";
 import {
   type Transaction,
   newId,
@@ -303,6 +308,7 @@ export async function applyLineEdits(
       return copy === undefined ? [] : [[line.id, copy]];
     }),
   );
+  const rewrittenExtras: HeldDiscountMove[] = [];
   for (const change of changes.filter(({ action }) => action === "free" || action === "change")) {
     const { parent, quantity, note, optionSnapshots, kept } = change;
     await tx
@@ -316,6 +322,14 @@ export async function applyLineEdits(
       })
       .where(eq(workingOrderLines.id, parent.id));
     if (change.removedChildren.length > 0) {
+      rewrittenExtras.push(
+        ...(await parkRewrittenExtraDiscounts(
+          tx,
+          parent.id,
+          change.removedChildren,
+          change.addedAt === null ? [] : groups[change.addedAt]!.rows,
+        )),
+      );
       await tx.delete(workingOrderLines).where(
         inArray(
           workingOrderLines.id,
@@ -564,6 +578,7 @@ export async function applyLineEdits(
     await carryLineReductions(tx, copiedContexts);
     await copyAllergyWorkingTicks(tx, copiedDishes);
   }
+  await moveHeldDiscounts(tx, rewrittenExtras);
   const ordersDishes =
     plan.fresh.length > 0 ||
     plan.edits.some(

@@ -89,7 +89,7 @@ export async function carrySwappedDishDiscounts(
   const toOf = new Map(swaps.map(({ fromId, toId }) => [fromId, toId]));
   const keepOf = new Map(answers.map(({ discountId, keep }) => [discountId, keep]));
   const unanswered = [];
-  const moves: { id: string; toId: string }[] = [];
+  const moves: HeldDiscountMove[] = [];
   for (const row of held) {
     const line = lineOf.get(row.lineId!)!;
     if (line.parentLineId !== null) {
@@ -125,6 +125,58 @@ export async function carrySwappedDishDiscounts(
       discounts: unanswered,
     });
   }
+  await moveHeldDiscounts(tx, moves);
+}
+
+/** A held discount and the line it moves to. */
+export interface HeldDiscountMove {
+  id: string;
+  toId: string;
+}
+
+interface ExtraRow {
+  id?: string;
+  extraListId?: string | null;
+  productId?: string | null;
+}
+
+/**
+ * Parks on `dishId` each held discount on one of its `removed` extras that the edit writes again
+ * among `added` (the same list and product: its count changed), and answers where each goes. The
+ * removed row's delete would cascade to its held discounts, and the added row is not yet written,
+ * so the caller hands the answer to {@link moveHeldDiscounts} once it is. A held discount on an
+ * extra removed outright is left to go with it.
+ */
+export async function parkRewrittenExtraDiscounts(
+  tx: Transaction,
+  dishId: string,
+  removed: readonly ExtraRow[],
+  added: readonly ExtraRow[],
+): Promise<HeldDiscountMove[]> {
+  const toOf = new Map<string, string>();
+  for (const extra of removed) {
+    const to = added.find(
+      (row) => row.extraListId === extra.extraListId && row.productId === extra.productId,
+    );
+    if (to !== undefined) toOf.set(extra.id!, to.id!);
+  }
+  if (toOf.size === 0) return [];
+  const held = await tx
+    .select({ id: billDiscounts.id, lineId: billDiscounts.lineId })
+    .from(billDiscounts)
+    .where(inArray(billDiscounts.lineId, [...toOf.keys()]));
+  const moves = held.map(({ id, lineId }) => ({ id, toId: toOf.get(lineId!)! }));
+  await moveHeldDiscounts(
+    tx,
+    moves.map(({ id }) => ({ id, toId: dishId })),
+  );
+  return moves;
+}
+
+export async function moveHeldDiscounts(
+  tx: Transaction,
+  moves: readonly HeldDiscountMove[],
+): Promise<void> {
   for (const { id, toId } of moves) {
     await tx.update(billDiscounts).set({ lineId: toId }).where(eq(billDiscounts.id, id));
   }
