@@ -27,12 +27,12 @@ export interface FloorBookingSlot {
 
 export interface FloorBooking extends FloorBookingSlot {
   guestName: string;
-  tableName: string;
+  today: boolean;
 }
 
 export interface ScheduledFloorLayout {
   setId: string;
   setName: string;
   at: Date;
-  startsAt: Date | null;
+  inEffect: boolean;
 }

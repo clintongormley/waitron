@@ -315,6 +315,11 @@ export const scheduledFloorLayouts: VenueServiceContribution["scheduledFloorLayo
             run.startsAt,
             clock.timeZone,
           )[0] ?? null);
-    return { setId: set.id, setName: set.name, at: slot.at, startsAt };
+    return {
+      setId: set.id,
+      setName: set.name,
+      at: slot.at,
+      inEffect: startsAt === null || slot.at >= startsAt,
+    };
   });
 };

@@ -1,3 +1,5 @@
+import { formatBusinessDate } from "@waitron/dashboard-kit";
+import type { BookingMove } from "../api/venue-api.js";
 import { currentLocale, fill } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 
@@ -19,4 +21,10 @@ export function bookedReason(params: Record<string, unknown>): string {
     timeZone: "UTC",
   }).format(new Date(Date.UTC(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]))));
   return fill("floor_plan_editor.booked", { date: day, time });
+}
+
+export function bookingMoveText({ date, ...move }: BookingMove): string {
+  return date === undefined
+    ? fill("floor_plan_editor.booking_move", move)
+    : fill("floor_plan_editor.booking_move_on", { ...move, date: formatBusinessDate(date) });
 }

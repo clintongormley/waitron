@@ -35,7 +35,7 @@ import "./floor-plan-add-joined-table.js";
 import "./floor-plan-add-tables.js";
 import "./floor-plan-table-panel.js";
 import "./floor-plan-tables-panel.js";
-import { bookedReason } from "./floor-plan-booked.js";
+import { bookedReason, bookingMoveText } from "./floor-plan-booked.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { dashboardPath, leftToBrowser } from "../navigation.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -313,12 +313,12 @@ export class FloorPlanEditor extends LitElement {
       .booking-moves {
         align-self: flex-end;
         max-inline-size: 100%;
-        max-block-size: calc(var(--wt-space-6) * 4);
-        overflow: auto;
         color: var(--wt-color-text);
+        text-align: end;
       }
       header.narrow + .booking-moves {
         align-self: stretch;
+        text-align: start;
       }
       .booking-moves p {
         margin: 0 0 var(--wt-space-2);
@@ -1429,7 +1429,14 @@ export class FloorPlanEditor extends LitElement {
             </wt-form-actions>
           </header>
           <div class="booking-moves" role="status" data-booking-moves>
-            ${this.bookingMoves.map((move) => html`<p>${fill("floor_plan_editor.booking_move", { ...move })}</p>`)}
+            ${this.bookingMoves.slice(0, 4).map((move) => html`<p>${bookingMoveText(move)}</p>`)}
+            ${
+              this.bookingMoves.length > 4
+                ? html`<p>
+                    ${fill("floor_plan_editor.more_booking_moves", { count: String(this.bookingMoves.length - 4) })}
+                  </p>`
+                : nothing
+            }
           </div>
           ${
             this.loadError !== null

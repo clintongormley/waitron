@@ -147,19 +147,19 @@ it("looks up booking times by their schedule while today's floor still shows Lun
   const layouts = await run((tx) =>
     VENUE_SERVICE.scheduledFloorLayouts(tx, [
       { zoneId, date: FRIDAY, time: "14:00" },
-      { zoneId, date: FRIDAY, time: "16:00" },
+      { zoneId, date: FRIDAY, time: "19:00" },
       { zoneId, date: "2026-10-10", time: "21:00" },
       { zoneId, date: "2026-10-18", time: "14:00" },
       { zoneId, date: "2026-10-12", time: "01:00" },
       { zoneId, date: "2027-03-28", time: "02:30" },
     ]),
   );
-  expect(layouts.map((layout) => layout && [layout.setId, layout.startsAt])).toEqual([
-    [f.standard, new Date("2026-10-09T10:00:00Z")],
-    [f.dinnerSet, new Date("2026-10-09T18:00:00Z")],
-    [f.dinnerSet, new Date("2026-10-10T18:00:00Z")],
-    [f.standard, null],
-    [f.dinnerSet, new Date("2026-10-11T20:00:00Z")],
+  expect(layouts.map((layout) => layout && [layout.setId, layout.inEffect])).toEqual([
+    [f.standard, true],
+    [f.dinnerSet, false],
+    [f.dinnerSet, true],
+    [f.standard, true],
+    [f.dinnerSet, true],
     undefined,
   ]);
 });

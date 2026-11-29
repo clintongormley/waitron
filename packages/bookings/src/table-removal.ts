@@ -1,5 +1,4 @@
 import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
-import { diningTables } from "@waitron/db";
 import type { TableRemoval } from "@waitron/module";
 import { AppError } from "@waitron/shared";
 import "./errors.js";
@@ -7,26 +6,25 @@ import { bookings } from "./schema/bookings.js";
 import { venueWallClockAt } from "./wall-clock.js";
 
 export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
-  async futureFloorBookings(tx, zoneId, now) {
+  async futureFloorBookings(tx, tableIds, now) {
     const { date } = await venueWallClockAt(tx, now);
-    return tx
+    const rows = await tx
       .select({
-        tableId: diningTables.id,
-        tableName: diningTables.label,
+        tableId: bookings.tableId,
         guestName: bookings.contactName,
         date: bookings.bookingDate,
         time: bookings.bookingTime,
       })
       .from(bookings)
-      .innerJoin(diningTables, eq(diningTables.id, bookings.tableId))
       .where(
         and(
-          eq(diningTables.zoneId, zoneId),
+          inArray(bookings.tableId, [...tableIds]),
           eq(bookings.status, "booked"),
           gte(bookings.bookingDate, date),
         ),
       )
       .orderBy(asc(bookings.bookingDate), asc(bookings.bookingTime), asc(bookings.id));
+    return rows.map((row) => ({ ...row, tableId: row.tableId!, today: row.date === date }));
   },
   async deleteRefusals(tx, tableIds) {
     if (tableIds.length === 0) return [];

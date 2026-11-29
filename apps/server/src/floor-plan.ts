@@ -329,6 +329,7 @@ interface CheckedZonePlanSave {
   plan: Awaited<ReturnType<typeof planOf>>;
   /** The plan's tables, by label. */
   masters: LayoutTable[];
+  followers: ReadonlyMap<string, string>;
   /** The save's tables, each with its resolved short name. */
   tables: CheckedTable[];
   /** The saved set's department. */
@@ -418,6 +419,7 @@ async function checkSave(
   return {
     plan,
     masters,
+    followers,
     tables: tables.map((table, index) => ({ ...table, shortName: shortNames[index]! })),
     departmentId,
   };
@@ -441,10 +443,29 @@ async function firstSaveReset(
   if (today?.businessDay == null) await resetZone(tx, removals, zoneId, now, "due");
 }
 
+function changedGroupTables({ masters, tables, followers }: CheckedZonePlanSave): string[] {
+  const masterOf = new Map(masters.map((master) => [master.id, master]));
+  const groupOf = new Map(
+    tables.flatMap((group) => group.partKeys.map((key) => [key, group] as const)),
+  );
+  return tables.flatMap(({ id, key }) => {
+    if (id === undefined) return [];
+    const tableId = followers.get(id);
+    if (tableId === undefined) return [];
+    const previous = masterOf.get(id)!.partOf;
+    const next = groupOf.get(key);
+    if (next === undefined) return previous === null ? [] : [tableId];
+    if (next.id !== previous) return [tableId];
+    const wasPlaced = masterOf.get(previous)?.placement != null;
+    return wasPlaced === (next.placement !== null) ? [] : [tableId];
+  });
+}
+
 export interface BookingMove {
   guestName: string;
   time: string;
   tableName: string;
+  date?: string;
 }
 
 /** A save that changes shared tables moves the revision of every layout of the zone, so another
@@ -458,25 +479,28 @@ export async function saveLayout(
 ): Promise<{ revision: number; ids: Record<string, string>; bookingMoves?: BookingMove[] }> {
   const checked = await checkSave(tx, removals, at, input, now);
   const bookings: FloorBooking[] = [];
-  for (const module of removals) {
-    if (module.futureFloorBookings !== undefined)
-      bookings.push(...(await module.futureFloorBookings(tx, at.zoneId, now)));
+  const changed = changedGroupTables(checked);
+  if (changed.length > 0) {
+    for (const module of removals) {
+      if (module.futureFloorBookings !== undefined)
+        bookings.push(...(await module.futureFloorBookings(tx, changed, now)));
+    }
   }
   const before = await bookingFloorLayouts(tx, bookings);
   const saved = await writeSave(tx, at, checked, now);
-  const after = await bookingFloorLayouts(tx, bookings);
-  const bookingMoves = bookings.flatMap(({ guestName, time, tableName }, index) => {
+  const after = await bookingFloorLayouts(tx, bookings, before);
+  const bookingMoves = bookings.flatMap(({ guestName, date, time, today }, index) => {
     const layout = after[index];
-    const from = before[index]?.groupLabel ?? tableName;
-    const to = layout?.groupLabel ?? tableName;
-    if (
-      layout === undefined ||
-      from === to ||
-      layout.at < now ||
-      (layout.startsAt !== null && layout.at < layout.startsAt)
-    )
+    if (layout === undefined || layout.at < now || before[index]?.groupId === layout.groupId)
       return [];
-    return [{ guestName, time: time.slice(0, 5), tableName: to }];
+    return [
+      {
+        guestName,
+        time: time.slice(0, 5),
+        tableName: layout.groupLabel ?? layout.tableLabel,
+        ...(today ? {} : { date }),
+      },
+    ];
   });
   if (saved.shared) {
     const sets = await VENUE_SERVICE.readFloorPlanSets(tx, {

@@ -2,7 +2,7 @@ import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hash
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { diningTables, floorZones, withTransaction } from "@waitron/db";
 import { bookings } from "@waitron/bookings";
 import { seedPerson } from "@waitron/db/testing/seed.js";
@@ -182,6 +182,11 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
   });
 
   it("reports a joined booking and its split, and a stale save leaves the join in place", async () => {
+    vi.setSystemTime(new Date("2026-08-20T18:30:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const cookie = await login(MANAGER_EMAIL);
     const at = await setAndZone();
     const suffix = randomUUID().slice(0, 6);
     const four = `4-${suffix}`;
@@ -198,8 +203,7 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
         partKeys: [],
       },
     ];
-    const put = (body: object) =>
-      layout(at, { method: "PUT", body: JSON.stringify(body) }, managerCookie);
+    const put = (body: object) => layout(at, { method: "PUT", body: JSON.stringify(body) }, cookie);
     const first = await put({ revision: 0, tables });
     expect(first.status).toBe(200);
     const ids = (await first.json()).ids as Record<string, string>;
@@ -232,13 +236,39 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
       await tx.insert(bookings).values(
         (
           [
-            { contactName: "Lee", bookingTime: "19:00:00", status: "booked" },
-            { contactName: "Garcia", bookingTime: "20:00:00", status: "booked" },
-            { contactName: "Smith", bookingTime: "21:00:00", status: "cancelled" },
+            {
+              contactName: "Lee",
+              bookingDate: "2026-08-21",
+              bookingTime: "19:00:00",
+              status: "booked",
+            },
+            {
+              contactName: "Park",
+              bookingDate: "2026-08-20",
+              bookingTime: "20:00:00",
+              status: "booked",
+            },
+            {
+              contactName: "Garcia",
+              bookingDate: "2026-08-20",
+              bookingTime: "21:00:00",
+              status: "booked",
+            },
+            {
+              contactName: "Garcia",
+              bookingDate: "2026-08-21",
+              bookingTime: "21:00:00",
+              status: "booked",
+            },
+            {
+              contactName: "Smith",
+              bookingDate: "2026-08-21",
+              bookingTime: "21:00:00",
+              status: "cancelled",
+            },
           ] as const
         ).map((row) => ({
           ...row,
-          bookingDate: "2099-07-01",
           partySize: 2,
           createdBy,
           tableId: table!.id,
@@ -251,6 +281,7 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
       {
         key: "group",
         label: group,
+        shortName: "Join5",
         seats: 4,
         fixed: false,
         placement: PLACE,
@@ -260,15 +291,28 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
     const joinedSave = await put({ revision: 1, tables: joined });
     expect(joinedSave.status).toBe(200);
     const answer = await joinedSave.json();
-    expect(answer.bookingMoves).toEqual([{ guestName: "Garcia", time: "20:00", tableName: group }]);
+    expect(answer.bookingMoves).toEqual([
+      { guestName: "Garcia", time: "21:00", tableName: group },
+      { guestName: "Garcia", time: "21:00", date: "2026-08-21", tableName: group },
+    ]);
     const stale = await put({ revision: 1, tables: originals });
     expect(stale.status).toBe(409);
-    const split = await put({ revision: 2, tables: originals });
+    const renamedGroup = [
+      { ...joined[2]!, id: answer.ids.group, label: `Joined-${suffix}` },
+      ...joined.slice(0, 2),
+    ];
+    const rename = await put({ revision: 2, tables: renamedGroup });
+    expect(rename.status).toBe(200);
+    expect((await rename.json()).bookingMoves).toBeUndefined();
+    const renamedFour = `Window-${suffix}`;
+    originals[0]!.label = renamedFour;
+    const split = await put({ revision: 3, tables: originals });
     expect(split.status).toBe(200);
     expect((await split.json()).bookingMoves).toEqual([
-      { guestName: "Garcia", time: "20:00", tableName: four },
+      { guestName: "Garcia", time: "21:00", tableName: renamedFour },
+      { guestName: "Garcia", time: "21:00", date: "2026-08-21", tableName: renamedFour },
     ]);
-    const repeat = await put({ revision: 3, tables: originals });
+    const repeat = await put({ revision: 4, tables: originals });
     expect(repeat.status).toBe(200);
     expect((await repeat.json()).bookingMoves).toBeUndefined();
   });

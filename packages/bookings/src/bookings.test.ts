@@ -258,22 +258,6 @@ describe("the table name each listed booking carries", () => {
     return Object.fromEntries(listed.map((b) => [b.contactName, b.tableName]));
   }
 
-  it("lists the scheduled group label while keeping the assigned physical table", async () => {
-    const { createdBy } = await setupVenue();
-    const four = await insertDiningTable("4");
-    const five = await insertDiningTable("5");
-    await bookAt(createdBy, "Garcia", four);
-    await bookAt(createdBy, "Martin", five);
-    const listed = await scoped((tx) =>
-      listBookings(tx, { date: "2026-08-20" }, async (_, slots) =>
-        slots.map(({ tableId }) => (tableId === four ? { groupLabel: "4 + 5" } : undefined)),
-      ),
-    );
-    expect(
-      Object.fromEntries(listed.map((row) => [row.contactName, [row.tableId, row.tableName]])),
-    ).toEqual({ Garcia: [four, "4 + 5"], Martin: [five, "5"] });
-  });
-
   it("names an assigned table by its current label, after a rename", async () => {
     const { createdBy } = await setupVenue();
     const tableId = await insertDiningTable("Window");

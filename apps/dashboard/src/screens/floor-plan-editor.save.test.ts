@@ -526,16 +526,28 @@ it("shows the saved booking moves even when rereading fails", async () => {
     saveFloorPlan: vi.fn().mockResolvedValue({
       revision: 4,
       ids: savedIds,
-      bookingMoves: [{ guestName: "Garcia", time: "21:00", tableName: "4 + 5" }],
+      bookingMoves: [
+        { guestName: "Garcia", time: "21:00", tableName: "4 + 5" },
+        { guestName: "Garcia", time: "21:00", date: "2026-12-06", tableName: "4 + 5" },
+        ...["Diaz", "Chen", "Martin", "Lee"].map((guestName) => ({
+          guestName,
+          time: "21:30",
+          tableName: "4 + 5",
+        })),
+      ],
     }),
   });
   const el = await open(api);
   await move(el, "m1", 5);
   await press(el, "save");
   await flush(el);
-  expect(
-    el.shadowRoot!.querySelector('[role="status"][data-booking-moves]')?.textContent,
-  ).toContain("Garcia’s booking at 21:00 moves to 4 + 5");
+  const confirmation = el.shadowRoot!.querySelector(
+    '[role="status"][data-booking-moves]',
+  )!.textContent;
+  expect(confirmation).toContain("Garcia’s booking at 21:00 moves to 4 + 5");
+  expect(confirmation).toContain("Garcia’s booking on Sun 6 Dec at 21:00 moves to 4 + 5");
+  expect(confirmation).toContain("…and 2 more");
+  expect(confirmation).not.toContain("Martin");
 });
 
 it("a save in progress keeps a second press from sending", async () => {

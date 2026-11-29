@@ -464,6 +464,14 @@ describe("bookings seat route → real seatTable", () => {
     expect(created.status).toBe(201);
     const bookingId = ((await created.json()) as { id: string }).id;
 
+    const listed = await app.request("/management-api/bookings?date=2026-08-20", {
+      headers: { cookie: v.managerCookie },
+    });
+    expect(listed.status).toBe(200);
+    expect(await listed.json()).toEqual([
+      expect.objectContaining({ id: bookingId, tableId: table.c3, tableName: "Long table" }),
+    ]);
+
     const res = await post(app, `/management-api/bookings/${bookingId}/seat`, v.managerCookie, {
       tableId: table.c3,
     });

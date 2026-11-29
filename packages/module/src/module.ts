@@ -151,7 +151,11 @@ export interface FloorDeletion {
 
 /** A module's part in removing a live table. */
 export interface TableRemoval {
-  futureFloorBookings?(tx: Transaction, zoneId: string, now: Date): Promise<FloorBooking[]>;
+  futureFloorBookings?(
+    tx: Transaction,
+    tableIds: readonly string[],
+    now: Date,
+  ): Promise<FloorBooking[]>;
   deleteRefusals?(
     tx: Transaction,
     tableIds: readonly string[],
