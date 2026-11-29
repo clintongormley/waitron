@@ -2,6 +2,7 @@ import { saveSmtpForTest } from "./testing/saved-smtp.js";
 import {
   HELD_BACKUP_FRAME,
   HELD_BACKUP_KEY,
+  HELD_MASTER_KEY,
   HELD_MASTER_KEY_TEXT,
 } from "./testing/recovery-key.js";
 import { BACKUP_NODE_ID } from "./testing/backup-node.js";
@@ -14,7 +15,7 @@ import { Hono } from "hono";
 import { hashPassword, hashPin, startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { loadKeyRing, deleteCredential } from "@waitron/credentials";
+import { loadKeyRing, deleteCredential, sealingPublicKey } from "@waitron/credentials";
 import { invoiceSeries, nodes, openVenueDatabase, taxpayer, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -108,7 +109,7 @@ beforeAll(async () => {
         modules: ALL_MODULES,
         resolvers: {},
         environment: "production",
-        readRecoveryKey: async () => RECOVERY_KEY,
+        readSealingKey: async () => sealingPublicKey(HELD_MASTER_KEY),
         now: () => NOW,
         log: () => {},
         status,

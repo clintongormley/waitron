@@ -5,10 +5,11 @@ import { replaceBackupSettings } from "../backup-env-writer.js";
 import { backupKeyFrameInput } from "../backup-key-record.js";
 import { backupKeyEnv, heldBackupKey } from "./backup-key.js";
 
-const HELD_MASTER_KEY = makeMasterKey();
-/** The master key {@link HELD_BACKUP_KEY} comes from, as a person types it. */
+/** The master key {@link HELD_BACKUP_KEY} comes from. */
+export const HELD_MASTER_KEY = makeMasterKey();
+/** {@link HELD_MASTER_KEY} as a person types it. */
 export const HELD_MASTER_KEY_TEXT = encodeMasterKeyCode(HELD_MASTER_KEY);
-/** Backup key 1 of a master key no venue holds; long enough for `checkedRecoveryKey`. */
+/** Backup key 1 of {@link HELD_MASTER_KEY}; long enough for `checkedRecoveryKey`. */
 export const HELD_BACKUP_KEY = heldBackupKey(HELD_MASTER_KEY);
 export const USABLE_RECOVERY_KEY = HELD_BACKUP_KEY.key;
 /** {@link HELD_BACKUP_KEY} as a backup run takes it. */

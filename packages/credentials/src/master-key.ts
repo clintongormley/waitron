@@ -1,25 +1,13 @@
-import {
-  createHash,
-  createPrivateKey,
-  createPublicKey,
-  hkdfSync,
-  randomBytes,
-  timingSafeEqual,
-} from "node:crypto";
+import { createHash, createPublicKey, randomBytes, timingSafeEqual } from "node:crypto";
 import { AppError, isCalendarDate, keySymbols } from "@waitron/shared";
 import "./errors.js";
+import { derive, MASTER_KEY_BYTES, sealingPrivateKey } from "./master-key-derive.js";
 
-const MASTER_KEY_BYTES = 16;
-const SALT = Buffer.from("waitron.master-key.v1", "ascii");
 export const LARGEST_BACKUP_KEY_NUMBER = 0xffff_ffff;
-const X25519_PKCS8_PREFIX = Buffer.from("302e020100300506032b656e04220420", "hex");
 
-function derive(masterKey: Uint8Array, info: string): Buffer {
-  if (masterKey.length !== MASTER_KEY_BYTES) {
-    throw new AppError("master_key.code_invalid", {});
-  }
-  return Buffer.from(hkdfSync("sha256", masterKey, SALT, Buffer.from(info, "ascii"), 32));
-}
+declare const sealingPublicKeyBrand: unique symbol;
+/** The sealing pair's public half as SPKI DER: the only key a sealed packet is sealed with. */
+export type SealingPublicKey = Buffer & { readonly [sealingPublicKeyBrand]: true };
 
 export function makeMasterKey(): Buffer {
   return randomBytes(MASTER_KEY_BYTES);
@@ -52,13 +40,11 @@ export function backupKey(masterKey: Uint8Array, n: number): Buffer {
 }
 
 /** The sealing pair's public half as SPKI DER. The private half is never returned. */
-export function sealingPublicKey(masterKey: Uint8Array): Buffer {
-  const privateKey = createPrivateKey({
-    key: Buffer.concat([X25519_PKCS8_PREFIX, derive(masterKey, "seal.x25519")]),
+export function sealingPublicKey(masterKey: Uint8Array): SealingPublicKey {
+  return createPublicKey(sealingPrivateKey(masterKey)).export({
     format: "der",
-    type: "pkcs8",
-  });
-  return createPublicKey(privateKey).export({ format: "der", type: "spki" });
+    type: "spki",
+  }) as SealingPublicKey;
 }
 
 export function masterKeyId(publicKey: Uint8Array): Buffer {

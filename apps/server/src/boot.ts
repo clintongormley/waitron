@@ -515,6 +515,7 @@ import { mountBackupApi } from "./backup-api.js";
 import { WaitingMasterKeyHolder } from "./waiting-master-key.js";
 import {
   createSealedStateRefresher,
+  readSealingKeyFrom,
   sealedStateJob,
   type SealedStateStatus,
 } from "./sealed-state.js";
@@ -3663,7 +3664,7 @@ async function bootServer(
     modules: availableModules,
     resolvers: {},
     environment: config.environment,
-    readRecoveryKey,
+    readSealingKey: () => readSealingKeyFrom(db, config.stateDir, base),
     now,
     log,
     status: sealedStateStatus,

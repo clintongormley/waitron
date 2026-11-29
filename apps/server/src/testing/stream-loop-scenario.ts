@@ -612,7 +612,7 @@ export async function runStreamLoopScenario(fixture: StreamLoopFixture): Promise
         .select({ sealed: nodeSealedState.sealed })
         .from(nodeSealedState)
         .where(eq(nodeSealedState.nodeId, a.nodeId));
-      const leafInRow = unsealNodeState(row!.sealed, recoveryKey).find(
+      const leafInRow = unsealNodeState(row!.sealed, decodeMasterKeyCode(nodeSecret!)).find(
         (entry) => entry.name === "secrets/tls/server.pem",
       );
       expect(new X509Certificate(Buffer.from(leafInRow!.bytes)).serialNumber).toBe(

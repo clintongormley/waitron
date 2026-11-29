@@ -82,3 +82,10 @@ export {
   masterKeyNameOf,
   sealingPublicKey,
 } from "./master-key.js";
+export type { SealingPublicKey } from "./master-key.js";
+export {
+  openPacket,
+  packetMasterKeyId,
+  sealingPublicKeyFrom,
+  sealPacket,
+} from "./sealed-packet.js";

@@ -1,6 +1,6 @@
 import {
   TEST_BUCKET,
-  TEST_BUCKET_KEY,
+  TEST_SEALING_KEY,
   TEST_MASTER_KEY,
   bucketRecovery,
 } from "../test/bucket-restore-command.js";
@@ -300,7 +300,7 @@ it("reviews the downloaded bucket key before explicitly staging its selected byt
   await writeSealedStateRow(
     suite.db,
     NODE,
-    await sealNodeState(entries, TEST_BUCKET_KEY),
+    sealNodeState(entries, TEST_SEALING_KEY),
     new Date("2026-10-01T08:00:00.000Z"),
   );
   const database = join(scratch, "bucket-copy.db");

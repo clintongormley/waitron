@@ -8,13 +8,12 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { VenueRequest } from "@waitron/provisioning";
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { loadRecoveryKey } from "./backup-config.js";
+import { makeMasterKey, sealingPublicKey } from "@waitron/credentials";
 import {
   buildBackupVerificationTarget,
   verifyBackupArtifact,
 } from "./backup-verification-entry.js";
 import type { BackupVerificationRequest } from "./backup-verification-protocol.js";
-import { loadBoxEnv } from "./box-env.js";
 import { ensureBoxSecrets } from "./box-secrets.js";
 import { seedInstalledDemo } from "./demo-seed.js";
 import { provisionVenue, venueModuleConfig } from "./provision.js";
@@ -85,7 +84,7 @@ it("verifies a captured Demo backup with practice sales and no fiscal signing ce
       ...capture,
       nodeId,
       resolvers: {},
-      readRecoveryKey: async () => loadRecoveryKey(await loadBoxEnv({}, stateDir)),
+      readSealingKey: async () => sealingPublicKey(makeMasterKey()),
       now,
       log: () => {},
       status: { failedSince: null, errorCode: null },

@@ -14,6 +14,7 @@ import {
   type KeyRing,
 } from "@waitron/credentials";
 import { NODE_MIGRATIONS } from "@waitron/node-db";
+import { AppError } from "@waitron/shared";
 import {
   CORE_MIGRATIONS,
   createVenueSettings,
@@ -756,16 +757,165 @@ describe("the live copy's wiring", () => {
         );
       });
 
+      // The real reseal answers no_key for an unnumbered key: such a key names no master key.
       it("tells the owner to change an unnumbered key before writing to their bucket", async () => {
         const litestream = new FakeLitestream();
+        const store = new SwitchableStore(() => AT);
+        let resealed = false;
         const rt = runtime({
           spawn: litestream.spawn,
-          store: new SwitchableStore(() => AT),
+          store,
           readRecoveryKey: async () => ({ key: "unnumbered-backup-key-for-test" }),
+          refreshSealedState: async () => {
+            resealed = true;
+            return "no_key";
+          },
         });
         try {
           await rt.start();
           expect(rt.status()).toMatchObject({ state: "off", reason: "numbered_key_required" });
+          expect(litestream.children).toHaveLength(0);
+          expect(store.events).toEqual([]);
+          expect(resealed).toBe(false);
+        } finally {
+          await rt.stop();
+        }
+      });
+
+      it("keeps the answer of a start that crossed a key change while it read the old key", async () => {
+        let releaseKey!: () => void;
+        const oldKey = new Promise<void>((resolve) => {
+          releaseKey = resolve;
+        });
+        let keyRead!: () => void;
+        const reading = new Promise<void>((resolve) => {
+          keyRead = resolve;
+        });
+        let reads = 0;
+        let sealed: "sealed" | "failed" = "sealed";
+        const rt = runtime({
+          spawn: new FakeLitestream().spawn,
+          store: new SwitchableStore(() => AT),
+          refreshSealedState: async () => sealed,
+          readRecoveryKey: async () => {
+            if (++reads > 1) return RECOVERY_KEY;
+            keyRead();
+            await oldKey;
+            return { key: "unnumbered-backup-key-for-test" };
+          },
+        });
+        const started = rt.start();
+        try {
+          await reading;
+          await rt.reload(async () => {
+            sealed = "failed";
+          });
+          expect(rt.status()).toMatchObject({ state: "off", reason: "reseal_required" });
+          releaseKey();
+          await started;
+          expect(rt.status()).toMatchObject({ state: "off", reason: "reseal_required" });
+        } finally {
+          releaseKey();
+          await started;
+          await rt.stop();
+        }
+      });
+
+      it("keeps the answer of a start that crossed a key change while it resealed", async () => {
+        let releaseReseal!: () => void;
+        const oldReseal = new Promise<void>((resolve) => {
+          releaseReseal = resolve;
+        });
+        let resealing!: () => void;
+        const reseal = new Promise<void>((resolve) => {
+          resealing = resolve;
+        });
+        let key: { key: string; numbered?: typeof RECOVERY_KEY.numbered } = RECOVERY_KEY;
+        let reseals = 0;
+        const rt = runtime({
+          spawn: new FakeLitestream().spawn,
+          store: new SwitchableStore(() => AT),
+          readRecoveryKey: async () => key,
+          refreshSealedState: async () => {
+            if (++reseals > 1) return "no_key";
+            resealing();
+            await oldReseal;
+            return "failed";
+          },
+        });
+        const started = rt.start();
+        try {
+          await reseal;
+          await rt.reload(async () => {
+            key = { key: "unnumbered-backup-key-for-test" };
+          });
+          expect(rt.status()).toMatchObject({ state: "off", reason: "numbered_key_required" });
+          releaseReseal();
+          await started;
+          expect(rt.status()).toMatchObject({ state: "off", reason: "numbered_key_required" });
+        } finally {
+          releaseReseal();
+          await started;
+          await rt.stop();
+        }
+      });
+
+      it("asks for a reseal, not a new key, when the reseal finds no key at all", async () => {
+        const litestream = new FakeLitestream();
+        const rt = runtime({
+          spawn: litestream.spawn,
+          store: new SwitchableStore(() => AT),
+          readRecoveryKey: async () => undefined,
+          refreshSealedState: async () => "no_key",
+        });
+        try {
+          await rt.start();
+          expect(rt.status()).toMatchObject({ state: "off", reason: "reseal_required" });
+          expect(litestream.children).toHaveLength(0);
+        } finally {
+          await rt.stop();
+        }
+      });
+
+      it("still reseals, and asks for a reseal, when the backup key cannot be read", async () => {
+        const litestream = new FakeLitestream();
+        const store = new SwitchableStore(() => AT);
+        let resealed = false;
+        const rt = runtime({
+          spawn: litestream.spawn,
+          store,
+          readRecoveryKey: async () => {
+            throw new AppError("backup.recovery_key_too_short", { min: 12 });
+          },
+          refreshSealedState: async () => {
+            resealed = true;
+            return "failed";
+          },
+        });
+        try {
+          await rt.start();
+          expect(rt.status()).toMatchObject({ state: "off", reason: "reseal_required" });
+          expect(resealed).toBe(true);
+          expect(litestream.children).toHaveLength(0);
+          expect(store.events).toEqual([]);
+        } finally {
+          await rt.stop();
+        }
+      });
+
+      it("does not start a copy whose backup key cannot be read after a reseal that sealed", async () => {
+        const litestream = new FakeLitestream();
+        const rt = runtime({
+          spawn: litestream.spawn,
+          store: new SwitchableStore(() => AT),
+          readRecoveryKey: async () => {
+            throw new AppError("backup.recovery_key_too_short", { min: 12 });
+          },
+          refreshSealedState: async () => "sealed",
+        });
+        try {
+          await rt.start();
+          expect(rt.status()).toMatchObject({ state: "off", reason: "start_failed" });
           expect(litestream.children).toHaveLength(0);
         } finally {
           await rt.stop();
@@ -1726,6 +1876,22 @@ describe("the live copy's wiring", () => {
         });
       } finally {
         await notSealed.stop();
+      }
+      // Only a bucket copy asks for a numbered key; a spare's stops for the reseal instead.
+      const unnumbered = runtime({
+        readRecoveryKey: async () => ({ key: "unnumbered-backup-key-for-test" }),
+        refreshSealedState: async () => "no_key",
+      });
+      try {
+        await unnumbered.start();
+        expect(unnumbered.status()).toEqual({
+          state: "off",
+          reason: "reseal_required",
+          stateSince: expect.any(String),
+          toSpare: true,
+        });
+      } finally {
+        await unnumbered.stop();
       }
       // An address the pipe cannot parse: its start throws, after the target was read.
       await pair("not a store address");

@@ -26,7 +26,9 @@ import {
   type VenueDatabase,
 } from "@waitron/db";
 import { setNodeMode, writeMirrorLink } from "@waitron/node-db";
-import { loadKeyRing } from "@waitron/credentials";
+import { loadKeyRing, makeMasterKey } from "@waitron/credentials";
+import { backupKeyEnv, heldBackupKey } from "./testing/backup-key.js";
+import { mintMasterKey } from "./testing/master-key.js";
 import { SwitchableStore } from "@waitron/stream/testing/switchable-store.js";
 import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { StartedServer } from "./boot.js";
@@ -147,7 +149,8 @@ describe("startServer, against a migrated venue directory", () => {
   it("locks this node's state files into the venue database at a trading start", async () => {
     const port = await freePort();
     const stateDir = await mkdtemp(join(tmpdir(), "waitron-boot-sealed-"));
-    const key = "boot-recovery-key-0123";
+    const key = makeMasterKey();
+    await mintMasterKey(sharedDb, { bytes: key });
     await ensureBoxSecrets({
       stateDir,
       hostnames: ["waitron.local", "localhost"],
@@ -165,7 +168,7 @@ describe("startServer, against a migrated venue directory", () => {
         WAITRON_ENV: "preproduction",
       },
       // The raw process env, which boot merges over the state files when it reads the key.
-      { WAITRON_BACKUP_RECOVERY_KEY: key },
+      backupKeyEnv(heldBackupKey(key)),
     );
     const { via, close } = httpsVia(await readFile(join(stateDir, "tls", "ca.crt")));
     try {
@@ -205,6 +208,8 @@ describe("startServer, against a migrated venue directory", () => {
     );
     const port = await freePort();
     const stateDir = await mkdtemp(join(tmpdir(), "waitron-boot-sealed-failed-"));
+    const masterKey = makeMasterKey();
+    await mintMasterKey(db, { bytes: masterKey });
     await ensureBoxSecrets({
       stateDir,
       hostnames: ["waitron.local", "localhost"],
@@ -220,7 +225,7 @@ describe("startServer, against a migrated venue directory", () => {
         WAITRON_MIGRATIONS_DIR: migrationsRoot,
         WAITRON_ENV: "preproduction",
       },
-      { WAITRON_BACKUP_RECOVERY_KEY: "boot-recovery-key-0123" },
+      backupKeyEnv(heldBackupKey(masterKey)),
     );
     const { via, close } = httpsVia(await readFile(join(stateDir, "tls", "ca.crt")));
     try {

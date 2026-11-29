@@ -1,5 +1,12 @@
 import { seedModuleSettings } from "../test/module-settings.js";
-import { HELD_BACKUP_KEY, holdRecoveryKey, openUnderHeldKey } from "./testing/recovery-key.js";
+import {
+  HELD_BACKUP_KEY,
+  HELD_MASTER_KEY,
+  holdRecoveryKey,
+  openUnderHeldKey,
+  USABLE_RECOVERY_KEY,
+} from "./testing/recovery-key.js";
+import { mintMasterKey } from "./testing/master-key.js";
 import { backupKeyEnv } from "./testing/backup-key.js";
 import { keyFingerprint } from "./backup-supervisor.js";
 import { parseEnvFile } from "./env-file.js";
@@ -569,6 +576,8 @@ describe("stream encryption checks at the real trading boot", () => {
           "https://localhost",
         );
         await withTransaction(suite.db, ensureStreamId);
+        // The master key backup.env names, which the start's refresh seals the row to.
+        await mintMasterKey(suite.db, { bytes: HELD_MASTER_KEY });
         await withTransaction(suite.db, (tx) =>
           writeStreamSettings(
             tx,
@@ -605,6 +614,63 @@ describe("stream encryption checks at the real trading boot", () => {
           });
         },
       },
+    );
+  }, 120000);
+
+  it("tells the owner to change an unnumbered key before copying to the bucket", async () => {
+    const litestream = new FakeLitestream();
+    let cookie = "";
+    await bootAndTrade(
+      async () => {
+        const ring = loadKeyRing({
+          WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 5).toString("base64"),
+          WAITRON_CREDENTIALS_KEY_VERSION: "1",
+        });
+        await establishNodeIdentity(
+          { ownerDb: suite.db, node: suite.node, ring },
+          venue.cfg.nodeId,
+        );
+        await seedTermZeroMembership(
+          { db: suite.db, node: suite.node, ring },
+          venue.cfg.nodeId,
+          "https://localhost",
+        );
+        await withTransaction(suite.db, ensureStreamId);
+        await mintMasterKey(suite.db, { bytes: HELD_MASTER_KEY });
+        await withTransaction(suite.db, (tx) =>
+          writeStreamSettings(
+            tx,
+            ring,
+            {
+              region: "eu-west-1",
+              bucket: "copies",
+              prefix: "",
+              accessKeyId: "A",
+              secretAccessKey: "S",
+            },
+            null,
+          ),
+        );
+        cookie = await managerCookie();
+        return { WAITRON_BACKUP_RECOVERY_KEY: USABLE_RECOVERY_KEY };
+      },
+      async (_lines, { base, via }) => {
+        await vi.waitFor(
+          async () => {
+            const response = await fetch(`${base}/api/backup/stream`, {
+              ...via,
+              headers: { cookie },
+            });
+            expect((await response.json()).status).toMatchObject({
+              state: "off",
+              reason: "numbered_key_required",
+            });
+          },
+          { timeout: 10000 },
+        );
+        expect(litestream.children).toHaveLength(0);
+      },
+      { stream: { spawn: litestream.spawn, store: new SwitchableStore(() => new Date()) } },
     );
   }, 120000);
 

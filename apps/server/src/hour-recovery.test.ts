@@ -1,6 +1,6 @@
 import {
   TEST_BUCKET,
-  TEST_BUCKET_KEY,
+  TEST_SEALING_KEY,
   TEST_MASTER_KEY,
   bucketRecovery,
 } from "../test/bucket-restore-command.js";
@@ -137,7 +137,7 @@ it("derives the bucket selection from the sealed point rather than the replaceme
   await writeSealedStateRow(
     suite.db,
     NODE,
-    await sealNodeState(f.entries, TEST_BUCKET_KEY),
+    sealNodeState(f.entries, TEST_SEALING_KEY),
     new Date(createdAt),
   );
   await suite.db.archiveTo(f.database);
@@ -376,7 +376,7 @@ it("reads public hour evidence from the exact sealed bucket point", async () => 
   await writeSealedStateRow(
     suite.db,
     NODE,
-    await sealNodeState(f.entries, TEST_BUCKET_KEY),
+    sealNodeState(f.entries, TEST_SEALING_KEY),
     new Date(createdAt),
   );
   await suite.db.archiveTo(f.database);

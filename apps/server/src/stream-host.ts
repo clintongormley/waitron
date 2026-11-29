@@ -464,21 +464,25 @@ export class StreamHost {
         this.#notStartedFor("no_membership");
         return;
       }
-      if ((await this.#deps.refreshSealedState()) !== "sealed") {
-        this.#notStartedFor("reseal_required");
-        return;
-      }
-      const recoveryKey = await this.#deps.readRecoveryKey();
       const superseded = () =>
         this.#stopped || this.#supervisor !== undefined || this.#reloadCount !== reloadCount;
+      // The reseal reads the same file and answers for a key that cannot be read, so it runs first.
+      const keyRead = await this.#deps.readRecoveryKey().then(
+        (key) => ({ key }),
+        (error: unknown) => ({ key: undefined, error }),
+      );
+      const recoveryKey = keyRead.key;
       if (superseded()) return;
-      if (recoveryKey === undefined) {
-        this.#notStartedFor("reseal_required");
+      const numbered = recoveryKey?.numbered;
+      if (recoveryKey !== undefined && "bucket" in target && numbered === undefined) {
+        this.#notStartedFor("numbered_key_required");
         return;
       }
-      const numbered = recoveryKey.numbered;
-      if ("bucket" in target && numbered === undefined) {
-        this.#notStartedFor("numbered_key_required");
+      const sealed = await this.#deps.refreshSealedState();
+      if (superseded()) return;
+      if (sealed === "sealed" && "error" in keyRead) throw keyRead.error;
+      if (sealed !== "sealed" || recoveryKey === undefined) {
+        this.#notStartedFor("reseal_required");
         return;
       }
       const readSigningKey = () => readNodeIdentityKey(this.#deps.node, ring, this.#deps.nodeId);

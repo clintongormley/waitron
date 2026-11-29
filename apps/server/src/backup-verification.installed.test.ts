@@ -6,10 +6,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { ALL_MODULES } from "@waitron/composition";
 import { BACKUP_ROOM_NOTE_FILE } from "@waitron/provisioning";
 import { openBackupQuery, type BackupQuery } from "@waitron/store";
-import { loadRecoveryKey } from "./backup-config.js";
+import { makeMasterKey, sealingPublicKey } from "@waitron/credentials";
 import { verifyBackupArtifact } from "./backup-verification-entry.js";
 import { buildBackupVerificationTarget } from "./backup-verification-target.js";
-import { loadBoxEnv } from "./box-env.js";
 import { createSealedStateRefresher } from "./sealed-state.js";
 import * as placement from "./backup-data-placement.js";
 import {
@@ -53,7 +52,7 @@ async function captureWithSealedState(f: BackupVerificationFixture, grantKey: st
     ...capture,
     nodeId: f.request.sourceNodeId,
     resolvers: {},
-    readRecoveryKey: async () => loadRecoveryKey(await loadBoxEnv({}, f.stateDir)),
+    readSealingKey: async () => sealingPublicKey(makeMasterKey()),
     now: f.deps.now,
     log: () => {},
     status: { failedSince: null, errorCode: null },

@@ -1,7 +1,7 @@
 import { AppError } from "@waitron/shared";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
-import { createHash, generateKeyPairSync } from "node:crypto";
+import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
 import { appendFile, cp, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import * as fs from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -726,23 +726,13 @@ insert into bookings
       modules: [],
     });
   });
-  it("authenticates selected-node sealed state before data placement", async () => {
+  it("passes a copy whose sealed row holds bytes nothing here can open", async () => {
     const f = await fixture();
-    const sealed = await encryptArtifactAsync(
-      packArchive(
-        recoveryEntries.map((e) =>
-          e.name === "secrets/tls/server.pem"
-            ? { ...e, bytes: Buffer.from("malformed-private-sealed-key") }
-            : e,
-        ),
-      ),
-      key,
-    );
     const db = new DatabaseSync(f.databasePath);
     try {
       db.prepare("insert into node_sealed_state (node_id,sealed,updated_at) values (?,?,?)").run(
         sourceNodeId,
-        sealed,
+        randomBytes(256),
         capturedAt,
       );
     } finally {
@@ -750,11 +740,7 @@ insert into bookings
     }
     f.entries[1] = { name: "db.dump", bytes: await readFile(f.databasePath) };
     await seal(f);
-    expect(await verify(f)).toMatchObject({
-      status: "invalid",
-      reason: "secret_invalid",
-      modules: [],
-    });
+    expect(await verify(f)).toMatchObject({ status: "passed", reason: "none" });
   });
 
   it("calls a copy holding no venue document a bad backup", async () => {
