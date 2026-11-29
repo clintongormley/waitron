@@ -198,8 +198,9 @@ describe("till-table-order-screen: the last-added bar", () => {
     expect(basket.shadowRoot!.querySelector(".stepper")).toBeNull();
     const picker = basket.shadowRoot!.querySelector("till-modifier-picker")!;
     await picker.updateComplete;
+    expect(picker.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Juice");
     const amount = picker.shadowRoot!.querySelector("wt-price-input")!;
-    expect(amount?.label).toBe("Juice");
+    expect(amount.label).toBe(t("line.amount"));
     await amount.updateComplete;
     expect(amount.shadowRoot!.querySelector('[part="unit"]')?.textContent).toBe("ml");
     const field = amount.shadowRoot!.querySelector("input")!;
