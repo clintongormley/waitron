@@ -10,7 +10,7 @@ import {
 } from "node:crypto";
 import { AppError } from "@waitron/shared";
 import "./errors.js";
-import { masterKeyId, sealingPublicKey, type SealingPublicKey } from "./master-key.js";
+import { masterKeyId, type SealingPublicKey } from "./master-key.js";
 import { sealingPrivateKey } from "./master-key-derive.js";
 
 const MAGIC = Buffer.from("WSP1", "ascii");
@@ -77,7 +77,8 @@ export function packetMasterKeyId(packet: Uint8Array): Buffer {
 
 export function openPacket(masterKey: Uint8Array, packet: Uint8Array): Buffer {
   const packetKeyId = packetMasterKeyId(packet);
-  const venueSpki = sealingPublicKey(masterKey);
+  const privateKey = sealingPrivateKey(masterKey);
+  const venueSpki = createPublicKey(privateKey).export({ format: "der", type: "spki" });
   const ownKeyId = masterKeyId(venueSpki);
   if (!packetKeyId.equals(ownKeyId)) {
     throw new AppError("sealed_packet.other_master_key", {
@@ -89,10 +90,7 @@ export function openPacket(masterKey: Uint8Array, packet: Uint8Array): Buffer {
   const oneUseSpki = bytes.subarray(ONE_USE_AT, IV_AT);
   try {
     const oneUseKey: KeyObject = createPublicKey({ key: oneUseSpki, format: "der", type: "spki" });
-    const shared = diffieHellman({
-      privateKey: sealingPrivateKey(masterKey),
-      publicKey: oneUseKey,
-    });
+    const shared = diffieHellman({ privateKey, publicKey: oneUseKey });
     const decipher = createDecipheriv(
       "aes-256-gcm",
       packetKey(shared, oneUseSpki, venueSpki),
