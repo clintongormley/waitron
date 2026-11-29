@@ -423,9 +423,11 @@ describe("dashboard-themes-card actions", () => {
     expect(tag?.textContent?.replace(/\s+/g, " ").trim()).toBe("1 hard to read");
     await choose(el, "t-small", "use");
     const dialog = await switchDialog(el);
-    expect([...dialog.querySelectorAll("li")].map((li) => li.textContent)).toEqual([
-      fill("appearance.text_too_small", { name: "Small text", size: "10" }),
-    ]);
+    expect(
+      [...dialog.querySelectorAll('ul[aria-labelledby="switch-warnings"] li')].map(
+        (li) => li.textContent,
+      ),
+    ).toEqual([fill("appearance.text_too_small", { name: "Small text", size: "10" })]);
     const closed = dialogClosed(dialog);
     await userEvent.click(switchButton(dialog, "back"));
     await closed;
@@ -436,7 +438,7 @@ describe("dashboard-themes-card actions", () => {
     await choose(el, "t-xmas", "use");
     let dialog = await switchDialog(el);
     expect(dialog.heading).toBe("Use Christmas on every screen?");
-    expect(dialog.querySelectorAll("li")).toHaveLength(0);
+    expect(dialog.querySelector('ul[aria-labelledby="switch-warnings"]')).toBeNull();
     let closed = dialogClosed(dialog);
     await userEvent.click(switchButton(dialog, "back"));
     await closed;
@@ -455,9 +457,11 @@ describe("dashboard-themes-card actions", () => {
     await choose(el, "t-summer", "use");
     dialog = await switchDialog(el);
     expect(dialog.heading).toBe("Use Summer terrace on every screen?");
-    expect([...dialog.querySelectorAll("li")].map((li) => li.textContent)).toEqual([
-      "Brand colour: buttons are hard to see on dark screens.",
-    ]);
+    expect(
+      [...dialog.querySelectorAll('ul[aria-labelledby="switch-warnings"] li')].map(
+        (li) => li.textContent,
+      ),
+    ).toEqual(["Brand colour: buttons are hard to see on dark screens."]);
     closed = dialogClosed(dialog);
     await userEvent.click(switchButton(dialog, "back"));
     await closed;

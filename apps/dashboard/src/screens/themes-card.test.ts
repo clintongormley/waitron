@@ -93,7 +93,7 @@ describe("dashboard-themes-card", () => {
       ["theme-row-t-xmas", "Christmas"],
       ["theme-row-t-summer", "Summer terrace"],
     ]);
-    expect(text(row(el, "waitron")!.querySelector("[data-test=tag-built-in]"))).toBe("built in");
+    expect(text(row(el, "waitron")!.querySelector("[data-test=tag-built-in]"))).toBe("Built in");
     expect(row(el, "t-lucia")!.querySelector("[data-test=tag-built-in]")).toBeNull();
     expect(text(row(el, "t-lucia")!.querySelector("[data-test=tag-in-use]"))).toBe("In use");
     expect(table(el).shadowRoot!.querySelectorAll("[data-test=tag-in-use]")).toHaveLength(1);
@@ -120,17 +120,19 @@ describe("dashboard-themes-card", () => {
       probe.remove();
     });
 
-    it(`the built in tag is a pill that stands out from the card (${scheme})`, async () => {
+    it(`the built in tag has a visible outline without a fill (${scheme})`, async () => {
       const el = await mount(four, true, scheme);
       const tag = row(el, "waitron")!.querySelector<HTMLElement>("[data-test=tag-built-in]")!;
-      const card = getComputedStyle(el.shadowRoot!.querySelector("section")!).backgroundColor;
-      const pill = getComputedStyle(tag).backgroundColor;
-      expect(pill).not.toBe("rgba(0, 0, 0, 0)");
-      expect(pill).not.toBe(card);
+      const pill = getComputedStyle(tag);
       const probe = document.createElement("span");
-      probe.style.background = "var(--wt-color-surface-lifted)";
+      probe.style.borderColor = "var(--wt-color-border)";
+      probe.style.color = "var(--wt-color-text-muted)";
       tag.after(probe);
-      expect(pill).toBe(getComputedStyle(probe).backgroundColor);
+      expect(pill.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+      expect(pill.borderTopStyle).toBe("solid");
+      expect(pill.borderTopWidth).toBe("1px");
+      expect(pill.borderTopColor).toBe(getComputedStyle(probe).borderTopColor);
+      expect(pill.color).toBe(getComputedStyle(probe).color);
       probe.remove();
     });
   }
@@ -198,10 +200,16 @@ describe("dashboard-themes-card", () => {
   });
 
   it("an editor gets Add theme and an actions column pinned to the end", async () => {
+    await page.viewport(1280, 800);
     const el = await mount(four);
     const button = el.shadowRoot!.querySelector("[data-test=new-theme]")!;
     expect(text(button)).toBe("Add theme");
     expect(button.getAttribute("variant")).toBe("secondary");
+    const chooser = () => inTable(el, ".columns-trigger");
+    await expect.poll(chooser).not.toBeNull();
+    const toolbar = chooser()!.closest(".table-toolbar")!;
+    const tools = toolbar.querySelector<HTMLSlotElement>('slot[name="toolbar-end"]');
+    expect(tools?.assignedElements() ?? []).toContain(button);
     const columns = table(el).columns;
     expect(columns.map((column) => column.key)).toEqual(["name", "colours", "status", "actions"]);
     expect(columns.map((column) => column.label)).toEqual(["Name", "Colours", "Status", "Actions"]);

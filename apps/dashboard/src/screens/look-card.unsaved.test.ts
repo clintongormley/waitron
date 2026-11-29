@@ -357,9 +357,7 @@ describe("leaving with Advanced", () => {
     await choose(app, "discard");
     expect(await request).toBe("proceeded");
     await expect.poll(() => editing(card)).toBe(false);
-    expect(q(card, "[data-test=saved-hand]")!.textContent!.replace(/\s+/g, " ").trim()).toBe(
-      t("appearance.none"),
-    );
+    expect(q(card, "[data-test=saved-hand]")).toBeNull();
     expect(saveTheme).not.toHaveBeenCalled();
     expect(unload()).toBe(false);
   });
@@ -465,9 +463,7 @@ describe("leaving with Advanced", () => {
     await choose(app, "discard");
     expect(await request).toBe("proceeded");
     await expect.poll(() => editing(card)).toBe(false);
-    expect(q(card, "[data-test=saved-hand]")!.textContent!.replace(/\s+/g, " ").trim()).toBe(
-      t("appearance.none"),
-    );
+    expect(q(card, "[data-test=saved-hand]")).toBeNull();
     expect(saveTheme).not.toHaveBeenCalled();
     expect(unload()).toBe(false);
   });

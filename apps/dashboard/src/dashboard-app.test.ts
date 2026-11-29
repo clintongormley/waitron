@@ -4215,6 +4215,60 @@ describe("dashboard-app", () => {
     expect(face!.canEdit).toBe(canEdit);
   });
 
+  it.each([false, true])(
+    "follows Menus access on Appearance after a permission refresh (starts with access: %s)",
+    async (canManageMenus) => {
+      history.replaceState(null, "", "/appearance");
+      const viewer = (allowed: boolean) =>
+        venueViewer(allowed ? ["venue.view", "menu.manage"] : ["venue.view"]);
+      const getMe = vi.fn().mockResolvedValue(viewer(canManageMenus));
+      const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+        api: stubApi({
+          getMe,
+          listStaff: vi.fn().mockResolvedValue([]),
+          listThemes: themesStub(),
+        }),
+      });
+      await flush(el);
+      const face = el.shadowRoot!.querySelector("dashboard-appearance-screen")!;
+      const look = face.shadowRoot!.querySelector("dashboard-look-card")!;
+      await expect
+        .poll(() => look.shadowRoot!.querySelector('[data-test="saved-theme"]'))
+        .not.toBeNull();
+      const hasLink = () => !!look.shadowRoot!.querySelector('a[href="/menus"]');
+      expect(hasLink()).toBe(canManageMenus);
+      getMe.mockResolvedValue(viewer(!canManageMenus));
+      document.dispatchEvent(new Event("visibilitychange"));
+      await expect.poll(() => navItem(el, "menus") !== null).toBe(!canManageMenus);
+      expect(hasLink()).toBe(!canManageMenus);
+    },
+  );
+
+  it("opens the pinned Themes row menu inside the card at desktop width", async () => {
+    history.replaceState(null, "", "/appearance");
+    const { el, unmount } = await mountInRealPage(
+      stubApi({
+        getMe: vi.fn().mockResolvedValue(venueViewer(["venue.view", "venue.configure"])),
+        listStaff: vi.fn().mockResolvedValue([]),
+        listThemes: themesStub(),
+      }),
+      1440,
+      900,
+    );
+    onTestFinished(unmount);
+    const face = el.shadowRoot!.querySelector("dashboard-appearance-screen")!;
+    const themes = face.shadowRoot!.querySelector("dashboard-themes-card")!;
+    const card = themes.shadowRoot!.querySelector("section")!;
+    const table = card.querySelector("wt-data-table")!;
+    const menu = table.shadowRoot!.querySelector("wt-row-actions")!;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    const popover = menu.shadowRoot!.querySelector("[popover]")!;
+    expect(popover.matches(":popover-open")).toBe(true);
+    const bounds = card.getBoundingClientRect();
+    expect(popover.getBoundingClientRect().left).toBeGreaterThanOrEqual(bounds.left);
+    expect(popover.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
+  });
+
   async function appearanceEditor(width: number, height = 900) {
     history.replaceState(null, "", "/appearance");
     const { el, unmount } = await mountInRealPage(

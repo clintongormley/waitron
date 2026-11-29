@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -22,7 +22,7 @@ export class HardToReadDialog extends LitElement {
     `,
   ];
   @property({ type: Boolean }) open = false;
-  @property({ attribute: false }) lines: string[] = [];
+  @property({ attribute: false }) lines: (string | TemplateResult)[] = [];
   @property({ type: Boolean }) canFix = false;
   @property({ attribute: false }) opener: HTMLElement | null = null;
   // `wt-dialog` reports a close made from script one task later, and drops that report when the

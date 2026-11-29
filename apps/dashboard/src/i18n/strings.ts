@@ -4623,13 +4623,19 @@ export const en = {
   "appearance.text_by_hand": "Text set by hand",
   "appearance.bad_text_size": "Pick one of the steps from 100% to 130%.",
   "appearance.preview_product": "Sparkling elderflower lemonade",
-  "appearance.note":
-    "Applies to the dashboard and every till. Each screen shows this theme's light or dark version, as its own Theme setting says: Light, Dark or Follow device.",
-  "appearance.editing_in_use": "Theme in use: {name}. Saving changes every screen.",
+  "appearance.shows_on": "Shows on",
+  "appearance.shows_dashboard": "The dashboard",
+  "appearance.shows_tills": "Tills and handhelds",
+  "appearance.shows_stations": "Station screens",
+  "appearance.shows_print": "Receipts and invoices: the logo",
+  "appearance.screen_choice": "Each screen chooses Light, Dark or Device itself.",
+  "appearance.customer_menus": "Customer menus have their own style.",
+  "appearance.customer_menu_steps": "Open a menu on {menus}, go to Customer menu and choose Style.",
+  "appearance.editing_in_use":
+    "Theme in use: {name}. Saving changes every screen and updates the logo on the next receipt unless the department uses its own.",
   "appearance.editing_not_in_use": "Not in use. Saving changes no screen until you use it.",
   "appearance.preview": "Preview",
-  "appearance.preview_hint":
-    "Each screen shows one version, as its own Theme setting says: Light, Dark or Follow device.",
+  "appearance.preview_hint": "Every screen shows one of these, by its own Light or dark setting.",
   "appearance.preview_light": "Light screens",
   "appearance.preview_dark": "Dark screens",
   "appearance.use_waitron": "Use Waitron's look",
@@ -4657,6 +4663,7 @@ export const en = {
   "appearance.and": "and",
   "appearance.save_anyway": "Save anyway",
   "appearance.fix_and_save": "Fix and save",
+  "appearance.dialog_fix_value": "{action} uses {value} there.",
   "appearance.saved_brand_light": "Buttons in the brand colour are hard to see on light screens.",
   "appearance.saved_brand_dark": "Buttons in the brand colour are hard to see on dark screens.",
   "appearance.hard_to_read": "{name} ({mode}) is hard to read.",
@@ -4756,7 +4763,7 @@ export const en = {
   "appearance.themes": "Themes",
   "appearance.themes_table": "Theme list",
   "appearance.add_theme": "Add theme",
-  "appearance.built_in": "built in",
+  "appearance.built_in": "Built in",
   "appearance.in_use": "In use",
   "appearance.hard_to_read_count": "{count} hard to read",
   "appearance.hard_to_read_count_one": "1 hard to read",
@@ -4777,8 +4784,14 @@ export const en = {
   "appearance.name_reserved": '"Waitron" is the built-in theme\'s name. Pick another.',
   "appearance.copy_name": "{name} (copy)",
   "appearance.switch_heading": "Use {name} on every screen?",
-  "appearance.switch_body":
-    "Every dashboard changes now, and every signed-in till within 15 seconds.",
+  "appearance.switch_effects": "It changes:",
+  "appearance.switch_dashboard": "the dashboard, now",
+  "appearance.switch_devices":
+    "tills and handhelds that are signed in, plus station screens, usually within 15 seconds",
+  "appearance.switch_logo":
+    "the logo on the next receipt or invoice, reprints included, if the department has no logo of its own",
+  "appearance.switch_service":
+    "Staff see the change mid-service. You can put Waitron back in use at any time.",
   "appearance.switch_hard_to_read": "Hard to read:",
   "appearance.use_it": "Use it",
   "appearance.delete_heading": "Delete theme?",
@@ -9806,14 +9819,22 @@ export const es: Record<StringKey, string> = {
   "appearance.text_by_hand": "Texto fijado a mano",
   "appearance.bad_text_size": "Elige uno de los pasos del 100 % al 130 %.",
   "appearance.preview_product": "Tinto de verano con limón",
-  "appearance.note":
-    "Se aplica al panel y a todas las cajas. Cada pantalla muestra la versión clara u oscura de este tema, según su propio ajuste de Tema: Claro, Oscuro o Según el dispositivo.",
-  "appearance.editing_in_use": "Tema en uso: {name}. Al guardar cambian todas las pantallas.",
+  "appearance.shows_on": "Se ve en",
+  "appearance.shows_dashboard": "El panel",
+  "appearance.shows_tills": "Cajas y terminales de camarero",
+  "appearance.shows_stations": "Pantallas de estación",
+  "appearance.shows_print": "Tickets y facturas: el logotipo",
+  "appearance.screen_choice": "Cada pantalla elige Claro, Oscuro o Dispositivo.",
+  "appearance.customer_menus": "Las cartas para clientes tienen su propio estilo.",
+  "appearance.customer_menu_steps":
+    "Abre una carta en {menus}, entra en Carta para clientes y elige Estilo.",
+  "appearance.editing_in_use":
+    "Tema en uso: {name}. Al guardar cambian todas las pantallas y se actualiza el logotipo del siguiente ticket, salvo si el departamento usa el suyo.",
   "appearance.editing_not_in_use":
     "No está en uso. Al guardar no cambia ninguna pantalla hasta que lo uses.",
   "appearance.preview": "Vista previa",
   "appearance.preview_hint":
-    "Cada pantalla muestra una versión, según su propio ajuste de Tema: Claro, Oscuro o Según el dispositivo.",
+    "Cada pantalla muestra una de estas dos versiones según su ajuste de tema claro u oscuro.",
   "appearance.preview_light": "Pantallas claras",
   "appearance.preview_dark": "Pantallas oscuras",
   "appearance.use_waitron": "Usar el aspecto de Waitron",
@@ -9841,6 +9862,7 @@ export const es: Record<StringKey, string> = {
   "appearance.and": "y",
   "appearance.save_anyway": "Guardar de todos modos",
   "appearance.fix_and_save": "Corregir y guardar",
+  "appearance.dialog_fix_value": "{action} usa {value} ahí.",
   "appearance.saved_brand_light": "Los botones del color de marca se ven mal en pantallas claras.",
   "appearance.saved_brand_dark": "Los botones del color de marca se ven mal en pantallas oscuras.",
   "appearance.hard_to_read": "{name} ({mode}): se lee mal.",
@@ -9941,7 +9963,7 @@ export const es: Record<StringKey, string> = {
   "appearance.themes": "Temas",
   "appearance.themes_table": "Lista de temas",
   "appearance.add_theme": "Añadir tema",
-  "appearance.built_in": "integrado",
+  "appearance.built_in": "Integrado",
   "appearance.in_use": "En uso",
   "appearance.hard_to_read_count": "{count} se leen mal",
   "appearance.hard_to_read_count_one": "1 se lee mal",
@@ -9962,8 +9984,14 @@ export const es: Record<StringKey, string> = {
   "appearance.name_reserved": "«Waitron» es el nombre del tema integrado. Elige otro.",
   "appearance.copy_name": "{name} (copia)",
   "appearance.switch_heading": "¿Usar {name} en todas las pantallas?",
-  "appearance.switch_body":
-    "Todos los paneles cambian ahora, y todas las cajas con sesión iniciada en 15 segundos.",
+  "appearance.switch_effects": "Cambia:",
+  "appearance.switch_dashboard": "el panel, al momento",
+  "appearance.switch_devices":
+    "las cajas y los terminales de camarero con sesión iniciada, y las pantallas de estación, normalmente en 15 segundos",
+  "appearance.switch_logo":
+    "el logotipo en el siguiente ticket o factura, incluidas las reimpresiones, si el departamento no tiene logotipo propio",
+  "appearance.switch_service":
+    "El personal ve el cambio durante el servicio. Puedes volver a poner en uso el tema de Waitron en cualquier momento.",
   "appearance.switch_hard_to_read": "Se leen mal:",
   "appearance.use_it": "Usarlo",
   "appearance.delete_heading": "¿Eliminar el tema?",

@@ -22,6 +22,15 @@ export class ThemeSwitchDialog extends LitElement {
         display: grid;
         gap: var(--wt-space-2);
       }
+      .service-note {
+        margin-block-start: var(--wt-space-3);
+        color: var(--wt-color-text-muted);
+      }
+      h3 {
+        margin: 0 0 var(--wt-space-2);
+        font-size: var(--wt-font-size-md);
+        font-weight: var(--wt-font-weight-bold);
+      }
     `,
   ];
   @property({ type: Boolean }) open = false;
@@ -84,12 +93,18 @@ export class ThemeSwitchDialog extends LitElement {
         this.#closed();
       }}
     >
-      <p>${t("appearance.switch_body")}</p>
+      <p>${t("appearance.switch_effects")}</p>
+      <ul>
+        <li>${t("appearance.switch_dashboard")}</li>
+        <li>${t("appearance.switch_devices")}</li>
+        <li>${t("appearance.switch_logo")}</li>
+      </ul>
+      <p class="service-note">${t("appearance.switch_service")}</p>
       ${
         this.lines.length === 0
           ? nothing
-          : html`<p>${t("appearance.switch_hard_to_read")}</p>
-              <ul>
+          : html`<h3 id="switch-warnings">${t("appearance.switch_hard_to_read")}</h3>
+              <ul aria-labelledby="switch-warnings">
                 ${this.lines.map((line) => html`<li>${line}</li>`)}
               </ul>`
       }

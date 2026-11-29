@@ -30,6 +30,6 @@ it.each(cases)("switch dialog, $shape, $locale / $mode", async ({ shape, mode, l
   );
   const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
   await expect.poll(() => dialog.open).toBe(true);
-  expect(dialog.querySelectorAll("li")).toHaveLength(shape === "lines" ? 1 : 0);
+  expect(dialog.querySelectorAll("ul")).toHaveLength(shape === "lines" ? 2 : 1);
   await expectNoA11yViolations(host);
 });

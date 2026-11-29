@@ -77,7 +77,7 @@ it.each(cases)("themes card, $state, $locale / $mode", async ({ state, mode, loc
     await switcher.updateComplete;
     const dialog = switcher.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
     await expect.poll(() => dialog.open).toBe(true);
-    expect(dialog.querySelectorAll("li")).toHaveLength(1);
+    expect(dialog.querySelector("ul:last-of-type")?.querySelectorAll("li")).toHaveLength(1);
   } else {
     await choose(el, "t-lucia", "delete");
     const dialog = el.shadowRoot!.querySelector<WtDeleteDialog>("wt-delete-dialog")!;

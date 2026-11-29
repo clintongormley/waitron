@@ -40,10 +40,12 @@ import {
   type ColourWarning,
   type ThemeColour,
   type ThemeLogo,
+  type ThemeWarning,
 } from "@waitron/ui-core/theme";
 import { WAITRON_DEFAULTS, deriveTheme } from "@waitron/ui-core/theme/waitron";
 import type { DashboardApi } from "../api/client.js";
 import type { ThemeList, ThemeView } from "../api/email-theme-api.js";
+import { guideHref } from "../help-guide.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 import { colorField, colorFieldStyles } from "../widgets/color-field.js";
@@ -97,6 +99,7 @@ import {
   handNames,
   keptNote,
   saveDialogLine,
+  saveFixValue,
   savedWarningLine,
   textScaleLabel,
   textScaleRow,
@@ -189,14 +192,12 @@ interface TextRefusal {
   readonly message: string;
 }
 
-function textRow(choices: ThemeChoices): string {
-  const names = textNames(choices);
-  return names.length === 0 ? t("appearance.none") : names.join(", ");
-}
-
-function handRow(choices: ThemeChoices): string {
-  const names = handNames(choices);
-  return names.length === 0 ? t("appearance.none") : names.join(", ");
+function savePromptLine(warning: ThemeWarning, choices: ThemeChoices, fixed?: ThemeChoices) {
+  const line = saveDialogLine(warning, choices);
+  const value = fixed === undefined ? undefined : saveFixValue(warning, choices, fixed);
+  if (value === undefined) return line;
+  const [before, after] = fill("appearance.dialog_fix_value", { value }).split("{action}");
+  return html`${line} ${before}<strong>${t("appearance.fix_and_save")}</strong>${after}`;
 }
 
 @customElement("dashboard-look-card")
@@ -236,10 +237,47 @@ export class LookCard extends LitElement {
         display: grid;
         min-width: 0;
       }
-      .note {
-        margin: var(--wt-space-4) 0 0;
+      .shows-on {
+        border-block-start: 1px solid var(--wt-color-border);
+        margin-block-start: var(--wt-space-4);
+        padding-block-start: var(--wt-space-4);
+      }
+      .shows-on h3 {
+        margin: 0;
+        font-size: var(--wt-font-size-md);
+      }
+      .shows-on ul {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--wt-space-2);
+        list-style: none;
+        margin: var(--wt-space-2) 0;
+        padding: 0;
+      }
+      .shows-on li {
+        background: var(--wt-color-bg);
+        border: 1px solid var(--wt-color-border);
+        border-radius: var(--wt-radius-full);
+        padding: var(--wt-space-1) var(--wt-space-3);
+      }
+      .shows-on p {
+        margin: var(--wt-space-2) 0;
         color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
+      }
+      .shows-on a {
+        color: var(--wt-color-primary-text);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      .guide-link {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--wt-space-1);
+      }
+      .guide-link wt-icon {
+        flex: none;
+        width: var(--wt-help-badge-target);
+        height: var(--wt-help-badge-target);
+        color: inherit;
       }
       /* The note moves under the logo whole rather than breaking around it. */
       .logo-value {
@@ -335,6 +373,7 @@ export class LookCard extends LitElement {
   @property({ attribute: false }) list: ThemeList | undefined;
   @property({ attribute: false }) canEdit = false;
   @property({ attribute: false }) legalName = "";
+  @property({ attribute: false }) canOpen: (screen: string) => boolean = () => false;
   @state() private draft?: LookDraft;
   @state() private submitted = false;
   @state() private refusedCode = "";
@@ -965,10 +1004,12 @@ export class LookCard extends LitElement {
   }
   #dialog(draft: LookDraft): TemplateResult {
     const warnings = this.asking ? this.#derived!.warnings : [];
+    const canFix = this.asking && canFixAll(WAITRON_DEFAULTS, draft.choices);
+    const fixed = canFix ? fixAll(WAITRON_DEFAULTS, draft.choices) : undefined;
     return html`<dashboard-hard-to-read-dialog
       .open=${this.asking}
-      .lines=${warnings.map((warning) => saveDialogLine(warning, draft.choices))}
-      .canFix=${this.asking && canFixAll(WAITRON_DEFAULTS, draft.choices)}
+      .lines=${warnings.map((warning) => savePromptLine(warning, draft.choices, fixed))}
+      .canFix=${canFix}
       .opener=${this.#targetButton()}
       @hard-to-read-back=${() => {
         this.asking = false;
@@ -1192,6 +1233,29 @@ export class LookCard extends LitElement {
     if (list === undefined) return nothing;
     return html`${this.#card(list)}<dashboard-theme-name-dialog></dashboard-theme-name-dialog>`;
   }
+  #showsOn(): TemplateResult {
+    const [before, after] = t("appearance.customer_menu_steps").split("{menus}");
+    return html`<section class="shows-on" aria-labelledby="look-shows-on" data-test="look-shows-on">
+      <h3 id="look-shows-on">${t("appearance.shows_on")}</h3>
+      <ul role="list">
+        <li>${t("appearance.shows_dashboard")}</li>
+        <li>${t("appearance.shows_tills")}</li>
+        <li>${t("appearance.shows_stations")}</li>
+        <li>${t("appearance.shows_print")}</li>
+      </ul>
+      <p>${t("appearance.screen_choice")}</p>
+      <p data-test="look-customer-menus">
+        ${t("appearance.customer_menus")}${
+          this.canOpen("menus")
+            ? html` ${before}<a href="/menus">${t("nav.menus")}</a>${after}`
+            : nothing
+        }
+      </p>
+      <a class="guide-link" href=${guideHref("appearance.look")}
+        ><wt-icon name="help" aria-hidden="true"></wt-icon>${t("help.guide_link")}</a
+      >
+    </section>`;
+  }
   #card(list: ThemeList): TemplateResult {
     const draft = this.draft;
     if (draft) {
@@ -1207,6 +1271,8 @@ export class LookCard extends LitElement {
       list.inUse === null ? undefined : list.themes.find((theme) => theme.id === list.inUse);
     const choices = view?.choices ?? WAITRON_CHOICES;
     const warnings = view?.warnings ?? [];
+    const colours = handNames(choices);
+    const text = textNames(choices);
     return settingsCard({
       id: "look-card",
       heading: t("appearance.look"),
@@ -1221,7 +1287,8 @@ export class LookCard extends LitElement {
             >${t("action.edit")}</wt-button
           >`
         : nothing,
-      body: html`${settingsRows([
+      body: html`
+        ${settingsRows([
           {
             label: t("appearance.theme_in_use"),
             value: view?.name ?? BUILT_IN_THEME_NAME,
@@ -1252,16 +1319,24 @@ export class LookCard extends LitElement {
             value: textScaleRow(choices.textScale),
             dataTest: "saved-text-size",
           },
-          {
-            label: t("appearance.colours_by_hand"),
-            value: handRow(choices),
-            dataTest: "saved-hand",
-          },
-          {
-            label: t("appearance.text_by_hand"),
-            value: textRow(choices),
-            dataTest: "saved-text",
-          },
+          ...(colours.length
+            ? [
+                {
+                  label: t("appearance.colours_by_hand"),
+                  value: colours.join(", "),
+                  dataTest: "saved-hand",
+                },
+              ]
+            : []),
+          ...(text.length
+            ? [
+                {
+                  label: t("appearance.text_by_hand"),
+                  value: text.join(", "),
+                  dataTest: "saved-text",
+                },
+              ]
+            : []),
         ])}
         ${warnings.map(
           (warning) =>
@@ -1269,7 +1344,8 @@ export class LookCard extends LitElement {
               <wt-icon name="warning"></wt-icon><span>${savedWarningLine(warning, choices)}</span>
             </p>`,
         )}
-        <p class="note" data-test="look-note">${t("appearance.note")}</p>`,
+        ${this.#showsOn()}
+      `,
     });
   }
 }

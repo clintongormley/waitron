@@ -26,15 +26,16 @@ elecciones que lo forman:
 - **Tamaño del texto**: lo grande que el tema hace el texto de todas las pantallas: «100 %
   (estándar)», o un paso mayor, como «115 %».
 - **Colores fijados a mano**: los colores del tema que recibieron un valor propio en lugar de
-  calcularse a partir del color de marca, o **Ninguno**. La sección **Avanzado** del editor los
+  calcularse a partir del color de marca. La sección **Avanzado** del editor los
   fija, como explica «Fija colores y texto a mano», más abajo.
 - **Texto fijado a mano**: los ajustes de texto que recibieron un valor propio, por ejemplo
-  **Texto pequeño**, o **Ninguno**. Los explica «Fija el texto a mano», más abajo.
+  **Texto pequeño**. Los explica «Fija el texto a mano», más abajo.
 
-La nota al pie de la tarjeta explica que un mismo aspecto se aplica al panel y a todas las cajas.
-Cada tema tiene una versión clara y una oscura, y cada pantalla muestra una de ellas, según su
-propio ajuste de **Tema**: Claro, Oscuro o Según el dispositivo. La tarjeta **Temas**, debajo,
-muestra los temas del local.
+Las filas de ajustes fijados a mano aparecen cuando das un valor propio a algún ajuste de ese
+tipo. **Se ve en** enumera el panel, las cajas, los terminales de camarero y las pantallas de
+estación, y dónde se imprime el logotipo. Cada pantalla elige **Claro**, **Oscuro** o
+**Dispositivo**. Para cambiar el estilo de una carta para clientes, ábrela en **Cartas**, entra
+en **Carta para clientes** y elige **Estilo**.
 
 Cualquier persona con el rol **Supervisor** o superior puede abrir esta página y leer las dos tarjetas.
 Solo un **Encargado** o un **Administrador** puede cambiar el aspecto.
@@ -49,10 +50,10 @@ Mientras está en uso el tema de Waitron, Editar se abre con las elecciones de W
 propio de Waitron no cambia nunca, así que al guardar, Guardar te pide un nombre y guarda tus
 elecciones como un tema nuevo. Así es como un local crea su primer tema.
 
-Una línea en la parte superior del editor dice qué hace guardar. Si editas el tema en uso, dice
-«Tema en uso:» con el nombre del tema, y «Al guardar cambian todas las pantallas.» Si editas
-cualquier otro tema, dice «No está en uso. Al guardar no cambia ninguna pantalla hasta que lo
-uses.», y el título de la tarjeta nombra el tema, o dice **Añadir tema**.
+La parte superior del editor te indica si el tema está en uso. Guarda ese tema para cambiar las
+pantallas y el logotipo del próximo ticket cuando el departamento use el logotipo del tema.
+Para aplicar otro tema después de guardarlo, elige **Usar en todas las pantallas** en su fila
+de **Temas**.
 
 El editor se abre con el **Logotipo** del tema en primer lugar, como explica «Añade tu logotipo»,
 más abajo, y después las cuatro elecciones del tema:
@@ -207,6 +208,7 @@ En papel se imprime el logotipo principal, nunca la versión para pantallas oscu
 Guardar un logotipo nuevo, quitarlo o poner otro tema en uso cambia lo que imprime el siguiente
 ticket o la siguiente factura, incluida la reimpresión de una venta anterior. Un tema que no está en
 uso no imprime nada.
+Si un ticket ya estaba en cola, vuelve a imprimirlo para obtener una copia con el nuevo logotipo.
 
 La vista previa de la pestaña **Recibos** de un departamento muestra el logotipo del tema mientras
 no hay ningún logotipo de ticket elegido en la pestaña, salvo cuando no se pueden leer los ajustes
@@ -349,6 +351,7 @@ quedarte con él.
 Un tamaño de texto dibujado por debajo de 12 px cuenta igual como algo que se lee mal, y **Corregir
 todos** y **Corregir y guardar** también aplican su corrección: consulta [Fija el texto a
 mano](appearance.md#text-by-hand).
+Comprueba el tono o el tamaño que indica **Difícil de leer** antes de pulsar **Corregir y guardar**.
 
 ## Guarda un tema {#save}
 
@@ -366,12 +369,12 @@ sin guardar nada, y antes te lo pregunta si cambiaste algo en el diálogo. Las r
 «Pon nombre a un tema», más abajo.
 
 Si algo sigue leyéndose mal, Guardar abre primero el diálogo **Difícil de leer**, con una línea por
-cada color o tamaño de texto afectado. Ofrece tres opciones:
+cada color o tamaño de texto afectado.
 
 - **Volver** te devuelve al editor sin guardar nada.
 - **Guardar de todos modos** guarda el tema tal como lo elegiste.
-- **Corregir y guardar** aplica todas las correcciones y después guarda. El diálogo solo la ofrece
-  cuando corregirlo todo no dejaría ningún aviso.
+- **Corregir y guardar** aplica las correcciones y después guarda. Aparece cuando las correcciones
+  resuelven todos los avisos.
 
 Cuando Guardar pide un nombre, **Guardar de todos modos** y **Corregir y guardar** abren el diálogo
 del nombre en lugar de guardar al momento. Mientras su interruptor está activado, el diálogo del
@@ -380,7 +383,8 @@ a todas las pantallas.
 
 Cuando el tema que guardaste es el que está en uso, el panel que estás usando cambia al nuevo
 aspecto al momento. Los demás paneles abiertos a la vez lo siguen por su cuenta, y una caja con la
-sesión iniciada o una pantalla de estación lo sigue en 15 segundos.
+sesión iniciada o una pantalla de estación lo sigue normalmente en 15 segundos. Lo mismo se
+aplica a un terminal de camarero con la sesión iniciada.
 Guardar un tema que no está en uso no cambia ninguna pantalla hasta que lo pones en uso.
 
 Si guardaste de todos modos, la fila de ese tema en la tarjeta Temas muestra una etiqueta como «2 se
@@ -404,10 +408,11 @@ es estrecha, como en un teléfono o junto al menú lateral en una pantalla peque
 colores, y en un teléfono las etiquetas de estado van tras el nombre del tema en lugar de en una
 columna propia. Las etiquetas de estado dicen qué tema está **En uso** y cuántos de los colores y tamaños
 de texto de un tema se leen mal, por ejemplo «2 se leen mal». El tema de Waitron lleva la etiqueta
-**integrado**.
+**Integrado**.
 
-Un **Encargado** o un **Administrador** ve **Añadir tema** en la tarjeta, que abre el editor con las
-elecciones de Waitron para un tema que aún no está guardado, y un menú en cada fila:
+Un **Encargado** o un **Administrador** puede pulsar **Añadir tema** encima de la tabla para
+partir de las elecciones de Waitron. Abre el menú de acciones de una fila para trabajar con un
+tema de la lista.
 
 - **Editar** abre ese tema en el editor de la tarjeta Aspecto. Un tema que no está en uso se abre
   con la línea «No está en uso. Al guardar no cambia ninguna pantalla hasta que lo uses.»
@@ -438,14 +443,11 @@ aspecto de ninguna pantalla.
 
 ## Pon un tema en uso {#switch}
 
-**Usar en todas las pantallas** pregunta antes, con una pregunta como «¿Usar Terraza en todas las
-pantallas?». Si el tema tiene colores o tamaños de texto que se leen mal, la pregunta los muestra bajo «Se leen mal:».
-**Usarlo** pone el tema en uso, y **Volver** no cambia nada.
-
-Cuando un tema pasa a estar en uso, el panel que estás usando cambia a él al momento y los demás
-paneles abiertos a la vez lo siguen por su cuenta. Las cajas con la sesión iniciada lo siguen igual
-que cuando guardas el tema en uso, como explica «Guarda un tema», más arriba. Waitron nunca rechaza
-un tema porque se lea mal: la lista está ahí para que elijas sabiéndolo.
+Elige **Usar en todas las pantallas** y revisa qué cambia antes de pulsar **Usarlo**. Tu panel
+cambia al momento, las demás pantallas lo siguen y los tickets y facturas que usan el logotipo
+del tema pasan a usar el nuevo. Revisa la lista **Se leen mal** si aparece. Pulsa **Volver** para
+mantener el tema actual. Para recuperar el aspecto de Waitron durante el servicio, elige
+**Usar en todas las pantallas** en la fila de Waitron.
 
 ## Elimina un tema {#delete}
 

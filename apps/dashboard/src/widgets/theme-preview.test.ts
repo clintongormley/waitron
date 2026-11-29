@@ -56,6 +56,14 @@ const logoOf = (el: Preview, mode: "light" | "dark") =>
   strip(el, mode).querySelector<HTMLElementTagNameMap["wt-venue-logo"]>("wt-venue-logo")!;
 const boxOf = (logo: HTMLElement) => logo.shadowRoot!.querySelector<HTMLElement>(".box")!;
 
+it("explains why the preview has light and dark versions", async () => {
+  setLocale("en-GB");
+  const { el } = await mountWithLogo(null);
+  expect(el.shadowRoot!.querySelector(".hint")?.textContent).toBe(
+    "Every screen shows one of these, by its own Light or dark setting.",
+  );
+});
+
 it("with no logo, the legal name sits on the lockup word's baseline", async () => {
   const { el } = await mountWithLogo(null);
   for (const mode of ["light", "dark"] as const) {

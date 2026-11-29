@@ -154,7 +154,9 @@ describe("the editor's three ways in", () => {
     await openWaitronEditor(el);
     expect(isEditing(el)).toBe(true);
     expect(heading(el)).toBe("Look");
-    expect(line(el)).toBe("Theme in use: Waitron. Saving changes every screen.");
+    expect(line(el)).toBe(
+      "Theme in use: Waitron. Saving changes every screen and updates the logo on the next receipt unless the department uses its own.",
+    );
     expect(button(el, "save").variant).toBe("secondary");
     expect(button(el, "save").disabled).toBe(true);
     expect(button(el, "use-waitron").disabled).toBe(true);
@@ -214,6 +216,11 @@ describe("the editor's three ways in", () => {
     await userEvent.click(button(el, "save"));
     await expect.poll(() => hardDialog(el).open).toBe(true);
     expect(nameDialogOf(el).open).toBe(false);
+    expect(hardDialog(el).querySelector("li strong")?.textContent).toBe("Fix and save");
+    const offeredShade = text(hardDialog(el).querySelector("li")).match(
+      /uses (#[a-f0-9]{6}) there/,
+    )?.[1];
+    expect(offeredShade).toMatch(/^#[a-f0-9]{6}$/);
     await userEvent.click(hardButton(el, "save-anyway"));
     let dialog = await nameDialog(el);
     expect(toggle(dialog).checked).toBe(true);
@@ -243,7 +250,7 @@ describe("the editor's three ways in", () => {
     await closed;
     await el.updateComplete;
     expect(isEditing(el)).toBe(true);
-    expect(q(el, "[data-test=brand-fixed-light]")).not.toBeNull();
+    expect(text(q(el, "[data-test=brand-fixed-light]"))).toContain(offeredShade);
     await userEvent.click(button(el, "save"));
     dialog = await nameDialog(el);
     await typeName(el, dialog, "Lemon fixed");
@@ -410,7 +417,9 @@ describe("opening the editor from the Themes card", () => {
     answer("keep");
     await settle(el);
     expect(heading(el)).toBe("Look");
-    expect(line(el)).toBe("Theme in use: Bar Lucy. Saving changes every screen.");
+    expect(line(el)).toBe(
+      "Theme in use: Bar Lucy. Saving changes every screen and updates the logo on the next receipt unless the department uses its own.",
+    );
     expect(corners(el).value).toBe("square");
     expect(editing).toEqual([{ id: "t-lucia" }]);
 

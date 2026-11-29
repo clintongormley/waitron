@@ -3749,10 +3749,7 @@ export class DashboardApp extends LitElement {
     `;
   }
 
-  /**
-   * `screen` is never `login` here, so `overview` is the default rather than an unreachable
-   * exhaustive `default`.
-   */
+  /** The shell handles sign-in before selecting a dashboard screen. */
   #renderScreen(): TemplateResult {
     const mod = this.#activeScreens.get(this.screen);
     if (mod)
@@ -3858,6 +3855,7 @@ export class DashboardApp extends LitElement {
           .api=${this.api}
           .canEdit=${this.#sessionPermissions.includes("venue.configure")}
           .legalName=${this.venueName}
+          .canOpen=${this.#canOpenScreen}
         ></dashboard-appearance-screen>`;
       case "translations":
         return html`<dashboard-content-languages-screen
