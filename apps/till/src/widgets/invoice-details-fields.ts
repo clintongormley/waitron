@@ -639,6 +639,7 @@ export class TillInvoiceDetailsFields extends LitElement {
         : ((kept ? this.#printMedium : undefined) ?? this.printers[0]?.value ?? "receipt");
     this.#changed();
     this.#edited("printer");
+    this.#edited("email");
   }
 
   #edited(field: string): void {

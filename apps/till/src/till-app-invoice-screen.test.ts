@@ -156,6 +156,37 @@ describe("the till opens the full invoice as a full screen", () => {
     expect(screen.shadowRoot!.querySelector("[name=printer]")).toBeNull();
     expect(invoiceMessage(screen)).toBe(t("invoice.delivery_printer_changed"));
   });
+
+  it("clears a refused email address when staff switch to Print it", async () => {
+    const { el, order } = await openTableWith({
+      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
+        invoicePrinter: OFFICE,
+        emailAvailable: true,
+        emailNeedsReceiptContact: false,
+      }),
+      setOrderInvoiceChoice: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "management.request_invalid", field: "delivery.recipient" }),
+    });
+    const screen = await openFrom(el, order, "button");
+    await fill(screen, SPANISH_CUSTOMER);
+    await chooseInvoiceDelivery(screen, "email");
+    await fill(screen, { email: "guest@example.com" });
+    await useFullInvoice(el, screen);
+    const errors = () =>
+      [...screen.shadowRoot!.querySelectorAll<HTMLElement & { error?: string }>("[name]")]
+        .map((field) => field.error ?? "")
+        .filter(Boolean);
+    expect(errors()).toEqual([t("invoice.email_invalid")]);
+    expect(invoiceMessage(screen)).toBe(t("form.fix_fields"));
+
+    emit(screen.shadowRoot!.querySelector("[name=delivery]")!, "wt-change", { value: "print" });
+    await flush(el);
+
+    expect(screen.shadowRoot!.querySelector("[name=printer]")).not.toBeNull();
+    expect(invoiceMessage(screen)).toBe("");
+    expect(errors()).toEqual([]);
+  });
 });
 
 describe("the Counter's Full invoice gets focus back", () => {
