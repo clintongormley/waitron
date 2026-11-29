@@ -378,6 +378,11 @@ export class WtCombobox extends LitElement {
         );
         top: calc(var(--wt-space-2) + var(--wt-field-line-width) - var(--wt-field-box-line));
       }
+      /* The control's padding leaves room above for the floated label; the box's chevron rises by
+         half that difference to sit in the box's middle. */
+      .field[data-boxed]:not([data-compact]):is(:not([data-label="rest"]), :focus-within) .chevron {
+        translate: 0 calc((var(--wt-space-2) - var(--wt-space-3) - var(--wt-font-size-sm)) / 2);
+      }
       .field[data-boxed] .value {
         font-size: var(--wt-font-size-lg);
         font-weight: var(--wt-font-weight-medium);

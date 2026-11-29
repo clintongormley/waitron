@@ -89,3 +89,31 @@ test("a boxed field's focused, open, invalid and disabled borders, and no filled
   const disabled = await boxed("disabled");
   expect([disabled.border()[0], disabled.border()[3]]).toEqual(["dashed", "rgb(19, 20, 21)"]);
 });
+
+test("a boxed field centres its chevron in the box; a filled one keeps it on the value's line", async () => {
+  const centre = (box: DOMRect) => box.top + box.height / 2;
+  const { el, field, trigger } = await boxed();
+  const chevron = () => el.shadowRoot!.querySelector<HTMLElement>(".chevron")!;
+  expect(
+    Math.abs(centre(chevron().getBoundingClientRect()) - centre(field.getBoundingClientRect())),
+  ).toBeLessThanOrEqual(1);
+
+  el.value = "";
+  await el.updateComplete;
+  expect(field.dataset["label"]).toBe("rest");
+  expect(
+    Math.abs(centre(chevron().getBoundingClientRect()) - centre(field.getBoundingClientRect())),
+  ).toBeLessThanOrEqual(1);
+  el.value = "r2";
+  await el.updateComplete;
+
+  el.variant = "filled";
+  await el.updateComplete;
+  const padding = getComputedStyle(trigger);
+  const valueLine = (parseFloat(padding.paddingTop) - parseFloat(padding.paddingBottom)) / 2;
+  expect(valueLine).toBeGreaterThan(1);
+  expect(centre(chevron().getBoundingClientRect())).toBeCloseTo(
+    centre(field.getBoundingClientRect()) + valueLine,
+    0,
+  );
+});
