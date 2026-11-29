@@ -607,17 +607,38 @@ async function secondTillOwnReceiptPrinter() {
   return own.id;
 }
 
-describe("a previous way on a receipt printer suggests the receipt printer of the till that previews", () => {
-  it("shows the second till its own receipt printer, though it is offered the one the first corrective went on", async () => {
+describe("a previous way on a receipt printer suggests that printer while this till is offered it, else this till's own", () => {
+  it.each([
+    {
+      shown: "the receipt printer the first corrective went on, though it has its own, while it is offered it",
+      offered: true,
+      expected: (own: string, shared: string) => ({
+        medium: "receipt",
+        printerId: shared,
+        printerName: printerName(shared),
+      }),
+    },
+    {
+      shown: "its own receipt printer once it is no longer offered the one the first corrective went on",
+      offered: false,
+      expected: (own: string) => ({
+        medium: "receipt",
+        printerId: own,
+        printerName: "Terrace receipt",
+      }),
+    },
+  ])("shows the second till $shown", async ({ offered, expected }) => {
     const own = await secondTillOwnReceiptPrinter();
+    const shared = receiptPrinterId();
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     const first = await give(
       saleId,
       await pressBody(saleId, {
-        correctiveDelivery: { medium: "print", printerId: receiptPrinterId() },
+        correctiveDelivery: { medium: "print", printerId: shared },
       }),
     );
     expect(first.status, JSON.stringify(first.json)).toBe(200);
+    if (!offered) await receiptOffTheList();
     const secondTill = await inTx(venue, (tx) => fixture.adminTillCookie(tx, venue, true));
     const shown = await send(
       mailApp,
@@ -631,12 +652,8 @@ describe("a previous way on a receipt printer suggests the receipt printer of th
       default: unknown;
       printers: { id: string }[];
     };
-    expect(corrective.printers.map((printer) => printer.id)).toContain(receiptPrinterId());
-    expect(corrective.default).toEqual({
-      medium: "receipt",
-      printerId: own,
-      printerName: "Terrace receipt",
-    });
+    expect(corrective.printers.some((printer) => printer.id === shared)).toBe(offered);
+    expect(corrective.default).toEqual(expected(own, shared));
   });
 
   it("lets Find a bill retry a kept receipt print on another till's receipt printer only while this till is offered it", async () => {
