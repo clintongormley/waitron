@@ -1051,15 +1051,28 @@ function hitsIn(el: Panel, box: { left: number; right: number; top: number; bott
   return hits;
 }
 
-/** An opened held or served row's taps: all of the arrow's box reaches the arrow, none under the
- * box or above its controls' box reaches More, the next row keeps its top, and the row's button
- * takes the name's and the state's lines left of More, at least a tap's height. */
+/** The rows, top down, at which a tap in the 1 px column at `x` reaches More, from `top` to `bottom`. */
+function moreRowsAt(el: Panel, x: number, top: number, bottom: number) {
+  const rows: number[] = [];
+  for (let y = Math.ceil(top); y < bottom; y += 1)
+    if (root(el).elementFromPoint(x, y)!.closest("[data-sent-more]")) rows.push(y);
+  return rows;
+}
+
+/** WCAG 2.2's level AA minimum target (2.5.8), More's tap height on an opened held or served row. */
+const STATE_MORE_TAP = 24;
+
+/** An opened held or served row's taps: at More's centre a tap reaches More over at least
+ * `STATE_MORE_TAP` ending at the state line's bottom, and nowhere above that; every tap in More's
+ * width over that height reaches More; the rest of the arrow's box reaches the arrow, and its
+ * chevron as drawn ends no lower than More's first pixel row; none under the box reaches More, the
+ * next row keeps its top, and the row's button takes the name's and the state's lines left of
+ * More, at least a tap's height. */
 function expectStateRowTaps(el: Panel, line: string) {
   const li = rowOf(el, line);
   const button = rowButton(el, line);
+  const tapMin = Number.parseFloat(getComputedStyle(li).getPropertyValue("--wt-tap-min"));
   const mark = li.querySelector(`[data-sent-unfold="${line}"]`)!.getBoundingClientRect();
-  const arrowHits = hitsIn(el, mark);
-  expect(arrowHits.filter((hit) => hit.closest("[data-sent-unfold]") === null).length).toBe(0);
   const more = li.querySelector("[data-sent-more]")!;
   const { left, right } = more.shadowRoot!.querySelector("button")!.getBoundingClientRect();
   const edge = li.getBoundingClientRect();
@@ -1071,8 +1084,31 @@ function expectStateRowTaps(el: Panel, line: string) {
   expect(nextHits.filter((hit) => hit.closest("li") !== next).length).toBe(0);
   const said = li.querySelector("[data-sent-open-state]")!.getBoundingClientRect();
   const box = li.querySelector("[data-sent-open]")!.getBoundingClientRect();
-  const above = hitsIn(el, { left, right, top: edge.top, bottom: Math.floor(box.top) });
+  const centre = Math.floor((left + right) / 2);
+  const rows = moreRowsAt(el, centre, edge.top, edge.bottom);
+  expect(rows.length).toBeGreaterThanOrEqual(STATE_MORE_TAP);
+  expect(rows.at(-1)! - rows[0]! + 1).toBe(rows.length);
+  expect(Math.abs(rows.at(-1)! + 1 - box.bottom)).toBeLessThan(1);
+  const target = hitsIn(el, { left, right, top: box.bottom - STATE_MORE_TAP, bottom: box.bottom });
+  expect(right - left).toBeGreaterThanOrEqual(tapMin);
+  expect(target.filter((hit) => !hit.closest("[data-sent-more]")).length).toBe(0);
+  const above = hitsIn(el, {
+    left,
+    right,
+    top: edge.top,
+    bottom: Math.floor(box.bottom - STATE_MORE_TAP),
+  });
   expect(above.filter((hit) => hit.closest("[data-sent-more]")).length).toBe(0);
+  const arrowAbove = hitsIn(el, { ...mark.toJSON(), bottom: Math.min(mark.bottom, rows[0]!) });
+  expect(arrowAbove.length).toBeGreaterThan(0);
+  expect(arrowAbove.filter((hit) => hit.closest("[data-sent-unfold]") === null).length).toBe(0);
+  // The chevron as drawn, half a pixel into More's first row in CI's Chromium; its icon's square
+  // reaches a few pixels lower.
+  const chevron = li
+    .querySelector(`[data-sent-unfold="${line}"] wt-icon`)!
+    .shadowRoot!.querySelector("path")!
+    .getBoundingClientRect();
+  expect(Math.floor(chevron.bottom)).toBeLessThanOrEqual(rows[0]!);
   const name = li.querySelector(".row-name")!.getBoundingClientRect();
   const at = (x: number, y: number) => root(el).elementFromPoint(x, y)!;
   expect(at(name.left + 1, middleOf(name)).closest("[data-sent-row]")).toBe(button);
@@ -1084,7 +1120,6 @@ function expectStateRowTaps(el: Panel, line: string) {
     left: name.left + 1,
     right: name.left + 2,
   });
-  const tapMin = Number.parseFloat(getComputedStyle(li).getPropertyValue("--wt-tap-min"));
   expect(
     column.filter((hit) => hit.closest("[data-sent-row]") === button).length,
   ).toBeGreaterThanOrEqual(tapMin);
@@ -1150,7 +1185,7 @@ it("opens a held or served row of several dishes with its dishes under it, its a
       closed.getBoundingClientRect().height + 2 * border + padding + 0.5,
     );
     expectLevel(el, line);
-    // The arrow keeps the taps on its icon, and More takes those on its own line.
+    // A tap at the icon's middle reaches the arrow, and one at the state line's middle reaches More.
     const hit = (box: DOMRect) =>
       root(el).elementFromPoint(box.left + box.width / 2, middleOf(box));
     const icon = li.querySelector(`[data-sent-unfold="${line}"] wt-icon`)!;
@@ -1175,6 +1210,68 @@ it("opens a held or served row of several dishes with its dishes under it, its a
   await tap(el, find(el, "li[data-open] [data-sent-more]")!);
   await tap(el, find(el, "li[data-open] [data-sent-details]")!);
   expect(details).toHaveLength(1);
+});
+
+/** Taps `li` at the page point (`x`, `y`). */
+async function tapAt(el: Panel, li: HTMLElement, x: number, y: number) {
+  const edge = li.getBoundingClientRect();
+  await userEvent.click(page.elementLocator(li), {
+    position: { x: x - edge.left, y: y - edge.top },
+  });
+  await el.updateComplete;
+}
+
+const heldGroup = (note: string | null) =>
+  sentCurrent(
+    [],
+    [
+      sentGroup("g", [
+        sentDish("held", { quantity: "2.000", released: false, firedAt: null, lineNo: 2, note }),
+      ]),
+    ],
+  );
+
+it("opens More's sheet at a tap low on an opened held row's arrow, and folds the row at one high on it or on its icon", async () => {
+  for (const note of [null, "no salt"])
+    for (const width of [undefined, "300px"])
+      for (const high of ["top", "icon"] as const) {
+        const el = await mount(heldGroup(note));
+        if (width) {
+          el.style.display = "block";
+          el.style.width = width;
+        }
+        await tap(el, rowButton(el, "held"));
+        const li = rowOf(el, "held");
+        const mark = find(el, arrow("held"))!.getBoundingClientRect();
+        const box = li.querySelector("[data-sent-open]")!.getBoundingClientRect();
+        const more = li.querySelector<HTMLElement & { expanded: boolean }>("[data-sent-more]")!;
+        const x = mark.left + mark.width / 2;
+        const low = box.top - 2;
+        expect(low).toBeGreaterThan(mark.top);
+        expect(root(el).elementFromPoint(x, low)!.closest("[data-sent-more]")).toBe(more);
+        await tapAt(el, li, x, low);
+        expect(more.expanded).toBe(true);
+        expect(expanded(el, "held")).toBe("true");
+        expect(portions(el)).toHaveLength(2);
+        await userEvent.keyboard("{Escape}");
+        await el.updateComplete;
+        expect(more.expanded).toBe(false);
+        await tapAt(el, li, x, high === "top" ? mark.top + 2 : iconMiddle(el, "held"));
+        expect(expanded(el, "held")).toBe("false");
+        expect(portions(el)).toEqual([]);
+        cleanupWidgets();
+      }
+});
+
+it("gives More its tap and the arrow the rest of its box on an opened held row whose dish has a note line", async () => {
+  const el = await mount(heldGroup("no salt"));
+  await tap(el, rowButton(el, "held"));
+  expect(rowOf(el, "held").textContent).toContain("no salt");
+  expectStateRowTaps(el, "held");
+  el.style.display = "block";
+  el.style.width = "300px";
+  await el.updateComplete;
+  expectStateRowTaps(el, "held");
 });
 
 it("reads each dish's own state on an opened held or served row of several dishes, Held included", async () => {
