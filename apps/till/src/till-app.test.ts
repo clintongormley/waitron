@@ -5236,6 +5236,39 @@ describe("till-app", () => {
       );
     });
 
+    it("keeps charging the box's total once only the receipt language of a retrieved order is saved", async () => {
+      const { el, c } = await counterWith(
+        {
+          setOrderReceiptLanguage: vi.fn().mockResolvedValue({ revision: 4 }),
+          retrieveWorkingOrder: vi.fn().mockResolvedValue({
+            zoneId: null,
+            kitchenNote: {
+              scope: { workingOrderId: "wo-1" },
+              note: null,
+              revision: 0,
+              ownerRevision: 3,
+            },
+            id: "wo-1",
+            orderNumber: 5,
+            label: null,
+            revision: 3,
+            // Two cafés add up to 3.00; the box's figure is 2.70.
+            total: "2.70",
+            lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
+          }),
+        },
+        false,
+      );
+      emit(c, "retrieve-order", { id: "wo-1" });
+      await flush(el);
+      expect(tenderPay(el).store.total).toBe("2.70");
+
+      await choose(el, "es-ES");
+
+      expect(c.store.revision).toBe(4);
+      expect(tenderPay(el).store.total).toBe("2.70");
+    });
+
     it("starts a retrieved order on the venue's language when its stored one is no longer offered", async () => {
       const { el, c } = await counterWith(
         {

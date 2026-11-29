@@ -560,6 +560,19 @@ describe("WorkingOrderStore", () => {
     expect(s.total).toBe("3.00");
   });
 
+  it("keeps the box's total through a save that leaves the order's price alone", () => {
+    const s = new WorkingOrderStore();
+    s.loadFrom("held-1", [{ product: coffee, quantity: "2" }], undefined, 4);
+    s.holdBoxTotal("2.70");
+    s.markChoiceSaved(5);
+    expect(s.revision).toBe(5);
+    expect(s.total).toBe("2.70");
+    s.markSaved(6);
+    expect(s.total).toBe("3.00");
+    s.markChoiceSaved(7);
+    expect(s.total, "a figure already out of date stays out of date").toBe("3.00");
+  });
+
   it("forgets the box's total when another copy is loaded or the basket is cleared", () => {
     const s = new WorkingOrderStore();
     s.loadFrom("held-1", [{ product: coffee, quantity: "2" }], undefined, 4);

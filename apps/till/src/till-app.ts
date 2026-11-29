@@ -8403,7 +8403,7 @@ export class TillApp extends LitElement {
         const choiceRevision = await this.#saveInvoiceChoice(id, null, api);
         if (choiceRevision !== undefined) {
           if (!current()) return;
-          this.#store.markSaved(choiceRevision);
+          this.#store.markChoiceSaved(choiceRevision);
         }
         await this.#saveUnsavedReceiptLanguage(id);
         if (!current() || this.collectFlow === "prepay") return;
@@ -9395,7 +9395,7 @@ export class TillApp extends LitElement {
             revision: this.#store.revision,
           });
           if (session !== this.#operatorSession) return;
-          this.#store.markSaved(saved.revision);
+          this.#store.markChoiceSaved(saved.revision);
         }
       } else {
         await this.api.parkOrder({
@@ -9413,7 +9413,7 @@ export class TillApp extends LitElement {
         const revision = this.invoiceChoice?.saved
           ? undefined
           : await this.#saveInvoiceChoice(id, this.#counterExpectedEdit(id));
-        if (revision !== undefined && this.#store.id === id) this.#store.markSaved(revision);
+        if (revision !== undefined && this.#store.id === id) this.#store.markChoiceSaved(revision);
       } catch {
         invoiceUnsaved = true;
       }
@@ -9944,7 +9944,7 @@ export class TillApp extends LitElement {
         expectedEdit: this.#counterExpectedEdit(id),
       });
       if (this.#hasLeftCounterOrder(id, session)) return;
-      this.#store.markSaved(saved.revision);
+      this.#store.markChoiceSaved(saved.revision);
       this.#rememberReceiptLanguage(id, language, true);
     } catch (error) {
       if (this.#hasLeftCounterOrder(id, session)) return;
@@ -10068,7 +10068,7 @@ export class TillApp extends LitElement {
     });
     if (this.receiptLanguageChoice === choice)
       this.receiptLanguageChoice = { ...choice, saved: true };
-    if (this.#store.id === id) this.#store.markSaved(saved.revision);
+    if (this.#store.id === id) this.#store.markChoiceSaved(saved.revision);
   }
 
   #ticketDeliveryTarget(): TicketDeliveryTarget | undefined {
@@ -21643,7 +21643,7 @@ export class TillApp extends LitElement {
       const choiceRevision = await this.#saveInvoiceChoice(id, this.#counterExpectedEdit(id));
       if (choiceRevision !== undefined) {
         if (this.#hasLeftCounterOrder(id, session)) return;
-        this.#store.markSaved(choiceRevision);
+        this.#store.markChoiceSaved(choiceRevision);
         // Saved at the revision the dishes were read at, so they are still those dishes.
         if (!dishesStale && listed !== null && this.counterLines === listed)
           this.counterLines = { ...listed, revision: choiceRevision };

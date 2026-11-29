@@ -487,6 +487,15 @@ export class WorkingOrderStore {
     this.#revision = revision;
   }
 
+  /** {@link markSaved} for a save that leaves the order's lines and discounts alone (its label,
+   * receipt language or invoice choice): a {@link holdBoxTotal} figure current before it stays
+   * current. */
+  markChoiceSaved(revision: number): void {
+    if (this.#boxTotal?.revision === this.#revision)
+      this.#boxTotal = { total: this.#boxTotal.total, revision };
+    this.#revision = revision;
+  }
+
   /** The order as read back after a save of this copy, at `revision`: the same visit of the same
    * saved order, so {@link loadGeneration} does not move. */
   adoptSaved(lines: OrderLine[], revision: number): void {
@@ -500,8 +509,8 @@ export class WorkingOrderStore {
   }
 
   /** What the box answered the saved order owes, read at the current {@link revision}; {@link total}
-   * charges it until a line changes or the revision moves, and the lines' sum with none. Forgotten
-   * by every load and clear. */
+   * charges it until a line changes or the revision moves other than by {@link markChoiceSaved},
+   * and the lines' sum with none. Forgotten by every load and clear. */
   holdBoxTotal(total: string | undefined): void {
     this.#boxTotal = total === undefined ? undefined : { total, revision: this.#revision };
     this.emit("changed");
