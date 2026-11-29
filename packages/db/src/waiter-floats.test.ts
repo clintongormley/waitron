@@ -303,9 +303,14 @@ it("starts, counts, recounts and finishes a settlement, returning the counted ca
     count: { counted: "53.00" },
   });
 
-  expect(await settle(floatId, { kind: "recount", cents: 6100 }, actor, prepare)).toMatchObject({
+  const recounted = await settle(floatId, { kind: "recount", cents: 6100 }, actor, prepare);
+  expect(recounted).toMatchObject({
     count: { counted: "61.00", expected: "60.00", difference: "1.00", recounted: true },
   });
+  expect(prepare).toHaveBeenCalledTimes(3);
+  expect(await settle(floatId, { kind: "recount", cents: 6100 }, actor, prepare)).toEqual(
+    recounted,
+  );
   expect(prepare).toHaveBeenCalledTimes(3);
   await expect(settle(floatId, { kind: "recount", cents: 6000 })).rejects.toMatchObject({
     code: "waiter_float.changed",
@@ -376,6 +381,10 @@ it("refuses settlement steps that are out of order or belong to someone else", a
   await expect(
     settle(floatId, { kind: "start", replay: false }, { ...actor, personId: otherPerson }),
   ).rejects.toMatchObject({ code: "waiter_float.changed" });
+  await expect(settle("unused-float", { kind: "start", replay: false })).rejects.toMatchObject({
+    code: "waiter_float.changed",
+  });
+  expect(await floatRow(floatId)).toMatchObject({ settlementDrawerId: null });
   await expect(settle(floatId, { kind: "count", cents: 5000 })).rejects.toMatchObject({
     code: "waiter_float.changed",
   });
