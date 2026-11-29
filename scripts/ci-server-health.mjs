@@ -16,7 +16,7 @@ async function inventory(
   read = 1,
   staleCount,
   plannerShortfall,
-  retryJobCountDrift,
+  retryIncompleteRead,
 ) {
   const entries = [];
   let total;
@@ -64,11 +64,12 @@ async function inventory(
           2,
           !answer[key].length && staleCount ? { ...staleCount, entries, total } : undefined,
           plannerShortfall,
-          retryJobCountDrift,
+          retryIncompleteRead,
         );
-      if (read === 2 && retryJobCountDrift) {
-        const message = `CI job count changed on reread; path=${requestPath}; starting_total=${total}; reply_total=${answer.total_count}`;
-        if (await retryJobCountDrift(message))
+      if (read === 2 && retryIncompleteRead) {
+        const kind = key === "jobs" ? "job" : "workflow";
+        const message = `CI ${kind} count changed on reread; path=${requestPath}; starting_total=${total}; reply_total=${answer.total_count}`;
+        if (await retryIncompleteRead(message))
           return inventory(request, path, key, limit, pageSize, 3);
       }
       throw unavailable("Incomplete server inventory");
@@ -90,7 +91,7 @@ async function inventory(
           2,
           staleCount && { ...staleCount, entries, total },
           plannerShortfall,
-          retryJobCountDrift,
+          retryIncompleteRead,
         );
       const byId = (a, b) => a.id - b.id;
       if (
@@ -105,11 +106,17 @@ async function inventory(
         );
         return entries;
       }
-    }
-    if (!(answer[key].length > 0))
-      throw unavailable(
+      const error = unavailable(
         `Incomplete server inventory: empty page after ${entries.length} of ${total} entries`,
       );
+      if (
+        read === 2 &&
+        key === "workflow_runs" &&
+        (await retryIncompleteRead?.(`CI workflow list ended short on reread: ${error.message}`))
+      )
+        return inventory(request, path, key, limit, pageSize, 3);
+      throw error;
+    }
   }
 }
 
@@ -131,7 +138,7 @@ async function runJobs(options, run, attempt = run.run_attempt) {
     1,
     undefined,
     undefined,
-    options.retryJobCountDrift,
+    options.retryIncompleteRead,
   );
   assert.ok(
     jobs.every(
@@ -193,6 +200,7 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
           1,
           status === "queued" ? staleQueuedCount : undefined,
           options.plannersOnly || status === "queued" ? plannerShortfall : undefined,
+          options.retryIncompleteRead,
         ),
       unavailable,
     )) {
@@ -315,12 +323,12 @@ export async function serverRoute(options) {
   // The run-created cutoff also omits queued retries of older runs.
   const since = new Date((options.now ?? Date.now()) - 86_400_000).toISOString();
   const firstBatch = (options.attempt ?? 1) === 1 && options.families;
-  let retriedJobCountDrift = false;
+  let retriedInventory = false;
   const recent = {
     ...options,
-    retryJobCountDrift: async (message) => {
-      if (!firstBatch || retriedJobCountDrift) return false;
-      retriedJobCountDrift = true;
+    retryIncompleteRead: async (message) => {
+      if (!firstBatch || retriedInventory) return false;
+      retriedInventory = true;
       options.report?.(message);
       await (options.wait ?? delay)(10_000);
       return true;
