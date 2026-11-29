@@ -100,3 +100,27 @@ export async function earlierCorrectionsOf(
     ),
   };
 }
+
+/**
+ * The latest version of the invoice `targetId`: the sale at the end of its line of restatements,
+ * the one no sale restates, or `targetId` itself when nothing does. A version is restated at most
+ * once (`sales_one_restatement_uq`), so the line never branches.
+ */
+export async function latestVersionOf(tx: Transaction, targetId: SaleId): Promise<SaleId> {
+  // UNION, not UNION ALL: a row already in the line is not added again, so a cycle ends the walk.
+  const { rows } = await tx.execute<{ id: string }>(sql`
+    with recursive line(id) as (
+      select ${targetId}
+      union
+      select restatement.id from ${sales} restatement
+        join line on restatement.restates_sale_id = line.id
+    )
+    select line.id from line
+    where not exists (select 1 from ${sales} later where later.restates_sale_id = line.id)
+  `);
+  const [latest] = rows;
+  if (latest === undefined) {
+    throw new Error(`sales: the restatements of ${targetId} never reach one nothing restates`);
+  }
+  return brandSaleId(latest.id);
+}

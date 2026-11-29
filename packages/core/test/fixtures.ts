@@ -92,6 +92,9 @@ export async function seedBareSale(
     /** A customer's tax id, making it a full invoice; the legal name and country are fixed. */
     counterpartyTaxId?: string;
     vatBreakdown?: { rate: string; base: string; tax: string }[];
+    restatesSaleId?: SaleId;
+    restatedTotal?: string;
+    restatedVatBreakdown?: { rate: string; base: string; tax: string }[];
   } = {},
 ): Promise<SaleId> {
   const [row] = await db
@@ -115,6 +118,11 @@ export async function seedBareSale(
       correctsSaleId: overrides.correctsSaleId,
       replacesOriginal: overrides.replacesOriginal,
       creditsSaleId: overrides.creditsSaleId,
+      restatesSaleId: overrides.restatesSaleId,
+      ...(overrides.restatedTotal !== undefined && {
+        restatedTotal: stringToCents(overrides.restatedTotal),
+      }),
+      restatedVatBreakdown: overrides.restatedVatBreakdown,
       ...(overrides.counterpartyTaxId !== undefined && {
         counterpartyTaxId: overrides.counterpartyTaxId,
         counterpartyLegalName: "Acme SL",
