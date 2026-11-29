@@ -9,6 +9,8 @@ export { recordCorrection } from "./record-correction.js";
 export type { RecordCorrectionInput } from "./record-correction.js";
 export { recordReplacement } from "./record-replacement.js";
 export { correctionTargetFor } from "./correction-target.js";
+export { readReceiptStanding } from "./receipt-standing.js";
+export type { ReceiptStanding } from "./receipt-standing.js";
 export { requireSupportedCorrection } from "./correction-eligibility.js";
 export type { RecordReplacementInput } from "./record-replacement.js";
 export {
