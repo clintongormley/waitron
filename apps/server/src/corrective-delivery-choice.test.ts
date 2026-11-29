@@ -95,6 +95,19 @@ vi.mock("./transaction-receipt.js", async (importOriginal) => {
   };
 });
 
+/** While `on`, every read of whether an invoice has an email contact throws. */
+const contactFault = vi.hoisted(() => ({ on: false }));
+vi.mock("./invoice-email-contact.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./invoice-email-contact.js")>();
+  return {
+    ...real,
+    canEmailInvoice: (...args: Parameters<typeof real.canEmailInvoice>) =>
+      contactFault.on
+        ? Promise.reject(new Error("injected contact fault"))
+        : real.canEmailInvoice(...args),
+  };
+});
+
 useVenueDb({
   resetPerTest: false,
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -1902,6 +1915,49 @@ describe("a box that cannot read whether it can send email offers no email", () 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(await deliveriesOf(await filedR1(answer))).toEqual([
       { medium: "a4", recipient: null, printerId: officeId },
+    ]);
+  });
+});
+
+describe("a print press does not read the invoice's email contact", () => {
+  /** `give` with every email contact read failing. */
+  async function giveWhileContactFails(saleId: string, body: unknown) {
+    contactFault.on = true;
+    onTestFinished(() => {
+      contactFault.on = false;
+    });
+    const answer = await give(saleId, body);
+    contactFault.on = false;
+    return answer;
+  }
+
+  it.each([
+    ["chosen", {}],
+    ["kept", { byDefault: true as const }],
+  ])("prints it on a %s offered receipt printer though that read fails", async (_, kept) => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const body = await pressBody(saleId, {
+      correctiveDelivery: { medium: "print", printerId: receiptPrinterId(), ...kept },
+    });
+    const answer = await giveWhileContactFails(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await jobsOf(await filedR1(answer))).toEqual([
+      { printerId: receiptPrinterId(), kind: "document" },
+    ]);
+  });
+
+  it("prints it on the kept receipt printer this till's invoice list leaves out, the invoice having been emailed, though that read fails", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await receiptOffTheList();
+    const body = {
+      ...(await pressBody(saleId)),
+      correctiveDelivery: { medium: "print", printerId: receiptPrinterId(), byDefault: true },
+    };
+    const answer = await giveWhileContactFails(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await jobsOf(await filedR1(answer))).toEqual([
+      { printerId: receiptPrinterId(), kind: "document" },
     ]);
   });
 });

@@ -255,24 +255,34 @@ async function readEmailNow(
   };
 }
 
+/** The printers `device` may choose among for a corrective; none when it may not print receipts. */
+async function readCorrectivePrinters(
+  tx: Transaction,
+  device: Pick<DeviceBinding, "deviceId" | "deviceProfileId">,
+): Promise<{ mayPrint: boolean; printers: DocumentOffers["printers"] }> {
+  const mayPrint = await deviceMayPrintReceipts(tx, device.deviceId);
+  if (!mayPrint) return { mayPrint, printers: [] };
+  const offered = await readOfferedPrinters(
+    tx,
+    { deviceId: device.deviceId, profileId: device.deviceProfileId },
+    "invoice",
+  );
+  return { mayPrint, printers: offered.printers };
+}
+
 /** What `device` may choose among for a corrective whose email `emailNow` reads. */
 async function readCorrectiveOffers(
   tx: Transaction,
   device: Pick<DeviceBinding, "deviceId" | "deviceProfileId">,
   emailNow: () => Promise<EmailNow>,
 ): Promise<{ mayPrint: boolean } & Omit<CorrectiveChoice, "default" | "customerName">> {
-  const mayPrint = await deviceMayPrintReceipts(tx, device.deviceId);
+  const { mayPrint, printers } = await readCorrectivePrinters(tx, device);
   if (!mayPrint)
-    return { mayPrint, printers: [], emailAvailable: false, emailNeedsReceiptContact: false };
-  const offered = await readOfferedPrinters(
-    tx,
-    { deviceId: device.deviceId, profileId: device.deviceProfileId },
-    "invoice",
-  );
+    return { mayPrint, printers, emailAvailable: false, emailNeedsReceiptContact: false };
   const { transport, emailAvailable } = await emailNow();
   return {
     mayPrint,
-    printers: offered.printers,
+    printers,
     emailAvailable,
     emailNeedsReceiptContact: transport && !emailAvailable,
   };
@@ -406,7 +416,8 @@ function refuseWay(given: CorrectiveDelivery): never {
 /** Refuses `chosen` unless `device` is offered it now for a corrective whose email contact
  * `contactSaleId` gives. A printer marked `byDefault` is also taken when it is the one the
  * give-back form on `cfg`'s device would show now: a device's receipt printer need not be on its
- * profile's invoice list. */
+ * profile's invoice list. A printer is checked without reading the email contact, which a print
+ * does not need; where the form's way would ask whether email can be sent, a failed read is a no. */
 export async function checkCorrectiveDelivery(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
@@ -415,18 +426,24 @@ export async function checkCorrectiveDelivery(
   contactSaleId: string,
   chosen: CorrectiveDelivery,
 ): Promise<void> {
-  const offers = await readCorrectiveOffers(tx, device, () =>
-    readEmailNow(tx, deps, contactSaleId),
-  );
-  if (
-    chosen.medium === "email"
-      ? offers.emailAvailable
-      : offers.printers.some((printer) => printer.id === chosen.printerId)
-  )
-    return;
-  if (chosen.byDefault === true && chosen.medium === "print") {
-    const shown = await readShownCorrectiveDelivery(tx, deps, cfg, contactSaleId);
-    if (shown !== null && sameWay(shown, chosen)) return;
+  if (chosen.medium === "email") {
+    const offers = await readCorrectiveOffers(tx, device, () =>
+      readEmailNow(tx, deps, contactSaleId),
+    );
+    if (offers.emailAvailable) return;
+    refuseWay(chosen);
+  }
+  const { printers: offered } = await readCorrectivePrinters(tx, device);
+  if (offered.some((printer) => printer.id === chosen.printerId)) return;
+  if (chosen.byDefault === true) {
+    const { way } = await readDefaultWay(tx, cfg, contactSaleId, async () => {
+      try {
+        return (await readEmailNow(tx, deps, contactSaleId)).emailAvailable;
+      } catch {
+        return false;
+      }
+    });
+    if (way !== null && way.medium !== "email" && way.printerId === chosen.printerId) return;
   }
   refuseWay(chosen);
 }
