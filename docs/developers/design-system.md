@@ -6475,7 +6475,8 @@ The preview frame prints its own pages with explicit breaks. Use the tab’s sin
 selected style. In the **Sections** card, drag a handle or press Up or Down on it to change the
 print order. The first tick controls which sections print. **New page** starts an included section
 on a fresh sheet. An included menu occupies one row.
-Loose dishes and set menus print before the selected sections.
+**Outside sections** starts at the top and controls loose dishes and set menus together. Its
+label appears only in the editor. The menu's own id identifies this row in the saved choices.
 
 Phone uses the narrower canvas. The language picker changes the content and
 its price formatting. Search matches displayed dish and set-menu names. Top-level section links

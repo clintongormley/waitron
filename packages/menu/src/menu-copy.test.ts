@@ -221,7 +221,7 @@ function relabelled(value: unknown, labels: ReadonlyMap<string, string>): unknow
 }
 
 describe("duplicateMenu", () => {
-  it("remaps the copied section's print choices and retains the included menu's", async () => {
+  it("remaps print choices for a copied section and its loose dishes, retaining the include", async () => {
     const f = await fixture();
     await app(async (tx) => {
       const root = await requireMenuRoot(tx, f.lunch);
@@ -231,8 +231,8 @@ describe("duplicateMenu", () => {
         .set({
           customerPrintPreferences: {
             ...DEFAULT_CUSTOMER_MENU_PRINT,
-            sections: [f.dessertsRoot, starters],
-            excludedSections: [starters],
+            sections: [f.dessertsRoot, f.lunch, starters],
+            excludedSections: [f.lunch, starters],
             pageBreakSections: [f.dessertsRoot],
           },
         })
@@ -247,8 +247,8 @@ describe("duplicateMenu", () => {
       expect(copied!.id).not.toBe(starters);
       expect(saved!.customerPrintPreferences).toEqual({
         ...DEFAULT_CUSTOMER_MENU_PRINT,
-        sections: [f.dessertsRoot, copied!.id],
-        excludedSections: [copied!.id],
+        sections: [f.dessertsRoot, copy.id, copied!.id],
+        excludedSections: [copy.id, copied!.id],
         pageBreakSections: [f.dessertsRoot],
       });
     });

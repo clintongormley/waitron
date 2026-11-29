@@ -307,8 +307,8 @@ it("moves print section order and flags to the new venue and drops a removed sec
       .set({
         customerPrintPreferences: {
           ...DEFAULT_CUSTOMER_MENU_PRINT,
-          sections: [second, removed, first],
-          excludedSections: [removed, first],
+          sections: [second, removed, id, first],
+          excludedSections: [removed, id, first],
           pageBreakSections: [second],
         },
       })
@@ -343,8 +343,8 @@ it("moves print section order and flags to the new venue and drops a removed sec
   expect(starters).not.toBe(first);
   expect(menu!.customerPrintPreferences).toEqual({
     ...DEFAULT_CUSTOMER_MENU_PRINT,
-    sections: [drinks, starters],
-    excludedSections: [starters],
+    sections: [drinks, menu!.id, starters],
+    excludedSections: [menu!.id, starters],
     pageBreakSections: [drinks],
   });
 });

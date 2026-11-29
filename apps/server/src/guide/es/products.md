@@ -508,7 +508,7 @@ Abre **Carta para clientes** y elige **Impresión**. Elige el papel, la orientac
 los alérgenos y el color de la página. En **Secciones**, arrastra las filas para cambiar el orden o
 selecciona un asa con el teclado y pulsa la flecha arriba o abajo. Desmarca las secciones que quieras
 omitir. Marca **Nueva página** en una sección incluida para empezar en otra hoja.
-Los platos sueltos y los menús se imprimen primero. Pulsa **Guardar** para conservar los ajustes.
+Usa **Fuera de secciones** para mover u omitir los platos sueltos y los menús. Pulsa **Guardar** para conservar los ajustes.
 
 Elige el **Idioma** encima de la vista previa y usa las flechas para revisar cada página. En el móvil,
 cambia entre **Ajustes** y **Vista previa** y desplázate para ver las páginas en orden. Pulsa **Imprimir

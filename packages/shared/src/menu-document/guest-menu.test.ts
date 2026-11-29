@@ -142,7 +142,7 @@ it("uses the published customer title, shows set-menu cards and leaves hidden st
   });
 });
 
-it.each([false, true])("groups direct includes after loose dishes (%s)", (included) => {
+it.each([false, true])("puts loose dishes in a print row (%s)", (included) => {
   const doc = document();
   const [dish] = doc.root.members;
   doc.offers.sectionItem = { ...offer, customerName: { en: "Toast" } };
@@ -178,8 +178,14 @@ it.each([false, true])("groups direct includes after loose dishes (%s)", (includ
   ]);
   const print = prepareGuestMenu(doc, config, "en", eachUnitId, "print");
   expect(print.members.map(({ name }) => name)).toEqual(
-    included ? ["Nuts", "Starters", "Included menu"] : ["Soup", "Nuts", "Starters"],
+    included ? ["Outside sections", "Starters", "Included menu"] : ["Outside sections", "Starters"],
   );
+  expect(print.members[0]).toMatchObject({
+    kind: "section",
+    printSectionId: doc.menuId,
+    direct: true,
+    members: (included ? ["Nuts"] : ["Soup", "Nuts"]).map((name) => ({ name })),
+  });
   expect(print.members.find(({ name }) => name === "Starters")).toMatchObject({
     printSectionId: "first",
   });

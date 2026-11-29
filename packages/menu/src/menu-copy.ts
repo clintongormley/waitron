@@ -67,7 +67,9 @@ export async function duplicateMenu(
     members.filter((member) => member.sectionId === rootId).map((member) => member.childSectionId),
   );
   const remap = (ids: string[]) =>
-    ids.filter((id) => topLevel.has(id)).map((id) => sectionIds.get(id) ?? id);
+    ids
+      .filter((id) => id === sourceMenuId || topLevel.has(id))
+      .map((id) => (id === sourceMenuId ? copy.id : (sectionIds.get(id) ?? id)));
   const {
     sections: printSections,
     excludedSections,

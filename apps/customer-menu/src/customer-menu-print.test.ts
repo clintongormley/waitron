@@ -443,7 +443,7 @@ it.each([false, true])(
   },
 );
 
-it("prints loose dishes first, groups a direct include, and breaks before a selected section", async () => {
+it("moves an unheaded group of loose dishes after a selected section with a page break", async () => {
   const dish = (name: string) => ({ ...pepper, name });
   const doc = printDocument();
   const count = await renderPrintMenu(doc, {
@@ -453,7 +453,13 @@ it("prints loose dishes first, groups a direct include, and breaks before a sele
       languages: ["en"],
       members: [
         { kind: "section", printSectionId: "first", name: "Starters", members: [dish("Soup")] },
-        dish("Nuts"),
+        {
+          kind: "section",
+          printSectionId: "loose",
+          name: "Outside sections",
+          direct: true,
+          members: [dish("Nuts")],
+        },
         {
           kind: "section",
           printSectionId: "second",
@@ -468,7 +474,7 @@ it("prints loose dishes first, groups a direct include, and breaks before a sele
     defaultLanguage: "en",
     preferences: {
       ...DEFAULT_CUSTOMER_MENU_PRINT,
-      sections: ["second", "first", "third"],
+      sections: ["second", "first", "loose", "third"],
       excludedSections: ["third"],
       pageBreakSections: ["first"],
     },
@@ -479,8 +485,11 @@ it("prints loose dishes first, groups a direct include, and breaks before a sele
     [...doc.querySelectorAll(".sheet")].map((sheet) =>
       [...sheet.querySelectorAll(".dish strong")].map((dish) => dish.textContent),
     ),
-  ).toEqual([["Nuts", "Ice cream", "Cake"], ["Soup"]]);
+  ).toEqual([
+    ["Ice cream", "Cake"],
+    ["Soup", "Nuts"],
+  ]);
   expect(
-    [...doc.querySelectorAll(".sheet h2")].map((heading) => heading.textContent),
-  ).not.toContain("Shared menu");
+    [...doc.querySelectorAll(".sheet .block h2")].map((heading) => heading.textContent),
+  ).toEqual(["Starters"]);
 });
