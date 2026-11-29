@@ -1045,7 +1045,15 @@ it("draws the arrow as a mark, with no name or focus stop of its own", async () 
 it("opens a held or served row of several dishes with its dishes under it, its arrow turned up and More beside its state on a second line", async () => {
   const el = await mount(
     sentCurrent(
-      [sentDish("done", { quantity: "2.000", servedQuantity: "2.000", servedAt: at(50) })],
+      [
+        sentDish("done", { quantity: "2.000", servedQuantity: "2.000", servedAt: at(50) }),
+        sentDish("bravas", {
+          quantity: "3.000",
+          servedQuantity: "1.000",
+          servedAt: at(50),
+          lineNo: 3,
+        }),
+      ],
       [
         sentGroup("g", [
           sentDish("held", { quantity: "2.000", released: false, firedAt: null, lineNo: 2 }),
@@ -1072,16 +1080,46 @@ it("opens a held or served row of several dishes with its dishes under it, its a
     expect(text(state)).toBe(words);
     // The state is said once, on the box's line, not again on the dish's.
     expect(li.querySelector("[data-sent-row] .row-more")).toBeNull();
-    const dish = li.querySelector("[data-sent-row]")!.getBoundingClientRect();
+    // The state sits under the name where a closed row's second line does, More at that line's
+    // end, and the box is a closed two-line row's height plus its border.
+    const closed = rowOf(el, "bravas");
+    const closedName = closed.querySelector(".row-name")!.getBoundingClientRect();
+    const closedMore = closed.querySelector(".row-more")!.getBoundingClientRect();
+    const name = li.querySelector(".row-name")!.getBoundingClientRect();
     const said = state.getBoundingClientRect();
     const more = box.querySelector("[data-sent-more]")!.getBoundingClientRect();
-    expect(more.top).toBeGreaterThanOrEqual(dish.bottom - 0.5);
+    expect(Math.abs(said.top - name.top - (closedMore.top - closedName.top))).toBeLessThan(2);
+    expect(Math.abs(said.left - name.left)).toBeLessThan(1);
     expect(more.left).toBeGreaterThan(said.right);
     expect(Math.abs(more.top + more.height / 2 - (said.top + said.height / 2))).toBeLessThan(1.5);
+    const edge = li.getBoundingClientRect();
+    const border = Number.parseFloat(getComputedStyle(li).borderRightWidth);
+    expect(Math.abs(more.right - (edge.right - border))).toBeLessThan(1);
+    const padding =
+      Number.parseFloat(getComputedStyle(li).paddingTop) +
+      Number.parseFloat(getComputedStyle(li).paddingBottom);
+    expect(edge.height).toBeLessThanOrEqual(
+      closed.getBoundingClientRect().height + 2 * border + padding + 0.5,
+    );
+    expectLevel(el, line);
+    // The arrow keeps the taps on its icon, and More takes those on its own line.
+    const hit = (box: DOMRect) =>
+      root(el).elementFromPoint(box.left + box.width / 2, middleOf(box));
+    const icon = li.querySelector(`[data-sent-unfold="${line}"] wt-icon`)!;
+    expect(hit(icon.getBoundingClientRect())!.closest("[data-sent-unfold]")).not.toBeNull();
+    const dots = root(el).elementFromPoint(more.left + more.width / 2, middleOf(said));
+    expect(dots!.closest("[data-sent-more]")).not.toBeNull();
     await tap(el, rowButton(el, line));
     expect(find(el, "li[data-open]")).toBeNull();
     expect(portions(el)).toEqual([]);
   }
+  // On a narrow box, where Serve buttons start under the quantity, the state stays under the name.
+  el.style.display = "block";
+  el.style.width = "300px";
+  await tap(el, rowButton(el, "held"));
+  const name = find(el, "li[data-open] .row-name")!.getBoundingClientRect();
+  const said = find(el, "li[data-open] [data-sent-open-state]")!.getBoundingClientRect();
+  expect(Math.abs(said.left - name.left)).toBeLessThan(1);
 });
 
 it("reads each dish's own state on an opened held or served row of several dishes, Held included", async () => {

@@ -278,6 +278,19 @@ export const sentOpenStyles = css`
   .sent-open[data-more-only] {
     align-self: baseline;
   }
+  /* A box with nothing to serve says its state where a closed row's second line sits, with More
+     centred on that line under the arrow. More's square takes no height from the line; the arrow,
+     drawn after it, keeps the taps on the name's line, and the next row those below the box. */
+  .sent-row[data-open]:has(> .sent-open > .sent-open-state) > .sent-row-open {
+    min-height: 0;
+    padding-block-end: 0;
+  }
+  .sent-open:has(> .sent-open-state) {
+    padding-block-end: var(--wt-space-1);
+  }
+  .sent-open:has(> .sent-open-state) > [data-sent-more] {
+    margin-block: calc(-1 * var(--wt-tap-min));
+  }
   .sent-open > [data-sent-serve] {
     flex: 1 1 0;
   }
@@ -322,7 +335,7 @@ export const sentOpenStyles = css`
   /* A sideways phone's or an upright till's box: Serve 12 in Spanish wraps unless the buttons
      start under the quantity and keep a narrower inline padding. */
   @container (width < 330px) {
-    .sent-open {
+    .sent-open:has(> [data-sent-serve]) {
       padding-inline-start: 0;
     }
     .sent-open > [data-sent-serve] {
