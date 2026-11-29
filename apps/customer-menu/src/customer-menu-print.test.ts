@@ -1,4 +1,5 @@
 import {
+  ALLERGEN_CODES,
   DEFAULT_CUSTOMER_MENU_PRINT,
   type GuestMember,
   type PublicGuestMenu,
@@ -292,6 +293,33 @@ it("waits for real pictures and prints an allergen key on white paper", async ()
     expect(doc.defaultView!.getComputedStyle(doc.querySelector(".sheet")!).backgroundColor).toBe(
       "rgb(255, 255, 255)",
     );
+  }
+});
+
+it("prints the allergen symbols at least 3 mm tall in the dishes and key", async () => {
+  const doc = printDocument();
+  const allergens = Object.fromEntries(ALLERGEN_CODES.map((code) => [code, {}]));
+  expect(
+    await renderPrintMenu(doc, {
+      menu: {
+        name: "Lunch",
+        language: "en",
+        languages: ["en"],
+        members: [{ ...pepper, image: null, allergens }],
+      },
+      defaults: WAITRON_DEFAULTS,
+      preferences: DEFAULT_CUSTOMER_MENU_PRINT,
+      defaultLanguage: "en",
+    }),
+  ).toBe(1);
+  for (const container of [".dish", "footer"]) {
+    const paths = [...doc.querySelectorAll(`${container} svg path`)];
+    expect(paths).toHaveLength(ALLERGEN_CODES.length);
+    const short = paths.flatMap((path) => {
+      const height = (path.getBoundingClientRect().height * 25.4) / 96;
+      return height < 3 ? [path.parentElement!.getAttribute("aria-label")] : [];
+    });
+    expect(short).toEqual([]);
   }
 });
 

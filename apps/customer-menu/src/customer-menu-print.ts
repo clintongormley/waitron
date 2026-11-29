@@ -61,7 +61,7 @@ const printStyles = `
   [data-capitals] .dish strong { text-transform: uppercase; }
   .price { white-space: nowrap; }
   .dish > div > .price { display: block; margin-block-start: 1mm; }
-  p { margin: 1mm 0 0; }
+  p { margin: .5mm 0 0; }
   .description, .declarations { color: var(--wt-color-text-muted); }
   .photo { display: block; inline-size: var(--photo-small); max-inline-size: 100%;
     aspect-ratio: 3 / 2; object-fit: cover; margin: 0 auto 2mm; }
@@ -75,10 +75,11 @@ const printStyles = `
   .declarations { font-size: calc(9pt * var(--paper-type)); }
   .declarations > span, .legend-row { display: inline-flex; gap: 1mm; align-items: center; }
   .declarations > span { margin-inline-start: 1.5mm; }
+  .declarations > span:has(svg) { vertical-align: middle; }
   .block + footer { padding-block-start: 14mm; }
   footer h2 { margin-block-end: 2mm; }
   .legend-row { margin-inline: 1.5mm; }
-  svg { inline-size: 4mm; block-size: 4mm; fill: currentColor; flex: none; }
+  svg { inline-size: 6.5mm; block-size: 6.5mm; fill: currentColor; flex: none; }
   @media screen {
     .sheet { block-size: var(--paper-height); padding-block-end: 25mm;
       box-shadow: inset 0 0 0 .2mm var(--wt-color-border); }
