@@ -710,7 +710,7 @@ clock the caller passes (`prepareIssueClock`'s), so they carry one instant.
   library's `validate` empty for both; a receipt AEAT refused that no fix replaced is swapped like
   any other, its credit and full invoice both queued.
   **A refused full invoice, switch off (N16, today's path):** FF/12 refused `1112`; the put-right
-  offers no fix, the filing case carries N16's wording in both languages, and a refund opened from
+  offers no fix (N16's filing-case wording is Task 4.5's, which adds it), and a refund opened from
   FS/123 ends as `give-back-full-invoice.test.ts` asserts for an F1 refused with nothing to fix.
   **Switch on:** FF/12 refused `1112`, then put right by its R4 "S" through the Fiscal filing page's
   path; a refund opened from FS/123 then files
@@ -819,6 +819,8 @@ as one opened from a replacement is); `apps/server/src/cancelled-lines.ts` and
 `apps/server/src/give-back-read.ts` (no change expected: `correctionTargetLines`,
 `cancelled-lines.ts:215-226`, pairs by line number, used at `give-back-read.ts:355` and
 `cancelled-lines.ts:296`; N5 keeps the numbers so it holds, and the test proves it);
+the filing-case wording for a refused full invoice made from a receipt (N16) in
+`packages/fiscal-verifactu` and the dashboard, asserted in both languages here rather than in Task 3.4;
 the till wording for reason `credit` (`apps/till/src/i18n/codes.ts`, EN/ES). `recordReplacement`
 gains no `reissued` refusal (N8, revised 2026-11-29), so no wording is written for one; N8's open
 point is settled here.
