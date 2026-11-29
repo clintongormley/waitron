@@ -181,6 +181,27 @@ describe("sale_reissues — the pair check", () => {
     expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
   });
 
+  it("refuses another reissue's credit as the receipt", async () => {
+    const first = await wellFormedTriple();
+    insertReissue(first);
+    const creditOfCredit = await insertSale({ total: -600, creditsSaleId: first.credit });
+    const invoice = await insertSale(CUSTOMER);
+    const error = await captureError(() =>
+      insertReissue({ receipt: first.credit, credit: creditOfCredit, invoice }),
+    );
+    expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
+  });
+
+  it("refuses a credit that credits itself as both the receipt and its credit", async () => {
+    const selfCredit = randomUUID();
+    await insertSale({ id: selfCredit, total: -600, creditsSaleId: selfCredit });
+    const invoice = await insertSale(CUSTOMER);
+    const error = await captureError(() =>
+      insertReissue({ receipt: selfCredit, credit: selfCredit, invoice }),
+    );
+    expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
+  });
+
   it("refuses a second row for one receipt", async () => {
     const triple = await wellFormedTriple();
     insertReissue(triple);

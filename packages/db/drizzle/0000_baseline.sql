@@ -3139,7 +3139,7 @@ BEGIN
         AND corrects_sale_id IS NULL AND credits_sale_id IS NULL)
     OR NOT exists (
       SELECT 1 FROM sales WHERE id = new.original_sale_id AND corrects_sale_id IS NULL
-        AND counterparty_tax_id IS NULL);
+        AND counterparty_tax_id IS NULL AND credits_sale_id IS NULL);
 END;
 --> statement-breakpoint
 CREATE TRIGGER working_order_lines_require_open_parent_delete
