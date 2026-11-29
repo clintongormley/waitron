@@ -12,6 +12,7 @@ export interface BatchPhoto {
   status: "queued" | "uploading" | "uploaded" | "reused" | "failed" | "not-sent";
   image?: LibraryImage;
   error?: string;
+  httpStatus?: number;
 }
 
 interface Actions {
@@ -38,21 +39,14 @@ function failure(item: BatchPhoto, actions: Actions) {
       return { text: t("image.upload_unreadable") };
     case "image.too_many_pixels":
       return { text: codeMessage(item.error) };
-    case "connection.failed":
-    case "connection.timed_out":
-    case "image.busy":
-    case "image.request_failed":
-    case "server.internal":
-      return {
-        text:
-          item.error === "connection.failed"
-            ? t("image.upload_connection")
-            : t("image.upload_refused").replace("{reason}", codeMessage(item.error)),
-        label: t("image.retry"),
-        run: () => actions.retry(item),
-      };
-    default:
-      return { text: t("image.upload_refused").replace("{reason}", codeMessage(item.error!)) };
+    default: {
+      const text =
+        item.error === "connection.failed"
+          ? t("image.upload_connection")
+          : t("image.upload_refused").replace("{reason}", codeMessage(item.error!));
+      const retry = item.error === "connection.failed" || (item.httpStatus ?? 0) >= 500;
+      return retry ? { text, label: t("image.retry"), run: () => actions.retry(item) } : { text };
+    }
   }
 }
 

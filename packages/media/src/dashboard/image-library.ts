@@ -226,7 +226,12 @@ export class ImageLibrary extends LitElement {
           });
         } catch (error) {
           if (!this.isConnected || generation !== this.#batchGeneration) return;
-          this.#setBatchPhoto(index, { ...item, status: "failed", error: codeOf(error) });
+          this.#setBatchPhoto(index, {
+            ...item,
+            status: "failed",
+            error: codeOf(error),
+            httpStatus: (error as { status?: number } | null)?.status,
+          });
           continue;
         }
         await this.#load(true);

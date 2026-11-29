@@ -401,6 +401,8 @@ it.each([false, true])(
       "div.upload-results li wt-button",
     )!;
     expect(resultEdit.disabled).toBe(picker);
+    await resultEdit.updateComplete;
+    expect(resultEdit.shadowRoot!.querySelector("button")!.disabled).toBe(picker);
     for (const action of ["edit", "delete"]) {
       const button = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
         `[data-test=${action}-existing]`,
@@ -547,13 +549,16 @@ it("appends files to the running batch and Stop lets only the current upload fin
   expect(el.shadowRoot!.querySelector("[data-image=second] [data-new]")).not.toBeNull();
 });
 
-it("retries the same file after a connection failure and clears the row after success", async () => {
+it.each([
+  [{ code: "connection.failed" }, "the connection dropped"],
+  [{ code: "server.internal", status: 502 }, "Not uploaded:"],
+])("retries the same file after %j and clears the row after success", async (refusal, reason) => {
   const api = await mount();
-  api.uploadImage.mockRejectedValueOnce({ code: "connection.failed" });
+  api.uploadImage.mockRejectedValueOnce(refusal);
   api.uploadImage.mockResolvedValueOnce({ image: image("saved", "Bread"), created: true });
   const bread = file("bread.png");
   drag("drop", [bread]);
-  await vi.waitFor(() => expect(text()).toContain("the connection dropped"));
+  await vi.waitFor(() => expect(text()).toContain(reason));
   const results = el.shadowRoot!.querySelector("[data-test=upload-results]")!;
   results.querySelector<HTMLElement>("li wt-button")!.click();
   await vi.waitFor(() => expect(text()).toContain("1 of 1 photo uploaded."));
@@ -561,26 +566,40 @@ it("retries the same file after a connection failure and clears the row after su
   expect(results.querySelector("li")).toBeNull();
 });
 
-it.each([
-  [120, 90, "Low resolution (120 × 90 px)", "Replace photo"],
-  [2000, 900, "Very wide photo.", "Adjust framing"],
-  [900, 2000, "Very tall photo.", "Adjust framing"],
-])("offers the matching action for a %i by %i photo", async (width, height, warning, action) => {
+it("keeps the two warnings and actions in upload order", async () => {
   const api = await mount();
-  const uploaded = { ...image("uploaded", "Dish"), width, height };
+  const small = { ...image("small", "Small"), width: 120, height: 90 };
+  const wide = { ...image("wide", "Wide"), width: 2000, height: 900 };
+  api.uploadImage.mockResolvedValueOnce({ image: small, created: true });
+  api.uploadImage.mockResolvedValueOnce({ image: wide, created: true });
+  drag("drop", [file("small.png"), file("wide.png")]);
+  await vi.waitFor(() => expect(text()).toContain("2 to check"));
+  const rows = el.shadowRoot!.querySelectorAll("[data-test=upload-results] li");
+  expect(rows[0]!.textContent).toContain("Low resolution (120 × 90 px)");
+  expect(rows[0]!.querySelector("wt-button")!.textContent).toContain("Replace photo");
+  expect(rows[1]!.textContent).toContain("Very wide photo.");
+  expect(rows[1]!.querySelector("wt-button")!.textContent).toContain("Adjust framing");
+});
+
+it("offers to frame a very tall portrait", async () => {
+  const api = await mount();
+  const uploaded = { ...image("uploaded", "Dish"), width: 900, height: 2000 };
   api.uploadImage.mockResolvedValueOnce({ image: uploaded, created: true });
   drag("drop", [file("dish.png")]);
   await vi.waitFor(() => expect(text()).toContain("1 to check"));
   const row = el.shadowRoot!.querySelector("[data-test=upload-results] li")!;
-  expect(row.textContent).toContain(warning);
-  expect(row.querySelector("wt-button")!.textContent).toContain(action);
+  expect(row.textContent).toContain("Very tall photo.");
+  expect(row.querySelector("wt-button")!.textContent).toContain("Adjust framing");
 });
 
-it("does not offer an identical resend when the server refuses the photo name", async () => {
+it.each([
+  [{ code: "image.translation_required", status: 400 }, "Enter a name in the default language."],
+  [{ code: "server.internal", status: 413 }, "Not uploaded:"],
+])("offers no retry for %j", async (refusal, reason) => {
   const api = await mount();
-  api.uploadImage.mockRejectedValueOnce({ code: "image.translation_required", status: 400 });
+  api.uploadImage.mockRejectedValueOnce(refusal);
   drag("drop", [file("bread.png")]);
-  await vi.waitFor(() => expect(text()).toContain("Enter a name in the default language."));
+  await vi.waitFor(() => expect(text()).toContain(reason));
   const result = el.shadowRoot!.querySelector("[data-test=upload-results] li")!;
   expect(result.querySelector("wt-button")).toBeNull();
 });
