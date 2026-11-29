@@ -1,0 +1,193 @@
+import { expect, vi } from "vitest";
+import { mountWidget, startCounterBasket } from "../src/widgets/test-helpers.js";
+import type { TillApp } from "../src/till-app.js";
+import type { TillApi } from "../src/api/client.js";
+import type { TillCounterScreen } from "../src/screens/till-counter-screen.js";
+import type { TillProduct } from "../src/api/menu-api.js";
+import {
+  balanceOf,
+  emit,
+  flush,
+  invoiceOf,
+  line,
+  lock,
+  openTable,
+  stubApi,
+  till,
+} from "./bill-pay-app.js";
+
+/** Drives the till to the invoice choice's requests; `invoice-choice-requests.test.ts` holds the
+ * bodies they must send. */
+
+type Form = HTMLElementTagNameMap["till-invoice-recipient-dialog"];
+interface Opened {
+  el: TillApp;
+  api: TillApi;
+  form: Form;
+}
+
+export const OFFICE = { id: "pp-office", name: "Office" };
+
+const meal: TillProduct = {
+  id: "meal",
+  menuItemId: "offer-meal",
+  menuId: "cat-default",
+  name: "Lunch",
+  pricingUnit: "each",
+  unitPrice: "30.00",
+  category: null,
+  allergens: null,
+};
+
+export const form = (el: TillApp): Form | null =>
+  el.shadowRoot!.querySelector("till-invoice-recipient-dialog");
+
+async function mount(overrides: Record<string, unknown>, orderFlow?: "ticket_then_pay") {
+  const api = stubApi({
+    getTill: vi
+      .fn()
+      .mockResolvedValue({ ...till, fullInvoices: true, ...(orderFlow ? { orderFlow } : {}) }),
+    setOrderInvoiceChoice: vi.fn().mockResolvedValue({ revision: 1 }),
+    ...overrides,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  return { el, api };
+}
+
+async function opened(el: TillApp): Promise<Form> {
+  await vi.waitFor(() => expect(form(el)).not.toBeNull());
+  await form(el)!.updateComplete;
+  return form(el)!;
+}
+
+/** A seated table's one bill, its Full invoice opened from the bill's own button. */
+export async function openBillInvoice(overrides: Record<string, unknown> = {}): Promise<Opened> {
+  const { el, api } = await mount(overrides);
+  const order = await openTable(el);
+  order
+    .shadowRoot!.querySelector<HTMLElement>("[data-choose-bill-invoice]:not([data-table-menu] *)")!
+    .click();
+  await flush(el);
+  return { el, api, form: await opened(el) };
+}
+
+const COMBOBOXES = new Set(["identifierType", "identifierCountryCode", "countryCode", "delivery"]);
+
+/** Types each field, or chooses it for a dropdown, in the order given. */
+export async function fill(target: Form, fields: Record<string, string>): Promise<void> {
+  for (const [name, value] of Object.entries(fields)) {
+    const control = target.shadowRoot!.querySelector<HTMLElement>(`[name=${name}]`)!;
+    if (COMBOBOXES.has(name)) emit(control, "wt-change", { value });
+    else {
+      const input = control.shadowRoot!.querySelector<HTMLInputElement>("input")!;
+      input.value = value;
+      input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    }
+    await target.updateComplete;
+  }
+}
+
+export const SPANISH_CUSTOMER = {
+  taxId: "12345678Z",
+  legalName: "Example Guest",
+  address: "1 Main Street",
+  postalCode: "28013",
+  locality: "Madrid",
+  province: "Madrid",
+};
+
+export async function useFullInvoice(el: TillApp, target: Form): Promise<void> {
+  target.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
+  await flush(el);
+}
+
+export async function receiptInstead(el: TillApp, target: Form): Promise<void> {
+  target.shadowRoot!.querySelector<HTMLElement>("[data-invoice-simplified]")!.click();
+  await flush(el);
+}
+
+const counter = (el: TillApp) =>
+  el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+
+/** A walk-up Counter sale holding one Lunch, its Full invoice opened from Pay's panel. */
+export async function openCounterSaleInvoice(
+  overrides: Record<string, unknown> = {},
+): Promise<Opened & { id: string }> {
+  const { el, api } = await mount({
+    recordSale: vi.fn().mockResolvedValue(invoiceOf("30.00")),
+    ...overrides,
+  });
+  await flush(el);
+  emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+  await flush(el);
+  await startCounterBasket(el);
+  counter(el).store.addProduct(meal, "1");
+  await flush(el);
+  const tender = counter(el).shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  tender.shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!.click();
+  await flush(el);
+  return { el, api, form: await opened(el), id: counter(el).store.id };
+}
+
+export async function payCash(el: TillApp): Promise<void> {
+  emit(counter(el), "confirm-payment", { method: "cash", amount: "30.00" });
+  await flush(el);
+}
+
+/** A parked Counter order retrieved for paying after it is sent, its Full invoice opened. */
+export async function openRetrievedCounterInvoice(
+  expectedEdit: unknown,
+  overrides: Record<string, unknown> = {},
+): Promise<Opened> {
+  const id = "wo-1";
+  const { el, api } = await mount(
+    {
+      retrieveWorkingOrder: vi.fn(async () => ({
+        zoneId: null,
+        serviceMode: "ticket_then_pay",
+        id,
+        orderNumber: 7,
+        revision: 3,
+        label: null,
+        expectedEdit,
+        kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 3 },
+        lines: [
+          {
+            workingOrderLineId: "dish-1",
+            menuItemId: "offer-meal",
+            quantity: "1.000",
+            product: meal,
+          },
+        ],
+      })),
+      getTabLines: vi.fn().mockResolvedValue({
+        revision: 3,
+        lines: [line({ id: "dish-1", lineNo: 1, name: "Lunch", unitPriceGross: "30.00" })],
+      }),
+      setOrderInvoiceChoice: vi.fn().mockResolvedValue({ revision: 4 }),
+      getBillBalance: vi.fn(async () =>
+        balanceOf({ workingOrderId: id, total: "30.00", outstanding: "30.00" }),
+      ),
+      ...overrides,
+    },
+    "ticket_then_pay",
+  );
+  await flush(el);
+  emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
+  await flush(el);
+  emit(counter(el), "retrieve-order", { id });
+  await flush(el, 6);
+  emit(counter(el), "choose-invoice");
+  await flush(el);
+  return { el, api, form: await opened(el) };
+}
+
+export async function openCounterPay(el: TillApp): Promise<void> {
+  const tender = counter(el).shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).not.toBeNull(),
+  );
+}

@@ -18,6 +18,8 @@ the pass-1 split (`2026-11-26-till-handheld-redesign-pass-1.md:58,61,66`); the w
 28 November, 03:01 (lane A uses O5's fields without O5's save) and 03:48 (`r` 3 to O5), in lane O's
 `questions.md`; lane A's F3 plan (`~/waitron-campaign/till-fiscal-f3-plan.md:118-123,150-154`).
 Lines are `main` at `e2eac48b7a`, read, not run, unless a run is named.
+(2026-11-29: O5a-0 moved the window's fields to `widgets/invoice-details-fields.ts`; pointers into
+`invoice-recipient-dialog.ts` below are still `e2eac48b7a`'s.)
 
 ## Should this exist?
 
@@ -29,8 +31,7 @@ to save. Simplest alternative: restyle today's window (`invoice-recipient-dialog
 and one look on the shared joined buttons. Size, all four PRs: about 700 new product lines, 600
 moved; about 1,300 new test lines and 3,170 moved (the window's seven suites and the app suites'
 lines that find it); no generated files. Approval: the spec's Status line; the watcher's clearance
-of the order plan (26 November, 21:47, its line 17) and of `r` 3 here (03:48). This plan is not
-yet cleared.
+of the order plan (26 November, 21:47, its line 17) and of `r` 3 here (03:48). The watcher cleared this plan on 28 November at 04:17.
 
 ## The rules it keeps
 
@@ -78,7 +79,7 @@ yet cleared.
   `--wt-color-text-muted`, `--wt-letter-spacing-caps`), 16 px above (`--wt-space-4`), 8 px under,
   16 px in. **Not drawn at all when the device has no A4 invoice printer and Email is not offered**,
   and then no delivery is sent, as today (`invoice-recipient-dialog.test.ts:386`).
-- **Switch**: `wt-segmented-control equal-width hide-label look="dark"`, named `delivery`: 44 px
+- **Switch**: `wt-segmented-control equal-width hide-label variant="dark"`, named `delivery`: 44 px
   (`--wt-tap-min`), 1 px `--wt-color-border`, `--wt-radius-md`, words `--wt-font-size-md` bold; the
   chosen half `--wt-color-text` with `--wt-color-surface` words (§14's "dark"; today the control
   fills it with the primary colour, `wt-segmented-control.ts:95-98`). Shown only when Email is
@@ -108,7 +109,8 @@ saves and draws no window or foot. **Lane A's F3-2 builds on it, not on today's 
   back unless changed); the address remembered for this bill; the address lookup; a refusal and
   the field it names.
 - **Out:** `check()`, which marks errors, focuses the first invalid field and returns
-  `{ recipient, send }` or nothing; the address as typed, for the opener to remember; an event when
+  `{ recipient, send, typedAddress }` or nothing (`typedAddress`: the address as typed, for the
+  opener to remember); an event when
   the refused field is edited; whether anything changed and whether a press failed, for the
   screen's foot; and `commit()` after a save, taking the saved values as the new starting point
   (today's `writeCompletion`, `invoice-recipient-dialog.ts:265-286`).
@@ -147,7 +149,7 @@ saves and draws no window or foot. **Lane A's F3-2 builds on it, not on today's 
 
 | PR | What staff see | Waits for | Size |
 | --- | --- | --- | --- |
-| O5a-0 | Nothing: the window rebuilt on the block; `look="dark"`; the requests file | nothing | ~180 new / 600 moved; 400 tests; ~3 h |
+| O5a-0 | Nothing: the window rebuilt on the block; `variant="dark"`; the requests file | nothing | ~180 new / 600 moved; 400 tests; ~3 h |
 | O5a | The full screen, from the bill's menu, its button and the Counter | O5a-0 | ~220; 350 tests + 3,170 moved; ~3 h |
 | O5b | Pay's link, the saved line, Change, Receipt instead | O5a; question 4 | ~220; 350 tests; ~3 h |
 | O5c | The device sheet's Invoice printer (`r` 3) | O4b, O4c, O5b; question 3 | ~80; 150 tests; ~1.5 h |
@@ -180,8 +182,8 @@ saves and draws no window or foot. **Lane A's F3-2 builds on it, not on today's 
   French address; Receipt instead; the Counter's in-memory choice passed to `recordSale`; the
   Counter's save when Pay opens; the choices re-read after `printer_invalid`; each with its revision
   and `expectedEdit`. They pass on `main` and stay green after. Then the block alone: `check()`
-  returns the same values, marks errors only once called, sends nothing. `look="dark"` paints its
-  tokens; the default look is unchanged; its accessibility file covers both looks and themes.
+  returns the same values, marks errors only once called, sends nothing. `variant="dark"` paints its
+  tokens; the default variant is unchanged; its accessibility file covers both variants and themes.
 - **O5a**: field order and focus; required marks; errors only after a press; one bottom message;
   disabled while unchanged and after a failed press; Email swapping the dropdown; no section with
   no printer and no Email; `printer_invalid` under Printer; Back with changes asks

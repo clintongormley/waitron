@@ -17,7 +17,7 @@ import type {
   PayOutcome,
 } from "./payments-api.js";
 import type { LateSend } from "./drafts-api.js";
-import type { InvoiceDeliveryOptions } from "./invoice-delivery-api.js";
+import type { InvoiceDeliveryChoice, InvoiceDeliveryOptions } from "./invoice-delivery-api.js";
 import type { HeldOrder } from "./orders-api.js";
 import { FindBillApi } from "./find-bill-api.js";
 export type {
@@ -254,6 +254,7 @@ export class TillApi extends FindBillApi {
             address: string;
             countryCode: string;
           } | null;
+          delivery?: InvoiceDeliveryChoice;
         }
       | undefined,
     receiptLanguage: string | undefined,

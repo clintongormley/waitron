@@ -52,7 +52,23 @@ test("missing support waits for the import; a failed chunk reports then mounts o
     (error) => order.push(error),
   );
   expect(order).toEqual([]);
-  await vi.waitFor(() => expect(order).toEqual([expect.any(TypeError), "mounted"]), {
-    timeout: 10_000,
-  });
+  try {
+    await vi.waitFor(() => expect(order).toEqual([expect.any(TypeError), "mounted"]), {
+      timeout: 10_000,
+    });
+  } catch (error) {
+    const loads = performance
+      .getEntriesByType("resource")
+      .filter((entry) => entry.name.includes("popover-polyfill"))
+      .map((entry) => {
+        const { name, responseStatus, transferSize } = entry as PerformanceResourceTiming;
+        return { name, responseStatus, transferSize };
+      });
+    const refusals = await commands.refusePopoverChunk(false);
+    throw new Error(
+      `order=${JSON.stringify(order.map(String))} loads=${JSON.stringify(loads)} ` +
+        `refused=${JSON.stringify(refusals)}`,
+      { cause: error },
+    );
+  }
 });

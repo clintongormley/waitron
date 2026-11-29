@@ -165,6 +165,29 @@ test("the selection, neutral options, border and hint paint from tokens", async 
   ]);
 });
 
+test("the dark variant fills the selection with the text colour and leaves the default variant alone", async () => {
+  const el = await setup();
+  host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
+  host.style.setProperty("--wt-color-on-primary", "rgb(4, 5, 6)");
+  host.style.setProperty("--wt-color-surface", "rgb(7, 8, 9)");
+  host.style.setProperty("--wt-color-text", "rgb(10, 11, 12)");
+  host.style.setProperty("--wt-color-border", "rgb(13, 14, 15)");
+  expect(el.variant).toBe("default");
+  el.variant = "dark";
+  await el.updateComplete;
+  expect(el.getAttribute("variant")).toBe("dark");
+  const [selected, neutral] = buttons(el).map((button) => getComputedStyle(button));
+  expect([selected!.backgroundColor, selected!.color]).toEqual(["rgb(10, 11, 12)", "rgb(7, 8, 9)"]);
+  expect([neutral!.backgroundColor, neutral!.color, neutral!.borderTopColor]).toEqual([
+    "rgb(7, 8, 9)",
+    "rgb(10, 11, 12)",
+    "rgb(13, 14, 15)",
+  ]);
+  el.variant = "default";
+  await el.updateComplete;
+  expect([selected!.backgroundColor, selected!.color]).toEqual(["rgb(1, 2, 3)", "rgb(4, 5, 6)"]);
+});
+
 test.each(["public", "staff_only", "not_sold_separately", ""])(
   "programmatic focus reaches the selected %s choice or first fallback",
   async (value) => {
