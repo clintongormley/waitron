@@ -571,9 +571,8 @@ export interface ChangeLineDetail {
 }
 
 /**
- * The tab's total ({@link openBillTotal}) and line count, fed to the embedded `tender-pay`. A tab
- * never re-prices at the menu's prices now, which is why the tab lines are not loaded into a normal
- * store.
+ * The tab's total ({@link openBillTotal}) and line count, fed to the embedded `tender-pay`. A tab's
+ * lines are never priced from the live menu, which is why they are not loaded into a normal store.
  */
 class TabPayStore extends WorkingOrderStore {
   readonly #total: Decimal;
@@ -1338,7 +1337,7 @@ export class TillTableOrderScreen extends LitElement {
     segmentedOptionStyles,
   ];
 
-  /** The APP owns and reloads them; the totals render from these, never a re-price. */
+  /** The APP owns and reloads them. */
   @property({ attribute: false }) lines: TabLine[] = [];
   /** ALL sellable products across the zone's menus: a tab may span several menus, and every line must
    * still render its name whatever menu is shown. */

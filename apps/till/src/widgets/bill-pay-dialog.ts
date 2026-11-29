@@ -1616,7 +1616,6 @@ export class TillBillPayDialog extends LitElement {
             return shown === "1" ? line.name : `${line.name} ×${shown}`;
           })
           .join(", ");
-        // Only the box's preview prices the chosen items: it takes their share of held discounts.
         return this.#ownBill()
           ? fill(t("bill_pay.scope_items"), {
               items: names,

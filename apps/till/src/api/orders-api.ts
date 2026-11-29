@@ -145,7 +145,7 @@ export interface HeldOrder {
   billName?: string;
   /** What a save of this copy sends back, so a save from a copy since changed is refused. */
   revision: number;
-  /** What the guest owes at `revision`: the lines less the held discounts. */
+  /** The GROSS lines less the held discounts, read with `revision`; payments are not taken off. */
   total: string;
   /** The receipt language staff chose for the order; absent while the venue's own applies. */
   receiptLanguage?: string;

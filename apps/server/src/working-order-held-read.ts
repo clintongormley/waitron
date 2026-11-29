@@ -66,7 +66,7 @@ export interface HeldOrderSummary {
   tableLabel?: string;
   counter?: true;
   counts: OrderStateCounts;
-  /** The GROSS total the operator saw; the filed `sale_lines.line_total` is net. */
+  /** The GROSS lines less the held discounts; the filed `sale_lines.line_total` is net. */
   total: string;
   /** `total` less the money the bill has received. */
   outstanding: string;
@@ -99,7 +99,7 @@ export interface HeldOrder {
   billName?: string;
   /** What an edit of this copy sends back, so a save from a copy since changed is refused. */
   revision: number;
-  /** The GROSS lines less the held discounts, read with `revision`, as {@link HeldOrderSummary}'s. */
+  /** The GROSS lines less the held discounts, read with `revision`. */
   total: string;
   /** The receipt language staff chose for the order; absent while the venue's own applies. */
   receiptLanguage?: string;

@@ -4018,8 +4018,7 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
     choice: { kind: "items", picks: [{ lineNo: 1, lineId: "line-1" }] },
     pay: { method: "cash", tendered: "35.00" },
   };
-  // The chosen lines come to 20.00; the box's preview, which takes their share of held
-  // discounts off, says 18.00.
+  // The chosen lines come to 20.00; the box's preview says 18.00.
   const twentyChosen: PayLine[] = [
     { ...mainDish, total: "12.00" },
     { ...beers, quantity: "1", total: "8.00", unitTotal: null },

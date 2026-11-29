@@ -17,7 +17,7 @@ export function openBillTotal(
 }
 
 /**
- * What a saved counter order's guest owes: the box's `total`, which takes the order's held
+ * What a saved counter order comes to before any payment: the box's `total`, which takes the order's held
  * discounts off, while the basket still holds the order exactly as the box answered it (saved,
  * unedited, at the revision that answer was read at); otherwise the lines' own sum.
  */
