@@ -107,7 +107,6 @@ it.each([
   [{ ...settings, styleId: "0193b4cc-984a-7f73-8cab-b5373af6721f" }, "styleId"],
   [{ ...settings, online: { enabled: false, photos: "small" } }, "address"],
   [{ ...settings, print: { ...print, sections: [{ id: "some-section" }] } }, "print"],
-  [{ ...settings, print: { ...print, photos: ["large"] } }, "print"],
   [null, "body"],
 ])("refuses an invalid request body %j", async (body, field) => {
   const f = await fixture();

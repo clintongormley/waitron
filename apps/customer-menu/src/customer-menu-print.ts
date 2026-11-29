@@ -31,12 +31,14 @@ const printStyles = `
   }
   header { display: flex; align-items: center; justify-content: center; gap: 4mm; margin-block-end: 4mm; }
   header img { inline-size: 24mm; block-size: 11mm; object-fit: contain; }
-  h1, h2 { font-family: var(--wt-menu-heading-font); color: var(--wt-menu-heading-color, var(--wt-color-text)); margin: 0; }
-  h1 { font-size: 20pt; } h2 { font-size: 14pt; margin-block: 2mm 1mm; text-align: center; }
+  h1, h2, h3 { font-family: var(--wt-menu-heading-font); color: var(--wt-menu-heading-color, var(--wt-color-text)); margin: 0; }
+  h1 { font-size: 20pt; }
+  h2, h3 { margin-block: 2mm 1mm; text-align: center; }
+  h2 { font-size: 14pt; } h3 { font-size: 12pt; }
   .column { flex: 1; min-block-size: 0; inline-size: min(100%, 140mm); margin-inline: auto; }
   .block { break-inside: avoid; }
   .dish { padding-block: 2mm; }
-  [data-lines] .dish { border-block-end: .2mm solid var(--wt-menu-dish-line); }
+  [data-lines] .block[data-dish-end] { border-block-end: .2mm solid var(--wt-menu-dish-line); }
   .set-choice { padding-inline-start: 4mm; }
   .entry { display: flex; justify-content: space-between; gap: 3mm; }
   [data-capitals] .entry strong { text-transform: uppercase; }
@@ -81,9 +83,12 @@ function* dishBlocks(members: GuestMember[]) {
   let previous: Section[] = [];
   for (const { dish, path } of placedDishes(members)) {
     const diverged = path.findIndex((section, index) => section !== previous[index]);
-    const headings =
-      diverged >= 0 ? path.slice(diverged) : path.length < previous.length ? path.slice(-1) : [];
-    yield { dish, headings: headings.map(({ name }) => name) };
+    const first =
+      diverged >= 0 ? diverged : path.length < previous.length ? path.length - 1 : path.length;
+    const headings = path
+      .slice(first)
+      .map(({ name }, index) => ({ name, nested: first + index > 0 }));
+    yield { dish, headings };
     previous = path;
   }
 }
@@ -109,7 +114,7 @@ function declarations(value: GuestDeclarations, words: Words, icons: boolean, ke
 }
 
 function dishContent(
-  { dish, headings }: { dish: Dish; headings: string[] },
+  { dish, headings }: { dish: Dish; headings: { name: string; nested: boolean }[] },
   options: PrintMenuOptions,
   words: Words,
   key: Set<string>,
@@ -123,7 +128,9 @@ function dishContent(
   const nameAndPrice = html`<div class="entry">
     <strong>${dish.name}</strong><span class="price">${price}</span>
   </div>`;
-  const title = headings.map((name) => html`<h2>${name}</h2>`);
+  const title = headings.map(({ name, nested }) =>
+    nested ? html`<h3>${name}</h3>` : html`<h2>${name}</h2>`,
+  );
   const choiceRow = (choice: GuestChoice, price: string) => html`
     <div class="entry"><span>${choice.name}</span><span class="price">${price}</span></div>
     ${labels(choice)}
@@ -225,9 +232,10 @@ export async function renderPrintMenu(
   const words = guestMenuWords(menu.language, options.defaultLanguage);
   const key = new Set<string>();
   const blocks: HTMLElement[] = [...dishBlocks(menu.members)].flatMap((item) =>
-    dishContent(item, options, words, key).map((content) => {
+    dishContent(item, options, words, key).map((content, index, parts) => {
       const block = doc.createElement("div");
       block.className = "block";
+      block.toggleAttribute("data-dish-end", index === parts.length - 1);
       render(content, block);
       return block;
     }),

@@ -82,11 +82,11 @@ it("places every dish and its price on the same printed sheet, with the heading 
   expect(pages.length).toBeGreaterThan(1);
   expect(pages[0]!.textContent).toContain("Starters");
   expect(pages[0]!.textContent).toContain("Dish 1");
-  expect([...pages[0]!.querySelectorAll("h2")].map(({ textContent }) => textContent)).toEqual([
-    "Starters",
-    "Hot dishes",
-    "Starters",
-  ]);
+  expect(
+    [...pages[0]!.querySelectorAll("h2, h3")].map(
+      (heading) => `${heading.tagName}: ${heading.textContent}`,
+    ),
+  ).toEqual(["H2: Starters", "H3: Hot dishes", "H2: Starters"]);
   expect([...doc.querySelectorAll(".dish strong")].map(({ textContent }) => textContent)).toEqual(
     dishes.map(({ name }) => name),
   );
@@ -142,6 +142,7 @@ it("keeps a set menu printable when its choices span several sheets", async () =
       ],
     },
     defaults: WAITRON_DEFAULTS,
+    appearance: { dishLines: true },
     preferences: { ...DEFAULT_CUSTOMER_MENU_PRINT, paper: "a5", orientation: "landscape" },
     defaultLanguage: "en",
   });
@@ -151,7 +152,15 @@ it("keeps a set menu printable when its choices span several sheets", async () =
   expect(pages[0]!.textContent).toMatch(/Two courses.*€18\.00[\s\S]*Starters\s+Soup/);
   const firstMain = pages.find((page) => page.textContent!.includes("Mains"));
   expect(firstMain?.textContent).toMatch(/Mains\s+Fish 1\s*\+€3\.00/);
-  expect(pages.at(-1)!.textContent).toContain("Fish 30");
+  const lastChoice = [...pages.at(-1)!.querySelectorAll(".set-choice")].at(-1)!;
+  expect(lastChoice.textContent).toContain("Fish 30");
+  expect(doc.defaultView!.getComputedStyle(lastChoice.closest(".block")!).borderBlockEndStyle).toBe(
+    "solid",
+  );
+  expect(
+    doc.defaultView!.getComputedStyle(doc.querySelector(".dish")!.closest(".block")!)
+      .borderBlockEndStyle,
+  ).toBe("none");
   expect(doc.body.textContent).not.toContain("€0.00");
 });
 

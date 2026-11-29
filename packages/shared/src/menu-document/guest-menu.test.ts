@@ -142,7 +142,7 @@ it("uses the published customer title, shows set-menu cards and leaves hidden st
   });
 });
 
-it("prints loose dishes before sections without changing the Online order", () => {
+it.each([false, true])("prints loose dishes before sections (direct include %s)", (included) => {
   const doc = document();
   const [dish] = doc.root.members;
   doc.offers.sectionItem = { ...offer, customerName: { en: "Toast" } };
@@ -156,16 +156,18 @@ it("prints loose dishes before sections without changing the Online order", () =
       color: null,
       members: [{ kind: "product", productId: "toast", menuItemId: "sectionItem" }],
     },
-    {
-      kind: "section",
-      direct: true,
-      sectionId: "include",
-      internalName: "Included menu",
-      names: {},
-      image: null,
-      color: null,
-      members: [dish!],
-    },
+    included
+      ? {
+          kind: "section",
+          direct: true,
+          sectionId: "include",
+          internalName: "Included menu",
+          names: {},
+          image: null,
+          color: null,
+          members: [dish!],
+        }
+      : dish!,
   ];
   expect(publicGuestMenu(doc, config, "en").members.map(({ name }) => name)).toEqual([
     "Starters",
