@@ -567,7 +567,6 @@ export const STILL_TO_CLEAN: readonly string[] = [
   "apps/till/src/screens/till-floor-screen.needs-moving.test.ts",
   "apps/till/src/screens/till-floor-screen.parties.test.ts",
   "apps/till/src/screens/till-floor-screen.rename.test.ts",
-  "apps/till/src/screens/till-floor-screen.steps.test.ts",
   "apps/till/src/screens/till-floor-screen.test.ts",
   "apps/till/src/screens/till-floor-screen.today.test.ts",
   "apps/till/src/screens/till-lock-screen.test.ts",
