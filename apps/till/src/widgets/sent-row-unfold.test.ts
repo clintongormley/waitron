@@ -1052,7 +1052,7 @@ function hitsIn(el: Panel, box: { left: number; right: number; top: number; bott
 }
 
 /** An opened held or served row's taps: all of the arrow's box reaches the arrow, none under the
- * box or above the state's line reaches More, the next row keeps its top, and the row's button
+ * box or above its controls' box reaches More, the next row keeps its top, and the row's button
  * takes the name's and the state's lines left of More, at least a tap's height. */
 function expectStateRowTaps(el: Panel, line: string) {
   const li = rowOf(el, line);
@@ -1070,7 +1070,8 @@ function expectStateRowTaps(el: Panel, line: string) {
   expect([...below, ...nextHits].filter((hit) => hit.closest("[data-sent-more]")).length).toBe(0);
   expect(nextHits.filter((hit) => hit.closest("li") !== next).length).toBe(0);
   const said = li.querySelector("[data-sent-open-state]")!.getBoundingClientRect();
-  const above = hitsIn(el, { left, right, top: edge.top, bottom: said.top });
+  const box = li.querySelector("[data-sent-open]")!.getBoundingClientRect();
+  const above = hitsIn(el, { left, right, top: edge.top, bottom: box.top });
   expect(above.filter((hit) => hit.closest("[data-sent-more]")).length).toBe(0);
   const name = li.querySelector(".row-name")!.getBoundingClientRect();
   const at = (x: number, y: number) => root(el).elementFromPoint(x, y)!;
