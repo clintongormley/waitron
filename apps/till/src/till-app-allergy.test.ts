@@ -1165,6 +1165,7 @@ describe("A669 table orchestration", () => {
       const { el } = await mountApp();
       await openTable(el);
       await addDish(el);
+      draft(el).setLinePlaces([0], { kind: "new", slot: 1 });
       const screen = tableOrder(el)!;
       if (action === "fire-selected")
         await userEvent.click(

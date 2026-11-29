@@ -4014,8 +4014,7 @@ describe("A803 bill gone: a bills read no longer holds the bill on screen", () =
     const before = vi.mocked(api.saveDraft).mock.calls.length;
     const store = partyDraft(tableOrder(el)!);
     store.addProduct({ ...dish, courseId: "desserts" }, "1");
-    expect(store.lines[0]!.place).toEqual({ kind: "new", slot: 1 });
-    store.setLinePlaces([0], { kind: "fire" });
+    expect(store.lines[0]!.place).toEqual({ kind: "fire" });
     merged = true;
     bills.mockResolvedValue([tabBill, { ...checkBill, status: "abandoned", outstanding: "0.00" }]);
 
@@ -4093,10 +4092,9 @@ describe("A803 bill gone: a bills read no longer holds the bill on screen", () =
       "3",
     );
     expect(incoming.lines.map((line) => line.place)).toEqual([
+      { kind: "fire" },
       { kind: "new", slot: 1 },
-      { kind: "new", slot: 2 },
     ]);
-    incoming.setLinePlaces([0], { kind: "fire" });
     merged = true;
     bills.mockResolvedValue([tabBill, { ...checkBill, status: "abandoned", outstanding: "0.00" }]);
     await new Promise((resolve) => setTimeout(resolve, DRAFT_SAVE_DELAY_MS + 50));

@@ -172,9 +172,11 @@ Use groups to choose which dishes you fire together, rather than treating each c
 fixed section for the whole table.
 
 On **Courses**, use **When ordered at a table** to set the same timing across the venue.
-Choose **Fire now** to put new dishes straight into that group, or a **Hold** option to group the
-first order by course. On later orders, check the proposed group before sending. You can move
-dishes between groups. To add a course, choose **Add course**, enter its name and choose its timing.
+Choose **Fire now** to send a course straight to its station. Choose a **Hold** option to make it
+wait behind an earlier course in the first order. For example, Mains on its own fires now, and
+Mains ordered with Drinks waits while the drinks go to the bar. You can move Mains into
+**Fire now** before sending. On later orders, check the proposed group before sending.
+To add a course, choose **Add course**, enter its name and choose its timing.
 Press Enter in the name field or leave the row to save. Open the row’s ⋮ menu to rename or delete a
 course. Choose **Customer-facing names** in the same menu to name the course in each language.
 To publish changes to course names, review and publish the full menu that offers the set menu.

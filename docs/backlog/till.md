@@ -759,6 +759,9 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
 
 ## Decisions and deliberate limits
 
+- **A1650 1b (watcher, 2026-11-29).** A move between held groups shares the saved timing of an automatic Hold, so a later edit to the first order can move the dish to Fire now.
+- **A1650 1b (watcher, 2026-11-29).** Groups proposed while the current-orders read was failing stay as shown after it recovers. The waiter can move a dish before sending.
+
 - **A1031 pickup counter (watcher, 2026-11-25).** A detached table bill still waiting for handover lists at the first active counter in the sale's department after payment, including when staff moved it by hand at a later counter. With no active counter it uses the recorded zone. Whether a later counter can keep that pickup is an owner's choice.
 
 - **On the voids and comps report, choosing a reason narrows the list, not the totals below it (A958,

@@ -617,7 +617,9 @@ anything, a bar at the bottom says what, such as **New order · 3 items — 2 ×
 shoulder**: tap **Send all** to send it and see **Order**, or tap the words to see it on **Order**.
 
 On a handheld, **Order** keeps **Total**, **Still to pay at this table** and **Pay** at the bottom,
-with **Send all** above them while you have dishes to send. After you send everything, a handheld
+with **Send all** above them while you have dishes to send. On the first order, Mains on its own
+fires straight away. With Drinks, Mains set to Hold waits. Move Mains into **Fire now** if you want
+it prepared with the drinks. After you send everything, a handheld
 stays on the table until you tap **Floor**. On a screen 720 px wide or more, such as a tablet's, the
 menu and the order sit side by side.
 

@@ -28,7 +28,7 @@ import type { TillCourse } from "../api/device-session-api.js";
 import { menuOfferToTillProduct, type TillProduct, type ZoneDining } from "../api/menu-api.js";
 import type { KitchenNoteSnapshot } from "../api/order-types.js";
 import { productUnit } from "../widgets/product-name.js";
-import type { Place, placeFor } from "./draft-place.js";
+import { lineCourseId, type DraftPlacement, type Place, type placeFor } from "./draft-place.js";
 
 /**
  * One extras pick on a basket line. `name` and `price` are the client's copy of what the offer
@@ -265,6 +265,7 @@ function replaceLineSelection(line: OrderLine, selection: LineSelection): void {
 
 export class WorkingOrderStore {
   protected placer?: (courseId: string | null, exceptIndex?: number) => ReturnType<typeof placeFor>;
+  protected firstOrderPlacement?: () => DraftPlacement | undefined;
   readonly #lines: OrderLine[] = [];
   readonly #splitFamilies = new WeakMap<OrderLine, readonly OrderLine[]>();
   readonly #listeners = new Map<WorkingOrderEvent, Set<WorkingOrderListener>>();
@@ -518,10 +519,18 @@ export class WorkingOrderStore {
     }
   }
 
-  appendLines(lines: readonly OrderLine[]): void {
+  appendLines(lines: readonly OrderLine[], placer?: DraftPlacement): void {
     if (this.#refusesEdits || lines.length === 0) return;
+    const recheck = this.#placementAfterEdit(placer);
     this.#lines.push(...lines);
+    recheck?.();
     this.#changedLines();
+  }
+
+  #placementAfterEdit(placer = this.firstOrderPlacement?.()): (() => void) | undefined {
+    if (placer === undefined) return;
+    const before = new Map(this.#lines.map((line) => [line, lineCourseId(line)]));
+    return () => placer(before, this.#lines);
   }
 
   addProduct(
@@ -563,9 +572,12 @@ export class WorkingOrderStore {
         : { ...into, quantity: addDecimal(decimal(into.quantity), decimal(quantity)) };
     if (this.#passesLimit(into === undefined ? ZERO : lineGross(into), lineGross(merged ?? line)))
       return;
-    if (placement?.shift !== undefined) this.#shiftSlots(placement.shift.from);
+    const recheck = this.#placementAfterEdit();
+    if (recheck === undefined && placement?.shift !== undefined)
+      this.#shiftSlots(placement.shift.from);
     if (into === undefined) this.#lines.push(line);
     else into.quantity = merged!.quantity;
+    recheck?.();
     this.#lastAdded = into ?? line;
     this.#lastAddition++;
     this.#changedLines();
@@ -635,7 +647,8 @@ export class WorkingOrderStore {
       if (update.course.value !== undefined) candidate.course = update.course.value;
     }
     if (this.#passesLimit(lineGross(line), lineGross(candidate))) return false;
-    const courseBefore = line.courseId ?? line.product.courseId ?? null;
+    const courseBefore = lineCourseId(line);
+    const recheck = this.#placementAfterEdit();
     for (const key of [
       "extras",
       "notOfferedExtras",
@@ -648,15 +661,17 @@ export class WorkingOrderStore {
       delete line[key];
     Object.assign(line, candidate);
     if (
+      recheck === undefined &&
       update.course !== undefined &&
-      courseBefore !== (line.courseId ?? line.product.courseId ?? null)
+      courseBefore !== lineCourseId(line)
     ) {
-      const placement = this.placer?.(line.courseId ?? line.product.courseId ?? null, index);
+      const placement = this.placer?.(lineCourseId(line), index);
       if (placement !== undefined) {
         if (placement.shift !== undefined) this.#shiftSlots(placement.shift.from);
         line.place = { ...placement.place };
       }
     }
+    recheck?.();
     this.#changedLines();
     return true;
   }
@@ -753,15 +768,17 @@ export class WorkingOrderStore {
     if (this.#refusesEdits) return;
     const line = this.#lines[index];
     if (line === undefined) return;
+    const recheck = this.#placementAfterEdit();
     delete line.course;
     if (courseId === undefined) delete line.courseId;
     else line.courseId = courseId;
     if (course !== undefined) line.course = course;
-    const placement = this.placer?.(courseId ?? line.product.courseId ?? null, index);
+    const placement = recheck === undefined ? this.placer?.(lineCourseId(line), index) : undefined;
     if (placement !== undefined) {
       if (placement.shift !== undefined) this.#shiftSlots(placement.shift.from);
       line.place = { ...placement.place };
     }
+    recheck?.();
     this.#markDirty();
     this.emit("changed");
   }
@@ -858,7 +875,9 @@ export class WorkingOrderStore {
     if (index < 0 || index >= this.#lines.length) {
       return;
     }
+    const recheck = this.#placementAfterEdit();
     this.#lines.splice(index, 1);
+    recheck?.();
     this.#invalidatePricing();
     this.#markDirty();
     this.emit("changed");

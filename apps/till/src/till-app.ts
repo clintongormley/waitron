@@ -74,7 +74,13 @@ import { diskStopScreen } from "./widgets/disk-stop-screen.js";
 import "./widgets/cloud-emergency-dialog.js";
 import type { DeviceZonesRefusal } from "./widgets/device-zones-dialog.js";
 import { deviceZoneNavigation } from "./state/device-zones.js";
-import { heldViews, placeFor } from "./state/draft-place.js";
+import {
+  heldViews,
+  lineCourseId,
+  placeFirstOrder,
+  placeFor,
+  type DraftPlacement,
+} from "./state/draft-place.js";
 import {
   activeReaderOf,
   autoPickReader,
@@ -12840,9 +12846,11 @@ export class TillApp extends LitElement {
           if (session !== this.#operatorSession || this.#openClaimed > offerRequest) return;
           // A restart with no sign-out keeps the session counter, so the next person may be in by now.
           if (carried && opened?.sync?.personId === carried.carrier && carried.lines.length > 0) {
-            const lines = this.#placeFirstOrder(carried.lines);
-            if (opened.read && !opened.sync.store.editsLocked) opened.sync.store.appendLines(lines);
+            const lines = carried.lines.map((line) => ({ ...line }));
+            if (opened.read && !opened.sync.store.editsLocked)
+              opened.sync.store.appendLines(lines, this.#placeFirstOrder);
             else {
+              this.#placeFirstOrder(new Map(), lines);
               this.#draftCandidates.set(JSON.stringify([carried.carrier, tabId]), {
                 personId: carried.carrier,
                 partyId,
@@ -12891,26 +12899,22 @@ export class TillApp extends LitElement {
     }
   }
 
-  #placeFirstOrder(lines: readonly OrderLine[]): OrderLine[] {
-    const placed: OrderLine[] = [];
-    for (const line of lines) {
-      const placement = placeFor(line.courseId ?? line.product.courseId ?? null, {
-        zoneId: this.#tableZoneId,
-        courses: this.courses,
-        held: [],
-        firstOrder: true,
-        placed: placed.map((row) => ({
-          courseId: row.courseId ?? row.product.courseId ?? null,
-          place: row.place!,
-        })),
-      });
-      if (placement.shift !== undefined) {
-        for (const row of placed)
-          if (row.place?.kind === "new" && row.place.slot >= placement.shift.from) row.place.slot++;
-      }
-      placed.push({ ...line, place: { ...placement.place } });
-    }
-    return placed;
+  #placeFirstOrder: DraftPlacement = (before, lines) =>
+    placeFirstOrder(this.#draftPlacementContext([...before.keys(), ...lines]), before, lines);
+
+  #draftPlacementContext(lines: readonly OrderLine[]) {
+    const courses = new Map([
+      ...lines.flatMap((line) =>
+        line.course === undefined ? [] : [[line.course.id, line.course] as const],
+      ),
+      ...(this.currentOrders?.retainedCourses ?? []).map((course) => [course.id, course] as const),
+      ...this.courses.map((course) => [course.id, course] as const),
+    ]);
+    return {
+      zoneId: this.#tableZoneId,
+      courses: [...courses.values()],
+      held: heldViews(this.currentOrders, this.tabGroups),
+    };
   }
 
   async #refreshTableLines(isCurrent?: () => boolean): Promise<void> {
@@ -13325,33 +13329,18 @@ export class TillApp extends LitElement {
         }),
       requestLimitMs: TABLE_REQUEST_LIMIT_MS,
     });
-    sync.store.placer = (courseId, exceptIndex) => {
-      const courses = new Map([
-        ...sync.store.lines.flatMap((line) =>
-          line.course === undefined ? [] : [[line.course.id, line.course] as const],
-        ),
-        ...(this.currentOrders?.retainedCourses ?? []).map(
-          (course) => [course.id, course] as const,
-        ),
-        ...this.courses.map((course) => [course.id, course] as const),
-      ]);
-      return placeFor(courseId, {
-        zoneId: this.#tableZoneId,
-        courses: [...courses.values()],
-        held: heldViews(this.currentOrders, this.tabGroups),
+    sync.store.firstOrderPlacement = () =>
+      this.currentOrders?.hasGroups === false ? this.#placeFirstOrder : undefined;
+    sync.store.placer = (courseId, exceptIndex) =>
+      placeFor(courseId, {
+        ...this.#draftPlacementContext(sync.store.lines),
         firstOrder: this.currentOrders?.hasGroups === false,
         placed: sync.store.lines.flatMap((line, index) =>
           index === exceptIndex
             ? []
-            : [
-                {
-                  courseId: line.courseId ?? line.product.courseId ?? null,
-                  place: line.place ?? { kind: "fire" as const },
-                },
-              ],
+            : [{ courseId: lineCourseId(line), place: line.place ?? { kind: "fire" as const } }],
         ),
       });
-    };
     this.#draftSync = sync;
     this.#syncDraftBillStatus();
     // Subscribed before any screen, so a line's mark is set before the draft is drawn.
@@ -14034,37 +14023,27 @@ export class TillApp extends LitElement {
     const kept = this.#draftCandidates.get(fromKey);
     if (kept === undefined) return false;
     const destination = this.#draftCandidates.get(toKey);
-    const lines = structuredClone([...(destination?.lines ?? kept.lines)]);
-    if (destination !== undefined) {
-      const courses = new Map([
-        ...[...lines, ...kept.lines].flatMap((line) =>
-          line.course === undefined ? [] : [[line.course.id, line.course] as const],
-        ),
-        ...(this.currentOrders?.retainedCourses ?? []).map(
-          (course) => [course.id, course] as const,
-        ),
-        ...this.courses.map((course) => [course.id, course] as const),
-      ]);
-      for (const line of kept.lines) {
-        if (line.place?.kind === "fire") {
-          lines.push({ ...line });
-          continue;
+    const lines = structuredClone([...(destination?.lines ?? [])]);
+    const carried = structuredClone(kept.lines);
+    const context = this.#draftPlacementContext([...lines, ...carried]);
+    if (destination === undefined) lines.push(...carried);
+    else if (this.currentOrders?.hasGroups === false) {
+      const before = new Map(lines.map((line) => [line, lineCourseId(line)]));
+      lines.push(...carried);
+      placeFirstOrder(context, before, lines, carried);
+    } else {
+      for (const line of carried) {
+        if (line.place?.kind !== "fire") {
+          line.place = placeFor(lineCourseId(line), {
+            ...context,
+            firstOrder: false,
+            placed: lines.map((row) => ({
+              courseId: lineCourseId(row),
+              place: row.place ?? { kind: "fire" },
+            })),
+          }).place;
         }
-        const placement = placeFor(line.courseId ?? line.product.courseId ?? null, {
-          zoneId: this.#tableZoneId,
-          courses: [...courses.values()],
-          held: heldViews(this.currentOrders, this.tabGroups),
-          firstOrder: this.currentOrders?.hasGroups === false,
-          placed: lines.map((row) => ({
-            courseId: row.courseId ?? row.product.courseId ?? null,
-            place: row.place ?? { kind: "fire" },
-          })),
-        });
-        if (placement.shift !== undefined)
-          for (const row of lines)
-            if (row.place?.kind === "new" && row.place.slot >= placement.shift.from)
-              row.place.slot++;
-        lines.push({ ...line, place: placement.place });
+        lines.push(line);
       }
     }
     this.#draftCandidates.delete(fromKey);

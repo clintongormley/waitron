@@ -659,8 +659,10 @@ Paletilla**: toca **Enviar todo** para enviarlo y ver **Pedido**, o toca el text
 **Pedido**.
 
 En un terminal de camarero, **Pedido** mantiene abajo el **Total**, **Pendiente de pago en la
-mesa** y **Cobrar**, con **Enviar todo** encima mientras tengas platos por enviar. Después de
-enviarlo todo, el terminal de camarero se queda en la mesa hasta que tocas **Sala**. En una
+mesa** y **Cobrar**, con **Enviar todo** encima mientras tengas platos por enviar. En el primer pedido,
+los Platos principales solos se marchan enseguida. Si pides también Bebidas, los principales
+configurados para esperar quedan en espera. Muévelos a **Marchar ya** para que se preparen con las
+bebidas. Después de enviarlo todo, el terminal de camarero se queda en la mesa hasta que tocas **Sala**. En una
 pantalla de 720 px de ancho o más, como la de una tableta, la carta y el pedido aparecen uno junto
 al otro.
 

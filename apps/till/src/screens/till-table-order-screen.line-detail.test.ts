@@ -34,21 +34,26 @@ async function holding() {
   mounted.host.style.width = "1280px";
   await resized(mounted.el);
   const draft = store(mounted.el) as DraftStore;
+  // These screen tests start from held groups already arranged in the draft.
+  const earlier = { id: "earlier", name: "Earlier course", displayOrder: -1, fireNowZoneIds: [] };
   draft.placer = (courseId, exceptIndex) =>
     placeFor(courseId, {
-      courses: mounted.el.courses,
+      courses: [earlier, ...mounted.el.courses],
       held: heldViews(mounted.el.currentOrders, mounted.el.groups),
       firstOrder: true,
-      placed: draft.lines.flatMap((line, index) =>
-        index === exceptIndex
-          ? []
-          : [
-              {
-                courseId: line.courseId ?? line.product.courseId ?? null,
-                place: line.place ?? { kind: "fire" as const },
-              },
-            ],
-      ),
+      placed: [
+        { courseId: earlier.id, place: { kind: "fire" } },
+        ...draft.lines.flatMap((line, index) =>
+          index === exceptIndex
+            ? []
+            : [
+                {
+                  courseId: line.courseId ?? line.product.courseId ?? null,
+                  place: line.place ?? { kind: "fire" as const },
+                },
+              ],
+        ),
+      ],
     });
   draft.addProduct(beer, "2");
   await mounted.el.updateComplete;

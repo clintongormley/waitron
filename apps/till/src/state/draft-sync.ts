@@ -7,7 +7,7 @@ import type { TillProduct } from "../api/menu-api.js";
 import type { BillEditExpected, BillEditState } from "../api/order-types.js";
 import { toDraftLineInput } from "./draft-lines.js";
 import { WorkingOrderStore, type LineSelection, type OrderLine } from "./working-order.js";
-import type { placeFor } from "./draft-place.js";
+import type { DraftPlacement, placeFor } from "./draft-place.js";
 import type { ClosedZoneQuestion, LateSendApprovalAsked, LateSendAsked } from "./late-send.js";
 
 /**
@@ -76,6 +76,7 @@ export class DraftStore extends WorkingOrderStore {
     return this.compositionLocked || this.#billStatus !== "open";
   }
 
+  declare firstOrderPlacement?: () => DraftPlacement | undefined;
   declare placer?: (courseId: string | null, exceptIndex?: number) => ReturnType<typeof placeFor>;
 
   override addProduct(product: TillProduct, quantity: string, selection?: LineSelection): void {
