@@ -219,6 +219,9 @@ export const ENVIRONMENT_VARIABLES = {
   WAITRON_SETUP_VITE_PORT: variable("development", "port", dev),
   WAITRON_DEV_ENV_FILE: variable("development", "path", dev),
   WAITRON_DEV_HOUR_RELEASE: variable("development", "text", dev),
+  WAITRON_DEV_DRIVES_DIR: variable("development", "path", server, {
+    rule: "development mode only; its drive-named folders stand in for USB drives",
+  }),
   WAITRON_DEMO_REGION: variable("development", "choice", dev),
   WAITRON_SEED_LOCALE: variable("development", "choice", dev),
   WAITRON_SEED_SALES_DAYS: variable("development", "count", dev),

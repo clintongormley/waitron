@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from "hono";
 import { attachRequestReceiveLimits } from "./request-receive-limits.js";
 import { receiveRestoreArchive, type DriveHost } from "./drive-backup-files.js";
+import { devDrivesHost } from "./dev-drives-host.js";
 import { trimTrailingSlashes } from "./trim-trailing-slashes.js";
 import { disarmRestoreDiscard } from "./restore-flow.js";
 import { formerMainForReturn, startReturnRecordsDuty } from "./return-records.js";
@@ -1014,6 +1015,7 @@ async function bootServer(
     places: hostPlaces,
     root: seams.drivesRoot,
   };
+  const setupDrives = devDrivesHost(config.devMode, env, drives);
   const boxHost = keepTimeServiceOn(hostClient, log, now);
   const timeServiceSynchronised = timeServiceReader(boxHost);
   let setupKeyRing: ReturnType<typeof loadKeyRing> | undefined;
@@ -1510,9 +1512,9 @@ async function bootServer(
         recoveryOperationPath: readVariable(base, "WAITRON_RECOVERY_OPERATION_FILE"),
         receiveArchive: receiveRestoreArchive(
           join(config.stateDir, RESTORE_STAGING_DIR),
-          drives.root,
+          setupDrives.root,
         ),
-        drives,
+        drives: setupDrives,
         stageRecovery: recoveryPreparation.stage,
         discardStagedRecovery: recoveryPreparation.discard,
         clearStagedRecovery: recoveryPreparation.clearStaged,
