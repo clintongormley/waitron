@@ -13,6 +13,7 @@ import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import {
+  otherActiveDepartments,
   type Department,
   type ServiceZone,
   type VenueReadinessIssue,
@@ -86,11 +87,16 @@ export class DepartmentsList extends LitElement {
       wt-data-table::part(dragging) {
         opacity: var(--wt-opacity-disabled);
       }
-      wt-data-table::part(zone-drop-line) {
-        position: fixed;
-        z-index: 4;
+      wt-data-table::part(zone-drop-space) {
+        padding: 0;
+        border: 0;
+        vertical-align: bottom;
         pointer-events: none;
+      }
+      wt-data-table::part(zone-drop-line) {
         block-size: var(--wt-field-line-width-active);
+        margin-inline-start: var(--wt-space-4);
+        border-radius: var(--wt-radius-full);
         background: var(--wt-color-primary);
       }
       .visually-hidden {
@@ -102,6 +108,7 @@ export class DepartmentsList extends LitElement {
         white-space: nowrap;
       }
       wt-data-table::part(zone-row-lift) {
+        --wt-table-row-background: var(--wt-color-surface-lifted);
         background: var(--wt-color-surface-lifted);
         box-shadow: var(--wt-shadow-2);
         border-radius: var(--wt-radius-md);
@@ -369,7 +376,7 @@ export class DepartmentsList extends LitElement {
             label: t("venue.edit"),
             event: "edit-zone",
           },
-          ...(this.model!.departments.some(({ active, id }) => active && id !== row.departmentId)
+          ...(otherActiveDepartments(this.model!.departments, row.departmentId).length > 0
             ? [
                 {
                   icon: "menu-move",

@@ -18,7 +18,13 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import type { Department, FloorZone, VenueServiceApi, VenueServiceView } from "./client.js";
+import {
+  otherActiveDepartments,
+  type Department,
+  type FloorZone,
+  type VenueServiceApi,
+  type VenueServiceView,
+} from "./client.js";
 import { t } from "./strings.js";
 import { format } from "./hours-view.js";
 import { clockChangeConflictText } from "./clock-change-conflict.js";
@@ -150,9 +156,9 @@ export class DepartmentDialogs extends LitElement {
       dialog && "row" in dialog
         ? this.model.zones.find((zone) => zone.id === dialog.row.id)?.departmentId
         : undefined;
-    return this.model.departments
-      .filter((row) => row.active && (!this.moving || row.id !== current))
-      .map((row) => ({ value: row.id, label: row.name }));
+    return otherActiveDepartments(this.model.departments, this.moving ? current : undefined).map(
+      (row) => ({ value: row.id, label: row.name }),
+    );
   }
   private get errors(): Partial<Record<keyof Draft, string>> {
     if (this.confirming) return {};

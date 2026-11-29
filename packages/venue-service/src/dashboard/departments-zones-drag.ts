@@ -18,7 +18,6 @@ type Drag = {
   pointerId?: number;
   start: Point;
   point: Point;
-  offsetY: number;
   lifted: boolean;
   target: number;
   home: number;
@@ -28,8 +27,12 @@ type Drag = {
 export class DepartmentsZonesDrag {
   private drag?: Drag;
   private readonly scroll = new DragEdgeScroll();
-  private marker?: HTMLElement;
-  private readonly landings = new Set<{ ghost: HTMLElement; animation: Animation }>();
+  private dropSpace?: { position: Position; row: HTMLTableRowElement };
+  private readonly landings = new Set<{
+    ghost: HTMLElement;
+    gap: HTMLTableRowElement;
+    animation: Animation;
+  }>();
   private clickDetach?: () => void;
   constructor(
     private readonly root: () => ShadowRoot | undefined,
@@ -104,7 +107,6 @@ export class DepartmentsZonesDrag {
       pointerId,
       start: point,
       point,
-      offsetY: point.y - row.getBoundingClientRect().top,
       lifted: false,
       target: home,
       home,
@@ -166,6 +168,7 @@ export class DepartmentsZonesDrag {
     for (const landing of this.landings) {
       landing.animation.cancel();
       landing.ghost.remove();
+      landing.gap.remove();
     }
     this.landings.clear();
     this.cancel();
@@ -251,19 +254,14 @@ export class DepartmentsZonesDrag {
     if (drag.pointerId !== undefined) this.scroll.start(drag.grip, drag.point, () => this.track());
   }
   private position() {
-    const drag = this.drag,
-      root = this.root();
+    const drag = this.drag;
+    const root = this.root();
     if (!drag?.ghost || !root) return;
     const bounds = root.host.getBoundingClientRect();
-    const top = Math.max(bounds.top, 0),
-      bottom = Math.min(bounds.bottom, innerHeight);
-    const y = Math.max(
-      top,
-      Math.min(drag.point.y - drag.offsetY, bottom - drag.row.getBoundingClientRect().height),
-    );
+    const location = (this.dropSpace?.row ?? drag.row).getBoundingClientRect();
     Object.assign(drag.ghost.style, {
       left: `${bounds.left}px`,
-      top: `${y}px`,
+      top: `${location.top}px`,
       width: `${bounds.width}px`,
     });
   }
@@ -274,7 +272,17 @@ export class DepartmentsZonesDrag {
       this.cancel();
       return;
     }
-    this.position();
+    const space = this.dropSpace?.row.getBoundingClientRect();
+    if (
+      space &&
+      drag.point.x >= space.left &&
+      drag.point.x <= space.right &&
+      drag.point.y >= space.top &&
+      drag.point.y < space.bottom
+    ) {
+      this.position();
+      return;
+    }
     drag.target = -1;
     for (const row of this.rows()) {
       const box = row.getBoundingClientRect();
@@ -305,33 +313,30 @@ export class DepartmentsZonesDrag {
     const drag = this.drag;
     if (!drag) return;
     const position = drag.target === drag.home ? undefined : drag.positions[drag.target];
-    const root = this.root();
-    if (!position || !root) {
+    if (position !== this.dropSpace?.position) {
       this.clearMark();
-      return;
+      if (position) {
+        const row = document.createElement("tr");
+        row.setAttribute("aria-hidden", "true");
+        const cell = row.insertCell();
+        cell.colSpan = position.row.children.length;
+        cell.part.add("zone-drop-space");
+        const line = document.createElement("div");
+        line.part.add("zone-drop-line");
+        cell.append(line);
+        const height =
+          drag.ghost?.getBoundingClientRect().height ?? drag.row.getBoundingClientRect().height;
+        row.style.height = `calc(${height}px + var(--wt-field-line-width-active))`;
+        if (position.edge === "before") position.row.before(row);
+        else position.row.after(row);
+        this.dropSpace = { position, row };
+      }
     }
-    const row = position.row.getBoundingClientRect();
-    const bounds = root.host.getBoundingClientRect();
-    const top = position.edge === "before" ? row.top : row.bottom;
-    if (top < bounds.top || top > bounds.bottom) {
-      this.clearMark();
-      return;
-    }
-    if (!this.marker) {
-      this.marker = document.createElement("div");
-      this.marker.part.add("zone-drop-line");
-      this.marker.setAttribute("aria-hidden", "true");
-      root.append(this.marker);
-    }
-    Object.assign(this.marker.style, {
-      top: `${top}px`,
-      left: `${bounds.left}px`,
-      width: `${bounds.width}px`,
-    });
+    this.position();
   }
   private clearMark() {
-    this.marker?.remove();
-    this.marker = undefined;
+    this.dropSpace?.row.remove();
+    this.dropSpace = undefined;
   }
   private blockClick(pointerId?: number) {
     this.clickDetach?.();
@@ -365,25 +370,26 @@ export class DepartmentsZonesDrag {
         ? drag.positions[drag.target]
         : undefined;
     const ghost = drag?.ghost;
-    const targetBox = target?.row.getBoundingClientRect();
-    if (ghost && targetBox && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const gap = this.dropSpace?.row;
+    if (target && ghost && gap && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const rawDuration = getComputedStyle(this.root()!.host)
         .getPropertyValue("--wt-duration-move")
         .trim();
       const duration = parseFloat(rawDuration) * (rawDuration.endsWith("ms") ? 1 : 1000);
-      const dropY = target!.edge === "before" ? targetBox.top : targetBox.bottom;
-      const shift = dropY - ghost.getBoundingClientRect().top;
       drag!.ghost = undefined;
-      const animation = ghost.animate(
-        [{ transform: "translateY(0px)" }, { transform: `translateY(${shift}px)` }],
-        { duration: Number.isFinite(duration) ? duration : 0, easing: "ease" },
-      );
-      const landing = { ghost, animation };
+      this.dropSpace = undefined;
+      gap.querySelector('[part~="zone-drop-line"]')?.remove();
+      const animation = ghost.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: Number.isFinite(duration) ? duration : 0,
+        easing: "ease",
+      });
+      const landing = { ghost, gap, animation };
       this.landings.add(landing);
       void animation.finished
         .catch(() => {})
         .then(() => {
           ghost.remove();
+          gap.remove();
           this.landings.delete(landing);
         });
     }

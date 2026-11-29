@@ -69,10 +69,15 @@ it("a grip drag lifts the complete visible row, marks the first zone’s leading
   const firstZone = table.shadowRoot!.querySelector('[data-row-key="zone:z4"]')!;
   const line = table.shadowRoot!.querySelector<HTMLElement>('[part~="zone-drop-line"]');
   expect(line).not.toBeNull();
-  expect(line!.getBoundingClientRect().top).toBeCloseTo(firstZone.getBoundingClientRect().top);
-  expect(Number(getComputedStyle(line!).zIndex)).toBeGreaterThan(
-    Number(getComputedStyle(ghost!).zIndex),
-  );
+  const dropTop = ghost!.getBoundingClientRect().bottom;
+  expect(line!.getBoundingClientRect().top).toBeCloseTo(dropTop);
+  expect(dropTop).toBeLessThanOrEqual(firstZone.querySelector("a")!.getBoundingClientRect().top);
+  expect(dropTop).toBeGreaterThan(target.getBoundingClientRect().bottom);
+  const liftedColour = getComputedStyle(table).getPropertyValue("--wt-color-surface-lifted").trim();
+  const cell = ghost!.querySelector("td")!;
+  const sample = document.createElement("span");
+  sample.style.backgroundColor = liftedColour;
+  expect(getComputedStyle(cell).backgroundColor).toBe(sample.style.backgroundColor);
   pointer(document, "pointerup", point(target));
   await expect
     .poll(() => writes)
@@ -308,18 +313,26 @@ it("explains a counter move refusal and keeps the zone in its original departmen
     );
   expect(el.model!.zones[0]!.departmentId).toBe("d1");
 });
-it("a drop line leaves cell heights alone while the row is lifted", async () => {
+it("keeps the destination zone and its department readable below the lifted row", async () => {
   const { table, grip } = await setup();
   const target = table.shadowRoot!.querySelector('[data-row-key="zone:z4"]')!;
+  const heading = table.shadowRoot!.querySelector('[data-row-key="department:d2"]')!;
   const at = { ...point(target), clientY: target.getBoundingClientRect().top + 5 };
-  const height = target.getBoundingClientRect().height;
   pointer(grip, "pointerdown", point(grip));
   pointer(document, "pointermove", at);
-  expect(table.shadowRoot!.querySelector('[part~="zone-drop-line"]')).not.toBeNull();
-  expect(target.getBoundingClientRect().height).toBe(height);
+  const visible = table
+    .shadowRoot!.querySelector('[data-test="lifted-zone-row"]')!
+    .getBoundingClientRect();
+  expect(heading.getBoundingClientRect().bottom).toBeLessThanOrEqual(visible.top);
+  expect(visible.bottom).toBeLessThanOrEqual(
+    target.querySelector("a")!.getBoundingClientRect().top,
+  );
   pointer(document, "pointerup", at);
   const ghost = table.shadowRoot!.querySelector('[data-test="lifted-zone-row"]')!;
   expect(ghost.getAnimations()).toHaveLength(1);
+  expect(ghost.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    target.querySelector("a")!.getBoundingClientRect().top,
+  );
   await expect
     .poll(() => table.shadowRoot!.querySelector('[data-test="lifted-zone-row"]'))
     .toBeNull();
