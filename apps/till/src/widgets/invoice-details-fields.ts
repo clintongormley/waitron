@@ -97,6 +97,7 @@ export function refusesAField(refusal: string, refusalField: string): boolean {
       "legalName",
       "address",
       "email",
+      "printer",
     ].includes(refusalField)
   );
 }
@@ -138,6 +139,32 @@ export const invoiceDetailsFieldsStyles = css`
     max-width: 100%;
   }
 
+  till-invoice-details-fields[layout="screen"] {
+    gap: var(--wt-space-2);
+    width: auto;
+  }
+
+  till-invoice-details-fields .pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--wt-tap-min) * 3.75)), 1fr));
+    gap: var(--wt-space-2) var(--wt-space-5);
+  }
+
+  /* The Spanish postcode label does not fit half a phone's width. */
+  till-invoice-details-fields .pair:lang(es) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--wt-tap-min) * 5)), 1fr));
+  }
+
+  till-invoice-details-fields .send-heading {
+    margin: var(--wt-space-2) 0 0;
+    padding-inline: calc(var(--wt-space-4) - var(--wt-space-3));
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+    font-weight: var(--wt-font-weight-bold);
+    letter-spacing: var(--wt-letter-spacing-caps);
+    text-transform: uppercase;
+  }
+
   till-invoice-details-fields .note {
     margin: 0;
     color: var(--wt-color-text-muted);
@@ -155,6 +182,8 @@ export const invoiceDetailsFieldsStyles = css`
 export class TillInvoiceDetailsFields extends LitElement {
   @property({ attribute: false }) refusal = "";
   @property({ attribute: false }) refusalField = "";
+  /** `screen` is the full screen's order, with Print it or Email it and one Printer dropdown. */
+  @property({ reflect: true }) layout: "window" | "screen" = "window";
   @property({
     attribute: false,
     hasChanged: (value: InvoicePrinterOption[], old?: InvoicePrinterOption[]) =>
@@ -209,6 +238,8 @@ export class TillInvoiceDetailsFields extends LitElement {
   @state() private foreignAddressCountry?: string;
 
   #active = true;
+  /** The printer Print it returns to. */
+  #printMedium?: string;
   #scope?: DraftScope<RecipientDraft>;
   #leave?: LeaveCoordinator;
   #baseline?: RecipientDraft;
@@ -380,6 +411,7 @@ export class TillInvoiceDetailsFields extends LitElement {
     if (this.#baseline === undefined) {
       this.medium = mediumOf(this.send);
       this.email = this.send?.by === "email" ? this.send.address : this.emailAddress;
+      if (this.medium !== "email") this.#printMedium = this.medium;
       const saved = this.recipient;
       if (saved) {
         this.identifierType = saved.identifierType ?? "tax-number";
@@ -585,7 +617,21 @@ export class TillInvoiceDetailsFields extends LitElement {
     event.stopPropagation();
     if (!this.isConnected || !this.#active) return;
     this.medium = event.detail.value;
+    if (this.medium !== "email") this.#printMedium = this.medium;
     this.#changed();
+    this.#edited("printer");
+  }
+
+  #chooseBy(event: CustomEvent<{ value: string }>): void {
+    event.stopPropagation();
+    if (!this.isConnected || !this.#active) return;
+    const kept = this.#offered().some((option) => option.value === this.#printMedium);
+    this.medium =
+      event.detail.value === "email"
+        ? "email"
+        : ((kept ? this.#printMedium : undefined) ?? this.printers[0]?.value ?? "receipt");
+    this.#changed();
+    this.#edited("printer");
   }
 
   #edited(field: string): void {
@@ -608,6 +654,20 @@ export class TillInvoiceDetailsFields extends LitElement {
     submitOnEnter(event, this.submitButton());
   }
 
+  #emailField() {
+    return html`<wt-input
+      name="email"
+      type="email"
+      required
+      autocomplete="off"
+      .label=${t("invoice.email")}
+      .value=${live(this.email)}
+      .error=${this.#fieldError("email", this.#errors().email)}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("email", event)}
+      @keydown=${(event: KeyboardEvent) => this.#enter(event)}
+    ></wt-input>`;
+  }
+
   #renderSend() {
     const offered = this.#offered();
     if (offered.length === 0) return nothing;
@@ -619,135 +679,167 @@ export class TillInvoiceDetailsFields extends LitElement {
         .value=${this.medium}
         @wt-change=${(event: CustomEvent<{ value: string }>) => this.#chooseSend(event)}
       ></wt-combobox>
+      ${this.medium === "email" ? this.#emailField() : nothing}`;
+  }
+
+  /** The screen's send choice: Print it or Email it, then the printer or the customer's email. */
+  #renderSendSection() {
+    if (this.#offered().length === 0) return nothing;
+    const byEmail = this.medium === "email";
+    const printers = [
+      ...this.printers,
+      { value: "receipt", label: t("invoice.delivery_receipt") },
+      ...(this.unconfirmedLabel === "" ? [] : [{ value: "saved", label: this.unconfirmedLabel }]),
+    ];
+    return html`<h2 class="send-heading" data-send-heading>${t("invoice.send_heading")}</h2>
       ${
-        this.medium === "email"
-          ? html`<wt-input
-              name="email"
-              type="email"
-              required
-              autocomplete="off"
-              .label=${t("invoice.email")}
-              .value=${live(this.email)}
-              .error=${this.#fieldError("email", this.#errors().email)}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("email", event)}
-              @keydown=${(event: KeyboardEvent) => this.#enter(event)}
-            ></wt-input>`
+        this.emailOffered
+          ? html`<wt-segmented-control
+              name="delivery"
+              equal-width
+              hide-label
+              variant="dark"
+              .label=${t("invoice.send_heading")}
+              .options=${[
+                { value: "print", label: t("invoice.send_print") },
+                { value: "email", label: t("invoice.send_email") },
+              ]}
+              .value=${byEmail ? "email" : "print"}
+              @wt-change=${(event: CustomEvent<{ value: string }>) => this.#chooseBy(event)}
+            ></wt-segmented-control>`
           : nothing
+      }
+      ${
+        byEmail
+          ? this.#emailField()
+          : html`<wt-combobox
+              name="printer"
+              search="never"
+              .label=${t("invoice.printer")}
+              .options=${printers}
+              .value=${this.medium}
+              .error=${this.#fieldError("printer", "")}
+              @wt-change=${(event: CustomEvent<{ value: string }>) => this.#chooseSend(event)}
+            ></wt-combobox>`
       }`;
   }
 
   override render() {
     const errors = this.#errors();
-    return html`<wt-combobox
-        name="identifierType"
-        search="never"
-        required
-        .label=${t("invoice.identifier_type")}
-        .value=${this.identifierType}
-        .options=${(["tax-number", "vat-number", "passport", "residence-country-id", "residence-certificate", "other-document"] as const).map((value) => ({ value, label: t(`invoice.identifier.${value}`) }))}
-        .error=${this.#fieldError("identifierType", errors.identifierType)}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("identifierType", event)}
-      ></wt-combobox>
-      ${
-        this.identifierType === "tax-number"
-          ? nothing
-          : html`<wt-combobox
-              name="identifierCountryCode"
-              required
-              .label=${t("invoice.identifier_country")}
-              .value=${this.identifierCountryCode}
-              .options=${RECIPIENT_IDENTIFIER_POLICY.documentCountryCodes.map((value) => ({ value, label: documentCountryNameFor(value, currentLocale()) }))}
-              .error=${this.#fieldError("identifierCountryCode", errors.identifierCountryCode)}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("identifierCountryCode", event)}
-            ></wt-combobox>`
+    const identifierType = html`<wt-combobox
+      name="identifierType"
+      search="never"
+      required
+      .label=${t("invoice.identifier_type")}
+      .value=${this.identifierType}
+      .options=${(["tax-number", "vat-number", "passport", "residence-country-id", "residence-certificate", "other-document"] as const).map((value) => ({ value, label: t(`invoice.identifier.${value}`) }))}
+      .error=${this.#fieldError("identifierType", errors.identifierType)}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("identifierType", event)}
+    ></wt-combobox>`;
+    const identifierCountry =
+      this.identifierType === "tax-number"
+        ? nothing
+        : html`<wt-combobox
+            name="identifierCountryCode"
+            required
+            .label=${t("invoice.identifier_country")}
+            .value=${this.identifierCountryCode}
+            .options=${RECIPIENT_IDENTIFIER_POLICY.documentCountryCodes.map((value) => ({ value, label: documentCountryNameFor(value, currentLocale()) }))}
+            .error=${this.#fieldError("identifierCountryCode", errors.identifierCountryCode)}
+            @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("identifierCountryCode", event)}
+          ></wt-combobox>`;
+    const taxId = html`<wt-input
+      name="taxId"
+      autocapitalize="none"
+      autocorrect="off"
+      spellcheck="false"
+      required
+      autocomplete="off"
+      .label=${t(this.identifierType === "tax-number" ? "invoice.tax_id" : "invoice.document_number")}
+      .value=${live(this.taxId)}
+      .error=${this.#fieldError("taxId", errors.taxId)}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("taxId", event)}
+      @keydown=${(event: KeyboardEvent) => this.#enter(event)}
+    ></wt-input>`;
+    const legalName = html`<wt-input
+      name="legalName"
+      required
+      autocomplete="off"
+      .label=${t("invoice.legal_name")}
+      .value=${live(this.legalName)}
+      .error=${this.#fieldError("legalName", errors.legalName)}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("legalName", event)}
+      @keydown=${(event: KeyboardEvent) => this.#enter(event)}
+    ></wt-input>`;
+    const address = html`<wt-address-lookup
+      name="address"
+      .appliedAttribution=${this.addressAttribution?.text}
+      .provider=${this.countryCode === "" ? undefined : (this.addressProvider ?? this.cloudProvider)}
+      country-code=${this.countryCode}
+      .ignoredSearchWords=${getCountryPack(this.countryCode)?.addressSearchIgnoredWords}
+      unavailable-label=${t("invoice.address_lookup.unavailable")}
+      .message=${
+        this.foreignAddressCountry === undefined
+          ? ""
+          : t("invoice.address_lookup.other_country").replace("{country}", () =>
+              countryNameFor(this.foreignAddressCountry!, currentLocale()),
+            )
       }
-      <wt-input
-        name="taxId"
-        autocapitalize="none"
-        autocorrect="off"
-        spellcheck="false"
-        required
-        autocomplete="off"
-        .label=${t(this.identifierType === "tax-number" ? "invoice.tax_id" : "invoice.document_number")}
-        .value=${live(this.taxId)}
-        .error=${this.#fieldError("taxId", errors.taxId)}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("taxId", event)}
-        @keydown=${(event: KeyboardEvent) => this.#enter(event)}
-      ></wt-input>
-      <wt-input
-        name="legalName"
-        required
-        autocomplete="off"
-        .label=${t("invoice.legal_name")}
-        .value=${live(this.legalName)}
-        .error=${this.#fieldError("legalName", errors.legalName)}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("legalName", event)}
-        @keydown=${(event: KeyboardEvent) => this.#enter(event)}
-      ></wt-input>
-      <wt-address-lookup
-        name="address"
-        .appliedAttribution=${this.addressAttribution?.text}
-        .provider=${this.countryCode === "" ? undefined : (this.addressProvider ?? this.cloudProvider)}
-        country-code=${this.countryCode}
-        .ignoredSearchWords=${getCountryPack(this.countryCode)?.addressSearchIgnoredWords}
-        unavailable-label=${t("invoice.address_lookup.unavailable")}
-        .message=${
-          this.foreignAddressCountry === undefined
-            ? ""
-            : t("invoice.address_lookup.other_country").replace("{country}", () =>
-                countryNameFor(this.foreignAddressCountry!, currentLocale()),
-              )
-        }
-        @wt-address-chosen=${(event: CustomEvent<AddressChosenDetail>) => this.#onAddressChosen(event)}
-        required
-        autocomplete="off"
-        .label=${t("invoice.street_address")}
-        .value=${live(this.streetAddress)}
-        .error=${this.#fieldError("address", errors.streetAddress)}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("streetAddress", event)}
-        @keydown=${(event: KeyboardEvent) => this.#enter(event)}
-      ></wt-address-lookup>
-      <wt-input
-        name="postalCode"
-        ?required=${this.countryCode === "ES"}
-        autocomplete="off"
-        .label=${t("invoice.postal_code")}
-        .value=${live(this.postalCode)}
-        .error=${this.attempted ? errors.postalCode : ""}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("postalCode", event)}
-        @keydown=${(event: KeyboardEvent) => this.#enter(event)}
-      ></wt-input>
-      <wt-input
-        name="locality"
-        required
-        autocomplete="off"
-        .label=${t("invoice.locality")}
-        .value=${live(this.locality)}
-        .error=${this.attempted ? errors.locality : ""}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("locality", event)}
-        @keydown=${(event: KeyboardEvent) => this.#enter(event)}
-      ></wt-input>
-      <wt-input
-        name="province"
-        ?required=${this.countryCode === "ES"}
-        autocomplete="off"
-        .label=${t("invoice.province")}
-        .value=${live(this.province)}
-        .error=${this.attempted ? errors.province : ""}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("province", event)}
-        @keydown=${(event: KeyboardEvent) => this.#enter(event)}
-      ></wt-input>
-      <wt-combobox
-        name="countryCode"
-        required
-        .label=${t("invoice.country")}
-        .value=${this.countryCode}
-        .options=${RECIPIENT_COUNTRY_CODES.map((value) => ({ value, label: countryNameFor(value, currentLocale()) }))}
-        .error=${this.#fieldError("countryCode", errors.countryCode)}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("countryCode", event)}
-      ></wt-combobox>
-      ${this.#renderSend()}
-      ${this.emailNote === "" ? nothing : html`<p class="note" data-email-note>${this.emailNote}</p>`}`;
+      @wt-address-chosen=${(event: CustomEvent<AddressChosenDetail>) => this.#onAddressChosen(event)}
+      required
+      autocomplete="off"
+      .label=${t("invoice.street_address")}
+      .value=${live(this.streetAddress)}
+      .error=${this.#fieldError("address", errors.streetAddress)}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("streetAddress", event)}
+      @keydown=${(event: KeyboardEvent) => this.#enter(event)}
+    ></wt-address-lookup>`;
+    const postalCode = html`<wt-input
+      name="postalCode"
+      ?required=${this.countryCode === "ES"}
+      autocomplete="off"
+      .label=${t("invoice.postal_code")}
+      .value=${live(this.postalCode)}
+      .error=${this.attempted ? errors.postalCode : ""}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("postalCode", event)}
+      @keydown=${(event: KeyboardEvent) => this.#enter(event)}
+    ></wt-input>`;
+    const locality = html`<wt-input
+      name="locality"
+      required
+      autocomplete="off"
+      .label=${t("invoice.locality")}
+      .value=${live(this.locality)}
+      .error=${this.attempted ? errors.locality : ""}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("locality", event)}
+      @keydown=${(event: KeyboardEvent) => this.#enter(event)}
+    ></wt-input>`;
+    const province = html`<wt-input
+      name="province"
+      ?required=${this.countryCode === "ES"}
+      autocomplete="off"
+      .label=${t("invoice.province")}
+      .value=${live(this.province)}
+      .error=${this.attempted ? errors.province : ""}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("province", event)}
+      @keydown=${(event: KeyboardEvent) => this.#enter(event)}
+    ></wt-input>`;
+    const country = html`<wt-combobox
+      name="countryCode"
+      required
+      .label=${t("invoice.country")}
+      .value=${this.countryCode}
+      .options=${RECIPIENT_COUNTRY_CODES.map((value) => ({ value, label: countryNameFor(value, currentLocale()) }))}
+      .error=${this.#fieldError("countryCode", errors.countryCode)}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("countryCode", event)}
+    ></wt-combobox>`;
+    const note =
+      this.emailNote === "" ? nothing : html`<p class="note" data-email-note>${this.emailNote}</p>`;
+    if (this.layout === "screen")
+      return html`${taxId}${identifierType}${identifierCountry}${legalName}${country}${address}
+        <div class="pair">${postalCode}${locality}</div>
+        ${province}${this.#renderSendSection()}${note}`;
+    return html`${identifierType}${identifierCountry}${taxId}${legalName}${address}${postalCode}${locality}${province}${country}${this.#renderSend()}${note}`;
   }
 }
 
