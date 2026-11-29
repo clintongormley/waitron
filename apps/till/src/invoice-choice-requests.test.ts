@@ -13,12 +13,14 @@ import {
   useFullInvoice,
 } from "../test/invoice-choice-requests-app.js";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
+import { TillApi } from "./api/client.js";
 import "./till-app.js";
 import { setLocale } from "./i18n/t.js";
 
-// The requests the till sends for a full invoice's choice, each body written out in full. A change
-// to an expected body here changes what the server is asked to issue, deliver and file, so the
-// pull request making it goes to the owner to land.
+// What the till sends for a full invoice's choice. The screen cases pin the arguments the screens
+// pass to the API client; the last block pins the request the client sends for two of them. A change
+// to an expected value here changes what the server is asked to issue, deliver and file, so the pull
+// request making it goes to the owner to land.
 
 beforeEach(() => {
   setLocale("en");
@@ -333,7 +335,7 @@ describe("a table bill's choice, PUT /api/working-orders/:id/invoice-choice", ()
 });
 
 describe("the Counter's choice", () => {
-  it("is passed with a walk-up sale (POST /api/sales)", async () => {
+  it("is passed with a walk-up sale (POST /api/working-orders/:id/payments)", async () => {
     const { el, api, form, id } = await openCounterSaleInvoice(options({ invoicePrinter: OFFICE }));
     await fill(form, SPANISH_CUSTOMER);
     await useFullInvoice(el, form);
@@ -392,6 +394,114 @@ describe("the Counter's choice", () => {
           expectedEdit: { billId: "wo-1", editorVersion: 2, draftId: null, draftRevision: null },
         },
       ],
+    ]);
+  });
+});
+
+describe("what the API client sends", () => {
+  afterEach(() => vi.restoreAllMocks());
+  const capturingFetch = (answer: unknown) =>
+    vi.fn<typeof fetch>(
+      async () =>
+        new Response(JSON.stringify(answer), {
+          headers: { "content-type": "application/json" },
+        }),
+    );
+  const sent = (fetchStub: ReturnType<typeof capturingFetch>) =>
+    fetchStub.mock.calls.map(([url, init]) => ({
+      url,
+      method: init?.method,
+      body: JSON.parse(init?.body as string) as unknown,
+    }));
+
+  it("a table bill's choice goes unchanged as the PUT body", async () => {
+    const fetchStub = capturingFetch({ revision: 1 });
+    await new TillApi("", fetchStub).setOrderInvoiceChoice("wo-4", {
+      expectedEdit: { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
+      revision: 0,
+      invoiceType: "F1",
+      recipient: {
+        taxId: "P1234567",
+        identifierType: "passport",
+        identifierCountryCode: "FR",
+        legalName: "Example Guest",
+        address: "1 Main Street, 28013 Madrid, Madrid",
+        countryCode: "ES",
+      },
+      delivery: { medium: "a4", pagePrinterId: "pp-office" },
+    });
+    expect(sent(fetchStub)).toEqual([
+      {
+        url: "/api/working-orders/wo-4/invoice-choice",
+        method: "PUT",
+        body: {
+          expectedEdit: { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
+          revision: 0,
+          invoiceType: "F1",
+          recipient: {
+            taxId: "P1234567",
+            identifierType: "passport",
+            identifierCountryCode: "FR",
+            legalName: "Example Guest",
+            address: "1 Main Street, 28013 Madrid, Madrid",
+            countryCode: "ES",
+          },
+          delivery: { medium: "a4", pagePrinterId: "pp-office" },
+        },
+      },
+    ]);
+  });
+
+  it("a walk-up sale's choice goes under basket in the payment", async () => {
+    vi.spyOn(crypto, "randomUUID").mockReturnValue("00000000-0000-4000-8000-000000000001");
+    const fetchStub = capturingFetch({ outcome: "received", invoice: { invoiceNumber: "A/7" } });
+    const invoice = {
+      invoiceType: "F1" as const,
+      recipient: {
+        taxId: "12345678Z",
+        legalName: "Example Guest",
+        address: "1 Main Street, 28013 Madrid, Madrid",
+        countryCode: "ES",
+      },
+      delivery: { medium: "email", recipient: "guest@example.com" },
+    };
+    await new TillApi("", fetchStub).recordSale(
+      [{ makeAt: null, menuItemId: "offer-meal", quantity: "1" }],
+      { method: "cash", amount: "30.00" },
+      "wo-1",
+      undefined,
+      invoice,
+      undefined,
+      undefined,
+      undefined,
+      null,
+      "eat_in",
+    );
+    expect(sent(fetchStub)).toEqual([
+      {
+        url: "/api/working-orders/wo-1/payments",
+        method: "POST",
+        body: {
+          kind: "share",
+          shareOf: 1,
+          method: "cash",
+          tendered: "30.00",
+          expectedEdit: null,
+          dining: "eat_in",
+          submissionId: "00000000-0000-4000-8000-000000000001",
+          basket: {
+            lines: [{ makeAt: null, menuItemId: "offer-meal", quantity: "1" }],
+            invoiceType: "F1",
+            recipient: {
+              taxId: "12345678Z",
+              legalName: "Example Guest",
+              address: "1 Main Street, 28013 Madrid, Madrid",
+              countryCode: "ES",
+            },
+            delivery: { medium: "email", recipient: "guest@example.com" },
+          },
+        },
+      },
     ]);
   });
 });

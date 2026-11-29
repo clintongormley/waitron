@@ -96,7 +96,7 @@ export class WtSegmentedControl extends LitElement {
         background: var(--wt-color-primary);
         color: var(--wt-color-on-primary);
       }
-      :host([look="dark"]) button[aria-checked="true"] {
+      :host([variant="dark"]) button[aria-checked="true"] {
         background: var(--wt-color-text);
         color: var(--wt-color-surface);
       }
@@ -117,7 +117,7 @@ export class WtSegmentedControl extends LitElement {
   @property() value = "";
   @property({ type: Boolean, attribute: "equal-width", reflect: true }) equalWidth = false;
   /** `dark` fills the chosen option with the text colour instead of the brand colour. */
-  @property({ reflect: true }) look: "default" | "dark" = "default";
+  @property({ reflect: true }) variant: "default" | "dark" = "default";
   @property({ attribute: false }) options: readonly SegmentedOption[] = [];
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property() error = "";

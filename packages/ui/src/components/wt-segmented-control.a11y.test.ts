@@ -19,12 +19,12 @@ describe.each(["light", "dark"] as const)("%s", (theme) => {
     await expectNoA11yViolations(host);
   });
   test.each(
-    (["default", "dark"] as const).flatMap((look) =>
-      ["public", "staff_only", "not_sold_separately"].map((value) => [look, value] as const),
+    (["default", "dark"] as const).flatMap((variant) =>
+      ["public", "staff_only", "not_sold_separately"].map((value) => [variant, value] as const),
     ),
-  )("%s look, selected %s", async (look, value) => {
+  )("%s variant, selected %s", async (variant, value) => {
     const el = (await mountThemed(
-      `<wt-segmented-control label="Ordered on its own by" look="${look}"></wt-segmented-control>`,
+      `<wt-segmented-control label="Ordered on its own by" variant="${variant}"></wt-segmented-control>`,
       theme,
     )) as HTMLElementTagNameMap["wt-segmented-control"];
     el.options = [
@@ -38,12 +38,12 @@ describe.each(["light", "dark"] as const)("%s", (theme) => {
     await expectNoA11yViolations(host);
   });
   test.each(
-    (["default", "dark"] as const).flatMap((look) =>
-      [false, true].map((disabled) => [look, disabled] as const),
+    (["default", "dark"] as const).flatMap((variant) =>
+      [false, true].map((disabled) => [variant, disabled] as const),
     ),
-  )("%s look, invalid group, disabled=%s", async (look, disabled) => {
+  )("%s variant, invalid group, disabled=%s", async (variant, disabled) => {
     const el = (await mountThemed(
-      `<wt-segmented-control label="Ordered on its own by" look="${look}"></wt-segmented-control>`,
+      `<wt-segmented-control label="Ordered on its own by" variant="${variant}"></wt-segmented-control>`,
       theme,
     )) as HTMLElementTagNameMap["wt-segmented-control"];
     el.options = [{ value: "staff_only", label: "Staff only" }];

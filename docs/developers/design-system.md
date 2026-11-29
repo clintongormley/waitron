@@ -992,7 +992,7 @@ choice or several without changing the tile.
 the group keeps its accessible name. Set `equal-width` to fill the available row with equal
 segments. Use the `label` and `button` parts to adjust their spacing.
 The chosen button uses the primary colour, with `--wt-color-on-primary` words;
-`look="dark"` fills it with `--wt-color-text` and writes its words in `--wt-color-surface`
+`variant="dark"` fills it with `--wt-color-text` and writes its words in `--wt-color-surface`
 instead, leaving the other buttons as they are. `disabled`, `hint` and `error` carry the group state. A different choice emits `wt-change` with
 `{ value }`. Tab reaches the selected choice, arrow keys move and select, and Home/End select
 the first/last choice. Enter and Space activate without reaching an enclosing form's save handler.
