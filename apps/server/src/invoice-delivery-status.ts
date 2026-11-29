@@ -1,5 +1,5 @@
 import "./errors.js";
-import { and, desc, eq, getTableColumns, inArray, ne, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
 import {
   invoiceDeliveries,
   isA4Printer,
@@ -184,20 +184,31 @@ export async function readInvoiceDeliveryState(
 
 /**
  * How `saleId`'s original went out ({@link originalWent}), read also for a sale not delivered as a
- * full invoice, so a replacement's emails and printed originals count; with `exceptRequestKey`,
- * leaving that request's attempt out. Null when there is no such sale or no attempt.
+ * full invoice, so a replacement's emails and printed originals count. Null when there is no such
+ * sale or no attempt.
  */
 export async function readOriginalWay(
   tx: Transaction,
   saleId: string,
-  exceptRequestKey?: string,
 ): Promise<OriginalWay | null> {
-  const states = await readStates(tx, [saleId], {
+  return (await readOriginalWays(tx, [saleId])).get(saleId) ?? null;
+}
+
+/**
+ * {@link readOriginalWay} for each of `saleIds`, in a fixed number of queries, leaving out the
+ * attempts made under any of `exceptRequestKeys`.
+ */
+export async function readOriginalWays(
+  tx: Transaction,
+  saleIds: readonly string[],
+  exceptRequestKeys: ReadonlySet<string> = new Set(),
+): Promise<Map<string, OriginalWay | null>> {
+  const states = await readStates(tx, saleIds, {
     emailAvailable: false,
     includeSimplifiedEmail: true,
-    ...(exceptRequestKey === undefined ? {} : { exceptRequestKey }),
+    exceptRequestKeys,
   });
-  return states.get(saleId)?.original ?? null;
+  return new Map([...states].map(([id, state]) => [id, state?.original ?? null]));
 }
 
 /**
@@ -234,7 +245,8 @@ async function readStates(
   options: InvoiceDeliverySaleReadOptions & {
     includeSimplifiedEmail?: boolean;
     includePageHolds?: boolean;
-    exceptRequestKey?: string;
+    /** Request keys whose attempts {@link InvoiceDeliveryState.original} leaves out. */
+    exceptRequestKeys?: ReadonlySet<string>;
   },
 ): Promise<Map<string, InvoiceDeliveryState | null>> {
   const {
@@ -242,7 +254,7 @@ async function readStates(
     printers: offer = async () => [],
     includeSimplifiedEmail,
     includePageHolds,
-    exceptRequestKey,
+    exceptRequestKeys,
   } = options;
   const ids = [...saleIds];
   const found = await tx
@@ -264,14 +276,7 @@ async function readStates(
     .leftJoin(printJobs, eq(printJobs.id, invoiceDeliveries.printJobId))
     .leftJoin(printers, and(isA4Printer(), eq(printers.id, invoiceDeliveries.printerId)))
     .leftJoin(outgoingMail, invoiceDeliveryMailJoin)
-    .where(
-      and(
-        inArray(invoiceDeliveries.saleId, ids),
-        exceptRequestKey === undefined
-          ? undefined
-          : ne(invoiceDeliveries.requestKey, exceptRequestKey),
-      ),
-    )
+    .where(inArray(invoiceDeliveries.saleId, ids))
     .orderBy(desc(invoiceDeliveries.generation));
   const jobs = await tx
     .select({
@@ -314,7 +319,13 @@ async function readStates(
     const saleRows = rowsOf.get(sale.id) ?? [];
     const saleJobs = jobsOf.get(sale.id) ?? [];
     const withdrawn = receiptPrinterWithdrawn(saleRows, saleJobs, receipt, printers);
-    const original = originalWent(saleRows, saleJobs, receipt);
+    const original = originalWent(
+      exceptRequestKeys === undefined
+        ? saleRows
+        : saleRows.filter((row) => !exceptRequestKeys.has(row.requestKey)),
+      saleJobs,
+      receipt,
+    );
     const status = deliveryStatus(
       saleRows,
       saleJobs,

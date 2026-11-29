@@ -1,5 +1,5 @@
 import "./errors.js";
-import { and, desc, eq, or } from "drizzle-orm";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { correctionTargetFor, formatInvoiceNumber } from "@waitron/core";
 import {
   devices,
@@ -27,6 +27,7 @@ import { recordUnsentInvoiceDelivery, reserveInvoiceDelivery } from "./invoice-d
 import {
   readInvoiceDeliveries,
   readOriginalWay,
+  readOriginalWays,
   type InvoiceDeliveryAttempt,
   type OriginalWay,
 } from "./invoice-delivery-status.js";
@@ -47,15 +48,25 @@ import type { DeviceRequestConfig } from "./trading-context.js";
 
 const correctiveRequestKey = (correctionId: string) => `corrective:${correctionId}`;
 
-/** The newest corrective full invoice filed against the correction target `targetId`. */
-async function readNewestCorrective(
+/**
+ * The way the newest earlier corrective full invoice of the correction target `targetId` that has
+ * a way went, or was meant to go. Walking them newest first, a corrective's way is how it went
+ * under a request other than its filing's own (whose attempt, when it sends nothing, names no way),
+ * else the way its correction stored; one with neither is passed over. Null when none has a way.
+ */
+async function readPreviousCorrectiveWay(
   tx: Transaction,
   targetId: string,
-): Promise<string | undefined> {
-  const [newest] = await tx
-    .select({ id: sales.id })
+): Promise<OriginalWay | null> {
+  const correctives = await tx
+    .select({
+      saleId: sales.id,
+      correctionId: invoiceCorrections.id,
+      stored: invoiceCorrections.delivery,
+    })
     .from(sales)
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+    .leftJoin(invoiceCorrections, eq(invoiceCorrections.correctiveSaleId, sales.id))
     .where(
       and(
         eq(sales.correctsSaleId, targetId),
@@ -63,45 +74,46 @@ async function readNewestCorrective(
         eq(invoiceSeries.purpose, "full_corrective"),
       ),
     )
-    .orderBy(desc(sales.issuedAt), desc(sales.invoiceNumber))
-    .limit(1);
-  return newest?.id;
-}
-
-/**
- * The way the corrective full invoice `correctiveSaleId` was meant to go: the way its correction
- * stored, else (no way was stored) how it went, leaving out the failed attempt its filing records
- * when it sends nothing, which names no way.
- */
-async function readCorrectiveWay(
-  tx: Transaction,
-  correctiveSaleId: string,
-): Promise<OriginalWay | null> {
-  const [correction] = await tx
-    .select({ id: invoiceCorrections.id, delivery: invoiceCorrections.delivery })
-    .from(invoiceCorrections)
-    .where(eq(invoiceCorrections.correctiveSaleId, correctiveSaleId));
-  const stored = correction?.delivery ?? null;
-  if (stored?.medium === "email")
-    return { medium: "email", recipient: stored.recipient, printerId: null };
-  if (stored?.medium === "print") {
-    const [printer] = await tx
-      .select({ kind: printers.kind })
-      .from(printers)
-      .where(and(or(isReceiptPrinter(), isA4Printer()), eq(printers.id, stored.printerId)));
-    if (printer !== undefined)
-      return { medium: printer.kind, recipient: null, printerId: stored.printerId };
-  }
-  return readOriginalWay(
+    .orderBy(desc(sales.issuedAt), desc(sales.invoiceNumber));
+  if (correctives.length === 0) return null;
+  const went = await readOriginalWays(
     tx,
-    correctiveSaleId,
-    correction === undefined ? undefined : correctiveRequestKey(correction.id),
+    correctives.map((corrective) => corrective.saleId),
+    new Set(
+      correctives.flatMap(({ correctionId }) =>
+        correctionId === null ? [] : [correctiveRequestKey(correctionId)],
+      ),
+    ),
   );
+  const storedPrinterIds = correctives.flatMap(({ stored }) =>
+    stored?.medium === "print" ? [stored.printerId] : [],
+  );
+  const kinds = new Map(
+    storedPrinterIds.length === 0
+      ? []
+      : (
+          await tx
+            .select({ id: printers.id, kind: printers.kind })
+            .from(printers)
+            .where(
+              and(or(isReceiptPrinter(), isA4Printer()), inArray(printers.id, storedPrinterIds)),
+            )
+        ).map((printer) => [printer.id, printer.kind]),
+  );
+  for (const { saleId, stored } of correctives) {
+    const sent = went.get(saleId);
+    if (sent != null) return sent;
+    if (stored?.medium === "email")
+      return { medium: "email", recipient: stored.recipient, printerId: null };
+    const kind = stored?.medium === "print" ? kinds.get(stored.printerId) : undefined;
+    if (kind !== undefined) return { medium: kind, recipient: null, printerId: stored!.printerId };
+  }
+  return null;
 }
 
 /** How the invoice `targetId` went (for a replacement that never went out, how the invoice it
- * replaced went), and the customer it names. With `previous`, the way the newest corrective full
- * invoice filed against it was meant to go instead ({@link readCorrectiveWay}), when it has one. */
+ * replaced went), and the customer it names. With `previous`, the way of the corrective full
+ * invoices filed against it instead ({@link readPreviousCorrectiveWay}), when one has a way. */
 async function readWayOf(
   tx: Transaction,
   targetId: string,
@@ -115,11 +127,10 @@ async function readWayOf(
     })
     .from(sales)
     .where(eq(sales.id, targetId));
-  const corrective = previous ? await readNewestCorrective(tx, targetId) : undefined;
   // A replacement is never itself replaced (packages/core/src/record-replacement.ts), so one
   // step back reaches the invoice it replaced.
   const way =
-    (corrective === undefined ? null : await readCorrectiveWay(tx, corrective)) ??
+    (previous ? await readPreviousCorrectiveWay(tx, targetId) : null) ??
     (await readOriginalWay(tx, targetId)) ??
     (target!.replaces ? await readOriginalWay(tx, target!.corrects!) : null);
   return { way, customerName: target!.customerName };

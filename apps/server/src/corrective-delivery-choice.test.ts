@@ -437,6 +437,77 @@ describe("a second give-back on the same invoice shows the way the previous corr
     });
   });
 
+  /** Ends the send the filing of the corrective `saleId` made as failed. */
+  async function failFilingSend(saleId: string) {
+    const [row] = await deliveriesOf(saleId);
+    if (row!.medium === "email") {
+      expect(await mailUntilEnded(await onlyDeliveryOf(saleId), "failed")).toBe("failed");
+      return;
+    }
+    await venue.db
+      .update(printJobs)
+      .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
+      .where(eq(printJobs.saleId, saleId));
+    await venue.db
+      .update(invoiceDeliveries)
+      .set({
+        status: "failed",
+        failureCode: "transport_failed",
+        reportedAt: new Date().toISOString(),
+      })
+      .where(eq(invoiceDeliveries.saleId, saleId));
+  }
+
+  it("passes over an earlier corrective that went no way, showing the address the one before it was emailed to", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: "original@example.com" });
+    const first = await give(
+      saleId,
+      await pressBody(saleId, {
+        correctiveDelivery: { medium: "email", recipient: "latest@example.com" },
+      }),
+    );
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const mayPrintAgain = await tillsMayNotPrint();
+    const second = await give(saleId, await pressBody(saleId, {}, venue.app), venue.app);
+    expect(second.status, JSON.stringify(second.json)).toBe(200);
+    expect(await failedOf(await filedR1(second))).toEqual([
+      { medium: "receipt", recipient: null, printerId: null, failureCode: null },
+    ]);
+    await mayPrintAgain();
+    const shown = await preview(saleId, ask("goodwill", "10.00"));
+    expect((shown.json.corrective as { default: unknown }).default).toEqual({
+      medium: "email",
+      recipient: "latest@example.com",
+    });
+  });
+
+  it.each([
+    {
+      sent: "emailed from Find a bill",
+      chosen: () => ({ medium: "print" as const, printerId: receiptPrinterId() }),
+      later: () => ({ medium: "email" as const, recipient: "later@example.com" }),
+      shown: () => ({ medium: "email", recipient: "later@example.com" }),
+    },
+    {
+      sent: "printed on A4 from Find a bill",
+      chosen: () => ({ medium: "email" as const, recipient: "new@example.com" }),
+      later: () => ({ medium: "a4" as const, pagePrinterId: officeId }),
+      shown: () => ({ medium: "a4", printerId: officeId, printerName: "Office" }),
+    },
+  ])(
+    "shows the way a first corrective was $sent after its filing's send failed, not the way its correction stored",
+    async ({ chosen, later, shown }) => {
+      const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+      const first = await firstCorrective(saleId, chosen());
+      await failFilingSend(first);
+      await delivered(first, later());
+      const previewed = await preview(saleId, ask("goodwill", "10.00"));
+      expect(previewed.status, JSON.stringify(previewed.json)).toBe(200);
+      expect((previewed.json.corrective as { default: unknown }).default).toEqual(shown());
+    },
+  );
+
   it.each([
     {
       till: "that A4 printer when it is this till's own",
