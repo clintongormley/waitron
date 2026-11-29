@@ -32,7 +32,7 @@ import {
   type DiscountNotice,
   type PendingDiscountView,
 } from "@waitron/shared";
-import { sql, eq, and, isNull, type SQL, exists, or, ne } from "drizzle-orm";
+import { eq, and, isNull, type SQL, exists, or, ne } from "drizzle-orm";
 import { type OrderEditAuthority, readBillEditState } from "./bill-editing.js";
 import { outstandingOf } from "./bill-payment-money.js";
 import { readPaymentsByBill } from "./bill-payment-rows.js";
@@ -54,7 +54,7 @@ import { soldProduct } from "./stored-order-lines.js";
 import { readBillSignals } from "./table-signals.js";
 import type { WorkingOrderDeps } from "./working-order-context.js";
 import { optional } from "./working-order-station-queue.js";
-import { readPendingOff } from "./bill-discounts-off-sql.js";
+import { heldTotalCents, readPendingOff } from "./bill-discounts-off-sql.js";
 
 /** One row of the held-orders list the counter shows to retrieve a parked order. */
 export interface HeldOrderSummary {
@@ -66,7 +66,7 @@ export interface HeldOrderSummary {
   tableLabel?: string;
   counter?: true;
   counts: OrderStateCounts;
-  /** The GROSS total the operator saw; the filed `sale_lines.line_total` is net. */
+  /** The GROSS lines less the held discounts; the filed `sale_lines.line_total` is net. */
   total: string;
   /** `total` less the money the bill has received. */
   outstanding: string;
@@ -99,6 +99,8 @@ export interface HeldOrder {
   billName?: string;
   /** What an edit of this copy sends back, so a save from a copy since changed is refused. */
   revision: number;
+  /** The GROSS lines less the held discounts, read with `revision`. */
+  total: string;
   /** The receipt language staff chose for the order; absent while the venue's own applies. */
   receiptLanguage?: string;
   /** The invoice the order is set to issue: `F1` once a full invoice has been chosen for it. */
@@ -192,8 +194,7 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
         id: workingOrders.id,
         orderNumber: workingOrders.orderNumber,
         partyId: workingOrders.partyId,
-        // Cast to text for `rawCentsToDecimal`; see its doc comment.
-        total: sql<string>`cast(coalesce(sum(${workingOrderLines.lineTotal}), 0) - ${off.of(workingOrders.id)} as text)`,
+        total: heldTotalCents(off),
         openedAt: workingOrders.openedAt,
       })
       .from(workingOrders)
@@ -469,6 +470,13 @@ async function readBasketOrder(deps: WorkingOrderDeps, id: string, which: SQL): 
         };
       });
 
+    const off = await readPendingOff(tx, { bills: [id] });
+    const [{ total }] = await tx
+      .select({ total: heldTotalCents(off) })
+      .from(workingOrders)
+      .leftJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
+      .where(eq(workingOrders.id, id))
+      .groupBy(workingOrders.id);
     const kitchenNote = (await readOrderKitchenNotes(tx, [order.id])).get(order.id)!;
     const edit = order.partyId === null ? null : await readBillEditState(tx, order.id);
     const zoneId = (await VENUE_SERVICE.findOrderZones(tx, [order.id])).get(order.id) ?? null;
@@ -489,6 +497,7 @@ async function readBasketOrder(deps: WorkingOrderDeps, id: string, which: SQL): 
       label: order.label,
       ...optional("billName", order.billName ?? undefined),
       revision: order.revision,
+      total: rawCentsToDecimal(total!),
       kitchenNote,
       ...(order.receiptLocale === null ? {} : { receiptLanguage: order.receiptLocale }),
       invoiceType: order.invoiceType,
@@ -502,7 +511,7 @@ async function readBasketOrder(deps: WorkingOrderDeps, id: string, which: SQL): 
       ...(await readOrderDinings(tx, [order.id])).get(order.id)!,
       ...(order.hasSetMenus ? (await readBillsSetMenus(tx, [id], "published")).get(id)! : {}),
       ...discountNoticesOf(await readBillsDiscountNotices(tx, [id]), id),
-      discounts: (await readPendingOff(tx, { bills: [id] })).discountsOf(id),
+      discounts: off.discountsOf(id),
       lines,
     };
   });

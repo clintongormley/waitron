@@ -11,7 +11,7 @@ import {
 } from "./widgets/test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
-import { formatMoney } from "@waitron/shared";
+import { addDecimal, decimal, formatMoney, multiplyDecimal, toScale } from "@waitron/shared";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { es } from "./i18n/strings.js";
@@ -124,6 +124,13 @@ function heldOrder(
     invoiceType: "F2",
     label: "Table 4",
     revision,
+    total: toScale(
+      addDecimal(
+        decimal("6.00"),
+        multiplyDecimal(decimal(draughtBeerPrice), decimal(draughtBeerQuantity)),
+      ),
+      2,
+    ),
     lines: [
       {
         workingOrderLineId: "l-1",

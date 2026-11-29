@@ -75,6 +75,7 @@ it("keeps one Pay entry while the bill list is unread", async () => {
 
 it("keeps zero-total completion on the whole-sale path", async () => {
   const { el } = await mountFooter({
+    revision: footerBill.revision,
     bills: [{ ...footerBill, total: "0.00", outstanding: "0.00" }],
   });
   const tender = el.shadowRoot!.querySelector<TillTenderPay>("till-tender-pay")!;

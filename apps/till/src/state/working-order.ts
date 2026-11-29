@@ -18,6 +18,7 @@ import {
 import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import type { Decimal, Dining, OptionSelection, OptionSnapshot } from "@waitron/shared";
 import { lineGross, takesExtras } from "./order-line.js";
+import { savedOrderTotal } from "./bill-total.js";
 import { deriveOptionSelections } from "./held-options.js";
 import { orderLineMergeKey } from "./draft-lines.js";
 import { refreshProductDeclarations, type BlockReason } from "./menu-refresh.js";
@@ -273,6 +274,9 @@ export class WorkingOrderStore {
   #id: string = newRowId();
   #label?: string;
   #total: Decimal | null = null;
+  /** The box's `total` for the order and the revision it holds for; see {@link holdBoxTotal} and
+   * {@link markChoiceSaved}. */
+  #boxTotal?: { total: string; revision: number };
   /**
    * Whether {@link id} already names an OPEN row server-side. A persisted order must be synced with
    * `updateWorkingOrder`, never re-parked: park is idempotent, so a re-park with the same id discards
@@ -281,9 +285,9 @@ export class WorkingOrderStore {
   #persisted = false;
   /**
    * Whether the LINES have changed since they last matched the server's stored composition. A
-   * retrieved order is re-synced only when this is set, so an unedited one pays from its stored
-   * add-time prices. A LABEL change is deliberately NOT a line edit and does not set this: the label
-   * never reaches the filed sale.
+   * retrieved order is re-synced only when this is set, and charges the box's total
+   * ({@link holdBoxTotal}) only while it is not. A LABEL change is deliberately NOT a line edit and
+   * does not set this: the label never reaches the filed sale.
    */
   #dirty = false;
   /** The server revision the persisted order's copy is at; meaningless until {@link persisted}. */
@@ -484,10 +488,20 @@ export class WorkingOrderStore {
     this.#revision = revision;
   }
 
+  /** {@link markSaved} for a save that leaves the order's lines and discounts alone (its label,
+   * receipt language or invoice choice): a {@link holdBoxTotal} figure current before it stays
+   * current. */
+  markChoiceSaved(revision: number): void {
+    if (this.#boxTotal?.revision === this.#revision)
+      this.#boxTotal = { total: this.#boxTotal.total, revision };
+    this.#revision = revision;
+  }
+
   /** The order as read back after a save of this copy, at `revision`: the same visit of the same
    * saved order, so {@link loadGeneration} does not move. */
   adoptSaved(lines: OrderLine[], revision: number): void {
     this.#revision = revision;
+    this.#boxTotal = undefined;
     this.#lines.length = 0;
     this.#lines.push(...lines);
     this.#invalidatePricing();
@@ -495,12 +509,24 @@ export class WorkingOrderStore {
     this.emit("changed");
   }
 
-  /** The previewed VAT-inclusive total, summed from each line's {@link lineGross}. */
+  /** What the box answered the saved order owes, read at the current {@link revision}; {@link total}
+   * charges it until a line changes or the revision moves other than by {@link markChoiceSaved},
+   * and the lines' sum with none. Forgotten by every load and clear. */
+  holdBoxTotal(total: string | undefined): void {
+    this.#boxTotal = total === undefined ? undefined : { total, revision: this.#revision };
+    this.emit("changed");
+  }
+
+  get boxTotal(): { readonly total: string; readonly revision: number } | undefined {
+    return this.#boxTotal;
+  }
+
+  /** The VAT-inclusive total: {@link savedOrderTotal} of each line's {@link lineGross} summed. */
   get total(): Decimal {
     if (this.#total === null) {
       this.#total = sumDecimals(this.#lines.map((line) => lineGross(line)));
     }
-    return this.#total;
+    return savedOrderTotal(this.#total, this.#boxTotal, this);
   }
 
   #invalidatePricing(): void {
@@ -1017,6 +1043,7 @@ export class WorkingOrderStore {
     this.#kitchenNoteOwnerRevision = 0;
     this.#kitchenNoteScopeKey = undefined;
     this.#invalidatePricing();
+    this.#boxTotal = undefined;
     this.#persisted = false;
     this.#dirty = false;
     this.#revision = 0;
@@ -1043,6 +1070,7 @@ export class WorkingOrderStore {
     this.#id = id;
     this.#fullInvoiceOrderId = undefined;
     this.#revision = revision;
+    this.#boxTotal = undefined;
     this.#lines.length = 0;
     this.#lines.push(...lines);
     this.#label = label;

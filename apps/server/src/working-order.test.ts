@@ -711,6 +711,7 @@ describe("getHeldOrder", () => {
       label: "Table 7",
       billName: "Table 7",
       revision: 0,
+      total: "7.50",
       invoiceType: "F2",
       dining: "eat_in",
       diningChoice: "none",

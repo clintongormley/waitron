@@ -50,7 +50,12 @@ import { readCorrectiveNumbers } from "./orders-list.js";
 import { readIssuedSales } from "./sale-due.js";
 import { readBillsSetMenus } from "./set-menu-bill.js";
 import { discountNoticesOf, readBillsDiscountNotices } from "./discount-notices.js";
-import { NO_PENDING_OFF, readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
+import {
+  heldTotalCents,
+  NO_PENDING_OFF,
+  readPendingOff,
+  type PendingOff,
+} from "./bill-discounts-off-sql.js";
 import "./errors.js";
 
 /** A staged delivery choice as a bill shows it: who staged it stays on the server. */
@@ -750,7 +755,7 @@ async function readFamilyBills(
       label: workingOrders.label,
       status: workingOrders.status,
       leftUnpaid: sql<boolean>`${unpaidDepartures.id} is not null`.mapWith(Boolean),
-      total: sql<string>`cast(coalesce(sum(${workingOrderLines.lineTotal}), 0) - ${off.of(workingOrders.id)} as text)`,
+      total: heldTotalCents(off),
       lines: sql<number>`count(${workingOrderLines.id})`,
     })
     .from(workingOrders)

@@ -167,6 +167,7 @@ import {
   listedGross,
   tabLineGross,
 } from "../state/adjust-target.js";
+import { openBillTotal } from "../state/bill-total.js";
 import { lineTotal, priceWasStyles } from "../widgets/price-was.js";
 import { orderLayoutStyles } from "./table-order-layout.js";
 import "../widgets/party-name-dialog.js";
@@ -570,9 +571,8 @@ export interface ChangeLineDetail {
 }
 
 /**
- * The tab's LOCKED total and line count, fed to the embedded `tender-pay`. A tab never re-prices: the
- * add-time `unit_price_gross` is authoritative, which is why the tab lines are not loaded into a normal
- * store.
+ * The tab's total ({@link openBillTotal}) and line count, fed to the embedded `tender-pay`. A tab's
+ * lines are never priced from the live menu, which is why they are not loaded into a normal store.
  */
 class TabPayStore extends WorkingOrderStore {
   readonly #total: Decimal;
@@ -1337,7 +1337,7 @@ export class TillTableOrderScreen extends LitElement {
     segmentedOptionStyles,
   ];
 
-  /** The APP owns and reloads them; the totals render from these, never a re-price. */
+  /** The APP owns and reloads them. */
   @property({ attribute: false }) lines: TabLine[] = [];
   /** ALL sellable products across the zone's menus: a tab may span several menus, and every line must
    * still render its name whatever menu is shown. */
@@ -2461,14 +2461,29 @@ export class TillTableOrderScreen extends LitElement {
       this.takeOverPending = null;
     }
     // The gross map is filled BEFORE the total is summed from it below.
-    if (changed.has("lines") || this.#payStore === undefined) {
+    if (changed.has("lines") || this.#payStore === undefined)
       this.#lineGrossByLineNo = new Map(
         this.lines.map((line) => [line.lineNo, tabLineGross(line)]),
       );
-      this.#payStore = new TabPayStore(
+    this.#shownBill = this.bills.find((bill) => bill.workingOrderId === this.orderId);
+    if (
+      (["lines", "bills", "revision", "orderId"] as const).some((key) => changed.has(key)) ||
+      this.#payStore === undefined
+    ) {
+      const total = openBillTotal(
         billGross(this.lines, (line) => this.#lineGross(line)),
-        this.lines.length,
+        this.#shownBill,
+        this.revision,
       );
+      // The tender starts its tip and guests again for a new store, so a bills read that leaves
+      // the charge as it was keeps the one it has.
+      if (
+        this.#payStore === undefined ||
+        changed.has("lines") ||
+        changed.has("orderId") ||
+        compareDecimal(total, this.#payStore.total) !== 0
+      )
+        this.#payStore = new TabPayStore(total, this.lines.length);
     }
     this.#tidyMovePicks();
     // A tab switch must not carry a half-open action flow across: its targets belong to the OLD tab.
@@ -2502,7 +2517,6 @@ export class TillTableOrderScreen extends LitElement {
     this.#countMoveDestination();
     if (changed.has("busy") && this.busy) this.#actionScope?.changed();
     if (changed.has("busy")) this.#followBusyFocus();
-    this.#shownBill = this.bills.find((bill) => bill.workingOrderId === this.orderId);
     if (
       this.payUnsentFor !== null &&
       (this.payUnsentFor.billId !== this.orderId || !this.#billHasUnsent())
@@ -5259,11 +5273,16 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   /** A retained whole payment keeps its existing confirmation. Zero-total completion uses the
-   * whole-sale path rather than creating a bill payment with no money. */
+   * whole-sale path rather than creating a bill payment with no money, and only while the tender
+   * would charge that zero too: its amount is the box's figure only for an open bill read at the
+   * lines' revision ({@link openBillTotal}), and the lines' sum otherwise. */
   #paysOnSheet(shown: PartyBill | undefined): boolean {
+    const zero = decimal("0");
     if (
       shown !== undefined &&
-      ((!this.handheld && compareDecimal(decimal(shown.total), decimal("0")) === 0) ||
+      ((!this.handheld &&
+        compareDecimal(decimal(shown.total), zero) === 0 &&
+        compareDecimal(this.#payStore!.total, zero) === 0) ||
         canCloseRefundedZeroBill(shown, this.#balanceShown()))
     )
       return false;

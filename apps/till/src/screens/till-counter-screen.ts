@@ -3,6 +3,7 @@ import type { MenuState } from "../api/client.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { billMoneyNoticeStyles, overpaidNotice } from "./bill-money-notice.js";
 import { amountToPay, overpaidOf } from "../state/bill-state.js";
+import { savedOrderTotal } from "../state/bill-total.js";
 import {
   LitElement,
   type TemplateResult,
@@ -377,7 +378,11 @@ export class TillCounterScreen extends LitElement {
       hasSetMenus,
       placedPrice,
       ungroupedPrice,
-      total: sumDecimals([...menuPrices, ...linePrices]),
+      total: savedOrderTotal(
+        sumDecimals([...menuPrices, ...linePrices]),
+        this.store.boxTotal,
+        this.store,
+      ),
     };
   }
 
