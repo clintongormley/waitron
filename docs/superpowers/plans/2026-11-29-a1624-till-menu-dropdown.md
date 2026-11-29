@@ -1,6 +1,7 @@
 # A1624: the till's menu names itself and says which period is on
 
-**Status: written 2026-11-29 for the watcher's approval.** Lane C. Design:
+**Status: written 2026-11-29 for the watcher's approval; revised the same day after a fresh read.**
+Lane C. Design:
 [the menu-and-period spec](../specs/2026-11-27-till-menu-period-dropdown-design.md) §2–§5 (owner,
 2026-11-27), inside the
 [till redesign](../specs/2026-11-26-till-handheld-redesign-design.md) §5 and §14.4. Its §6, removing
@@ -18,171 +19,287 @@ and one tap switches menu. The floor does not change.
 
 ## What the server already sends
 
-`GET /api/menu-state` and the offers read carry `service` (`packages/shared/src/menu-document/menu-document-types.ts:469–484`). **Now** comes from
-`periodName`, with `keepOpen.endsAt` as its end while `keepOpen.running` is true. **Next** is the new
-`nextPeriod: { name, startsAt, endsAt }` (`:461`, `:475`). It is optional in the till's type, so the
-till reads a missing value as "no next period". The times are the timetable's local clock times as text ("19:00"),
-the same as `endsAt` (`packages/venue-service/src/menu-timetable.ts:301–304`, `:354–361`). Between
-periods and after the last one, `open` is false (`:347`). `nextPeriod` is the next run later that
-business day, and null after the last. When the box cannot read its clock, `open` is true with no
-period name and no Next (`:290–295`). A zone with no department sends `open: false` and nothing
-else (`packages/venue-service/src/operations.ts:1053–1063`).
+`GET /api/menu-state` and the offers read carry `service`
+(`packages/shared/src/menu-document/menu-document-types.ts:469–484`). **Now** comes from
+`periodName`, with `keepOpen.endsAt` as its end while `keepOpen.running` is true. That field is
+named after the retired Keep open, but today it describes the current or last run
+(`packages/venue-service/src/menu-timetable.ts:235–258`). A later clean-up that renames it must
+move Now's end with it. **Next** is the new `nextPeriod: { name, startsAt, endsAt }` (`:461`,
+`:475`). It is optional in the till's type, so a missing value counts as "no next period". The times
+are the timetable's local clock times as text ("19:00"), as `endsAt` is (`menu-timetable.ts:301–304`,
+`:354–361`). Between periods and after the last one, `open` is false (`:347`), and `nextPeriod` is
+null after the last. When the box cannot read its clock, `open` is true with no period name and no
+Next (`:290–295`). A zone with no department sends `open: false` and nothing else
+(`packages/venue-service/src/operations.ts:1053–1063`). While the zone's read is still out, the
+till holds `service: null`.
 
-| `service`                                        | Now                       | Next                       |
-| ------------------------------------------------ | ------------------------- | -------------------------- |
-| `open`, `periodName` "Bar", running, ends 13:00  | **Bar** until 13:00       | from `nextPeriod`, or none |
-| `open: false`                                    | **Closed** no period on   | from `nextPeriod`, or none |
-| `open`, no `periodName` (unreadable clock)       | **Open** (question 2)     | none                       |
+| The till holds                                  | Box         | Now                     | Next                       |
+| ----------------------------------------------- | ----------- | ----------------------- | -------------------------- |
+| `service: null` (the read is still out)         | not drawn   | —                       | —                          |
+| `open`, `periodName` "Bar", running, ends 13:00 | menu's name | **Bar** until 13:00     | from `nextPeriod`, or none |
+| `open: false`                                   | No menu on  | **Closed** no period on | from `nextPeriod`, or none |
+| `open`, no `periodName` (unreadable clock)      | menu's name | **Open** (question 2)   | none                       |
 
 ## Frames (`~/waitron-campaign-shared/mockups/2026-11-27-period-line/period-line-light.html`, `-dark.html`)
 
-Built from phones 1, 2 and 3 only, never from `build-v1.sh`. The figures below were measured in
-headless Chromium from the HTML (`getBoundingClientRect`, 2026-11-29), not from the PNGs.
+Built from phones 1, 2 and 3 only, never from `build-v1.sh`. These figures were measured in headless
+Chromium from the HTML (`getBoundingClientRect`, 2026-11-29), not from the PNGs. The fresh read got
+the same figures: box 207.4–251.4, panel top 259.4, cover top 257.4, search 261.4, handle bottom
+199.4.
 
-- **Box**, `.mpick`, 366 by 44 at 12 from each side of a 390 phone, 8 under the sheet's handle, and
-  10 above search. Today's 10b draws an 8 gap (`.menu-tools`, `apps/till/src/widgets/menu-browser.ts:148–156`), which becomes
-  `calc(var(--wt-space-2) + var(--wt-space-1) / 2)`. It is outlined, `--wt-radius-md`, on
-  `--wt-color-surface`, and padded `--wt-space-3` at the start and 10 at the end. The name is 17
-  bold (`calc(var(--wt-font-size-lg) - var(--wt-field-line-width))`). `chevron-down` is 20 at the
-  end, with no count and no second line. The box is drawn as the bill box is
-  (`apps/till/src/screens/table-bill-controls.ts:103–199`, styles `:256–264`). That is `wt-row-actions`
-  with `opens-below` and the trigger styled through `::part(trigger)`.
+- **Box**, `.mpick`: 366 by 44 at 12 from each side of a 390 phone, 8 under the sheet's handle,
+  and 10 above search. 10b draws an 8 gap there (`.menu-tools`,
+  `apps/till/src/widgets/menu-browser.ts:148–152`). That becomes
+  `calc(var(--wt-space-2) + var(--wt-space-1) / 2)`, set from outside through the slotted switcher's
+  `margin-block-end`, so `menu-browser.ts` is not edited. The box is outlined, `--wt-radius-md`, on
+  `--wt-color-surface`, and padded `--wt-space-3` at the start and 10
+  (`calc(var(--wt-space-2) + var(--wt-space-1) / 2)`) at the end. The name is 17 bold
+  (`calc(var(--wt-font-size-lg) - var(--wt-field-line-width))`). `chevron-down` is 20
+  (`calc(var(--wt-font-size-lg) + var(--wt-space-1) / 2)`) at the end, with no count and no second
+  line. It is `wt-row-actions` with `opens-below`, as the bill box is
+  (`apps/till/src/screens/table-bill-controls.ts:103–199`).
+- **One box style, shared with the bill box.** The bill box's outlined-box rules
+  (`table-bill-controls.ts:256–264`) move into a new `apps/till/src/widgets/dropdown-box-styles.ts`,
+  and both boxes use it. The end padding is the only difference, and each box sets it through
+  `--dropdown-box-padding-end`. The bill box keeps the 8 it was built and approved with, and the menu
+  box takes its own frame's 10.
 - **Open box**, `.mpick.open`: a 1px `--wt-color-primary` ring outside the border, and the chevron
-  turned up by `rotate(180deg)`, as `packages/ui/src/components/wt-sheet.ts:40–46` turns its own. There is
-  no `chevron-up` icon, and none is added.
-- **Panel**, `.mdrop`: the same width as the box (366), **8 under it** (`--wt-space-2`), corners
-  `calc(var(--wt-radius-md) + var(--wt-space-1))`, `--wt-color-surface`, a 1px border and
+  turned up with `rotate(180deg)`, as `packages/ui/src/components/wt-sheet.ts:40–46` turns its own.
+  No `chevron-up` icon is added.
+- **Panel**, `.mdrop`: the box's width (366), with its top **8 under the box** (`--wt-space-2`).
+  Corners `calc(var(--wt-radius-md) + var(--wt-space-1))`, `--wt-color-surface`, a 1px border and
   `--wt-shadow-2`. It is the `wt-row-actions` popup, styled through `::part(popup)` with no padding.
-- **Now and Next**, `.when`: padded 14 / 16 / 12 (`calc(--wt-space-3 + --wt-space-1/2)`,
-  `--wt-space-4`, `--wt-space-3`). It is a grid with a 52 label column, the labels 13 semibold muted
+- **Now and Next**, `.when`: padded 14 / 16 / 12 (`calc(var(--wt-space-3) + var(--wt-space-1) / 2)`,
+  `--wt-space-4`, `--wt-space-3`), with 6 between the rows. The frame's label column is a fixed
+  52 with no gap. "Después" at 13 semibold measures 55.0 in headless Chromium ("Next" 29.4, "Ahora"
+  37.7), so a fixed 52 would not hold it. The column is therefore
+  `minmax(calc(var(--wt-space-6) + var(--wt-space-4) + var(--wt-space-1)), max-content)` (52 at
+  least), and each label has `--wt-space-2` end padding. English values start at 52, as drawn, and
+  Spanish ones at 63. Labels are 13 semibold muted
   (`calc(var(--wt-font-size-sm) + var(--wt-field-line-width))`). Values are 15, with the name bold
-  and the times muted, and 6 between the rows. A screen reader reads it as a `<dl>`.
+  and the times muted. The block is a `<dl>`.
 - **Menu rows**, `.mr`: each 56 tall (`--wt-field-height`), padded 16 at the sides, with a line
-  above each row. A 22 column holds a teal `check` on the selected row, which sits on
-  `--wt-color-surface-lifted`. The name is 17 semibold. "For guests" or "For staff" (13, muted)
-  shows under it only when there are two or more rows. Each row is a `menuitemradio` inside a
-  `role="menu"` named "Menu" ("Carta"), as the bill rows are.
-- **Scrim**, `.scrim2`: `--wt-color-scrim` (the frame's 42% against the token's 40%) over
-  everything below the box's row. That runs from 6 under the box down to the sheet's foot, edge to
-  edge, so it covers the Order button too. The box is left uncovered. On a till it covers the menu
+  above each. A 22 column (`calc(var(--wt-space-5) - var(--wt-space-1) / 2)`) holds a teal `check`
+  on the selected row, which sits on `--wt-color-surface-lifted`. The name is 17 semibold. "For
+  guests" or "For staff" (13, muted) shows under it only when there are two or more rows.
+- **Cover**, `.scrim2`: `--wt-color-scrim` (the frame's 42% against the token's 40%). It starts 6
+  under the box (`calc(var(--wt-space-1) * 1.5)`) and runs edge to edge down to the sheet's foot,
+  so it covers the Order button too. The box itself stays uncovered. On a till it covers the menu
   column only (redesign frame `m`, `.menu`).
 - **What goes, because the frames drop it.** Today's `wt-combobox` list
-  (`apps/till/src/widgets/menu-switcher.ts:58–69`) goes, and so does the rule that draws nothing for one
-  menu (`:56`). In the phone sheet's header, the line "{department} is closed: no period is running"
-  (`[data-service-closed]`, `apps/till/src/screens/till-table-order-screen.ts:3170–3172` through
-  `apps/till/src/widgets/service-period.ts:56–59`) also goes. "No menu on" and the panel's "Closed" now say it. This is the
-  watcher's 2026-11-28 00:13 "until A1624/A1626 replace it". The closed-zone line
-  (`[data-zone-closed]`) stays, because it belongs to A1626.
+  (`apps/till/src/widgets/menu-switcher.ts:58–69`) goes, and so does drawing nothing for one menu
+  (`:56`). The phone sheet's line "{department} is closed: no period is running" also goes
+  (`[data-service-closed]`, `apps/till/src/screens/till-table-order-screen.ts:3170–3172`, through
+  `apps/till/src/widgets/service-period.ts:56–59`). "No menu on" and Now's "Closed" now say it, as
+  the watcher's 2026-11-28 00:13 answer foresaw ("until A1624/A1626 replace it"). The sheet's
+  closed-zone line (`[data-zone-closed]`) stays, because it belongs to A1626.
 
 ## The change
 
-1. **Shared piece, `packages/ui`.** `wt-row-actions` gains a reflected `fit-trigger` attribute.
-   When it is set, an anchored popup is exactly as wide as its trigger, measured where the popup is
-   placed (`positionPopup`, `packages/ui/src/components/wt-row-actions.ts:378–431`), so it stays
-   that width when the window resizes. Today the popup is `max-content` with a minimum (`:101–119`),
-   which is not the box's width. Lane C builds it, as it built 10-0. It falls under `ui`'s mutation
-   floor of 90.
-2. **`till-menu-switcher` is rewritten in place** (`widgets/menu-switcher.ts`). The name stays, so
-   the screens' queries stay too. It takes `menus`, `selectedId` and a new `service`, and it is
-   always drawn. The closed box reads the selected menu's name. While menus are on but none is
-   chosen yet, it reads today's placeholder "Menu" ("Carta"). With no orderable menu, it reads "No
-   menu on". The list and its order are still `orderableMenus`
-   (`apps/till/src/menu-filter.ts:126–130`). A tap on another row sends today's `menu-selected` and closes
-   the panel. A tap on the selected row only closes it. The box's name for a screen reader is
-   "Menu: Bar menu". A new file, `state/menu-period.ts`, turns `service` into the Now and Next rows
-   of the table above, so the switcher holds no time logic.
-3. **Menus kept on from an ended period.** The spec says such a menu "stays listed as the till
+**A1624-0, shared pieces and the poll (nothing changes on screen)**
+
+1. **`wt-row-actions` (`packages/ui`)** gains two settings. Lane C builds them, as it built 10-0,
+   and `ui`'s mutation floor of 90 applies.
+   - **`fit-trigger`**, a reflected attribute: the anchored popup is exactly its trigger's width.
+     `positionPopup` sets that width each time it places the popup
+     (`packages/ui/src/components/wt-row-actions.ts:378–431`), and it already places it again when
+     the window resizes. It is reflected because a style reads it:
+     `:host([fit-trigger]) [popover]` sets `min-width: 0`, so the usual `min(12rem, …)` minimum
+     (`:105`) does not widen the panel past a narrow box.
+   - **`--wt-row-actions-offset`**, a custom property with a default of 0. Today `popupPlacement`
+     puts the top exactly at the trigger's bottom (`packages/ui/src/popup-helpers.ts:18–29`), and
+     the room calculation counts no gap (`wt-row-actions.ts:394`). `positionPopup` will read the
+     offset once per placement and count it in both: the top becomes trigger bottom plus offset
+     (trigger top minus offset when the popup opens above), and the room shrinks by it. The menu
+     box sets it to `--wt-space-2`.
+2. **The poll compares Next.** A new `menuServiceChanged(next, current)` in
+   `apps/till/src/state/menu-state-poll.ts`, next to `keepOpenMoved` (`:5–15`), compares what both
+   copies in `till-app.ts` compare today (`:6520–6526` for Counter, `:6550–6556` for a table). It
+   also compares `nextPeriod`'s name, start and end, with missing counted as null. Both copies call
+   it, which makes `till-app.ts` shorter. It is not named `serviceMoved`, because that is the local
+   variable at both call sites. If only a later period's hours change, the offers are read again,
+   and the panel's Next follows.
+
+**A1624-1, the box, its panel and its cover**
+
+3. **`till-menu-switcher` is rewritten in place** (`widgets/menu-switcher.ts`). The name stays, so
+   the screens' queries still find it. It takes `menus`, `selectedId` and a new `service`. The
+   closed box reads the selected menu's name. While menus are on but none is chosen yet, it reads
+   today's placeholder "Menu" ("Carta"). With no orderable menu, it reads "No menu on". Its name for
+   a screen reader is "Menu: Bar menu". The list and its order are still `orderableMenus`
+   (`apps/till/src/menu-filter.ts:126–130`). A tap on another row sends today's `menu-selected` and
+   closes the panel. A tap on the selected row only closes it. The rows are `menuitemradio` inside
+   a `role="menu"` named "Menu" ("Carta"), and that menu's `aria-describedby` points at the
+   Now/Next `<dl>`. Opening moves focus to the ticked row (`wt-row-actions.ts:341–346`), so the
+   description is what makes a screen reader read Now and Next. With no menu on, the panel has no
+   `role="menu"`, because an empty menu fails axe's rule that a menu must hold items. Instead the
+   `<dl>` (`tabindex="-1"`) takes focus on open. A new `state/menu-period.ts` turns `service` into
+   the Now and Next rows of the table above, so the switcher holds no time logic.
+4. **Its own open event.** The switcher stops the inner `wt-row-actions-toggle`, which bubbles
+   (`wt-row-actions.ts:293–295`), and sends its own `menu-switcher-toggle` with
+   `detail: { open }`. The screens listen only for that, so the bill box and the bill's ⋮ menu,
+   which send the shared event (`table-bill-controls.ts:127–135`, `:243–247`), never draw the menu
+   cover.
+5. **Menus kept on from an ended period.** The spec says such a menu "stays listed as the till
    offers it today". Today the picker does **not** list it. The server marks it `orderable: false`
    (`operations.ts:1088–1093`, `menu-timetable.ts:365–367`), and `orderableMenus` drops it. Its
    period name is used only for the "{period} has ended" question when a dish is sent late
-   (`state/zone-offer-index.ts:59–63`, `state/late-send.ts:19–34`). The plan keeps it that way: it is
-   not listed, and that question is unchanged.
-4. **Where it is mounted.** The table screen: `#menuBrowser` (`till-table-order-screen.ts:3007`,
-   `:3040–3046`) slots the switcher every time, not only for two or more menus. Counter does the
-   same (`apps/till/src/screens/till-counter-screen.ts:311`, `:333–341`). `till-menu-browser`
-   keeps `hasMenuPicker`'s meaning, "more than one menu to choose from", which still drives its
-   wait for a choice (`menu-browser.ts:291–293`). Its head draws a slotted switcher whenever one is
-   slotted (`:893`, `:896–900`). When no menu is on, the screens do not draw the browser today
-   (`till-table-order-screen.ts:4414–4417`, `till-counter-screen.ts:301–312`). They draw the switcher on
-   its own in its place, above the "Last orders have ended" line where that shows. A small
-   `menuSwitcher(...)` template in `menu-switcher.ts` keeps the table screen inside its line limit
-   (7,460 of 7,500, `scripts/product-file-size-limits.json:34`).
-5. **Scrim.** While `wt-row-actions-toggle` says the panel is open (`wt-row-actions.ts:290–296`),
-   the screen draws the scrim in the menu area. On a phone that is the sheet, in
-   `apps/till/src/screens/table-menu-sheet.ts`. On a till it is the menu column, and on Counter it is
-   its `.menu-column`. The scrim is placed from the box's row down. A tap on it lands outside the
-   popover, which closes the popover by itself, and the scrim stops that tap reaching a tile. Trap:
-   the sheet's body is `container-type: size` (`table-menu-sheet.ts:61`), which makes it the
-   reference box for any `position: fixed` element inside it. So the scrim is placed against the
-   sheet, not with `fixed` inside the body.
-6. **The poll compares Next.** A new `serviceMoved(next, current)` in `state/menu-state-poll.ts`, next
-   to `keepOpenMoved` (`:5–15`), compares what the two copies in `till-app.ts` compare today
-   (`:6520–6526`, `:6550–6556`), plus `nextPeriod`'s name, start and end (missing counts as null).
-   Both copies call it, so `till-app.ts` gets shorter. A change to only a later period's hours then
-   reloads the offers, and the panel's Next follows.
-7. **Wording**, `apps/till/src/i18n/strings.ts`: "No menu on" / "Ninguna carta"; "Now" / "Ahora";
+   (`state/zone-offer-index.ts:59–63`, `state/late-send.ts:19–34`). The plan keeps both as they are.
+6. **Which code draws the box, so there is only ever one.**
+   - **The zone's read is still out** (`service === null`): nothing is drawn, as today
+     (`till-table-order-screen.ts:4414`). The test "does not claim the department is closed while
+     its offers are unread" (`till-table-order-screen.test.ts:5805–5811`) stays, and gains a check
+     that no `till-menu-switcher` is drawn.
+   - **An orderable menu is on.** The screen slots the switcher into the browser
+     (`till-table-order-screen.ts:3007`, `:3040–3046`; `till-counter-screen.ts:311`, `:333–341`)
+     every time, not only for two or more menus. The browser already draws its head, and so the
+     slot, whenever a menu is shown or more than one is on (`menu-browser.ts:896`). `hasMenuPicker`
+     keeps meaning "more than one to choose from", which drives the wait for a choice (`:291–293`).
+     `menu-browser.ts` (990 of its 1,000-line limit, `scripts/product-file-size.test.ts:10`) is not
+     edited. If the build finds it must be, its head template moves into a new
+     `widgets/menu-browser-head.ts` first.
+   - **No orderable menu**, whether the department is closed or last orders have ended: the screen
+     draws the switcher on its own at the top of the menu area, above "Last orders have ended" where
+     that shows. When the table screen still draws the browser for set-menu copies
+     (`till-table-order-screen.ts:4415–4416`), it gives that browser no slotted switcher. With no
+     shown menu and `hasMenuPicker` false, the browser draws no head (`menu-browser.ts:896`), so no
+     second box appears. A small `menuSwitcher(...)` template in `menu-switcher.ts` keeps the table
+     screen inside its limit (7,460 of 7,500, `scripts/product-file-size-limits.json:34`).
+7. **The cover: how it is placed and kept in place.** A new `widgets/menu-cover.ts` holds its style
+   and one function, `placeMenuCover(cover, box, area)`.
+   - **Where it sits.** The cover is an absolutely placed sibling of the menu area, never a child of
+     it. On a phone it sits beside `[data-menu-sheet]`, as `[data-menu-sheet-scrim]` already does
+     (`apps/till/src/screens/table-menu-sheet.ts:13–28`). On a till it sits beside the menu column,
+     and on Counter beside `.menu-column`. Being outside the sheet keeps it clear of the rising
+     sheet's `translate: 0 0` (`packages/ui/src/components/wt-full-screen-panel.ts:41–46`). That
+     translate is applied only when reduced motion is off. A cover inside the sheet would therefore
+     land in a different place depending on that setting: headless Chromium 159 places a
+     `position: fixed` child of a `translate: 0 0` box at the box's corner, and at 0,0 under
+     `container-type: size` alone.
+   - **How its place is found.** On open, `placeMenuCover` takes the box's and the area's
+     `getBoundingClientRect` against the cover's `offsetParent` (its padding edge, so `clientTop`
+     and `clientLeft` are subtracted). Its top is the box's bottom, and its CSS
+     `margin-block-start: calc(var(--wt-space-1) * 1.5)` adds the 6. Its left, width and bottom are
+     the area's.
+   - **How it stays there.** While the panel is open, the screen places the cover again in its
+     `updated()` and on a window resize, and calls the switcher's `reposition()`, which passes
+     through to `wt-row-actions.reposition()`. Anything that moves the box changes one of the
+     screen's own properties: a notice, the closed-zone line, or the till's service line. So the
+     cover and the panel move with the box, and the tested case is the header growing while the
+     panel is open. Scrolling closes the panel. The menu head is not pinned (`pinned-head` is never
+     set), so a scroll would leave the box behind the panel. The switcher finds its nearest
+     scrolling ancestor once on open (the sheet's body on a phone, the column's scroller on a till
+     or Counter) and closes on that element's `scroll`.
+   - **A tap on the cover** lands outside the popover, which closes it by itself
+     (`popover="auto"`), and the cover stops the tap from reaching a tile.
+8. **Wording**, `apps/till/src/i18n/strings.ts`: "No menu on" / "Ninguna carta"; "Now" / "Ahora";
    "Next" / "Después"; "until {time}" / "hasta las {time}"; "{start} to {end}" / "de {start} a
    {end}"; "Closed" / "Cerrado"; "no period on" / "ningún periodo en curso"; "For guests" / "Para
    clientes"; "For staff" / "Para el personal". "Open" reuses `service.open`.
-8. **Guide.** The sentence at `apps/server/src/guide/en/table-service.md:629` ("Tap the menu's name
-   above **Search the menu** to switch…") and its Spanish twin at `es/table-service.md:671` become:
-   "Tap the menu's name at the top of the menu to see which period is on now and which comes next,
-   and to switch between the menus on now; a menu that is not listed belongs to a period that is
-   not on." The design-system paragraph about the menu sheet (`docs/developers/design-system.md:1351–1355`)
-   is updated to match.
+9. **Guide.** The sentence at `apps/server/src/guide/en/table-service.md:629` ("Tap the menu's name
+   above **Search the menu** to switch…") becomes: "Tap the menu's name at the top of the menu to
+   see which period is on now and which comes next, and to switch between the menus on now. A menu
+   whose period is not on is not listed." The Spanish at `es/table-service.md:671` becomes: "Toca
+   el nombre de la carta, arriba del todo, para ver qué periodo está en curso y cuál viene después,
+   y para cambiar entre las cartas disponibles ahora. Una carta cuyo periodo no está en curso no
+   aparece." The sentence no longer says why every menu is missing: a menu not live in this zone,
+   or a zone with no department, is missing too (`operations.ts:1052–1063`, `:1071`). The
+   design-system paragraph about the menu sheet (`docs/developers/design-system.md:1351–1355`) and
+   `wt-row-actions`' row (`:1062`) are updated to match.
 
 ## Tests (each must fail if the behaviour is deleted)
 
-- `apps/till/src/state/menu-period.test.ts` (new): every row of spec §3's table (Bar then Lunch
-  straight after; Lunch then a gap before Dinner; the day's last period, with no Next; between
-  periods, "Closed" and Dinner), plus after the last period, an unreadable clock, a missing
-  `nextPeriod`, and a zone closed during a run (Now still Lunch). Each checks the exact name and
+- **A1624-0.** `packages/ui/src/components/wt-row-actions.test.ts`:
+  - With `fit-trigger`, the popup is the trigger's width for content both narrower and wider than
+    it, including a trigger narrower than 12rem, where the old minimum would win.
+  - It keeps the trigger's width after the window resizes and the trigger narrows.
+  - Without `fit-trigger` it stays `max-content`. This is the control.
+  - With an offset of 8, the top is the trigger's bottom plus 8, and a list that fits exactly
+    without the offset scrolls with it.
+
+  `state/menu-state-poll.test.ts` covers `menuServiceChanged` for each Next field, and null against
+  missing. `till-app-menu-refresh.test.ts` covers both copies: a 15-second answer differing only
+  in `nextPeriod` reads the offers again, once for Counter's zone and once for a table's zone. A
+  copy that stops calling the function fails its own case.
+- **`state/menu-period.test.ts`** (new): every row of spec §3's table (Bar then Lunch straight
+  after; Lunch then a gap before Dinner; the day's last period, with no Next; between periods,
+  "Closed" and Dinner). It also covers after the last period, an unreadable clock, a missing
+  `nextPeriod`, and a zone closed during a run (Now is still Lunch), each with the exact name and
   times.
-- `apps/till/src/widgets/menu-switcher.test.ts` (rewritten): with one menu the box is drawn with
-  its name. This fails against today's `:56`. It also covers no count, "No menu on" with Now and
-  Next and no rows, one menu with no "For" line, and two menus with guests first, each "For" line,
-  the ticked row `aria-checked` and lifted. A tap on another row sends `menu-selected` and closes,
-  a tap on the selected row sends nothing, and the Spanish words are checked.
-  `menu-switcher.a11y.test.ts`: axe on closed, open with one menu, open with two and no menu, in
-  both themes.
-- **Opens downwards**, in a real browser: in `till-table-order-screen.menu-sheet.test.ts` (phone
-  width), the open panel's top is the box's bottom plus 8, and its left and width equal the box's.
-  The point at the box's centre is still the box, and a tile's centre is covered by the scrim.
-  `till-table-order-screen.action-panel-layout.test.ts` checks the same at till width, with the
-  panel inside the menu column. `packages/ui/src/components/wt-row-actions.test.ts` checks that
-  `fit-trigger` gives the trigger's width for both narrower and wider content, and that the width
-  is `max-content` without it (the control).
-- **Poll**: `state/menu-state-poll.test.ts` covers `serviceMoved` for each Next field and for null
-  against missing. `till-app-menu-refresh.test.ts` checks that a poll differing only in
-  `nextPeriod` reads the offers again.
+- **`widgets/menu-switcher.test.ts`** (rewritten):
+  - With one menu the box is drawn with its name (this fails against today's `:56`), with no count.
+  - "No menu on" opens to Now and Next, no menu, and focus on the `<dl>`.
+  - One menu has no "For" line. With two, guests come first, each row has its "For" line, and the
+    ticked row is `aria-checked` and lifted.
+  - The menu's description is the `<dl>`, and focus lands on the ticked row.
+  - A tap on another row sends `menu-selected` and closes. A tap on the ticked row sends nothing.
+  - Opening sends `menu-switcher-toggle` and not `wt-row-actions-toggle`.
+  - The Spanish words are checked.
+
+  `menu-switcher.a11y.test.ts`: axe on closed, open with one menu, open with two and open with no
+  menu, in both themes.
+- **Real browser, phone width** (`till-table-order-screen.menu-sheet.test.ts`):
+  - The panel's top is the box's bottom plus 8, and its left and width are the box's.
+  - The cover's top is the box's bottom plus 6, its sides are the sheet's, and it reaches the
+    sheet's foot. This is checked twice, the second time with the sheet's `translate` removed by an
+    inline style, which is what reduced motion gives.
+  - A tap where a tile is closes the panel, and the New order is unchanged.
+  - A notice added while the panel is open moves the cover and the panel down by its height.
+  - Scrolling the body closes the panel and removes the cover.
+  - Opening the bill dropdown draws no menu cover.
+- **Real browser, till width** (`till-table-order-screen.action-panel-layout.test.ts`): the same
+  placement checks, with the panel and cover inside the menu column. Its existing box-above-search
+  checks at `:101` and `:134` stay true with the 10 gap, so they are run, not rewritten. Counter's
+  cover inside `.menu-column` is covered in `till-counter-screen.test.ts`.
 - **Tests whose expectation the owner's decision reverses.** One menu now draws the box:
   `till-counter-screen.test.ts:204` and `:236`, `till-table-order-screen.test.ts:5834` and
-  `service-periods.a11y.test.ts:142` change from "absent" to "present, named". Tests that worked the
-  old list (`till-table-order-screen.test.ts:5385`, `till-counter-screen.test.ts:170`,
+  `service-periods.a11y.test.ts:142` change from "absent" to "present, named".
+- **Tests that worked the old list keep their checks** but tap the panel's rows instead:
+  `till-table-order-screen.test.ts:5385`, `till-counter-screen.test.ts:170`,
   `till-table-order-screen.menu-sheet.test.ts:172`, `widgets/menu-browser.toolbar.test.ts:60`,
-  `till-app.test.ts:16870`, `till-app-menu-refresh.test.ts:2657–2664`) keep what they check and tap
-  the panel's rows. The sheet's `[data-service-closed]` checks move to "No menu on" plus Now
-  "Closed".
+  `till-app.test.ts:16870` and `till-app-menu-refresh.test.ts:2657–2664`.
+- **The phone sheet's `[data-service-closed]` checks move to "No menu on" plus Now "Closed"**:
+  `till-table-order-screen.menu-sheet.test.ts:662`, and `till-app-menu-timetable.test.ts:1547`
+  (Vitest's default viewport is narrower than 720, so that table screen shows the sheet). The
+  Counter checks in `till-app-menu-timetable.test.ts:743–848` and
+  `screens/till-counter-cleanup.layout.test.ts:215` stay as they are, because Counter keeps its line
+  (question 1). If the watcher answers question 1 the other way, they move too.
 
-**Pictures**, beside frames 1–3 for lane P's review and then the owner's OK before landing: a phone
-(390 wide) upright and on its side; a till at 1280 by 800 and held upright at 800 by 1280; closed,
-open with one menu, open with two, and no menu on; light and dark; English and Spanish. They stay
-in the lane folder and are never committed.
+**Pictures**, beside frames 1–3 for lane P's review and then the owner's OK before landing: 64 in
+all. Four sizes: a 390-wide phone upright and on its side, and a till at 1280 by 800 and upright at
+800 by 1280. Four states: closed, open with one menu, open with two, and no menu on. Each in light
+and dark, English and Spanish. They stay in the lane folder and are never committed.
 
 ## Questions for the watcher (my default in brackets)
 
 1. On the till and Counter, the period line "Open · until 13:00 · zone · receipt printer"
-   (`service-period.ts:15–43`, `till-table-order-screen.ts:3173`, `till-counter-screen.ts:408`) is not
-   in frame `m`, and the box's Now row repeats it. [Leave it for the redesign's till-width work, as
-   spec §5 says. A1624 removes only the phone sheet's "closed" line.]
+   (`service-period.ts:15–43`, `till-table-order-screen.ts:3173`, `till-counter-screen.ts:408`) is
+   not in frame `m`, and the box's Now row repeats it. [Leave it for the redesign's till-width work,
+   as spec §5 says. A1624 removes only the phone sheet's "closed" line.]
 2. When the box cannot read its clock, there is no period to name. [Now reads "**Open**", which is
    what today's line says, and there is no Next.]
-3. Counter mounts the same switcher. [It gets the box too.]
-4. The panel's width. [Add `fit-trigger` to `wt-row-actions` in this PR, not measure it in the till.]
+3. Counter mounts the same switcher. [It gets the box and the cover too.]
+4. On a till the cover dims the menu column only, so without more, a tap on the order column would
+   close the panel and also press what is there, such as Pay. [While the panel is open, a clear
+   layer over the rest of the screen catches that first tap, so it only closes the panel. The dim
+   stays on the menu column, as drawn.]
 
-## Size
+## Size and order
 
-About 300 production lines (the switcher about 170, the Now and Next logic 45, the screens and
-sheet 40, the poll 20, the shared piece 10, and the words in both languages) and about 550 test
-lines. It is one pull request of about three to four hours. If it overruns, the `wt-row-actions`
-piece goes first as its own small pull request.
+About 400 production lines and 800 test lines in all:
+
+- the switcher, about 170
+- Now and Next, 45
+- the cover, 70
+- the screens and the sheet, 35
+- the shared box style, 20
+- `wt-row-actions`, 20
+- the poll, 20
+- the words in both languages
+
+That is four to six hours: four placements, the cover, about twelve tests reworked, two browser
+layout tests, both guides, the design-system notes and 64 pictures. It is above the three-hour
+target, so it lands as two pull requests, each on its own. **A1624-0** (steps 1–2, about 1.5
+hours) changes nothing on screen. **A1624-1** (steps 3–9, about 3.5 to 4.5 hours) needs A1624-0. If
+A1624-1 still runs over, the till width and Counter placements, with their browser test, split off
+as A1624-2. The phone sheet ships first, because frames 1–3 are drawn for it.
