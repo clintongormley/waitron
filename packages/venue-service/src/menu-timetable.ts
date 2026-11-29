@@ -280,6 +280,7 @@ export async function resolveDepartmentService(
     open: false,
     periodId: null,
     periodOccurrenceKey: null,
+    nextPeriod: null,
     periodName: null,
     customerMenuId: null,
     orderableMenuIds: [],
@@ -297,6 +298,10 @@ export async function resolveDepartmentService(
   const ranges = day.ranges;
   const runs = serviceRuns(ranges);
   const running = rangeInForce(runs, moment.minute, context.dayCutover, context);
+  const next = runs.find((run) => {
+    const { start, end } = rangeSpanInDay(run, context);
+    return start > moment.minute && start < end;
+  });
   const period =
     running === null ? undefined : periods.find((entry) => entry.id === running.periodId);
   const orderableMenuIds = [
@@ -346,6 +351,14 @@ export async function resolveDepartmentService(
         ? null
         : occurrenceKey(departmentId, moment.businessDay, running),
     periodName: period?.name ?? null,
+    nextPeriod:
+      next === undefined
+        ? null
+        : {
+            name: periods.find((entry) => entry.id === next.periodId)!.name,
+            startsAt: next.startsAt,
+            endsAt: next.endsAt,
+          },
     customerMenuId: period?.menuId ?? null,
     orderableMenuIds,
     keepOpen: keepOpenSubject(ranges, day, moment, context.dayCutover, context),

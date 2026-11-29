@@ -327,6 +327,7 @@ export async function priceOrderLines(
           zoneOpen: true,
           periodName: null,
           periodOccurrenceKey: null,
+          nextPeriod: null,
           keepOpen: null,
           closedZoneName: null,
         },

@@ -1120,6 +1120,7 @@ describe("venue service routing", () => {
           closedZoneName: null,
           periodName: "Always",
           periodOccurrenceKey: expect.any(String),
+          nextPeriod: null,
           keepOpen: {
             periodId: expect.any(String),
             periodName: "Always",
@@ -2631,6 +2632,7 @@ describe("zone offers from the published menus", () => {
           closedZoneName: null,
           periodName: "Always",
           periodOccurrenceKey: expect.any(String),
+          nextPeriod: null,
           keepOpen: {
             periodId: expect.any(String),
             periodName: "Always",
@@ -2731,6 +2733,7 @@ describe("zone offers from the published menus", () => {
           closedZoneName: null,
           periodName: "Always",
           periodOccurrenceKey: expect.any(String),
+          nextPeriod: null,
           keepOpen: {
             periodId: expect.any(String),
             periodName: "Always",
@@ -2802,6 +2805,7 @@ describe("zone offers from the published menus", () => {
           closedZoneName: null,
           periodName: "Always",
           periodOccurrenceKey: expect.any(String),
+          nextPeriod: null,
           keepOpen: {
             periodId: expect.any(String),
             periodName: "Always",
@@ -2873,6 +2877,7 @@ describe("zone offers from the published menus", () => {
           closedZoneName: null,
           periodName: null,
           periodOccurrenceKey: null,
+          nextPeriod: null,
           keepOpen: null,
         },
         menus: [],

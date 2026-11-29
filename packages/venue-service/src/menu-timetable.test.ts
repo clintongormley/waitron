@@ -288,6 +288,7 @@ describe("Always fixture periods", () => {
           closedZoneName: null,
           periodName: "Always",
           periodOccurrenceKey: expect.any(String),
+          nextPeriod: null,
           keepOpen: {
             periodId: expect.any(String),
             periodName: "Always",
@@ -879,6 +880,7 @@ describe("the menu a zone starts on", () => {
       closedZoneName: null,
       periodName: "Mornings",
       periodOccurrenceKey: expect.any(String),
+      nextPeriod: { name: "Noon", startsAt: "12:00", endsAt: "16:00" },
       keepOpen: {
         periodId: periods.mornings,
         periodName: "Mornings",
@@ -1913,6 +1915,7 @@ describe("statements", () => {
       closedZoneName: null,
       periodName: null,
       periodOccurrenceKey: null,
+      nextPeriod: null,
       keepOpen: null,
     });
     expect(priced.menus.map((menu) => menu.id).sort()).toEqual(
@@ -2162,6 +2165,45 @@ describe("department service periods", () => {
     );
   });
 
+  it("reports the first run before the department opens", async () => {
+    const v = await serviceVenue();
+    expect(await read(v, FRIDAY, "11:59")).toMatchObject({
+      nextPeriod: { name: "Lunch", startsAt: "12:00", endsAt: "14:00" },
+    });
+  });
+
+  it("follows the current business day through midnight and leaves tomorrow out", async () => {
+    const v = await serviceVenue();
+    await scoped((tx) =>
+      replaceMenuWeek(
+        tx,
+        v.restaurant,
+        weekOf((weekday) =>
+          weekday === 5
+            ? [
+                slot(v.afternoon, "14:00", "19:00"),
+                slot(v.night, "01:00", "02:00"),
+                slot(v.night, "02:00", "03:00"),
+              ]
+            : weekday === 6
+              ? [slot(v.lunch, "12:00", "14:00")]
+              : [],
+        ),
+        AT,
+        1,
+      ),
+    );
+    expect(await read(v, FRIDAY, "18:00")).toMatchObject({
+      nextPeriod: { name: "Night", startsAt: "01:00", endsAt: "03:00" },
+    });
+    for (const time of ["01:00", "03:00"]) {
+      expect(await read(v, SATURDAY, time)).toMatchObject({ nextPeriod: null });
+    }
+    expect(await read(v, SATURDAY, "06:00")).toMatchObject({
+      nextPeriod: { name: "Lunch", startsAt: "12:00", endsAt: "14:00" },
+    });
+  });
+
   it("offers the running merged run or the run that ended last today", async () => {
     const v = await serviceVenue();
     await scoped((tx) =>
@@ -2226,6 +2268,7 @@ describe("department service periods", () => {
       closedZoneName: null,
       periodName: "Lunch",
       periodOccurrenceKey: expect.any(String),
+      nextPeriod: { name: "Afternoon", startsAt: "14:00", endsAt: "19:00" },
       keepOpen: {
         periodId: v.lunch,
         periodName: "Lunch",
@@ -2260,6 +2303,7 @@ describe("department service periods", () => {
       closedZoneName: null,
       periodName: "Afternoon",
       periodOccurrenceKey: expect.any(String),
+      nextPeriod: { name: "Night", startsAt: "21:00", endsAt: "03:00" },
       keepOpen: {
         periodId: v.afternoon,
         periodName: "Afternoon",
@@ -2343,6 +2387,7 @@ describe("department service periods", () => {
         closedZoneName: null,
         periodName: null,
         periodOccurrenceKey: null,
+        nextPeriod: null,
         keepOpen: null,
       },
       menus: [],
@@ -2361,6 +2406,7 @@ describe("department service periods", () => {
       closedZoneName: null,
       periodName: null,
       periodOccurrenceKey: null,
+      nextPeriod: { name: "Night", startsAt: "21:00", endsAt: "03:00" },
       keepOpen: {
         periodId: v.afternoon,
         periodName: "Afternoon",
@@ -2387,6 +2433,7 @@ describe("department service periods", () => {
       closedZoneName: null,
       periodName: null,
       periodOccurrenceKey: null,
+      nextPeriod: null,
       keepOpen: null,
     });
     expect(result.menus).toHaveLength(4);
@@ -2636,6 +2683,7 @@ describe("department service periods", () => {
       periodId: v.lunch,
       periodName: "Lunch",
       periodOccurrenceKey: expect.any(String),
+      nextPeriod: { name: "Afternoon", startsAt: "14:00", endsAt: "19:00" },
       customerMenuId: v.menus.Lunch,
       orderableMenuIds: [v.menus.Lunch, v.menus.Drinks, v.menus.Coffee],
       endedMenus: [],
@@ -2652,6 +2700,7 @@ describe("department service periods", () => {
       periodId: v.afternoon,
       periodName: "Afternoon",
       periodOccurrenceKey: expect.any(String),
+      nextPeriod: { name: "Night", startsAt: "21:00", endsAt: "03:00" },
       customerMenuId: v.menus.Coffee,
       orderableMenuIds: [v.menus.Coffee],
       endedMenus: [...endedLunch(v)],
@@ -2672,6 +2721,7 @@ describe("department service periods", () => {
       periodId: v.night,
       periodName: "Night",
       periodOccurrenceKey: expect.any(String),
+      nextPeriod: null,
       customerMenuId: v.menus.Dinner,
       orderableMenuIds: [v.menus.Dinner],
       endedMenus: [...endedLunch(v), endedAfternoon(v)],
@@ -2688,6 +2738,7 @@ describe("department service periods", () => {
       periodId: null,
       periodName: null,
       periodOccurrenceKey: null,
+      nextPeriod: null,
       customerMenuId: null,
       orderableMenuIds: [],
       endedMenus: [...endedLunch(v), endedAfternoon(v), endedNight(v)],
@@ -2699,6 +2750,7 @@ describe("department service periods", () => {
       periodId: null,
       periodName: null,
       periodOccurrenceKey: null,
+      nextPeriod: null,
       customerMenuId: null,
       orderableMenuIds: [],
       endedMenus: [],
@@ -2719,6 +2771,7 @@ describe("department service periods", () => {
       periodId: null,
       periodName: null,
       periodOccurrenceKey: null,
+      nextPeriod: { name: "Night", startsAt: "21:00", endsAt: "03:00" },
       customerMenuId: null,
       orderableMenuIds: [],
       endedMenus: [...endedLunch(v), endedAfternoon(v)],
@@ -2730,6 +2783,7 @@ describe("department service periods", () => {
       periodId: null,
       periodName: null,
       periodOccurrenceKey: null,
+      nextPeriod: null,
       customerMenuId: null,
       orderableMenuIds: [],
       endedMenus: [],
@@ -2809,6 +2863,7 @@ describe("department service periods", () => {
       periodOccurrenceKey: null,
       customerMenuId: null,
       endedMenus: [],
+      nextPeriod: null,
     });
     expect(new Set(service.orderableMenuIds)).toEqual(
       new Set([v.menus.Lunch, v.menus.Drinks, v.menus.Coffee, v.menus.Dinner]),
@@ -2820,6 +2875,7 @@ describe("department service periods", () => {
     const v = await serviceVenue();
     expect(await scoped((tx) => resolveDepartmentService(tx, v.deli, AT))).toEqual({
       keepOpen: null,
+      nextPeriod: null,
       departmentId: v.deli,
       open: false,
       periodId: null,

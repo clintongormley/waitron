@@ -425,6 +425,7 @@ export type {
   MenuUnavailable,
   ServedMenu,
   MenuState,
+  NextServicePeriod,
 } from "./menu-document/menu-document-types.js";
 export type {
   MenuItem,

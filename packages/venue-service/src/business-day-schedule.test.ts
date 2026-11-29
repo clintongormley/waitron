@@ -1970,6 +1970,19 @@ describe("dated runtime service across a moved changeover", () => {
       });
     },
   );
+  it("leaves a run beyond the shortened day's changeover out of Next", async () => {
+    const v = await writtenFixture([range("03:00", "04:30")], { weekday: 2 });
+    const read = () =>
+      withTransaction(suite.db, (tx) =>
+        resolveDepartmentService(tx, v.departmentId, new Date("2026-11-04T01:00:00Z")),
+      );
+    expect(await read()).toMatchObject({
+      nextPeriod: { name: "Service", startsAt: "03:00", endsAt: "04:30" },
+    });
+    await timeline(v, "03:00");
+    expect(await read()).toMatchObject({ nextPeriod: null });
+  });
+
   it("after the start moves from 05:00 to 03:00, yesterday's menus are not orderable", async () => {
     const v = await writtenFixture([range("22:00", "04:30")], { weekday: 2 });
     await timeline(v, "03:00");

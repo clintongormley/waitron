@@ -1164,6 +1164,7 @@ describe("GET /api/menu-state", () => {
         zoneOpen: true,
         periodName: "Always",
         periodOccurrenceKey: expect.any(String),
+        nextPeriod: null,
         closedZoneName: null,
         keepOpen: {
           periodId: expect.any(String),
@@ -1189,6 +1190,7 @@ describe("GET /api/menu-state", () => {
         zoneOpen: true,
         periodName: "Always",
         periodOccurrenceKey: expect.any(String),
+        nextPeriod: null,
         closedZoneName: null,
         keepOpen: {
           periodId: expect.any(String),
