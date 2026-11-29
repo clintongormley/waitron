@@ -96,6 +96,10 @@ export class WtSegmentedControl extends LitElement {
         background: var(--wt-color-primary);
         color: var(--wt-color-on-primary);
       }
+      :host([variant="dark"]) button {
+        min-height: calc(var(--wt-tap-min) + 2 * 1px);
+        font-size: var(--wt-font-size-md);
+      }
       :host([variant="dark"]) button[aria-checked="true"] {
         background: var(--wt-color-text);
         color: var(--wt-color-surface);
