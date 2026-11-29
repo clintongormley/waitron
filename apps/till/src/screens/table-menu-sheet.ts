@@ -10,6 +10,7 @@ registerIcons(DROPDOWN_ICONS);
  * region when the screen is embedded. Nothing between the screen and that box may be positioned. */
 export const tableMenuSheetStyles = css`
   .menu-sheet {
+    display: grid;
     position: absolute;
     inset: var(--wt-space-3) 0 var(--wt-keyboard-inset) 0;
     block-size: auto;

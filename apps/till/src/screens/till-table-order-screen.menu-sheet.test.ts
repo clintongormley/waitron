@@ -124,6 +124,19 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     expect(box.bottom).toBeCloseTo(area.bottom, 0);
   });
 
+  it("keeps the panel's own layout, its grab handle centred", async () => {
+    const { el } = await inShell();
+    const panel = sheet(el)!;
+    expect(getComputedStyle(panel).display).toBe("grid");
+    const handle = panel
+      .shadowRoot!.querySelector<HTMLElement>("[data-handle]")!
+      .getBoundingClientRect();
+    const box = panel.getBoundingClientRect();
+    expect(
+      Math.abs(handle.left + handle.width / 2 - (box.left + box.width / 2)),
+    ).toBeLessThanOrEqual(1);
+  });
+
   it("keeps the shell's header and notices above it and usable, the screen's head and dock inert", async () => {
     const { shell, el, notice } = await inShell();
     const header = shell.shadowRoot!.querySelector<HTMLElement>("header")!;
