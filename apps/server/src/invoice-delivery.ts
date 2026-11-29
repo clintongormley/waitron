@@ -38,7 +38,7 @@ export type ReceiptDeliveryRequest = {
   personId: string | null;
   medium: "receipt";
   printJobId: string;
-  /** A print request chose the job's printer, rather than the device's receipt role. */
+  /** A print request chose the job's printer, rather than the receipt role. */
   printerChosen?: boolean;
 };
 

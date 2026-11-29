@@ -508,7 +508,7 @@ describe("a second give-back on the same invoice shows the way an earlier correc
     },
   );
 
-  it("shows the address a first corrective was emailed to from Find a bill after its filing's print failed, though that print then printed", async () => {
+  it("shows the address Find a bill attempted to email a first corrective to after its filing's print failed, though that print then printed", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     const first = await firstCorrective(saleId, { medium: "print", printerId: receiptPrinterId() });
     await failFilingSend(first);

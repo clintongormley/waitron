@@ -149,8 +149,9 @@ export interface SentCorrective {
   /** Null when the box sent nothing. The address is there only for a device that may print
    * receipts. */
   delivery: InvoiceDeliveryAttempt | null;
-  /** The invoice it corrects went on A4, and the send recorded when it was filed put it on the
-   * till's receipt printer without staff choosing that printer. */
+  /** Staff kept the pressing till's own receipt printer, the previous way the give-back form's
+   * default came from having gone on A4 when they pressed, and the send recorded when it was filed
+   * queued it there. */
   printedOnReceiptNotA4: boolean;
 }
 

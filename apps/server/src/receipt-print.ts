@@ -744,7 +744,7 @@ export async function enqueueOriginalReceipt(
     personId?: string | null;
     requestKey?: string;
     language?: string;
-    /** `printers` names the printer a person chose, rather than the device's receipt role. */
+    /** `printers` names the printer a person chose, rather than the receipt role. */
     printerChosen?: boolean;
   } = {},
 ): Promise<"exists" | "not_queued" | { jobId: string; receiptCopy: boolean }> {
