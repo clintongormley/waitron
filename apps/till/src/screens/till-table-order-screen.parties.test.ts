@@ -780,11 +780,14 @@ describe("till-table-order-screen: Print the bill's outcome", () => {
     );
     expect(block.textContent).not.toContain(t("meal_end.unserved_no_mark"));
     expect(block.textContent).toContain(t("meal_end.unserved_heading"));
+    const dishes = [...block.querySelectorAll<HTMLElement>("[data-unserved-dish]")];
     expect(
-      [...block.querySelectorAll<HTMLElement>("[data-unserved-dish]")].map((dish) =>
-        dish.textContent!.replace(/\s+/g, " ").trim(),
-      ),
-    ).toEqual(["2 × Paella", "Flan"]);
+      dishes.map((dish) => [...dish.children].map((part) => part.textContent?.trim())),
+    ).toEqual([
+      ["2 × Paella", "Sent to the kitchen"],
+      ["Flan", "Still on hold"],
+    ]);
+    expect(dishes[0]!.getBoundingClientRect().width).toBe(block.getBoundingClientRect().width);
     expect(
       [...block.querySelectorAll<HTMLElement>("wt-button")].map((button) =>
         button.textContent!.trim(),
@@ -864,12 +867,12 @@ describe("till-table-order-screen: Print the bill's outcome", () => {
     setLocale("es");
     const el = await mountScreen({ mealEnd: unserved, canMarkServed: true });
 
-    expect(warning(el)!.textContent).toContain("Aún sin servir:");
+    expect(warning(el)!.textContent).toContain("Aún sin servir");
     expect(warning(el)!.querySelector("[data-mark-served]")!.textContent!.trim()).toBe(
-      "Marcar como servidos",
+      "Marcar enviados como servidos",
     );
     expect(warning(el)!.querySelector("[data-print-anyway]")!.textContent!.trim()).toBe(
-      "Imprimir igualmente",
+      "Imprimir de todos modos",
     );
   });
 });

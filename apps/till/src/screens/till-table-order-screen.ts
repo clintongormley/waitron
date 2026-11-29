@@ -974,9 +974,47 @@ export class TillTableOrderScreen extends LitElement {
         border-radius: var(--wt-radius-md);
       }
 
-      .meal-end-unserved ul {
+      .print-explanation {
+        font-size: var(--wt-font-size-md);
+      }
+
+      .meal-end-unserved {
         margin: 0;
-        padding-inline-start: var(--wt-space-4);
+        padding: 0;
+        list-style: none;
+      }
+
+      .meal-end-unserved li {
+        display: grid;
+        gap: var(--wt-space-1);
+        padding: var(--wt-space-2) var(--wt-space-4);
+        border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
+        background: var(--wt-color-surface);
+        font-size: var(--wt-font-size-lg);
+        font-weight: var(--wt-font-weight-medium);
+      }
+
+      .meal-end-unserved small {
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+      }
+
+      .print-served {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--wt-space-2);
+        min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
+        margin: 0 var(--wt-space-3) calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+        padding-inline: var(--wt-space-3);
+        border-radius: calc(var(--wt-radius-md) + var(--wt-field-line-width-active));
+        background: var(--wt-color-text);
+        color: var(--wt-color-surface);
+        box-shadow: var(--wt-shadow-2);
+      }
+
+      .print-served wt-button {
+        --wt-action-text: var(--wt-color-surface);
       }
 
       .bill-printed {
@@ -2653,20 +2691,15 @@ export class TillTableOrderScreen extends LitElement {
     const open = root.querySelector("[data-bill-print-panel]") !== null;
     if (open === this.#printChoiceOpen) return;
     this.#printChoiceOpen = open;
-
     if (open) {
-      const active = root.activeElement;
       this.#finishPrintOpener =
-        active instanceof HTMLElement && active.matches("[data-finish-refusal] [data-print-bill]")
-          ? active
-          : null;
-      return;
+        root.activeElement?.closest<HTMLElement>("[data-finish-refusal] [data-print-bill]") ?? null;
+    } else {
+      this.#finishPrintOpener?.focus();
+      this.#finishPrintOpener = null;
+      if (root.activeElement === null)
+        root.querySelector<HTMLElement>("[data-table-menu]")?.focus();
     }
-
-    const finishPrint = this.#finishPrintOpener;
-    this.#finishPrintOpener = null;
-    if (finishPrint?.getClientRects().length) finishPrint.focus();
-    if (root.activeElement === null) root.querySelector<HTMLElement>("[data-table-menu]")?.focus();
   }
 
   #menuWindowOpen = false;

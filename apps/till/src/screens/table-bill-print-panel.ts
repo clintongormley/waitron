@@ -38,15 +38,23 @@ export function tableBillPrintPanel(choice: {
         .subtitle=${choice.subtitle}
         .backLabel=${t("action.back")}
       ></wt-top-bar>
-      <div class="table-action-body meal-end-unserved" role="alert">
-        <span>${choice.notice}</span>
-        <section>
-          <h3 class="table-action-list-label">${t("meal_end.unserved_heading")}</h3>
-          <ul>
-            ${choice.dishes.map((dish) => html`<li data-unserved-dish>${unservedDishText(dish)}</li>`)}
-          </ul>
-        </section>
+      <div class="table-action-body" role="alert">
+        <span class="print-explanation">${choice.notice}</span>
+        <h3 class="table-action-list-label" id="print-unserved-heading">
+          ${t("meal_end.unserved_heading")}
+        </h3>
       </div>
+      <ul class="meal-end-unserved" aria-labelledby="print-unserved-heading">
+        ${choice.dishes.map(
+          (dish) =>
+            html`<li data-unserved-dish>
+              <span>${unservedDishText(dish)}</span>
+              <small
+                >${t(dish.released ? "meal_end.sent_to_kitchen" : "meal_end.still_held")}</small
+              >
+            </li>`,
+        )}
+      </ul>
       <div slot="footer">
         ${choice.servedToast}
         ${

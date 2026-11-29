@@ -163,11 +163,14 @@ const twoBills = () =>
   vi.fn(async () => [billOf(), billOf({ workingOrderId: "wo-9", billNumber: 2 })]);
 
 /** Finish table is refused for the bill still owing, and its Print the bill is pressed. */
-async function pressPrintFromFinishRefusal(el: TillApp): Promise<void> {
+async function pressPrintFromFinishRefusal(el: TillApp, focus = false): Promise<HTMLElement> {
   emit(tableOrder(el), "finish-table", {});
   await flush(el);
-  shadow(el).querySelector<HTMLElement>("[data-finish-refusal] [data-print-bill]")!.click();
+  const print = shadow(el).querySelector<HTMLElement>("[data-finish-refusal] [data-print-bill]")!;
+  if (focus) await userEvent.click(print);
+  else print.click();
   await flush(el, 6);
+  return print;
 }
 
 /** The first read of bill `wo-9`'s lines is held back; every other read answers at once. */
@@ -2255,13 +2258,7 @@ describe("till-app: Print the bill with dishes not served", () => {
         .fn()
         .mockRejectedValue({ ...unservedRefusal, dishes: [unservedRefusal.dishes[0]] }),
     });
-    emit(tableOrder(el), "finish-table", {});
-    await flush(el);
-    const finishPrint = shadow(el).querySelector<HTMLElement>(
-      "[data-finish-refusal] [data-print-bill]",
-    )!;
-    await userEvent.click(finishPrint);
-    await flush(el, 6);
+    const finishPrint = await pressPrintFromFinishRefusal(el, true);
 
     expect(endMeal).toHaveBeenCalledOnce();
     const panel = shadow(el).querySelector<HTMLElement>("[data-bill-print-panel]");
@@ -2287,13 +2284,7 @@ describe("till-app: Print the bill with dishes not served", () => {
       finishTable: vi.fn().mockRejectedValue({ code: "party.bill_outstanding" }),
       endMeal: vi.fn().mockRejectedValue(unservedRefusal),
     });
-    emit(tableOrder(el), "finish-table", {});
-    await flush(el);
-    const finishPrint = shadow(el).querySelector<HTMLElement>(
-      "[data-finish-refusal] [data-print-bill]",
-    )!;
-    await userEvent.click(finishPrint);
-    await flush(el, 6);
+    const finishPrint = await pressPrintFromFinishRefusal(el, true);
     const panel = shadow(el).querySelector("[data-bill-print-panel]")!;
     const outside = shadow(el).querySelector<HTMLElement>("[data-draft-pane]")!;
     const left = panel.shadowRoot!.querySelector("dialog")!.getBoundingClientRect().left;
@@ -2347,7 +2338,7 @@ describe("till-app: Print the bill with dishes not served", () => {
     await expect.poll(() => text(warning(el))).not.toContain("Paella");
     expect(text(warning(el))).toContain("Ribeye");
 
-    const undo = warning(el)!.querySelector<HTMLElement>("[data-undo-served]");
+    const undo = warning(el)!.querySelector<HTMLElement>("[data-print-served] [data-undo-served]");
     expect(undo).not.toBeNull();
     await userEvent.click(undo!);
     await expect

@@ -15188,8 +15188,33 @@ export class TillApp extends LitElement {
   }
 
   #renderServedToast(served: ServedCommand | null, inPrintChoice = false): TemplateResult {
+    const undo =
+      served === null
+        ? nothing
+        : keyed(
+            served,
+            html`<wt-button
+              slot=${inPrintChoice ? nothing : "action"}
+              variant=${inPrintChoice ? "ghost" : "secondary"}
+              data-undo-served
+              ?disabled=${this.groupCommandBusy}
+              @click=${() => void this.#undoServed(served)}
+              >${t("expo.undo")}</wt-button
+            >`,
+          );
+    if (inPrintChoice && served !== null) {
+      const message =
+        served.items.length > 1
+          ? fill(t("meal_end.served_count"), { count: String(served.items.length) })
+          : served.names[0] === undefined
+            ? t("table.row_served")
+            : fill(t("meal_end.served_named"), { dish: served.names[0] });
+      return html`<div class="print-served" data-print-served>
+        <span role="status">${message}</span>${undo}
+      </div>`;
+    }
     return html`<wt-toast
-      class=${inPrintChoice ? "table-action-message" : "submitted-toast"}
+      class="submitted-toast"
       data-served-toast
       .duration=${0}
       .open=${served !== null}
@@ -15200,21 +15225,7 @@ export class TillApp extends LitElement {
         clearTimeout(this.#servedTimer);
       }}
     >
-      ${
-        served === null
-          ? nothing
-          : keyed(
-              served,
-              html`<wt-button
-                slot="action"
-                variant="secondary"
-                data-undo-served
-                ?disabled=${this.groupCommandBusy}
-                @click=${() => void this.#undoServed(served)}
-                >${t("expo.undo")}</wt-button
-              >`,
-            )
-      }
+      ${undo}
     </wt-toast>`;
   }
 
