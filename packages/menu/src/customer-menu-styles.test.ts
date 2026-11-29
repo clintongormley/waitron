@@ -67,10 +67,11 @@ async function fixture() {
 }
 
 it("changes the default appearance only for menus following the venue default", async () => {
-  const { lunch, dinner, base, terrace } = await fixture();
+  const { lunch, dinner, set, base, terrace } = await fixture();
   await withTransaction(fx.db, async (tx) => {
     const before = await styles.readCustomerMenuStyles(tx, lunch.id);
     expect(before.find((style) => style.id === base)?.defaultMenus).toEqual([
+      { id: set.id, name: "Daily set" },
       { id: lunch.id, name: "Lunch" },
     ]);
     const after = await styles.manageCustomerMenuStyle(tx, lunch.id, terrace, {
@@ -90,7 +91,7 @@ it("keeps styles in use and clears archived references when deleting an unused s
     );
   await expect(manage(base)).rejects.toMatchObject({
     code: "customer_menu.style_is_default",
-    params: { menus: ["Dinner", "Lunch"] },
+    params: { menus: ["Daily set", "Dinner", "Lunch"] },
   });
   const heldBy = inArray(menus.id, [dinner.id, set.id]);
   await fx.db.update(menus).set({ customerMenuStyleId: terrace }).where(heldBy);

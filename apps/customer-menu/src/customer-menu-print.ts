@@ -190,6 +190,7 @@ export interface PrintMenuOptions {
   menuId: string;
   defaults: WaitronDefaults;
   preferences: CustomerMenuPrintPreferences;
+  standaloneSet?: boolean;
   appearance?: CustomerMenuStyleAppearance;
   defaultLanguage: string;
   photoSource?: (filename: string, size: "small" | "large" | "logo") => string | undefined;
@@ -311,7 +312,7 @@ function dishContent(
   if (dish.kind === "set_menu") {
     const level = Math.min(depth, 2);
     const titleTag = headingsByDepth[level]!;
-    const courseTag = headingsByDepth[level + 1]!;
+    const courseTag = headingsByDepth[options.standaloneSet ? 0 : level + 1]!;
     const courses = dish.lines.flatMap((line) => {
       const course = staticHtml`<${courseTag} class="set-course">${courseLabel(line, language)}</${courseTag}>`;
       if (line.choices.length === 0) return [course];
@@ -326,7 +327,9 @@ function dishContent(
       );
     });
     const price = html`<div class="price set-total">${formatMoney(dish.price, language)}</div>`;
-    const heading = staticHtml`${title}<${titleTag} class="set-title">${dish.name}</${titleTag}>`;
+    const heading = options.standaloneSet
+      ? nothing
+      : staticHtml`${title}<${titleTag} class="set-title">${dish.name}</${titleTag}>`;
     if (courses.length <= 1) return [html`${heading} ${courses[0] ?? nothing} ${price}`];
     return courses.map((course, index) => {
       if (index === 0) return html`${heading} ${course}`;
@@ -449,7 +452,7 @@ export async function renderPrintMenu(
   doc: Document,
   options: PrintMenuOptions,
 ): Promise<number | null> {
-  const { menu, menuId, preferences } = options;
+  const { menu, menuId, preferences, standaloneSet } = options;
   const twoColumns = preferences.layout === "two-columns";
   const { tokens, logoImage, uppercaseNames, dishLines } = printAppearance(options);
   const [short, long] = paperSize[preferences.paper];
@@ -487,9 +490,10 @@ export async function renderPrintMenu(
   const selectable = new Map<string, Section>();
   const loose: GuestMember[] = [];
   for (const member of menu.members) {
-    if (member.kind === "section" && member.printSectionId !== undefined)
-      selectable.set(member.printSectionId, member);
-    else loose.push(member);
+    if (member.kind === "section" && member.printSectionId !== undefined) {
+      if (standaloneSet) loose.push(...member.members);
+      else selectable.set(member.printSectionId, member);
+    } else loose.push(member);
   }
   const sections = printSectionsFor(
     [...selectable].map(([id, { name }]) => ({ id, name })),
@@ -597,7 +601,7 @@ export async function renderPrintMenu(
     const title = header.cloneNode(true) as HTMLElement;
     if (root.childElementCount) {
       title.className = "running";
-      title.textContent = menu.name;
+      title.textContent = standaloneSet ? `${menu.name} (${words.text.continued})` : menu.name;
     }
     page.append(title, main);
     if (twoColumns || sidePanel) page.append(secondary);
@@ -639,6 +643,7 @@ export async function renderPrintMenu(
   root.getBoundingClientRect();
   await doc.fonts.ready;
   function continueIn(column: HTMLElement, block: HTMLElement) {
+    if (standaloneSet) return;
     const name = continuation.get(block);
     if (name) {
       const heading = doc.createElement("h2");

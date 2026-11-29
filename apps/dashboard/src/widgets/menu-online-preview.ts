@@ -173,6 +173,7 @@ export class MenuOnlinePreview extends LitElement {
   @property({ attribute: false }) status: MenuStatus | null = null;
   @property({ attribute: false }) defaultLanguage = "en";
   @property({ attribute: false }) print?: CustomerMenuPrintPreferences;
+  @property({ attribute: false }) standaloneSet = false;
   @property({ attribute: false }) paperBounds?: PaperBounds;
   @property({ attribute: false }) printAppearance?: CustomerMenuStyleAppearance;
   @property({ attribute: false }) photos: CustomerMenuPhotoSize = "large";
@@ -219,7 +220,10 @@ export class MenuOnlinePreview extends LitElement {
   }
 
   get showingPaper() {
-    return this.print !== undefined && (this.paperBounds !== undefined || this.size === "paper");
+    return (
+      this.print !== undefined &&
+      (this.standaloneSet || this.paperBounds !== undefined || this.size === "paper")
+    );
   }
 
   protected override willUpdate(changed: PropertyValues<this> & Map<string, unknown>): void {
@@ -386,6 +390,7 @@ export class MenuOnlinePreview extends LitElement {
       menu: this.answer.menu,
       menuId: this.menuId,
       preferences: this.print,
+      standaloneSet: this.standaloneSet,
       defaults: WAITRON_DEFAULTS,
       appearance: this.printAppearance ?? this.answer.appearance,
       defaultLanguage: this.defaultLanguage,
@@ -408,7 +413,7 @@ export class MenuOnlinePreview extends LitElement {
       const answer = await this.api.getCustomerPreview(
         this.menuId,
         this.language,
-        this.showingPaper ? "print" : "online",
+        this.standaloneSet || this.showingPaper ? "print" : "online",
         this.printAppearance?.logoImage,
       );
       if (!this.isConnected || request !== this.#request) return;
@@ -463,21 +468,25 @@ export class MenuOnlinePreview extends LitElement {
       ${
         this.paperBounds
           ? this.#paperPaging()
-          : html`<wt-segmented-control
-              name="customer-preview-size"
-              label=${t("customer_menu.preview_size")}
-              hide-label
-              .options=${[
-                { value: "phone", label: t("customer_menu.phone") },
-                { value: "computer", label: t("customer_menu.computer") },
-                ...(this.print ? [{ value: "paper", label: t("customer_menu.print_paper") }] : []),
-              ]}
-              .value=${this.size}
-              @wt-change=${(event: CustomEvent<{ value: PreviewSize }>) => {
-                event.stopPropagation();
-                this.size = event.detail.value;
-              }}
-            ></wt-segmented-control>`
+          : this.standaloneSet
+            ? nothing
+            : html`<wt-segmented-control
+                name="customer-preview-size"
+                label=${t("customer_menu.preview_size")}
+                hide-label
+                .options=${[
+                  { value: "phone", label: t("customer_menu.phone") },
+                  { value: "computer", label: t("customer_menu.computer") },
+                  ...(this.print
+                    ? [{ value: "paper", label: t("customer_menu.print_paper") }]
+                    : []),
+                ]}
+                .value=${this.size}
+                @wt-change=${(event: CustomEvent<{ value: PreviewSize }>) => {
+                  event.stopPropagation();
+                  this.size = event.detail.value;
+                }}
+              ></wt-segmented-control>`
       }
       ${
         this.paperBounds
@@ -535,10 +544,16 @@ export class MenuOnlinePreview extends LitElement {
     if (this.answer === null) return html`<p role="status">${t("customer_menu.loading")}</p>`;
     if (this.answer.state === "unpublished")
       return html`<div class="unpublished">
-        <p>${t("customer_menu.unpublished")}</p>
-        <a href=${this.previewHref} @click=${this.openPreview}
-          >${t("customer_menu.go_to_preview")}</a
-        >
+        <p>
+          ${t(this.standaloneSet ? "customer_menu.set_unpublished" : "customer_menu.unpublished")}
+        </p>
+        ${
+          this.standaloneSet
+            ? nothing
+            : html`<a href=${this.previewHref} @click=${this.openPreview}
+                >${t("customer_menu.go_to_preview")}</a
+              >`
+        }
       </div>`;
     if (this.showingPaper)
       return html` ${this.paperBounds ? nothing : this.#paperPaging()}

@@ -1,6 +1,7 @@
 import { menus, refusalOn, UNIQUE_VIOLATION, type Transaction } from "@waitron/db";
 import {
   AppError,
+  SET_MENU_PRINT_LAYOUTS,
   isCustomerMenuAddress,
   type CustomerMenuOnlineSettings,
   type CustomerMenuPrintPreferences,
@@ -10,7 +11,6 @@ import { eq } from "drizzle-orm";
 import { requireCustomerMenuStyle } from "./customer-menu-styles.js";
 import { assertMenuWritable } from "./delete.js";
 import { liveVersions } from "./menu-publication.js";
-import { refuseSetMenu } from "./set-menus.js";
 import "./errors.js";
 
 const selection = {
@@ -22,8 +22,6 @@ const selection = {
 };
 
 async function readCustomerMenu(tx: Transaction, menuId: string) {
-  await assertMenuWritable(tx, menuId);
-  await refuseSetMenu(tx, menuId);
   const [settings] = await tx.select(selection).from(menus).where(eq(menus.id, menuId));
   return settings!;
 }
@@ -34,9 +32,21 @@ async function updateCustomerMenu(
   settings: CustomerMenuOnlineSettings,
   print?: CustomerMenuPrintPreferences,
 ) {
-  await assertMenuWritable(tx, menuId);
-  await refuseSetMenu(tx, menuId);
+  const kind = await assertMenuWritable(tx, menuId);
   const { enabled, address, photos, styleId } = settings;
+  if (kind === "set_menu") {
+    if (!print || enabled || address !== null)
+      throw new AppError("set_menu.wrong_place", { menuId });
+    if (!SET_MENU_PRINT_LAYOUTS.some((layout) => layout === print.layout))
+      throw new AppError("management.request_invalid", { field: "print" });
+    if (styleId !== null) await requireCustomerMenuStyle(tx, styleId);
+    const [saved] = await tx
+      .update(menus)
+      .set({ customerMenuStyleId: styleId, customerPrintPreferences: print })
+      .where(eq(menus.id, menuId))
+      .returning(selection);
+    return saved!;
+  }
   if (address === null ? enabled : !isCustomerMenuAddress(address))
     throw new AppError("customer_menu.address_invalid", { field: "address" });
   if (enabled && !(await liveVersions(tx, [menuId], "format")).has(menuId))
@@ -66,6 +76,8 @@ export async function readCustomerMenuOnlineSettings(
   tx: Transaction,
   menuId: string,
 ): Promise<CustomerMenuOnlineSettings> {
+  if ((await assertMenuWritable(tx, menuId)) === "set_menu")
+    throw new AppError("set_menu.wrong_place", { menuId });
   const { enabled, address, photos, styleId } = await readCustomerMenu(tx, menuId);
   return { enabled, address, photos, styleId };
 }
@@ -83,6 +95,7 @@ export async function readCustomerMenuSettings(
   tx: Transaction,
   menuId: string,
 ): Promise<CustomerMenuSettings> {
+  await assertMenuWritable(tx, menuId);
   const { styleId, print, ...online } = await readCustomerMenu(tx, menuId);
   return { styleId, online, print };
 }

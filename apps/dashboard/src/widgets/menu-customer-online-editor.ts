@@ -20,29 +20,30 @@ export function renderCustomerOnlineEditor({
   api,
   menuId,
   menuName,
-  status,
+  status = null,
   defaultLanguage,
-  previewHref,
+  previewHref = "",
   openPreview,
   online,
-  busy,
-  cloud,
-  cloudFailed,
-  retryCloud,
+  busy = false,
+  cloud = null,
+  cloudFailed = false,
+  retryCloud = () => {},
 }: {
   api: DashboardApi;
   menuId: string;
   menuName: string;
-  status: MenuStatus | null;
+  status?: MenuStatus | null;
   defaultLanguage: string;
-  previewHref: string;
-  openPreview: (event: MouseEvent) => void;
+  previewHref?: string;
+  openPreview?: (event: MouseEvent) => void;
   online: MenuOnlineSave;
-  busy: boolean;
-  cloud: CustomerMenuCloudStatus | null;
-  cloudFailed: boolean;
-  retryCloud: () => void;
+  busy?: boolean;
+  cloud?: CustomerMenuCloudStatus | null;
+  cloudFailed?: boolean;
+  retryCloud?: () => void;
 }) {
+  const standaloneSet = online.printOnly;
   const readApi = api.background ?? api;
   const photos = online.draft?.photos ?? "none";
   const print = online.mode === "print" ? online.draft?.print : undefined;
@@ -77,6 +78,7 @@ export function renderCustomerOnlineEditor({
           .defaultLanguage=${defaultLanguage}
           .photos=${photos}
           .print=${online.draft?.print}
+          .standaloneSet=${standaloneSet}
           .previewHref=${previewHref}
           .openPreview=${openPreview}
         ></dashboard-menu-customer-style-dialog>`,
@@ -92,6 +94,7 @@ export function renderCustomerOnlineEditor({
               online.printSections,
               online.pendingWrite !== undefined,
               (change) => online.editPrint(change),
+              standaloneSet,
             )
           : online.settings(
               menuName,
@@ -113,9 +116,10 @@ export function renderCustomerOnlineEditor({
         .photos=${photos}
         @customer-print-sections=${(event: CustomEvent<PrintSection[]>) => online.showPrintSections(event.detail)}
         .print=${print}
+        .standaloneSet=${standaloneSet}
         .paperBounds=${print ? printBounds : undefined}
         .printAppearance=${online.draftAppearance}
-        .waitingForSettings=${online.loading}
+        .waitingForSettings=${online.loading || (standaloneSet && !print)}
         .savedStyleId=${online.savedStyleId}
         .draftAppearance=${prepareMenuAppearance(WAITRON_DEFAULTS, online.draftAppearance)}
       ></dashboard-menu-online-preview>

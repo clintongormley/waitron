@@ -2,6 +2,7 @@ import {
   CUSTOMER_MENU_PRINT_CHOICES,
   CUSTOMER_MENU_PRINT_LAYOUTS,
   DEFAULT_CUSTOMER_MENU_PRINT,
+  SET_MENU_PRINT_LAYOUTS,
   printSectionsFor,
   type CustomerMenuPrintPreferences,
   type PrintSection,
@@ -83,13 +84,30 @@ export const menuPrintStyles = css`
   }
 `;
 
+export function printSectionChoicesChanged(
+  a: CustomerMenuPrintPreferences,
+  b: CustomerMenuPrintPreferences,
+) {
+  const differentFlags = (left: string[] = [], right: string[] = []) =>
+    left.length !== right.length || left.some((id) => !right.includes(id));
+  return (
+    a.sections.length !== b.sections.length ||
+    a.sections.some((id, index) => id !== b.sections[index]) ||
+    differentFlags(a.excludedSections, b.excludedSections) ||
+    differentFlags(a.pageBreakSections, b.pageBreakSections) ||
+    differentFlags(a.sidePanelSections, b.sidePanelSections)
+  );
+}
+
 export function renderMenuPrintEditor(
   print: CustomerMenuPrintPreferences,
   menuId: string,
   sections: PrintSection[],
   saving: boolean,
   edit: (change: Partial<CustomerMenuPrintPreferences>) => void,
+  standaloneSet = false,
 ) {
+  const layouts = standaloneSet ? SET_MENU_PRINT_LAYOUTS : CUSTOMER_MENU_PRINT_LAYOUTS;
   return html`<div class="online-settings">
     <div class="online-appearance print-settings">
       <div class="print-layout">
@@ -99,7 +117,7 @@ export function renderMenuPrintEditor(
           role="group"
           aria-label=${t("customer_menu.print_layout")}
         >
-          ${CUSTOMER_MENU_PRINT_LAYOUTS.map(
+          ${layouts.map(
             (layout) =>
               html`<wt-choice-tile
                 data-layout=${layout}
@@ -123,6 +141,7 @@ export function renderMenuPrintEditor(
       </div>
       ${Object.entries(CUSTOMER_MENU_PRINT_CHOICES).map(([choice, values]) => {
         const key = choice as keyof typeof CUSTOMER_MENU_PRINT_CHOICES;
+        if (standaloneSet && key === "photos") return nothing;
         return html`<wt-segmented-control
           equal-width
           name=${`customer-print-${key}`}
@@ -144,7 +163,7 @@ export function renderMenuPrintEditor(
       })}
     </div>
     ${
-      sections.length
+      !standaloneSet && sections.length
         ? html`<dashboard-menu-print-sections
             class="online-card"
             .available=${sections.map((section) =>

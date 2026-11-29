@@ -6566,6 +6566,11 @@ first appears with its photo and description where it has its first price. Withi
 single prices come before variant headings. Price list puts photos beside the dish name and draws
 a rule beneath each row when the style asks for lines.
 
+Set menus use **Customer menu** at `/set-menus/menu/<id>/view/customer`. The bare set address
+opens its terms and dishes. The customer tab opens on paper and keeps the shared style chooser
+and Save bar. It offers **Card**, **One column** and **Two columns**. The paper shows the set from
+the most recent live release that offers it, with its own style and one title on each sheet.
+
 Phone uses the narrower canvas. The language picker changes the content and
 its price formatting. Search matches displayed dish and set-menu names. Top-level section links
 remain visible while scrolling and underline the current section. The preview and

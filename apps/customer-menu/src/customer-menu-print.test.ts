@@ -119,17 +119,25 @@ it("places every dish and its price on the same printed sheet, with the heading 
   expect(printed[0]).toContain("Starters");
 });
 
-const setMenuLayouts = ["one-column", "card", "price-list"] as const;
-it.each(setMenuLayouts)("paginates a set menu in %s", async (layout) => {
+it.each([
+  ["one-column", false],
+  ["card", false],
+  ["price-list", false],
+  ["card", true],
+  ["two-columns", true],
+] as const)("paginates a set menu in %s (standalone: %s)", async (layout, standalone) => {
   const doc = printDocument();
   const count = await renderPrintMenu(doc, {
     menuId: "lunch",
+    standaloneSet: standalone,
     menu: {
-      name: "Lunch menus",
+      name: standalone ? "Two courses" : "Lunch menus",
       language: "en",
       languages: ["en"],
       members: [
-        { ...pepper, name: "Bread", image: null, allergens: null, dietary: [] },
+        ...(standalone
+          ? []
+          : [{ ...pepper, name: "Bread", image: null, allergens: null, dietary: [] }]),
         {
           kind: "set_menu",
           name: "Two courses",
@@ -169,11 +177,17 @@ it.each(setMenuLayouts)("paginates a set menu in %s", async (layout) => {
   expect(count).toBe(pages.length);
   expect(pages.length).toBeGreaterThan(1);
   expect(pages[0]!.textContent).toMatch(/Two courses\s+Starters\s+Soup/);
-  expect(pages[0]!.textContent).toContain("Bread");
+  if (standalone) {
+    expect(pages[0]!.querySelector("h1")?.textContent).toBe("Two courses");
+    for (const [index, page] of pages.entries()) {
+      expect(page.textContent?.match(/Two courses/g)).toHaveLength(1);
+      if (index > 0) expect(page.textContent).toContain("Two courses (continued)");
+    }
+  } else expect(pages[0]!.textContent).toContain("Bread");
   expect(pages[0]!.textContent).not.toContain("€18.00");
   const firstMain = pages.find((page) => page.textContent!.includes("Mains"));
   expect(firstMain?.textContent).toMatch(/Mains\s+Fish 1\s*\+€3\.00/);
-  expect([...firstMain!.querySelectorAll("h3")].map((h) => h.textContent)).toContain("Mains");
+  expect(firstMain!.querySelector(".set-course")).not.toBeNull();
   for (const page of pages.slice(1)) {
     expect(page.textContent).toContain("Two courses (continued)");
   }
@@ -182,8 +196,8 @@ it.each(setMenuLayouts)("paginates a set menu in %s", async (layout) => {
   const lastPage = pages.at(-1)!;
   expect(lastPage.textContent).toMatch(/Fish 30\s*\+€3\.00\s+€18\.00/);
   const css = (element: Element) => doc.defaultView!.getComputedStyle(element);
-  const course = firstMain!.querySelector("h3")!;
-  const title = pages[0]!.querySelector("h2")!;
+  const course = firstMain!.querySelector(".set-course")!;
+  const title = pages[0]!.querySelector(standalone ? "h1" : "h2")!;
   const total = [...lastPage.querySelectorAll(".price")].find(
     ({ textContent }) => textContent === "€18.00",
   )!;
@@ -192,7 +206,8 @@ it.each(setMenuLayouts)("paginates a set menu in %s", async (layout) => {
   if (layout === "price-list") expect(doc.querySelector(".price-labels")).toBeNull();
   if (layout === "card") {
     expect(parseFloat(css(pages[0]!).paddingInlineStart)).toBeGreaterThan(100);
-    expect(parseFloat(css(total).fontSize)).toBeGreaterThan(parseFloat(css(title).fontSize));
+    if (!standalone)
+      expect(parseFloat(css(total).fontSize)).toBeGreaterThan(parseFloat(css(title).fontSize));
   }
   expect(doc.body.textContent).not.toContain("€0.00");
 });

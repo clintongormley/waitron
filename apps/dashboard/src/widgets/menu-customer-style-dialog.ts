@@ -154,6 +154,7 @@ export class MenuCustomerStyleDialog extends LitElement {
   @property({ attribute: false }) disabled = false;
   @property({ attribute: false }) defaultLanguage = "en";
   @property({ attribute: false }) print?: CustomerMenuPrintPreferences;
+  @property({ attribute: false }) standaloneSet = false;
   @property({ attribute: false }) photos: CustomerMenuPhotoSize = "large";
   @property({ attribute: false }) previewHref = "";
   @property({ attribute: false }) openPreview?: (event: MouseEvent) => void;
@@ -593,6 +594,7 @@ export class MenuCustomerStyleDialog extends LitElement {
         .defaultLanguage=${this.defaultLanguage}
         .photos=${this.photos}
         .print=${this.print}
+        .standaloneSet=${this.standaloneSet}
         .printAppearance=${valid}
         .previewHref=${this.previewHref}
         .openPreview=${this.openPreview}

@@ -7,10 +7,9 @@ import {
   type CustomerMenuStyleAppearance,
   type CustomerMenuStyleCommand,
 } from "@waitron/shared";
-import { and, eq, ne, isNotNull, isNull, or } from "drizzle-orm";
+import { and, eq, ne, isNull, or } from "drizzle-orm";
 import { foldName } from "./name-uniqueness.js";
 import { assertMenuWritable } from "./delete.js";
-import { refuseSetMenu } from "./set-menus.js";
 import "./errors.js";
 
 const isTypeface = (value: unknown) =>
@@ -62,16 +61,11 @@ export async function requireCustomerMenuStyle(tx: Transaction, styleId: string)
   return style;
 }
 
-async function assertStyleEditable(tx: Transaction, menuId: string): Promise<void> {
-  await assertMenuWritable(tx, menuId);
-  await refuseSetMenu(tx, menuId);
-}
-
 export async function readCustomerMenuStyles(
   tx: Transaction,
   menuId: string,
 ): Promise<CustomerMenuStyle[]> {
-  await assertStyleEditable(tx, menuId);
+  await assertMenuWritable(tx, menuId);
   const styles = await tx
     .select(styleColumns)
     .from(customerMenuStyles)
@@ -112,7 +106,7 @@ export async function writeCustomerMenuStyle(
       : undefined;
   if (copyName === undefined && !style)
     throw new AppError("management.request_invalid", { field: "styleId" });
-  if (copyName !== undefined) await assertStyleEditable(tx, menuId);
+  if (copyName !== undefined) await assertMenuWritable(tx, menuId);
   if (logoImage != null) {
     const [image] = await tx
       .select({ id: mediaImages.id })
@@ -154,19 +148,11 @@ export async function writeCustomerMenuStyle(
 }
 
 function activeStyleUsers(tx: Transaction) {
-  return (
-    tx
-      .select({ id: menus.id, name: menus.name, styleId: menus.customerMenuStyleId })
-      .from(menus)
-      // A set menu follows its outer menu, but an explicit reference still blocks deletion.
-      .where(
-        and(
-          eq(menus.active, true),
-          or(eq(menus.kind, "menu"), isNotNull(menus.customerMenuStyleId)),
-        ),
-      )
-      .orderBy(menus.name)
-  );
+  return tx
+    .select({ id: menus.id, name: menus.name, styleId: menus.customerMenuStyleId })
+    .from(menus)
+    .where(eq(menus.active, true))
+    .orderBy(menus.name);
 }
 
 export async function manageCustomerMenuStyle(
@@ -175,7 +161,7 @@ export async function manageCustomerMenuStyle(
   styleId: string,
   command: CustomerMenuStyleCommand,
 ): Promise<CustomerMenuStyle[]> {
-  await assertStyleEditable(tx, menuId);
+  await assertMenuWritable(tx, menuId);
   const style = await requireCustomerMenuStyle(tx, styleId);
   const selected = eq(customerMenuStyles.id, styleId);
   const updatedAt = new Date();

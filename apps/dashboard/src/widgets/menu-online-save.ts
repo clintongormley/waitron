@@ -36,7 +36,7 @@ import { toDataURL } from "qrcode";
 import type { DashboardApi } from "../api/client.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
-import { menuPrintStyles } from "./menu-print-editor.js";
+import { menuPrintStyles, printSectionChoicesChanged } from "./menu-print-editor.js";
 
 export const menuOnlineStyles = css`
   ${menuPrintStyles}
@@ -46,6 +46,14 @@ export const menuOnlineStyles = css`
     justify-content: space-between;
     gap: var(--wt-space-3);
     flex-wrap: wrap;
+  }
+  .structure-actions {
+    position: sticky;
+    inset-block-end: 0;
+    margin-block-start: auto;
+    z-index: 2;
+    padding: var(--wt-space-3);
+    background: var(--wt-color-surface);
   }
   .online-editor {
     container: online-editor / inline-size;
@@ -342,21 +350,6 @@ export interface CustomerStyleChange {
   style: CustomerMenuStyle;
 }
 
-function printSectionChoicesChanged(
-  a: CustomerMenuPrintPreferences,
-  b: CustomerMenuPrintPreferences,
-) {
-  const differentFlags = (left: string[] = [], right: string[] = []) =>
-    left.length !== right.length || left.some((id) => !right.includes(id));
-  return (
-    a.sections.length !== b.sections.length ||
-    a.sections.some((id, index) => id !== b.sections[index]) ||
-    differentFlags(a.excludedSections, b.excludedSections) ||
-    differentFlags(a.pageBreakSections, b.pageBreakSections) ||
-    differentFlags(a.sidePanelSections, b.sidePanelSections)
-  );
-}
-
 type CustomerMenuDraft = CustomerMenuOnlineSettings & { print: CustomerMenuPrintPreferences };
 
 type OnlineView = "settings" | "preview";
@@ -391,6 +384,7 @@ export class MenuOnlineSave implements ReactiveController {
     private readonly host: LitElement,
     private readonly api: () => DashboardApi,
     private readonly canOpenCloudServices: () => boolean,
+    readonly printOnly = false,
   ) {
     this.#feedback = new FormFeedback(host);
     host.addController(this);
@@ -468,7 +462,7 @@ export class MenuOnlineSave implements ReactiveController {
     this.#setPublicUrl(undefined);
     this.#loadFailed = false;
     this.view = "preview";
-    this.mode = "online";
+    this.mode = this.printOnly ? "print" : "online";
     this.printSections = [];
     this.#restore();
     if (menuId !== null) void this.#load(menuId);
@@ -629,6 +623,7 @@ export class MenuOnlineSave implements ReactiveController {
   }
 
   modeControl() {
+    if (this.printOnly) return nothing;
     return html`<wt-segmented-control
       name="customer-menu-mode"
       ?equal-width=${this.mode === "print"}
@@ -837,7 +832,7 @@ export class MenuOnlineSave implements ReactiveController {
     menuName: string,
     status: MenuStatus | null,
     previewHref: string,
-    openPreview: (event: MouseEvent) => void,
+    openPreview: ((event: MouseEvent) => void) | undefined,
     cloud: CustomerMenuCloudStatus | null,
     statusFailed: boolean,
     retryStatus: () => void,

@@ -2848,7 +2848,11 @@ export class DashboardApp extends LitElement {
             removeQuery,
           );
         case "set-menus":
-          return this.#url.write({ dashboard: destination, setMenu: null }, false, removeQuery);
+          return this.#url.write(
+            { dashboard: destination, setMenu: null, view: null },
+            false,
+            removeQuery,
+          );
         default:
           return this.#writeScreenUrl(destination, false, removeQuery);
       }
