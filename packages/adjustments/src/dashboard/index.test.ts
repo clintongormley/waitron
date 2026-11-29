@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 describe("ADJUSTMENTS_DASHBOARD", () => {
-  it("puts Voids and comps under Venue setup for managers of adjustments", () => {
+  it("puts Cancellations and discounts under Venue setup for managers of adjustments", () => {
     expect(ADJUSTMENTS_DASHBOARD.module).toBe("adjustments");
     expect(ADJUSTMENTS_DASHBOARD.screen).toEqual({
       id: "adjustment-report",
@@ -34,11 +34,11 @@ describe("ADJUSTMENTS_DASHBOARD", () => {
     ]);
     const { en, es } = ADJUSTMENTS_STRINGS;
     expect([en["nav.adjustment_reasons"], en["adjustments.title"]]).toEqual([
-      "Voids and comps",
-      "Voids and comps",
+      "Cancellations and discounts",
+      "Cancellations and discounts",
     ]);
     expect(en["adjustments.intro"]).toBe(
-      "The reasons staff choose when they void or comp an item.",
+      "The reasons staff choose when they cancel or discount an item.",
     );
     expect(es["nav.adjustment_reasons"]).toBe(es["adjustments.title"]);
     expect(es["nav.adjustment_reasons"]).not.toBe(en["nav.adjustment_reasons"]);
@@ -59,7 +59,7 @@ describe("ADJUSTMENTS_DASHBOARD", () => {
     }
   });
 
-  it("the Voids and comps page renders on the context's request and live data", async () => {
+  it("the Cancellations and discounts page renders on the context's request and live data", async () => {
     const fetchImpl = vi.fn((url: string) =>
       Promise.resolve({
         ok: true,

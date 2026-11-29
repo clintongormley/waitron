@@ -1,0 +1,203 @@
+import { css, html, nothing, type TemplateResult } from "lit";
+import { repeat } from "lit/directives/repeat.js";
+import { currentLocale } from "@waitron/dashboard-kit";
+import { formatMoney } from "@waitron/shared";
+import type { ReorderController } from "@waitron/ui";
+import type { AdjustmentReason, ReasonKind } from "./client.js";
+import { perLocale } from "./per-locale.js";
+import { t, tf } from "./strings.js";
+
+export const reasonTableStyles = css`
+  thead th {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  .table-wrap {
+    background: var(--wt-color-surface);
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-lg);
+  }
+  .handle-cell,
+  td.actions-cell {
+    width: 1%;
+    padding-inline: 0;
+    white-space: nowrap;
+  }
+  .handle-cell {
+    padding-inline: var(--wt-space-2) var(--wt-space-1);
+  }
+  td.actions-cell {
+    text-align: end;
+  }
+  .actions-cell {
+    position: sticky;
+    inset-inline-end: 0;
+    background: var(--wt-color-surface);
+  }
+  .actions-cell::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    border-inline-start: 1px solid var(--wt-color-border);
+  }
+  tr[data-dragging] td.actions-cell {
+    background: var(--wt-color-surface-lifted);
+  }
+  .reason-list + .reason-list {
+    margin-top: var(--wt-space-6);
+  }
+  .reason-list header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wt-space-3);
+    margin-bottom: var(--wt-space-2);
+  }
+  .reason-list h2,
+  .limit h2 {
+    margin: 0;
+    font-size: var(--wt-font-size-lg);
+  }
+  .reason-detail {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  .name-cell {
+    overflow-wrap: anywhere;
+  }
+  .approval-column {
+    width: 260px;
+  }
+  .add-short,
+  .approval-inline {
+    display: none;
+  }
+  @container (width <= 600px) {
+    .add-full,
+    .approval-column {
+      display: none;
+    }
+    .add-short,
+    .approval-inline {
+      display: revert;
+    }
+  }
+`;
+
+const percentFormat = perLocale(
+  (locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }),
+);
+const listFormat = perLocale(
+  (locale) => new Intl.ListFormat(locale === "en" ? "en-GB" : locale, { type: "disjunction" }),
+);
+
+export function alwaysNeedsApproval(reason: AdjustmentReason): boolean {
+  return reason.maxPercentBp === 0 || (reason.maxAmount !== null && Number(reason.maxAmount) === 0);
+}
+
+function approvalLines(reason: AdjustmentReason): string[] {
+  if (alwaysNeedsApproval(reason)) return [t("adjustments.approval.always_summary")];
+  const locale = currentLocale();
+  const lines: string[] = [];
+  if (reason.maxPercentBp !== null) {
+    const percent = percentFormat(locale).format(reason.maxPercentBp / 100);
+    lines.push(tf("adjustments.limit_percent", { percent }));
+  }
+  if (reason.maxAmount !== null) {
+    lines.push(tf("adjustments.limit_amount", { amount: formatMoney(reason.maxAmount, locale) }));
+  }
+  return lines.length ? lines : [t("adjustments.no_limit")];
+}
+
+function methods(reason: AdjustmentReason): string {
+  const labels = (["comp", "discount_percent", "discount_amount"] as const)
+    .filter((action) => reason.actions.includes(action))
+    .map((action) => t(`adjustments.method.${action}`));
+  const locale = currentLocale();
+  const text = listFormat(locale).format(labels);
+  return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
+}
+
+export function reasonTable({
+  kind,
+  rows,
+  searching,
+  reorder,
+  add,
+  menu,
+}: {
+  kind: ReasonKind;
+  rows: readonly AdjustmentReason[];
+  searching: boolean;
+  reorder: ReorderController;
+  add: TemplateResult;
+  menu: (reason: AdjustmentReason) => TemplateResult;
+}) {
+  const heading = t(`adjustments.list.${kind}`);
+  const discount = kind === "comp";
+  const row = (reason: AdjustmentReason) => {
+    const limits = discount ? approvalLines(reason) : [];
+    return html`<tr data-reason=${reason.id}>
+      <td class="handle-cell">${reorder.handle(reason.id)}</td>
+      <td class="name-cell">
+        <strong>${reason.name}</strong>
+        ${reason.noteRequired ? html`<wt-lozenge>${t("adjustments.note_required")}</wt-lozenge>` : nothing}
+        ${
+          discount
+            ? html`<div class="reason-detail">${methods(reason)}</div>
+                <div class="reason-detail approval-inline">${limits.join(" · ")}</div>`
+            : nothing
+        }
+      </td>
+      ${discount ? html`<td class="approval-column">${limits.map((limit) => html`<div>${limit}</div>`)}</td>` : nothing}
+      <td class="actions-cell">${menu(reason)}</td>
+    </tr>`;
+  };
+  return html`<section class="reason-list" data-kind=${kind}>
+    <header>
+      <h2>${heading}</h2>
+      ${add}
+    </header>
+    ${
+      rows.length
+        ? html`<div
+            class="table-wrap"
+            tabindex="0"
+            role="region"
+            aria-label=${heading}
+            data-test="reasons"
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col" class="handle-cell">
+                    <span class="visually-hidden">${t("adjustments.reorder")}</span>
+                  </th>
+                  <th scope="col">${t("adjustments.column.name")}</th>
+                  ${discount ? html`<th scope="col" class="approval-column">${t("adjustments.column.approval")}</th>` : nothing}
+                  <th scope="col" class="actions-cell">
+                    <span class="visually-hidden">${t("adjustments.column.actions")}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                ${repeat(rows, (reason) => reason.id, row)}
+              </tbody>
+            </table>
+          </div>`
+        : html`<p role="status" data-test=${searching ? "no-matches" : "empty"}>
+            ${t(searching ? "adjustments.no_matches" : "adjustments.empty")}
+          </p>`
+    }
+    ${
+      rows.length || searching
+        ? html`<p class="hint">
+            ${t(searching ? "adjustments.order_note_searching" : "adjustments.order_note")}
+            ${searching ? nothing : t(discount ? "adjustments.discount_rule" : "adjustments.void_rule")}
+          </p>`
+        : nothing
+    }
+    ${reorder.liveRegion()}
+  </section>`;
+}

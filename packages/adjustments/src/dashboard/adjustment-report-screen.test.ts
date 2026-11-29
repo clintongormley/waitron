@@ -155,7 +155,7 @@ describe("the adjustment report", () => {
   it("says which bills are counted and what the rate measures", async () => {
     const el = await mount(fakeApi());
     expect(text(part(el, "intro"))).toBe(
-      "Counts the voids and comps on the bills opened on these business days. A comp or discount that came off counts only for what still stands, and not at all once it all came off, though the list still shows it. A person's rate is what their own adjustments took off, as a share of the sales credited to them at prices before any adjustment.",
+      "Counts cancellations and discounts on bills opened on these business days. When a discount comes off, only the amount still applied counts. The list still shows the original discount. A person’s rate is what their adjustments took off, as a share of the sales credited to them before adjustments.",
     );
   });
 
@@ -235,8 +235,8 @@ describe("the adjustment report", () => {
         [...tr.querySelectorAll("th, td")].map((cell) => text(cell)),
       );
     expect(lines("by-action")).toEqual([
-      ["Voids", "2", "€25.00", "€37.00"],
-      ["Comps", "2", "€15.00", "€0.00"],
+      ["Cancellations", "2", "€25.00", "€37.00"],
+      ["Discounts", "2", "€15.00", "€0.00"],
     ]);
     expect(lines("by-stage")).toEqual([
       ["Before firing", "0", "€0.00", "€0.00"],
@@ -306,8 +306,8 @@ describe("the adjustment report", () => {
     expect(text(part(el, "by-stage-heading"))).toBe("Alex's adjustments by stage");
     expect(text(part(el, "by-reason-heading"))).toBe("Alex's adjustments by reason");
     expect(breakdown(el, "by-action")).toEqual([
-      ["Voids", "2", "€25.00", "€37.00"],
-      ["Comps", "1", "€12.00", "€0.00"],
+      ["Cancellations", "2", "€25.00", "€37.00"],
+      ["Discounts", "1", "€12.00", "€0.00"],
     ]);
     expect(breakdown(el, "by-stage")).toEqual([
       ["Before firing", "0", "€0.00", "€0.00"],
@@ -322,8 +322,8 @@ describe("the adjustment report", () => {
     await open(el, SAM);
     expect(text(part(el, "by-action-heading"))).toBe("Sam's adjustments by action");
     expect(breakdown(el, "by-action")).toEqual([
-      ["Voids", "0", "€0.00", "€0.00"],
-      ["Comps", "1", "€3.00", "€0.00"],
+      ["Cancellations", "0", "€0.00", "€0.00"],
+      ["Discounts", "1", "€3.00", "€0.00"],
     ]);
     expect(breakdown(el, "by-stage")[3]).toEqual(["Whole bill", "1", "€3.00", "€0.00"]);
     expect(breakdown(el, "by-reason")).toEqual([
@@ -349,7 +349,7 @@ describe("the adjustment report", () => {
     expect(text(part(el, "by-action-heading"))).toBe("By action");
     expect(text(part(el, "by-stage-heading"))).toBe("By stage");
     expect(text(part(el, "by-reason-heading"))).toBe("By reason");
-    expect(breakdown(el, "by-action")[1]).toEqual(["Comps", "2", "€15.00", "€0.00"]);
+    expect(breakdown(el, "by-action")[1]).toEqual(["Discounts", "2", "€15.00", "€0.00"]);
   });
 
   it("breaks down nothing for an open person the range holds no row for", async () => {
@@ -662,7 +662,7 @@ describe("the drill-down", () => {
     expect(comp.Time).toBe(
       `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}`,
     );
-    expect(comp.Action).toBe("Comp 100%");
+    expect(comp.Action).toBe("Discount 100%");
     expect(comp.When).toBe("After serving");
     expect(comp.Reason).toBe("Cold food");
     expect(comp.Note).toBe("Came out cold");
@@ -674,7 +674,7 @@ describe("the drill-down", () => {
     expect(comp["Approved by"]).toBe("Mia");
     expect(comp.Order).toBe("40");
     const cancel = list[1]!.cells;
-    expect(cancel.Action).toBe("Void");
+    expect(cancel.Action).toBe("Cancelled");
     expect(cancel["Taken off"]).toBe("€0.00");
     expect(cancel["List value"]).toBe("€12.00");
     expect(cancel.Note).toBe("—");
@@ -699,7 +699,7 @@ describe("the drill-down", () => {
     expect(api.listEntries).toHaveBeenCalledWith("2026-09-29", "2026-09-29", "everyone");
     expect(text(part(el, "entries-heading"))).toBe("Every adjustment");
     const cells = row(part(el, "entries")!, "e4");
-    expect(cells.Action).toBe("Comp €3.00");
+    expect(cells.Action).toBe("Discount €3.00");
     expect(cells.When).toBe("Whole bill");
     expect(cells.Item).toBe("Whole bill");
     expect(cells.Quantity).toBe("—");
@@ -710,10 +710,10 @@ describe("the drill-down", () => {
     const el = await mount(fakeApi({ listEntries: vi.fn().mockResolvedValue(onePage([entry])) }));
     part(el, "show-all")!.click();
     await settle(el);
-    expect(row(part(el, "entries")!, "e4").Action).toBe("Comp 12.5%");
+    expect(row(part(el, "entries")!, "e4").Action).toBe("Discount 12.5%");
   });
 
-  it("calls an amount comp that left its item at zero Comp 100%, and one that left part of it by its amount", async () => {
+  it("calls an amount comp that left its item at zero Discount 100%, and one that left part of it by its amount", async () => {
     const whole = {
       ...samEntry(),
       id: "whole",
@@ -743,17 +743,17 @@ describe("the drill-down", () => {
     );
     part(el, "show-all")!.click();
     await settle(el);
-    expect(row(part(el, "entries")!, "whole").Action).toBe("Comp 100%");
-    expect(row(part(el, "entries")!, "rest").Action).toBe("Comp 100%");
-    expect(row(part(el, "entries")!, "some").Action).toBe("Comp €6.00");
+    expect(row(part(el, "entries")!, "whole").Action).toBe("Discount 100%");
+    expect(row(part(el, "entries")!, "rest").Action).toBe("Discount 100%");
+    expect(row(part(el, "entries")!, "some").Action).toBe("Discount €6.00");
   });
 
-  it("calls a 100% percentage comp Comp 100%", async () => {
+  it("calls a 100% percentage comp Discount 100%", async () => {
     const entry = { ...samEntry(), action: "discount_percent" as const, percentBp: 10000 };
     const el = await mount(fakeApi({ listEntries: vi.fn().mockResolvedValue(onePage([entry])) }));
     part(el, "show-all")!.click();
     await settle(el);
-    expect(row(part(el, "entries")!, "e4").Action).toBe("Comp 100%");
+    expect(row(part(el, "entries")!, "e4").Action).toBe("Discount 100%");
   });
 
   it("writes each entry's words in Spanish", async () => {
@@ -1283,10 +1283,10 @@ describe("a cancel's charge, preparation and refunds", () => {
     ];
   }
 
-  it("words a charge-kept cancel Void, charged, and one that does not charge Void", async () => {
+  it("indicates whether a cancelled item was charged", async () => {
     const table = await listed(cancels());
-    expect(row(table, "e3").Action).toBe("Void, charged");
-    expect(row(table, "e2").Action).toBe("Void");
+    expect(row(table, "e3").Action).toBe("Cancelled, charged");
+    expect(row(table, "e2").Action).toBe("Cancelled");
   });
 
   it("words a charge-kept cancel in Spanish", async () => {
@@ -1435,7 +1435,7 @@ describe("sorting and columns", () => {
     await settle(el);
     const orders: [string, string[]][] = [
       ["time", ["e1", "e2", "e3", "e4"]],
-      ["action", ["e4", "e1", "e3", "e2"]],
+      ["action", ["e3", "e2", "e4", "e1"]],
       ["reason", ["e1", "e3", "e2", "e4"]],
       ["reduction", ["e2", "e4", "e1", "e3"]],
       ["listValue", ["e2", "e1", "e4", "e3"]],
@@ -1457,7 +1457,7 @@ describe("sorting and columns", () => {
     part(el, "show-all")!.click();
     await settle(el);
     await sortBy(el, "entries", "action");
-    expect(keys(part(el, "entries")!)).toEqual(["e1", "e3"]);
+    expect(keys(part(el, "entries")!)).toEqual(["e3", "e1"]);
   });
 
   it("shows whom each adjustment's item was credited to once that column is chosen", async () => {

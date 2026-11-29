@@ -17,6 +17,7 @@ type DeleteDialogWords = {
   confirm: string;
   retry: string;
   secondary?: string;
+  blockedSecondary?: string;
   loading: string;
   refusal: (item: DeleteImpactRefusal) => string;
   alternative?: (impact: DeleteImpact) =>
@@ -258,6 +259,7 @@ export class WtDeleteDialog extends LitElement {
     const { copy, impact, closeOnly } = this;
     if (!copy) return nothing;
     const ready = this.ready;
+    const secondary = closeOnly ? copy.blockedSecondary : copy.secondary;
     const compact = "summary" in copy;
     const alternative = !closeOnly && impact ? copy.alternative?.(impact) : undefined;
     const message = closeOnly
@@ -321,7 +323,7 @@ export class WtDeleteDialog extends LitElement {
         }
         <wt-form-actions slot="footer" .error=${message}>
           <wt-button
-            slot=${closeOnly ? nothing : "cancel"}
+            slot=${closeOnly && !secondary ? nothing : "cancel"}
             data-test="delete-cancel"
             variant="secondary"
             ?disabled=${this.busy}
@@ -339,15 +341,15 @@ export class WtDeleteDialog extends LitElement {
                   @click=${this.onRetry}
                   >${copy.retry}</wt-button
                 >`
-              : !closeOnly && copy.secondary
+              : secondary
                 ? html`<wt-button
-                    slot="secondary"
+                    slot=${closeOnly ? nothing : "secondary"}
                     data-test="delete-secondary"
                     variant="secondary"
                     ?disabled=${this.busy}
                     ?loading=${this.submittingSecondary}
                     @click=${this.onSecondary}
-                    >${copy.secondary}</wt-button
+                    >${secondary}</wt-button
                   >`
                 : nothing
           }

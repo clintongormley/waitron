@@ -59,7 +59,7 @@ async function mount() {
 
 async function edit(create = false) {
   el.shadowRoot!.querySelector<HTMLElement>(
-    create ? "[data-test=add-reason]" : "[data-test=edit-reason]",
+    create ? "[data-test=add-comp]" : "[data-test=edit-reason]",
   )!.click();
   await el.updateComplete;
 }

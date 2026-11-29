@@ -125,6 +125,7 @@ export class ReorderController implements ReactiveController {
   readonly #host: ReorderHost;
   readonly #model: ReorderModel;
   readonly #announceText: () => string;
+  readonly #bodySelector: string;
   /** `grab` is how far below the row's top the pointer pressed; `y` is where the pointer is now. */
   #drag: { id: string; pointerId: number; grab: number; y: number; putBack: () => void } | null =
     null;
@@ -222,10 +223,15 @@ export class ReorderController implements ReactiveController {
     }
   `;
 
-  constructor(host: ReorderHost, model: ReorderModel, options: { announce: () => string }) {
+  constructor(
+    host: ReorderHost,
+    model: ReorderModel,
+    options: { announce: () => string; bodySelector?: string },
+  ) {
     this.#host = host;
     this.#model = model;
     this.#announceText = options.announce;
+    this.#bodySelector = options.bodySelector ?? "tbody";
     host.addController(this);
   }
 
@@ -411,7 +417,7 @@ export class ReorderController implements ReactiveController {
   }
 
   #rows(): NodeListOf<HTMLElement> {
-    return this.#host.shadowRoot!.querySelectorAll<HTMLElement>("tbody tr");
+    return this.#host.shadowRoot!.querySelectorAll<HTMLElement>(`${this.#bodySelector} tr`);
   }
 
   #slidePassedRows(): void {
@@ -464,7 +470,7 @@ export class ReorderController implements ReactiveController {
    * must be within the dragged row's height of that row's bottom (onto a row above, of its top), so
    * a short row pushed into a tall one does not swap back and forth on every pixel. */
   #rowAt(clientY: number, draggedId: string): string | null {
-    const body = this.#host.shadowRoot?.querySelector("tbody");
+    const body = this.#host.shadowRoot?.querySelector(this.#bodySelector);
     if (!body) return null;
     const origin = body.getBoundingClientRect().top;
     const snapshot = this.#model.order();

@@ -171,6 +171,13 @@ export class WtPriceInput extends WtInput {
         .fixed[data-label="float"]:not([data-compact]) span.unit {
           padding-inline-start: var(--wt-space-1);
         }
+
+        .fixed[data-label="float"]:not([data-compact]):has(
+            .amount-box:not(.before, .after) .field-control:placeholder-shown
+          )
+          span.unit {
+          padding-inline-start: var(--wt-space-2);
+        }
       }
 
       :host([align-amount-end]) .fixed .amount-box {
