@@ -411,6 +411,13 @@ export const customerMenuPageStyles = [
       :host([photos="small"]) .dish:has(> img) {
         grid-template-columns: minmax(0, 1fr) auto;
       }
+      :host([photos="small"]) .dish-heading {
+        display: block;
+      }
+      :host([photos="small"]) .dish-heading > .price {
+        margin: var(--wt-space-1) 0 0;
+        text-align: start;
+      }
       :host([photos="large"]) .members:has(> .dish > img) {
         /* An empty photo row still has two gaps between captions. */
         row-gap: calc(var(--wt-space-5) / 2);
@@ -432,9 +439,11 @@ export const customerMenuPageStyles = [
         column-gap: var(--wt-space-1);
       }
       :host([photos="large"]) .members:has(> .dish > img) > .dish .dish-name {
-        flex-basis: min(50%, calc(var(--desktop-list-photo-max) / 2));
+        flex-basis: 0;
+        min-inline-size: 0;
       }
       :host([photos="large"]) .members:has(> .dish > img) > .dish .price {
+        align-self: start;
         margin-inline-end: max(0px, 100% - var(--desktop-list-photo-max));
       }
     }

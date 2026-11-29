@@ -296,7 +296,15 @@ describe("Customer menu page", () => {
     "shows a square list photo and the whole $size dish photo at $width px",
     async ({ width, size, listWidth, detailWidth }) => {
       await page.viewport(width, 900);
-      const { customer } = await openMenu(published().menu, "light", true);
+      const { menu } = published();
+      const section = menu.members[1]!;
+      if (section.kind !== "section" || section.members[0]?.kind !== "product") {
+        throw new Error("Missing photographed dish");
+      }
+      const photographed = section.members[0];
+      photographed.name = "Galician-style octopus with smoked paprika";
+      photographed.price = { min: "16.50", max: "28.50" };
+      const { customer } = await openMenu(menu, "light", true);
       customer.photos = size;
       customer.photoSource = (_, use) =>
         use === "detail"
@@ -325,9 +333,16 @@ describe("Customer menu page", () => {
           expect
             .soft(heading.top)
             .toBeCloseTo(bread!.querySelector(".dish-heading")!.getBoundingClientRect().top, 0);
+          const name = pepper!.querySelector(".dish-name")!.getBoundingClientRect();
+          const description = pepper!.querySelector(".description")!.getBoundingClientRect();
+          const price = pepper!.querySelector(".price")!.getBoundingClientRect();
+          expect.soft(description.top).toBeGreaterThanOrEqual(name.bottom);
+          expect.soft(price.top).toBeGreaterThanOrEqual(description.bottom);
+          expect.soft(price.left).toBeCloseTo(name.left, 0);
         }
       }
-      await page.getByRole("button", { name: "Roast pepper", exact: true }).click();
+      const dish = page.getByRole("button", { name: photographed.name, exact: true });
+      await dish.click();
       const photo = customer.shadowRoot!.querySelector<HTMLImageElement>(".detail-lead img")!;
       await photo.decode();
       const detail = photo.getBoundingClientRect();
@@ -340,7 +355,7 @@ describe("Customer menu page", () => {
       if (size === "small") {
         expect.soft(pill.bottom).toBeLessThan(detail.top);
         if (width === 390) {
-          const title = page.getByRole("heading", { name: "Roast pepper" }).element();
+          const title = page.getByRole("heading", { name: photographed.name }).element();
           expect.soft(detail.left).toBeCloseTo(title.getBoundingClientRect().left, 0);
         }
         expect.soft(parseFloat(getComputedStyle(photo).borderTopLeftRadius)).toBeGreaterThan(0);
@@ -349,9 +364,7 @@ describe("Customer menu page", () => {
         expect.soft(pill.bottom).toBeLessThan(detail.bottom);
       }
       await back.click();
-      await expect
-        .element(page.getByRole("button", { name: "Roast pepper", exact: true }))
-        .toBeVisible();
+      await expect.element(dish).toBeVisible();
     },
   );
 
