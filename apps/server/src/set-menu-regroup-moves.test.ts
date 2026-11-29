@@ -11,7 +11,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { frozenLineIdSources } from "./set-menu-freeze.js";
 import { splitHeldLineIntoUnits } from "./order-group-edits.js";
 import { insertPartyBill } from "./parties.js";
-import { payForItems, priceItemPicks, type PayForItemsRequest } from "./pay-for-items.js";
+import { payForItems, previewPayForItems, type PayForItemsRequest } from "./pay-for-items.js";
 import { readGroupingCopies, saveBillGrouping } from "./set-menu-regroup.js";
 import { splitAfterPrint } from "./split-after-print.js";
 import { readOrderRevision } from "./working-order-context.js";
@@ -559,9 +559,15 @@ it("prices Pay for items of a not-cheapest Special at the 14.00 its new bill gro
   const before = await grouping(source.tabId);
   expect(before.total).toBe(3900);
   const special = await idOf(source.tabId, "Special menu");
-  expect(await inTx(venue, (tx) => priceItemPicks(tx, source.tabId, [{ lineId: special }]))).toBe(
-    "14.00",
+  const shown = await previewPayForItems(
+    payDeps(),
+    venue.cfg,
+    source.tabId,
+    { picks: [{ lineId: special }], method: "cash", tendered: "20.00" },
+    venue.operator,
+    null,
   );
+  expect(shown.total).toBe("14.00");
 
   await expect(
     payForItems(

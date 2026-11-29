@@ -5,8 +5,6 @@ import {
   ADJUSTMENTS_PERMISSIONS,
   adjustmentLines,
   createAdjustmentReason,
-  readPendingDiscounts,
-  type NewPendingDiscount,
 } from "@waitron/adjustments";
 import { sales, workingOrderLines, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -17,7 +15,6 @@ import { centsToDecimal } from "@waitron/shared";
 import { applyAdjustment } from "./adjustments-apply.js";
 import { readBillEditState } from "./bill-editing.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
-import { holdDiscount } from "./testing/bill-discounts.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { placeGrouped, REASONS } from "./testing/adjustment-venue.js";
 import { priceSetMenuDish, setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
@@ -37,12 +34,7 @@ import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import { splitLinesWithinOrder } from "./working-order-transfer.js";
 import { type TabRoundLine } from "./working-order-open.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
-import {
-  moveItemsToNewBill,
-  previewPayForItems,
-  priceItemPicks,
-  type ItemPick,
-} from "./pay-for-items.js";
+import { moveItemsToNewBill, previewPayForItems, type ItemPick } from "./pay-for-items.js";
 import "./errors.js";
 
 let v: PartyVenue;
@@ -261,18 +253,6 @@ async function receive(billId: string, amount: string, ownReceipt = false) {
   );
 }
 
-/** Holds 10% off what `row` names, unless it says otherwise. */
-function hold(row: Partial<NewPendingDiscount>): Promise<string> {
-  return inTx(v, (tx) =>
-    holdDiscount(tx, { reasonId: { complaint: houseReason }, staffId: OPERATOR }, row),
-  );
-}
-
-/** The ids of the discounts `billId` holds. */
-async function discountIdsOf(billId: string): Promise<string[]> {
-  return (await inTx(v, (tx) => readPendingDiscounts(tx, [billId]))).map(({ id }) => id);
-}
-
 function count(table: "print_jobs" | "kitchen_notices"): number {
   return v.db.all<{ n: number }>(sql.raw(`select count(*) as n from ${table}`))[0]!.n;
 }
@@ -297,7 +277,7 @@ describe("A1515 pay for items: moving the chosen items to a new bill", () => {
     const beer = await lineOf(billId, "beer");
     const picks = [{ lineId: beer, quantity: "1" }];
 
-    expect(await inTx(v, (tx) => priceItemPicks(tx, billId, picks))).toBe("2.50");
+    expect(await preview(billId, picks)).toBe("2.50");
     const moved = await payFor(partyId, billId, picks);
 
     expect(await dishesOf(moved.billId)).toEqual([["beer", "1.000", "2.50"]]);
@@ -311,7 +291,7 @@ describe("A1515 pay for items: moving the chosen items to a new bill", () => {
     );
     const picks = [{ lineId: await lineOf(billId, "ham"), quantity: "0.020" }];
 
-    expect(await inTx(v, (tx) => priceItemPicks(tx, billId, picks))).toBe("0.40");
+    expect(await preview(billId, picks)).toBe("0.40");
     const moved = await payFor(partyId, billId, picks);
 
     expect(await dishesOf(moved.billId)).toEqual([["ham", "0.020", "0.40"]]);
@@ -482,11 +462,9 @@ describe("A1515 pay for items: moving the chosen items to a new bill", () => {
     ]);
     const picks = [{ lineId: menuLineId }, { lineId: await lineOf(billId, "beer"), quantity: "1" }];
 
-    expect(await inTx(v, (tx) => priceItemPicks(tx, billId, picks))).toBe("18.50");
+    expect(await preview(billId, picks)).toBe("18.50");
     // The Flan chosen as well is in the set menu's price already.
-    expect(await inTx(v, (tx) => priceItemPicks(tx, billId, [...picks, { lineId: dishId }]))).toBe(
-      "18.50",
-    );
+    expect(await preview(billId, [...picks, { lineId: dishId }])).toBe("18.50");
     const moved = await payFor(partyId, billId, picks);
 
     const ids = (await rowsOf(moved.billId)).map((row) => row.id);
@@ -503,7 +481,7 @@ describe("A1515 pay for items: moving the chosen items to a new bill", () => {
     await place({ partyId, tabId: billId }, [{ product: "soup" }]);
     const picks = [{ lineId: dishId }];
 
-    expect(await inTx(v, (tx) => priceItemPicks(tx, billId, picks))).toBe("16.00");
+    expect(await preview(billId, picks)).toBe("16.00");
     const moved = await payFor(partyId, billId, picks);
 
     expect(await billsNaming(billId)).toEqual([{ id: moved.billId }]);
@@ -673,78 +651,5 @@ describe("A1515 pay for items: moving the chosen items to a new bill", () => {
     await expect(
       inTx(v, (tx) => moveDishes(tx, v.cfg, billId, null, [salad], command)),
     ).rejects.toMatchObject({ code: "bill.received_exceeds_total" });
-  });
-});
-
-describe("A1621-F pay for items: the move names the source's row each new discount stands for", () => {
-  it("names the line's amount for the part of it a split copies onto the new bill", async () => {
-    const { partyId, billId } = await seatedBill(
-      { product: "beer", quantity: "3" },
-      { product: "soup" },
-    );
-    const beer = await lineOf(billId, "beer");
-    const held = await hold({
-      lineId: beer,
-      action: "discount_amount",
-      percentBp: null,
-      amount: 301,
-    });
-
-    const moved = await payFor(partyId, billId, [{ lineId: beer, quantity: "1" }]);
-
-    const [part] = await discountIdsOf(moved.billId);
-    expect(part).toBeDefined();
-    expect(part).not.toBe(held);
-    expect(await discountIdsOf(billId)).toEqual([held]);
-    expect(moved.discountsFrom).toEqual(new Map([[part, held]]));
-  });
-
-  it("names the bill's percentage and amount for the copy and the share the new bill takes", async () => {
-    const { partyId, billId } = await seatedBill({ product: "soup" }, { product: "hake" });
-    const percent = await hold({ workingOrderId: billId });
-    const amount = await hold({
-      workingOrderId: billId,
-      action: "discount_amount",
-      percentBp: null,
-      amount: 300,
-      position: 2,
-    });
-
-    const moved = await payFor(partyId, billId, [{ lineId: await lineOf(billId, "hake") }]);
-
-    const onNew = await inTx(v, (tx) => readPendingDiscounts(tx, [moved.billId]));
-    const copy = onNew.find(({ action }) => action === "discount_percent")!.id;
-    const share = onNew.find(({ action }) => action === "discount_amount")!.id;
-    expect(onNew).toHaveLength(2);
-    expect([copy, share]).not.toContain(percent);
-    expect([copy, share]).not.toContain(amount);
-    expect(moved.discountsFrom).toEqual(
-      new Map([
-        [copy, percent],
-        [share, amount],
-      ]),
-    );
-  });
-
-  it("names the share of a bill on a dish as itself where the new bill re-homes it on the set menu it makes", async () => {
-    const { partyId, billId, dishId } = await setMenuParty();
-    await place({ partyId, tabId: billId }, [{ product: "soup" }]);
-    const share = await hold({
-      lineId: dishId,
-      action: "discount_amount",
-      percentBp: null,
-      amount: 100,
-      origin: "bill_share",
-      sharedFromBillName: "Bill 1",
-      sharedFromPercentBp: null,
-    });
-
-    const moved = await payFor(partyId, billId, [{ lineId: dishId }]);
-
-    const menu = (await rowsOf(moved.billId)).find(({ productId }) => productId === null)!.id;
-    expect(await inTx(v, (tx) => readPendingDiscounts(tx, [moved.billId]))).toMatchObject([
-      { id: share, lineId: menu },
-    ]);
-    expect(moved.discountsFrom).toEqual(new Map([[share, share]]));
   });
 });

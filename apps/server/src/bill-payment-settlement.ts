@@ -20,10 +20,7 @@ import { inArray, eq, and } from "drizzle-orm";
 import type { AdvanceCredit } from "./advance-deduction.js";
 import { issueAdvance, advanceWithOpenCorrection, type BillAdvances } from "./bill-advances.js";
 import { ZERO, money } from "./bill-allocation.js";
-import {
-  crystalliseBillDiscounts,
-  refuseDiscountsNotHolding,
-} from "./bill-discounts-crystallise.js";
+import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import {
   type PaymentMoney,
   type PaymentRow,
@@ -277,22 +274,6 @@ async function readyToIssue(
   };
 }
 
-/**
- * Refuses as {@link issueIfFullyPaid} refuses issuing `workingOrderId`, writing nothing, were
- * `figuresOf` the figures of the bill with no invoice: `advance.correction_open`, and
- * `adjustment.no_longer_applies` when a discount the figures hold would not hold. What issuing
- * refuses once it prices the invoice is not asked.
- */
-export async function refuseIssuingAsIf(
-  tx: Transaction,
-  workingOrderId: string,
-  figuresOf: (advances: BillAdvances) => Promise<BillFigures>,
-): Promise<void> {
-  const found = await readyToIssue(tx, workingOrderId, {}, figuresOf);
-  if ("ready" in found) {
-    await refuseDiscountsNotHolding(tx, workingOrderId, found.ready.figures.discounts);
-  }
-}
 /** {@link issueIfFullyPaid}, answering also the bill's figures when it knows them. A `null`
  * invoice means it issued and settled nothing. `datedByLatestAcceptance` is for a bill completed
  * after its payments were taken: the moment the last of those still holding money was accepted is

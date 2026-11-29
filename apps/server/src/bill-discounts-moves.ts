@@ -18,7 +18,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { readBillDiscountLines, targetOf } from "./bill-discounts-read.js";
 import { refusalOrderName } from "./current-order-label.js";
 
-// Only while `traceDiscountOrigins` runs on a transaction: each discount row a move made on it,
+// Only while `renamingByOrigin` runs on a transaction: each discount row a move made on it,
 // and the row it stands for. Keyed by the transaction, as the rows are made deep inside the move.
 const origins = new WeakMap<Transaction, Map<string, string>>();
 
@@ -51,23 +51,6 @@ async function withOrigins<T>(
   } finally {
     if (outer === undefined) origins.delete(tx);
   }
-}
-
-/**
- * Runs `move` on `tx`, then answers, for each discount the bill `billOf` names in its result
- * holds, the row it stands for that was there before `move` ran: itself, when `move` only moved
- * it, or the row it was copied or shared from, through every copy or share `move` made of one.
- */
-export async function traceDiscountOrigins<T>(
-  tx: Transaction,
-  move: () => Promise<T>,
-  billOf: (result: T) => string,
-): Promise<{ result: T; discountsFrom: Map<string, string> }> {
-  const traced = await withOrigins(tx, move);
-  if ("error" in traced) throw traced.error;
-  const { result, standsFor } = traced;
-  const held = await readPendingDiscounts(tx, [billOf(result)]);
-  return { result, discountsFrom: new Map(held.map(({ id }) => [id, standsFor(id)])) };
 }
 
 /** Runs `run` on `tx`; what it throws goes through `named` first, told the row each discount row
@@ -221,7 +204,7 @@ async function placeArriving(
 
 /** The row of set menu `setMenuId` that `lines` place every one of `dishIds` in, `menuRows` each
  * set-menu row's set menu; null when there is none. */
-export function rowHoldingEvery(
+function rowHoldingEvery(
   lines: readonly BillDiscountLine[],
   menuRows: ReadonlyMap<string, string>,
   setMenuId: string,
@@ -261,7 +244,7 @@ function sharingLines(
 }
 
 /** What `lines` charge before any discount, in cents. */
-export const charges = (lines: readonly BillDiscountLine[]) =>
+const charges = (lines: readonly BillDiscountLine[]) =>
   lines.reduce((sum, { lineTotal }) => sum + lineTotal, 0);
 
 /** What each discount of `worked` takes off each line it moved, by discount, then by line. */
@@ -305,7 +288,7 @@ export interface IntoNewBillShare {
  * the cent left over staying on the source, as far as the new bill, holding `onDestination`
  * too, can take it. An amount the new bill takes nothing of is left out.
  */
-export function sharesIntoNewBill(
+function sharesIntoNewBill(
   held: readonly PendingDiscount[],
   left: readonly BillDiscountLine[],
   destination: readonly BillDiscountLine[],

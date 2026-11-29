@@ -91,7 +91,7 @@ export function namedAsHeld(
 /**
  * Each discount of `worked` that does not hold: one for each till row, its rows sharing
  * `given_together`, under the id of its first row, by which Remove takes them all (plan D22), with
- * their amounts together; or, for a row standing for a stored one (`heldAs`), as that stored row.
+ * their amounts together.
  */
 function notHolding(bill: HeldBill, worked: readonly WorkedBillDiscount[]): Standing[] {
   return givenTogether(bill, worked).flatMap((group): Standing[] => {
@@ -100,15 +100,9 @@ function notHolding(bill: HeldBill, worked: readonly WorkedBillDiscount[]): Stan
       .find((holds): holds is NotHolding["why"] => holds !== "yes");
     if (why === undefined) return [];
     const rows = group.map(({ id }) => bill.held.get(id)!);
-    const moved = bill.movedFrom;
-    const storedId = moved?.heldAs.get(rows[0]!.id);
-    const entry =
-      moved === undefined || storedId === undefined
-        ? named(bill, rows)
-        : named(moved.stored, givenWith(moved.stored, storedId));
     return [
       {
-        entry: { ...entry, why },
+        entry: { ...named(bill, rows), why },
         held: rows[0]!,
         takes: group.reduce((sum, { takes }) => sum + takes, 0),
       },
@@ -128,9 +122,7 @@ function refuseStanding(billId: string, standing: readonly Standing[]): void {
 /**
  * Refuses `adjustment.no_longer_applies` when any discount held on `billId` would be written
  * other than as given (spec 6.6), naming each; writes nothing. `discounts` are the bill's when
- * read earlier in this transaction, with nothing since writing its lines or held discounts, or
- * those of a bill a move would make or leave, worked out without writing, which `billId` then only
- * names.
+ * read earlier in this transaction, with nothing since writing its lines or held discounts.
  */
 export async function refuseDiscountsNotHolding(
   tx: Transaction,
