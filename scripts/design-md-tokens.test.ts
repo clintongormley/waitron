@@ -11,9 +11,10 @@ import { parse } from "yaml";
  * What it checks, against `packages/ui-core/src/tokens/colors.css` and `structure.css` with their
  * comments stripped: each frontmatter `colors` entry, a light copy against both the base block and
  * the `[data-theme="light"]` block and a `night-*` or Sky copy against both dark blocks; each
- * `rounded` and `spacing` step; each typography role's `fontSize`, `control` included, with a
- * `var()` inside the token resolved, and its `fontFamily`; design.json's `colorMeta` keys against
- * the frontmatter's colours; its `shadows` and `motion` values; that each string in its `narrative`,
+ * `rounded` and `spacing` step; each shared typography role's `fontSize`, `control` included, with a
+ * `var()` inside the token resolved, and its `fontFamily`; the customer menu's bundled font family
+ * against its `@font-face`; design.json's `colorMeta` keys against the frontmatter's colours; its
+ * `shadows` and `motion` values; that each string in its `narrative`,
  * other than the rules' `section` labels, appears in DESIGN.md with runs of whitespace made one
  * space; and, in every sample's CSS, that each `var(--wt-*)` names a declared token and falls back
  * to that token's light value, spaces and quotes ignored. Each list must hold at least one entry, so
@@ -139,7 +140,7 @@ const TYPE_SIZES: Record<string, string> = {
 
 interface Frontmatter {
   colors: Record<string, string>;
-  typography: Record<string, { fontFamily: string; fontSize: string }>;
+  typography: Record<string, { fontFamily: string; fontSize?: string }>;
   rounded: Record<string, string>;
   spacing: Record<string, string>;
 }
@@ -224,8 +225,10 @@ describe("DESIGN.md frontmatter", () => {
     }
   });
 
-  it("copies each type role's size and family from structure.css", () => {
-    expect(Object.keys(frontmatter.typography).sort()).toEqual(Object.keys(TYPE_SIZES).sort());
+  it("copies each shared type role's size and family from structure.css", () => {
+    expect(Object.keys(frontmatter.typography).sort()).toEqual(
+      [...Object.keys(TYPE_SIZES), "customer-menu"].sort(),
+    );
     for (const [role, token] of Object.entries(TYPE_SIZES)) {
       expect(`${role}: ${frontmatter.typography[role]!.fontSize}`).toBe(
         `${role}: ${resolved(structure.get(token)!)}`,
@@ -236,6 +239,13 @@ describe("DESIGN.md frontmatter", () => {
       expect(`${role}: ${frontmatter.typography[role]!.fontFamily}`).toBe(`${role}: ${body}`);
     }
     expect(frontmatter.typography.mono!.fontFamily).toBe(structure.get("font-family-mono"));
+  });
+
+  it("declares the customer menu's bundled font family", () => {
+    const css = withoutComments(read("apps/customer-menu/src/customer-menu-font.css"));
+    const fontFamily = block(css, "@font-face").match(/font-family:\s*"([^"]+)";/)?.[1];
+    expect(fontFamily).toBeTruthy();
+    expect(frontmatter.typography["customer-menu"]?.fontFamily).toBe(fontFamily);
   });
 });
 

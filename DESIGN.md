@@ -67,6 +67,8 @@ typography:
     fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
     fontSize: "0.875rem"
     fontWeight: 400
+  customer-menu:
+    fontFamily: "Waitron Menu Noto Sans"
 rounded:
   sm: "4px"
   md: "8px"
@@ -222,6 +224,8 @@ whichever reads better.
 **Body Font:** the device's system font (`system-ui`, then `-apple-system`, `Segoe UI`,
 sans-serif), unless a venue's Appearance picks serif (`ui-serif`, then Georgia, Times New Roman)
 **Mono Font:** `ui-monospace`, then SF Mono, Menlo, Consolas
+
+Customer menu styles offer Noto Sans (`Waitron Menu Noto Sans`) for headings and body text independently.
 
 **Character:** One familiar typeface, by default the one the device already uses, so screens feel
 native and read at once. Hierarchy comes from four sizes and three weights.
