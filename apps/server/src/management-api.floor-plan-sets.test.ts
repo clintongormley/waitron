@@ -291,28 +291,31 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
     const joinedSave = await put({ revision: 1, tables: joined });
     expect(joinedSave.status).toBe(200);
     const answer = await joinedSave.json();
-    expect(answer.bookingMoves).toEqual([
-      { guestName: "Garcia", time: "21:00", tableName: group },
-      { guestName: "Garcia", time: "21:00", date: "2026-08-21", tableName: group },
-    ]);
+    const movesTo = (tableName: string) => [
+      { guestName: "Garcia", time: "21:00", tableName },
+      { guestName: "Garcia", time: "21:00", date: "2026-08-21", tableName },
+    ];
+    expect(answer.bookingMoves).toEqual(movesTo(group));
     const stale = await put({ revision: 1, tables: originals });
     expect(stale.status).toBe(409);
-    const renamedGroup = [
-      { ...joined[2]!, id: answer.ids.group, label: `Joined-${suffix}` },
-      ...joined.slice(0, 2),
-    ];
-    const rename = await put({ revision: 2, tables: renamedGroup });
+    const savedGroup = { ...joined[2]!, id: answer.ids.group, label: `Joined-${suffix}` };
+    const rename = await put({ revision: 2, tables: [...joined.slice(0, 2), savedGroup] });
     expect(rename.status).toBe(200);
     expect((await rename.json()).bookingMoves).toBeUndefined();
-    const renamedFour = `Window-${suffix}`;
-    originals[0]!.label = renamedFour;
-    const split = await put({ revision: 3, tables: originals });
+    const unplace = await put({
+      revision: 3,
+      tables: [...originals, { ...savedGroup, placement: null }],
+    });
+    expect(unplace.status).toBe(200);
+    expect((await unplace.json()).bookingMoves).toEqual(movesTo(four));
+    const replace = await put({ revision: 4, tables: [...joined.slice(0, 2), savedGroup] });
+    expect(replace.status).toBe(200);
+    expect((await replace.json()).bookingMoves).toEqual(movesTo(savedGroup.label));
+    originals[0]!.label = `Window-${suffix}`;
+    const split = await put({ revision: 5, tables: originals });
     expect(split.status).toBe(200);
-    expect((await split.json()).bookingMoves).toEqual([
-      { guestName: "Garcia", time: "21:00", tableName: renamedFour },
-      { guestName: "Garcia", time: "21:00", date: "2026-08-21", tableName: renamedFour },
-    ]);
-    const repeat = await put({ revision: 4, tables: originals });
+    expect((await split.json()).bookingMoves).toEqual(movesTo(four));
+    const repeat = await put({ revision: 6, tables: originals });
     expect(repeat.status).toBe(200);
     expect((await repeat.json()).bookingMoves).toBeUndefined();
   });

@@ -28,8 +28,7 @@ export async function bookingFloorLayouts(
       tableId: diningTables.id,
       zoneId: diningTables.zoneId,
       setId: floorPlans.setId,
-      liveLabel: diningTables.label,
-      planLabel: floorPlanTables.label,
+      tableLabel: diningTables.label,
       groupId: group.id,
       groupLabel: group.label,
     })
@@ -62,7 +61,7 @@ export async function bookingFloorLayouts(
       ...layout,
       groupId: group?.groupId ?? null,
       groupLabel: group?.groupLabel ?? null,
-      tableLabel: table.planLabel ?? table.liveLabel,
+      tableLabel: table.tableLabel,
     };
   });
 }
