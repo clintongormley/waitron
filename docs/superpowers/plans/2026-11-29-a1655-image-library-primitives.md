@@ -1,37 +1,44 @@
-# A1655 slice 3 · Show a thumbnail in the shared delete dialog
+# A1655 slice 3 · Shared photo delete dialog controls
 
-The Image library will be able to place a thumbnail next to the name of the photo it is about to
-remove, using the same dialog as the other screens. This slice provides that shared control. The
-[Image library design](../specs/2026-11-28-image-library-design.md) §4.4 and §8 give the layout and
-checks. The library screen will supply the photo, its 72 × 72 size, its wording and the links that
-explain where it is used. The screen and customer-menu crops have separate slices.
+The Image library needs its approved delete windows for unused and in-use photos, using the same
+shared dialog as other screens. This slice gives `wt-delete-dialog` the controls both windows need.
+The [approved design](../specs/2026-11-28-image-library-design.md) §4.4 and §8 define the result.
+On 28 November at 21:07 CET the watcher called this the owner's approved design and pointed to
+that spec's approval record. At 21:24 CET the watcher cleared the shared-control hold after #4612.
+Lane E checked the later A1647 diff: it restyles the refusal heading. A1649 does not edit the dialog.
 
-## Shared dialog
+## Dialog contract
 
-- Add an optional named `media` slot to the target row in
-  `packages/ui/src/components/wt-delete-dialog.ts`. Use it where the full dialog already prints
-  `impact.target.name`, in both the ready and refused states. Place the thumbnail on the leading
-  side and allow a long name to wrap. Use the existing spacing and corner-radius tokens. Keep the
-  same spacing for a dialog without a thumbnail. Reuse `wt-modal` for the named native dialog and
-  retain its Cancel focus, refusal and confirmation behavior. The photo beside its own name uses
-  an empty `alt` attribute.
-- Start with `wt-delete-dialog.test.ts`. Mount the full dialog with a slotted image and a long
-  name, then assert that the image is assigned to `media`, that the image and name sit side by
-  side within the dialog and that a custom spacing and radius token changes the painted result.
-  The slot assertion should fail on main. Keep the existing summary, refusal and focus assertions.
-  Add the thumbnail to the open ready and refused cases in `wt-delete-dialog.a11y.test.ts` in
-  both themes and keep a plain dialog in the matrix.
-- Run `pnpm --filter @waitron/ui exec vitest run src/components/wt-delete-dialog.test.ts
-  src/components/wt-delete-dialog.a11y.test.ts src/components/wt-delete-dialog.escape.test.ts`.
-  Look at the dialog with and without the thumbnail at 390 and 1440 in light and dark, including
-  a long name. The comparison against the full photo-delete frames belongs to the Image library
-  screen slice, where the photo, copy, actions and layout are together.
-- Document the slot on the `wt-delete-dialog` entry in `docs/developers/design-system.md` and
-  update A1655's backlog entry. Keep `wt-file-input` as it is. Its only product caller with
-  `compact` outside the Image library is the labelled certificate field in
-  `packages/fiscal-verifactu/src/dashboard/certificate-diagnosis.ts`, alongside the passphrase.
-  It uses the file chooser as a form field. Design §4.8 calls for a compact restyle only if
-  another screen uses it as a button.
+- In `packages/ui/src/components/wt-delete-dialog.ts`, add a `media` slot on the leading side of
+  the full dialog's target row and an optional `copy.targetDetail` for the muted line below the name.
+  The dialog owns the row spacing and allows the name to wrap. The library will size and round its
+  own 72 × 72 thumbnail using the design's radius token, and use `alt=""` beside the name. The
+  summary-copy dialog still names the target in its heading and has no target row.
+- Add optional `closeOnly`, default false. In that mode place the existing Cancel button at the
+  trailing end with `copy.cancel` providing its visible name. Keep the same button and focus path.
+  The mode omits confirmation and secondary actions and prevents `onConfirm` from emitting. Render
+  the `blocked-detail` slot in place of the ordinary impact lists so the caller can supply the
+  instructions and linked list. Retain `wt-modal`, its dismissal, and the existing forms and events.
+- The screen slice will use the existing `getImage` and delete response's `uses`, make a plain
+  target from the image id and name with empty impact lists, and set `closeOnly` from whether
+  those uses are present. It will reuse the existing `#usage` links for the blocked detail. The
+  same dialog can switch to Close when the delete response finds the photo now in use.
 
-Estimate 20–35 production lines and 25–45 test lines. This slice changes the shared dialog inside
-`@waitron/ui` and adds no wire or database changes.
+## Checks and scope
+
+- Write failing cases in `wt-delete-dialog.test.ts` for the media assignment, wrapped name and
+  token-driven gap, and for a ready dialog that becomes Close-only when impact changes. Check that
+  Close occupies the trailing slot, the linked detail is visible, and the confirm action disappears.
+  Keep the ordinary refused dialog's disabled Delete and existing focus tests. In
+  `wt-delete-dialog.a11y.test.ts`, exercise an unused thumbnail with empty alt and a Close-only
+  thumbnail with a link in both themes. Run those suites and `wt-delete-dialog.escape.test.ts`
+  with `pnpm --filter @waitron/ui exec vitest run` and the three paths under `src/components/`.
+- View both cases at 390 and 1440 in light and dark, with a long name. The screen slice compares
+  the finished windows with frames f4 and f5. Document the slots and `closeOnly` in
+  `docs/developers/design-system.md` and record this slice in `docs/backlog.md`.
+- Keep `wt-file-input` as it is. The other compact product use in `certificate-diagnosis.ts` is
+  a labelled certificate field beside the passphrase. §4.8 applies when a caller uses it as a button.
+  The Image library screen slice updates the design system's description of compact usage. Customer
+  menu crops also have their own slice.
+
+Estimate 45–70 production lines and 45–75 test lines. The shared contract gets two branch reviews.
