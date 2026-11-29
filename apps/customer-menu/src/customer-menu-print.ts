@@ -92,6 +92,7 @@ type Dish = Exclude<GuestMember, { kind: "section" }>;
 type Words = ReturnType<typeof guestMenuWords>;
 export interface PrintMenuOptions {
   menu: PublicGuestMenu;
+  menuId?: string;
   defaults: WaitronDefaults;
   preferences: CustomerMenuPrintPreferences;
   appearance?: CustomerMenuStyleAppearance;
@@ -106,8 +107,7 @@ function* placedDishes(
   path: Section[] = [],
 ): Generator<{ dish: Dish; path: Section[] }> {
   for (const member of members) {
-    if (member.kind === "section")
-      yield* placedDishes(member.members, member.direct ? path : [...path, member]);
+    if (member.kind === "section") yield* placedDishes(member.members, [...path, member]);
     else yield { dish: member, path };
   }
 }
@@ -280,7 +280,7 @@ export async function renderPrintMenu(
   doc: Document,
   options: PrintMenuOptions,
 ): Promise<number | null> {
-  const { menu, preferences } = options;
+  const { menu, menuId, preferences } = options;
   const { tokens, logoImage, uppercaseNames, dishLines } = printAppearance(options);
   const [short, long] = paperSize[preferences.paper];
   const [width, height] = preferences.orientation === "portrait" ? [short, long] : [long, short];
@@ -337,6 +337,7 @@ export async function renderPrintMenu(
   const sections = printSectionsFor(
     [...selectable].map(([id, { name }]) => ({ id, name })),
     preferences,
+    menuId,
   );
   const setMenus = new Map<HTMLElement, HTMLElement[]>();
   const blocksFor = (members: GuestMember[]): HTMLElement[] =>
@@ -369,7 +370,8 @@ export async function renderPrintMenu(
   const pageBreaks = new Set<HTMLElement>();
   for (const section of sections) {
     if (!section.included) continue;
-    const group = blocksFor([selectable.get(section.id)!]);
+    const member = selectable.get(section.id)!;
+    const group = blocksFor(section.id === menuId ? member.members : [member]);
     if (section.newPage && group[0]) pageBreaks.add(group[0]);
     blocks.push(...group);
   }

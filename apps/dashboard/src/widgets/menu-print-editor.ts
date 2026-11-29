@@ -51,6 +51,7 @@ export function renderMenuPrintEditor(
                 ? { ...section, name: t("customer_menu.print_outside_sections") }
                 : section,
             )}
+            .menuId=${menuId}
             .print=${print}
             .saving=${saving}
             @print-choices=${(event: CustomEvent<Partial<CustomerMenuPrintPreferences>>) => edit(event.detail)}
@@ -112,13 +113,14 @@ export class MenuPrintSections extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) menuId?: string;
   @property({ attribute: false }) available: PrintSection[] = [];
   @property({ attribute: false }) print = DEFAULT_CUSTOMER_MENU_PRINT;
   @property({ type: Boolean }) saving = false;
   @state() private dragOrder?: string[];
 
   get #rows() {
-    return printSectionsFor(this.available, this.print);
+    return printSectionsFor(this.available, this.print, this.menuId);
   }
   #order() {
     return this.dragOrder ?? this.#rows.map(({ id }) => id);

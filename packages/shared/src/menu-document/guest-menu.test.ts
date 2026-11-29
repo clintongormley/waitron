@@ -183,7 +183,6 @@ it.each([false, true])("puts loose dishes in a print row (%s)", (included) => {
   expect(print.members[0]).toMatchObject({
     kind: "section",
     printSectionId: doc.menuId,
-    direct: true,
     members: (included ? ["Nuts"] : ["Soup", "Nuts"]).map((name) => ({ name })),
   });
   expect(print.members.find(({ name }) => name === "Starters")).toMatchObject({
@@ -192,7 +191,6 @@ it.each([false, true])("puts loose dishes in a print row (%s)", (included) => {
   if (included)
     expect(print.members.at(-1)).toMatchObject({
       printSectionId: "include",
-      direct: true,
       members: [{ name: "Soup" }],
     });
 });

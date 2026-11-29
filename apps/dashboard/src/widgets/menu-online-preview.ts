@@ -356,6 +356,7 @@ export class MenuOnlinePreview extends LitElement {
     const photos = this.answer.printPhotos;
     const pages = await renderPrintMenu(doc, {
       menu: this.answer.menu,
+      menuId: this.menuId,
       preferences: this.print,
       defaults: WAITRON_DEFAULTS,
       appearance: this.printAppearance ?? this.answer.appearance,

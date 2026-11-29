@@ -32,7 +32,6 @@ export type GuestMember =
       name: string;
       members: GuestMember[];
       printSectionId?: string;
-      direct?: true;
     }
   | {
       kind: "set_menu";
@@ -196,7 +195,6 @@ export function publicGuestMenu(
             ),
             members: children,
             ...(selectable && { printSectionId: member.sectionId }),
-            ...(member.direct && { direct: true }),
           },
         ];
       }
@@ -258,7 +256,6 @@ export function publicGuestMenu(
         kind: "section",
         name: "",
         printSectionId: document.menuId,
-        direct: true,
         members: loose,
       });
     }

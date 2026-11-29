@@ -27,11 +27,13 @@ export interface PrintSection {
 export function printSectionsFor(
   available: readonly PrintSection[],
   print: CustomerMenuPrintPreferences,
+  menuId?: string,
 ) {
   const byId = new Map(available.map((section) => [section.id, section]));
   const excluded = new Set(print.excludedSections);
   const breaks = new Set(print.pageBreakSections);
-  const ordered = new Set([...print.sections, ...byId.keys()]);
+  const outsideFirst = menuId && !print.sections.includes(menuId) ? [menuId] : [];
+  const ordered = new Set([...outsideFirst, ...print.sections, ...byId.keys()]);
   return [...ordered].flatMap((id) => {
     const section = byId.get(id);
     return section ? [{ ...section, included: !excluded.has(id), newPage: breaks.has(id) }] : [];

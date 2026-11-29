@@ -14,7 +14,7 @@ A manager prints a published menu from its Customer menu tab. Each slice ships a
 
 ## 5A2. Choose what goes on the pages
 
-Add section rows with a drag handle, include tick and New page. Store published top-level section and include ids with each row. An included menu stays in a single row, including a direct include. Give loose dishes and set menus one row, first until moved. Test section reconciliation and copy remapping once in `packages/menu`, import validation and remapping in configuration transfer, and Save preserving a reordered list in the dashboard. Extend print coverage for New page. This slice uses the field shipped in 5A1. Estimate 180–250 product and 90–120 test lines.
+Add section rows with a drag handle, include tick and New page. Store published top-level section and include ids with each row. An included menu stays in a single row and prints under that row's name, including a direct include. Give loose dishes and set menus one row, first until moved. Test section reconciliation and copy remapping once in `packages/menu`, import validation and remapping in configuration transfer, and Save preserving a reordered list in the dashboard. Extend print coverage for New page. This slice uses the field shipped in 5A1. Estimate 180–250 product and 90–120 test lines.
 
 ## 5B. Finish the layout choices
 

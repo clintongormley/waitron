@@ -226,12 +226,13 @@ describe("duplicateMenu", () => {
     await app(async (tx) => {
       const root = await requireMenuRoot(tx, f.lunch);
       const starters = (await createSectionIn(tx, root, { internalName: "Starters" })).id;
+      const soup = (await createSectionIn(tx, starters, { internalName: "Soup" })).id;
       await tx
         .update(menus)
         .set({
           customerPrintPreferences: {
             ...DEFAULT_CUSTOMER_MENU_PRINT,
-            sections: [f.dessertsRoot, f.lunch, starters],
+            sections: [f.dessertsRoot, f.lunch, starters, soup],
             excludedSections: [f.lunch, starters],
             pageBreakSections: [f.dessertsRoot],
           },

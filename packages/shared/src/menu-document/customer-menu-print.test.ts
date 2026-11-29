@@ -62,3 +62,24 @@ it("keeps saved order and flags, drops missing sections and appends new ones tic
     { id: first, name: "Starters", included: true, newPage: false },
   ]);
 });
+
+it("places newly published loose dishes ahead of a saved section order", () => {
+  const outside = "00000000-0000-4000-8000-000000000004";
+  const rows = [
+    { id: outside, name: "" },
+    { id: first, name: "Starters" },
+    { id: second, name: "Drinks" },
+  ];
+  const print = { ...DEFAULT_CUSTOMER_MENU_PRINT, sections: [second, first] };
+
+  expect(printSectionsFor(rows, print, outside).map(({ id }) => id)).toEqual([
+    outside,
+    second,
+    first,
+  ]);
+  expect(
+    printSectionsFor(rows, { ...print, sections: [second, outside, first] }, outside).map(
+      ({ id }) => id,
+    ),
+  ).toEqual([second, outside, first]);
+});

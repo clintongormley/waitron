@@ -1,6 +1,7 @@
 import {
   CUSTOMER_MENU_PHOTO_SIZES,
   isCustomerMenuAddress,
+  printSectionsFor,
   type CustomerMenuStyleAppearance,
   type CustomerMenuOnlineSettings,
   type CustomerMenuPrintPreferences,
@@ -507,7 +508,27 @@ export class MenuOnlineSave implements ReactiveController {
   }
 
   editPrint(change: Partial<CustomerMenuPrintPreferences>): void {
-    if (this.draft) this.#edit({ print: { ...this.draft.print, ...change } });
+    if (!this.draft) return;
+    const print = { ...this.draft.print, ...change };
+    const saved = this.#saved?.print;
+    if (change.sections && saved) {
+      const menuId = this.#menuId ?? undefined;
+      const savedRows = printSectionsFor(this.printSections, saved, menuId);
+      const rows = printSectionsFor(this.printSections, print, menuId);
+      if (
+        rows.every(({ id, included, newPage }, i) => {
+          const original = savedRows[i]!;
+          return (
+            id === original.id && included === original.included && newPage === original.newPage
+          );
+        })
+      ) {
+        print.sections = saved.sections;
+        print.excludedSections = saved.excludedSections;
+        print.pageBreakSections = saved.pageBreakSections;
+      }
+    }
+    this.#edit({ print });
   }
 
   #edit(change: Partial<CustomerMenuDraft>): void {
