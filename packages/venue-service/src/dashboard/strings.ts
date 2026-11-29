@@ -939,6 +939,7 @@ const en = {
   "floor_plans.help":
     "Each cell is one zone in one set. Open it to place that zone's tables. Every set shares the same tables. A table a set does not place is spare.",
   "floor_plans.guide": "Read more in the guide",
+  "floor_plans.help_label": "About floor plan sets",
   "floor_plans.no_zones":
     "{department} has no table-service zones, so there is nothing to lay out.",
   "floor_plans.change_order_start": "Change how its orders start",
@@ -1936,6 +1937,7 @@ const es: Record<keyof typeof en, string> = {
   "floor_plans.help":
     "Cada celda es una zona en un conjunto. Ábrela para colocar las mesas de esa zona. Todos los conjuntos comparten las mismas mesas. Una mesa que un conjunto no coloca queda de reserva.",
   "floor_plans.guide": "Más información en la guía",
+  "floor_plans.help_label": "Sobre los conjuntos de planos de sala",
   "floor_plans.no_zones":
     "{department} no tiene zonas con servicio en mesa, así que no hay nada que colocar.",
   "floor_plans.change_order_start": "Cambiar cómo empiezan sus pedidos",

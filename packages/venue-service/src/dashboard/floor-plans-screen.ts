@@ -82,6 +82,11 @@ export class FloorPlansScreen extends LitElement {
         align-items: center;
         gap: var(--wt-space-2);
       }
+      .title wt-help-tooltip[data-help-on] {
+        position: static;
+        margin: 0;
+        flex: none;
+      }
       h1,
       h2,
       h3 {
@@ -299,19 +304,23 @@ export class FloorPlansScreen extends LitElement {
         padding: var(--wt-space-3) var(--wt-space-4);
       }
       .read-notice {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-3);
+        display: block;
         margin-block-end: var(--wt-space-4);
         border: 1px solid var(--wt-color-danger-pulse-dim);
         border-radius: var(--wt-radius-lg);
         background: var(--wt-color-notice-danger-tint);
         padding: var(--wt-space-3) var(--wt-space-4);
       }
-      .read-notice wt-icon {
-        color: var(--wt-color-danger);
+      .notice-content {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-3);
       }
-      .read-notice wt-button {
+      .notice-content wt-icon {
+        color: var(--wt-color-danger);
+        flex: none;
+      }
+      .notice-content wt-button {
         flex: none;
         margin-inline-start: auto;
       }
@@ -802,6 +811,7 @@ export class FloorPlansScreen extends LitElement {
         <h1>${t("floor_plans.title")}</h1>
         <wt-help-tooltip
           mode="help-mode"
+          aria-label=${t("floor_plans.help_label")}
           guide-href=${guideHref("floor-plans")}
           guide-label=${t("floor_plans.guide")}
           >${t("floor_plans.help")}</wt-help-tooltip
@@ -817,14 +827,16 @@ export class FloorPlansScreen extends LitElement {
       ${
         this.readError
           ? html`<wt-notice class="read-notice" duration="0" role="alert" data-test="read-error">
-              <wt-icon name="menu-report" aria-hidden="true"></wt-icon>
-              <span>${this.readError}</span>
-              <wt-button
-                variant="secondary"
-                size="sm"
-                @click=${() => this.api.rereadFloorPlanSets()}
-                >${t("floor_plans.try_now")}</wt-button
-              >
+              <span class="notice-content">
+                <wt-icon name="menu-report" aria-hidden="true"></wt-icon>
+                <span>${this.readError}</span>
+                <wt-button
+                  variant="secondary"
+                  size="sm"
+                  @click=${() => this.api.rereadFloorPlanSets()}
+                  >${t("floor_plans.try_now")}</wt-button
+                >
+              </span>
             </wt-notice>`
           : nothing
       }

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
-import { applyTokens } from "@waitron/ui";
+import { applyTokens, setHelpMode } from "@waitron/ui";
 import type { FloorPlanSetsModel } from "../floor-plan-set-types.js";
 import { casaMarina } from "./floor-plans-fixture.js";
 import { VenueServiceApi } from "./client.js";
@@ -180,6 +180,21 @@ it("gives a venue.view reader the Periods list link and plain grid values", asyn
   expect(section(root, "Deli").textContent).toContain("Deli has no table-service zones");
 });
 
+it("keeps the named help button next to the title when help mode is on", async () => {
+  const { root } = await mountScreen();
+  setHelpMode(true);
+  onTestFinished(() => setHelpMode(false));
+  const help = root.querySelector("wt-help-tooltip")!;
+  await help.updateComplete;
+  const button = help.shadowRoot!.querySelector("button")!;
+  const heading = root.querySelector("h1")!.getBoundingClientRect();
+  const badge = button.getBoundingClientRect();
+  expect(badge.left).toBeGreaterThanOrEqual(heading.right);
+  expect(badge.left - heading.right).toBeLessThanOrEqual(16);
+  expect(Math.abs((badge.top + badge.bottom - heading.top - heading.bottom) / 2)).toBeLessThan(2);
+  expect(button.getAttribute("aria-label")).toBe("About floor plan sets");
+});
+
 it("says so when there is no department", async () => {
   const screen = document.createElement("dashboard-floor-plans-screen") as FloorPlansScreen;
   screen.api = new VenueServiceApi((async () => ({ departments: [] })) as DashboardRequest);
@@ -234,6 +249,10 @@ it("keeps the read notice and last counts through Try now, then clears only the 
     .toContain("Floor plans could not be loaded.");
   const notice = root.querySelector("wt-notice")!;
   expect(notice.duration).toBe(0);
+  const retry = notice.querySelector("wt-button")!;
+  const inset = notice.getBoundingClientRect().right - retry.getBoundingClientRect().right;
+  expect(inset).toBeGreaterThan(0);
+  expect(inset).toBeLessThanOrEqual(20);
   expect(text(grid(root).tBodies[0]!.rows[2]!.cells[2]!)).toBe("8 on the plan · 8 spare");
   let finish!: (value: FloorPlanSetsModel) => void;
   nextRead = () =>
