@@ -402,59 +402,38 @@ export async function sendFiledCorrective(
       : { medium: "receipt" };
   const outcome = await optionalDocument(tx, "sendFiledCorrective", correctiveSaleId, async () => {
     if (chosen === undefined) return null;
-    let way:
-      Exclude<CorrectiveWay, { medium: "receipt" }> | { medium: "receipt"; printer: DevicePrinter };
     if (chosen.medium === "email") {
       if (!(await readEmailNow(tx, deps, correctiveSaleId)).emailAvailable)
         return "invoice_delivery.email_unavailable" as const;
-      way = { medium: "email", recipient: chosen.recipient };
-    } else {
-      // Staff may choose a printer of either kind.
-      const [printer] = await tx
-        .select({
-          kind: printers.kind,
-          name: printers.name,
-          hasCashDrawer: printers.hasCashDrawer,
-          paperWidth: printers.paperWidth,
-          resolution: printers.resolution,
-          active: printers.active,
-          deletedAt: printers.deletedAt,
-        })
-        .from(printers)
-        .where(and(or(isReceiptPrinter(), isA4Printer()), eq(printers.id, chosen.printerId)));
-      if (printer?.kind === "a4") unsent = { medium: "a4", pagePrinterId: chosen.printerId };
-      if (printer === undefined || !printer.active || printer.deletedAt !== null)
-        return "invoice_delivery.printer_invalid" as const;
-      way =
-        printer.kind === "a4"
-          ? { medium: "a4", printerId: chosen.printerId, printerName: printer.name }
-          : {
-              medium: "receipt",
-              // printers_kind_fields_ck gives a receipt printer both.
-              printer: {
-                id: chosen.printerId,
-                hasCashDrawer: printer.hasCashDrawer,
-                paperWidth: printer.paperWidth!,
-                resolution: printer.resolution!,
-                opensDrawer: false,
-              },
-            };
-    }
-    if (way.medium === "email") {
       await reserveInvoiceDelivery(tx, correctiveSaleId, {
         requestKey,
         personId,
         medium: "email",
-        recipient: way.recipient,
+        recipient: chosen.recipient,
       });
       return "sent" as const;
     }
-    if (way.medium === "a4") {
+    // Staff may choose a printer of either kind.
+    const [printer] = await tx
+      .select({
+        kind: printers.kind,
+        hasCashDrawer: printers.hasCashDrawer,
+        paperWidth: printers.paperWidth,
+        resolution: printers.resolution,
+        active: printers.active,
+        deletedAt: printers.deletedAt,
+      })
+      .from(printers)
+      .where(and(or(isReceiptPrinter(), isA4Printer()), eq(printers.id, chosen.printerId)));
+    if (printer?.kind === "a4") unsent = { medium: "a4", pagePrinterId: chosen.printerId };
+    if (printer === undefined || !printer.active || printer.deletedAt !== null)
+      return "invoice_delivery.printer_invalid" as const;
+    if (printer.kind === "a4") {
       await reserveInvoiceDelivery(tx, correctiveSaleId, {
         requestKey,
         personId,
         medium: "a4",
-        pagePrinterId: way.printerId,
+        pagePrinterId: chosen.printerId,
       });
       return "sent" as const;
     }
@@ -466,7 +445,14 @@ export async function sendFiledCorrective(
       {
         personId,
         requestKey,
-        printers: receiptPrinterLookup(tx, cfg, way.printer),
+        printers: receiptPrinterLookup(tx, cfg, {
+          id: chosen.printerId,
+          hasCashDrawer: printer.hasCashDrawer,
+          // printers_kind_fields_ck gives a receipt printer both.
+          paperWidth: printer.paperWidth!,
+          resolution: printer.resolution!,
+          opensDrawer: false,
+        }),
         // A kept default is the pressing device's receipt role, not a printer a person chose.
         printerChosen: chosen.byDefault !== true,
       },
