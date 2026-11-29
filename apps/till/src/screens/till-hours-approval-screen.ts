@@ -276,7 +276,7 @@ export class TillHoursApprovalScreen extends LitElement {
   }
 
   #message(error: unknown, read: boolean): string {
-    const refusal = error as { code?: string; params?: { reason?: string } } | null;
+    const refusal = error as { code?: string; reason?: unknown } | null;
     const code = refusal?.code;
     if (
       code === "session.required" ||
@@ -293,9 +293,7 @@ export class TillHoursApprovalScreen extends LitElement {
     )
       return t("hours.approvals_not_permitted");
     if (!read && this.editor && code === "correction.invalid")
-      return t(
-        refusal?.params?.reason === "invalid_group" ? "hours.shift_refused" : "hours.shift_reopen",
-      );
+      return t(refusal?.reason === "invalid_group" ? "hours.shift_refused" : "hours.shift_reopen");
     if (code && code !== "attendance.write_failed") return codeMessage(code);
     return t(read ? "hours.approvals_read_failed" : "hours.approvals_write_failed");
   }
@@ -387,8 +385,8 @@ export class TillHoursApprovalScreen extends LitElement {
       await operation(lifetime);
     } catch (error) {
       if (lifetime.aborted) return;
-      const refusal = error as { code?: string; params?: { field?: string } } | null;
-      if (this.editor && refusal?.params?.field === "reason")
+      const refusal = error as { code?: string; field?: unknown } | null;
+      if (this.editor && refusal?.field === "reason")
         this.reasonRefusal = t("attendance.check_reason");
       else this.actionError = this.#message(error, false);
       if (

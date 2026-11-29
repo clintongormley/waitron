@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { deferred } from "../../test/clock-app.js";
 import { mountEquipmentApp, signIn, till } from "../../test/equipment-app.js";
 import { TillApi } from "../api/client.js";
-import { es } from "../i18n/strings.js";
+import { en, es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 
@@ -190,4 +190,157 @@ it("marks the reason after an invalid Save and uses the same submission on a ret
     ],
     [saveDrawerEntry.mock.calls[0]![0]],
   ]);
+});
+
+async function mountFilled(saveDrawerEntry: TillApi["saveDrawerEntry"]) {
+  setLocale("en-GB");
+  const { el } = await mountWidget<HTMLElementTagNameMap["till-drawer-cash"]>("till-drawer-cash", {
+    api: { saveDrawerEntry },
+    printerId: "bar",
+  });
+  await choose(el, 1);
+  await enterAmount(el, "3");
+  await userEvent.fill(input(el, "reason"), "Float");
+  return el;
+}
+
+const feedback = (el: HTMLElement) =>
+  el.shadowRoot!.querySelector("[data-cash-feedback]")?.textContent?.trim();
+const logout = (el: HTMLElement) =>
+  [...el.shadowRoot!.querySelectorAll("wt-foot-button-bar wt-button")].find(
+    (button) => button.textContent?.trim() === en["action.logout"],
+  ) as HTMLElement | undefined;
+
+it("shows the server's amount refusal under the amount, not as a request failure", async () => {
+  const saveDrawerEntry = vi
+    .fn<TillApi["saveDrawerEntry"]>()
+    .mockRejectedValue({ code: "drawer.entry_invalid_field", field: "amount" });
+  const el = await mountFilled(saveDrawerEntry);
+  await userEvent.click(action(el, "save"));
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("#amount-error")?.textContent)
+    .toBe(en["drawer_entry.amount_error"]);
+  expect(el.shadowRoot!.querySelector(".amount")?.getAttribute("aria-invalid")).toBe("true");
+  expect(
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=reason]")!.error,
+  ).toBe("");
+  expect(feedback(el)).not.toContain(en["drawer_entry.failed"]);
+});
+
+it("shows the server's reason refusal on the reason field", async () => {
+  const saveDrawerEntry = vi
+    .fn<TillApi["saveDrawerEntry"]>()
+    .mockRejectedValue({ code: "drawer.entry_invalid_field", field: "reason" });
+  const el = await mountFilled(saveDrawerEntry);
+  await userEvent.click(action(el, "save"));
+  const reason =
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=reason]")!;
+  await expect.poll(() => reason.error).toBe(en["drawer_entry.reason_error"]);
+  expect(el.shadowRoot!.querySelector("#amount-error")).toBeNull();
+});
+
+it.each([
+  ["amount", "drawer_entry.amount_error"],
+  ["reason", "drawer_entry.reason_error"],
+] as const)(
+  "marks the %s field when the real client relays the server's refusal of it",
+  async (field, message) => {
+    const api = new TillApi("", async () =>
+      Response.json(
+        { error: { code: "drawer.entry_invalid_field", params: { field } } },
+        { status: 400 },
+      ),
+    );
+    const el = await mountFilled(api.saveDrawerEntry.bind(api));
+    await userEvent.click(action(el, "save"));
+    const reason =
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=reason]")!;
+    await expect
+      .poll(() =>
+        field === "amount"
+          ? el.shadowRoot!.querySelector("#amount-error")?.textContent
+          : reason.error,
+      )
+      .toBe(en[message]);
+    expect(feedback(el)).not.toContain(en["drawer_entry.failed"]);
+  },
+);
+
+it.each([
+  ["drawer.assignment_changed", "drawer_entry.reopen"],
+  ["drawer.no_printer", "drawer_entry.reopen"],
+  ["submission.id_reused", "drawer_entry.reused"],
+  ["drawer.entry_invalid_field", "drawer_entry.failed"],
+] as const)(
+  "explains a %s refusal naming neither field with %s and offers no Log out",
+  async (code, message) => {
+    const saveDrawerEntry = vi
+      .fn<TillApi["saveDrawerEntry"]>()
+      .mockRejectedValue({ code, field: "other" });
+    const el = await mountFilled(saveDrawerEntry);
+    await userEvent.click(action(el, "save"));
+    await expect.poll(() => feedback(el)).toContain(en[message]);
+    expect(logout(el)).toBeUndefined();
+  },
+);
+
+it("offers Log out after a permission refusal, and drops it once a retry fails otherwise", async () => {
+  const saveDrawerEntry = vi
+    .fn<TillApi["saveDrawerEntry"]>()
+    .mockRejectedValueOnce({ code: "authorization.not_permitted" })
+    .mockRejectedValueOnce(new Error("network"));
+  const el = await mountFilled(saveDrawerEntry);
+  await userEvent.click(action(el, "save"));
+  await expect.poll(() => feedback(el)).toContain(en["drawer_entry.permission"]);
+  const loggedOut = vi.fn();
+  document.addEventListener("logout", loggedOut);
+  try {
+    await userEvent.click(logout(el)!);
+    expect(loggedOut).toHaveBeenCalledOnce();
+  } finally {
+    document.removeEventListener("logout", loggedOut);
+  }
+  await userEvent.click(action(el, "save"));
+  await expect.poll(() => feedback(el)).toContain(en["drawer_entry.failed"]);
+  expect(logout(el)).toBeUndefined();
+});
+
+it("saves on Enter in the reason and on the keyboard's Enter at the pad", async () => {
+  const saveDrawerEntry = vi
+    .fn<TillApi["saveDrawerEntry"]>()
+    .mockRejectedValue(new Error("network"));
+  const el = await mountFilled(saveDrawerEntry);
+  input(el, "reason").focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => saveDrawerEntry.mock.calls.length).toBe(1);
+  await expect.poll(() => action(el, "save").loading).toBe(false);
+  const pad = el.shadowRoot!.querySelector("till-numeric-pad")!;
+  await userEvent.click(pad.shadowRoot!.querySelector<HTMLElement>('[data-key="0"]')!);
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => saveDrawerEntry.mock.calls.length).toBe(2);
+  expect(saveDrawerEntry.mock.calls.map(([body]) => [body.kind, body.amount])).toEqual([
+    ["cash_out", "3"],
+    ["cash_out", "30"],
+  ]);
+});
+
+it("ignores a third decimal place typed on the pad", async () => {
+  const saveDrawerEntry = vi.fn<TillApi["saveDrawerEntry"]>().mockRejectedValue(new Error("no"));
+  const el = await mountFilled(saveDrawerEntry);
+  await enterAmount(el, ".255");
+  expect(action(el, "save").textContent).toContain("3.25");
+  await userEvent.click(action(el, "save"));
+  await expect.poll(() => saveDrawerEntry.mock.calls[0]?.[0].amount).toBe("3.25");
+});
+
+it("dismisses an untouched form when Floor is pressed", async () => {
+  setLocale("en-GB");
+  const { el } = await mountWidget<HTMLElementTagNameMap["till-drawer-cash"]>("till-drawer-cash", {
+    api: { saveDrawerEntry: vi.fn() },
+    printerId: "bar",
+  });
+  const dismissed = vi.fn();
+  el.addEventListener("drawer-cash-dismiss", dismissed);
+  await page.getByRole("button", { name: en["tab.floor"], exact: true }).click();
+  await expect.poll(() => dismissed.mock.calls.length).toBe(1);
 });
