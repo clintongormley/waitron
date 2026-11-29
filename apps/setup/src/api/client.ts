@@ -194,6 +194,23 @@ export interface RestoreOutcome {
   restarting: true;
 }
 
+/** A backup file on a USB drive the box reads; the box names it, the page never reads it. */
+export interface DriveFileChoice {
+  drive: string;
+  path: string;
+}
+
+export interface DriveBackupFile extends DriveFileChoice {
+  size: number;
+  takenAt: string;
+}
+
+export interface DriveBackupList {
+  drives: { drive: string; fileSystem: "vfat" | "exfat" | "ntfs" | "other"; readable: boolean }[];
+  /** Newest first. */
+  files: DriveBackupFile[];
+}
+
 export interface RecoveryRestoreCredentials {
   recoveryOperation: {
     binding: {
@@ -337,10 +354,22 @@ async function apiError(res: Response): Promise<ApiError> {
   };
 }
 
-async function upload(fetchImpl: typeof fetch, url: string, init: RequestInit): Promise<Response> {
+/** The box copies or reads the drive file while the request stays open, so a dropped connection
+ * is answered as its own code. Each other field is a string or an object, as the box's drive
+ * parser takes them. */
+async function upload(
+  fetchImpl: typeof fetch,
+  url: string,
+  body: { file: DriveFileChoice } & Record<string, unknown>,
+): Promise<Response> {
   let response: Response;
   try {
-    response = await fetchImpl(url, init);
+    response = await fetchImpl(url, {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
   } catch {
     throw { code: "restore.upload_interrupted" } satisfies ApiError;
   }
@@ -507,23 +536,20 @@ export class SetupApi {
     return this.#request("/api/node/handover/emergency/followed", "POST", { signIn });
   }
 
+  listEmergencyDrives(signIn: HandoverSignIn | undefined): Promise<DriveBackupList> {
+    return this.#request("/api/node/handover/emergency/drives", "POST", { signIn });
+  }
+
   async selectEmergencyBackup(
-    artifact: File,
+    file: DriveFileChoice,
     signIn: HandoverSignIn | undefined,
     masterKey?: string,
   ): Promise<void> {
-    const body = new FormData();
-    body.append(
-      "request",
-      JSON.stringify({ signIn, ...(masterKey === undefined ? {} : { masterKey }) }),
+    const response = await upload(
+      this.#fetchImpl,
+      this.#baseUrl + "/api/node/handover/emergency/backup",
+      { signIn, ...(masterKey === undefined ? {} : { masterKey }), file },
     );
-    body.append("artifact", artifact);
-    const fetchImpl = this.#fetchImpl;
-    const response = await fetchImpl(this.#baseUrl + "/api/node/handover/emergency/backup", {
-      method: "POST",
-      credentials: "include",
-      body,
-    });
     if (!response.ok) throw await apiError(response);
   }
 
@@ -682,27 +708,25 @@ export class SetupApi {
 
   /** `oldBoxGone` answers `restore.stream_source_live`/`restore.stream_source_unchecked`. */
   async restore(
-    artifact: Blob,
+    file: DriveFileChoice,
     masterKey: string,
     environment: "production" | "preproduction",
     oldBoxGone: boolean,
     recovery: RecoveryRestoreCredentials,
   ): Promise<RestoreOutcome> {
-    const form = new FormData();
-    form.set("artifact", artifact, "backup.waitron");
-    form.set("masterKey", masterKey);
-    form.set("environment", environment);
-    form.set("oldBoxGone", oldBoxGone ? "1" : "0");
-    form.set("recoveryOperation", JSON.stringify(recovery.recoveryOperation));
-    // The box takes the master key as the authorisation too when no separate one is sent.
-    if (recovery.nodeRecoverySecret !== masterKey)
-      form.set("nodeRecoverySecret", recovery.nodeRecoverySecret);
-    if (recovery.recoveryContext !== undefined)
-      form.set("recoveryContext", JSON.stringify(recovery.recoveryContext));
     const res = await upload(this.#fetchImpl, this.#baseUrl + "/setup-api/restore", {
-      method: "POST",
-      credentials: "include",
-      body: form,
+      file,
+      masterKey,
+      environment,
+      oldBoxGone: oldBoxGone ? "1" : "0",
+      recoveryOperation: recovery.recoveryOperation,
+      // The box takes the master key as the authorisation too when no separate one is sent.
+      ...(recovery.nodeRecoverySecret === masterKey
+        ? {}
+        : { nodeRecoverySecret: recovery.nodeRecoverySecret }),
+      ...(recovery.recoveryContext === undefined
+        ? {}
+        : { recoveryContext: recovery.recoveryContext }),
     });
     if (!res.ok) throw await apiError(res);
     return JSON.parse(await res.text()) as RestoreOutcome;
@@ -735,22 +759,19 @@ export class SetupApi {
   }
 
   /** Checks the backup once on the box, so the clock requests that follow carry only its id. */
+  listRestoreDrives(): Promise<DriveBackupList> {
+    return this.#request("/setup-api/recovery/drives", "POST", {});
+  }
+
   async stageRecovery(
-    artifact: Blob,
+    file: DriveFileChoice,
     masterKey: string,
     environment: "production" | "preproduction",
     eventId: string,
   ): Promise<{ stagedId: string }> {
-    const form = new FormData();
-    form.set(
-      "request",
-      JSON.stringify({ eventId, source: { kind: "archive", masterKey, environment } }),
-    );
-    form.set("artifact", artifact);
     const response = await upload(this.#fetchImpl, this.#baseUrl + "/setup-api/recovery/stage", {
-      method: "POST",
-      credentials: "include",
-      body: form,
+      file,
+      request: { eventId, source: { kind: "archive", masterKey, environment } },
     });
     if (!response.ok) throw await apiError(response);
     return (await response.json()) as { stagedId: string };
@@ -765,20 +786,14 @@ export class SetupApi {
   }
 
   async previewRestore(
-    artifact: Blob,
+    file: DriveFileChoice,
     masterKey: string,
     environment: "production" | "preproduction",
   ): Promise<RecoveryBackupPreview> {
-    const fetchImpl = this.#fetchImpl;
-    const response = await upload(fetchImpl, this.#baseUrl + "/setup-api/restore/preview", {
-      method: "POST",
-      credentials: "include",
-      headers: {
-        "content-type": "application/octet-stream",
-        "x-waitron-master-key": masterKey,
-        "x-waitron-restore-environment": environment,
-      },
-      body: artifact,
+    const response = await upload(this.#fetchImpl, this.#baseUrl + "/setup-api/restore/preview", {
+      file,
+      masterKey,
+      environment,
     });
     if (!response.ok) throw await apiError(response);
     return (await response.json()) as RecoveryBackupPreview;

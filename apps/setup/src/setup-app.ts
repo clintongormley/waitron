@@ -60,6 +60,7 @@ import type {
   ProvisionBody,
   SetupApi,
   CloudRecoveryView,
+  DriveFileChoice,
 } from "./api/client.js";
 import { PREVIEW_NULLABLE_VENUE_FIELDS, type VenueNameState } from "./api/client.js";
 import { setupCloudAddressProvider } from "./api/cloud-address-provider.js";
@@ -2398,7 +2399,7 @@ export class SetupApp extends LitElement {
     }
     try {
       await this.api.restore(
-        request.artifact,
+        request.artifact as unknown as DriveFileChoice,
         request.masterKey,
         request.environment,
         request.oldBoxGone,

@@ -41,6 +41,7 @@ import {
   type EmergencyHandoverPreview,
   type EmergencyHandoverDeclaration,
   type FollowedCopyTake,
+  type DriveFileChoice,
 } from "../api/client.js";
 import { passwordVisibility, currentLocale, format, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -1293,7 +1294,7 @@ export class SetupHandoverScreen extends LitElement {
       await this.#step(
         (signIn) =>
           this.api.selectEmergencyBackup(
-            backup,
+            backup as unknown as DriveFileChoice,
             signIn,
             this.backupKeyName === undefined ? undefined : this.masterKey,
           ),

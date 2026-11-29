@@ -10,6 +10,7 @@ import {
   type RecoveryBucket,
   type RecoveryBackupPreview,
   type RecoveryRestoreCredentials,
+  type DriveFileChoice,
 } from "../api/client.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { SetupRecoveryAllocation } from "./recovery-allocation.js";
@@ -180,7 +181,12 @@ export class SetupRecoveryCopy extends LitElement {
         eventId,
         api: this.api,
         id: this.api
-          .stageRecovery(this.artifact!, this.masterKey, this.environment, eventId)
+          .stageRecovery(
+            this.artifact as unknown as DriveFileChoice,
+            this.masterKey,
+            this.environment,
+            eventId,
+          )
           .then(({ stagedId }) => stagedId),
       };
       staged.id.catch(() => {
@@ -341,7 +347,11 @@ export class SetupRecoveryCopy extends LitElement {
           ? await api.previewBucketRestore({ bucket, masterKey, environment }, oldBoxGone)
           : cloudPointId !== undefined
             ? await api.previewCloudRestore(cloudPointId)
-            : await api.previewRestore(artifact!, masterKey, environment);
+            : await api.previewRestore(
+                artifact as unknown as DriveFileChoice,
+                masterKey,
+                environment,
+              );
       if (current() && preview.fiscalSelection !== undefined && !preview.nodeRecoveryKeyName) {
         this.error = "noMasterKey";
         this.#notifyRefusal();
