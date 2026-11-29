@@ -1489,10 +1489,60 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
           { invoiceType, invoiceNumber: "R/1" },
         );
         const title = button(el, "original-delivery")?.querySelector("strong")?.textContent?.trim();
-        expect(title).toBe(delivered ? "Full invoice not delivered" : undefined);
+        expect(title).toBe(delivered ? "Corrective invoice not delivered" : undefined);
         if (delivered) expect(label(el, "email-invoice")).toBe("Send by email");
         await userEvent.click(button(el, "document-print-toggle")!);
         expect(button(el, "document-invoice") !== null).toBe(delivered);
+      },
+    );
+
+    it.each([
+      [
+        "F1",
+        "en-GB",
+        "Full invoice not delivered",
+        "Full invoice may not have been delivered",
+        "Full invoice delivered",
+      ],
+      [
+        "F1",
+        "es-ES",
+        "Factura completa no entregada",
+        "Puede que la factura completa no se haya entregado",
+        "Factura completa entregada",
+      ],
+      [
+        "R1",
+        "en-GB",
+        "Corrective invoice not delivered",
+        "Corrective invoice may not have been delivered",
+        "Corrective invoice delivered",
+      ],
+      [
+        "R1",
+        "es-ES",
+        "Factura rectificativa no entregada",
+        "Puede que la factura rectificativa no se haya entregado",
+        "Factura rectificativa entregada",
+      ],
+    ] as const)(
+      "a past %s's delivery title names its kind of invoice in %s",
+      async (invoiceType, locale, notDelivered, uncertain, delivered) => {
+        setLocale(locale);
+        const late = attempt({ id: "d1", medium: "a4", status: "unknown", lateSuccess: true });
+        const { el } = await mountF1(
+          { historical: true, historicalDelivery: true, deliveries: statusOf(null) },
+          { invoiceType, invoiceNumber: "R/1" },
+        );
+        const title = () =>
+          button(el, "original-delivery")?.querySelector("strong")?.textContent?.trim();
+        expect(title()).toBe(notDelivered);
+        el.deliveries = { ...statusOf(late), history: [late] };
+        await el.updateComplete;
+        expect(title()).toBe(uncertain);
+        el.deliveries = statusOf(attempt({ status: "sent" }));
+        await el.updateComplete;
+        expect(title()).toBe(delivered);
       },
     );
 
