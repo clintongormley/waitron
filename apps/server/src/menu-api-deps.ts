@@ -8,7 +8,8 @@ import type { TradingContext } from "./trading-context.js";
 export interface MenuApiDeps {
   /** The clock issue reads, so a takeaway-rate edit is dated on the day issue rates meals by. */
   clock: TrustedClock;
-  /** True while the start waits for its time; every takeaway-rate write is refused meanwhile. */
+  /** The start clock gate the till routes read (`startClockGateHolds`); `takeawayVatDay` refuses
+   * `clock.unconfirmed` while it holds. */
   clockUnconfirmed: () => boolean;
   managementOrigin?: string;
   /** The content languages the venue must keep; none when absent. */

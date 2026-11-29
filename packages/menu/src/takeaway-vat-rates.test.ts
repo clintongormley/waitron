@@ -17,7 +17,7 @@ import {
 } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
-  dineInVatRateToday,
+  dineInVatRateAt,
   followParentTakeawayVatRate,
   readTakeawayVatSchedules,
   readVenueVatRates,
@@ -72,11 +72,11 @@ describe("readVenueVatRates", () => {
   });
 });
 
-describe("dineInVatRateToday", () => {
+describe("dineInVatRateAt", () => {
   it("gives the dine-in rate in force on the venue's date, at two places", async () => {
     await seedVenue(suite.db);
     const area = vatRatesFor("ES", "ES-common")!;
-    expect(await app((tx) => dineInVatRateToday(tx, area))).toBe("10.00");
+    expect(await app((tx) => dineInVatRateAt(tx, area, new Date()))).toBe("10.00");
     const dated = {
       ...area,
       dineIn: [
@@ -85,7 +85,22 @@ describe("dineInVatRateToday", () => {
         { from: "9999-01-01", rate: "21.00" },
       ],
     };
-    expect(await app((tx) => dineInVatRateToday(tx, dated))).toBe("7.50");
+    expect(await app((tx) => dineInVatRateAt(tx, dated, new Date()))).toBe("7.50");
+  });
+
+  it("reads the venue's date at the instant given, in the venue's zone, not at the process's Date", async () => {
+    await seedVenue(suite.db, { timeZone: "Europe/Madrid" });
+    const dated = {
+      ...vatRatesFor("ES", "ES-common")!,
+      dineIn: [
+        { from: null, rate: "10.00" },
+        { from: "2031-01-01", rate: "4.00" },
+        { from: "2032-01-01", rate: "21.00" },
+      ],
+    };
+    // Still 2030 in UTC, already 2031 in Madrid.
+    const at = new Date("2030-12-31T23:30:00.000Z");
+    expect(await app((tx) => dineInVatRateAt(tx, dated, at))).toBe("4.00");
   });
 
   it("reads the venue's date only for a dated list, so a broken saved zone refuses only that", async () => {
@@ -94,7 +109,7 @@ describe("dineInVatRateToday", () => {
       sql`update settings set doc = json_set(doc, '$.timeZone', ${"Invalid/Zone"}) where module = 'business_day'`,
     );
     const area = vatRatesFor("ES", "ES-common")!;
-    expect(await app((tx) => dineInVatRateToday(tx, area))).toBe("10.00");
+    expect(await app((tx) => dineInVatRateAt(tx, area, new Date()))).toBe("10.00");
     const dated = {
       ...area,
       dineIn: [
@@ -102,7 +117,7 @@ describe("dineInVatRateToday", () => {
         { from: "2000-01-01", rate: "7.5" },
       ],
     };
-    await expect(app((tx) => dineInVatRateToday(tx, dated))).rejects.toMatchObject({
+    await expect(app((tx) => dineInVatRateAt(tx, dated, new Date()))).rejects.toMatchObject({
       code: "venue.time_zone_invalid",
     });
   });

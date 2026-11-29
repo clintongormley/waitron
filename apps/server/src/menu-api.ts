@@ -8,7 +8,7 @@ import {
   menusHolding,
   readMenuSettings,
   readVenueVatRates,
-  dineInVatRateToday,
+  dineInVatRateAt,
   saveMenuDefaultColor,
   type MenuDefaults,
   readMenuHome,
@@ -82,7 +82,7 @@ async function readMenuSettingsAnswer(
     ...(await readMenuSettings(tx, rates)),
     takeawayVat: await VENUE_SERVICE.venueChargesTakeawayVat(tx),
     vatRates: [...rates.pickable],
-    dineInVatRate: await dineInVatRateToday(tx, rates),
+    dineInVatRate: await dineInVatRateAt(tx, rates, clock.now().instant),
     takeawayVatToday: await takeawayVatToday(tx, clock),
   };
 }

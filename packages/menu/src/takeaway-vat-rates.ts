@@ -293,7 +293,7 @@ export async function readOwnTakeawayVatSchedules(
 
 /**
  * The rate each schedule holds on the venue's local date today, from its saved time zone
- * (`venueToday`), keyed as given. The venue's date is read only when some schedule has a dated row:
+ * (`venueDateAt`), keyed as given. The venue's date is read only when some schedule has a dated row:
  * without one, each schedule is its one row from the beginning of time.
  */
 export async function takeawayVatRatesToday(
@@ -303,7 +303,7 @@ export async function takeawayVatRatesToday(
   const dated = [...schedules.values()].some((schedule) =>
     schedule.some((entry) => entry.from !== null),
   );
-  const today = dated ? await venueToday(tx) : null;
+  const today = dated ? await venueDateAt(tx, new Date()) : null;
   const rates = new Map<string, string>();
   for (const [productId, schedule] of schedules) {
     // A product with no rows at all is refused as `rateOn` refuses an empty list.
@@ -318,18 +318,21 @@ export async function takeawayVatRatesToday(
 }
 
 /**
- * The area's dine-in rate in force on the venue's local date today, read as the takeaway rate's
- * date is. The venue's date is read only when the list has a dated entry: without one, every date
- * gives the list's one rate, so a broken saved time zone does not refuse it.
+ * The area's dine-in rate in force on the venue's local date at `at`. The venue's date is read only
+ * when the list has a dated entry: without one, every date gives the list's one rate, so a broken
+ * saved time zone does not refuse it.
  */
-export async function dineInVatRateToday(tx: Transaction, rates: AreaVatRates): Promise<string> {
+export async function dineInVatRateAt(
+  tx: Transaction,
+  rates: AreaVatRates,
+  at: Date,
+): Promise<string> {
   const dated = rates.dineIn.some((entry) => entry.from !== null);
-  return rateOn(rates.dineIn, dated ? await venueToday(tx) : "1970-01-01");
+  return rateOn(rates.dineIn, dated ? await venueDateAt(tx, at) : "1970-01-01");
 }
 
-async function venueToday(tx: Transaction): Promise<string> {
+async function venueDateAt(tx: Transaction, instant: Date): Promise<string> {
   const zone = classifySavedTimeZone((await readVenue(tx)).timeZone);
   if (zone.kind !== "valid") throw new AppError("venue.time_zone_invalid", { reason: zone.kind });
-  const instant = new Date();
   return localCalendarDate(instant, timeZoneOffsetMinutes(zone.timeZone, instant));
 }

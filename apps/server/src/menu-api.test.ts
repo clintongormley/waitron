@@ -6988,12 +6988,23 @@ describe("menu settings routes", () => {
   });
 
   it("answers the undated dine-in rate while the saved time zone is broken", async () => {
-    await suite.db.execute(
-      sql`update settings set doc = json_set(doc, '$.timeZone', ${"Invalid/Zone"}) where module = 'business_day'`,
-    );
-    const loaded = await send(mountApp(), "GET", "/management-api/menu-settings");
-    expect(loaded.status).toBe(200);
-    expect(await loaded.json()).toMatchObject({ dineInVatRate: "10.00" });
+    const setZone = (zone: string) =>
+      suite.db.execute(
+        sql`update settings set doc = json_set(doc, '$.timeZone', ${zone}) where module = 'business_day'`,
+      );
+    const [saved] = (
+      await suite.db.execute(
+        sql`select json_extract(doc, '$.timeZone') as zone from settings where module = 'business_day'`,
+      )
+    ).rows as { zone: string }[];
+    await setZone("Invalid/Zone");
+    try {
+      const loaded = await send(mountApp(), "GET", "/management-api/menu-settings");
+      expect(loaded.status).toBe(200);
+      expect(await loaded.json()).toMatchObject({ dineInVatRate: "10.00", takeawayVatToday: null });
+    } finally {
+      await setZone(saved!.zone);
+    }
   });
 
   it("refuses the retired new-product VAT class on the venue defaults and saves nothing", async () => {
@@ -7125,8 +7136,7 @@ describe("menu settings routes", () => {
       takeawayVat: true,
       vatRates: SPAIN_PICKABLE,
       dineInVatRate: "10.00",
-      // The broken-zone case above leaves the saved zone unreadable.
-      takeawayVatToday: null,
+      takeawayVatToday: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
 
     expect(
@@ -7152,7 +7162,7 @@ describe("menu settings routes", () => {
       takeawayVat: true,
       vatRates: SPAIN_PICKABLE,
       dineInVatRate: "10.00",
-      takeawayVatToday: null,
+      takeawayVatToday: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
   });
 
