@@ -1,7 +1,7 @@
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { bookings } from "@waitron/bookings";
@@ -14,6 +14,7 @@ import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/te
 import { planVenue } from "@waitron/provisioning";
 import { nodeId } from "@waitron/shared";
 import { createDepartment, createServiceZone, addFloorPlanSet } from "@waitron/venue-service";
+import type { SavedLayout, ZonePlanSave } from "./floor-plan.js";
 import type { Logger } from "./logger.js";
 import { mountManagementApi } from "./management-api.js";
 import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
@@ -175,82 +176,101 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
     });
   });
 
-  it("names the separately booked tables when joining them and leaves the booking rows alone", async () => {
+  it("warns for the services changed by a save and keeps every booking assignment", async () => {
     vi.setSystemTime(new Date("2026-08-21T11:00:00Z"));
     onTestFinished(() => {
       vi.useRealTimers();
     });
     const cookie = await login(MANAGER_EMAIL);
-    const at = await setAndZone();
-    const suffix = "a12345";
-    const tables = [
-      ["four", "F4"],
-      ["six", "S6"],
-      ["eight", "E8"],
-      ["group", "J46"],
-    ].map(([key, shortName], i) => ({
-      key: key!,
-      shortName,
-      label: `${key}-${suffix}`,
+    const { standard, dinner, zoneId } = await setsDepartment(
+      { db: suite.db },
+      new Date("2026-08-20T10:00:00Z"),
+    );
+    const save = async (setId: string, tables: ZonePlanSave["tables"]) => {
+      const at = { setId, zoneId };
+      const { revision } = (await (await layout(at, { method: "GET" }, cookie)).json()) as {
+        revision: number;
+      };
+      const request = { method: "PUT", body: JSON.stringify({ revision, tables }) };
+      const response = await layout(at, request, cookie);
+      const result = (await response.json()) as SavedLayout;
+      expect(response.status, JSON.stringify(result)).toBe(200);
+      return result;
+    };
+    const tables = ["4", "6", "8", "Group"].map((key, index) => ({
+      key,
+      label: key,
+      shortName: key,
       seats: 4,
       fixed: false,
-      placement: { ...PLACE, x: i * 12 },
       partKeys: [],
+      placement: { ...PLACE, x: index * 12 },
     }));
-    const put = (body: object) => layout(at, { method: "PUT", body: JSON.stringify(body) }, cookie);
-    const first = await put({ revision: 0, tables });
-    expect(first.status).toBe(200);
-    const { ids } = (await first.json()) as { ids: Record<string, string> };
+    const { ids } = await save(standard, tables);
+    const saved = tables.map((table) => ({ ...table, id: ids[table.key] }));
+    const evening = saved.map((table) =>
+      table.key === "Group" ? { ...table, placement: null } : table,
+    );
+    await save(dinner, evening);
+
     const before = await withTransaction(suite.db, async (tx) => {
       const live = await tx
-        .select({ id: diningTables.id, planTableId: diningTables.planTableId })
+        .select()
         .from(diningTables)
         .where(inArray(diningTables.planTableId, Object.values(ids)));
       const createdBy = await seedPerson(tx, { displayName: "Booking clerk" });
       return tx
         .insert(bookings)
         .values(
-          [
-            {
-              key: "four",
-              contactName: "Already seated",
-              bookingTime: "12:50:00",
-              status: "seated" as const,
-            },
-            {
-              key: "six",
-              contactName: "Cancelled",
-              bookingTime: "14:15:00",
-              status: "cancelled" as const,
-            },
-            { key: "eight", contactName: "Unaffected table", bookingTime: "14:30:00" },
-            { key: "four", contactName: "Garcia", bookingTime: "15:30:00" },
-            { key: "six", contactName: "Lee", bookingTime: "15:45:00" },
-            { key: "group", contactName: "Sanchez", bookingTime: "16:00:00" },
-            { key: "four", contactName: "Later service", bookingTime: "17:30:00" },
-          ].map(({ key, ...slot }) => ({
-            ...slot,
-            bookingDate: "2026-08-21",
-            partySize: 4,
-            tableId: live.find(({ planTableId }) => planTableId === ids[key])!.id,
+          (
+            [
+              ["4", "Already seated", "12:50", "seated"],
+              ["4", "Garcia", "13:30", "booked"],
+              ["6", "Lee", "13:45", "booked"],
+              ["Group", "Sanchez", "14:00", "booked"],
+              ["6", "Cancelled", "14:15", "cancelled"],
+              ["8", "Unaffected table", "14:30", "booked"],
+              ["4", "Between services", "17:30", "booked"],
+              ["4", "Dinner guest", "21:30", "booked"],
+            ] as const
+          ).map(([key, contactName, time, status]) => ({
             createdBy,
+            contactName,
+            status,
+            partySize: 4,
+            bookingDate: "2026-08-21",
+            bookingTime: `${time}:00`,
+            tableId: live.find((table) => table.planTableId === ids[key])!.id,
           })),
         )
         .returning();
     });
-    const joined = tables.map((table) => ({
+
+    const moved = evening.map((table) =>
+      table.key === "4" ? { ...table, placement: { ...PLACE, y: 12 } } : table,
+    );
+    expect((await save(dinner, moved)).bookingWarnings).toEqual([
+      { guestName: "Dinner guest", tableLabel: "4", time: "21:30", joined: false },
+    ]);
+
+    const joined = saved.map((table) => ({
       ...table,
-      id: ids[table.key],
-      ...(table.key === "group"
-        ? { label: `4+6-${suffix}`, seats: 8, placement: PLACE, partKeys: ["four", "six"] }
-        : { placement: table.key === "eight" ? table.placement : null }),
+      ...(table.key === "Group"
+        ? { label: "4+6", seats: 8, placement: PLACE, partKeys: ["4", "6"] }
+        : { placement: table.key === "8" ? table.placement : null }),
     }));
-    const response = await put({ revision: 1, tables: joined });
-    expect(response.status).toBe(200);
-    expect((await response.json()).bookingWarnings).toEqual([
-      { guestName: "Garcia", tableLabel: `four-${suffix}`, time: "15:30", joined: false },
-      { guestName: "Lee", tableLabel: `six-${suffix}`, time: "15:45", joined: false },
-      { guestName: "Sanchez", tableLabel: `4+6-${suffix}`, time: "16:00", joined: true },
+    expect((await save(standard, joined)).bookingWarnings).toEqual([
+      { guestName: "Garcia", tableLabel: "4", time: "13:30", joined: false },
+      { guestName: "Lee", tableLabel: "6", time: "13:45", joined: false },
+      { guestName: "Sanchez", tableLabel: "4+6", time: "14:00", joined: true },
+    ]);
+
+    const renamed = joined.map((table) =>
+      table.key === "4" ? { ...table, label: "Window table" } : table,
+    );
+    expect((await save(standard, renamed)).bookingWarnings).toEqual([
+      { guestName: "Garcia", tableLabel: "Window table", time: "13:30", joined: false },
+      { guestName: "Dinner guest", tableLabel: "Window table", time: "21:30", joined: false },
     ]);
     const after = await suite.db
       .select()
@@ -263,97 +283,6 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
       )
       .orderBy(asc(bookings.bookingTime));
     expect(after).toEqual(before);
-
-    const renamed = await put({
-      revision: 2,
-      tables: joined.map((table) =>
-        table.key === "four" ? { ...table, label: "Window table" } : table,
-      ),
-    });
-    expect(renamed.status).toBe(200);
-    expect((await renamed.json()).bookingWarnings).toEqual([
-      { guestName: "Garcia", tableLabel: "Window table", time: "15:30", joined: false },
-    ]);
-  });
-
-  it("warns about Dinner when its layout changes during Lunch", async () => {
-    const now = new Date("2026-08-21T11:00:00Z");
-    vi.setSystemTime(now);
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
-    const cookie = await login(MANAGER_EMAIL);
-    const {
-      standard,
-      dinner: dinnerId,
-      zoneId,
-    } = await setsDepartment({ db: suite.db }, new Date("2026-08-20T10:00:00Z"));
-    const lunch = { zoneId, setId: standard };
-    const dinner = { zoneId, setId: dinnerId };
-    const table = {
-      key: "a",
-      label: "Late seating",
-      shortName: "LS",
-      seats: 4,
-      fixed: false,
-      placement: PLACE,
-      partKeys: [],
-    };
-    const put = (at: typeof dinner, body: object) =>
-      layout(at, { method: "PUT", body: JSON.stringify(body) }, cookie);
-    const saved = await put(lunch, { revision: 0, tables: [table] });
-    expect(saved.status).toBe(200);
-    const { ids } = (await saved.json()) as { ids: { a: string } };
-    const dinnerSaved = await put(dinner, { revision: 1, tables: [{ ...table, id: ids.a }] });
-    expect(dinnerSaved.status).toBe(200);
-
-    await withTransaction(suite.db, async (tx) => {
-      const [live] = await tx
-        .select()
-        .from(diningTables)
-        .where(eq(diningTables.planTableId, ids.a));
-      const createdBy = await seedPerson(tx, { displayName: "Evening booking clerk" });
-      await tx.insert(bookings).values([
-        {
-          bookingDate: "2026-08-21",
-          bookingTime: "13:30:00",
-          contactName: "Lunch guest",
-          partySize: 2,
-          tableId: live!.id,
-          createdBy,
-        },
-        {
-          bookingDate: "2026-08-21",
-          bookingTime: "21:30:00",
-          contactName: "Dinner guest",
-          partySize: 2,
-          tableId: live!.id,
-          createdBy,
-        },
-      ]);
-    });
-
-    const answer = await put(dinner, {
-      revision: 2,
-      tables: [{ ...table, id: ids.a, placement: { ...PLACE, x: 12 } }],
-    });
-    expect(answer.status).toBe(200);
-    expect((await answer.json()).bookingWarnings).toEqual([
-      { guestName: "Dinner guest", tableLabel: "Late seating", time: "21:30", joined: false },
-    ]);
-
-    const lunchLayout = await layout(lunch, { method: "GET" }, cookie);
-    expect(lunchLayout.status).toBe(200);
-    const { revision } = (await lunchLayout.json()) as { revision: number };
-    const renamed = await put(lunch, {
-      revision,
-      tables: [{ ...table, id: ids.a, label: "Window seat" }],
-    });
-    expect(renamed.status).toBe(200);
-    expect((await renamed.json()).bookingWarnings).toEqual([
-      { guestName: "Lunch guest", tableLabel: "Window seat", time: "13:30", joined: false },
-      { guestName: "Dinner guest", tableLabel: "Window seat", time: "21:30", joined: false },
-    ]);
   });
 
   it("refuses to read or save a counter zone's layout", async () => {
