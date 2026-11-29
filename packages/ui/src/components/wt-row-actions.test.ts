@@ -1396,6 +1396,136 @@ describe("opens-below", () => {
   });
 });
 
+describe("fit-trigger and --wt-row-actions-offset", () => {
+  async function sizedTrigger(width: number, action: string, attributes = "fit-trigger") {
+    const el = (await mount(`<wt-row-actions label="Menu" ${attributes}>
+        <span slot="trigger" style="display: inline-block; width: ${width}px">Bar menu</span>
+        <button>${action}</button>
+      </wt-row-actions>`)) as WtRowActions;
+    const trigger = el.shadowRoot!.querySelector("button")!;
+    const popup = el.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+    const span = el.querySelector<HTMLElement>("[slot=trigger]")!;
+    return { el, trigger, popup, span };
+  }
+
+  it.each([
+    { case: "content narrower than a wide trigger", width: 400, action: "Bar" },
+    {
+      case: "content wider than the trigger",
+      width: 220,
+      action: "A very long menu name that runs well past the box it opens from",
+    },
+    { case: "a trigger narrower than the usual minimum", width: 60, action: "Bar", set: true },
+  ])("is exactly its trigger's width for $case", async ({ width, action, set }) => {
+    await page.viewport(900, 800);
+    try {
+      const { el, trigger, popup } = await sizedTrigger(width, action, set ? "" : "fit-trigger");
+      if (set) {
+        // Set as a property, so only the reflected attribute can lift the usual minimum width.
+        el.fitTrigger = true;
+        await el.updateComplete;
+      }
+      el.show();
+      expect(popup.getBoundingClientRect().width).toBeCloseTo(
+        trigger.getBoundingClientRect().width,
+        1,
+      );
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it("keeps its trigger's width after the window resizes and the trigger narrows", async () => {
+    await page.viewport(900, 800);
+    try {
+      const { el, trigger, popup, span } = await sizedTrigger(400, "Bar");
+      el.show();
+      span.style.width = "150px";
+      await page.viewport(600, 800);
+      await vi.waitFor(() =>
+        expect(popup.getBoundingClientRect().width).toBeCloseTo(
+          trigger.getBoundingClientRect().width,
+          1,
+        ),
+      );
+      expect(trigger.getBoundingClientRect().width).toBeLessThan(200);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it("without it, or once it is turned off, the popup keeps its own max-content width", async () => {
+    const { el, trigger, popup } = await sizedTrigger(400, "Bar");
+    el.show();
+    el.hide();
+    el.fitTrigger = false;
+    await el.updateComplete;
+    el.show();
+    expect(popup.style.width).toBe("");
+    expect(getComputedStyle(popup).width).not.toBe(`${trigger.getBoundingClientRect().width}px`);
+    expect(popup.getBoundingClientRect().width).toBeLessThan(trigger.getBoundingClientRect().width);
+  });
+
+  it.each([false, true])(
+    "an offset of 8 puts the top 8 under the trigger's bottom (opens-below=%s)",
+    async (opensBelow) => {
+      const { el, trigger, popup } = await sizedTrigger(200, "Bar", "");
+      el.opensBelow = opensBelow;
+      el.style.setProperty("--wt-row-actions-offset", "8px");
+      await el.updateComplete;
+      el.show();
+      expect(popup.getBoundingClientRect().top).toBeCloseTo(
+        trigger.getBoundingClientRect().bottom + 8,
+        1,
+      );
+    },
+  );
+
+  it("an offset of 8 puts a popup that opens above 8 over the trigger's top", async () => {
+    await page.viewport(600, 400);
+    try {
+      const { el, trigger, popup } = await sizedTrigger(200, "Bar", "");
+      el.style.setProperty("position", "fixed");
+      el.style.setProperty("inset-block-end", "8px");
+      el.style.setProperty("--wt-row-actions-offset", "8px");
+      el.show();
+      expect(popup.getBoundingClientRect().bottom).toBeCloseTo(
+        trigger.getBoundingClientRect().top - 8,
+        1,
+      );
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it("a list that fits exactly without the offset scrolls with it", async () => {
+    await page.viewport(600, 400);
+    try {
+      const el = (await mount(`<wt-row-actions label="Menu" opens-below>
+          ${Array.from({ length: 5 }, (_, index) => `<button>Action ${index + 1}</button>`).join("")}
+        </wt-row-actions>`)) as WtRowActions;
+      const trigger = el.shadowRoot!.querySelector("button")!;
+      const popup = el.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+      el.style.setProperty("position", "fixed");
+      el.style.setProperty("inset-block-start", "8px");
+      el.show();
+      const natural = popup.getBoundingClientRect().height;
+      el.hide();
+      const height = trigger.getBoundingClientRect().height;
+      el.style.setProperty("inset-block-start", `${innerHeight - 8 - natural - height}px`);
+      el.show();
+      expect(popup.scrollHeight).toBeLessThanOrEqual(popup.clientHeight);
+      el.hide();
+      el.style.setProperty("--wt-row-actions-offset", "8px");
+      el.show();
+      expect(popup.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight - 8 + 0.5);
+      expect(popup.scrollHeight).toBeGreaterThan(popup.clientHeight);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+});
+
 test("Escape that closes the menu goes no further, so a dialog around it stays open", async () => {
   const { el, host, popup } = await mountActions();
   el.show();
