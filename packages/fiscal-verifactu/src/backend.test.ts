@@ -1325,7 +1325,7 @@ describe("recordSale — invoice type selection", () => {
   /**
    * Pins a DECISION: a foreign recipient that names no identifier type is refused rather than
    * guessed at, because a guessed AEAT identifier type would be filed into an append-only table and
-   * could never be unfiled. The F3 canje path gets the SAME refusal.
+   * could never be unfiled.
    */
   it("refuses a non-Spanish recipient rather than guessing an identifier type", async () => {
     await expect(
