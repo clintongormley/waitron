@@ -284,13 +284,13 @@ export class ExtraListForm extends LitElement {
           inline-size: var(--price-width);
         }
         wt-price-input::part(amount) {
-          width: calc(var(--wt-space-6) * 3);
+          width: calc(var(--wt-space-6) * 3 + var(--wt-space-4));
           min-width: 0;
         }
         wt-price-input::part(unit) {
           flex: 1 1 0;
           min-width: 0;
-          padding-inline: var(--wt-space-1);
+          padding-inline: 0;
           overflow-wrap: anywhere;
         }
       }

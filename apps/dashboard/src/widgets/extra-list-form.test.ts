@@ -1608,10 +1608,12 @@ it.each([
     wrap.scrollLeft = wrap.scrollWidth;
     const bounds = wrap.getBoundingClientRect();
     for (const row of wrap.querySelectorAll("tbody tr")) {
-      const price = row
-        .querySelector<HTMLElementTagNameMap["wt-price-input"]>("wt-price-input")!
-        .shadowRoot!.querySelector("input")!;
+      const priceField = row.querySelector("wt-price-input")!.shadowRoot!;
+      const price = priceField.querySelector("input")!;
       const bin = row.querySelector("wt-button")!;
+      const unit = document.createRange();
+      unit.selectNodeContents(priceField.querySelector('[part="unit"]')!);
+      expect(unit.getClientRects(), "the unit abbreviation fits on one line").toHaveLength(1);
       expect(price.scrollWidth, "all price digits fit").toBeLessThanOrEqual(price.clientWidth);
       expect(price.getBoundingClientRect().left).toBeGreaterThanOrEqual(bounds.left);
       expect(bin.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right + 0.5);
@@ -2068,6 +2070,7 @@ async function phoneOverflow(unit: Product["unit"]) {
     },
     products: products.map((each) => ({ ...each, unitId: unit!.id, unit })),
   });
+  el.style.setProperty("--wt-text-control-font-size", "18px");
   const wrap = el.shadowRoot!.querySelector<HTMLElement>(".table-wrap")!;
   const clipped = ["item-0-price", "item-1-price"].some((name) => {
     const input = field(el, name).shadowRoot!.querySelector("input")!;
