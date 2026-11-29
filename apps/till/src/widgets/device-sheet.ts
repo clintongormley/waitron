@@ -100,6 +100,13 @@ export class TillDeviceSheet extends LitElement {
         gap: 0;
         background: var(--wt-color-surface);
       }
+      @media (min-width: 800px) {
+        wt-row-actions::part(sheet) {
+          inline-size: 100%;
+          max-inline-size: var(--wt-dialog-max-width);
+          justify-self: center;
+        }
+      }
       wt-row-actions::part(rows) {
         padding-bottom: env(safe-area-inset-bottom);
       }

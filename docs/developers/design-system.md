@@ -995,6 +995,7 @@ camera on, which keeps scanning device stickers, and one boxed dropdown per devi
 the card reader only with `integrated-card-payment`, the drawer only with `open-cash-drawer`, the
 receipt and slip printers only with `print-receipt`. A row with nothing listed still shows while it
 holds a refusal, and the card reader's while a practice payment fixes it.
+From 800 px wide the sheet keeps a dialog's width (`--wt-dialog-max-width`), centred.
 It only shows and asks; the app sends every pick. Set `disabled` while money is moving, which also
 closes an open sheet, and `badge` when the receipt cannot print now. Other screens that choose a
 device still use the folded row, `till-pay-equipment`.
