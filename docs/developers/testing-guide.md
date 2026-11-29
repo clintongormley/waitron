@@ -1870,7 +1870,10 @@ payment slip 8 MiB. A card payment the payment check settles, and one charged wh
 waits, are recorded `received` with no slip queued; with the second attempt without the slip
 removed from `withSettledSlip` (`apps/server/src/payment-slip-print.ts`), the payment check's case
 stayed unrecorded with `storage.disk_full` and the till's answered `507
-sale.charged_not_recorded` with reason `disk_full` (2026-11-20, macOS HFS+ image). It calls `openSmallDisk("payment-slip",
+sale.charged_not_recorded` with reason `disk_full` (2026-11-20, macOS HFS+ image). Its two Pay for items cases fill the disk to 0 bytes after emptying the change log: a large
+bill's preview answers its figure and notes nothing; on a printed bill of 301 lines the preview
+answers its figure or `storage.disk_full` and notes nothing, and the payment is refused
+`storage.disk_full` and noted. It calls `openSmallDisk("payment-slip",
 32)`, and CI mounts an eighth 32 MiB tmpfs at `$RUNNER_TEMP/full-disk/payment-slip` in the same
 step.
 

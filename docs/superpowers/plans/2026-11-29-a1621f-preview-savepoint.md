@@ -5,6 +5,10 @@ Status: cleared by the watcher, 2026-11-29 12:41 (lane B questions.md, "A1621-F 
 in a change that is always undone): **the owner lands it.** One pull request,
 `feat/service-a1621f-preview-savepoint`.
 
+_2026-11-29, after review: both payment previews (Pay for items and the whole bill) also run the
+payment's issuance checks, the full-disk stop included, in the payment's order (`checkIssuable`,
+`bill-payments.ts`), so "Payment only" below no longer lists the full-disk stop._
+
 ## What staff get
 
 The figure Pay for items shows before staff take cash or charge a card is the one the payment
