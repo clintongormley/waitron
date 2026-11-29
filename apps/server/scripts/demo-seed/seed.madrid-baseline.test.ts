@@ -1021,6 +1021,8 @@ for (const locale of ["en", "es"] as const) {
         expect(expected[phase].tables[table]?.rows).toEqual({});
         delete expected[phase].tables[table];
       }
+      expect(expected[phase].tables.sale_substitutions!.rows).toEqual({});
+      delete expected[phase].tables.sale_substitutions;
       // The fixture keeps the series purpose's old stored word; it is spelled without its quotes
       // so the rename list in the pull request never rewrites it.
       const series = expected[phase].tables.invoice_series!;
@@ -1176,6 +1178,8 @@ for (const locale of ["en", "es"] as const) {
       }
       delete expected[phase].tables.cadenas;
       delete phases[phase]!.cadenas;
+      expect(phases[phase]!.sale_substitutions).toBe(0);
+      delete phases[phase]!.sale_substitutions;
       delete phases[phase]!.location_day_cutover_changes;
       phases[phase]!.day_cutover_changes = Object.keys(
         expected[phase].tables.day_cutover_changes!.rows,

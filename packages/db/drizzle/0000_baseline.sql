@@ -1481,16 +1481,6 @@ CREATE TABLE `sale_settlements` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `sale_settlements_sale_key` ON `sale_settlements` (`sale_id`);--> statement-breakpoint
-CREATE TABLE `sale_substitutions` (
-	`id` text PRIMARY KEY NOT NULL,
-	`substitution_sale_id` text NOT NULL,
-	`substituted_sale_id` text NOT NULL,
-	FOREIGN KEY (`substitution_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
-	FOREIGN KEY (`substituted_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict
-);
---> statement-breakpoint
-CREATE INDEX `sale_substitutions_substitution_idx` ON `sale_substitutions` (`substitution_sale_id`);--> statement-breakpoint
-CREATE UNIQUE INDEX `sale_substitutions_substituted_key` ON `sale_substitutions` (`substituted_sale_id`);--> statement-breakpoint
 CREATE TABLE `sales` (
 	`id` text PRIMARY KEY NOT NULL,
 	`source` text NOT NULL,

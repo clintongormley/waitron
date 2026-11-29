@@ -58,7 +58,6 @@ const EXPECTED = [
   "sale_line_dishes",
   "sale_lines",
   "sale_settlements",
-  "sale_substitutions",
   "sale_voids",
   "sales",
   "tenders",

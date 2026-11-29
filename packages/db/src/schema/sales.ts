@@ -393,35 +393,3 @@ export const saleSettlements = table(
     unique("sale_settlements_sale_key").on(t.saleId),
   ],
 );
-
-/**
- * One row per (full invoice, substituted simplified ticket) pair: a full invoice issued in
- * substitution of one or more earlier simplified tickets. Deliberately NOT `corrects_sale_id`
- * reuse — a corrective invoice points at one sale, a substitution at one or more.
- *
- * `unique(substituted_sale_id)`: a ticket is substituted at most once, or the underlying operation
- * would appear on two full invoices.
- */
-export const saleSubstitutions = table(
-  "sale_substitutions",
-  {
-    id: id("id").primaryKey().$defaultFn(newId),
-    // The full invoice — the substitute.
-    substitutionSaleId: id("substitution_sale_id").notNull(),
-    substitutedSaleId: id("substituted_sale_id").notNull(),
-  },
-  (t) => [
-    foreignKey({
-      columns: [t.substitutionSaleId],
-      foreignColumns: [sales.id],
-      name: "sale_substitutions_substitution_fk",
-    }).onDelete("restrict"),
-    foreignKey({
-      columns: [t.substitutedSaleId],
-      foreignColumns: [sales.id],
-      name: "sale_substitutions_substituted_fk",
-    }).onDelete("restrict"),
-    unique("sale_substitutions_substituted_key").on(t.substitutedSaleId),
-    index("sale_substitutions_substitution_idx").on(t.substitutionSaleId),
-  ],
-);

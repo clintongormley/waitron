@@ -9,7 +9,6 @@
       "tenders",
       "sale_settlements",
       "sale_voids",
-      "sale_substitutions",
       "deferred_closures",
       "receipt_reprints",
       "document_page_reprints",

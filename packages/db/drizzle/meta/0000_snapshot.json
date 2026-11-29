@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "43b869ee-1e95-4510-adbd-77184df8e808",
+  "id": "1bb1afa8-d077-4409-ad26-b72dc91b17a7",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -9713,79 +9713,6 @@
           "tableTo": "sales",
           "columnsFrom": [
             "sale_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "sale_substitutions": {
-      "name": "sale_substitutions",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "substitution_sale_id": {
-          "name": "substitution_sale_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "substituted_sale_id": {
-          "name": "substituted_sale_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "sale_substitutions_substitution_idx": {
-          "name": "sale_substitutions_substitution_idx",
-          "columns": [
-            "substitution_sale_id"
-          ],
-          "isUnique": false
-        },
-        "sale_substitutions_substituted_key": {
-          "name": "sale_substitutions_substituted_key",
-          "columns": [
-            "substituted_sale_id"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "sale_substitutions_substitution_fk": {
-          "name": "sale_substitutions_substitution_fk",
-          "tableFrom": "sale_substitutions",
-          "tableTo": "sales",
-          "columnsFrom": [
-            "substitution_sale_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "sale_substitutions_substituted_fk": {
-          "name": "sale_substitutions_substituted_fk",
-          "tableFrom": "sale_substitutions",
-          "tableTo": "sales",
-          "columnsFrom": [
-            "substituted_sale_id"
           ],
           "columnsTo": [
             "id"
