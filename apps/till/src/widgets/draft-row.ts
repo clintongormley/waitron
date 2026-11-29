@@ -193,7 +193,6 @@ export function draftRow(view: DraftRowView): TemplateResult {
         >
         <span
           class="row-price"
-          ?data-course-price=${view.coursePrice !== undefined}
           ?data-in-menu=${view.coursePrice?.covered && Number(view.coursePrice.amount) === 0}
           >${price}</span
         >
@@ -208,7 +207,7 @@ const LEAD_WIDTH = css`var(--wt-tap-min)`;
 
 /** Last in the basket's styles; each rule matches the specificity of the line-details grid it overrides. */
 export const draftRowStyles = css`
-  .row-price[data-course-price] {
+  [data-course-prices] .row-price {
     font-size: calc((var(--wt-text-control-font-size) + var(--wt-font-size-md)) / 2);
   }
   .row-price[data-in-menu] {

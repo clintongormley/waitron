@@ -28,7 +28,7 @@ type Panel = LitElement & {
   billLabels: ReadonlyMap<string, string>;
   lines: readonly TabLine[];
   setMenus: BillSetMenuState | null;
-  coursePrices: ReadonlyMap<string, CoursePrice>;
+  coursePrices: ReadonlyMap<string, CoursePrice> | undefined;
 };
 beforeEach(() => setLocale("en"));
 afterEach(() => {
@@ -399,6 +399,9 @@ it("shows the recorded option under its dish in Courses", async () => {
   expect(second(el, "[data-fired-line=burger]")).toBe("Chips");
   expect(second(el, "[data-fired-line=Bravas]")).toBe("");
   expect(getComputedStyle(find(el, "[data-fired-line=burger] .row-price")).fontSize).toBe("15px");
+  el.coursePrices = undefined;
+  await el.updateComplete;
+  expect(second(el, "[data-fired-line=burger]")).toBe("");
 });
 
 it("draws Ready N min bold in the warning colour", async () => {

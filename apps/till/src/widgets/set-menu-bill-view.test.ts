@@ -111,7 +111,9 @@ it("aligns quantities and dish names with their menu and indents the included pl
     expect(free.getBoundingClientRect().height).toBe(other!.getBoundingClientRect().height);
     expect(free.querySelector(".more")!.textContent).toBe("still to order");
     expect(getComputedStyle(price).fontSize).toBe("15px");
-    expect(name.querySelector(".more")!.textContent).toBe("Chips");
+    const options = name.querySelector(".more")!;
+    expect(options.textContent).toBe("Chips");
+    expect(getComputedStyle(options).fontWeight).toBe("400");
     expect(root.querySelector("summary wt-icon")!.getBoundingClientRect().width).toBe(12);
   } finally {
     await page.viewport(innerWidth, innerHeight);
@@ -149,9 +151,15 @@ it("shows the inexact estimate and free places in Spanish", async () => {
     const notice = el.shadowRoot!.querySelector(".notice")!;
     const icon = notice.querySelector("wt-icon")!;
     expect(icon.getBoundingClientRect().width).toBe(18);
-    expect
-      .soft(getComputedStyle(notice).backgroundColor)
-      .toBe(getComputedStyle(el.shadowRoot!.querySelector(".total")!).backgroundColor);
+    const style = getComputedStyle(notice);
+    expect(style.backgroundColor).toBe(
+      getComputedStyle(el.shadowRoot!.querySelector(".total")!).backgroundColor,
+    );
+    expect([style.padding, style.fontSize, style.lineHeight]).toEqual([
+      "10px 12px",
+      "14px",
+      "21px",
+    ]);
     const view = page.elementLocator(el);
     await expect
       .element(view.getByText(t("set_menu.bill_not_cheapest"), { exact: true }))

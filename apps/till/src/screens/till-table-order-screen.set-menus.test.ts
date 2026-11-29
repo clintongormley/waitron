@@ -224,7 +224,7 @@ async function savedMenuRows(status: "open" | "placed") {
 it("comps one saved set-menu row from Bill", async () => {
   const { rows, seen } = await savedMenuRows("open");
   const menu = rows.shadowRoot!.querySelectorAll<HTMLDetailsElement>("details[data-bill-menu]")[1]!;
-  if (!menu.open) await userEvent.click(menu.querySelector("summary")!);
+  expect(menu.open).toBe(true);
   expect(menu.querySelector("[data-cancel-line], [data-move-station]")).toBeNull();
   const comp = menu.querySelector<HTMLElement>("[data-comp-menu]")!;
   expect(comp.textContent?.trim()).toBe(en["comp.title"]);

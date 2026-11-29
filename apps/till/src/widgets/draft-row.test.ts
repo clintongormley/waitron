@@ -164,6 +164,9 @@ describe("a new dish's compact row", () => {
       font("--wt-font-weight-medium", "fontWeight"),
     ]);
     expect(drawn(".row-more")[0]).toBe(font("--wt-font-size-sm", "fontSize"));
+    expect(drawn(".row-price")[0]).toBe("15px");
+    el.coursePrices = undefined;
+    await el.updateComplete;
     expect(drawn(".row-price")[0]).toBe(font("--wt-font-size-md", "fontSize"));
   });
 

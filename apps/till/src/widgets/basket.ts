@@ -872,7 +872,7 @@ export class TillBasket extends LitElement {
       : adjustableListing(this.store, listing, this.orderInFlight);
     return html`
       ${this.#kitchenHeading()} ${this.#pausedNote()}
-      <div class="order-lines">
+      <div class="order-lines" ?data-course-prices=${this.coursePrices !== undefined}>
         ${shown.map(([line, index]) => {
           const listed = this.#listed(line, listing);
           const setMenuPrice = line.setMenuId === undefined ? undefined : this.placedPrice?.(line);
