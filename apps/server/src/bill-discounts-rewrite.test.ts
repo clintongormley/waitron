@@ -695,7 +695,7 @@ it("refuses a counter basket changing a Burger with 2.00 off to a Half burger wi
   const refused = await postPayment(billId, body);
 
   expect(refused).toMatchObject({
-    status: 400,
+    status: 409,
     json: {
       code: "adjustment.amount_on_changed_dish",
       params: { workingOrderId: billId, discounts: [{ discountId: twoOff, amount: "2.00" }] },

@@ -268,6 +268,8 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "adjustment.no_reduction": 409,
   "adjustment.not_standing": 409,
   "adjustment.free_not_allowed": 409,
+  "adjustment.no_longer_applies": 409,
+  "adjustment.amount_on_changed_dish": 409,
   "adjustment.note_required": 400,
   "adjustment.quantity_invalid": 400,
 };
