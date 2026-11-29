@@ -157,6 +157,13 @@ export class TillModifierPicker extends LitElement {
       .inline-fields .choice-tiles {
         padding-inline: 0;
       }
+      /* A host's window is narrower than the panel: two tiles across would cut a name inside a word. */
+      .inline-fields .choice-tiles {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .inline-fields .choice-group:last-of-type:not(:last-child) {
+        margin-block-end: var(--wt-space-4);
+      }
       /* A refusal is the reason Add is shut, so it has to be what the operator's eye lands on: the
          emphasis the basket gives .allergen-pending, in the danger colour because this one stops the
          dish being added rather than cautioning about it. */

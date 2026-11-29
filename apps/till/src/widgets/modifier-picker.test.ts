@@ -552,20 +552,24 @@ describe("till-modifier-picker", () => {
   );
 
   it.each([390, 1024])(
-    "lines the inline fields' tiles up with their count field at %i",
+    "draws the inline fields' tiles one to a row, as wide as their count field, at %i",
     async (width) => {
       await page.viewport(width, 768);
       const picker = await inlineFields(burger);
       await measured();
       const root = picker.shadowRoot!;
       const field = root.querySelector('[name="quantity"]')!.getBoundingClientRect();
-      const bacon = pickBox(picker, "list-extras", "p-bacon")!;
-      const cheese = root.querySelector<HTMLElement>("#pick-list-extras-p-cheese")!;
-      expect(Math.abs(bacon.getBoundingClientRect().left - field.left)).toBeLessThanOrEqual(1);
-      expect(Math.abs(cheese.getBoundingClientRect().left - field.left)).toBeLessThanOrEqual(1);
-      expect(Math.abs(cheese.getBoundingClientRect().right - field.right)).toBeLessThanOrEqual(1);
-      for (const choice of [bacon, cheese]) {
-        expect(choice.getBoundingClientRect().right).toBeLessThanOrEqual(field.right + 1);
+      const choices = [...root.querySelectorAll<HTMLElement>(".choice-tiles > *")];
+      expect(choices.map((choice) => choice.id)).toEqual([
+        "pick-list-extras-p-bacon",
+        "pick-list-extras-p-cheese",
+        "label-list-cooked-label-rare",
+        "label-list-cooked-label-medium",
+      ]);
+      expect(pickBox(picker, "list-extras", "p-bacon")).toBe(choices[0]);
+      for (const choice of choices) {
+        expect(Math.abs(choice.getBoundingClientRect().left - field.left)).toBeLessThanOrEqual(1);
+        expect(Math.abs(choice.getBoundingClientRect().right - field.right)).toBeLessThanOrEqual(1);
         expect(choice.scrollWidth).toBeLessThanOrEqual(choice.clientWidth);
       }
     },

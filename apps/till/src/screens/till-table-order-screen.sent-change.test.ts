@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController, type WtDialog, type WtRowActions, type WtTextarea } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
+import type { OfferedExtrasList, OfferedOptionsList } from "../api/client.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -891,6 +892,82 @@ it("keeps a weighed dish's amount read-only beside its tiles, with no minimum", 
       options: [{ listId: "list-cooked", labelId: "label-medium" }],
     },
   ]);
+});
+
+/** The words under `root` that wrap onto more than one line. */
+function splitWords(root: Node): string[] {
+  const split: string[] = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    for (const word of node.textContent!.matchAll(/\S+/g)) {
+      const range = document.createRange();
+      range.setStart(node, word.index);
+      range.setEnd(node, word.index + word[0].length);
+      if (range.getClientRects().length > 1) split.push(word[0]);
+    }
+  }
+  return split;
+}
+
+const options = doneness as OfferedOptionsList;
+const wordyDoneness: OfferedOptionsList = {
+  ...options,
+  labels: [
+    ...options.labels,
+    { ...options.labels[0]!, id: "label-medium-rare", name: "Medium rare" },
+  ],
+};
+const side = (extrasList as OfferedExtrasList).items[0]!;
+const sides: OfferedExtrasList = {
+  ...(extrasList as OfferedExtrasList),
+  id: "list-sides",
+  name: "Side",
+  maxPicks: 2,
+  items: [
+    { ...side, productId: "p-peppers", name: "Roast peppers", price: "1.50", maxQuantity: 1 },
+    { ...side, productId: "p-salad", name: "Side salad", price: "0.00", maxQuantity: 1 },
+  ],
+};
+
+it("draws the window's tiles one to a row at phone width, so a name breaks only at its spaces, with a group's gap above the note", async () => {
+  const size = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(390, 844);
+  try {
+    const el = await openRow({
+      lines: [burgerLine({ optionSnapshots: [rare], note: null })],
+      products: [flan, { ...burger, offeredModifiers: [wordyDoneness, sides] }],
+    });
+    el.style.width = "390px";
+    await resized(el);
+    const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
+    await picker.updateComplete;
+    const root = picker.shadowRoot!;
+    const fields = root.querySelector(".inline-fields")!.getBoundingClientRect();
+    const tiles = [...root.querySelectorAll<HTMLElement>(".choice-tiles wt-choice-tile")];
+    expect(tiles.map((each) => each.id)).toEqual([
+      "label-list-cooked-label-rare",
+      "label-list-cooked-label-medium",
+      "label-list-cooked-label-medium-rare",
+      "pick-list-sides-p-peppers",
+      "pick-list-sides-p-salad",
+    ]);
+    for (const each of tiles) {
+      const box = each.getBoundingClientRect();
+      expect(Math.abs(box.left - fields.left)).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.right - fields.right)).toBeLessThanOrEqual(1);
+      const label = each.shadowRoot!.querySelector('[part="label"]')!;
+      expect(splitWords(label)).toEqual([]);
+    }
+    const addNote = root.querySelector(".add-note")!.getBoundingClientRect();
+    const lastTiles = [...root.querySelectorAll(".choice-tiles")].at(-1)!.getBoundingClientRect();
+    const groupGap = parseFloat(
+      getComputedStyle(root.querySelector(".choice-heading")!).paddingTop,
+    );
+    expect(groupGap).toBeGreaterThan(0);
+    expect(addNote.top - lastTiles.bottom).toBeCloseTo(groupGap, 0);
+  } finally {
+    await page.viewport(size.width, size.height);
+  }
 });
 
 /** The open window's title count ("×2"), or null when it shows none. */
