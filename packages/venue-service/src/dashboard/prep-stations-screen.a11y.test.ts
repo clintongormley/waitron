@@ -35,6 +35,22 @@ const empty = {
   stationPrinters: [],
   devices: [],
 };
+const stationDefaults = {
+  colour: "blue",
+  warmAfterMinutes: 5,
+  overdueAfterMinutes: 10,
+  forgottenAfterMinutes: 15,
+  readyWarningAfterMinutes: 3,
+  showsRestOfOrder: false,
+  printMovedSlips: true,
+  ticketGrouping: "combined",
+  printHeldWork: false,
+  waitsForPass: false,
+  bumpMode: "line",
+  changesAfterSending: "held-or-waiting",
+  whenClosedSendsTo: null,
+} satisfies Omit<PrepStation, "id" | "name" | "active" | "isDefault">;
+
 describe.each(["light", "dark"] as const)("prep stations accessibility (%s)", (theme) => {
   it.each([
     "empty",
@@ -120,23 +136,12 @@ describe.each(["light", "dark"] as const)("prep stations accessibility (%s)", (t
               zones: [{ id: "terrace", name: "Terrace" }],
               stations: [
                 {
+                  ...stationDefaults,
                   id: "bar",
                   name: "Bar",
                   active: true,
-                  colour: "blue",
                   isDefault: true,
-                  warmAfterMinutes: 5,
-                  overdueAfterMinutes: 10,
-                  forgottenAfterMinutes: 15,
-                  readyWarningAfterMinutes: 3,
                   showsRestOfOrder: state === "station-rest-on",
-                  printMovedSlips: true,
-                  ticketGrouping: "combined",
-                  printHeldWork: false,
-                  waitsForPass: false,
-                  bumpMode: "line",
-                  changesAfterSending: "held-or-waiting",
-                  whenClosedSendsTo: null,
                 } satisfies PrepStation,
               ],
             },
@@ -252,26 +257,20 @@ describe.each(["light", "dark"] as const)("station timing accessibility (%s)", (
     setLocale("en");
     await mountThemed("<div></div>", theme);
     const el = document.createElement("dashboard-prep-stations-screen") as PrepStationsScreen;
-    const stations = [
+    const stations: PrepStation[] = [
       {
+        ...stationDefaults,
         id: "kitchen",
         name: "Kitchen",
         active: true,
         isDefault: true,
-        warmAfterMinutes: 5,
-        overdueAfterMinutes: 10,
-        forgottenAfterMinutes: 15,
-        readyWarningAfterMinutes: 3,
       },
       {
+        ...stationDefaults,
         id: "bar",
         name: "Upstairs bar",
         active: state !== "inactive",
         isDefault: false,
-        warmAfterMinutes: 5,
-        overdueAfterMinutes: 10,
-        forgottenAfterMinutes: 15,
-        readyWarningAfterMinutes: 3,
       },
     ];
     el.api = {
@@ -475,23 +474,13 @@ describe.each(["light", "dark"] as const)("A725 Add station popup (%s)", (theme)
           "brown",
           "grey",
         ] as const;
-        const stations = colours.map((colour, index) => ({
+        const stations: PrepStation[] = colours.map((colour, index) => ({
+          ...stationDefaults,
           id: colour,
           name: `Station ${index} with a very long name for the kitchen team`,
           colour,
           active: true,
           isDefault: index === 0,
-          warmAfterMinutes: 5,
-          overdueAfterMinutes: 10,
-          forgottenAfterMinutes: 15,
-          readyWarningAfterMinutes: 3,
-          showsRestOfOrder: false,
-          printMovedSlips: true,
-          ticketGrouping: "combined",
-          printHeldWork: false,
-          waitsForPass: false,
-          bumpMode: "line",
-          changesAfterSending: "held-or-waiting",
         }));
         const el = document.createElement("dashboard-prep-stations-screen") as PrepStationsScreen;
         const createStation = vi
