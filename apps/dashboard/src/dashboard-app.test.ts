@@ -8793,7 +8793,6 @@ describe("dashboard-app: remaining faces and shell controls", () => {
       "nav-venue-settings",
       "nav-venue-operations",
       "nav-opening-hours",
-      "nav-seasons",
       "nav-periods",
       "nav-prep-stations",
       "nav-floor-plans",

@@ -1,7 +1,9 @@
+import { addDays } from "../hours-rules.js";
 import type { CalendarColour } from "../hours-types.js";
 import {
   byStart,
   seasonLastDay,
+  seasonOn,
   seasonOnSorted,
   type Season,
   type SeasonChange,
@@ -228,4 +230,37 @@ export function seasonReceivers(season: SeasonRow, stored: readonly SeasonRow[])
   const previous =
     remaining.filter((row) => startOf(row)! < startOf(season)!).at(-1) ?? remaining.at(-1);
   return previous ? [previous.name] : [];
+}
+
+const nextDay = (monthDay: string) => addDays(`2001-${monthDay}`, 1).slice(5);
+
+export function seasonPreview(row: SeasonRow, draft: SeasonDraft, saved: SeasonDraft) {
+  const start = startOf(row);
+  if (!start || rowErrors(draft.rows).get(row.key)?.startsOn) return;
+  const dated = (rows: readonly SeasonRow[]) =>
+    byStart(
+      rows.flatMap((entry) => {
+        const startsOn = startOf(entry);
+        return startsOn ? [{ ...entry, startsOn }] : [];
+      }),
+    );
+  const before = dated(saved.rows);
+  const after = dated(draft.rows);
+  const end = runsUntil(draft.rows, row.key)!;
+  const next = after.length > 1 ? seasonOn(after, `2001-${nextDay(end)}`) : null;
+  const source = row.id === undefined ? seasonOn(before, `2001-${start}`) : null;
+  const neighbours = after.flatMap((other) => {
+    if (other.key === row.key) return [];
+    const oldEnd = seasonLastDay(before, other.startsOn);
+    const newEnd = seasonLastDay(after, other.startsOn);
+    if (oldEnd === newEnd) return [];
+    // Compare from this neighbour's start, so a range that passes December stays in order.
+    const order = (date: string) => `${date < other.startsOn ? "1" : "0"}${date}`;
+    const longer = order(newEnd) > order(oldEnd);
+    const from = nextDay(longer ? oldEnd : newEnd);
+    const to = longer ? newEnd : oldEnd;
+    const owner = seasonOn(after, `2001-${from}`)!;
+    return [{ name: other.name, oldEnd, newEnd, from, to, owner: owner.name, longer }];
+  });
+  return { start, end, next: next?.name, source: source?.name, neighbours };
 }

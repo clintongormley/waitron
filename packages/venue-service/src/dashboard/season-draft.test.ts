@@ -11,6 +11,7 @@ import {
   sameDraft,
   seasonChange,
   seasonReceivers,
+  seasonPreview,
   type SeasonDraft,
   type SeasonRow,
 } from "./season-draft.js";
@@ -418,4 +419,108 @@ it("deleting a season names the previous season, wrapping around the year", () =
       stored,
     ),
   ).toEqual(["Winter"]);
+});
+
+it.each([
+  [
+    "05",
+    "20",
+    "08-31",
+    [
+      {
+        name: "Spring",
+        oldEnd: "05-31",
+        newEnd: "05-19",
+        from: "05-20",
+        to: "05-31",
+        owner: "Summer",
+        longer: false,
+      },
+    ],
+  ],
+  [
+    "10",
+    "10",
+    "11-30",
+    [
+      {
+        name: "Spring",
+        oldEnd: "05-31",
+        newEnd: "08-31",
+        from: "06-01",
+        to: "08-31",
+        owner: "Spring",
+        longer: true,
+      },
+      {
+        name: "Autumn",
+        oldEnd: "11-30",
+        newEnd: "10-09",
+        from: "10-10",
+        to: "11-30",
+        owner: "Summer",
+        longer: false,
+      },
+    ],
+  ],
+  [
+    "01",
+    "10",
+    "02-28",
+    [
+      {
+        name: "Spring",
+        oldEnd: "05-31",
+        newEnd: "08-31",
+        from: "06-01",
+        to: "08-31",
+        owner: "Spring",
+        longer: true,
+      },
+      {
+        name: "Winter",
+        oldEnd: "02-28",
+        newEnd: "01-09",
+        from: "01-10",
+        to: "02-28",
+        owner: "Summer",
+        longer: false,
+      },
+    ],
+  ],
+])("previews a summer start on %s-%s", (month, day, end, neighbours) => {
+  const saved = draftOf(year);
+  const draft = withRow(saved, summer.id, { month, day });
+  expect(
+    seasonPreview(
+      draft.rows.find(({ id }) => id === summer.id)!,
+      draft,
+      saved,
+    ),
+  ).toMatchObject({
+    end,
+    neighbours,
+  });
+});
+
+it("takes a new season's initial hours from its saved source and shortens that source's range", () => {
+  const saved = draftOf(year);
+  const draft = withRow(addRow(saved), "new-1", { month: "07", day: "1", name: "Feria" });
+  expect(seasonPreview(draft.rows.at(-1)!, draft, saved)).toEqual({
+    start: "07-01",
+    end: "08-31",
+    next: "Autumn",
+    source: "Summer",
+    neighbours: [
+      {
+        name: "Summer",
+        oldEnd: "08-31",
+        newEnd: "06-30",
+        from: "07-01",
+        to: "08-31",
+        owner: "Feria",
+        longer: false,
+      },
+    ],
+  });
 });

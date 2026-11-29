@@ -59,7 +59,11 @@ Review public holidays after changing the venue’s city. Choosing another holid
 
 ## Edit seasons {#seasons}
 
-Open **Seasons** under **Venue setup**. Choose a row to change its name, colour or start date, or **Add season** to create one. Each season runs until the next starts. Use the row’s **⋯** menu to edit or delete a season; check which hours will be lost before confirming a deletion.
+In **Calendar**, open the **Year** in **Opening hours**. Choose a season and select **Set hours** to edit its standard week. Select **Edit name, colour and dates** to change when it starts. Check the preview to see which days will follow different hours before you save.
+
+Choose **+ Add season** to start a season with a copy of the hours already in use on its start date. To remove a season, choose **Delete** from its menu and check which hours will be lost before you confirm.
+
+## Plan staffing and open the rota {#staffing}
 
 Select **Staffing** in a season or special-day editor to set how many people you need. [Plan the rota](staff.md#rota) under **Team**.
 

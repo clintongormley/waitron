@@ -12,7 +12,6 @@ import "./venue-operations-screen.js";
 import { OpeningHoursApi } from "./opening-hours-client.js";
 import "./opening-hours-screen.js";
 import "./periods-list.js";
-import "./seasons-screen.js";
 import "./floor-plans-screen.js";
 import { ModelWatches } from "./model-watch.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
@@ -34,6 +33,12 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
       id: "venue-service:year",
       screen: "opening-hours",
       labelKey: "opening.view.year",
+      path: "/opening-hours/view/year",
+    },
+    {
+      id: "venue-service:seasons",
+      screen: "opening-hours",
+      labelKey: "season.seasons",
       path: "/opening-hours/view/year",
     },
     {
@@ -163,26 +168,6 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
               .readOnly=${readOnly}
               .calendar=${calendar}
             ></dashboard-opening-hours-screen>`,
-        };
-      },
-    },
-    {
-      screen: {
-        id: "seasons",
-        navLabelKey: "season.seasons",
-        group: "operations",
-        order: 40,
-        requiresPermission: "venue.configure",
-        readPermission: "venue.view",
-      },
-      create(ctx) {
-        const api = new OpeningHoursApi(ctx.request, ctx.liveData);
-        return {
-          render: (readOnly = false) =>
-            html`<dashboard-seasons-screen
-              .api=${api}
-              .readOnly=${readOnly}
-            ></dashboard-seasons-screen>`,
         };
       },
     },

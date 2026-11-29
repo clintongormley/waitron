@@ -64,9 +64,9 @@ describe.each(["light", "dark"] as const)("Seasons editor (%s)", (theme) => {
       await page.viewport(390, 800);
       expect(window.innerWidth).toBe(390);
       const el = await mount("editable", theme);
-      const surface = getComputedStyle(el).backgroundColor;
-      for (const cell of el.shadowRoot!.querySelectorAll(".bin"))
-        expect(getComputedStyle(cell).backgroundColor).toBe(surface);
+      const dialog = el.shadowRoot!.querySelector("wt-modal")!.shadowRoot!.querySelector("dialog")!;
+      expect(dialog.open).toBe(true);
+      expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
       await expectNoA11yViolations(el);
     } finally {
       await page.viewport(old[0], old[1]);

@@ -656,6 +656,10 @@ export class OpeningHoursYearView extends LitElement {
     </ul>`;
   }
 
+  focusSeason(seasonId: string) {
+    this.shadowRoot?.querySelector("season-chips")?.focusSeason(seasonId);
+  }
+
   override render() {
     const model = this.model;
     const shown = model?.year ?? this.year;

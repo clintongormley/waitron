@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import type { SeasonChips, SeasonChip } from "./season-chips.js";
@@ -60,7 +61,9 @@ it("labels each chip from the server's last day and tints it by its season's sto
     colour: "teal",
   };
   await mount([spring, summer, { ...fifth }, autumn, winter]);
-  expect(chips().map((chip) => chip.textContent!.replace(/\s+/g, " ").trim())).toEqual([
+  expect(
+    chips().map((chip) => (chip.querySelector('[slot="trigger"]') ?? chip).textContent!.trim()),
+  ).toEqual([
     "Spring · 1 Mar – 31 May",
     "Summer · 1 Jun – 31 Aug",
     "Late summer · 1 Aug – 31 Aug",
@@ -74,7 +77,7 @@ it("labels each chip from the server's last day and tints it by its season's sto
     "orange",
     "blue",
   ]);
-  expect(el.shadowRoot!.querySelector("[data-test=season-edit]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-test=season-edit]")!.checkVisibility()).toBe(false);
 });
 
 it("paints each chip with its season's stored colour", async () => {
@@ -116,30 +119,64 @@ it("read-only chips offer their weeks and nothing else", async () => {
   expect(el.shadowRoot!.textContent).not.toContain("✎");
 });
 
-it("asks for a season's week from the chip's name, naming it, and opens no dialog", async () => {
+async function openMenu(index: number) {
+  const menu = chips()[index]!.querySelector("wt-row-actions")!;
+  expect(menu, "a manager's chip opens its menu").not.toBeNull();
+  await menu.updateComplete;
+  const trigger = menu.shadowRoot!.querySelector("button")!;
+  await userEvent.click(trigger);
+  return { menu, trigger };
+}
+
+it("offers the season actions in order and closes on Escape", async () => {
   await mount();
-  const asked: CustomEvent<{ seasonId: string }>[] = [];
-  document.body.addEventListener("season-week-open", (event) =>
-    asked.push(event as CustomEvent<{ seasonId: string }>),
-  );
-  const week = chips()[3]!.querySelector<HTMLElement>("[data-test=season-week]")!;
-  expect(week.textContent!.trim()).toBe("Winter · 1 Dec – 29 Feb");
-  expect(week.getAttribute("aria-label")).toBe("Winter · 1 Dec – 29 Feb, edit the standard week");
-  week.click();
-  await el.updateComplete;
-  expect(asked.map((event) => [event.detail, event.bubbles, event.composed])).toEqual([
-    [{ seasonId: "w" }, true, true],
+  const { menu, trigger } = await openMenu(3);
+  expect(trigger.getAttribute("aria-label")).toBe("Winter · 1 Dec – 29 Feb, options");
+  expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+  expect([...menu.querySelectorAll("button")].map((button) => button.textContent!.trim())).toEqual([
+    "Set hours",
+    "Edit name, colour and dates",
+    "Delete Winter…",
   ]);
+  await userEvent.keyboard("{Escape}");
+  expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+  expect(menu.shadowRoot!.activeElement).toBe(trigger);
+});
+
+it("asks for the season's week when Set hours is chosen", async () => {
+  await mount();
+  const asked: unknown[] = [];
+  el.addEventListener("season-week-open", (event) => asked.push((event as CustomEvent).detail));
+  const { menu } = await openMenu(3);
+  await userEvent.click(menu.querySelector<HTMLElement>("[data-test=season-week]")!);
+  expect(asked).toEqual([{ seasonId: "w" }]);
   expect(el.shadowRoot!.querySelector("wt-modal")).toBeNull();
 });
 
-it("names the chip's week in Spanish, starting with what it shows", async () => {
+it("explains why the last season cannot be deleted and blocks keyboard activation", async () => {
+  await mount([winter]);
+  const deleted: Event[] = [];
+  el.addEventListener("season-delete", (event) => deleted.push(event));
+  const { menu } = await openMenu(0);
+  const button = menu.querySelector<HTMLButtonElement>("[data-test=season-delete]")!;
+  expect(button.getAttribute("aria-disabled")).toBe("true");
+  expect(
+    el.shadowRoot!.getElementById(button.getAttribute("aria-describedby")!)!.textContent?.trim(),
+  ).toBe("A venue needs at least one season.");
+  button.focus();
+  expect(el.shadowRoot!.activeElement).toBe(button);
+  await userEvent.keyboard("{Enter}");
+  expect(deleted).toEqual([]);
+  expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+});
+
+it("names the chip's options in Spanish, starting with what it shows", async () => {
   setLocale("es");
   await mount();
-  const week = chips()[3]!.querySelector<HTMLElement>("[data-test=season-week]")!;
-  const shown = week.textContent!.trim();
+  const { trigger } = await openMenu(3);
+  const shown = chips()[3]!.querySelector('[slot="trigger"]')!.textContent!.trim();
   expect(shown).toMatch(/^Winter · /);
-  expect(week.getAttribute("aria-label")).toBe(`${shown}, editar la semana estándar`);
+  expect(trigger.getAttribute("aria-label")).toBe(`${shown}, opciones`);
 });
 
 it("read-only, a chip's name still asks for its week, named as showing it", async () => {
@@ -160,6 +197,16 @@ it("read-only, a chip's name still asks for its week, named as showing it", asyn
   await el.updateComplete;
   expect(asked.map((event) => event.detail)).toEqual([{ seasonId: "w" }]);
   expect(el.shadowRoot!.querySelector("wt-modal")).toBeNull();
+});
+
+it("links managers to the seasons guide beside the chips", async () => {
+  await mount();
+  const tip = el.shadowRoot!.querySelector("wt-help-tooltip");
+  expect(tip?.getAttribute("mode")).toBe("help-mode");
+  expect(tip?.getAttribute("guide-href")).toBe("/help/en/opening-hours#seasons");
+  el.readOnly = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("wt-help-tooltip")).toBeNull();
 });
 
 it("as a key only, draws each chip's name and dates with no button to press", async () => {
@@ -192,7 +239,8 @@ it("slotted content follows the last chip", async () => {
   applyTokens(el);
   document.body.append(el);
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-test=add-season]")).toBeNull();
+  const add = el.shadowRoot!.querySelector("[data-test=add-season]")!;
+  expect(add.textContent!.trim()).toBe("+ Add season");
   const last = chips()[1]!.getBoundingClientRect();
   const box = extra.getBoundingClientRect();
   expect(box.width).toBeGreaterThan(0);
@@ -234,9 +282,9 @@ it("A702 wraps a season name that is one long word inside a narrow space, as a b
       box.getBoundingClientRect().right + 1,
     );
     expect(chip.scrollWidth, `keyOnly=${keyOnly}`).toBeLessThanOrEqual(chip.clientWidth);
-    const button = chip.querySelector("button");
     if (!keyOnly) {
-      expect(button).not.toBeNull();
+      await chip.querySelector("wt-row-actions")!.updateComplete;
+      const button = chip.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!;
       expect(button!.scrollWidth).toBeLessThanOrEqual(button!.clientWidth);
     }
     box.remove();

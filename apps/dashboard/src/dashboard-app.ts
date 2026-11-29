@@ -7,7 +7,7 @@ import {
   navigationGuardFor,
   type LeaveReason,
 } from "@waitron/ui";
-import { dashboardPath, translationsNav } from "./navigation.js";
+import { dashboardPath, movedDashboardPage, translationsNav } from "./navigation.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
@@ -3058,12 +3058,11 @@ export class DashboardApp extends LitElement {
       );
       requested = "modules";
     }
-    if (requested === "printing-rules") {
-      const destination = this.#permittedScreen("prep-stations");
-      this.#url.write(
-        { dashboard: destination, view: destination === "prep-stations" ? "stations" : null },
-        true,
-      );
+    const moved = movedDashboardPage(requested);
+    if (moved) {
+      const destination = this.#permittedScreen(moved.screen);
+      const view = destination === moved.screen ? moved.view : null;
+      this.#url.write({ dashboard: destination, view }, true);
       requested = destination;
     }
     this.profileOpen = requested === "profile";

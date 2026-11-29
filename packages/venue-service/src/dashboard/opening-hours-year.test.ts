@@ -519,9 +519,7 @@ describe("Opening hours year", () => {
       expect(chips.readOnly).toBe(readOnly);
       for (const writing of ["api", "clockRevision", "specialDays", "draftParent"])
         expect(writing in chips).toBe(false);
-      expect(
-        chips.shadowRoot!.querySelector("[data-test=season-edit], [data-test=add-season]"),
-      ).toBeNull();
+      expect(Boolean(chips.shadowRoot!.querySelector("[data-test=add-season]"))).toBe(!readOnly);
     }
   });
 

@@ -202,11 +202,9 @@ async function mount(
         options.waitForScreen ??
           (options.path === "/menus"
             ? "dashboard-menus-screen"
-            : options.path?.startsWith("/seasons")
-              ? "dashboard-seasons-screen"
-              : options.path?.startsWith("/periods")
-                ? "periods-list"
-                : "dashboard-opening-hours-screen"),
+            : options.path?.startsWith("/periods")
+              ? "periods-list"
+              : "dashboard-opening-hours-screen"),
       ),
     ).not.toBeNull(),
   );
@@ -225,10 +223,11 @@ const result = (el: DashboardApp, id: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(`[data-search-destination="${id}"]`);
 const calendar = (el: DashboardApp) =>
   el.shadowRoot!.querySelector("dashboard-opening-hours-screen")!;
-const seasonRows = (screen: HTMLElement) =>
-  (screen.shadowRoot!.querySelector("wt-data-table")?.rows as { name: string }[] | undefined)
-    ?.map((row) => row.name)
-    .join(" ") ?? "";
+const calendarChips = (el: DashboardApp) =>
+  calendar(el)
+    ?.shadowRoot?.querySelector("opening-hours-year")
+    ?.shadowRoot?.querySelector("season-chips");
+
 it("opens Team Rota Month, Everyone and the Routes tab from search", async () => {
   const { el } = await mount();
   await search(el, "staffing");
@@ -458,21 +457,29 @@ it("closes a switched direct staffing link to Team Month", async () => {
     .poll(() => location.pathname + location.search)
     .toBe("/rota/view/month/month/2026-12");
 });
-it.each(["light", "dark"] as const)(
-  "the shipped Seasons page is accessible in %s",
-  async (theme) => {
-    const { el } = await mount({ theme });
-    await search(el, "seasons");
-    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-seasons]")!);
-    await vi.waitFor(() =>
-      expect(seasonRows(el.shadowRoot!.querySelector("dashboard-seasons-screen")!)).toContain(
-        "Spring",
-      ),
-    );
-    expect(location.pathname).toBe("/seasons");
-    await expectNoA11yViolations(el.shadowRoot!.querySelector("dashboard-seasons-screen")!);
+it.each(["/seasons", "/seasons/season/spring", "/seasons/view/new"])(
+  "replaces the retired %s address with Calendar Year",
+  async (path) => {
+    const { el } = await mount({ path });
+    await expect.poll(() => location.pathname).toBe("/opening-hours/view/year");
+    expect(el.shadowRoot!.querySelector("[data-test=nav-seasons]")).toBeNull();
+    await expect.poll(() => calendarChips(el)?.seasons.map(({ name }) => name)).toEqual(["Spring"]);
   },
 );
+
+it.each([
+  ["en-GB", "seasons"],
+  ["es-ES", "temporadas"],
+])("searching in %s for %s opens Calendar Year", async (locale, word) => {
+  const { el } = await mount({ path: "/periods", locale });
+  await search(el, word);
+  const hit = result(el, "venue-service:seasons");
+  expect(hit, "Calendar search destination for seasons").not.toBeNull();
+  expect(hit!.textContent).toContain(locale === "es-ES" ? "Calendario" : "Calendar");
+  await userEvent.click(hit!);
+  await expect.poll(() => location.pathname).toBe("/opening-hours/view/year");
+  await expect.poll(() => calendarChips(el)?.seasons.map(({ name }) => name)).toEqual(["Spring"]);
+});
 it.each(["light", "dark"] as const)(
   "searching peri finds and opens the Periods page (%s)",
   async (theme) => {
@@ -506,15 +513,11 @@ it.each(["light", "dark"] as const)(
           path: `__screenshots__/a727-look/search-${theme}-${width}-${locale}.png`,
         });
         await search(el, locale === "es-ES" ? "temporadas" : "seasons");
-        await userEvent.click(
-          el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-seasons]")!,
-        );
-        await vi.waitFor(() =>
-          expect(seasonRows(el.shadowRoot!.querySelector("dashboard-seasons-screen")!)).toContain(
-            "Spring",
-          ),
-        );
-        const native = el.shadowRoot!.querySelector("dashboard-seasons-screen")!;
+        await userEvent.click(result(el, "venue-service:seasons")!);
+        await expect
+          .poll(() => calendarChips(el)?.seasons.map(({ name }) => name))
+          .toEqual(["Spring"]);
+        const native = calendar(el);
         await expect.poll(() => native.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
         await expect.poll(() => native.getBoundingClientRect().right).toBeLessThanOrEqual(width);
         await page.screenshot({
@@ -525,64 +528,42 @@ it.each(["light", "dark"] as const)(
   },
 );
 
-it.each(["sidebar", "Back", "parent", "Cancel"])(
-  "the real shell protects the Seasons draft on %s",
+it.each(["sidebar", "Back"])(
+  "the real shell protects the Calendar season draft on %s",
   async (way) => {
-    const { el } = await mount();
-    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-seasons]")!);
-    await vi.waitFor(() => expect(location.pathname).toBe("/seasons"));
-    const seasonList = el.shadowRoot!.querySelector("dashboard-seasons-screen")!;
-    await expect.poll(() => seasonList.shadowRoot!.querySelector("wt-data-table")).not.toBeNull();
-    const table = seasonList.shadowRoot!.querySelector("wt-data-table")!;
-    await table.updateComplete;
-    await userEvent.click(table.shadowRoot!.querySelector<HTMLElement>("button.row-activate")!);
-    await expect.poll(() => location.pathname).toBe("/seasons/season/spring");
-    const editor = () =>
-      el
-        .shadowRoot!.querySelector("dashboard-seasons-screen")
-        ?.shadowRoot?.querySelector("seasons-window");
-    await vi.waitFor(() => expect(editor()).toBeTruthy());
-    const input = () => editor()!.shadowRoot!.querySelector<WtInput>("wt-input")!;
-    input().dispatchEvent(
-      new CustomEvent("wt-change", {
-        detail: { value: "Late spring" },
-        bubbles: true,
-        composed: true,
-      }),
+    const { el } = await mount({ path: "/periods" });
+    await userEvent.click(
+      el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-opening-hours]")!,
     );
-    await editor()!.updateComplete;
-    expect(leaveCoordinatorFor(el)!.isDirty()).toBe(true);
-    const leave = async () => {
+    await expect.poll(() => calendarChips(el)?.seasons.map(({ name }) => name)).toEqual(["Spring"]);
+    const menu = calendarChips(el)!.shadowRoot!.querySelector("wt-row-actions")!;
+    await menu.updateComplete;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await userEvent.click(menu.querySelector<HTMLElement>("[data-test=season-edit]")!);
+    const editor = () => calendar(el)?.shadowRoot?.querySelector("seasons-window");
+    await expect.poll(editor).toBeTruthy();
+    const input = editor()!.shadowRoot!.querySelector<WtInput>("wt-input")!;
+    await input.updateComplete;
+    await userEvent.fill(input.shadowRoot!.querySelector("input")!, "Late spring");
+    await expect.poll(() => leaveCoordinatorFor(el)!.isDirty()).toBe(true);
+    const leave = () => {
       if (way === "Back") history.back();
-      else if (way === "Cancel")
-        await userEvent.click(
-          editor()!.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-seasons]")!,
-        );
-      else if (way === "parent")
-        await userEvent.click(seasonList.shadowRoot!.querySelector<HTMLElement>("a.parent")!);
-      else
-        await userEvent.click(
-          el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-periods]")!,
-        );
+      else el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-periods]")!.click();
     };
-    await leave();
     const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-    await vi.waitFor(() => expect(question.open).toBe(true));
+    leave();
+    await expect.poll(() => question.open).toBe(true);
     await userEvent.click(question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!);
-    await vi.waitFor(() => expect(question.open).toBe(false));
-    expect(location.pathname).toBe("/seasons/season/spring");
-    expect(input().value).toBe("Late spring");
-    await leave();
-    await vi.waitFor(() => expect(question.open).toBe(true));
+    await expect.poll(() => question.open).toBe(false);
+    expect(location.pathname).toBe("/opening-hours");
+    expect(input.value).toBe("Late spring");
+    leave();
+    await expect.poll(() => question.open).toBe(true);
     await userEvent.click(
       question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!,
     );
-    await vi.waitFor(() =>
-      expect(location.pathname).toBe(way === "sidebar" ? "/periods" : "/seasons"),
-    );
-    expect(
-      el.shadowRoot!.querySelector(way === "sidebar" ? "periods-list" : "dashboard-seasons-screen"),
-    ).not.toBeNull();
+    await expect.poll(() => location.pathname).toBe("/periods");
+    expect(editor()).toBeFalsy();
     expect(leaveCoordinatorFor(el)!.isDirty()).toBe(false);
   },
 );
@@ -763,7 +744,7 @@ it.each(["parent", "Back", "sidebar", "Cancel"])(
         await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("a.parent")!);
       else
         await userEvent.click(
-          el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-seasons]")!,
+          el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-opening-hours]")!,
         );
     };
     await leave();
@@ -783,7 +764,9 @@ it.each(["parent", "Back", "sidebar", "Cancel"])(
     await userEvent.click(
       question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!,
     );
-    await expect.poll(() => location.pathname).toBe(way === "sidebar" ? "/seasons" : "/periods");
+    await expect
+      .poll(() => location.pathname)
+      .toBe(way === "sidebar" ? "/opening-hours" : "/periods");
     expect(leaveCoordinatorFor(el)!.isDirty()).toBe(false);
   },
 );

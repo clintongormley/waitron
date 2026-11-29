@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { setLocale, type CalendarViewHost, type DashboardRequest } from "@waitron/dashboard-kit";
 import { applyTokens, captureAppLinks, LeaveController, NavigationGuard } from "@waitron/ui";
@@ -317,13 +318,108 @@ describe("links into the painter", () => {
     return year.shadowRoot!.querySelector("season-chips")!;
   }
 
-  it("a season chip's body opens that season's week over the Year, and closing returns to that year", async () => {
+  it("edits a season over the year and sends the changed row without moving the address", async () => {
+    const writes: unknown[] = [];
+    const el = await mount("/opening-hours/view/year/year/2027", undefined, writes);
+    const seasonChips = await chips(el);
+    const menu = seasonChips.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+      "[data-season=spring] wt-row-actions",
+    );
+    expect(menu, "calendar season menu").not.toBeNull();
+    await menu!.updateComplete;
+    const trigger = menu!.shadowRoot!.querySelector("button")!;
+    await userEvent.click(trigger);
+    await userEvent.click(menu!.querySelector<HTMLElement>("[data-test=season-edit]")!);
+    const editor = el.shadowRoot!.querySelector("seasons-window");
+    expect(editor?.seasonId).toBe("spring");
+    const input = editor!.shadowRoot!.querySelector("wt-input")!;
+    input.dispatchEvent(
+      new CustomEvent("wt-change", {
+        detail: { value: "Late spring" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await editor!.updateComplete;
+    await userEvent.click(
+      editor!.shadowRoot!.querySelector<HTMLElement>("[data-test=save-seasons]")!,
+    );
+    await expect.poll(() => el.shadowRoot!.querySelector("seasons-window")).toBeNull();
+    expect(writes).toEqual([
+      [
+        "/management-api/venue-service/seasons",
+        "PUT",
+        {
+          save: [{ id: "spring", name: "Late spring", startsOn: "03-01", colour: "green" }],
+          delete: [],
+          expectedClockRevision: 4,
+        },
+      ],
+    ]);
+    expect(location.pathname).toBe("/opening-hours/view/year/year/2027");
+    expect(menu!.shadowRoot!.activeElement).toBe(trigger);
+  });
+
+  it("does not let a delete run before the Calendar has read its impact", async () => {
+    const writes: unknown[] = [];
+    const el = await mount("/opening-hours/view/year/year/2027", undefined, writes);
+    const seasonChips = await chips(el);
+    const menu = seasonChips.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+      "[data-season=spring] wt-row-actions",
+    )!;
+    type Impact = Awaited<ReturnType<OpeningHoursApi["readSeasonDeleteImpact"]>>;
+    let resolveImpact!: (value: Impact) => void;
+    const impact = new Promise<Impact>((resolve) => {
+      resolveImpact = resolve;
+    });
+    vi.spyOn(el.api, "readSeasonDeleteImpact").mockReturnValue(impact);
+    await menu.updateComplete;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await userEvent.click(menu.querySelector<HTMLElement>("[data-test=season-delete]")!);
+    const panel = el.shadowRoot!.querySelector("season-delete-dialog");
+    expect(panel, "Calendar deletion confirmation").not.toBeNull();
+    const confirm = panel!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      "[data-test=confirm-delete]",
+    )!;
+    expect(confirm.disabled).toBe(true);
+    confirm.click();
+    expect(writes).toEqual([]);
+    resolveImpact({
+      departments: [
+        { id: "d1", name: "Restaurant and bar" },
+        { id: "d2", name: "Deli" },
+      ],
+    });
+    await expect.poll(() => confirm.disabled).toBe(false);
+    expect(panel!.shadowRoot!.textContent).toContain("for Restaurant and bar, and for Deli");
+    await userEvent.click(confirm);
+    await expect.poll(() => el.shadowRoot!.querySelector("season-delete-dialog")).toBeNull();
+    expect(writes).toEqual([
+      [
+        "/management-api/venue-service/seasons",
+        "PUT",
+        {
+          save: [],
+          delete: ["spring"],
+          expectedClockRevision: 4,
+        },
+      ],
+    ]);
+    expect(seasonChips.shadowRoot!.activeElement).toBe(
+      seasonChips.shadowRoot!.querySelector("[data-test=add-season]"),
+    );
+  });
+
+  it("Set hours opens that season's week over the Year, and closing returns to that year", async () => {
     const el = await mount("/opening-hours/view/year/year/2027");
     const seasonChips = await chips(el);
     const pushed = pushedPaths();
-    seasonChips
-      .shadowRoot!.querySelector<HTMLElement>("[data-season=spring] [data-test=season-week]")!
-      .click();
+    const menu = seasonChips.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+      "[data-season=spring] wt-row-actions",
+    )!;
+    await menu.updateComplete;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await userEvent.click(menu.querySelector<HTMLElement>("[data-test=season-week]")!);
     await expect
       .poll(() => location.pathname)
       .toBe("/opening-hours/view/season/season/spring/department/d1");

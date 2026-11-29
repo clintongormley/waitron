@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { applyTokens, LeaveController } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
@@ -116,4 +117,29 @@ it("a draft parented to the page root is asked about only for that root", async 
   );
   expect(question().open).toBe(false);
   expect(nameField(el).value).toBe("Cold");
+});
+
+it.each(["Cancel", "Escape"])("%s asks before closing a changed season", async (action) => {
+  const el = await mount();
+  await change(el, "Deep winter");
+  const modal = el.shadowRoot!.querySelector("wt-modal");
+  expect(modal?.open).toBe(true);
+  const close = async () => {
+    if (action === "Escape") await userEvent.keyboard("{Escape}");
+    else
+      await userEvent.click(
+        el.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-seasons]")!,
+      );
+  };
+  await close();
+  await choose("keep");
+  expect(modal!.open).toBe(true);
+  expect(nameField(el).value).toBe("Deep winter");
+  const closed = new Promise<void>((resolve) =>
+    el.addEventListener("season-cancel", () => resolve(), { once: true }),
+  );
+  await close();
+  await choose("discard");
+  await closed;
+  expect(modal!.open).toBe(false);
 });
