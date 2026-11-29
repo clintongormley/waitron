@@ -1069,6 +1069,34 @@ _2026-11-29, as built: with the Chips still on, the 10% takes 1.00, not 0.80 (wa
 spec §7.3's dated line). A share of a whole-bill discount on a swapped dish moves without a question
 (spec §6.4, "Variant changed": the whole bill "Follows"); only the dish's own amount is asked about._
 
+_2026-11-29, the owner's answer on #4643 (08:59, verbatim): "We are talking only about amount
+discounts against individual dishes, so there is no dish's share of the discount, it's the whole
+discount. So if the price changes, then we ask whether to keep, edit, or remove the discount".
+This replaces the keep-or-remove question above:_
+
+- **When it is asked.** A dish holding an amount off of its own (not a percentage, not Free, not a
+  share of a whole-bill discount: those follow with no question, as built) whose price changes in
+  the save: its variant changes to one at another price, or its extras change what it costs. A
+  variant change that leaves the price as it was asks nothing and the amount follows.
+- **What is asked about.** The whole discount as the till shows it: every row given with it
+  (`given_together`) on that bill, under the id of its first row and with their amounts together,
+  as the check before the invoice names one (plan D22). Never one portion's part.
+- **Keep** leaves the whole discount as it was; the changed dish's row follows it to the new line.
+- **Remove** deletes every row of that discount on the bill, as the till's Remove does (D22).
+- **Edit** gives the discount a new total, more than nothing and no more than its total was. It is
+  shared over its rows in proportion to what each held, the cents left over one each from the first
+  row (`byQuantity`). Raising it is giving a larger discount, which needs the limit and PIN checks
+  of adding one (spec §6.3, §10); those come with PR 7c, so for now Edit only lowers it
+  (**builder's call**, put to the watcher). An amount above what it was is refused
+  `management.request_invalid`, like a malformed answer.
+- **Where it appears.** The counter's save of a held order (`PUT /api/working-orders/:id`) and the
+  counter payment that saves the order as it pays: either is refused
+  `adjustment.amount_on_changed_dish` (409), naming each discount, the dish before and after and its
+  amount, until the request answers each one in `changedDishDiscounts`
+  (`{ discountId, choice: "keep" | "remove" }` or `{ discountId, choice: "edit", amount }`). A
+  refused save changes nothing. The till draws the question in PR 6b; staff see a question, not an
+  error.
+
 **Changed test checks.** None.
 
 **Checks to run.** `working-order-held-write.test.ts`, `dish-discount-ending.test.ts`,
