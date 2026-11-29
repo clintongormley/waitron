@@ -44,7 +44,11 @@ const restaurantTables = {
 it.each(["en-GB", "es-ES"])(
   "finds Needs clearing in %s and opens Tables; Back restores the page",
   async (locale) => {
-    const { app } = await mountReceiptApp({ locale, path: "/venue-operations", zones: [barTables] });
+    const { app } = await mountReceiptApp({
+      locale,
+      path: "/venue-operations",
+      zones: [barTables],
+    });
     await searchSettings(app, locale === "es-ES" ? "recoger" : "clearing");
     const pushed = vi.spyOn(history, "pushState");
     await userEvent.click(searchResult(app, clearing)!);
