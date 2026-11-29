@@ -6907,7 +6907,8 @@ and opening any other row folds it. More never takes the arrow's
 place: an opened row of several with nothing to serve says its state on the line straight under the
 dish's text, with More at that line's end under the arrow (owner, 2026-11-29 15:30). More's 44 px
 square is drawn centred on that line, taking no height from it, but takes taps only on the line's
-end, 44 px wide and 19 px tall in Chromium on a Mac; the arrow takes every tap in its own box,
+end, 44 px wide and 19 px tall in Chromium on a Mac, below `--wt-tap-min` (raised with the owner
+on #4641); the arrow takes every tap in its own box,
 and the row's own button every other tap in the box from the quantity to the box's end, at least
 `--wt-tap-min` tall (48 px on a Mac). The reveal brings the rows of one into view after the box, as far as the box's top allows. After **Serve 1** the box stays on the dish served,
 reading Served, with More alone at its end; on a single line of several, whose dishes are told apart

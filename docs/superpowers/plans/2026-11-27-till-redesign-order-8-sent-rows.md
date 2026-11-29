@@ -199,8 +199,8 @@ Croquettes”, relayed by the watcher); where this section differs, `docs/develo
     again closes and folds it; the arrow only marks a row of several dishes and is no longer a
     button of its own. An opened group with nothing to serve keeps its arrow and draws its state and
     More on the box's own line. This changes frame g 1's caption for sent groups only._
-    _Owner, 2026-11-29 15:30: in such a group the state and More sit directly under the name, on
-    the line under the dish's text; design-system.md's sent rows section has it as built._
+    _Owner, 2026-11-29 15:30: in such a group the state and More sit on the line straight under the
+    dish's text, not on a line of their own; design-system.md's sent rows section has it as built._
 
 ## What stays for now, and why
 

@@ -282,9 +282,9 @@ export const sentOpenStyles = css`
   .sent-open[data-more-only] {
     align-self: baseline;
   }
-  /* A box with nothing to serve says its state on the line under the dish's text, More centred on
-     that line's end, its square taking no height. Taps reach More only on that line, the arrow
-     anywhere in its own box, and the row's button everywhere else from its start to the box's
+  /* A group's box with nothing to serve says its state on the line under the dish's text, More
+     centred on that line's end, its square taking no height. Taps reach More only on that line, the
+     arrow anywhere in its own box, and the row's button everywhere else from its start to the box's
      end. */
   .sent-row[data-open]:has(> .sent-open[data-state-only]) {
     position: relative;
