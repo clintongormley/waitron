@@ -1,7 +1,7 @@
 import { outsideCardSummary } from "../widgets/outside-card.js";
 import { inheritEquipmentOption } from "../widgets/equipment-labels.js";
 import { equipmentTakeover } from "../widgets/equipment-dialog.js";
-import { LitElement, css, html, nothing, type TemplateResult } from "lit";
+import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { live } from "lit/directives/live.js";
@@ -15,7 +15,12 @@ import {
 } from "@waitron/shared";
 import { codeMessage } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
-import { deliveryWords, invoicePrintDestination } from "./ticket-delivery.js";
+import {
+  deliversAsFullInvoice,
+  deliveryWords,
+  invoicePrintDestination,
+} from "./ticket-delivery.js";
+import { tillTicketViewStyles } from "./till-ticket-view-styles.js";
 import { qrSvg } from "../qr.js";
 import "../widgets/invoice-email-dialog.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -156,202 +161,7 @@ function renderReceipt(result: TillSaleResult, language: string) {
 /** Invoice facts use the filed locale; only operator actions use the UI locale. */
 @customElement("till-ticket-view")
 export class TillTicketView extends LitElement {
-  static override styles = [
-    baseStyles,
-    css`
-      :host {
-        display: block;
-      }
-      @media (max-width: 480px) {
-        :host([auto-refresh-bill-delivery]) {
-          padding-inline: max(var(--wt-space-4), (100% - var(--wt-till-ticket-column-width)) / 2);
-        }
-      }
-
-      .ticket {
-        max-width: var(--wt-till-ticket-column-width);
-        margin: 0 auto var(--wt-space-4);
-        padding: var(--wt-space-4);
-        background: var(--wt-color-surface);
-        color: var(--wt-color-text);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        box-shadow: var(--wt-shadow-1);
-        font-variant-numeric: tabular-nums;
-        overflow-wrap: anywhere;
-      }
-
-      .receipt-line {
-        margin: var(--wt-space-1) 0;
-      }
-
-      .receipt-line span {
-        white-space: pre-wrap;
-      }
-
-      [data-align="center"] {
-        text-align: center;
-      }
-
-      .receipt-line[data-bold] {
-        font-weight: var(--wt-font-weight-bold);
-      }
-
-      .receipt-line[data-double] {
-        font-size: var(--wt-font-size-lg);
-      }
-
-      .receipt-amount {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) fit-content(55%);
-        gap: var(--wt-space-2);
-      }
-
-      .receipt-amount > span:last-child {
-        text-align: end;
-      }
-
-      .receipt-line,
-      .receipt-amount > span:first-child {
-        padding-inline-start: var(--receipt-indent, 0);
-      }
-
-      .receipt-counted-extra {
-        display: flex;
-      }
-
-      .receipt-counted-extra > span:first-child {
-        white-space: pre;
-      }
-
-      .receipt-counted-extra > span:last-child {
-        min-inline-size: 0;
-      }
-
-      .receipt-table {
-        inline-size: 100%;
-        border-collapse: collapse;
-        font-size: var(--wt-font-size-sm);
-      }
-
-      .receipt-table :is(td, th) {
-        padding-block: var(--wt-space-1);
-        text-align: end;
-        vertical-align: top;
-      }
-
-      .receipt-table :is(td, th) + :is(td, th) {
-        padding-inline-start: var(--wt-space-1);
-      }
-
-      .receipt-table :is([data-label], [scope="row"]) {
-        text-align: start;
-      }
-
-      .receipt-table tbody th {
-        padding-inline-start: var(--receipt-indent, 0);
-        font-weight: inherit;
-      }
-
-      .receipt-table td + th {
-        padding-inline-start: calc(var(--wt-space-1) + var(--receipt-indent, 0));
-      }
-
-      .ticket hr {
-        margin-block: var(--wt-space-2);
-        border: 0;
-        border-block-start: 1px solid var(--wt-color-border);
-      }
-
-      .simulation-notice {
-        margin: 0 0 var(--wt-space-3);
-        padding: var(--wt-space-2);
-        border: 2px solid var(--wt-color-danger);
-        border-radius: var(--wt-radius-md);
-        font-weight: var(--wt-font-weight-bold);
-        text-align: center;
-      }
-
-      .logo {
-        display: block;
-        max-width: 100%;
-        max-height: calc(var(--wt-tap-min) * 2);
-        margin: 0 auto var(--wt-space-2);
-        object-fit: contain;
-      }
-
-      .qr {
-        margin-block: var(--wt-space-2);
-      }
-
-      .qr svg {
-        width: min(100%, var(--wt-till-receipt-qr-size));
-        height: var(--wt-till-receipt-qr-size);
-      }
-
-      .new-sale {
-        display: block;
-        max-width: var(--wt-till-ticket-column-width);
-        margin: 0 auto;
-      }
-
-      .receipt-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-3);
-        max-width: var(--wt-till-ticket-column-width);
-        margin: 0 auto var(--wt-space-3);
-      }
-
-      .taken-off-by {
-        max-width: var(--wt-till-ticket-column-width);
-        margin: 0 auto var(--wt-space-3);
-      }
-
-      .original-delivery {
-        inline-size: min(100%, var(--wt-modal-compact-width));
-        margin: var(--wt-space-2) auto var(--wt-space-3);
-        padding: var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        color: var(--wt-color-text);
-        overflow-wrap: anywhere;
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
-      }
-
-      .original-delivery[data-warning] {
-        border-color: var(--wt-color-warning);
-      }
-
-      .original-delivery p {
-        flex-basis: 100%;
-        margin: 0;
-      }
-
-      section.invoice-printer {
-        max-width: var(--wt-modal-compact-width);
-        margin: 0 auto var(--wt-space-3);
-      }
-
-      .invoice-printer {
-        flex-basis: 100%;
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        gap: var(--wt-space-2);
-      }
-
-      .receipt-actions wt-button {
-        flex: 1;
-      }
-
-      .receipt-actions .give-back {
-        flex-basis: 100%;
-      }
-    `,
-  ];
+  static override styles = [baseStyles, tillTicketViewStyles];
 
   /** Set before the element connects. */
   @property({ attribute: false }) result!: TransactionReceipt;
@@ -418,7 +228,7 @@ export class TillTicketView extends LitElement {
   }
 
   protected receiptDesignation(): "original" | "duplicate" | null {
-    if (this.result.invoiceType !== "F1") {
+    if (!deliversAsFullInvoice(this.result)) {
       const attempt = this.deliveries?.current?.status;
       if (attempt === "queued" || attempt === "sending") return null;
       if (this.deliveries?.originalCompleted) return "duplicate";
@@ -443,6 +253,13 @@ export class TillTicketView extends LitElement {
     )
       return null;
     if (status === "done" || this.deliveries?.originalCompleted) return "duplicate";
+    if (this.receiptCopiesOnly && this.result.invoiceType === "R1") {
+      const print = this.originalReceiptPrint;
+      const retryGone =
+        print?.status === "failed" &&
+        (print.printerWithdrawn === true || print.failureCode === "printer.deleted");
+      return status === "not_queued" || retryGone ? "original" : null;
+    }
     return status === "not_queued" && !this.receiptCopiesOnly ? "original" : null;
   }
 
@@ -469,7 +286,7 @@ export class TillTicketView extends LitElement {
           this.documentPrinterOpen = !this.documentPrinterOpen;
           if (this.documentPrinterOpen) {
             this.printDocument = null;
-            if (this.result.invoiceType !== "F1") this.#documentChoice("receipt");
+            if (!deliversAsFullInvoice(this.result)) this.#documentChoice("receipt");
           } else this.#leaveDocumentChoice();
         }}
         >${t("document.print")}</wt-button
@@ -481,7 +298,7 @@ export class TillTicketView extends LitElement {
                 this.printDocument === null
                   ? html`
                       ${
-                        !this.receiptCopiesOnly || designation === "duplicate"
+                        !this.receiptCopiesOnly || designation !== null
                           ? html`<wt-button
                               data-test="document-receipt"
                               variant="secondary"
@@ -490,7 +307,7 @@ export class TillTicketView extends LitElement {
                             >`
                           : nothing
                       }
-                      ${this.result.invoiceType === "F1" ? html`<wt-button data-test="document-invoice" variant="secondary" @click=${() => this.#documentChoice("invoice")}>${t("document.invoice")}</wt-button>` : nothing}
+                      ${deliversAsFullInvoice(this.result) ? html`<wt-button data-test="document-invoice" variant="secondary" @click=${() => this.#documentChoice("invoice")}>${t("document.invoice")}</wt-button>` : nothing}
                     `
                   : html`
                       ${receipt || !this.#showBillA4Printer ? this.renderInvoicePrinter() : nothing}
@@ -518,7 +335,7 @@ export class TillTicketView extends LitElement {
                 data-test="document-back"
                 variant="secondary"
                 @click=${() => {
-                  if (this.printDocument === null || this.result.invoiceType !== "F1")
+                  if (this.printDocument === null || !deliversAsFullInvoice(this.result))
                     this.documentPrinterOpen = false;
                   this.#leaveDocumentChoice();
                 }}
@@ -559,7 +376,7 @@ export class TillTicketView extends LitElement {
       ${
         designation === "duplicate"
           ? codeMessage("receipt.no_printer")
-          : this.result.invoiceType === "F1"
+          : deliversAsFullInvoice(this.result)
             ? codeMessage("invoice_delivery.receipt_unavailable")
             : t("document.no_receipt_printer")
       }
@@ -581,6 +398,11 @@ export class TillTicketView extends LitElement {
 
   protected get autoRefreshDelivery(): boolean {
     return this.autoRefreshBillDelivery;
+  }
+
+  /** The app also re-reads an orderless full or corrective invoice's status by itself. */
+  get #rereadsByItself(): boolean {
+    return this.autoRefreshDelivery || this.receiptCopiesOnly;
   }
 
   protected get prefersInvoiceDeliveryPrinter(): boolean {
@@ -829,7 +651,7 @@ export class TillTicketView extends LitElement {
   }
 
   protected lastInvoiceEmailAttempt(): InvoiceDeliveryAttempt | undefined {
-    if (this.result.invoiceType !== "F1" || !this.canPrintReceipt) return undefined;
+    if (!deliversAsFullInvoice(this.result) || !this.canPrintReceipt) return undefined;
     return this.deliveries?.history.find((attempt) => attempt.medium === "email");
   }
 
@@ -894,7 +716,7 @@ export class TillTicketView extends LitElement {
       ${
         this.deliveriesReadFailed
           ? html`<p role="status" data-test="delivery-read-failed">
-              ${t(this.autoRefreshDelivery ? "invoice.delivery_rechecking" : "invoice.delivery_read_failed")}
+              ${t(this.#rereadsByItself ? "invoice.delivery_rechecking" : "invoice.delivery_read_failed")}
             </p>`
           : nothing
       }
@@ -1000,10 +822,7 @@ export class TillTicketView extends LitElement {
     const delivered =
       (notQueued && this.deliveries?.originalCompleted === true) || failedButDelivered;
     const uncertain =
-      this.#mayHaveArrived ||
-      (this.autoRefreshDelivery &&
-        attempt?.designation === "original" &&
-        attempt.status === "unknown");
+      this.#mayHaveArrived || (attempt?.designation === "original" && attempt.status === "unknown");
     const warning =
       !delivered &&
       !this.#handoverConfirmed &&
@@ -1017,11 +836,11 @@ export class TillTicketView extends LitElement {
         this.deliveryRefusal !== undefined);
     const closingPrints =
       notQueued && !this.originalReceiptReadFailed && this.closingQueuesOriginal();
-    if (closingPrints && this.result.invoiceType !== "F1") return this.renderDelivery();
+    if (closingPrints && !deliversAsFullInvoice(this.result)) return this.renderDelivery();
     return html`
       ${
-        (this.result.invoiceType === "F1" && (!this.historical || this.historicalDelivery)) ||
-        (this.result.invoiceType !== "F1" &&
+        (deliversAsFullInvoice(this.result) && (!this.historical || this.historicalDelivery)) ||
+        (!deliversAsFullInvoice(this.result) &&
           (includeRetry || this.historicalDelivery) &&
           (this.deliveries != null ||
             this.deliveriesReadFailed ||
@@ -1033,10 +852,10 @@ export class TillTicketView extends LitElement {
               ?data-warning=${warning}
             >
               ${
-                this.result.invoiceType === "F1"
+                deliversAsFullInvoice(this.result)
                   ? html`<p role="status">
                       <strong
-                        >${t(this.#handoverConfirmed ? "invoice.handover_confirmed" : delivered ? "invoice.delivered" : uncertain ? "invoice.may_not_be_delivered" : "invoice.not_delivered")}</strong
+                        >${this.#handoverConfirmed ? t("invoice.handover_confirmed") : t(`invoice.${this.result?.invoiceType === "R1" ? "corrective_" : ""}${delivered ? "delivered" : uncertain ? "may_not_be_delivered" : "not_delivered"}`)}</strong
                       >
                     </p>`
                   : nothing
@@ -1051,12 +870,12 @@ export class TillTicketView extends LitElement {
                     failedButSuperseded))
                   ? nothing
                   : html`<p>
-                      ${this.originalReceiptReadFailed ? t(this.autoRefreshDelivery ? "invoice.print_rechecking" : "invoice.print_status_failed") : this.originalReceiptPrint === undefined ? t("invoice.print_checking") : this.originalReceiptPrint.status === "failed" && this.originalReceiptPrint.failureCode === "printer.deleted" ? codeMessage("printer.deleted") : t(this.originalReceiptPrint.status === "failed" && this.originalReceiptPrint.printerWithdrawn ? "invoice.print_failed_withdrawn" : this.originalReceiptPrint.status === "failed" && !this.originalReceiptPrint.canRetry ? "invoice.print_auto_retry" : this.originalReceiptPrint.status === "failed" && this.#mayHaveArrived ? "invoice.print_failed_check" : this.originalReceiptPrint.status === "done" && this.originalReceiptPrint.handover ? "invoice.print_completed" : `invoice.print_${this.originalReceiptPrint.status}`)}
+                      ${this.originalReceiptReadFailed ? t(this.#rereadsByItself ? "invoice.print_rechecking" : "invoice.print_status_failed") : this.originalReceiptPrint === undefined ? t("invoice.print_checking") : this.originalReceiptPrint.status === "failed" && this.originalReceiptPrint.failureCode === "printer.deleted" ? codeMessage("printer.deleted") : t(this.originalReceiptPrint.status === "failed" && this.originalReceiptPrint.printerWithdrawn ? "invoice.print_failed_withdrawn" : this.originalReceiptPrint.status === "failed" && !this.originalReceiptPrint.canRetry ? "invoice.print_auto_retry" : this.originalReceiptPrint.status === "failed" && this.#mayHaveArrived ? "invoice.print_failed_check" : this.originalReceiptPrint.status === "done" && this.originalReceiptPrint.handover ? "invoice.print_completed" : `invoice.print_${this.originalReceiptPrint.status}`)}
                     </p>`
               }
               ${this.renderDelivery()}
               ${
-                this.result.invoiceType === "F1" &&
+                deliversAsFullInvoice(this.result) &&
                 this.originalReceiptPrint?.status === "done" &&
                 !this.originalReceiptPrint.handover
                   ? html`<wt-button
@@ -1172,7 +991,7 @@ export class TillTicketView extends LitElement {
                     >${t("action.reprint")}</wt-button
                   >`
                 : (
-                      r.invoiceType === "F1"
+                      deliversAsFullInvoice(r)
                         ? // The server refuses a receipt original beside an active or completed delivery.
                           notQueued &&
                           !this.deliveries?.originalCompleted &&
@@ -1188,9 +1007,9 @@ export class TillTicketView extends LitElement {
                       ?disabled=${receiptBusy}
                       @click=${() => this.#printReceipt()}
                     >
-                      ${t(r.invoiceType === "F1" ? "invoice.print_original" : "action.print_receipt")}
+                      ${t(deliversAsFullInvoice(r) ? "invoice.print_original" : "action.print_receipt")}
                     </wt-button>`
-                  : r.invoiceType === "F1" &&
+                  : deliversAsFullInvoice(r) &&
                       this.originalReceiptPrint?.status === "failed" &&
                       this.originalReceiptPrint.canRetry &&
                       !this.originalReceiptPrint.printerWithdrawn &&
@@ -1203,7 +1022,7 @@ export class TillTicketView extends LitElement {
                         @click=${() => this.dispatchEvent(new CustomEvent("retry-receipt", { bubbles: true, composed: true }))}
                         >${t("invoice.retry_original")}</wt-button
                       >`
-                    : r.invoiceType !== "F1" || this.originalReceiptPrint?.status === "done"
+                    : !deliversAsFullInvoice(r) || this.originalReceiptPrint?.status === "done"
                       ? html`<wt-button
                           class="reprint"
                           variant="secondary"

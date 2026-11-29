@@ -220,6 +220,29 @@ export class InvoiceDeliveryApi extends DraftsApi {
       requestKey,
     });
   }
+  /** Only a corrective full invoice (R1) gets through; the server refuses any other sale's email. */
+  emailTransactionInvoice(
+    saleId: string,
+    recipient: string,
+    requestKey: string,
+  ): Promise<InvoiceDeliveryAttempt> {
+    return this.#request(`/api/transactions/${encodeURIComponent(saleId)}/deliveries`, "POST", {
+      medium: "email",
+      recipient,
+      requestKey,
+    });
+  }
+  retryTransactionEmail(
+    saleId: string,
+    deliveryId: string,
+    requestKey: string,
+  ): Promise<InvoiceDeliveryAttempt> {
+    return this.#request(
+      `/api/transactions/${encodeURIComponent(saleId)}/deliveries/${encodeURIComponent(deliveryId)}/retry`,
+      "POST",
+      { requestKey },
+    );
+  }
   transactionReceiptInstead(
     saleId: string,
     deliveryId: string,

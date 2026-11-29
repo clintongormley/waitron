@@ -596,14 +596,15 @@ export async function sendFiledCorrective(
     });
 }
 
-/** A filed corrective full invoice as a give-back's answer shows it. */
+/** A filed corrective full invoice as a give-back's answer and an invoice correction's view show it. */
 export interface SentCorrective {
   saleId: string;
   invoiceNumber: string;
   customerName: string | null;
   /** The money it takes off the invoice, as a positive amount. */
   amount: string;
-  /** How it is being sent, in the till's delivery-status shape; null when no attempt is recorded. */
+  /** How its original is being sent, in the till's delivery-status shape: the original attempt that
+   * was sent, else the newest original attempt; null when no original attempt is recorded. */
   delivery: InvoiceDeliveryAttempt | null;
   /** Staff kept the pressing till's own receipt printer, the previous way the give-back form's
    * default came from having gone on A4 when they pressed, and the send recorded when it was filed
@@ -636,7 +637,8 @@ export async function readSentCorrective(
     emailAvailable: false,
     includeInvoiceRecipientEmail: await deviceMayPrintReceipts(tx, cfg.origin.deviceId),
   });
-  const delivery = status?.current ?? null;
+  const originals = status?.history.filter((attempt) => attempt.designation === "original") ?? [];
+  const delivery = originals.find((attempt) => attempt.status === "sent") ?? originals[0] ?? null;
   const [sentWhenFiled] = await tx
     .select({
       medium: invoiceDeliveries.medium,

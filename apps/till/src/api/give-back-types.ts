@@ -138,16 +138,16 @@ export interface GiveBackWrite extends GiveBackAsk {
   override?: { personId: string; pin: string };
 }
 
-/** A filed corrective full invoice as a give-back's answer shows it (`SentCorrective`,
- * `apps/server/src/corrective-delivery.ts`). */
+/** A filed corrective full invoice as a give-back's answer and an invoice correction's view show it
+ * (`SentCorrective`, `apps/server/src/corrective-delivery.ts`). */
 export interface SentCorrective {
   saleId: string;
   invoiceNumber: string;
   customerName: string | null;
   /** The money it takes off the invoice, as a positive amount. */
   amount: string;
-  /** Null when the box sent nothing. The address is there only for a device that may print
-   * receipts. */
+  /** The original attempt that was sent, else the newest original attempt; null when no original
+   * attempt is recorded. The address is there only for a device that may print receipts. */
   delivery: InvoiceDeliveryAttempt | null;
   /** Staff kept the pressing till's own receipt printer, the previous way the give-back form's
    * default came from having gone on A4 when they pressed, and the send recorded when it was filed

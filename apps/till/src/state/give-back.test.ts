@@ -151,7 +151,12 @@ it("refuses a different request while an earlier one's answer is unknown", async
   expect(api.giveBack).toHaveBeenCalledTimes(1);
 });
 
-it.each(["give_back.changed", "sale.correction_not_admitted", "clock.unconfirmed"])(
+it.each([
+  "give_back.changed",
+  "sale.correction_not_admitted",
+  "clock.unconfirmed",
+  "fiscal.taxpayer_domicile_missing",
+])(
   "forgets a press the server refused with %s, so a changed press gets fresh ids",
   async (code) => {
     const api = fakeApi();
@@ -262,6 +267,26 @@ it("keeps a rest after a pending part, and sends it with fresh ids once the card
   for (const id of Object.values(second.submissionIds))
     expect(Object.values(first)).not.toContain(id);
   expect(session.read("sale-1")).toBeNull();
+});
+
+it("sends the rest with the corrective invoice's way the server kept on it, after reopening too", async () => {
+  const way = { medium: "print" as const, printerId: "printer-a4", byDefault: true as const };
+  const restWithWay: GiveBackRequest = { ...rest, correctiveDelivery: way };
+  const api = fakeApi();
+  api.giveBack.mockResolvedValueOnce({ ...pendingWithRest, rest: restWithWay });
+  await new GiveBackSession(scope, api).submit("sale-1", {
+    ...ask,
+    request: { ...request, correctiveDelivery: way },
+  });
+  const reopened = new GiveBackSession(scope, api);
+  await reopened.checkRest("sale-1");
+  await reopened.sendRest("sale-1", restPreview);
+  expect(api.giveBack).toHaveBeenCalledTimes(2);
+  expect(sent(api, 1).request.correctiveDelivery).toEqual({
+    medium: "print",
+    printerId: "printer-a4",
+    byDefault: true,
+  });
 });
 
 it("sends a rest's lost answer again with the rest's own ids", async () => {

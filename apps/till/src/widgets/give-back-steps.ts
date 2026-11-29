@@ -3,6 +3,7 @@ import { compareDecimal, decimal, formatMoney, sumDecimals } from "@waitron/shar
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, giveBackReasonMessage } from "../i18n/codes.js";
+import { officePrinterHoldText } from "../i18n/staff-notices.js";
 import type { OverrideConfirmDetail } from "./supervisor-override-dialog.js";
 import type {
   GiveBackAsk,
@@ -198,26 +199,71 @@ const cardBack = (amount: string, card: string) =>
         .replace("{amount}", () => amount)
         .replace("{card}", () => card);
 
-/** Where the box's answer says a filed corrective full invoice went; null when it names no way to
- * tell: nothing sent, a send that failed or ended unknown, or an address this device is not shown. */
-function correctiveWent(corrective: SentCorrective | undefined): string | null {
+/** Where the box's answer says a filed corrective full invoice went, followed for a held office
+ * print by Find a bill's words for that hold when the answer names the printer; empty when it names
+ * no way to tell: nothing sent, a send that failed or ended unknown, or an address this device is
+ * not shown. */
+function correctiveWent(corrective: SentCorrective | undefined): string[] {
   const delivery = corrective?.delivery ?? null;
   const customer = corrective?.customerName ?? null;
-  if (delivery === null || customer === null) return null;
-  if (delivery.status === "failed" || delivery.status === "unknown") return null;
+  if (delivery === null || customer === null) return [];
+  if (delivery.status === "failed" || delivery.status === "unknown") return [];
   const email = delivery.invoiceRecipientEmail;
-  if (delivery.medium === "email" && email === undefined) return null;
+  if (delivery.medium === "email" && email === undefined) return [];
+  const done = delivery.status === "sent";
+  const held = !done && delivery.medium !== "email" ? delivery.printerHold : null;
   const key: StringKey =
     delivery.medium !== "email"
-      ? "give_back.corrective_done_printing"
-      : delivery.status === "sent"
+      ? done
+        ? "give_back.corrective_done_printed"
+        : held !== null
+          ? "give_back.corrective_done_held"
+          : "give_back.corrective_done_printing"
+      : done
         ? "give_back.corrective_done_emailed"
         : "give_back.corrective_done_emailing";
-  return t(key)
+  const line = t(key)
     .replace("{customer}", () => customer)
     .replace("{amount}", () => money(corrective!.amount))
     .replace("{email}", () => email ?? "");
+  return held === null || delivery.printerName === undefined
+    ? [line]
+    : [line, officePrinterHoldText(delivery.printerName, held)];
 }
+
+const goingOut = (delivery: SentCorrective["delivery"] | undefined) =>
+  delivery != null && delivery.status !== "failed" && delivery.status !== "unknown";
+
+/** The receipt-printer line for a corrective whose filing queued it there instead of A4, while the
+ * attempt its answer names is on a receipt printer, whichever one: `printedOnReceiptNotA4` is fixed
+ * at filing. */
+function onReceiptNotA4(corrective: SentCorrective | undefined): StringKey | null {
+  const delivery = corrective?.delivery;
+  if (corrective?.printedOnReceiptNotA4 !== true || delivery?.medium !== "receipt") return null;
+  if (delivery.status === "sent") return "give_back.printed_on_receipt_not_a4";
+  return goingOut(delivery) ? "give_back.printing_on_receipt_not_a4" : null;
+}
+
+/** What filed correctives' lines say on an end screen: where to print them when none is going out
+ * (`printLater`, or no such line when null), where each went, and that one went on the receipt
+ * printer instead of A4. */
+function correctiveLines(
+  correctives: readonly (SentCorrective | undefined)[],
+  printLater: StringKey | null,
+): string[] {
+  const went = correctives.flatMap(correctiveWent);
+  const receipt = correctives.map(onReceiptNotA4).find((key) => key !== null);
+  return [
+    ...(printLater === null || correctives.some((corrective) => goingOut(corrective?.delivery))
+      ? []
+      : [t(printLater)]),
+    ...went,
+    ...(receipt === undefined ? [] : [t(receipt)]),
+  ];
+}
+
+export const sentCorrectiveLines = (corrective: SentCorrective): string[] =>
+  correctiveLines([corrective], "give_back.print_later_invoice");
 
 /** What went back, what waits, and why anything did not, from the write's answer. A receipt's cash
  * correction prints its own receipt; any other says where to print it (D14), unless the box is
@@ -251,20 +297,17 @@ function outcomeLines(
   const corrected = outcome.parts.filter(
     (part) => part.kind === "correction" && part.state === "completed",
   );
-  const goingOut = (delivery: SentCorrective["delivery"] | undefined) =>
-    delivery != null && delivery.status !== "failed" && delivery.status !== "unknown";
-  if (
-    (way?.way !== "cash" || fullInvoice) &&
-    corrected.length > 0 &&
-    !corrected.some((part) => goingOut(part.corrective?.delivery))
-  )
-    lines.push(t(fullInvoice ? "give_back.print_later_invoice" : "give_back.print_later"));
-  for (const part of corrected) {
-    const went = correctiveWent(part.corrective);
-    if (went !== null) lines.push(went);
-  }
-  if (corrected.some((part) => part.corrective?.printedOnReceiptNotA4 === true))
-    lines.push(t("give_back.printing_on_receipt_not_a4"));
+  if (corrected.length > 0)
+    lines.push(
+      ...correctiveLines(
+        corrected.map((part) => part.corrective),
+        fullInvoice
+          ? "give_back.print_later_invoice"
+          : way?.way === "cash"
+            ? null
+            : "give_back.print_later",
+      ),
+    );
   if (positive(pending))
     lines.push(t("give_back.pending").replace("{amount}", () => money(pending)));
   if (outcome.rest !== null && outcome.refusal === null)

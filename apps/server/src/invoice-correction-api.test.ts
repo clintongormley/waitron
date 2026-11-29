@@ -894,6 +894,18 @@ describe("POST /api/invoice-corrections/:id/file and /close", () => {
     expect(counts()).toEqual(was);
   });
 
+  it("answers no corrective full invoice when File now or the last cash files a receipt's corrective", async () => {
+    const filed = await fileNow(await threeBack(), fileBody());
+    expect(filed).toMatchObject({ status: 200, json: { state: "filed" } });
+    expect((filed.json as { correctiveSaleId: unknown }).correctiveSaleId).toEqual(
+      expect.any(String),
+    );
+    expect(filed.json).not.toHaveProperty("corrective");
+    const cashed = await giveCash(await opened(await sold(["10.00"])), cashBody());
+    expect(cashed).toMatchObject({ status: 200, json: { correction: { state: "filed" } } });
+    expect((cashed.json as { correction: object }).correction).not.toHaveProperty("corrective");
+  });
+
   it("refuses a till outside the invoice's zone, writing nothing, and files and closes once the zone is its own", async () => {
     const id = await threeBack();
     const empty = await opened(await sold(["10.00"]));

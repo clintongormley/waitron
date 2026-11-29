@@ -900,4 +900,78 @@ describe("the end screen", () => {
       ]),
     );
   });
+
+  it.each([["a4" as const], ["receipt" as const]])(
+    "says it is printing while its %s print is in progress",
+    async (medium) => {
+      const el = await ended(filed({ medium, status: "sending" }));
+      expect(outcome(el)).toContain("A corrective invoice for Acme SL (−€4.50) is printing.");
+    },
+  );
+
+  it.each([["a4" as const], ["receipt" as const]])(
+    "says it has been printed, not that it is printing, once its %s print completed",
+    async (medium) => {
+      const el = await ended(filed({ medium, status: "sent" }));
+      expect(outcome(el)).toContain("A corrective invoice for Acme SL (−€4.50) has been printed.");
+      expect(outcome(el).some((shown) => shown.includes("is printing"))).toBe(false);
+      expect(outcome(el)).not.toContain(en["give_back.print_later_invoice"]);
+    },
+  );
+
+  it("says it is printing on the receipt printer while that job is in progress", async () => {
+    const el = await ended({
+      ...filed({ medium: "receipt", status: "sending" }),
+      printedOnReceiptNotA4: true,
+    });
+    expect(outcome(el)).toContain(en["give_back.printing_on_receipt_not_a4"]);
+  });
+
+  it("says it was printed on the receipt printer, not that it is printing, once that job completed", async () => {
+    const el = await ended({
+      ...filed({ medium: "receipt", status: "sent" }),
+      printedOnReceiptNotA4: true,
+    });
+    expect(outcome(el)).toEqual(
+      expect.arrayContaining([
+        "A corrective invoice for Acme SL (−€4.50) has been printed.",
+        "Its corrective invoice was printed on the receipt printer, not on A4.",
+      ]),
+    );
+    expect(outcome(el).some((shown) => shown.includes("is printing"))).toBe(false);
+  });
+
+  it.each([["failed" as const], ["unknown" as const]])(
+    "when the receipt printer's job %s, says only that it can be printed from Find a bill",
+    async (status) => {
+      const el = await ended({
+        ...filed({ medium: "receipt", status }),
+        printedOnReceiptNotA4: true,
+      });
+      expect(outcome(el)).toContain(en["give_back.print_later_invoice"]);
+      expect(outcome(el).some((shown) => shown.includes("receipt printer"))).toBe(false);
+      expect(outcome(el).some((shown) => shown.includes("printing"))).toBe(false);
+    },
+  );
+
+  it("says nothing of the receipt printer once a later print went to A4", async () => {
+    const el = await ended({ ...filed({ medium: "a4" }), printedOnReceiptNotA4: true });
+    expect(outcome(el)).toContain("A corrective invoice for Acme SL (−€4.50) is printing.");
+    expect(outcome(el).some((shown) => shown.includes("receipt printer"))).toBe(false);
+  });
+
+  it("in Spanish, says it has been printed, and on the receipt printer, in Spanish", async () => {
+    setLocale("es-ES");
+    const money = formatMoney("4.50", "es-ES");
+    const el = await ended({
+      ...filed({ medium: "receipt", status: "sent" }),
+      printedOnReceiptNotA4: true,
+    });
+    expect(outcome(el)).toEqual(
+      expect.arrayContaining([
+        said("give_back.corrective_done_printed", es, money),
+        said("give_back.printed_on_receipt_not_a4", es, money),
+      ]),
+    );
+  });
 });

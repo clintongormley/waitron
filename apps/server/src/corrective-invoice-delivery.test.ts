@@ -169,7 +169,8 @@ const reprintsOf = (saleId: string) =>
     .from(receiptReprints)
     .where(eq(receiptReprints.saleId, saleId));
 
-/** The till's Reprint in Find a bill, sent while the till's profile may print receipts. */
+/** The reprint route, which Find a bill's Receipt choice sends for a corrective invoice, sent
+ * while the till's profile may print receipts. */
 async function tillReprint(saleId: string, body: { language?: string } = {}) {
   const [device] = await venue.db
     .select({ profileId: devices.deviceProfileId })
@@ -430,7 +431,7 @@ describe("a corrective full invoice (R1) is delivered as a full invoice; a repla
     expect(row!.department).toBeNull();
   });
 
-  it("prints an R1 that never printed as its original from the till's Reprint, tracked as its delivery", async () => {
+  it("prints an R1 that never printed as its original from the reprint route, tracked as its delivery", async () => {
     const r1 = await filedR1();
     expect(await printsOf(r1)).toEqual([]);
     const answer = await tillReprint(r1);
@@ -445,7 +446,7 @@ describe("a corrective full invoice (R1) is delivered as a full invoice; a repla
     expect(await reprintsOf(r1)).toEqual([]);
   });
 
-  it("prints a new original of an R1 whose original failed for good from the till's Reprint", async () => {
+  it("prints a new original of an R1 whose original failed for good from the reprint route", async () => {
     const r1 = await filedR1();
     const failed = await printedOriginal(r1);
     await venue.db
@@ -464,7 +465,7 @@ describe("a corrective full invoice (R1) is delivered as a full invoice; a repla
     expect(await reprintsOf(r1)).toEqual([]);
   });
 
-  it("prints a printed R1 as a copy from the till's Reprint, tracked as its duplicate and recorded as a reprint", async () => {
+  it("prints a printed R1 as a copy from the reprint route, tracked as its duplicate and recorded as a reprint", async () => {
     const r1 = await filedR1();
     const printed = await printedOriginal(r1);
     await venue.db
@@ -482,7 +483,7 @@ describe("a corrective full invoice (R1) is delivered as a full invoice; a repla
     expect(await reprintsOf(r1)).toEqual([{ printJobId: copies[0]!.id }]);
   });
 
-  it("prints an R1 emailed but never printed as a copy from the till's Reprint", async () => {
+  it("prints an R1 emailed but never printed as a copy from the reprint route", async () => {
     const r1 = await filedR1();
     const email = await inTx(venue, (tx) =>
       reserveInvoiceDelivery(tx, r1, {
@@ -506,7 +507,7 @@ describe("a corrective full invoice (R1) is delivered as a full invoice; a repla
     expect(await reprintsOf(r1)).toEqual([{ printJobId: copy!.id }]);
   });
 
-  it("expires an R1's lapsed print claim from the till's Reprint, then prints it", async () => {
+  it("expires an R1's lapsed print claim from the reprint route, then prints it", async () => {
     const r1 = await filedR1();
     const made = await inTx(venue, async (tx) =>
       enqueueOriginalReceipt(

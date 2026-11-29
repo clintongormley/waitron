@@ -253,8 +253,14 @@ export const en = {
   "give_back.print_later_invoice": "Its corrective invoice can be printed from Find a bill.",
   "give_back.printing_on_receipt_not_a4":
     "Its corrective invoice is printing on the receipt printer, not on A4.",
+  "give_back.printed_on_receipt_not_a4":
+    "Its corrective invoice was printed on the receipt printer, not on A4.",
   "give_back.corrective_done_printing":
     "A corrective invoice for {customer} (−{amount}) is printing.",
+  "give_back.corrective_done_printed":
+    "A corrective invoice for {customer} (−{amount}) has been printed.",
+  "give_back.corrective_done_held":
+    "A corrective invoice for {customer} (−{amount}) is waiting at the office printer.",
   "give_back.corrective_done_emailing":
     "A corrective invoice for {customer} (−{amount}) is being emailed to {email}.",
   "give_back.corrective_done_emailed":
@@ -711,6 +717,9 @@ export const en = {
   "invoice.not_delivered": "Full invoice not delivered",
   "invoice.may_not_be_delivered": "Full invoice may not have been delivered",
   "invoice.delivered": "Full invoice delivered",
+  "invoice.corrective_not_delivered": "Corrective invoice not delivered",
+  "invoice.corrective_may_not_be_delivered": "Corrective invoice may not have been delivered",
+  "invoice.corrective_delivered": "Corrective invoice delivered",
   "invoice.confirm_handover": "I handed the original to the customer",
   "invoice.handover_confirmed": "Customer handover confirmed",
   "invoice.print_completed": "Printing completed.",
@@ -3010,8 +3019,14 @@ export const es: Record<StringKey, string> = {
     "Su factura rectificativa se puede imprimir desde Buscar cuenta.",
   "give_back.printing_on_receipt_not_a4":
     "Su factura rectificativa se está imprimiendo en la impresora de tickets, no en A4.",
+  "give_back.printed_on_receipt_not_a4":
+    "Su factura rectificativa se ha impreso en la impresora de tickets, no en A4.",
   "give_back.corrective_done_printing":
     "Se está imprimiendo una factura rectificativa para {customer} (−{amount}).",
+  "give_back.corrective_done_printed":
+    "Se ha impreso una factura rectificativa para {customer} (−{amount}).",
+  "give_back.corrective_done_held":
+    "Una factura rectificativa para {customer} (−{amount}) está esperando en la impresora de oficina.",
   "give_back.corrective_done_emailing":
     "Se está enviando por correo a {email} una factura rectificativa para {customer} (−{amount}).",
   "give_back.corrective_done_emailed":
@@ -3478,6 +3493,10 @@ export const es: Record<StringKey, string> = {
   "invoice.not_delivered": "Factura completa no entregada",
   "invoice.may_not_be_delivered": "Puede que la factura completa no se haya entregado",
   "invoice.delivered": "Factura completa entregada",
+  "invoice.corrective_not_delivered": "Factura rectificativa no entregada",
+  "invoice.corrective_may_not_be_delivered":
+    "Puede que la factura rectificativa no se haya entregado",
+  "invoice.corrective_delivered": "Factura rectificativa entregada",
   "invoice.confirm_handover": "He entregado el original al cliente",
   "invoice.handover_confirmed": "Entrega al cliente confirmada",
   "invoice.print_completed": "Impresión completada.",

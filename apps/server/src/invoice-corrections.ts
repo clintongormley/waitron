@@ -54,10 +54,12 @@ import {
 } from "./invoice-correction-legs.js";
 import { linkCorrectionToCancels } from "./cancelled-lines.js";
 import {
+  readSentCorrective,
   readShownCorrectiveDelivery,
   sendFiledCorrective,
   storedCorrectiveDelivery,
   type CorrectiveDelivery,
+  type SentCorrective,
 } from "./corrective-delivery.js";
 import { optionalDocument } from "./optional-document.js";
 import { fingerprint } from "./parties.js";
@@ -109,6 +111,8 @@ export interface InvoiceCorrectionView {
   reason: string;
   openedAt: string;
   correctiveSaleId: string | null;
+  /** The filed corrective, when it is a full invoice's and reading it did not fail. */
+  corrective?: SentCorrective;
   legs: TenderRefundView[];
   /** What /file would file now: `previewCorrectionAmounts` for the money back over the
    * correction's lineIds, or the code it refused with, the refusal's `reason` when it gave one, and
@@ -389,16 +393,33 @@ export async function openInvoiceCorrection(
   };
 }
 
+/** The corrective `correction` filed, as an answer shows it; null when it filed none, or filed a
+ * receipt's. Read inside the caller's transaction: a failed read leaves it out of the answer and never undoes the request. */
+export async function readFiledCorrective(
+  tx: Transaction,
+  cfg: DeviceRequestConfig,
+  correction: InvoiceCorrectionRow,
+): Promise<SentCorrective | null> {
+  const correctiveSaleId = correction.correctiveSaleId;
+  if (correctiveSaleId === null) return null;
+  const corrective = await optionalDocument(tx, "readSentCorrective", correctiveSaleId, () =>
+    readSentCorrective(tx, cfg, correction, correctiveSaleId),
+  );
+  return corrective ?? null;
+}
+
 /** The correction `correctionId`, its refunds and what filing it would file now. */
 export async function readInvoiceCorrection(
   tx: Transaction,
   backend: FiscalBackend,
-  cfg: Pick<DeviceRequestConfig, "nodeId">,
+  cfg: DeviceRequestConfig,
   correctionId: string,
 ): Promise<InvoiceCorrectionView> {
   const { view, row, back, pending } = await summaryOf(tx, correctionId);
+  const corrective = await readFiledCorrective(tx, cfg, row);
   return {
     ...view,
+    ...(corrective == null ? {} : { corrective }),
     fileNow:
       row.state !== "open" || pending > 0 || back === 0
         ? null

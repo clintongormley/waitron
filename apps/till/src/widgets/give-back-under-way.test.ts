@@ -13,9 +13,11 @@ import type {
   TenderRefundView,
 } from "../api/tender-refund-types.js";
 import type { InvoiceCorrectionView } from "../api/invoice-correction-types.js";
+import type { SentCorrective } from "../api/give-back-types.js";
 import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
 import { TenderRefundSession } from "../state/tender-refund.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
+import { sentCorrective } from "./give-back-dialog.test-helpers.js";
 import "./give-back-under-way.js";
 import type { TillGiveBackUnderWay } from "./give-back-under-way.js";
 
@@ -206,6 +208,15 @@ describe("what is back and what is left", () => {
     const { el } = await mount({ ...OPEN, pending: "2.00", left: "4.05" });
     expect(text(root(el).querySelector("[data-pending]"))).toBe(
       t("give_back.pending").replace("{amount}", "€2.00"),
+    );
+  });
+
+  it("shows a different correction the window hands it after it opened", async () => {
+    const { el } = await mount();
+    el.correction = { ...OPEN, moneyBack: "5.05", left: "1.00" };
+    await el.updateComplete;
+    expect(text(root(el).querySelector("[data-left]"))).toBe(
+      t("give_back.uw_left").replace("{amount}", "€1.00"),
     );
   });
 
@@ -2090,4 +2101,201 @@ it("words its steps in Spanish from the Spanish strings", async () => {
       .replace("{card}", "···0042")
       .replace(/\s+/g, " "),
   );
+});
+
+describe("the end screen says how the corrective full invoice went", () => {
+  const ALL_BACK = { ...OPEN, moneyBack: "6.05", left: "0.00" };
+  const lines = (el: TillGiveBackUnderWay) =>
+    [...root(el).querySelectorAll("[data-outcome] p")].map((node) => text(node));
+  /** Finish on a correction whose money is all back, the box answering `corrective`. */
+  async function finished(corrective?: SentCorrective) {
+    const api = fakeApi();
+    api.fileInvoiceCorrection.mockResolvedValue({
+      ...ALL_BACK,
+      state: "filed",
+      correctiveSaleId: "corrective-1",
+      ...(corrective === undefined ? {} : { corrective }),
+    });
+    const { el } = await mount(
+      { ...ALL_BACK, fileNow: { gross: "6.05", vatBreakdown: SPLIT } },
+      api,
+    );
+    press(el, "finish");
+    await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
+    return el;
+  }
+  /** The last cash given back files the correction, the box answering `corrective`. */
+  async function cashed(corrective: SentCorrective) {
+    const api = fakeApi();
+    api.giveInvoiceCorrectionCash.mockResolvedValueOnce({
+      correction: { ...ALL_BACK, state: "filed", correctiveSaleId: "corrective-1", corrective },
+      refunds: [],
+      replayed: false,
+    });
+    const { el } = await mount(OPEN, api);
+    press(el, "cash");
+    await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
+    return el;
+  }
+  const finishedWords = () => t("give_back.uw_finished").replace("{amount}", "€6.05");
+
+  it("after Finish, says it is printing, for whom and its own amount", async () => {
+    const el = await finished(sentCorrective({ medium: "a4", printerName: "Office" }));
+    expect(lines(el)).toEqual([
+      finishedWords(),
+      "A corrective invoice for Acme SL (−€4.50) is printing.",
+    ]);
+  });
+
+  it("after the last cash, says it is being emailed, then that it has been emailed", async () => {
+    const queued = await cashed(sentCorrective({ invoiceRecipientEmail: "ana@example.com" }));
+    expect(lines(queued)).toContain(
+      "A corrective invoice for Acme SL (−€4.50) is being emailed to ana@example.com.",
+    );
+    expect(lines(queued)).not.toContain(en["give_back.print_later_invoice"]);
+    cleanupWidgets();
+    localStorage.clear();
+    const sent = await cashed(
+      sentCorrective({ status: "sent", invoiceRecipientEmail: "ana@example.com" }),
+    );
+    expect(lines(sent)).toContain(
+      "A corrective invoice for Acme SL (−€4.50) has been emailed to ana@example.com.",
+    );
+  });
+
+  it("says it can be printed from Find a bill when nothing was sent", async () => {
+    const el = await finished(sentCorrective(null));
+    expect(lines(el)).toEqual([finishedWords(), en["give_back.print_later_invoice"]]);
+  });
+
+  it("says it is printing on the receipt printer, not A4, when the box says so", async () => {
+    const el = await finished({
+      ...sentCorrective({ medium: "receipt" }),
+      printedOnReceiptNotA4: true,
+    });
+    expect(lines(el)).toEqual([
+      finishedWords(),
+      "A corrective invoice for Acme SL (−€4.50) is printing.",
+      en["give_back.printing_on_receipt_not_a4"],
+    ]);
+  });
+
+  it.each(["queued", "sending"] as const)(
+    "says it is waiting at the office printer, and what to do, as Find a bill does, while the box reports the %s A4 job out of paper",
+    async (status) => {
+      const el = await finished(
+        sentCorrective({ medium: "a4", status, printerHold: "paper_out", printerName: "Office" }),
+      );
+      expect(lines(el)).toEqual([
+        finishedWords(),
+        "A corrective invoice for Acme SL (−€4.50) is waiting at the office printer.",
+        "Office is out of paper. Add paper and it will print.",
+      ]);
+    },
+  );
+
+  it("names the reason the office printer holds the job, as Find a bill does", async () => {
+    const el = await finished(
+      sentCorrective({
+        medium: "a4",
+        status: "sending",
+        printerHold: "paper_jam",
+        printerName: "Office",
+      }),
+    );
+    expect(lines(el)).toEqual([
+      finishedWords(),
+      "A corrective invoice for Acme SL (−€4.50) is waiting at the office printer.",
+      "Waiting at Office (paper jam). Check the printer. It will print when ready.",
+    ]);
+  });
+
+  it("adds no hold line when the answer names no office printer", async () => {
+    const el = await finished(
+      sentCorrective({ medium: "a4", status: "sending", printerHold: "paper_out" }),
+    );
+    expect(lines(el)).toEqual([
+      finishedWords(),
+      "A corrective invoice for Acme SL (−€4.50) is waiting at the office printer.",
+    ]);
+  });
+
+  it("after Finish, says it has been printed once its print completed", async () => {
+    const el = await finished(sentCorrective({ medium: "a4", status: "sent" }));
+    expect(lines(el)).toEqual([
+      finishedWords(),
+      "A corrective invoice for Acme SL (−€4.50) has been printed.",
+    ]);
+  });
+
+  it("says it was printed on the receipt printer, not A4, once that job completed", async () => {
+    const el = await finished({
+      ...sentCorrective({ medium: "receipt", status: "sent" }),
+      printedOnReceiptNotA4: true,
+    });
+    expect(lines(el)).toEqual([
+      finishedWords(),
+      "A corrective invoice for Acme SL (−€4.50) has been printed.",
+      "Its corrective invoice was printed on the receipt printer, not on A4.",
+    ]);
+  });
+
+  it("says only that it can be printed from Find a bill when the receipt printer's job failed", async () => {
+    const el = await finished({
+      ...sentCorrective({ medium: "receipt", status: "failed" }),
+      printedOnReceiptNotA4: true,
+    });
+    expect(lines(el)).toEqual([finishedWords(), en["give_back.print_later_invoice"]]);
+  });
+
+  it("says only what went back when the box names no corrective full invoice", async () => {
+    const el = await finished();
+    expect(lines(el)).toEqual([finishedWords()]);
+  });
+
+  it("in Spanish, says each way in Spanish", async () => {
+    setLocale("es-ES");
+    const money = formatMoney("4.50", "es-ES");
+    const said = (key: keyof typeof en, email = "") =>
+      es[key]
+        .replace("{customer}", "Acme SL")
+        .replace("{amount}", money)
+        .replace("{email}", email)
+        .replace(/\s+/g, " ");
+    const printing = await finished(sentCorrective({ medium: "a4" }));
+    expect(lines(printing)).toContain(said("give_back.corrective_done_printing"));
+    cleanupWidgets();
+    localStorage.clear();
+    const held = await finished(
+      sentCorrective({ medium: "a4", printerHold: "paper_out", printerName: "Office" }),
+    );
+    expect(lines(held)).toEqual(
+      expect.arrayContaining([
+        said("give_back.corrective_done_held"),
+        es["invoice.office_paper_out"].replace("{printer}", "Office"),
+      ]),
+    );
+    cleanupWidgets();
+    localStorage.clear();
+    const emailed = await cashed(
+      sentCorrective({ status: "sent", invoiceRecipientEmail: "ana@example.com" }),
+    );
+    expect(lines(emailed)).toContain(said("give_back.corrective_done_emailed", "ana@example.com"));
+    cleanupWidgets();
+    localStorage.clear();
+    const nothingSent = await finished(sentCorrective(null));
+    expect(lines(nothingSent)).toContain(said("give_back.print_later_invoice"));
+    cleanupWidgets();
+    localStorage.clear();
+    const printed = await finished({
+      ...sentCorrective({ medium: "receipt", status: "sent" }),
+      printedOnReceiptNotA4: true,
+    });
+    expect(lines(printed)).toEqual(
+      expect.arrayContaining([
+        said("give_back.corrective_done_printed"),
+        said("give_back.printed_on_receipt_not_a4"),
+      ]),
+    );
+  });
 });

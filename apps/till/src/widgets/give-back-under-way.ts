@@ -17,6 +17,7 @@ import {
   readApprovers,
   recoveryLinkOf,
   recoveryText,
+  sentCorrectiveLines,
   signInEnded,
   terminalStep,
 } from "./give-back-steps.js";
@@ -94,6 +95,9 @@ export class TillGiveBackUnderWay extends LitElement {
   @property({ attribute: false }) capabilities: readonly string[] = [];
   @property({ attribute: false }) close!: () => void;
   @property({ attribute: false }) coverUnderlay?: (covered: boolean) => void;
+  /** The correction as last read or changed here. The window sets `correction` again each time it
+   * draws, so only a different one replaces this. */
+  @state() private current!: InvoiceCorrectionView;
   @state() private tenders: RefundableTender[] = [];
   @state() private busy = false;
   @state() private message = "";
@@ -136,8 +140,11 @@ export class TillGiveBackUnderWay extends LitElement {
       this.cashGiven !== null ||
       this.cardAnswered ||
       this.unanswered ||
-      this.correction.state !== "open"
+      this.current.state !== "open"
     );
+  }
+  override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("correction")) this.current = this.correction;
   }
   override updated(changed: PropertyValues): void {
     const held = this.#held();
@@ -172,7 +179,7 @@ export class TillGiveBackUnderWay extends LitElement {
   #savedCard(): SavedTenderRefund | null {
     try {
       const saved = this.refunds.read(this.saleId);
-      return saved?.request.invoiceCorrectionId === this.correction.id.toLowerCase() ? saved : null;
+      return saved?.request.invoiceCorrectionId === this.current.id.toLowerCase() ? saved : null;
     } catch {
       return null;
     }
@@ -207,10 +214,10 @@ export class TillGiveBackUnderWay extends LitElement {
   }
   async #refresh(): Promise<void> {
     const [correction] = await Promise.all([
-      this.api.getInvoiceCorrection(this.correction.id, {}),
+      this.api.getInvoiceCorrection(this.current.id, {}),
       this.#readTenders(),
     ]);
-    this.correction = correction;
+    this.current = correction;
   }
   /** After a step went through: what is back now, or on the next Check again if unread. */
   #refreshAfter(): Promise<void> {
@@ -327,16 +334,16 @@ export class TillGiveBackUnderWay extends LitElement {
   /** What a lost cash answer was sent with, which the next cash press sends again. */
   #savedCash(): string | null {
     try {
-      return this.corrections.savedCash(this.correction.id)?.amount ?? null;
+      return this.corrections.savedCash(this.current.id)?.amount ?? null;
     } catch {
       return null;
     }
   }
   #giveCash(amount: string): Step {
     return async () => {
-      const given = await this.corrections.giveCash(this.correction.id, { amount }, this.#override);
+      const given = await this.corrections.giveCash(this.current.id, { amount }, this.#override);
       this.cashGiven = amount;
-      this.correction = given.correction;
+      this.current = given.correction;
       if (given.correction.state === "open") await this.#readTenders();
     };
   }
@@ -344,9 +351,9 @@ export class TillGiveBackUnderWay extends LitElement {
    * `/close` without one. */
   #end(split: CorrectionSplitLine[] | null): Step {
     return async () => {
-      const { id } = this.correction;
+      const { id } = this.current;
       const override = this.#override === undefined ? {} : { override: this.#override };
-      this.correction =
+      this.current =
         split === null
           ? await this.api.closeInvoiceCorrection(id, override)
           : await this.api.fileInvoiceCorrection(id, { expectedSplit: split, ...override });
@@ -369,7 +376,7 @@ export class TillGiveBackUnderWay extends LitElement {
       this.message = t("give_back.uw_card_changed");
       return;
     }
-    const target = least(this.correction.left, fresh.appliedRemaining);
+    const target = least(this.current.left, fresh.appliedRemaining);
     if (fresh.manual) this.terminal = { row: fresh, target, confirmed: false, attempted: false };
     else await this.#run(this.#sendCard(fresh, target, false), "give_back.uw_unknown");
   }
@@ -381,9 +388,9 @@ export class TillGiveBackUnderWay extends LitElement {
           tenderId: row.tenderId,
           appliedAmount: target,
           tipAmount: "0.00",
-          reason: this.correction.reason,
+          reason: this.current.reason,
           manualConfirmed,
-          invoiceCorrectionId: this.correction.id,
+          invoiceCorrectionId: this.current.id,
         },
         this.#override,
       );
@@ -459,7 +466,7 @@ export class TillGiveBackUnderWay extends LitElement {
    * the view cannot show while nothing is back. Otherwise (a refund waiting) it bars nothing, and
    * the box may still refuse. */
   #barred(): boolean {
-    const { fileNow } = this.correction;
+    const { fileNow } = this.current;
     if (this.fullInvoice && this.refused?.code === "invoice_correction.chain_unsound") return true;
     return fileNow !== null && "refusal" in fileNow && !fileNow.closable;
   }
@@ -552,7 +559,12 @@ export class TillGiveBackUnderWay extends LitElement {
       this.cashGiven === null
         ? ""
         : ` ${t("give_back.uw_cash_given").replace("{amount}", () => this.#money(this.cashGiven!))}`;
-    return html`<p data-outcome role="status">${said}${cash}</p>
+    const corrective =
+      correction.corrective === undefined ? [] : sentCorrectiveLines(correction.corrective);
+    return html`<div data-outcome role="status">
+        <p>${said}${cash}</p>
+        ${corrective.map((line) => html`<p>${line}</p>`)}
+      </div>
       <wt-form-actions
         ><wt-button variant="primary" data-done @click=${() => this.close()}
           >${t("give_back.done")}</wt-button
@@ -659,9 +671,7 @@ export class TillGiveBackUnderWay extends LitElement {
           record: () => void this.#record(step),
         },
       );
-    return this.correction.state === "open"
-      ? this.#open(this.correction)
-      : this.#ended(this.correction);
+    return this.current.state === "open" ? this.#open(this.current) : this.#ended(this.current);
   }
   override render() {
     return html`<div class="body-step" data-under-way>${this.#body()}</div>

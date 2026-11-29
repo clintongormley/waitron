@@ -1473,6 +1473,194 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
       expect(label(el, "email-invoice")).toBe("Enviar a otra dirección");
     });
 
+    it.each([
+      ["R1", true],
+      ["R5", false],
+    ] as const)(
+      "a past %s from Find a bill takes a full invoice's delivery: %s",
+      async (invoiceType, delivered) => {
+        const { el } = await mountF1(
+          {
+            historical: true,
+            historicalDelivery: true,
+            invoicePrintersEnabled: true,
+            deliveries: statusOf(null, { email: emailOffer, print: a4Offer }),
+          },
+          { invoiceType, invoiceNumber: "R/1" },
+        );
+        const title = button(el, "original-delivery")?.querySelector("strong")?.textContent?.trim();
+        expect(title).toBe(delivered ? "Corrective invoice not delivered" : undefined);
+        if (delivered) expect(label(el, "email-invoice")).toBe("Send by email");
+        await userEvent.click(button(el, "document-print-toggle")!);
+        expect(button(el, "document-invoice") !== null).toBe(delivered);
+      },
+    );
+
+    it("a past R1 from Find a bill names its last email address and offers no Receipt before an original has gone out", async () => {
+      const { el } = await mountF1(
+        {
+          historical: true,
+          historicalDelivery: true,
+          receiptCopiesOnly: true,
+          invoicePrintersEnabled: true,
+          originalReceiptPrint: { status: "failed", jobId: "job", canRetry: true },
+          deliveries: statusOf(
+            attempt({
+              id: "d7",
+              medium: "email",
+              status: "failed",
+              invoiceRecipientEmail: "guest@example.test",
+            }),
+            { retryOriginal: { medium: "email" }, email: emailOffer, print: a4Offer },
+          ),
+        },
+        { invoiceType: "R1", invoiceNumber: "R/1" },
+      );
+      expect(label(el, "delivery-email-address")).toBe("Last email address: guest@example.test");
+      await userEvent.click(button(el, "document-print-toggle")!);
+      expect(button(el, "document-invoice")).not.toBeNull();
+      expect(button(el, "document-receipt")).toBeNull();
+    });
+
+    it.each([
+      [
+        "F1",
+        "en-GB",
+        "Full invoice not delivered",
+        "Full invoice may not have been delivered",
+        "Full invoice delivered",
+      ],
+      [
+        "F1",
+        "es-ES",
+        "Factura completa no entregada",
+        "Puede que la factura completa no se haya entregado",
+        "Factura completa entregada",
+      ],
+      [
+        "R1",
+        "en-GB",
+        "Corrective invoice not delivered",
+        "Corrective invoice may not have been delivered",
+        "Corrective invoice delivered",
+      ],
+      [
+        "R1",
+        "es-ES",
+        "Factura rectificativa no entregada",
+        "Puede que la factura rectificativa no se haya entregado",
+        "Factura rectificativa entregada",
+      ],
+    ] as const)(
+      "a past %s's delivery title names its kind of invoice in %s",
+      async (invoiceType, locale, notDelivered, uncertain, delivered) => {
+        setLocale(locale);
+        const late = attempt({ id: "d1", medium: "a4", status: "unknown", lateSuccess: true });
+        const { el } = await mountF1(
+          { historical: true, historicalDelivery: true, deliveries: statusOf(null) },
+          { invoiceType, invoiceNumber: "R/1" },
+        );
+        const title = () =>
+          button(el, "original-delivery")?.querySelector("strong")?.textContent?.trim();
+        expect(title()).toBe(notDelivered);
+        el.deliveries = { ...statusOf(late), history: [late] };
+        await el.updateComplete;
+        expect(title()).toBe(uncertain);
+        el.deliveries = statusOf(attempt({ status: "sent" }));
+        await el.updateComplete;
+        expect(title()).toBe(delivered);
+      },
+    );
+
+    it.each([
+      ["F1", "Full invoice may not have been delivered"],
+      ["R1", "Corrective invoice may not have been delivered"],
+    ] as const)(
+      "a past orderless %s whose original's outcome is unknown is titled as perhaps not delivered",
+      async (invoiceType, uncertain) => {
+        const { el } = await mountF1(
+          {
+            historical: true,
+            historicalDelivery: true,
+            receiptCopiesOnly: true,
+            deliveries: statusOf(attempt({ medium: "a4", status: "unknown" })),
+          },
+          { invoiceType, invoiceNumber: "R/1" },
+        );
+        const title = button(el, "original-delivery")?.querySelector("strong")?.textContent?.trim();
+        expect(title).toBe(uncertain);
+      },
+    );
+
+    it.each(["F1", "R1"] as const)(
+      "a past orderless %s whose status reads failed says it is trying again, as the till re-reads it by itself",
+      async (invoiceType) => {
+        const { el } = await mountF1(
+          {
+            historical: true,
+            historicalDelivery: true,
+            receiptCopiesOnly: true,
+            originalReceiptPrint: undefined,
+            originalReceiptReadFailed: true,
+            deliveries: statusOf(attempt({ medium: "a4", status: "failed" })),
+            deliveriesReadFailed: true,
+          },
+          { invoiceType, invoiceNumber: "R/1" },
+        );
+        expect(button(el, "delivery-read-failed")!.textContent!.trim()).toBe(
+          "Could not check the invoice's delivery. Trying again…",
+        );
+        const section = button(el, "original-delivery")!.textContent!;
+        expect(section).toContain("Could not check the original print status. Trying again…");
+        expect(section).not.toContain("Check again.");
+      },
+    );
+
+    const neverPrinted = { status: "not_queued" } as const;
+    const failed = { status: "failed", jobId: "job", canRetry: true } as const;
+    it.each([
+      ["R1", "never printed", "offers a", neverPrinted],
+      ["R1", "printed on a withdrawn printer", "offers a", { ...failed, printerWithdrawn: true }],
+      [
+        "R1",
+        "printed on a deleted printer",
+        "offers a",
+        { ...failed, canRetry: false, failureCode: "printer.deleted" },
+      ],
+      ["R1", "waiting to retry by itself", "offers no", { ...failed, canRetry: false }],
+      ["F1", "never printed", "offers no", neverPrinted],
+    ] as const)(
+      "a past orderless %s %s, with no invoice printer or email, %s receipt original",
+      async (invoiceType, _, offers, originalReceiptPrint) => {
+        const events = offers === "offers a" ? ["print-receipt"] : [];
+        const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
+        const { el } = await mountF1(
+          {
+            historical: true,
+            historicalDelivery: true,
+            receiptCopiesOnly: true,
+            invoicePrintersEnabled: true,
+            originalReceiptPrint,
+            receiptEquipment: roleOf("receipt", bar, [bar]),
+            deliveries: statusOf(attempt({ medium: "receipt", status: "failed" })),
+          },
+          { invoiceType, invoiceNumber: "R/1" },
+        );
+        const sent: string[] = [];
+        for (const name of ["reprint", "print-receipt"])
+          el.addEventListener(name, () => sent.push(name));
+        await userEvent.click(button(el, "document-print-toggle")!);
+        if (events.length === 0) {
+          expect(button(el, "document-receipt")).toBeNull();
+          return;
+        }
+        await userEvent.click(button(el, "document-receipt")!);
+        expect(label(el, "print-receipt")).toBe("Print on Bar");
+        await userEvent.click(button(el, "print-receipt")!);
+        expect(sent).toEqual(events);
+      },
+    );
+
     describe("an earlier attempt that was delivered after all", () => {
       const FACT = "A delivery attempt succeeded after all.";
       const CHECK = "Check before trying again: it may already have been delivered.";

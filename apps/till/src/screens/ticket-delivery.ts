@@ -16,6 +16,11 @@ export function invoiceDeliveryRefusalOf(error: unknown) {
   return typeof code !== "string" ? {} : typeof field === "string" ? { code, field } : { code };
 }
 
+/** The till's copy of `deliversAsFullInvoice` in `@waitron/orders-sales`: an F1 or an R1. */
+export function deliversAsFullInvoice(result: Pick<TillSaleResult, "invoiceType"> | undefined) {
+  return result?.invoiceType === "F1" || result?.invoiceType === "R1";
+}
+
 export type TicketDeliveryTarget = { id: string; transaction: boolean };
 
 export function ticketDeliveryTarget(
@@ -27,7 +32,7 @@ export function ticketDeliveryTarget(
   if (
     historical?.kind === "invoice" &&
     historical.workingOrderId === null &&
-    result?.invoiceType === "F1"
+    deliversAsFullInvoice(result)
   )
     return { id: historical.saleId, transaction: true };
   return orderId === undefined ? undefined : { id: orderId, transaction: false };
@@ -46,6 +51,28 @@ export function readTicketInvoiceDelivery(
   return fullInvoice ? api.getInvoiceDeliveries(id) : api.getReceiptEmailDeliveries(id);
 }
 
+export function emailTicketInvoice(
+  api: TillApi,
+  { id, transaction }: TicketDeliveryTarget,
+  recipient: string,
+  requestKey: string,
+) {
+  return transaction
+    ? api.emailTransactionInvoice(id, recipient, requestKey)
+    : api.requestEmailDelivery(id, recipient, requestKey);
+}
+
+export function retryTicketEmail(
+  api: TillApi,
+  { id, transaction }: TicketDeliveryTarget,
+  deliveryId: string,
+  requestKey: string,
+) {
+  return transaction
+    ? api.retryTransactionEmail(id, deliveryId, requestKey)
+    : api.retryEmailDelivery(id, deliveryId, requestKey);
+}
+
 export function invoicePrintDestination(
   status: InvoiceDeliveryStatus | null | undefined,
   preferSavedA4: boolean,
@@ -58,15 +85,13 @@ export function invoicePrintDestination(
 
 export function shouldRereadDelivery(
   delivery: InvoiceDeliveryStatus | null | undefined,
-  billFullInvoice: boolean,
+  fullInvoice: boolean,
   live: boolean | undefined,
   stale: boolean,
 ): boolean {
   const status = delivery?.current?.status;
   if (status === "queued" || status === "sending") return true;
-  return (
-    billFullInvoice && (status === "unknown" || stale || (!live && !delivery?.originalCompleted))
-  );
+  return fullInvoice && (status === "unknown" || stale || (!live && !delivery?.originalCompleted));
 }
 
 /** A receipt attempt is worded by the original's print status. */

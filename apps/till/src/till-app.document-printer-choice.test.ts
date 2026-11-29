@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { TillApi } from "./api/client.js";
 import type { InvoiceDeliveryStatus } from "./api/invoice-delivery-api.js";
@@ -7,6 +7,7 @@ import { TillApp } from "./till-app.js";
 import { TillTicketView } from "./screens/till-ticket-view.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { codeMessage } from "./i18n/codes.js";
 import { setLocale } from "./i18n/t.js";
 import {
   emit,
@@ -21,6 +22,7 @@ import {
 } from "../test/bill-pay-app.js";
 import { equipmentItem, roleOf } from "../test/pay-equipment-fixtures.js";
 import { billOptions, listPage, transactionRow } from "../test/find-bill-fixtures.js";
+import { liveReadFixture } from "../test/live-connection.js";
 
 const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
 const belt = equipmentItem("belt", "Belt", {
@@ -563,9 +565,314 @@ it("an orderless F2 retains the immediate Receipt copy and never reads Invoice d
   expect(api.getTransactionReceiptPrint).not.toHaveBeenCalled();
 });
 
-it("names the saved Receipt destination when no receipt original exists", async () => {
-  const { el } = await orderless({
-    getTransactionDeliveries: vi.fn().mockResolvedValue(a4Waiting),
+it.each(["F1", "R1"])(
+  "an orderless %s names the saved Receipt destination when no receipt original exists",
+  async (invoiceType) => {
+    const { el } = await orderless({
+      getTransactionReceipt: vi.fn().mockResolvedValue({ ...invoiceOf("12.00"), invoiceType }),
+      getTransactionDeliveries: vi.fn().mockResolvedValue(a4Waiting),
+    });
+    expect(part(el, "receipt-instead").textContent).toContain("Bar");
+  },
+);
+
+const r1 = { ...invoiceOf("12.00"), invoiceType: "R1" };
+const emailOffer = { ...delivered.actions, email: { designation: "original" as const } };
+const failedEmail = {
+  ...a4Waiting.current!,
+  id: "mail-1",
+  medium: "email" as const,
+  status: "failed" as const,
+};
+const correctiveOrderless = (overrides: Record<string, unknown> = {}) =>
+  orderless({ getTransactionReceipt: vi.fn().mockResolvedValue(r1), ...overrides });
+const emailForm = (el: TillApp) =>
+  ticket(el).shadowRoot!.querySelector("till-invoice-email-dialog");
+
+it("an orderless R1 from Find a bill reads both of its transaction statuses and shows its delivery block", async () => {
+  const { el, api } = await correctiveOrderless();
+  expect(api.getTransactionDeliveries).toHaveBeenCalledWith("sale-history");
+  expect(api.getTransactionReceiptPrint).toHaveBeenCalledWith("sale-history");
+  expect(part(el, "original-delivery")).not.toBeNull();
+  expect(api.getInvoiceDeliveries).not.toHaveBeenCalled();
+  expect(api.getReceiptPrintStatus).not.toHaveBeenCalled();
+});
+
+it("an orderless R1's Send by email sends the address to the sale under a new key and reads both statuses again", async () => {
+  const { el, api } = await correctiveOrderless({
+    getTransactionDeliveries: vi
+      .fn()
+      .mockResolvedValue({ ...delivered, originalCompleted: false, actions: emailOffer }),
+    emailTransactionInvoice: vi.fn().mockResolvedValue({}),
   });
-  expect(part(el, "receipt-instead").textContent).toContain("Bar");
+  const reads = vi.mocked(api.getTransactionDeliveries).mock.calls.length;
+  const prints = vi.mocked(api.getTransactionReceiptPrint).mock.calls.length;
+  await press(el, "email-invoice");
+  expect(emailForm(el)).not.toBeNull();
+  emit(emailForm(el)!, "invoice-email-send", { recipient: "ana@example.com" });
+  await flush(el);
+  expect(api.emailTransactionInvoice).toHaveBeenCalledExactlyOnceWith(
+    "sale-history",
+    "ana@example.com",
+    expect.stringMatching(/^[0-9a-f-]{36}$/),
+  );
+  expect(emailForm(el)).toBeNull();
+  expect(api.getTransactionDeliveries).toHaveBeenCalledTimes(reads + 1);
+  expect(api.getTransactionReceiptPrint).toHaveBeenCalledTimes(prints + 1);
+});
+
+it("an orderless R1's Send the email again retries the failed attempt on the sale", async () => {
+  const { el, api } = await correctiveOrderless({
+    getTransactionDeliveries: vi.fn().mockResolvedValue({
+      ...delivered,
+      originalCompleted: false,
+      current: failedEmail,
+      actions: { ...emailOffer, retryOriginal: { medium: "email" } },
+    }),
+    retryTransactionEmail: vi.fn().mockResolvedValue({}),
+  });
+  const reads = vi.mocked(api.getTransactionDeliveries).mock.calls.length;
+  await press(el, "email-again");
+  expect(api.retryTransactionEmail).toHaveBeenCalledExactlyOnceWith(
+    "sale-history",
+    "mail-1",
+    expect.any(String),
+  );
+  expect(api.getTransactionDeliveries).toHaveBeenCalledTimes(reads + 1);
+});
+
+it("an orderless R1's refused email shows the refusal in the delivery block", async () => {
+  const { el } = await correctiveOrderless({
+    getTransactionDeliveries: vi.fn().mockResolvedValue({
+      ...delivered,
+      originalCompleted: false,
+      current: failedEmail,
+      actions: { ...emailOffer, retryOriginal: { medium: "email" } },
+    }),
+    retryTransactionEmail: vi
+      .fn()
+      .mockRejectedValue({ code: "invoice_delivery.email_unavailable" }),
+  });
+  expect(part(el, "delivery-refused")).toBeNull();
+  await press(el, "email-again");
+  expect(part(el, "delivery-refused").textContent!.trim()).toBe(
+    "This invoice can't be emailed from this box. In the dashboard, check the mail server in System → Email and the Email field on the department's Receipts tab in Departments and zones.",
+  );
+});
+
+it("an orderless R1 reads its delivery status again when another till emails or prints it", async () => {
+  const stream = liveReadFixture();
+  const undelivered = {
+    ...delivered,
+    originalCompleted: false,
+    current: failedEmail,
+    actions: { ...emailOffer, retryOriginal: { medium: "email" } },
+  };
+  const { el, api } = await correctiveOrderless({
+    readLiveEvents: stream.read,
+    getTransactionDeliveries: vi.fn().mockResolvedValue(undelivered),
+  });
+  stream.event("ready");
+  await flush(el);
+  expect(part(el, "email-again")).not.toBeNull();
+  const reads = vi.mocked(api.getTransactionDeliveries).mock.calls.length;
+  vi.mocked(api.getTransactionDeliveries).mockResolvedValue(delivered);
+  stream.event("change", '[{"type":"invoice_deliveries"}]');
+  await flush(el);
+  expect(api.getTransactionDeliveries).toHaveBeenCalledTimes(reads + 1);
+  expect(part(el, "email-again")).toBeNull();
+});
+
+it("an orderless R1's Retry original retries the sale's receipt print", async () => {
+  const { el, api } = await correctiveOrderless({
+    getTransactionReceiptPrint: vi.fn().mockResolvedValue({
+      status: "failed",
+      jobId: "job",
+      canRetry: true,
+      printerId: "bar",
+      printerName: "Bar",
+    }),
+    retryTransactionReceipt: vi.fn().mockResolvedValue({ jobId: "retry" }),
+  });
+  await press(el, "retry-receipt");
+  expect(api.retryTransactionReceipt).toHaveBeenCalledExactlyOnceWith("sale-history");
+  expect(api.printReceipt).not.toHaveBeenCalled();
+});
+
+it("a delivered orderless R1's Reprint prints a copy of the sale and reads both statuses again", async () => {
+  const { el, api } = await correctiveOrderless({
+    getTransactionReceiptPrint: vi
+      .fn()
+      .mockResolvedValue({ status: "done", jobId: "original", canRetry: false }),
+    getTransactionDeliveries: vi.fn().mockResolvedValue(delivered),
+    reprintTransaction: vi.fn().mockResolvedValue(undefined),
+  });
+  await press(el, "document-print-toggle");
+  await press(el, "document-receipt");
+  const reads = vi.mocked(api.getTransactionDeliveries).mock.calls.length;
+  const prints = vi.mocked(api.getTransactionReceiptPrint).mock.calls.length;
+  await press(el, "reprint");
+  expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-history", undefined);
+  expect(api.getTransactionDeliveries).toHaveBeenCalledTimes(reads + 1);
+  expect(api.getTransactionReceiptPrint).toHaveBeenCalledTimes(prints + 1);
+});
+
+it("a delivered orderless R1's handover is confirmed on the sale", async () => {
+  const { el, api } = await correctiveOrderless({
+    getTransactionReceiptPrint: vi
+      .fn()
+      .mockResolvedValue({ status: "done", jobId: "original", canRetry: false }),
+    getTransactionDeliveries: vi.fn().mockResolvedValue(delivered),
+    confirmTransactionReceiptHandover: vi.fn().mockResolvedValue({
+      status: "done",
+      jobId: "original",
+      canRetry: false,
+      handover: { personId: "staff", confirmedAt: "2026-11-12T12:00:00Z" },
+    }),
+  });
+  await press(el, "confirm-handover");
+  expect(api.confirmTransactionReceiptHandover).toHaveBeenCalledExactlyOnceWith("sale-history");
+});
+
+it("an orderless R1 whose original never went out, with no invoice printer or email, prints it on the receipt printer by the reprint route in its own language", async () => {
+  const { el, api } = await correctiveOrderless({
+    getTill: vi.fn().mockResolvedValue({
+      ...till,
+      deviceId: "dev-1",
+      receiptLanguages: ["en-GB", "es-ES"],
+      capabilities: ["take-orders", "print-receipt"],
+    }),
+    getTransactionDeliveries: vi.fn().mockResolvedValue({
+      ...delivered,
+      originalCompleted: false,
+      current: { ...failedEmail, id: "receipt-1", medium: "receipt" },
+    }),
+    reprintTransaction: vi.fn().mockResolvedValue(undefined),
+  });
+  await press(el, "document-print-toggle");
+  await press(el, "document-receipt");
+  expect(part(el, "print-receipt").textContent!.trim()).toBe("Print on Bar");
+  const reads = vi.mocked(api.getTransactionDeliveries).mock.calls.length;
+  await press(el, "print-receipt");
+  expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-history");
+  expect(api.printReceipt).not.toHaveBeenCalled();
+  expect(api.getTransactionDeliveries).toHaveBeenCalledTimes(reads + 1);
+});
+
+it("an orderless R1 whose receipt printer is gone by the time its original is printed says no receipt printer can print the invoice", async () => {
+  const { el, api } = await correctiveOrderless({
+    getTransactionDeliveries: vi.fn().mockResolvedValue({
+      ...delivered,
+      originalCompleted: false,
+      current: { ...failedEmail, id: "receipt-1", medium: "receipt" },
+    }),
+    reprintTransaction: vi.fn().mockRejectedValue({ code: "receipt.no_printer", status: 409 }),
+  });
+  await press(el, "document-print-toggle");
+  await press(el, "document-receipt");
+  await press(el, "print-receipt");
+  expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-history");
+  expect(
+    part(el, "original-delivery")
+      .querySelector("[data-test=delivery-refused]")!
+      .textContent!.trim(),
+  ).toBe(codeMessage("invoice_delivery.receipt_unavailable"));
+});
+
+function fastDeliveryRereads() {
+  const setTimeout = globalThis.setTimeout;
+  const timers = vi
+    .spyOn(globalThis, "setTimeout")
+    .mockImplementation((run, delay, ...args) =>
+      setTimeout(run, delay === 5_000 ? 100 : delay, ...args),
+    );
+  onTestFinished(() => void timers.mockRestore());
+}
+
+it.each(["getTransactionDeliveries", "getTransactionReceiptPrint"] as const)(
+  "an orderless R1 whose %s read fails reads again by itself, and keeps reading while undelivered without live updates",
+  async (failing) => {
+    fastDeliveryRereads();
+    const undelivered = {
+      ...delivered,
+      originalCompleted: false,
+      current: failedEmail,
+      actions: { ...emailOffer, retryOriginal: { medium: "email" } },
+    };
+    const reads = {
+      getTransactionDeliveries: vi.fn().mockResolvedValue(undelivered),
+      getTransactionReceiptPrint: vi.fn().mockResolvedValue({ status: "not_queued" }),
+    };
+    reads[failing].mockRejectedValueOnce(new Error("read failed"));
+    const { el } = await correctiveOrderless(reads);
+    await vi.waitFor(() => expect(part(el, "email-again")).not.toBeNull());
+    await vi.waitFor(() => expect(part(el, "delivery-read-failed")).toBeNull());
+    const count = reads.getTransactionDeliveries.mock.calls.length;
+    await vi.waitFor(() =>
+      expect(reads.getTransactionDeliveries.mock.calls.length).toBeGreaterThan(count),
+    );
+  },
+);
+
+it("a delivered orderless R1 whose receipt-print read fails after its delivery read reads the print status again by itself", async () => {
+  fastDeliveryRereads();
+  const getTransactionReceiptPrint = vi
+    .fn()
+    .mockImplementationOnce(
+      () => new Promise((_, reject) => setTimeout(() => reject(new Error("read failed")), 20)),
+    )
+    .mockResolvedValue({ status: "done", jobId: "original", canRetry: false });
+  await correctiveOrderless({
+    getTransactionDeliveries: vi.fn().mockResolvedValue(delivered),
+    getTransactionReceiptPrint,
+  });
+  await vi.waitFor(() => expect(getTransactionReceiptPrint).toHaveBeenCalledTimes(2));
+});
+
+it.each(["F1", "R1"])(
+  "an orderless %s whose receipt printer is gone before Retry original says no receipt printer can print the invoice",
+  async (invoiceType) => {
+    const { el, api } = await orderless({
+      getTransactionReceipt: vi.fn().mockResolvedValue({ ...invoiceOf("12.00"), invoiceType }),
+      getTransactionReceiptPrint: vi.fn().mockResolvedValue({
+        status: "failed",
+        jobId: "job",
+        canRetry: true,
+        printerId: "bar",
+        printerName: "Bar",
+      }),
+      retryTransactionReceipt: vi
+        .fn()
+        .mockRejectedValue({ code: "receipt.no_printer", status: 409 }),
+    });
+    await press(el, "retry-receipt");
+    expect(api.retryTransactionReceipt).toHaveBeenCalledExactlyOnceWith("sale-history");
+    const banner = el.shadowRoot!.querySelector('[role="alert"]');
+    expect(banner?.textContent).toContain(codeMessage("invoice_delivery.receipt_unavailable"));
+  },
+);
+
+it("an orderless R5 from Find a bill reads no delivery status and keeps its plain Reprint", async () => {
+  const { el, api } = await orderless({
+    getTransactionReceipt: vi
+      .fn()
+      .mockResolvedValue({ ...invoiceOf("12.00"), invoiceType: "R5", locale: "en-GB" }),
+    reprintTransaction: vi.fn().mockResolvedValue(undefined),
+  });
+  expect(part(el, "original-delivery")).toBeNull();
+  expect(part(el, "email-invoice")).toBeNull();
+  await press(el, "reprint");
+  expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-history", undefined);
+  expect(api.getTransactionDeliveries).not.toHaveBeenCalled();
+  expect(api.getTransactionReceiptPrint).not.toHaveBeenCalled();
+});
+
+it("an orderless F1 offers no email, and an email press opens no address form", async () => {
+  const { el, api } = await orderless({ emailTransactionInvoice: vi.fn() });
+  expect(part(el, "original-delivery")).not.toBeNull();
+  expect(part(el, "email-invoice")).toBeNull();
+  emit(ticket(el), "email-invoice");
+  await flush(el);
+  expect(emailForm(el)).toBeNull();
+  expect(api.emailTransactionInvoice).not.toHaveBeenCalled();
 });

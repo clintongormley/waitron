@@ -234,3 +234,20 @@ it("routes orderless Invoice status and actions by escaped sale identity", async
     ["/api/transactions/sale%2Fid/receipt-print/handover", "POST", {}],
   ]);
 });
+
+it("emails an orderless corrective invoice, and sends its ended email again, by escaped sale identity", async () => {
+  const fetcher = vi.fn<typeof fetch>(async () => response({ id: "d1" }));
+  const api = new TillApi("", fetcher);
+  await api.emailTransactionInvoice("sale/id", "guest@example.test", "key");
+  await api.retryTransactionEmail("sale/id", "delivery/id", "key-2");
+  expect(
+    fetcher.mock.calls.map(([url, init]) => [url, init!.method, JSON.parse(String(init!.body))]),
+  ).toEqual([
+    [
+      "/api/transactions/sale%2Fid/deliveries",
+      "POST",
+      { medium: "email", recipient: "guest@example.test", requestKey: "key" },
+    ],
+    ["/api/transactions/sale%2Fid/deliveries/delivery%2Fid/retry", "POST", { requestKey: "key-2" }],
+  ]);
+});

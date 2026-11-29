@@ -28289,6 +28289,38 @@ describe("A737 post-invoice refund integration", () => {
       );
     });
 
+    it("keeps Money back under way's end screen after Finish", async () => {
+      const allBack = {
+        ...UNDER_WAY,
+        moneyBack: "6.00",
+        left: "0.00",
+        fileNow: { gross: "6.00", vatBreakdown: [{ rate: "10.00", base: "5.45", tax: "0.55" }] },
+      };
+      const fileInvoiceCorrection = vi.fn().mockResolvedValue({ ...allBack, state: "filed" });
+      const { el } = await open({
+        readGiveBack: vi.fn().mockResolvedValue({ ...VIEW, underWay: allBack }),
+        getInvoiceCorrection: vi.fn().mockResolvedValue(allBack),
+        fileInvoiceCorrection,
+      });
+      const window = await openGiveBack(el);
+      const inner = () => window.shadowRoot!.querySelector("till-give-back-under-way")!;
+      const finish = () => inner()?.shadowRoot!.querySelector<HTMLElement>("[data-choice=finish]");
+      await vi.waitFor(() => expect(finish()).toBeTruthy());
+
+      await userEvent.click(page.elementLocator(finish()!));
+      await vi.waitFor(() => expect(fileInvoiceCorrection).toHaveBeenCalledOnce());
+      await vi.waitFor(() =>
+        expect(window.shadowRoot!.querySelector("wt-dialog")!.dismissible).toBe(true),
+      );
+      await window.updateComplete;
+      await inner().updateComplete;
+
+      expect(inner().shadowRoot!.querySelector("[data-outcome]")?.textContent ?? "").toContain(
+        t("give_back.uw_finished").replace("{amount}", formatMoney("6.00", currentLocale())),
+      );
+      expect(finish()).toBeNull();
+    });
+
     /** The reads and writes Give money back sends, each answering at once. */
     const giving = (over: Record<string, unknown> = {}) => ({
       readGiveBack: vi.fn().mockResolvedValue(VIEW),

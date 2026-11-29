@@ -68,6 +68,7 @@ type GiveBackApi = Pick<TillApi, "giveBack" | "previewGiveBack"> & {
 export const PROVES_NOTHING = new Set([
   "give_back.changed",
   "sale.correction_not_admitted",
+  "fiscal.taxpayer_domicile_missing",
   "invoice_correction.already_open",
   "invoice_correction.refund_pending",
   "tender.refund_in_progress",
