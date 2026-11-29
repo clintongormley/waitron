@@ -365,6 +365,7 @@ Recommendations, each with why. None changes what the owner decided, except wher
   listing them until the request says keep or remove for each. An extra rewritten because its count
   changed keeps its discount. A dish the save re-inserts without its line id loses its discount, as
   today (today its records stay behind on the deleted line id).
+  _2026-11-29, as built: a share of a whole-bill discount follows silently; see PR 5's dated note._
 - **D19. No demo change.** The demo seeds reasons only (`apps/server/scripts/demo-seed/seed-adjustments.ts`)
   and no sale or bill with a comp (`seed-sales.ts`, searched for adjustments, none). Spec 15.4
   assumed discounted demo bills.
@@ -1063,6 +1064,10 @@ also reads "has a pending discount of its own". The held-order save body gains t
 **Tests (failing first).** With inserted rows: the burger's 10% follows the half burger (0.80 at the
 invoice); 2.00 off refused until answered, kept or removed as answered; a Chips' Free moves to its
 re-inserted row; a unit added to a discounted burger lands on its own line, undiscounted.
+
+_2026-11-29, as built: with the Chips still on, the 10% takes 1.00, not 0.80 (watcher, 27 Nov 13:33;
+spec §7.3's dated line). A share of a whole-bill discount on a swapped dish moves without a question
+(spec §6.4, "Variant changed": the whole bill "Follows"); only the dish's own amount is asked about._
 
 **Changed test checks.** None.
 

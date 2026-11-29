@@ -163,7 +163,8 @@ async function correctKitchenBeforeLineEdits(
  *   ({@link carrySwappedDishDiscounts}). A note or an options answer carries no price. A kept extra
  *   is matched by list, product and quantity.
  * - A line with no ticket item, or a held one, is changed in place, except that units added to one
- *   a comp or a discount repriced, or holding a discount of its own, go on a new line, priced now
+ *   a comp or a discount repriced, or holding a discount (its own or a share of a whole-bill one),
+ *   go on a new line, priced now
  *   (ruling R12), and any other whole portion rises by copies of itself in its cohort (a measured
  *   one rises in place). A held one whose group has a queued HOLD ticket also prints HOLD
  *   corrections for its change or its removal ({@link planHeldCorrections}).
