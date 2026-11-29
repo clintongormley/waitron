@@ -207,10 +207,13 @@ function correctiveWent(corrective: SentCorrective | undefined): string | null {
   if (delivery.status === "failed" || delivery.status === "unknown") return null;
   const email = delivery.invoiceRecipientEmail;
   if (delivery.medium === "email" && email === undefined) return null;
+  const done = delivery.status === "sent";
   const key: StringKey =
     delivery.medium !== "email"
-      ? "give_back.corrective_done_printing"
-      : delivery.status === "sent"
+      ? done
+        ? "give_back.corrective_done_printed"
+        : "give_back.corrective_done_printing"
+      : done
         ? "give_back.corrective_done_emailed"
         : "give_back.corrective_done_emailing";
   return t(key)
@@ -222,6 +225,16 @@ function correctiveWent(corrective: SentCorrective | undefined): string | null {
 const goingOut = (delivery: SentCorrective["delivery"] | undefined) =>
   delivery != null && delivery.status !== "failed" && delivery.status !== "unknown";
 
+/** The receipt-printer line for a corrective whose filing queued it there instead of A4, while its
+ * latest attempt is still that receipt print: `printedOnReceiptNotA4` is fixed at filing, so it
+ * stays set after the job fails or a later attempt goes elsewhere. */
+function onReceiptNotA4(corrective: SentCorrective | undefined): StringKey | null {
+  const delivery = corrective?.delivery;
+  if (corrective?.printedOnReceiptNotA4 !== true || delivery?.medium !== "receipt") return null;
+  if (delivery.status === "sent") return "give_back.printed_on_receipt_not_a4";
+  return goingOut(delivery) ? "give_back.printing_on_receipt_not_a4" : null;
+}
+
 /** What filed correctives' lines say on an end screen: where to print them when none is going out
  * (`printLater`, or no such line when null), where each went, and that one went on the receipt
  * printer instead of A4. */
@@ -230,14 +243,13 @@ function correctiveLines(
   printLater: StringKey | null,
 ): string[] {
   const went = correctives.map(correctiveWent).filter((line) => line !== null);
+  const receipt = correctives.map(onReceiptNotA4).find((key) => key !== null);
   return [
     ...(printLater === null || correctives.some((corrective) => goingOut(corrective?.delivery))
       ? []
       : [t(printLater)]),
     ...went,
-    ...(correctives.some((corrective) => corrective?.printedOnReceiptNotA4 === true)
-      ? [t("give_back.printing_on_receipt_not_a4")]
-      : []),
+    ...(receipt === undefined ? [] : [t(receipt)]),
   ];
 }
 
@@ -280,10 +292,10 @@ function outcomeLines(
     lines.push(
       ...correctiveLines(
         corrected.map((part) => part.corrective),
-        way?.way === "cash" && !fullInvoice
-          ? null
-          : fullInvoice
-            ? "give_back.print_later_invoice"
+        fullInvoice
+          ? "give_back.print_later_invoice"
+          : way?.way === "cash"
+            ? null
             : "give_back.print_later",
       ),
     );

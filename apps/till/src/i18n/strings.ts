@@ -253,8 +253,12 @@ export const en = {
   "give_back.print_later_invoice": "Its corrective invoice can be printed from Find a bill.",
   "give_back.printing_on_receipt_not_a4":
     "Its corrective invoice is printing on the receipt printer, not on A4.",
+  "give_back.printed_on_receipt_not_a4":
+    "Its corrective invoice was printed on the receipt printer, not on A4.",
   "give_back.corrective_done_printing":
     "A corrective invoice for {customer} (−{amount}) is printing.",
+  "give_back.corrective_done_printed":
+    "A corrective invoice for {customer} (−{amount}) has been printed.",
   "give_back.corrective_done_emailing":
     "A corrective invoice for {customer} (−{amount}) is being emailed to {email}.",
   "give_back.corrective_done_emailed":
@@ -2996,8 +3000,12 @@ export const es: Record<StringKey, string> = {
     "Su factura rectificativa se puede imprimir desde Buscar cuenta.",
   "give_back.printing_on_receipt_not_a4":
     "Su factura rectificativa se está imprimiendo en la impresora de tickets, no en A4.",
+  "give_back.printed_on_receipt_not_a4":
+    "Su factura rectificativa se ha impreso en la impresora de tickets, no en A4.",
   "give_back.corrective_done_printing":
     "Se está imprimiendo una factura rectificativa para {customer} (−{amount}).",
+  "give_back.corrective_done_printed":
+    "Se ha impreso una factura rectificativa para {customer} (−{amount}).",
   "give_back.corrective_done_emailing":
     "Se está enviando por correo a {email} una factura rectificativa para {customer} (−{amount}).",
   "give_back.corrective_done_emailed":

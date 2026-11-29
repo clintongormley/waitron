@@ -2171,6 +2171,34 @@ describe("the end screen says how the corrective full invoice went", () => {
     ]);
   });
 
+  it("after Finish, says it has been printed once its print completed", async () => {
+    const el = await finished(sentCorrective({ medium: "a4", status: "sent" }));
+    expect(lines(el)).toEqual([
+      finishedWords(),
+      "A corrective invoice for Acme SL (−€4.50) has been printed.",
+    ]);
+  });
+
+  it("says it was printed on the receipt printer, not A4, once that job completed", async () => {
+    const el = await finished({
+      ...sentCorrective({ medium: "receipt", status: "sent" }),
+      printedOnReceiptNotA4: true,
+    });
+    expect(lines(el)).toEqual([
+      finishedWords(),
+      "A corrective invoice for Acme SL (−€4.50) has been printed.",
+      "Its corrective invoice was printed on the receipt printer, not on A4.",
+    ]);
+  });
+
+  it("says only that it can be printed from Find a bill when the receipt printer's job failed", async () => {
+    const el = await finished({
+      ...sentCorrective({ medium: "receipt", status: "failed" }),
+      printedOnReceiptNotA4: true,
+    });
+    expect(lines(el)).toEqual([finishedWords(), en["give_back.print_later_invoice"]]);
+  });
+
   it("says only what went back when the box names no corrective full invoice", async () => {
     const el = await finished();
     expect(lines(el)).toEqual([finishedWords()]);
@@ -2197,5 +2225,17 @@ describe("the end screen says how the corrective full invoice went", () => {
     localStorage.clear();
     const nothingSent = await finished(sentCorrective(null));
     expect(lines(nothingSent)).toContain(said("give_back.print_later_invoice"));
+    cleanupWidgets();
+    localStorage.clear();
+    const printed = await finished({
+      ...sentCorrective({ medium: "receipt", status: "sent" }),
+      printedOnReceiptNotA4: true,
+    });
+    expect(lines(printed)).toEqual(
+      expect.arrayContaining([
+        said("give_back.corrective_done_printed"),
+        said("give_back.printed_on_receipt_not_a4"),
+      ]),
+    );
   });
 });
