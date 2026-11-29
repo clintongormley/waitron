@@ -141,11 +141,13 @@ text. See [station paper](kitchen-service.md#paper-language).
 
 ## Add a photograph once {#upload}
 
-Open **Image library** and choose **Upload photos** or drop photos anywhere on the page. Choose
-one or several JPEG, PNG or WebP files. A file named `patatas-bravas.jpg` starts as **Patatas bravas**
-in your main language. A new photo has a **New** badge. If an upload fails, check the file
-name and the reason shown beside it. To change a photo's name or add a translation, open its
-**⋮** menu and choose **Edit**.
+Open **Image library** and choose **Upload photos** or drop JPEG, PNG or WebP files on the page.
+On a phone, choose **Take photo** to use the camera. A new photo has a **New** badge. To rename it
+or add a translation, open its menu **⋮** and choose **Edit**.
+
+To skip the files still waiting, choose **Stop**. The upload already sending finishes.
+Use the results card to replace a blurry photo, adjust the framing of a tall or wide photo or try a failed
+upload again. Choose **Dismiss** when you have dealt with the results.
 
 Waitron keeps a smaller copy of each photograph rather than the file you chose. A phone photo is
 often several megabytes, and a library of thousands of them would make every backup and every
@@ -190,15 +192,12 @@ original dimensions, file name if recorded, upload date and links to each place 
 
 If a thumbnail shows mostly table instead of the dish, choose **Adjust framing** in **Edit photo**.
 Drag the photo inside the square and use **Zoom (%)** to move closer. You can also focus the square
-and use the arrow keys. Hold Shift to move farther. **Lists** shows the square crop. The full-photo
-viewer shows the complete current picture.
+and use the arrow keys. Hold Shift to move farther. Check both previews, **In the menu list** and
+**On the dish's page**, before choosing **Done**.
 
-**Reset** returns to the centre at 100% zoom. **Done** brings your framing back to Edit photo;
-it has not saved anything yet. Escape or a click outside Adjust framing discards only the changes
-you have not accepted with Done. Choose **Save** in Edit photo to keep the names and framing
-together, or Cancel to discard the outer draft. In the menu's **Customer menu** tab, set
-**Photos** to **Small** or **Large**. In the preview, check the square crop in the list and
-the 4:3 crop on the dish page.
+**Reset** returns to the centre at 100% zoom. Choose **Cancel** to leave the framing as it was
+when you opened the window. **Done** takes the new framing back to Edit photo. Choose **Save**
+there to keep it.
 
 Choose **Replace photo** to select another JPEG, PNG or WebP file. Its file name appears in the
 window, while every translated name stays as you left it. Replacement resets the framing because

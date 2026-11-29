@@ -100,6 +100,17 @@ test("the trigger opens the hidden multiple chooser and receives its selections"
   expect(native.disabled).toBe(true);
 });
 
+test("forwards the camera setting to the native chooser only when requested", async () => {
+  const el = (await mount(
+    '<wt-file-input trigger capture="environment"></wt-file-input>',
+  )) as Field;
+  expect(input(el).getAttribute("capture")).toBe("environment");
+  expect(input(el).multiple).toBe(false);
+  el.removeAttribute("capture");
+  await el.updateComplete;
+  expect(input(el).hasAttribute("capture")).toBe(false);
+});
+
 test.each([false, true])(
   "drop keeps the permitted number of files (multiple=%s) and prevents navigation",
   async (multiple) => {

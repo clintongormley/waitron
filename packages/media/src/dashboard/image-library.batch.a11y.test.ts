@@ -11,7 +11,7 @@ afterEach(() => {
   setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
 });
 describe.each(["light", "dark"] as const)("batch accessibility (%s)", (theme) => {
-  it("announces progress and named failure/duplicate outcomes without losing the created photo", async () => {
+  it("shows progress and announces completed outcomes without losing the created photo", async () => {
     setLocale("en");
     setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
     await mountThemed("<div></div>", theme);
@@ -58,7 +58,7 @@ describe.each(["light", "dark"] as const)("batch accessibility (%s)", (theme) =>
       }),
     );
     await library.updateComplete;
-    expect(library.shadowRoot!.textContent).toContain("0 of 3 photos uploaded.");
+    expect(library.shadowRoot!.textContent).toContain("0 of 3 photos uploaded…");
     await expectNoA11yViolations(host);
     resolve({ image, created: true });
     await vi.waitFor(() =>

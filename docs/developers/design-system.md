@@ -3962,9 +3962,11 @@ added on a line that already has one passes.
 To bring an off-centre dish into its thumbnails, open **Edit photo**, then **Adjust framing**.
 The second window owns a separate draft. Drag inside the square, or focus it and use the arrow
 keys to move the focal point by 1% of the source; Shift changes the step to 10%. Zoom runs from
-100% to 400% and redraws during the drag. **Lists** shows the square crop. Reset returns to the
-centre at 100%. Done accepts that frame into Edit photo, even when you changed nothing. Escape or a
-backdrop click discards only the second window's unaccepted changes.
+100% to 400% and redraws during the drag. **In the menu list** shows the square crop, and **On the
+dish's page** shows the 4:3 crop. On phones, the framing window fills the screen and the crops sit
+below the slider. Reset returns to the centre at 100%. Done accepts that frame into Edit photo, even
+when you changed nothing. Cancel and Escape discard only the framing window's unaccepted changes.
+On a computer, clicking the backdrop also discards them.
 
 Edit photo shows the framed picture and the upload's basename, falling back to the stored
 filename for a photo with no recorded basename. **Replace photo** stages a file and resets its
@@ -5109,6 +5111,11 @@ and Delete… in the menu beside each photo's name. Delete… uses the shared de
 the thumbnail, use count and links to any blocking uses. In the image picker,
 Use image fills the tile's width and uses the secondary style; the full-size photo's Use image uses
 the primary style (owner, 2026-10-14, A651).
+
+On phones, **Take photo** sits beside **Upload photos**. Upload results appear between the
+header and filters, listing photos that need attention. Stop leaves the current upload to finish.
+Dismiss clears the results card. Adjust framing shows the square menu list crop and the 4:3
+dish page crop together, with Cancel on the left and Reset and Done on the right.
 
 ### Spacing rhythm
 

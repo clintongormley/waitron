@@ -506,10 +506,9 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **The picker collapses on `focusout` alone** (`#finishEditing`). If the editor is reported
   snapping shut mid-selection, make the collapse depend on `relatedTarget`.
 
-- **A1655. Finish camera upload, batch results and framing previews in the Image library.**
-  Add Take photo on phones and show only the upload results that need action, with Replace,
-  Adjust framing or Try again. Show both live crops in Adjust framing.
-  [Design](superpowers/specs/2026-11-28-image-library-design.md)
+- **A1655 follow-up. Give long dish names the full text width in the desktop customer menu.**
+  In the Large photo list, put the price under or after the name. The Small photo list already
+  places it below the name and description. [Design](superpowers/specs/2026-11-28-image-library-design.md)
 
 - **A1654. Languages and Translations (owner, 28 November 2026).** The Languages card and
   staged main and offered languages are in Venue settings. Move the receipt language there

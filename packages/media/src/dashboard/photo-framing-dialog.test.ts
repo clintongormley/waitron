@@ -45,13 +45,18 @@ async function mount(framing = { x: 5000, y: 5000, zoom: 100 }) {
 function pixel(c: HTMLCanvasElement, x: number) {
   return [...c.getContext("2d")!.getImageData(x, Math.floor(c.height / 2), 1, 1).data];
 }
-it("shows only the square Lists crop and accepts changes without mutating its input", async () => {
+it("shows both guest crops and accepts changes without mutating its input", async () => {
   const initial = { x: 2500, y: 5000, zoom: 100 };
   const root = await mount(initial);
   const lists = root.querySelector("[data-test=lists]")!.shadowRoot!.querySelector("canvas")!;
   expect([...root.querySelectorAll("figcaption")].map((caption) => caption.textContent)).toEqual([
-    "Lists",
+    "In the menu list",
+    "On the dish's page",
   ]);
+  const dish = root.querySelector("[data-test=dish]")!.shadowRoot!.querySelector("canvas")!;
+  await vi.waitFor(() => expect(dish.dataset.loaded).toBe("true"));
+  expect(dish.width / dish.height).toBeCloseTo(4 / 3, 2);
+  expect(pixel(dish, 355)).toEqual([255, 0, 0, 255]);
   expect(pixel(lists, lists.width - 2)).toEqual([255, 0, 0, 255]);
   expect(lists.getBoundingClientRect().width / lists.getBoundingClientRect().height).toBeCloseTo(
     1,
@@ -60,6 +65,7 @@ it("shows only the square Lists crop and accepts changes without mutating its in
   const frame = root.querySelector<HTMLElement>("[data-test=frame]")!;
   frame.focus();
   await userEvent.keyboard("{Shift>}{ArrowRight}{/Shift}");
+  await vi.waitFor(() => expect(pixel(dish, 355)).toEqual([0, 0, 255, 255]));
   expect(initial).toEqual({ x: 2500, y: 5000, zoom: 100 });
   const done = vi.fn();
   el.addEventListener("done", done);
@@ -72,7 +78,11 @@ it("shows only the square Lists crop and accepts changes without mutating its in
 });
 it("arrows use 1 percent, Shift uses 10 percent, and clamp at both edges", async () => {
   const root = await mount({ x: 50, y: 9950, zoom: 100 });
-  root.querySelector<HTMLElement>("[data-test=frame]")!.focus();
+  const frame = root.querySelector<HTMLElement>("[data-test=frame]")!;
+  expect(root.getElementById(frame.getAttribute("aria-describedby")!)!.textContent).toBe(
+    "Drag the photo to choose what shows. Arrow keys move it 1%; Shift and an arrow, 10%.",
+  );
+  frame.focus();
   await userEvent.keyboard("{ArrowLeft}{ArrowDown}{Shift>}{ArrowRight}{ArrowUp}{/Shift}");
   const done = vi.fn();
   el.addEventListener("done", done);
@@ -92,6 +102,10 @@ it("continuous zoom redraws immediately, stops at 400 and Reset restores centre/
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   await el.updateComplete;
   expect(reset.disabled).toBe(false);
+  el.style.setProperty("--wt-color-primary-text", "rgb(7, 81, 104)");
+  expect(getComputedStyle(reset.shadowRoot!.querySelector("button")!).color).toBe(
+    "rgb(7, 81, 104)",
+  );
   const frame = root.querySelector<HTMLElement>("[data-test=frame-image]")!;
   expect(frame.getAttribute("data-zoom")).toBe("400");
   input.focus();
@@ -124,7 +138,7 @@ it.each(["pointercancel", "lostpointercapture"])(
     frame.dispatchEvent(
       new PointerEvent("pointermove", {
         pointerId: 7,
-        clientX: box.left + 10 + box.width / 2,
+        clientX: box.left + 10 + frame.clientWidth / 2,
         clientY: box.top + 10,
       }),
     );
@@ -239,7 +253,7 @@ it("uses the current frame size mid-drag, ignores a second pointer and releases 
   frame.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 7, button: 2 }));
   frame.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 7, button: 0 }));
   frame.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 8, button: 0 }));
-  vi.spyOn(frame, "getBoundingClientRect").mockReturnValue({ width: 200, height: 200 } as DOMRect);
+  frame.style.width = "204px";
   frame.dispatchEvent(
     new PointerEvent("pointermove", { pointerId: 8, clientX: 100, clientY: 100 }),
   );
@@ -289,18 +303,79 @@ it("a native mouse press captures its pointer before moving or releasing it", as
   expect(captures).toEqual([true]);
 });
 
-it("backdrop dismisses without accepting a private change", async () => {
-  const root = await mount({ x: 2500, y: 7500, zoom: 200 });
-  root.querySelector<HTMLElement>("[data-test=reset]")!.click();
-  const modal = root.querySelector("wt-modal")!;
-  const native = modal.shadowRoot!.querySelector("dialog")!;
-  const close = new Promise((resolve) => el.addEventListener("close", resolve, { once: true }));
-  const done = vi.fn();
-  el.addEventListener("done", done);
-  native.dispatchEvent(
-    new MouseEvent("click", { bubbles: true, composed: true, clientX: -1, clientY: -1 }),
-  );
-  await close;
-  expect(done).not.toHaveBeenCalled();
-  expect(el.framing).toEqual({ x: 2500, y: 7500, zoom: 200 });
+it.each(["backdrop", "Cancel"])(
+  "%s dismisses without accepting a private change",
+  async (action) => {
+    const root = await mount({ x: 2500, y: 7500, zoom: 200 });
+    root.querySelector<HTMLElement>("[data-test=reset]")!.click();
+    const modal = root.querySelector("wt-modal")!;
+    const native = modal.shadowRoot!.querySelector("dialog")!;
+    const close = new Promise((resolve) => el.addEventListener("close", resolve, { once: true }));
+    const done = vi.fn();
+    el.addEventListener("done", done);
+    if (action === "Cancel") {
+      await userEvent.click(page.elementLocator(root.querySelector("wt-button[slot=cancel]")!));
+    } else {
+      native.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, composed: true, clientX: -1, clientY: -1 }),
+      );
+    }
+    await close;
+    expect(done).not.toHaveBeenCalled();
+    expect(el.framing).toEqual({ x: 2500, y: 7500, zoom: 200 });
+  },
+);
+
+it("keeps the caption under its preview and aligns both photos on desktop", async () => {
+  const viewport = { width: innerWidth, height: innerHeight };
+  await page.viewport(1440, 900);
+  try {
+    const root = await mount();
+    const square = root.querySelector("[data-test=lists]")!.getBoundingClientRect();
+    const dish = root.querySelector("[data-test=dish]")!.getBoundingClientRect();
+    const caption = root.querySelector("[data-test=lists] + figcaption")!;
+    const text = document.createRange();
+    text.selectNodeContents(caption);
+    expect([...text.getClientRects()].every((line) => line.right <= square.right)).toBe(true);
+    expect(dish.left - square.right).toBeGreaterThanOrEqual(16);
+    expect(square.bottom).toBeCloseTo(dish.bottom, 0);
+  } finally {
+    await page.viewport(viewport.width, viewport.height);
+  }
+});
+
+it("fills a short phone and keeps both previews reachable", async () => {
+  const viewport = { width: innerWidth, height: innerHeight };
+  await page.viewport(390, 580);
+  try {
+    const root = await mount();
+    const modal = root.querySelector("wt-modal")!;
+    const dialog = modal.shadowRoot!.querySelector("dialog")!;
+    const bounds = dialog.getBoundingClientRect();
+    expect([bounds.left, bounds.top, bounds.right, bounds.bottom]).toEqual([0, 0, 390, 580]);
+    const heading = dialog.querySelector("h2")!.getBoundingClientRect();
+    expect(heading.top).toBeGreaterThanOrEqual(16);
+    expect(heading.left).toBeGreaterThanOrEqual(16);
+    const frame = root.querySelector("[data-test=frame]")!.getBoundingClientRect();
+    expect(frame.left).toBeGreaterThanOrEqual(16);
+    expect(390 - frame.right).toBeGreaterThanOrEqual(16);
+    expect(root.querySelector("[slot=cancel]")!.getBoundingClientRect().left).toBeCloseTo(
+      frame.left,
+    );
+    expect(root.querySelector("[data-test=done]")!.getBoundingClientRect().right).toBeCloseTo(
+      frame.right,
+    );
+    const body = modal.shadowRoot!.querySelector<HTMLElement>(".body")!;
+    const caption = root.querySelector("[data-test=dish] + figcaption")!;
+    expect(caption.getBoundingClientRect().bottom).toBeGreaterThan(
+      body.getBoundingClientRect().bottom,
+    );
+    expect(getComputedStyle(body).overflowY).toBe("auto");
+    body.scrollTop = body.scrollHeight;
+    expect(caption.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      body.getBoundingClientRect().bottom,
+    );
+  } finally {
+    await page.viewport(viewport.width, viewport.height);
+  }
 });

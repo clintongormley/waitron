@@ -34,18 +34,76 @@ async function openEditor(library: HTMLElementTagNameMap["dashboard-image-librar
   return { modal, dialog };
 }
 
-it("places the phone's Upload photos button below the Image library heading", async () => {
+it("puts the phone camera beside Upload photos below the Image library heading", async () => {
   await page.viewport(390, 844);
   const library = await mountLibrary(false, "light");
   const title = measured(library.shadowRoot!.querySelector("h1")!);
   const upload = measured(library.shadowRoot!.querySelector("[data-test=upload]")!);
   expect(upload.top).toBeGreaterThanOrEqual(title.bottom);
-  expect(upload.left).toBeCloseTo(title.left, 0);
+  const camera = measured(library.shadowRoot!.querySelector("[data-test=take-photo]")!);
+  expect(camera.left).toBeCloseTo(title.left, 0);
+  expect(camera.top).toBeCloseTo(upload.top, 0);
+  expect(camera.width).toBeCloseTo(upload.width, 0);
+  const chooser = library.shadowRoot!.querySelector("wt-file-input[name=camera-photo]")!;
+  const input = chooser.shadowRoot!.querySelector("input")!;
+  expect(input.accept).toBe("image/jpeg,image/png,image/webp");
+  expect(input.multiple).toBe(false);
+  expect(input.getAttribute("capture")).toBe("environment");
+  const uploadImage = vi.fn().mockResolvedValue({ image: { ...card, id: "taken" }, created: true });
+  library.api.uploadImage = uploadImage;
+  const photo = new File(["photo"], "IMG_1.jpg", { type: "image/jpeg" });
+  const files = new DataTransfer();
+  files.items.add(photo);
+  vi.setSystemTime(new Date(2026, 10, 28, 21, 14));
+  try {
+    input.files = files.files;
+    input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+    expect(uploadImage).toHaveBeenCalledWith(photo, { names: { es: "Foto 28/11/2026 21:14" } });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("keeps Spanish upload results and their actions readable on a phone", async () => {
+  await page.viewport(390, 844);
+  setLocale("es-ES");
+  const library = await mountLibrary(false, "dark");
+  library.style.maxWidth = "358px";
+  library.api.uploadImage = vi
+    .fn()
+    .mockResolvedValueOnce({
+      image: { ...card, id: "small", width: 120, height: 90 },
+      created: true,
+    })
+    .mockRejectedValueOnce({ code: "image.invalid_file" });
+  const transfer = new DataTransfer();
+  transfer.items.add(new File(["photo"], "small.png", { type: "image/png" }));
+  transfer.items.add(new File(["broken"], "broken.png", { type: "image/png" }));
+  library.dispatchEvent(
+    new DragEvent("drop", { dataTransfer: transfer, bubbles: true, cancelable: true }),
+  );
+  const row = await vi.waitFor(() => {
+    const found = library.shadowRoot!.querySelector("[data-test=upload-results] li");
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  const text = measured(row.querySelector(".upload-result-note")!);
+  const action = measured(row.querySelector("wt-button")!);
+  expect(text.width).toBeGreaterThan(action.width);
+  expect(action.top).toBeGreaterThanOrEqual(text.bottom);
+  await vi.waitFor(() => {
+    const dismiss = library.shadowRoot!.querySelector("[data-test=dismiss-upload]")!;
+    expect(dismiss.textContent?.trim()).toBe("Descartar");
+    const label = document.createRange();
+    label.selectNodeContents(dismiss);
+    expect(label.getClientRects()).toHaveLength(1);
+  });
 });
 
 it("fits the desktop photo editor to its contents with the photo and fields side by side", async () => {
   await page.viewport(1440, 900);
   const library = await mountLibrary(false, "light");
+  expect(library.shadowRoot!.querySelector("[data-test=take-photo]")).toBeNull();
   const { dialog } = await openEditor(library);
   const box = measured(dialog);
   const photo = measured(library.shadowRoot!.querySelector("[data-test=preview]")!);

@@ -143,11 +143,13 @@ platos, las notas y las instrucciones sobre alergias conservan su texto registra
 
 ## Sube una fotografía una sola vez {#upload}
 
-Abre la **Biblioteca de imágenes** y elige **Subir fotos** o suelta las fotos en cualquier parte de
-la página. Elige uno o varios archivos JPEG, PNG o WebP. Un archivo llamado `patatas-bravas.jpg`
-empieza como **Patatas bravas** en tu idioma principal. Una foto nueva lleva una
-insignia **Nueva**. Si falla una subida, consulta el nombre del archivo y el motivo que se muestra
-junto a él. Para cambiar el nombre de una foto o añadir una traducción, abre su menú **⋮** y elige **Editar**.
+Abre la **Biblioteca de imágenes** y elige **Subir fotos** o suelta archivos JPEG, PNG o WebP
+en la página. En un móvil, elige **Hacer foto** para usar la cámara. Una foto nueva lleva la
+insignia **Nueva**. Para cambiarle el nombre o añadir una traducción, abre su menú **⋮** y elige **Editar**.
+
+Para saltarte los archivos que siguen en espera, elige **Detener**. La subida en curso termina.
+Usa la tarjeta de resultados para reemplazar una foto borrosa, ajustar el encuadre de una foto
+alta o ancha, o reintentar una subida que falló. Cuando termines de revisar los resultados, elige **Descartar**.
 
 Waitron guarda una copia más pequeña de cada fotografía en lugar del archivo que elegiste. Una foto
 de un teléfono suele ocupar varios megabytes, y una biblioteca de miles de ellas haría lentas todas
@@ -197,15 +199,12 @@ de subida y enlaces a cada sitio donde se usa.
 
 Si una miniatura muestra sobre todo la mesa en lugar del plato, elige **Ajustar encuadre** en
 **Editar foto**. Arrastra la foto dentro del cuadrado y usa **Zoom (%)** para acercarte. También
-puedes enfocar el cuadrado y usar las flechas. Mantén pulsada Mayús para moverla más. **Listas**
-muestra el recorte cuadrado. El visor de foto completa muestra la imagen actual entera.
+puedes enfocar el cuadrado y usar las flechas. Mantén pulsada Mayús para moverla más. Comprueba
+las dos vistas, **En la lista de la carta** y **En la página del plato**, antes de elegir **Hecho**.
 
-**Restablecer** vuelve al centro con un zoom del 100%. **Listo** lleva tu encuadre de vuelta a Editar
-foto; todavía no ha guardado nada. Escape o un clic fuera de Ajustar encuadre descartan solo los
-cambios que no has aceptado con Listo. Elige **Guardar** en Editar foto para conservar a la vez los
-nombres y el encuadre, o Cancelar para descartar el borrador de la ventana. En la pestaña
-**Carta para clientes** de la carta, elige **Pequeñas** o **Grandes** en **Fotos**. En la vista
-previa, comprueba el recorte cuadrado en la lista y el recorte 4:3 en la página del plato.
+**Restablecer** vuelve al centro con un zoom del 100%. Elige **Cancelar** para dejar el encuadre tal
+como estaba al abrir la ventana. **Hecho** lleva el nuevo encuadre a Editar foto. Elige **Guardar**
+allí para conservarlo.
 
 Elige **Reemplazar foto** para seleccionar otro archivo JPEG, PNG o WebP. Su nombre de archivo
 aparece en la ventana, y todos los nombres traducidos se quedan como los dejaste. Al reemplazarla se

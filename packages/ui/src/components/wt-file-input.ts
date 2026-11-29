@@ -94,6 +94,7 @@ export class WtFileInput extends LitElement {
   @property({ type: Boolean, reflect: true }) invalid = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property({ type: Boolean, reflect: true }) multiple = false;
+  @property() capture?: "user" | "environment";
   @property({ type: Boolean, reflect: true }) compact = false;
   @property({ type: Boolean, reflect: true }) trigger = false;
   @property({ attribute: false }) files: File[] = [];
@@ -192,6 +193,7 @@ export class WtFileInput extends LitElement {
       name=${this.name || nothing}
       type="file"
       accept=${this.accept || nothing}
+      capture=${this.capture || nothing}
       ?multiple=${this.multiple}
       ?required=${this.required && !this.trigger}
       ?disabled=${this.disabled}
