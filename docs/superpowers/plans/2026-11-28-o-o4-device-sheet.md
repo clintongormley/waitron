@@ -173,8 +173,10 @@ row as it is today.
 4. The notice shows on a till too. Today it shows on phones only (`till-app.ts:12436-12438`).
 
 Until 14a puts Pay in the order's column, the sheet is as wide as the window.
-(2026-11-29, owner on #4656: from 800 px wide the sheet keeps `--wt-dialog-max-width`, centred.
-The words became "the reader you are using", since a till is not held in a hand.)
+(2026-11-29: the owner asked for the till's sheet to be "constrained" in width, recorded in lane
+O's `questions.md` at 18:56; from 800 px wide it keeps `--wt-dialog-max-width`, centred. Lane P's
+read, passed on by the watcher at 13:22, changed the words to "the reader you are using", since a
+till is not held in a hand.)
 
 ## Tests, written first
 
