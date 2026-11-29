@@ -130,10 +130,7 @@ export async function openCounterSaleInvoice(
   await flush(el);
   const tender = counter(el).shadowRoot!.querySelector("till-tender-pay")!;
   await tender.updateComplete;
-  tender
-    .shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!
-    .shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-instead]")!
-    .click();
+  tender.shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!.click();
   await flush(el);
   return { el, api, form: await opened(el), id: counter(el).store.id };
 }

@@ -602,7 +602,7 @@ it("keeps the basket and payment controls usable after opening New order with ma
 describe.each(["light", "dark"] as const)("idle payment layout in %s", (theme) => {
   describe.each(["en-GB", "es-ES"])("idle payment layout in %s", (locale) => {
     it.each(["prepay", "ticket_then_pay"] as const)(
-      "puts Full invoice instead across the actions, above Hold, in %s mode",
+      "keeps invoice and hold together in %s mode",
       async (mode) => {
         await page.viewport(1024, 768);
         setLocale(locale);
@@ -617,8 +617,8 @@ describe.each(["light", "dark"] as const)("idle payment layout in %s", (theme) =
         await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
         const invoice = inShadow(el, "[data-full-invoice]").getBoundingClientRect();
         const hold = inShadow(el, ".hold").getBoundingClientRect();
-        expect(hold.top).toBeGreaterThanOrEqual(invoice.bottom);
-        expect(invoice.width).toBe(inShadow(el, ".idle-actions").getBoundingClientRect().width);
+        expect(hold.top).toBe(invoice.top);
+        expect(hold.left).toBeGreaterThanOrEqual(invoice.right);
         for (const selector of [".pay", ".pay-card", ".hold"]) {
           const rect = inShadow(el, selector).getBoundingClientRect();
           expect(rect.height).toBeGreaterThanOrEqual(44);
