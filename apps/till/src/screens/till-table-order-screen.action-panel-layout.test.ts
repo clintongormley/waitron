@@ -87,7 +87,7 @@ async function openAction(action: string) {
   await userEvent.click(trigger);
   await userEvent.click(root.querySelector(`[data-table-menu] [data-action="${action}"]`)!);
   await resized(el);
-  return { root };
+  return { el, root, trigger };
 }
 
 it("at 1024 px Move dishes covers the order without squeezing the menu", async () => {
@@ -153,3 +153,35 @@ it.each(["merge", "move-bill"])(
     expect(root.activeElement).toBe(root.querySelector("[data-menu-sheet]"));
   },
 );
+
+it("Name fills a phone and follows the order column when the till widens", async () => {
+  await pageAt(390, 844);
+  const { el, root, trigger } = await openAction("name-bill");
+  const editor = root.querySelector("till-bill-name-dialog")!;
+  await editor.updateComplete;
+  const dialog = editor.shadowRoot!.querySelector("wt-dialog")!;
+  await dialog.updateComplete;
+  const native = dialog.shadowRoot!.querySelector("dialog")!;
+  const bounds = () => {
+    const { left, top, right, bottom } = box(native);
+    return [left, top, right, bottom].map(Math.round);
+  };
+  expect(bounds()).toEqual([0, 0, 390, 844]);
+
+  await pageAt(1180, 820);
+  await resized(el);
+  const orderLeft = Math.round(box(root.querySelector("[data-draft-pane]")!).left);
+  expect(orderLeft).toBeGreaterThan(0);
+  await expect.poll(bounds).toEqual([orderLeft, 0, 1180, 820]);
+
+  const back = panelBackButton(editor.shadowRoot!.querySelector("wt-top-bar")!);
+  await expect.element(back).toHaveAccessibleName("Back");
+  const closed = new Promise<void>((resolve) =>
+    editor.addEventListener("bill-name-cancel", () => resolve(), { once: true }),
+  );
+  await userEvent.click(back);
+  await closed;
+  await el.updateComplete;
+  expect(root.querySelector("till-bill-name-dialog")).toBeNull();
+  expect(trigger.getRootNode()).toHaveProperty("activeElement", trigger);
+});

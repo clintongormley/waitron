@@ -4,7 +4,10 @@ import { customElement, property, state } from "lit/decorators.js";
 import { formatMoney } from "@waitron/shared";
 import { baseStyles, focusFirstInvalid, submitOnEnter, leaveCoordinatorFor } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-form-actions.js";
+import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-foot-button-bar.js";
+import "@waitron/ui/src/components/wt-full-screen-panel.js";
+import "@waitron/ui/src/components/wt-top-bar.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { trackDialog } from "./track-dialog.js";
 import { currentLocale, t } from "../i18n/t.js";
@@ -23,11 +26,21 @@ export interface DepartingBill {
 export class TillUnpaidDepartureDialog extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     css`
       .body {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-4);
+        padding: var(--wt-space-3);
+      }
+
+      wt-foot-button-bar {
+        --wt-foot-padding-inline: var(--wt-space-3);
+      }
+
+      .form-message {
+        padding-inline: var(--wt-space-3);
       }
 
       p {
@@ -72,6 +85,7 @@ export class TillUnpaidDepartureDialog extends LitElement {
   @property({ attribute: false }) bill: DepartingBill | null = null;
   @property({ attribute: false }) refusal: DialogRefusal | null = null;
   @property({ type: Boolean }) busy = false;
+  @property({ attribute: false }) panelInset = 0;
 
   @state() private reason = "";
   @state() private attempted = false;
@@ -174,15 +188,6 @@ export class TillUnpaidDepartureDialog extends LitElement {
     if (this.#refusalOnReason()) this.shownRefusal = null;
   }
 
-  #cancel(): void {
-    if (!this.isConnected || !this.active || this.busy) return;
-    if (this.#scope) {
-      void this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.requestClose("cancel");
-      return;
-    }
-    this.#emit("unpaid-departure-close");
-  }
-
   #closed(event: Event): void {
     event.stopPropagation();
     if (event.target !== event.currentTarget || !this.isConnected || !this.active) return;
@@ -195,67 +200,73 @@ export class TillUnpaidDepartureDialog extends LitElement {
   override render() {
     const own = this.attempted ? this.#ownError() : null;
     const fieldError = this.#reasonError(own);
+    const title = t("departure.title");
     return html`<wt-dialog
       ${trackDialog()}
+      full-screen
+      .panelInset=${this.panelInset}
       .open=${this.active}
       .beforeClose=${this.#scope ? this.#beforeClose : undefined}
-      .heading=${t("departure.title")}
+      .ariaLabel=${title}
       .dismissible=${!this.busy}
       @wt-close=${(event: Event) => this.#closed(event)}
     >
-      <div class="body">
-        <dl class="summary">
-          ${
-            this.bill === null
-              ? null
-              : html`<div data-departure-bill=${this.bill.workingOrderId}>
-                  <dt>${this.bill.name}</dt>
-                  <dd>${this.#money(this.bill.outstanding)}</dd>
-                </div>`
-          }
-          <div class="total" data-departure-total>
-            <dt>${t("departure.left_unpaid")}</dt>
-            <dd>${this.#money(this.#total())}</dd>
-          </div>
-        </dl>
-        <p data-departure-scope>${t("departure.scope")}</p>
-        <wt-input
-          name="reason"
-          autocomplete="off"
-          .disabled=${this.busy}
-          .label=${t("departure.reason")}
-          .value=${live(this.reason)}
-          .required=${true}
-          .error=${fieldError ?? ""}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#onInput(event)}
-          @keydown=${(event: KeyboardEvent) =>
-            submitOnEnter(
-              event,
-              this.shadowRoot!.querySelector<HTMLElement>("[data-departure-confirm]"),
-            )}
-        ></wt-input>
-        <p class="muted" data-departure-next>${t("departure.approval_next")}</p>
-        <wt-form-actions .error=${this.#bottomMessage(fieldError)}>
-          <wt-button
-            slot="cancel"
-            variant="secondary"
-            data-departure-close
+      <wt-full-screen-panel .bodyLabel=${title}>
+        <wt-top-bar
+          slot="header"
+          .heading=${title}
+          .backLabel=${t("action.back")}
+          .backDisabled=${this.busy}
+          @wt-back=${() => void this.renderRoot.querySelector("wt-dialog")!.requestClose("navigation")}
+        ></wt-top-bar>
+        <div class="body">
+          <dl class="summary">
+            ${
+              this.bill === null
+                ? null
+                : html`<div data-departure-bill=${this.bill.workingOrderId}>
+                    <dt>${this.bill.name}</dt>
+                    <dd>${this.#money(this.bill.outstanding)}</dd>
+                  </div>`
+            }
+            <div class="total" data-departure-total>
+              <dt>${t("departure.left_unpaid")}</dt>
+              <dd>${this.#money(this.#total())}</dd>
+            </div>
+          </dl>
+          <p data-departure-scope>${t("departure.scope")}</p>
+          <wt-input
+            name="reason"
+            autocomplete="off"
             .disabled=${this.busy}
-            @click=${() => this.#cancel()}
-          >
-            ${t("action.cancel")}
-          </wt-button>
-          <wt-button
-            variant="primary"
-            data-departure-confirm
-            .loading=${this.busy}
-            .disabled=${this.busy || own !== null}
-            @click=${() => void this.#continue()}
-          >
-            ${t("departure.confirm").replace("{amount}", () => this.#money(this.#total()))}
-          </wt-button>
-        </wt-form-actions>
-      </div>
+            .label=${t("departure.reason")}
+            .value=${live(this.reason)}
+            .required=${true}
+            .error=${fieldError ?? ""}
+            @wt-change=${(event: CustomEvent<{ value: string }>) => this.#onInput(event)}
+            @keydown=${(event: KeyboardEvent) =>
+              submitOnEnter(
+                event,
+                this.shadowRoot!.querySelector<HTMLElement>("[data-departure-confirm]"),
+              )}
+          ></wt-input>
+          <p class="muted" data-departure-next>${t("departure.approval_next")}</p>
+        </div>
+        <div slot="footer">
+          ${formMessage(this.#bottomMessage(fieldError))}
+          <wt-foot-button-bar>
+            <wt-button
+              variant="primary"
+              data-departure-confirm
+              .loading=${this.busy}
+              .disabled=${this.busy || own !== null}
+              @click=${() => void this.#continue()}
+            >
+              ${t("departure.confirm").replace("{amount}", () => this.#money(this.#total()))}
+            </wt-button>
+          </wt-foot-button-bar>
+        </div>
+      </wt-full-screen-panel>
     </wt-dialog>`;
   }
 }

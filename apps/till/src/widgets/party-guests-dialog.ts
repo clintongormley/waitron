@@ -1,6 +1,5 @@
 import { LitElement, css, html, type PropertyValues } from "lit";
 import { live } from "lit/directives/live.js";
-import { styleMap } from "lit/directives/style-map.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "./track-dialog.js";
 import {
@@ -171,7 +170,7 @@ export class TillPartyGuestsDialog extends LitElement {
     return html`<wt-dialog
       ${trackDialog()}
       full-screen
-      style=${styleMap({ "--wt-dialog-inset-inline-start": `${this.panelInset}px` })}
+      .panelInset=${this.panelInset}
       aria-label=${title}
       .open=${this.active}
       .beforeClose=${this.#leave ? this.#beforeClose : undefined}

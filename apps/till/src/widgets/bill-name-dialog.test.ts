@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, panelBackButton } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./bill-name-dialog.js";
 import type { BillNameDetail, TillBillNameDialog } from "./bill-name-dialog.js";
@@ -21,8 +21,9 @@ const nativeInput = (el: TillBillNameDialog) =>
   field(el).shadowRoot!.querySelector<HTMLInputElement>("input")!;
 const save = (el: TillBillNameDialog) =>
   el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-name-save]")!;
-const bottom = (el: TillBillNameDialog) => el.shadowRoot!.querySelector("wt-form-actions")!;
-const heading = (el: TillBillNameDialog) => el.shadowRoot!.querySelector("wt-dialog")!.heading;
+const bottom = (el: TillBillNameDialog) =>
+  el.shadowRoot!.querySelector("[data-error]")?.textContent ?? "";
+const heading = (el: TillBillNameDialog) => el.shadowRoot!.querySelector("wt-top-bar")!.heading;
 
 async function type(el: TillBillNameDialog, value: string): Promise<void> {
   const input = nativeInput(el);
@@ -61,7 +62,9 @@ describe("A803 bill name draft", () => {
         const dialog = el
           .shadowRoot!.querySelector("wt-dialog")!
           .shadowRoot!.querySelector("dialog")!;
-        const body = dialog.querySelector<HTMLElement>(".body")!;
+        const body = el
+          .shadowRoot!.querySelector("wt-full-screen-panel")!
+          .shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
         expect(window.innerWidth).toBe(width);
         expect(nativeInput(el).getBoundingClientRect().width).toBeGreaterThanOrEqual(
           width === 390 ? 300 : 560,
@@ -86,7 +89,7 @@ describe("A803 bill name draft", () => {
     expect(field(el).label).toBe(t("table.name_label"));
     expect(field(el).required).toBe(false);
     expect(field(el).error).toBe("");
-    expect(bottom(el).error).toBe("");
+    expect(bottom(el)).toBe("");
   });
 
   it("names the bill in Spanish too", async () => {
@@ -173,14 +176,14 @@ describe("A803 bill name draft", () => {
 
     expect(seen.named).toEqual([]);
     expect(field(el).error).toBe(t("table.name_too_long"));
-    expect(bottom(el).error).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe(t("form.fix_fields"));
     expect(save(el).disabled).toBe(true);
     expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
 
     await type(el, "x".repeat(40));
 
     expect(field(el).error).toBe("");
-    expect(bottom(el).error).toBe("");
+    expect(bottom(el)).toBe("");
     expect(save(el).disabled).toBe(false);
     save(el).click();
     expect(seen.named).toEqual([{ name: "x".repeat(40) }]);
@@ -195,13 +198,13 @@ describe("A803 bill name draft", () => {
 
     expect(nativeInput(el).value).toBe("Desserts");
     expect(field(el).error).toBe(t("table.name_too_long"));
-    expect(bottom(el).error).toBe(t("form.fix_fields"));
+    expect(bottom(el)).toBe(t("form.fix_fields"));
     expect(save(el).disabled).toBe(false);
 
     await type(el, "Desserts 2");
 
     expect(field(el).error).toBe("");
-    expect(bottom(el).error).toBe("");
+    expect(bottom(el)).toBe("");
   });
 
   it("clears a server refusal when Save is pressed again", async () => {
@@ -217,7 +220,7 @@ describe("A803 bill name draft", () => {
 
     expect(seen.named).toEqual([{ name: "Desserts" }]);
     expect(field(el).error).toBe("");
-    expect(bottom(el).error).toBe("");
+    expect(bottom(el)).toBe("");
   });
 
   it("saves with Enter from the field", async () => {
@@ -232,11 +235,15 @@ describe("A803 bill name draft", () => {
     expect(seen.named).toEqual([{ name: "Desserts" }]);
   });
 
-  it("reports Cancel without a name", async () => {
+  it("reports Back without a name", async () => {
     const el = await mountDialog();
     const seen = captured(el);
 
-    el.shadowRoot!.querySelector<HTMLElement>("[data-name-cancel]")!.click();
+    const closed = new Promise<void>((resolve) =>
+      el.addEventListener("bill-name-cancel", () => resolve(), { once: true }),
+    );
+    panelBackButton(el.shadowRoot!.querySelector("wt-top-bar")!).click();
+    await closed;
 
     expect(seen).toEqual({ named: [], cancelled: 1 });
   });
@@ -252,7 +259,11 @@ describe("A803 bill name draft", () => {
     try {
       await type(el, "Mains");
       save(el).click();
-      el.shadowRoot!.querySelector<HTMLElement>("[data-name-cancel]")!.click();
+      const closed = new Promise<void>((resolve) =>
+        el.addEventListener("bill-name-cancel", () => resolve(), { once: true }),
+      );
+      panelBackButton(el.shadowRoot!.querySelector("wt-top-bar")!).click();
+      await closed;
     } finally {
       document.removeEventListener("bill-name-confirm", record);
       document.removeEventListener("bill-name-cancel", record);

@@ -6123,6 +6123,7 @@ export class TillTableOrderScreen extends LitElement {
         : this.#shownBills().find((each) => each.workingOrderId === naming.billId);
     if (naming === null || bill === undefined) return nothing;
     return html`<till-bill-name-dialog
+      data-order-panel
       .bill=${this.#billName(bill)}
       .value=${naming.value}
       .savedValue=${bill.billName ?? ""}

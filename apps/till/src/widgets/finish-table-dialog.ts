@@ -1,7 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
-import { styleMap } from "lit/directives/style-map.js";
 import { addDecimal, compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import {
   baseStyles,
@@ -539,7 +538,7 @@ export class TillFinishTableDialog extends LitElement {
       full-screen
       .open=${this.active}
       .ariaLabel=${title}
-      style=${styleMap({ "--wt-dialog-inset-inline-start": `${this.panelInset}px` })}
+      .panelInset=${this.panelInset}
       .beforeClose=${this.#beforeClose}
       @wt-close=${(event: Event) => this.#close(event)}
     >
