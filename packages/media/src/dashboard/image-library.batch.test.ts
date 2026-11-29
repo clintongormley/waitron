@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { page } from "vitest/browser";
 import { applyTokens, setContentLanguages } from "@waitron/ui";
 import { LiveData, setLocale } from "@waitron/dashboard-kit";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
@@ -78,6 +79,9 @@ function drag(type: string, files: File[], target: Element = el) {
 }
 const text = () => el.shadowRoot!.textContent!;
 it("uploads a mixed batch sequentially, preserves default-language names and keeps duplicate metadata", async () => {
+  const viewport = { width: innerWidth, height: innerHeight };
+  onTestFinished(() => page.viewport(viewport.width, viewport.height));
+  await page.viewport(1440, 900);
   const api = await mount();
   const one = deferred<{ image: LibraryImage; created: boolean }>();
   const two = deferred<{ image: LibraryImage; created: boolean }>();

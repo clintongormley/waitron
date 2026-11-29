@@ -64,16 +64,21 @@ it("puts the phone camera beside Upload photos below the Image library heading",
   }
 });
 
-it("keeps the Spanish upload result text wider than its action on a phone", async () => {
+it("keeps Spanish upload results and their actions readable on a phone", async () => {
   await page.viewport(390, 844);
   setLocale("es-ES");
   const library = await mountLibrary(false, "dark");
-  library.api.uploadImage = vi.fn().mockResolvedValue({
-    image: { ...card, id: "small", width: 120, height: 90 },
-    created: true,
-  });
+  library.style.maxWidth = "358px";
+  library.api.uploadImage = vi
+    .fn()
+    .mockResolvedValueOnce({
+      image: { ...card, id: "small", width: 120, height: 90 },
+      created: true,
+    })
+    .mockRejectedValueOnce({ code: "image.invalid_file" });
   const transfer = new DataTransfer();
   transfer.items.add(new File(["photo"], "small.png", { type: "image/png" }));
+  transfer.items.add(new File(["broken"], "broken.png", { type: "image/png" }));
   library.dispatchEvent(
     new DragEvent("drop", { dataTransfer: transfer, bubbles: true, cancelable: true }),
   );
@@ -86,6 +91,13 @@ it("keeps the Spanish upload result text wider than its action on a phone", asyn
   const action = measured(row.querySelector("wt-button")!);
   expect(text.width).toBeGreaterThan(action.width);
   expect(action.top).toBeGreaterThanOrEqual(text.bottom);
+  await vi.waitFor(() => {
+    const dismiss = library.shadowRoot!.querySelector("[data-test=dismiss-upload]")!;
+    expect(dismiss.textContent?.trim()).toBe("Descartar");
+    const label = document.createRange();
+    label.selectNodeContents(dismiss);
+    expect(label.getClientRects()).toHaveLength(1);
+  });
 });
 
 it("fits the desktop photo editor to its contents with the photo and fields side by side", async () => {

@@ -50,6 +50,7 @@ export const imageLibraryStyles = css`
     gap: var(--wt-space-1) var(--wt-space-3);
   }
   .upload-results-heading wt-button {
+    flex-shrink: 0;
     --wt-action-text: var(--wt-color-primary-text);
   }
   .upload-result-list {
