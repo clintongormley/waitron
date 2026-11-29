@@ -69,7 +69,7 @@ const suggestionsReady: AlertView = {
   severity: "notice",
   since: "2026-09-14T12:00:00.000Z",
   area: "content",
-  screen: "content-languages",
+  screen: "translations",
 };
 
 const menu = (el: AlertsBell) => el.shadowRoot!.querySelector("wt-row-actions")!;
@@ -78,11 +78,11 @@ const q = (el: AlertsBell, sel: string) => el.shadowRoot!.querySelector<HTMLElem
 const qa = (el: AlertsBell, sel: string) => [...el.shadowRoot!.querySelectorAll<HTMLElement>(sel)];
 
 describe("dashboard-alerts-bell", () => {
-  it("words the Translate all notice from its counts and offers the Content languages screen", async () => {
+  it("words the Translate all notice from its counts and offers the Translations screen", async () => {
     setLocale("en-GB");
     const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
       alerts: [suggestionsReady],
-      canOpen: (screen) => screen === "content-languages",
+      canOpen: (screen) => screen === "translations",
     });
     const item = qa(el, "li")[0]!.textContent!.replace(/\s+/g, " ");
     expect(item).toContain(
@@ -90,7 +90,7 @@ describe("dashboard-alerts-bell", () => {
     );
     expect(item).toContain("Notice · Translations");
     expect(item).not.toContain("content.suggestions_ready_partly");
-    expect(q(el, "[data-test=alert-go-to]")!.textContent!.trim()).toBe("Go to Content languages");
+    expect(q(el, "[data-test=alert-go-to]")!.textContent!.trim()).toBe("Go to Translations");
     expect(q(el, "wt-count-badge")!.getAttribute("tone")).toBe("notice");
   });
 

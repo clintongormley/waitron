@@ -15,7 +15,12 @@ import type {
   ContentLanguageRules,
   LanguageTranslationGapCount,
 } from "@waitron/shared";
+import type { VenueLanguages } from "./venue-api.js";
 import { CatalogApi } from "./catalog-api.js";
+
+export type TranslationLanguageRules = ContentLanguageRules & {
+  requiredNote: VenueLanguages["requiredNote"];
+};
 
 export class TranslationsApi extends CatalogApi {
   readonly #request: DashboardRequest;
@@ -26,8 +31,8 @@ export class TranslationsApi extends CatalogApi {
   getContentLanguages(): Promise<ContentLanguages> {
     return this.#request<ContentLanguages>("/api/content-languages", "GET");
   }
-  getContentLanguageRules(): Promise<ContentLanguageRules> {
-    return this.#request<ContentLanguageRules>("/management-api/content-language-rules", "GET");
+  getContentLanguageRules(): Promise<TranslationLanguageRules> {
+    return this.#request<TranslationLanguageRules>("/management-api/content-language-rules", "GET");
   }
   getContentTranslationGaps(): Promise<LanguageTranslationGapCount[]> {
     return this.#request<LanguageTranslationGapCount[]>(
@@ -63,11 +68,15 @@ export class TranslationsApi extends CatalogApi {
   startContentSuggestions(): Promise<{ run: SuggestionRunView | null }> {
     return this.#request("/management-api/content-suggestions/jobs", "POST", {});
   }
-  getContentSuggestions(query: ContentSuggestionQuery = {}): Promise<ContentSuggestionRead> {
+  getContentSuggestions(
+    query: ContentSuggestionQuery = {},
+    preview = false,
+  ): Promise<ContentSuggestionRead> {
     const params = new URLSearchParams();
     if (query.after !== undefined) params.append("after", query.after);
     if (query.configuration !== undefined) params.append("configuration", query.configuration);
     if (query.fixesOnly) params.append("fixesOnly", "1");
+    if (preview) params.append("preview", "1");
     const suffix = params.size ? `?${params}` : "";
     return this.#request(`/management-api/content-suggestions${suffix}`, "GET");
   }

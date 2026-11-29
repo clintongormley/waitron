@@ -92,7 +92,7 @@ already *sold* — see below.
 
 ## Filling missing customer names together
 
-When several items lack the same language, open Edit translations from Content languages.
+When several items lack the same language, open its missing count from Translations.
 Missing in starts with that main language, and the same editor lets you edit other enabled main languages
 beside it. You enter customer-facing text without changing staff or prep station names. With English
 as the default, you can save Spanish “Limonada para clientes” and leave English blank. Each
@@ -418,12 +418,11 @@ in one database read. Both use the same gap query and count an item at most once
 `listContentTranslationGaps` retains its menu-specific identifiers and a variant's product id
 for its internal callers, with the same discovery rules.
 
-When you choose Edit translations, you open the same editor from every main-language row. Missing in
-starts with that row's language. You can compare and edit the enabled main languages independently;
-leaving the default blank does not require a second name. Staff fallback appears as a placeholder,
-so it does not fill a translation or remove its gap.
+On Translations, choose a missing count to open the editor for that language, or Edit all to
+include names that already have text. The editor puts your main-language names alongside the
+chosen language. Show every language opens the wider view. Each field saves independently.
 
-The Content languages page reads count summaries through
+The Translations page reads count summaries through
 `GET /management-api/content-translation-gaps`. The editor reads up to 50 items and the viewed
 language fields through `GET /management-api/content-translations`. Retained edits refresh through
 `GET /management-api/content-translations/cells`. These reads replace the old language-in-the-path
@@ -432,7 +431,7 @@ with its item, language, field and saved baseline. Clearing a saved value sends 
 unchanged fields are omitted. This keeps a deliberate Save together across languages.
 
 The editor mounts at most 50 rows and the visible language window; Jump to language changes that
-window without dropping a personal draft. Missing in, Kind and search select rows separately from
+window without dropping a personal draft. Show, Kind and search select rows separately from
 the language window. Next, Previous and Show edited preserve edits outside the current page.
 One batch admits at most 100 changed fields, with a unit name and abbreviation counted separately.
 The Save route bounds each raw non-null value at 4096 UTF-8 bytes before trimming; the editor
@@ -441,13 +440,14 @@ bound. A direct API caller must account for surrounding spaces in the raw Save l
 An uncertain write retains the exact batch for Retry these changes. Review latest restores the
 submitted fields for explicit per-field decisions before a different request can be prepared.
 
-Translate all (the button at the top of the same dialog) asks Waitron Cloud for every enabled main
+Translate all at the head of the Translations page asks Waitron Cloud for every enabled main
 language in which an item has no customer-facing text, the default language included. Its
 results are suggestions: they fill empty fields as drafts and reach no diner until someone saves
 them. Units receive suggestions for their names; abbreviations remain manual. Use fix rechecks
 the saved cell before staging a language-name correction; staff-name corrections link to the
 ordinary editor. All names makes corrections visible on otherwise complete rows. Before starting
-a run, the box refuses more than 20 enabled main content languages. After a run stops, the first
+a run, the box refuses more than 20 enabled main content languages. The page reads progress through `GET /management-api/content-suggestions?preview=1`. Opening
+the editor reads suggestions and acknowledges the finished run on the primary. The first
 suggestion page and the ready notice count names the editor can offer, including applicable text
 from earlier runs. The raw run reader counts stored text rows; continuation pages omit the run
 summary and the browser retains the first page's summary. A Discard waits up to 30 seconds before
@@ -461,7 +461,7 @@ the effects on kitchen ticket wording, new receipt names and missing translation
 uses `PUT /management-api/venue-languages` with the opening values of the fields you changed. The
 card lists the receipt copies the till can offer.
 If another session changed those choices, close and reopen the window to review the latest values.
-Content languages in Products and menus keeps the counts and translation editor.
+Open Translations under Products and menus for counts, the editor and Translate all.
 
 A canonical tag containing a variant, such as `sl-rozaj` or `ca-ES-valencia`, is an independent
 main content language. You can enable it and choose it as the default without enabling its base.

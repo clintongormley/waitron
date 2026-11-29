@@ -29,11 +29,10 @@ export function mountMenuLanguageRoutes(
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       return c.json(
-        await gated(
-          c,
-          sessionId,
-          async () => deps.contentLanguageRules ?? NO_CONTENT_LANGUAGE_RULES,
-        ),
+        await gated(c, sessionId, async () => ({
+          ...(deps.contentLanguageRules ?? NO_CONTENT_LANGUAGE_RULES),
+          requiredNote: deps.contentLanguageNote ?? null,
+        })),
       );
     }),
   );

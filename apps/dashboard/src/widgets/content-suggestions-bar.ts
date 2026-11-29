@@ -33,6 +33,31 @@ export class ContentSuggestionsBar extends LitElement {
         gap: var(--wt-space-3);
         margin-block: var(--wt-space-3);
       }
+      :host([page]) .bar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+      :host([page]) .lines {
+        grid-column: 1 / -1;
+        grid-row: 3;
+      }
+      :host([page]) .start {
+        grid-column: 2;
+        grid-row: 1;
+      }
+      slot {
+        display: contents;
+      }
+      ::slotted([slot="heading"]) {
+        grid-column: 1;
+        grid-row: 1;
+        margin: 0;
+      }
+      ::slotted([slot="intro"]) {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        margin: 0;
+      }
       .lines {
         display: grid;
         flex: 1;
@@ -62,6 +87,8 @@ export class ContentSuggestionsBar extends LitElement {
   @property({ attribute: false }) cloudOrigin: string | null = null;
   @property({ type: Number }) waitingFixes = 0;
   @property({ type: Boolean }) reviewDisabled = false;
+  @property({ type: Boolean }) reviewOnly = false;
+  @property({ type: Boolean, reflect: true }) page = false;
 
   #ready(): boolean {
     return this.service === "on" && !this.busy && !runActive(this.run);
@@ -99,6 +126,7 @@ export class ContentSuggestionsBar extends LitElement {
 
   #lines(): TemplateResult[] {
     const run = this.run;
+    if (this.reviewOnly) return run && run.waiting > 0 ? [this.#waiting(run)] : [];
     if (this.service === null) return [];
     if (this.service === "not_connected")
       return [
@@ -116,7 +144,7 @@ export class ContentSuggestionsBar extends LitElement {
         </p>`,
       ];
     if (this.nothing) return [html`<p role="status">${t("suggestions.nothing")}</p>`];
-    if (run === null) return [html`<p>${t("suggestions.about")}</p>`];
+    if (run === null) return this.page ? [] : [html`<p>${t("suggestions.about")}</p>`];
     if (run.state === "done") return [this.#waiting(run)];
     if (run.state === "partly_done")
       return [
@@ -134,8 +162,11 @@ export class ContentSuggestionsBar extends LitElement {
 
   override render(): TemplateResult {
     const ready = this.#ready();
+    const lines = this.#lines();
     return html`<div class="bar">
-      <div class="lines">${this.#lines()} ${formMessage(this.error)}</div>
+      <slot name="heading"></slot>
+      <slot name="intro"></slot>
+      ${lines.length || this.error ? html`<div class="lines">${lines} ${formMessage(this.error)}</div>` : nothing}
       ${
         this.waitingFixes > 0
           ? html`<wt-button
@@ -153,14 +184,29 @@ export class ContentSuggestionsBar extends LitElement {
             >`
           : nothing
       }
-      <wt-button
-        data-test="translate-all"
-        variant=${ready || this.busy ? "primary" : "secondary"}
-        ?disabled=${!ready}
-        ?loading=${this.busy}
-        @click=${this.#press}
-        >${t("suggestions.translate_all")}</wt-button
-      >
+      ${
+        this.page && this.run && this.run.waiting > 0
+          ? html`<wt-button
+              data-test="review-suggestions"
+              variant="link"
+              @click=${() => this.dispatchEvent(new CustomEvent("review-suggestions", { bubbles: true, composed: true }))}
+              >${t("suggestions.review_suggestions")}</wt-button
+            >`
+          : nothing
+      }
+      ${
+        this.reviewOnly
+          ? nothing
+          : html`<wt-button
+              class="start"
+              data-test="translate-all"
+              variant=${!this.page && (ready || this.busy) ? "primary" : "secondary"}
+              ?disabled=${!ready}
+              ?loading=${this.busy}
+              @click=${this.#press}
+              >${t("suggestions.translate_all")}</wt-button
+            >`
+      }
     </div>`;
   }
 }

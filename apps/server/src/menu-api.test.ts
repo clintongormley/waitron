@@ -703,7 +703,11 @@ beforeEach(async () => {
   );
 });
 
-function mountApp(venueLocale = "es-ES", contentLanguageRules?: ContentLanguageRules): Hono {
+function mountApp(
+  venueLocale = "es-ES",
+  contentLanguageRules?: ContentLanguageRules,
+  contentLanguageNote?: NonNullable<Parameters<typeof mountMenuApi>[1]["contentLanguageNote"]>,
+): Hono {
   const app = new Hono();
   mountMenuApi(
     app,
@@ -714,6 +718,7 @@ function mountApp(venueLocale = "es-ES", contentLanguageRules?: ContentLanguageR
 
       venueLocale,
       ...(contentLanguageRules === undefined ? {} : { contentLanguageRules }),
+      ...(contentLanguageNote === undefined ? {} : { contentLanguageNote }),
     },
     noopLog,
   );
@@ -948,19 +953,23 @@ describe("content-language configuration", () => {
       expect((await saveContentLanguages(app, settings)).status).toBe(200);
   });
 
-  it("answers the venue's content-language rules to a manager", async () => {
+  it("answers the venue's content-language rules and area note to a manager", async () => {
+    const requiredNote = {
+      area: { en: "Catalonia", es: "Cataluña" },
+      reason: { en: "Required for menus.", es: "Obligatorio para las cartas." },
+    };
     const response = await send(
-      mountApp("es-ES", BARCELONA),
+      mountApp("es-ES", BARCELONA, requiredNote),
       "GET",
       "/management-api/content-language-rules",
     );
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual(BARCELONA);
+    expect(await response.json()).toEqual({ ...BARCELONA, requiredNote });
   });
 
   it("answers no rules when none were worked out for the venue", async () => {
     const response = await send(mountApp(), "GET", "/management-api/content-language-rules");
-    expect(await response.json()).toEqual({ required: [], official: [] });
+    expect(await response.json()).toEqual({ required: [], official: [], requiredNote: null });
   });
 
   it("answers the rules only under the content-languages read's authorisation", async () => {

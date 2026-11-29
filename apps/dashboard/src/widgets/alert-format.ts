@@ -112,8 +112,7 @@ export function formatAlertTime(iso: string | null): string {
   }).format(new Date(iso));
 }
 
-/** A screen's navigation label, under its own name or with its hyphens as underscores
- * (`content-languages` is labelled `nav.content_languages`). */
+/** A screen's navigation label, under its own name or with its hyphens as underscores. */
 function navLabel(screen: string): string | null {
   for (const key of [`nav.${screen}`, `nav.${screen.replaceAll("-", "_")}`]) {
     const label = tKit(key);

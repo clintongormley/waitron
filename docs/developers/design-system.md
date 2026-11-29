@@ -5005,7 +5005,13 @@ buttons" below for the button styling this pairs with, and the `wt-modal` entry 
 above for the close-event race a shared, reused modal needs to guard against. The Languages card
 on Venue settings opens one window. Its main language, offered languages, regional versions and receipt language
 stay in the draft until Save. The effects box shows what the draft changes. A required language
-carries its area's name and a help-mode reason. A1654 retires the C111 instant-save exception.
+carries its area's name and a help-mode reason.
+
+Transitions between Venue settings and Translations have their own links. The Translations page
+has its missing-name warning above the language table. A missing count opens the editor in that
+language and Edit all includes its saved names. The phone table puts the status below the name.
+The editor starts with the main and chosen languages. Show every language opens the wider view
+and reveals Jump to language. Translate all and run progress sit at the head of the page.
 
 The Courses list (A212) adds and renames courses in place, saving each change as it is made. It
 asks in a dialog before Delete. The Courses window in the product editor has one Done button.
@@ -5108,7 +5114,7 @@ render solid at rest everywhere else (the till's checkout button, for one, needs
 all). The part hook lets a screen layer an accent onto specific buttons without touching that
 contract.
 
-The account and content-language hover cases scan these actions with axe in both themes,
+The account and Translations hover cases scan these actions with axe in both themes,
 English and Spanish, at phone and desktop widths (`profile-screen.a11y.test.ts` and
 `content-languages-screen.a11y.test.ts`).
 

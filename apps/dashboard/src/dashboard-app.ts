@@ -7,7 +7,7 @@ import {
   navigationGuardFor,
   type LeaveReason,
 } from "@waitron/ui";
-import { dashboardPath } from "./navigation.js";
+import { dashboardPath, translationsNav } from "./navigation.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
@@ -188,7 +188,7 @@ const CORE_SCREENS = [
   "courses",
   "units",
   "appearance",
-  "content-languages",
+  "translations",
   "venue-settings",
   "approvals",
   "planned-actual",
@@ -335,12 +335,7 @@ const NAV_GROUPS: NavGroup[] = [
         order: 50,
         requiresPermission: "menu.manage",
       },
-      {
-        screen: "content-languages",
-        labelKey: "nav.content_languages",
-        order: 60,
-        requiresPermission: "menu.manage",
-      },
+      translationsNav,
       { screen: "courses", labelKey: "nav.courses", order: 70, requiresPermission: "venue.view" },
       { screen: "units", labelKey: "nav.units", order: 80 },
     ],
@@ -3866,9 +3861,10 @@ export class DashboardApp extends LitElement {
           .canEdit=${this.#sessionPermissions.includes("venue.configure")}
           .legalName=${this.venueName}
         ></dashboard-appearance-screen>`;
-      case "content-languages":
+      case "translations":
         return html`<dashboard-content-languages-screen
           .api=${this.api}
+          .canViewVenue=${this.#sessionPermissions.includes("venue.view")}
         ></dashboard-content-languages-screen>`;
       case "venue-settings":
         return html`<dashboard-venue-settings-screen

@@ -260,6 +260,13 @@ it("lists all suggestions with the run, the service and Cloud's origin, and mark
         isPrimary: () => true,
       }),
     );
+    const preview = await send(http, "GET", `${LIST}?preview=1`);
+    expect(preview.status).toBe(200);
+    expect(await preview.json()).toMatchObject({
+      service: "on",
+      run: { state: "done", waiting: 1, opened: false },
+    });
+    expect((await jobRows())[0]!.openedAt).toBeNull();
     expect(await read(http)).toEqual({
       config: { defaultLanguage: "es", languages: ["es", "en"] },
       required: [],

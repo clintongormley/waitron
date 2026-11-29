@@ -1,3 +1,4 @@
+import type { RequiredContentLanguageNote } from "@waitron/country";
 import type { Database } from "@waitron/db";
 import type { TrustedClock } from "@waitron/fiscal";
 import type { TranslationContext } from "@waitron/menu";
@@ -14,6 +15,7 @@ export interface MenuApiDeps {
   managementOrigin?: string;
   /** The content languages the venue must keep; none when absent. */
   contentLanguageRules?: ContentLanguageRules;
+  contentLanguageNote?: RequiredContentLanguageNote | null;
   db: Database;
   venueLocale?: string;
   /** Required by the routes that correct a live menu's allergens, which print kitchen slips. */

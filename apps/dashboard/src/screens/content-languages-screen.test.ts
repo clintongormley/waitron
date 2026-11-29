@@ -1,20 +1,21 @@
 import { LiveData } from "@waitron/dashboard-kit";
-import { capitaliseFirst, type ContentLanguageRules, type ContentLanguages } from "@waitron/shared";
+import { capitaliseFirst, type ContentLanguages } from "@waitron/shared";
 import { page } from "vitest/browser";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   TranslationCell,
   TranslationItemPage,
   TranslationQuery,
 } from "@waitron/menu/src/content-translation-types.js";
 import type { DashboardApi } from "../api/client.js";
+import type { TranslationLanguageRules } from "../api/translations-api.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import "./content-languages-screen.js";
 import type { ContentLanguagesScreen } from "./content-languages-screen.js";
 
 const CONFIG: ContentLanguages = { defaultLanguage: "ca", languages: ["ca", "en", "de"] };
-const NO_RULES: ContentLanguageRules = { required: [], official: [] };
+const NO_RULES: TranslationLanguageRules = { required: [], official: [], requiredNote: null };
 
 function api(overrides: Record<string, unknown> = {}): DashboardApi {
   return {
@@ -64,7 +65,7 @@ const rows = (el: ContentLanguagesScreen) => [
     .shadowRoot!.querySelectorAll<HTMLElement>("tbody tr"),
 ];
 const shown = (el: ContentLanguagesScreen) =>
-  rows(el).map((row) => row.querySelector(".field-value")!.textContent!.trim());
+  rows(el).map((row) => row.querySelector('[part="language-name"]')!.textContent!.trim());
 async function flush(el: ContentLanguagesScreen): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
   await el.updateComplete;
@@ -81,15 +82,24 @@ async function mount(client: DashboardApi): Promise<ContentLanguagesScreen> {
   return el;
 }
 
-afterEach(() => {
+const initialViewport = { width: window.innerWidth, height: window.innerHeight };
+beforeEach(() => page.viewport(1280, 900));
+afterEach(async () => {
   cleanupWidgets();
   setLocale("es-ES");
+  await page.viewport(initialViewport.width, initialViewport.height);
 });
 
 const OFFICIAL = ["es", "ca", "gl", "eu"];
-const BARCELONA: ContentLanguageRules = { required: ["ca", "es"], official: OFFICIAL };
+const BARCELONA: TranslationLanguageRules = {
+  required: ["ca", "es"],
+  official: OFFICIAL,
+  requiredNote: null,
+};
 const rowOf = (el: ContentLanguagesScreen, code: string) =>
-  rows(el).find((row) => row.querySelector(".field-value")!.textContent!.trim() === name(code))!;
+  rows(el).find(
+    (row) => row.querySelector('[part="language-name"]')!.textContent!.trim() === name(code),
+  )!;
 
 describe("required content languages", () => {
   it("marks required languages and keeps their translation actions", async () => {
@@ -202,7 +212,7 @@ describe("content languages screen", () => {
   it("lists the default first, then the others alphabetically by their Spanish names, each starting with a capital", async () => {
     const el = await mount(api());
     expect(q(el, "h1")!.textContent).toBe(t("content_languages.title"));
-    expect(el.shadowRoot!.textContent).toContain(t("content_languages.help"));
+    expect(el.shadowRoot!.textContent).toContain("tu idioma principal");
     expect(shown(el)).toEqual(["Catalán", "Alemán", "Inglés"]);
     expect(rows(el)[0]!.textContent).toContain(t("content_languages.default"));
     expect(rows(el)[1]!.textContent).not.toContain(t("content_languages.default"));
@@ -224,7 +234,7 @@ describe("content languages screen", () => {
     ] as const) {
       const buttons = [...rows(el)[index]!.querySelectorAll("wt-button")];
       expect(buttons.map((button) => button.dataset.test)).toEqual([`edit-translations-${code}`]);
-      expect(buttons[0]!.textContent!.trim()).toBe(t("content_languages.edit_translations_dialog"));
+      expect(buttons[0]!.textContent!.trim()).toBe(t("content_languages.edit_all"));
     }
   });
 
@@ -237,7 +247,7 @@ describe("content languages screen", () => {
     expect(getComputedStyle(others.at(-1)!.querySelector("td")!).borderBottomStyle).toBe("none");
     const bold = getComputedStyle(el).getPropertyValue("--wt-font-weight-bold").trim();
     for (const row of rows(el)) {
-      expect(getComputedStyle(row.querySelector(".field-value")!).fontWeight).toBe(bold);
+      expect(getComputedStyle(row.querySelector('[part="language-name"]')!).fontWeight).toBe(bold);
     }
   });
 
@@ -248,7 +258,10 @@ describe("content languages screen", () => {
     try {
       const el = await mount(api());
       const edge = document.documentElement.clientWidth;
-      for (const button of el.shadowRoot!.querySelectorAll("wt-button")) {
+      const table = q(el, "[data-test=languages]")!;
+      const buttons = table.shadowRoot!.querySelectorAll("wt-button");
+      expect(buttons).toHaveLength(3);
+      for (const button of buttons) {
         const box = button.getBoundingClientRect();
         expect(box.left, button.dataset.test).toBeGreaterThanOrEqual(0);
         expect(box.right, button.dataset.test).toBeLessThanOrEqual(edge);
@@ -306,39 +319,48 @@ describe("content languages screen", () => {
   });
 });
 
-describe("A420 content language table", () => {
-  it("shows one row per language with completeness and a pinned menu", async () => {
-    setLocale("en-GB");
-    const el = await mount(
-      api({
-        getContentTranslationGaps: vi.fn().mockResolvedValue([
-          { language: "ca", count: 0 },
-          {
-            language: "en",
-            count: 1,
-          },
-          { language: "de", count: 0 },
-        ]),
+it("shows the main and required languages, and warns above the rows about missing names", async () => {
+  setLocale("en-GB");
+  const el = await mount(
+    api({
+      getContentLanguages: vi.fn().mockResolvedValue({
+        defaultLanguage: "en",
+        languages: ["en", "en-GB", "ca"],
       }),
-    );
-    const table = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
-      "wt-data-table[data-test=languages]",
-    );
-    expect(table).not.toBeNull();
-    await table!.updateComplete;
-    expect(table!.rows).toEqual(["ca", "en", "de"]);
-    expect(table!.columns.map(({ key }) => key)).toEqual(["language", "completeness", "actions"]);
-    expect(table!.columns.find(({ key }) => key === "actions")!.pinned).toBe("end");
-    const rows = [...table!.shadowRoot!.querySelectorAll("tbody tr")];
-    expect(rows[0]!.textContent).toContain("Nothing missing");
-    expect(rows[1]!.textContent).toContain("1 missing");
-    const menu = rows[1]!.querySelector("wt-row-actions")!;
-    expect(menu.label).toBe("Actions: English");
-    expect(
-      [...menu.querySelectorAll("wt-button")].map((button) => button.textContent!.trim()),
-    ).toEqual(["Edit translations…"]);
-    expect(rows[0]!.querySelector("[data-test=edit-translations-ca]")).not.toBeNull();
-  });
+      getContentLanguageRules: vi.fn().mockResolvedValue({
+        required: ["ca"],
+        official: OFFICIAL,
+        requiredNote: {
+          area: { en: "Catalonia", es: "Cataluña" },
+          reason: { en: "Required for menus.", es: "Obligatorio para las cartas." },
+        },
+      }),
+      getContentTranslationGaps: vi.fn().mockResolvedValue([
+        { language: "en", count: 0 },
+        { language: "ca", count: 2 },
+      ]),
+    }),
+  );
+  expect(q(el, "h1")!.textContent).toBe("Translations");
+  expect(rows(el)[0]!.textContent).toContain("Main language");
+  expect(rows(el)[1]!.textContent).toContain("Required in Catalonia");
+  expect(el.shadowRoot!.querySelector('[role="note"]')?.textContent).toContain(
+    "Catalan is required in Catalonia and 2 names have no Catalan yet.",
+  );
+  expect(rows(el)[2]!.textContent).toContain("Blank names use English");
+  expect(rows(el)[2]!.querySelector("wt-button")).toBeNull();
+  expect(q(el, "[data-test=edit-translations-en]")!.textContent!.trim()).toBe("Edit all");
+  expect(q(el, "[data-test=missing-translations-ca]")!.textContent!.trim()).toBe("2 missing");
+});
+
+it("links back to the Languages card only when the session may view Venue settings", async () => {
+  const el = await mount(api());
+  expect(q(el, "[data-test=venue-languages-link]")).toBeNull();
+  Object.assign(el, { canViewVenue: true });
+  await flush(el);
+  expect(q(el, "[data-test=venue-languages-link]")?.getAttribute("href")).toBe(
+    "/venue-settings/view/venue-details/card/languages",
+  );
 });
 
 it("shows completeness only from a successful report and refreshes the language rows live", async () => {
@@ -356,7 +378,9 @@ it("shows completeness only from a successful report and refreshes the language 
   const el = await mount(client);
   const completeness = () =>
     rows(el)
-      .find((row) => row.querySelector(".field-value")!.textContent!.trim() === name("en"))!
+      .find(
+        (row) => row.querySelector('[part="language-name"]')!.textContent!.trim() === name("en"),
+      )!
       .querySelector("td:nth-child(2)")!
       .textContent!.trim();
   expect(completeness()).toBe(t("content_gaps.count").replace("{count}", "1"));
@@ -376,6 +400,7 @@ const translationModal = (el: ContentLanguagesScreen) =>
   translations(el).shadowRoot!.querySelector("wt-modal")!;
 
 it("opens fresh translation fields for a language just added", async () => {
+  setLocale("es-ES");
   let config = CONFIG;
   const client = api({
     getContentLanguages: vi.fn(async () => config),
@@ -435,8 +460,8 @@ it("opens fresh translation fields for a language just added", async () => {
   const el = await mount(client);
   config = { ...CONFIG, languages: [...CONFIG.languages, "fr"] };
   client.liveData.invalidate([{ type: "settings.venue" }]);
-  await vi.waitFor(() => expect(q(el, "[data-test=edit-translations-fr]")).not.toBeNull());
-  q(el, "[data-test=edit-translations-fr]")!.click();
+  await vi.waitFor(() => expect(q(el, "[data-test=missing-translations-fr]")).not.toBeNull());
+  q(el, "[data-test=missing-translations-fr]")!.click();
   await flush(el);
   await vi.waitFor(() =>
     expect(
@@ -445,16 +470,16 @@ it("opens fresh translation fields for a language just added", async () => {
   );
   const table = translations(el).shadowRoot!.querySelector("dashboard-content-translation-window")!;
   await table.updateComplete;
-  expect(translationModal(el).heading).toBe(t("content_languages.edit_translations"));
+  expect(translationModal(el).heading).toBe("Traducciones en francés");
   expect(
     translations(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
       "[name=missing]",
     )!.value,
   ).toBe("fr");
-  expect(
-    translations(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=jump]")!
-      .value,
-  ).toBe("fr");
+  expect(translations(el).shadowRoot!.querySelector("[name=jump]")).toBeNull();
+  expect(table.shadowRoot!.querySelector('wt-input[lang="ca"]')).toBeNull();
+  expect(table.shadowRoot!.querySelector('wt-input[lang="de"]')).toBeNull();
+  expect(table.shadowRoot!.textContent).toContain("Formatge");
   const field = table.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
     "[name=translation-product-cheese-fr-name]",
   );
@@ -462,33 +487,53 @@ it("opens fresh translation fields for a language just added", async () => {
   expect(field!.value).toBe("");
   expect(field!.getAttribute("lang")).toBe("fr");
   expect(table.shadowRoot!.textContent).toContain("STAFF Cheese");
+  expect(field!.placeholder).toBe("En blanco: se muestra en catalán");
+  translations(el)
+    .shadowRoot!.querySelector("[name=show-every-language]")!
+    .dispatchEvent(
+      new CustomEvent("wt-change", { detail: { checked: true }, bubbles: true, composed: true }),
+    );
+  await vi.waitFor(() =>
+    expect(translations(el).shadowRoot!.querySelector("[name=jump]")).not.toBeNull(),
+  );
+  await vi.waitFor(() =>
+    expect(table.shadowRoot!.querySelector('wt-input[lang="ca"]')).not.toBeNull(),
+  );
 });
 
 it("opens only the clicked language's staged editor, keeping it closed until asked", async () => {
-  const client = api();
+  setLocale("es-ES");
+  const client = api({
+    getContentTranslationTargets: vi.fn(async () => ({
+      config: CONFIG,
+      required: [],
+      configuration: "suggestion-config",
+      next: null,
+      rows: [],
+      total: 1,
+    })),
+    getContentTranslationGaps: vi.fn().mockResolvedValue([{ language: "en", count: 1 }]),
+  });
   const el = await mount(client);
   expect(translations(el).open).toBe(false);
   expect(client.getContentTranslationTargets).not.toHaveBeenCalled();
-  q(el, "[data-test=edit-translations-en]")!.click();
+  q(el, "[data-test=missing-translations-en]")!.click();
   await flush(el);
   await vi.waitFor(() =>
     expect(client.getContentTranslationTargets).toHaveBeenCalledExactlyOnceWith({
-      languages: ["ca", "en", "de"],
+      languages: ["ca", "en"],
       missing: { mode: "language", language: "en" },
     }),
   );
   expect(translations(el).open).toBe(true);
   expect(translations(el).language).toBe("en");
-  expect(translationModal(el).heading).toBe(t("content_languages.edit_translations"));
+  expect(translationModal(el).heading).toBe("Traducciones en inglés");
   expect(
     translations(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
       "[name=missing]",
     )!.value,
   ).toBe("en");
-  expect(
-    translations(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=jump]")!
-      .value,
-  ).toBe("en");
+  expect(translations(el).shadowRoot!.querySelector("[name=jump]")).toBeNull();
   translationModal(el).dispatchEvent(
     new CustomEvent("wt-close", { bubbles: true, composed: true }),
   );
@@ -496,14 +541,37 @@ it("opens only the clicked language's staged editor, keeping it closed until ask
   expect(translations(el).open).toBe(false);
 });
 
-it("keeps missing-report completeness unknown and closes a complete selected-language editor", async () => {
-  const el = await mount(api());
+it("opens All names when Edit all is pressed on a complete language", async () => {
+  const client = api({
+    getContentTranslationGaps: vi.fn().mockResolvedValue([{ language: "en", count: 0 }]),
+  });
+  const el = await mount(client);
+  q(el, "[data-test=edit-translations-en]")!.click();
+  await vi.waitFor(() =>
+    expect(client.getContentTranslationTargets).toHaveBeenCalledWith(
+      expect.objectContaining({ missing: { mode: "all" } }),
+    ),
+  );
+  expect(translations(el).language).toBe("en");
+});
+
+it("keeps unknown counts and offers only Close when the chosen language has become complete", async () => {
+  const el = await mount(
+    api({
+      getContentTranslationGaps: vi.fn().mockResolvedValue([{ language: "en", count: 1 }]),
+    }),
+  );
   expect(rows(el)[0]!.querySelector("td:nth-child(2)")!.textContent!.trim()).toBe(
     t("content_gaps.loading"),
   );
-  q(el, "[data-test=edit-translations-ca]")!.click();
+  q(el, "[data-test=missing-translations-en]")!.click();
   await flush(el);
   expect(translations(el).open).toBe(true);
+  await vi.waitFor(() =>
+    expect(translations(el).shadowRoot!.querySelector("[data-test=complete]")).not.toBeNull(),
+  );
+  expect(translations(el).shadowRoot!.querySelector("[data-test=save]")).toBeNull();
+  expect(translations(el).shadowRoot!.querySelector("[name=missing]")).toBeNull();
   const closed = new Promise((resolve) =>
     translationModal(el).addEventListener("wt-close", resolve, { once: true }),
   );
@@ -513,7 +581,7 @@ it("keeps missing-report completeness unknown and closes a complete selected-lan
 });
 
 it("reopens for another language without keeping the preceding language's fields", async () => {
-  await page.viewport(1280, 900);
+  setLocale("es-ES");
   const client = api();
   const el = await mount(client);
   q(el, "[data-test=edit-translations-en]")!.click();
@@ -527,38 +595,33 @@ it("reopens for another language without keeping the preceding language's fields
   q(el, "[data-test=edit-translations-de]")!.click();
   await flush(el);
   expect(translations(el).language).toBe("de");
-  expect(translationModal(el).heading).toBe(t("content_languages.edit_translations"));
+  expect(translationModal(el).heading).toBe("Traducciones en alemán");
   expect(
     translations(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
       "[name=missing]",
     )!.value,
-  ).toBe("de");
-  expect(
-    translations(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=jump]")!
-      .value,
-  ).toBe("de");
+  ).toBe("all");
+  expect(translations(el).shadowRoot!.querySelector("[name=jump]")).toBeNull();
   expect(client.getContentTranslationTargets).toHaveBeenNthCalledWith(2, {
-    languages: ["ca", "en", "de"],
-    missing: { mode: "language", language: "de" },
+    languages: ["ca", "de"],
+    missing: { mode: "all" },
   });
 });
 
 it("opens the chosen language's target read while completeness is still loading", async () => {
+  setLocale("es-ES");
   const el = await mount(api({ getContentTranslationGaps: vi.fn(() => new Promise(() => {})) }));
   q(el, "[data-test=edit-translations-de]")!.click();
   await flush(el);
   expect(translations(el).open).toBe(true);
   expect(translations(el).language).toBe("de");
-  expect(translationModal(el).heading).toBe(t("content_languages.edit_translations"));
+  expect(translationModal(el).heading).toBe("Traducciones en alemán");
   expect(
     translations(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
       "[name=missing]",
     )!.value,
-  ).toBe("de");
-  expect(
-    translations(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=jump]")!
-      .value,
-  ).toBe("de");
+  ).toBe("all");
+  expect(translations(el).shadowRoot!.querySelector("[name=jump]")).toBeNull();
 });
 
 it.each(["es-ES", "en-GB"])(
@@ -807,6 +870,6 @@ it("shows regional names with inheritance and keeps main-language translation ac
   );
   const regional = rows(el).find((row) => row.textContent!.includes("English (United States)"))!;
   expect(regional.textContent).toContain("Blank names use English");
-  expect(regional.querySelector("wt-row-actions")).toBeNull();
+  expect(regional.querySelector("wt-button")).toBeNull();
   expect(q(el, "[data-test=edit-translations-en]")).not.toBeNull();
 });

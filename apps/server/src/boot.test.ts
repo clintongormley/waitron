@@ -3891,6 +3891,13 @@ describe("startServer — what a trading boot wires behind its management routes
     expect(await response.json()).toEqual({
       required: ["es"],
       official: ["es", "ca", "ca-ES-valencia", "gl", "eu"],
+      requiredNote: {
+        area: { en: "Spain", es: "España" },
+        reason: {
+          en: "Waitron keeps Spanish available for customers in Spain.",
+          es: "Waitron mantiene disponible el castellano para los clientes en España.",
+        },
+      },
     });
   }, 60_000);
 
@@ -3957,7 +3964,7 @@ describe("startServer — what a trading boot wires behind its management routes
           params: { count: 1, failed: 0 },
           severity: "notice",
           since: "2026-10-14T10:00:00.000Z",
-          screen: "content-languages",
+          screen: "translations",
         },
       ]);
     } finally {

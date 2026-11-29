@@ -16,7 +16,7 @@ import type {
 } from "@waitron/menu/src/content-suggestion-types.js";
 import { TranslationDrafts } from "./content-translations-model.js";
 import { sameValue } from "./product-editor-model.js";
-import { languageWindow } from "./content-translations-window.js";
+import { translationColumns } from "./content-translations-window.js";
 
 export interface TranslationPageApi {
   items(query: TranslationQuery): Promise<TranslationItemPage>;
@@ -32,6 +32,7 @@ export interface TranslationSelection {
   anchor?: string;
   width?: "phone" | "desktop";
   focused?: TranslationCellRef | null;
+  languageView?: boolean;
 }
 const itemKey = (ref: TranslationRef): string => JSON.stringify([ref.kind, ref.id]);
 function last(cursor: string): TranslationRef {
@@ -159,11 +160,12 @@ export class TranslationPages {
   }
   #query(position: number): TranslationQuery | null {
     const selection = this.#selection;
-    const languages = languageWindow(
+    const languages = translationColumns(
       this.#config.languages,
       selection.anchor ?? this.#config.defaultLanguage,
       selection.width ?? "desktop",
       selection.focused?.language ?? null,
+      selection.languageView ? this.#config.defaultLanguage : undefined,
     );
     if (selection.staged) {
       const targets = this.#stagedItems().slice(position * 50, (position + 1) * 50);
@@ -205,7 +207,7 @@ export class TranslationPages {
     this.suggestionError = null;
     const opening = this.#opening;
     const sequence = ++this.#suggestionSequence;
-    const suggestion = this.api.suggestions({}).then(
+    const suggestion = this.api.suggestions(this.suggestionQuery).then(
       (value) => ({ value }),
       (error: unknown) => ({ error }),
     );
@@ -239,11 +241,17 @@ export class TranslationPages {
     await this.#readItems(0);
     if (wasFixes !== (this.#selection.waitingFixes === true)) await this.refreshSuggestions();
   }
-  async reveal(cell: TranslationCellRef): Promise<void> {
+  async reveal(cell: TranslationCellRef, languageView = false): Promise<void> {
     if (!this.#active) return;
     const index = this.#stagedItems().findIndex((ref) => itemKey(ref) === itemKey(cell));
     if (index < 0) return;
-    this.#selection = { ...this.#selection, staged: true, anchor: cell.language, focused: null };
+    this.#selection = {
+      ...this.#selection,
+      staged: true,
+      anchor: cell.language,
+      focused: null,
+      languageView,
+    };
     this.#cursors = [undefined];
     await this.#readItems(Math.floor(index / 50));
   }

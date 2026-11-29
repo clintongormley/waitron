@@ -3365,6 +3365,7 @@ async function bootServer(
       venueCfg: tradingContext,
       managementOrigin: config.managementOrigin,
       contentLanguageRules,
+      contentLanguageNote,
       venueLocale,
     },
     log,
