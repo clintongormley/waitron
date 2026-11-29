@@ -4,7 +4,7 @@ import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { sellingValuesOf, type TillProduct } from "../api/menu-api.js";
 import { productAsVariant } from "../state/order-line.js";
-import { formatMoney, PORTIONS_AT_ONCE } from "@waitron/shared";
+import { decimal, formatMoney, PORTIONS_AT_ONCE } from "@waitron/shared";
 import type { WtStepper } from "@waitron/ui";
 import type { WtInput } from "@waitron/ui";
 import type { ModifierConfirmDetail, TillModifierPicker } from "./modifier-picker.js";
@@ -695,6 +695,42 @@ describe("editing a row through the dish options panel", () => {
     });
     const picker = await opened(basket);
     expect(save(picker)!.textContent!.trim()).toBe(t("modifier.save"));
+  });
+
+  describe("a row the box prices inside a set menu", () => {
+    async function inMenu(amount: string, covered = true) {
+      const { basket } = await editing();
+      basket.coursePrices = new Map([
+        [basket.store.lines[0]!, { amount: decimal(amount), covered }],
+      ]);
+      await basket.updateComplete;
+      return opened(basket);
+    }
+    const subtitle = (picker: TillModifierPicker) =>
+      picker.shadowRoot!.querySelector("wt-top-bar")!.subtitle;
+
+    it("reads Save with no amount and shows the row's supplement under the name", async () => {
+      const picker = await inMenu("5.00");
+      expect(save(picker)!.textContent!.trim()).toBe(t("modifier.save"));
+      expect(subtitle(picker)).toBe(`+${formatMoney("5.00", currentLocale())}`);
+      tile(picker, "pick-sauce-blue").click();
+      await picker.updateComplete;
+      expect(save(picker)!.textContent!.trim()).toBe(t("modifier.save"));
+    });
+
+    it("shows nothing under the name when the row adds nothing", async () => {
+      const picker = await inMenu("0.00");
+      expect(save(picker)!.textContent!.trim()).toBe(t("modifier.save"));
+      expect(subtitle(picker)).toBe("");
+    });
+
+    it("keeps the dish's price and Save's amount on a row priced on its own", async () => {
+      const picker = await inMenu("21.50", false);
+      expect(save(picker)!.textContent!.trim()).toBe(
+        fill(t("modifier.save_amount"), { amount: formatMoney("21.50", currentLocale()) }),
+      );
+      expect(subtitle(picker)).toContain(formatMoney("20.00", currentLocale()));
+    });
   });
 
   it("Note opens the panel with the note field shown and focused", async () => {

@@ -256,6 +256,9 @@ export class TillModifierPicker extends LitElement {
   @property({ type: Boolean }) inline = false;
   /** A set menu's dish: added one at a time, under the folder's price. */
   @property({ type: Boolean }) setMenuDish = false;
+  /** What an opened row adds to the bill when the box prices it inside a set menu; Save then shows
+   * no amount, since the box, not this panel, prices the change. */
+  @property({ attribute: false }) setMenuRowPrice?: string;
   #reported?: ModifierChangeDetail;
   @state() private courseId = "";
   @state() private editedQuantity = "1";
@@ -842,9 +845,13 @@ export class TillModifierPicker extends LitElement {
       heading: productName(this.product),
       subtitle: this.setMenuDish
         ? setMenuDishSubtitle(this.product)
-        : soldByTheUnit(this.product)
-          ? productTilePrice(this.product)
-          : `${quantityLabel({ ...this.#previewLine(), quantity: this.quantity })} · ${productTilePrice(this.product)}`,
+        : this.setMenuRowPrice !== undefined
+          ? Number(this.setMenuRowPrice) === 0
+            ? ""
+            : `+${formatMoney(this.setMenuRowPrice, currentLocale())}`
+          : soldByTheUnit(this.product)
+            ? productTilePrice(this.product)
+            : `${quantityLabel({ ...this.#previewLine(), quantity: this.quantity })} · ${productTilePrice(this.product)}`,
       beforeClose: this.#leave ? this.#beforeClose : undefined,
       onBack: (event) => this.#cancel(event, "navigation"),
       onClosed: (event) => this.#closed(event),
@@ -900,7 +907,9 @@ export class TillModifierPicker extends LitElement {
         : nothing,
       addLabel: this.readOnly
         ? undefined
-        : amount === null || compareDecimal(amount, decimal("0")) === 0
+        : amount === null ||
+            this.setMenuRowPrice !== undefined ||
+            compareDecimal(amount, decimal("0")) === 0
           ? t(plain)
           : fill(t(withAmount), { amount: formatMoney(amount, currentLocale()) }),
       addDisabled,

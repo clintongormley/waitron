@@ -1108,6 +1108,7 @@ export class TillBasket extends LitElement {
               .withNote=${true}
               .focusNote=${this.#modifierNote}
               .readOnly=${this.#lineReadOnly(this.modifierLine)}
+              .setMenuRowPrice=${this.#setMenuRowPrice(this.modifierLine)}
               .recordedWhenSent=${recordedLine !== undefined}
               .nutrition=${
                 recordedLine === undefined
@@ -1141,6 +1142,11 @@ export class TillBasket extends LitElement {
           : nothing
       }
     `;
+  }
+
+  #setMenuRowPrice(line: OrderLine): string | undefined {
+    const price = this.coursePrices?.get(line);
+    return price?.covered ? price.amount : undefined;
   }
 
   #toggleEditor(line: OrderLine): void {
