@@ -11,7 +11,9 @@ import {
   settings,
   taxpayer,
   withTransaction,
+  workingOrders,
 } from "@waitron/db";
+import { seedNode, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import type { TrustedClock } from "@waitron/fiscal";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -29,12 +31,14 @@ import { startClockState } from "./start-clock-check.js";
 import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
 import { systemClock } from "./till-backend.js";
 import {
+  cashPayment,
   fiscalRecordCount,
   inTx,
   provisionBillVenue,
   seatedWith,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { seedReturnedCardSale } from "./testing/returned-sale.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import "./errors.js";
@@ -702,6 +706,96 @@ describe("bills.close_of_day", () => {
     } finally {
       await runner.stopJobs();
     }
+  });
+});
+
+describe("bills another box opened", () => {
+  beforeEach(() => {
+    seatHolds = false;
+  });
+
+  async function onOtherBox(billId: string, other: string) {
+    await inTx(venue, (tx) =>
+      tx.update(workingOrders).set({ nodeId: other }).where(eq(workingOrders.id, billId)),
+    );
+  }
+
+  /** A bill an old box returned with the sale it issued for it, paid by card with a refund
+   * pending: in under that box's id, with no lines and no part payment, its card charge linked to
+   * it and to the sale, which is linked to no bill. */
+  async function handedBack(
+    partyId: string,
+    billNumber: number,
+    status: "open" | "placed",
+    other: string,
+    openedAt: number,
+    templateSaleId: string,
+  ) {
+    const opened = new Date(openedAt).toISOString();
+    return inTx(venue, async (tx) => {
+      const bill = await seedWorkingOrder(tx, {
+        partyId,
+        billNumber,
+        status,
+        nodeId: other,
+        openedAt: opened,
+        trustedOpenedAt: opened,
+      });
+      await seedReturnedCardSale(tx, {
+        billId: bill.id,
+        nodeId: other,
+        templateSaleId,
+        deviceId: venue.deviceId,
+        personId: venue.operatorId,
+      });
+      return bill.id;
+    });
+  }
+
+  it("issues another box's due bill, and leaves one an emergency switch left for staff and one handed back with no lines", async () => {
+    const other = await seedNode(venue.db);
+    const due = await billOpenedAt(day(30).startAt + HOUR);
+    await onOtherBox(due, other);
+    const leftForStaff = await billOpenedAt(day(30).startAt + 2 * HOUR);
+    await onOtherBox(leftForStaff, other);
+    await inTx(venue, (tx) =>
+      tx
+        .update(workingOrders)
+        .set({ beforeRestore: true })
+        .where(eq(workingOrders.id, leftForStaff)),
+    );
+    const [{ partyId }] = venue.db.all<{ partyId: string }>(
+      sql`select party_id as partyId from working_orders where id = ${due}`,
+    ) as [{ partyId: string }];
+    const sold = await billOpenedAt(day(30).startAt + HOUR);
+    expect((await cashPayment(venue, venue.cookie, sold, "100.00")).status).toBe(200);
+    const [template] = salesOf(sold);
+    const handedOpen = await handedBack(
+      partyId,
+      2,
+      "open",
+      other,
+      day(30).startAt + HOUR,
+      template!.id,
+    );
+    const handedPlaced = await handedBack(
+      partyId,
+      3,
+      "placed",
+      other,
+      day(30).startAt + HOUR,
+      template!.id,
+    );
+
+    at = day(30).endAt + 60_000;
+    await look(job());
+
+    expect(salesOf(due)).toEqual([expect.objectContaining({ source: "business_day_close" })]);
+    expect(fiscalRecordCount(venue, due)).toBe(1);
+    expect([leftForStaff, handedOpen, handedPlaced].map(issued)).toEqual([false, false, false]);
+    expect(
+      [leftForStaff, handedOpen, handedPlaced].map((id) => fiscalRecordCount(venue, id)),
+    ).toEqual([0, 0, 0]);
   });
 });
 

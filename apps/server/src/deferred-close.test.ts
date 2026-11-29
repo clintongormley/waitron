@@ -3,10 +3,12 @@ import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { seedNode } from "@waitron/db/testing/seed.js";
 import {
   deferredClosures,
   deviceProfiles,
   invoiceDeliveries,
+  invoiceSeries,
   printJobs,
   sales,
   workingOrders,
@@ -200,6 +202,78 @@ describe("closeBillDeferredTx, new work", () => {
     expect(await tendersOfBill(t.venue, billId)).toMatchObject([
       { method: "deferred", amount: 1800, tip: 0 },
     ]);
+  });
+
+  it("closes a bill another box opened, issuing its invoice on this box's series", async () => {
+    const billId = await t.counterOrder("open");
+    const request = await t.requestFor(billId, "18.00", null);
+    await inTx(t.venue, async (tx) => {
+      const otherNode = await seedNode(tx);
+      await tx.update(workingOrders).set({ nodeId: otherNode }).where(eq(workingOrders.id, billId));
+    });
+
+    const result = await t.close(request);
+
+    const [sale] = await inTx(t.venue, (tx) =>
+      tx
+        .select({ id: sales.id, nodeId: sales.nodeId, seriesNodeId: invoiceSeries.nodeId })
+        .from(sales)
+        .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+        .where(eq(sales.workingOrderId, billId)),
+    );
+    expect(sale).toEqual({
+      id: result.saleId,
+      nodeId: t.venue.cfg.nodeId,
+      seriesNodeId: t.venue.cfg.nodeId,
+    });
+    expect(fiscalRecordCount(t.venue, billId)).toBe(1);
+    expect(await tendersOfBill(t.venue, billId)).toMatchObject([
+      { method: "deferred", amount: 1800, tip: 0 },
+    ]);
+  });
+
+  it("closes a bill another box issued as deferred, filing nothing new", async () => {
+    const templateBill = await t.counterOrder("placed", true);
+    const [template] = await inTx(t.venue, (tx) =>
+      tx.select().from(sales).where(eq(sales.workingOrderId, templateBill)),
+    );
+    const billId = await t.counterOrder("placed");
+    const issued = await inTx(t.venue, async (tx) => {
+      const otherNode = await seedNode(tx);
+      const [series] = await tx
+        .insert(invoiceSeries)
+        .values({ nodeId: otherNode, code: "OLD" })
+        .returning({ id: invoiceSeries.id });
+      const [row] = await tx
+        .insert(sales)
+        .values({
+          ...template!,
+          id: randomUUID(),
+          nodeId: otherNode,
+          seriesId: series!.id,
+          invoiceNumber: 1,
+          workingOrderId: billId,
+        })
+        .returning();
+      return row!;
+    });
+    const records = fiscalRecordCount(t.venue);
+
+    const result = await t.close(await t.requestFor(billId, "18.00", null));
+
+    expect(result).toMatchObject({ saleId: issued.id, total: "18.00" });
+    expect(
+      await inTx(t.venue, (tx) =>
+        tx.select({ fiscalState: sales.fiscalState }).from(sales).where(eq(sales.id, issued.id)),
+      ),
+    ).toEqual([{ fiscalState: issued.fiscalState }]);
+    expect(fiscalRecordCount(t.venue)).toBe(records);
+    expect(await tendersOfBill(t.venue, billId)).toMatchObject([
+      { method: "deferred", amount: 1800, tip: 0 },
+    ]);
+    expect(
+      t.venue.db.all(sql`select settled_at from sale_settlements where sale_id = ${issued.id}`),
+    ).toEqual([{ settled_at: result.closedAt }]);
   });
 
   it("closes an issued invoice that only its replacement has corrected, at its own total", async () => {

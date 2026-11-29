@@ -27,8 +27,10 @@ export type CounterError =
        * the bill would come to less. */
       advances?: string;
       excess?: string;
-      /** The ticket an `advance.correction_open` refusal names. */
+      /** The ticket an `advance.correction_open` refusal names, or the invoice a
+       * `deferred_close.ineligible` one names, issued on `issuedOn` (`YYYY-MM-DD`). */
       invoiceNumber?: string;
+      issuedOn?: string;
       /** The way an `order.dining_fixed` refusal names. */
       dining?: string;
       /** Followed by how to finish the counter's sale with a printed invoice instead. */

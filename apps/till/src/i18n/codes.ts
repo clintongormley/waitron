@@ -342,8 +342,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Este artículo está en espera y todavía no se puede enviar ni servir",
   },
   "deferred_close.ineligible": {
-    en: "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, it belongs to another box, or its total is zero",
-    es: "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, pertenece a otro servidor o su total es cero",
+    en: "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, or its total is zero",
+    es: "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, o su total es cero",
   },
   "deferred_close.conflict": {
     en: "This bill's total or invoice changed since you opened this window. Check the new details and confirm again.",
@@ -1089,10 +1089,17 @@ const DEFERRED_CORRECTED = {
   es: "La factura de esta cuenta se ha rectificado, así que no se puede cerrar como pago aplazado. Cobra la cuenta con Cobrar.",
 };
 
-/** `deferred_close.ineligible`'s words by the server's `reason` (apps/server/src/deferred-close.ts);
- * `other_node` keeps the code's general sentence. */
+/** `deferred_close.ineligible`'s words by the server's `reason` (apps/server/src/deferred-close.ts). */
 const DEFERRED_INELIGIBLE: Record<string, { en: string; es: string }> = {
   prior_payment: DEFERRED_TAKEN,
+  sold_by_old_box: {
+    en: "The old main box already invoiced a card payment for this bill{invoice} before it returned its records here. Check that invoice in Find a bill before you charge this bill.",
+    es: "El servidor principal anterior ya facturó un pago con tarjeta de esta cuenta{invoice} antes de devolver aquí sus registros. Revisa esa factura en Buscar cuenta antes de cobrar esta cuenta.",
+  },
+  copied_from_old_box: {
+    en: "This bill can't be closed as a deferred payment: it came to this box in the copy an emergency switch or a restore started from, so it may have been changed or charged after that copy was made. Ask the guests whether they have paid. If they have not, take payment with Pay.",
+    es: "Esta cuenta no se puede cerrar como pago aplazado: llegó a este servidor en la copia con la que empezó un traspaso de emergencia o una restauración, así que puede haberse modificado o cobrado después de hacerse esa copia. Pregunta a los clientes si ya han pagado. Si no, cóbrala con Cobrar.",
+  },
   prior_tender: DEFERRED_TAKEN,
   final_without_deferral: DEFERRED_TAKEN,
   void: DEFERRED_TAKEN,
@@ -1278,6 +1285,7 @@ export function codeMessage(
     advances?: unknown;
     excess?: unknown;
     cashTakes?: unknown;
+    issuedOn?: unknown;
   },
 ): string {
   if (code === "venue.time_zone_not_ready") return zoneAdmissionMessage(params?.reason, locale);
@@ -1293,7 +1301,9 @@ export function codeMessage(
   if (code === "deferred_close.ineligible") {
     const reason = typeof params?.reason === "string" ? params.reason : "";
     if (Object.hasOwn(DEFERRED_INELIGIBLE, reason))
-      return pickLocale(DEFERRED_INELIGIBLE[reason]!, locale);
+      return pickLocale(DEFERRED_INELIGIBLE[reason]!, locale).replace("{invoice}", () =>
+        soldInvoice(params?.invoiceNumber, params?.issuedOn, locale),
+      );
   }
   if (
     code === "sale.correction_not_admitted" &&
@@ -1368,6 +1378,21 @@ export function codeMessage(
     if (field === "dishName") return dishName;
     return listed;
   });
+}
+
+/** " (A/1, 15/10/2026)" for an invoice number and its `YYYY-MM-DD` issue day; "" unless both are
+ * given. */
+function soldInvoice(invoiceNumber: unknown, issuedOn: unknown, locale: string): string {
+  if (typeof invoiceNumber !== "string" || typeof issuedOn !== "string") return "";
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(issuedOn);
+  if (day === null) return "";
+  const date = new Intl.DateTimeFormat(locale, {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3])));
+  return ` (${invoiceNumber}, ${date})`;
 }
 
 function takenOffMessage(

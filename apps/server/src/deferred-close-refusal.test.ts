@@ -3,9 +3,9 @@ import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { seedNode } from "@waitron/db/testing/seed.js";
 import {
   invoiceSeries,
-  nodes,
   saleSettlements,
   saleVoids,
   sales,
@@ -20,10 +20,13 @@ import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/share
 import { readBillEditState } from "./bill-editing.js";
 import { saveDraft } from "./order-drafts.js";
 import { readDeferredClosure } from "./deferred-close.js";
+import { parseTransactionsQuery } from "./find-bill-query.js";
+import { readFindTransactions } from "./find-bill-transactions.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import {
   abandonHeldOrder,
+  placeOrder,
   setOrderInvoiceChoice,
   setOrderReceiptLanguage,
 } from "./testing/order-writer-fixture.js";
@@ -31,6 +34,7 @@ import { inTx, seatedWith, send, tendersOfBill, type Answer } from "./testing/bi
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { cashPayment } from "./testing/bill-venue.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
+import { seedReturnedCardSale } from "./testing/returned-sale.js";
 import {
   RECIPIENT,
   refusal,
@@ -115,6 +119,7 @@ function payPart(
   party: { tabId: string },
   amount: string,
   method: "cash" | "card" = "cash",
+  extra: Record<string, unknown> = {},
 ): Promise<Answer> {
   const tender =
     method === "cash" ? { method, tendered: amount } : { method, entry: "reader" as const };
@@ -127,8 +132,121 @@ function payPart(
       ...tender,
       applied: amount,
       tip: "0.00",
+      ...extra,
     }),
   );
+}
+
+/** A bill another box opened, which an emergency switch left for staff and whose old box then
+ * returned the sale it issued for it, paid by card with a refund pending. */
+async function soldByReturningBox(state: "open" | "placed"): Promise<string> {
+  const billId = await t.counterOrder("open");
+  const templateSaleId = (await issuedSaleOf(await t.counterOrder("placed", true))).id;
+  const other = await inTx(t.venue, async (tx) => {
+    const node = await seedNode(tx);
+    await tx.update(workingOrders).set({ nodeId: node }).where(eq(workingOrders.id, billId));
+    return node;
+  });
+  if (state === "placed")
+    await placeOrder(
+      {
+        db: t.venue.db,
+        backend: t.venue.backend,
+        clock: t.venue.clock,
+        admission: testTradingAdmission(),
+      },
+      t.venue.cfg,
+      billId,
+      t.venue.operatorId,
+    );
+  await inTx(t.venue, async (tx) => {
+    await tx.update(workingOrders).set({ beforeRestore: true }).where(eq(workingOrders.id, billId));
+    await seedReturnedCardSale(tx, {
+      billId,
+      nodeId: other,
+      templateSaleId,
+      deviceId: t.venue.deviceId,
+      personId: t.venue.operatorId,
+      issuedAt: RETURNED_ISSUED_AT,
+      issuedOffsetMinutes: 120,
+    });
+  });
+  return billId;
+}
+
+/** A counter bill another box opened and, when `issued`, invoiced on its own series; left for
+ * staff as an emergency switch leaves the copy's bills, or as a planned handover leaves it. */
+async function anotherBoxBill(
+  state: "open" | "placed" | "issued",
+  { leftForStaff }: { leftForStaff: boolean },
+): Promise<string> {
+  const template =
+    state === "issued" ? await issuedSaleOf(await t.counterOrder("placed", true)) : null;
+  const billId = await t.counterOrder("open");
+  const other = await inTx(t.venue, async (tx) => {
+    const node = await seedNode(tx);
+    await tx.update(workingOrders).set({ nodeId: node }).where(eq(workingOrders.id, billId));
+    return node;
+  });
+  if (state !== "open")
+    await placeOrder(
+      {
+        db: t.venue.db,
+        backend: t.venue.backend,
+        clock: t.venue.clock,
+        admission: testTradingAdmission(),
+      },
+      t.venue.cfg,
+      billId,
+      t.venue.operatorId,
+    );
+  await inTx(t.venue, async (tx) => {
+    if (template !== null) {
+      const [series] = await tx
+        .insert(invoiceSeries)
+        .values({ nodeId: other, code: `OLD-${billId}` })
+        .returning({ id: invoiceSeries.id });
+      await tx.insert(sales).values({
+        ...template,
+        id: randomUUID(),
+        nodeId: other,
+        seriesId: series!.id,
+        invoiceNumber: 1,
+        workingOrderId: billId,
+      });
+    }
+    if (leftForStaff)
+      await tx
+        .update(workingOrders)
+        .set({ beforeRestore: true })
+        .where(eq(workingOrders.id, billId));
+  });
+  return billId;
+}
+
+/** 00:30 on 15 October in Madrid, still 14 October in UTC. */
+const RETURNED_ISSUED_AT = "2026-10-14T22:30:00.000Z";
+
+function soldByOldBox(billId: string) {
+  return {
+    code: "deferred_close.ineligible",
+    params: {
+      workingOrderId: billId,
+      reason: "sold_by_old_box",
+      invoiceNumber: `OLD-${billId}/1`,
+      issuedOn: "2026-10-15",
+    },
+  };
+}
+
+async function foundOn(day: string, q: string): Promise<string[]> {
+  const found = await inTx(t.venue, (tx) =>
+    readFindTransactions(
+      tx,
+      parseTransactionsQuery(new URLSearchParams({ preset: "custom", from: day, to: day, q })),
+    ),
+  );
+  return found.rows.map((row) => row.invoiceNumber);
 }
 
 /** Pays `amount` of the bill, then gives `back` of it back through the refund route. */
@@ -184,20 +302,6 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
 
     expect(error.code).toBe("working_order.not_open");
     expect(error.params).toEqual({ workingOrderId: missing });
-  });
-
-  it("a bill another node holds", async () => {
-    const billId = await t.counterOrder("open");
-    const request = await counterRequest(billId);
-    const otherNode = randomUUID();
-    await inTx(t.venue, async (tx) => {
-      await tx.insert(nodes).values({ id: otherNode, name: "Spare" });
-      await tx.update(workingOrders).set({ nodeId: otherNode }).where(eq(workingOrders.id, billId));
-    });
-
-    const error = await refusedWithNothingWritten(() => t.close(request));
-
-    expect(error).toMatchObject(ineligible(billId, "other_node"));
   });
 
   it("a bill already paid in full the ordinary way", async () => {
@@ -340,6 +444,101 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
 
     expect(error.code).toBe("order.payment_in_flight");
     expect(error.params).toEqual({ workingOrderId: billId });
+  });
+
+  it("a bill another box opened that an emergency switch left for staff, open, placed or issued, serving the same bills after a planned handover and this box's own bill a restore left", async () => {
+    for (const state of ["open", "placed", "issued"] as const) {
+      const billId = await anotherBoxBill(state, { leftForStaff: true });
+
+      const error = await refusedWithNothingWritten(async () =>
+        t.close(await counterRequest(billId)),
+      );
+
+      expect(error.code).toBe("deferred_close.ineligible");
+      expect(error.params).toEqual({ workingOrderId: billId, reason: "copied_from_old_box" });
+    }
+
+    for (const state of ["open", "placed", "issued"] as const) {
+      const billId = await anotherBoxBill(state, { leftForStaff: false });
+      const closed = await t.close(await counterRequest(billId));
+      expect(closed).toMatchObject({ workingOrderId: billId, total: "18.00" });
+    }
+
+    const own = await t.counterOrder("placed");
+    await inTx(t.venue, (tx) =>
+      tx.update(workingOrders).set({ beforeRestore: true }).where(eq(workingOrders.id, own)),
+    );
+    expect(await t.close(await counterRequest(own))).toMatchObject({
+      workingOrderId: own,
+      total: "18.00",
+    });
+  });
+
+  it("a bill an old box sold before it returned its records, open or placed, whose invoice Find a bill lists, serving a bill whose card advance a sale of its own records", async () => {
+    for (const state of ["open", "placed"] as const) {
+      const billId = await soldByReturningBox(state);
+
+      const error = await refusedWithNothingWritten(async () =>
+        t.close(await counterRequest(billId)),
+      );
+
+      expect(error).toMatchObject(soldByOldBox(billId));
+      expect(error.params).toEqual(soldByOldBox(billId).params);
+      expect(await foundOn("2026-10-15", `OLD-${billId}/1`)).toEqual([`OLD-${billId}/1`]);
+      expect(await foundOn("2026-10-14", `OLD-${billId}/1`)).toEqual([]);
+    }
+
+    const advanced = await seatedWith(t.venue, "House salad");
+    expect((await payPart(advanced, "5.00", "card", { ownReceipt: true })).status).toBe(200);
+    const [advance] = await inTx(t.venue, (tx) =>
+      tx
+        .select({ saleId: payments.saleId, billPaymentId: payments.billPaymentId })
+        .from(payments)
+        .where(eq(payments.workingOrderId, advanced.tabId)),
+    );
+    expect(advance).toEqual({ saleId: expect.any(String), billPaymentId: expect.any(String) });
+    const closed = await t.close(await t.requestFor(advanced.tabId, "7.00", advanced.partyId));
+    expect(closed).toMatchObject({ workingOrderId: advanced.tabId, total: "7.00" });
+  });
+
+  it("a bill an old box sold that has since taken a part payment here", async () => {
+    const billId = await soldByReturningBox("open");
+    expect((await payPart({ tabId: billId }, "5.00")).status).toBe(200);
+
+    const error = await refusedWithNothingWritten(async () =>
+      t.close(await counterRequest(billId)),
+    );
+
+    expect(error).toMatchObject(soldByOldBox(billId));
+  });
+
+  it("a bill whose whole-bill card charge no sale records yet", async () => {
+    const billId = await t.counterOrder("placed");
+    const at = "2026-10-16T12:00:00.000Z";
+    await inTx(t.venue, (tx) =>
+      tx.insert(payments).values({
+        workingOrderId: billId,
+        source: "device",
+        deviceId: t.venue.deviceId,
+        nodeId: t.venue.cfg.nodeId,
+        provider: "recorded-provider",
+        paymentRef: `unfiled-${billId}`,
+        amount: 1800,
+        state: "captured",
+        settledAt: at,
+        createdAt: at,
+        updatedAt: at,
+      }),
+    );
+
+    const error = await refusedWithNothingWritten(async () =>
+      t.close(await counterRequest(billId)),
+    );
+
+    expect(error).toMatchObject({
+      code: "order.payment_in_flight",
+      params: { workingOrderId: billId },
+    });
   });
 
   it("a request whose invoice type or total is not the bill's", async () => {

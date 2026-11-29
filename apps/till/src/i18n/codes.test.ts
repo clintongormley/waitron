@@ -1002,8 +1002,8 @@ it("A773 pass asks the pass to check a refreshed screen when its card went stale
 it.each([
   [
     "deferred_close.ineligible",
-    "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, it belongs to another box, or its total is zero",
-    "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, pertenece a otro servidor o su total es cero",
+    "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, or its total is zero",
+    "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, o su total es cero",
   ],
   [
     "deferred_close.conflict",
@@ -1035,6 +1035,16 @@ const deferredCorrected = [
 
 it.each([
   ["prior_payment", ...deferredTaken],
+  [
+    "sold_by_old_box",
+    "The old main box already invoiced a card payment for this bill before it returned its records here. Check that invoice in Find a bill before you charge this bill.",
+    "El servidor principal anterior ya facturó un pago con tarjeta de esta cuenta antes de devolver aquí sus registros. Revisa esa factura en Buscar cuenta antes de cobrar esta cuenta.",
+  ],
+  [
+    "copied_from_old_box",
+    "This bill can't be closed as a deferred payment: it came to this box in the copy an emergency switch or a restore started from, so it may have been changed or charged after that copy was made. Ask the guests whether they have paid. If they have not, take payment with Pay.",
+    "Esta cuenta no se puede cerrar como pago aplazado: llegó a este servidor en la copia con la que empezó un traspaso de emergencia o una restauración, así que puede haberse modificado o cobrado después de hacerse esa copia. Pregunta a los clientes si ya han pagado. Si no, cóbrala con Cobrar.",
+  ],
   ["prior_tender", ...deferredTaken],
   ["final_without_deferral", ...deferredTaken],
   ["void", ...deferredTaken],
@@ -1044,15 +1054,20 @@ it.each([
     "This bill owes nothing now, so there is nothing to close.",
     "Esta cuenta ya no debe nada, así que no hay nada que cerrar.",
   ],
-  [
-    "other_node",
-    "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, it belongs to another box, or its total is zero",
-    "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, pertenece a otro servidor o su total es cero",
-  ],
 ])("words deferred_close.ineligible by its reason %s", (reason, english, spanish) => {
   const params = { reason };
   expect(codeMessage("deferred_close.ineligible", "en", params)).toBe(english);
   expect(codeMessage("deferred_close.ineligible", "es", params)).toBe(spanish);
+});
+
+it("names the invoice the old main box issued, and its day, in the till's English and Spanish", () => {
+  const params = { reason: "sold_by_old_box", invoiceNumber: "OLD/7", issuedOn: "2026-10-15" };
+  expect(codeMessage("deferred_close.ineligible", "en-GB", params)).toBe(
+    "The old main box already invoiced a card payment for this bill (OLD/7, 15/10/2026) before it returned its records here. Check that invoice in Find a bill before you charge this bill.",
+  );
+  expect(codeMessage("deferred_close.ineligible", "es-ES", params)).toBe(
+    "El servidor principal anterior ya facturó un pago con tarjeta de esta cuenta (OLD/7, 15/10/2026) antes de devolver aquí sus registros. Revisa esa factura en Buscar cuenta antes de cobrar esta cuenta.",
+  );
 });
 
 it("says a dish list that no longer matches the invoice is out of date, in English and Spanish", () => {

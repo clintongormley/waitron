@@ -1,13 +1,15 @@
-# A1620 — after a switch, the old box's bills can be closed as paid later and are tidied at end of day
+# A1620 — after a planned handover, the old box's bills can be closed as paid later and are tidied at end of day; after an emergency switch they are left for staff
 
-Status: PLAN FOR APPROVAL (lane B, 2026-11-28). Fiscal: the owner lands it. Read against main
+Status: CLEARED by the watcher 2026-11-28 15:05 with D1–D4 and one change (taken in below), and option (b) of 19:37; built on `feat/a1620-old-box-bills`. Fiscal: the owner lands it. Read against main
 f462a47c6e; read once by a fresh reader (no Critical; two Important and three Minor findings, all
 taken in below). One pull request, `feat/a1620-old-box-bills`, about two hours of building.
 
 ## What staff can do when it lands
 
 - **Close as paid later** works on a bill another box opened or already issued, as **Pay** does
-  today. Today the till refuses with "This bill can't be closed as a deferred payment: … it belongs
+  today, except one an emergency switch or a restore left for staff (below), which it refuses with
+  `copied_from_old_box` (the watcher's option (b), lane B `questions.md`, "WATCHER 2026-11-28
+  19:37"). Today the till refuses with "This bill can't be closed as a deferred payment: … it belongs
   to another box …".
 - After a **planned handover**, the new main box's end-of-day close issues the old box's bills still
   open from an earlier trading day, as it does its own. Today it skips them, and they stay open until
@@ -42,9 +44,14 @@ The owner's words, 27 Nov ~09:52, on the watcher's audit
   unchanged. Receipt: `rg -n 'workingOrders\.nodeId|order\.nodeId|bill\.nodeId|node_id' apps packages -g '*.ts' -g '!*.test.ts'`,
   read for bills.
 - An old box returning its records (`packages/fiscal-verifactu/src/handover-return.ts:516-531`)
-  copies its bills in under its own id with `before_restore` 0. Those are only bills holding a card
-  payment whose refund is pending, which already have an issued sale, and the close skips any bill
-  with a sale (`close-of-day.ts:267`), so dropping the node check does not reach them.
+  copies its bills in under its own id with `before_restore` 0, only for a card payment whose refund
+  is pending. Its sale comes in with no link to the bill (`working_order_id` null, `:463`, `:703`),
+  so the close's check for a sale does not find it. What keeps the close off such a bill: no bill
+  lines are copied in, and the close's scan and its per-bill check pass over a bill with no lines
+  (`close-of-day.ts:182`, `:260-265`). Close as paid later refuses an open or placed one with `sold_by_old_box`
+  (`chargedForASale`, added after review), because the card payment comes in linked to the bill and
+  to the returned sale (`handover-return.ts:534`). (The watcher's
+  correction, 28 Nov 15:05, of this plan's first wording.)
 - The only writer of a takeover record is the activation transaction,
   `apps/server/src/handover-activation.ts:151-165` (`insertHandoverActivationTx`), which knows the
   operation's `scenario`, `"emergency"` or `"controlled"`. It runs once: on a repeat the
@@ -59,7 +66,9 @@ The owner's words, 27 Nov ~09:52, on the watcher's audit
    `deferred_close.ineligible` in `apps/server/src/errors.ts:833`, and drop "it belongs to another
    box" / "pertenece a otro servidor" from the code's general sentence in
    `apps/till/src/i18n/codes.ts:353-354` and `apps/dashboard/src/i18n/codes.ts:1093-1094`, plus
-   the till comment at `:1077` that names the reason.
+   the till comment at `:1077` that names the reason. Afterwards (the watcher, 28 Nov 19:37): a
+   bill another box opened that is marked `before_restore` is refused again, with
+   `copied_from_old_box`, worded in the till; `sold_by_old_box`, checked first, is unchanged.
 2. **The emergency switch leaves the old box's bills for staff.** Move restore's update into one
    small function (`leaveOpenBillsForStaffTx`, new file `apps/server/src/bills-left-for-staff.ts`),
    called by the restore as today and by the activation transaction right after
@@ -74,6 +83,9 @@ The owner's words, 27 Nov ~09:52, on the watcher's audit
 
 - **D1 — drop the checks rather than accept the takeover history** (the audit offered either). Pay
   takes the same bills with no node check, so a history check would refuse nothing Pay allows.
+  (The watcher, 28 Nov 19:37: not after an emergency switch. Close as paid later refuses another
+  box's bill marked `before_restore`, which an emergency switch or a restore sets, with
+  `copied_from_old_box`; Pay takes it.)
 - **D2 — an emergency switch marks every open and placed bill, as a restore does**, in the
   activation's own transaction; a planned handover marks none (the old box handed over its current
   state before it stepped down).
@@ -83,8 +95,8 @@ The owner's words, 27 Nov ~09:52, on the watcher's audit
   needs both an unconfirmed start and a handover the same day; no code for it.
 - **D4 — invoice dating follows.** After a planned handover, an old box's bill paid on the new box
   after its trading day ended is dated by that day's end (`closeOfDayEnd`), as the new box's own
-  bills are. After an emergency switch it is dated when issued, as after a restore. This is why the
-  owner lands it.
+  bills are. After an emergency switch the close's end-of-day date does not apply to it, as after a
+  restore. This is why the owner lands it.
 
 ## Tests (failing first)
 
@@ -93,14 +105,18 @@ The owner's words, 27 Nov ~09:52, on the watcher's audit
   after insert) closes, its sale's `fiscal_state` and the record count are
   unchanged, and its settlement is `deferred`. Deletion control: restore either check, the case
   fails with `other_node`.
+- `deferred-close-refusal.test.ts`: another box's bill marked `before_restore`, open, placed or
+  issued, is refused with `copied_from_old_box` and nothing is written; the same bills unmarked
+  close; this box's own marked bill closes.
 - `handover-activation.test.ts`: an emergency activation marks the copy's open and placed bills
   `before_restore` and leaves a settled bill alone; a controlled one marks none.
 - `close-of-day.test.ts`: a due bill another box opened is issued; one marked `before_restore`
   after an emergency switch is still left (`not_due`).
 - `close-of-day-job.test.ts`: the job's own scan (`dueBills`) issues another box's due bill and
   leaves one marked `before_restore` (the `close-of-day.test.ts` cases call `issueBillAtClose`
-  directly and would pass with the scan's filter kept).
-- `close-of-day.later-sale-date.test.ts`: a due bill another box opened, paid after its day ended,
+  directly and would pass with the scan's filter kept); and a handed-back bill from another box,
+  open or placed, holding a payment and no lines, is not issued (the watcher, 28 Nov 15:05).
+- `close-of-day.every-path.later-sale-date.test.ts`: a due bill another box opened, paid after its day ended,
   is dated by that day's end.
 - `close-of-day-restore.test.ts` and the restore suites pass unchanged (the move in step 2 keeps the
   restore's behaviour).
@@ -120,4 +136,7 @@ and `inmutabilidad` (unedited).
 
 ## Size
 
-Production about +30 −20 lines; tests about +250. No schema change, no venue reset.
+Production about +30 −20 lines; tests about +250. No schema change. A box that made an emergency
+switch before this lands holds its copy's bills unmarked, so the close of day would issue them and Close as paid later
+would take them: reset it (the watcher accepted the reset under the pre-go-live reset rule, 28 Nov
+19:37, for the close of day).

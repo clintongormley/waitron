@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { readVenueClock, withTransaction } from "@waitron/db";
+import { seedNode } from "@waitron/db/testing/seed.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import {
@@ -111,6 +112,19 @@ describe("a table bill issued after the business day it was opened in ended", ()
   it("files the end of that day when cash pays it in full on Thursday, before the close of day ran", async () => {
     const venue = await provisionBillVenue(suite.db);
     const party = await mondayBill(venue);
+
+    const paid = await cashSale(venue, THU_1200, party.tabId);
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(await statusOf(venue, party.tabId)).toBe("settled");
+    await expectCloseOfDay(venue, party.tabId, "2026-03-19");
+  });
+
+  it("files the end of that day when another box opened it and cash pays it in full on Thursday", async () => {
+    const venue = await provisionBillVenue(suite.db);
+    const party = await mondayBill(venue);
+    const other = await seedNode(venue.db);
+    venue.db.run(sql`update working_orders set node_id = ${other} where id = ${party.tabId}`);
 
     const paid = await cashSale(venue, THU_1200, party.tabId);
 

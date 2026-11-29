@@ -12013,20 +12013,19 @@ export class TillApp extends LitElement {
    * can still be closed this way, is blocked only for now, or could not be read; closed as a
    * deferred payment, the closure is read; otherwise the window closes and the screen says why. */
   async #onDeferredRefused(id: number, error: unknown, send: DeferredSend): Promise<void> {
-    const { code, reason, said } = deferredRefusal(error);
+    const { code, words, said } = deferredRefusal(error);
     const open = this.#deferredNow(id);
     if (open?.from === "counter") {
       // The Counter's bill is not read back into the window: it closes, the screen says why, and
       // the basket is read again ({@link #rereadCounterDeferred}).
       this.deferredClosing = null;
-      this.errorKey = reason === undefined ? { code } : { code, reason };
+      this.errorKey = { code, ...words };
       await this.#rereadCounterDeferred(open, send);
       return;
     }
     const shown = await this.#rereadDeferred(id, said);
     if (shown === "deferred") await this.#onDeferredFound(id, send);
-    else if (shown === undefined)
-      this.errorKey = reason === undefined ? { code } : { code, reason };
+    else if (shown === undefined) this.errorKey = { code, ...words };
   }
 
   /**
