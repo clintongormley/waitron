@@ -1,14 +1,17 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, saveActionState } from "@waitron/ui";
+import { styleMap } from "lit/directives/style-map.js";
+import { baseStyles, formMessage, formMessageStyles, saveActionState } from "@waitron/ui";
 import type { AddressLookupProvider, WtDialog } from "@waitron/ui";
 import type { CloudAddressOperation, CloudAddressReply } from "@waitron/country-packs";
 import "@waitron/ui/src/components/wt-dialog.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-full-screen-panel.js";
+import "@waitron/ui/src/components/wt-foot-button-bar.js";
+import "@waitron/ui/src/components/wt-top-bar.js";
 import "./invoice-details-fields.js";
 import {
   invoiceDetailsFieldsStyles,
-  refusesAField,
   type InvoicePrinterOption,
   type InvoiceRecipient,
   type InvoiceSend,
@@ -19,8 +22,6 @@ import { trackDialog } from "./track-dialog.js";
 import { t } from "../i18n/t.js";
 import type { InvoiceDeliveryChoice, InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
 
-export type { RememberedAddress } from "./invoice-details-fields.js";
-
 export interface InvoiceRecipientDetail {
   invoiceType: "F1";
   recipient: InvoiceRecipient;
@@ -28,20 +29,44 @@ export interface InvoiceRecipientDetail {
   delivery?: InvoiceDeliveryChoice;
 }
 
-/** `saved` sends {@link TillInvoiceRecipientDialog.savedDelivery} back as it is. */
+/** `saved` sends {@link TillInvoiceDetailsScreen.savedDelivery} back as it is. */
 type DeliveryMedium = "receipt" | "a4" | "email" | "saved";
 
-@customElement("till-invoice-recipient-dialog")
-export class TillInvoiceRecipientDialog extends LitElement {
+/**
+ * The full invoice's details as a full screen with Back: turns the device's delivery options into
+ * the field block's choices and back, and sends the events the opener listens for.
+ */
+@customElement("till-invoice-details-screen")
+export class TillInvoiceDetailsScreen extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     invoiceDetailsFieldsStyles,
     css`
-      wt-dialog {
-        --wt-field-max-width: var(--wt-form-max-width);
+      .invoice-body {
+        margin: var(--wt-space-3);
+        width: var(--wt-form-max-width);
+        max-width: calc(100% - 2 * var(--wt-space-3));
+      }
+      wt-foot-button-bar {
+        --wt-foot-padding-inline: var(--wt-space-3);
+      }
+      /* The foot's actions keep to the fields' column: the same start and the same width cap. */
+      wt-foot-button-bar::part(footer) {
+        padding-inline-end: max(
+          var(--wt-space-3),
+          100% - var(--wt-form-max-width) - var(--wt-space-3)
+        );
       }
     `,
   ];
+
+  /** The screen Back returns to: the table's name or "Counter". */
+  @property({ attribute: false }) backLabel = "";
+  /** Shown under the heading. */
+  @property({ attribute: false }) billName = "";
+  /** How far from the left the screen starts: the order's column on the wide till. */
+  @property({ attribute: false }) panelInset = 0;
 
   @property({ attribute: false }) refusal = "";
   @property({ attribute: false }) refusalField = "";
@@ -76,6 +101,10 @@ export class TillInvoiceRecipientDialog extends LitElement {
   #fieldsOpened = false;
   #opening = {};
   readonly #saveButton = () => this.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]");
+
+  #dialog(): WtDialog {
+    return this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
+  }
 
   #fields(): TillInvoiceDetailsFields | null {
     return this.renderRoot.querySelector("till-invoice-details-fields");
@@ -122,7 +151,7 @@ export class TillInvoiceRecipientDialog extends LitElement {
     const printer = this.#printer();
     if (printer === null) return [];
     return [
-      { value: "a4", label: t("invoice.delivery_a4_on").replace("{printer}", () => printer.name) },
+      { value: "a4", label: t("invoice.printer_a4").replace("{printer}", () => printer.name) },
     ];
   }
 
@@ -174,7 +203,7 @@ export class TillInvoiceRecipientDialog extends LitElement {
       }
       this.active = false;
       fields?.close();
-      this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.closeAfter("saved");
+      this.#dialog().closeAfter("saved");
       return true;
     };
   }
@@ -191,7 +220,7 @@ export class TillInvoiceRecipientDialog extends LitElement {
   }
 
   override async firstUpdated(): Promise<void> {
-    await this.renderRoot.querySelector<WtDialog>("wt-dialog")!.updateComplete;
+    await this.#dialog().updateComplete;
     await this.#fields()!.updateComplete;
     this.#fields()!.focusTaxId();
   }
@@ -220,17 +249,12 @@ export class TillInvoiceRecipientDialog extends LitElement {
 
   #chooseSimplified(): void {
     if (!this.isConnected || !this.active) return;
-    // The fields an earlier Use full invoice sent would make writeCompletion keep the window open
+    // The fields an earlier Use full invoice sent would make writeCompletion keep the screen open
     // after this save whenever the form differs from them; a simplified invoice keeps no fields.
     this.#fields()?.forgetCheck();
     this.dispatchEvent(
       new CustomEvent("invoice-recipient-simplified", { bubbles: true, composed: true }),
     );
-  }
-
-  #cancel(): void {
-    if (!this.isConnected || !this.active) return;
-    void this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.requestClose("cancel");
   }
 
   #closed(event: Event): void {
@@ -260,73 +284,98 @@ export class TillInvoiceRecipientDialog extends LitElement {
     );
   }
 
-  override render() {
+  /** Use full invoice's look and whether it is disabled. */
+  #saveAction(failed: boolean) {
     const fields = this.#fields();
+    const action = saveActionState(fields === null ? undefined : { isDirty: () => fields.changed });
+    return { variant: action.variant, disabled: action.unchanged || failed };
+  }
+
+  /** The one message shown above the buttons; a refusal stands here when its field is not drawn. */
+  #bottomMessage(failed: boolean): string {
+    const fieldRefused = this.#fields()?.showsRefusal(this.refusal, this.refusalField) === true;
+    const messages: string[] = [];
+    if (failed || fieldRefused) messages.push(t("form.fix_fields"));
+    if (this.refusal !== "" && !fieldRefused) messages.push(this.refusal);
+    return messages.join(" ");
+  }
+
+  #fieldsTemplate() {
     const sendOffered = this.#sendOffered();
     this.#choiceShown ||= sendOffered;
-    const saveAction = saveActionState(
-      fields === null ? undefined : { isDirty: () => fields.changed },
-    );
-    const failed = fields?.failed === true;
-    const fieldRefused = refusesAField(this.refusal, this.refusalField);
-    const bottomMessages: string[] = [];
-    if (failed || fieldRefused) bottomMessages.push(t("form.fix_fields"));
-    if (this.refusal !== "" && !fieldRefused) bottomMessages.push(this.refusal);
+    return html`<till-invoice-details-fields
+      .refusal=${this.refusal}
+      .refusalField=${this.refusalField}
+      .printers=${this.#printerOptions()}
+      .emailOffered=${this.#emailAvailable()}
+      .emailNote=${this.deliveryOptions?.emailNeedsReceiptContact === true ? t("invoice.email_needs_receipt_contact") : ""}
+      .unconfirmedLabel=${this.#unconfirmedLabel()}
+      .offerSend=${sendOffered}
+      .send=${this.#openingSend()}
+      .emailAddress=${this.#savedEmail()}
+      .sendReplaced=${this.savedDelivery !== undefined && this.#savedMedium() === "saved" && this.#savedUnoffered() === undefined}
+      .recipient=${this.savedRecipient}
+      .rememberedAddress=${this.rememberedAddress}
+      .addressProvider=${this.addressProvider}
+      .lookupAddress=${this.lookupAddress}
+      .submitButton=${this.#saveButton}
+      @invoice-details-change=${(event: Event) => this.#fieldsChanged(event)}
+      @invoice-details-edit=${(event: CustomEvent<{ field: string }>) => this.#edited(event)}
+    ></till-invoice-details-fields>`;
+  }
+
+  override render() {
+    const failed = this.#fields()?.failed === true;
+    const saveAction = this.#saveAction(failed);
+    const heading = t("invoice.full");
     return html`<wt-dialog
       ${trackDialog()}
+      full-screen
+      style=${styleMap({ "--wt-dialog-inset-inline-start": `${this.panelInset}px` })}
       .open=${this.active}
-      .beforeClose=${fields?.beforeLeave}
-      .heading=${t("invoice.full")}
+      .ariaLabel=${heading}
+      .beforeClose=${this.#fields()?.beforeLeave}
+      @wt-back=${() => void this.#dialog().requestClose("navigation")}
       @wt-close=${(event: Event) => this.#closed(event)}
     >
-      <till-invoice-details-fields
-        .refusal=${this.refusal}
-        .refusalField=${this.refusalField}
-        .printers=${this.#printerOptions()}
-        .emailOffered=${this.#emailAvailable()}
-        .emailNote=${this.deliveryOptions?.emailNeedsReceiptContact === true ? t("invoice.email_needs_receipt_contact") : ""}
-        .unconfirmedLabel=${this.#unconfirmedLabel()}
-        .offerSend=${sendOffered}
-        .send=${this.#openingSend()}
-        .emailAddress=${this.#savedEmail()}
-        .sendReplaced=${this.savedDelivery !== undefined && this.#savedMedium() === "saved" && this.#savedUnoffered() === undefined}
-        .recipient=${this.savedRecipient}
-        .rememberedAddress=${this.rememberedAddress}
-        .addressProvider=${this.addressProvider}
-        .lookupAddress=${this.lookupAddress}
-        .submitButton=${this.#saveButton}
-        @invoice-details-change=${(event: Event) => this.#fieldsChanged(event)}
-        @invoice-details-edit=${(event: CustomEvent<{ field: string }>) => this.#edited(event)}
-      ></till-invoice-details-fields>
-      <wt-form-actions slot="footer" .error=${bottomMessages.join(" ")}>
-        <wt-button slot="cancel" variant="secondary" @click=${() => this.#cancel()}
-          >${t("action.cancel")}</wt-button
-        >
-        ${
-          this.offerSimplified
-            ? html`<wt-button
-                slot="secondary"
-                variant="secondary"
-                data-invoice-simplified
-                @click=${() => this.#chooseSimplified()}
-                >${t("invoice.simplified_instead")}</wt-button
-              >`
-            : nothing
-        }
-        <wt-button
-          data-invoice-save
-          variant=${saveAction.variant}
-          ?disabled=${saveAction.unchanged || failed}
-          @click=${() => this.#save()}
-          >${t("invoice.save_choice")}</wt-button
-        >
-      </wt-form-actions>
+      <wt-full-screen-panel .bodyLabel=${heading}>
+        <wt-top-bar
+          slot="header"
+          .heading=${heading}
+          .backLabel=${this.backLabel || t("action.back")}
+          .subtitle=${this.billName}
+        ></wt-top-bar>
+        <div class="invoice-body">${this.#fieldsTemplate()}</div>
+        <section slot="footer">
+          <wt-foot-button-bar>
+            ${formMessage(this.#bottomMessage(failed))}
+            <wt-button
+              data-invoice-save
+              variant=${saveAction.variant}
+              ?disabled=${saveAction.disabled}
+              @click=${() => this.#save()}
+              >${t("invoice.save_choice")}</wt-button
+            >
+            ${
+              this.offerSimplified
+                ? html`<wt-button
+                    slot="link"
+                    variant="ghost"
+                    data-invoice-simplified
+                    @click=${() => this.#chooseSimplified()}
+                    >${t("invoice.choose_receipt")}</wt-button
+                  >`
+                : nothing
+            }
+          </wt-foot-button-bar>
+        </section>
+      </wt-full-screen-panel>
     </wt-dialog>`;
   }
 }
 
 declare global {
   interface HTMLElementTagNameMap {
-    "till-invoice-recipient-dialog": TillInvoiceRecipientDialog;
+    "till-invoice-details-screen": TillInvoiceDetailsScreen;
   }
 }

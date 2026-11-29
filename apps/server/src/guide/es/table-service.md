@@ -160,14 +160,14 @@ cobró la tarjeta, no pidas al cliente que pague otra vez.
 ## Emitir una factura completa {#full-invoice}
 
 Cuando un cliente de una mesa necesita una factura a su nombre, elige **Factura completa** para
-la cuenta e introduce su identificador, su razón social y su dirección completa antes de imprimir
-la cuenta o de su último pago. La elección guardada permite superar el límite de factura simplificada. Al cobrar toda
+la cuenta, introduce su identificador, su razón social y su dirección completa y elige **Usar
+factura completa** antes de imprimir la cuenta o de su último pago. La elección guardada permite superar el límite de factura simplificada. Al cobrar toda
 la cuenta o al imprimirla con **Imprimir la cuenta** se emite la factura; al registrar que se han
 ido sin pagar también se emite y queda pendiente de pago. Una cuenta que sigue abierta al terminar
 el día de trabajo se emite entonces.
 
 Abre **Factura completa** desde la zona de cobro, debajo del pedido, o desde **⋮** junto al selector
-de cuentas. Ambas opciones abren el mismo formulario para la cuenta en pantalla hasta que cobres
+de cuentas. Ambas opciones abren la misma pantalla para la cuenta hasta que cobres
 la cuenta entera o se emita su factura. Convertir una cuenta pagada en factura completa sería
 corregir una factura ya emitida, y Waitron todavía no ofrece esa corrección. Cuando ya has elegido
 un cliente, su nombre y su identificador aparecen debajo de **Factura completa**, en la zona de
@@ -175,26 +175,27 @@ cobro. Al juntar cuentas, o al mover todos los platos a otra cuenta, la caja pre
 cambiar el cliente de una factura completa.
 
 ¿Has guardado una factura completa por error? Vuelve a abrir **Factura completa** y elige
-**Factura simplificada en su lugar**. Cuando la cuenta ya está impresa o tiene un pago, sigue
+**Ticket en su lugar**. Cuando la cuenta ya está impresa o tiene un pago, sigue
 siendo factura completa.
 
 En el mostrador, elige **Factura completa** antes de **Cobrar**. Al cobrar todo el pedido se
 emite la factura. Tramitar un pedido de mostrador por sí solo no emite una factura.
 
-Para una factura completa nueva, **Entrega** empieza en A4 si tu caja tiene una impresora
-de facturas A4. Elige **Impresora de tickets** si necesitas la factura en papel de tickets.
+En **Enviar la factura**, elige **Imprimirla** o **Enviarla por correo**; si no se ofrece el
+correo, solo aparece **Impresora**. Para una factura completa
+nueva, **Impresora** empieza en tu impresora de facturas A4 si tu caja tiene una; elige
+**Impresora de tickets** si necesitas la factura en papel de tickets. **Enviarla por correo** pide
+el correo electrónico del cliente.
 
-Cuando el formulario muestra **Entrega**, **A4 en {printer}** o **Correo electrónico** envía el
-original por sí solo al emitirse la factura. Con **Impresora de tickets**, la factura se imprime al
-elegir **Imprimir la cuenta**; si no, se imprime al cerrar la ventana posterior al cobro.
-Si el formulario dice que no se ofrece el **Correo electrónico**, añade un correo de contacto en la
+Una impresora A4 o un correo envía el original por sí solo al emitirse la factura. Con **Impresora
+de tickets**, la factura se imprime al elegir **Imprimir la cuenta**; si no, se imprime al cerrar
+la ventana posterior al cobro. Si la pantalla dice que no se ofrece el correo, añade un correo de contacto en la
 pestaña **Recibos** del departamento en **Departamentos y zonas**, en el panel.
 
 Elige **NIF español** para un NIF, NIE o CIF. Para un pasaporte u otro documento aceptado,
 elige su **Tipo de identificador**, **País emisor** y **Número de documento**. Introduce el número
 tal como aparece. Puedes usar un pasaporte con una dirección española: el país emisor pertenece
-al documento, independientemente de dónde viva el cliente. Una factura completa necesita un
-identificador. **Cancelar** vuelve sin guardar.
+al documento, independientemente de dónde viva el cliente. **Atrás**, arriba, sale sin guardar.
 
 Elige el país de la dirección e introduce la calle y el número y la ciudad. Una dirección
 española también necesita un código postal válido de cinco cifras y la provincia; ambos son

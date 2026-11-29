@@ -1,3 +1,11 @@
+import {
+  INVOICE_SCREEN,
+  invoiceBack,
+  invoiceDeliveryShown,
+  invoiceMessage,
+  invoiceScreen,
+  type InvoiceScreen,
+} from "../test/invoice-screen.js";
 import { deferred } from "../test/clock-app.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { TillApi as RealTillApi } from "./api/client.js";
@@ -147,10 +155,7 @@ async function expectSlipFailureInPayWindow(el: TillApp): Promise<void> {
   );
 }
 
-async function typeRecipient(
-  form: HTMLElementTagNameMap["till-invoice-recipient-dialog"],
-  fields: [string, string][],
-) {
+async function typeRecipient(form: InvoiceScreen, fields: [string, string][]) {
   for (const [name, value] of fields) {
     const input = form
       .shadowRoot!.querySelector(`:is(wt-input,wt-address-lookup)[name=${name}]`)!
@@ -386,7 +391,7 @@ describe("A773 bill document choices retain their editing observation", () => {
     });
     await flush(el);
     const form = el.shadowRoot!.querySelector(
-      kind === "invoice" ? "till-invoice-recipient-dialog" : "till-reprint-language-dialog",
+      kind === "invoice" ? INVOICE_SCREEN : "till-reprint-language-dialog",
     );
     return {
       el,
@@ -432,11 +437,7 @@ describe("A773 bill document choices retain their editing observation", () => {
       confirm(kind, form!);
       await flush(el);
       expect(write).not.toHaveBeenCalled();
-      const message =
-        kind === "invoice"
-          ? (form!.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string })
-              .error
-          : el.shadowRoot!.textContent;
+      const message = kind === "invoice" ? invoiceMessage(form!) : el.shadowRoot!.textContent;
       expect(message).toContain(codeMessage("draft.out_of_date"));
     },
   );
@@ -621,7 +622,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     emit(order, "choose-bill-invoice", { workingOrderId: "wo-4", revision: 7 });
     await flush(el);
 
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+    expect(invoiceScreen(el)).toBeNull();
     expect(api.getInvoiceDeliveryOptions).not.toHaveBeenCalled();
   });
 
@@ -640,7 +641,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     emit(order, "choose-bill-invoice", { workingOrderId: "wo-4", revision: 7 });
     await flush(el);
 
-    const form = el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+    const form = invoiceScreen(el)!;
     const search = form.shadowRoot!.querySelector("wt-address-lookup")!;
     expect(form.shadowRoot!.querySelector('wt-address-lookup[name="address"]')).not.toBeNull();
     expect(search.provider).toBeUndefined();
@@ -682,7 +683,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
       )!
       .click();
     await flush(el);
-    const dialog = el.shadowRoot!.querySelector("till-invoice-recipient-dialog");
+    const dialog = invoiceScreen(el);
     expect(dialog).not.toBeNull();
     emit(dialog!, "invoice-recipient-confirm", { invoiceType: "F1", recipient });
     await flush(el);
@@ -711,30 +712,26 @@ describe("till-app: the three ways to pay part of a bill", () => {
       .click();
     await flush(el);
 
-    emit(
-      el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
-      "invoice-recipient-confirm",
-      {
-        invoiceType: "F1",
-        recipient: {
-          taxId: "12345678Z",
-          legalName: "Ana García",
-          address: "1 Main Street, 28013 Madrid, Madrid",
-          countryCode: "ES",
-        },
+    emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
+      invoiceType: "F1",
+      recipient: {
+        taxId: "12345678Z",
+        legalName: "Ana García",
+        address: "1 Main Street, 28013 Madrid, Madrid",
+        countryCode: "ES",
       },
-    );
+    });
     await flush(el);
 
     expect(setOrderInvoiceChoice).toHaveBeenCalledTimes(1);
     expect(getPartyBills).toHaveBeenCalledTimes(2);
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+    expect(invoiceScreen(el)).toBeNull();
     expect(text(el.shadowRoot!.querySelector('[role="alert"]'))).toContain(
       t("table.reread_failed"),
     );
   });
 
-  it("keeps the bill recipient dialog retryable after a save refusal", async () => {
+  it("keeps the bill's full invoice screen retryable after a save refusal", async () => {
     const setOrderInvoiceChoice = vi
       .fn()
       .mockRejectedValueOnce(new Error("network unavailable"))
@@ -747,7 +744,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
       )!
       .click();
     await flush(el);
-    const form = el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+    const form = invoiceScreen(el)!;
     await typeRecipient(form, anaGarcia);
     const recipient = {
       taxId: "12345678Z",
@@ -755,21 +752,15 @@ describe("till-app: the three ways to pay part of a bill", () => {
       address: "1 Main Street, 28013 Madrid, Madrid",
       countryCode: "ES",
     };
-    emit(
-      el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
-      "invoice-recipient-confirm",
-      {
-        invoiceType: "F1",
-        recipient,
-      },
-    );
+    emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
+      invoiceType: "F1",
+      recipient,
+    });
     await flush(el);
 
-    const dialog = el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+    const dialog = invoiceScreen(el)!;
     expect(dialog).not.toBeNull();
-    expect(
-      dialog.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error,
-    ).toBe(codeMessage("server.internal"));
+    expect(invoiceMessage(dialog)).toBe(codeMessage("server.internal"));
     expect(
       dialog.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-invoice-save]")!
         .disabled,
@@ -777,7 +768,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     emit(dialog, "invoice-recipient-confirm", { invoiceType: "F1", recipient });
     await flush(el);
     expect(setOrderInvoiceChoice).toHaveBeenCalledTimes(2);
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+    expect(invoiceScreen(el)).toBeNull();
   });
 
   it("marks the recipient field named by a server refusal and clears it after correction", async () => {
@@ -794,28 +785,24 @@ describe("till-app: the three ways to pay part of a bill", () => {
       .click();
     await flush(el);
 
-    emit(
-      el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
-      "invoice-recipient-confirm",
-      {
-        invoiceType: "F1",
-        recipient: {
-          taxId: "12345678Z",
-          legalName: "Ana García",
-          address: "1 Main Street, 28013 Madrid, Madrid",
-          countryCode: "ES",
-        },
+    emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
+      invoiceType: "F1",
+      recipient: {
+        taxId: "12345678Z",
+        legalName: "Ana García",
+        address: "1 Main Street, 28013 Madrid, Madrid",
+        countryCode: "ES",
       },
-    );
+    });
     await flush(el);
 
-    const dialog = el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+    const dialog = invoiceScreen(el)!;
     expect(
       dialog.shadowRoot!.querySelector<HTMLElement & { error: string }>(
         "wt-address-lookup[name=address]",
       )!.error,
     ).toBe(codeMessage("invoice.recipient_invalid"));
-    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(t("form.fix_fields"));
+    expect(invoiceMessage(dialog)).toBe(t("form.fix_fields"));
 
     const street = dialog.shadowRoot!.querySelector<HTMLElement>(
       "wt-address-lookup[name=address]",
@@ -827,7 +814,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
         "wt-address-lookup[name=address]",
       )!.error,
     ).toBe("");
-    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
+    expect(invoiceMessage(dialog)).toBe("");
   });
 
   it("recipient write completion retains newer edits and retries with the accepted revision", async () => {
@@ -849,7 +836,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
       )!
       .click();
     await flush(el);
-    const form = el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+    const form = invoiceScreen(el)!;
     await typeRecipient(form, anaGarcia);
     form.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
     await flush(el);
@@ -861,7 +848,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     await form.updateComplete;
     accept({ revision: 8 });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBe(form);
+    expect(invoiceScreen(el)).toBe(form);
     expect(name.value).toBe("Newer name");
     const unload = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(unload);
@@ -879,7 +866,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
         countryCode: "ES",
       },
     });
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+    expect(invoiceScreen(el)).toBeNull();
   });
 
   it.each(["accepted", "refused"])(
@@ -907,7 +894,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
         )!
         .click();
       await flush(el);
-      const form = el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+      const form = invoiceScreen(el)!;
       const name = form.shadowRoot!.querySelector("wt-input[name=legalName]")!;
       emit(name, "wt-change", { value: "Retained draft" });
       await flush(el);
@@ -929,7 +916,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
       else refuse({ code: "invoice.recipient_invalid", field: "legalName" });
       await flush(el);
       expect(getPartyBills).toHaveBeenCalledTimes(reads);
-      expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBe(form);
+      expect(invoiceScreen(el)).toBe(form);
       expect(form.refusal).toBe("");
       expect(
         form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
@@ -975,7 +962,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
         )!
         .click();
       await flush(el);
-      const form = el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+      const form = invoiceScreen(el)!;
       return { el, order, form };
     }
 
@@ -999,7 +986,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
           },
         ],
       ]);
-      expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+      expect(invoiceScreen(el)).toBeNull();
       expect(order.shadowRoot!.querySelector("[data-invoice-choice]")).toBeNull();
     });
 
@@ -1011,11 +998,9 @@ describe("till-app: the three ways to pay part of a bill", () => {
       form.shadowRoot!.querySelector<HTMLElement>("[data-invoice-simplified]")!.click();
       await flush(el);
 
-      const dialog = el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+      const dialog = invoiceScreen(el)!;
       expect(dialog).not.toBeNull();
-      expect(
-        dialog.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error,
-      ).toBe(codeMessage("invoice.choice_locked"));
+      expect(invoiceMessage(dialog)).toBe(codeMessage("invoice.choice_locked"));
       for (const field of dialog.shadowRoot!.querySelectorAll<HTMLElement & { error: string }>(
         "wt-input, wt-combobox, wt-address-lookup",
       ))
@@ -1035,7 +1020,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
         .click();
       await flush(el);
 
-      const form = el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+      const form = invoiceScreen(el)!;
       expect(form).not.toBeNull();
       expect(form.shadowRoot!.querySelector("[data-invoice-simplified]")).toBeNull();
     });
@@ -1073,11 +1058,9 @@ describe("till-app: the three ways to pay part of a bill", () => {
           )!;
         await vi.waitFor(() => expect(opener().disabled).toBe(false));
         opener().click();
-        await vi.waitFor(() =>
-          expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).not.toBeNull(),
-        );
+        await vi.waitFor(() => expect(invoiceScreen(el)).not.toBeNull());
         await flush(el);
-        return el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+        return invoiceScreen(el)!;
       };
       return { el, order, open };
     }
@@ -1100,7 +1083,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
       await flush(el);
 
       expect(setOrderInvoiceChoice.mock.calls[0]![1].invoiceType).toBe("F1");
-      expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBe(form);
+      expect(invoiceScreen(el)).toBe(form);
       expect(form.shadowRoot!.querySelector("[data-invoice-simplified]")).not.toBeNull();
 
       form.shadowRoot!.querySelector<HTMLElement>("[data-invoice-simplified]")!.click();
@@ -1116,7 +1099,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
           recipient: null,
         },
       ]);
-      expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+      expect(invoiceScreen(el)).toBeNull();
     });
 
     it("saves a full invoice, then goes back to a simplified one that asks for the guests at Pay", async () => {
@@ -1567,7 +1550,7 @@ describe("A803 invoice entry: the ⋮ and the payment step open one Full invoice
 
     order.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
     await flush(el);
-    const dialog = el.shadowRoot!.querySelector("till-invoice-recipient-dialog");
+    const dialog = invoiceScreen(el);
     expect(dialog).not.toBeNull();
     emit(dialog!, "invoice-recipient-confirm", { invoiceType: "F1", recipient });
     await flush(el);
@@ -1605,7 +1588,7 @@ describe("A803 invoice entry: the ⋮ and the payment step open one Full invoice
 
     expect(order.shadowRoot!.querySelector("[data-table-menu] [data-bill-receipt]")).not.toBeNull();
     expect(order.shadowRoot!.querySelector("[data-choose-bill-invoice]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+    expect(invoiceScreen(el)).toBeNull();
     expect(setOrderInvoiceChoice).not.toHaveBeenCalled();
     expect(api.getInvoiceDeliveryOptions).not.toHaveBeenCalled();
   });
@@ -1684,11 +1667,9 @@ describe("A803 LOOK F7: focus goes back to what opened Full invoice", () => {
     } else {
       await userEvent.click(order.shadowRoot!.querySelector<HTMLElement>(PAY_AREA)!);
     }
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).not.toBeNull(),
-    );
+    await vi.waitFor(() => expect(invoiceScreen(el)).not.toBeNull());
     await flush(el);
-    const dialog = el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+    const dialog = invoiceScreen(el)!;
     expect(dialog).not.toBeNull();
     expect(focusedOn(dialog)).toBe(true);
     return { el, order, dialog, setOrderInvoiceChoice };
@@ -1699,38 +1680,33 @@ describe("A803 LOOK F7: focus goes back to what opened Full invoice", () => {
     await flush(el);
   }
 
-  async function cancel(el: TillApp, dialog: Element): Promise<void> {
-    const button = [...dialog.shadowRoot!.querySelectorAll<HTMLElement>("wt-button")].find(
-      (each) => text(each) === t("action.cancel"),
-    )!;
-    await userEvent.click(button);
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull(),
-    );
+  async function back(el: TillApp, dialog: Element): Promise<void> {
+    await userEvent.click(invoiceBack(dialog));
+    await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
     await flush(el);
   }
 
   it.each([
     ["saving", save],
-    ["Cancel", cancel],
+    ["Back", back],
   ] as const)("after %s from the ⋮, focus is on the ⋮", async (_, close) => {
     const { el, order, dialog } = await openFrom("menu");
 
     await close(el, dialog);
 
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+    expect(invoiceScreen(el)).toBeNull();
     expect(focusedOn(order.shadowRoot!.querySelector(MENU)!)).toBe(true);
   });
 
   it.each([
     ["saving", save],
-    ["Cancel", cancel],
+    ["Back", back],
   ] as const)("after %s from the pay area, focus is on its Full invoice", async (_, close) => {
     const { el, order, dialog } = await openFrom("pay");
 
     await close(el, dialog);
 
-    expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+    expect(invoiceScreen(el)).toBeNull();
     expect(focusedOn(order.shadowRoot!.querySelector(PAY_AREA)!)).toBe(true);
   });
 
@@ -5775,19 +5751,15 @@ describe("till-app: a partly paid order at the counter", () => {
     });
     emit(counter(el), "choose-invoice");
     await flush(el);
-    emit(
-      el.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
-      "invoice-recipient-confirm",
-      {
-        invoiceType: "F1",
-        recipient: {
-          taxId: "12345678Z",
-          legalName: "Ana García",
-          address: "1 Main Street, 28013 Madrid, Madrid",
-          countryCode: "ES",
-        },
+    emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
+      invoiceType: "F1",
+      recipient: {
+        taxId: "12345678Z",
+        legalName: "Ana García",
+        address: "1 Main Street, 28013 Madrid, Madrid",
+        countryCode: "ES",
       },
-    );
+    });
     await flush(el);
     payRest(el)!.click();
     await flush(el);
@@ -9160,8 +9132,7 @@ describe("till-app: a bill's full invoice offers A4 on the device's invoice prin
     address: "1 Main Street, 28013 Madrid, Madrid",
     countryCode: "ES",
   };
-  const recipientDialog = (el: TillApp) =>
-    el.shadowRoot!.querySelector("till-invoice-recipient-dialog");
+  const recipientDialog = (el: TillApp) => invoiceScreen(el);
 
   it("reads the delivery options before opening, and sends the chosen A4 with the choice", async () => {
     const getInvoiceDeliveryOptions = vi.fn().mockResolvedValue({ invoicePrinter: officePrinter });
@@ -9228,11 +9199,7 @@ describe("till-app: a bill's full invoice offers A4 on the device's invoice prin
     await flush(el);
     const dialog = recipientDialog(el)!;
     expect(dialog.savedDelivery).toEqual(invoiceDelivery);
-    expect(
-      dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-        "wt-combobox[name=delivery]",
-      )!.value,
-    ).toBe(expected);
+    expect(invoiceDeliveryShown(dialog)).toBe(expected);
   });
 
   it("puts a refused email address under the dialog's email field, and unavailable email at the bottom", async () => {
@@ -9278,18 +9245,16 @@ describe("till-app: a bill's full invoice offers A4 on the device's invoice prin
     emit(dialog, "invoice-recipient-confirm", choice);
     await flush(el);
     expect(email().error).toBe(t("invoice.email_invalid"));
-    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(t("form.fix_fields"));
+    expect(invoiceMessage(dialog)).toBe(t("form.fix_fields"));
     emit(email(), "wt-change", { value: "ana@example.org" });
     await flush(el);
     expect(email().error).toBe("");
-    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
+    expect(invoiceMessage(dialog)).toBe("");
 
     emit(dialog, "invoice-recipient-confirm", choice);
     await flush(el);
     expect(email().error).toBe("");
-    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-      codeMessage("invoice_delivery.email_unavailable"),
-    );
+    expect(invoiceMessage(dialog)).toBe(codeMessage("invoice_delivery.email_unavailable"));
     expect(setOrderInvoiceChoice).toHaveBeenCalledTimes(2);
   });
 
@@ -9305,10 +9270,10 @@ describe("till-app: a bill's full invoice offers A4 on the device's invoice prin
     await flush(el);
     const dialog = recipientDialog(el)!;
     expect(dialog.deliveryOptions).toBeNull();
-    expect(dialog.shadowRoot!.querySelector("wt-combobox[name=delivery]")).toBeNull();
+    expect(dialog.shadowRoot!.querySelector("[name=delivery], [name=printer]")).toBeNull();
   });
 
-  it("shows a refused invoice printer at the bottom and keeps the A4 choice retryable", async () => {
+  it("shows a refused invoice printer under Printer and keeps the A4 choice retryable", async () => {
     const getInvoiceDeliveryOptions = vi.fn().mockResolvedValue({ invoicePrinter: officePrinter });
     const setOrderInvoiceChoice = vi
       .fn()
@@ -9339,10 +9304,11 @@ describe("till-app: a bill's full invoice offers A4 on the device's invoice prin
     const dialog = recipientDialog(el)!;
     expect(dialog).not.toBeNull();
     expect(dialog.refusal).toBe(t("invoice.delivery_printer_changed"));
-    expect(dialog.refusalField).toBe("");
-    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-      t("invoice.delivery_printer_changed"),
-    );
+    expect(dialog.refusalField).toBe("printer");
+    expect(
+      dialog.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=printer]")!.error,
+    ).toBe(t("invoice.delivery_printer_changed"));
+    expect(invoiceMessage(dialog)).toBe(t("form.fix_fields"));
     emit(dialog, "invoice-recipient-confirm", choice);
     await flush(el);
     expect(setOrderInvoiceChoice.mock.calls).toEqual([
@@ -9399,8 +9365,7 @@ describe("till-app: a bill's full invoice keeps its saved delivery and re-reads 
     address: "1 Main Street, 28013 Madrid, Madrid",
     countryCode: "ES",
   };
-  const recipientDialog = (el: TillApp) =>
-    el.shadowRoot!.querySelector("till-invoice-recipient-dialog");
+  const recipientDialog = (el: TillApp) => invoiceScreen(el);
   async function fillAndSave(el: TillApp, legalName = "Ana García") {
     const form = recipientDialog(el)!;
     for (const [name, value] of [
@@ -9513,7 +9478,7 @@ describe("till-app: a bill's full invoice keeps its saved delivery and re-reads 
     await flush(el);
     const form = recipientDialog(el)!;
     const field = form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-      "wt-combobox[name=delivery]",
+      "wt-combobox[name=printer]",
     )!;
     field.shadowRoot!.querySelector<HTMLElement>(".trigger")!.click();
     await field.updateComplete;

@@ -15,11 +15,12 @@ import {
   stubApi,
   till,
 } from "./bill-pay-app.js";
+import { chooseInvoiceDelivery, invoiceScreen, type InvoiceScreen } from "./invoice-screen.js";
 
 /** Drives the till to the invoice choice's requests; `invoice-choice-requests.test.ts` holds the
  * bodies they must send. */
 
-type Form = HTMLElementTagNameMap["till-invoice-recipient-dialog"];
+type Form = InvoiceScreen;
 interface Opened {
   el: TillApp;
   api: TillApi;
@@ -39,8 +40,7 @@ const meal: TillProduct = {
   allergens: null,
 };
 
-export const form = (el: TillApp): Form | null =>
-  el.shadowRoot!.querySelector("till-invoice-recipient-dialog");
+export const form = invoiceScreen;
 
 async function mount(overrides: Record<string, unknown>, orderFlow?: "ticket_then_pay") {
   const api = stubApi({
@@ -71,11 +71,16 @@ export async function openBillInvoice(overrides: Record<string, unknown> = {}): 
   return { el, api, form: await opened(el) };
 }
 
-const COMBOBOXES = new Set(["identifierType", "identifierCountryCode", "countryCode", "delivery"]);
+const COMBOBOXES = new Set(["identifierType", "identifierCountryCode", "countryCode"]);
 
-/** Types each field, or chooses it for a dropdown, in the order given. */
+/** Types each field, or chooses it for a dropdown, in the order given; `delivery` takes the
+ * delivery value the requests file names and chooses it through the screen's switch and Printer. */
 export async function fill(target: Form, fields: Record<string, string>): Promise<void> {
   for (const [name, value] of Object.entries(fields)) {
+    if (name === "delivery") {
+      await chooseInvoiceDelivery(target, value);
+      continue;
+    }
     const control = target.shadowRoot!.querySelector<HTMLElement>(`[name=${name}]`)!;
     if (COMBOBOXES.has(name)) emit(control, "wt-change", { value });
     else {

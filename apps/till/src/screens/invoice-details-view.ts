@@ -1,0 +1,81 @@
+import { html } from "lit";
+import "../widgets/invoice-details-screen.js";
+import type {
+  InvoiceRecipientDetail,
+  TillInvoiceDetailsScreen,
+} from "../widgets/invoice-details-screen.js";
+import { RECIPIENT_REFUSAL_FIELDS } from "../widgets/invoice-details-fields.js";
+import { invoiceDeliveryRefusalOf } from "./ticket-delivery.js";
+import { codeMessage } from "../i18n/codes.js";
+import { t } from "../i18n/t.js";
+
+type Inputs = Pick<
+  TillInvoiceDetailsScreen,
+  | "backLabel"
+  | "billName"
+  | "panelInset"
+  | "deliveryOptions"
+  | "savedDelivery"
+  | "staged"
+  | "savedRecipient"
+  | "rememberedAddress"
+  | "lookupAddress"
+  | "refusal"
+  | "refusalField"
+  | "offerSimplified"
+>;
+
+export interface InvoiceDetailsView extends Inputs {
+  simplified(screen: TillInvoiceDetailsScreen): void;
+  edited(field: string): void;
+  confirmed(detail: InvoiceRecipientDetail, screen: TillInvoiceDetailsScreen): void;
+  left(): void;
+}
+
+/** The full invoice's screen as the till opens it. */
+export function renderInvoiceDetails(view: InvoiceDetailsView) {
+  const screen = (event: Event) => event.currentTarget as TillInvoiceDetailsScreen;
+  return html`<till-invoice-details-screen
+    .backLabel=${view.backLabel}
+    .billName=${view.billName}
+    .panelInset=${view.panelInset}
+    .deliveryOptions=${view.deliveryOptions}
+    .savedDelivery=${view.savedDelivery}
+    .staged=${view.staged}
+    .savedRecipient=${view.savedRecipient}
+    .rememberedAddress=${view.rememberedAddress}
+    .lookupAddress=${view.lookupAddress}
+    .refusal=${view.refusal}
+    .refusalField=${view.refusalField}
+    .offerSimplified=${view.offerSimplified}
+    @invoice-recipient-simplified=${(event: Event) => view.simplified(screen(event))}
+    @invoice-recipient-edit=${(event: CustomEvent<{ field: string }>) =>
+      view.edited(event.detail.field)}
+    @invoice-recipient-confirm=${(event: CustomEvent<InvoiceRecipientDetail>) =>
+      view.confirmed(event.detail, screen(event))}
+    @invoice-recipient-cancel=${() => view.left()}
+  ></till-invoice-details-screen>`;
+}
+
+/** What a refused save says, and the field it is shown under ("" for the message above the foot). */
+export function invoiceRefusalOf(error: unknown): {
+  code?: string;
+  message: string;
+  field: string;
+} {
+  const { code, field } = invoiceDeliveryRefusalOf(error);
+  if (code === "invoice_delivery.printer_invalid")
+    return { code, message: t("invoice.delivery_printer_changed"), field: "printer" };
+  if (code === "management.request_invalid" && field === "delivery.recipient")
+    return { code, message: t("invoice.email_invalid"), field: "email" };
+  return {
+    code,
+    message: codeMessage(code ?? "server.internal"),
+    field:
+      code === "invoice.recipient_invalid" &&
+      field !== undefined &&
+      RECIPIENT_REFUSAL_FIELDS.includes(field)
+        ? field
+        : "",
+  };
+}

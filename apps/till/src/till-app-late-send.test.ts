@@ -1,3 +1,4 @@
+import { invoiceScreen } from "../test/invoice-screen.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -1964,7 +1965,7 @@ describe("counter pay", () => {
       emit(counterScreen(el), event, detail);
       await flush(el, 6);
 
-      const recipient = el.shadowRoot!.querySelector("till-invoice-recipient-dialog");
+      const recipient = invoiceScreen(el);
       expect(recipient).not.toBeNull();
       expect(windowOf(el)).toBeNull();
       emit(recipient!, "invoice-recipient-confirm", {
@@ -1984,7 +1985,7 @@ describe("counter pay", () => {
       expect(windowDishes(el)).toEqual(["1× Omelette"]);
       await choose(el, "data-late-agreed");
 
-      expect(el.shadowRoot!.querySelector("till-invoice-recipient-dialog")).toBeNull();
+      expect(invoiceScreen(el)).toBeNull();
       expect(paid()).toHaveBeenCalledOnce();
       expect(sent()).toEqual(BREAKFAST_CONFIRMED);
     },

@@ -34,6 +34,7 @@ import { isValidEmail } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-address-lookup.js";
+import "@waitron/ui/src/components/wt-segmented-control.js";
 import { currentLocale, t } from "../i18n/t.js";
 
 export type InvoiceRecipient = RecipientIdentifier & {
@@ -85,21 +86,21 @@ const SEARCH_FILLS: ReadonlySet<string> = new Set([
   "province",
 ]);
 
-/** Whether a refusal names one of these fields, so it shows under that field. */
-export function refusesAField(refusal: string, refusalField: string): boolean {
-  return (
-    refusal !== "" &&
-    [
-      "taxId",
-      "identifierType",
-      "identifierCountryCode",
-      "countryCode",
-      "legalName",
-      "address",
-      "email",
-    ].includes(refusalField)
-  );
-}
+/** The fields a recipient refusal (`invoice.recipient_invalid`) may name. */
+export const RECIPIENT_REFUSAL_FIELDS: readonly string[] = [
+  "taxId",
+  "identifierType",
+  "identifierCountryCode",
+  "legalName",
+  "address",
+];
+
+const REFUSABLE_FIELDS: ReadonlySet<string> = new Set([
+  ...RECIPIENT_REFUSAL_FIELDS,
+  "countryCode",
+  "email",
+  "printer",
+]);
 
 /** The server splits a Spanish address on commas (`completeSpanishPostalAddress`), so a name such
  * as "Balears, Illes" is written by its first comma-free name. */
@@ -133,9 +134,28 @@ export const invoiceDetailsFieldsStyles = css`
   till-invoice-details-fields {
     display: flex;
     flex-direction: column;
-    gap: var(--wt-space-4);
-    width: var(--wt-form-max-width);
-    max-width: 100%;
+    gap: var(--wt-space-2);
+  }
+
+  till-invoice-details-fields .pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--wt-tap-min) * 3.75)), 1fr));
+    gap: var(--wt-space-2) var(--wt-space-5);
+  }
+
+  /* The Spanish postcode label does not fit half a phone's width. */
+  till-invoice-details-fields .pair:lang(es) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--wt-tap-min) * 5)), 1fr));
+  }
+
+  till-invoice-details-fields .send-heading {
+    margin: var(--wt-space-2) 0 0;
+    padding-inline: calc(var(--wt-space-4) - var(--wt-space-3));
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+    font-weight: var(--wt-font-weight-bold);
+    letter-spacing: var(--wt-letter-spacing-caps);
+    text-transform: uppercase;
   }
 
   till-invoice-details-fields .note {
@@ -146,7 +166,7 @@ export const invoiceDetailsFieldsStyles = css`
 `;
 
 /**
- * The full invoice's recipient and send fields. It never saves and draws no window or foot: the
+ * The full invoice's recipient and send fields. It never saves and draws no frame or foot: the
  * opener reads {@link check}, {@link changed} and {@link failed}, and calls {@link commit} after a
  * save. It fires `invoice-details-change` whenever what those report may have changed, and
  * `invoice-details-edit` when the refused field is edited.
@@ -209,6 +229,8 @@ export class TillInvoiceDetailsFields extends LitElement {
   @state() private foreignAddressCountry?: string;
 
   #active = true;
+  /** The printer Print it returns to. */
+  #printMedium?: string;
   #scope?: DraftScope<RecipientDraft>;
   #leave?: LeaveCoordinator;
   #baseline?: RecipientDraft;
@@ -227,9 +249,18 @@ export class TillInvoiceDetailsFields extends LitElement {
     this.requestUpdate();
   }
 
-  /** For a window's `beforeClose`; absent with no application to ask. */
+  /** For the screen's `beforeClose`; absent with no application to ask. */
   get beforeLeave(): ((reason: LeaveReason) => Promise<boolean>) | undefined {
     return this.#leave ? this.#beforeLeave : undefined;
+  }
+
+  /** Whether a refusal naming `refusalField` shows under that field as the block is drawn now. */
+  showsRefusal(refusal: string, refusalField: string): boolean {
+    if (refusal === "" || !REFUSABLE_FIELDS.has(refusalField)) return false;
+    if (refusalField === "identifierCountryCode") return this.identifierType !== "tax-number";
+    if (refusalField === "email" || refusalField === "printer")
+      return this.#offered().length > 0 && (this.medium === "email") === (refusalField === "email");
+    return true;
   }
 
   get changed(): boolean {
@@ -257,12 +288,19 @@ export class TillInvoiceDetailsFields extends LitElement {
     };
   }
 
-  #offered(): InvoicePrinterOption[] {
+  /** The Printer field's choices: the printers, receipt paper, then the saved choice. */
+  #printerChoices(): InvoicePrinterOption[] {
+    return [
+      ...this.printers,
+      { value: "receipt", label: t("invoice.delivery_receipt") },
+      ...(this.unconfirmedLabel === "" ? [] : [{ value: "saved", label: this.unconfirmedLabel }]),
+    ];
+  }
+
+  #offered(): string[] {
     if (!this.offerSend) return [];
-    const offered = [{ value: "receipt", label: t("invoice.delivery_receipt") }, ...this.printers];
-    if (this.emailOffered) offered.push({ value: "email", label: t("invoice.delivery_email") });
-    if (this.unconfirmedLabel !== "")
-      offered.push({ value: "saved", label: this.unconfirmedLabel });
+    const offered = this.#printerChoices().map((choice) => choice.value);
+    if (this.emailOffered) offered.push("email");
     return offered;
   }
 
@@ -342,7 +380,7 @@ export class TillInvoiceDetailsFields extends LitElement {
     };
   }
 
-  /** Stops the fields for good, as their window closes. */
+  /** Stops the fields for good, as their screen closes. */
   close(): void {
     this.#active = false;
     this.#release();
@@ -362,7 +400,7 @@ export class TillInvoiceDetailsFields extends LitElement {
     if (
       (changed.has("printers") || changed.has("emailOffered") || changed.has("unconfirmedLabel")) &&
       this.#baseline !== undefined &&
-      !this.#offered().some((option) => option.value === this.medium)
+      !this.#offered().includes(this.medium)
     ) {
       this.medium = mediumOf(this.send);
       this.#changed();
@@ -380,6 +418,7 @@ export class TillInvoiceDetailsFields extends LitElement {
     if (this.#baseline === undefined) {
       this.medium = mediumOf(this.send);
       this.email = this.send?.by === "email" ? this.send.address : this.emailAddress;
+      if (this.medium !== "email") this.#printMedium = this.medium;
       const saved = this.recipient;
       if (saved) {
         this.identifierType = saved.identifierType ?? "tax-number";
@@ -585,7 +624,22 @@ export class TillInvoiceDetailsFields extends LitElement {
     event.stopPropagation();
     if (!this.isConnected || !this.#active) return;
     this.medium = event.detail.value;
+    if (this.medium !== "email") this.#printMedium = this.medium;
     this.#changed();
+    this.#edited("printer");
+  }
+
+  #chooseBy(event: CustomEvent<{ value: string }>): void {
+    event.stopPropagation();
+    if (!this.isConnected || !this.#active) return;
+    const kept = this.#printMedium !== undefined && this.#offered().includes(this.#printMedium);
+    this.medium =
+      event.detail.value === "email"
+        ? "email"
+        : ((kept ? this.#printMedium : undefined) ?? this.printers[0]?.value ?? "receipt");
+    this.#changed();
+    this.#edited("printer");
+    this.#edited("email");
   }
 
   #edited(field: string): void {
@@ -608,37 +662,73 @@ export class TillInvoiceDetailsFields extends LitElement {
     submitOnEnter(event, this.submitButton());
   }
 
-  #renderSend() {
-    const offered = this.#offered();
-    if (offered.length === 0) return nothing;
-    return html`<wt-combobox
-        name="delivery"
-        search="never"
-        .label=${t("invoice.delivery")}
-        .options=${offered}
-        .value=${this.medium}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#chooseSend(event)}
-      ></wt-combobox>
+  #emailField(error: string) {
+    return html`<wt-input
+      name="email"
+      type="email"
+      required
+      autocomplete="off"
+      .label=${t("invoice.email")}
+      .value=${live(this.email)}
+      .error=${this.#fieldError("email", error)}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("email", event)}
+      @keydown=${(event: KeyboardEvent) => this.#enter(event)}
+    ></wt-input>`;
+  }
+
+  /** Print it or Email it, then the printer or the customer's email. */
+  #renderSendSection(emailError: string) {
+    if (this.#offered().length === 0) return nothing;
+    const byEmail = this.medium === "email";
+    return html`<h2 class="send-heading" data-send-heading>${t("invoice.send_heading")}</h2>
       ${
-        this.medium === "email"
-          ? html`<wt-input
-              name="email"
-              type="email"
-              required
-              autocomplete="off"
-              .label=${t("invoice.email")}
-              .value=${live(this.email)}
-              .error=${this.#fieldError("email", this.#errors().email)}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("email", event)}
-              @keydown=${(event: KeyboardEvent) => this.#enter(event)}
-            ></wt-input>`
+        this.emailOffered
+          ? html`<wt-segmented-control
+              name="delivery"
+              equal-width
+              hide-label
+              variant="dark"
+              .label=${t("invoice.send_heading")}
+              .options=${[
+                { value: "print", label: t("invoice.send_print") },
+                { value: "email", label: t("invoice.send_email") },
+              ]}
+              .value=${byEmail ? "email" : "print"}
+              @wt-change=${(event: CustomEvent<{ value: string }>) => this.#chooseBy(event)}
+            ></wt-segmented-control>`
           : nothing
+      }
+      ${
+        byEmail
+          ? this.#emailField(emailError)
+          : html`<wt-combobox
+              name="printer"
+              search="never"
+              .label=${t("invoice.printer")}
+              .options=${this.#printerChoices()}
+              .value=${this.medium}
+              .error=${this.#fieldError("printer", "")}
+              @wt-change=${(event: CustomEvent<{ value: string }>) => this.#chooseSend(event)}
+            ></wt-combobox>`
       }`;
   }
 
   override render() {
     const errors = this.#errors();
-    return html`<wt-combobox
+    return html`<wt-input
+        name="taxId"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
+        required
+        autocomplete="off"
+        .label=${t(this.identifierType === "tax-number" ? "invoice.tax_id" : "invoice.document_number")}
+        .value=${live(this.taxId)}
+        .error=${this.#fieldError("taxId", errors.taxId)}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("taxId", event)}
+        @keydown=${(event: KeyboardEvent) => this.#enter(event)}
+      ></wt-input>
+      <wt-combobox
         name="identifierType"
         search="never"
         required
@@ -662,19 +752,6 @@ export class TillInvoiceDetailsFields extends LitElement {
             ></wt-combobox>`
       }
       <wt-input
-        name="taxId"
-        autocapitalize="none"
-        autocorrect="off"
-        spellcheck="false"
-        required
-        autocomplete="off"
-        .label=${t(this.identifierType === "tax-number" ? "invoice.tax_id" : "invoice.document_number")}
-        .value=${live(this.taxId)}
-        .error=${this.#fieldError("taxId", errors.taxId)}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("taxId", event)}
-        @keydown=${(event: KeyboardEvent) => this.#enter(event)}
-      ></wt-input>
-      <wt-input
         name="legalName"
         required
         autocomplete="off"
@@ -684,6 +761,15 @@ export class TillInvoiceDetailsFields extends LitElement {
         @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("legalName", event)}
         @keydown=${(event: KeyboardEvent) => this.#enter(event)}
       ></wt-input>
+      <wt-combobox
+        name="countryCode"
+        required
+        .label=${t("invoice.country")}
+        .value=${this.countryCode}
+        .options=${RECIPIENT_COUNTRY_CODES.map((value) => ({ value, label: countryNameFor(value, currentLocale()) }))}
+        .error=${this.#fieldError("countryCode", errors.countryCode)}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("countryCode", event)}
+      ></wt-combobox>
       <wt-address-lookup
         name="address"
         .appliedAttribution=${this.addressAttribution?.text}
@@ -707,26 +793,28 @@ export class TillInvoiceDetailsFields extends LitElement {
         @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("streetAddress", event)}
         @keydown=${(event: KeyboardEvent) => this.#enter(event)}
       ></wt-address-lookup>
-      <wt-input
-        name="postalCode"
-        ?required=${this.countryCode === "ES"}
-        autocomplete="off"
-        .label=${t("invoice.postal_code")}
-        .value=${live(this.postalCode)}
-        .error=${this.attempted ? errors.postalCode : ""}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("postalCode", event)}
-        @keydown=${(event: KeyboardEvent) => this.#enter(event)}
-      ></wt-input>
-      <wt-input
-        name="locality"
-        required
-        autocomplete="off"
-        .label=${t("invoice.locality")}
-        .value=${live(this.locality)}
-        .error=${this.attempted ? errors.locality : ""}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("locality", event)}
-        @keydown=${(event: KeyboardEvent) => this.#enter(event)}
-      ></wt-input>
+      <div class="pair">
+        <wt-input
+          name="postalCode"
+          ?required=${this.countryCode === "ES"}
+          autocomplete="off"
+          .label=${t("invoice.postal_code")}
+          .value=${live(this.postalCode)}
+          .error=${this.attempted ? errors.postalCode : ""}
+          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("postalCode", event)}
+          @keydown=${(event: KeyboardEvent) => this.#enter(event)}
+        ></wt-input>
+        <wt-input
+          name="locality"
+          required
+          autocomplete="off"
+          .label=${t("invoice.locality")}
+          .value=${live(this.locality)}
+          .error=${this.attempted ? errors.locality : ""}
+          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("locality", event)}
+          @keydown=${(event: KeyboardEvent) => this.#enter(event)}
+        ></wt-input>
+      </div>
       <wt-input
         name="province"
         ?required=${this.countryCode === "ES"}
@@ -737,16 +825,7 @@ export class TillInvoiceDetailsFields extends LitElement {
         @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("province", event)}
         @keydown=${(event: KeyboardEvent) => this.#enter(event)}
       ></wt-input>
-      <wt-combobox
-        name="countryCode"
-        required
-        .label=${t("invoice.country")}
-        .value=${this.countryCode}
-        .options=${RECIPIENT_COUNTRY_CODES.map((value) => ({ value, label: countryNameFor(value, currentLocale()) }))}
-        .error=${this.#fieldError("countryCode", errors.countryCode)}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("countryCode", event)}
-      ></wt-combobox>
-      ${this.#renderSend()}
+      ${this.#renderSendSection(errors.email)}
       ${this.emailNote === "" ? nothing : html`<p class="note" data-email-note>${this.emailNote}</p>`}`;
   }
 }

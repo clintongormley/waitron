@@ -188,6 +188,27 @@ test("the dark variant fills the selection with the text colour and leaves the d
   expect([selected!.backgroundColor, selected!.color]).toEqual(["rgb(1, 2, 3)", "rgb(4, 5, 6)"]);
 });
 
+test("the dark variant draws its words at the medium size and keeps the tap height", async () => {
+  const el = await setup();
+  host.style.setProperty("--wt-font-size-sm", "11px");
+  host.style.setProperty("--wt-font-size-md", "17px");
+  host.style.setProperty("--wt-tap-min", "40px");
+  const sizes = () =>
+    buttons(el).map((button) => [
+      getComputedStyle(button).fontSize,
+      getComputedStyle(button).fontWeight,
+      button.getBoundingClientRect().height,
+    ]);
+  expect(sizes()[0]).toEqual(["11px", "600", 40]);
+  el.variant = "dark";
+  await el.updateComplete;
+  expect(sizes()).toEqual([
+    ["17px", "600", 40],
+    ["17px", "600", 40],
+    ["17px", "600", 40],
+  ]);
+});
+
 test.each(["public", "staff_only", "not_sold_separately", ""])(
   "programmatic focus reaches the selected %s choice or first fallback",
   async (value) => {

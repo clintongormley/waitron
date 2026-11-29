@@ -2,18 +2,15 @@ import { documentCountryNameFor } from "@waitron/country-packs";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
-import "./invoice-recipient-dialog.js";
-import type {
-  InvoiceRecipientDetail,
-  TillInvoiceRecipientDialog,
-} from "./invoice-recipient-dialog.js";
+import "./invoice-details-screen.js";
+import type { InvoiceRecipientDetail, TillInvoiceDetailsScreen } from "./invoice-details-screen.js";
 
 afterEach(cleanupWidgets);
 beforeEach(() => setLocale("en"));
 async function mount() {
-  return (await mountWidget<TillInvoiceRecipientDialog>("till-invoice-recipient-dialog", {})).el;
+  return (await mountWidget<TillInvoiceDetailsScreen>("till-invoice-details-screen", {})).el;
 }
-async function edit(el: TillInvoiceRecipientDialog, name: string, value: string) {
+async function edit(el: TillInvoiceDetailsScreen, name: string, value: string) {
   const control = el.shadowRoot!.querySelector(
     `:is(wt-input,wt-address-lookup)[name=${name}],wt-combobox[name=${name}]`,
   );
@@ -23,17 +20,17 @@ async function edit(el: TillInvoiceRecipientDialog, name: string, value: string)
   );
   await el.updateComplete;
 }
-function save(el: TillInvoiceRecipientDialog) {
+function save(el: TillInvoiceDetailsScreen) {
   return el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-invoice-save]")!;
 }
-function sent(el: TillInvoiceRecipientDialog) {
+function sent(el: TillInvoiceDetailsScreen) {
   const values: InvoiceRecipientDetail[] = [];
   el.addEventListener("invoice-recipient-confirm", (e) =>
     values.push((e as CustomEvent<InvoiceRecipientDetail>).detail),
   );
   return values;
 }
-async function address(el: TillInvoiceRecipientDialog) {
+async function address(el: TillInvoiceDetailsScreen) {
   for (const [name, value] of [
     ["legalName", "Customer"],
     ["address", "2 Main Street"],
@@ -107,7 +104,7 @@ it("never copies postal country into a newly chosen document's issuer", async ()
   await edit(el, "identifierCountryCode", "FR");
   expect(issuer.error).toBe("");
 });
-it("requires an explicit identifier and explains how to return without saving", async () => {
+it("requires an explicit identifier and says only how to give one", async () => {
   const el = await mount();
   await address(el);
   await edit(el, "countryCode", "FR");
@@ -115,7 +112,9 @@ it("requires an explicit identifier and explains how to return without saving", 
   await el.updateComplete;
   const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=taxId]")!;
   expect(field.error).toBe(t("invoice.identifier_required"));
-  expect(field.error).toContain("Cancel");
+  expect(field.error).toBe(
+    "A full invoice needs an identifier. Enter a Spanish tax ID, or choose a document type and issuing country and enter its number.",
+  );
 });
 it("keeps submitted country and document metadata in completion comparisons", async () => {
   const el = await mount();
@@ -179,11 +178,6 @@ it("clears a hidden issuer refusal when returning to Spanish tax identification"
   );
   await edit(el, "identifierType", "tax-number");
   expect(edited).toEqual(["identifierCountryCode"]);
-});
-
-it("keeps Save and Cancel in the dialog footer while the longer address form scrolls", async () => {
-  const el = await mount();
-  expect(el.shadowRoot!.querySelector("wt-form-actions")!.slot).toBe("footer");
 });
 
 it.each([

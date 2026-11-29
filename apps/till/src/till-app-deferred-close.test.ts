@@ -1,3 +1,4 @@
+import { invoiceScreen } from "../test/invoice-screen.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { TillApp } from "./till-app.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
@@ -974,19 +975,15 @@ it("switches the Counter close off when the bill is set for a full invoice, sayi
   const { api, el } = await counterPay({}, async (app) => {
     emit(app.shadowRoot!.querySelector("till-counter-screen")!, "choose-invoice");
     await flush(app);
-    emit(
-      app.shadowRoot!.querySelector("till-invoice-recipient-dialog")!,
-      "invoice-recipient-confirm",
-      {
-        invoiceType: "F1",
-        recipient: {
-          taxId: "B12345678",
-          legalName: "Talleres Mar SL",
-          address: "Carrer Major 1, Valencia",
-          countryCode: "ES",
-        },
+    emit(invoiceScreen(app)!, "invoice-recipient-confirm", {
+      invoiceType: "F1",
+      recipient: {
+        taxId: "B12345678",
+        legalName: "Talleres Mar SL",
+        address: "Carrer Major 1, Valencia",
+        countryCode: "ES",
       },
-    );
+    });
     await flush(app);
   });
   expect(api.setOrderInvoiceChoice).toHaveBeenCalledOnce();

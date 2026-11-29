@@ -7,23 +7,26 @@ import type {
   AddressLookupResult,
 } from "@waitron/ui/src/components/wt-address-lookup.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  chooseInvoiceDelivery,
+  invoiceBack,
+  invoiceDeliveryShown,
+} from "../../test/invoice-screen.js";
 import { setLocale, t } from "../i18n/t.js";
-import "./invoice-recipient-dialog.js";
+import "./invoice-details-screen.js";
 import type { InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
-import type {
-  InvoiceRecipientDetail,
-  TillInvoiceRecipientDialog,
-} from "./invoice-recipient-dialog.js";
+import type { InvoiceRecipientDetail, TillInvoiceDetailsScreen } from "./invoice-details-screen.js";
 
 class RecipientLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
   closes = 0;
   submitted: InvoiceRecipientDetail[] = [];
   override render() {
-    return html`<till-invoice-recipient-dialog
+    return html`<till-invoice-details-screen
+        .backLabel=${"Counter"}
         @invoice-recipient-cancel=${() => this.closes++}
         @invoice-recipient-confirm=${(event: CustomEvent<InvoiceRecipientDetail>) => this.submitted.push(event.detail)}
-      ></till-invoice-recipient-dialog
+      ></till-invoice-details-screen
       >${this.leave.render({ heading: t("unsaved.heading"), message: t("unsaved.message"), keepLabel: t("unsaved.keep"), discardLabel: t("unsaved.discard") })}`;
   }
 }
@@ -32,12 +35,12 @@ beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 async function mount() {
   const { el: app } = await mountWidget<RecipientLeaveApp>("recipient-leave-test-app", {});
-  const form = app.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+  const form = app.shadowRoot!.querySelector("till-invoice-details-screen")!;
   await form.updateComplete;
   await form.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
   return { app, form };
 }
-async function fill(form: TillInvoiceRecipientDialog, name: string, value: string) {
+async function fill(form: TillInvoiceDetailsScreen, name: string, value: string) {
   const field = form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
     `:is(wt-input,wt-address-lookup)[name=${name}]`,
   )!;
@@ -54,8 +57,8 @@ async function question(app: RecipientLeaveApp) {
   await q.shadowRoot!.querySelector("wt-modal")!.updateComplete;
   return q;
 }
-function cancel(form: TillInvoiceRecipientDialog) {
-  form.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
+function back(form: TillInvoiceDetailsScreen) {
+  invoiceBack(form).click();
 }
 function unload() {
   const event = new Event("beforeunload", { cancelable: true });
@@ -65,7 +68,7 @@ function unload() {
 for (const action of ["Escape"]) {
   it(`recipient ${action} keeps the edited value and focus, then discards once`, async () => {
     const { app, form } = await mount();
-    const input = await fill(form, "legalName", "Ana García");
+    const input = await fill(form, "legalName", "Ana Garcia");
     await userEvent.keyboard("{Escape}");
     const q = await question(app);
     expect(q.open).toBe(true);
@@ -73,7 +76,7 @@ for (const action of ["Escape"]) {
     expect(app.submitted).toEqual([]);
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
     await expect.poll(() => q.open).toBe(false);
-    expect(input.value).toBe("Ana García");
+    expect(input.value).toBe("Ana Garcia");
     if (action === "Escape")
       expect(
         input.getRootNode() instanceof ShadowRoot &&
@@ -89,6 +92,22 @@ for (const action of ["Escape"]) {
     expect(unload()).toBe(false);
   });
 }
+it("Back with a change asks the unsaved-changes question, keeps the edit, then discards once", async () => {
+  const { app, form } = await mount();
+  const input = await fill(form, "legalName", "Ana Garcia");
+  back(form);
+  const q = await question(app);
+  await expect.poll(() => q.open).toBe(true);
+  expect(app.closes).toBe(0);
+  q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+  await expect.poll(() => q.open).toBe(false);
+  expect(input.value).toBe("Ana Garcia");
+  back(form);
+  await expect.poll(() => q.open).toBe(true);
+  q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+  await expect.poll(() => app.closes).toBe(1);
+  expect(form.shadowRoot!.querySelector("wt-dialog")!.open).toBe(false);
+});
 for (const name of ["taxId", "legalName", "address", "postalCode", "locality", "province"]) {
   it(`recipient ${name} retains invalid input and clears its warning on a normalized revert`, async () => {
     const { app, form } = await mount();
@@ -96,7 +115,7 @@ for (const name of ["taxId", "legalName", "address", "postalCode", "locality", "
     expect(unload()).toBe(true);
     await fill(form, name, "  ");
     expect(unload()).toBe(false);
-    cancel(form);
+    back(form);
     await expect.poll(() => app.closes).toBe(1);
     expect((await question(app)).open).toBe(false);
   });
@@ -119,18 +138,18 @@ it("a refusal rerender retains the recipient draft and pending decision", async 
 it("departed recipient controls cannot emit a submission or cancellation", async () => {
   const { app, form } = await mount();
   await fill(form, "legalName", "Ana");
-  const oldCancel = form.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!;
+  const oldBack = invoiceBack(form);
   form.remove();
-  oldCancel.click();
+  oldBack.click();
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   expect(app.closes).toBe(0);
   expect(unload()).toBe(false);
 });
 
-async function valid(form: TillInvoiceRecipientDialog) {
+async function valid(form: TillInvoiceDetailsScreen) {
   for (const [name, value] of [
     ["taxId", "12345678Z"],
-    ["legalName", "Ana García"],
+    ["legalName", "Ana Garcia"],
     ["address", "1 Main Street"],
     ["postalCode", "28013"],
     ["locality", "Madrid"],
@@ -138,14 +157,14 @@ async function valid(form: TillInvoiceRecipientDialog) {
   ])
     await fill(form, name!, value!);
 }
-function submit(form: TillInvoiceRecipientDialog) {
+function submit(form: TillInvoiceDetailsScreen) {
   form.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
 }
-function completion(form: TillInvoiceRecipientDialog) {
+function completion(form: TillInvoiceDetailsScreen) {
   return form.writeCompletion();
 }
 
-it("a successful recipient choice commits normalized submitted fields and invalidates a pending Cancel", async () => {
+it("a successful recipient choice commits normalized submitted fields and invalidates a pending Escape", async () => {
   const { app, form } = await mount();
   await valid(form);
   submit(form);
@@ -154,7 +173,7 @@ it("a successful recipient choice commits normalized submitted fields and invali
       invoiceType: "F1",
       recipient: {
         taxId: "12345678Z",
-        legalName: "Ana García",
+        legalName: "Ana Garcia",
         address: "1 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
@@ -180,13 +199,13 @@ it("an accepted recipient save commits only submitted fields; newer edits surviv
   expect(input.value).toBe("Newer name");
   expect(form.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
   await fill(form, "taxId", " 12345678z ");
-  await fill(form, "legalName", " Ana García ");
+  await fill(form, "legalName", " Ana Garcia ");
   expect(unload()).toBe(false);
-  cancel(form);
+  back(form);
   await expect.poll(() => app.closes).toBe(1);
   expect((await question(app)).open).toBe(false);
 });
-it("a window closed by its accepted save reports no cancel once its close lands", async () => {
+it("a screen closed by its accepted save reports no cancel once its close lands", async () => {
   const { app, form } = await mount();
   await valid(form);
   submit(form);
@@ -205,10 +224,10 @@ async function offeringSimplified() {
   await form.updateComplete;
   return { app, form };
 }
-function chooseSimplified(form: TillInvoiceRecipientDialog) {
+function chooseSimplified(form: TillInvoiceDetailsScreen) {
   form.shadowRoot!.querySelector<HTMLElement>("[data-invoice-simplified]")!.click();
 }
-it("an accepted Simplified invoice instead closes without asking, even after an earlier full-invoice save and newer edits", async () => {
+it("an accepted Receipt instead closes without asking, even after an earlier full-invoice save and newer edits", async () => {
   const { app, form } = await offeringSimplified();
   await valid(form);
   submit(form);
@@ -223,7 +242,7 @@ it("an accepted Simplified invoice instead closes without asking, even after an 
   expect((await question(app)).open).toBe(false);
   expect(unload()).toBe(false);
 });
-it("a departed form's Simplified invoice instead sends nothing", async () => {
+it("a departed form's Receipt instead sends nothing", async () => {
   const { form } = await offeringSimplified();
   let sent = 0;
   form.addEventListener("invoice-recipient-simplified", () => sent++);
@@ -315,12 +334,13 @@ class DeliveryLeaveApp extends LitElement {
   closes = 0;
   submitted: InvoiceRecipientDetail[] = [];
   override render() {
-    return html`<till-invoice-recipient-dialog
+    return html`<till-invoice-details-screen
+        .backLabel=${"Counter"}
         .deliveryOptions=${this.options}
         .savedDelivery=${this.saved}
         @invoice-recipient-cancel=${() => this.closes++}
         @invoice-recipient-confirm=${(event: CustomEvent<InvoiceRecipientDetail>) => this.submitted.push(event.detail)}
-      ></till-invoice-recipient-dialog
+      ></till-invoice-details-screen
       >${this.leave.render({ heading: t("unsaved.heading"), message: t("unsaved.message"), keepLabel: t("unsaved.keep"), discardLabel: t("unsaved.discard") })}`;
   }
 }
@@ -331,41 +351,26 @@ async function mountDelivery(props: Partial<DeliveryLeaveApp> = {}) {
     "recipient-delivery-leave-test-app",
     props,
   );
-  const form = app.shadowRoot!.querySelector("till-invoice-recipient-dialog")!;
+  const form = app.shadowRoot!.querySelector("till-invoice-details-screen")!;
   await form.updateComplete;
   await form.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
   return { app, form };
 }
-function deliveryField(form: TillInvoiceRecipientDialog) {
-  return form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-    "wt-combobox[name=delivery]",
-  )!;
-}
-async function chooseDelivery(form: TillInvoiceRecipientDialog, value: string) {
-  const field = deliveryField(form);
-  field.shadowRoot!.querySelector<HTMLElement>(".trigger")!.click();
-  await field.updateComplete;
-  const label = field.options.find((option) => option.value === value)!.label;
-  [...field.shadowRoot!.querySelectorAll<HTMLElement>("[role=option]")]
-    .find((row) => row.textContent!.trim() === label)!
-    .click();
-  await form.updateComplete;
-}
 
 it("a changed delivery choice asks before discarding, Keep keeps it, and returning to the A4 default is clean", async () => {
   const { app, form } = await mountDelivery();
-  expect(deliveryField(form).value).toBe("a4");
+  expect(invoiceDeliveryShown(form)).toBe("a4");
   expect(unload()).toBe(false);
-  await chooseDelivery(form, "receipt");
+  await chooseInvoiceDelivery(form, "receipt");
   expect(unload()).toBe(true);
   await userEvent.keyboard("{Escape}");
   const q = await question(app);
   expect(q.open).toBe(true);
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
   await expect.poll(() => q.open).toBe(false);
-  expect(deliveryField(form).value).toBe("receipt");
+  expect(invoiceDeliveryShown(form)).toBe("receipt");
   expect(app.closes).toBe(0);
-  await chooseDelivery(form, "a4");
+  await chooseInvoiceDelivery(form, "a4");
   expect(unload()).toBe(false);
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => app.closes).toBe(1);
@@ -373,8 +378,8 @@ it("a changed delivery choice asks before discarding, Keep keeps it, and returni
 
 it("discarding a changed delivery choice closes without sending it", async () => {
   const { app, form } = await mountDelivery();
-  await chooseDelivery(form, "receipt");
-  cancel(form);
+  await chooseInvoiceDelivery(form, "receipt");
+  back(form);
   const q = await question(app);
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
   await expect.poll(() => app.closes).toBe(1);
@@ -385,12 +390,12 @@ it("discarding a changed delivery choice closes without sending it", async () =>
 it("a refused A4 choice stays dirty and keeps A4 chosen for the retry", async () => {
   const { app, form } = await mountDelivery();
   await valid(form);
-  await chooseDelivery(form, "a4");
+  await chooseInvoiceDelivery(form, "a4");
   submit(form);
   form.refusal = "That invoice printer is unavailable";
   await form.updateComplete;
   expect(unload()).toBe(true);
-  expect(deliveryField(form).value).toBe("a4");
+  expect(invoiceDeliveryShown(form)).toBe("a4");
   submit(form);
   expect(app.submitted.map((detail) => detail.delivery)).toEqual([
     { medium: "a4", pagePrinterId: "pp-office" },
@@ -402,11 +407,11 @@ it("a saved choice the field does not offer opens clean, and choosing it again a
   const { form } = await mountDelivery({
     saved: { medium: "email", recipient: "ana@example.com" },
   });
-  expect(deliveryField(form).value).toBe("saved");
+  expect(invoiceDeliveryShown(form)).toBe("saved");
   expect(unload()).toBe(false);
-  await chooseDelivery(form, "receipt");
+  await chooseInvoiceDelivery(form, "receipt");
   expect(unload()).toBe(true);
-  await chooseDelivery(form, "saved");
+  await chooseInvoiceDelivery(form, "saved");
   expect(unload()).toBe(false);
 });
 
@@ -414,7 +419,7 @@ it("a saved A4 opened on the current printer instead counts as a change: Escape 
   const { app, form } = await mountDelivery({
     saved: { medium: "a4", pagePrinterId: "pp-retired" },
   });
-  expect(deliveryField(form).value).toBe("a4");
+  expect(invoiceDeliveryShown(form)).toBe("a4");
   expect(unload()).toBe(true);
   await userEvent.keyboard("{Escape}");
   expect((await question(app)).open).toBe(true);
@@ -430,12 +435,12 @@ const emailOptions = {
 it("a typed email address asks before discarding, and stops counting once another delivery is chosen", async () => {
   const { app, form } = await mountDelivery({ options: emailOptions });
   expect(unload()).toBe(false);
-  await chooseDelivery(form, "email");
+  await chooseInvoiceDelivery(form, "email");
   await fill(form, "email", "ana@example.com");
   expect(unload()).toBe(true);
-  await chooseDelivery(form, "a4");
+  await chooseInvoiceDelivery(form, "a4");
   expect(unload()).toBe(false);
-  await chooseDelivery(form, "email");
+  await chooseInvoiceDelivery(form, "email");
   expect(unload()).toBe(true);
   await userEvent.keyboard("{Escape}");
   const q = await question(app);
@@ -454,14 +459,14 @@ it("a saved email opens clean on Email, and a changed address asks before discar
     options: emailOptions,
     saved: { medium: "email", recipient: "ana@example.com" },
   });
-  expect(deliveryField(form).value).toBe("email");
+  expect(invoiceDeliveryShown(form)).toBe("email");
   expect(unload()).toBe(false);
   await fill(form, "email", "ana@example.org");
   expect(unload()).toBe(true);
   await fill(form, "email", " ana@example.com ");
   expect(unload()).toBe(false);
   await fill(form, "email", "ana@example.org");
-  cancel(form);
+  back(form);
   const q = await question(app);
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
   await expect.poll(() => app.closes).toBe(1);
@@ -505,7 +510,7 @@ const addressProvider: AddressLookupProvider = {
   suggest: async () => [{ id: "s1", label: "Calle Mayor 1", secondaryLabel: "28013 Madrid" }],
   resolve: async () => MADRID,
 };
-function addressFields(form: TillInvoiceRecipientDialog) {
+function addressFields(form: TillInvoiceDetailsScreen) {
   return ["address", "postalCode", "locality", "province"].map(
     (name) =>
       form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(

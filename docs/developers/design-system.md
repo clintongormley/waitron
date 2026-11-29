@@ -838,9 +838,8 @@ inside a modal's body inherits the cap. Page forms are bounded by their screen's
 so they were left alone. At 390px wide a modal's body is narrower than the token, so a field there
 still takes the body's whole width.
 
-The dashboard's `invoice-email-dialog.ts` and the till's `invoice-recipient-dialog.ts` set
-`--wt-field-max-width` to the form width on their `wt-dialog`, so their fields and a refusal in the
-footer are held to the form width. No footer message widens a `wt-dialog` (see its entry in the
+The dashboard's `invoice-email-dialog.ts` sets `--wt-field-max-width` to the form width on its
+`wt-dialog`, so its fields and a refusal in the footer are held to the form width. No footer message widens a `wt-dialog` (see its entry in the
 primitives table).
 
 A screen that styles its own native control reads the same variable on the element wrapping it.
@@ -955,6 +954,15 @@ dialog's outer body clips its content, so the panel supplies the scrolling. Set 
 immediately above your foot actions. In a wide till order, set `--wt-dialog-inset-inline-start`
 on the full-screen dialog to the measured edge of the order column. The dialog covers the order
 and its backdrop dims the display. Leave the inset at zero on a narrow screen.
+
+The till's full invoice is such a panel (`till-invoice-details-screen`,
+`apps/till/src/widgets/invoice-details-screen.ts`): Back names the screen it came from, the
+heading sits over the bill's name, Use full invoice is the foot's one button and Receipt instead
+its `link` slot. Its body is `--wt-form-max-width` wide, never wider than the panel less its
+margins, as the party name panel's fields are. Its fields come from the block `till-invoice-details-fields`
+(`apps/till/src/widgets/invoice-details-fields.ts`), which saves nothing itself: it checks the
+fields and hands them to the screen, which sends them on. It is a block of its own so another screen can reuse it. Under Send the invoice, Print it and
+Email it are a `wt-segmented-control` with `variant="dark"`, shown only when email is offered.
 
 Set `rising` to make the panel a sheet risen from the bottom of the screen: rounded top corners
 edged with a border-coloured line, a border-coloured handle above the header, so both show in
@@ -3662,7 +3670,7 @@ and nothing guards it across screens:
 - batch 5, the till: the party name dialog; the order screen's Name this bill window
   (`apps/till/src/widgets/bill-name-dialog.ts`); the order screen's Guests window
   (`apps/till/src/widgets/party-guests-dialog.ts`); the schedule's cover and time-off requests; the full
-  invoice recipient dialog; the extras picker when it edits a line (adding a dish never waits for a
+  invoice screen; the extras picker when it edits a line (adding a dish never waits for a
   change, through `savableAtOpen`); the station dialog's Make at (its Move keeps today's look); the
   floor's seats dialog, opened by Change seats, or with a suggested total by a merge (A747; Join can accept that total unchanged) (`apps/till/src/widgets/today-seats-dialog.ts`);
   the floor's Split tables window (`apps/till/src/widgets/split-joined-dialog.ts`); the floor's Rename window
@@ -7401,8 +7409,8 @@ action while sending. The server queues one original for the payment. Use Print 
 Table bills open a full-screen Pay panel from the foot. To pay leads with the amount, with the bill
 and tip shown separately. Whole bill starts selected. Split equally, Items and An amount are
 stacked choices with a hint each and a help-mode badge linked to the payment guide. Charge and
-Cash are large actions. Other card machine is a text action. Choose Full invoice from the bill
-before opening Pay. Back uses the payment draft's leave check.
+Cash are large actions. Other card machine is a text action. Pay has no Full invoice choice: the
+bill's Full invoice button and its ⋮ menu open the full invoice's own screen. Back uses the payment draft's leave check.
 
 On a table, Split equally opens its own full-screen panel (`till-split-equally`): a top bar whose
 back says Pay, the muted question, a round `wt-stepper` for the guests, a `wt-share-list` of every

@@ -3,18 +3,19 @@ import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
-import "./invoice-recipient-dialog.js";
-import type { TillInvoiceRecipientDialog } from "./invoice-recipient-dialog.js";
+import { invoiceDeliveryShown, invoiceMessage } from "../../test/invoice-screen.js";
+import "./invoice-details-screen.js";
+import type { TillInvoiceDetailsScreen } from "./invoice-details-screen.js";
 
 afterEach(() => {
   cleanupWidgets();
   setLocale("en");
 });
 
-const saveButton = (el: TillInvoiceRecipientDialog) =>
+const saveButton = (el: TillInvoiceDetailsScreen) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-invoice-save]")!;
 
-describe.each(["light", "dark"] as const)("full invoice recipient a11y (%s theme)", (theme) => {
+describe.each(["light", "dark"] as const)("full invoice screen a11y (%s theme)", (theme) => {
   it.each([
     "empty",
     "invalid",
@@ -37,45 +38,55 @@ describe.each(["light", "dark"] as const)("full invoice recipient a11y (%s theme
       state === "saved-choice" ||
       state === "email-needs-contact" ||
       withEmail;
-    const { el, host } = await mountWidget<TillInvoiceRecipientDialog>(
-      "till-invoice-recipient-dialog",
-      withPrinter
-        ? {
-            deliveryOptions: {
-              invoicePrinter: { id: "pp-1", name: "HP Oficina" },
-              emailAvailable: withEmail,
-              emailNeedsReceiptContact: state === "email-needs-contact",
-            },
-            ...(state === "saved-choice"
-              ? { savedDelivery: { medium: "email", recipient: "ana@example.com" } as const }
-              : state === "delivery-receipt"
-                ? { savedDelivery: { medium: "receipt" } as const }
-                : {}),
-          }
-        : state === "simplified-offered"
-          ? { offerSimplified: true }
-          : {},
+    const { el, host } = await mountWidget<TillInvoiceDetailsScreen>(
+      "till-invoice-details-screen",
+      {
+        backLabel: "Table 4",
+        billName: "Bill 1",
+        ...(withPrinter
+          ? {
+              deliveryOptions: {
+                invoicePrinter: { id: "pp-1", name: "HP Oficina" },
+                emailAvailable: withEmail,
+                emailNeedsReceiptContact: state === "email-needs-contact",
+              },
+              ...(state === "saved-choice"
+                ? { savedDelivery: { medium: "email", recipient: "ana@example.com" } as const }
+                : state === "delivery-receipt"
+                  ? { savedDelivery: { medium: "receipt" } as const }
+                  : {}),
+            }
+          : state === "simplified-offered"
+            ? { offerSimplified: true }
+            : {}),
+      },
       theme,
     );
     if (state === "simplified-offered")
       expect(el.shadowRoot!.querySelector("[data-invoice-simplified]")).not.toBeNull();
     if (withPrinter) {
-      const delivery = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-        "wt-combobox[name=delivery]",
+      const printer = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+        "wt-combobox[name=printer]",
       )!;
-      expect(delivery).not.toBeNull();
-      if (state === "saved-choice") expect(delivery.value).toBe("saved");
-      else if (state === "delivery-receipt") expect(delivery.value).toBe("receipt");
-      else {
-        const medium = withEmail ? "email" : "a4";
-        delivery.shadowRoot!.querySelector<HTMLElement>(".trigger")!.click();
-        await delivery.updateComplete;
-        const label = delivery.options.find((option) => option.value === medium)!.label;
-        [...delivery.shadowRoot!.querySelectorAll<HTMLElement>("[role=option]")]
+      expect(printer).not.toBeNull();
+      if (state === "saved-choice") expect(printer.value).toBe("saved");
+      else if (state === "delivery-receipt") expect(printer.value).toBe("receipt");
+      else if (withEmail) {
+        const by = el.shadowRoot!.querySelector("wt-segmented-control[name=delivery]")!;
+        [...by.shadowRoot!.querySelectorAll<HTMLElement>("[role=radio]")]
+          .find((radio) => radio.textContent!.trim() === t("invoice.send_email"))!
+          .click();
+        await el.updateComplete;
+        expect(invoiceDeliveryShown(el)).toBe("email");
+      } else {
+        printer.shadowRoot!.querySelector<HTMLElement>(".trigger")!.click();
+        await printer.updateComplete;
+        const label = printer.options.find((option) => option.value === "a4")!.label;
+        [...printer.shadowRoot!.querySelectorAll<HTMLElement>("[role=option]")]
           .find((row) => row.textContent!.trim() === label)!
           .click();
         await el.updateComplete;
-        expect(delivery.value).toBe(medium);
+        expect(printer.value).toBe("a4");
       }
     }
     if (withEmail) {
@@ -100,8 +111,12 @@ describe.each(["light", "dark"] as const)("full invoice recipient a11y (%s theme
       );
     if (state === "printer-refusal") {
       el.refusal = codeMessage("invoice_delivery.printer_invalid");
+      el.refusalField = "printer";
       await el.updateComplete;
-      expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(el.refusal);
+      expect(
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=printer]")!.error,
+      ).toBe(el.refusal);
+      expect(invoiceMessage(el)).toBe(t("form.fix_fields"));
     }
     if (state === "field-refusal") {
       el.refusal = "Revisa el nombre del cliente";
@@ -118,17 +133,15 @@ describe.each(["light", "dark"] as const)("full invoice recipient a11y (%s theme
       await el.updateComplete;
       el.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
       await el.updateComplete;
-      expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toContain(
-        t("form.fix_fields"),
-      );
+      expect(invoiceMessage(el)).toContain(t("form.fix_fields"));
     }
     await expectNoA11yViolations(host);
   });
 
   it("has no violations when it opens, with Save quiet and disabled", async () => {
     setLocale("es-ES");
-    const { el, host } = await mountWidget<TillInvoiceRecipientDialog>(
-      "till-invoice-recipient-dialog",
+    const { el, host } = await mountWidget<TillInvoiceDetailsScreen>(
+      "till-invoice-details-screen",
       {},
       theme,
     );
@@ -140,8 +153,8 @@ describe.each(["light", "dark"] as const)("full invoice recipient a11y (%s theme
 
   it("has no violations once a field changes, with Save primary and enabled", async () => {
     setLocale("es-ES");
-    const { el, host } = await mountWidget<TillInvoiceRecipientDialog>(
-      "till-invoice-recipient-dialog",
+    const { el, host } = await mountWidget<TillInvoiceDetailsScreen>(
+      "till-invoice-details-screen",
       {},
       theme,
     );
@@ -158,8 +171,8 @@ describe.each(["light", "dark"] as const)("full invoice recipient a11y (%s theme
 for (const theme of ["light", "dark"] as const) {
   it(`foreign document fields and errors are accessible in ${theme}`, async () => {
     setLocale("en-GB");
-    const { el, host } = await mountWidget<TillInvoiceRecipientDialog>(
-      "till-invoice-recipient-dialog",
+    const { el, host } = await mountWidget<TillInvoiceDetailsScreen>(
+      "till-invoice-details-screen",
       {},
       theme,
     );
@@ -193,8 +206,8 @@ for (const theme of ["light", "dark"] as const) {
 for (const theme of ["light", "dark"] as const) {
   it(`the address search, open and with its line, is accessible in ${theme}`, async () => {
     setLocale("es-ES");
-    const { el, host } = await mountWidget<TillInvoiceRecipientDialog>(
-      "till-invoice-recipient-dialog",
+    const { el, host } = await mountWidget<TillInvoiceDetailsScreen>(
+      "till-invoice-details-screen",
       {
         addressProvider: {
           suggest: async () => [

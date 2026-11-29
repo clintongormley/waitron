@@ -291,12 +291,9 @@ import {
 } from "./state/deferred-close.js";
 import "./widgets/presented-pay-dialog.js";
 import type { PresentedPayDetail, TillPresentedPayDialog } from "./widgets/presented-pay-dialog.js";
-import "./widgets/invoice-recipient-dialog.js";
-import type {
-  InvoiceRecipientDetail,
-  RememberedAddress,
-  TillInvoiceRecipientDialog,
-} from "./widgets/invoice-recipient-dialog.js";
+import type { InvoiceRecipientDetail } from "./widgets/invoice-details-screen.js";
+import type { RememberedAddress } from "./widgets/invoice-details-fields.js";
+import { invoiceRefusalOf, renderInvoiceDetails } from "./screens/invoice-details-view.js";
 import "./widgets/make-now.js";
 import "./widgets/dead-ends-dialog.js";
 import type { DeadEndsDecision } from "./widgets/dead-ends-dialog.js";
@@ -730,7 +727,7 @@ const SPLIT_REFUSAL_READ_LIMIT_MS = FLOOR_POLL_LIMIT_MS;
 /** Why a refused press's reads ended when the till left the page: they run again once it is back. */
 const SPLIT_READS_OFF_PAGE = "off the page";
 const PENDING_REREAD_MS = 5_000;
-/** How long the full-invoice dialog waits for the delivery options before opening without them. */
+/** How long the full-invoice screen waits for the delivery options before opening without them. */
 const INVOICE_OPTIONS_LIMIT_MS = 5_000;
 /** How long a sign-out waits for the request for the owed receipt before ending the server session,
  * which would refuse the request if it arrived first. */
@@ -1233,8 +1230,8 @@ function counterError(error: unknown, fallback: StringKey): CounterError {
   const overLimit = overLimitOf(error);
   if (overLimit !== undefined) return overLimit;
   const code = (error as { code?: string } | undefined)?.code;
-  // The code's own words also serve the ticket view's email form, used after the sale, where Full
-  // invoice's Delivery no longer applies.
+  // The code's own words also serve the ticket view's email form, used after the sale, where the
+  // full invoice's send choice no longer applies.
   if (code === "invoice_delivery.email_unavailable") return { code, printedInstead: true };
   return code !== undefined && ACTIONABLE_REFUSALS.has(code) ? withDishes(code, error) : fallback;
 }
@@ -3896,15 +3893,18 @@ export class TillApp extends LitElement {
     revision: number;
     partyId: string;
     session: number;
-    /** The bill's choice, as this window read it on opening or last saved it, is a full invoice. */
+    /** The bill's choice, as this screen read it on opening or last saved it, is a full invoice. */
     full: boolean;
-    /** What opened the window: the ⋮, or the pay area's Full invoice. */
+    name: string;
+    /** What opened the screen: the ⋮, or the pay area's Full invoice. */
     opener?: HTMLElement;
     screen?: HTMLElement;
   };
   private invoiceRecipientSaving = false;
   #invoiceRecipientLifetime = {};
   #invoiceRecipientAsk = {};
+  /** The Counter's Pay panel whose Full invoice opened the screen, absent when Pay asked. */
+  #counterInvoiceOpener?: { tender: HTMLElement; session: number };
   /** Null after a failed or timed-out read. */
   @state() private invoiceRecipientOptions: InvoiceDeliveryOptions | null = null;
   @state() private invoiceRecipientSaved?: InvoiceDeliveryChoice;
@@ -6933,10 +6933,11 @@ export class TillApp extends LitElement {
     return true;
   }
 
-  #askInvoiceRecipientForOrder(): void {
+  #askInvoiceRecipientForOrder(tender?: HTMLElement): void {
     if (!this.fullInvoices) return;
     const orderId = this.#store.id;
     const session = this.#operatorSession;
+    this.#counterInvoiceOpener = tender === undefined ? undefined : { tender, session };
     this.invoiceRecipientOrderId = orderId;
     this.invoiceRecipientBill = undefined;
     void this.#openInvoiceRecipient(
@@ -6971,8 +6972,8 @@ export class TillApp extends LitElement {
     }
   }
 
-  /** A failed or timed-out read reaches the dialog as null options, and the dialog then keeps
-   * `saved.delivery` unless the person changes Delivery. */
+  /** A failed or timed-out read reaches the screen as null options, and the screen then keeps
+   * `saved.delivery` unless the person changes how the invoice is sent. */
   async #openInvoiceRecipient(
     orderId: string,
     stillAsked: () => boolean,
@@ -20840,6 +20841,7 @@ export class TillApp extends LitElement {
       partyId,
       session: this.#operatorSession,
       full: bill.invoiceType === "F1",
+      name: billLabel(bill),
       expectedEdit,
       api: this.api,
       opener:
@@ -20912,26 +20914,9 @@ export class TillApp extends LitElement {
       }
     } catch (error) {
       if (current()) {
-        const code = (error as { code?: unknown } | undefined)?.code;
-        const field = (error as { field?: unknown } | undefined)?.field;
-        const emailRefused =
-          code === "management.request_invalid" && field === "delivery.recipient";
-        this.invoiceRecipientRefusal =
-          code === "invoice_delivery.printer_invalid"
-            ? t("invoice.delivery_printer_changed")
-            : emailRefused
-              ? t("invoice.email_invalid")
-              : codeMessage(typeof code === "string" ? code : "server.internal");
-        this.invoiceRecipientRefusalField = emailRefused
-          ? "email"
-          : code === "invoice.recipient_invalid" &&
-              (field === "taxId" ||
-                field === "identifierType" ||
-                field === "identifierCountryCode" ||
-                field === "legalName" ||
-                field === "address")
-            ? field
-            : "";
+        const { code, message, field } = invoiceRefusalOf(error);
+        this.invoiceRecipientRefusal = message;
+        this.invoiceRecipientRefusalField = field;
         if (code === "invoice_delivery.printer_invalid") {
           const options = await this.#readInvoiceDeliveryOptions(bill.orderId);
           if (options !== null && current()) this.invoiceRecipientOptions = options;
@@ -20942,7 +20927,68 @@ export class TillApp extends LitElement {
     }
   }
 
-  /** The control that opened the window is disabled while its delivery read runs, so the browser
+  #renderInvoiceDetails() {
+    if (!this.invoiceRecipientOpen) return nothing;
+    const bill = this.invoiceRecipientBill;
+    const orderId = this.invoiceRecipientOrderId;
+    const order = this.renderRoot.querySelector("till-table-order-screen");
+    return renderInvoiceDetails({
+      backLabel: bill === undefined ? t("tab.counter") : (order?.tableHeading ?? ""),
+      billName: bill?.name ?? this.#counterBillName() ?? this.#store.label ?? "",
+      panelInset: bill === undefined ? 0 : (order?.orderPaneInset ?? 0),
+      deliveryOptions: this.invoiceRecipientOptions,
+      savedDelivery: this.invoiceRecipientSaved,
+      staged:
+        bill?.full === true ||
+        (orderId !== undefined &&
+          (this.invoiceChoice?.orderId === orderId ||
+            (this.#counterStoredInvoice?.orderId === orderId &&
+              this.#counterStoredInvoice.invoiceType === "F1"))),
+      savedRecipient: this.invoiceRecipientSavedRecipient,
+      rememberedAddress: this.invoiceRecipientRememberedAddress,
+      lookupAddress: this.#lookupInvoiceAddress,
+      refusal: this.invoiceRecipientRefusal,
+      refusalField: this.invoiceRecipientRefusalField,
+      offerSimplified: bill?.full === true,
+      simplified: (form) =>
+        void this.#saveBillInvoiceChoice(
+          { invoiceType: "F2", recipient: null },
+          form.writeCompletion(),
+        ),
+      edited: (field) => {
+        if (field !== this.invoiceRecipientRefusalField) return;
+        this.invoiceRecipientRefusal = "";
+        this.invoiceRecipientRefusalField = "";
+      },
+      confirmed: (detail, form) => {
+        if (this.invoiceRecipientBill !== undefined) {
+          void this.#saveBillInvoiceChoice(detail, form.writeCompletion(), form.confirmedAddress);
+          return;
+        }
+        const id = this.#store.id;
+        if (this.invoiceRecipientOrderId === id) {
+          this.invoiceChoice = { orderId: id, invoice: detail };
+          this.#rememberAddress(id, form.confirmedAddress);
+          this.#store.allowFullInvoiceFor(id);
+        }
+        this.invoiceRecipientOpen = false;
+        this.invoiceRecipientOrderId = undefined;
+        this.#returnCounterInvoiceFocus();
+      },
+      left: () => {
+        if (this.invoiceRecipientBill !== undefined)
+          this.#returnInvoiceFocus(this.invoiceRecipientBill);
+        else this.#returnCounterInvoiceFocus();
+        this.invoiceRecipientOpen = false;
+        this.invoiceRecipientOrderId = undefined;
+        this.invoiceRecipientBill = undefined;
+        this.invoiceRecipientRefusal = "";
+        this.invoiceRecipientRefusalField = "";
+      },
+    });
+  }
+
+  /** The control that opened the screen is disabled while its delivery read runs, so the browser
    * has nothing to hand focus back to; it goes to that control, else to the ⋮. */
   #returnInvoiceFocus(bill: NonNullable<TillApp["invoiceRecipientBill"]>): void {
     const { opener, screen, session } = bill;
@@ -20954,6 +21000,22 @@ export class TillApp extends LitElement {
       if (opener === undefined || root.activeElement !== opener)
         root.querySelector<HTMLElement>("[data-table-menu]")?.focus();
     });
+  }
+
+  /** Full invoice is disabled while the delivery read runs, so the browser has nothing to hand
+   * focus back to. */
+  #returnCounterInvoiceFocus(): void {
+    const opener = this.#counterInvoiceOpener;
+    this.#counterInvoiceOpener = undefined;
+    if (opener === undefined) return;
+    const { tender, session } = opener;
+    void this.updateComplete
+      .then(() => this.renderRoot.querySelector<LitElement>("till-counter-screen")?.updateComplete)
+      .then(() => (tender as LitElement).updateComplete)
+      .then(() => {
+        if (session !== this.#operatorSession || !tender.isConnected) return;
+        tender.shadowRoot?.querySelector<HTMLElement>("[data-full-invoice]")?.focus();
+      });
   }
 
   async #onReprintBill(event: Event): Promise<void> {
@@ -24251,7 +24313,15 @@ export class TillApp extends LitElement {
             this.#counterKitchenNoteSave = undefined;
         }}
         @confirm-payment=${(event: Event) => void this.#onConfirmPayment(event)}
-        @choose-invoice=${() => this.#askInvoiceRecipientForOrder()}
+        @choose-invoice=${(event: Event) =>
+          this.#askInvoiceRecipientForOrder(
+            event
+              .composedPath()
+              .find(
+                (node): node is HTMLElement =>
+                  node instanceof HTMLElement && node.localName === "till-tender-pay",
+              ),
+          )}
         @choose-receipt-language=${() => {
           this.receiptLanguageAsking = { orderId: this.#store.id };
         }}
@@ -24742,68 +24812,7 @@ export class TillApp extends LitElement {
         ${this.movingStation === null ? nothing : this.#renderMoveStationDialog(this.movingStation)}
         ${this.makingAt === null ? nothing : this.#renderMakeAtDialog(this.makingAt)}
         ${this.#renderEditDeadEnds()} ${this.#renderDifferentPeopleConfirmation()}
-        ${this.#renderMergeInvoiceQuestion()}
-        ${
-          this.invoiceRecipientOpen
-            ? html`<till-invoice-recipient-dialog
-                .deliveryOptions=${this.invoiceRecipientOptions}
-                .savedDelivery=${this.invoiceRecipientSaved}
-                .staged=${
-                  this.invoiceRecipientBill?.full === true ||
-                  (this.invoiceRecipientOrderId !== undefined &&
-                    (this.invoiceChoice?.orderId === this.invoiceRecipientOrderId ||
-                      (this.#counterStoredInvoice?.orderId === this.invoiceRecipientOrderId &&
-                        this.#counterStoredInvoice.invoiceType === "F1")))
-                }
-                .savedRecipient=${this.invoiceRecipientSavedRecipient}
-                .rememberedAddress=${this.invoiceRecipientRememberedAddress}
-                .lookupAddress=${this.#lookupInvoiceAddress}
-                .refusal=${this.invoiceRecipientRefusal}
-                .refusalField=${this.invoiceRecipientRefusalField}
-                .offerSimplified=${this.invoiceRecipientBill?.full === true}
-                @invoice-recipient-simplified=${(event: Event) => {
-                  const form = event.currentTarget as TillInvoiceRecipientDialog;
-                  void this.#saveBillInvoiceChoice(
-                    { invoiceType: "F2", recipient: null },
-                    form.writeCompletion(),
-                  );
-                }}
-                @invoice-recipient-edit=${(event: CustomEvent<{ field: string }>) => {
-                  if (event.detail.field === this.invoiceRecipientRefusalField) {
-                    this.invoiceRecipientRefusal = "";
-                    this.invoiceRecipientRefusalField = "";
-                  }
-                }}
-                @invoice-recipient-confirm=${(event: CustomEvent<InvoiceRecipientDetail>) => {
-                  const form = event.currentTarget as TillInvoiceRecipientDialog;
-                  if (this.invoiceRecipientBill !== undefined) {
-                    void this.#saveBillInvoiceChoice(
-                      event.detail,
-                      form.writeCompletion(),
-                      form.confirmedAddress,
-                    );
-                    return;
-                  }
-                  if (this.invoiceRecipientOrderId === this.#store.id) {
-                    this.invoiceChoice = { orderId: this.#store.id, invoice: event.detail };
-                    this.#rememberAddress(this.#store.id, form.confirmedAddress);
-                    this.#store.allowFullInvoiceFor(this.#store.id);
-                  }
-                  this.invoiceRecipientOpen = false;
-                  this.invoiceRecipientOrderId = undefined;
-                }}
-                @invoice-recipient-cancel=${() => {
-                  if (this.invoiceRecipientBill !== undefined)
-                    this.#returnInvoiceFocus(this.invoiceRecipientBill);
-                  this.invoiceRecipientOpen = false;
-                  this.invoiceRecipientOrderId = undefined;
-                  this.invoiceRecipientBill = undefined;
-                  this.invoiceRecipientRefusal = "";
-                  this.invoiceRecipientRefusalField = "";
-                }}
-              ></till-invoice-recipient-dialog>`
-            : nothing
-        }
+        ${this.#renderMergeInvoiceQuestion()} ${this.#renderInvoiceDetails()}
         ${
           this.deadEndsQuestion === null
             ? nothing
