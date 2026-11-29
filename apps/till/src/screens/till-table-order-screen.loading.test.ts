@@ -137,6 +137,8 @@ describe("till-table-order-screen while loading", () => {
     expect(shown(el, "section.screen")?.hasAttribute("aria-busy")).toBe(false);
     expect(shown(el, "[data-draft-pane]")).not.toBeNull();
     expect(shown(el, "[data-party-menu]")).not.toBeNull();
-    expect(shown(el, "till-order-kitchen-note")).not.toBeNull();
+    expect(
+      el.shadowRoot!.querySelector('[data-party-menu] [data-action="kitchen-note"]'),
+    ).not.toBeNull();
   });
 });

@@ -8,12 +8,15 @@ import { allergenLabel } from "../i18n/allergen-names.js";
 import { countText, currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 
-export type TablePartyAction = "allergy" | "guests" | "name" | "move" | "join" | "split-table";
+export type TablePartyAction =
+  "allergy" | "kitchen-note" | "guests" | "name" | "move" | "join" | "split-table";
 
 interface TablePartyMenuOptions {
   heading: string;
   party: TableParty | null;
   allergy: PartyAllergyRead | null;
+  kitchenNote: string | null | undefined;
+  kitchenNoteBusy: boolean;
   requested: boolean;
   commandBusy: boolean;
   choose(event: Event, action: TablePartyAction): void;
@@ -67,6 +70,23 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
         ?divider=${party !== null || action !== "join"}
       ></wt-menu-row>
     </button>`;
+  const note =
+    options.kitchenNote === undefined
+      ? nothing
+      : html`<button
+          type="button"
+          data-row-choice
+          data-action="kitchen-note"
+          ?disabled=${options.kitchenNoteBusy}
+          @click=${(event: Event) => options.choose(event, "kitchen-note")}
+        >
+          <wt-menu-row label=${t("kitchen_note.table_title")} divider>
+            <span class="kitchen-note-value">
+              <span>${options.kitchenNote}</span>
+              <wt-icon name="chevron-right" size="lg"></wt-icon>
+            </span>
+          </wt-menu-row>
+        </button>`;
   return html`<div class="party-menu-header">
     <wt-row-actions
       class="party-menu table-action-sheet"
@@ -90,8 +110,8 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
       <div data-table-menu-table>
         ${
           party === null
-            ? nothing
-            : html` ${row("allergy", "allergy.title", allergySummary)}
+            ? note
+            : html` ${row("allergy", "allergy.title", allergySummary)} ${note}
                 ${row("guests", "table.action_guests", party.guestCount)}
                 ${row("name", "table.action_name", party.name)}
                 <wt-menu-row
@@ -175,6 +195,23 @@ export const tablePartyMenuStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
     overflow-wrap: anywhere;
+  }
+  .kitchen-note-value {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-menu-row-value-gap);
+    min-inline-size: 0;
+    max-inline-size: 50%;
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-md);
+  }
+  .kitchen-note-value span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .kitchen-note-value wt-icon {
+    flex: none;
   }
   .bill-request-row[data-actionable] {
     cursor: pointer;

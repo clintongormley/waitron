@@ -3176,24 +3176,13 @@ export class TillTableOrderScreen extends LitElement {
             ${this.#floorBackButton()}
           </div>
           ${sheetUp ? nothing : this.#notices()} ${this.#allergyHeading()}
-          <till-order-kitchen-note
-            .scopeKey=${this.party === null ? `order:${this.orderId ?? draft?.id ?? ""}` : `party:${this.party.id}`}
-            .note=${this.party === null ? (draft?.kitchenNote ?? null) : this.kitchenNote}
-            .revision=${this.party === null ? (draft?.kitchenNoteRevision ?? 0) : this.kitchenNoteRevision}
-            .visit=${this.#kitchenNoteVisit}
-            .busy=${this.busy}
-            @save-kitchen-note=${(event: CustomEvent<SaveKitchenNoteDetail>) => {
-              if (this.party !== null || draft === null) return;
-              event.stopPropagation();
-              draft.kitchenNote = event.detail.note;
-            }}
-          ></till-order-kitchen-note>
         </div>
         <div class="layout">
           ${
             draft === null
               ? html`<section class="draft-pane" data-draft-pane>
-                  ${this.#setMenuViewSwitch()} ${this.#setMenuRows(null)}
+                  ${this.#kitchenNoteEditor(null)} ${this.#setMenuViewSwitch()}
+                  ${this.#setMenuRows(null)}
                   ${this.#showingSetMenuBill ? nothing : this.#sentOrders()}
                   ${this.#orderSummary(null)}
                 </section>`
@@ -3271,7 +3260,8 @@ export class TillTableOrderScreen extends LitElement {
         aria-labelledby="draft-title"
         ?hidden=${separate && !onOrder}
       >
-        ${this.#setMenuViewSwitch()} ${keyed(this.#showingSetMenuBill, this.#setMenuRows(draft))}
+        ${this.#kitchenNoteEditor(draft)} ${this.#setMenuViewSwitch()}
+        ${keyed(this.#showingSetMenuBill, this.#setMenuRows(draft))}
         <div class="set-menu-courses" ?hidden=${this.#showingSetMenuBill}>
           ${this.#sentOrders()}
           <div class="draft-head">
@@ -7006,12 +6996,33 @@ export class TillTableOrderScreen extends LitElement {
       : (this.party?.displayName ?? t("table.actions_title"));
   }
 
+  #kitchenNoteEditor(draft: WorkingOrderStore | null): TemplateResult {
+    const party = this.party;
+    return html`<till-order-kitchen-note
+      data-order-panel
+      .tableLabel=${this.tableHeading}
+      .scopeKey=${party === null ? `order:${this.orderId ?? draft?.id ?? ""}` : `party:${party.id}`}
+      .note=${party === null ? (draft?.kitchenNote ?? null) : this.kitchenNote}
+      .revision=${party === null ? (draft?.kitchenNoteRevision ?? 0) : this.kitchenNoteRevision}
+      .visit=${this.#kitchenNoteVisit}
+      .busy=${this.busy}
+      .focusTableMenu=${() => this.renderRoot.querySelector<HTMLElement>("[data-party-menu]")?.focus()}
+      @save-kitchen-note=${(event: CustomEvent<SaveKitchenNoteDetail>) => {
+        if (this.party !== null || draft === null) return;
+        event.stopPropagation();
+        draft.kitchenNote = event.detail.note;
+      }}
+    ></till-order-kitchen-note>`;
+  }
+
   #partyMenu(): TemplateResult {
     const party = this.party;
     return tablePartyMenu({
       heading: this.tableHeading,
       party,
       allergy: this.#allergy() ?? null,
+      kitchenNote: party === null ? this.#draftStore?.kitchenNote : this.kitchenNote,
+      kitchenNoteBusy: this.busy,
       requested: party !== null && billRequestOf(this.tables, party.id) !== undefined,
       commandBusy: this.groupCommandBusy,
       choose: (event, action) => this.#fromMenu(event, () => this.#chooseTableAction(action)),
@@ -7026,6 +7037,10 @@ export class TillTableOrderScreen extends LitElement {
       case "allergy":
         this.#closeActions();
         this.#dispatch("edit-party-allergy", {});
+        break;
+      case "kitchen-note":
+        this.#closeActions();
+        this.renderRoot.querySelector("till-order-kitchen-note")?.openEditor("menu");
         break;
       case "name":
         this.#openNaming();

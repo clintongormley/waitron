@@ -317,6 +317,11 @@ export const en = {
   "kitchen_note.add": "+ Note for the station",
   "kitchen_note.heading": "For the station",
   "kitchen_note.title": "Note for the station",
+  "kitchen_note.table_title": "Note for the kitchen",
+  "kitchen_note.table_scope": "{table} · all bills",
+  "kitchen_note.table_hint":
+    "It prints above this table’s dishes on every station ticket and shows on the kitchen screens.",
+  "kitchen_note.table_allergies": "Allergies go in Allergies.",
   "kitchen_note.placeholder": "All together, they have a train at 14:30",
   "kitchen_note.too_long": "Use no more than 2,000 characters.",
   "kitchen_note.clear": "Clear",
@@ -3073,6 +3078,11 @@ export const es: Record<StringKey, string> = {
   "kitchen_note.add": "+ Nota para la estación",
   "kitchen_note.heading": "Para la estación",
   "kitchen_note.title": "Nota para la estación",
+  "kitchen_note.table_title": "Nota para la cocina",
+  "kitchen_note.table_scope": "{table} · todas las cuentas",
+  "kitchen_note.table_hint":
+    "Se imprime encima de los platos de esta mesa en cada comanda y aparece en las pantallas de cocina.",
+  "kitchen_note.table_allergies": "Anota las alergias en Alergias.",
   "kitchen_note.placeholder": "Todo junto, tienen un tren a las 14:30",
   "kitchen_note.too_long": "Usa un máximo de 2000 caracteres.",
   "kitchen_note.clear": "Borrar",

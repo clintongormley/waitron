@@ -994,11 +994,12 @@ async function mountedTable(
   return { el, server };
 }
 async function openTableNote(el: TillApp) {
-  await leaveMenuSheet(tableScreen(el));
+  const screen = tableScreen(el);
+  await leaveMenuSheet(screen);
   const h = tableHeading(el);
-  await userEvent.click(
-    page.elementLocator(h.shadowRoot!.querySelector<HTMLElement>("[data-edit]")!),
-  );
+  const menu = screen.shadowRoot!.querySelector("[data-party-menu]")!;
+  await userEvent.click(menu as HTMLElement);
+  await userEvent.click(menu.querySelector<HTMLElement>('[data-action="kitchen-note"]')!);
   await flush(el);
   return h;
 }
