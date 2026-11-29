@@ -15,7 +15,6 @@ import {
   decimal,
   decimalToThousandths,
   thousandthsToDecimal,
-  type ErrorParams,
 } from "@waitron/shared";
 import {
   guardBillParty,
@@ -201,8 +200,7 @@ function pickedThousandths(quantity: string): number | null {
 /**
  * Runs `run`, a move of items off `billId` and the checks after it; an
  * `adjustment.no_longer_applies` it refuses is named as the till that asked about `tillBillId`
- * knows it: each discount as the row of `billId` it stands for, as that row was before the move,
- * once each.
+ * knows it: each discount as the row of `billId` it stands for, as that row was before the move.
  */
 async function namingDiscountsAsBefore<T>(
   tx: Transaction,
@@ -213,20 +211,16 @@ async function namingDiscountsAsBefore<T>(
   const { bill } = await readHeldBillDiscounts(tx, billId);
   return renamingByOrigin(tx, run, (error, standsFor) => {
     if (!(error instanceof AppError) || error.code !== "adjustment.no_longer_applies") return error;
-    const named = new Map<
-      string,
-      ErrorParams["adjustment.no_longer_applies"]["discounts"][number]
-    >();
-    for (const entry of (error as AppError<"adjustment.no_longer_applies">).params.discounts) {
-      const origin = standsFor(entry.discountId);
-      const before = namedAsHeld(bill, origin);
-      const as =
-        before === undefined ? { ...entry, discountId: origin } : { ...before, why: entry.why };
-      if (!named.has(as.discountId)) named.set(as.discountId, as);
-    }
+    const { discounts } = (error as AppError<"adjustment.no_longer_applies">).params;
     return new AppError("adjustment.no_longer_applies", {
       workingOrderId: tillBillId,
-      discounts: [...named.values()],
+      discounts: discounts.map((entry) => {
+        const origin = standsFor(entry.discountId);
+        const before = namedAsHeld(bill, origin);
+        return before === undefined
+          ? { ...entry, discountId: origin }
+          : { ...before, why: entry.why };
+      }),
     });
   });
 }
