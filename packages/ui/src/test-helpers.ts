@@ -348,17 +348,14 @@ export async function elementPixels(el: Element): Promise<(x: number, y: number)
 }
 
 /**
- * A `--wt-font-family` value naming Noto Sans, loaded by {@link loadPhoneFont} from the server's
- * copy of the file, for a check of what fits on a phone: the page's `system-ui` is San Francisco on
- * macOS but the much wider DejaVu Sans on CI's Linux runner, while a phone draws Roboto or San
- * Francisco, close to Noto Sans in width.
+ * A `--wt-font-family` value naming Noto Sans, loaded by {@link loadPhoneFont} from the package's
+ * own subset of the server's file, for a check of what fits on a phone: the page's `system-ui` is
+ * San Francisco on macOS but the much wider DejaVu Sans on CI's Linux runner, while a phone draws
+ * Roboto or San Francisco, close to Noto Sans in width.
  */
 export const PHONE_FONT = '"Waitron test phone font"';
 
-const PHONE_FONT_FILE = new URL(
-  "../../../apps/server/src/assets/invoice-noto-sans.ttf",
-  import.meta.url,
-);
+const PHONE_FONT_FILE = new URL("../test/fonts/phone-noto-sans.ttf", import.meta.url);
 
 /** Loads {@link PHONE_FONT} into the document, every weight; delete the face returned when done. */
 export async function loadPhoneFont(): Promise<FontFace> {

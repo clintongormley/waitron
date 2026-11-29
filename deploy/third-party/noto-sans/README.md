@@ -47,3 +47,20 @@ uv run --no-project --python 3.13.12 --with fonttools==4.61.1 --with brotli==1.2
 
 Vite gives the subset a content-hashed name in the customer menu build. The same subset also
 ships in the dashboard build for the customer menu preview. Both use the notice in `OFL.txt`.
+
+## ui test phone subset
+
+Build `packages/ui/test/fonts/phone-noto-sans.ttf` from the pinned invoice TTF above. The ui
+package's tests load it for their phone-width checks; it is never shipped. The subset keeps both
+variation axes and is 209,564 bytes. Its SHA-256 is
+`99c90b0e086d700b9cf7c4db5f968c8cb7ff05cd159338465e50f2839c8ef5aa`.
+
+```sh
+uv run --no-project --python 3.13.12 --with fonttools==4.61.1 \
+  pyftsubset apps/server/src/assets/invoice-noto-sans.ttf \
+  --unicodes=U+0000-017F,U+2000-206F,U+20AC,U+2190-21FF,U+2212,U+22EE,U+2500-257F,U+25A0-25FF \
+  --layout-features='*' --name-IDs='*' --name-languages='*' --notdef-outline \
+  --output-file=packages/ui/test/fonts/phone-noto-sans.ttf
+```
+
+`packages/ui/test/fonts/OFL.txt` is a byte-for-byte copy of the `OFL.txt` here.
