@@ -507,17 +507,9 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **The picker collapses on `focusout` alone** (`#finishEditing`). If the editor is reported
   snapping shut mid-selection, make the collapse depend on `relatedTarget`.
 
-- **A1655. The Image library shows where each photo is used and warns about poor photos (owner, 28
-  November 2026).** Each tile says "Used in 2" or "Not used" in place of the upload date, and a Show
-  menu filters All photos, Not used, Low resolution (under 800px on the shorter side; the server
-  counts uses before paging and stores each photo's size). One Upload photos button, plus Take photo
-  on phones; the upload results list only what needs the owner, with Replace, Adjust framing or Try
-  again. Delete goes through `wt-delete-dialog` with a thumbnail; Edit drops the stored file code;
-  framing previews the menu list and dish page, which the customer menu then follows in both photo
-  sizes. The API supplies the Show filters, the unused count and the original photo sizes. The shared
-  delete dialog can show a thumbnail and usage detail, or a Close button with links to the photo's
-  uses. The customer menu and its dashboard preview use the saved square and 4:3 crops. The
-  Image library controls and the two live previews in Adjust framing remain open.
+- **A1655. Finish camera upload, batch results and framing previews in the Image library.**
+  Add Take photo on phones and show only the upload results that need action, with Replace,
+  Adjust framing or Try again. Show both live crops in Adjust framing.
   [Design](superpowers/specs/2026-11-28-image-library-design.md)
 
 - **A1654. Languages and Translations (owner, 28 November 2026).** The Languages card and

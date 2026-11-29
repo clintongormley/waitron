@@ -50,6 +50,7 @@ export interface DashboardScreenPlacement {
   icon?: string;
   requiresPermission: string;
   readPermission?: string;
+  viewQueryKeys?: readonly string[];
 }
 
 /** A contributed screen: where it sits and how it is built. */

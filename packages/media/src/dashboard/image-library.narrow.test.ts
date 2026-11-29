@@ -24,52 +24,114 @@ function measured(element: Element): DOMRect {
   return box;
 }
 
+async function openEditor(library: HTMLElementTagNameMap["dashboard-image-library"]) {
+  library.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-image-1]")!.click();
+  await library.updateComplete;
+  const modal = library.shadowRoot!.querySelector("wt-modal")!;
+  await modal.updateComplete;
+  const dialog = modal.shadowRoot!.querySelector<HTMLDialogElement>("dialog")!;
+  await vi.waitFor(() => expect(dialog.open).toBe(true));
+  return { modal, dialog };
+}
+
+it("places the phone's Upload photos button below the Image library heading", async () => {
+  await page.viewport(390, 844);
+  const library = await mountLibrary(false, "light");
+  const title = measured(library.shadowRoot!.querySelector("h1")!);
+  const upload = measured(library.shadowRoot!.querySelector("[data-test=upload]")!);
+  expect(upload.top).toBeGreaterThanOrEqual(title.bottom);
+  expect(upload.left).toBeCloseTo(title.left, 0);
+});
+
+it("fits the desktop photo editor to its contents with the photo and fields side by side", async () => {
+  await page.viewport(1440, 900);
+  const library = await mountLibrary(false, "light");
+  const { dialog } = await openEditor(library);
+  const box = measured(dialog);
+  const photo = measured(library.shadowRoot!.querySelector("[data-test=preview]")!);
+  const names = measured(library.shadowRoot!.querySelector("wt-input[name=name-es]")!);
+  expect(box.width).toBeCloseTo(760, 0);
+  expect(box.height).toBeLessThan(650);
+  expect(photo.right).toBeLessThan(names.left);
+});
+
+it("fits the Spanish framing action on one line in the desktop editor", async () => {
+  setLocale("es-ES");
+  await page.viewport(1440, 900);
+  const library = await mountLibrary(false, "light");
+  const { modal } = await openEditor(library);
+  const adjust = modal.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    "[data-test=adjust-framing]",
+  )!;
+  adjust.style.fontFamily = "monospace";
+  adjust.style.fontSize = "16px";
+  const button = measured(adjust.shadowRoot!.querySelector("button")!);
+  const label = document.createRange();
+  label.selectNodeContents(adjust);
+  const lines = [...label.getClientRects()].filter((rect) => rect.width > 0);
+  expect(new Set(lines.map((line) => line.top)).size).toBe(1);
+  for (const line of lines) {
+    expect(line.left).toBeGreaterThan(button.left);
+    expect(line.right).toBeLessThan(button.right);
+  }
+});
+
+it("shows the full Spanish upload date in Edit photo", async () => {
+  setLocale("es-ES");
+  const library = await mountLibrary(false, "light");
+  const { modal } = await openEditor(library);
+  expect(modal.querySelector(".photo-details")!.textContent).toContain("Subida el 12/09/2026");
+});
+
 for (const theme of ["light", "dark"] as const) {
-  it(`fits the upload dialog's fields inside it on a 320px-wide phone, with nothing to scroll sideways (${theme})`, async () => {
+  it(`fits the photo editor's fields inside it on a 320px-wide phone, with nothing to scroll sideways (${theme})`, async () => {
     await page.viewport(320, 700);
     expect(window.innerWidth).toBe(320);
-    await mountThemed("<div></div>", theme);
-    const library = document.createElement("dashboard-image-library");
-    library.api = {
-      listImages: vi.fn().mockResolvedValue({ images: [], total: 0 }),
-    } as unknown as ImageApi;
-    host.append(library);
-    await library.updateComplete;
-    library.shadowRoot!.querySelector<HTMLElement>("[data-test=upload]")!.click();
-    await vi.waitFor(() => expect(library.shadowRoot!.querySelector("wt-modal")).not.toBeNull());
-    const modal = library.shadowRoot!.querySelector("wt-modal")!;
-    await modal.updateComplete;
-    const dialogElement = modal.shadowRoot!.querySelector<HTMLDialogElement>("dialog")!;
-    await vi.waitFor(() => expect(dialogElement.open).toBe(true));
+    const library = await mountLibrary(false, theme);
+    const { modal, dialog: dialogElement } = await openEditor(library);
     const dialog = measured(dialogElement);
+    expect(dialog.left).toBe(0);
+    expect(dialog.top).toBe(0);
+    expect(dialog.right).toBe(320);
+    expect(dialog.bottom).toBe(700);
+    const photo = measured(library.shadowRoot!.querySelector("[data-test=preview]")!);
+    expect(photo.left).toBeGreaterThanOrEqual(dialog.left + token(library, "--wt-space-4"));
+    expect(photo.right).toBeLessThanOrEqual(dialog.right - token(library, "--wt-space-4"));
 
     const file = library.shadowRoot!.querySelector("wt-file-input[name=image-file]")!;
     const fileBox = measured(file);
     expect(fileBox.left).toBeGreaterThanOrEqual(dialog.left);
     expect(fileBox.right).toBeLessThanOrEqual(dialog.right);
 
-    const fieldsets = [...library.shadowRoot!.querySelectorAll("fieldset")];
-    expect(fieldsets).toHaveLength(2);
-    for (const fieldset of fieldsets) {
-      const box = measured(fieldset);
+    const names = [...library.shadowRoot!.querySelectorAll('wt-input[name^="name-"]')];
+    expect(names).toHaveLength(2);
+    for (const name of names) {
+      const box = measured(name);
       expect(box.left).toBeGreaterThanOrEqual(dialog.left);
       expect(box.right).toBeLessThanOrEqual(dialog.right);
-      for (const input of fieldset.querySelectorAll("wt-input")) {
-        expect(measured(input).right).toBeLessThanOrEqual(dialog.right);
-      }
     }
 
     const body = modal.shadowRoot!.querySelector<HTMLElement>(".body")!;
     expect(body.clientWidth).toBeGreaterThan(0);
     expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth);
+    body.scrollTop = body.scrollHeight;
+    expect(body.scrollTop).toBeGreaterThan(0);
+    const save = measured(modal.querySelector("[data-test=save]")!);
+    expect(save.top).toBeGreaterThanOrEqual(measured(body).bottom);
+    expect(save.bottom).toBeLessThanOrEqual(dialog.bottom);
   });
 }
 
 const card = {
   filename: "one.jpg",
+  sourceFilename: "one.jpg",
+  originalFilename: null,
   names: { es: "Pan de pueblo con semillas", en: "Country bread with seeds" },
   createdAt: "2026-09-12T12:00:00Z",
   updatedAt: "2026-09-12T12:00:00Z",
+  framing: { x: 5000, y: 5000, zoom: 100 },
+  width: 1200,
+  height: 900,
   usageCount: 0,
 };
 
@@ -116,7 +178,7 @@ for (const locale of ["en-GB", "es-ES"] as const) {
         // less, where the grid must hold one column fewer.
         const widths: { width: number; columns?: number; narrowest?: boolean }[] = [];
         for (let width = 300; width <= 1240; width += 20) widths.push({ width });
-        for (let columns = 1; columns <= 4; columns++) {
+        for (let columns = 1; picker && columns <= 4; columns++) {
           const width = columns * narrowestCard + (columns - 1) * gap + hostBeyondGrid;
           widths.push({ width, columns, narrowest: true });
           if (columns > 1) widths.push({ width: width - 1, columns: columns - 1 });
@@ -229,6 +291,17 @@ for (const theme of ["light", "dark"] as const) {
     const search = measured(library.shadowRoot!.querySelector("wt-input[name=image-search]")!);
     expect(search.width).toBeCloseTo(row.width, 0);
     expect(row.right).toBeLessThanOrEqual(window.innerWidth);
+    const show = measured(library.shadowRoot!.querySelector("wt-combobox[name=image-show]")!);
+    const sort = measured(library.shadowRoot!.querySelector("wt-combobox[name=image-sort]")!);
+    expect(show.top).toBeGreaterThanOrEqual(search.bottom);
+    expect(show.top).toBeCloseTo(sort.top, 0);
+    expect(show.width).toBeCloseTo(sort.width, 0);
+    expect(show.right).toBeLessThan(sort.left);
+    expect(sort.right).toBeLessThanOrEqual(row.right);
+    const columns = new Set(
+      [...library.shadowRoot!.querySelectorAll("article")].map((card) => measured(card).left),
+    );
+    expect(columns.size).toBe(2);
   });
 
   it(`never draws a card wider than a library narrower than the usual card (${theme})`, async () => {
@@ -367,10 +440,9 @@ for (const theme of ["light", "dark"] as const) {
       getImage: vi.fn().mockResolvedValue({ image: { ...card, id: "image-1" }, uses: [unbroken] }),
     });
     library.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-image-1]")!.click();
-    await vi.waitFor(() =>
-      expect(library.shadowRoot!.querySelector("wt-modal li a")).not.toBeNull(),
-    );
-    const modal = library.shadowRoot!.querySelector("wt-modal")!;
+    const sharedDialog = () => library.shadowRoot!.querySelector("wt-delete-dialog");
+    await expect.poll(() => sharedDialog()?.querySelector("li a")).toBeTruthy();
+    const modal = sharedDialog()!.shadowRoot!.querySelector("wt-modal")!;
     await modal.updateComplete;
     const dialogElement = modal.shadowRoot!.querySelector<HTMLDialogElement>("dialog")!;
     await vi.waitFor(() => expect(dialogElement.open).toBe(true));
@@ -379,8 +451,8 @@ for (const theme of ["light", "dark"] as const) {
     const body = modal.shadowRoot!.querySelector<HTMLElement>(".body")!;
     expect(body.clientWidth).toBeGreaterThan(0);
     expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth);
-    const list = measured(modal.querySelector("ul")!);
-    const link = measured(modal.querySelector("li a")!);
+    const list = measured(sharedDialog()!.querySelector("ul")!);
+    const link = measured(sharedDialog()!.querySelector("li a")!);
     expect(link.right).toBeLessThanOrEqual(list.right);
     expect(link.right).toBeLessThanOrEqual(dialog.right);
   });

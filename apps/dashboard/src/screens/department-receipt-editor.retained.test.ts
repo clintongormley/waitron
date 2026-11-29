@@ -412,7 +412,7 @@ it("marks exactly the offered languages missing authored translations, including
   expect(missing()).toEqual(["es-ES", "gl-ES", "eu-ES"]);
 });
 
-it("the real logo library keeps an upload refusal visible without changing the receipt", async () => {
+it("a refused batch upload leaves the receipt logo and save untouched", async () => {
   const api = receiptApi();
   api.imageLibraryRequest = (async <T>(_path: string, method: string) => {
     if (method === "POST") throw { code: "image.too_large", params: {}, status: 413 };
@@ -437,27 +437,17 @@ it("the real logo library keeps an upload refusal visible without changing the r
         .shadowRoot!.querySelector("dashboard-image-library")!,
     );
   const root = library.shadowRoot!;
-  await expect.poll(() => root.querySelector("[data-test=upload]")).toBeTruthy();
-  await userEvent.click(page.elementLocator(root.querySelector("[data-test=upload]")!));
-  const photoField = () => root.querySelector("wt-file-input[name=image-file]");
+  const photoField = () => root.querySelector("wt-file-input[name=image-files]");
   await expect
-    .poll(() => photoField()?.shadowRoot?.querySelector("input[name=image-file]"))
+    .poll(() => photoField()?.shadowRoot?.querySelector("input[name=image-files]"))
     .toBeTruthy();
   const transfer = new DataTransfer();
   transfer.items.add(new File(["big"], "logo.png", { type: "image/png" }));
-  const file = photoField()!.shadowRoot!.querySelector<HTMLInputElement>("input[name=image-file]")!;
+  const file =
+    photoField()!.shadowRoot!.querySelector<HTMLInputElement>("input[name=image-files]")!;
   file.files = transfer.files;
   file.dispatchEvent(new Event("change"));
-  root
-    .querySelector("[name=name-es]")!
-    .dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value: "Logo" }, bubbles: true, composed: true }),
-    );
-  await library.updateComplete;
-  await userEvent.click(page.elementLocator(root.querySelector("wt-modal [data-test=save]")!));
-  await expect
-    .poll(() => photoField()?.shadowRoot?.querySelector("[data-error]")?.textContent?.trim())
-    .toBe(codeMessage("image.too_large"));
+  await expect.poll(() => root.querySelector("[data-upload-error]")).toBeTruthy();
   expect(upload.image).toBeNull();
   expect(api.putDepartmentReceipt).not.toHaveBeenCalled();
 });

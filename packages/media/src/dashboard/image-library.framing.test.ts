@@ -96,19 +96,21 @@ async function replace() {
   return file;
 }
 
-it("Edit photo shows the human filename, with a stored-filename fallback and no write", async () => {
+it("Edit photo gives the original size and file name, and hides the stored file code", async () => {
   const api = await mount();
-  expect(el.shadowRoot!.querySelector("[data-test=photo-filename]")?.textContent).toContain(
-    "spicy-potatoes.jpg",
-  );
-  expect(el.shadowRoot!.querySelector("wt-file-input[name=image-file]")).not.toBeNull();
+  expect(el.shadowRoot!.textContent).toContain("1200 × 900 px · from spicy-potatoes.jpg");
+  const chooser = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-file-input"]>(
+    "wt-file-input[name=image-file]",
+  )!;
+  await chooser.updateComplete;
+  expect(chooser.querySelector("[slot=trigger]")?.textContent?.trim()).toBe("Replace photo");
+  expect(chooser.shadowRoot!.querySelector("input")?.hidden).toBe(true);
   expect(save().disabled).toBe(true);
   expect(api.updateImage).not.toHaveBeenCalled();
   el.remove();
   await mount({ ...image, originalFilename: null });
-  expect(el.shadowRoot!.querySelector("[data-test=photo-filename]")?.textContent).toContain(
-    "photo.png",
-  );
+  expect(el.shadowRoot!.textContent).toContain("1200 × 900 px");
+  expect(el.shadowRoot!.textContent).not.toContain("photo.png");
 });
 
 it("a passive library snapshot does not replace an open file, names, framing or expected revision", async () => {

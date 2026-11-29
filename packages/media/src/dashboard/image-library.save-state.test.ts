@@ -32,10 +32,9 @@ afterEach(() => {
   setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
 });
 
-async function mount(upload = false) {
+async function mount() {
   const api = {
     listImages: vi.fn().mockResolvedValue({ images: [image], total: 1 }),
-    uploadImage: vi.fn().mockResolvedValue({ image, created: true }),
     updateImage: vi.fn().mockResolvedValue({ image }),
   };
   el = document.createElement("dashboard-image-library");
@@ -45,9 +44,7 @@ async function mount(upload = false) {
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-test=edit-bread]")).not.toBeNull(),
   );
-  el.shadowRoot!.querySelector<HTMLElement>(
-    upload ? "[data-test=upload]" : "[data-test=edit-bread]",
-  )!.click();
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-bread]")!.click();
   await el.updateComplete;
   return api;
 }
@@ -68,17 +65,14 @@ async function state(disabled: boolean, variant: string) {
   expect(button.variant).toBe(variant);
 }
 
-it.each([false, true])(
-  "image metadata opens quiet, enables on edit and quiets on undo (upload=%s)",
-  async (upload) => {
-    await mount(upload);
-    await state(true, "secondary");
-    await name("Edited bread");
-    await state(false, "primary");
-    await name(upload ? "" : " Bread ");
-    await state(true, "secondary");
-  },
-);
+it("image metadata opens quiet, enables on edit and quiets on undo", async () => {
+  await mount();
+  await state(true, "secondary");
+  await name("Edited bread");
+  await state(false, "primary");
+  await name(" Bread ");
+  await state(true, "secondary");
+});
 
 it("an untouched edit sends no metadata write, and Cancel works without a coordinator", async () => {
   const api = await mount();
@@ -109,8 +103,8 @@ it("a changed refused edit stays primary and can retry without another edit", as
   });
 });
 
-it("file selection enables upload and clearing it restores the blank baseline", async () => {
-  await mount(true);
+it("replacement enables Save and clearing it restores the clean draft", async () => {
+  await mount();
   const input = el
     .shadowRoot!.querySelector("wt-file-input[name=image-file]")!
     .shadowRoot!.querySelector<HTMLInputElement>("input[type=file]")!;

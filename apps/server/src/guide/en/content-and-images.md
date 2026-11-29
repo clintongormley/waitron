@@ -141,18 +141,11 @@ text. See [station paper](kitchen-service.md#paper-language).
 
 ## Add a photograph once {#upload}
 
-For several photos, open **Image library** and drop them anywhere on the page, or select
-**Choose photos** at the top of the page. Uploads start immediately. A file named
-`patatas-bravas.jpg` starts as **Patatas bravas** in your main language. The progress line counts uploaded photos;
-a new photo has a **New** badge. If one upload fails, you see its file name and the reason, and
-the other uploads continue.
-
-To check a name before uploading, choose **Upload photos**. In the upload window, drop one photo
-onto **Photo**, or choose a JPEG, PNG or WebP file. You see its preview, file name and size, and
-can use **Choose another** to replace the selection. Its suggested name comes from the file name;
-change it before **Save** if needed. Choosing another file keeps a name you typed yourself.
-The name is required in your main language; names in your other content languages
-are optional.
+Open **Image library** and choose **Upload photos** or drop photos anywhere on the page. Choose
+one or several JPEG, PNG or WebP files. A file named `patatas-bravas.jpg` starts as **Patatas bravas**
+in your main language. A new photo has a **New** badge. If an upload fails, check the file
+name and the reason shown beside it. To change a photo's name or add a translation, open its
+**⋮** menu and choose **Edit**.
 
 Waitron keeps a smaller copy of each photograph rather than the file you chose. A phone photo is
 often several megabytes, and a library of thousands of them would make every backup and every
@@ -163,19 +156,19 @@ anyone who has a photo's address can open it. Files up to 20 MB are accepted. If
 as too large, has too many pixels or cannot be read, export a smaller copy from your photo app and
 upload that instead.
 
-In the upload window, for the bread photograph, you might enter **Pan de verano** as the Spanish name. Leave the English
-name blank until you have a translation. Choose **Save** to add the photo to the library; cancelling
-before Save leaves it out of the library.
-
 ## Find and reuse an image {#find}
 
 **Search images** finds photographs by the words in their names, in any order, and searches as you
 type: the word you are still typing can be any part of a word, so **read** finds **Summer bread**.
 Once you type a space after a word, it matches only that whole word. Accents and capitals make no
 difference, so **cafe** finds **Café con leche**. Every word has to be in the name in one
-language. Choose **Relevance** to list the closest matches first, **Date** to browse uploads or
-**Name** to scan names. Date starts with the newest uploads; switch to **Oldest first** when you
-need the earliest ones. Name starts with **A–Z** and also offers **Z–A**. Use the page controls when more photographs match than fit on the current page.
+language. Use **Sort by** to put the newest uploads, oldest uploads or names first. Choose
+**Relevance** to put the closest matches first.
+
+Use **Show** to find photos you can delete or replace. **Not used** lists photos that nothing uses.
+**Low resolution** lists photos that can look blurry on the customer menu. To return to the full
+library after a search and filter, select **Clear search and filter**. If you follow a photo's use
+link, your browser's Back button restores the search, sort, filter and page you left.
 
 On a product's or a variant's own page, select the square beside the name, then **Choose image** in
 the panel that opens, to open the same library. With no photo, a product's square shows its colour
@@ -184,15 +177,14 @@ small window or a section's editor, select **Choose image**. Then select **Use i
 photograph you want, and save to keep the association. You can also click the photo to inspect it at full size, then choose **Use image**
 there; **Back** returns to the grid. You can reuse one photograph on several products. Uploading a
 file that a current library photo already uses finds that entry and keeps its names and framing.
-A notice names the reused photo and says its name is unchanged. After a save in the
-**Upload photos** window, the notice also has **Edit photo** to open it. An image-library upgrade
+A notice names the reused photo and says its name is unchanged. An image-library upgrade
 can prepare a different copy, which is stored as a new photo. If an original file belongs to an
 entry whose picture you replaced, and no current photo uses that file, Waitron asks you to edit
 that entry or choose another file.
 
 Open the photograph's **⋮** menu and choose **Edit** to add translations, change its name, frame
-the picture or replace it. The window shows its upload file name; an older photo without a recorded
-file name shows its stored name instead.
+the picture or replace it. You can also open **Edit** from the full-size photo. The editor shows its
+original dimensions, file name if recorded, upload date and links to each place that uses it.
 
 ## Frame or replace a photo {#framing}
 
@@ -227,10 +219,9 @@ is shown whenever a photo is, and is greyed out while that photo is the main pro
 variant has no photo of its own to remove. The photograph stays in the library for your other
 products.
 
-To remove the photograph itself, choose **Delete** in its **⋮** menu and confirm. If any product,
-product variant or section still uses it, deletion is blocked. You see links to those products
-and variants and to the sections by their internal names. Remove the photograph from each
-record before trying deletion again. A section's link opens its menu's
+To remove a photograph from the library, choose **Delete…** in its **⋮** menu. Check the
+thumbnail and name, then choose **Delete photo**. If anything still uses it, follow the links
+to remove the photograph from each place before trying again. A section's link opens its menu's
 **Structure** tab, in **Products and menus**, **Menus**, where **Remove image** in the section's
 editor clears it when you save the section. A menu's own photograph is removed the same way
 through **Rename** on the menu's row in **Products and menus**, **Menus**. A menu included in

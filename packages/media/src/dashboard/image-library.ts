@@ -1,6 +1,6 @@
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   rowActionTail,
@@ -12,9 +12,17 @@ import {
   FormFeedback,
   submitOnEnter,
   draftScopeFor,
+  leftToBrowser,
+  navigationGuardFor,
   saveActionState,
 } from "@waitron/ui";
-import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
+import type {
+  DeleteDialogCopy,
+  DraftScope,
+  LeaveCoordinator,
+  LeaveReason,
+  NavigationGuard,
+} from "@waitron/ui";
 import {
   QueryController,
   currentLocale,
@@ -31,15 +39,19 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-file-input.js";
 import { imageNameFromFilename } from "./image-filename-name.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-notice.js";
 import type { ImageApi, ImageMetadata, ImageQuery, ImageUsage, LibraryImage } from "./client.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import { t } from "./strings.js";
+import { imageLibraryStyles } from "./image-library-styles.js";
 import { sameFraming } from "./photo-framing-dialog.js";
 import { DEFAULT_FRAMING, type ImageFraming } from "../framing.js";
+import { isLowResolution } from "../image-quality.js";
 
 /** Where a blocking use sends the operator: a variant opens its own product page. */
 function usageHref(use: ImageUsage): string {
@@ -56,7 +68,7 @@ function usageHref(use: ImageUsage): string {
   return `/products/product/${encodeURIComponent(use.id)}`;
 }
 
-function usageName(use: ImageUsage): string {
+function usageName(use: ImageUsage, kindShown: boolean): string {
   switch (use.kind) {
     case "department_receipt":
       return t("image.department_receipt_logo").replace("{department}", () => use.name);
@@ -67,9 +79,9 @@ function usageName(use: ImageUsage): string {
         slot === "included" ? use.includedMenuName : use.menuName,
       );
     case "menu_version":
-      return `${use.menuName} (${t("image.published_menu")})`;
+      return kindShown ? use.menuName : `${use.menuName} (${t("image.published_menu")})`;
     case "scheduled_menu_version":
-      return `${use.menuName} (${t("image.scheduled_menu")})`;
+      return kindShown ? use.menuName : `${use.menuName} (${t("image.scheduled_menu")})`;
     case "customer_menu_style":
       return t("image.customer_menu_style_logo").replace("{name}", () => use.name);
     case "theme_logo":
@@ -109,297 +121,32 @@ interface BatchPhoto {
   error?: string;
 }
 
+const PAGE_SIZE = 24;
+const SHOW_OPTIONS = ["all", "unused", "low_resolution"] as const;
+type ImageShow = (typeof SHOW_OPTIONS)[number];
+
+export const IMAGE_VIEW_QUERY = {
+  search: "image-search",
+  show: "image-show",
+  sort: "image-sort",
+  page: "image-page",
+} as const;
+
+const SORT_OPTIONS = {
+  "date-desc": { sort: "date", direction: "desc", label: "image.newest_first" },
+  "date-asc": { sort: "date", direction: "asc", label: "image.oldest_first" },
+  "name-asc": { sort: "name", direction: "asc", label: "image.name_ascending" },
+  "name-desc": { sort: "name", direction: "desc", label: "image.name_descending" },
+  relevance: { sort: "relevance", direction: undefined, label: "image.relevance" },
+} as const;
+
+type ImageSort = keyof typeof SORT_OPTIONS;
+
 @customElement("dashboard-image-library")
 export class ImageLibrary extends LitElement {
-  static override styles = [
-    baseStyles,
-    pageTitleStyles,
-    css`
-      :host {
-        display: block;
-        position: relative;
-        min-height: 100%;
-      }
-      .batch-chooser {
-        max-width: none;
-        margin-block: var(--wt-space-4);
-      }
-      .header-chooser::part(field) {
-        border-style: solid;
-      }
-      .batch-progress {
-        padding: var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-      }
-      .batch-list {
-        padding-inline-start: var(--wt-space-5);
-        overflow-wrap: anywhere;
-      }
-      .drop-overlay {
-        position: absolute;
-        inset: 0;
-        z-index: 1;
-        border: 1px dashed var(--wt-color-primary);
-        border-radius: var(--wt-radius-md);
-        display: grid;
-        place-items: center;
-        padding: var(--wt-space-4);
-        pointer-events: none;
-        color: var(--wt-color-primary-text);
-        font-weight: var(--wt-font-weight-bold);
-      }
-      .drop-overlay::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        background: var(--wt-color-surface-lifted);
-        opacity: 0.85;
-      }
-      .drop-overlay span {
-        position: relative;
-        background: var(--wt-color-surface);
-        border-radius: var(--wt-radius-md);
-        padding: var(--wt-space-5);
-      }
-      [data-new] {
-        position: absolute;
-        inset-block-start: var(--wt-space-2);
-        inset-inline-start: var(--wt-space-2);
-        padding: var(--wt-space-1) var(--wt-space-2);
-        background: var(--wt-color-primary);
-        color: var(--wt-color-on-primary);
-        border-radius: var(--wt-radius-sm);
-      }
-
-      header,
-      .header-actions,
-      .filters,
-      .actions,
-      nav {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-3);
-        flex-wrap: wrap;
-      }
-      header {
-        justify-content: space-between;
-      }
-      .picker-header {
-        justify-content: end;
-      }
-      .filters {
-        margin-block: var(--wt-space-4);
-        align-items: end;
-      }
-      .filters wt-input {
-        flex: 1 1 calc(var(--wt-tap-min) * 8);
-        min-width: 0;
-      }
-      .filters wt-combobox {
-        min-width: calc(var(--wt-space-6) * 7);
-      }
-      label {
-        display: grid;
-        gap: var(--wt-space-2);
-      }
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(
-          auto-fill,
-          minmax(min(100%, calc(var(--wt-tap-min) * 6)), 1fr)
-        );
-        gap: var(--wt-space-4);
-      }
-      article {
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        padding: var(--wt-space-3);
-      }
-      .actions {
-        justify-content: space-between;
-      }
-      .actions .use {
-        flex-basis: 100%;
-      }
-      article img {
-        width: 100%;
-        aspect-ratio: 1;
-        object-fit: cover;
-        background: var(--wt-color-surface);
-      }
-      .thumbnail {
-        position: relative;
-      }
-      .thumb {
-        position: relative;
-        display: block;
-        width: 100%;
-        padding: 0;
-        border: 1px solid transparent;
-        border-radius: var(--wt-radius-md);
-        background: none;
-        color: inherit;
-        font: inherit;
-        cursor: zoom-in;
-      }
-      .thumb img {
-        display: block;
-        border-radius: var(--wt-radius-md);
-      }
-      .thumb:focus-visible {
-        outline: var(--wt-focus-ring);
-        outline-offset: var(--wt-focus-offset);
-      }
-      .thumb:hover {
-        border-color: var(--wt-color-primary);
-      }
-      .tile-title {
-        display: flex;
-        align-items: start;
-        justify-content: space-between;
-        gap: var(--wt-space-2);
-        margin-block: var(--wt-space-2);
-      }
-      .tile-title h2 {
-        min-width: 0;
-        margin: 0;
-        overflow-wrap: anywhere;
-      }
-      .tile-title wt-row-actions {
-        flex: none;
-      }
-      .tile-title wt-row-actions::part(trigger) {
-        border: 1px solid var(--wt-color-border);
-      }
-      .use {
-        width: 100%;
-        margin-block-start: var(--wt-space-3);
-      }
-      /* Side by side wherever the dialog has room for 12 × --wt-tap-min plus the gap; one above
-         the other where it has not. Driven by the dialog's width, not the viewport's. */
-      .viewer {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-4);
-        align-items: flex-start;
-        /* The photo's width at the height cap. Invalid while --photo-ratio is absent (before the
-           photo loads, after it fails), so each reader below takes its fallback. */
-        --photo-cap: calc(60dvh * var(--photo-ratio));
-        container-type: inline-size;
-      }
-      .viewer img {
-        flex: 3 1 calc(var(--wt-tap-min) * 7);
-        min-width: 0;
-        margin-inline: auto;
-        height: auto;
-        max-height: 60dvh;
-        max-width: var(--photo-cap, none);
-        object-fit: contain;
-        background: var(--wt-color-surface);
-        border-radius: var(--wt-radius-md);
-      }
-      /* Flex wraps on each item's basis clamped by its max-width (pinned by the wrap-point tests in
-         image-library.narrow.test.ts), so the list's basis takes on what the photo's cap takes off
-         its own, keeping the wrap point where the photo's and the list's original bases
-         (12 × --wt-tap-min) put it. */
-      .uses {
-        flex: 2 1
-          calc(
-            var(--wt-tap-min) * 5 +
-              max(0px, var(--wt-tap-min) * 7 - var(--photo-cap, var(--wt-tap-min) * 7))
-          );
-        min-width: 0;
-      }
-      /* 12 × --wt-tap-min + --wt-space-4, where the photo stops sitting beside the list; a container
-         query cannot read a custom property. The wrap-point tests pin the two together. */
-      @container (width < 544px) {
-        .viewer > * {
-          --photo-cap: calc(40dvh * var(--photo-ratio));
-        }
-        .viewer img {
-          max-height: 40dvh;
-        }
-      }
-      .uses h3 {
-        margin: 0 0 var(--wt-space-2);
-        font-size: var(--wt-font-size-md);
-      }
-      .uses ul {
-        margin: 0;
-        padding-inline-start: var(--wt-space-5);
-      }
-      .uses a {
-        display: inline-flex;
-        align-items: center;
-        min-height: var(--wt-tap-min);
-      }
-      .uses p {
-        margin: 0;
-      }
-      h2 {
-        font-size: var(--wt-font-size-md);
-      }
-      .fields {
-        display: grid;
-        gap: var(--wt-space-3);
-      }
-      fieldset {
-        border: 1px solid var(--wt-color-border);
-        padding: var(--wt-space-3);
-        display: grid;
-        gap: var(--wt-space-3);
-      }
-      .error {
-        color: var(--wt-color-danger);
-      }
-      .photo-summary {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-3);
-        flex-wrap: wrap;
-      }
-      .photo-summary > img,
-      .photo-summary > media-photo-preview {
-        width: calc(var(--wt-tap-min) * 3);
-        aspect-ratio: 1;
-        object-fit: cover;
-        border-radius: var(--wt-radius-md);
-      }
-      .photo-details {
-        flex: 1;
-        min-width: 0;
-        overflow-wrap: anywhere;
-      }
-      .photo-links {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-3);
-        flex-wrap: wrap;
-      }
-      .photo-links wt-file-input {
-        width: fit-content;
-      }
-      .photo-links wt-file-input::part(field) {
-        border: 0;
-        background: transparent;
-      }
-      .photo-links wt-button::part(button) {
-        color: var(--wt-color-primary-text);
-        padding-inline: 0;
-      }
-      nav {
-        justify-content: end;
-        margin-block: var(--wt-space-4);
-      }
-      a {
-        color: var(--wt-color-primary-text);
-        overflow-wrap: anywhere;
-      }
-    `,
-  ];
+  static override styles = [baseStyles, pageTitleStyles, imageLibraryStyles];
   @property({ attribute: false }) api!: ImageApi;
-  @property({ type: Boolean }) picker = false;
+  @property({ type: Boolean, reflect: true }) picker = false;
   @property({ attribute: false }) draftParent?: object;
   @state() private batch: BatchPhoto[] = [];
   @state() private batchRunning = false;
@@ -410,7 +157,6 @@ export class ImageLibrary extends LitElement {
   #canBatch(): boolean {
     return (
       this.isConnected &&
-      !this.picker &&
       !this.batchRunning &&
       !this.busy &&
       !this.editor &&
@@ -424,7 +170,7 @@ export class ImageLibrary extends LitElement {
   readonly #pageEnter = (event: DragEvent): void => {
     if (!this.#isFileDrag(event)) return;
     event.preventDefault();
-    if (!this.#canBatch()) return;
+    if (this.picker || !this.#canBatch()) return;
     this.#dragDepth++;
     this.dragCount = [...(event.dataTransfer?.items ?? [])].filter(
       (item) => item.kind === "file",
@@ -437,7 +183,8 @@ export class ImageLibrary extends LitElement {
   readonly #pageOver = (event: DragEvent): void => {
     if (!this.#isFileDrag(event)) return;
     event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = this.#canBatch() ? "copy" : "none";
+    if (event.dataTransfer)
+      event.dataTransfer.dropEffect = !this.picker && this.#canBatch() ? "copy" : "none";
   };
   readonly #pageDrop = (event: DragEvent): void => {
     this.#dragDepth = 0;
@@ -445,7 +192,7 @@ export class ImageLibrary extends LitElement {
     if (!this.#isFileDrag(event)) return;
     event.preventDefault();
     event.stopPropagation();
-    void this.#uploadBatch([...(event.dataTransfer?.files ?? [])]);
+    if (!this.picker) void this.#uploadBatch([...(event.dataTransfer?.files ?? [])]);
   };
   async #uploadBatch(files: File[]): Promise<void> {
     if (!files.length || !this.#canBatch()) return;
@@ -456,6 +203,7 @@ export class ImageLibrary extends LitElement {
     const pending = files.map((file) => ({ file, status: "queued" as const }));
     this.batch = pending;
     this.batchRunning = true;
+    this.#reportWriteState();
     try {
       for (let index = 0; index < pending.length; index++) {
         if (!this.isConnected || generation !== this.#batchGeneration) return;
@@ -483,10 +231,14 @@ export class ImageLibrary extends LitElement {
         }
       }
     } finally {
-      if (generation === this.#batchGeneration) this.batchRunning = false;
+      if (generation === this.#batchGeneration) {
+        this.batchRunning = false;
+        this.#reportWriteState();
+      }
     }
   }
   #batchImages(): LibraryImage[] {
+    if (this.show !== "all" || this.search.trim() || this.offset > 0) return this.images;
     const images = new Map(this.images.map((image) => [image.id, image]));
     const extra = new Map<string, LibraryImage>();
     for (const item of this.batch)
@@ -507,23 +259,27 @@ export class ImageLibrary extends LitElement {
       return next;
     });
   }
-  #batchChooser(empty = false) {
+  #batchChooser() {
+    const disabled = !this.#canBatch();
     return html`<wt-file-input
-      class=${empty ? "batch-chooser" : "header-chooser"}
-      data-test=${empty ? "empty-library" : nothing}
       name="image-files"
-      .compact=${!empty}
+      trigger
       multiple
       accept="image/jpeg,image/png,image/webp"
-      .locale=${currentLocale()}
-      .files=${[]}
-      .copy=${{ drop: empty ? t("image.drop_page") : "", choose: t(empty ? "image.choose_files" : "image.choose_photos"), replace: t("image.choose_another"), previewAlt: t("image.preview") }}
-      ?disabled=${!this.#canBatch()}
+      ?disabled=${disabled}
       @wt-change=${(event: CustomEvent<{ files: File[] }>) => {
         event.stopPropagation();
         void this.#uploadBatch(event.detail.files);
       }}
-    ></wt-file-input>`;
+      ><wt-button
+        slot="trigger"
+        data-test="upload"
+        variant=${this.picker ? "secondary" : "primary"}
+        icon="upload"
+        ?disabled=${disabled}
+        >${t("image.upload_many")}</wt-button
+      ></wt-file-input
+    >`;
   }
   #renderBatch() {
     const uploaded = this.batch.filter(
@@ -551,14 +307,16 @@ export class ImageLibrary extends LitElement {
   }
   @state() private images: LibraryImage[] = [];
   @state() private total = 0;
+  @state() private unusedTotal = 0;
+  @state() private show: ImageShow = "all";
   @state() private answeredSearch: string | null = null;
+  @state() private confirmedEmptyLibrary = false;
   @state() private search = "";
-  @state() private sort: ImageQuery["sort"] = "relevance";
-  @state() private direction: "asc" | "desc" = "desc";
+  @state() private sort: ImageSort = "relevance";
   @state() private offset = 0;
   @state() private loadError = false;
   @state() private editor: {
-    image: LibraryImage | null;
+    image: LibraryImage;
     names: Record<string, string>;
     file: File | null;
     framing: ImageFraming;
@@ -568,20 +326,30 @@ export class ImageLibrary extends LitElement {
   #replacementUrl?: string;
   #baseline?: ImageDraft;
   readonly #feedback = new FormFeedback(this);
-  #suggestion: { language: string; name: string } | null = null;
+  @state() private editorUses: ImageUsage[] | null = null;
+  @state() private editorUsesFailed = false;
   /** The last save's refusal, until Save is pressed again or, for a field's, that field changes. */
   @state() private refusal: { field: string; code: string } | null = null;
   /** Why the last reload failed. Apart from `refusal`, whose conflict a failed read must not replace. */
   @state() private reloadFailure: string | null = null;
-  @state() private duplicateImage: LibraryImage | null = null;
   @state() private deletion: { image: LibraryImage; uses: ImageUsage[] } | null = null;
   @state() private deleteError = false;
+  @state() private photoDeleted = false;
   @state() private viewing: {
     image: LibraryImage;
     uses: ImageUsage[] | null;
     failed: boolean;
   } | null = null;
   @state() private busy = false;
+  #reportWriteState(): void {
+    this.dispatchEvent(
+      new CustomEvent("image-write-state", {
+        detail: { busy: this.busy || this.batchRunning },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
   #editorGeneration = 0;
   #scope?: DraftScope<ImageDraft>;
   #leave?: LeaveCoordinator;
@@ -593,6 +361,8 @@ export class ImageLibrary extends LitElement {
   #viewGeneration = 0;
   #searchTimer?: ReturnType<typeof setTimeout>;
   #unsubscribeLocale?: () => void;
+  readonly #phone = matchMedia("(max-width: 48rem)");
+  readonly #resizeEditor = () => this.requestUpdate();
   readonly #queries = new QueryController(
     this,
     () => this.api.liveData,
@@ -609,6 +379,7 @@ export class ImageLibrary extends LitElement {
   }
   override connectedCallback(): void {
     super.connectedCallback();
+    this.#phone.addEventListener("change", this.#resizeEditor);
     if (this.editor) {
       this.#syncReplacement();
       this.#registerScope();
@@ -622,9 +393,11 @@ export class ImageLibrary extends LitElement {
       this.offset = 0;
       void this.#load(true);
     });
+    if (!this.picker) this.#restoreListView();
     void this.#load();
   }
   override disconnectedCallback(): void {
+    this.#phone.removeEventListener("change", this.#resizeEditor);
     window.removeEventListener("dragenter", this.#pageEnter);
     window.removeEventListener("dragleave", this.#pageLeave);
     window.removeEventListener("dragover", this.#pageOver);
@@ -645,6 +418,7 @@ export class ImageLibrary extends LitElement {
     this.#viewGeneration++;
     this.viewing = null;
     clearTimeout(this.#searchTimer);
+    this.#searchTimer = undefined;
     this.#unsubscribeLocale?.();
 
     super.disconnectedCallback();
@@ -652,8 +426,8 @@ export class ImageLibrary extends LitElement {
   #text(value: Record<string, string>): string {
     return resolveEnabledContentText(value, currentLocale(), currentContentLanguages());
   }
-  #usage(use: ImageUsage) {
-    const name = usageName(use);
+  #usage(use: ImageUsage, kindShown = false) {
+    const name = usageName(use, kindShown);
     const inactive =
       "active" in use && !use.active
         ? ` (${t(
@@ -666,8 +440,55 @@ export class ImageLibrary extends LitElement {
         : "";
     if (use.kind === "department_receipt" && !use.active)
       return html`<span>${name}${inactive}</span>`;
-    return html`<a href=${usageHref(use)}>${name}${inactive}</a>`;
+    return html`<a
+      href=${usageHref(use)}
+      ?data-own-click=${!this.picker}
+      @click=${this.picker ? nothing : this.#followUse}
+      >${name}${inactive}</a
+    >`;
   }
+
+  #restoreListView(): void {
+    const url = new URL(navigationGuardFor(window)?.href ?? location.href);
+    const query = url.searchParams;
+    const search = query.get(IMAGE_VIEW_QUERY.search) ?? "";
+    const show = query.get(IMAGE_VIEW_QUERY.show);
+    const sort = query.get(IMAGE_VIEW_QUERY.sort);
+    const page = Number(query.get(IMAGE_VIEW_QUERY.page));
+    const offset = (page - 1) * PAGE_SIZE;
+    this.search = search.length <= 500 ? search : "";
+    this.show = SHOW_OPTIONS.find((value) => value === show) ?? "all";
+    this.sort =
+      sort !== null && Object.hasOwn(SORT_OPTIONS, sort) ? (sort as ImageSort) : "relevance";
+    this.offset =
+      Number.isInteger(page) && Number.isSafeInteger(offset) && offset >= 0 ? offset : 0;
+  }
+  #saveListView(
+    guard: NavigationGuard | undefined = navigationGuardFor(window),
+    followingUse = false,
+  ): boolean {
+    if (this.picker || !guard) return true;
+    const url = new URL(guard.href);
+    const view = url.searchParams;
+    if (url.pathname !== "/images") return true;
+    if (!followingUse && !Object.values(IMAGE_VIEW_QUERY).some((key) => view.has(key))) return true;
+    view.set(IMAGE_VIEW_QUERY.search, this.search);
+    view.set(IMAGE_VIEW_QUERY.show, this.show);
+    view.set(IMAGE_VIEW_QUERY.sort, this.sort);
+    view.set(
+      IMAGE_VIEW_QUERY.page,
+      String(this.#searchTimer === undefined ? this.offset / PAGE_SIZE + 1 : 1),
+    );
+    return url.href === guard.href || guard.rewrite(url) === "proceeded";
+  }
+  readonly #followUse = (event: MouseEvent): void => {
+    if (event.defaultPrevented || leftToBrowser(event)) return;
+    const guard = navigationGuardFor(window);
+    if (!guard) return;
+    event.preventDefault();
+    if (!this.#saveListView(guard, true)) return;
+    void guard.write((event.currentTarget as HTMLAnchorElement).href);
+  };
 
   async #load(passive = false): Promise<void> {
     if (this.#searchTimer !== undefined) {
@@ -678,13 +499,16 @@ export class ImageLibrary extends LitElement {
     }
     this.loadError = false;
     this.answeredSearch = null;
+    this.#saveListView();
+    const { sort, direction } = SORT_OPTIONS[this.sort];
     const query: ImageQuery = {
       search: this.search,
+      ...(this.show === "all" ? {} : { show: this.show }),
       language: currentLocale(),
-      sort: this.sort,
-      ...(this.sort === "relevance" ? {} : { direction: this.direction }),
+      sort,
+      ...(direction ? { direction } : {}),
       offset: this.offset,
-      limit: 24,
+      limit: PAGE_SIZE,
     };
     let initial = !passive;
     try {
@@ -704,9 +528,12 @@ export class ImageLibrary extends LitElement {
         (value) => {
           this.images = value.images;
           this.total = value.total;
+          this.unusedTotal = value.unusedTotal;
           this.answeredSearch = query.search;
+          this.confirmedEmptyLibrary =
+            query.search === "" && query.show === undefined && value.total === 0;
           if (this.offset > 0 && this.offset >= value.total) {
-            this.offset = Math.max(0, Math.ceil(value.total / 24) - 1) * 24;
+            this.offset = Math.max(0, Math.ceil(value.total / PAGE_SIZE) - 1) * PAGE_SIZE;
             void this.#load(true);
           }
         },
@@ -730,26 +557,35 @@ export class ImageLibrary extends LitElement {
       ),
     };
   }
-  #edit(image: LibraryImage | null): void {
+  #edit(image: LibraryImage, uses: ImageUsage[] | null = null): void {
     if (this.batchRunning) return;
     this.#editorGeneration++;
     this.#scope?.dispose();
     this.framingOpen = false;
     this.#releaseReplacement();
 
-    this.#suggestion = null;
     this.editor = {
       image,
-      names: { ...image?.names },
+      names: { ...image.names },
       file: null,
-      framing: { ...(image?.framing ?? DEFAULT_FRAMING) },
+      framing: { ...image.framing },
     };
     this.#feedback.reset();
     this.refusal = null;
     this.reloadFailure = null;
-    this.duplicateImage = null;
+    this.editorUses = uses;
+    this.editorUsesFailed = false;
+    if (uses === null) void this.#loadEditorUses(image.id, this.#editorGeneration);
     this.#baseline = this.#draft();
     this.#registerScope();
+  }
+  async #loadEditorUses(id: string, generation: number): Promise<void> {
+    try {
+      const { uses } = await this.api.getImage(id);
+      if (generation === this.#editorGeneration) this.editorUses = uses;
+    } catch {
+      if (generation === this.#editorGeneration) this.editorUsesFailed = true;
+    }
   }
   #registerScope(): void {
     const draft = draftScopeFor<ImageDraft>(this, {
@@ -783,6 +619,7 @@ export class ImageLibrary extends LitElement {
   }
   #closeEditor(): void {
     if (this.busy) return;
+    this.#editorGeneration++;
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#leave = undefined;
@@ -800,19 +637,10 @@ export class ImageLibrary extends LitElement {
   }
   #file(file: File | null): void {
     if (!this.editor || this.busy || this.framingOpen) return;
-    const language = this.#suggestion?.language ?? currentContentLanguages().defaultLanguage;
-    const names = { ...this.editor.names };
-    const current = names[language] ?? "";
-    if (!this.editor.image && (!current.trim() || current === this.#suggestion?.name)) {
-      const name = file ? imageNameFromFilename(file.name, language, t("image.file")) : "";
-      names[language] = name;
-      this.#suggestion = file ? { language, name } : null;
-    }
     this.editor = {
       ...this.editor,
       file,
-      names,
-      framing: { ...(file ? DEFAULT_FRAMING : (this.editor.image?.framing ?? DEFAULT_FRAMING)) },
+      framing: { ...(file ? DEFAULT_FRAMING : this.editor.image.framing) },
     };
     this.#syncReplacement();
     this.#scope?.changed();
@@ -841,20 +669,20 @@ export class ImageLibrary extends LitElement {
   }
   async #reloadPhoto(): Promise<void> {
     const editor = this.editor;
-    if (!editor?.image || this.busy || this.reloading) return;
+    if (!editor || this.busy || this.reloading) return;
     const generation = this.#editorGeneration;
     this.reloading = true;
     this.reloadFailure = null;
     try {
-      const { image } = await this.api.getImage(editor.image.id);
+      const { image, uses } = await this.api.getImage(editor.image.id);
       if (generation !== this.#editorGeneration || this.editor !== editor) return;
       if (this.#leave)
         await this.#leave.request({
           scopes: [this],
           reason: "navigation",
-          proceed: () => this.#edit(image),
+          proceed: () => this.#edit(image, uses),
         });
-      else this.#edit(image);
+      else this.#edit(image, uses);
     } catch (error) {
       if (generation === this.#editorGeneration) this.reloadFailure = codeOf(error);
     } finally {
@@ -881,7 +709,6 @@ export class ImageLibrary extends LitElement {
       ...this.#languages().map((language) => [`name-${language}`, ""] as const),
     ]);
     if (!this.#feedback.attempted) return errors;
-    if (editor.image === null && editor.file === null) errors.set("file", t("image.file_required"));
     if (!editor.names[config.defaultLanguage]?.trim())
       errors.set(`name-${config.defaultLanguage}`, t("image.required"));
     return errors;
@@ -898,37 +725,23 @@ export class ImageLibrary extends LitElement {
       return;
     }
     this.busy = true;
-    this.dispatchEvent(
-      new CustomEvent("image-write-state", {
-        detail: { busy: true },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    this.#reportWriteState();
     const generation = this.#editorGeneration;
     const submitted = this.#draft();
     const scope = this.#scope;
     const metadata: ImageMetadata = { names: editor.names };
     try {
-      if (editor.image === null) {
-        const result = await this.api.uploadImage(editor.file!, metadata);
-        if (generation !== this.#editorGeneration) return;
-        this.duplicateImage = result.created ? null : result.image;
-        this.#rememberImage(result.image);
-      } else {
-        const edit = {
-          ...metadata,
-          framing: editor.framing,
-          expectedRevision: editor.image.revision,
-        };
-        const result = editor.file
-          ? await this.api.updateImage(editor.image.id, edit, editor.file)
-          : await this.api.updateImage(editor.image.id, edit);
-        if (generation !== this.#editorGeneration) return;
-        this.#rememberImage(result.image);
-        if (this.editor) this.editor.image = result.image;
-      }
+      const edit = {
+        ...metadata,
+        framing: editor.framing,
+        expectedRevision: editor.image.revision,
+      };
+      const result = editor.file
+        ? await this.api.updateImage(editor.image.id, edit, editor.file)
+        : await this.api.updateImage(editor.image.id, edit);
       if (generation !== this.#editorGeneration) return;
+      this.#rememberImage(result.image);
+      if (this.editor) this.editor.image = result.image;
       scope?.commit(submitted);
       this.#baseline = submitted;
       if (this.editor !== editor) return;
@@ -944,13 +757,7 @@ export class ImageLibrary extends LitElement {
       this.refusal = { field: refusalField(error), code: codeOf(error) };
     } finally {
       this.busy = false;
-      this.dispatchEvent(
-        new CustomEvent("image-write-state", {
-          detail: { busy: false },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+      this.#reportWriteState();
     }
     if (this.refusal) void this.#feedback.focus(this.shadowRoot!.querySelector("wt-modal")!);
     else await this.#load();
@@ -959,6 +766,7 @@ export class ImageLibrary extends LitElement {
     if (this.busy || this.batchRunning) return;
     const generation = ++this.#deleteGeneration;
     this.deleteError = false;
+    this.photoDeleted = false;
     try {
       const result = await this.api.getImage(image.id);
       if (this.isConnected && generation === this.#deleteGeneration)
@@ -998,6 +806,7 @@ export class ImageLibrary extends LitElement {
       void this.#closeViewer(id);
   }
   #select(image: LibraryImage): void {
+    if (this.batchRunning) return;
     this.#viewGeneration++;
     this.viewing = null;
     this.dispatchEvent(
@@ -1063,7 +872,27 @@ export class ImageLibrary extends LitElement {
           variant="secondary"
           @click=${() => void this.#closeViewer(viewing.image.id)}
           >${t(this.picker ? "image.back" : "image.close")}</wt-button
-        >${this.picker ? html`<wt-button data-test="select-preview" variant="primary" @click=${() => this.#select(viewing.image)}>${t("image.select")}</wt-button>` : nothing}</wt-form-actions
+        >${
+          this.picker
+            ? html`<wt-button
+                data-test="select-preview"
+                variant="primary"
+                ?disabled=${this.batchRunning}
+                @click=${() => this.#select(viewing.image)}
+                >${t("image.select")}</wt-button
+              >`
+            : html`<wt-button
+                data-test="edit-preview"
+                variant="secondary"
+                ?disabled=${this.batchRunning}
+                @click=${() => {
+                  this.#viewGeneration++;
+                  this.viewing = null;
+                  this.#edit(viewing.image, viewing.uses);
+                }}
+                >${t("action.edit")}</wt-button
+              >`
+        }</wt-form-actions
       >
     </wt-modal>`;
   }
@@ -1080,13 +909,66 @@ export class ImageLibrary extends LitElement {
       }
       this.#forgetImage(deletion.image.id);
       this.deletion = null;
+      this.photoDeleted = true;
     } catch {
       this.deleteError = true;
       return;
     } finally {
       this.busy = false;
     }
+    await this.updateComplete;
     await this.#load();
+  }
+  #renderDelete() {
+    if (this.deletion === null) return nothing;
+    const { image, uses } = this.deletion;
+    const blocked = uses.length > 0;
+    const copy: DeleteDialogCopy = {
+      heading: t(blocked ? "image.delete_blocked" : "image.confirm"),
+      targetDetail: blocked ? this.#usageCount(uses.length) : t("image.delete_unused"),
+      irreversible: t("image.confirm_help"),
+      cancel: t(blocked ? "image.close" : "image.cancel"),
+      confirm: t("image.delete"),
+      retry: t("image.retry"),
+      refusals: "",
+      ends: "",
+      removes: "",
+      loading: "",
+      item: ({ key }) => key,
+      refusal: ({ code }) => codeMessage(code),
+    };
+    return html`<wt-delete-dialog
+      open
+      .impact=${{
+        target: { id: image.id, name: this.#text(image.names) },
+        refusals: [],
+        ends: [],
+        removes: [],
+      }}
+      .copy=${copy}
+      .closeOnly=${blocked}
+      .submitting=${this.busy}
+      .actionError=${this.deleteError ? t("image.delete_error") : ""}
+      @wt-delete-confirm=${() => void this.#delete()}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        if (!this.busy) this.deletion = null;
+      }}
+      ><img
+        slot="media"
+        class="delete-thumbnail"
+        src=${liveMediaImage(image.filename, "square")}
+        alt=""
+      />
+      ${
+        blocked
+          ? html`<div slot="blocked-detail" class="delete-uses">
+              <p>${t("image.delete_blocked_help")}</p>
+              ${this.#usageList(uses)}
+            </div>`
+          : nothing
+      }
+    </wt-delete-dialog>`;
   }
   #renderEditor() {
     const editor = this.editor;
@@ -1114,11 +996,21 @@ export class ImageLibrary extends LitElement {
         : null,
       marked ? t("image.fix_fields") : null,
     );
-    const preview = editor.image ? liveMediaImage(editor.image.filename, "square") : null;
+    const image = editor.image;
+    const preview = liveMediaImage(image.filename, "square");
+    const sourceName = editor.file?.name ?? image.originalFilename;
+    const uploaded = new Date(image.createdAt).toLocaleDateString(currentLocale(), {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    });
     return html`<wt-modal
-      size="standard"
+      class="photo-editor"
+      size=${this.#phone.matches ? nothing : "compact"}
+      ?full-screen=${this.#phone.matches}
+      fixed-heading
       open
-      heading=${t(editor.image ? "image.edit" : "image.upload")}
+      heading=${t("image.edit")}
       .beforeClose=${this.#leave ? this.#beforeClose : undefined}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
@@ -1130,84 +1022,80 @@ export class ImageLibrary extends LitElement {
         submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"));
       }}
     >
-      <div class="fields">
-        ${
-          editor.image === null
-            ? html`<wt-file-input
-                name="image-file"
-                label=${t("image.file")}
-                required
-                accept="image/jpeg,image/png,image/webp"
-                .locale=${currentLocale()}
-                .files=${editor.file ? [editor.file] : []}
-                .copy=${{ drop: t("image.drop_one"), choose: t("image.choose_file"), replace: t("image.choose_another"), previewAlt: t("image.preview") }}
-                hint=${t("image.formats")}
-                error=${fileError}
+      <div class="edit-photo">
+        <div class="photo-summary">
+          ${
+            editor.file || !sameFraming(editor.framing, image.framing)
+              ? html`<media-photo-preview
+                  .source=${this.#source()}
+                  .framing=${editor.framing}
+                  .label=${t("image.preview")}
+                ></media-photo-preview>`
+              : html`<img data-test="preview" src=${preview} alt=${t("image.preview")} />`
+          }
+          <div class="photo-links">
+            <wt-button
+              data-test="adjust-framing"
+              variant="secondary"
+              ?disabled=${this.busy}
+              @click=${() => {
+                this.framingOpen = true;
+              }}
+              >${t("image.adjust_framing")}</wt-button
+            >
+            <wt-file-input
+              name="image-file"
+              trigger
+              accept="image/jpeg,image/png,image/webp"
+              .files=${editor.file ? [editor.file] : []}
+              error=${fileError}
+              ?disabled=${this.busy}
+              @wt-change=${(event: CustomEvent<{ files: File[] }>) => {
+                event.stopPropagation();
+                this.#file(event.detail.files[0] ?? null);
+              }}
+            >
+              <wt-button
+                slot="trigger"
+                variant="secondary"
                 ?disabled=${this.busy}
-                @wt-change=${(event: CustomEvent<{ files: File[] }>) => {
-                  event.stopPropagation();
-                  this.#file(event.detail.files[0] ?? null);
-                }}
-              ></wt-file-input>`
-            : html`<div class="photo-summary">
-                ${
-                  editor.file || !sameFraming(editor.framing, editor.image.framing)
-                    ? html`<media-photo-preview
-                        .source=${this.#source()}
-                        .framing=${editor.framing}
-                        .label=${t("image.preview")}
-                      ></media-photo-preview>`
-                    : html`<img data-test="preview" src=${preview} alt=${t("image.preview")} />`
-                }
-                <div class="photo-details">
-                  <strong data-test="photo-filename"
-                    >${editor.file?.name ?? editor.image.originalFilename ?? editor.image.filename}</strong
-                  >
-                  <div class="photo-links">
-                    <wt-button
-                      data-test="adjust-framing"
-                      variant="ghost"
-                      ?disabled=${this.busy}
-                      @click=${() => {
-                        this.framingOpen = true;
-                      }}
-                      >${t("image.adjust_framing")}</wt-button
-                    >
-                    <wt-file-input
-                      name="image-file"
-                      compact
-                      accept="image/jpeg,image/png,image/webp"
-                      .locale=${currentLocale()}
-                      .files=${editor.file ? [editor.file] : []}
-                      .copy=${{ drop: "", choose: t("image.replace_photo"), replace: t("image.replace_photo"), previewAlt: t("image.preview") }}
-                      error=${fileError}
-                      ?disabled=${this.busy}
-                      @wt-change=${(event: CustomEvent<{ files: File[] }>) => {
-                        event.stopPropagation();
-                        this.#file(event.detail.files[0] ?? null);
-                      }}
-                    ></wt-file-input>
-                  </div>
-                </div>
-              </div>`
-        }
-        ${languages.map(
-          (language) =>
-            html`<fieldset>
-              <legend>
-                ${languageDisplayName(language, currentLocale(), true, installedContentLanguagePresentation())}${language === config.defaultLanguage ? ` (${t("image.default")})` : ""}
-              </legend>
-              <wt-input
+                aria-invalid=${fileError ? "true" : nothing}
+                aria-description=${fileError || nothing}
+                >${t("image.replace_photo")}</wt-button
+              >
+            </wt-file-input>
+          </div>
+          ${fileError ? html`<p class="error" data-replacement-error>${fileError}</p>` : nothing}
+          <div class="photo-details">
+            <p>
+              ${editor.file ? nothing : `${image.width} × ${image.height} px`}${
+                sourceName
+                  ? html`${editor.file ? nothing : html` · ${t("image.source_from")} `}<span
+                        data-test="photo-filename"
+                        >${sourceName}</span
+                      >`
+                  : nothing
+              }
+            </p>
+            <p>${t("image.uploaded_on").replace("{date}", uploaded)}</p>
+          </div>
+        </div>
+        <div class="fields">
+          <h3 class="photo-group">${t("image.name")}</h3>
+          ${languages.map(
+            (language) =>
+              html`<wt-input
                 name=${`name-${language}`}
-                label=${t("image.name")}
+                label=${languageDisplayName(language, currentLocale(), true, installedContentLanguagePresentation()) + (language === config.defaultLanguage ? ` (${t("image.default")})` : "")}
                 .value=${editor.names[language] ?? ""}
                 ?required=${language === config.defaultLanguage}
                 ?disabled=${this.busy}
                 error=${errors.get(`name-${language}`)!}
                 @wt-change=${(event: CustomEvent<{ value: string }>) => this.#name(language, event.detail.value)}
-              ></wt-input>
-            </fieldset>`,
-        )}
+              ></wt-input>`,
+          )}
+          ${this.#editorUseList()}
+        </div>
       </div>
       ${
         refusal?.code === "image.changed"
@@ -1259,97 +1147,226 @@ export class ImageLibrary extends LitElement {
       }
     </wt-modal>`;
   }
+  #editorUseList() {
+    const uses = this.editorUses;
+    if (this.editorUsesFailed)
+      return html`<p role="alert" class="error">${t("image.uses_error")}</p>`;
+    if (uses === null) return html`<p role="status">${t("image.uses_loading")}</p>`;
+    const heading = uses.length === 0 ? t("image.show_unused") : this.#usageCount(uses.length);
+    return html`<section aria-labelledby="edit-photo-uses">
+      <h3 id="edit-photo-uses" class="photo-group">${heading}</h3>
+      ${uses.length ? this.#usageList(uses) : html`<p>${t("image.nothing_uses")}</p>`}
+    </section>`;
+  }
+  #usageCount(count: number): string {
+    return t(count === 1 ? "image.used_places_one" : "image.used_places").replace(
+      "{count}",
+      String(count),
+    );
+  }
+  #usageList(uses: ImageUsage[]) {
+    return html`<ul class="photo-use-list">
+      ${uses.map((use) => html`<li>${this.#usage(use, true)}<span>${t(`image.use_kind_${use.kind}`)}</span></li>`)}
+    </ul>`;
+  }
+  #photoCount() {
+    if (this.answeredSearch === null || this.total === 0) return nothing;
+    const one = this.total === 1;
+    const key =
+      this.show === "unused"
+        ? "image.unused_count"
+        : this.show === "low_resolution"
+          ? "image.low_resolution_count"
+          : "image.photo_count";
+    return html`<p class="photo-count">
+      ${t(one ? `${key}_one` : key).replace("{count}", String(this.total))}${this.show === "all" ? html`<span class="unused-count"> · ${t("image.unused_total").replace("{count}", String(this.unusedTotal))}</span>` : nothing}
+    </p>`;
+  }
+  #pager() {
+    if (this.total <= PAGE_SIZE) return nothing;
+    return html`<nav aria-label=${t("image.page")}>
+      <wt-button
+        variant="secondary"
+        icon="chevron-left"
+        aria-label=${t("image.previous")}
+        ?disabled=${this.offset === 0}
+        @click=${() => {
+          this.offset = Math.max(0, this.offset - PAGE_SIZE);
+          void this.#load();
+        }}
+      ></wt-button
+      ><span
+        >${this.offset + 1}–${Math.min(this.offset + PAGE_SIZE, this.total)}<span
+          class="pager-total"
+        >
+          ${t("image.page_total").replace("{count}", String(this.total))}</span
+        ></span
+      ><wt-button
+        variant="secondary"
+        icon="chevron-right"
+        aria-label=${t("image.next")}
+        ?disabled=${this.offset + PAGE_SIZE >= this.total}
+        @click=${() => {
+          this.offset += PAGE_SIZE;
+          void this.#load();
+        }}
+      ></wt-button>
+    </nav>`;
+  }
+  #withoutMatches() {
+    if (this.loadError || this.answeredSearch !== this.search || this.total !== 0) return nothing;
+    if (this.picker) return html`<p>${t("image.empty")}</p>`;
+    const searching = Boolean(this.search.trim());
+    const filtered = this.show !== "all";
+    if (!searching && !filtered) return nothing;
+    const message: Parameters<typeof t>[0] = searching
+      ? `image.no_match_${this.show}`
+      : this.show === "unused"
+        ? "image.no_unused"
+        : "image.no_low_resolution";
+    const label =
+      searching && filtered
+        ? "image.clear_search_filter"
+        : searching
+          ? "image.clear_search"
+          : "image.clear_filter";
+    return html`<div class="empty-results">
+      <p>${t(message).replace("{search}", () => this.search)}</p>
+      <wt-button
+        variant="secondary"
+        data-test="clear-image-filters"
+        @click=${() => {
+          this.search = "";
+          this.show = "all";
+          this.#filter();
+        }}
+        >${t(label)}</wt-button
+      >
+    </div>`;
+  }
   override render() {
-    return html`<header class=${this.picker ? "picker-header" : nothing}>
-        ${this.picker ? nothing : html`<h1>${t("nav.images")}</h1>`}
-        <div class="header-actions">
-          ${this.picker ? nothing : this.#batchChooser()}
-          <wt-button
-            data-test="upload"
-            variant=${this.picker ? "secondary" : "primary"}
-            ?disabled=${this.batchRunning}
-            @click=${() => this.#edit(null)}
-            >${t("image.upload_many")}</wt-button
-          >
+    const images = this.#batchImages();
+    const empty =
+      !this.picker &&
+      !this.loadError &&
+      this.confirmedEmptyLibrary &&
+      this.search === "" &&
+      this.show === "all" &&
+      images.length === 0;
+    return html`<header class=${this.picker ? "picker-header" : "library-header"}>
+        ${
+          this.picker
+            ? nothing
+            : html`<div>
+                <h1>${t("nav.images")}</h1>
+                <p class="library-subtitle">${t("image.library_subtitle")}</p>
+              </div>`
+        }
+        <div
+          class=${empty ? "header-actions empty-library" : "header-actions"}
+          data-test=${empty ? "empty-library" : nothing}
+        >
+          ${
+            empty
+              ? html`<wt-icon name="image" aria-hidden="true"></wt-icon>
+                  <h2>${t("image.empty_library")}</h2>
+                  <p class="empty-library-help">${t("image.empty_library_help")}</p>`
+              : nothing
+          }
+          <div>
+            ${this.#batchChooser()}
+            <wt-help-tooltip
+              mode="help-mode"
+              aria-label=${t("image.upload_many")}
+              guide-href=${`/help/${currentLocale().split("-")[0] === "es" ? "es" : "en"}/content-and-images#upload`}
+              >${t("image.upload_help")}</wt-help-tooltip
+            >
+          </div>
+          ${this.picker ? nothing : html`<p>${t("image.formats")}<span class="library-drop-hint"> ${t(empty ? "image.empty_drop_hint" : "image.upload_drop_hint")}</span></p>`}
         </div>
       </header>
-      <div class="filters">
-        <wt-input
-          name="image-search"
-          label=${t("image.search")}
-          .value=${this.search}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => {
-            this.search = event.detail.value;
-            clearTimeout(this.#searchTimer);
-            this.#searchTimer = setTimeout(() => this.#filter(), 250);
-          }}
-        ></wt-input>
-        <wt-combobox
-          name="image-sort"
-          label=${t("image.sort")}
-          search="auto"
-          .options=${(["relevance", "date", "name"] as const).map((sort) => ({
-            value: sort,
-            label: t(sort === "name" ? "image.name_sort" : `image.${sort}`),
-          }))}
-          .value=${this.sort}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => {
-            event.stopPropagation();
-            if (event.detail.value === this.sort) return;
-            this.sort = event.detail.value as ImageQuery["sort"];
-            this.direction = this.sort === "name" ? "asc" : "desc";
-            this.#filter();
-          }}
-        ></wt-combobox>
-        ${
-          this.sort !== "relevance"
-            ? html`<wt-combobox
-                name="image-direction"
-                label=${t("image.direction")}
-                search="auto"
-                .options=${[
-                  {
-                    value: "asc",
-                    label: t(this.sort === "date" ? "image.oldest_first" : "image.name_ascending"),
-                  },
-                  {
-                    value: "desc",
-                    label: t(this.sort === "date" ? "image.newest_first" : "image.name_descending"),
-                  },
-                ]}
-                .value=${this.direction}
+      ${
+        empty
+          ? nothing
+          : html`<div class=${this.picker ? "filters" : "filters library-filters"}>
+              <wt-input
+                name="image-search"
+                label=${t("image.search")}
+                placeholder=${t("image.search")}
+                variant="outlined"
+                .value=${this.search}
                 @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                  this.search = event.detail.value;
+                  clearTimeout(this.#searchTimer);
+                  this.#searchTimer = setTimeout(() => this.#filter(), 250);
+                  this.#saveListView();
+                }}
+                ><wt-icon slot="start" name="search"></wt-icon
+              ></wt-input>
+              ${
+                this.picker
+                  ? nothing
+                  : html`<wt-combobox
+                      name="image-show"
+                      label=${t("image.show")}
+                      search="auto"
+                      .options=${SHOW_OPTIONS.map((value) => ({
+                        value,
+                        label: t(`image.show_${value}`),
+                      }))}
+                      .value=${this.show}
+                      @wt-change=${(event: CustomEvent<{ value: ImageShow }>) => {
+                        event.stopPropagation();
+                        if (this.show === event.detail.value) return;
+                        this.show = event.detail.value;
+                        this.#filter();
+                      }}
+                      ><wt-help-tooltip
+                        slot="help"
+                        mode="help-mode"
+                        aria-label=${t("image.show_help_label")}
+                        guide-href=${`/help/${currentLocale().split("-")[0] === "es" ? "es" : "en"}/content-and-images#find`}
+                        >${t("image.show_help")}</wt-help-tooltip
+                      ></wt-combobox
+                    >`
+              }
+              <wt-combobox
+                name="image-sort"
+                label=${t("image.sort")}
+                search="auto"
+                .options=${Object.entries(SORT_OPTIONS).map(([value, option]) => ({
+                  value,
+                  label: t(option.label),
+                }))}
+                .value=${this.sort}
+                @wt-change=${(event: CustomEvent<{ value: ImageSort }>) => {
                   event.stopPropagation();
-                  if (event.detail.value === this.direction) return;
-                  this.direction = event.detail.value as "asc" | "desc";
+                  if (event.detail.value === this.sort) return;
+                  this.sort = event.detail.value;
                   this.#filter();
                 }}
-              ></wt-combobox>`
+              ></wt-combobox>
+            </div>`
+      }
+      ${this.#renderBatch()}
+      ${this.loadError ? html`<p role="alert" class="error">${t("image.load_error")} <wt-button variant="secondary" @click=${() => void this.#load()}>${t("image.retry")}</wt-button></p>` : nothing}
+      ${this.deleteError && this.deletion === null ? html`<p role="alert" class="error">${t("image.delete_error")}</p>` : nothing}
+      <div class="photo-status" role="status" data-test="photo-status">
+        ${
+          this.photoDeleted
+            ? html`<wt-notice
+                role="none"
+                @wt-notice-gone=${() => {
+                  this.photoDeleted = false;
+                }}
+                >${t("image.photo_deleted")}</wt-notice
+              >`
             : nothing
         }
       </div>
-      ${this.#renderBatch()}
-      ${
-        this.duplicateImage
-          ? html`<div role="status" data-test="duplicate-upload">
-              <p>
-                ${t("image.duplicate_reused")}
-                <strong>${this.#text(this.duplicateImage.names)}</strong>.
-                ${t("image.duplicate_metadata_kept")}
-              </p>
-              <wt-button
-                data-test="edit-duplicate"
-                variant="secondary"
-                @click=${() => this.#edit(this.duplicateImage)}
-                >${t("image.edit")}</wt-button
-              >
-            </div>`
-          : nothing
-      }
-      ${this.loadError ? html`<p role="alert" class="error">${t("image.load_error")} <wt-button variant="secondary" @click=${() => void this.#load()}>${t("image.retry")}</wt-button></p>` : nothing}
-      ${this.deleteError && this.deletion === null ? html`<p role="alert" class="error">${t("image.delete_error")}</p>` : nothing}
-      <div class="grid">
-        ${this.#batchImages().map((image) => {
+      <div class="page-tools">${this.picker ? nothing : this.#photoCount()}${this.#pager()}</div>
+      <div class=${this.picker ? "grid" : "grid library-grid"}>
+        ${images.map((image) => {
           const name = this.#text(image.names);
           return html`<article data-image=${image.id}>
             <div class="thumbnail">
@@ -1368,7 +1385,13 @@ export class ImageLibrary extends LitElement {
               >${this.#createdIds.has(image.id) ? html`<span data-new>${t("image.new")}</span>` : nothing}
             </div>
             <div class="tile-title">
-              <h2>${name}</h2>
+              <div class="tile-details">
+                <h2>${name}</h2>
+                <p class="photo-use">
+                  ${image.usageCount > 0 ? html`<wt-icon name="link"></wt-icon>${t("image.used_in").replace("{count}", String(image.usageCount))}` : t("image.show_unused")}
+                </p>
+                ${isLowResolution(image) ? html`<p class="photo-warning"><wt-icon name="warning"></wt-icon>${t("image.show_low_resolution")}</p>` : nothing}
+              </div>
               <wt-row-actions align="end" label=${`${t("image.actions")}: ${name}`}>
                 <wt-button
                   icon="menu-edit"
@@ -1378,6 +1401,20 @@ export class ImageLibrary extends LitElement {
                   @click=${() => this.#edit(image)}
                   >${t("action.edit")}</wt-button
                 >
+                ${
+                  this.picker
+                    ? nothing
+                    : html`<wt-button
+                        icon="image"
+                        data-test=${`frame-${image.id}`}
+                        ?disabled=${this.batchRunning}
+                        @click=${() => {
+                          this.#edit(image);
+                          if (this.editor) this.framingOpen = true;
+                        }}
+                        >${t("image.adjust_framing")}</wt-button
+                      >`
+                }
                 ${rowActionTail(true, [
                   html`<wt-button
                     icon="menu-delete"
@@ -1391,73 +1428,12 @@ export class ImageLibrary extends LitElement {
                 ])}
               </wt-row-actions>
             </div>
-            <time datetime=${image.createdAt}
-              >${new Date(image.createdAt).toLocaleDateString(currentLocale())}</time
-            >
-            ${this.picker ? html`<wt-button class="use" variant="secondary" data-test=${`select-${image.id}`} aria-label=${`${t("image.select")}: ${name}`} @click=${() => this.#select(image)}>${t("image.select")}</wt-button>` : nothing}
+            ${this.picker ? html`<wt-button class="use" variant="secondary" data-test=${`select-${image.id}`} aria-label=${`${t("image.select")}: ${name}`} ?disabled=${this.batchRunning} @click=${() => this.#select(image)}>${t("image.select")}</wt-button>` : nothing}
           </article>`;
         })}
       </div>
-      ${this.#batchImages().length === 0 && !this.loadError && (this.picker || this.answeredSearch !== null) ? (!this.picker && this.answeredSearch === "" && this.total === 0 ? this.#batchChooser(true) : html`<p>${t("image.empty")}</p>`) : nothing}
-      <nav aria-label=${t("image.page")}>
-        <wt-button
-          variant="secondary"
-          ?disabled=${this.offset === 0}
-          @click=${() => {
-            this.offset = Math.max(0, this.offset - 24);
-            void this.#load();
-          }}
-          >${t("image.previous")}</wt-button
-        ><span
-          >${this.total ? this.offset + 1 : 0}–${Math.min(this.offset + 24, this.total)} /
-          ${this.total}</span
-        ><wt-button
-          variant="secondary"
-          ?disabled=${this.offset + 24 >= this.total}
-          @click=${() => {
-            this.offset += 24;
-            void this.#load();
-          }}
-          >${t("image.next")}</wt-button
-        >
-      </nav>
-      ${this.#renderEditor()} ${this.#renderViewer()}
-      ${
-        this.deletion
-          ? html`<wt-modal
-              size="compact"
-              open
-              .dismissible=${!this.busy}
-              heading=${t("image.confirm")}
-              @wt-close=${(event: Event) => {
-                event.stopPropagation();
-                if (!this.busy) this.deletion = null;
-              }}
-              @keydown=${(event: KeyboardEvent) => {
-                if (this.busy && event.key === "Escape") event.preventDefault();
-              }}
-            >
-              <p>${this.#text(this.deletion.image.names)}</p>
-              <p>${t(this.deletion.uses.length ? "image.in_use" : "image.confirm_help")}</p>
-              <ul>
-                ${this.deletion.uses.map((use) => html`<li>${this.#usage(use)}</li>`)}
-              </ul>
-              <wt-form-actions
-                slot="footer"
-                .error=${this.deleteError ? t("image.delete_error") : ""}
-                ><wt-button
-                  slot="cancel"
-                  variant="secondary"
-                  ?disabled=${this.busy}
-                  @click=${() => {
-                    this.deletion = null;
-                  }}
-                  >${t("image.close")}</wt-button
-                >${this.deletion.uses.length ? nothing : html`<wt-button data-test="confirm-delete" ?disabled=${this.busy} @click=${() => void this.#delete()}>${t("image.delete")}</wt-button>`}</wt-form-actions
-              >
-            </wt-modal>`
-          : nothing
-      }`;
+      ${!empty && images.length === 0 ? this.#withoutMatches() : nothing} ${this.#pager()}
+      ${this.#renderEditor()} ${this.#renderViewer()} ${this.#renderDelete()}`;
   }
 }
 

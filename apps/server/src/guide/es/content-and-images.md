@@ -143,18 +143,11 @@ platos, las notas y las instrucciones sobre alergias conservan su texto registra
 
 ## Sube una fotografía una sola vez {#upload}
 
-Para varias fotos, abre la **Biblioteca de imágenes** y suéltalas en cualquier parte de la página, o
-selecciona **Elegir fotos** en la parte superior de la página. Las subidas empiezan enseguida. Un archivo llamado
-`patatas-bravas.jpg` empieza como **Patatas bravas** en tu idioma principal. La
-línea de progreso cuenta las fotos subidas; una foto nueva lleva una insignia **Nueva**. Si falla una
-subida, ves el nombre de su archivo y el motivo, y las demás subidas continúan.
-
-Para revisar un nombre antes de subir, elige **Subir fotos**. En la ventana de subida, suelta una foto
-sobre **Foto**, o elige un archivo JPEG, PNG o WebP. Ves su vista previa, el nombre del archivo y su
-tamaño, y puedes usar **Elegir otra** para cambiar la selección. Su nombre sugerido sale del nombre
-del archivo; cámbialo antes de **Guardar** si hace falta. Al elegir otro archivo se conserva un
-nombre que hayas escrito tú. El nombre es obligatorio en tu idioma principal; los
-nombres en tus otros idiomas de contenido son opcionales.
+Abre la **Biblioteca de imágenes** y elige **Subir fotos** o suelta las fotos en cualquier parte de
+la página. Elige uno o varios archivos JPEG, PNG o WebP. Un archivo llamado `patatas-bravas.jpg`
+empieza como **Patatas bravas** en tu idioma principal. Una foto nueva lleva una
+insignia **Nueva**. Si falla una subida, consulta el nombre del archivo y el motivo que se muestra
+junto a él. Para cambiar el nombre de una foto o añadir una traducción, abre su menú **⋮** y elige **Editar**.
 
 Waitron guarda una copia más pequeña de cada fotografía en lugar del archivo que elegiste. Una foto
 de un teléfono suele ocupar varios megabytes, y una biblioteca de miles de ellas haría lentas todas
@@ -166,10 +159,6 @@ Se aceptan archivos de hasta 20 MB. Si se rechaza una foto por ser demasiado gra
 demasiados píxeles o porque no se puede leer, exporta una copia más pequeña desde tu aplicación de
 fotos y sube esa.
 
-En la ventana de subida, para la fotografía del pan, podrías escribir **Pan de verano** como nombre
-en español. Deja en blanco el nombre en inglés hasta que tengas una traducción. Elige **Guardar**
-para añadir la foto a la biblioteca; si cancelas antes de Guardar, no se añade.
-
 ## Encuentra y reutiliza una imagen {#find}
 
 **Buscar imágenes** encuentra fotografías por las palabras de sus nombres, en cualquier orden, y
@@ -177,11 +166,14 @@ busca mientras escribes: la palabra que aún estás escribiendo puede ser cualqu
 palabra, así que **rano** encuentra **Pan de verano**. En cuanto escribes un espacio tras una
 palabra, solo coincide esa palabra entera. Los acentos y las mayúsculas no cuentan, así que **cafe**
 encuentra **Café con leche**. Todas las palabras tienen que estar en el nombre en un mismo idioma.
-Elige **Relevancia** para ver primero lo que más se parece, **Fecha** para repasar las subidas o
-**Nombre** para recorrer los nombres. Fecha empieza por las subidas más recientes; cambia a **Más
-antiguas primero** cuando necesites las primeras. Nombre empieza por **A–Z** y también ofrece
-**Z–A**. Usa los controles de página cuando coinciden más fotografías de las que caben en la página
-actual.
+Usa **Ordenar por** para ver primero las subidas más recientes, las más antiguas o los nombres.
+Elige **Relevancia** para ver primero las coincidencias más cercanas.
+
+Usa **Mostrar** para encontrar fotos que puedes eliminar o reemplazar. **Sin usar** muestra las
+fotos que no se usan en ningún sitio. **Baja resolución** muestra las fotos que pueden verse
+borrosas en la carta para clientes. Para volver a la biblioteca completa después de buscar y
+filtrar, selecciona **Borrar búsqueda y filtro**. Si sigues el enlace a un sitio que usa la foto,
+el botón Atrás del navegador recupera la búsqueda, el orden, el filtro y la página que dejaste.
 
 En la página propia de un producto o de una variante, selecciona el cuadrado junto al nombre y
 después **Elegir imagen** en el panel que se abre, para abrir la misma biblioteca. Sin foto, el
@@ -191,15 +183,15 @@ selecciona **Elegir imagen**. Después selecciona **Usar imagen** en la fotograf
 clic en la foto para verla a tamaño completo y elegir ahí **Usar imagen**; **Volver** te devuelve a
 la cuadrícula. Puedes reutilizar una fotografía en varios productos. Al subir un archivo que ya usa
 una foto actual de la biblioteca, se encuentra esa entrada y se conservan sus nombres y su encuadre.
-Un aviso nombra la foto reutilizada y dice que su nombre no cambia. Tras guardar en la ventana
-**Subir fotos**, el aviso también tiene **Editar foto** para abrirla. Una mejora de la biblioteca de
+Un aviso nombra la foto reutilizada y dice que su nombre no cambia. Una mejora de la biblioteca de
 imágenes puede preparar una copia distinta, que se guarda como una foto nueva. Si un archivo original
 pertenece a una entrada cuya imagen sustituiste, y ninguna foto actual usa ese archivo, Waitron te
 pide que edites esa entrada o que elijas otro archivo.
 
 Abre el menú **⋮** de la fotografía y elige **Editar** para añadir traducciones, cambiar su nombre,
-encuadrar la imagen o reemplazarla. La ventana muestra el nombre del archivo que se subió; una foto
-antigua sin nombre de archivo registrado muestra en su lugar su nombre guardado.
+encuadrar la imagen o reemplazarla. También puedes abrir **Editar** desde la foto a tamaño completo.
+El editor muestra sus dimensiones originales, el nombre de archivo si está registrado, la fecha
+de subida y enlaces a cada sitio donde se usa.
 
 ## Encuadra o reemplaza una foto {#framing}
 
@@ -236,10 +228,9 @@ variante. Aparece siempre que se muestra una foto, y está atenuado mientras esa
 producto principal, porque la variante no tiene foto propia que quitar. La fotografía sigue en la
 biblioteca para tus otros productos.
 
-Para quitar la propia fotografía, elige **Eliminar** en su menú **⋮** y confirma. Si algún producto,
-variante de producto o sección todavía la usa, la eliminación se bloquea. Ves enlaces a esos
-productos y variantes, y a las secciones por su nombre interno. Quita la fotografía de cada
-registro antes de volver a intentar eliminarla. El enlace de una sección abre la pestaña **Estructura** de su carta, en
+Para eliminar una fotografía de la biblioteca, elige **Eliminar…** en su menú **⋮**. Comprueba
+la miniatura y el nombre y elige **Eliminar foto**. Si todavía se usa, sigue los enlaces y
+quita la fotografía de cada sitio antes de volver a intentarlo. El enlace de una sección abre la pestaña **Estructura** de su carta, en
 **Productos y cartas**, **Cartas**, donde **Quitar imagen** en el editor de la sección la borra
 cuando guardas la sección. La fotografía de la propia carta se quita igual, con **Cambiar nombre** en
 la fila de la carta en **Productos y cartas**, **Cartas**. Una carta incluida en otra puede tener una

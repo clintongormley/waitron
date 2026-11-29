@@ -2813,6 +2813,7 @@ export class DashboardApp extends LitElement {
 
   #selectScreen(screen: ScreenId, proceeded?: () => void, calendarView?: string): void {
     const destination = this.#permittedScreen(screen);
+    const removeQuery = this.#departingViewQuery(destination);
     const navigate = () => {
       switch (destination) {
         case "opening-hours":
@@ -2821,27 +2822,36 @@ export class DashboardApp extends LitElement {
                 calendarView === undefined
                   ? "/opening-hours"
                   : `/opening-hours/view/${encodePathSegment(calendarView)}`,
+                removeQuery,
               )
-            : this.#writeScreenUrl(destination);
+            : this.#writeScreenUrl(destination, false, removeQuery);
         case "venue-operations":
-          return this.#url.write({
-            dashboard: destination,
-            department: null,
-            view: null,
-            zone: null,
-          });
+          return this.#url.write(
+            {
+              dashboard: destination,
+              department: null,
+              view: null,
+              zone: null,
+            },
+            false,
+            removeQuery,
+          );
         case "menus":
-          return this.#url.write({
-            dashboard: destination,
-            menu: null,
-            view: null,
-            section: null,
-            "price-filter": null,
-          });
+          return this.#url.write(
+            {
+              dashboard: destination,
+              menu: null,
+              view: null,
+              section: null,
+              "price-filter": null,
+            },
+            false,
+            removeQuery,
+          );
         case "set-menus":
-          return this.#url.write({ dashboard: destination, setMenu: null });
+          return this.#url.write({ dashboard: destination, setMenu: null }, false, removeQuery);
         default:
-          return this.#writeScreenUrl(destination);
+          return this.#writeScreenUrl(destination, false, removeQuery);
       }
     };
     const navigation = navigate();
@@ -2868,9 +2878,9 @@ export class DashboardApp extends LitElement {
 
   #onAlertGoTo(event: CustomEvent<AlertDestination>): void {
     event.stopPropagation();
-    const { screen, orderId } = event.detail;
-    if (screen === "orders" && orderId && this.#permittedScreen(screen) === screen)
-      void this.#url.write({ dashboard: screen, order: orderId });
+    const { screen, orderId: order } = event.detail;
+    if (screen === "orders" && order && this.#permittedScreen(screen) === screen)
+      void this.#url.write({ dashboard: screen, order }, false, this.#departingViewQuery(screen));
     else this.#selectScreen(screen);
   }
 
@@ -3024,10 +3034,17 @@ export class DashboardApp extends LitElement {
     },
   });
 
-  #writeScreenUrl(screen: ScreenId, replace = false) {
+  #departingViewQuery(destination: ScreenId): readonly string[] {
+    return destination === this.screen
+      ? []
+      : (this.#activeScreens.get(this.screen)?.screen.viewQueryKeys ?? []);
+  }
+
+  #writeScreenUrl(screen: ScreenId, replace = false, removeQuery: readonly string[] = []) {
     return this.#url.write(
       { dashboard: screen, ...(this.#url.read("dashboard") === screen ? {} : { view: null }) },
       replace,
+      removeQuery,
     );
   }
 
@@ -3220,15 +3237,16 @@ export class DashboardApp extends LitElement {
     await this.#navigateSearch(current, current.href);
   }
 
-  #writeNavigationPath(path: string) {
+  #writeNavigationPath(path: string, removeQuery: readonly string[] = []) {
     const guard = navigationGuardFor(window);
     const url = new URL(guard?.href ?? location.href);
     url.pathname = path;
+    for (const key of removeQuery) url.searchParams.delete(key);
     return guard?.write(url);
   }
 
   async #navigateSearch(current: NavSearchDestination, path: string): Promise<void> {
-    const outcome = await this.#writeNavigationPath(path);
+    const outcome = await this.#writeNavigationPath(path, this.#departingViewQuery(current.screen));
     if (outcome === "proceeded" && this.isConnected && this.screen === current.screen) {
       this.#openGroupOf(current.screen);
       this.drawerOpen = false;

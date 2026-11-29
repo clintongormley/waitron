@@ -43,7 +43,7 @@ afterEach(() => {
   app?.remove();
   setLocale("en-GB");
 });
-async function mount(upload = false) {
+async function mount() {
   setLocale("en-GB");
   setContentLanguages({ defaultLanguage: "es", languages: ["es", "en"] });
   app = document.createElement("image-leave-test-app") as ImageLeaveApp;
@@ -54,9 +54,7 @@ async function mount(upload = false) {
   await vi.waitFor(() =>
     expect(library.shadowRoot!.querySelector("[data-test=edit-one]")).not.toBeNull(),
   );
-  library
-    .shadowRoot!.querySelector<HTMLElement>(upload ? "[data-test=upload]" : "[data-test=edit-one]")!
-    .click();
+  library.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-one]")!.click();
   await library.updateComplete;
   await library.shadowRoot!.querySelector("wt-modal")!.updateComplete;
   return library;
@@ -131,8 +129,8 @@ it("Image names reverted to their trimmed starting values close without a questi
   await expect.poll(() => library.shadowRoot!.querySelector("wt-modal")).toBeNull();
   expect((await question()).open).toBe(false);
 });
-it("Upload protects a selected opaque File and becomes clean when cleared", async () => {
-  const library = await mount(true);
+it("Edit protects a selected replacement File and becomes clean when cleared", async () => {
+  const library = await mount();
   expect(app.leave.coordinator.isDirty()).toBe(false);
   file(library, new File(["first"], "same.png", { type: "image/png" }));
   await library.updateComplete;
@@ -144,13 +142,9 @@ it("Upload protects a selected opaque File and becomes clean when cleared", asyn
   expect(q.open).toBe(true);
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
   await expect.poll(() => q.open).toBe(false);
-  expect(
-    library
-      .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-file-input"]>(
-        "wt-file-input[name=image-file]",
-      )!
-      .shadowRoot!.querySelector<HTMLImageElement>("img")!.src,
-  ).toMatch(/^blob:/);
+  expect(library.shadowRoot!.querySelector("[data-test=photo-filename]")?.textContent).toBe(
+    "same.png",
+  );
   file(library, null);
   await library.updateComplete;
   expect(app.leave.coordinator.isDirty()).toBe(false);
@@ -180,26 +174,8 @@ it("a refused Image update retains the exact submitted metadata and remains prot
   await userEvent.keyboard("{Escape}");
   expect((await question()).open).toBe(true);
 });
-it("successful Upload closes and clears its scope before a failed refresh without deleting stored bytes", async () => {
-  const library = await mount(true);
-  const selected = new File(["bytes"], "same.png", { type: "image/png" });
-  file(library, selected);
-  await edit(library, "Nueva");
-  let cleanAtRefresh: boolean | undefined;
-  app.client.listImages.mockImplementation(async () => {
-    cleanAtRefresh = !app.leave.coordinator.isDirty();
-    throw new Error("refresh refused");
-  });
-  library.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
-  await vi.waitFor(() => expect(library.shadowRoot!.querySelector("wt-modal")).toBeNull());
-  await vi.waitFor(() => expect(cleanAtRefresh).toBe(true));
-  expect(app.client.uploadImage).toHaveBeenCalledWith(selected, { names: { es: "Nueva" } });
-  expect(app.client.deleteImage).not.toHaveBeenCalled();
-  expect((await question()).open).toBe(false);
-});
-
 it("replacing a selected File while asking invalidates the old answer, even for identical filenames", async () => {
-  const library = await mount(true);
+  const library = await mount();
   file(library, new File(["first"], "same.png", { type: "image/png" }));
   await library.updateComplete;
   await userEvent.keyboard("{Escape}");
@@ -216,11 +192,6 @@ it("replacing a selected File while asking invalidates the old answer, even for 
       "wt-file-input[name=image-file]",
     )!.files[0]!.size,
   ).toBe(6);
-  expect(
-    library
-      .shadowRoot!.querySelector("wt-file-input[name=image-file]")!
-      .shadowRoot!.querySelector(".size")!.textContent,
-  ).toBe("6 B");
   expect(app.leave.coordinator.isDirty()).toBe(true);
 });
 it("replacing an Image editor while asking starts a clean scope and invalidates the old answer", async () => {
@@ -230,7 +201,7 @@ it("replacing an Image editor while asking starts a clean scope and invalidates 
   const q = await question();
   expect(q.open).toBe(true);
   const oldChoice = q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!;
-  library.shadowRoot!.querySelector<HTMLElement>("[data-test=upload]")!.click();
+  library.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-one]")!.click();
   await library.updateComplete;
   await expect.poll(() => q.open).toBe(false);
   oldChoice.click();
@@ -245,11 +216,13 @@ it("replacing an Image editor while asking starts a clean scope and invalidates 
   expect(
     library.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-modal [name=name-es]")!
       .value,
-  ).toBe("");
+  ).toBe("Pan");
 });
 it("an image name supplied as a blank optional translation reverts to absent without a question", async () => {
-  const library = await mount(true);
-  const field = library.shadowRoot!.querySelector("[name=name-en]")!;
+  const library = await mount();
+  setContentLanguages({ defaultLanguage: "es", languages: ["es", "en", "fr"] });
+  await library.updateComplete;
+  const field = library.shadowRoot!.querySelector("[name=name-fr]")!;
   field.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "Name" }, bubbles: true, composed: true }),
   );
@@ -274,7 +247,7 @@ it("a refused write from a replaced Image editor cannot mark the replacement fie
   );
   library.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
   await library.updateComplete;
-  library.shadowRoot!.querySelector<HTMLElement>("[data-test=upload]")!.click();
+  library.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-one]")!.click();
   await library.updateComplete;
   refuse({ code: "image.translation_required", params: { language: "es" } });
   await vi.waitFor(() =>
@@ -341,36 +314,6 @@ it("a successful Image write commits submitted values while preserving newer inp
   await closed;
   await expect.poll(() => library.shadowRoot!.querySelector("wt-modal")).toBeNull();
   expect((await question()).open).toBe(false);
-});
-
-it("a duplicate Upload response from a replaced editor cannot close or label its replacement", async () => {
-  const library = await mount(true);
-  file(library, new File(["bytes"], "same.png", { type: "image/png" }));
-  await edit(library, "Old upload");
-  let finish!: (value: { image: LibraryImage; created: boolean }) => void;
-  app.client.uploadImage.mockImplementation(
-    () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-  );
-  library.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
-  await library.updateComplete;
-  library.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-one]")!.click();
-  await library.updateComplete;
-  finish({ image, created: false });
-  await vi.waitFor(() =>
-    expect(
-      library.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name-es]")!
-        .disabled,
-    ).toBe(false),
-  );
-  expect(
-    library.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name-es]")!.value,
-  ).toBe("Pan");
-  expect(library.shadowRoot!.querySelector("[data-test=duplicate-upload]")).toBeNull();
-  expect(library.shadowRoot!.querySelector("wt-modal")).not.toBeNull();
-  expect(app.leave.coordinator.isDirty()).toBe(false);
 });
 
 it("navigation sees the framing subdraft as a child of the photo, while Escape discards it without accepting", async () => {
@@ -530,17 +473,10 @@ async function closeReportsDelivered(): Promise<void> {
   probe.remove();
 }
 
-it.each([
-  ["upload", "saved"],
-  ["upload", "refused"],
-  ["edit", "saved"],
-  ["edit", "refused"],
-] as const)(
-  "keeps %s image save open through two delivered Escapes, then %s",
-  async (kind, outcome) => {
-    const library = await mount(kind === "upload");
-    const selected = new File(["bytes"], "bread.png", { type: "image/png" });
-    if (kind === "upload") file(library, selected);
+it.each(["saved", "refused"] as const)(
+  "keeps image Edit open through two delivered Escapes when the write is %s",
+  async (outcome) => {
+    const library = await mount();
     await edit(library, "Edited bread");
     let resolve!: (value: { image: LibraryImage; created: boolean }) => void;
     let reject!: (error: unknown) => void;
@@ -548,21 +484,18 @@ it.each([
       resolve = done;
       reject = fail;
     });
-    const write = kind === "upload" ? app.client.uploadImage : app.client.updateImage;
+    const write = app.client.updateImage;
     write.mockReturnValueOnce(pending);
     const modal = library.shadowRoot!.querySelector("wt-modal")!;
     const closed = vi.fn();
     modal.addEventListener("wt-close", closed);
     await userEvent.click(library.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!);
     await library.updateComplete;
-    if (kind === "upload")
-      expect(write).toHaveBeenCalledExactlyOnceWith(selected, { names: { es: "Edited bread" } });
-    else
-      expect(write).toHaveBeenCalledExactlyOnceWith("one", {
-        names: { es: "Edited bread", en: "Bread" },
-        framing: { x: 5000, y: 5000, zoom: 100 },
-        expectedRevision: 1,
-      });
+    expect(write).toHaveBeenCalledExactlyOnceWith("one", {
+      names: { es: "Edited bread", en: "Bread" },
+      framing: { x: 5000, y: 5000, zoom: 100 },
+      expectedRevision: 1,
+    });
     expect(document.activeElement).toBe(document.body);
     const native = modal.shadowRoot!.querySelector("dialog")!;
     for (let press = 0; press < 2; press++) {
@@ -597,12 +530,6 @@ it.each([
         library.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name-es]")!
           .value,
       ).toBe("Edited bread");
-      if (kind === "upload")
-        expect(
-          library.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-file-input"]>(
-            "wt-file-input[name=image-file]",
-          )!.files,
-        ).toEqual([selected]);
       const delivered = editorClosed(library);
       await userEvent.keyboard("{Escape}");
       const q = await question();

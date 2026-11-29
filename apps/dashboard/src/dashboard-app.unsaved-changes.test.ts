@@ -1173,6 +1173,146 @@ it.each([
   },
 );
 
+it.each(["sidebar", "alert"])("restores the library on Back and resets after %s", async (exit) => {
+  const orderId = "e518d75c-cecf-41c3-9919-48e1dc522d0d";
+  const image = {
+    id: "bread",
+    filename: mediaTestReference("bread.png"),
+    sourceFilename: mediaTestReference("bread.png"),
+    originalFilename: "bread.png",
+    names: { en: "Bread" },
+    createdAt: "2026-10-06T10:00:00Z",
+    updatedAt: "2026-10-06T10:00:00Z",
+    usageCount: 1,
+    framing: { x: 5000, y: 5000, zoom: 100 },
+    revision: 1,
+    width: 600,
+    height: 400,
+  };
+  const queries: URLSearchParams[] = [];
+  const { app } = await mount(
+    {
+      getMe: async () => ({
+        personId: "p1",
+        displayName: "Ada",
+        email: "ada@example.com",
+        roleIds: ["manager"],
+        locale: "en-GB",
+        venueLocale: "en-GB",
+        sessionDefault: "en-GB",
+        venueName: "Venue",
+        permissions: ["menu.manage", "venue.view", "product.manage"],
+        modules: ["media"],
+      }),
+      getProductEditor: async () => {
+        throw { code: "product.not_found" };
+      },
+      getOrder: () => new Promise(() => undefined),
+      listAlerts: async () => ({
+        visible: true,
+        alerts: [
+          {
+            key: "invoice_delivery.undelivered:sale",
+            kind: "ongoing",
+            code: "invoice_delivery.uncertain",
+            params: { invoice: "FF-16", orderId },
+            severity: "error",
+            since: null,
+            area: "invoice_delivery",
+            screen: "orders",
+          },
+        ],
+      }),
+    },
+    async (url) => {
+      if (url === "/management-api/images/bread") {
+        return {
+          image,
+          uses: [{ kind: "product", id: "bread", menuId: "menu", name: "Bread", active: true }],
+        } as never;
+      }
+      if (url.startsWith("/management-api/images?")) {
+        queries.push(new URL(url, location.origin).searchParams);
+        return { images: [image], total: 30, unusedTotal: 0 } as never;
+      }
+      throw new Error(`Unexpected request ${url}`);
+    },
+  );
+  await navigationGuardFor(window)!.write("/images");
+  const library = () => app.shadowRoot!.querySelector("dashboard-image-library")?.shadowRoot;
+  const root = () => library()!;
+  const lastQuery = () => Object.fromEntries(queries.at(-1) ?? []);
+  await expect.poll(() => root()?.querySelector("article")).toBeTruthy();
+  const change = (name: string, value: string) =>
+    root()
+      .querySelector(`[name="${name}"]`)!
+      .dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
+      );
+  change("image-search", "bread");
+  change("image-show", "low_resolution");
+  change("image-sort", "name-desc");
+  await expect.poll(lastQuery).toMatchObject({
+    search: "bread",
+    show: "low_resolution",
+    sort: "name",
+    direction: "desc",
+    offset: "0",
+  });
+  const pageTwo = {
+    search: "bread",
+    show: "low_resolution",
+    sort: "name",
+    direction: "desc",
+    offset: "24",
+  };
+  [...root().querySelectorAll<HTMLElement>("nav wt-button")].at(-1)!.click();
+  await expect.poll(lastQuery).toMatchObject(pageTwo);
+  root().querySelector<HTMLElement>("[data-test=preview-bread]")!.click();
+  const use = () => root().querySelector<HTMLAnchorElement>('a[href="/products/product/bread"]');
+  await expect.poll(use).toBeTruthy();
+  use()!.click();
+  await expect.poll(() => location.pathname).toBe("/products/product/bread");
+  const beforeBack = queries.length;
+  history.back();
+  await expect.poll(() => location.pathname).toBe("/images");
+  await expect.poll(() => queries.length).toBeGreaterThan(beforeBack);
+  expect(lastQuery()).toMatchObject(pageTwo);
+  change("image-show", "all");
+  await expect.poll(lastQuery).toMatchObject({ search: "bread", offset: "0" });
+  history.forward();
+  await expect.poll(() => location.pathname).toBe("/products/product/bread");
+  const beforeSecondBack = queries.length;
+  history.back();
+  await expect.poll(() => location.pathname).toBe("/images");
+  await expect.poll(() => queries.length).toBeGreaterThan(beforeSecondBack);
+  expect(queries.at(-1)!.get("show")).toBeNull();
+  expect(lastQuery()).toMatchObject({ search: "bread", offset: "0" });
+  if (exit === "alert") {
+    const goToOrder = () =>
+      app
+        .shadowRoot!.querySelector("dashboard-alerts-bell")
+        ?.shadowRoot?.querySelector<HTMLElement>("[data-test=alert-go-to]");
+    await expect.poll(goToOrder).toBeTruthy();
+    goToOrder()!.click();
+    await expect.poll(() => location.pathname).toBe(`/orders/order/${orderId}`);
+  } else {
+    app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-orders]")!.click();
+    await expect.poll(() => location.pathname).toBe("/orders");
+  }
+  expect(location.search).toBe("");
+  app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-images]")!.click();
+  await expect.poll(lastQuery).toMatchObject({ search: "", sort: "relevance", offset: "0" });
+  expect(queries.at(-1)!.get("show")).not.toBe("low_resolution");
+  await expect
+    .poll(
+      () =>
+        root()?.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=image-show]")
+          ?.value,
+    )
+    .toBe("all");
+});
+
 describe("a product swatch link under the app's link router", () => {
   async function swatch(busy: boolean, open?: () => void) {
     const m = await mount({

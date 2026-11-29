@@ -245,26 +245,29 @@ it("Section busy and open image picker retain direct-close blocking", async () =
 
 it("a Section leave sees edited image names through its enclosing picker ancestry", async () => {
   const { app, form } = await mount();
+  const image = {
+    id: "photo",
+    filename: mediaTestReference("photo.jpg"),
+    names: { en: "Bread", es: "Pan" },
+    createdAt: "2026-09-12T12:00:00Z",
+    updatedAt: "2026-09-12T12:00:00Z",
+    usageCount: 0,
+    framing: { x: 5000, y: 5000, zoom: 100 },
+    revision: 1,
+    sourceFilename: mediaTestReference("photo.jpg"),
+    originalFilename: null,
+    width: 1200,
+    height: 900,
+  };
   form.api = {
-    imageLibraryRequest: async <T>(_path: string, method: string): Promise<T> => {
-      if (method !== "GET") throw new Error("No image write expected");
-      return {
-        images: [
-          {
-            id: "photo",
-            filename: mediaTestReference("photo.jpg"),
-            names: { en: "Bread", es: "Pan" },
-            createdAt: "2026-09-12T12:00:00Z",
-            updatedAt: "2026-09-12T12:00:00Z",
-            usageCount: 0,
-            framing: { x: 5000, y: 5000, zoom: 100 },
-            revision: 1,
-            sourceFilename: mediaTestReference("photo.jpg"),
-            originalFilename: null,
-          },
-        ],
-        total: 1,
-      } as T;
+    imageLibraryRequest: async <T>(path: string, method: string): Promise<T> => {
+      if (method === "GET" && path === "/management-api/images/photo") {
+        return { image, uses: [] } as T;
+      }
+      if (method === "GET" && path.startsWith("/management-api/images?")) {
+        return { images: [image], total: 1, unusedTotal: 1 } as T;
+      }
+      throw new Error(`Unexpected image request ${method} ${path}`);
     },
   };
   await form.updateComplete;
