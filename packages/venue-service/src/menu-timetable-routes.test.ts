@@ -566,7 +566,7 @@ describe("the opening-hours period API", () => {
           id: r.morningPeriod,
           name: "Morning service",
           menuId: r.breakfastMenu,
-          colour: "red",
+          colour: "blue",
           staffMenuIds: [],
           floorPlanSetId: null,
         },
@@ -745,7 +745,7 @@ describe("the opening-hours period API", () => {
       model.departments
         .find((department) => department.id === r.restaurant)!
         .periods.find((value) => value.id === id)!.colour,
-    ).toBe("orange");
+    ).toBe("green");
   });
 
   it("creates and updates a period in a newer calendar colour", async () => {

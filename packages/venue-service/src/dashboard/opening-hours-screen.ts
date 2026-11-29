@@ -589,26 +589,27 @@ export class OpeningHoursScreen extends LitElement {
     this.watchHolidays();
     this.watchBoxMonth();
   }
-  private currentYear() {
-    const now = new Date();
-    if (this.model?.clockReadable) {
-      try {
-        const parts = zoneDateFormatter(this.model.businessDayClock.timeZone).formatToParts(now);
-        return Number(parts.find(({ type }) => type === "year")!.value);
-      } catch {
-        return now.getFullYear();
-      }
+  private civilToday() {
+    if (!this.model?.clockReadable) return "";
+    try {
+      const parts = zoneDateFormatter(this.model.businessDayClock.timeZone).formatToParts(
+        new Date(),
+      );
+      const part = (name: string) => parts.find(({ type }) => type === name)!.value;
+      return `${part("year").padStart(4, "0")}-${part("month")}-${part("day")}`;
+    } catch {
+      return "";
     }
-    return now.getFullYear();
   }
   private shownYear() {
     if (this.view !== "year" || !this.model) return 0;
-    return this.requestedYear || this.currentYear();
+    return this.requestedYear || Number((this.civilToday() || browserToday()).slice(0, 4));
   }
   private jumpToToday(event: Event) {
     event.stopPropagation();
-    const current = this.currentYear();
-    this.shadowRoot?.querySelector("opening-hours-year")?.scrollToToday();
+    const today = this.civilToday();
+    const current = Number((today || browserToday()).slice(0, 4));
+    this.shadowRoot?.querySelector("opening-hours-year")?.scrollToToday(today);
     if (this.shownYear() !== current) void this.openYear(String(current));
   }
   private watchYear() {

@@ -328,20 +328,22 @@ export class OpeningHoursYearView extends LitElement {
   @property({ type: Boolean }) scrollOnEntry = false;
   #firstRead = true;
   #scrollToday = false;
+  #todayOnPress: LocalDate = "";
 
-  scrollToToday(): void {
+  get #today(): LocalDate | null {
+    return this.#todayOnPress || this.model?.today || null;
+  }
+
+  scrollToToday(date: LocalDate): void {
     this.#scrollToday = true;
+    this.#todayOnPress = date;
     this.requestUpdate();
   }
 
   protected override updated(): void {
     if (!this.model || (this.year && this.year !== this.model.year)) return;
     const shouldScroll = this.#scrollToday || (this.#firstRead && this.scrollOnEntry);
-    if (
-      this.#scrollToday &&
-      this.model.today &&
-      !this.model.today.startsWith(`${yearKey(this.model.year)}-`)
-    )
+    if (this.#scrollToday && this.#today && !this.#today.startsWith(`${yearKey(this.model.year)}-`))
       return;
     this.#firstRead = false;
     this.#scrollToday = false;
@@ -373,6 +375,7 @@ export class OpeningHoursYearView extends LitElement {
   protected override willUpdate(changes: PropertyValues<this>): void {
     if (!changes.has("model")) return;
     const before = changes.get("model") as OpeningHoursYear | undefined;
+    if (before?.today !== this.model?.today) this.#todayOnPress = "";
     if (before?.year !== this.model?.year) {
       this.#dayPicker.clear();
       this.#dayPicker.forgetFocus();
@@ -404,7 +407,7 @@ export class OpeningHoursYearView extends LitElement {
     const grid = monthGrid(key);
     const headingId = `month-${month}`;
     const handlers = this.#dayPicker.handlers;
-    const current = key === model.today?.slice(0, 7);
+    const current = key === this.#today?.slice(0, 7);
     return html`<section class="month" data-month=${key} ?data-current-month=${current}>
       <div class="month-heading">
         ${this.#monthName(key, headingId)}
@@ -457,13 +460,13 @@ export class OpeningHoursYearView extends LitElement {
                       formatLongDate(date),
                       day?.specialDay?.name,
                       holidayName,
-                      date === model.today ? t("hours.today") : "",
+                      date === this.#today ? t("hours.today") : "",
                       day?.closed ? t("hours.closed") : "",
                     ]
                       .filter(Boolean)
                       .join(", ")}
                     title=${day?.specialDay?.name || holidayName || nothing}
-                    aria-current=${date === model.today ? "date" : nothing}
+                    aria-current=${date === this.#today ? "date" : nothing}
                   >
                     ${Number(date.slice(8))}
                   </button>
@@ -639,7 +642,7 @@ export class OpeningHoursYearView extends LitElement {
         @click=${() => this.#emit("year-today", undefined)}
         >${t("hours.today")}</wt-button
       >
-      ${model?.today ? this.#todayLine(model) : nothing}
+      ${model && this.#today ? this.#todayLine(model, this.#today) : nothing}
     </div>`;
     return html`${head}${
       model ? this.#body(model) : this.readFailed ? this.#monthList(shown) : nothing
@@ -683,8 +686,7 @@ export class OpeningHoursYearView extends LitElement {
     </ul>`;
   }
 
-  #todayLine(model: OpeningHoursYear) {
-    const today = model.today!;
+  #todayLine(model: OpeningHoursYear, today: LocalDate) {
     const date = dateAroundDay(today, { weekday: "long", day: "numeric", month: "long" });
     const season = seasonOn(model.seasons, today);
     const label = `${date.before}${Number(today.slice(8))}${date.after}`.replace(",", "");
@@ -707,13 +709,13 @@ export class OpeningHoursYearView extends LitElement {
     </tr>`;
     const prefix = `${yearKey(model.year)}-`;
     const stop =
-      [this.#dayPicker.focusDate, model.today].find(
+      [this.#dayPicker.focusDate, this.#today].find(
         (date): date is LocalDate => date != null && date.startsWith(prefix),
       ) ?? `${prefix}01-01`;
     return html`<season-chips
         .seasons=${model.seasons}
         .readOnly=${this.readOnly}
-        .currentSeason=${model.today ? (seasonOn(model.seasons, model.today)?.id ?? "") : ""}
+        .currentSeason=${this.#today ? (seasonOn(model.seasons, this.#today)?.id ?? "") : ""}
       ></season-chips>
       ${
         model.publicHolidaysAvailable

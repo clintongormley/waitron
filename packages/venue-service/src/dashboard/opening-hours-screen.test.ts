@@ -956,6 +956,21 @@ describe("Year view", () => {
     await expect.poll(scrolledToOctober).toBeGreaterThan(0);
   });
 
+  it("Today uses the current civil month even if the calendar stayed open at midnight", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+    onTestFinished(() => scroll.mockRestore());
+    const { view } = await yearMount("/opening-hours");
+    await expect.poll(() => scroll.mock.contexts.length).toBe(1);
+    vi.setSystemTime(new Date("2026-10-31T23:30:00Z"));
+    view()!.shadowRoot!.querySelector<HTMLElement>("[data-test=year-today]")!.click();
+    await expect
+      .poll(() => (scroll.mock.contexts.at(-1) as HTMLElement)?.dataset.month)
+      .toBe("2026-11");
+    expect(
+      view()!.shadowRoot!.querySelector("[data-current-month]")?.getAttribute("data-month"),
+    ).toBe("2026-11");
+  });
+
   it("opens on the venue's current year when the address names no view and no week parameter", async () => {
     const { el, view, years } = await yearMount("/opening-hours");
     expect(drawnView(el)).toBe("year");
@@ -1057,7 +1072,7 @@ describe("Year view", () => {
 
   it("a holiday's box names it and Make pre-fills it", async () => {
     const { el, view, writes } = await yearMount("/opening-hours/view/year/year/2026");
-    yearDate(await shownYear(view), "2026-12-08").click();
+    await userEvent.click(yearDate(await shownYear(view), "2026-12-08"));
     await expect.poll(() => dayBox(el)?.name).toBe("Immaculate Conception");
     boxButton(el, "special-add")!.click();
     const form = await specialPainter(el);
@@ -1074,7 +1089,7 @@ describe("Year view", () => {
     const { el, view, held } = await heldMount("/opening-hours/view/year/year/2026", (path) =>
       path.endsWith("/opening-hours/month?month=2026-12"),
     );
-    yearDate(await shownYear(view), "2026-12-10").click();
+    await userEvent.click(yearDate(await shownYear(view), "2026-12-10"));
     await expect.poll(() => boxOpen(el)).toBe(true);
     expect(dayBox(el)!.message).toBe(t("day.loading"));
     expect(dayBox(el)!.line).toBe("");
@@ -1245,7 +1260,7 @@ describe("Year view", () => {
     const { el, view } = await yearMount("/opening-hours/view/year/year/2026");
     const year = await shownYear(view);
     const log = watchLog(el);
-    yearDate(year, "2026-12-10").click();
+    await userEvent.click(yearDate(year, "2026-12-10"));
     await expect.poll(() => dayBox(el)?.line).toBe("Winter standard hours");
     el.remove();
     expect(log).toContain("-2026-12");
