@@ -907,6 +907,11 @@ The dashboard sidebar's page rows and group headers use `--wt-space-6` (32px) mi
 height with a fine pointer (A325, owner 2026-10-07). With a coarse pointer they retain
 `--wt-tap-min` (44px). This exception applies to sidebar navigation only.
 
+On the till's opened held or served group, More's tap area is `--wt-tap-min` (44px) wide but 24px
+tall, below `--wt-tap-min`, by the watcher's decision (2026-11-29 19:41); see
+[The order's sent rows (till)](#the-orders-sent-rows-till). Pinned by the cases in
+`apps/till/src/widgets/sent-row-unfold.test.ts` that call `expectStateRowTaps`.
+
 Outside the field primitives, `wt-relative-time`'s words are an inline button below `--wt-tap-min`, under criterion 2.5.8's
 exception for a target in a sentence (quoted in its row of the component table); that is the
 implementer's choice and awaits the owner's view (`docs/backlog/till.md`, W106's open point (2)). `wt-switch`'s `:host` and `.control` and
@@ -6987,10 +6992,10 @@ square is drawn centred on that line, taking no height from it. Its tap area is 
 24 px tall (WCAG 2.2's 2.5.8 minimum), ending at the line's bottom: in Chromium on a Mac the line
 is 19 px tall and More also takes the arrow box's lowest 5 px, the arrow keeping the 20 px above,
 chevron included (35 px of 40 when the dish has a note line). This is a stated exception to
-`--wt-tap-min`: the owner's 15:30 layout (2026-11-29, on #4641) puts the state line straight under
-the name, leaving 44 px for the arrow and More together, and the arrow keeps its chevron so each
-does what it looks like; folding is also a tap anywhere else on the row (watcher, 2026-11-29
-19:41). The row's own button every other tap in the box from the quantity to the box's end, at least
+`--wt-tap-min`: the owner's 15:30 layout (on #4641) puts the state line straight under the name,
+leaving 44 px for the arrow and More together when the dish has no note line, and the arrow keeps
+its chevron so each does what it looks like; folding is also a tap anywhere else on the row
+(watcher, 2026-11-29 19:41). The row's own button takes every other tap in the box from the quantity to the box's end, at least
 `--wt-tap-min` tall (48 px on a Mac). The reveal brings the rows of one into view after the box, as far as the box's top allows. After **Serve 1** the box stays on the dish served,
 reading Served, with More alone at its end; on a single line of several, whose dishes are told apart
 only by place, it moves to the one the serve marked served. An **Undo** of that serve leaves the box open on the same dish. A serve that moves the dish into

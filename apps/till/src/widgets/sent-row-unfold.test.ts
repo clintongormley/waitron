@@ -1063,8 +1063,9 @@ function moreRowsAt(el: Panel, x: number, top: number, bottom: number) {
 const STATE_MORE_TAP = 24;
 
 /** An opened held or served row's taps: at More's centre a tap reaches More over at least
- * `STATE_MORE_TAP` ending at the state's line's bottom, and nowhere above that; the rest of the
- * arrow's box, its icon included, reaches the arrow; none under the box reaches More, the next row
+ * `STATE_MORE_TAP` ending at the state line's bottom, and nowhere above that; every tap in More's
+ * width over that height reaches More; the rest of the arrow's box, its chevron as drawn included,
+ * reaches the arrow; none under the box reaches More, the next row
  * keeps its top, and the row's button takes the name's and the state's lines left of More, at
  * least a tap's height. */
 function expectStateRowTaps(el: Panel, line: string) {
@@ -1088,11 +1089,14 @@ function expectStateRowTaps(el: Panel, line: string) {
   expect(rows.length).toBeGreaterThanOrEqual(STATE_MORE_TAP);
   expect(rows.at(-1)! - rows[0]! + 1).toBe(rows.length);
   expect(Math.abs(rows.at(-1)! + 1 - box.bottom)).toBeLessThan(1);
+  const target = hitsIn(el, { left, right, top: box.bottom - STATE_MORE_TAP, bottom: box.bottom });
+  expect(right - left).toBeGreaterThanOrEqual(tapMin);
+  expect(target.filter((hit) => !hit.closest("[data-sent-more]")).length).toBe(0);
   const above = hitsIn(el, {
     left,
     right,
     top: edge.top,
-    bottom: Math.floor(box.bottom - STATE_MORE_TAP),
+    bottom: box.bottom - STATE_MORE_TAP,
   });
   expect(above.filter((hit) => hit.closest("[data-sent-more]")).length).toBe(0);
   const arrowAbove = hitsIn(el, { ...mark.toJSON(), bottom: Math.min(mark.bottom, rows[0]!) });
@@ -1180,7 +1184,7 @@ it("opens a held or served row of several dishes with its dishes under it, its a
       closed.getBoundingClientRect().height + 2 * border + padding + 0.5,
     );
     expectLevel(el, line);
-    // The arrow keeps the taps on its icon, and More takes those on its own line.
+    // A tap at the icon's middle reaches the arrow, and one at the state line's middle reaches More.
     const hit = (box: DOMRect) =>
       root(el).elementFromPoint(box.left + box.width / 2, middleOf(box));
     const icon = li.querySelector(`[data-sent-unfold="${line}"] wt-icon`)!;

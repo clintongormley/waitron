@@ -285,9 +285,9 @@ export const sentOpenStyles = css`
   /* A group's box with nothing to serve says its state on the line under the dish's text, More
      centred on that line's end, its square taking no height. More's tap area is 24 px tall (WCAG
      2.2's 2.5.8 minimum), ending at that line's bottom and reaching up over the arrow's lowest
-     pixels, below --wt-tap-min by the watcher's decision (design-system.md, opened held or served
-     row); the arrow keeps the rest of its box, and the row's button everywhere else from its start
-     to the box's end. */
+     pixels, below --wt-tap-min by the watcher's decision (design-system.md → The order's sent rows
+     (till)); the arrow keeps the rest of its box, and the row's button everywhere else from its
+     start to the box's end. */
   .sent-row[data-open]:has(> .sent-open[data-state-only]) {
     position: relative;
   }
