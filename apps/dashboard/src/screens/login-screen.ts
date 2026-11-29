@@ -1021,17 +1021,17 @@ export class LoginScreen extends LitElement {
     this.#conditionalRenewal = undefined;
   }
 
-  #waitToRenewConditionalPasskey(deadline: number, retried: boolean, quiet = true): void {
+  #waitToRenewConditionalPasskey(
+    deadline: number,
+    { quiet = true, retried = false, timerDelay = Math.max(0, deadline - Date.now()) } = {},
+  ): void {
     this.#conditionalRenewal = {
       deadline,
       quiet,
       retried,
       timer:
         document.visibilityState === "visible"
-          ? setTimeout(
-              () => this.#renewConditionalPasskey(true),
-              Math.max(0, deadline - Date.now()),
-            )
+          ? setTimeout(() => this.#renewConditionalPasskey(true), timerDelay)
           : undefined,
     };
   }
@@ -1065,31 +1065,34 @@ export class LoginScreen extends LitElement {
     const attempt = ++this.passkeyAttempt;
     const requestedAt = Date.now();
     if (document.visibilityState !== "visible") {
-      this.#waitToRenewConditionalPasskey(requestedAt, retried, quiet);
+      this.#waitToRenewConditionalPasskey(requestedAt, { retried, quiet });
       return;
     }
     let challengeAgeAtChoice: number | undefined;
     try {
-      // The permission sign-in dialog can sit over an active session.
       const challenge = await this.api
         .passkeyAuthOptions({ activity: "none" })
         .catch((error: unknown) => {
-          // A captive portal can answer with a successful HTML page instead of options.
-          if (error instanceof SyntaxError) return null;
+          if (quiet || error instanceof SyntaxError) return null;
           throw error;
         });
       if (!this.#canUseConditionalPasskey() || attempt !== this.passkeyAttempt) return;
       if (challenge == null) {
-        if (quiet) this.#waitToRenewConditionalPasskey(Date.now() + PASSKEY_RENEWAL_MS, retried);
+        if (quiet) {
+          this.#waitToRenewConditionalPasskey(Date.now(), {
+            retried,
+            timerDelay: PASSKEY_RENEWAL_MS,
+          });
+        }
         return;
       }
       const receivedAt = Date.now();
       if (document.visibilityState !== "visible") {
-        this.#waitToRenewConditionalPasskey(receivedAt, retried, quiet);
+        this.#waitToRenewConditionalPasskey(receivedAt, { retried, quiet });
         return;
       }
       const { challengeHandle, options } = challenge;
-      this.#waitToRenewConditionalPasskey(requestedAt + PASSKEY_RENEWAL_MS, retried);
+      this.#waitToRenewConditionalPasskey(requestedAt + PASSKEY_RENEWAL_MS);
       // Any rejection from the passkey prompt also ends it quietly.
       const response = await startAuthentication({
         optionsJSON: options as unknown as PublicKeyCredentialRequestOptionsJSON,
@@ -1124,8 +1127,6 @@ export class LoginScreen extends LitElement {
       ) {
         this.errorKey = "passkey.challenge_expired";
         if (!retried) void this.#conditionalPasskeyLogin({ quiet: true, retried: true });
-      } else if (quiet && challengeAgeAtChoice === undefined) {
-        this.#waitToRenewConditionalPasskey(Date.now() + PASSKEY_RENEWAL_MS, retried);
       } else {
         // Before a passkey is picked nobody asked for this attempt, so an earlier message stays.
         this.errorKey ??= code || "passkey.verification_failed";

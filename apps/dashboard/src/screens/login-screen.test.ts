@@ -2558,6 +2558,7 @@ describe("login-screen: passkey autofill after idle", () => {
     document.dispatchEvent(new Event("visibilitychange"));
     await vi.advanceTimersByTimeAsync(STALE);
     expect(navigator.credentials.get).toHaveBeenCalledOnce();
+    expect(browserRequest(0).signal!.aborted).toBe(false);
 
     visibility.mockReturnValue("visible");
     document.dispatchEvent(new Event("visibilitychange"));
@@ -2577,6 +2578,45 @@ describe("login-screen: passkey autofill after idle", () => {
     document.dispatchEvent(new Event("visibilitychange"));
     await vi.waitFor(() => expect(navigator.credentials.get).toHaveBeenCalledOnce());
     expect(browserRequest(0).mediation).toBe("conditional");
+  });
+
+  it("after idle, waits to offer passkey autofill when options arrive in a hidden tab", async () => {
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const pending = deferred<typeof firstOptions>();
+    const api = stubApi({
+      passkeyAuthOptions: vi
+        .fn()
+        .mockReturnValueOnce(pending.promise)
+        .mockResolvedValue(nextOptions),
+    });
+    const el = await mountAfterExpiry(api);
+    await vi.waitFor(() => expect(api.passkeyAuthOptions).toHaveBeenCalledOnce());
+
+    visibility.mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    pending.resolve(firstOptions);
+    await flush(el);
+    expect(navigator.credentials.get).not.toHaveBeenCalled();
+
+    visibility.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.waitFor(() => expect(navigator.credentials.get).toHaveBeenCalledOnce());
+    expect(browserRequest(0).publicKey?.challenge).toEqual(new Uint8Array([4, 5, 6]).buffer);
+  });
+
+  it("after idle, leaves a fresh request open when the email field is used", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const el = await mountAfterExpiry(stubApi());
+    await vi.waitFor(() => expect(navigator.credentials.get).toHaveBeenCalledOnce());
+
+    vi.setSystemTime(Date.now() + 60_000);
+    window.dispatchEvent(new Event("focus"));
+    const email = field(el, "email").shadowRoot!.querySelector("input")!;
+    email.focus();
+    email.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true }));
+    await flush(el);
+    expect(navigator.credentials.get).toHaveBeenCalledOnce();
+    expect(browserRequest(0).signal!.aborted).toBe(false);
   });
 
   it.each([
@@ -2604,27 +2644,33 @@ describe("login-screen: passkey autofill after idle", () => {
     expect(browserRequest(1).mediation).toBe("conditional");
   });
 
-  it("after idle, tries quietly again when the network interrupts one renewal", async () => {
-    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
-    const api = stubApi({
-      passkeyAuthOptions: vi
-        .fn()
-        .mockResolvedValueOnce(firstOptions)
-        .mockRejectedValueOnce({ code: "connection.failed" })
-        .mockResolvedValue(nextOptions),
-    });
-    const el = await mountAfterExpiry(api);
-    await vi.waitFor(() => expect(navigator.credentials.get).toHaveBeenCalledOnce());
+  it.each([
+    ["on the next timer", () => vi.advanceTimersByTimeAsync(FOUR_MINUTES)],
+    ["on window focus", () => window.dispatchEvent(new Event("focus"))],
+  ])(
+    "after idle, tries quietly again %s when the network interrupts one renewal",
+    async (_when, resume) => {
+      vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+      const api = stubApi({
+        passkeyAuthOptions: vi
+          .fn()
+          .mockResolvedValueOnce(firstOptions)
+          .mockRejectedValueOnce({ code: "connection.failed" })
+          .mockResolvedValue(nextOptions),
+      });
+      const el = await mountAfterExpiry(api);
+      await vi.waitFor(() => expect(navigator.credentials.get).toHaveBeenCalledOnce());
 
-    await vi.advanceTimersByTimeAsync(FOUR_MINUTES);
-    expect(api.passkeyAuthOptions).toHaveBeenCalledTimes(2);
-    expect(navigator.credentials.get).toHaveBeenCalledOnce();
-    expect(await bottomOf(el)).toBe("");
+      await vi.advanceTimersByTimeAsync(FOUR_MINUTES);
+      expect(api.passkeyAuthOptions).toHaveBeenCalledTimes(2);
+      expect(navigator.credentials.get).toHaveBeenCalledOnce();
+      expect(await bottomOf(el)).toBe("");
 
-    await vi.advanceTimersByTimeAsync(FOUR_MINUTES);
-    expect(navigator.credentials.get).toHaveBeenCalledTimes(2);
-    expect(browserRequest(1).mediation).toBe("conditional");
-  });
+      await resume();
+      await vi.waitFor(() => expect(navigator.credentials.get).toHaveBeenCalledTimes(2));
+      expect(browserRequest(1).mediation).toBe("conditional");
+    },
+  );
 
   it("after idle, refreshes passkey autofill without reporting dashboard session activity", async () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
@@ -2686,6 +2732,33 @@ describe("login-screen: passkey autofill after idle", () => {
       expect(loggedIn).not.toHaveBeenCalled();
     },
   );
+
+  it("after idle, offers a fresh choice after an earlier expiry and a later renewal", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    const earlier = deferred<Credential | null>();
+    const renewed = deferred<Credential | null>();
+    vi.mocked(navigator.credentials.get)
+      .mockReturnValueOnce(earlier.promise)
+      .mockImplementationOnce(never)
+      .mockReturnValueOnce(renewed.promise);
+    const api = stubApi({
+      passkeyAuthVerify: vi.fn().mockRejectedValue({ code: "passkey.challenge_expired" }),
+    });
+    const el = await mountAfterExpiry(api);
+    await vi.waitFor(() => expect(navigator.credentials.get).toHaveBeenCalledOnce());
+
+    earlier.resolve(passkeyCredential());
+    await vi.waitFor(() => expect(navigator.credentials.get).toHaveBeenCalledTimes(2));
+    await vi.advanceTimersByTimeAsync(FOUR_MINUTES);
+    expect(navigator.credentials.get).toHaveBeenCalledTimes(3);
+
+    vi.setSystemTime(Date.now() + STALE);
+    renewed.resolve(passkeyCredential());
+    await vi.waitFor(() => expect(navigator.credentials.get).toHaveBeenCalledTimes(4));
+    expect(api.passkeyAuthVerify).toHaveBeenCalledTimes(2);
+    expect(browserRequest(3).mediation).toBe("conditional");
+    expect(await bottomOf(el)).toBe(codeMessage("passkey.challenge_expired"));
+  });
 });
 
 describe("login-screen: passkey autofill on the email step", () => {
