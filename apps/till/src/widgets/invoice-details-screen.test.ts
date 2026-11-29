@@ -263,6 +263,24 @@ describe("till-invoice-details-screen layout and refusals", () => {
     },
   );
 
+  it("holds its fields to the form width on a wide display", async () => {
+    await page.viewport(1280, 800);
+    try {
+      const el = await mount({ deliveryOptions: officeAndEmail });
+      const probe = document.createElement("div");
+      probe.style.width = "var(--wt-form-max-width)";
+      root(el).append(probe);
+      const formWidth = probe.getBoundingClientRect().width;
+      probe.remove();
+      const fields = root(el).querySelector("till-invoice-details-fields")!;
+
+      expect(formWidth).toBeGreaterThan(0);
+      expect(fields.getBoundingClientRect().width).toBeLessThanOrEqual(formWidth);
+    } finally {
+      await resetPage();
+    }
+  });
+
   it.each([
     { width: 390, locale: "en", theme: "light" as const },
     { width: 1280, locale: "es", theme: "light" as const },
