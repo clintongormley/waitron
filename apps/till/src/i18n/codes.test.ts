@@ -1824,3 +1824,12 @@ it("words Give money back's refusals in both languages, saying nothing went back
     expect(codeMessage("give_back.failed", locale)).not.toContain("give_back.failed");
   }
 });
+
+it("asks whether to keep, edit or remove an amount off a dish whose price a save changed, in both languages", () => {
+  expect(codeMessage("adjustment.amount_on_changed_dish", "en")).toBe(
+    "A dish with an amount off now costs something else. Choose whether to keep, edit or remove the amount off, then save again",
+  );
+  expect(codeMessage("adjustment.amount_on_changed_dish", "es")).toBe(
+    "Ha cambiado el precio de un plato con un importe descontado. Elige si mantienes, cambias o quitas el descuento y vuelve a guardar",
+  );
+});

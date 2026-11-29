@@ -2,7 +2,14 @@ import "./errors.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { type Database, withTransaction, workingOrders, type Transaction } from "@waitron/db";
 import type { ClosedZoneConfirmation } from "@waitron/module";
-import { AppError, addDecimal, normalisePartyName } from "@waitron/shared";
+import {
+  AppError,
+  addDecimal,
+  compareDecimal,
+  decimal,
+  normalisePartyName,
+  subtractDecimal,
+} from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import { type OrderEditAuthority, requireOrderBillEditor } from "./bill-editing.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
@@ -31,6 +38,7 @@ import {
   type OrderLinePatch,
   refusePaymentInFlight,
 } from "./working-order-edit-state.js";
+import type { ChangedDishDiscountAnswer } from "./bill-discounts-rewrite.js";
 import type { VariantSwap } from "./dish-discount-ending.js";
 import { applyLineEdits } from "./working-order-line-edits.js";
 import { screenNote } from "./working-order-pricing.js";
@@ -65,11 +73,10 @@ export async function setWorkingOrderLabel(
 /**
  * Save an edited copy of an OPEN order, from any node of the venue, by the rules
  * {@link applyLineEdits} states. A line of the basket naming a stored line by id, through the same
- * offer and variant, edits it; a line naming a different offer or variant replaces it with a new
- * item priced now; a line naming none is new; a dish line the basket leaves out is removed. A
- * dish that is served, started or fired, or was sent with no kitchen record, is refused rather than
- * replaced, left out or lowered. An absent label clears it: the whole request is the new state. A
- * save given `issue` may issue the bill's invoice, so it must name who saves.
+ * offer and variant, edits it; any other line is new; a stored dish line no basket line edits is
+ * removed. A dish that is served, started or fired, or was sent with no kitchen record, is refused
+ * rather than replaced, left out or lowered. An absent label clears it: the whole request is the
+ * new state. A save given `issue` may issue the bill's invoice, so it must name who saves.
  */
 export async function updateHeldOrder(
   deps: WorkingOrderDeps & { admission: TradingAdmission },
@@ -152,6 +159,17 @@ export async function saveHeldOrderIn(
       if (parent.menuItemId === line.menuItemId && !swapped.has(parent.id)) {
         swapped.add(parent.id);
         swaps.push({ fromId: parent.id, freshIndex: fresh.length });
+        // As a raise in place would, units added to an adjusted dish go on a line of their own.
+        if (parent.adjusted && compareDecimal(decimal(line.quantity), parent.quantity) > 0) {
+          const { workingOrderLineId, ...added } = line;
+          void workingOrderLineId;
+          fresh.push({ ...line, quantity: parent.quantity });
+          fresh.push({
+            ...added,
+            quantity: subtractDecimal(decimal(line.quantity), parent.quantity),
+          });
+          continue;
+        }
       }
       fresh.push(line);
       continue;
@@ -178,6 +196,7 @@ export async function saveHeldOrderIn(
       fresh,
       // A stored line another basket line then claimed is not removed, so not swapped.
       swaps: swaps.filter(({ fromId }) => !claimed.has(fromId)),
+      changedDishDiscounts: req.changedDishDiscounts,
       refuseSentDrop: true,
       keepRecordedAnswers: true,
     },
@@ -225,6 +244,7 @@ export async function updateOrderLine(
   /** The request's confirmation of extras it adds to a dish whose period ended earlier today. */
   lateSend?: LateSendConfirmation,
   zoneConfirmation?: ClosedZoneConfirmation,
+  changedDishDiscounts?: readonly ChangedDishDiscountAnswer[],
 ): Promise<number> {
   // Admission follows the writing node.
   await requireEconomicWrite(tx, { nodeId: cfg.nodeId }, authority.admission);
@@ -261,6 +281,7 @@ export async function updateOrderLine(
       })),
       removed: [],
       fresh: [],
+      changedDishDiscounts,
     },
     operatorId,
     attendance,

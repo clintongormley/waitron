@@ -10,6 +10,7 @@ import {
   lineServiceCancellations,
   orderGroups,
   ticketItems,
+  billDiscounts,
 } from "@waitron/db";
 import { parentProducts, parentJoin } from "@waitron/menu";
 import {
@@ -35,6 +36,7 @@ import type { DeviceRequestConfig } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import type { LineExtras, priceOrderLines } from "./working-order-pricing.js";
 import type { TicketState } from "./kitchen-ticket-state.js";
+import type { ChangedDishDiscountAnswer } from "./bill-discounts-rewrite.js";
 
 /**
  * The complete edited basket and an optional label. A line naming a stored line by
@@ -61,6 +63,8 @@ export interface UpdateHeldOrderRequest {
    */
   lateSend?: LateSendConfirmation;
   zoneConfirmation?: ClosedZoneConfirmation;
+  /** How to settle each held amount off a dish whose price the save changes. */
+  changedDishDiscounts?: readonly ChangedDishDiscountAnswer[];
   /** The way the till showed; refused `working_order.out_of_date` when the order has the other. */
   dining?: Dining;
 }
@@ -107,8 +111,10 @@ export interface EditableLine {
   groupId: string | null;
   groupState: string | null;
   creditedTo: string | null;
-  /** A comp or discount has stamped it (`list_unit_price_gross` is set). */
+  /** A comp or discount has stamped it (`list_unit_price_gross` is set), or one is held on it. */
   adjusted: boolean;
+  /** A discount is held on this row itself, not only on its extras. */
+  holdsDiscount: boolean;
   ticket: {
     id: string;
     requestedAt: string | null;
@@ -298,6 +304,10 @@ export async function readEditableOrder(tx: Transaction, orderId: string): Promi
       priceQuantity: workingOrderLines.priceQuantity,
       unitPriceGross: workingOrderLines.unitPriceGross,
       listUnitPriceGross: workingOrderLines.listUnitPriceGross,
+      holdsDiscount: sql<number>`${inArray(
+        workingOrderLines.id,
+        tx.select({ lineId: billDiscounts.lineId }).from(billDiscounts),
+      )}`,
       unitPrecision: workingOrderLines.unitPrecision,
       note: workingOrderLines.note,
       optionSnapshots: workingOrderLines.optionSnapshots,
@@ -351,7 +361,8 @@ export async function readEditableOrder(tx: Transaction, orderId: string): Promi
     groupId: row.groupId,
     groupState: row.groupState,
     creditedTo: row.creditedTo,
-    adjusted: row.listUnitPriceGross !== null,
+    adjusted: row.listUnitPriceGross !== null || row.holdsDiscount === 1,
+    holdsDiscount: row.holdsDiscount === 1,
     ticket:
       row.ticketId === null
         ? null

@@ -110,7 +110,7 @@ function revisionOf(partyId: string): number {
 }
 
 function expectRefused(answer: { status: number; json: Record<string, unknown> }) {
-  expect(answer.status, JSON.stringify(answer.json)).toBe(400);
+  expect(answer.status, JSON.stringify(answer.json)).toBe(409);
   expect(answer.json).toMatchObject({ code: "adjustment.no_longer_applies" });
 }
 

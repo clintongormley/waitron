@@ -15,7 +15,8 @@ declare module "@waitron/shared" {
     "adjustment.note_required": Record<string, never>;
     /** A percentage or an amount that leaves its subject at €0.00, under a reason not offering Free. */
     "adjustment.free_not_allowed": Record<string, never>;
-    /** A discount larger than the line or bill it is taken off; amounts are decimal strings. */
+    /** A discount larger than the line or bill it is taken off, or an edit of a changed dish's
+     * amount off to more than that discount holds; amounts are decimal strings. */
     "adjustment.exceeds_amount": { requested: string; available: string };
     /** The request needs a PIN from someone `approval` names, and none was given. */
     "adjustment.approval_required": { approval: Approval["by"] };
@@ -49,6 +50,19 @@ declare module "@waitron/shared" {
         action: "comp" | "discount_percent" | "discount_amount";
         percentBp: number | null;
         amount: string | null;
+      }[];
+    };
+    /** Held amounts off dishes whose price a save changes, which the save must say to keep, edit
+     * or remove: each the whole discount as the save leaves it, under the id of the first of the
+     * rows it keeps, with those rows' amounts together; the names are the dish's before and
+     * after. Amounts are decimal strings. */
+    "adjustment.amount_on_changed_dish": {
+      workingOrderId: string;
+      discounts: {
+        discountId: string;
+        amount: string;
+        from: { name: string; variantName: string | null };
+        to: { name: string; variantName: string | null };
       }[];
     };
     /** A configuration bundle row the venue could not hold; `field` is `table.column`, or the

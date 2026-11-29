@@ -7,6 +7,7 @@ import { AppError, isUuid } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
+import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
 import { requireOrderBillEditor } from "./bill-editing.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { requireMakeAtStation } from "./dead-ends.js";
@@ -177,6 +178,7 @@ export function mountTillOrderLineRoutes(
         expectedEdit,
         lateSend: lateSendBody,
         closedZoneId,
+        changedDishDiscounts: answersBody,
         ...patch
       } = await readJsonBody<
         OrderLinePatch & {
@@ -184,10 +186,12 @@ export function mountTillOrderLineRoutes(
           expectedEdit: BillEditExpected | null;
           lateSend?: unknown;
           closedZoneId?: unknown;
+          changedDishDiscounts?: unknown;
         }
       >(c);
       const copy = requireRevision(revision);
       const lateSend = parseLateSend(lateSendBody);
+      const changedDishDiscounts = parseChangedDishDiscounts(answersBody);
       const sendCfg = sendingCfg(cfg, c, session.device);
       const saved = await withLateSendCheck(deps.db, session, pinThrottle, lateSend, (late) =>
         withIssuanceTransaction(
@@ -208,6 +212,7 @@ export function mountTillOrderLineRoutes(
                 : { recorder: deps.attendance, clock: deps.clock },
               late,
               parseClosedZoneConfirmation(closedZoneId, personId),
+              changedDishDiscounts,
             );
             const invoice = await issueIfFullyPaid(tx, fiscal, sendCfg, id, personId);
             return {

@@ -42,6 +42,7 @@ export interface CounterPaymentBasket {
   kitchenNote?: string | null;
   invoiceType?: unknown;
   recipient?: unknown;
+  changedDishDiscounts?: UpdateHeldOrderRequest["changedDishDiscounts"];
 }
 export type CounterPayment = CounterPaymentBasket & { lateSend?: LateSendConfirmation };
 /** A payment request as taken: the ask, the allocation the operator saw, and its retry key. */

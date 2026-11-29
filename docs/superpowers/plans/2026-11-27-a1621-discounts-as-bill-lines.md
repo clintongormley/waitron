@@ -119,6 +119,9 @@ set menu broke up, or an amount its prices can no longer take in full), the till
 **Remove it** or **Give a different discount**. Receipts, invoices, refunds and reports look as they
 do today.
 
+_2026-11-29 (owner, on #4643): an amount off a dish is asked about whenever a change alters the
+dish's price, variant or extras, with Keep, Edit or Remove for the whole discount; see PR 5._
+
 ---
 
 ## The split: sixteen pull requests
@@ -150,7 +153,7 @@ exactly as spec 7.2 orders them.
 | 6c. Discounts under dishes, extras and set menus, on the till (`feat/a1621-6c-till-targets`) | Nothing yet. | +300 −40 / +350 | No | No |
 | 7a. **Switch:** whole-bill discounts are pending, and Remove (`feat/a1621-7a-bill`) | A whole-bill discount stays a percentage or amount until the invoice, covers dishes ordered later (a percentage), stays whole on a cancel (an amount), can be removed, travels with moved and paid-alone dishes, and set menus keep being worked out under it. A Counter order placed before it is paid keeps its discount removable until the guest pays (D23). A cancel refused because a part-paid bill would come to less than its money names the discount to remove (D12). Venues reset. | +430 −170 / +800, about 30 checks changed | **Yes** (D23's trigger) | **Yes** |
 | 7b. **Switch:** set-menu discounts are pending (`feat/a1621-7b-set-menus`) | A set menu's discount or Free no longer locks the set menu; a second one replaces the first and the till says so; if the set menu breaks up the till asks before the invoice. | +180 −220 / +350, about 40 checks changed | No | **Yes** |
-| 7c. **Switch:** a dish's own discount is pending (`feat/a1621-7c-dishes`) | A dish's percentage covers its extras added later; an amount stays; both can be removed; a variant change asks about an amount only. | +260 −200 / +450, about 60 checks changed | No | **Yes** |
+| 7c. **Switch:** a dish's own discount is pending (`feat/a1621-7c-dishes`) | A dish's percentage covers its extras added later; an amount stays; both can be removed; a change that alters a dish's price (variant or extras) asks about its own amount, Keep, Edit or Remove (PR 5). | +260 −200 / +450, about 60 checks changed | No | **Yes** |
 | 7d. **Switch:** Free on a dish, and every extra's comp or discount, are pending (`feat/a1621-7d-free-and-extras`) | Free on the burger also covers Chips added later; Free on the Chips goes when the Chips go; both can be removed. | +120 −90 / +300, about 35 checks changed | No | **Yes** |
 | 8. Reopen to split gives discounts again (`feat/a1621-8-reopen`) | A bill reopened to split holds its discounts as discounts again (a percentage stays a percentage), removable until its new invoice; the report counts each discount once. | +200 −90 / +350 | No | **Yes** |
 | 9. The old repair code goes (`feat/a1621-9-cleanup`) | Nothing a person sees, but the adjustments report's help text stops mentioning discounts that came off. Venues reset. | +60 −1,900 / −2,400 | **Yes** | **Yes** |
@@ -365,6 +368,9 @@ Recommendations, each with why. None changes what the owner decided, except wher
   listing them until the request says keep or remove for each. An extra rewritten because its count
   changed keeps its discount. A dish the save re-inserts without its line id loses its discount, as
   today (today its records stay behind on the deleted line id).
+  _2026-11-29, as built: a share of a whole-bill discount follows silently, and the owner replaced
+  keep-or-remove per row with keep, edit or remove for the whole discount, asked whenever the dish's
+  price changes; see PR 5's dated notes._
 - **D19. No demo change.** The demo seeds reasons only (`apps/server/scripts/demo-seed/seed-adjustments.ts`)
   and no sale or bill with a comp (`seed-sales.ts`, searched for adjustments, none). Spec 15.4
   assumed discounted demo bills.
@@ -1064,7 +1070,52 @@ also reads "has a pending discount of its own". The held-order save body gains t
 invoice); 2.00 off refused until answered, kept or removed as answered; a Chips' Free moves to its
 re-inserted row; a unit added to a discounted burger lands on its own line, undiscounted.
 
-**Changed test checks.** None.
+_2026-11-29, as built: with the Chips still on, the 10% takes 1.00, not 0.80 (watcher, 27 Nov 13:33;
+spec §7.3's dated line). A share of a whole-bill discount on a swapped dish moves without a question
+(spec §6.4, "Variant changed": the whole bill "Follows"); only the dish's own amount is asked about._
+
+_2026-11-29, the owner's answer on #4643 (08:59, verbatim): "We are talking only about amount
+discounts against individual dishes, so there is no dish's share of the discount, it's the whole
+discount. So if the price changes, then we ask whether to keep, edit, or remove the discount".
+This replaces the keep-or-remove question above:_
+
+- **When it is asked.** A dish holding an amount off of its own (not a percentage, not Free, not a
+  share of a whole-bill discount: those follow with no question, as built) whose price changes in
+  the save: its variant changes to one at another price, or its extras change what it costs. A
+  variant change that leaves the price as it was asks nothing and the amount follows.
+- **What is asked about.** The whole discount as the till shows it: every row given with it
+  (`given_together`) on that bill, under the id of its first row and with their amounts together,
+  as the check before the invoice names one (plan D22). Never one portion's part.
+- **Keep** leaves the whole discount as it was; the changed dish's row follows it to the new line.
+- **Remove** deletes every row of that discount on the bill, as the till's Remove does (D22).
+- **Edit** gives the discount a new total, more than nothing and no more than its total was. It is
+  shared over its rows in proportion to what each held, the cents left over one each from the first
+  row (`byQuantity`). Raising it is giving a larger discount, which needs the limit and PIN checks
+  of adding one (spec §6.3, §10); those come with PR 7c, so for now Edit only lowers it
+  (**builder's call**, to be put to the watcher in this PR's ready report). An amount above what it
+  was is refused `adjustment.exceeds_amount` (409).
+- **Where it appears.** The counter's save of a held order (`PUT /api/working-orders/:id`) and the
+  counter payment that saves the order as it pays: either is refused
+  `adjustment.amount_on_changed_dish` (409), naming each discount, the dish before and after and its
+  amount, until the request answers each one in `changedDishDiscounts`
+  (`{ discountId, choice: "keep" | "remove" }` or `{ discountId, choice: "edit", amount }`). A
+  refused save changes nothing. The till draws the question in PR 6c (task 6c.3); staff see a
+  question, not an error.
+
+_2026-11-29, as built after the finish review:_ the dish's price is compared per one of the dish,
+from its stored unit prices and its extras' price per dish, so a quantity or weight change alone
+asks nothing. The discount asked about leaves out its rows on lines the same save deletes (they go
+with them, spec §6.4 "Dish cancelled"); it is named by the first row that stays, and its amount is
+those rows' total. The single-dish edit (`PUT /api/working-orders/:id/lines/:lineNo`) asks and takes
+answers too. An Edit above the discount's total is refused `adjustment.exceeds_amount` (409), not
+`management.request_invalid`. Remove and Edit need the person saving to hold `adjustment.apply`, or
+the save is refused `authorization.not_permitted` (403) and changes nothing; Keep needs
+nothing more. A variant change that also raises a discounted dish's quantity or weight writes the
+new variant at the old quantity, which the discount follows, and the rest on a line of its own
+holding nothing. Removing or lowering a discount this way records no activity entry yet (PR 7a).
+
+**Changed test checks.** `apps/server/src/bill-discounts-crystallise.refusals.test.ts` now expects
+`adjustment.no_longer_applies` to answer 409, not 400.
 
 **Checks to run.** `working-order-held-write.test.ts`, `dish-discount-ending.test.ts`,
 `working-order-pricing.test.ts`; `scripts/alert-codes.test.ts`; `scripts/errors-reachable.test.ts`;
@@ -1194,6 +1245,10 @@ I-4). On `adjustment.amount_on_changed_dish` from the counter's save, "This dish
 the large burger: keep the 2€ off, or remove it?". Nothing shows until 7b. Built to the frames the
 owner approves, on lane N's sent rows and lane E's set-menu summary.
 
+_2026-11-29: the question offers Keep, Edit (a lower amount) and Remove for the whole discount,
+comes also when an extras change alters the dish's price, and comes on the till's single-dish
+edit as well as the counter's save (owner, on #4643; PR 5's dated notes)._
+
 **Today (read).** Giving a set menu a comp already exists: the set-menu summary's Comp
 (`widgets/set-menu-summary.ts:250-262`) calls the order screen's `#compMenu`
 (`till-table-order-screen.ts:1916-1923`), which targets the set menu's own line; lane E's slice 1
@@ -1206,8 +1261,8 @@ lane E's set-menu summary and the counter basket's dish and extra rows; the comp
 
 **Tests (failing first).** Each target draws its discount and Remove works from it; a `set_menu_gone`
 discount draws as not applying; the comp window on a set menu holding 10% says the new one replaces
-it (the assertion that fails if `replaces` is not read); the counter's variant question sends keep or
-remove; axe tests in both themes.
+it (the assertion that fails if `replaces` is not read); the counter's variant question sends keep, edit
+or remove; axe tests in both themes.
 
 **Changed test checks.** `till-table-order-screen.sent-prices.test.ts` where the struck-through price
 no longer applies to a pending discount; 6b's moved-share foot test, which now finds the share under
@@ -1263,6 +1318,8 @@ The overpaid refusal carries the bill and the excess only (`refuseExcess`, `bill
    flight, deletes its `given_together` group through the store, bumps the bill's and party's
    revision, records `discount.removed`. It writes no line, so it needs no reopen (D23, point 2).
    Profile action `take-orders`; inventory row in `till-api.profile-actions.test.ts`.
+   _2026-11-29: `discount.removed` is also to be recorded when PR 5's answer to a changed dish's
+   question removes or lowers its discount, which records nothing until then._
 4. **D23's reopen** (D23, point 3): `withPlacedOrderOpenForDiscounts` in
    `apps/server/src/sent-order-open.ts`; `crystalliseBillDiscounts` (2b) runs its writes inside it,
    after its `asked` check; the trigger's second placed-to-open branch in
@@ -1418,8 +1475,8 @@ guide.
 **What lands.** A percentage or amount on a dish is pending: a percentage covers its extras, added
 later included; an amount stays; the dish still leaves its set menu when it has a discount of its
 own (spec 6.7, A1515-3's 3a); a till row of several portions gets one per portion, removed together; part of a
-non-portion line is split off when given. A variant change asks about an amount (PR 5 live). Owner
-lands.
+non-portion line is split off when given. A change that alters a dish's price (variant or extras)
+asks about its own amount, Keep, Edit or Remove (PR 5). Owner lands.
 
 **Today (read).** `planAdjustment`'s line branch (`adjustments-apply.ts:600-742` (†)): the release
 from the set menu at its à la carte price (`atReleasedPrices`, `set-menu-dish-release.ts:19-54` (†)),

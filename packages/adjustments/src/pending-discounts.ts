@@ -1,8 +1,9 @@
-import { eq, getTableColumns, inArray, or, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, or, sql, type SQL } from "drizzle-orm";
 import { unionAll } from "drizzle-orm/sqlite-core";
 import { billDiscounts, workingOrderLines, type Transaction } from "@waitron/db";
 import {
   asLineDiscount,
+  byQuantity,
   sharesOverParts,
   type BillDiscountLine,
   type PendingBillDiscount,
@@ -119,6 +120,57 @@ export async function moveShare(
   return into;
 }
 
+/** For an update of the rows `values` names, by id: the row's new value, and the rows. `values`
+ * binds as one JSON object, so the statement's bound values do not grow with the rows it changes. */
+function byRow(values: ReadonlyMap<string, string | number>): { value: SQL; rows: SQL } {
+  const json = JSON.stringify(Object.fromEntries(values));
+  return {
+    value: sql`json_extract(${json}, '$."' || ${billDiscounts.id} || '"')`,
+    rows: sql`${billDiscounts.id} in (select key from json_each(${json}))`,
+  };
+}
+
+/**
+ * Gives the amount rows `rows` of one discount, each with what it holds now, a new total of
+ * `cents`, more than nothing and no more than they hold together, shared by what each holds, the
+ * cents left over one each from the first ({@link byQuantity}); a row whose share is nothing is
+ * deleted.
+ */
+export async function setDiscountTotal(
+  tx: Transaction,
+  rows: readonly { id: string; amount: number }[],
+  cents: number,
+): Promise<void> {
+  const total = rows.reduce((sum, { amount }) => sum + amount, 0);
+  if (!Number.isSafeInteger(cents) || cents <= 0 || cents > total) {
+    throw new RangeError(`discount rows holding ${total} cannot hold ${cents}`);
+  }
+  const shares = byQuantity(
+    cents,
+    rows.map(({ amount }) => amount),
+  );
+  const changed = new Map(
+    rows.flatMap(({ id, amount }, at) =>
+      shares[at] === 0 || shares[at] === amount ? [] : [[id, shares[at]!] as const],
+    ),
+  );
+  if (changed.size > 0) {
+    const { value, rows: changing } = byRow(changed);
+    const set = await tx
+      .update(billDiscounts)
+      .set({ amount: value })
+      .where(and(changing, eq(billDiscounts.action, "discount_amount")))
+      .returning({ id: billDiscounts.id });
+    if (set.length !== changed.size) {
+      throw new RangeError(`discounts ${[...changed.keys()].join(", ")} are not all amounts`);
+    }
+  }
+  await deletePendingDiscounts(
+    tx,
+    rows.flatMap(({ id }, at) => (shares[at] === 0 ? [id] : [])),
+  );
+}
+
 /** Puts set-menu discount `id` on `billId`, on its row `setMenuLineId`, or on no row. */
 export async function placeSetMenuDiscount(
   tx: Transaction,
@@ -149,6 +201,16 @@ export async function placeLineDiscount(
   lineId: string,
 ): Promise<void> {
   await tx.update(billDiscounts).set({ lineId }).where(eq(billDiscounts.id, id));
+}
+
+/** {@link placeLineDiscount} for each of `moves`, in one statement. */
+export async function placeLineDiscounts(
+  tx: Transaction,
+  moves: readonly { id: string; lineId: string }[],
+): Promise<void> {
+  if (moves.length === 0) return;
+  const { value, rows } = byRow(new Map(moves.map(({ id, lineId }) => [id, lineId])));
+  await tx.update(billDiscounts).set({ lineId: value }).where(rows);
 }
 
 /** What {@link sharesOverParts} works out a split over: the split lines, their parts and their

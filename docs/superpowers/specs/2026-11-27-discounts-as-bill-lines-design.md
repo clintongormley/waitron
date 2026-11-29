@@ -209,7 +209,7 @@ An amount on a dish is shared over the dish and its extras by price, never more 
    decide whether a PIN is needed (`evaluateComp`, `packages/adjustments/src/policy.ts:127-143`);
    an amount larger than what its target costs now is refused (**owner**: a discount can't take a
    line below zero, and a bill-wide amount can't exceed the bill; today's
-   `adjustment.exceeds_amount`, `packages/adjustments/src/errors.ts:19`).
+   `adjustment.exceeds_amount`, `packages/adjustments/src/errors.ts:20`).
 2. **Shown live** on every till and every read of the bill (section 6.5).
 3. **Removed** at any time before the invoice: by staff, or automatically when its dish or extra
    leaves the bill.
@@ -233,6 +233,8 @@ percentage reaches later dishes", lane B `questions.md`, "WATCHER 2026-11-25 20:
 | Bills merged | As moved, every line | Goes with its line | As moved |
 | Payment taken in part (an amount, or split equally) | Unchanged; what is still owed is the shown total less what was paid | Unchanged | Unchanged |
 | Bill abandoned | Deleted with the bill's other open state | Deleted | Deleted |
+
+_2026-11-29, "Variant changed": the owner's answer on #4643 (08:59): "We are talking only about amount discounts against individual dishes, so there is no dish's share of the discount, it's the whole discount. So if the price changes, then we ask whether to keep, edit, or remove the discount". A dish's own amount is asked about, as the whole discount given with it (less its rows on lines the same save deletes, which go with them), when a variant change or an extras change alters the dish's price; a change that leaves the price as it was asks nothing ([plan](../plans/2026-11-27-a1621-discounts-as-bill-lines.md), PR 5)._
 
 **A whole-bill discount when items move** (**owner**: "They tick those two items and they get
 transferred to the new bill with their share of the discount. So the new bill now has 3€ of
@@ -406,6 +408,12 @@ together rise by 6.00 because the Daily broke up, as they would without a discou
 goes when the Chips are removed. Changed to the half burger at 8.00: 10% follows (0.80); the
 2.00 off asks keep or remove.
 
+_2026-11-29: keep, edit or remove, whenever the dish's price changes, variant or extras (owner, on #4643; §6.4's dated note)._
+
+_2026-11-27 (watcher, 13:33): the half-burger figure above contradicts 6.2, under which a dish's
+discount covers its extras. The watcher chose 6.2: with the Chips still on, 10% follows as 1.00
+(8.00 + 2.00). The 0.80 holds only for a half burger without the Chips._
+
 ## 8. Reopen to split and other paths after the invoice
 
 Reopen to split credits the printed ticket and copies its dishes to a new open bill
@@ -468,6 +476,8 @@ No venue is live, so stored discount data is reset, not carried (CLAUDE.md §3).
 | The 3c plan, its D60–D63, its 3c-1 branch (unpushed, held by the watcher at 11:17) and `backup/a1515-3c-shares-5e90544ac4` | **Dropped** |
 | Spec of 24 Nov §6, "Whole-bill discounts" and "On a set menu" freezing | **Replaced** by this document; a dated pointer is added there |
 
+_2026-11-29, the 3b2 row: keep, edit or remove, whenever the dish's price changes, variant or extras (owner, on #4643; §6.4's dated note)._
+
 ## 12. Surfaces touched
 
 **Server**: the new table and its writer; the shared working-out function (a pure module, shared
@@ -480,10 +490,14 @@ split; the grouping (no discount freeze, the dish exclusion read from the new ro
 every "what is owed" reader in 6.5; removing the endings, notices and freeze code; the guide's comps
 section in English and Spanish (CLAUDE.md §3).
 
+_2026-11-29: keep, edit or remove, whenever the dish's price changes, variant or extras (owner, on #4643; §6.4's dated note)._
+
 **Till** (A1515-4 or its own piece): the comp window (`apps/till/src/widgets/adjustment-dialog.ts`)
 adds a pending discount and can target an extra and a set menu; each discount is drawn under its
 target with a way to remove it; the check's dialog before Pay, Print and Pay for items; the
 keep-or-remove question on a variant change; the totals from the server's answer.
+
+_2026-11-29: keep, edit or remove, whenever the dish's price changes, variant or extras (owner, on #4643; §6.4's dated note)._
 
 **Dashboard**: the adjustments report's help text, if it mentions discounts that came off
 (`packages/adjustments/src/dashboard/adjustment-report-screen.ts`). The reasons screen is

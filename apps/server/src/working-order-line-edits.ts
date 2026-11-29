@@ -1,5 +1,11 @@
 import "./errors.js";
 import {
+  carryChangedDishDiscounts,
+  moveHeldDiscounts,
+  parkRewrittenExtraDiscounts,
+  readDishPrices,
+} from "./bill-discounts-rewrite.js";
+import {
   type Transaction,
   newId,
   workingOrderLines,
@@ -152,14 +158,17 @@ async function correctKitchenBeforeLineEdits(
  *
  * - A stored line keeps its gross price, names and the other facts it was added with; only what the
  *   edit adds is priced now — a new line, and an extra added to a line — except that a dish's own
- *   comp or discount gives its share back when its extras change or a basket save swaps its
- *   variant ({@link endRepricedDishDiscounts}). A note or an options answer carries no price. A
- *   kept extra is matched by list, product and quantity.
- * - A line with no ticket item, or a held one, is changed in place, except that units
- *   added to one a comp or a discount repriced go on a new line, priced now (ruling R12), and any
- *   other whole portion rises by copies of itself in its cohort (a measured one rises in place). A
- *   held one whose group has a queued HOLD ticket also prints HOLD corrections for its change or its
- *   removal ({@link planHeldCorrections}).
+ *   comp or discount already applied to its price gives its share back when its extras change or a
+ *   basket save swaps its variant ({@link endRepricedDishDiscounts}); a held discount stays on the
+ *   dish, and on a swap moves to the new variant; the dish's own amount is asked about where its
+ *   price changes ({@link carryChangedDishDiscounts}). A note or an options answer carries no
+ *   price. A kept extra is matched by list, product and quantity.
+ * - A line with no ticket item, or a held one, is changed in place, except that units added to one
+ *   a comp or a discount repriced, or holding a discount (its own or a share of a whole-bill one),
+ *   go on a new line, priced now (ruling R12), and any other whole portion rises by copies of
+ *   itself in its cohort (a measured one rises in place). A held one whose group has a queued
+ *   HOLD ticket also prints HOLD corrections for its change or its removal
+ *   ({@link planHeldCorrections}).
  * - A change to a dish the kitchen has ends its old work with a RECALLED notice and slip,
  *   then sends the replacement. Sent-dish removal belongs to Cancel item.
  *
@@ -211,6 +220,16 @@ export async function applyLineEdits(
     zoneConfirmation,
   );
   let chargesUnchanged = preparedChargesUnchanged;
+  // `readEditableOrder` read these in this transaction; a dish that holds no discount and whose
+  // extras hold none has nothing to park, carry or ask about, so the steps below skip it.
+  const holdsOwn = new Set(order.lines.filter((line) => line.holdsDiscount).map(({ id }) => id));
+  const holdsAny = new Set(
+    order.lines.filter((line) => line.holdsDiscount).map((line) => line.parentLineId ?? line.id),
+  );
+  const extrasBefore = await readDishPrices(
+    tx,
+    extrasChangedIds.filter((id) => holdsOwn.has(id)),
+  );
   const groups: {
     rows: WorkingOrderLineInsert[];
     contexts: typeof priced.lineContexts;
@@ -302,7 +321,16 @@ export async function applyLineEdits(
       return copy === undefined ? [] : [[line.id, copy]];
     }),
   );
-  for (const change of changes.filter(({ action }) => action === "free" || action === "change")) {
+  const editedDishes = changes.filter(({ action }) => action === "free" || action === "change");
+  const rewrittenExtras = await parkRewrittenExtraDiscounts(
+    tx,
+    editedDishes.map((change) => ({
+      dishId: change.parent.id,
+      removed: change.removedChildren.filter((extra) => extra.holdsDiscount),
+      added: change.addedAt === null ? [] : groups[change.addedAt]!.rows,
+    })),
+  );
+  for (const change of editedDishes) {
     const { parent, quantity, note, optionSnapshots, kept } = change;
     await tx
       .update(workingOrderLines)
@@ -563,6 +591,7 @@ export async function applyLineEdits(
     await carryLineReductions(tx, copiedContexts);
     await copyAllergyWorkingTicks(tx, copiedDishes);
   }
+  await moveHeldDiscounts(tx, rewrittenExtras);
   const ordersDishes =
     plan.fresh.length > 0 ||
     plan.edits.some(
@@ -705,6 +734,10 @@ export async function applyLineEdits(
       .filter((change) => change.addedAt !== null || change.removedChildren.length > 0)
       .map((change) => change.parent.id),
   );
+  const swaps = (plan.swaps ?? []).map(({ fromId, freshIndex }) => ({
+    fromId,
+    toId: groups[freshIndex]!.rows[0]!.id!,
+  }));
   await endRepricedDishDiscounts(
     tx,
     orderId,
@@ -715,11 +748,20 @@ export async function applyLineEdits(
         removedChildren.map(({ id }) => id),
       ]),
     ),
-    (plan.swaps ?? []).map(({ fromId, freshIndex }) => ({
-      fromId,
-      toId: groups[freshIndex]!.rows[0]!.id!,
-    })),
+    swaps,
   );
+  const swapped = new Set(swaps.map(({ fromId }) => fromId));
+  await carryChangedDishDiscounts(tx, orderId, {
+    swaps: swaps.filter(({ fromId }) => holdsAny.has(fromId)),
+    extrasBefore,
+    goneLineIds: new Set(
+      plan.removed.flatMap((parent) =>
+        swapped.has(parent.id) ? [] : [parent.id, ...parent.children.map(({ id }) => id)],
+      ),
+    ),
+    answers: plan.changedDishDiscounts,
+    operatorId,
+  });
   if (plan.removed.length > 0) {
     const removedIds = plan.removed.map((parent) => parent.id);
     await endDiscountsCancelledWith(tx, orderId, removedIds);
