@@ -48,7 +48,7 @@ const printStyles = `
   .dish { padding-block: 2mm; }
   [data-lines] .block[data-dish-end] { border-block-end: .2mm solid var(--wt-menu-dish-line); }
   .dish:has(.photo) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3mm; text-align: start; }
-  .dish:has(.photo) .product-details { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 2mm; }
+  .dish:has(.photo) .product-details { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: baseline; gap: 0 2mm; }
   .dish:has(.photo) .product-details > .price { grid-area: 1 / 2; margin: 0; }
   .dish:has(.photo) .product-details > :is(.description, .choice) { grid-column: 1 / -1; }
   [data-capitals] .dish strong { text-transform: uppercase; }

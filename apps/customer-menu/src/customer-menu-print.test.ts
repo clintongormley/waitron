@@ -189,7 +189,7 @@ it("waits for real pictures and prints an allergen key on white paper", async ()
     language: "en",
     languages: ["en"],
     members: [
-      pepper,
+      { ...pepper, description: "Roasted slowly with olive oil and sea salt." },
       { ...pepper, name: "Soup", image: "missing", variants: [portion] },
       { ...pepper, name: "Cheese", image: null, allergens: null, dietary: [] },
     ],
@@ -226,6 +226,8 @@ it("waits for real pictures and prints an allergen key on white paper", async ()
       Math.abs(dish.querySelector("img")!.getBoundingClientRect().top - name.top),
     ).toBeLessThan(4);
     expect(dish.querySelector(".price")!.getBoundingClientRect().left).toBeGreaterThan(name.left);
+    const description = dish.querySelector("p")!.getBoundingClientRect();
+    expect(description.top - name.bottom).toBeLessThan(9);
     expect(doc.defaultView!.getComputedStyle(doc.querySelector(".sheet")!).backgroundColor).toBe(
       "rgb(255, 255, 255)",
     );

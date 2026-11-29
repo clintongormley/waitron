@@ -211,7 +211,7 @@ export const menuOnlineStyles = css`
   }
   .print-settings wt-segmented-control {
     display: grid;
-    grid-template-columns: 8ch minmax(0, 1fr);
+    grid-template-columns: 12ch minmax(0, 1fr);
     align-items: center;
     gap: var(--wt-space-2);
   }
@@ -220,9 +220,6 @@ export const menuOnlineStyles = css`
   }
   .print-settings wt-segmented-control::part(button) {
     padding-inline: var(--wt-space-1);
-  }
-  .print-settings wt-segmented-control[name="customer-print-photos"]::part(button) {
-    padding-inline: 0;
   }
   .online-workspace {
     display: grid;
@@ -266,6 +263,9 @@ export const menuOnlineStyles = css`
   @container online-editor (inline-size > 760px) {
     .online-workspace {
       grid-template-columns: minmax(min-content, 1fr) minmax(0, 2fr);
+    }
+    .online-workspace[data-print] {
+      grid-template-columns: minmax(calc(8 * var(--wt-tap-min)), 1.4fr) minmax(0, 2fr);
     }
     wt-segmented-control[name="customer-menu-photos"] {
       inline-size: max-content;
