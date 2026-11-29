@@ -614,8 +614,8 @@ Receipts moved on 2026-11-24 are in [conventions-ui](docs/developers/conventions
   the comp, a reprint dropped a price each, and refunds overshot the filed row. Nothing guards it.
   [Receipt](docs/developers/conventions-data.md#a-free-items-share-or-a-divided-set-menu-changes-filed-line-totals).
 - **A reader that sums, counts or tests for a sale's correctives goes through `correctivesOf`
-  (`@waitron/db`), which leaves a replacement out and takes in its refunds: the original carries
-  the sale.** Guard: `scripts/corrective-sums.test.ts`, weaker than its name.
+  (`@waitron/db`), which leaves a replacement out and takes in its refunds, and, for a receipt
+  made a full invoice, that invoice's refunds: the original carries the sale.** Guard: `scripts/corrective-sums.test.ts`, weaker than its name.
   [Limits](docs/developers/conventions-data.md#a-sales-correctives-are-summed-through-correctivesof).
 - **Quantity columns hold whole thousandths and rates whole basis points, never money scale.**
   Use `packages/shared/src/scales.ts` converters for bounds; raw total readers bound exact-number

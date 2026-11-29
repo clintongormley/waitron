@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 
 /**
  * Contract: a reader that sums, counts or tests for a sale's correctives goes through
- * `correctivesOf` (`packages/db/src/correctives-of.ts`), which leaves a replacement out and takes
- * in its refunds. A replacement repeats its original's full total, so a reader matching
- * `corrects_sale_id` directly counts a replaced sale twice.
+ * `correctivesOf` (`packages/db/src/correctives-of.ts`). A replacement repeats its original's full
+ * total, so a reader matching `corrects_sale_id` directly counts a replaced sale twice, and it
+ * misses the corrections of a receipt's full invoice (`sale_reissues`).
  *
  * Weaker than its name: it reads TEXT, line by line, in non-test `.ts` files under `apps/*\/src`
  * and `packages/*\/src` (`testing/` folders left out). It flags an SQL equality on

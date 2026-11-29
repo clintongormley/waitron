@@ -5157,9 +5157,11 @@ checked.
 A new schema the filler cannot satisfy fails with `could not write row N of <table>` (or `could
 not write <table>`, when a foreign key names a table the step lacks). First check that the new
 schema accepts any row at all; if it does, the fix is usually a `CANDIDATES` entry for the column
-or a `ONE_ROW` entry with its reason. It is never a `RESETS` entry, which is for a step that refuses
-or loses rows it was given. An entry the walk never reaches fails the guard too; a `CANDIDATES` or
-`ONE_ROW` entry the walk reaches but no longer needs passes.
+or a `ONE_ROW` entry with its reason; a table whose trigger needs rows of several shapes the fill
+never makes, as `sale_reissues` needs a receipt, its credit and a full invoice, gets a `SEEDED`
+entry that writes them by hand. It is never a `RESETS` entry, which is for a step that refuses
+or loses rows it was given. An entry the walk never reaches fails the guard too; a `CANDIDATES`,
+`ONE_ROW` or `SEEDED` entry the walk reaches but no longer needs passes.
 
 Runtime, three runs each on the same machine (`CI` unset, agent variables unset), Vitest's `tests`
 figure: 8.05, 8.09 and 8.07 seconds before; 9.93, 9.96 and 9.95 after.

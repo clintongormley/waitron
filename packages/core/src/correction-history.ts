@@ -55,8 +55,8 @@ export interface FullInvoiceCorrection {
 
 /**
  * What a correction of `selection.gross` from the invoice `saleId`, issued by `issuingNodeId`, would
- * file, as the lines and split `recordCorrection` takes; a replaced invoice is read through its
- * replacement (`correctionTargetFor`), as `recordCorrection` files it. Refused with
+ * file, as the lines and split `recordCorrection` takes, read from the invoice a correction is filed
+ * against (`correctionTargetFor`), as `recordCorrection` files it. Refused with
  * `sale.correction_not_admitted` when its regime does not admit a correction of it, or the
  * regime's newest filed figures of it or of an earlier correction cannot be read or differ from the
  * stored ones; refused with
@@ -152,7 +152,8 @@ const isFullInvoiceCorrection = (kind: FullInvoiceCorrection, admission: Correct
   kind.fullInvoice === true ||
   (kind.fullInvoice === "as_admitted" && admission.fullInvoice === true);
 
-/** The regime's admission of a correction of the invoice `saleId`, read through its replacement. */
+/** The regime's admission of a correction of the invoice `saleId`, read from the invoice a
+ * correction is filed against (`correctionTargetFor`). */
 export async function readCorrectionAdmission(
   tx: Transaction,
   backend: FiscalBackend,

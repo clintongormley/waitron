@@ -1301,8 +1301,12 @@ A corrective by replacement repeats its original's full total, and the original 
 its payments and settlement stay on it, and a later refund corrects the replacement (Q37-FIX plan,
 [2026-11-13-q37-fix-put-right.md](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-13-q37-fix-put-right.md), "How the sale is counted once"). So what
 a sale owes is its total plus its own correctives except the replacement, plus the replacement's
-correctives. `correctivesOf(corrective, saleId)` in `packages/db/src/correctives-of.ts` is that
-set, as a condition on the caller's own `sales` row named `corrective`. Money readers and "has it been credited" tests use it. The lines the guard below
+correctives. A receipt made a full invoice (a `sale_reissues` row,
+[plan](https://github.com/clintongormley/waitron/blob/8fafb5fb8a08dbcdf6d6d1b972c1199f8d69e539/docs/superpowers/plans/2026-11-28-full-invoice-for-a-receipt.md) §4) also takes in the full
+invoice's correctives except its replacement, and that replacement's; the credit and the full
+invoice themselves are left out, so the receipt still carries the sale. `correctivesOf(corrective,
+saleId)` in `packages/db/src/correctives-of.ts` is that set, as a condition on the caller's own
+`sales` row named `corrective`. Money readers and "has it been corrected" tests use it. The lines the guard below
 allows instead are listed there, each with its reason.
 
 `scripts/corrective-sums.test.ts` holds the rule, and is weaker than its name. It reads non-test

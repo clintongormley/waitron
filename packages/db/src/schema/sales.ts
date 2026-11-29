@@ -101,8 +101,7 @@ export const sales = table(
     // A corrective by replacement ("S"): it carries the invoice's full amounts in place of the
     // one it corrects, rather than a change to it.
     replacesOriginal: flag("replaces_original").notNull().default(false),
-    // Set on a credit: a negative sale that cancels a receipt so a full invoice can replace it. Not
-    // a corrective, so it carries no `corrects_sale_id` and a reader of correctives never meets it.
+    // Set on a credit: a negative sale that cancels a receipt so a full invoice can replace it.
     creditsSaleId: id("credits_sale_id"),
     // The day the sale really happened, when earlier than the invoice's issue day: on an
     // ordinary sale or a replacement, never on a corrective by differences.
@@ -415,8 +414,7 @@ export const saleSettlements = table(
 /**
  * A receipt made a full invoice: the receipt, the credit that cancels it and the full invoice that
  * replaces it, one row each. `sale_reissues_check_pair` (`triggers/core.sql`) refuses a row whose
- * three sales are not that. Unique indexes rather than UNIQUE constraints, so a read can name them
- * with `indexed by`.
+ * three sales are not that.
  */
 export const saleReissues = table(
   "sale_reissues",

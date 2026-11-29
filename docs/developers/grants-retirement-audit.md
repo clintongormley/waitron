@@ -8,6 +8,9 @@
 > **2026-11-22, A1308 fiscal 1:** This slice renamed the fiscal tables. See the
 > [names it introduced](../../scripts/a1308/fiscal-rename-map.json).
 
+> **2026-11-29, full invoice for a receipt PR 2:** `sale_substitutions` is dropped;
+> `sale_reissues` is append-only in its place.
+
 # Retirement of the old table-grants record
 
 You cannot use the old database's grants to decide what today's storage refuses. The A805 audit
