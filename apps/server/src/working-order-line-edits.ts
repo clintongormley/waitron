@@ -1,8 +1,9 @@
 import "./errors.js";
 import {
-  carrySwappedDishDiscounts,
+  carryChangedDishDiscounts,
   moveHeldDiscounts,
   parkRewrittenExtraDiscounts,
+  readDishPrices,
 } from "./bill-discounts-rewrite.js";
 import {
   type Transaction,
@@ -159,9 +160,9 @@ async function correctKitchenBeforeLineEdits(
  *   edit adds is priced now — a new line, and an extra added to a line — except that a dish's own
  *   comp or discount already applied to its price gives its share back when its extras change or a
  *   basket save swaps its variant ({@link endRepricedDishDiscounts}); a held discount stays on the
- *   dish, and on a swap moves to the new variant or is asked about
- *   ({@link carrySwappedDishDiscounts}). A note or an options answer carries no price. A kept extra
- *   is matched by list, product and quantity.
+ *   dish, and on a swap moves to the new variant; the dish's own amount is asked about where its
+ *   price changes ({@link carryChangedDishDiscounts}). A note or an options answer carries no
+ *   price. A kept extra is matched by list, product and quantity.
  * - A line with no ticket item, or a held one, is changed in place, except that units added to one
  *   a comp or a discount repriced, or holding a discount (its own or a share of a whole-bill one),
  *   go on a new line, priced now
@@ -219,6 +220,7 @@ export async function applyLineEdits(
     zoneConfirmation,
   );
   let chargesUnchanged = preparedChargesUnchanged;
+  const extrasBefore = await readDishPrices(tx, extrasChangedIds);
   const groups: {
     rows: WorkingOrderLineInsert[];
     contexts: typeof priced.lineContexts;
@@ -739,7 +741,7 @@ export async function applyLineEdits(
     ),
     swaps,
   );
-  await carrySwappedDishDiscounts(tx, orderId, swaps, plan.changedDishDiscounts);
+  await carryChangedDishDiscounts(tx, orderId, swaps, extrasBefore, plan.changedDishDiscounts);
   if (plan.removed.length > 0) {
     const removedIds = plan.removed.map((parent) => parent.id);
     await endDiscountsCancelledWith(tx, orderId, removedIds);

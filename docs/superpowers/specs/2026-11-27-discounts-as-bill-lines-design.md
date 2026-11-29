@@ -234,6 +234,8 @@ percentage reaches later dishes", lane B `questions.md`, "WATCHER 2026-11-25 20:
 | Payment taken in part (an amount, or split equally) | Unchanged; what is still owed is the shown total less what was paid | Unchanged | Unchanged |
 | Bill abandoned | Deleted with the bill's other open state | Deleted | Deleted |
 
+_2026-11-29, "Variant changed": the owner's answer on #4643 (08:59): "We are talking only about amount discounts against individual dishes, so there is no dish's share of the discount, it's the whole discount. So if the price changes, then we ask whether to keep, edit, or remove the discount". A dish's own amount is asked about, as the whole discount given with it, when a variant change or an extras change alters the dish's price; a change that leaves the price as it was asks nothing ([plan](../plans/2026-11-27-a1621-discounts-as-bill-lines.md), PR 5)._
+
 **A whole-bill discount when items move** (**owner**: "They tick those two items and they get
 transferred to the new bill with their share of the discount. So the new bill now has 3€ of
 discount, an 7€ remains on the first bill"; "If a bill has a 10% discount and items get

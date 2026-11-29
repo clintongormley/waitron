@@ -1,14 +1,47 @@
-import { placeLineDiscount } from "@waitron/adjustments";
+import {
+  byQuantity,
+  deletePendingDiscounts,
+  placeLineDiscount,
+  readPendingDiscounts,
+  setPendingDiscountAmount,
+} from "@waitron/adjustments";
 import { billDiscounts, workingOrderLines, type Transaction } from "@waitron/db";
-import { AppError, centsToDecimal, isUuid } from "@waitron/shared";
-import { eq, inArray, or } from "drizzle-orm";
+import {
+  AppError,
+  centsToDecimal,
+  compareDecimal,
+  decimal,
+  decimalToCents,
+  isUuid,
+  MONEY_SCALE,
+  toScale,
+} from "@waitron/shared";
+import { eq, inArray, or, type SQL } from "drizzle-orm";
 import { invalid } from "./bill-allocation.js";
 import "./errors.js";
 
-/** A save's answer for a held amount off a dish it changes to another variant. */
-export interface ChangedDishDiscountAnswer {
-  discountId: string;
-  keep: boolean;
+/** A save's answer for a held amount off a dish whose price it changes, naming the discount by its
+ * first row; an edit's amount is a decimal string at money scale. */
+export type ChangedDishDiscountAnswer =
+  | { discountId: string; choice: "keep" }
+  | { discountId: string; choice: "remove" }
+  | { discountId: string; choice: "edit"; amount: string };
+
+const CHOICES: readonly string[] = ["keep", "remove", "edit"];
+
+/** An edit's amount as whole cents' literal, more than nothing. */
+function editAmount(value: unknown): string {
+  if (typeof value !== "string") throw invalid("changedDishDiscounts");
+  let cents: number;
+  try {
+    const amount = decimal(value);
+    if (compareDecimal(toScale(amount, MONEY_SCALE), amount) !== 0) throw new RangeError(value);
+    cents = decimalToCents(amount);
+  } catch {
+    throw invalid("changedDishDiscounts");
+  }
+  if (cents <= 0) throw invalid("changedDishDiscounts");
+  return centsToDecimal(cents);
 }
 
 /** `changedDishDiscounts` from a body, or undefined when it is absent, in discount id order: a
@@ -16,20 +49,76 @@ export interface ChangedDishDiscountAnswer {
 export function parseChangedDishDiscounts(value: unknown): ChangedDishDiscountAnswer[] | undefined {
   if (value === undefined) return undefined;
   if (!Array.isArray(value)) throw invalid("changedDishDiscounts");
-  const answers = new Map<string, boolean>();
+  const answers = new Map<string, ChangedDishDiscountAnswer>();
   for (const entry of value as unknown[]) {
     if (typeof entry !== "object" || entry === null) throw invalid("changedDishDiscounts");
-    const { discountId, keep } = entry as { discountId?: unknown; keep?: unknown };
-    if (typeof discountId !== "string" || !isUuid(discountId) || typeof keep !== "boolean")
+    const { discountId, choice, amount } = entry as {
+      discountId?: unknown;
+      choice?: unknown;
+      amount?: unknown;
+    };
+    if (
+      typeof discountId !== "string" ||
+      !isUuid(discountId) ||
+      typeof choice !== "string" ||
+      !CHOICES.includes(choice) ||
+      (choice === "edit") !== Object.hasOwn(entry, "amount")
+    )
       throw invalid("changedDishDiscounts");
     const id = discountId.toLowerCase();
-    if (answers.has(id) && answers.get(id) !== keep) throw invalid("changedDishDiscounts");
-    answers.set(id, keep);
+    const answer: ChangedDishDiscountAnswer =
+      choice === "edit"
+        ? { discountId: id, choice, amount: editAmount(amount) }
+        : { discountId: id, choice: choice as "keep" | "remove" };
+    const seen = answers.get(id);
+    if (seen !== undefined && JSON.stringify(seen) !== JSON.stringify(answer))
+      throw invalid("changedDishDiscounts");
+    answers.set(id, answer);
   }
-  return [...answers]
-    .sort(([a], [b]) => (a < b ? -1 : 1))
-    .map(([discountId, keep]) => ({ discountId, keep }));
+  return [...answers.values()].sort((a, b) => (a.discountId < b.discountId ? -1 : 1));
 }
+
+/** What a dish costs with its extras, in cents, and its quantity, in thousandths. */
+export interface DishPrice {
+  total: number;
+  quantity: number;
+}
+
+/** What each of `dishIds` costs with its extras, read in one query; none when there are none. */
+export async function readDishPrices(
+  tx: Transaction,
+  dishIds: readonly string[],
+): Promise<Map<string, DishPrice>> {
+  const prices = new Map<string, DishPrice>();
+  if (dishIds.length === 0) return prices;
+  const lines = await tx
+    .select({
+      id: workingOrderLines.id,
+      parentLineId: workingOrderLines.parentLineId,
+      quantity: workingOrderLines.quantity,
+      lineTotal: workingOrderLines.lineTotal,
+    })
+    .from(workingOrderLines)
+    .where(
+      or(
+        inArray(workingOrderLines.id, [...dishIds]),
+        inArray(workingOrderLines.parentLineId, [...dishIds]),
+      ),
+    );
+  for (const line of lines) {
+    if (line.parentLineId !== null) continue;
+    prices.set(line.id, { total: line.lineTotal, quantity: line.quantity });
+  }
+  for (const line of lines) {
+    if (line.parentLineId === null) continue;
+    prices.get(line.parentLineId)!.total += line.lineTotal;
+  }
+  return prices;
+}
+
+/** Whether a dish's price for one of it differs between `before` and `after`. */
+const repriced = (before: DishPrice, after: DishPrice) =>
+  before.total * after.quantity !== after.total * before.quantity;
 
 interface ExtraRow {
   id?: string;
@@ -56,28 +145,42 @@ function extrasByKey(rows: readonly ExtraRow[], dishOf: (extra: ExtraRow) => str
 
 /**
  * Moves the held discounts on each swapped dish (`fromId`) and its extras to the fresh line that
- * replaces it (`toId`), before the swapped dish is deleted and its rows with it (spec 6.4). A comp,
- * a percentage or a share of a whole-bill discount follows the dish; the dish's own amount follows
- * only when `answers` says keep, goes when it says remove, and with no answer refuses
+ * replaces it (`toId`), before the swapped dish is deleted and its rows with it (spec 6.4), and
+ * settles the dish's own amount off where the save changes its price: a swap to a variant at
+ * another price, or a change to the extras of a dish in `extrasBefore` (its price before the save).
+ * A comp, a percentage or a share of a whole-bill discount follows the dish, as does an amount
+ * whose dish keeps its price. An amount whose dish's price changes is asked about as the whole
+ * discount given with it (its rows sharing `given_together`), under the id of its first row: keep
+ * leaves it as it was, remove deletes every row of it, and edit shares a new total, no more than it
+ * was, over its rows by what each held; with no answer the save is refused
  * `adjustment.amount_on_changed_dish`. An extra's discount follows to the fresh line's extra of the
- * same list and product, or goes with the old extra. An answer naming any other discount is
- * ignored.
+ * same list and product, or goes with the old extra. An answer naming any other discount is ignored.
  */
-export async function carrySwappedDishDiscounts(
+export async function carryChangedDishDiscounts(
   tx: Transaction,
   orderId: string,
   swaps: readonly { fromId: string; toId: string }[],
+  extrasBefore: ReadonlyMap<string, DishPrice>,
   answers: readonly ChangedDishDiscountAnswer[] = [],
 ): Promise<void> {
-  if (swaps.length === 0) return;
   const toOf = new Map(swaps.map(({ fromId, toId }) => [fromId, toId]));
   const swapped = [...toOf.keys()];
+  const extrasChanged = [...extrasBefore.keys()].filter((id) => !toOf.has(id));
+  const on: SQL[] = [];
+  if (swapped.length > 0) {
+    on.push(
+      inArray(workingOrderLines.id, swapped),
+      inArray(workingOrderLines.parentLineId, swapped),
+    );
+  }
+  if (extrasChanged.length > 0) on.push(inArray(workingOrderLines.id, extrasChanged));
+  if (on.length === 0) return;
   const held = await tx
     .select({
       id: billDiscounts.id,
       action: billDiscounts.action,
-      amount: billDiscounts.amount,
       origin: billDiscounts.origin,
+      givenTogether: billDiscounts.givenTogether,
       lineId: workingOrderLines.id,
       parentLineId: workingOrderLines.parentLineId,
       productId: workingOrderLines.productId,
@@ -87,59 +190,122 @@ export async function carrySwappedDishDiscounts(
     })
     .from(billDiscounts)
     .innerJoin(workingOrderLines, eq(workingOrderLines.id, billDiscounts.lineId))
-    .where(
-      or(inArray(workingOrderLines.id, swapped), inArray(workingOrderLines.parentLineId, swapped)),
-    );
+    .where(or(...on));
   if (held.length === 0) return;
+  const ownAmount = (row: (typeof held)[number]) =>
+    row.parentLineId === null && row.action === "discount_amount" && row.origin !== "bill_share";
   const freshIds = [...toOf.values()];
-  const fresh = await tx
-    .select({
-      id: workingOrderLines.id,
-      parentLineId: workingOrderLines.parentLineId,
-      productId: workingOrderLines.productId,
-      extraListId: workingOrderLines.extraListId,
-      name: workingOrderLines.name,
-      variantName: workingOrderLines.variantName,
-    })
-    .from(workingOrderLines)
-    .where(
-      or(
-        inArray(workingOrderLines.id, freshIds),
-        inArray(workingOrderLines.parentLineId, freshIds),
-      ),
-    );
+  const fresh =
+    freshIds.length === 0
+      ? []
+      : await tx
+          .select({
+            id: workingOrderLines.id,
+            parentLineId: workingOrderLines.parentLineId,
+            productId: workingOrderLines.productId,
+            extraListId: workingOrderLines.extraListId,
+            name: workingOrderLines.name,
+            variantName: workingOrderLines.variantName,
+          })
+          .from(workingOrderLines)
+          .where(
+            or(
+              inArray(workingOrderLines.id, freshIds),
+              inArray(workingOrderLines.parentLineId, freshIds),
+            ),
+          );
   const freshDish = new Map(fresh.map((line) => [line.id, line]));
   const freshExtra = extrasByKey(fresh, (extra) => extra.parentLineId!);
-  const keepOf = new Map(answers.map(({ discountId, keep }) => [discountId, keep]));
-  const unanswered = [];
+  const amounts = held.filter(ownAmount);
+  const prices = await readDishPrices(
+    tx,
+    amounts.flatMap(({ lineId }) => {
+      const toId = toOf.get(lineId);
+      return toId === undefined ? [lineId] : [lineId, toId];
+    }),
+  );
   const moves: HeldDiscountMove[] = [];
+  /** Each asked discount's `given_together`, with the dishes it changes before and after. */
+  const asked = new Map<
+    string,
+    {
+      from: { name: string; variantName: string | null };
+      to: { name: string; variantName: string | null };
+      moves: HeldDiscountMove[];
+    }
+  >();
   for (const row of held) {
     if (row.parentLineId !== null) {
+      if (!toOf.has(row.parentLineId)) continue;
       const extra = freshExtra.get(extraKey(toOf.get(row.parentLineId)!, row));
       if (extra !== undefined) moves.push({ id: row.id, toId: extra });
       continue;
     }
-    const toId = toOf.get(row.lineId)!;
-    if (row.action !== "discount_amount" || row.origin === "bill_share") {
-      moves.push({ id: row.id, toId });
+    const toId = toOf.get(row.lineId);
+    if (!ownAmount(row)) {
+      if (toId !== undefined) moves.push({ id: row.id, toId });
       continue;
     }
-    const keep = keepOf.get(row.id);
-    if (keep === undefined) {
-      const to = freshDish.get(toId)!;
-      unanswered.push({
-        discountId: row.id,
-        amount: centsToDecimal(row.amount!),
-        from: { name: row.name, variantName: row.variantName },
-        to: { name: to.name, variantName: to.variantName },
-      });
-    } else if (keep) moves.push({ id: row.id, toId });
+    const before = toId === undefined ? extrasBefore.get(row.lineId)! : prices.get(row.lineId)!;
+    const after = prices.get(toId ?? row.lineId)!;
+    if (!repriced(before, after)) {
+      if (toId !== undefined) moves.push({ id: row.id, toId });
+      continue;
+    }
+    const from = { name: row.name, variantName: row.variantName };
+    const to = toId === undefined ? from : freshDish.get(toId)!;
+    const group = asked.get(row.givenTogether) ?? {
+      from,
+      to: { name: to.name, variantName: to.variantName },
+      moves: [],
+    };
+    if (toId !== undefined) group.moves.push({ id: row.id, toId });
+    asked.set(row.givenTogether, group);
   }
-  if (unanswered.length > 0) {
-    throw new AppError("adjustment.amount_on_changed_dish", {
-      workingOrderId: orderId,
-      discounts: unanswered,
-    });
+  if (asked.size > 0) {
+    const answerOf = new Map(answers.map((answer) => [answer.discountId, answer]));
+    const rowsOf = new Map<string, { id: string; amount: number }[]>();
+    for (const row of await readPendingDiscounts(tx, [orderId])) {
+      if (!asked.has(row.givenTogether)) continue;
+      const rows = rowsOf.get(row.givenTogether) ?? [];
+      rows.push({ id: row.id, amount: row.amount! });
+      rowsOf.set(row.givenTogether, rows);
+    }
+    const unanswered = [];
+    const removed: string[] = [];
+    const amountsSet: { id: string; amount: number }[] = [];
+    for (const [givenTogether, { from, to, moves: groupMoves }] of asked) {
+      const rows = rowsOf.get(givenTogether)!;
+      const total = rows.reduce((sum, { amount }) => sum + amount, 0);
+      const answer = answerOf.get(rows[0]!.id);
+      if (answer === undefined) {
+        unanswered.push({ discountId: rows[0]!.id, amount: centsToDecimal(total), from, to });
+      } else if (answer.choice === "remove") {
+        removed.push(...rows.map(({ id }) => id));
+      } else {
+        moves.push(...groupMoves);
+        if (answer.choice === "keep") continue;
+        const cents = decimalToCents(decimal(answer.amount));
+        if (cents > total) throw invalid("changedDishDiscounts");
+        const shares = byQuantity(
+          cents,
+          rows.map(({ amount }) => amount),
+        );
+        rows.forEach(({ id, amount }, at) => {
+          const share = shares[at]!;
+          if (share === 0) removed.push(id);
+          else if (share !== amount) amountsSet.push({ id, amount: share });
+        });
+      }
+    }
+    if (unanswered.length > 0) {
+      throw new AppError("adjustment.amount_on_changed_dish", {
+        workingOrderId: orderId,
+        discounts: unanswered,
+      });
+    }
+    for (const { id, amount } of amountsSet) await setPendingDiscountAmount(tx, id, amount);
+    await deletePendingDiscounts(tx, removed);
   }
   await moveHeldDiscounts(tx, moves);
 }

@@ -23,6 +23,7 @@ import {
   placeLineDiscount,
   placeSetMenuDiscount,
   readPendingDiscounts,
+  setPendingDiscountAmount,
   type NewPendingDiscount,
 } from "./pending-discounts.js";
 import { seedReason, seedWorkingOrder } from "../test/seed.js";
@@ -328,6 +329,29 @@ describe("pending-discounts: the store's writer of bill_discounts", () => {
     await inTx((tx) => moveShare(tx, share, 300, from));
     expect(await held([source, target])).toEqual([
       { id: from, billId: source, amount: 1000, sharedFrom: null },
+    ]);
+  });
+
+  it("sets an amount row to a new amount, refusing a row that is not an amount and an amount of nothing", async () => {
+    const order = await bill();
+    const percent = await give({ workingOrderId: order });
+    const amount = await give({ workingOrderId: order, ...amountOff(500), position: 2 });
+    await inTx((tx) => setPendingDiscountAmount(tx, amount, 350));
+    for (const [id, cents] of [
+      [percent, 100],
+      [amount, 0],
+      [amount, -1],
+      [amount, 1.5],
+      [randomUUID(), 100],
+    ] as const) {
+      const error = await inTx((tx) => setPendingDiscountAmount(tx, id, cents)).catch(
+        (e: unknown) => e,
+      );
+      expect(error, `${id} ${cents}`).toBeInstanceOf(RangeError);
+    }
+    expect(await held([order])).toEqual([
+      { id: percent, billId: order, amount: null, sharedFrom: null },
+      { id: amount, billId: order, amount: 350, sharedFrom: null },
     ]);
   });
 

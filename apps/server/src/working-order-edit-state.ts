@@ -63,7 +63,7 @@ export interface UpdateHeldOrderRequest {
    */
   lateSend?: LateSendConfirmation;
   zoneConfirmation?: ClosedZoneConfirmation;
-  /** Whether to keep each held amount off a dish the save changes to another variant. */
+  /** How to settle each held amount off a dish whose price the save changes. */
   changedDishDiscounts?: readonly ChangedDishDiscountAnswer[];
   /** The way the till showed; refused `working_order.out_of_date` when the order has the other. */
   dining?: Dining;

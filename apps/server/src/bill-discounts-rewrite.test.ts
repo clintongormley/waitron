@@ -33,11 +33,12 @@ import type { UpdateHeldOrderRequest } from "./working-order-edit-state.js";
 import "./errors.js";
 
 let venue: AdjustmentVenue;
-/** A Burger sold as a Large burger at 12.00 or a Half burger at 8.00, with the Pizza's Olives, and
- * with Sides holding Olives at 2.00, a stand-in for Chips. */
+/** A Burger sold as a Large burger at 12.00, a Wide burger at 12.00 or a Half burger at 8.00, with
+ * the Pizza's Olives, and with Sides holding Olives at 2.00, a stand-in for Chips. */
 let burger: {
   offer: string;
   whole: string;
+  wide: string;
   half: string;
   sides: string;
   counterZone: string;
@@ -57,12 +58,13 @@ useVenueDb({
         pricingUnit: "each",
         unitPrice: "12.00",
       });
-      const [whole, half] = await setProductVariants(
+      const [whole, half, wide] = await setProductVariants(
         tx,
         parent.id,
         [
           ["Large burger", "12.00"],
           ["Half burger", "8.00"],
+          ["Wide burger", "12.00"],
         ].map(([name, unitPrice]) => ({
           name: name!,
           customerName: null,
@@ -95,6 +97,7 @@ useVenueDb({
       return {
         offer: offers.offerFor(parent.id),
         whole: whole!.id,
+        wide: wide!.id,
         half: half!.id,
         sides: sides.id,
         counterZone: counter.zoneId,
@@ -137,24 +140,49 @@ async function saveAs(
   more: Partial<UpdateHeldOrderRequest> & { extras?: ExtraSelection[]; quantity?: string } = {},
 ) {
   const { extras, quantity = "1", ...request } = more;
+  return saveBasket(
+    billId,
+    [
+      {
+        workingOrderLineId: lineId,
+        variantId,
+        quantity,
+        ...(extras === undefined ? {} : { extras }),
+      },
+    ],
+    request,
+  );
+}
+
+/** Saves `billId`'s basket as one Burger for each of `lines`, each naming a stored line. */
+async function saveBasket(
+  billId: string,
+  lines: {
+    workingOrderLineId: string;
+    variantId: string;
+    quantity?: string;
+    extras?: ExtraSelection[];
+  }[],
+  request: Partial<UpdateHeldOrderRequest> = {},
+) {
   return updateHeldOrder({ db: venue.db, admission: testTradingAdmission() }, venue.cfg, billId, {
     ...(await inTx(venue, async (tx) => ({
       expectedEdit: await readBillEditState(tx, billId),
       revision: await readOrderRevision(tx, billId),
     }))),
     operatorId: venue.staffId,
-    lines: [
-      {
-        workingOrderLineId: lineId,
-        menuItemId: burger.offer,
-        variantId,
-        quantity,
-        ...(extras === undefined ? {} : { extras }),
-      },
-    ],
+    lines: lines.map(({ quantity = "1", ...line }) => ({
+      menuItemId: burger.offer,
+      quantity,
+      ...line,
+    })),
     ...request,
   });
 }
+
+/** What `billId`'s held discounts take off it now. */
+const takesOn = async (billId: string) =>
+  (await inTx(venue, (tx) => readBillDiscounts(tx, [billId]))).get(billId)!.takes;
 
 /** Each discount held on `billId`: its id, what it is and the name of the line it is on. */
 async function heldOn(billId: string) {
@@ -271,7 +299,7 @@ async function twoOffBurger() {
   return { ...bill, twoOff };
 }
 
-it("refuses a save changing a Burger with 2.00 off to a Half burger until it says keep or remove, changing nothing", async () => {
+it("refuses a save changing a Burger with 2.00 off to a Half burger until it says keep, edit or remove, changing nothing", async () => {
   const { billId, dishId, twoOff } = await twoOffBurger();
   const rowsBefore = await rowsOf(venue, billId);
   const heldBefore = await heldOn(billId);
@@ -301,7 +329,7 @@ it("keeps a Burger's 2.00 off on the Half burger when the save says keep", async
   const { billId, dishId, twoOff } = await twoOffBurger();
 
   await saveAs(billId, dishId, burger.half, {
-    changedDishDiscounts: [{ discountId: twoOff, keep: true }],
+    changedDishDiscounts: [{ discountId: twoOff, choice: "keep" }],
   });
 
   const half = await dishLineOf(billId);
@@ -315,24 +343,229 @@ it("keeps a Burger's 2.00 off on the Half burger when the save says keep", async
       on: "Half burger",
     },
   ]);
+  expect(await takesOn(billId)).toBe(200);
 });
 
 it("removes a Burger's 2.00 off when the save changing it to a Half burger says remove", async () => {
   const { billId, dishId, twoOff } = await twoOffBurger();
 
   await saveAs(billId, dishId, burger.half, {
-    changedDishDiscounts: [{ discountId: twoOff, keep: false }],
+    changedDishDiscounts: [{ discountId: twoOff, choice: "remove" }],
   });
 
   expect((await dishLineOf(billId)).name).toBe("Smash burger");
   expect((await dishLineOf(billId)).id).not.toBe(dishId);
   expect(await heldOn(billId)).toEqual([]);
+  expect(await takesOn(billId)).toBe(0);
+});
+
+it("takes 1.50 off the Half burger a Burger with 2.00 off is changed to when the save edits it to 1.50", async () => {
+  const { billId, dishId, twoOff } = await twoOffBurger();
+
+  await saveAs(billId, dishId, burger.half, {
+    changedDishDiscounts: [{ discountId: twoOff, choice: "edit", amount: "1.50" }],
+  });
+
+  const half = await dishLineOf(billId);
+  expect(await heldOn(billId)).toEqual([
+    {
+      id: twoOff,
+      action: "discount_amount",
+      percentBp: null,
+      amount: 150,
+      lineId: half.id,
+      on: "Half burger",
+    },
+  ]);
+  await inTx(venue, (tx) => crystalliseBillDiscounts(tx, venue.cfg, billId, { asked: true }));
+  expect(
+    await inTx(venue, (tx) =>
+      tx
+        .select({ lineId: adjustments.lineId, reduction: adjustments.reduction })
+        .from(adjustments)
+        .where(eq(adjustments.workingOrderId, billId)),
+    ),
+  ).toEqual([{ lineId: half.id, reduction: 150 }]);
+});
+
+it("refuses an edit raising a changed Burger's 2.00 off to 2.01, changing nothing", async () => {
+  const { billId, dishId, twoOff } = await twoOffBurger();
+  const rowsBefore = await rowsOf(venue, billId);
+  const heldBefore = await heldOn(billId);
+
+  await expect(
+    saveAs(billId, dishId, burger.half, {
+      changedDishDiscounts: [{ discountId: twoOff, choice: "edit", amount: "2.01" }],
+    }),
+  ).rejects.toMatchObject({
+    code: "management.request_invalid",
+    params: { field: "changedDishDiscounts" },
+  });
+
+  expect(await rowsOf(venue, billId)).toEqual(rowsBefore);
+  expect(await heldOn(billId)).toEqual(heldBefore);
+});
+
+it("moves a Burger's 2.00 off to the Wide burger at the same price it is changed to, asking nothing", async () => {
+  const { billId, dishId, twoOff } = await twoOffBurger();
+
+  await saveAs(billId, dishId, burger.wide);
+
+  const wide = await dishLineOf(billId);
+  expect(wide.id).not.toBe(dishId);
+  expect(
+    (await heldOn(billId)).map(({ id, amount, lineId, on }) => ({ id, amount, lineId, on })),
+  ).toEqual([{ id: twoOff, amount: 200, lineId: wide.id, on: "Wide burger" }]);
+  expect(await takesOn(billId)).toBe(200);
+});
+
+it("refuses a save adding Olives to a Burger with 2.00 off until it says keep or remove, then keeps or removes the 2.00", async () => {
+  const large = { name: "Smash burger", variantName: "Large burger" };
+  for (const choice of ["keep", "remove"] as const) {
+    const { billId, dishId, twoOff } = await twoOffBurger();
+    const heldBefore = await heldOn(billId);
+
+    await expect(saveAs(billId, dishId, burger.whole, { extras: olives() })).rejects.toMatchObject({
+      code: "adjustment.amount_on_changed_dish",
+      params: {
+        workingOrderId: billId,
+        discounts: [{ discountId: twoOff, amount: "2.00", from: large, to: large }],
+      },
+    });
+    expect(await heldOn(billId)).toEqual(heldBefore);
+
+    await saveAs(billId, dishId, burger.whole, {
+      extras: olives(),
+      changedDishDiscounts: [{ discountId: twoOff, choice }],
+    });
+
+    expect((await rowsOf(venue, billId)).map(({ name }) => name)).toEqual([
+      "Smash burger",
+      "Olives",
+    ]);
+    expect((await heldOn(billId)).map(({ id, lineId }) => ({ id, lineId }))).toEqual(
+      choice === "keep" ? [{ id: twoOff, lineId: dishId }] : [],
+    );
+    expect(await takesOn(billId), choice).toBe(choice === "keep" ? 200 : 0);
+  }
+});
+
+it("keeps a Burger's 10% without asking when a save adds Olives to it", async () => {
+  const { billId, dishId } = await burgerBill();
+  const tenPercent = await inTx(venue, (tx) => holdDiscount(tx, giver, { lineId: dishId }));
+
+  await saveAs(billId, dishId, burger.whole, { extras: olives() });
+
+  expect((await heldOn(billId)).map(({ id, lineId }) => ({ id, lineId }))).toEqual([
+    { id: tenPercent, lineId: dishId },
+  ]);
+});
+
+/** A held bill of two Burger portions holding one 2.00 off given together, 1.50 on the first and
+ * 0.50 on the second; answers the bill, the two dish lines, the rows and the id the till names the
+ * discount by, its first row's. */
+async function twoPortionsTwoOff() {
+  const { billId } = await billWith(
+    { ...venue, item: (name) => (name === "Burger" ? burger.offer : venue.item(name)) },
+    [{ name: "Burger", variantId: burger.whole, quantity: "2" }],
+    { release: "hold" },
+  );
+  const [first, second] = (await rowsOf(venue, billId)).filter(
+    ({ parentLineId }) => parentLineId === null,
+  );
+  const givenTogether = randomUUID();
+  const amountOn = (lineId: string, amount: number) =>
+    inTx(venue, (tx) =>
+      holdDiscount(tx, giver, {
+        lineId,
+        action: "discount_amount",
+        percentBp: null,
+        amount,
+        givenTogether,
+      }),
+    );
+  const onFirst = await amountOn(first!.id, 150);
+  const onSecond = await amountOn(second!.id, 50);
+  return {
+    billId,
+    first: first!.id,
+    second: second!.id,
+    onFirst,
+    onSecond,
+    discountId: [onFirst, onSecond].sort()[0]!,
+  };
+}
+
+/** Saves `billId`'s two portions, the first still a Large burger and the second at `variantId`. */
+function saveTwo(
+  billId: string,
+  first: string,
+  second: string,
+  variantId: string,
+  more: Partial<UpdateHeldOrderRequest> = {},
+) {
+  return saveBasket(
+    billId,
+    [
+      { workingOrderLineId: first, variantId: burger.whole },
+      { workingOrderLineId: second, variantId },
+    ],
+    more,
+  );
+}
+
+it("asks once about a 2.00 off given together over two Burger portions when one is changed, and removes both its rows", async () => {
+  const { billId, first, second, discountId } = await twoPortionsTwoOff();
+
+  await expect(saveTwo(billId, first, second, burger.half)).rejects.toMatchObject({
+    code: "adjustment.amount_on_changed_dish",
+    params: {
+      workingOrderId: billId,
+      discounts: [
+        {
+          discountId,
+          amount: "2.00",
+          from: { name: "Smash burger", variantName: "Large burger" },
+          to: { name: "Smash burger", variantName: "Half burger" },
+        },
+      ],
+    },
+  });
+
+  await saveTwo(billId, first, second, burger.half, {
+    changedDishDiscounts: [{ discountId, choice: "remove" }],
+  });
+
+  expect(await heldOn(billId)).toEqual([]);
+  expect(await takesOn(billId)).toBe(0);
+});
+
+it("shares an edited 1.00 over the two Burger portions of a 2.00 off given together by what each held, following the changed one", async () => {
+  const { billId, first, second, onFirst, onSecond, discountId } = await twoPortionsTwoOff();
+
+  await saveTwo(billId, first, second, burger.half, {
+    changedDishDiscounts: [{ discountId, choice: "edit", amount: "1.00" }],
+  });
+
+  const half = (await rowsOf(venue, billId)).find(
+    ({ parentLineId, id }) => parentLineId === null && id !== first,
+  )!;
+  expect(half.id).not.toBe(second);
+  expect(
+    (await heldOn(billId))
+      .map(({ id, amount, lineId }) => ({ id, amount, lineId }))
+      .sort((a, b) => b.amount! - a.amount!),
+  ).toEqual([
+    { id: onFirst, amount: 75, lineId: first },
+    { id: onSecond, amount: 25, lineId: half.id },
+  ]);
+  expect(await takesOn(billId)).toBe(100);
 });
 
 it("moves a changed Burger's share of a whole-bill amount to the Half burger without asking, whatever the save answers", async () => {
   for (const changedDishDiscounts of [
     undefined,
-    (id: string) => [{ discountId: id, keep: false }],
+    (id: string) => [{ discountId: id, choice: "remove" as const }],
   ]) {
     const { billId, dishId } = await burgerBill();
     const share = await inTx(venue, (tx) =>
@@ -422,31 +655,60 @@ it("ignores an answer naming a discount no changed dish holds", async () => {
   const tenPercent = await inTx(venue, (tx) => holdDiscount(tx, giver, { lineId: dishId }));
 
   await saveAs(billId, dishId, burger.half, {
-    changedDishDiscounts: [{ discountId: tenPercent, keep: false }],
+    changedDishDiscounts: [{ discountId: tenPercent, choice: "remove" }],
   });
 
   expect((await heldOn(billId)).map(({ id }) => id)).toEqual([tenPercent]);
 });
 
-it("reads the answers from a request body: absent is none, and anything but a list of discount ids and keep or remove is refused", () => {
+it("reads the answers from a request body: absent is none, and anything but a list of discount ids and keep, remove or edit to an amount is refused", () => {
   const id = "0a1b2c3d-0000-4000-8000-000000000001";
+  const other = "0a1b2c3d-0000-4000-8000-000000000002";
   expect(parseChangedDishDiscounts(undefined)).toBeUndefined();
   expect(parseChangedDishDiscounts([])).toEqual([]);
-  expect(parseChangedDishDiscounts([{ discountId: id, keep: false }])).toEqual([
-    { discountId: id, keep: false },
+  expect(
+    parseChangedDishDiscounts([
+      { discountId: other, choice: "edit", amount: "1.5" },
+      { discountId: id, choice: "remove" },
+      { discountId: id, choice: "remove" },
+    ]),
+  ).toEqual([
+    { discountId: id, choice: "remove" },
+    { discountId: other, choice: "edit", amount: "1.50" },
   ]);
+  expect(
+    parseChangedDishDiscounts([
+      { discountId: id, choice: "edit", amount: "1.50" },
+      { discountId: id, choice: "edit", amount: "1.5" },
+    ]),
+  ).toEqual([{ discountId: id, choice: "edit", amount: "1.50" }]);
   for (const value of [
     null,
     "keep",
     {},
     [null],
     [{ discountId: id }],
-    [{ discountId: id, keep: "yes" }],
-    [{ discountId: "not-an-id", keep: true }],
-    [{ discountId: 7, keep: true }],
+    [{ discountId: id, keep: true }],
+    [{ discountId: id, choice: "yes" }],
+    [{ discountId: "not-an-id", choice: "keep" }],
+    [{ discountId: 7, choice: "keep" }],
+    [{ discountId: id, choice: "keep", amount: "1.00" }],
+    [{ discountId: id, choice: "remove", amount: "1.00" }],
+    [{ discountId: id, choice: "edit" }],
+    [{ discountId: id, choice: "edit", amount: 1.5 }],
+    [{ discountId: id, choice: "edit", amount: "0" }],
+    [{ discountId: id, choice: "edit", amount: "0.00" }],
+    [{ discountId: id, choice: "edit", amount: "-1.00" }],
+    [{ discountId: id, choice: "edit", amount: "1.505" }],
+    [{ discountId: id, choice: "edit", amount: "one" }],
+    [{ discountId: id, choice: "edit", amount: "" }],
     [
-      { discountId: id, keep: true },
-      { discountId: id, keep: false },
+      { discountId: id, choice: "keep" },
+      { discountId: id, choice: "remove" },
+    ],
+    [
+      { discountId: id, choice: "edit", amount: "1.00" },
+      { discountId: id, choice: "edit", amount: "1.50" },
     ],
   ]) {
     expect(() => parseChangedDishDiscounts(value), JSON.stringify(value)).toThrow(
@@ -629,7 +891,9 @@ it("takes the till's answer to keep a changed Burger's 2.00 off through the held
   const { billId, dishId, twoOff } = await twoOffBurger();
 
   expect(
-    await putHalf(billId, dishId, { changedDishDiscounts: [{ discountId: twoOff, keep: true }] }),
+    await putHalf(billId, dishId, {
+      changedDishDiscounts: [{ discountId: twoOff, choice: "keep" }],
+    }),
   ).toMatchObject({ status: 200 });
 
   expect(await heldOn(billId)).toMatchObject([{ id: twoOff, amount: 200, on: "Half burger" }]);
@@ -713,7 +977,7 @@ it("pays a counter basket changing a Burger with 2.00 off to a Half burger when 
   const { billId, twoOff, body } = await payCounterAsHalf();
   body.basket = {
     ...body.basket,
-    changedDishDiscounts: [{ discountId: twoOff, keep: true }],
+    changedDishDiscounts: [{ discountId: twoOff, choice: "keep" }],
   } as typeof body.basket;
 
   const paid = await postPayment(billId, body);
@@ -754,11 +1018,11 @@ it("refuses a counter basket changing a Burger with 2.00 off to a Half burger wi
   ]);
 });
 
-it("answers a counter payment's retry as the same payment whichever order it lists its keep and remove answers in", async () => {
+it("pays a counter basket changing a Burger with 2.00 off to a Half burger when it edits the amount to 1.50, and answers its retry as the same payment whichever order it lists its answers in", async () => {
   const { billId, twoOff, oneOff, body } = await payCounterAsHalf(true);
   const answers = [
-    { discountId: twoOff, keep: true },
-    { discountId: oneOff!, keep: false },
+    { discountId: twoOff, choice: "edit", amount: "1.50" },
+    { discountId: oneOff!, choice: "remove" },
   ];
   const paying = (changedDishDiscounts: typeof answers) => ({
     ...body,
@@ -784,5 +1048,5 @@ it("answers a counter payment's retry as the same payment whichever order it lis
     await inTx(venue, (tx) =>
       tx.select({ total: sales.total }).from(sales).where(eq(sales.workingOrderId, billId)),
     ),
-  ).toEqual([{ total: 600 }]);
+  ).toEqual([{ total: 650 }]);
 });

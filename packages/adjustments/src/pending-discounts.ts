@@ -1,4 +1,4 @@
-import { eq, getTableColumns, inArray, or, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, or, sql } from "drizzle-orm";
 import { unionAll } from "drizzle-orm/sqlite-core";
 import { billDiscounts, workingOrderLines, type Transaction } from "@waitron/db";
 import {
@@ -117,6 +117,23 @@ export async function moveShare(
       .set({ amount: held - cents })
       .where(eq(billDiscounts.id, from));
   return into;
+}
+
+/** Sets amount row `id` to `cents`, more than nothing (an amount row holds more, by its CHECK). */
+export async function setPendingDiscountAmount(
+  tx: Transaction,
+  id: string,
+  cents: number,
+): Promise<void> {
+  if (!Number.isSafeInteger(cents) || cents <= 0) {
+    throw new RangeError(`discount ${id} cannot hold ${cents}`);
+  }
+  const set = await tx
+    .update(billDiscounts)
+    .set({ amount: cents })
+    .where(and(eq(billDiscounts.id, id), eq(billDiscounts.action, "discount_amount")))
+    .returning({ id: billDiscounts.id });
+  if (set.length === 0) throw new RangeError(`discount ${id} is not an amount`);
 }
 
 /** Puts set-menu discount `id` on `billId`, on its row `setMenuLineId`, or on no row. */

@@ -63,7 +63,7 @@ export interface LineEditPlan {
   fresh: RequestedLine[];
   /** Removed lines each replaced by a fresh line of the same menu item at another variant. */
   swaps?: VariantSwap[];
-  /** Whether to keep each held amount off a swapped dish. */
+  /** How to settle each held amount off a dish whose price the save changes. */
   changedDishDiscounts?: readonly ChangedDishDiscountAnswer[];
   /** Refuse a lower count where a removal would be refused, rather than take it. */
   refuseSentDrop?: true;
