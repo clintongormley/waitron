@@ -1,40 +1,48 @@
 # A1624 server · The menu’s next service period
 
-**Goal.** Lane C can show the order zone’s department schedule in the menu dropdown using
-`GET /api/menu-state`. This is the server half of [the approved design](../specs/2026-11-27-till-menu-period-dropdown-design.md#3-what-it-shows).
-The dropdown, till files, and any database changes are outside this slice.
+**Goal.** Give Lane C the next period of the order zone’s department on the menu-state poll and
+the offers read that supplies the dropdown on first load and after a refresh.
+See [the design](../specs/2026-11-27-till-menu-period-dropdown-design.md#3-what-it-shows).
+The dropdown, till files, and database changes are outside this slice.
 
-**Now.** The running period is `service.periodName`, with its local end in
-`service.keepOpen.endsAt` while `service.keepOpen.running` is true. A null period name is the
-“Closed · no period on” case on a readable clock, even if `zoneOpen` is true or `keepOpen` still
-describes the period that ended. An unreadable clock can give `open: true` with no known period.
-A1626 removed extensions (#4594, `7cd8a72ac3`). For example, in the gap after Lunch, a zone can
-still report `zoneOpen: true` and the last run’s end. Next follows the department’s schedule.
+**Now.** Use `service.periodName` and `service.keepOpen.endsAt` while `keepOpen.running` is true.
+A1626 removed zone extensions (#4594, `7cd8a72ac3`). The `keepOpen` field still describes the
+current or last department run. On a readable clock, a gap has no period and gives
+“Closed · no period on”, even if the zone is open. If a zone closes during a department run,
+Now still gives the department’s end and Next still follows its timetable. `zoneOpen` reports
+the zone separately. An unreadable clock can give `open: true` with no known period.
 
-- [ ] In `packages/venue-service/src/menu-timetable.test.ts`, extend the department fixture to
-  assert Next before first service, at an adjacent start, in a gap, and after midnight within the
-  same business day. Test a final run with another day scheduled and the unreadable-clock case.
-  In `apps/server/src/till-api.service-periods.test.ts`, pin the wire names and local times on
-  the existing Lunch read, `open: false` with `zoneOpen: true` and Next during the gap, and
-  `nextPeriod: null` on the Night read. Keep the menu and ended-period assertions.
-- [ ] Run each changed test file with `pnpm --filter @waitron/venue-service exec vitest run src/menu-timetable.test.ts`
-  and `pnpm --filter @waitron/server exec vitest run src/till-api.service-periods.test.ts`.
-  The new Next checks fail on the missing field.
-- [ ] In `packages/venue-service/src/menu-timetable.ts`, take the first merged run whose
-  `rangeSpanInDay` start exceeds `moment.minute`, from the already sorted `serviceRuns`. Look up
-  its name with the loaded periods and return its local `startsAt` and `endsAt`. The closed
-  fallback has `nextPeriod: null`, including when there is no readable clock.
-- [ ] Add `NextServicePeriod` (`name`, `startsAt`, `endsAt`, all strings) in
+**Implementation**
+
+- [ ] Extend `packages/venue-service/src/menu-timetable.test.ts` for the first run, an exact
+  change from Lunch to Afternoon, a gap, and a run starting after midnight. With a schedule
+  also placed tomorrow, check that the last run and the time after it give null. Use the moved
+  changeover fixtures in `packages/venue-service/src/business-day-schedule.test.ts` to check the
+  shortened day ends the search. Check an unreadable clock returns null.
+- [ ] In `apps/server/src/till-api.service-periods.test.ts`, check the same Next name and times
+  on the existing paired menu-state and offers reads. With a zone closure covering both the
+  current and next run, check `zoneOpen: false` alongside the department’s Now and Next.
+  Keep the existing exact assertions on the service shape, adding its new field in those
+  fixtures, `packages/venue-service/src/operations.test.ts`, and the server’s
+  `src/testing-zone-offers.test.ts` and `src/till-api.sell-published.test.ts`.
+- [ ] Run the new timetable and wire assertions first and observe failure on the missing field.
+  In `packages/venue-service/src/menu-timetable.ts`, take the first merged run whose
+  `rangeSpanInDay` start is after `moment.minute` and before its effective end.
+  The loaded periods give its name. Return the scheduled local clock times, the same convention
+  as the current run’s end. Return null when there is no next run or the clock is unreadable.
+- [ ] Add shared `NextServicePeriod` (`name`, `startsAt`, `endsAt`, all strings) in
   `packages/shared/src/menu-document/menu-document-types.ts` and export it in
-  `packages/shared/src/index.ts`. Use `NextServicePeriod | null` in
-  `packages/venue-service/src/menu-timetable-types.ts` and `ZoneMenuState.service` in
-  `packages/module/src/module.ts`. The shared `MenuState.service` field is optional because
-  the till also uses that type for its initial offers response. Keep the module’s `ZoneOffers`
-  service at its current shape. Pass the value through `menuState` in
-  `packages/venue-service/src/operations.ts`, using null without a department. The route already
-  serializes that service. Update `docs/backlog.md` to show the server dependency served and
-  the dropdown still open.
-- [ ] Rerun both files, typecheck the affected packages and till, and commit with sign-off.
-  Finish and land through the lane workflow, then tell Lane C in its questions file.
+  `packages/shared/src/index.ts`. Use it in `packages/venue-service/src/menu-timetable-types.ts`
+  and `ZoneMenuState.service` in `packages/module/src/module.ts`. Keep the field optional in
+  the till-facing `MenuState.service` type so existing till fixtures still compile. Project
+  `nextPeriod` through `menuState` and `listZoneOffers` in
+  `packages/venue-service/src/operations.ts`. Both routes serialize that service. Use null for
+  no department, the untimed pricing read, and the empty offers literal in
+  `apps/server/src/working-order-pricing.ts`.
+- [ ] Run every changed test file with `pnpm --filter @waitron/venue-service exec vitest run`
+  or `pnpm --filter @waitron/server exec vitest run` and its path. Typecheck the affected
+  packages and till. Update `docs/backlog.md` to show the server dependency served and the
+  dropdown still open. After landing, tell Lane C its poll needs to compare the Next name and
+  times so a future period’s edit alone can trigger its offers refresh.
 
-Estimated size is 35 production lines and 65 test lines.
+Estimated size is 40 production lines and 90 test lines.
