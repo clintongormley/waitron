@@ -583,6 +583,120 @@ describe("a second give-back on the same invoice shows the way the previous corr
   );
 });
 
+/** Gives the second till a receipt printer of its own until the test ends; its id. */
+async function secondTillOwnReceiptPrinter() {
+  const shared = receiptPrinterId();
+  const own = await inTx(venue, (tx) =>
+    createPrinter(tx, {
+      name: "Terrace receipt",
+      transport: "cloud_poll",
+      pollId: `poll-${randomUUID()}`,
+    }),
+  );
+  await venue.db
+    .update(devices)
+    .set({ receiptPrinterId: own.id })
+    .where(eq(devices.id, venue.device2Id));
+  onTestFinished(async () => {
+    await venue.db
+      .update(devices)
+      .set({ receiptPrinterId: shared })
+      .where(eq(devices.id, venue.device2Id));
+    await venue.db.update(printers).set({ active: false }).where(eq(printers.id, own.id));
+  });
+  return own.id;
+}
+
+describe("a previous way on a receipt printer suggests the receipt printer of the till that previews", () => {
+  it("shows the second till its own receipt printer, though it is offered the one the first corrective went on", async () => {
+    const own = await secondTillOwnReceiptPrinter();
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const first = await give(
+      saleId,
+      await pressBody(saleId, {
+        correctiveDelivery: { medium: "print", printerId: receiptPrinterId() },
+      }),
+    );
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const secondTill = await inTx(venue, (tx) => fixture.adminTillCookie(tx, venue, true));
+    const shown = await send(
+      mailApp,
+      secondTill,
+      "POST",
+      `/api/transactions/${saleId}/give-back/preview`,
+      ask("goodwill", "10.00"),
+    );
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    const corrective = shown.json.corrective as {
+      default: unknown;
+      printers: { id: string }[];
+    };
+    expect(corrective.printers.map((printer) => printer.id)).toContain(receiptPrinterId());
+    expect(corrective.default).toEqual({
+      medium: "receipt",
+      printerId: own,
+      printerName: "Terrace receipt",
+    });
+  });
+
+  it("lets Find a bill retry a kept receipt print on another till's receipt printer only while this till is offered it", async () => {
+    await secondTillOwnReceiptPrinter();
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const secondTill = await inTx(venue, (tx) => fixture.adminTillCookie(tx, venue, true));
+    const shared = receiptPrinterId();
+    const body = await fixture.giveBackBody(
+      venue,
+      secondTill,
+      saleId,
+      ask("goodwill", "10.00"),
+      reasonId,
+      mailApp,
+    );
+    const answer = await send(
+      mailApp,
+      secondTill,
+      "POST",
+      `/api/transactions/${saleId}/give-back`,
+      {
+        ...body,
+        correctiveDelivery: { medium: "print", printerId: shared, byDefault: true },
+      },
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const r1 = await filedR1(answer);
+    const [job] = await venue.db
+      .select({ id: printJobs.id, printerId: printJobs.printerId })
+      .from(printJobs)
+      .where(eq(printJobs.saleId, r1));
+    expect(job!.printerId).toBe(shared);
+    await venue.db
+      .update(printJobs)
+      .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
+      .where(eq(printJobs.id, job!.id));
+    await venue.db
+      .update(invoiceDeliveries)
+      .set({
+        status: "failed",
+        failureCode: "transport_failed",
+        reportedAt: new Date().toISOString(),
+      })
+      .where(eq(invoiceDeliveries.printJobId, job!.id));
+    await receiptOffTheList();
+    const retried = await send(
+      mailApp,
+      secondTill,
+      "POST",
+      `/api/transactions/${r1}/receipt-print/retry`,
+      {},
+    );
+    expect(retried).toMatchObject({
+      status: 409,
+      json: { code: "invoice_delivery.printer_invalid" },
+    });
+    expect(await jobsOf(r1)).toHaveLength(1);
+  });
+});
+
 describe("a give-back sends the corrective full invoice the way staff chose", () => {
   it("emails it to the address staff typed, not the original's", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });

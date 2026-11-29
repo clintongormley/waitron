@@ -16,6 +16,7 @@ import {
 import {
   AppError,
   centsToDecimal,
+  deviceOrigin,
   isUuid,
   isValidEmail,
   saleId as brandSaleId,
@@ -184,10 +185,10 @@ async function offeredInvoicePrinter(tx: Transaction, cfg: DeviceRequestConfig, 
  * The way a corrective full invoice goes when nobody chooses, given the previous `way` (the newest
  * earlier corrective's of the same invoice, else that invoice's own, {@link readWayOf}): by email
  * to that address when this box can email the
- * corrective now (`emailable`, asked only then); on that way's printer when `cfg`'s device may
- * print receipts and is offered it now; on the device's own A4 printer when that way
- * was A4 and the device has one; otherwise on the device's receipt printer when its profile may
- * print receipts. Null when none of these is there.
+ * corrective now (`emailable`, asked only then); when that way was A4, on its printer when `cfg`'s
+ * device may print receipts and is offered it now, else on the device's own A4 printer when it has
+ * one; otherwise on the device's receipt printer when its profile may print receipts. Null when
+ * none of these is there.
  */
 async function defaultCorrectiveWay(
   tx: Transaction,
@@ -199,11 +200,10 @@ async function defaultCorrectiveWay(
     return { medium: "email", recipient: way.recipient };
   let mayPrint: Promise<boolean> | undefined;
   const mayPrintNow = () => (mayPrint ??= deviceMayPrintReceipts(tx, cfg.origin.deviceId));
-  if (way?.printerId != null && (await mayPrintNow())) {
+  if (way?.medium === "a4" && way.printerId !== null && (await mayPrintNow())) {
     const offered = await offeredInvoicePrinter(tx, cfg, way.printerId);
     if (offered?.kind === "a4")
       return { medium: "a4", printerId: offered.id, printerName: offered.name };
-    if (offered?.kind === "receipt") return { medium: "receipt", printerId: offered.id };
   }
   if (way?.medium === "a4") {
     const printer = await resolveInvoicePrinter(tx, cfg.origin);
@@ -488,7 +488,7 @@ export async function sendFiledCorrective(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "backend" | "invoiceEmailAvailable">,
   cfg: DeviceRequestConfig,
-  correction: { id: string; requestedBy: string },
+  correction: { id: string; requestedBy: string; deviceId: string | null },
   correctiveSaleId: string,
   chosen?: CorrectiveDelivery,
 ): Promise<void> {
@@ -552,8 +552,14 @@ export async function sendFiledCorrective(
           resolution: printer.resolution!,
           opensDrawer: false,
         }),
-        // A kept default is not a printer a person chose.
-        printerChosen: chosen.byDefault !== true,
+        // Find a bill resends a kept default on the pressing device's own receipt printer, the
+        // one receipt printer its form shows, wherever it went, as for any receipt; any other
+        // printer only while the device resending it is offered it.
+        printerChosen:
+          chosen.byDefault !== true ||
+          correction.deviceId === null ||
+          (await resolveReceiptPrinter(tx, deviceOrigin(correction.deviceId)))?.id !==
+            chosen.printerId,
       },
     );
     return "sent" as const;
