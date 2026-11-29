@@ -614,7 +614,7 @@ export class TillSentOrders extends LitElement {
     const unfolded = this.#unfoldedRow();
     return [...this.#rowsOfModel(), ...(unfolded ? this.#portionsOf(unfolded) : [])];
   }
-  /** The live row drawn unfolded, worked out once per model: a row that holds a dish its unfolded
+  /** The live row drawn unfolded: a row that holds a dish its unfolded
    * row did not, as when a serve or the kitchen moves one into a row nobody unfolded, stays
    * folded. */
   #unfoldedRow(): SentRow | undefined {
