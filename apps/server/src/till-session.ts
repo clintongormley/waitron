@@ -19,7 +19,8 @@ import {
   sightingDue,
   type Permission,
 } from "@waitron/identity";
-import { isSharedDisplay, type ProfileAction } from "@waitron/layouts";
+import { isSharedDisplay, profileAllows, type ProfileAction } from "@waitron/layouts";
+import { codeOf } from "@waitron/server-kit";
 import {
   DEV_DEVICE_HEADER,
   type DeviceAuthDeps,
@@ -262,6 +263,25 @@ export async function assertRequestDevice(
   // Session resolution owns the activity stamp, including whether this request is passive.
   const proven = await requireDeviceProof(deps, c, { passive: true });
   if (proven.device.deviceId !== session.deviceId) throw new AppError("device.unauthorized", {});
+}
+
+/** Whether `session`'s device may deliver an invoice from this request: its profile may print
+ * receipts and the request proves that device. A request without the proof answers false. */
+export async function mayDeliverInvoice(
+  deps: DeviceAuthDeps,
+  c: Context,
+  session: { deviceId: string; device: DeviceBinding },
+): Promise<boolean> {
+  return (
+    profileAllows(session.device, "print-receipt") &&
+    (await assertRequestDevice(deps, c, session).then(
+      () => true,
+      (error: unknown) => {
+        if (codeOf(error) === "device.unauthorized") return false;
+        throw error;
+      },
+    ))
+  );
 }
 
 /** Inside a write's own transaction: `sessionId` is still `personId`'s open session on `deviceId`

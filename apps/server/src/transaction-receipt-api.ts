@@ -10,8 +10,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { enqueuePrintJob } from "@waitron/printing";
-import { profileAllows } from "@waitron/layouts";
-import { codeOf, readJsonBody, requireBodyUuid } from "@waitron/server-kit";
+import { readJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError, isUuid } from "@waitron/shared";
 import { advancesTakenOff } from "./advance-taken-off.js";
 import { assertDeviceCapability } from "./device-session.js";
@@ -45,7 +44,7 @@ import { requestCfg } from "./request-config.js";
 import { requireRecipient } from "./till-request-fields.js";
 import type { Run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
-import { assertRequestDevice, requireSession } from "./till-session.js";
+import { assertRequestDevice, mayDeliverInvoice, requireSession } from "./till-session.js";
 import { tillReceiptPreview } from "./till-receipt-preview.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
@@ -222,15 +221,7 @@ export function mountTransactionReceiptApi(
     run(c, log, async () => {
       const session = await requireSession(deps, c);
       const id = parsedId(c.req.param("saleId"));
-      const canDeliverInvoice =
-        profileAllows(session.device, "print-receipt") &&
-        (await assertRequestDevice(deps, c, session).then(
-          () => true,
-          (error: unknown) => {
-            if (codeOf(error) === "device.unauthorized") return false;
-            throw error;
-          },
-        ));
+      const canDeliverInvoice = await mayDeliverInvoice(deps, c, session);
       // Only claim expiry needs the draining transaction; an ordinary status read leaves changes waiting.
       const current = await deps.db.withWriteLock(async () => {
         const sale = await orderlessSale(deps.db, session, id);

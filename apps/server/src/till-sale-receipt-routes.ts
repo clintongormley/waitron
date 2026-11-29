@@ -1,6 +1,5 @@
 import { type Transaction, sales, withTransaction } from "@waitron/db";
-import { profileAllows } from "@waitron/layouts";
-import { codeOf, readJsonBody, requireBodyUuid } from "@waitron/server-kit";
+import { readJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
@@ -34,7 +33,7 @@ import { run, runBodyIds } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { tillReceiptPreview } from "./till-receipt-preview.js";
 import { readSettledTicket, printSaleReceipt, reprintSale } from "./till-sale.js";
-import { requireSession, assertRequestDevice } from "./till-session.js";
+import { requireSession, assertRequestDevice, mayDeliverInvoice } from "./till-session.js";
 import { checkZones, gateZones } from "./zone-access.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
@@ -204,16 +203,7 @@ export function mountTillSaleReceiptRoutes(
       const session = await requireSession(deps, c);
       const id = requireUuidId(c.req.param("id"), "working_order.not_found");
       const receiptEmail = c.req.query("medium") === "email";
-      const canDeliverInvoice =
-        !receiptEmail &&
-        profileAllows(session.device, "print-receipt") &&
-        (await assertRequestDevice(deps, c, session).then(
-          () => true,
-          (error: unknown) => {
-            if (codeOf(error) === "device.unauthorized") return false;
-            throw error;
-          },
-        ));
+      const canDeliverInvoice = !receiptEmail && (await mayDeliverInvoice(deps, c, session));
       const read = async (tx: Transaction, saleId: string) => {
         const transport = await readEmailTransport(tx);
         if (receiptEmail) {
