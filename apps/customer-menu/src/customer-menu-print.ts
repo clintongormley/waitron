@@ -21,11 +21,12 @@ const headingsByDepth = [literal`h2`, literal`h3`, literal`h4`, literal`h5`] as 
 const fontUrl = new URL("./assets/menu-noto-sans.woff2", import.meta.url).href;
 const printStyles = `
   @font-face { font-family: "Waitron Menu Noto Sans"; src: url("${fontUrl}") format("woff2"); font-weight: 100 900; }
+  :root { --print-clearance: 15mm; --panel-start: 67%; }
   body { margin: 0; }
   main { display: flow-root; font-family: var(--wt-font-family); font-size: calc(11pt * var(--paper-type));
     line-height: 1.35; font-variant-ligatures: none; }
   .sheet { box-sizing: border-box; inline-size: calc(var(--paper-width) - 2mm);
-    block-size: calc(var(--paper-height) - 15mm); padding: 10mm calc(var(--paper-width) * .075);
+    block-size: calc(var(--paper-height) - var(--print-clearance)); padding: 10mm calc(var(--paper-width) * .075);
     color: var(--wt-color-text); background: var(--wt-color-bg);
     display: flex; flex-direction: column; overflow-wrap: anywhere;
     -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -33,6 +34,17 @@ const printStyles = `
   @media print {
     html, body { background: var(--paper-background, var(--paper-color)); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .sheet { margin-inline: 1mm; }
+    .sheet[data-panel] { position: relative; }
+    /* Shadows paint the clearance without adding boxes for the print engine to paginate. */
+    .sheet[data-panel]::before, .sheet[data-panel]::after {
+      content: ""; position: absolute; inset-block-end: 0; inset-inline-start: 0;
+      block-size: var(--print-clearance); inline-size: var(--panel-start);
+      box-shadow: 0 var(--print-clearance) var(--paper-color);
+    }
+    .sheet[data-panel]::after {
+      inset-inline-start: var(--panel-start); inline-size: calc(100% - var(--panel-start));
+      box-shadow: 0 var(--print-clearance) var(--panel-fill);
+    }
   }
   header { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4mm; margin-block-end: 6mm; text-align: center; }
   header img { inline-size: 24mm; block-size: 11mm; object-fit: contain; }
@@ -56,7 +68,7 @@ const printStyles = `
   [data-layout="two-columns"] .sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8mm; }
   [data-layout="two-columns"] header { grid-column: 1 / -1; }
   .sheet[data-panel] {
-    grid-template-columns: minmax(0, 1fr) 33%;
+    grid-template-columns: var(--panel-start) minmax(0, 1fr);
     padding-inline: 0; background-image: var(--paper-background);
   }
   .sheet[data-panel] header, .sheet[data-panel] .column { padding-inline: 8mm; }
@@ -115,7 +127,7 @@ const printStyles = `
   .legend-row { margin-inline: 1.5mm; }
   svg { inline-size: 6.5mm; block-size: 6.5mm; fill: currentColor; flex: none; }
   @media screen {
-    .sheet { block-size: var(--paper-height); padding-block-end: 25mm;
+    .sheet { block-size: var(--paper-height); padding-block-end: calc(10mm + var(--print-clearance));
       box-shadow: inset 0 0 0 .2mm var(--wt-color-border); }
     .sheet + .sheet { margin-block-start: 5mm; }
   }
@@ -412,9 +424,13 @@ export async function renderPrintMenu(
     );
     doc.documentElement.style.setProperty(
       "--paper-background",
-      `linear-gradient(to right, var(--paper-color) 67%, ${fill} 67%)`,
+      "linear-gradient(to right, var(--paper-color) var(--panel-start), var(--panel-fill) var(--panel-start))",
     );
-  } else doc.documentElement.style.removeProperty("--paper-background");
+    doc.documentElement.style.setProperty("--panel-fill", fill);
+  } else {
+    doc.documentElement.style.removeProperty("--paper-background");
+    doc.documentElement.style.removeProperty("--panel-fill");
+  }
 
   function addSheet(): [HTMLElement, HTMLElement] {
     const page = doc.createElement("section");
