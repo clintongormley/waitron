@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { CurrentOrderRow, CurrentOrders, OrderGroup } from "../api/kitchen-api.js";
 import type { TillCourse } from "../api/device-session-api.js";
 import type { TillProduct } from "../api/menu-api.js";
-import { heldViews, placeFor, type PlaceContext } from "./draft-place.js";
+import { heldViews, placeFirstOrder, placeFor, type PlaceContext } from "./draft-place.js";
+import type { OrderLine } from "./working-order.js";
 import { draftLayout, sendAllGroups } from "./draft-layout.js";
 import { DraftStore } from "./draft-sync.js";
 
@@ -113,6 +114,30 @@ describe("placeFor: the first order", () => {
 
   it("fires Mains alone", () => {
     expect(placeFor("mains", context())).toEqual({ place: { kind: "fire" } });
+  });
+
+  it("keeps a manually held group when adding an earlier course makes Hold the default", () => {
+    const product: TillProduct = {
+      id: "mains",
+      name: "Main",
+      unitPrice: "2.00",
+      pricingUnit: "each",
+      category: null,
+      allergens: null,
+    };
+    const main: OrderLine = {
+      product,
+      courseId: "mains",
+      quantity: "1",
+      place: { kind: "new", slot: 4 },
+    };
+    const starter: OrderLine = {
+      product: { ...product, id: "starter" },
+      courseId: "starters",
+      quantity: "1",
+    };
+    placeFirstOrder(context(), new Map([[main, "mains"]]), [main, starter]);
+    expect([main.place, starter.place]).toEqual([{ kind: "new", slot: 4 }, { kind: "fire" }]);
   });
 
   it("holds Mains behind Drinks even when Drinks fires", () => {

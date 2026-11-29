@@ -505,7 +505,7 @@ describe("W69 unassigned table draft", () => {
     expect(api.saveDraft).not.toHaveBeenCalled();
   });
 
-  it("places carried dishes as a first table order only when the table is seated", async () => {
+  it.each([false, true])("places carried courses on seating (Drinks: %s)", async (withDrinks) => {
     const { el } = await opening({
       getTill: vi.fn().mockResolvedValue({
         ...till(drillFormFactor),
@@ -529,29 +529,32 @@ describe("W69 unassigned table draft", () => {
     });
     await tap(el, "Flan");
     await tap(el, "Steak");
-    expect(draft(el).lines.map((line) => line.place)).toEqual([undefined, undefined]);
+    if (withDrinks) await tap(el, "Beer");
+    expect(draft(el).lines.map((line) => line.place)).toEqual(
+      withDrinks ? [undefined, undefined, undefined] : [undefined, undefined],
+    );
     await back(el);
     emit(floor(el)!, "open-table", { tableId: "t9", seated: false, guestCount: 2 });
     await flush(el, 6);
 
-    expect(draft(el).lines.map((line) => ({ name: line.product.name, place: line.place }))).toEqual(
-      [
-        { name: "Flan", place: { kind: "new", slot: 1 } },
-        { name: "Steak", place: { kind: "fire" } },
-      ],
-    );
+    expect(draft(el).lines.map((line) => [line.product.name, line.place])).toEqual([
+      ["Flan", { kind: "new", slot: withDrinks ? 2 : 1 }],
+      ["Steak", withDrinks ? { kind: "new", slot: 1 } : { kind: "fire" }],
+      ...(withDrinks ? [["Beer", { kind: "fire" }]] : []),
+    ]);
     await back(el);
     expect(server.drafts).toHaveLength(1);
     expect(
-      server.drafts[0]!.lines.map(({ menuItemId, slot, joinGroupId, afterGroupId }) => ({
+      server.drafts[0]!.lines.map(({ menuItemId, slot, joinGroupId, afterGroupId }) => [
         menuItemId,
         slot,
         joinGroupId,
         afterGroupId,
-      })),
+      ]),
     ).toEqual([
-      { menuItemId: "offer-flan", slot: 1, joinGroupId: null, afterGroupId: null },
-      { menuItemId: "offer-steak", slot: 0, joinGroupId: null, afterGroupId: null },
+      ["offer-flan", withDrinks ? 2 : 1, null, null],
+      ["offer-steak", withDrinks ? 1 : 0, null, null],
+      ...(withDrinks ? [["offer-beer", 0, null, null]] : []),
     ]);
   });
 
@@ -8942,6 +8945,7 @@ describe("direct New order actions", () => {
         await openTable(el);
         await tap(el, "Beer");
         await tap(el, "Steak");
+        draft(el).setLinePlaces([0], { kind: "new", slot: 1 }, { from: 1 });
         await expect.poll(() => tableOrder(el)!.billEdit?.draftRevision).toBe(1);
         const order = tableOrder(el)!;
         const outbox = draft(el);
@@ -8994,7 +8998,7 @@ describe("direct New order actions", () => {
         expect(submitDraft.mock.calls[0]![2].groups).toEqual(
           kind === "send-all"
             ? [
-                { release: "fire", lineIds: ["line-2"] },
+                { release: "hold", lineIds: ["line-2"] },
                 { release: "hold", lineIds: ["line-3"] },
               ]
             : [{ release: "fire", lineIds: ["line-3"] }],
@@ -9005,7 +9009,7 @@ describe("direct New order actions", () => {
           await expect.poll(() => outbox.lineCount).toBe(0);
           expect(submitDraft).toHaveBeenCalledTimes(2);
           expect(submitDraft.mock.calls[1]![2].groups).toEqual([
-            { release: "fire", lineIds: ["line-2"] },
+            { release: "hold", lineIds: ["line-2"] },
           ]);
           expect(server.drafts).toEqual([]);
         }
@@ -9068,11 +9072,12 @@ describe("direct New order actions", () => {
     await openTable(el);
     await tap(el, "Beer");
     await tap(el, "Steak");
+    draft(el).setLinePlaces([0], { kind: "new", slot: 1 }, { from: 1 });
     const outbox = draft(el);
     await direct(el, "send-all");
     expect(api.submitDraft).toHaveBeenCalledOnce();
     expect(api.submitDraft.mock.calls[0]![2].groups).toEqual([
-      { release: "fire", lineIds: ["line-2"] },
+      { release: "hold", lineIds: ["line-2"] },
       { release: "hold", lineIds: ["line-3"] },
     ]);
     expect(outbox.lineCount).toBe(0);
