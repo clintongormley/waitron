@@ -191,7 +191,7 @@ export class JoinPairs {
       try {
         const answer = await adoptFrom(
           { url: urlS, via: viaS },
-          { url: urlM, via: viaM, origin: boxM.origin },
+          { url: urlM, via: viaM, origin: boxM.origin, venueDir: dirsM.venue },
           joinAt,
           (what, ms, probe) => waitUntil(what, ms, probe, undefined, WAIT_POLL_MS),
         );

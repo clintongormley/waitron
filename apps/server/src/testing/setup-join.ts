@@ -10,6 +10,7 @@ import type { BoxJoinAttempt, JoinAttemptState, JoinedBox } from "../box-join-at
 import { lockJoinBundle } from "../box-join-seal.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "../node-identity.js";
 import { freshVenue } from "./boot-harness.js";
+import { drawDistinctBoxName, nameClashFailure, refusalCode } from "./distinct-box-name.js";
 import { waitUntil } from "./scenario-stages.js";
 import type { MirrorBundle } from "../mirror-bundle.js";
 
@@ -83,6 +84,27 @@ export async function joinThenFinish(
   return send("/setup-api/adopt", { body: {}, handle: shown.handle });
 }
 
+/**
+ * `send`, throwing {@link nameClashFailure}'s failure, naming `names`, for a refusal of the box's
+ * name by any setup-page answer but the adopt, which asks the main box nothing.
+ */
+export function failingOnNameClash(send: SetupPageSend, names: string): SetupPageSend {
+  return async (path, init) => {
+    const response = await send(path, init);
+    if (response.status === 409 && path !== "/setup-api/adopt") {
+      let body: unknown = null;
+      try {
+        body = JSON.parse(await response.clone().text());
+      } catch {
+        // Not JSON, so not a name refusal.
+      }
+      const clash = nameClashFailure(refusalCode(body), names);
+      if (clash !== undefined) throw clash;
+    }
+    return response;
+  };
+}
+
 const PAGE = "https://box.test";
 
 /**
@@ -122,9 +144,10 @@ export async function finishJoining(
 /**
  * A main box's real box-to-box join routes, on a database of its own whose node `nodeId` holds
  * `keys`, as a listener for the new box's real requests. A network delivers the new box's requests
- * from an address it holds, so each arrives from the first address its hello listed. `approve`
- * stands in for the person who saw `code` on the new box choosing Add as spare, approving with the
- * bundle `bundleFor` builds for the asking box, locked as the person's approve locks it.
+ * from an address it holds, so each arrives from the first address its hello listed. Its `join`
+ * runs the new box's join on its setup page, with this box's approve standing in for the person who
+ * saw the code on the new box choosing Add as spare, approving with the bundle `bundleFor` builds
+ * for the asking box, locked as the person's approve locks it.
  */
 export async function mainBoxJoinRoutes(main: {
   nodeId: string;
@@ -162,26 +185,38 @@ export async function mainBoxJoinRoutes(main: {
       });
     });
   };
+  const approve = async ({ code }: { code: string }): Promise<undefined> => {
+    const [listed] = requests.listed();
+    const checked = listed === undefined ? undefined : requests.check(listed.id);
+    if (checked === undefined || "refused" in checked) throw new Error("no join is listed");
+    if (checked.code !== code) throw new Error("the two boxes show different codes");
+    const begun = requests.approve.begin(listed!.id);
+    if (!("encryptionKey" in begun)) throw new Error(`approve refused: ${begun.refused}`);
+    const { newNodeId, newPublicKey } = checked.hello;
+    const bundle = main.bundleFor({ nodeId: newNodeId, publicKey: newPublicKey });
+    const locked = lockJoinBundle({
+      requestId: listed!.id,
+      encryptionKey: begun.encryptionKey,
+      bundle: Buffer.from(JSON.stringify(bundle)),
+      mainPrivateKey: privateKey,
+    });
+    if (!requests.approve.finish(listed!.id, locked)) throw new Error("approve not finished");
+    return undefined;
+  };
   return {
     keys: { privateKey, publicKey: nodeSigningPublicKey(privateKey) },
     listener,
-    approve: async ({ code }: { code: string }): Promise<undefined> => {
-      const [listed] = requests.listed();
-      const checked = listed === undefined ? undefined : requests.check(listed.id);
-      if (checked === undefined || "refused" in checked) throw new Error("no join is listed");
-      if (checked.code !== code) throw new Error("the two boxes show different codes");
-      const begun = requests.approve.begin(listed!.id);
-      if (!("encryptionKey" in begun)) throw new Error(`approve refused: ${begun.refused}`);
-      const { newNodeId, newPublicKey } = checked.hello;
-      const bundle = main.bundleFor({ nodeId: newNodeId, publicKey: newPublicKey });
-      const locked = lockJoinBundle({
-        requestId: listed!.id,
-        encryptionKey: begun.encryptionKey,
-        bundle: Buffer.from(JSON.stringify(bundle)),
-        mainPrivateKey: privateKey,
-      });
-      if (!requests.approve.finish(listed!.id, locked)) throw new Error("approve not finished");
-      return undefined;
+    /**
+     * {@link joinThenFinish} on the new box's page `send`, approved by this box, the new box's
+     * name drawn unlike this box's; a refusal of the name throws, naming both.
+     */
+    join: async (send: SetupPageSend, primaryUrl: string): Promise<Response> => {
+      const draw = drawDistinctBoxName([main.nodeId]);
+      try {
+        return await joinThenFinish(failingOnNameClash(send, draw.names), primaryUrl, { approve });
+      } finally {
+        draw.restore();
+      }
     },
     close: async () => {
       await box.store.close();

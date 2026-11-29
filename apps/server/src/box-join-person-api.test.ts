@@ -87,8 +87,10 @@ let nifCounter = 0;
 let afterIssue: () => void = () => {};
 
 /** A hello and its reveal, so the request is listed; carries the code the new box would show. */
-const waitingForYes = (address: string): Promise<ListedJoin> =>
-  listedJoin(app, joiningBox(address, { unlikeNodeId: designated.nodeId }));
+const waitingForYes = async (address: string): Promise<ListedJoin> => {
+  const listed = (await readNodeMembership(db))?.body.nodes?.map((node) => node.nodeId) ?? [];
+  return listedJoin(app, joiningBox(address, { unlikeNodeIds: [designated.nodeId, ...listed] }));
+};
 
 const poll = (listed: ListedJoin): Promise<unknown> => pollJoin(app, listed);
 const sayYes = (listed: ListedJoin): Promise<unknown> => pollJoin(app, listed, Date.now(), true);
@@ -456,7 +458,7 @@ describe("the main box's person routes for a joining box", () => {
 
   it("writes nothing for a request whose key cannot lock the copy", async () => {
     // The hello refuses such a key, so the request is placed in the store directly.
-    const box = joiningBox("192.168.1.20", { unlikeNodeId: designated.nodeId });
+    const box = joiningBox("192.168.1.20", { unlikeNodeIds: [designated.nodeId] });
     box.hello.encryptionKey = Buffer.concat([
       Buffer.from("302a300506032b656e032100", "hex"),
       Buffer.alloc(32),
@@ -570,7 +572,7 @@ describe("the main box's person routes for a joining box", () => {
     // The new box lost its attempt and asked again, which replaces the request being approved.
     afterIssue = () => {
       afterIssue = () => {};
-      const again = joiningBox(listed.box.address, { unlikeNodeId: designated.nodeId });
+      const again = joiningBox(listed.box.address, { unlikeNodeIds: [designated.nodeId] });
       expect(requests.admitHello(again.address)).toBeNull();
       const opened = requests.openHello({
         address: again.address,
@@ -697,7 +699,7 @@ describe("the main box's person routes for a joining box", () => {
   });
 
   it("takes an approve of the new request once the approved box has chosen Start again and asked again", async () => {
-    const box = joiningBox("192.168.1.20", { unlikeNodeId: designated.nodeId });
+    const box = joiningBox("192.168.1.20", { unlikeNodeIds: [designated.nodeId] });
     const first = await listedJoin(app, box);
     await sayYes(first);
     expect((await approve(first.requestId, {})).status).toBe(202);

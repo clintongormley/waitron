@@ -55,7 +55,10 @@ function nextNif(): string {
  * A provisioned venue in `ticket_then_pay`, a two-product menu, and a manager and a staff
  * management session.
  */
-export async function setupVenue(db: Database): Promise<Venue> {
+export async function setupVenue(
+  db: Database,
+  { nodeId }: { nodeId?: string } = {},
+): Promise<Venue> {
   const venue = await applyVenue(
     planVenue(
       {
@@ -85,7 +88,7 @@ export async function setupVenue(db: Database): Promise<Venue> {
       },
       ALL_MODULES,
     ),
-    { db, modules: ALL_MODULES },
+    { db, modules: ALL_MODULES, initialNodeId: nodeId },
   );
 
   const cfg = tillConfigFromVenue(venue);

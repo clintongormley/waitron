@@ -115,7 +115,7 @@ import { createHourTestClock, type HourTestClock } from "./testing/hour-test-clo
 import { clockServiceAnswer, synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { useTestProducer } from "./testing/test-producer.js";
 import * as bootHarness from "./testing/boot-harness.js";
-import { joinThenFinish, mainBoxJoinRoutes, type SetupPageSend } from "./testing/setup-join.js";
+import { mainBoxJoinRoutes, type SetupPageSend } from "./testing/setup-join.js";
 import type { MirrorBundle } from "./mirror-bundle.js";
 import { PAIR_BUNDLE_FIELDS } from "./testing/pair-bundle.js";
 import { backupArchiveKey } from "./backup-keys.js";
@@ -2485,9 +2485,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
         venue.directory,
         {},
         async ({ post, kills }) => {
-          const response = await joinThenFinish(joinOn(post), primaryUrl, {
-            approve: main.approve,
-          });
+          const response = await main.join(joinOn(post), primaryUrl);
           expect(response.status).toBe(200);
           await poll(() => (restarts > 0 ? restarts : undefined));
           expect(restarts).toBe(1);
@@ -2543,14 +2541,10 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
         {},
         async ({ post }) => {
           const send = joinOn(post);
-          const response = await joinThenFinish(
-            (path, init) => {
-              if (path === "/setup-api/adopt") refusing = true;
-              return send(path, init);
-            },
-            primaryUrl,
-            { approve: main.approve },
-          );
+          const response = await main.join((path, init) => {
+            if (path === "/setup-api/adopt") refusing = true;
+            return send(path, init);
+          }, primaryUrl);
           expect(response.status, await response.clone().text()).toBe(200);
           expect(refused).toEqual([]);
         },
@@ -2600,9 +2594,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
             secrets: await readFile(join(stateDir, "secrets.env"), "utf8"),
           });
           const before = await written();
-          const response = await joinThenFinish(joinOn(post), primaryUrl, {
-            approve: main.approve,
-          });
+          const response = await main.join(joinOn(post), primaryUrl);
           expect(response.status).toBe(409);
           expect(((await response.json()) as { error?: { code: string } }).error?.code).toBe(
             "mirror.vault_key_differs",
@@ -2728,14 +2720,10 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
         };
         const send = joinOn(post);
         let handle: string | undefined;
-        const first = await joinThenFinish(
-          (path, init) => {
-            if (path === "/setup-api/adopt") handle = init.handle;
-            return send(path, init);
-          },
-          primaryUrl,
-          { approve: main.approve },
-        );
+        const first = await main.join((path, init) => {
+          if (path === "/setup-api/adopt") handle = init.handle;
+          return send(path, init);
+        }, primaryUrl);
         const again = await send("/setup-api/adopt", { body: {}, handle });
         for (const response of [first, again]) {
           expect(response.status).toBe(409);

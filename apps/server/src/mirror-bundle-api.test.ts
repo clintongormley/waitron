@@ -60,7 +60,7 @@ import { mintSelfSignedServerCert } from "./self-signed-cert.js";
 import { writeStreamSettings } from "./stream-host.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { clearRemovedMachine, removeStandby } from "./membership-removal.js";
-import { boxHostnameFor } from "./box-name.js";
+import { distinctBoxNodeId } from "./testing/distinct-box-name.js";
 import { holdRecoveryKey } from "./testing/recovery-key.js";
 import {
   approveJoin,
@@ -150,12 +150,11 @@ let stateDir: string;
 let db: Database;
 // The main box's own key pair, set by `setupVenue`, so each chart it holds is one it signed.
 let primaryKeyPair: NodeKeyPair;
-const fixtureBoxNames = new Set<string>();
+const fixtureNodeIds: string[] = [];
 
 function unusedFixtureNodeId(): string {
-  let id = crypto.randomUUID();
-  while (fixtureBoxNames.has(boxHostnameFor(id))) id = crypto.randomUUID();
-  fixtureBoxNames.add(boxHostnameFor(id));
+  const id = distinctBoxNodeId(fixtureNodeIds, crypto.randomUUID());
+  fixtureNodeIds.push(id);
   return id;
 }
 
@@ -198,7 +197,7 @@ async function setupVenue(): Promise<{
   const designated: AdoptResult = {
     nodeId: venue.nodeId,
   };
-  fixtureBoxNames.add(boxHostnameFor(designated.nodeId));
+  fixtureNodeIds.push(designated.nodeId);
   await establishNodeIdentity({ ownerDb: db, node: suite.node, ring: RING }, designated.nodeId);
   const primaryPublicKey = (await readMembershipTrustSet(db))[designated.nodeId]!;
   primaryKeyPair = {
@@ -413,7 +412,7 @@ beforeAll(async () => {
 // The per-test reset wipes the deployment stamp.
 beforeEach(async () => {
   outsideReservations = [];
-  fixtureBoxNames.clear();
+  fixtureNodeIds.length = 0;
   await stampDeployment(db, "preproduction");
 });
 
@@ -463,7 +462,7 @@ describe("issueMirrorBundle, through the box-join routes", () => {
       const { designated } = await setupVenue();
       const ownUrl = `https://box-${designated.nodeId.slice(0, 4)}.waitron.local:8443`;
       const app = mountApp(designated, undefined, "https://waitron.local:8443");
-      const standbyNodeId = crypto.randomUUID();
+      const standbyNodeId = unusedFixtureNodeId();
       const seedTerm = ((await readNodeMembership(db))?.body.term ?? -1) + 1;
       await writeNodeMembership(
         db,
@@ -542,7 +541,7 @@ describe("issueMirrorBundle, through the box-join routes", () => {
   it("appends the standby to the membership document with its contactUrl, term bumped, signed by the primary", async () => {
     const { designated, primaryPublicKey } = await setupVenue();
     const app = mountApp(designated);
-    const standbyNodeId = crypto.randomUUID();
+    const standbyNodeId = unusedFixtureNodeId();
 
     // The survival assertions below mean something only over a non-empty held chart.
     const seedTerm = ((await readNodeMembership(db))?.body.term ?? -1) + 1;
@@ -558,7 +557,7 @@ describe("issueMirrorBundle, through the box-join routes", () => {
             standing: "serving-primary",
           },
           {
-            nodeId: crypto.randomUUID(),
+            nodeId: unusedFixtureNodeId(),
             contactUrl: "https://spare.deli.test",
             standing: "sell-only",
           },
@@ -774,7 +773,7 @@ describe("issueMirrorBundle, through the box-join routes", () => {
   it("reserves once when a join is sent again after membership.write_contended", async () => {
     const { designated } = await setupVenue();
     const app = mountApp(designated);
-    const seedTerm = await holdChartWithStandby(designated, crypto.randomUUID());
+    const seedTerm = await holdChartWithStandby(designated, unusedFixtureNodeId());
     const standby = validStandby();
     await db.execute(
       sql.raw(
@@ -808,7 +807,7 @@ describe("issueMirrorBundle, through the box-join routes", () => {
   it("lists nothing in the chart when a module's reserve refuses", async () => {
     const { designated } = await setupVenue();
     const app = mountApp(designated);
-    const seedTerm = await holdChartWithStandby(designated, crypto.randomUUID());
+    const seedTerm = await holdChartWithStandby(designated, unusedFixtureNodeId());
     pause.beforeReserve = async () => {
       // The chart round has already written its term in this transaction.
       expect((await readNodeMembership(db))?.body.term).toBe(seedTerm + 1);
@@ -1157,7 +1156,7 @@ describe("issueMirrorBundle, through the box-join routes", () => {
   it("returns the reserving module state with a valid endorsement", async () => {
     const { designated, adminPersonId, primaryPublicKey } = await setupVenue();
     const app = mountApp(designated);
-    const standby = { nodeId: crypto.randomUUID(), publicKey: STANDBY_PUB };
+    const standby = { nodeId: unusedFixtureNodeId(), publicKey: STANDBY_PUB };
 
     const { res, fixture } = await allocatedReply(app, designated, adminPersonId, {
       email: ADMIN_EMAIL,
@@ -1265,7 +1264,7 @@ describe("issueMirrorBundle, through the box-join routes", () => {
   it("refuses a standby id the held chart lists as evicted with 409 mirror.standby_removed, before reserving anything", async () => {
     const { designated } = await setupVenue();
     const app = mountApp(designated);
-    const removedId = crypto.randomUUID();
+    const removedId = unusedFixtureNodeId();
     const seedTerm = ((await readNodeMembership(db))?.body.term ?? -1) + 1;
     await writeNodeMembership(
       db,
@@ -1308,7 +1307,7 @@ describe("issueMirrorBundle, through the box-join routes", () => {
   it("refuses a standby id the held chart has cleared (revoked) with 409 mirror.standby_removed, before reserving anything", async () => {
     const { designated } = await setupVenue();
     const app = mountApp(designated);
-    const clearedId = crypto.randomUUID();
+    const clearedId = unusedFixtureNodeId();
     const seedTerm = ((await readNodeMembership(db))?.body.term ?? -1) + 1;
     await writeNodeMembership(
       db,
@@ -1683,7 +1682,7 @@ describe("issueMirrorBundle, through the box-join routes", () => {
     it("refuses a chart that lists a box it also names as cleared, before reserving", async () => {
       const { designated } = await setupVenue();
       const app = mountApp(designated);
-      const cleared = crypto.randomUUID();
+      const cleared = unusedFixtureNodeId();
       const seedTerm = ((await readNodeMembership(db))?.body.term ?? -1) + 1;
       await writeNodeMembership(
         db,
@@ -2043,7 +2042,7 @@ describe("issueMirrorBundle, through the box-join routes", () => {
     async (_label, bodyAt) => {
       const { designated } = await setupVenue();
       const app = mountApp(designated);
-      const seedTerm = await holdChartWithStandby(designated, crypto.randomUUID());
+      const seedTerm = await holdChartWithStandby(designated, unusedFixtureNodeId());
       pause.beforeChartMint = () => holdMainSignedBody(designated, bodyAt(seedTerm + 1));
 
       const res = await approvedJoin(app, {
@@ -2064,7 +2063,7 @@ describe("issueMirrorBundle, through the box-join routes", () => {
     const { designated } = await setupVenue();
     const app = mountApp(designated);
     const retired = generateNodeKeyPair();
-    const retiredId = crypto.randomUUID();
+    const retiredId = unusedFixtureNodeId();
     const endorsement = endorseKey(
       retiredId,
       retired.publicKey,
@@ -2229,7 +2228,7 @@ describe("issueMirrorBundle, through the box-join routes", () => {
     it("refuses 409 mirror.membership_full when the chart fills between a chart round's read and its write", async () => {
       const { designated } = await setupVenue();
       const app = mountApp(designated);
-      await holdChartWithStandby(designated, crypto.randomUUID());
+      await holdChartWithStandby(designated, unusedFixtureNodeId());
       let filledTerm = -1;
       pause.beforeChartMint = async () => {
         filledTerm = (await holdFullChart(designated)).term;
@@ -2263,7 +2262,7 @@ describe("issueMirrorBundle, through the box-join routes", () => {
     it("refuses 409 mirror.standby_removed when the removal commits before the reservation, which spends nothing", async () => {
       const { designated, adminPersonId } = await setupVenue();
       const app = mountApp(designated);
-      const standbyNodeId = crypto.randomUUID();
+      const standbyNodeId = unusedFixtureNodeId();
       const seedTerm = await holdChartWithStandby(designated, standbyNodeId);
       const counterBefore = await allocationSnapshot();
       pause.beforeModuleConfigRead = removeDuringRequest(designated, adminPersonId, standbyNodeId);
@@ -2289,7 +2288,7 @@ describe("issueMirrorBundle, through the box-join routes", () => {
     it("refuses 409 mirror.standby_removed when a chart evicting the standby lands between a chart round's read and its write", async () => {
       const { designated } = await setupVenue();
       const app = mountApp(designated);
-      const standbyNodeId = crypto.randomUUID();
+      const standbyNodeId = unusedFixtureNodeId();
       const seedTerm = await holdChartWithStandby(designated, standbyNodeId);
       const counterBefore = await allocationSnapshot();
       pause.beforeChartMint = () =>

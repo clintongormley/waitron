@@ -20,7 +20,7 @@ import {
 import { mountBoxJoinApi } from "./box-join-api.js";
 import { createBoxJoinRequests, type BoxJoinRequests } from "./box-join-requests.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
-import { generateStandbyIdentity } from "./reserved-identity.js";
+import { generateStandbyIdentity, type StandbyIdentity } from "./reserved-identity.js";
 import {
   boxPost,
   helloBody as joinHelloBody,
@@ -40,9 +40,6 @@ const NOW = Date.parse("2026-11-21T10:00:00.000Z");
 
 type NewBox = JoiningBox;
 
-const newBox = (address: string, identity = generateStandbyIdentity()): NewBox =>
-  joiningBox(address, { identity, addresses: [address, "10.0.0.9"] });
-
 const helloBody = (box: NewBox, overrides: Record<string, unknown> = {}, at = NOW) =>
   joinHelloBody(box, overrides, at);
 
@@ -52,6 +49,13 @@ describe("the main box's box-to-box join routes", () => {
   let requests: BoxJoinRequests;
   let mainNodeId: string;
   let mainPublicKey: string;
+
+  /** A new box; one drawn here takes a name unlike the main box's, so only a chosen name clashes. */
+  const newBox = (address: string, identity?: StandbyIdentity): NewBox =>
+    joiningBox(address, {
+      ...(identity === undefined ? { unlikeNodeIds: [mainNodeId] } : { identity }),
+      addresses: [address, "10.0.0.9"],
+    });
 
   function mount(store: BoxJoinRequests = createBoxJoinRequests()) {
     requests = store;

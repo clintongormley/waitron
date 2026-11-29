@@ -11,11 +11,17 @@ suite's `gate` helper uses the Promise constructor, as the sibling handover-gate
 
 ## Distinct UUIDs can produce the same box name
 
-When a fixture needs distinct boxes, keep their derived hostnames distinct too. The mirror join
-checks the name from the first four UUID characters before the removed-id refusal. A1521's
-collision case forces two draws to reuse names and checks the fixture's resulting prefixes;
-the full-chart case "takes the new standby once an admin clears the removed machine"
-still asserts `mirror.standby_removed`.
+When a fixture needs distinct boxes, keep their derived hostnames distinct too. A fixture that
+drives a real join with a randomly drawn box id takes that id through
+`apps/server/src/testing/distinct-box-name.ts` (`drawDistinctBoxName`, `drawDistinctBoxNames`, or
+`distinctBoxNodeId`, which `joiningBox`'s `unlikeNodeIds` uses), given the ids of the boxes the main box
+already holds or lists, so its name differs from theirs. `adoptFrom`, `collectJoin` and `mainBoxJoinRoutes`'
+`join` also throw on a `mirror.standby_name_taken` refusal of the Join or the approve, with a
+message naming the boxes.
+The mirror join checks the name from the first four UUID characters before the removed-id
+refusal. A1521's collision case forces two draws to reuse names and checks the fixture's
+resulting prefixes; the full-chart case "takes the new standby once an admin clears the removed
+machine" still asserts `mirror.standby_removed`.
 Run `pnpm --filter @waitron/server exec vitest run src/mirror-bundle-api.test.ts`.
 
 ## Read the returned box’s health through HTTPS

@@ -206,7 +206,7 @@ async function runCaptured(input: LoopSpareInput, log: readonly string[]): Promi
     const joinB = () =>
       adoptFrom(
         { url: urlC, via: clientC.via },
-        { url: urlB, via: viaB, origin: boxB.origin },
+        { url: urlB, via: viaB, origin: boxB.origin, venueDir: dirsB.venue },
         ownContactUrl(boxB.origin, nodeIdB),
         wait,
       );
