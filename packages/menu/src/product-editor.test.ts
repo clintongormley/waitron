@@ -638,6 +638,22 @@ describe("a product's and a variant's takeaway VAT rate", () => {
     }
   });
 
+  it("fails loudly when a caller hands no day to a save that writes a rate, or no instant to a read of a dated rate", async () => {
+    await seedBusinessDay(fx.db);
+    const saved = await saveNew({ ...input, takeawayVatRate: "10.00" });
+    await expect(
+      withTransaction(fx.db, (tx) =>
+        saveProductEditor(tx, saved.id, { ...saved, takeawayVatRate: "4.00" }, "en"),
+      ),
+    ).rejects.toThrow("saveProductEditor was given no rateDay");
+    await fx.db
+      .insert(productTakeawayVatRates)
+      .values({ productId: saved.id, startsOn: "2000-01-01", rate: 400 });
+    await expect(withTransaction(fx.db, (tx) => readProductEditor(tx, saved.id))).rejects.toThrow(
+      "readProductEditor was given no instant",
+    );
+  });
+
   describe("a product stored at a rate the area no longer offers", () => {
     const productAt5 = async () => {
       await seedBusinessDay(fx.db);
