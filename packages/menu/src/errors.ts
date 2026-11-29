@@ -191,6 +191,13 @@ declare module "@waitron/shared" {
       reason: "sold_at_own_rate" | "scheduled_changes";
       productRate: string;
     };
+    /** An editor save changed the takeaway rate, but the rate it read is missing or is no longer
+     * the one in force today. `rate` is today's: null on a variant following its product. */
+    "product.takeaway_vat_changed": {
+      productId: string;
+      field: "takeawayVatRate";
+      rate: string | null;
+    };
     "product.on_live_menu": {
       products: { id: string; name: string }[];
       menus: { id: string; name: string }[];

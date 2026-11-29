@@ -11,13 +11,19 @@ import {
 } from "@waitron/db";
 import { seedBusinessDay, seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { listProducts, updateProduct } from "./operations.js";
-import { readProductEditor, saveProductEditor, type ProductEditorInput } from "./product-editor.js";
+import {
+  readProductEditor,
+  saveProductEditor,
+  type ProductEditorInput,
+  type ProductEditorValue,
+} from "./product-editor.js";
 import { createUnit } from "./units.js";
 import { createCategory } from "./categories.js";
 import { createExtraList } from "./extras.js";
 import { createOptionList } from "./options.js";
 import { setProductVariants } from "./variants.js";
 import { readTakeawayVatSchedules } from "./takeaway-vat-rates.js";
+import { customItemProduct } from "./custom-item-products.js";
 import {
   countingSettingsReads,
   plantStoredCategory,
@@ -187,6 +193,7 @@ it("saves and reads the canonical editor shape with independent content and vari
     inherited: null,
     variants: input.variants.map((v, i) => ({ ...v, id: saved.variants[i]!.id, active: true })),
     courseId: null,
+    takeawayVatRateWas: "21.00",
   });
   expect(await withTransaction(fx.db, (tx) => readProductEditor(tx, saved.id))).toEqual(saved);
   const updated = await withTransaction(fx.db, (tx) =>
@@ -218,14 +225,25 @@ describe("a product's and a variant's takeaway VAT rate", () => {
   const saveNew = (body: unknown) =>
     withTransaction(fx.db, (tx) => saveProductEditor(tx, null, body, "en"));
   const read = (id: string) => withTransaction(fx.db, (tx) => readProductEditor(tx, id));
-  const save = (id: string, body: object) =>
-    withTransaction(fx.db, (tx) => saveProductEditor(tx, id, body, "en"));
+  const day = "2026-03-17";
+  const save = (id: string, body: object, rateDay?: string) =>
+    withTransaction(fx.db, (tx) =>
+      saveProductEditor(
+        tx,
+        id,
+        body,
+        "en",
+        null,
+        rateDay === undefined ? undefined : () => Promise.resolve(rateDay),
+      ),
+    );
   const listedVariant = async (parentId: string, variantId: string) =>
     (await withTransaction(fx.db, (tx) => listProducts(tx)))
       .find((product) => product.id === parentId)!
       .variants.find((variant) => variant.id === variantId)!;
 
   it("round-trips a product's rate, stored as one row from the beginning of time", async () => {
+    await seedBusinessDay(fx.db);
     const saved = await saveNew({ ...input, takeawayVatRate: "4.00" });
     expect(saved.takeawayVatRate).toBe("4.00");
     expect((await read(saved.id)).takeawayVatRate).toBe("4.00");
@@ -233,7 +251,7 @@ describe("a product's and a variant's takeaway VAT rate", () => {
       readTakeawayVatSchedules(tx, [saved.id]),
     );
     expect(schedules.get(saved.id)).toEqual([{ from: null, rate: "4.00" }]);
-    expect(await save(saved.id, { ...saved, takeawayVatRate: "10.00" })).toMatchObject({
+    expect(await save(saved.id, { ...saved, takeawayVatRate: "10.00" }, day)).toMatchObject({
       takeawayVatRate: "10.00",
     });
   });
@@ -248,10 +266,11 @@ describe("a product's and a variant's takeaway VAT rate", () => {
   });
 
   it("reads a variant set to its own rate as its own, and a blank gives it back its parent's", async () => {
+    await seedBusinessDay(fx.db);
     const saved = await saveNew({ ...input, takeawayVatRate: "4.00" });
     const variantId = saved.variants[0]!.id;
     const value = await read(variantId);
-    expect(await save(variantId, { ...value, takeawayVatRate: "21.00" })).toMatchObject({
+    expect(await save(variantId, { ...value, takeawayVatRate: "21.00" }, day)).toMatchObject({
       takeawayVatRate: "21.00",
       inherited: { takeawayVatRate: "4.00" },
     });
@@ -260,7 +279,7 @@ describe("a product's and a variant's takeaway VAT rate", () => {
       (product) => product.id === saved.id,
     )!;
     expect(listedParent.takeawayVatRate).toBe("4.00");
-    expect(await save(variantId, value)).toEqual(value);
+    expect(await save(variantId, { ...value, takeawayVatRateWas: "21.00" }, day)).toEqual(value);
     expect((await listedVariant(saved.id, variantId)).effective.takeawayVatRate).toBe("4.00");
   });
 
@@ -294,7 +313,7 @@ describe("a product's and a variant's takeaway VAT rate", () => {
     await seedBusinessDay(fx.db);
     const saved = await saveNew({ ...input, takeawayVatRate: "10.00" });
     const variantId = saved.variants[0]!.id;
-    await save(variantId, { ...(await read(variantId)), takeawayVatRate: "10.00" });
+    await save(variantId, { ...(await read(variantId)), takeawayVatRate: "10.00" }, day);
     await fx.db
       .delete(productTakeawayVatRates)
       .where(sql`${productTakeawayVatRates.productId} in (${saved.id}, ${variantId})`);
@@ -325,7 +344,7 @@ describe("a product's and a variant's takeaway VAT rate", () => {
     expect(await ownRows(saved.id)).toEqual([{ startsOn: null, rate: 400 }]);
   });
 
-  it("replaces a product's dated rows with one from the beginning of time when today's rate changes", async () => {
+  it("dates a changed rate from today, keeping earlier and later rows", async () => {
     await seedBusinessDay(fx.db);
     const saved = await saveNew({ ...input, takeawayVatRate: "10.00" });
     await fx.db
@@ -333,8 +352,189 @@ describe("a product's and a variant's takeaway VAT rate", () => {
       .values(datedRows.slice(1).map((row) => ({ productId: saved.id, ...row })));
     const product = await read(saved.id);
     expect(product.takeawayVatRate).toBe("4.00");
-    await save(saved.id, { ...product, takeawayVatRate: "10.00" });
-    expect(await ownRows(saved.id)).toEqual([{ startsOn: null, rate: 1000 }]);
+    await save(saved.id, { ...product, takeawayVatRate: "10.00" }, day);
+    expect(await ownRows(saved.id)).toEqual([
+      { startsOn: null, rate: 1000 },
+      { startsOn: "2000-01-01", rate: 400 },
+      { startsOn: day, rate: 1000 },
+      { startsOn: "2999-01-01", rate: 2100 },
+    ]);
+  });
+
+  describe("a save changing the rate, against the rate the editor read", () => {
+    const nextDay = "2026-03-18";
+    const neverDated = async (): Promise<string> => {
+      throw new Error("rateDay was called");
+    };
+    const productAt10 = async () => {
+      await seedBusinessDay(fx.db);
+      return saveNew({ ...input, takeawayVatRate: "10.00" });
+    };
+    const insertRow = (productId: string, startsOn: string, rate: number) =>
+      fx.db.insert(productTakeawayVatRates).values({ productId, startsOn, rate });
+    const storedName = async (productId: string) =>
+      (
+        await fx.db.select({ name: products.name }).from(products).where(eq(products.id, productId))
+      )[0]!.name;
+
+    it("writes the new rate from the day handed in, keeping a later row", async () => {
+      const saved = await productAt10();
+      await insertRow(saved.id, "2999-01-01", 2100);
+      const opened = await read(saved.id);
+      expect(opened.takeawayVatRateWas).toBe("10.00");
+      await save(saved.id, { ...opened, takeawayVatRate: "4.00" }, day);
+      expect(await ownRows(saved.id)).toEqual([
+        { startsOn: null, rate: 1000 },
+        { startsOn: day, rate: 400 },
+        { startsOn: "2999-01-01", rate: 2100 },
+      ]);
+    });
+
+    it("leaves the rates alone when the field was not touched, though they moved since the read", async () => {
+      const saved = await productAt10();
+      const opened = await read(saved.id);
+      await insertRow(saved.id, day, 2100);
+      await withTransaction(fx.db, (tx) =>
+        saveProductEditor(
+          tx,
+          saved.id,
+          { ...opened, name: "Coffee renamed" },
+          "en",
+          null,
+          neverDated,
+        ),
+      );
+      expect(await ownRows(saved.id)).toEqual([
+        { startsOn: null, rate: 1000 },
+        { startsOn: day, rate: 2100 },
+      ]);
+      expect(await storedName(saved.id)).toBe("Coffee renamed");
+    });
+
+    it("refuses a change made against a rate that has moved since the read, saving nothing", async () => {
+      const saved = await productAt10();
+      const opened = await read(saved.id);
+      await insertRow(saved.id, day, 2100);
+      await expect(
+        save(saved.id, { ...opened, name: "Coffee renamed", takeawayVatRate: "4.00" }, day),
+      ).rejects.toMatchObject({
+        code: "product.takeaway_vat_changed",
+        params: { productId: saved.id, field: "takeawayVatRate", rate: "21.00" },
+      });
+      expect(await ownRows(saved.id)).toEqual([
+        { startsOn: null, rate: 1000 },
+        { startsOn: day, rate: 2100 },
+      ]);
+      expect(await storedName(saved.id)).toBe("Coffee");
+    });
+
+    it("refuses a changed rate on an update that does not say what it read", async () => {
+      const saved = await productAt10();
+      const opened: Partial<ProductEditorValue> = await read(saved.id);
+      delete opened.takeawayVatRateWas;
+      await expect(
+        save(saved.id, { ...opened, takeawayVatRate: "4.00" }, day),
+      ).rejects.toMatchObject({ code: "product.takeaway_vat_changed", params: { rate: "10.00" } });
+      expect(await ownRows(saved.id)).toEqual([{ startsOn: null, rate: 1000 }]);
+    });
+
+    it("compares a read rate no area offers rather than refusing it as malformed", async () => {
+      const saved = await productAt10();
+      await expect(
+        save(
+          saved.id,
+          { ...(await read(saved.id)), takeawayVatRate: "4.00", takeawayVatRateWas: "5.00" },
+          day,
+        ),
+      ).rejects.toMatchObject({ code: "product.takeaway_vat_changed", params: { rate: "10.00" } });
+    });
+
+    it("ignores it on a create, which reads no day", async () => {
+      await seedBusinessDay(fx.db);
+      const created = await withTransaction(fx.db, (tx) =>
+        saveProductEditor(
+          tx,
+          null,
+          { ...input, takeawayVatRate: "10.00", takeawayVatRateWas: "4.00" },
+          "en",
+          null,
+          neverDated,
+        ),
+      );
+      expect(await ownRows(created.id)).toEqual([{ startsOn: null, rate: 1000 }]);
+    });
+
+    it("fails as the day fails when a rate would be written, writing nothing", async () => {
+      const saved = await productAt10();
+      const refused = new Error("clock.unconfirmed");
+      await expect(
+        withTransaction(fx.db, async (tx) =>
+          saveProductEditor(
+            tx,
+            saved.id,
+            {
+              ...(await readProductEditor(tx, saved.id)),
+              name: "Coffee renamed",
+              takeawayVatRate: "4.00",
+            },
+            "en",
+            null,
+            () => Promise.reject(refused),
+          ),
+        ),
+      ).rejects.toBe(refused);
+      expect(await ownRows(saved.id)).toEqual([{ startsOn: null, rate: 1000 }]);
+      expect(await storedName(saved.id)).toBe("Coffee");
+    });
+
+    it("gives a variant starting its own rate its product's earlier rows, and refuses following again the next day", async () => {
+      const saved = await productAt10();
+      const variantId = saved.variants[0]!.id;
+      const opened = await read(variantId);
+      expect(opened.takeawayVatRateWas).toBeNull();
+      await save(variantId, { ...opened, takeawayVatRate: "21.00" }, day);
+      expect(await ownRows(variantId)).toEqual([
+        { startsOn: null, rate: 1000 },
+        { startsOn: day, rate: 2100 },
+      ]);
+      await expect(
+        save(variantId, { ...opened, takeawayVatRate: null, takeawayVatRateWas: "21.00" }, nextDay),
+      ).rejects.toMatchObject({
+        code: "product.takeaway_vat_history",
+        params: { productId: variantId, reason: "sold_at_own_rate", productRate: "10.00" },
+      });
+      expect(await ownRows(variantId)).toEqual([
+        { startsOn: null, rate: 1000 },
+        { startsOn: day, rate: 2100 },
+      ]);
+    });
+
+    it("lets a variant given its own rate follow its product again the same day, dropping its rows", async () => {
+      const saved = await productAt10();
+      const variantId = saved.variants[0]!.id;
+      const changed = await save(
+        variantId,
+        { ...(await read(variantId)), takeawayVatRate: "4.00" },
+        day,
+      );
+      expect(await ownRows(variantId)).toEqual([
+        { startsOn: null, rate: 1000 },
+        { startsOn: day, rate: 400 },
+      ]);
+      await save(variantId, { ...changed, takeawayVatRate: null, takeawayVatRateWas: "4.00" }, day);
+      expect(await ownRows(variantId)).toEqual([]);
+    });
+  });
+
+  it("refuses a save to a hidden custom-item product as no product, writing nothing", async () => {
+    for (const rateBp of [1000, null]) {
+      const hidden = await withTransaction(fx.db, (tx) => customItemProduct(tx, rateBp));
+      const before = await ownRows(hidden);
+      await expect(
+        save(hidden, { ...input, customerName: null, variants: [], takeawayVatRate: "4.00" }, day),
+      ).rejects.toMatchObject({ code: "product.not_found", params: { productId: hidden } });
+      expect(await ownRows(hidden)).toEqual(before);
+    }
   });
 
   it("refuses a product with no rate, or a blank one", async () => {
@@ -796,8 +996,11 @@ describe("a variant's own page", () => {
   });
 
   const read = (id: string) => withTransaction(fx.db, (tx) => readProductEditor(tx, id));
+  const day = "2026-03-17";
   const save = (id: string, body: object) =>
-    withTransaction(fx.db, (tx) => saveProductEditor(tx, id, body, "en"));
+    withTransaction(fx.db, (tx) =>
+      saveProductEditor(tx, id, body, "en", null, () => Promise.resolve(day)),
+    );
   const storedRow = async (id: string) =>
     (
       await fx.db
@@ -827,6 +1030,7 @@ describe("a variant's own page", () => {
       unitId: null,
       unitPrice: "2.00",
       takeawayVatRate: null,
+      takeawayVatRateWas: null,
       primaryCategoryId: null,
       color: null,
       allergens: null,
@@ -868,8 +1072,11 @@ describe("a variant's own page", () => {
           .from(productTakeawayVatRates)
           .where(eq(productTakeawayVatRates.productId, variantId))
       ).map((row) => [row.startsOn, row.rate]);
-    expect(await stored()).toEqual([[null, 0]]);
-    expect(await save(variantId, value)).toEqual(value);
+    expect(await stored()).toEqual([
+      [null, 2100],
+      [day, 0],
+    ]);
+    expect(await save(variantId, { ...value, takeawayVatRateWas: "0.00" })).toEqual(value);
     expect(await stored()).toEqual([]);
   });
 
@@ -1056,6 +1263,7 @@ describe("a variant's own page", () => {
   function inheritingBody() {
     return {
       ...input,
+      takeawayVatRate: null,
       name: "Small",
       customerName: null,
       kitchenName: null,

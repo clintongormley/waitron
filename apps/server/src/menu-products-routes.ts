@@ -33,6 +33,7 @@ import type { GatedWork } from "./content-translations-api.js";
 import type { MenuApiDeps } from "./menu-api-deps.js";
 import { run, runBodyProduct, runBodyCategory, runCreateProduct } from "./menu-api-errors.js";
 import { localTimeOf } from "./menu-publication-time.js";
+import { takeawayVatDay } from "./takeaway-vat-day.js";
 import {
   isPlainObject,
   idList,
@@ -128,6 +129,7 @@ export function mountMenuProductEditorRoutes(
           body,
           deps.venueLocale ?? FALLBACK_LOCALE,
           personId,
+          () => takeawayVatDay(tx, deps),
         );
         return applyRouting(tx, product, routing);
       });
@@ -175,6 +177,7 @@ export function mountMenuProductEditorRoutes(
             body,
             deps.venueLocale ?? FALLBACK_LOCALE,
             personId,
+            () => takeawayVatDay(tx, deps),
           );
           const routed = product.active ? await applyRouting(tx, product, routing) : product;
           const waiting = await waitingDeclarationMenus(tx, family, before);

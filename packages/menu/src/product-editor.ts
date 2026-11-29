@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { now, products, readSettings, VENUE_SETTINGS, type Transaction } from "@waitron/db";
-import { AppError, validateDietaryDeclarations } from "@waitron/shared";
+import { AppError, rateOn, validateDietaryDeclarations } from "@waitron/shared";
 import { readCategory } from "./categories.js";
 import { contentLanguagesOr, savedContentLanguagesIn } from "./content-languages.js";
 import { mergeOptionalTranslations } from "./optional-translations.js";
@@ -16,9 +16,11 @@ import { assertFamilyNamesFree, readUpdatedName, type StoredName } from "./produ
 import { listProductVariants, writeProductVariantsSkippingNameCheck } from "./variants.js";
 import { parseProductEditorInput } from "./product-editor-input.js";
 import {
+  checkPickableTakeawayVatRate,
+  followParentTakeawayVatRate,
   readOwnTakeawayVatSchedules,
   readVenueVatRates,
-  setTakeawayVatRate,
+  setTakeawayVatRateFrom,
   takeawayVatRatesToday,
 } from "./takeaway-vat-rates.js";
 export { parseProductEditorInput, type ProductEditorInput } from "./product-editor-input.js";
@@ -108,9 +110,11 @@ export async function readProductEditor(
   const { stored: row } = await readStored(tx, productId);
   const rates = await takeawayRatesOf(tx, row.id, row.parentId);
   if (row.parentId !== null) {
+    const takeawayVatRate = rates.get(row.id) ?? null;
     return {
       ...row,
-      takeawayVatRate: rates.get(row.id) ?? null,
+      takeawayVatRate,
+      takeawayVatRateWas: takeawayVatRate,
       primaryCategoryId: null,
       unitId: null,
       color: null,
@@ -122,6 +126,7 @@ export async function readProductEditor(
   return {
     ...row,
     takeawayVatRate: rates.get(row.id)!,
+    takeawayVatRateWas: rates.get(row.id)!,
     inherited: null,
     // `readProductModifiers` keys its map by the LOWER-CASED product id, so an upper-cased
     // `productId` argument would find nothing.
@@ -130,13 +135,20 @@ export async function readProductEditor(
   };
 }
 
-/** No section commits independently: a rejected association rolls back the complete product. */
+function undated(): Promise<string> {
+  throw new Error("saveProductEditor was given no rateDay, and this save writes a takeaway rate");
+}
+
+/** No section commits independently: a rejected association rolls back the complete product.
+ * `rateDay` gives the day a changed takeaway rate starts from, and is called only when one will be
+ * written. */
 export async function saveProductEditor(
   tx: Transaction,
   productId: string | null,
   input: unknown,
   fallbackLanguage: string,
   personId: string | null = null,
+  rateDay: () => Promise<string> = undated,
 ): Promise<ProductEditorValue> {
   // An update reads the stored row first, because whether the body may leave inherited fields
   // blank depends on it; a create has no stored row and parses first.
@@ -144,14 +156,15 @@ export async function saveProductEditor(
   let stored: StoredName | null = null;
   if (productId !== null) {
     const product = await readUpdatedName(tx, productId);
-    if (!product) throw new AppError("product.not_found", { productId });
+    if (!product || (await isCustomItem(tx, productId)))
+      throw new AppError("product.not_found", { productId });
     if (!product.active || product.parentActive === false)
       throw new AppError("product.deleted", { productId });
     storedParentId = product.parentId;
     stored = product;
   }
   const isVariant = storedParentId !== null;
-  const value = parseProductEditorInput(input, { isVariant });
+  const value = parseProductEditorInput(input, { isVariant, update: productId !== null });
   if (value.parentId !== undefined && value.parentId !== storedParentId)
     throw new AppError("product.invalid", { field: "parentId" });
   // Deleting saves nothing else from the editor draft.
@@ -230,20 +243,14 @@ export async function saveProductEditor(
       allergens: value.allergens,
       dietaryDeclarations: value.dietaryDeclarations,
     });
-    // Replacing the list erases its dated rows, so a save that sends back the rate the editor read
-    // leaves them alone.
-    const own = (await readOwnTakeawayVatSchedules(tx, [productId])).get(productId);
-    const today =
-      own === undefined
-        ? null
-        : (await takeawayVatRatesToday(tx, new Map([[productId, own]]))).get(productId)!;
-    if (value.takeawayVatRate !== today)
-      await setTakeawayVatRate(
-        tx,
-        productId,
-        value.takeawayVatRate,
-        await readVenueVatRates(tx, venue.revision === 0 ? undefined : venue.doc),
-      );
+    await saveTakeawayVatRate(
+      tx,
+      productId,
+      value.takeawayVatRate,
+      value.takeawayVatRateWas,
+      rateDay,
+      venue.revision === 0 ? undefined : venue.doc,
+    );
   }
   if (isVariant) {
     // A variant's category and colour are always its parent's, so it stores neither.
@@ -261,4 +268,50 @@ export async function saveProductEditor(
     await writeProductModifiers(tx, productId, value.modifiers);
   }
   return readProductEditor(tx, productId);
+}
+
+async function isCustomItem(tx: Transaction, productId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ customItemKey: products.customItemKey })
+    .from(products)
+    .where(eq(products.id, productId));
+  return row !== undefined && row.customItemKey !== null;
+}
+
+/**
+ * An untouched field (`sent` is the rate the editor read, `was`, or today's) writes nothing, so the
+ * product's dated rates stay. A change is refused as `product.takeaway_vat_changed` when `was` is
+ * missing or is no longer today's rate; otherwise it is written from `rateDay`'s day, null going
+ * back to the parent's rate.
+ */
+async function saveTakeawayVatRate(
+  tx: Transaction,
+  productId: string,
+  sent: string | null,
+  was: string | null | undefined,
+  rateDay: () => Promise<string>,
+  venue: Parameters<typeof readVenueVatRates>[1],
+): Promise<void> {
+  if (sent === was) return;
+  const rates = sent === null ? undefined : await readVenueVatRates(tx, venue);
+  if (sent !== null) checkPickableTakeawayVatRate(sent, rates!);
+  const own = (await readOwnTakeawayVatSchedules(tx, [productId])).get(productId);
+  // Without a dated row every day has the one rate, so no day is needed to know today's.
+  let day: string | undefined;
+  const today =
+    own === undefined
+      ? null
+      : own.every((entry) => entry.from === null)
+        ? own[0]!.rate
+        : rateOn(own, (day = await rateDay()));
+  if (sent === today) return;
+  if (was !== today)
+    throw new AppError("product.takeaway_vat_changed", {
+      productId,
+      field: "takeawayVatRate",
+      rate: today,
+    });
+  day ??= await rateDay();
+  if (sent === null) await followParentTakeawayVatRate(tx, productId, day);
+  else await setTakeawayVatRateFrom(tx, productId, day, sent, rates);
 }

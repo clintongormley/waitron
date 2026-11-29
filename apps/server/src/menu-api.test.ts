@@ -13,6 +13,7 @@ import {
   dashboardSessions,
   personRoles,
   products,
+  productTakeawayVatRates,
   roles,
   withTransaction,
 } from "@waitron/db";
@@ -7234,5 +7235,151 @@ describe("customer menu preview permissions", () => {
       expect(response.status).toBe(status);
       expect(await response.json()).toMatchObject({ error: { code } });
     }
+  });
+});
+
+describe("the product editor's save of a takeaway rate", () => {
+  const day = "2026-03-17";
+  const mountOn = (iso: string, clockUnconfirmed = false) => {
+    const app = new Hono();
+    mountMenuApi(
+      app,
+      {
+        db: suite.db,
+        clock: clockAtIso(iso),
+        clockUnconfirmed: () => clockUnconfirmed,
+        venueLocale: "es-ES",
+      },
+      noopLog,
+    );
+    return app;
+  };
+  let onDay: Hono;
+  let nextDay: Hono;
+  let waiting: Hono;
+  beforeEach(() => {
+    onDay = mountOn(`${day}T10:00:00.000Z`);
+    nextDay = mountOn("2026-03-18T10:00:00.000Z");
+    waiting = mountOn(`${day}T10:00:00.000Z`, true);
+  });
+  const editorPath = (id: string) => `/management-api/products/${id}/editor`;
+  const readEditor = async (id: string) =>
+    (await (await send(onDay, "GET", editorPath(id))).json()) as Record<string, unknown> & {
+      variants: { id: string }[];
+    };
+  const rowsOf = async (id: string) =>
+    (
+      await suite.db.execute<{ starts_on: string | null; rate: number }>(
+        sql`select starts_on, rate from product_takeaway_vat_rates where product_id = ${id} order by starts_on`,
+      )
+    ).rows.map((row) => [row.starts_on, row.rate]);
+  const createProduct = async () => {
+    const unitId = (
+      await suite.db.execute<{ id: string }>(sql`select id from units where seed_key = 'each'`)
+    ).rows[0]!.id;
+    const created = await send(onDay, "POST", "/management-api/products/editor", {
+      body: {
+        name: `Takeaway dated ${crypto.randomUUID()}`,
+        customerName: null,
+        description: null,
+        kitchenName: null,
+        image: null,
+        unitId,
+        unitPrice: "2.00",
+        active: true,
+        available: true,
+        ordering: "public",
+        takeawayVatRate: "21.00",
+        variants: [
+          {
+            name: "Small",
+            customerName: null,
+            kitchenName: null,
+            image: null,
+            unitPrice: null,
+            available: true,
+            active: true,
+          },
+        ],
+        primaryCategoryId: null,
+        modifiers: [],
+        allergens: null,
+        dietaryDeclarations: [],
+        color: null,
+      },
+    });
+    expect(created.status).toBe(201);
+    return readEditor(((await created.json()) as { id: string }).id);
+  };
+
+  it("dates a changed rate from the menu API's clock", async () => {
+    const product = await createProduct();
+    const saved = await send(onDay, "PUT", editorPath(product.id as string), {
+      body: { ...product, takeawayVatRate: "10.00" },
+    });
+    expect(saved.status).toBe(200);
+    expect(await rowsOf(product.id as string)).toEqual([
+      [null, 2100],
+      [day, 1000],
+    ]);
+  });
+
+  it("answers 409 product.takeaway_vat_changed for a change made against a rate that has moved", async () => {
+    const product = await createProduct();
+    await suite.db
+      .insert(productTakeawayVatRates)
+      .values({ productId: product.id as string, startsOn: day, rate: 1000 });
+    const refused = await send(onDay, "PUT", editorPath(product.id as string), {
+      body: { ...product, takeawayVatRate: "4.00" },
+    });
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({
+      error: {
+        code: "product.takeaway_vat_changed",
+        params: { productId: product.id, field: "takeawayVatRate", rate: "10.00" },
+      },
+    });
+  });
+
+  it("answers 409 product.takeaway_vat_history for a variant that sold at its own rate", async () => {
+    const variantId = (await createProduct()).variants[0]!.id;
+    const opened = await readEditor(variantId);
+    expect(
+      (
+        await send(onDay, "PUT", editorPath(variantId), {
+          body: { ...opened, takeawayVatRate: "4.00" },
+        })
+      ).status,
+    ).toBe(200);
+    const changed = await readEditor(variantId);
+    const refused = await send(nextDay, "PUT", editorPath(variantId), {
+      body: { ...changed, takeawayVatRate: null },
+    });
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({
+      error: {
+        code: "product.takeaway_vat_history",
+        params: {
+          productId: variantId,
+          field: "takeawayVatRate",
+          reason: "sold_at_own_rate",
+          productRate: "21.00",
+        },
+      },
+    });
+  });
+
+  it("answers 409 clock.unconfirmed for a rate change while the time waits, and saves an edit that writes none", async () => {
+    const product = await createProduct();
+    const refused = await send(waiting, "PUT", editorPath(product.id as string), {
+      body: { ...product, takeawayVatRate: "10.00" },
+    });
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ error: { code: "clock.unconfirmed" } });
+    expect(await rowsOf(product.id as string)).toEqual([[null, 2100]]);
+    const renamed = await send(waiting, "PUT", editorPath(product.id as string), {
+      body: { ...product, name: `Renamed ${crypto.randomUUID()}` },
+    });
+    expect(renamed.status).toBe(200);
   });
 });

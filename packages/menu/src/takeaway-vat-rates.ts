@@ -54,7 +54,8 @@ export function checkPickableTakeawayVatRate(rate: unknown, rates: AreaVatRates)
  * Replaces the product's takeaway rates with one row from the beginning of time at `rate`, one of
  * the area's pickable rates. Null clears a variant's rows, so it takes its parent's; null is
  * refused for a top-level product. A caller saving several products passes `rates` from one
- * {@link readVenueVatRates}; without it the area is read here.
+ * {@link readVenueVatRates}; without it the area is read here. Kept for test fixtures: it re-rates every
+ * earlier day, so no production path changes a rate through it.
  */
 export async function setTakeawayVatRate(
   tx: Transaction,
