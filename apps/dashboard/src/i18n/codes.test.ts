@@ -1019,6 +1019,15 @@ it("words a refusal while the start's time is unconfirmed in both languages", ()
   );
 });
 
+it("says a product the box waits to date was not saved, rather than not recorded", () => {
+  expect(en["editor.clock_unconfirmed"]).toBe(
+    "Not saved: the box is waiting for its time to be confirmed. Confirm it on the Box status page, or with “Check the time” on a till.",
+  );
+  expect(es["editor.clock_unconfirmed"]).toBe(
+    "No se ha guardado: el servidor espera a que se confirme su hora. Confírmala en Estado del servidor o con «Comprobar la hora» en una caja.",
+  );
+});
+
 it("words a short name another table already uses, in English and Spanish", () => {
   const code = "table.short_name_taken";
   expect(codeMessage(code, "en")).toBe("Another table already uses that short name");

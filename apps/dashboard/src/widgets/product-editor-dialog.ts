@@ -213,7 +213,7 @@ export class ProductEditorDialog implements ReactiveController {
             this.effects.refused(error);
           else
             this.#fieldErrors = {
-              _form: refusalText(codeOf(error), (error as { params?: unknown }).params),
+              _form: productSaveRefusalText(codeOf(error), (error as { params?: unknown }).params),
             };
         }
         this.busy = false;
@@ -606,6 +606,11 @@ const OWN_WORDS = new Set([
 /** Refusals naming no field that the editor shows above its Save even where the screen takes the
  * others. */
 const EDITOR_REFUSALS = new Set(["clock.unconfirmed"]);
+
+/** A refused product save in words: a wait for the box's time says the product was not saved. */
+export function productSaveRefusalText(code: string, params: unknown): string {
+  return code === "clock.unconfirmed" ? t("editor.clock_unconfirmed") : refusalText(code, params);
+}
 
 export function knowsEditorProduct(products: Product[], productId: string): boolean {
   return products.some(

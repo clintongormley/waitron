@@ -2539,9 +2539,28 @@ describe("menu-screen", () => {
     expect(editor(el).open).toBe(true);
     const actions = editor(el).shadowRoot!.querySelector("wt-form-actions")!;
     expect((await formMessageOf(actions))?.textContent?.trim()).toBe(
-      codeMessage("clock.unconfirmed"),
+      "Not saved: the box is waiting for its time to be confirmed. Confirm it on the Box status page, or with “Check the time” on a till.",
     );
     expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
+  });
+
+  it("says a save the box refused while waiting for its time, answered after the editor closed, was not saved", async () => {
+    let refuse!: (error: unknown) => void;
+    const api = stubApi({
+      updateProductEditor: vi.fn().mockReturnValue(new Promise((_, reject) => (refuse = reject))),
+    });
+    const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+    await flush(el);
+    emit(list(el), "edit-product", { productId: "p1" });
+    await flush(el);
+    emit(editor(el), "wt-submit", { value });
+    emit(editor(el), "wt-cancel", {});
+    refuse({ code: "clock.unconfirmed", params: {}, status: 409 });
+    await flush(el);
+    expect(editor(el).open).toBe(false);
+    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+      "Not saved: the box is waiting for its time to be confirmed. Confirm it on the Box status page, or with “Check the time” on a till.",
+    );
   });
 
   it("reports a refused save beside the field the server named, and clears it on the next product", async () => {

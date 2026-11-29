@@ -257,7 +257,9 @@ it("shows a wait for the box's time as the message above Save, under no field", 
   await editor.updateComplete;
   await save(el, editor);
   expect(takeaway(editor).error).toBe("");
-  expect(await bottomOf(editor)).toBe(codeMessage("clock.unconfirmed"));
+  expect(await bottomOf(editor)).toBe(
+    "Not saved: the box is waiting for its time to be confirmed. Confirm it on the Box status page, or with “Check the time” on a till.",
+  );
 });
 
 it("closes after a saved rate and, reopened, sends the rate it reads again", async () => {
