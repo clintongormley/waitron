@@ -453,7 +453,7 @@ la vista previa. Tras publicar, comprueba la versión y la hora en el encabezado
 
 ## Comprueba la carta publicada para clientes {#customer-menu}
 
-Abre **Carta para clientes** y elige **En línea** para configurar **En línea**, la dirección y el tamaño de las fotos.
+En **Carta para clientes**, elige **En línea** para configurar la dirección y el tamaño de las fotos.
 Publica la carta desde su pestaña **Vista previa** antes de activarla. Elige **Ninguna**, **Pequeñas**
 o **Grandes** para ver cómo quedan las fotos y pulsa **Guardar**. En el móvil, alterna entre
 **Ajustes** y **Vista previa** dentro de **Carta para clientes**.

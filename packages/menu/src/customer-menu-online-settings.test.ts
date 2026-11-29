@@ -1,5 +1,6 @@
 import { customerMenuStyles, menus, withTransaction } from "@waitron/db";
 import { seedPerson, seedVenue } from "@waitron/db/testing/seed.js";
+import { DEFAULT_CUSTOMER_MENU_PRINT } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useMenuDb } from "../test/fixtures.js";
@@ -9,6 +10,8 @@ import {
   previewMenu,
   queueMenuPublication,
   readCustomerMenuOnlineSettings,
+  readCustomerMenuSettings,
+  saveCustomerMenuSettings,
   saveCustomerMenuOnlineSettings,
 } from "./index.js";
 import { liveVersions } from "./menu-publication.js";
@@ -35,18 +38,22 @@ it("starts a new menu offline, without an address and with large photos", async 
   expect(value).toEqual({ enabled: false, address: null, photos: "large", styleId: null });
 });
 
-it("duplicates the photo size and style without copying the address or switching the copy on", async () => {
+it("keeps the style and print choices when a menu is copied offline", async () => {
   const styleId = "0193b4cc-984a-7f73-8cab-b5373af6720f";
+  const print = {
+    ...DEFAULT_CUSTOMER_MENU_PRINT,
+    paper: "a5" as const,
+    orientation: "landscape" as const,
+  };
   const value = await withTransaction(fx.db, async (tx) => {
     const menu = await createMenu(tx, { name: "Lunch" });
     const { hash } = await previewMenu(tx, menu.id);
     await queueMenuPublication(tx, menu.id, hash, nextDay, personId);
     vi.setSystemTime(nextDay);
-    await saveCustomerMenuOnlineSettings(tx, menu.id, {
-      enabled: true,
-      address: "lunch",
-      photos: "small",
+    await saveCustomerMenuSettings(tx, menu.id, {
+      online: { enabled: true, address: "lunch", photos: "small" },
       styleId: null,
+      print,
     });
     await tx
       .insert(customerMenuStyles)
@@ -58,10 +65,14 @@ it("duplicates the photo size and style without copying the address or switching
       .from(menus)
       .where(eq(menus.id, copy.id));
     expect(copied?.styleId).toBe(styleId);
-    return readCustomerMenuOnlineSettings(tx, copy.id);
+    return readCustomerMenuSettings(tx, copy.id);
   });
 
-  expect(value).toEqual({ enabled: false, address: null, photos: "small", styleId });
+  expect(value).toEqual({
+    online: { enabled: false, address: null, photos: "small" },
+    styleId,
+    print,
+  });
 });
 
 it("reserves an offline menu's address and leaves a refused save unchanged", async () => {

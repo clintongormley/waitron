@@ -81,7 +81,12 @@ export type CustomerMenuStyleCommand =
 
 export type CustomerMenuPreview =
   | { state: "unpublished" }
-  | { state: "published"; menu: PublicGuestMenu; appearance?: CustomerMenuStyleAppearance };
+  | {
+      state: "published";
+      menu: PublicGuestMenu;
+      appearance?: CustomerMenuStyleAppearance;
+      printPhotos?: Record<string, { square: string; display: string }>;
+    };
 
 export const CUSTOMER_MENU_PHOTO_SIZES = ["none", "small", "large"] as const;
 export type CustomerMenuPhotoSize = (typeof CUSTOMER_MENU_PHOTO_SIZES)[number];
@@ -225,18 +230,17 @@ export function publicGuestMenu(
         },
       ];
     });
-  const root = document.root.members;
-  const members =
-    mode === "print"
-      ? [
-          ...root.filter((member) => member.kind !== "section"),
-          ...root.filter((member) => member.kind === "section"),
-        ]
-      : root;
+  const members = walk(document.root.members);
   return {
     name: text(document.menuNames, document.menuName),
     language,
     languages: [...config.languages],
-    members: walk(members),
+    members:
+      mode === "print"
+        ? [
+            ...members.filter((member) => member.kind !== "section"),
+            ...members.filter((member) => member.kind === "section"),
+          ]
+        : members,
   };
 }

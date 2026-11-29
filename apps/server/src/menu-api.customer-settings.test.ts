@@ -178,6 +178,7 @@ it("saves a new style for this menu without changing its other settings", async 
 
 it("saves a library logo, uses a replacement for a style copy, and removes it from that copy", async () => {
   const f = await fixture();
+  expect((await f.send("PUT", settings)).status).toBe(200);
   const prepared = await samplePreparedImage({ width: 43 });
   const { image } = await withTransaction(suite.db, (tx) =>
     uploadImage(tx, { image: prepared, names: { en: "Logo" } }),
@@ -197,6 +198,28 @@ it("saves a library logo, uses a replacement for a style copy, and removes it fr
   const saved = await save({ styleId, appearance });
   expect(saved.status).toBe(200);
   expect(await saved.json()).toMatchObject({ appearance });
+  const preview = await f.send("GET", undefined, undefined, "customer-preview?mode=print");
+  expect(await preview.json()).toMatchObject({
+    printPhotos: {
+      [image.filename]: {
+        square: `/media/renditions/v1/${image.filename}/square/5000-5000-100.webp`,
+        display: `/media/renditions/v1/${image.filename}/display/5000-5000-100.webp`,
+      },
+    },
+  });
+  const draftPreview = await f.send(
+    "GET",
+    undefined,
+    undefined,
+    `customer-preview?mode=print&logo=${replacement.filename}`,
+  );
+  expect(await draftPreview.json()).toMatchObject({
+    printPhotos: {
+      [replacement.filename]: {
+        display: `/media/renditions/v1/${replacement.filename}/display/5000-5000-100.webp`,
+      },
+    },
+  });
   const copiedAppearance = { ...appearance, logoImage: replacement.filename };
   const copied = await save({ styleId, name: "Garden", appearance: copiedAppearance }, "POST");
   expect(copied.status).toBe(201);

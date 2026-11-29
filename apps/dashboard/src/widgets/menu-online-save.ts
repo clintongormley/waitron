@@ -730,7 +730,10 @@ export class MenuOnlineSave implements ReactiveController {
     const preview = html`<a href=${previewHref} @click=${openPreview}
       >${t("customer_menu.go_to_preview")}</a
     >`;
-    const availability = this.#availability(cloud, statusFailed, retryStatus, unpublished, preview);
+    const availability =
+      this.mode === "online"
+        ? this.#availability(cloud, statusFailed, retryStatus, unpublished, preview)
+        : nothing;
     return html`<div class="online-settings">
       ${
         draft

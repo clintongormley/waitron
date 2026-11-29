@@ -19,21 +19,25 @@ const fontUrl = new URL("./assets/menu-noto-sans.woff2", import.meta.url).href;
 const printStyles = `
   @font-face { font-family: "Waitron Menu Noto Sans"; src: url("${fontUrl}") format("woff2"); font-weight: 100 900; }
   body { margin: 0; }
-  main { display: flow-root; font-family: var(--wt-font-family); font-size: 11pt; line-height: 1.35; }
+  main { display: flow-root; font-family: var(--wt-font-family); font-size: 11pt; line-height: 1.35; font-variant-ligatures: none; }
   .sheet { box-sizing: border-box; inline-size: calc(var(--paper-width) - 2mm);
     block-size: calc(var(--paper-height) - 15mm); padding: 10mm;
     color: var(--wt-color-text); background: var(--wt-color-bg);
     display: flex; flex-direction: column; overflow-wrap: anywhere;
     -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .sheet + .sheet { break-before: page; }
-  header { display: flex; align-items: center; gap: 4mm; margin-block-end: 4mm; }
+  @media print {
+    html, body { background: var(--paper-color); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  header { display: flex; align-items: center; justify-content: center; gap: 4mm; margin-block-end: 4mm; }
   header img { inline-size: 24mm; block-size: 11mm; object-fit: contain; }
   h1, h2 { font-family: var(--wt-menu-heading-font); color: var(--wt-menu-heading-color, var(--wt-color-text)); margin: 0; }
-  h1 { font-size: 20pt; } h2 { font-size: 14pt; margin-block: 2mm 1mm; }
-  .column { flex: 1; min-block-size: 0; }
+  h1 { font-size: 20pt; } h2 { font-size: 14pt; margin-block: 2mm 1mm; text-align: center; }
+  .column { flex: 1; min-block-size: 0; inline-size: min(100%, 140mm); margin-inline: auto; }
   .block { break-inside: avoid; }
   .dish { padding-block: 2mm; }
   [data-lines] .dish { border-block-end: .2mm solid var(--wt-menu-dish-line); }
+  .set-choice { padding-inline-start: 4mm; }
   .entry { display: flex; justify-content: space-between; gap: 3mm; }
   [data-capitals] .entry strong { text-transform: uppercase; }
   .price { white-space: nowrap; }
@@ -61,14 +65,26 @@ export interface PrintMenuOptions {
   photoSource?: (filename: string, size: "small" | "large" | "logo") => string | undefined;
 }
 
-function* dishBlocks(
+type Section = Extract<GuestMember, { kind: "section" }>;
+
+function* placedDishes(
   members: GuestMember[],
-  headings: string[] = [],
-): Generator<{ dish: Dish; headings: string[] }> {
+  path: Section[] = [],
+): Generator<{ dish: Dish; path: Section[] }> {
   for (const member of members) {
-    if (member.kind === "section") yield* dishBlocks(member.members, [...headings, member.name]);
-    else yield { dish: member, headings };
-    headings = [];
+    if (member.kind === "section") yield* placedDishes(member.members, [...path, member]);
+    else yield { dish: member, path };
+  }
+}
+
+function* dishBlocks(members: GuestMember[]) {
+  let previous: Section[] = [];
+  for (const { dish, path } of placedDishes(members)) {
+    const diverged = path.findIndex((section, index) => section !== previous[index]);
+    const headings =
+      diverged >= 0 ? path.slice(diverged) : path.length < previous.length ? path.slice(-1) : [];
+    yield { dish, headings: headings.map(({ name }) => name) };
+    previous = path;
   }
 }
 
@@ -104,35 +120,53 @@ function dishContent(
     declarations(value, words, allergens === "icons", key);
   const price =
     dish.kind === "product" ? dishPrice(dish, language) : formatMoney(dish.price, language);
+  const nameAndPrice = html`<div class="entry">
+    <strong>${dish.name}</strong><span class="price">${price}</span>
+  </div>`;
+  const title = headings.map((name) => html`<h2>${name}</h2>`);
+  const choiceRow = (choice: GuestChoice, price: string) => html`
+    <div class="entry"><span>${choice.name}</span><span class="price">${price}</span></div>
+    ${labels(choice)}
+  `;
+  const amount = (choice: GuestChoice) =>
+    formatMoney(choice.price, language) + unitRate(choice.unit);
+  if (dish.kind === "set_menu") {
+    const courses = dish.lines.flatMap((line) => {
+      const course = html`<p>${courseLabel(line, language)}</p>`;
+      if (line.choices.length === 0) return [course];
+      return line.choices.map(
+        (choice, index) => html`
+          ${index === 0 ? course : nothing}
+          <div class="set-choice">
+            ${choiceRow(choice, choice.price === "0.00" ? "" : `+${amount(choice)}`)}
+          </div>
+        `,
+      );
+    });
+    const [first, ...rest] = courses;
+    return [
+      html`${title}
+        <div class="dish">${nameAndPrice}</div>
+        ${first ?? nothing}`,
+      ...rest,
+    ];
+  }
   const photo =
-    dish.kind === "product" && dish.image && photos !== "none"
-      ? options.photoSource?.(dish.image, photos)
-      : undefined;
-  const choices = (items: GuestChoice[], supplement = false) =>
-    html`<ul>
-      ${items.map((choice) => {
-        const amount = formatMoney(choice.price, language) + unitRate(choice.unit);
-        const price = supplement ? (choice.price === "0.00" ? "" : `+${amount}`) : amount;
-        return html`<li>
-          <div class="entry"><span>${choice.name}</span><span class="price">${price}</span></div>
-          ${labels(choice)}
-        </li>`;
-      })}
-    </ul>`;
-  return html`${headings.map((name) => html`<h2>${name}</h2>`)}
-    <div class="dish">
-      <div class="entry"><strong>${dish.name}</strong><span class="price">${price}</span></div>
-      ${photo ? html`<img class="photo" src=${photo} alt="" />` : nothing}
-      ${
-        dish.kind === "product"
-          ? html`${dish.description ? html`<p>${dish.description}</p>` : nothing}${labels(dish)}${dish.variants.length ? choices(dish.variants) : nothing}`
-          : dish.lines.map(
-              (line) =>
-                html`<p>${courseLabel(line, language)}</p>
-                  ${choices(line.choices, true)}`,
-            )
-      }
-    </div>`;
+    dish.image && photos !== "none" ? options.photoSource?.(dish.image, photos) : undefined;
+  return [
+    html`${title}
+      <div class="dish">
+        ${nameAndPrice} ${photo ? html`<img class="photo" src=${photo} alt="" />` : nothing}
+        ${dish.description ? html`<p>${dish.description}</p>` : nothing} ${labels(dish)}
+        ${
+          dish.variants.length
+            ? html`<ul>
+                ${dish.variants.map((choice) => html`<li>${choiceRow(choice, amount(choice))}</li>`)}
+              </ul>`
+            : nothing
+        }
+      </div>`,
+  ];
 }
 
 function printAppearance({ defaults, appearance, preferences }: PrintMenuOptions) {
@@ -158,6 +192,7 @@ export async function renderPrintMenu(
   const root = doc.createElement("main");
   doc.body.replaceChildren(root);
   doc.documentElement.lang = menu.language;
+  doc.documentElement.style.setProperty("--paper-color", tokens["--wt-color-bg"]!);
   doc.title = menu.name;
   let style = doc.head.querySelector("style");
   if (!style) {
@@ -189,12 +224,14 @@ export async function renderPrintMenu(
   }
   const words = guestMenuWords(menu.language, options.defaultLanguage);
   const key = new Set<string>();
-  const blocks: HTMLElement[] = [...dishBlocks(menu.members)].map((item) => {
-    const block = doc.createElement("div");
-    block.className = "block";
-    render(dishContent(item, options, words, key), block);
-    return block;
-  });
+  const blocks: HTMLElement[] = [...dishBlocks(menu.members)].flatMap((item) =>
+    dishContent(item, options, words, key).map((content) => {
+      const block = doc.createElement("div");
+      block.className = "block";
+      render(content, block);
+      return block;
+    }),
+  );
   if (preferences.allergens === "icons" && key.size > 0) {
     const legend = doc.createElement("footer");
     render(

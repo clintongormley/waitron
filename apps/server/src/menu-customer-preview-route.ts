@@ -1,3 +1,5 @@
+import { statementChunks } from "@waitron/db";
+import { mediaImages, readPresentations } from "@waitron/media";
 import {
   EACH_UNIT_ID,
   assertMenuWritable,
@@ -7,9 +9,10 @@ import {
   refuseSetMenu,
 } from "@waitron/menu";
 import { type Logger, requireManagementSession } from "@waitron/server-kit";
-import { type CustomerMenuPreview, publicGuestMenu } from "@waitron/shared";
+import { type CustomerMenuPreview, MEDIA_FILENAME, publicGuestMenu } from "@waitron/shared";
 import type { Hono } from "hono";
 import type { GatedWork } from "./content-translations-api.js";
+import { collectPhotoReferences } from "./customer-menu-public-view.js";
 import { run } from "./menu-api-errors.js";
 import { requireUuidParam } from "./menu-request-fields.js";
 
@@ -26,6 +29,7 @@ export function mountMenuCustomerPreviewRoute(
       const menuId = requireUuidParam(c.req.param("id"), "MenuId");
       const mode = c.req.query("mode") === "print" ? "print" : "online";
       const requested = c.req.query("language");
+      const draftLogo = c.req.query("logo");
       const answer = await gated(c, sessionId, async (tx): Promise<CustomerMenuPreview> => {
         await assertMenuWritable(tx, menuId);
         await refuseSetMenu(tx, menuId);
@@ -33,10 +37,25 @@ export function mountMenuCustomerPreviewRoute(
         if (!live) return { state: "unpublished" };
         const languages = await readContentLanguages(tx, venueLocale);
         const appearance = await customerMenuAppearanceFor(tx, menuId);
+        const menu = publicGuestMenu(live.document, languages, requested ?? [], EACH_UNIT_ID, mode);
+        const printPhotos: Record<string, { square: string; display: string }> = {};
+        if (mode === "print") {
+          const references = new Set<string>();
+          collectPhotoReferences(menu.members, references);
+          if (appearance?.logoImage) references.add(appearance.logoImage);
+          if (draftLogo && MEDIA_FILENAME.test(draftLogo)) references.add(draftLogo);
+          for (const chunk of statementChunks(mediaImages, [...references])) {
+            for (const [ref, { square, display }] of Object.entries(
+              await readPresentations(tx, chunk),
+            ))
+              printPhotos[ref] = { square, display };
+          }
+        }
         return {
           state: "published",
           ...(appearance && { appearance }),
-          menu: publicGuestMenu(live.document, languages, requested ?? [], EACH_UNIT_ID, mode),
+          menu,
+          ...(Object.keys(printPhotos).length && { printPhotos }),
         };
       });
       return c.json(answer);

@@ -4,7 +4,6 @@ import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import {
   contentLanguageDisplayName,
-  MEDIA_FILENAME,
   type CustomerMenuPrintPreferences,
   type CustomerMenuStyleAppearance,
   type CustomerMenuPreview,
@@ -72,6 +71,12 @@ export class MenuOnlinePreview extends LitElement {
       .canvas:focus-visible {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
+      }
+      .paper-tray {
+        background: var(--wt-color-surface-sunken);
+        border: 1px solid var(--wt-color-border);
+        border-radius: var(--wt-radius-md);
+        padding: var(--wt-space-3);
       }
       .paper-viewport {
         position: relative;
@@ -150,6 +155,9 @@ export class MenuOnlinePreview extends LitElement {
       changed.has("print") && Boolean(changed.get("print")) !== Boolean(this.print);
     if (
       modeChanged ||
+      (this.print &&
+        changed.has("printAppearance") &&
+        changed.get("printAppearance")?.logoImage !== this.printAppearance?.logoImage) ||
       changed.get("savedStyleId") !== undefined ||
       (previous && this.status && editionOf(previous) !== editionOf(this.status))
     )
@@ -173,6 +181,7 @@ export class MenuOnlinePreview extends LitElement {
     if (width === 0) return;
     const scale = Math.min(1, viewport.clientWidth / width);
     frame.style.width = `${width}px`;
+    frame.style.insetInlineStart = `${(viewport.clientWidth - width * scale) / 2}px`;
     frame.style.height = `${paper.offsetHeight}px`;
     frame.style.transform = `scale(${scale})`;
     viewport.style.height = `${Math.ceil(paper.offsetHeight * scale)}px`;
@@ -182,14 +191,17 @@ export class MenuOnlinePreview extends LitElement {
     const doc = this.renderRoot.querySelector("iframe")?.contentDocument;
     const request = ++this.#printRequest;
     if (doc?.readyState !== "complete" || this.answer?.state !== "published" || !this.print) return;
+    const photos = this.answer.printPhotos;
     const pages = await renderPrintMenu(doc, {
       menu: this.answer.menu,
       preferences: this.print,
       defaults: WAITRON_DEFAULTS,
       appearance: this.printAppearance ?? this.answer.appearance,
       defaultLanguage: this.defaultLanguage,
-      photoSource: (filename) =>
-        MEDIA_FILENAME.test(filename) ? mediaAddress(`/media/${filename}`) : undefined,
+      photoSource: (filename, size) => {
+        const source = photos?.[filename]?.[size === "small" ? "square" : "display"];
+        return source && mediaAddress(source);
+      },
     });
     if (!this.isConnected || request !== this.#printRequest) return;
     this.pageCount = pages;
@@ -206,6 +218,7 @@ export class MenuOnlinePreview extends LitElement {
         this.menuId,
         this.language,
         this.print ? "print" : "online",
+        this.printAppearance?.logoImage,
       );
       if (!this.isConnected || request !== this.#request) return;
       this.answer = answer;
@@ -296,12 +309,14 @@ export class MenuOnlinePreview extends LitElement {
       </div>`;
     if (this.print)
       return html` ${this.pageCount === null ? html`<p role="alert">${t("customer_menu.print_too_large")}</p>` : nothing}
-        <div class="paper-viewport">
-          <iframe
-            srcdoc="<!doctype html><meta charset=utf-8>"
-            title=${t("customer_menu.print")}
-            @load=${() => void this.#showPaper()}
-          ></iframe>
+        <div class="paper-tray">
+          <div class="paper-viewport">
+            <iframe
+              srcdoc=${"<!doctype html><meta charset=utf-8>"}
+              title=${t("customer_menu.print")}
+              @load=${() => void this.#showPaper()}
+            ></iframe>
+          </div>
         </div>`;
     return html`<div
       class="canvas"

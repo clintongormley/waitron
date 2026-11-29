@@ -66,8 +66,8 @@ export async function readCustomerMenuOnlineSettings(
   tx: Transaction,
   menuId: string,
 ): Promise<CustomerMenuOnlineSettings> {
-  const { print: _print, ...online } = await readCustomerMenu(tx, menuId);
-  return online;
+  const { enabled, address, photos, styleId } = await readCustomerMenu(tx, menuId);
+  return { enabled, address, photos, styleId };
 }
 
 export async function saveCustomerMenuOnlineSettings(
@@ -75,8 +75,8 @@ export async function saveCustomerMenuOnlineSettings(
   menuId: string,
   value: CustomerMenuOnlineSettings,
 ): Promise<CustomerMenuOnlineSettings> {
-  const { print: _print, ...online } = await updateCustomerMenu(tx, menuId, value);
-  return online;
+  const { enabled, address, photos, styleId } = await updateCustomerMenu(tx, menuId, value);
+  return { enabled, address, photos, styleId };
 }
 
 export async function readCustomerMenuSettings(

@@ -239,10 +239,14 @@ export class MenuApi {
     id: string,
     language: string,
     mode: "online" | "print" = "online",
+    logo?: string | null,
   ): Promise<CustomerMenuPreview> {
     const params = new URLSearchParams();
     if (language) params.set("language", language);
-    if (mode === "print") params.set("mode", mode);
+    if (mode === "print") {
+      params.set("mode", mode);
+      if (logo) params.set("logo", logo);
+    }
     const query = params.size ? `?${params}` : "";
     return this.#request(
       `/management-api/menus/${encodeURIComponent(id)}/customer-preview${query}`,

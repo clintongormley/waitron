@@ -23,7 +23,7 @@ import { SERVER_THEME_DEFAULTS } from "./theme-defaults.js";
 export const CUSTOMER_PHOTOS = "/_customer-menu/photos/";
 type Photo = NonNullable<ReturnType<typeof parseRendition>>;
 
-function collectPhotoReferences(members: GuestMember[], references: Set<string>): void {
+export function collectPhotoReferences(members: GuestMember[], references: Set<string>): void {
   for (const member of members) {
     if (member.kind === "section") collectPhotoReferences(member.members, references);
     if (member.kind === "product" && member.image !== null) references.add(member.image);

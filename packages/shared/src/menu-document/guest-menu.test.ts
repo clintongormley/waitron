@@ -156,7 +156,16 @@ it("prints loose dishes before sections without changing the Online order", () =
       color: null,
       members: [{ kind: "product", productId: "toast", menuItemId: "sectionItem" }],
     },
-    dish!,
+    {
+      kind: "section",
+      direct: true,
+      sectionId: "include",
+      internalName: "Included menu",
+      names: {},
+      image: null,
+      color: null,
+      members: [dish!],
+    },
   ];
   expect(publicGuestMenu(doc, config, "en").members.map(({ name }) => name)).toEqual([
     "Starters",

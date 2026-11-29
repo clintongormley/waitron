@@ -418,7 +418,7 @@ publish, check the version and publication time in the menu heading.
 
 ## Check the published customer menu {#customer-menu}
 
-Open **Customer menu**, then choose **Online** to set **Online**, the address and photo size. Publish the menu from the
+In **Customer menu**, choose **Online** to set the address and photo size. Publish the menu from the
 menu's **Preview** tab before switching it on. Choose **None**, **Small** or **Large** to see how
 photos will look, then choose **Save**. On a phone, switch between **Settings** and **Preview**
 within **Customer menu**.

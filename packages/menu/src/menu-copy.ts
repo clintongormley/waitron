@@ -67,6 +67,7 @@ export async function duplicateMenu(
     .set({
       homeOrder: details.homeOrder,
       onlinePhotos: details.onlinePhotos,
+      customerPrintPreferences: details.customerPrintPreferences,
       customerMenuStyleId: details.customerMenuStyleId,
     })
     .where(eq(menus.id, copy.id));
