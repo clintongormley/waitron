@@ -52,3 +52,23 @@ it.each(["by_devices", "by_person", "by_internet"] as const)(
     expect(holds()).toBe(false);
   },
 );
+
+it("refuses a credit itself, not only through the recordSale it files with", async () => {
+  const recordCredit = vi.fn(async () => ({}));
+  const gated = gateSeatOnStartClock(
+    { recordCredit } as unknown as FiscalBackend,
+    startClockGateHolds(
+      startClockState(),
+      () => true,
+      () => false,
+    ),
+  );
+
+  await expect(
+    gated.recordCredit!({} as Transaction, {} as never, {} as never),
+  ).rejects.toMatchObject({
+    code: "clock.unconfirmed",
+    params: {},
+  });
+  expect(recordCredit).not.toHaveBeenCalled();
+});

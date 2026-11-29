@@ -149,4 +149,23 @@ describe("NoneBackend records nothing", () => {
       reason: "unsupported",
     });
   });
+
+  it("admits no credit: with no regime there is no filing to credit", async () => {
+    expect(await make().creditAdmissionFor?.(tx, SALE, NODE)).toEqual({
+      eligible: false,
+      reason: "unsupported",
+    });
+  });
+
+  it("recordCredit returns the credit's own recorded ref, with no verification link", async () => {
+    const credit = { ...sampleSale(), total: decimal("-12.10") };
+    expect(await make().recordCredit?.(tx, credit, { creditedSaleId: EARLIER_SALE })).toEqual({
+      backend: "none",
+      recordId: SALE,
+      state: "recorded",
+      issuedAt: credit.issuedAt,
+      offsetMinutes: 60,
+      verificationUrl: undefined,
+    });
+  });
 });

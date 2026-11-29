@@ -1,6 +1,7 @@
 // Side-effect import: makes TypeScript augment the real "@waitron/shared" module rather than
 // declare a fresh ambient module of the same name.
 import "@waitron/shared";
+import type { CreditAdmission } from "@waitron/fiscal";
 
 export type Operacion = "Alta" | "Anulacion";
 
@@ -98,6 +99,12 @@ declare module "@waitron/shared" {
     /** `recordVoid` found a version of the sale's receipt that no later version replaced refused
      * by AEAT, with any code or none. */
     "fiscal.original_refused": { saleId: string };
+    /** `recordCredit` (./credit-record.ts) found the receipt `saleId`, the one being credited,
+     * not admitted for a credit, for `reason`. */
+    "fiscal.credit_not_admitted": {
+      saleId: string;
+      reason: Extract<CreditAdmission, { eligible: false }>["reason"];
+    };
 
     /**
      * Params carry the offending field names and issue codes — never the offending
