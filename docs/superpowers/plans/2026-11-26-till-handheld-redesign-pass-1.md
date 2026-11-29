@@ -47,7 +47,7 @@ Claude reads the plan before the watcher clears a slice to build. Aim for three 
 | F · 5h, 5i Dashboard bookings | **5h** See bookings from the change’s effective time move to the joined group on save (A550). **5i** See a refusal naming the layout that puts a table away at the booking time (A857). | Each lands separately |
 | F · 5j Wide floor | From about 800 px, see the active map and jobs for all selected zones together, with the bar and help below. See who's signed in and when they clocked in on the wide floor bar (§9.10). Open an order across the full width. | 3a–b, 5b–c |
 | F · 5k Offline floor | See the last floor with its read time and a reconnect instruction. Gate actions while the box is out of reach. | 5a–b |
-| F · 5l, 5m Floor fixes | **5l** Clear a service step when its last bill leaves (A1333). **5m** Reproduce and fix the device verification warning that survived reload in the demo (bar-seat point 8). | Each lands separately |
+| F · 5l Floor fix | Clear a service step when its last bill leaves (A1333). | Lands separately |
 | N · 6, 7 New rows | **6** Read compact rows, see matching repeat picks group and the last dish light up. **7** Unfold portions and edit quantity, options and note inline. Keep existing actions while their new foot is built. | 7 follows 6 |
 | N · 8 Sent rows | Unfold sent portions and Serve 1 or Serve all in one tap (A773). Keep Fire, Undo and the existing checks. Fix “Sent !”, empty “Held ·” and the “at the pass” heading (A1108). | 6 |
 | N · 9a, 9b Order foot | **9a** Back to the floor, Menu, Pay and counted Send on the table order. Check the Served message leaves the buttons tappable (A1211). **9b** Use the same ticket and matching foot on Counter, then open permitted counter zones on handhelds. | 8 for 9a. F 4a and 9a for 9b. |
@@ -71,6 +71,11 @@ Claude reads the plan before the watcher clears a slice to build. Aim for three 
 | O · 21a, 21b Guest bill and tip | **21a** Show customer-facing names in the selected receipt language on tips-enabled table orders, with guest language choice and staff Skip. **21b** Choose a suggested tip or custom total. Carry it once and separately through Cash or Card, including the presented-bill and split paths. | 15 for 21a. 18–19 and 21a for 21b. |
 
 Rows marked O, and pass 3's ways to pay (design §7.9), are lane O's: [their order and cuts](2026-11-26-o-till-payment-after-pay.md).
+
+**5m, checked 2026-11-29.** The demo's device verification warning after sign-in (bar-seat point 8)
+matches A1360. The clock and attendance routes now accept the demo device's proof. In Chromium,
+Handheld 1 opened B1 for ordering and signed back in after reload without the warning. Replaying the
+old clock refusal brought the warning back on both sign-ins. [Fix #3579](https://github.com/clintongormley/waitron/pull/3579).
 
 **Counter delivery.** F 5c proposes hiding **Destination table** for new acceptances once the receiving staff can finish a zone-only transfer. That write exists now. The watcher must settle where table-only receivers find that work. Keep the old delivery cue and completion path for accepted deliveries still in flight, and keep **Parked → Move to table**. Leave the field and routes in place for this redesign. The existing backlog entry holds the option to bring delivery back. Consider deletion only in separately assigned work, with its readers and stored data in scope. [Backlog decision](../../backlog/till.md#counter-delivery-to-a-table-dropped-from-the-till-redesign-kept-for-later), [transfer write](../../../packages/venue-service/src/department-transfers.ts), [parked move](../../../apps/server/src/guide/en/table-service.md#move-parked-order).
 

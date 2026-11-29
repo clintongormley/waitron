@@ -1373,6 +1373,8 @@ counter order delivered to a table; dropped for now, §9.8).
   refuses the dropped words. The till guide's Spanish follows.
 - (pass 2) **Lane D's point 8**: in the demo, a device-verification warning stayed after a reload while
   seating, joining and ordering still worked (2026-11-11). Reproduce and fix it in the build.
+  The [5m check in the build plan](../plans/2026-11-26-till-handheld-redesign-pass-1.md) records the
+  result on 2026-11-29.
 
 ## 14. How it looks
 
