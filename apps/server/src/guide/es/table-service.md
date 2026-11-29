@@ -18,10 +18,12 @@ alguien con **Autorizar invitaciones** y pídele que introduzca su PIN. Puede su
 y aplicar sus propias invitaciones sin el PIN de otra persona. Por defecto, el personal puede aplicar
 invitaciones dentro de los límites; supervisores, encargados y administradores pueden autorizarlas.
 
-En **Cancelaciones y descuentos**, dentro de **Configuración del local**, indica **0** cuando cada invitación necesite
-autorización. Los motivos nuevos empiezan en 0; cambia el importe o bórralo para permitir invitaciones sin límite.
-**Queja**, **Invitación** y **Descuento** empiezan en 0; **Comida de
-personal** permite hasta un 50% de descuento por artículo antes de pedir autorización.
+En **Cancelaciones y descuentos**, dentro de **Configuración del local**, elige **Siempre** en
+**Cuándo necesita aprobación** para que el personal que no puede aprobar descuentos necesite el
+PIN de una persona autorizada cada vez que use ese motivo. Los nuevos motivos de descuento empiezan en **Siempre**.
+Para permitir descuentos hasta un límite sin aprobación, elige **Solo al superar estos límites**.
+**Queja**, **Invitación** y **Descuento** siempre necesitan aprobación. **Comida de personal**
+permite hasta un 50 % por artículo antes de pedir aprobación.
 
 Si una invitación deja la cuenta a cero, Waitron la cierra y emite la factura en el momento. Entrega esa factura al cliente.
 

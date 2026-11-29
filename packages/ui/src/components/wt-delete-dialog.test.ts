@@ -342,6 +342,22 @@ test("the optional secondary action emits once across the shadow boundary and le
   expect(el.open).toBe(true);
 });
 
+test("a blocked delete can offer a secondary action alongside Close", async () => {
+  const el = await openDialog({ impact: refusedImpact() });
+  el.copy = { ...copy, cancel: "Close", blockedSecondary: "Add a replacement" };
+  el.closeOnly = true;
+  await settle(el);
+
+  const actions = record(el, "wt-delete-secondary");
+  expect(button(el, "confirm")).toBeNull();
+  expect(button(el, "cancel").slot).toBe("cancel");
+  expect(button(el, "secondary").slot).toBe("");
+  expect(button(el, "secondary")?.textContent?.trim()).toBe("Add a replacement");
+  await userEvent.click(inner(el, "secondary"));
+  expect(actions).toHaveLength(1);
+  expect(nativeDialog(el).open).toBe(true);
+});
+
 test("Retry takes the secondary slot after a failed read and releases it after recovery", async () => {
   const el = await openDialog({ impact: refusedImpact(), readError: "Could not load." });
   el.copy = { ...copy, secondary: "Show products" };

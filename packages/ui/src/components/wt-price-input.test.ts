@@ -1046,6 +1046,24 @@ test.each(["", "hide-label"])(
   },
 );
 
+test("leaves space between an empty amount's hint and its fixed unit", async () => {
+  const el = await mount(
+    '<wt-price-input label="Item limit" placeholder="No limit" unit="%" fixed-unit></wt-price-input>',
+  );
+  const { input } = field(el);
+  input.focus();
+  const range = document.createRange();
+  range.selectNodeContents(el.shadowRoot!.querySelector(".unit")!);
+  const style = getComputedStyle(input);
+  const canvas = document.createElement("canvas").getContext("2d")!;
+  canvas.font = style.font;
+  const hintRight =
+    input.getBoundingClientRect().left +
+    Number.parseFloat(style.paddingLeft) +
+    canvas.measureText(input.placeholder).width;
+  expect(range.getBoundingClientRect().left - hintRight).toBeGreaterThanOrEqual(7);
+});
+
 /** Where a zero-size marker appended to `parent` sits: the top of an empty inline-block is its baseline. */
 function baselineIn(parent: Node) {
   const marker = document.createElement("span");

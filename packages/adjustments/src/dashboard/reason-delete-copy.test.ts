@@ -46,13 +46,27 @@ it("writes the English question in the agreed words", () => {
   expect([copy.heading, copy.confirm, copy.irreversible, copy.loading]).toEqual([
     "Delete reason",
     "Delete",
-    "Past voids and comps keep its name. This cannot be undone.",
+    "Past cancellations and discounts keep its name. This cannot be undone.",
     "Checking what changes…",
   ]);
 });
 
+it.each([
+  ["en", "Delete “Other”", "Close", "Add cancel reason"],
+  [
+    "es",
+    ADJUSTMENTS_STRINGS.es["adjustments.delete_blocked.title"].replace("{name}", "Other"),
+    ADJUSTMENTS_STRINGS.es["adjustments.delete_blocked.close"],
+    ADJUSTMENTS_STRINGS.es["adjustments.add.void"],
+  ],
+])("names the blocked reason and the next step in %s", (locale, heading, close, add) => {
+  setLocale(locale!);
+  const copy = reasonDeleteCopy("Other");
+  expect([copy.heading, copy.cancel, copy.blockedSecondary]).toEqual([heading, close, add]);
+});
+
 it.each(["en", "es"] as const)(
-  "says the venue needs a Void reason when the last one would go, in %s",
+  "says the venue needs a cancel reason when the last one would go, in %s",
   (locale) => {
     setLocale(locale);
     const strings = ADJUSTMENTS_STRINGS[locale];
@@ -66,7 +80,7 @@ it.each(["en", "es"] as const)(
 );
 
 it.each(["en", "es"] as const)(
-  "says the venue needs a Void reason asking for a note, whether the read says 1 or the refused delete says true, in %s",
+  "says the venue needs a cancel reason asking for a note, whether the read says 1 or the refused delete says true, in %s",
   (locale) => {
     setLocale(locale);
     const strings = ADJUSTMENTS_STRINGS[locale];

@@ -40,6 +40,7 @@ class TestReorderHost extends LitElement {
   static override styles = [ReorderController.styles];
   @property({ attribute: false }) items: { id: string; name: string; height?: number }[] = [];
   @property({ type: Boolean }) busy = false;
+  @property({ attribute: false }) secondItems: TestReorderHost["items"] = [];
   announcementText = "{item} moved to position {index} of {total}";
   get dragging(): boolean {
     return this.#reorder.dragging;
@@ -59,6 +60,20 @@ class TestReorderHost extends LitElement {
     } satisfies ReorderModel,
     { announce: () => this.announcementText },
   );
+  readonly #second = new ReorderController(
+    this,
+    {
+      order: () => this.secondItems.map(({ id }) => id),
+      move: (id, to) => {
+        const from = this.secondItems.findIndex((item) => item.id === id);
+        this.secondItems = reorder(this.secondItems, from, to);
+      },
+      label: (id) => id,
+      busy: () => false,
+      reorderLabel: "Reorder",
+    },
+    { announce: () => this.announcementText, bodySelector: "tbody.second" },
+  );
   override render() {
     return html`<table>
         <tbody>
@@ -73,6 +88,23 @@ class TestReorderHost extends LitElement {
           )}
         </tbody>
       </table>
+      ${
+        this.secondItems.length
+          ? html`<table>
+              <tbody class="second">
+                ${repeat(
+                  this.secondItems,
+                  ({ id }) => id,
+                  ({ id, name }) =>
+                    html`<tr data-choice=${id}>
+                      <td>${this.#second.handle(id)}</td>
+                      <td>${name}</td>
+                    </tr>`,
+                )}
+              </tbody>
+            </table>`
+          : nothing
+      }
       ${this.#reorder.liveRegion()}`;
   }
 }
@@ -192,6 +224,28 @@ function rowCentre(el: LitElement, id: string): number {
 function pointer(target: EventTarget, type: string, pointerId: number, clientY = 0): void {
   target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId, clientY }));
 }
+
+it("drags within each table when two controllers share a host", async () => {
+  const { el } = await mountWidget<TestReorderHost>("test-reorder-host", {
+    items: three(),
+    secondItems: [
+      { id: "d", name: "Four" },
+      { id: "e", name: "Five" },
+    ],
+  });
+  const drag = async (id: string, target: string) => {
+    const handle = el.shadowRoot!.querySelector(`[data-test="drag-${id}"]`)!;
+    pointer(handle, "pointerdown", 1, rowCentre(el, id));
+    pointer(document, "pointermove", 1, rowCentre(el, target));
+    pointer(document, "pointerup", 1);
+    await el.updateComplete;
+  };
+
+  await drag("a", "b");
+  expect(order(el)).toEqual(["b", "a", "c", "d", "e"]);
+  await drag("d", "e");
+  expect(order(el)).toEqual(["b", "a", "c", "e", "d"]);
+});
 
 it("lets only the pointer that started a drag move or end it", async () => {
   const el = await mount();

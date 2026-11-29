@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { setLocale, type QueryController } from "@waitron/dashboard-kit";
+import { currentLocale, setLocale, type QueryController } from "@waitron/dashboard-kit";
 import type { DeleteImpact, DeleteImpactRefusal } from "@waitron/shared";
 import { setContentLanguages } from "@waitron/ui";
 import { cleanup, formMessageOf, host } from "@waitron/ui/src/test-helpers.js";
@@ -8,7 +8,9 @@ import type { AdjustmentReason, AdjustmentsApi } from "./client.js";
 import type { AdjustmentReasonsScreen } from "./reasons-screen.js";
 import "./reasons-screen.js";
 
+const initialLocale = currentLocale();
 afterEach(() => {
+  setLocale(initialLocale);
   cleanup();
   sessionStorage.clear();
   localStorage.clear();
@@ -114,7 +116,7 @@ async function press(el: AdjustmentReasonsScreen, test: string): Promise<void> {
 }
 
 describe.each(["light", "dark"] as const)("adjustment reasons accessibility (%s)", (theme) => {
-  test.each(["add-reason", "edit-c"])("quiet and changed reason Save (%s)", async (action) => {
+  test.each(["add-comp", "edit-c"])("quiet and changed reason Save (%s)", async (action) => {
     const el = await screen(theme);
     await press(el, action);
     const save =
@@ -196,7 +198,9 @@ describe.each(["light", "dark"] as const)("adjustment reasons accessibility (%s)
     host.style.width = "390px";
     await settle(el);
     const wrap = el.shadowRoot!.querySelector<HTMLElement>('[data-test="reasons"]')!;
-    expect(wrap.scrollWidth).toBeGreaterThan(wrap.clientWidth);
+    expect(wrap.scrollWidth).toBe(wrap.clientWidth);
+    expect(deep(el, "td.approval-column").getClientRects()).toHaveLength(0);
+    expect(deep(el, ".approval-inline").getClientRects()).toHaveLength(1);
     await expectNoA11yViolations(host);
   });
 
@@ -223,6 +227,9 @@ describe.each(["light", "dark"] as const)("adjustment reasons accessibility (%s)
   test("the editor with every field", async () => {
     const el = await screen(theme);
     await press(el, "edit-c");
+    expect((deep(el, 'input[name="approval"][value="limits"]') as HTMLInputElement).checked).toBe(
+      true,
+    );
     await expectNoA11yViolations(host);
   });
 
@@ -263,13 +270,13 @@ describe.each(["light", "dark"] as const)("adjustment reasons accessibility (%s)
 
   test("the editor after an invalid submission", async () => {
     const el = await screen(theme);
-    await press(el, "add-reason");
+    await press(el, "add-comp");
     deep(el, '[name="names-en"]').dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: "Birthday guest" } }),
     );
     await el.updateComplete;
     await press(el, "save-editor");
-    expect(el.shadowRoot!.querySelector('[data-field-error="actions"]')).not.toBeNull();
+    expect(deep(el, 'input[name="name"]').getAttribute("aria-invalid")).toBe("true");
     await expectNoA11yViolations(host);
   });
 
@@ -317,7 +324,7 @@ describe.each(["light", "dark"] as const)("adjustment reasons accessibility (%s)
       "refused",
       async () =>
         impact([{ code: "adjustment_reason.void_required", params: { withNote: 1 }, targets: [] }]),
-      "[data-group=refusals] li",
+      'slot[name="blocked-detail"]',
     ],
     [
       "after a failed read",

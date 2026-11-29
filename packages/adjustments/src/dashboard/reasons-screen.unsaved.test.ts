@@ -123,7 +123,7 @@ async function press(screen: AdjustmentReasonsScreen, test: string) {
   await settle(screen);
 }
 async function open(screen: AdjustmentReasonsScreen, add = false) {
-  await press(screen, add ? "add-reason" : "edit-reason-one");
+  await press(screen, add ? "add-comp" : "edit-reason-one");
   const modal = screen.shadowRoot!.querySelector("wt-modal")!;
   await modal.updateComplete;
   return modal;
@@ -296,12 +296,6 @@ for (const add of [false, true]) {
     await open(screen, add);
     await field(screen, "name", "  Discount  ");
     await field(screen, "names-es", "  Discount (es)  ");
-    if (add) {
-      const box = screen.shadowRoot!.querySelector<HTMLInputElement>('input[value="comp"]')!;
-      box.checked = true;
-      box.dispatchEvent(new Event("change"));
-      await settle(screen);
-    }
     expect(unload()).toBe(true);
     await press(screen, "save-editor");
     await expect.poll(() => observed.length).toBe(1);
@@ -310,7 +304,7 @@ for (const add of [false, true]) {
       name: "Discount",
       names: add ? { es: "Discount (es)" } : { en: "Guest complaint", es: "Discount (es)" },
       kind: "comp",
-      actions: add ? ["comp"] : ["comp", "discount_percent"],
+      actions: add ? ["comp", "discount_percent", "discount_amount"] : ["comp", "discount_percent"],
       maxPercentBp: null,
       maxAmount: add ? "0" : "30.00",
 
@@ -322,6 +316,29 @@ for (const add of [false, true]) {
     expect(unload()).toBe(false);
   });
 }
+it.each(["30.00", "0.00"])(
+  "protects changed approval and ignores hidden limits (%s)",
+  async (maxAmount) => {
+    const api = fakeApi();
+    api.listReasons.mockResolvedValue([{ ...reason, maxAmount }]);
+    const { screen } = await mount(api);
+    await open(screen);
+    const always = maxAmount === "0.00";
+    const choose = (value: string) =>
+      screen
+        .shadowRoot!.querySelector<HTMLInputElement>(`input[name="approval"][value="${value}"]`)!
+        .click();
+    choose(always ? "limits" : "always");
+    await settle(screen);
+    expect(unload()).toBe(true);
+    if (always) await field(screen, "maxAmount", "30.00");
+    choose(always ? "always" : "limits");
+    await settle(screen);
+    if (!always) expect(value(screen, "maxAmount")).toBe("30.00");
+    expect(unload()).toBe(false);
+  },
+);
+
 it("a refused write retains the edited draft and Escape asks", async () => {
   const api = fakeApi();
   api.updateReason.mockRejectedValue({ code: "adjustment_reason.name_taken" });

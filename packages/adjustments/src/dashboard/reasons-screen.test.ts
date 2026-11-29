@@ -165,12 +165,12 @@ function find(el: AdjustmentReasonsScreen, selector: string): HTMLElement | null
   return search(el.shadowRoot!);
 }
 
-function table(el: AdjustmentReasonsScreen): HTMLElement {
-  return el.shadowRoot!.querySelector<HTMLElement>('[data-test="reasons"]')!;
+function table(el: AdjustmentReasonsScreen, kind = "void"): HTMLElement {
+  return el.shadowRoot!.querySelector<HTMLElement>(`[data-kind="${kind}"] [data-test="reasons"]`)!;
 }
 
 function rowKeys(el: AdjustmentReasonsScreen): string[] {
-  return [...(table(el)?.querySelectorAll("tbody tr[data-reason]") ?? [])].map((row) =>
+  return [...el.shadowRoot!.querySelectorAll("tbody tr[data-reason]")].map((row) =>
     row.getAttribute("data-reason")!,
   );
 }
@@ -211,6 +211,18 @@ function actionBox(el: AdjustmentReasonsScreen, action: string): HTMLInputElemen
   return el.shadowRoot!.querySelector<HTMLInputElement>(
     `input[name="actions"][value="${action}"]`,
   )!;
+}
+
+async function chooseApproval(el: AdjustmentReasonsScreen, value: "always" | "limits") {
+  el.shadowRoot!.querySelector<HTMLInputElement>(
+    `input[name="approval"][value="${value}"]`,
+  )!.click();
+  await settle(el);
+}
+
+async function clearActions(el: AdjustmentReasonsScreen) {
+  for (const action of ["comp", "discount_percent", "discount_amount"])
+    await toggleAction(el, action);
 }
 
 async function toggleAction(el: AdjustmentReasonsScreen, action: string): Promise<void> {
@@ -289,147 +301,132 @@ describe("the reasons list", () => {
     }),
   ];
   const text = (node: Element) => node.textContent!.replace(/[ \t\n\r]+/g, " ").trim();
-  /** Each row's cells but the grip and the menu, as the operator reads them. */
-  const cells = (el: AdjustmentReasonsScreen) =>
-    [...table(el).querySelectorAll("tbody tr[data-reason]")].map((row) =>
-      [...row.querySelectorAll("td")].slice(1, -1).map(text),
-    );
-  const headers = (el: AdjustmentReasonsScreen) =>
-    [...table(el).querySelectorAll("thead tr > *")].slice(1, -1).map(text);
-  const emptyAdd = (el: AdjustmentReasonsScreen) =>
-    el.shadowRoot!.querySelector<HTMLElement>('[data-test="empty"] + [data-test="add-reason"]')!;
+  const headers = (wrap: HTMLElement) =>
+    [...wrap.querySelectorAll("thead tr > *")].slice(1, -1).map(text);
 
-  it("draws each reason as picture 01", async () => {
+  it("gives cancellations and discounts separate lists, each searchable by staff name", async () => {
     const el = await mount(fakeApi({ listReasons: vi.fn().mockResolvedValue(pictureReasons()) }));
-    const wrap = table(el);
-    expect(wrap.classList.contains("table-wrap")).toBe(true);
-    expect(wrap.getAttribute("tabindex")).toBe("0");
-    expect(wrap.getAttribute("role")).toBe("region");
-    expect(wrap.getAttribute("aria-label")).toBe("Voids and comps");
-    expect(headers(el)).toEqual(["Name", "Kind", "Limits"]);
+    const rowsIn = (kind: string) =>
+      [...el.shadowRoot!.querySelectorAll(`[data-kind="${kind}"] tr[data-reason]`)].map((row) =>
+        row.getAttribute("data-reason"),
+      );
+    expect(rowsIn("void")).toEqual(["e", "x"]);
+    expect(rowsIn("comp")).toEqual(["c", "s"]);
+    expect(el.shadowRoot!.querySelector('[data-kind="comp"] .hint')?.textContent).toContain(
+      "Past a reason's limits, staff who can't approve discounts need an approver's PIN.",
+    );
+
+    await type(el, "search", "complaint");
+    expect(rowsIn("void")).toEqual([]);
+    expect(rowsIn("comp")).toEqual(["c"]);
+  });
+
+  it.each([
+    {
+      locale: "en",
+      cancel: "Cancel reasons",
+      discount: "Discount reasons",
+      name: "Name",
+      approval: "When it needs approval",
+      note: "Note required",
+      method: "Free",
+      limits: ["Up to €30.00 on a bill", "Up to 50% off an item"],
+    },
+    {
+      locale: "es",
+      cancel: ES["adjustments.list.void"],
+      discount: ES["adjustments.list.comp"],
+      name: ES["adjustments.column.name"],
+      approval: ES["adjustments.column.approval"],
+      note: ES["adjustments.note_required"],
+      method: actionChoice("comp", "es").split(" (")[0],
+      limits: [
+        ES["adjustments.limit_amount"].replace("{amount}", "30,00\u00a0€"),
+        ES["adjustments.limit_percent"].replace("{percent}", "50"),
+      ],
+    },
+  ])("draws the two lists with staff names and discount limits in $locale", async (words) => {
+    setLocale(words.locale);
+    const el = await mount(fakeApi({ listReasons: vi.fn().mockResolvedValue(pictureReasons()) }));
+    const cancel = table(el);
+    const discount = table(el, "comp");
+    for (const [wrap, heading] of [
+      [cancel, words.cancel],
+      [discount, words.discount],
+    ] as const) {
+      expect(wrap.classList.contains("table-wrap")).toBe(true);
+      expect(wrap.getAttribute("tabindex")).toBe("0");
+      expect(wrap.getAttribute("role")).toBe("region");
+      expect(wrap.getAttribute("aria-label")).toBe(heading);
+      expect(wrap.textContent).not.toContain("for guests");
+    }
+    expect(headers(cancel)).toEqual([words.name]);
+    expect(headers(discount)).toEqual([words.name, words.approval]);
     expect(rowKeys(el)).toEqual(["e", "x", "c", "s"]);
-    expect(cells(el)).toEqual([
-      ["Entry error", "Void", "—"],
-      ["Other Note required", "Void", "—"],
-      ["Complaint", "Comp", "€30.00 a bill"],
-      ["Staff meal", "Comp", "50% an item"],
-    ]);
-    expect(table(el).textContent).not.toContain("for guests");
-    const row = (id: string) => wrap.querySelector(`tr[data-reason="${id}"]`)!;
-    expect(row("x").querySelector("td:nth-child(2) wt-lozenge")!.textContent!.trim()).toBe(
-      "Note required",
-    );
-    expect(text(row("c").querySelector("td:nth-child(3) wt-lozenge")!)).toBe("Comp");
-    expect(row("e").querySelector("td.handle-cell")).not.toBeNull();
-    const menu = row("c").querySelector("td.actions-cell wt-row-actions")!;
-    expect(menu.getAttribute("label")).toBe("Actions: Complaint");
+    expect(text(cancel.querySelector('tr[data-reason="x"] wt-lozenge')!)).toBe(words.note);
+    expect(text(discount.querySelector('tr[data-reason="c"] .reason-detail')!)).toBe(words.method);
+    expect([...discount.querySelectorAll("td.approval-column")].map(text)).toEqual(words.limits);
+    const menu = discount.querySelector('tr[data-reason="c"] td.actions-cell wt-row-actions')!;
+    expect(menu.getAttribute("label")).toBe(`${t("adjustments.column.actions")}: Complaint`);
     expect(menu.querySelector('[data-test="edit-c"]')).not.toBeNull();
-    expect(text(el.shadowRoot!.querySelector(".table-wrap + p.hint")!)).toBe(
-      "Drag ⋮⋮ to set the order the till lists them in.",
-    );
   });
 
-  it("puts a Comp reason's two limits on a line each", async () => {
-    const el = await mount(fakeApi({ listReasons: vi.fn().mockResolvedValue([employee]) }));
-    const limits = table(el).querySelector('tr[data-reason="d"] td:nth-child(4)')!;
-    expect([...limits.children].map(text)).toEqual(["30% an item", "€20.00 a bill"]);
-  });
-
-  it("draws each reason as picture 01 in Spanish", async () => {
-    setLocale("es");
-    const el = await mount(fakeApi({ listReasons: vi.fn().mockResolvedValue(pictureReasons()) }));
-    expect(el.shadowRoot!.querySelector("h1")!.textContent!.trim()).toBe(ES["adjustments.title"]);
-    expect(el.shadowRoot!.querySelector(".intro")!.textContent!.trim()).toBe(
-      ES["adjustments.intro"],
+  it("shows each discount limit on its own line, and labels a zero limit as Always", async () => {
+    const el = await mount(
+      fakeApi({
+        listReasons: vi.fn().mockResolvedValue([employee, { ...retired, maxAmount: "0.00" }]),
+      }),
     );
-    expect(table(el).getAttribute("aria-label")).toBe(ES["adjustments.title"]);
-    expect(headers(el)).toEqual([
-      ES["adjustments.column.name"],
-      ES["adjustments.column.kind"],
-      ES["adjustments.column.limits"],
+    const rows = table(el, "comp").querySelectorAll("td.approval-column");
+    expect([...rows[0]!.children].map(text)).toEqual([
+      "Up to 30% off an item",
+      "Up to €20.00 on a bill",
     ]);
-    const none = ES["adjustments.none"];
-    expect(cells(el)).toEqual([
-      ["Entry error", kindName("void", "es"), none],
-      [`Other ${ES["adjustments.note_required"]}`, kindName("void", "es"), none],
-      [
-        "Complaint",
-        kindName("comp", "es"),
-        tf("adjustments.limit_amount", { amount: "30,00\u00a0€" }, "es"),
-      ],
-      [
-        "Staff meal",
-        kindName("comp", "es"),
-        tf("adjustments.limit_percent", { percent: "50" }, "es"),
-      ],
-    ]);
-    expect(table(el).textContent).not.toContain("for guests");
-    expect(text(el.shadowRoot!.querySelector(".table-wrap + p.hint")!)).toBe(
-      ES["adjustments.order_note"],
-    );
+    expect(text(rows[1]!)).toBe("Always needs approval");
   });
 
-  it("shows the empty sentence with Add reason under it, opening the same editor", async () => {
-    const el = await mount(fakeApi({ listReasons: vi.fn().mockResolvedValue([]) }));
-    expect(table(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector('[data-test="empty"]')!.textContent!.trim()).toBe(
-      "No reasons yet.",
-    );
-    expect(el.shadowRoot!.querySelectorAll('[data-test="add-reason"]')).toHaveLength(1);
-    const button = emptyAdd(el);
-    expect(button.textContent!.trim()).toBe("Add reason");
-    button.click();
-    await settle(el);
-    expect(modal(el)!.getAttribute("heading")).toBe("Add reason");
-  });
-
-  it("draws one Add reason, on the search row, once reasons exist", async () => {
-    const el = await mount(fakeApi());
-    const adds = el.shadowRoot!.querySelectorAll('[data-test="add-reason"]');
-    expect(adds).toHaveLength(1);
-    const toolbar = el.shadowRoot!.querySelector(".toolbar")!;
-    expect(toolbar.lastElementChild).toBe(adds[0]);
-    expect(toolbar.compareDocumentPosition(table(el)) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
-    expect(el.shadowRoot!.querySelector('[data-test="empty"]')).toBeNull();
+  it("shows an empty discount list and takes the Add kind from its section", async () => {
+    const el = await mount(fakeApi({ listReasons: vi.fn().mockResolvedValue([entryError]) }));
+    expect(table(el, "comp")).toBeNull();
+    const section = el.shadowRoot!.querySelector('[data-kind="comp"]')!;
+    expect(text(section.querySelector('[data-test="empty"]')!)).toBe("No reasons yet.");
+    expect(el.shadowRoot!.querySelector(".toolbar wt-button")).toBeNull();
+    await press(el, "add-void");
+    expect(modal(el)!.getAttribute("heading")).toBe("Add cancel reason");
+    expect(field(el, "kind").value).toBe("void");
+    await choose(el, "kind", "comp");
+    expect.soft(modal(el)!.getAttribute("heading")).toBe("Add discount reason");
+    expect(
+      ["comp", "discount_percent", "discount_amount"].map(
+        (action) => actionBox(el, action).checked,
+      ),
+    ).toEqual([true, true, true]);
   });
 
   it("opens Edit from the row menu", async () => {
     const el = await mount(fakeApi());
     expect(find(el, '[data-test="edit-c"]')!.closest("td.actions-cell")).not.toBeNull();
     await press(el, "edit-c");
-    expect(modal(el)!.getAttribute("heading")).toBe("Edit reason");
+    expect(modal(el)!.getAttribute("heading")).toBe("Edit discount reason");
     expect(field(el, "name").value).toBe("Complaint");
   });
 
-  it("returns focus to the toolbar's Add reason after the first reason is made from the empty list", async () => {
-    const api = fakeApi({
-      listReasons: vi.fn().mockResolvedValueOnce([]).mockResolvedValue([complaint]),
-    });
-    const el = await mount(api);
-    emptyAdd(el).click();
-    await settle(el);
-    await type(el, "name", "Birthday");
-    await toggleAction(el, "comp");
-    await press(el, "save-editor");
-    expect(api.createReason).toHaveBeenCalledOnce();
-    expect(el.shadowRoot!.activeElement).toBe(
-      el.shadowRoot!.querySelector('.toolbar [data-test="add-reason"]'),
-    );
-  });
-
-  it("returns focus to the empty list's Add reason after Cancel", async () => {
-    const api = fakeApi({ listReasons: vi.fn().mockResolvedValue([]) });
-    const el = await mount(api);
-    const button = emptyAdd(el);
-    button.click();
-    await settle(el);
-    await press(el, "cancel-editor");
-    expect(modal(el)).toBeNull();
-    expect(el.shadowRoot!.activeElement).toBe(button);
-    expect(api.createReason).not.toHaveBeenCalled();
-  });
+  it.each(["save-editor", "cancel-editor"])(
+    "returns focus to the discount list's Add button after %s",
+    async (action) => {
+      const api = fakeApi({
+        listReasons: vi.fn().mockResolvedValueOnce([entryError]).mockResolvedValue(reasons),
+      });
+      const el = await mount(api);
+      const add = button(el, "add-comp");
+      await press(el, "add-comp");
+      await type(el, "name", "Birthday");
+      await press(el, action);
+      expect(modal(el)).toBeNull();
+      expect(el.shadowRoot!.activeElement).toBe(add);
+      expect(api.createReason).toHaveBeenCalledTimes(action === "save-editor" ? 1 : 0);
+    },
+  );
 
   it("reads the list first as the person's own request, and passively after a save", async () => {
     const background = { listReasons: vi.fn().mockResolvedValue(reasons) };
@@ -466,7 +463,9 @@ describe("the reasons list", () => {
     expect(search.getAttribute("data-test")).toBe("search");
     expect(el.shadowRoot!.querySelector(".toolbar")!.firstElementChild).toBe(search);
     const hint = () => text(el.shadowRoot!.querySelector("p.hint")!);
-    expect(hint()).toBe("Drag ⋮⋮ to set the order the till lists them in.");
+    expect(hint()).toBe(
+      "Drag ⋮⋮ to set the order the till lists them in. Who may cancel is set by the Refund permission.",
+    );
 
     await type(el, "search", "compl");
     expect(rowKeys(el)).toEqual(["k", "c"]);
@@ -488,7 +487,9 @@ describe("the reasons list", () => {
     await type(el, "search", "");
     expect(rowKeys(el)).toEqual(["k", "e", "c", "b"]);
     expect(el.shadowRoot!.querySelector('[data-test="no-matches"]')).toBeNull();
-    expect(hint()).toBe("Drag ⋮⋮ to set the order the till lists them in.");
+    expect(hint()).toBe(
+      "Drag ⋮⋮ to set the order the till lists them in. Who may cancel is set by the Refund permission.",
+    );
   });
 
   it("says the searching note in Spanish", async () => {
@@ -521,15 +522,21 @@ describe("the reasons list", () => {
     await new Promise((resolve) => requestAnimationFrame(resolve));
     const wrap = table(el);
     expect(wrap.scrollLeft).toBe(0);
-    expect(wrap.scrollWidth).toBeGreaterThan(wrap.clientWidth);
+    expect(wrap.scrollWidth).toBe(wrap.clientWidth);
+    const discount = table(el, "comp");
+    expect(discount.querySelector(".approval-column")!.getClientRects()).toHaveLength(0);
+    expect(discount.querySelector(".approval-inline")!.getClientRects()).toHaveLength(1);
+    expect(discount.querySelector(".approval-inline")!.textContent).toContain(
+      "Up to €30.00 on a bill",
+    );
     const wrapRight = wrap.getBoundingClientRect().right;
-    const menus = [...wrap.querySelectorAll("tbody tr[data-reason] wt-row-actions")];
+    const menus = [...el.shadowRoot!.querySelectorAll("tbody tr[data-reason] wt-row-actions")];
     expect(menus).toHaveLength(4);
     for (const menu of menus)
       expect(menu.getBoundingClientRect().right).toBeLessThanOrEqual(wrapRight + 0.5);
     el.style.setProperty("--wt-color-border", "rgb(1, 2, 3)");
-    const pinned = [...wrap.querySelectorAll(".actions-cell")];
-    expect(pinned).toHaveLength(5);
+    const pinned = [...el.shadowRoot!.querySelectorAll(".actions-cell")];
+    expect(pinned).toHaveLength(6);
     for (const cell of pinned) {
       const line = getComputedStyle(cell, "::before");
       expect(line.borderInlineStartStyle).toBe("solid");
@@ -537,9 +544,22 @@ describe("the reasons list", () => {
     }
   });
 
+  it("places Save limit beside the bill limit on wide screens and below on phones", async () => {
+    const el = await mount(fakeApi());
+    const box = field(el, "maxBillComp");
+    const save = button(el, "save-limit");
+    el.style.width = "1000px";
+    expect(save.getBoundingClientRect().left - box.getBoundingClientRect().right).toBe(12);
+    el.style.width = "390px";
+    expect(save.getBoundingClientRect().left).toBe(box.getBoundingClientRect().left);
+    expect(save.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      box.getBoundingClientRect().bottom,
+    );
+  });
+
   it("says the list could not be loaded", async () => {
     const el = await mount(fakeApi({ listReasons: vi.fn().mockRejectedValue({ code: "x" }) }));
-    expect(alert(el)).toBe("The voids and comps could not be loaded.");
+    expect(alert(el)).toBe("The cancellations and discounts could not be loaded.");
     expect(el.shadowRoot!.querySelector('[data-test="page-alert"]')!.getAttribute("role")).toBe(
       "alert",
     );
@@ -547,15 +567,18 @@ describe("the reasons list", () => {
 });
 
 describe("setting the order", () => {
+  const mixed = [complaint, entryError, employee, retired];
+  const orderedApi = (overrides = {}) =>
+    fakeApi({ listReasons: vi.fn().mockResolvedValue(mixed), ...overrides });
   const grip = (el: AdjustmentReasonsScreen, id: string) =>
     el.shadowRoot!.querySelector<HTMLButtonElement>(`[data-test="drag-${id}"]`)!;
   const grips = (el: AdjustmentReasonsScreen) => [
     ...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[data-test^="drag-"]'),
   ];
   const announced = (el: AdjustmentReasonsScreen) =>
-    el.shadowRoot!.querySelector(".reorder-status")!.textContent;
+    el.shadowRoot!.querySelector('[data-kind="comp"] .reorder-status')!.textContent;
   const hint = (el: AdjustmentReasonsScreen) =>
-    el.shadowRoot!.querySelector("p.hint")!.textContent!.trim();
+    el.shadowRoot!.querySelector("p.hint")!.textContent!.replace(/\s+/g, " ").trim();
 
   async function arrowDown(el: AdjustmentReasonsScreen, id: string): Promise<void> {
     const button = grip(el, id);
@@ -570,25 +593,25 @@ describe("setting the order", () => {
    * before the press: a sliding row is drawn away from where it rests, and a row's middle is
    * crossed only while that row is at most twice the dragged row's height. A row's outer edge stays
    * put while the rows between it and the dragged row trade places. */
-  function pointerDrag(el: AdjustmentReasonsScreen, id: string) {
+  function pointerDrag(el: AdjustmentReasonsScreen, id: string, pointerId = 9) {
     const rest = new Map(
-      [...table(el).querySelectorAll<HTMLElement>("tbody tr[data-reason]")].map((row) => [
+      [...el.shadowRoot!.querySelectorAll<HTMLElement>("tbody tr[data-reason]")].map((row) => [
         row.dataset.reason!,
         row.getBoundingClientRect(),
       ]),
     );
     const to = async (clientY: number) => {
       document.dispatchEvent(
-        new PointerEvent("pointermove", { bubbles: true, pointerId: 9, clientY }),
+        new PointerEvent("pointermove", { bubbles: true, pointerId, clientY }),
       );
       await el.updateComplete;
     };
-    grip(el, id).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 9 }));
+    grip(el, id).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId }));
     return {
       down: (target: string) => to(rest.get(target)!.bottom - 1),
       up: (target: string) => to(rest.get(target)!.top + 1),
       release: async () => {
-        document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 9 }));
+        document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId }));
         await el.updateComplete;
       },
     };
@@ -605,66 +628,79 @@ describe("setting the order", () => {
   }
 
   it("moves a reason with the keyboard and saves the whole order at once", async () => {
-    const api = fakeApi();
+    const api = orderedApi();
+    const el = await mount(api);
+    await arrowDown(el, "c");
+    await settle(el);
+    expect(rowKeys(el)).toEqual(["e", "d", "c", "o"]);
+    expect(api.reorderReasons.mock.calls).toEqual([[["d", "e", "c", "o"]]]);
+    expect(el.shadowRoot!.activeElement).toBe(grip(el, "c"));
+    expect(announced(el)).toBe("Complaint is now 2 of 3.");
+    expect(grip(el, "c").getAttribute("aria-label")).toBe("Move reason: Complaint");
+  });
+
+  it("keeps the only cancel reason in its list when moved down", async () => {
+    const api = orderedApi();
     const el = await mount(api);
     await arrowDown(el, "e");
-    await settle(el);
-    expect(rowKeys(el)).toEqual(["c", "e", "d", "o"]);
-    expect(api.reorderReasons.mock.calls).toEqual([[["c", "e", "d", "o"]]]);
-    expect(el.shadowRoot!.activeElement).toBe(grip(el, "e"));
-    expect(announced(el)).toBe("Entry error is now 2 of 4.");
-    expect(grip(el, "e").getAttribute("aria-label")).toBe("Move reason: Entry error");
+    expect(rowKeys(el)).toEqual(["e", "c", "d", "o"]);
+    expect(grip(el, "e")).toBe(el.shadowRoot!.activeElement);
+    expect(api.reorderReasons).not.toHaveBeenCalled();
   });
 
   it("names the grip and says the move in Spanish", async () => {
     setLocale("es");
-    const el = await mount(fakeApi());
-    expect(grip(el, "e").getAttribute("aria-label")).toBe(
-      `${ES["adjustments.reorder"]}: Entry error`,
+    const el = await mount(orderedApi());
+    expect(grip(el, "c").getAttribute("aria-label")).toBe(
+      `${ES["adjustments.reorder"]}: Complaint`,
     );
-    await arrowDown(el, "e");
+    await arrowDown(el, "c");
     await settle(el);
     expect(announced(el)).toBe(
       ES["adjustments.reordered"]
-        .replace("{item}", "Entry error")
+        .replace("{item}", "Complaint")
         .replace("{index}", "2")
-        .replace("{total}", "4"),
+        .replace("{total}", "3"),
     );
   });
 
-  it("saves a pointer drag once, on drop", async () => {
-    const api = fakeApi();
+  it("saves a pointer drag once on drop, leaving the other list alone", async () => {
+    const other = { ...entryError, id: "x", name: "Other", position: 4 };
+    const api = orderedApi({ listReasons: vi.fn().mockResolvedValue([...mixed, other]) });
     const el = await mount(api);
-    const drag = pointerDrag(el, "e");
-    await drag.down("c");
+    const drag = pointerDrag(el, "c");
+    const second = pointerDrag(el, "e", 10);
+    await second.down("x");
+    await second.release();
     await drag.down("d");
-    expect(rowKeys(el)).toEqual(["c", "d", "e", "o"]);
+    await drag.down("o");
+    expect(rowKeys(el)).toEqual(["e", "x", "d", "o", "c"]);
     expect(api.reorderReasons).not.toHaveBeenCalled();
     await drag.release();
     await settle(el);
-    expect(api.reorderReasons.mock.calls).toEqual([[["c", "d", "e", "o"]]]);
-    expect(rowKeys(el)).toEqual(["c", "d", "e", "o"]);
+    expect(api.reorderReasons.mock.calls).toEqual([[["d", "e", "o", "c", "x"]]]);
+    expect(rowKeys(el)).toEqual(["e", "x", "d", "o", "c"]);
   });
 
   it("saves one move at a time", async () => {
     const { save, answer } = heldSave();
-    const api = fakeApi({ reorderReasons: save });
+    const api = orderedApi({ reorderReasons: save });
     const el = await mount(api);
-    await arrowDown(el, "e");
-    await arrowDown(el, "e");
+    await arrowDown(el, "c");
+    await arrowDown(el, "c");
     await settle(el);
-    expect(rowKeys(el)).toEqual(["c", "d", "e", "o"]);
-    expect(save.mock.calls).toEqual([[["c", "e", "d", "o"]]]);
+    expect(rowKeys(el)).toEqual(["e", "d", "o", "c"]);
+    expect(save.mock.calls).toEqual([[["d", "e", "c", "o"]]]);
     answer();
     await settle(el);
-    expect(save.mock.calls).toEqual([[["c", "e", "d", "o"]], [["c", "d", "e", "o"]]]);
+    expect(save.mock.calls).toEqual([[["d", "e", "c", "o"]], [["d", "e", "o", "c"]]]);
   });
 
   it("reads the list again after a refused move and says so", async () => {
-    const api = fakeApi({ reorderReasons: vi.fn().mockRejectedValue({ code: "x" }) });
+    const api = orderedApi({ reorderReasons: vi.fn().mockRejectedValue({ code: "x" }) });
     const el = await mount(api);
     expect(api.listReasons).toHaveBeenCalledTimes(1);
-    await arrowDown(el, "e");
+    await arrowDown(el, "c");
     await settle(el);
     expect(alert(el)).toBe("The new order could not be saved.");
     expect(api.listReasons).toHaveBeenCalledTimes(2);
@@ -674,10 +710,10 @@ describe("setting the order", () => {
   it("sends no move queued behind a refused one", async () => {
     let refuse!: (error: unknown) => void;
     const save = vi.fn(() => new Promise<void>((_, reject) => (refuse = reject)));
-    const api = fakeApi({ reorderReasons: save });
+    const api = orderedApi({ reorderReasons: save });
     const el = await mount(api);
-    await arrowDown(el, "e");
-    await arrowDown(el, "e");
+    await arrowDown(el, "c");
+    await arrowDown(el, "c");
     expect(save).toHaveBeenCalledTimes(1);
     refuse({ code: "x" });
     await settle(el);
@@ -687,12 +723,12 @@ describe("setting the order", () => {
   });
 
   it("keeps saying the move was refused when the list cannot be read again either", async () => {
-    const api = fakeApi({
+    const api = orderedApi({
       listReasons: vi.fn().mockResolvedValueOnce(reasons).mockRejectedValue({ code: "x" }),
       reorderReasons: vi.fn().mockRejectedValue({ code: "x" }),
     });
     const el = await mount(api);
-    await arrowDown(el, "e");
+    await arrowDown(el, "c");
     await settle(el);
     expect(api.listReasons).toHaveBeenCalledTimes(2);
     expect(alert(el)).toBe("The new order could not be saved.");
@@ -701,10 +737,10 @@ describe("setting the order", () => {
   it("holds a live list while a later move is unanswered, after a save answered once the screen had gone", async () => {
     const liveData = new LiveData();
     const { save, answer } = heldSave();
-    const api = fakeApi({ liveData, reorderReasons: save });
+    const api = orderedApi({ liveData, reorderReasons: save });
     const el = await mount(api);
     try {
-      await arrowDown(el, "e");
+      await arrowDown(el, "c");
       const host = el.parentElement!;
       el.remove();
       answer();
@@ -713,13 +749,13 @@ describe("setting the order", () => {
       await settle(el);
       let release!: () => void;
       save.mockImplementationOnce(() => new Promise<void>((resolve) => (release = resolve)));
-      await arrowDown(el, "e");
-      expect(rowKeys(el)).toEqual(["c", "e", "d", "o"]);
+      await arrowDown(el, "c");
+      expect(rowKeys(el)).toEqual(["e", "d", "c", "o"]);
       const reads = api.listReasons.mock.calls.length;
       liveData.invalidate([{ type: "adjustment_reasons" }]);
       await vi.waitFor(() => expect(api.listReasons.mock.calls.length).toBeGreaterThan(reads));
       await settle(el);
-      expect(rowKeys(el)).toEqual(["c", "e", "d", "o"]);
+      expect(rowKeys(el)).toEqual(["e", "d", "c", "o"]);
       release();
       await settle(el);
     } finally {
@@ -730,18 +766,18 @@ describe("setting the order", () => {
   it("holds a live list while a move is unanswered, then reads again", async () => {
     const liveData = new LiveData();
     const { save, answer } = heldSave();
-    const api = fakeApi({ liveData, reorderReasons: save });
+    const api = orderedApi({ liveData, reorderReasons: save });
     const el = await mount(api);
     try {
-      await arrowDown(el, "e");
+      await arrowDown(el, "c");
       const reads = api.listReasons.mock.calls.length;
       liveData.invalidate([{ type: "adjustment_reasons" }]);
       await vi.waitFor(() => expect(api.listReasons.mock.calls.length).toBeGreaterThan(reads));
       await settle(el);
-      expect(rowKeys(el)).toEqual(["c", "e", "d", "o"]);
-      api.listReasons.mockResolvedValue([employee, complaint, entryError, retired]);
+      expect(rowKeys(el)).toEqual(["e", "d", "c", "o"]);
+      api.listReasons.mockResolvedValue([retired, employee, entryError, complaint]);
       answer();
-      await vi.waitFor(() => expect(rowKeys(el)).toEqual(["d", "c", "e", "o"]));
+      await vi.waitFor(() => expect(rowKeys(el)).toEqual(["e", "o", "d", "c"]));
     } finally {
       liveData.clear();
     }
@@ -749,54 +785,57 @@ describe("setting the order", () => {
 
   it("reads again after a drag put back where it started, if a list arrived while it was held", async () => {
     const liveData = new LiveData();
-    const api = fakeApi({ liveData });
+    const api = orderedApi({ liveData });
     const el = await mount(api);
     try {
-      const drag = pointerDrag(el, "e");
-      await drag.down("c");
-      expect(rowKeys(el)).toEqual(["c", "e", "d", "o"]);
+      const drag = pointerDrag(el, "c");
+      await drag.down("d");
+      expect(rowKeys(el)).toEqual(["e", "d", "c", "o"]);
       const reads = api.listReasons.mock.calls.length;
-      api.listReasons.mockResolvedValue([employee, entryError, complaint, retired]);
+      api.listReasons.mockResolvedValue([retired, entryError, employee, complaint]);
       liveData.invalidate([{ type: "adjustment_reasons" }]);
       await vi.waitFor(() => expect(api.listReasons.mock.calls.length).toBeGreaterThan(reads));
       await settle(el);
-      expect(rowKeys(el)).toEqual(["c", "e", "d", "o"]);
-      await drag.up("e");
+      expect(rowKeys(el)).toEqual(["e", "d", "c", "o"]);
+      await drag.up("c");
       expect(rowKeys(el)).toEqual(["e", "c", "d", "o"]);
       await drag.release();
-      await vi.waitFor(() => expect(rowKeys(el)).toEqual(["d", "e", "c", "o"]));
+      await vi.waitFor(() => expect(rowKeys(el)).toEqual(["e", "o", "d", "c"]));
       expect(api.reorderReasons).not.toHaveBeenCalled();
     } finally {
       liveData.clear();
     }
   });
 
-  it("holds a live list while a grip is pressed and not yet moved, then shows it on release", async () => {
-    const liveData = new LiveData();
-    const api = fakeApi({ liveData });
-    const el = await mount(api);
-    try {
-      const drag = pointerDrag(el, "e");
-      const reads = api.listReasons.mock.calls.length;
-      api.listReasons.mockResolvedValue([employee, complaint, entryError, retired]);
-      liveData.invalidate([{ type: "adjustment_reasons" }]);
-      await vi.waitFor(() => expect(api.listReasons.mock.calls.length).toBeGreaterThan(reads));
-      await settle(el);
-      expect(rowKeys(el)).toEqual(["e", "c", "d", "o"]);
-      await drag.release();
-      await vi.waitFor(() => expect(rowKeys(el)).toEqual(["d", "c", "e", "o"]));
-      expect(api.reorderReasons).not.toHaveBeenCalled();
-    } finally {
-      liveData.clear();
-    }
-  });
+  it.each(["c", "e"])(
+    "holds a live list while grip %s is pressed, then shows it on release",
+    async (id) => {
+      const liveData = new LiveData();
+      const api = orderedApi({ liveData });
+      const el = await mount(api);
+      try {
+        const drag = pointerDrag(el, id);
+        const reads = api.listReasons.mock.calls.length;
+        api.listReasons.mockResolvedValue([retired, employee, entryError, complaint]);
+        liveData.invalidate([{ type: "adjustment_reasons" }]);
+        await vi.waitFor(() => expect(api.listReasons.mock.calls.length).toBeGreaterThan(reads));
+        await settle(el);
+        expect(rowKeys(el)).toEqual(["e", "c", "d", "o"]);
+        await drag.release();
+        await vi.waitFor(() => expect(rowKeys(el)).toEqual(["e", "o", "d", "c"]));
+        expect(api.reorderReasons).not.toHaveBeenCalled();
+      } finally {
+        liveData.clear();
+      }
+    },
+  );
 
   it("forgets a move answered after the screen has gone", async () => {
     let refuse!: (error: unknown) => void;
     const save = vi.fn(() => new Promise<void>((_, reject) => (refuse = reject)));
-    const api = fakeApi({ reorderReasons: save });
+    const api = orderedApi({ reorderReasons: save });
     const el = await mount(api);
-    await arrowDown(el, "e");
+    await arrowDown(el, "c");
     const host = el.parentElement!;
     el.remove();
     refuse({ code: "x" });
@@ -807,9 +846,11 @@ describe("setting the order", () => {
   });
 
   it("disables the grips while searching, and says how to reorder", async () => {
-    const el = await mount(fakeApi());
+    const el = await mount(orderedApi());
     expect(grips(el).map((button) => button.disabled)).toEqual([false, false, false, false]);
-    expect(hint(el)).toBe("Drag ⋮⋮ to set the order the till lists them in.");
+    expect(hint(el)).toBe(
+      "Drag ⋮⋮ to set the order the till lists them in. Who may cancel is set by the Refund permission.",
+    );
 
     await type(el, "search", "o");
     expect(grips(el).length).toBeGreaterThan(0);
@@ -818,15 +859,19 @@ describe("setting the order", () => {
 
     await type(el, "search", "   ");
     expect(grips(el).map((button) => button.disabled)).toEqual([false, false, false, false]);
-    expect(hint(el)).toBe("Drag ⋮⋮ to set the order the till lists them in.");
+    expect(hint(el)).toBe(
+      "Drag ⋮⋮ to set the order the till lists them in. Who may cancel is set by the Refund permission.",
+    );
 
     await type(el, "search", "");
     expect(grips(el).map((button) => button.disabled)).toEqual([false, false, false, false]);
-    expect(hint(el)).toBe("Drag ⋮⋮ to set the order the till lists them in.");
+    expect(hint(el)).toBe(
+      "Drag ⋮⋮ to set the order the till lists them in. Who may cancel is set by the Refund permission.",
+    );
   });
 
   it("labels the grip column", async () => {
-    const el = await mount(fakeApi());
+    const el = await mount(orderedApi());
     const first = table(el).querySelector("thead tr")!.firstElementChild!;
     expect(first.tagName).toBe("TH");
     expect(first.textContent!.trim()).toBe("Move reason");
@@ -834,6 +879,51 @@ describe("setting the order", () => {
 });
 
 describe("the editor", () => {
+  it("starts a discount on Always and saves the zero amount only", async () => {
+    const api = fakeApi();
+    const el = await mount(api);
+    await press(el, "add-comp");
+    expect(field(el, "kind").value).toBe("comp");
+    expect(el.shadowRoot!.querySelector<HTMLInputElement>('input[value="always"]')?.checked).toBe(
+      true,
+    );
+    expect(el.shadowRoot!.querySelector("#approval-hint")?.textContent).toBe(
+      "Staff who can't approve discounts need an approver's PIN every time.",
+    );
+    expect(el.shadowRoot!.querySelector('[name="maxAmount"]')).toBeNull();
+    expect(
+      ["comp", "discount_percent", "discount_amount"].map(
+        (action) => actionBox(el, action).checked,
+      ),
+    ).toEqual([true, true, true]);
+    await type(el, "name", "Birthday");
+    await press(el, "save-editor");
+    expect(api.createReason.mock.calls[0]?.[0]).toMatchObject({
+      maxAmount: "0",
+      maxPercentBp: null,
+    });
+  });
+
+  it("shows Always for a stored zero percent and rejects zero under the limits choice", async () => {
+    const api = fakeApi({
+      listReasons: vi.fn().mockResolvedValue([{ ...employee, maxPercentBp: 0 }]),
+    });
+    const el = await mount(api);
+    await press(el, "edit-d");
+    expect(el.shadowRoot!.querySelector<HTMLInputElement>('input[value="always"]')?.checked).toBe(
+      true,
+    );
+    el.shadowRoot!.querySelector<HTMLInputElement>('input[value="limits"]')!.click();
+    await settle(el);
+    expect(field(el, "maxAmount").value).toBe("");
+    await type(el, "maxPercent", "0");
+    await type(el, "maxAmount", "0");
+    await press(el, "save-editor");
+    expect(api.updateReason).not.toHaveBeenCalled();
+    expect(besideField(el, "maxPercent")).toBe("Enter more than 0, or choose Always.");
+    expect(besideField(el, "maxAmount")).toBe("Enter more than 0, or choose Always.");
+  });
+
   it("refuses Free under a 50% item limit", async () => {
     const api = fakeApi();
     const el = await mount(api);
@@ -876,7 +966,7 @@ describe("the editor", () => {
   });
 
   it.each([
-    ["en", "Kind", ["Void", "Comp"]],
+    ["en", "Kind", ["Cancel", "Discount"]],
     ["es", ES["adjustments.field.kind"], [kindName("void", "es"), kindName("comp", "es")]],
   ] as const)(
     "asks for the kind first, as a segmented choice, in %s",
@@ -911,18 +1001,13 @@ describe("the editor", () => {
     }
     expect(el.shadowRoot!.querySelector('input[name="actions"]')).toBeNull();
     expect(noteSwitch(el)).not.toBeNull();
-    expect(modal(el)!.querySelector('[data-test="note-hint"]')!.textContent!.trim()).toBe(
-      "The till asks for the note with “Say why”.",
-    );
     const describedBy = noteSwitch(el).getAttribute("aria-describedby")!;
     expect(
       field(el, "noteRequired").shadowRoot!.getElementById(describedBy)!.textContent!.trim(),
     ).toBe("The till asks for the note with “Say why”.");
-    expect(modal(el)!.querySelector('[data-test="note-hint"]')!.getAttribute("aria-hidden")).toBe(
-      "true",
-    );
+    expect(modal(el)!.querySelector('[data-test="note-hint"]')).toBeNull();
     expect(modal(el)!.querySelector('[data-test="void-rule"]')!.textContent!.trim()).toBe(
-      "Who may cancel is set by the refund permission, not by the reason.",
+      "Who may cancel is set by the Refund permission.",
     );
   });
 
@@ -930,9 +1015,10 @@ describe("the editor", () => {
     setLocale("es");
     const el = await mount(fakeApi());
     await press(el, "edit-e");
-    expect(modal(el)!.querySelector('[data-test="note-hint"]')!.textContent!.trim()).toBe(
-      ES["adjustments.field.note_required_void_hint"],
-    );
+    const describedBy = noteSwitch(el).getAttribute("aria-describedby")!;
+    expect(
+      field(el, "noteRequired").shadowRoot!.getElementById(describedBy)?.textContent?.trim(),
+    ).toBe(ES["adjustments.field.note_required_void_hint"]);
     expect(modal(el)!.querySelector('[data-test="void-rule"]')!.textContent!.trim()).toBe(
       ES["adjustments.void_rule"],
     );
@@ -941,7 +1027,7 @@ describe("the editor", () => {
   it.each([
     [
       "en",
-      ["Most off one item", "Most off one bill"],
+      ["Most off one item", "Most off one bill, with this reason"],
       ["Free (100%)", "A percentage", "An amount"],
       "How it can be taken off",
       "Note required",
@@ -972,6 +1058,7 @@ describe("the editor", () => {
         "names-en",
         "names-es",
         "actions",
+        "approval",
         "maxPercent",
         "maxAmount",
         "noteRequired",
@@ -999,8 +1086,8 @@ describe("the editor", () => {
     [
       "en",
       "No limit",
-      "Leave blank for no limit. Counts every discount on the item. 0 means every comp with this reason needs approval.",
-      "Leave blank for no limit. 0 means every comp with this reason needs approval.",
+      "Counts every discount on the item.",
+      "Counts the discounts with this reason on the bill.",
     ],
     [
       "es",
@@ -1031,12 +1118,16 @@ describe("the editor", () => {
     [
       "en",
       [
-        ["maxBillComp", "About most comped on one bill", "Every comp on the bill counts"],
+        [
+          "maxBillComp",
+          "About most off one bill, all discounts",
+          "0 means every discount on a bill needs approval.",
+        ],
         ["maxPercent", "About most off one item", "Counts every discount on the item"],
         [
           "maxAmount",
-          "About most off one bill",
-          "Leave blank for no limit. 0 means every comp with this reason needs approval.",
+          "About most off one bill, with this reason",
+          "Counts the discounts with this reason on the bill.",
         ],
       ],
     ],
@@ -1102,7 +1193,10 @@ describe("the editor", () => {
     await choose(el, "kind", "void");
     await choose(el, "kind", "comp");
     expect(actionBox(el, "comp").checked).toBe(false);
-    expect(field(el, "maxAmount").value).toBe("0");
+    expect(el.shadowRoot!.querySelector<HTMLInputElement>('input[value="always"]')?.checked).toBe(
+      true,
+    );
+    expect(el.shadowRoot!.querySelector('[name="maxAmount"]')).toBeNull();
     await press(el, "save-editor");
     expect(api.updateReason).not.toHaveBeenCalled();
     expect(besideField(el, "actions")).toBe("Choose at least one action.");
@@ -1114,6 +1208,7 @@ describe("the editor", () => {
     await press(el, "edit-e");
     await choose(el, "kind", "comp");
     await toggleAction(el, "discount_amount");
+    await chooseApproval(el, "limits");
     await type(el, "maxAmount", "12");
     await press(el, "save-editor");
     expect(api.updateReason).toHaveBeenCalledTimes(1);
@@ -1132,8 +1227,8 @@ describe("the editor", () => {
   });
 
   it.each([
-    [false, "kind", "A venue keeps at least one Void reason."],
-    [true, "noteRequired", "A venue keeps at least one Void reason that asks for a note."],
+    [false, "kind", "A venue keeps at least one cancel reason."],
+    [true, "noteRequired", "A venue keeps at least one cancel reason that asks for a note."],
   ] as const)(
     "shows void_required under Kind, and under Note required with withNote (withNote=%s)",
     async (withNote, under, message) => {
@@ -1175,7 +1270,7 @@ describe("the editor", () => {
   it("opens with every field of the reason, each with a semantic name", async () => {
     const el = await mount(fakeApi());
     await press(el, "edit-c");
-    expect(modal(el)!.getAttribute("heading")).toBe("Edit reason");
+    expect(modal(el)!.getAttribute("heading")).toBe("Edit discount reason");
     expect(field(el, "name").value).toBe("Complaint");
     expect(field(el, "names-en").value).toBe("Guest complaint");
     expect(field(el, "names-es").value).toBe("Guest complaint (es)");
@@ -1245,11 +1340,12 @@ describe("the editor", () => {
   it("creates a reason; blank limits and blank translations are sent as none", async () => {
     const api = fakeApi();
     const el = await mount(api);
-    await press(el, "add-reason");
-    expect(modal(el)!.getAttribute("heading")).toBe("Add reason");
+    await press(el, "add-comp");
+    expect(modal(el)!.getAttribute("heading")).toBe("Add discount reason");
     await type(el, "name", "Birthday");
-    await type(el, "maxAmount", "");
-    await toggleAction(el, "comp");
+    await chooseApproval(el, "limits");
+    await toggleAction(el, "discount_percent");
+    await toggleAction(el, "discount_amount");
     await press(el, "save-editor");
     expect(api.createReason).toHaveBeenCalledWith({
       name: "Birthday",
@@ -1280,16 +1376,18 @@ describe("the editor", () => {
   it("explains an invalid submission beside each field and in one message above Save, keeping the values", async () => {
     const api = fakeApi();
     const el = await mount(api);
-    await press(el, "add-reason");
+    await press(el, "add-comp");
+    await chooseApproval(el, "limits");
     await type(el, "maxPercent", "150");
     await type(el, "maxAmount", "12.345");
+    await clearActions(el);
     await press(el, "save-editor");
     expect(api.createReason).not.toHaveBeenCalled();
     const expected = {
       name: "Enter a name.",
       actions: "Choose at least one action.",
-      maxPercent: "Enter a percentage from 0 to 100, with at most two decimals.",
-      maxAmount: "Enter an amount of 0 or more with at most two decimals, such as 30.00.",
+      maxPercent: "Enter a percentage above 0 and up to 100, with at most two decimals.",
+      maxAmount: "Enter an amount above 0 with at most two decimals, such as 30.00.",
     };
     expect(await bottom(el)).toBe(FIX_FIELDS);
     for (const [key, message] of Object.entries(expected)) {
@@ -1300,8 +1398,8 @@ describe("the editor", () => {
   });
 
   it.each([
-    ["maxPercent", "abc", "Enter a percentage from 0 to 100, with at most two decimals."],
-    ["maxAmount", "abc", "Enter an amount of 0 or more with at most two decimals, such as 30.00."],
+    ["maxPercent", "abc", "Enter a percentage above 0 and up to 100, with at most two decimals."],
+    ["maxAmount", "abc", "Enter an amount above 0 with at most two decimals, such as 30.00."],
   ])("refuses %s %j before sending anything", async (name, value, message) => {
     const api = fakeApi();
     const el = await mount(api);
@@ -1391,8 +1489,9 @@ describe("the editor", () => {
   it("clears a field's error once the field is corrected and saved", async () => {
     const api = fakeApi();
     const el = await mount(api);
-    await press(el, "add-reason");
+    await press(el, "add-comp");
     await type(el, "names-en", "Birthday guest");
+    await clearActions(el);
     await press(el, "save-editor");
     expect(besideField(el, "name")).toBe("Enter a name.");
     await type(el, "name", "Birthday");
@@ -1413,7 +1512,7 @@ describe("the editor", () => {
     await press(el, "edit-c");
     await type(el, "name", "Edited complaint");
     await press(el, "save-editor");
-    const message = "Enter a percentage from 0 to 100, with at most two decimals.";
+    const message = "Enter a percentage above 0 and up to 100, with at most two decimals.";
     expect(besideField(el, "maxPercent")).toBe(message);
     expect(await bottom(el)).toBe(FIX_FIELDS);
     expect(modal(el)).not.toBeNull();
@@ -1421,7 +1520,7 @@ describe("the editor", () => {
 
   it.each([
     ["management.request_invalid", "names", "Check the names in each language."],
-    ["management.request_invalid", "kind", "Choose Void or Comp."],
+    ["management.request_invalid", "kind", "Choose Cancel or Discount."],
     ["management.request_invalid", "noteRequired", "Choose whether staff must write a note."],
     ["adjustment_reason.invalid", "name", "Enter a name."],
     ["adjustment_reason.invalid", "names", "Check the names in each language."],
@@ -1473,7 +1572,7 @@ describe("the editor", () => {
         }),
       }),
     );
-    await press(el, "add-reason");
+    await press(el, "add-comp");
     await type(el, "name", "Complaint");
     await toggleAction(el, "comp");
     await press(el, "save-editor");
@@ -1508,7 +1607,7 @@ describe("the editor", () => {
     await press(el, "save-editor");
     expect(api.updateReason).toHaveBeenCalledTimes(1);
     expect(modal(el)).toBeNull();
-    expect(alert(el)).toBe("The voids and comps could not be loaded.");
+    expect(alert(el)).toBe("The cancellations and discounts could not be loaded.");
   });
 
   it("closes on Cancel without saving", async () => {
@@ -1543,7 +1642,7 @@ describe("the editor", () => {
   });
 
   it.each([
-    ["en", "Most off one bill", "30.00", "before"],
+    ["en", "Most off one bill, with this reason", "30.00", "before"],
     ["es", ES["adjustments.field.max_amount"], "30,00", "after"],
   ])(
     "shows the %s limit on a bill as a money field, the euro sign in it and not in its label",
@@ -1568,7 +1667,7 @@ describe("the editor", () => {
       expect(signLeft < box.left + box.width / 2 ? "before" : "after").toBe(side);
       expect(helpTip(el, "maxAmount").textContent!.trim()).toBe(
         locale === "en"
-          ? "Leave blank for no limit. 0 means every comp with this reason needs approval."
+          ? "Counts the discounts with this reason on the bill."
           : ES["adjustments.field.max_amount_hint"],
       );
     },
@@ -1608,7 +1707,8 @@ describe("the editor", () => {
 describe("the editor's messages", () => {
   it("says nothing and keeps Save working before the first press, even with a field wrong", async () => {
     const el = await mount(fakeApi());
-    await press(el, "add-reason");
+    await press(el, "add-comp");
+    await chooseApproval(el, "limits");
     await type(el, "maxPercent", "150");
     for (const key of ["name", "actions", "maxPercent"]) expect(besideField(el, key), key).toBe("");
     expect(await bottom(el)).toBe("");
@@ -1618,8 +1718,9 @@ describe("the editor's messages", () => {
 
   it("marks the fields on a failed press, says so above Save, focuses the first and holds Save", async () => {
     const el = await mount(fakeApi());
-    await press(el, "add-reason");
+    await press(el, "add-comp");
     await type(el, "names-en", "Birthday guest");
+    await clearActions(el);
     await press(el, "save-editor");
     expect(besideField(el, "name")).toBe("Enter a name.");
     expect(besideField(el, "actions")).toBe("Choose at least one action.");
@@ -1642,8 +1743,9 @@ describe("the editor's messages", () => {
   it("re-checks on every change: fixing every field brings Save back, breaking one holds it again", async () => {
     const api = fakeApi();
     const el = await mount(api);
-    await press(el, "add-reason");
+    await press(el, "add-comp");
     await type(el, "names-en", "Birthday guest");
+    await clearActions(el);
     await press(el, "save-editor");
     await type(el, "name", "Birthday");
     expect(besideField(el, "name")).toBe("");
@@ -1654,9 +1756,10 @@ describe("the editor's messages", () => {
     expect(actionBox(el, "comp").getAttribute("aria-invalid")).toBe("false");
     expect(await bottom(el)).toBe("");
     expect(button(el, "save-editor").disabled).toBe(false);
+    await chooseApproval(el, "limits");
     await type(el, "maxPercent", "150");
     expect(besideField(el, "maxPercent")).toBe(
-      "Enter a percentage from 0 to 100, with at most two decimals.",
+      "Enter a percentage above 0 and up to 100, with at most two decimals.",
     );
     expect(await bottom(el)).toBe(FIX_FIELDS);
     expect(button(el, "save-editor").disabled).toBe(true);
@@ -1682,7 +1785,7 @@ describe("the editor's messages", () => {
     expect(el.shadowRoot!.activeElement).toBe(field(el, "maxPercent"));
     await type(el, "name", "Complaints");
     expect(besideField(el, "maxPercent")).toBe(
-      "Enter a percentage from 0 to 100, with at most two decimals.",
+      "Enter a percentage above 0 and up to 100, with at most two decimals.",
     );
     expect(button(el, "save-editor").disabled).toBe(false);
     await type(el, "maxPercent", "20");
@@ -1691,7 +1794,7 @@ describe("the editor's messages", () => {
     expect(button(el, "save-editor").disabled).toBe(false);
     await press(el, "save-editor");
     expect(besideField(el, "maxPercent")).toBe(
-      "Enter a percentage from 0 to 100, with at most two decimals.",
+      "Enter a percentage above 0 and up to 100, with at most two decimals.",
     );
     expect(await bottom(el)).toBe(FIX_FIELDS);
   });
@@ -1740,11 +1843,11 @@ describe("the editor's messages", () => {
     const el = await mount(
       fakeApi({ updateReason: vi.fn().mockRejectedValue({ code: "server.internal" }) }),
     );
-    await press(el, "add-reason");
+    await press(el, "add-comp");
     await type(el, "names-en", "Birthday guest");
     await press(el, "save-editor");
     await press(el, "cancel-editor");
-    await press(el, "add-reason");
+    await press(el, "add-comp");
     expect(besideField(el, "name")).toBe("");
     expect(await bottom(el)).toBe("");
     expect(button(el, "save-editor").disabled).toBe(true);
@@ -1761,7 +1864,7 @@ describe("the editor's messages", () => {
   it("says it in Spanish when the dashboard does", async () => {
     setLocale("es");
     const el = await mount(fakeApi());
-    await press(el, "add-reason");
+    await press(el, "add-comp");
     await type(el, "names-en", "Birthday guest");
     await press(el, "save-editor");
     expect(await bottom(el)).toBe(ES["adjustments.fix_fields"]);
@@ -1792,7 +1895,6 @@ describe("deleting a reason", () => {
   it.each([
     { deleted: "c", after: [entryError, employee, retired], focus: "Actions: Employee discount" },
     { deleted: "o", after: [entryError, complaint, employee], focus: "Actions: Employee discount" },
-    { deleted: "c", after: [entryError, retired], focus: "add-reason" },
   ])(
     "asks before deleting, names the reason, then deletes and reloads ($deleted, focus $focus)",
     async ({ deleted, after, focus }) => {
@@ -1817,42 +1919,67 @@ describe("deleting a reason", () => {
       expect(api.listReasons).toHaveBeenCalledTimes(2);
       expect(rowKeys(el)).toEqual(after.map((reason) => reason.id));
       const focused = el.shadowRoot!.activeElement;
-      if (focus === "add-reason") expect(focused?.getAttribute("data-test")).toBe("add-reason");
-      else expect(focused?.getAttribute("label")).toBe(focus);
+      expect(focused?.getAttribute("label")).toBe(focus);
     },
   );
 
-  it("moves focus to Add reason when the last reason is deleted", async () => {
+  it("moves focus to Add discount reason when the last discount reason is deleted", async () => {
     const api = fakeApi({
-      listReasons: vi.fn().mockResolvedValueOnce([complaint]).mockResolvedValue([]),
+      listReasons: vi
+        .fn()
+        .mockResolvedValueOnce([entryError, complaint])
+        .mockResolvedValue([entryError]),
     });
     const el = await mount(api);
     await press(el, "delete-c");
     await confirmed(el);
-    expect(rowKeys(el)).toEqual([]);
-    expect(el.shadowRoot!.activeElement?.getAttribute("data-test")).toBe("add-reason");
+    expect(rowKeys(el)).toEqual(["e"]);
+    expect(el.shadowRoot!.activeElement?.getAttribute("data-test")).toBe("add-comp");
+  });
+
+  it("opens a replacement cancel reason with Note required after the impact refuses deletion", async () => {
+    const el = await mount(
+      fakeApi({
+        watchReasonDeleteImpact: watchImpact(async () => impactOf(entryError, [refusal(1)])),
+      }),
+    );
+    await press(el, "delete-e");
+    const element = dialog(el)!;
+    expect(element.closeOnly).toBe(true);
+    expect(element.shadowRoot!.querySelector("[data-target]")).toBeNull();
+    expect(element.textContent).toContain("Turn on Note required for another cancel reason first");
+    await userEvent.click(
+      inDialog(el, '[data-test="delete-secondary"]').shadowRoot!.querySelector("button")!,
+    );
+    await settle(el);
+    expect(dialog(el)).toBeNull();
+    expect(field(el, "kind").value).toBe("void");
+    expect(noteSwitch(el).checked).toBe(true);
   });
 
   it.each([
-    [0, "adjustments.error.void_required"],
-    [1, "adjustments.error.void_required_note"],
+    [0, "adjustments.delete_blocked.last"],
+    [1, "adjustments.delete_blocked.note"],
   ] as const)(
-    "shows why the last Void reason cannot be deleted, with Delete held (withNote %s)",
+    "explains why the last cancel reason cannot be deleted (withNote %s)",
     async (withNote, key) => {
       const api = fakeApi({
         watchReasonDeleteImpact: watchImpact(async () => impactOf(entryError, [refusal(withNote)])),
       });
       const el = await mount(api);
       await press(el, "delete-e");
-      const lines = dialog(el)!.shadowRoot!.querySelectorAll('[data-group="refusals"] li');
-      expect([...lines].map((line) => line.textContent)).toEqual([t(key)]);
-      expect(confirm(el).disabled).toBe(true);
+      const blocked = dialog(el)!;
+      expect(blocked.copy?.heading).toBe("Delete “Entry error”");
+      expect(blocked.querySelector('[slot="blocked-detail"] p')?.textContent?.trim()).toBe(t(key));
+      expect(
+        blocked.shadowRoot!.querySelector('[data-test="delete-confirm"], [data-irreversible]'),
+      ).toBeNull();
     },
   );
 
   it.each([
-    [true, "adjustments.error.void_required_note"],
-    [false, "adjustments.error.void_required"],
+    [true, "adjustments.delete_blocked.note"],
+    [false, "adjustments.delete_blocked.last"],
   ] as const)(
     "keeps the question open and explains a refused delete (withNote %s)",
     async (withNote, key) => {
@@ -1864,9 +1991,16 @@ describe("deleting a reason", () => {
       const el = await mount(api);
       await press(el, "delete-e");
       await confirmed(el);
-      expect(dialog(el)!.actionError).toBe(tf("adjustments.delete_error", { reason: t(key) }));
-      expect(dialog(el)!.submitting).toBe(false);
+      const blocked = dialog(el)!;
+      expect(blocked.querySelector('[slot="blocked-detail"] p')?.textContent?.trim()).toBe(t(key));
+      expect(blocked.submitting).toBe(false);
       expect(rowKeys(el)).toContain("e");
+      await userEvent.click(
+        inDialog(el, '[data-test="delete-secondary"]').shadowRoot!.querySelector("button")!,
+      );
+      await settle(el);
+      expect(field(el, "kind").value).toBe("void");
+      expect(noteSwitch(el).checked).toBe(withNote);
     },
   );
 
@@ -2138,10 +2272,10 @@ describe("the bill comp limit", () => {
   it.each([
     {
       locale: "en",
-      heading: "Limit on a bill's comps",
-      label: "Most comped on one bill",
+      heading: "All discounts on one bill",
+      label: "Most off one bill, all discounts",
       placeholder: "No limit",
-      hint: "Leave blank for no limit. Every comp on the bill counts. 0 means every comp on a bill needs approval.",
+      hint: "Leave blank for no limit. 0 means every discount on a bill needs approval.",
       value: "40.00",
       save: "Save limit",
     },
@@ -2323,7 +2457,7 @@ describe("the bill comp limit", () => {
     await press(el, "save-limit");
     expect(api.saveSettings).toHaveBeenCalledTimes(1);
     expect(limitBottom(el)).toBe("");
-    expect(limitAlert(el)).toBe("The bill's comp limit could not be loaded.");
+    expect(limitAlert(el)).toBe("The bill’s discount limit could not be loaded.");
     expect(alert(el)).toBe("");
     expect(limit(el).value).toBe("20.00");
   });
@@ -2332,7 +2466,7 @@ describe("the bill comp limit", () => {
     const el = await mount(
       withLimit(null, { getSettings: vi.fn().mockRejectedValue({ code: "x" }) }),
     );
-    expect(limitAlert(el)).toBe("The bill's comp limit could not be loaded.");
+    expect(limitAlert(el)).toBe("The bill’s discount limit could not be loaded.");
     expect(el.shadowRoot!.querySelector('[data-test="limit-alert"]')!.getAttribute("role")).toBe(
       "alert",
     );
@@ -2395,7 +2529,7 @@ describe("the bill comp limit", () => {
     const el = await mount(api);
     await type(el, "maxBillComp", "20");
     await press(el, "save-limit");
-    expect(limitAlert(el)).toBe("The bill's comp limit could not be loaded.");
+    expect(limitAlert(el)).toBe("The bill’s discount limit could not be loaded.");
     await type(el, "maxBillComp", "25");
     await press(el, "save-limit");
     expect(limitAlert(el)).toBe("");
@@ -2455,19 +2589,18 @@ describe("permission-based limits", () => {
     async (roundTrip) => {
       const api = fakeApi();
       const el = await mount(api);
-      await press(el, "add-reason");
+      await press(el, "add-comp");
       if (roundTrip) {
         await choose(el, "kind", "void");
         await choose(el, "kind", "comp");
       }
       await type(el, "name", "Celebration");
-      await toggleAction(el, "comp");
       await press(el, "save-editor");
       expect(api.createReason).toHaveBeenCalledWith({
         name: "Celebration",
         names: {},
         kind: "comp",
-        actions: ["comp"],
+        actions: ["comp", "discount_percent", "discount_amount"],
         maxPercentBp: null,
         maxAmount: "0",
         noteRequired: false,
@@ -2475,11 +2608,11 @@ describe("permission-based limits", () => {
     },
   );
 
-  it("saves a reason with a zero amount limit", async () => {
+  it("saves Always as a zero amount limit", async () => {
     const api = fakeApi();
     const el = await mount(api);
     await press(el, "edit-c");
-    await type(el, "maxAmount", "0.00");
+    await chooseApproval(el, "always");
     expect(button(el, "save-editor").disabled).toBe(false);
     await press(el, "save-editor");
     expect(api.updateReason).toHaveBeenCalledWith("c", {
@@ -2488,7 +2621,7 @@ describe("permission-based limits", () => {
       kind: "comp",
       actions: complaint.actions,
       maxPercentBp: null,
-      maxAmount: "0.00",
+      maxAmount: "0",
       noteRequired: true,
     });
   });

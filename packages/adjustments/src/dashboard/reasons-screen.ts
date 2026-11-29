@@ -3,11 +3,9 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import { live } from "lit/directives/live.js";
-import { repeat } from "lit/directives/repeat.js";
 import { QueryController, codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
 import {
   mainContentLanguages,
-  formatMoney,
   languageDisplayName,
   searchBy,
   type DeleteImpact,
@@ -42,7 +40,7 @@ import type {
 } from "./client.js";
 import { firstReadThenPassive } from "./first-read.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
-import { perLocale } from "./per-locale.js";
+import { alwaysNeedsApproval, reasonTable, reasonTableStyles } from "./reason-tables.js";
 import { MAX_REASON_NAME_LENGTH } from "../reason-limits.js";
 import { reasonDeleteCopy } from "./reason-delete-copy.js";
 import { actionChoice, kindName, t, tf, type StringKey } from "./strings.js";
@@ -73,13 +71,13 @@ interface Draft {
   names: Record<string, string>;
   /** A Comp reason's offers; a Void reason's one action is implied by its kind. */
   actions: AdjustmentAction[];
+  approval: "always" | "limits";
   maxPercent: string;
   maxAmount: string;
   noteRequired: boolean;
 }
 
 const COMP_FIELDS_CLEARED = {
-  actions: [],
   maxPercent: "",
   maxAmount: "",
 } satisfies Partial<Draft>;
@@ -95,10 +93,16 @@ function copyDraft(value: Draft): Draft {
 type FieldErrors = Partial<Record<Field, string>>;
 
 /** The reason the editor edits; none for a new one. */
-type Editor = { reason?: AdjustmentReason };
+type Editor =
+  | { reason: AdjustmentReason; kind?: never; noteRequired?: never }
+  | { reason?: never; kind: ReasonKind; noteRequired?: boolean };
 
 type Deletion = {
   reasonId: string;
+  kind: ReasonKind;
+  reasonName: string;
+  noteRequired: boolean;
+  refusedWithNote?: boolean;
   opener: HTMLElement;
   impact: DeleteImpact | null;
   loading: boolean;
@@ -146,11 +150,6 @@ const LIMIT_MESSAGES: Record<LimitField, StringKey> = {
   maxBillComp: "adjustments.limit.invalid",
 };
 
-const percentFormat = perLocale(
-  (locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }),
-);
-
-/** A decimal string written with the dashboard language's decimal mark, as the list shows it. */
 function localDecimal(value: string): string {
   return formatDecimalInput(value, currentLocale());
 }
@@ -166,10 +165,12 @@ export class AdjustmentReasonsScreen extends LitElement {
     pageTitleStyles,
     ReorderController.styles,
     ReorderController.tableStyles,
+    reasonTableStyles,
     css`
       :host {
         display: block;
         min-width: 0;
+        container-type: inline-size;
       }
       h1 {
         margin-top: 0;
@@ -188,57 +189,6 @@ export class AdjustmentReasonsScreen extends LitElement {
       }
       .toolbar wt-input[name="search"] {
         flex: 1 1 auto;
-      }
-      .empty {
-        display: grid;
-        justify-items: start;
-        gap: var(--wt-space-3);
-      }
-      .empty p {
-        margin: 0;
-      }
-      thead th {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      .table-wrap {
-        background: var(--wt-color-surface);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-lg);
-      }
-      .handle-cell,
-      td.actions-cell {
-        width: 1%;
-        padding-inline: 0;
-        white-space: nowrap;
-      }
-      .handle-cell {
-        padding-inline: var(--wt-space-2) var(--wt-space-1);
-      }
-      td.actions-cell {
-        text-align: end;
-      }
-      td.actions-cell,
-      th.actions-cell {
-        position: sticky;
-        inset-inline-end: 0;
-        background: var(--wt-color-surface);
-      }
-      /* As wt-data-table's pinned column: a border on the cell would stay where the collapsed
-         table draws it, not travel with the held cell. */
-      td.actions-cell::before,
-      th.actions-cell::before {
-        content: "";
-        position: absolute;
-        inset-block: 0;
-        inset-inline-start: 0;
-        border-inline-start: 1px solid var(--wt-color-border);
-      }
-      tr[data-dragging] td.actions-cell {
-        background: var(--wt-color-surface-lifted);
-      }
-      .reason-name {
-        font-weight: var(--wt-font-weight-bold);
       }
       .alert,
       .required,
@@ -285,6 +235,14 @@ export class AdjustmentReasonsScreen extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
+      .approval-hint {
+        display: block;
+      }
+      .reason-limits {
+        display: grid;
+        gap: var(--wt-space-3);
+        padding-inline-start: calc(var(--wt-space-6) + var(--wt-space-1));
+      }
       .choice input {
         width: var(--wt-space-5);
         height: var(--wt-space-5);
@@ -296,18 +254,31 @@ export class AdjustmentReasonsScreen extends LitElement {
         gap: var(--wt-space-3);
         margin-top: var(--wt-space-6);
       }
-      .limit h2,
       .limit p {
         margin: 0;
       }
       .limit-fields {
         display: grid;
-        grid-template-columns: repeat(
-          auto-fit,
-          minmax(min(100%, calc(var(--wt-form-max-width) / 2)), 1fr)
-        );
-        gap: var(--wt-space-4);
-        align-items: start;
+        grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+        gap: var(--wt-space-3);
+        align-items: end;
+        --wt-form-actions-in-place: true;
+      }
+      @container (width <= 600px) {
+        .limit-fields {
+          grid-template-columns: 1fr;
+        }
+      }
+      wt-delete-dialog[data-blocked] {
+        --wt-modal-compact-width: var(--wt-modal-standard-width);
+      }
+      .blocked-reason {
+        border: 1px solid var(--wt-color-border);
+        border-radius: var(--wt-radius-md);
+        padding: var(--wt-space-3);
+      }
+      .blocked-reason p {
+        margin: var(--wt-space-2) 0 0;
       }
     `,
   ];
@@ -359,21 +330,24 @@ export class AdjustmentReasonsScreen extends LitElement {
   /** Moved on by a refusal or a disconnect, so the saves still waiting are dropped unsent. */
   #moveGeneration = 0;
 
-  readonly #reorder = new ReorderController(
-    this,
-    {
-      order: () => (this.reasons ? this.#shown().map((reason) => reason.id) : []),
-      move: (id, to, via) => this.#move(id, to, via),
-      drop: (id) => this.#drop(id),
-      label: (id) => this.reasons!.find((reason) => reason.id === id)!.name,
-      // Never true for a save: that would disable the grip a keyboard user is on and drop their focus.
-      busy: () => this.#searching,
-      get reorderLabel(): string {
-        return t("adjustments.reorder");
-      },
-    } satisfies ReorderModel,
-    { announce: () => t("adjustments.reordered") },
-  );
+  readonly #reorder = { void: this.#reorderFor("void"), comp: this.#reorderFor("comp") };
+
+  #reorderFor(kind: ReasonKind): ReorderController {
+    return new ReorderController(
+      this,
+      {
+        order: () => (this.reasons ? this.#shown(kind).map((reason) => reason.id) : []),
+        move: (id, to, via) => this.#move(kind, id, to, via),
+        drop: (id) => this.#drop(id),
+        label: (id) => this.reasons!.find((reason) => reason.id === id)!.name,
+        busy: () => this.#searching || this.#reorder[kind === "void" ? "comp" : "void"].dragging,
+        get reorderLabel(): string {
+          return t("adjustments.reorder");
+        },
+      } satisfies ReorderModel,
+      { announce: () => t("adjustments.reordered"), bodySelector: `[data-kind="${kind}"] tbody` },
+    );
+  }
 
   /** While false the rows drawn are every reason, which is what lets a move send the whole order. */
   get #searching(): boolean {
@@ -381,7 +355,8 @@ export class AdjustmentReasonsScreen extends LitElement {
   }
 
   #comparison(draft: Draft): string {
-    const money = amount(draft.maxAmount);
+    const hasLimits = draft.approval === "limits";
+    const money = hasLimits ? amount(draft.maxAmount) : null;
     const normalizedMoney =
       typeof money === "string"
         ? `${money.split(".")[0]}.${(money.split(".")[1] ?? "").padEnd(2, "0")}`
@@ -396,9 +371,11 @@ export class AdjustmentReasonsScreen extends LitElement {
         .filter(([, text]) => text !== "")
         .sort(([a], [b]) => a!.localeCompare(b!)),
       actions: OFFERS.filter((action) => draft.actions.includes(action)),
-      maxPercent:
-        percentBp(draft.maxPercent) ??
-        (draft.maxPercent.trim() === "" ? null : { invalid: draft.maxPercent }),
+      approval: draft.approval,
+      maxPercent: hasLimits
+        ? (percentBp(draft.maxPercent) ??
+          (draft.maxPercent.trim() === "" ? null : { invalid: draft.maxPercent }))
+        : null,
       maxAmount: normalizedMoney,
       noteRequired: draft.noteRequired,
     });
@@ -556,7 +533,7 @@ export class AdjustmentReasonsScreen extends LitElement {
         },
         (reasons) => {
           // Applied now, a list would move rows under a held grip or undo an unanswered move.
-          if (this.#movesOut > 0 || this.#reorder.dragging) {
+          if (this.#movesOut > 0 || this.#reorder.void.dragging || this.#reorder.comp.dragging) {
             this.#readDropped = true;
             return;
           }
@@ -569,10 +546,19 @@ export class AdjustmentReasonsScreen extends LitElement {
     }
   }
 
-  /** `to` indexes the rows drawn, which are every reason while a move is allowed. */
-  #move(id: string, to: number, via: "key" | "pointer"): void {
+  #move(kind: ReasonKind, id: string, to: number, via: "key" | "pointer"): void {
+    const rows = this.reasons!.filter((reason) => reason.kind === kind);
+    const ordered = reorder(
+      rows,
+      rows.findIndex((reason) => reason.id === id),
+      to,
+    );
     const from = this.reasons!.findIndex((reason) => reason.id === id);
-    this.reasons = reorder(this.reasons!, from, to);
+    let next = 0;
+    // The route saves every id, so preserve the other kind's existing slots.
+    this.reasons = this.reasons!.map((reason) =>
+      reason.kind === kind ? ordered[next++]! : reason,
+    );
     if (via === "key") this.#saveOrder();
     else this.#dragFrom ??= from;
   }
@@ -625,16 +611,20 @@ export class AdjustmentReasonsScreen extends LitElement {
     this.actionError = undefined;
     this.#restart();
     const reason = editor.reason;
-    const kind = reason?.kind ?? "comp";
+    const kind = reason?.kind ?? editor.kind!;
+    const always = !reason ? kind === "comp" : alwaysNeedsApproval(reason);
     this.draft = {
       kind,
       name: reason?.name ?? "",
       names: { ...reason?.names },
-      actions: kind === "comp" ? [...(reason?.actions ?? [])] : [],
+      actions: kind === "comp" ? [...(reason?.actions ?? OFFERS)] : [],
+      approval: always ? "always" : "limits",
       maxPercent:
-        reason?.maxPercentBp == null ? "" : localDecimal(String(reason.maxPercentBp / 100)),
-      maxAmount: !reason ? "0" : reason.maxAmount == null ? "" : localDecimal(reason.maxAmount),
-      noteRequired: reason?.noteRequired ?? false,
+        always || reason?.maxPercentBp == null
+          ? ""
+          : localDecimal(String(reason.maxPercentBp / 100)),
+      maxAmount: always || reason?.maxAmount == null ? "" : localDecimal(reason.maxAmount),
+      noteRequired: reason?.noteRequired ?? editor.noteRequired ?? false,
     };
     const draft = draftScopeFor(this, {
       id: editor,
@@ -674,6 +664,7 @@ export class AdjustmentReasonsScreen extends LitElement {
     if (this.editor !== editor || !this.isConnected) return;
     this.draft = { ...this.draft!, ...patch };
     this.#reasonFeedback.dismiss(...Object.keys(patch));
+    if (patch.approval) this.#reasonFeedback.dismiss("maxPercent", "maxAmount");
     this.#reasonScope?.changed();
   }
 
@@ -689,13 +680,19 @@ export class AdjustmentReasonsScreen extends LitElement {
     }
     if (draft.kind === "void") return errors;
     if (draft.actions.length === 0) errors.actions = t("adjustments.error.actions");
+    if (draft.approval === "always") return errors;
     const percent = percentBp(draft.maxPercent);
+    const money = amount(draft.maxAmount);
     if (percent === undefined) {
       errors.maxPercent = t("adjustments.error.maxPercent");
+    } else if (percent === 0) {
+      errors.maxPercent = t("adjustments.error.zero_limit");
     } else if (percent !== null && percent < 10000 && draft.actions.includes("comp")) {
       errors.maxPercent = t("adjustments.error.free_over_limit");
     }
-    if (amount(draft.maxAmount) === undefined) errors.maxAmount = t("adjustments.error.maxAmount");
+    if (money === undefined) errors.maxAmount = t("adjustments.error.maxAmount");
+    else if (money !== null && Number(money) === 0)
+      errors.maxAmount = t("adjustments.error.zero_limit");
     return errors;
   }
 
@@ -721,8 +718,8 @@ export class AdjustmentReasonsScreen extends LitElement {
       ...common,
       kind: "comp",
       actions: OFFERS.filter((action) => draft.actions.includes(action)),
-      maxPercentBp: percentBp(draft.maxPercent)!,
-      maxAmount: amount(draft.maxAmount)!,
+      maxPercentBp: draft.approval === "always" ? null : percentBp(draft.maxPercent)!,
+      maxAmount: draft.approval === "always" ? "0" : amount(draft.maxAmount)!,
     };
   }
 
@@ -789,8 +786,7 @@ export class AdjustmentReasonsScreen extends LitElement {
     await this.#load();
     if (this.editor !== undefined || !this.isConnected) return;
     await this.updateComplete;
-    if (this.#opener?.isConnected === false)
-      this.renderRoot.querySelector<HTMLElement>('[data-test="add-reason"]')?.focus();
+    if (this.#opener?.isConnected === false) this.#addButton(submitted.kind)?.focus();
   }
 
   #save(editor: Editor): void {
@@ -816,6 +812,9 @@ export class AdjustmentReasonsScreen extends LitElement {
     this.#deletion = {};
     this.deleting = {
       reasonId: reason.id,
+      kind: reason.kind,
+      reasonName: reason.name,
+      noteRequired: reason.noteRequired,
       opener,
       impact: null,
       loading: true,
@@ -849,23 +848,11 @@ export class AdjustmentReasonsScreen extends LitElement {
       .catch(() => undefined);
   }
 
-  /** Words a refused delete as the impact read's refusal would be worded. */
-  #deleteRefusal(error: unknown): string {
-    const code = codeOf(error);
-    if (code !== "adjustment_reason.void_required") return codeMessage(code);
-    const withNote = (error as { params?: { withNote?: unknown } }).params?.withNote;
-    return reasonDeleteCopy().refusal({
-      code,
-      params: { withNote: withNote ? 1 : 0 },
-      targets: [],
-    });
-  }
-
   async #delete(reasonId: string): Promise<void> {
     const deletion = this.deleting!;
     if (deletion.busy) return;
     const current = this.#deletion;
-    const shown = this.#shown();
+    const shown = this.#shown(deletion.kind);
     const at = shown.findIndex((reason) => reason.id === reasonId);
     const focusId = (shown[at + 1] ?? shown[at - 1])?.id;
     this.deleting = { ...deletion, busy: true, actionError: "" };
@@ -873,14 +860,20 @@ export class AdjustmentReasonsScreen extends LitElement {
       await this.api.deleteReason(reasonId);
     } catch (error) {
       if (current !== this.#deletion) return;
-      if (codeOf(error) === "adjustment_reason.not_found") {
+      const code = codeOf(error);
+      if (code === "adjustment_reason.not_found") {
         this.#reasonGone();
         return;
       }
       this.deleting = {
-        ...this.deleting,
+        ...this.deleting!,
         busy: false,
-        actionError: tf("adjustments.delete_error", { reason: this.#deleteRefusal(error) }),
+        ...(code === "adjustment_reason.void_required"
+          ? {
+              refusedWithNote:
+                (error as { params?: { withNote?: boolean } }).params?.withNote === true,
+            }
+          : { actionError: tf("adjustments.delete_error", { reason: codeMessage(code) }) }),
       };
       return;
     }
@@ -890,7 +883,7 @@ export class AdjustmentReasonsScreen extends LitElement {
     await this.updateComplete;
     (
       this.renderRoot.querySelector<HTMLElement>(`tr[data-reason="${focusId}"] wt-row-actions`) ??
-      this.renderRoot.querySelector<HTMLElement>('[data-test="add-reason"]')
+      this.#addButton(deletion.kind)
     )?.focus();
   }
 
@@ -898,21 +891,38 @@ export class AdjustmentReasonsScreen extends LitElement {
     const deletion = this.deleting;
     if (!deletion) return nothing;
     const current = this.#deletion;
+    const refusal = deletion.impact?.refusals.find(
+      ({ code }) => code === "adjustment_reason.void_required",
+    );
+    const withNote = deletion.refusedWithNote ?? (refusal && Boolean(refusal.params.withNote));
+    const blocked = withNote !== undefined;
+    const name = deletion.impact?.target.name ?? deletion.reasonName;
     return keyed(
       current,
       html`<wt-delete-dialog
         data-test="delete-reason"
         .open=${true}
-        .impact=${deletion.impact}
+        .impact=${blocked ? null : deletion.impact}
+        ?data-blocked=${blocked}
         .loading=${deletion.loading}
         .submitting=${deletion.busy}
         .readError=${deletion.readError}
         .actionError=${deletion.actionError}
-        .copy=${reasonDeleteCopy()}
+        .closeOnly=${blocked}
+        .copy=${reasonDeleteCopy(blocked ? name : undefined)}
         .opener=${deletion.opener}
         @wt-delete-confirm=${(event: CustomEvent<{ id: string }>) => {
           event.stopPropagation();
           if (current === this.#deletion) void this.#delete(event.detail.id);
+        }}
+        @wt-delete-secondary=${(event: Event) => {
+          event.stopPropagation();
+          if (current !== this.#deletion || !blocked) return;
+          this.#closeDelete();
+          this.#open(
+            { kind: "void", noteRequired: withNote || deletion.noteRequired },
+            this.#addButton("void")!,
+          );
         }}
         @wt-delete-retry=${(event: Event) => {
           event.stopPropagation();
@@ -922,7 +932,17 @@ export class AdjustmentReasonsScreen extends LitElement {
           event.stopPropagation();
           if (current === this.#deletion && !this.deleting!.busy) this.#closeDelete();
         }}
-      ></wt-delete-dialog>`,
+        >${
+          blocked
+            ? html`<div slot="blocked-detail" class="blocked-reason">
+                <strong>${t("adjustments.delete_blocked.heading")}</strong>
+                <p>
+                  ${t(withNote ? "adjustments.delete_blocked.note" : "adjustments.delete_blocked.last")}
+                </p>
+              </div>`
+            : nothing
+        }</wt-delete-dialog
+      >`,
     );
   }
 
@@ -1023,6 +1043,7 @@ export class AdjustmentReasonsScreen extends LitElement {
   #limitSection() {
     return html`<section class="limit" data-test="limit" aria-labelledby="limit-heading">
       <h2 id="limit-heading">${t("adjustments.limit.heading")}</h2>
+      <p class="hint">${t("adjustments.limit.intro")}</p>
       ${
         this.limitLoadError
           ? html`<p class="alert" role="alert" data-test="limit-alert">${this.limitLoadError}</p>`
@@ -1067,45 +1088,26 @@ export class AdjustmentReasonsScreen extends LitElement {
             >${t("adjustments.limit.hint")}</wt-help-tooltip
           ></wt-price-input
         >
+        <wt-form-actions .error=${bottom}
+          ><wt-button
+            variant=${saveActionState(this.#limitScope).variant}
+            slot="start"
+            data-test="save-limit"
+            ?disabled=${
+              saveActionState(this.#limitScope).unchanged ||
+              this.limitSaving ||
+              Object.keys(own).length > 0
+            }
+            @click=${() => void this.#saveLimit()}
+            >${t("adjustments.limit.save")}</wt-button
+          ></wt-form-actions
+        >
       </div>
       ${
         this.limitSaved
           ? html`<p role="status" data-test="limit-saved">${t("adjustments.limit.saved")}</p>`
           : nothing
-      }
-      <wt-form-actions .error=${bottom}
-        ><wt-button
-          variant=${saveActionState(this.#limitScope).variant}
-          data-test="save-limit"
-          ?disabled=${
-            saveActionState(this.#limitScope).unchanged ||
-            this.limitSaving ||
-            Object.keys(own).length > 0
-          }
-          @click=${() => void this.#saveLimit()}
-          >${t("adjustments.limit.save")}</wt-button
-        ></wt-form-actions
-      >`;
-  }
-
-  #limits(reason: AdjustmentReason): string[] {
-    const locale = currentLocale();
-    const parts: string[] = [];
-    if (reason.maxPercentBp !== null) {
-      const percent = percentFormat(locale).format(reason.maxPercentBp / 100);
-      parts.push(tf("adjustments.limit_percent", { percent }));
-    }
-    if (reason.maxAmount !== null) {
-      parts.push(tf("adjustments.limit_amount", { amount: formatMoney(reason.maxAmount, locale) }));
-    }
-    return parts;
-  }
-
-  /** One line each, or a dash for none. */
-  #lines(lines: readonly string[]) {
-    return lines.length === 0
-      ? t("adjustments.none")
-      : lines.map((line) => html`<div>${line}</div>`);
+      }`;
   }
 
   #rowMenu(reason: AdjustmentReason) {
@@ -1143,69 +1145,14 @@ export class AdjustmentReasonsScreen extends LitElement {
   }
 
   /** The rows drawn, in list order; called only once the reasons have loaded. */
-  #shown(): AdjustmentReason[] {
+  #shown(kind: ReasonKind): AdjustmentReason[] {
     const found = new Set(
       searchBy(this.search, this.reasons!, (reason) => [
         reason.name,
         ...Object.values(reason.names),
       ]),
     );
-    return this.reasons!.filter((reason) => found.has(reason));
-  }
-
-  #row(reason: AdjustmentReason) {
-    return html`<tr data-reason=${reason.id}>
-      <td class="handle-cell">${this.#reorder.handle(reason.id)}</td>
-      <td>
-        <span class="reason-name">${reason.name}</span>
-        ${
-          reason.noteRequired
-            ? html`<wt-lozenge>${t("adjustments.note_required")}</wt-lozenge>`
-            : nothing
-        }
-      </td>
-      <td><wt-lozenge>${kindName(reason.kind)}</wt-lozenge></td>
-      <td>${this.#lines(this.#limits(reason))}</td>
-      <td class="actions-cell">${this.#rowMenu(reason)}</td>
-    </tr>`;
-  }
-
-  #table(rows: readonly AdjustmentReason[]) {
-    const note = t(this.#searching ? "adjustments.order_note_searching" : "adjustments.order_note");
-    if (rows.length === 0)
-      return html`<p role="status" data-test="no-matches">${t("adjustments.no_matches")}</p>
-        <p class="hint">${note}</p>`;
-    return html`<div
-        class="table-wrap"
-        tabindex="0"
-        role="region"
-        aria-label=${t("adjustments.title")}
-        data-test="reasons"
-      >
-        <table>
-          <thead>
-            <tr>
-              <th scope="col" class="handle-cell">
-                <span class="visually-hidden">${t("adjustments.reorder")}</span>
-              </th>
-              <th scope="col">${t("adjustments.column.name")}</th>
-              <th scope="col">${t("adjustments.column.kind")}</th>
-              <th scope="col">${t("adjustments.column.limits")}</th>
-              <th scope="col" class="actions-cell">
-                <span class="visually-hidden">${t("adjustments.column.actions")}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            ${repeat(
-              rows,
-              (reason) => reason.id,
-              (reason) => this.#row(reason),
-            )}
-          </tbody>
-        </table>
-      </div>
-      <p class="hint">${note}</p>`;
+    return this.reasons!.filter((reason) => reason.kind === kind && found.has(reason));
   }
 
   #fieldError(errors: FieldErrors, field: Field) {
@@ -1258,43 +1205,78 @@ export class AdjustmentReasonsScreen extends LitElement {
         </div>
         ${this.#fieldError(errors, "actions")}
       </fieldset>
-      <wt-price-input
-        name="maxPercent"
-        decimal-locale=${currentLocale()}
-        unit="%"
-        fixed-unit
-        label=${t("adjustments.field.max_percent")}
-        placeholder=${t("adjustments.no_limit")}
-        .value=${percent.value}
-        .error=${percent.error}
-        .disabled=${this.busy}
-        @wt-change=${percent.change}
-        ><wt-help-tooltip
-          slot="help"
-          mode="help-mode"
-          data-test="maxPercent-help"
-          aria-label=${t("adjustments.field.max_percent_help_label")}
-          >${t("adjustments.field.max_percent_hint")}</wt-help-tooltip
-        ></wt-price-input
-      >
-      <wt-price-input
-        name="maxAmount"
-        fixed-unit
-        locale=${currentLocale()}
-        label=${t("adjustments.field.max_amount")}
-        placeholder=${t("adjustments.no_limit")}
-        .value=${money.value}
-        .error=${money.error}
-        .disabled=${this.busy}
-        @wt-change=${money.change}
-        ><wt-help-tooltip
-          slot="help"
-          mode="help-mode"
-          data-test="maxAmount-help"
-          aria-label=${t("adjustments.field.max_amount_help_label")}
-          >${t("adjustments.field.max_amount_hint")}</wt-help-tooltip
-        ></wt-price-input
-      >`;
+      <fieldset>
+        <legend>${t("adjustments.column.approval")}</legend>
+        ${(["always", "limits"] as const).map(
+          (approval) =>
+            html`<label class="choice">
+              <input
+                type="radio"
+                name="approval"
+                value=${approval}
+                aria-labelledby=${`approval-${approval}`}
+                aria-describedby=${approval === "always" ? "approval-hint" : nothing}
+                .checked=${live(draft.approval === approval)}
+                ?disabled=${this.busy}
+                @change=${() => this.#edit({ approval }, editor)}
+              />
+              <span
+                ><span id=${`approval-${approval}`}>${t(`adjustments.approval.${approval}`)}</span
+                >${
+                  approval === "always"
+                    ? html`<span class="hint approval-hint" id="approval-hint"
+                        >${t("adjustments.approval.always_hint")}</span
+                      >`
+                    : nothing
+                }</span
+              >
+            </label>`,
+        )}
+        ${
+          draft.approval === "limits"
+            ? html`<div class="reason-limits">
+                <wt-price-input
+                  name="maxPercent"
+                  decimal-locale=${currentLocale()}
+                  unit="%"
+                  fixed-unit
+                  label=${t("adjustments.field.max_percent")}
+                  placeholder=${t("adjustments.no_limit")}
+                  .value=${percent.value}
+                  .error=${percent.error}
+                  .disabled=${this.busy}
+                  @wt-change=${percent.change}
+                  ><wt-help-tooltip
+                    slot="help"
+                    mode="help-mode"
+                    data-test="maxPercent-help"
+                    aria-label=${t("adjustments.field.max_percent_help_label")}
+                    >${t("adjustments.field.max_percent_hint")}</wt-help-tooltip
+                  ></wt-price-input
+                >
+                <wt-price-input
+                  name="maxAmount"
+                  fixed-unit
+                  locale=${currentLocale()}
+                  label=${t("adjustments.field.max_amount")}
+                  placeholder=${t("adjustments.no_limit")}
+                  .value=${money.value}
+                  .error=${money.error}
+                  .disabled=${this.busy}
+                  @wt-change=${money.change}
+                  ><wt-help-tooltip
+                    slot="help"
+                    mode="help-mode"
+                    data-test="maxAmount-help"
+                    aria-label=${t("adjustments.field.max_amount_help_label")}
+                    >${t("adjustments.field.max_amount_hint")}</wt-help-tooltip
+                  ></wt-price-input
+                >
+                <p class="hint">${t("adjustments.approval.limits_hint")}</p>
+              </div>`
+            : nothing
+        }
+      </fieldset>`;
   }
 
   #reasonForm(errors: FieldErrors) {
@@ -1313,8 +1295,10 @@ export class AdjustmentReasonsScreen extends LitElement {
           event.stopPropagation();
           if (this.editor !== editor || !this.isConnected) return;
           const kind = event.detail.value as ReasonKind;
+          const discount = kind === "comp";
+          const actions = discount && !editor.reason ? [...OFFERS] : [];
           this.#edit(
-            { kind, ...COMP_FIELDS_CLEARED, maxAmount: kind === "comp" ? "0" : "" },
+            { ...COMP_FIELDS_CLEARED, kind, actions, approval: discount ? "always" : "limits" },
             editor,
           );
         }}
@@ -1367,13 +1351,6 @@ export class AdjustmentReasonsScreen extends LitElement {
             this.#edit({ noteRequired: event.detail.checked }, editor);
           }}
         ></wt-switch>
-        ${
-          isVoid
-            ? html`<p class="hint" data-test="note-hint" aria-hidden="true">
-                ${t("adjustments.field.note_required_void_hint")}
-              </p>`
-            : nothing
-        }
         ${this.#fieldError(errors, "noteRequired")}
       </div>
       ${
@@ -1386,7 +1363,8 @@ export class AdjustmentReasonsScreen extends LitElement {
   #modal() {
     const editor = this.editor;
     if (editor === undefined) return nothing;
-    const heading = t(editor.reason ? "adjustments.edit_heading" : "adjustments.new");
+    const kind = this.draft!.kind;
+    const heading = t(`adjustments.${editor.reason ? "edit" : "add"}.${kind}`);
     const checked = this.#reasonFeedback.attempted ? this.#check() : {};
     const errors = { ...this.#reasonFeedback.remaining(this.refusedFields), ...checked };
     const invalid = Object.keys(checked).length > 0;
@@ -1432,13 +1410,19 @@ export class AdjustmentReasonsScreen extends LitElement {
     );
   }
 
-  #renderAdd() {
+  #addButton(kind: ReasonKind): HTMLElement | null {
+    return this.renderRoot.querySelector<HTMLElement>(`[data-test="add-${kind}"]`);
+  }
+
+  #renderAdd(kind: ReasonKind) {
     return html`<wt-button
-      variant="primary"
-      data-test="add-reason"
+      variant="secondary"
+      data-test=${`add-${kind}`}
+      aria-label=${t(`adjustments.add.${kind}`)}
       ?disabled=${this.busy}
-      @click=${(event: Event) => this.#open({}, event.currentTarget as HTMLElement)}
-      >${t("adjustments.add")}</wt-button
+      @click=${(event: Event) => this.#open({ kind }, event.currentTarget as HTMLElement)}
+      ><span class="add-full">${t(`adjustments.add.${kind}`)}</span>
+      <span class="add-short">${t("adjustments.add_short")}</span></wt-button
     >`;
   }
 
@@ -1460,16 +1444,22 @@ export class AdjustmentReasonsScreen extends LitElement {
     return html`<h1>${t("adjustments.title")}</h1>
       <p class="intro">${t("adjustments.intro")}</p>
       ${alert ? html`<p class="alert" role="alert" data-test="page-alert">${alert}</p>` : nothing}
+      <div class="toolbar">${this.#renderSearch()}</div>
       ${
-        this.reasons?.length === 0
-          ? html`<div class="empty">
-              <p data-test="empty">${t("adjustments.empty")}</p>
-              ${this.#renderAdd()}
-            </div>`
-          : html`<div class="toolbar">${this.#renderSearch()} ${this.#renderAdd()}</div>
-              ${this.reasons ? this.#table(this.#shown()) : nothing}`
+        this.reasons
+          ? KINDS.map((kind) =>
+              reasonTable({
+                kind,
+                rows: this.#shown(kind),
+                searching: this.#searching,
+                reorder: this.#reorder[kind],
+                add: this.#renderAdd(kind),
+                menu: (reason) => this.#rowMenu(reason),
+              }),
+            )
+          : nothing
       }
-      ${this.#reorder.liveRegion()} ${this.#limitSection()} ${this.#modal()} ${this.#deleteDialog()}`;
+      ${this.#limitSection()} ${this.#modal()} ${this.#deleteDialog()}`;
   }
 }
 

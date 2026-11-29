@@ -163,6 +163,8 @@ here in words, so the build does not depend on the pictures.
   - The page-level limit keeps accepting 0, which means every discount on any bill needs approval.
     Its Spanish error is reworded to match the English "0 or more".
 - **Fix the Spanish limit errors** (§1) to match their English.
+  In the dashboard build of 2026-11-29, the reason's limit errors describe values above 0 in
+  both languages. The bill-wide limit accepts 0.
 - **The empty percent field** today reads "No limit %", with the hint running into the % mark. Fix
   it in the shared price/number field the screen uses, for every screen, so a placeholder never
   runs into its unit.
