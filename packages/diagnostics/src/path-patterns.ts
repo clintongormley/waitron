@@ -81,7 +81,6 @@ export const PATH_PATTERNS = [
   "/management-api/printers",
   "/management-api/products",
   "/management-api/purchase-invoices",
-  "/management-api/receipt-language",
   "/management-api/receipt-preview",
   "/management-api/reports/categories/print",
   "/management-api/reports/overdue-orders",

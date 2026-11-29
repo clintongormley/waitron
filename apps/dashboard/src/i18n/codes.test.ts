@@ -712,7 +712,7 @@ it("says why a receipt language cannot be changed, in both languages", () => {
     "Some orders at this venue are still in progress in the current receipt language, so it cannot be changed yet.",
   );
   expect(codeMessage("receipt.language_orders_open", "es")).toBe(
-    "Algunos pedidos de este local siguen en curso en el idioma actual del recibo, así que todavía no se puede cambiar.",
+    "Algunos pedidos de este local siguen en curso en el idioma actual del tique, así que todavía no se puede cambiar.",
   );
 });
 
@@ -1096,7 +1096,7 @@ describe("receipt language refusal while orders are open", () => {
       "1 order at this venue is still in progress in the current receipt language, so it cannot be changed yet.",
     );
     expect(codeMessage(code, "es-ES", { count: 1 })).toBe(
-      "1 pedido de este local sigue en curso en el idioma actual del recibo, así que todavía no se puede cambiar.",
+      "1 pedido de este local sigue en curso en el idioma actual del tique, así que todavía no se puede cambiar.",
     );
   });
 
@@ -1105,7 +1105,7 @@ describe("receipt language refusal while orders are open", () => {
       "3 orders at this venue are still in progress in the current receipt language, so it cannot be changed yet.",
     );
     expect(codeMessage(code, "es-ES", { count: 3 })).toBe(
-      "3 pedidos de este local siguen en curso en el idioma actual del recibo, así que todavía no se puede cambiar.",
+      "3 pedidos de este local siguen en curso en el idioma actual del tique, así que todavía no se puede cambiar.",
     );
   });
 
@@ -1115,7 +1115,7 @@ describe("receipt language refusal while orders are open", () => {
         "Some orders at this venue are still in progress in the current receipt language, so it cannot be changed yet.",
       );
       expect(codeMessage(code, "es-ES", params)).toBe(
-        "Algunos pedidos de este local siguen en curso en el idioma actual del recibo, así que todavía no se puede cambiar.",
+        "Algunos pedidos de este local siguen en curso en el idioma actual del tique, así que todavía no se puede cambiar.",
       );
     }
   });

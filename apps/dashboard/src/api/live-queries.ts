@@ -432,7 +432,6 @@ export const QUERY_DEPENDENCIES = {
 
     "day_cutover_changes",
   ],
-  getReceiptLanguage: ["settings.business_day", "settings.venue"],
   getVenueLanguages: ["settings.venue", "settings.business_day", "taxpayer"],
   getVenueDefaults: ["settings.business_day", "settings.venue", "settings.menu", "taxpayer"],
   getVenuePrivacy: ["settings.venue"],
@@ -536,7 +535,6 @@ export const QUIET_WHILE_CONNECTED: ReadonlySet<DashboardQueryName> = new Set([
   "getFloorPlan",
   "getStationDeleteImpact",
   "getCourseDeleteImpact",
-  "getReceiptLanguage",
   "getVenueLanguages",
   "getVenueDefaults",
   "getVenuePrivacy",

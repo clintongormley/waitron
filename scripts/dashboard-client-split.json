@@ -708,7 +708,6 @@
             "getVenueDepartments",
             "getDepartmentReceipt",
             "putDepartmentReceipt",
-            "getReceiptLanguage",
             "getVenueDefaults",
             "putVenueDefaults",
             "getVenuePrivacy",

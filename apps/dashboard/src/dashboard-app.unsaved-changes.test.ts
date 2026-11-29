@@ -965,11 +965,7 @@ it.each([
         getProductEditor: async () => {
           throw { code: "product.not_found" };
         },
-        getReceiptLanguage: async () => ({ language: "en-GB", choices: ["en-GB"], fixed: null }),
         getVenueDefaults: async () => ({
-          receiptLanguage: "en-GB",
-          receiptLanguageChoices: ["en-GB"],
-          fixedReceiptLanguage: null,
           defaultTakeawayVatRate: "10.00",
           takeawayVat: false,
           vatRates: ["0.00", "4.00", "10.00", "21.00"],

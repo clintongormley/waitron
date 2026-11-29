@@ -179,13 +179,10 @@ export interface ReceiptLanguage {
   choices: string[];
   /** `reason` is keyed by the dashboard's language code. */
   fixed: { locale: string; reason: Record<string, string> } | null;
+  copies: string[];
 }
 
 export interface VenueDefaults {
-  /** As stored, even when it is not one of `receiptLanguageChoices`. */
-  receiptLanguage: string;
-  receiptLanguageChoices: string[];
-  fixedReceiptLanguage: string | null;
   /** The rate a new product's takeaway VAT starts at ("10.00"). */
   defaultTakeawayVatRate: string;
   /** Whether the venue's region charges takeaway VAT at its own rate. */
@@ -196,6 +193,8 @@ export interface VenueDefaults {
 
 export interface VenueLanguages {
   content: ContentLanguages;
+  contentSaved: boolean;
+  receiptLanguage: ReceiptLanguage;
   contentRules: ContentLanguageRules;
   kitchenLanguage: string;
   kitchenLanguages: readonly string[];
@@ -203,7 +202,8 @@ export interface VenueLanguages {
 }
 
 export interface VenueLanguagesChange {
-  content: { expected: ContentLanguages; value: ContentLanguages };
+  content?: { expected: ContentLanguages; value: ContentLanguages };
+  receiptLanguage?: { expected: string; value: string };
 }
 
 export interface VenuePrivacy {
@@ -352,9 +352,6 @@ export class VenueApi extends PaymentsApi {
   putDepartmentReceipt(id: string, input: DepartmentReceiptWrite): Promise<void> {
     return this.#request(`/management-api/venue-service/departments/${id}/receipt`, "PUT", input);
   }
-  getReceiptLanguage(): Promise<ReceiptLanguage> {
-    return this.#request<ReceiptLanguage>("/management-api/receipt-language", "GET");
-  }
   getVenueLanguages(): Promise<VenueLanguages> {
     return this.#request("/management-api/venue-languages", "GET");
   }
@@ -364,9 +361,7 @@ export class VenueApi extends PaymentsApi {
   getVenueDefaults(): Promise<VenueDefaults> {
     return this.#request<VenueDefaults>("/management-api/venue-defaults", "GET");
   }
-  putVenueDefaults(
-    changes: Partial<Pick<VenueDefaults, "receiptLanguage" | "defaultTakeawayVatRate">>,
-  ): Promise<VenueDefaults> {
+  putVenueDefaults(changes: Pick<VenueDefaults, "defaultTakeawayVatRate">): Promise<VenueDefaults> {
     return this.#request<VenueDefaults>("/management-api/venue-defaults", "PUT", changes);
   }
   getVenuePrivacy(): Promise<VenuePrivacy> {

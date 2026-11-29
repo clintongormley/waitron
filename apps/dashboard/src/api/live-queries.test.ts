@@ -14,7 +14,7 @@ it("quiets only the audited database queries while connected", () => {
     getDrawerCloses getReportPrinters getOrderPrinters listOrderStaff listStaff listStaffPage getStaffRoster getProfile
     listPendingAbsences listPendingSwaps getRoster listMySwaps listMyAbsences listDeviceProfiles
     getDeviceProfile listProfileKitchenScreens getProfileScopeChoices listDevices listStations
-    listCourses listZones getFloorPlan getStationDeleteImpact getCourseDeleteImpact getReceiptLanguage
+    listCourses listZones getFloorPlan getStationDeleteImpact getCourseDeleteImpact
     getVenueLanguages getVenueDefaults getVenuePrivacy listPurchaseInvoices
     getContentLanguages getContentTranslationGaps getContentTranslationTargets getContentTranslationCells
     getGoogleConfig getLocales getDepartmentReceipt getReceiptPaperWidths pairingMode
@@ -259,7 +259,6 @@ it.each([
   ["listReaders", [], "device_profiles"],
   ["listServers", [], "node_membership"],
   ["listServers", [], "nodes"],
-  ["getReceiptLanguage", [], "settings.business_day"],
   ["getVenueLanguages", [], "settings.venue"],
   ["getVenueDefaults", [], "settings.business_day"],
   ["getVenueDefaults", [], "settings.menu"],

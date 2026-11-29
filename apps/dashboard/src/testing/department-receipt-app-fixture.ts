@@ -142,15 +142,14 @@ export async function mountReceiptApp(
       "/management-api/venue-details": venueDetailsFixture(),
       "/management-api/venue-languages": {
         content,
+        contentSaved: true,
+        receiptLanguage: { language: "es-ES", choices: ["es-ES"], fixed: null, copies: [] },
         contentRules: { required: ["es"], official: ["es"] },
         requiredNote: null,
         kitchenLanguage: "es",
         kitchenLanguages: ["en", "es"],
       } satisfies VenueLanguages,
       "/management-api/venue-defaults": {
-        receiptLanguage: "es-ES",
-        receiptLanguageChoices: ["es-ES"],
-        fixedReceiptLanguage: null,
         defaultTakeawayVatRate: "10.00",
         takeawayVat: false,
         vatRates: ["0.00", "4.00", "10.00", "21.00"],

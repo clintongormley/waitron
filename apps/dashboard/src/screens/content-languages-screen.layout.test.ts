@@ -39,9 +39,6 @@ describe.each(["light", "dark"] as const)("regional translation warnings (%s)", 
             { language: "ca", count: 12345 },
             { language: "en", count: 0 },
           ]),
-          getReceiptLanguage: vi
-            .fn()
-            .mockResolvedValue({ language: "es-ES", choices: ["es-ES", "ca-ES"], fixed: null }),
         } as unknown as DashboardApi;
         const { el, host } = await mountWidget<ContentLanguagesScreen>(
           "dashboard-content-languages-screen",

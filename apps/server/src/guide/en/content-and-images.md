@@ -110,17 +110,14 @@ another main language first. Review the changes and save them together.
 During setup, the receipt-language choices and review use the wizard's screen language for their
 names. Changing the wizard's screen language keeps your selected receipt language.
 
-Your receipt-language settings remain independent. A receipt prints in one language. The
-venue's default is chosen in the **Defaults** card of **Venue settings**, which fixes it to Catalan
-in Catalonia, and staff can choose another language for a sale, or for a copy, at the till. The
-till offers the venue's receipt language and, in Spain, whichever of Spanish, Catalan, Galician and
-Basque are among your content languages, so adding English content does not add an English
-receipt.
+In **Venue settings**, open **Languages** and choose **Edit** to set the **Receipt language**.
+You can review and save that choice with your other language changes.
+The card lists the languages staff can choose at the till for a sale or a copy.
 
 The receipt's language chooses its headings. Dish names, units and option answers come from the
 names stored with the order, so editing translations or changing the content default does not
 rename the lines on an issued receipt. If the receipt language is not one of your content languages,
-this page and the Defaults card in Venue settings show a note saying so.
+the Languages card shows a note.
 
 Prep station displays,
 orders you retrieve and sales reports keep their recorded names, even if you later remove that

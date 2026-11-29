@@ -41,11 +41,6 @@ function api(overrides: Record<string, unknown> = {}): DashboardApi {
       total: 0,
     })),
     saveContentTranslations: vi.fn().mockResolvedValue({ saved: [] }),
-    getReceiptLanguage: vi.fn().mockResolvedValue({
-      language: "ca-ES",
-      choices: ["es-ES", "ca-ES", "gl-ES", "eu-ES"],
-      fixed: null,
-    }),
     ...overrides,
   } as unknown as DashboardApi;
 }
@@ -308,85 +303,6 @@ describe("content languages screen", () => {
       expect(q(el, "[role=alert]")?.textContent?.trim()).toBe(t("content_languages.load_error")),
     );
     expect(shown(el)).toEqual(["Catalán", "Alemán", "Inglés"]);
-  });
-});
-
-describe("receipt language warning", () => {
-  const SPANISH_CATALAN: ContentLanguages = { defaultLanguage: "es", languages: ["es", "ca"] };
-  const receiptIn = (language: string) =>
-    vi
-      .fn()
-      .mockResolvedValue({ language, choices: OFFICIAL.map((code) => `${code}-ES`), fixed: null });
-  const receiptWarning = (el: ContentLanguagesScreen) =>
-    q(el, "[data-test=receipt-language-warning]");
-
-  it("says receipts print in a language the content lacks, naming it and the default", async () => {
-    setLocale("en-GB");
-    const el = await mount(
-      api({
-        getContentLanguages: vi.fn().mockResolvedValue(SPANISH_CATALAN),
-        getReceiptLanguage: receiptIn("gl-ES"),
-      }),
-    );
-    expect(receiptWarning(el)!.getAttribute("role")).toBe("note");
-    expect(receiptWarning(el)!.textContent!.trim()).toBe(
-      "By default, receipts print in Galician, which is not one of your content languages. Product names on them print in Spanish, the default language.",
-    );
-  });
-
-  it("goes when Galician is enabled in Venue settings", async () => {
-    const liveData = new LiveData();
-    const client = Object.assign(api({ getReceiptLanguage: receiptIn("gl-ES") }), { liveData });
-    const el = await mount(client);
-    expect(receiptWarning(el)).not.toBeNull();
-    vi.mocked(client.getContentLanguages).mockResolvedValue({
-      ...CONFIG,
-      languages: [...CONFIG.languages, "gl"],
-    });
-    liveData.invalidate([{ type: "settings.venue" }]);
-    await expect.poll(() => receiptWarning(el)).toBeNull();
-  });
-
-  it("follows a receipt language changed elsewhere", async () => {
-    const liveData = new LiveData();
-    const client = Object.assign(
-      api({ getContentLanguages: vi.fn().mockResolvedValue(SPANISH_CATALAN) }),
-      { liveData },
-    );
-    const el = await mount(client);
-    expect(receiptWarning(el)).toBeNull();
-    vi.mocked(client.getReceiptLanguage).mockResolvedValue({
-      language: "eu-ES",
-      choices: [],
-      fixed: null,
-    });
-    liveData.invalidate([{ type: "settings.business_day" }]);
-    await vi.waitFor(() => expect(receiptWarning(el)).not.toBeNull());
-  });
-
-  it("shows no warning, and still shows the languages, when the receipt language cannot be read", async () => {
-    const el = await mount(
-      api({
-        getContentLanguages: vi.fn().mockResolvedValue(SPANISH_CATALAN),
-        getReceiptLanguage: vi.fn().mockRejectedValue(new Error("offline")),
-      }),
-    );
-    expect(receiptWarning(el)).toBeNull();
-    expect(q(el, "[role=alert]")).toBeNull();
-    expect(q(el, "[data-test=languages]")).not.toBeNull();
-  });
-
-  it("writes the warning in Spanish", async () => {
-    setLocale("es-ES");
-    const el = await mount(
-      api({
-        getContentLanguages: vi.fn().mockResolvedValue(SPANISH_CATALAN),
-        getReceiptLanguage: receiptIn("eu-ES"),
-      }),
-    );
-    expect(receiptWarning(el)!.textContent!.trim()).toBe(
-      "Por defecto, los recibos se imprimen en euskera, que no es uno de tus idiomas del contenido. Los nombres de los productos salen en español, el idioma predeterminado.",
-    );
   });
 });
 

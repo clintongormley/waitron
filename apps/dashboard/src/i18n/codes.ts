@@ -849,7 +849,7 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
   },
   "receipt.language_orders_open": {
     en: "Some orders at this venue are still in progress in the current receipt language, so it cannot be changed yet.",
-    es: "Algunos pedidos de este local siguen en curso en el idioma actual del recibo, así que todavía no se puede cambiar.",
+    es: "Algunos pedidos de este local siguen en curso en el idioma actual del tique, así que todavía no se puede cambiar.",
   },
   "department.name_taken": {
     en: "A department with that name already exists",

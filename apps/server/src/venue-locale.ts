@@ -16,7 +16,7 @@ import {
   resolveInstalledReceiptLanguageRules,
 } from "@waitron/country-packs";
 import {
-  contentLanguageCode,
+  offeredReceiptLanguages,
   FALLBACK_LOCALE,
   SUPPORTED_LOCALE_CODES,
   type SupportedLocale,
@@ -70,25 +70,6 @@ export async function readVenueReceiptLanguageRules(
     country: await countryIn(tx),
     area: venue.province,
   });
-}
-
-/**
- * The receipt languages staff may print in: `receiptLanguage` first, then each of `packChoices`
- * whose content-language code is one of `contentCodes`. Codes match exactly, so a Valencian
- * (`ca-ES-valencia`) content language does not offer `ca-ES`.
- */
-export function offeredReceiptLanguages(
-  receiptLanguage: string,
-  packChoices: readonly string[],
-  contentCodes: readonly string[],
-): [string, ...string[]] {
-  const offered: [string, ...string[]] = [receiptLanguage];
-  for (const choice of packChoices) {
-    if (!offered.includes(choice) && contentCodes.includes(contentLanguageCode(choice))) {
-      offered.push(choice);
-    }
-  }
-  return offered;
 }
 
 async function venueLanguageIn(

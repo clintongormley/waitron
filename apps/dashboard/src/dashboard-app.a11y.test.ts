@@ -501,11 +501,7 @@ describe.each(["light", "dark"] as const)("dashboard-app a11y (%s theme)", (them
         modules: [],
       }),
       getVenueDetails: vi.fn().mockResolvedValue(venueDetailsFixture()),
-      getVenueDefaults: vi.fn().mockResolvedValue({
-        receiptLanguage: "es-ES",
-        receiptLanguageChoices: ["es-ES"],
-        fixedReceiptLanguage: null,
-      }),
+      getVenueDefaults: vi.fn().mockResolvedValue({}),
       getVenuePrivacy: vi.fn().mockResolvedValue({ privacyNoticeUrl: null, privacyEmail: null }),
       listStaff: vi.fn().mockResolvedValue(people),
       listCourses: vi.fn().mockResolvedValue([]),

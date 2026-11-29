@@ -96,11 +96,7 @@ function stubApi(modules: string[]): DashboardApi {
     listAlerts: vi.fn().mockResolvedValue({ visible: false, alerts: [] }),
     getDiskStop: vi.fn().mockResolvedValue({ stopped: false, deleted: null }),
     getVenueDetails: vi.fn().mockResolvedValue(venueDetailsFixture()),
-    getVenueDefaults: vi.fn().mockResolvedValue({
-      receiptLanguage: "es-ES",
-      receiptLanguageChoices: ["es-ES"],
-      fixedReceiptLanguage: null,
-    }),
+    getVenueDefaults: vi.fn().mockResolvedValue({}),
     getVenuePrivacy: vi.fn().mockResolvedValue({ privacyNoticeUrl: null, privacyEmail: null }),
   } as unknown as DashboardApi;
 }

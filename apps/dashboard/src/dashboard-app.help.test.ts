@@ -79,14 +79,7 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
     listProducts: vi.fn().mockResolvedValue([]),
     listStations: vi.fn().mockResolvedValue([]),
     listCourses: vi.fn().mockResolvedValue([]),
-    getReceiptLanguage: vi
-      .fn()
-      .mockResolvedValue({ language: "es-ES", choices: ["es-ES"], fixed: null }),
-    getVenueDefaults: vi.fn().mockResolvedValue({
-      receiptLanguage: "es-ES",
-      receiptLanguageChoices: ["es-ES"],
-      fixedReceiptLanguage: null,
-    }),
+    getVenueDefaults: vi.fn().mockResolvedValue({}),
     getVenuePrivacy: vi.fn().mockResolvedValue({ privacyNoticeUrl: null, privacyEmail: null }),
     previewReceiptDraft: vi.fn(() => new Promise(() => undefined)),
     getReceiptPaperWidths: vi.fn(() => new Promise(() => undefined)),

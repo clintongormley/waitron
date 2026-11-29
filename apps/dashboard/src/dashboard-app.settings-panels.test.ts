@@ -117,9 +117,6 @@ function stubApi(role = "manager", permissions = ["test.use", "venue.view"]): Da
     getDiskStop: vi.fn().mockResolvedValue({ stopped: false, deleted: null }),
     getVenueDetails: vi.fn().mockResolvedValue(venueDetailsFixture()),
     getVenueDefaults: vi.fn().mockResolvedValue({
-      receiptLanguage: "es-ES",
-      receiptLanguageChoices: ["es-ES"],
-      fixedReceiptLanguage: null,
       defaultTakeawayVatRate: "21.00",
       takeawayVat: true,
       vatRates: ["0.00", "4.00", "10.00", "21.00"],
@@ -280,7 +277,7 @@ it("shows no eat-in VAT class for new products in the Defaults card to venue.con
   const defaults = () =>
     page(el).shadowRoot!.querySelector("dashboard-venue-defaults-panel")?.shadowRoot ?? null;
   await expect
-    .poll(() => defaults()?.querySelector('[data-test="saved-receiptLanguage"]'))
+    .poll(() => defaults()?.querySelector('[data-test="saved-defaultTakeawayVatRate"]'))
     .not.toBeNull();
   expect(defaults()!.querySelector('[data-test="saved-defaultProductVatClass"]')).toBeNull();
 });
@@ -308,7 +305,6 @@ it("shows a supervisor the Defaults card's values with nothing to edit", async (
       () => defaults()?.querySelector('[data-test="saved-defaultTakeawayVatRate"]')?.textContent,
     )
     .toBe("21 %");
-  expect(defaults()!.querySelector('[data-test="saved-receiptLanguage"]')).not.toBeNull();
   expect(defaults()!.querySelector('[data-test="edit"]')).toBeNull();
   expect(defaults()!.querySelector("wt-combobox")).toBeNull();
 });

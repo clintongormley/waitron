@@ -992,6 +992,17 @@ export const en = {
     "By default, receipts print in {receipt}, which is not one of your content languages. Product names on them print in {default}, the default language.",
   "nav.content_languages": "Content languages",
   "venue_languages.undo": "Undo",
+  "venue_languages.receipt": "Receipts print in",
+  "venue_languages.receipt_label": "Receipt language",
+  "venue_languages.receipts": "Receipts",
+  "venue_languages.receipt_default": "print in {language} by default.",
+  "venue_languages.receipt_copies": "Staff can print a copy in {languages} at the till.",
+  "venue_languages.use_receipt_language": "Use {language}",
+  "venue_languages.receipt_required": "Required",
+  "venue_languages.fixed_orders_open_next":
+    "Undo the receipt language change to save your other changes now. You can change the receipt language once the open orders are closed.",
+  "venue_languages.orders_open_next":
+    "Close the open orders before changing the receipt language. To save other changes now, choose the current receipt language again.",
   "venue_languages.regional_version": "Regional version (optional)",
   "venue_languages.no_version": "None",
   "venue_languages.added_offer": "Customers can choose {language} on the online menu.",
@@ -6070,15 +6081,27 @@ export const es: Record<StringKey, string> = {
   "receipts.language": "Idioma predeterminado del recibo",
   "receipts.language_invalid": "Elige uno de los idiomas ofrecidos.",
   "receipts.language_orders_open":
-    "{count} pedidos de este local siguen en curso en el idioma actual del recibo, así que todavía no se puede cambiar.",
+    "{count} pedidos de este local siguen en curso en el idioma actual del tique, así que todavía no se puede cambiar.",
   "receipts.language_orders_open_one":
-    "1 pedido de este local sigue en curso en el idioma actual del recibo, así que todavía no se puede cambiar.",
+    "1 pedido de este local sigue en curso en el idioma actual del tique, así que todavía no se puede cambiar.",
   "receipts.language_stored":
-    "Por defecto, los recibos se imprimen en {stored} hasta que cambies a {fixed}.",
+    "Por defecto, los tiques se imprimen en {stored} hasta que cambies a {fixed}.",
   "receipt_language.warning":
-    "Por defecto, los recibos se imprimen en {receipt}, que no es uno de tus idiomas del contenido. Los nombres de los productos salen en {default}, el idioma predeterminado.",
+    "Por defecto, los tiques se imprimen en {receipt}, que no es uno de tus idiomas del contenido. Los nombres de los productos salen en {default}, el idioma predeterminado.",
   "nav.content_languages": "Idiomas del contenido",
   "venue_languages.undo": "Deshacer",
+  "venue_languages.receipt": "Los tiques se imprimen en",
+  "venue_languages.receipt_label": "Idioma del tique",
+  "venue_languages.receipts": "Los tiques",
+  "venue_languages.receipt_default": "se imprimen en {language} de forma predeterminada.",
+  "venue_languages.receipt_copies":
+    "El personal puede imprimir una copia en {languages} en la caja.",
+  "venue_languages.use_receipt_language": "Usar {language}",
+  "venue_languages.receipt_required": "Obligatorio",
+  "venue_languages.fixed_orders_open_next":
+    "Pulsa Deshacer para guardar ahora los demás cambios. Podrás cambiar el idioma del tique cuando cierres los pedidos abiertos.",
+  "venue_languages.orders_open_next":
+    "Cierra los pedidos abiertos antes de cambiar el idioma del tique. Para guardar ahora los demás cambios, vuelve a elegir el idioma actual del tique.",
   "venue_languages.regional_version": "Variante regional (opcional)",
   "venue_languages.no_version": "Ninguna",
   "venue_languages.added_offer": "Los clientes pueden elegir {language} en la carta en línea.",
@@ -6092,7 +6115,7 @@ export const es: Record<StringKey, string> = {
   "venue_languages.inherits": "los nombres en blanco usan {language}",
   "venue_languages.main": "Idioma principal",
   "venue_languages.main_hint":
-    "Los nombres en blanco en otros idiomas se muestran en este. Lo usan las comandas de cocina y los nombres de los platos en los recibos.",
+    "Los nombres en blanco en otros idiomas se muestran en este. Lo usan las comandas de cocina y los nombres de los platos en los tiques.",
   "venue_languages.customers": "Los clientes también pueden elegir",
   "venue_languages.missing": "Traducciones: faltan {count}",
   "venue_languages.effects": "Al guardar",
@@ -6100,9 +6123,9 @@ export const es: Record<StringKey, string> = {
   "venue_languages.kitchen_prints": "se imprimen en {language}.",
   "venue_languages.kitchen_fallback":
     "se imprimen en {language} porque aún no hay textos de cocina en {main}.",
-  "venue_languages.new_receipts": "Recibos nuevos",
+  "venue_languages.new_receipts": "Los tiques nuevos",
   "venue_languages.new_receipt_names":
-    "muestran los nombres de los platos en {language}. Los recibos ya impresos siguen igual.",
+    "muestran los nombres de los platos en {language}. Los tiques ya impresos siguen igual.",
   "venue_languages.blank_names": "Nombres sin traducir",
   "venue_languages.blank_change": "en otros idiomas se muestran en {language} en lugar de {old}.",
   "venue_settings.required": "Introduce la descripción de la operación.",

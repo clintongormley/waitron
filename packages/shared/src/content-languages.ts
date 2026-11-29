@@ -281,3 +281,22 @@ export function normalizeOptionalTranslations(value: unknown): Record<string, st
   }
   return Object.fromEntries(entries);
 }
+
+/**
+ * The receipt languages staff may print in: `receiptLanguage` first, then each of `packChoices`
+ * whose content-language code is one of `contentCodes`. Codes match exactly, so a Valencian
+ * (`ca-ES-valencia`) content language does not offer `ca-ES`.
+ */
+export function offeredReceiptLanguages(
+  receiptLanguage: string,
+  packChoices: readonly string[],
+  contentCodes: readonly string[],
+): [string, ...string[]] {
+  const offered: [string, ...string[]] = [receiptLanguage];
+  for (const choice of packChoices) {
+    if (!offered.includes(choice) && contentCodes.includes(contentLanguageCode(choice))) {
+      offered.push(choice);
+    }
+  }
+  return offered;
+}

@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { withTransaction } from "@waitron/db";
+import { readVenueSettings, saveVenueFields, withTransaction } from "@waitron/db";
 import { startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -68,8 +68,10 @@ beforeAll(() => {
 
 const till = (method: string, path: string, body: unknown = {}) =>
   send(venue.app, venue.cookie, method, path, body);
+const saveLanguages = (body: unknown) =>
+  send(settings, manager, "PUT", "/management-api/venue-languages", body);
 const changeTo = (receiptLanguage: string) =>
-  send(settings, manager, "PUT", "/management-api/venue-defaults", { receiptLanguage });
+  saveLanguages({ receiptLanguage: { expected: "es-ES", value: receiptLanguage } });
 
 function rows<T>(query: ReturnType<typeof sql>): T[] {
   return venue.db.all<T>(query);
@@ -185,7 +187,7 @@ describe("a receipt-language change while orders are open", () => {
     expect(paid.status).toBe(200);
     expect(await changeTo("gl-ES")).toMatchObject({
       status: 200,
-      json: { receiptLanguage: "gl-ES" },
+      json: { receiptLanguage: { language: "gl-ES" } },
     });
     expect(language()).toEqual(["gl-ES"]);
   });
@@ -202,7 +204,7 @@ describe("a receipt-language change while orders are open", () => {
     await seatedWith(venue, "Seafood rice");
     expect(await changeTo("es-ES")).toMatchObject({
       status: 200,
-      json: { receiptLanguage: "es-ES" },
+      json: { receiptLanguage: { language: "es-ES" } },
     });
     expect(language()).toEqual(["es-ES"]);
   });
@@ -247,7 +249,7 @@ describe("a receipt-language change while orders are open", () => {
     expect(sale!.locale).toBe("es-ES");
     expect(await changeTo("gl-ES")).toMatchObject({
       status: 200,
-      json: { receiptLanguage: "gl-ES" },
+      json: { receiptLanguage: { language: "gl-ES" } },
     });
   });
 
@@ -259,7 +261,7 @@ describe("a receipt-language change while orders are open", () => {
     );
     expect(await changeTo("gl-ES")).toMatchObject({
       status: 200,
-      json: { receiptLanguage: "gl-ES" },
+      json: { receiptLanguage: { language: "gl-ES" } },
     });
   });
 
@@ -271,7 +273,7 @@ describe("a receipt-language change while orders are open", () => {
 
     expect(await changeTo("gl-ES")).toMatchObject({
       status: 200,
-      json: { receiptLanguage: "gl-ES" },
+      json: { receiptLanguage: { language: "gl-ES" } },
     });
     expect(language()).toEqual(["gl-ES"]);
 
@@ -298,7 +300,7 @@ describe("a receipt-language change while orders are open", () => {
 
     expect(await changeTo("gl-ES")).toMatchObject({
       status: 200,
-      json: { receiptLanguage: "gl-ES" },
+      json: { receiptLanguage: { language: "gl-ES" } },
     });
 
     const unserved = await till("POST", `/api/parties/${party.partyId}/unserved`, {
@@ -338,7 +340,7 @@ describe("a receipt-language change while orders are open", () => {
 
     expect(await changeTo("gl-ES")).toMatchObject({
       status: 200,
-      json: { receiptLanguage: "gl-ES" },
+      json: { receiptLanguage: { language: "gl-ES" } },
     });
     expect(language()).toEqual(["gl-ES"]);
   });
@@ -359,7 +361,7 @@ describe("a receipt-language change while orders are open", () => {
 
     expect(await changeTo("gl-ES")).toMatchObject({
       status: 200,
-      json: { receiptLanguage: "gl-ES" },
+      json: { receiptLanguage: { language: "gl-ES" } },
     });
   });
 
@@ -391,7 +393,7 @@ describe("a receipt-language change while orders are open", () => {
 
     expect(await changeTo("gl-ES")).toMatchObject({
       status: 200,
-      json: { receiptLanguage: "gl-ES" },
+      json: { receiptLanguage: { language: "gl-ES" } },
     });
   });
 
@@ -415,7 +417,7 @@ describe("a receipt-language change while orders are open", () => {
 
       expect(await changeTo("gl-ES")).toMatchObject({
         status: 200,
-        json: { receiptLanguage: "gl-ES" },
+        json: { receiptLanguage: { language: "gl-ES" } },
       });
 
       const collected = await cashPayment(venue, venue.cookie, id, "35.00");
@@ -478,7 +480,7 @@ describe("a receipt-language change while orders are open", () => {
 
       expect(await changeTo("gl-ES")).toMatchObject({
         status: 200,
-        json: { receiptLanguage: "gl-ES" },
+        json: { receiptLanguage: { language: "gl-ES" } },
       });
       expect(language()).toEqual(["gl-ES"]);
 
@@ -532,7 +534,7 @@ describe("a receipt-language change while orders are open", () => {
     expect(statusOf(party.tabId)).toBe("open");
     expect(await changeTo("gl-ES")).toMatchObject({
       status: 200,
-      json: { receiptLanguage: "gl-ES" },
+      json: { receiptLanguage: { language: "gl-ES" } },
     });
   });
 
@@ -560,26 +562,28 @@ describe("a receipt-language change while orders are open", () => {
   });
 });
 
-describe("PUT /management-api/venue-defaults while orders are open", () => {
-  const takeawayRate = () =>
-    rows<{ default_takeaway_vat_rate: string | null }>(
-      sql`select json_extract(doc, '$.defaultTakeawayVatRate') as default_takeaway_vat_rate from settings where module = 'menu'`,
-    )[0]?.default_takeaway_vat_rate ?? null;
+it("refuses both language changes together while an order is open and saves content alone", async () => {
+  reset();
+  await withTransaction(venue.db, (tx) =>
+    saveVenueFields(tx, { defaultContentLanguage: "es", contentLanguages: ["es"] }, null),
+  );
+  await seatedWith(venue, "Seafood rice");
+  const before = await withTransaction(venue.db, readVenueSettings);
+  const content = {
+    expected: { defaultLanguage: "es", languages: ["es"] },
+    value: { defaultLanguage: "es", languages: ["es", "gl"] },
+  };
+  const refused = await saveLanguages({
+    content,
+    receiptLanguage: { expected: "es-ES", value: "gl-ES" },
+  });
+  expect(refused).toEqual(refusedFor(1));
+  expect(await withTransaction(venue.db, readVenueSettings)).toEqual(before);
 
-  it("refuses a changed receipt language and writes neither it nor the takeaway rate beside it", async () => {
-    reset();
-    await seatedWith(venue, "Seafood rice");
-    const before = takeawayRate();
-    expect(before).not.toBe("4.00");
-
-    const answer = await send(settings, manager, "PUT", "/management-api/venue-defaults", {
-      receiptLanguage: "gl-ES",
-      defaultTakeawayVatRate: "4.00",
-    });
-
-    expect(answer).toEqual(refusedFor(1));
-    expect(language()).toEqual(["es-ES"]);
-    expect(takeawayRate()).toBe(before);
+  expect((await saveLanguages({ content })).status).toBe(200);
+  expect((await withTransaction(venue.db, readVenueSettings)).doc).toMatchObject({
+    contentLanguages: ["es", "gl"],
+    invoiceLocales: ["es-ES"],
   });
 });
 

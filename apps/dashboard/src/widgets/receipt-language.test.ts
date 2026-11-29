@@ -17,7 +17,7 @@ it.each([
   ],
   [
     "es-ES",
-    "Por defecto, los recibos se imprimen en francés, que no es uno de tus idiomas del contenido. Los nombres de los productos salen en A $& {receipt}, el idioma predeterminado.",
+    "Por defecto, los tiques se imprimen en francés, que no es uno de tus idiomas del contenido. Los nombres de los productos salen en A $& {receipt}, el idioma predeterminado.",
   ],
 ])("keeps an unnamed default content language literal (%s)", (locale, expected) => {
   setLocale(locale);
